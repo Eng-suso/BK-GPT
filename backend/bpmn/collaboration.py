@@ -90,6 +90,7 @@ def build_collaboration_layer(
         )
 
     lanes, actor_lane_map = _lanes_for_primary_pool(resolved, primary, process.actors, used_ids)
+    _add_lanes_for_unplaced_performers(process, resolved, primary, lanes, actor_lane_map, used_ids)
     external_actor_ids = {
         actor_id
         for actor_id, pool_key in resolved.actor_to_pool.items()
@@ -164,6 +165,40 @@ def _lanes_for_primary_pool(
         lanes.append(BPMNLane(id=lane_id, name=label, sourceRefs=[source_ref_id("actors", actor_id)]))
         actor_lane_map[actor_id] = lane_id
     return lanes, actor_lane_map
+
+
+def _add_lanes_for_unplaced_performers(
+    process: ProcessUnderstanding,
+    resolved: PoolTopology,
+    primary: ResolvedPool,
+    lanes: list[BPMNLane],
+    actor_lane_map: dict[str, str],
+    used_ids: set[str],
+) -> None:
+    """Give a lane in the primary pool to every internal role that does work but has none.
+
+    The topology is drawn voice by voice, and a role only one voice names (the
+    employee who fills in the report form) can end up in no lane at all. Its
+    tasks then float outside every lane, and the handoff from it is invisible.
+    Systems and outside parties are not lanes of the company's process.
+    """
+    actors = {actor.id: actor for actor in process.actors if actor.id}
+    unplaced = [
+        step.actor_ids[0]
+        for step in process.steps
+        if step.actor_ids and not any(actor_id in actor_lane_map for actor_id in step.actor_ids)
+    ]
+    for actor_id in dict.fromkeys(unplaced):
+        actor = actors.get(actor_id)
+        if actor is None or not actor.label.strip() or actor.kind in {"system", "external_party"}:
+            continue
+        if resolved.actor_to_pool.get(actor_id, primary.key) != primary.key:
+            continue
+        if len(lanes) >= _MAX_LANES:
+            return
+        lane_id = xml_id(actor_id, "Lane", used_ids)
+        lanes.append(BPMNLane(id=lane_id, name=actor.label, sourceRefs=[source_ref_id("actors", actor_id)]))
+        actor_lane_map[actor_id] = lane_id
 
 
 def build_lanes(actors: list[ProcessActor], used_ids: set[str]) -> list[BPMNLane]:

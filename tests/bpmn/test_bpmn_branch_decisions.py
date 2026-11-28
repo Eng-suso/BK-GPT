@@ -225,3 +225,25 @@ def test_a_branch_that_reaches_an_already_drawn_step_rejoins_it():
     # Due flussi entrano nel bonifico: il compilatore li unisce in un gateway.
     assert any(f.sourceRef in after_review | {review.id} and f.targetRef == payment.id for f in model.sequenceFlows)
     assert [issue for issue in validate_bpmn_semantic_model(model) if not issue.startswith("Soundness:")] == []
+
+
+def test_a_role_that_does_work_but_no_lane_names_gets_its_own_lane():
+    # Seen on the facility golden case: "whoever spots the fault fills in the
+    # form" was in no lane, so the first handoff of the process was invisible.
+    from backend.process_understanding import BpmnLaneCandidate, BpmnParticipantTopology, BpmnPoolCandidate
+
+    topology = BpmnParticipantTopology(
+        pools=[
+            BpmnPoolCandidate(id="pool", label="Azienda", actor_ids=["approvatore", "contabilita"]),
+            BpmnPoolCandidate(id="pool_banca", label="Banca", is_external=True, rendering_intent="black_box"),
+        ],
+        lanes=[
+            BpmnLaneCandidate(id="lane_appr", label="Approvatore", pool_id="pool", actor_ids=["approvatore"]),
+            BpmnLaneCandidate(id="lane_cont", label="Contabilità", pool_id="pool", actor_ids=["contabilita"]),
+        ],
+    )
+
+    model = _compile(_invoice(bpmn_topology=topology))
+
+    assistant_lane = next(lane for lane in model.lanes if lane.name == "Assistente amministrativo")
+    assert _node(model, "Assegna l'approvatore").id in assistant_lane.flowNodeRefs
