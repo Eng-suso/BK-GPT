@@ -1262,8 +1262,7 @@ def _add_boundary_events(
             handler = BPMNFlowNode(
                 id=xml_id(f"{exception_id}_Handler", "Task", used_ids),
                 type="task",
-                name=_handler_name(exception),
-                documentation=json_documentation("exception_handling", {"handling": exception.handling}),
+                name=exception.handling[:80],
                 laneId=handler_lane,
                 sourceRefs=[source_ref_id("exceptions", exception_id)],
             )
@@ -1285,21 +1284,6 @@ def _add_boundary_events(
 
         if not exception.is_defined:
             warnings.append(f"Eccezione '{exception.label}': gestione da definire nel modello.")
-
-
-def _handler_name(exception: ProcessExceptionPath) -> str:
-    """The task that handles an exception, named as work: "Gestire <eccezione>".
-
-    `handling` is what the interviewee said happens ("Il Capo Manutenzione
-    avvisa Laura e il giro ricomincia."): a sentence, often cut mid-word at
-    80 characters. It stays in the task's documentation; the label a
-    consultant reads is the exception turned into an activity.
-    """
-    label = (exception.label or "").strip()
-    if not label:
-        return "Gestire l'eccezione"
-    acronym = label.split()[0].isupper()  # "SLA scaduto" resta "SLA"
-    return f"Gestire {label if acronym else label[0].lower() + label[1:]}"
 
 
 def _exception_attached_node(
