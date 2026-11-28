@@ -65,10 +65,14 @@ def node_label(box, name, docked_sides, boxes, labels, container=None, lane_boun
     sizes = [label_size(name)]
     if sizes[0][0] > _NARROW:
         sizes.append((_NARROW, 16 + 14 * ceil(len(name) * 6 / _NARROW)))
+    # Above or below the shape the wide label reads best. In a corner it leans
+    # toward the neighbouring shape, and at full width it takes the spot where
+    # that shape's own label goes: there the narrow label is tried first.
+    by_size = [_node_label_candidates(box, width, height, gap, docked_sides, turns) for width, height in sizes]
+    free = sum(1 for side in ("bottom", "top") if side not in docked_sides)
     candidates = [
-        candidate
-        for width, height in sizes
-        for candidate in _node_label_candidates(box, width, height, gap, docked_sides, turns)
+        *(candidate for options in by_size for candidate in options[:free]),
+        *(candidate for options in reversed(by_size) for candidate in options[free:]),
     ]
     def blocks_a_port(candidate):
         return any(segment_hits_box(a, b, candidate.expanded(4)) for a, b in stubs)
