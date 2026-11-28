@@ -199,3 +199,29 @@ def test_a_branch_that_restates_the_step_before_its_decision_does_not_duplicate_
     review = _node(model, "Rivedi la fattura")
     assert any(f.sourceRef == gateway.id and f.targetRef == review.id for f in model.sequenceFlows)
     assert [issue for issue in validate_bpmn_semantic_model(model) if not issue.startswith("Soundness:")] == []
+
+
+def test_a_branch_that_reaches_an_already_drawn_step_rejoins_it():
+    # Seen on the facility golden case: the under- and over-threshold branches
+    # both end with "charge the cost centre, run, check, close", and the
+    # compiler drew that tail twice.
+    revisione = ProcessPath(
+        id="revisione", label="Revisione", trigger_or_condition="Respinta", sequence=["rivedi", "bonifico", "archivia"]
+    )
+    boundaries = ProcessBoundaries(
+        trigger="Arriva la fattura del fornitore via PEC",
+        start_event="Fattura ricevuta",
+        success_end="Fattura pagata e archiviata",
+    )
+    model = _compile(
+        _invoice(decisions=[APPROVAL], flow_edges=[APPROVAL_EDGE], alternative_paths=[revisione], boundaries=boundaries)
+    )
+
+    names = [node.name for node in model.flowNodes]
+    assert names.count("Prepara il bonifico") == 1
+    assert names.count("Archivia la fattura") == 1
+    review, payment = _node(model, "Rivedi la fattura"), _node(model, "Prepara il bonifico")
+    after_review = {f.targetRef for f in model.sequenceFlows if f.sourceRef == review.id}
+    # Due flussi entrano nel bonifico: il compilatore li unisce in un gateway.
+    assert any(f.sourceRef in after_review | {review.id} and f.targetRef == payment.id for f in model.sequenceFlows)
+    assert [issue for issue in validate_bpmn_semantic_model(model) if not issue.startswith("Soundness:")] == []

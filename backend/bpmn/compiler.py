@@ -828,6 +828,9 @@ def _add_alternative_paths(
     unassigned_paths = list(process.alternative_paths)
     gateways = list(gateway_by_decision_id.values())
     anchor_by_decision_id = {decision.id: step_id for step_id, decision in decision_by_anchor_step_id.items()}
+    # I passaggi che un ramo ha gia' disegnato: un secondo ramo che li cita li
+    # raggiunge, non li ridisegna.
+    drawn_on_branch: dict[str, str] = {}
     pending = deque(decision for decision in process.decisions if decision.id in gateway_by_decision_id)
 
     while pending:
@@ -865,6 +868,14 @@ def _add_alternative_paths(
                 if source_step is None:
                     warnings.append(f"Alternative path '{path.label}' cita step non trovato: {step_id}")
                     continue
+                # Un passaggio gia' disegnato - sul percorso principale o da un
+                # altro ramo - e' il punto in cui questo ramo rientra. Due rami
+                # che finiscono con la stessa coda ("imputa, esegui, chiudi")
+                # la disegnavano due volte, e il consulente leggeva due processi.
+                existing = step_node_by_original_id.get(step_id) or drawn_on_branch.get(step_id)
+                if existing:
+                    _link_branch(registry, path.id, gateway.id, previous_id, existing, outcome_name)
+                    break
                 lane_id = lane_for_step(source_step, actors, actor_lane_map)
                 branch_node = BPMNFlowNode(
                     id=xml_id(f"{path.id}_{source_step.id or branch_index}", "Task", used_ids),
@@ -877,6 +888,7 @@ def _add_alternative_paths(
                 )
                 nodes.append(branch_node)
                 registry.map(source_step.id, branch_node.id)
+                drawn_on_branch[step_id] = branch_node.id
                 _link_branch(registry, path.id, gateway.id, previous_id, branch_node.id, outcome_name)
                 previous_id = branch_node.id
 
