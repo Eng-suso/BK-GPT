@@ -28,6 +28,7 @@ from backend.agents.plan_consolidation import (
     ORDER_FINDING_ID,
     PlanUnificationVerdict,
     SameElementGroup,
+    VoiceHandoff,
 )
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.agents.process_plan import merge_process_understanding
@@ -655,3 +656,73 @@ def test_a_person_and_a_role_no_source_ties_stay_apart(monkeypatch):
 
     assert {actor.id for actor in result.process.actors} == {"facility_manager", "laura_conti"}
     assert any("parole in comune" in item.reason for item in result.consolidation.discarded)
+
+
+def _two_voices_handing_over() -> dict[str, ProcessUnderstanding]:
+    """La Facility assegna la segnalazione, il tecnico racconta da quando la riceve."""
+    facility = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="facility", label="Facility Manager", kind="role")],
+        events=[ProcessEvent(id="ev_segnalazione", label="Segnalazione aperta", type="start")],
+        steps=[
+            ProcessStep(id="verificare_gravita", label="Verificare la gravita'", actor_ids=["facility"]),
+            ProcessStep(id="assegnare_tecnico", label="Assegnare al tecnico", actor_ids=["facility"]),
+        ],
+        main_success_path=["verificare_gravita", "assegnare_tecnico"],
+        flow_edges=_edges(("ev_segnalazione", "verificare_gravita"), ("verificare_gravita", "assegnare_tecnico")),
+    )
+    technician = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="tecnico", label="Tecnico di sede", kind="role")],
+        events=[ProcessEvent(id="ev_assegnata", label="Segnalazione assegnata", type="start")],
+        steps=[
+            ProcessStep(id="sopralluogo", label="Verificare il guasto sul posto", actor_ids=["tecnico"]),
+            ProcessStep(id="intervenire", label="Eseguire l'intervento", actor_ids=["tecnico"]),
+        ],
+        main_success_path=["sopralluogo", "intervenire"],
+        flow_edges=_edges(("ev_assegnata", "sopralluogo"), ("sopralluogo", "intervenire")),
+    )
+    return {"FACILITY": facility, "TECNICO": technician}
+
+
+TECHNICIAN = _source("Intervista Tecnico", "TECNICO: ricevo la segnalazione assegnata.")
+
+
+def test_a_voice_that_picks_up_the_work_continues_the_other_voice(monkeypatch):
+    # Seen on both golden cases: each interview told its own piece, nothing tied
+    # "assign to the technician" to "the technician receives it", and half the
+    # process sat unordered at the tail with no handoff between lanes.
+    _install(monkeypatch, _two_voices_handing_over())
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[VoiceHandoff(from_id="assegnare_tecnico", to_id="ev_assegnata", reason="il tecnico la riceve")],
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
+
+    plan = result.process
+    assert plan.main_success_path == ["verificare_gravita", "assegnare_tecnico", "sopralluogo", "intervenire"]
+    assert [event.id for event in plan.events] == ["ev_segnalazione"], "una sola partenza"
+    assert any(e.source_id == "assegnare_tecnico" and e.target_id == "sopralluogo" for e in plan.flow_edges)
+    assert result.consolidation.unordered == []
+    assert result.consolidation.handoffs[0]["to_id"] == "ev_assegnata"
+    assert process_understanding_diagnostics(plan).blocking == []
+
+
+def test_a_handoff_inside_one_voice_or_to_the_process_start_is_discarded(monkeypatch):
+    _install(monkeypatch, _two_voices_handing_over())
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[
+            VoiceHandoff(from_id="sopralluogo", to_id="ev_assegnata", reason="?"),
+            VoiceHandoff(from_id="intervenire", to_id="ev_segnalazione", reason="?"),
+        ],
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
+
+    reasons = [item.reason for item in result.consolidation.discarded if item.kind == "handoff"]
+    assert len(reasons) == 2, reasons
+    assert any("stesso racconto" in reason for reason in reasons)
+    assert any("entra in scena" in reason for reason in reasons)
+    assert {event.id for event in result.process.events} == {"ev_segnalazione", "ev_assegnata"}

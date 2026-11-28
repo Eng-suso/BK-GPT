@@ -93,10 +93,21 @@ class SameElementGroup(BaseModel):
     reason: str = Field(description="Perche' sono lo stesso elemento, in una frase, in italiano.")
 
 
+class VoiceHandoff(BaseModel):
+    """Il punto in cui il racconto di una voce riprende quello di un'altra."""
+
+    from_id: str = Field(description="L'id del passaggio, raccontato da una voce, dopo cui il lavoro passa di mano.")
+    to_id: str = Field(
+        description="Fra i candidati_inizio, l'id del punto in cui un'altra voce entra in scena e riprende il lavoro."
+    )
+    reason: str = Field(description="Perche' il lavoro passa da li', in una frase, in italiano.")
+
+
 class PlanUnificationVerdict(BaseModel):
-    """I doppioni trovati nel piano fuso, e dove comincia il processo."""
+    """I doppioni trovati nel piano fuso, dove le voci si passano il lavoro, e dove comincia il processo."""
 
     groups: list[SameElementGroup] = Field(default_factory=list)
+    handoffs: list[VoiceHandoff] = Field(default_factory=list)
     process_start_id: str | None = Field(
         default=None,
         description=(
@@ -139,7 +150,13 @@ etichette, quindi lo stesso passaggio raccontato da due voci compare due volte.
    manutenzione"). Se e' lo stesso momento del processo, e' lo stesso passaggio.
    Quando due voci non concordano davvero su chi lo fa o su quando avviene, non
    raggruppare: il disaccordo va mostrato, non nascosto.
-2. process_start_id: fra i candidati_inizio, l'elemento da cui parte l'intero
+2. handoffs: ogni voce racconta il suo pezzo e di solito comincia quando il
+   lavoro le arriva ("ricevo la segnalazione assegnata", "Laura mi porta le
+   offerte"). Per ogni candidato_inizio che e' il punto in cui una voce entra in
+   scena, indica in from_id il passaggio di un'ALTRA voce dopo cui il lavoro le
+   arriva ("assegno la segnalazione al tecnico"), e in to_id quel candidato. Solo
+   quando le fonti dicono che il lavoro passa da li'; altrimenti niente.
+3. process_start_id: fra i candidati_inizio, l'elemento da cui parte l'intero
    processo - il fabbisogno o l'evento che lo innesca - e non il punto in cui una
    singola voce entra in scena. null se le fonti non lo dicono.
 
@@ -228,6 +245,8 @@ class PlanConsolidation:
     llm_calls: int = 0
     start_id: str | None = None
     start_basis: StartBasis = "none"
+    # I punti in cui una voce riprende il lavoro di un'altra, come legati.
+    handoffs: list[dict[str, str]] = field(default_factory=list)
     # I passaggi del percorso che nessun legame collega all'inizio: stanno in
     # coda, e il piano lo dichiara.
     unordered: list[str] = field(default_factory=list)
@@ -244,6 +263,7 @@ class PlanConsolidation:
             ],
             "start_id": self.start_id,
             "start_basis": self.start_basis,
+            "handoffs": list(self.handoffs),
             "unordered": list(self.unordered),
             "llm_calls": self.llm_calls,
         }
@@ -669,6 +689,94 @@ def _unify(
     return rewritten, node_alias, unified, discarded
 
 
+def _link_voices(
+    data: dict[str, Any],
+    handoffs: list[VoiceHandoff],
+    *,
+    entries: list[str],
+    start: str | None,
+    origins: dict[str, list[str]],
+) -> tuple[dict[str, Any], dict[str, str], list[dict[str, str]], list[DiscardedGroup]]:
+    """Lega il punto in cui una voce entra in scena al passaggio dell'altra voce che glielo passa.
+
+    Senza questo legame ogni voce resta un pezzo staccato: il percorso le mette
+    in fila nell'ordine in cui sono state lette, e il passaggio di mano - dove un
+    AS-IS perde tempo e informazioni - non compare. Un evento d'inizio di una
+    voce che riprende il lavoro non e' l'inizio del processo: si assorbe nel
+    passaggio da cui il lavoro arriva, e i suoi flussi partono da li'.
+
+    Returns:
+        Il piano legato, gli alias degli eventi assorbiti, i legami fatti e
+        quelli scartati.
+    """
+    kind_of = {
+        entry.get("id"): kind
+        for kind in _NODE_KINDS
+        for entry in data.get(_KIND_FIELD[kind]) or []
+        if entry.get("id")
+    }
+    start_events = {
+        entry.get("id") for entry in data.get("events") or [] if entry.get("type") == "start"
+    }
+    alias: dict[str, str] = {}
+    edges: list[dict[str, Any]] = []
+    linked: list[dict[str, str]] = []
+    discarded: list[DiscardedGroup] = []
+    for handoff in handoffs:
+        pair = (handoff.from_id, handoff.to_id)
+        missing = [item for item in pair if item not in kind_of]
+        why = ""
+        if missing:
+            why = "elementi non presenti nel piano: " + ", ".join(missing)
+        elif handoff.to_id not in entries or handoff.to_id == start:
+            why = "il punto di arrivo non e' un punto in cui una voce entra in scena"
+        elif handoff.to_id in {item["to_id"] for item in linked}:
+            why = "punto di arrivo gia' legato"
+        else:
+            voices = [set(origins.get(f"{kind_of[item]}:{item}") or []) for item in pair]
+            if all(voices) and voices[0] & voices[1]:
+                why = "lo stesso racconto: un passaggio di mano e' fra due voci"
+        if why:
+            discarded.append(DiscardedGroup("handoff", pair, why))
+            continue
+        linked.append({"from_id": handoff.from_id, "to_id": handoff.to_id, "reason": handoff.reason})
+        if handoff.to_id in start_events:
+            alias[handoff.to_id] = handoff.from_id
+        else:
+            edges.append(
+                {
+                    "id": f"handoff_{handoff.from_id}_{handoff.to_id}",
+                    "source_id": handoff.from_id,
+                    "target_id": handoff.to_id,
+                    "label": handoff.reason,
+                    "kind": "sequence",
+                }
+            )
+    if not linked:
+        return data, {}, [], discarded
+
+    out = json.loads(json.dumps(data))
+    out["events"] = [entry for entry in out.get("events") or [] if entry.get("id") not in alias]
+    out["flow_edges"] = [*(out.get("flow_edges") or []), *edges]
+    out = rewrite_references(out, alias, {})
+    leftovers = _leftover_references(out, set(alias))
+    before = process_understanding_diagnostics(ProcessUnderstanding.model_validate(data)).blocking
+    after = process_understanding_diagnostics(ProcessUnderstanding.model_validate(out)).blocking
+    if leftovers or len(after) > len(before):
+        why = (
+            "riferimenti ancora rivolti a eventi assorbiti: " + ", ".join(leftovers[:4])
+            if leftovers
+            else "il legame introduce riferimenti rotti: " + "; ".join(after[:3])
+        )
+        logger.warning("passaggi di mano fra le voci annullati: %s", why)
+        discarded.extend(
+            DiscardedGroup("handoff", (item["from_id"], item["to_id"]), f"legame non verificato: {why}")
+            for item in linked
+        )
+        return data, {}, [], discarded
+    return out, alias, linked, discarded
+
+
 # --- ordine ------------------------------------------------------------------
 
 
@@ -1046,6 +1154,7 @@ def consolidate_plan(
     llm_calls = 0
     unified: list[UnifiedElement] = []
     discarded: list[DiscardedGroup] = []
+    handoffs: list[dict[str, str]] = []
     agent_start: str | None = None
 
     if unifier is not None:
@@ -1080,6 +1189,23 @@ def consolidate_plan(
                 discarded.append(
                     DiscardedGroup("start", (chosen,), "inizio proposto fuori dai candidati")
                 )
+            data, link_alias, handoffs, link_discarded = _link_voices(
+                data,
+                [
+                    handoff.model_copy(
+                        update={
+                            "from_id": node_alias.get(handoff.from_id, handoff.from_id),
+                            "to_id": node_alias.get(handoff.to_id, handoff.to_id),
+                        }
+                    )
+                    for handoff in verdict.handoffs
+                ],
+                entries=[node_alias.get(item, item) for item in candidates],
+                start=agent_start,
+                origins=origins,
+            )
+            discarded.extend(link_discarded)
+            paths = {name: _remap_list(path, link_alias) for name, path in paths.items()}
 
     ordered, start_id, basis, unordered = derive_path_order(
         data,
@@ -1100,5 +1226,6 @@ def consolidate_plan(
         llm_calls=llm_calls,
         start_id=start_id,
         start_basis=basis,
+        handoffs=handoffs,
         unordered=unordered,
     )
