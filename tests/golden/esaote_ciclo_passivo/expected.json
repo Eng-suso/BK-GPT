@@ -329,7 +329,8 @@
       "aliases": [
         "conferma presa in carico",
         "notifica stato richiesta",
-        "portale richieste"
+        "portale di tracciamento",
+        "portale web"
       ],
       "why": "nessuna fonte descrive conferme o strumenti di tracciamento: e' il TO-BE desiderato, non l'AS-IS"
     }
