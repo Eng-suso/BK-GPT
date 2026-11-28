@@ -154,32 +154,40 @@ def _resolve_from_topology(
             )
         )
 
-    pools = _mark_primary(raw_pools)
+    pools, folded = _fold_internal_pools(_mark_primary(raw_pools))
     actor_to_pool = _actor_pool_index(pools)
 
     lanes: list[ResolvedLane] = []
     pool_keys = {pool.key for pool in pools}
+    seen_lanes: set[tuple[str, frozenset[str]]] = set()
     for lane in topology.lanes:
-        if lane.pool_id not in pool_keys:
+        pool_key = folded.get(lane.pool_id, lane.pool_id)
+        if pool_key not in pool_keys:
             warnings.append(
                 f"Lane '{lane.label}' collegata a pool non definito: {lane.pool_id}."
             )
             continue
+        lane_actor_ids = tuple(actor_id for actor_id in lane.actor_ids if actor_id in actor_ids)
+        # Due voci che descrivono lo stesso ruolo danno due corsie con gli
+        # stessi attori: e' una corsia sola.
+        signature = (pool_key, frozenset(lane_actor_ids))
+        if lane_actor_ids and signature in seen_lanes:
+            continue
+        seen_lanes.add(signature)
         lanes.append(
             ResolvedLane(
                 key=lane.id,
                 label=lane.label or lane.id,
-                pool_key=lane.pool_id,
-                actor_ids=tuple(
-                    actor_id for actor_id in lane.actor_ids if actor_id in actor_ids
-                ),
+                pool_key=pool_key,
+                actor_ids=lane_actor_ids,
             )
         )
 
     message_flows = _resolve_message_flows(
         topology,
         pool_by_participant={
-            pool.participant_id: pool.key for pool in pools if pool.participant_id
+            **folded_participants(raw_pools, folded),
+            **{pool.participant_id: pool.key for pool in pools if pool.participant_id},
         },
         pool_by_actor=actor_to_pool,
         warnings=warnings,
@@ -442,6 +450,58 @@ def _mark_primary(pools: list[ResolvedPool]) -> list[ResolvedPool]:
             )
         )
     return result
+
+
+def _fold_internal_pools(pools: list[ResolvedPool]) -> tuple[list[ResolvedPool], dict[str, str]]:
+    """Every expanded internal pool joins the primary one: an organisation is one pool.
+
+    The plan is extracted voice by voice and each voice may draw its own pool
+    for its own office ("Direzione" beside "Sede"). In an AS-IS of one company
+    those are lanes of the same process; a separate pool would cut every
+    handoff into a message flow and leave its tasks outside any lane.
+
+    Returns:
+        The remaining pools, and the primary key for each folded pool key.
+    """
+    primary = next((pool for pool in pools if pool.is_primary), None)
+    if primary is None:
+        return pools, {}
+    folded = {
+        pool.key: primary.key
+        for pool in pools
+        if not pool.is_primary and not pool.is_external and pool.rendering == "expanded"
+    }
+    if not folded:
+        return pools, {}
+    merged_actor_ids = tuple(
+        dict.fromkeys(
+            actor_id
+            for pool in pools
+            if pool.is_primary or pool.key in folded
+            for actor_id in pool.actor_ids
+        )
+    )
+    result = [
+        ResolvedPool(
+            key=pool.key,
+            label=pool.label,
+            actor_ids=merged_actor_ids,
+            is_primary=True,
+            is_external=False,
+            rendering=pool.rendering,
+            participant_id=pool.participant_id,
+        )
+        if pool.is_primary
+        else pool
+        for pool in pools
+        if pool.key not in folded
+    ]
+    return result, folded
+
+
+def folded_participants(pools: list[ResolvedPool], folded: dict[str, str]) -> dict[str, str]:
+    """The participant of each folded pool, mapped to the pool that absorbed it."""
+    return {pool.participant_id: folded[pool.key] for pool in pools if pool.key in folded and pool.participant_id}
 
 
 def _actor_pool_index(pools: list[ResolvedPool]) -> dict[str, str]:
