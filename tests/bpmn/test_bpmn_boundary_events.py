@@ -158,3 +158,23 @@ def _attr(xml: str, tag: str, name: str) -> str:
     import re
 
     return re.search(tag + r'[^>]*\b' + name + r'="([^"]+)"', xml).group(1)
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [("Materiale ricevuto errato", "Gestire materiale ricevuto errato"), ("SLA scaduto", "Gestire SLA scaduto")],
+)
+def test_an_exception_handler_is_named_as_work_not_as_the_sentence_told(label, expected):
+    # Seen on the golden cases: handlers named "Il Capo Manutenzione avvisa Laura
+    # e il giro ricomincia." or a sentence cut at 80 characters mid-word.
+    handling = "Il Capo Manutenzione avvisa Laura e il giro ricomincia, poi si riparte dalla richiesta iniziale."
+    model = _model(
+        ProcessExceptionPath(
+            id="Exc", label=label, trigger="il pezzo non e' quello giusto", handling=handling,
+            kind="message", attached_to_step_id="T1",
+        )
+    )
+
+    handler = next(node for node in model.flowNodes if node.id.endswith("Handler"))
+    assert handler.name == expected
+    assert handling in (handler.documentation or "")
