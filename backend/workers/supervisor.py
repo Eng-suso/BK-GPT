@@ -25,9 +25,7 @@ from backend.settings import settings
 logger = logging.getLogger(__name__)
 
 _STATS_EVERY_SECONDS = 120.0
-# Ogni quanto una coda in pausa ricontrolla il tetto di spesa. La lettura del
-# registro e' in cache per 30 secondi in `spend_cap`: piu' spesso non serve.
-_CAP_PAUSE_SECONDS = 30.0
+_CAP_PAUSE_SECONDS = spend_cap.PAUSE_SECONDS
 _PRUNE_EVERY_SECONDS = 3600.0
 
 # Executor dedicato: le passate di drain fanno I/O bloccante (Postgres, Neo4j,
@@ -64,12 +62,12 @@ async def _drain_loop(
         # li lascia dove sono, e ripartono quando la finestra delle 24 ore scorre.
         if await _run(spend_cap.tripped):
             if not paused:
-                logger.warning("%s: in pausa, tetto di spesa dell'installazione raggiunto", name)
+                spend_cap.log_pause(name, paused=True)
                 paused = True
             await asyncio.sleep(_CAP_PAUSE_SECONDS)
             continue
         if paused:
-            logger.info("%s: riprende, la spesa e' tornata sotto il tetto", name)
+            spend_cap.log_pause(name, paused=False)
             paused = False
         try:
             processed = await _run(drain_once)

@@ -27,6 +27,7 @@ rete di sicurezza per cio' che il registro non vede. Lo rende raro.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -38,7 +39,9 @@ _WINDOW = timedelta(hours=24)
 #: Quanto vale una lettura del registro. Il tetto si controlla a ogni chiamata
 #: al modello: senza cache sarebbe una query per chiamata.
 _CACHE_SECONDS = 30.0
-_MILLION = Decimal(1_000_000)
+#: Ogni quanto una coda in pausa ricontrolla il tetto: piu' spesso della cache
+#: non servirebbe. Lo usano il supervisore e i worker in processi a se'.
+PAUSE_SECONDS = 30.0
 
 MESSAGE = (
     "Il servizio ha raggiunto il tetto di spesa giornaliero dell'installazione. "
@@ -46,6 +49,9 @@ MESSAGE = (
 )
 
 _cache: tuple[float, Decimal] | None = None
+# Una sola rilettura alla volta: alla scadenza della cache i thread dell'API e
+# dei worker la vedono scaduta insieme, e rileggerebbero il registro tutti.
+_refresh = threading.Lock()
 logger = logging.getLogger(__name__)
 
 
@@ -67,13 +73,12 @@ def spent_last_24h(now: datetime | None = None) -> Decimal:
     sensato a token e resta fuori: il suo tetto e' in ore, nel contatore.
     """
     from backend.llm import ledger
+    from backend.llm.budget import usd_of
 
     end = now or datetime.now(UTC)
     start = (end - _WINDOW).isoformat()
     models, audio = ledger.per_finestre({"day": start}, fine=end.isoformat())
-    rate = Decimal(str(settings.usage_unpriced_usd_per_million_tokens))
-    day_models, day_audio = models["day"], audio["day"]
-    return day_models.costo_noto + day_audio.costo_noto + Decimal(day_models.token_senza_prezzo) * rate / _MILLION
+    return usd_of(models["day"]) + audio["day"].costo_noto
 
 
 def tripped() -> bool:
@@ -83,16 +88,22 @@ def tripped() -> bool:
     if limit is None:
         return False
     now = time.monotonic()
-    if _cache is None or now - _cache[0] > _CACHE_SECONDS:
+    if (_cache is None or now - _cache[0] > _CACHE_SECONDS) and _refresh.acquire(blocking=_cache is None):
+        # Chi trova la rilettura gia' in corso usa l'ultima lettura invece di
+        # aspettare; solo la prima volta, senza una lettura, si aspetta.
         try:
-            _cache = (now, spent_last_24h())
-        except Exception:  # noqa: BLE001 - il freno non deve fermare le code se il registro non risponde
-            # Si tiene l'ultima lettura (o nessun freno, se non ce n'e' una) e si
-            # riprova alla prossima scadenza della cache, invece di sollevare
-            # dentro i loop dei worker o a ogni chiamata.
-            logger.warning("tetto di spesa: lettura del registro fallita", exc_info=True)
-            _cache = (now, _cache[1] if _cache is not None else Decimal(0))
-    return _cache[1] >= limit
+            if _cache is None or now - _cache[0] > _CACHE_SECONDS:
+                try:
+                    _cache = (now, spent_last_24h())
+                except Exception:  # noqa: BLE001 - il freno non deve fermare le code se il registro non risponde
+                    # Si tiene l'ultima lettura (o nessun freno, se non ce n'e' una) e si
+                    # riprova alla prossima scadenza della cache, invece di sollevare
+                    # dentro i loop dei worker o a ogni chiamata.
+                    logger.warning("tetto di spesa: lettura del registro fallita", exc_info=True)
+                    _cache = (now, _cache[1] if _cache is not None else Decimal(0))
+        finally:
+            _refresh.release()
+    return _cache is not None and _cache[1] >= limit
 
 
 def check() -> None:
@@ -112,18 +123,23 @@ def reset_cache() -> None:
     _cache = None
 
 
-def pause_while_tripped(name: str, *, poll_seconds: float = 30.0) -> None:
+def log_pause(name: str, *, paused: bool) -> None:
+    """Il passaggio fra pausa e ripresa di una coda, detto una volta sola."""
+    if paused:
+        logger.warning("%s: in pausa, tetto di spesa dell'installazione raggiunto", name)
+    else:
+        logger.info("%s: riprende, la spesa e' tornata sotto il tetto", name)
+
+
+def pause_while_tripped(name: str, *, poll_seconds: float = PAUSE_SECONDS) -> None:
     """Per i worker in processi a se' (`python -m backend.workers.*`): aspetta.
 
     Stessa regola del supervisore in-process: a tetto raggiunto non si prendono
     lavori, e quelli in coda aspettano invece di fallire.
     """
-    import logging
-
-    logger = logging.getLogger(__name__)
     if not tripped():
         return
-    logger.warning("%s: in pausa, tetto di spesa dell'installazione raggiunto", name)
+    log_pause(name, paused=True)
     while tripped():
         time.sleep(poll_seconds)
-    logger.info("%s: riprende, la spesa e' tornata sotto il tetto", name)
+    log_pause(name, paused=False)

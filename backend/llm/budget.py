@@ -260,12 +260,18 @@ def _spent(
         tenant_id=tenant_id,
         user_id=user_id,
     )
-    unpriced_rate = Decimal(str(settings.usage_unpriced_usd_per_million_tokens))
-    usd = {
-        name: total.costo_noto + Decimal(total.token_senza_prezzo) * unpriced_rate / _MILLION
-        for name, total in models.items()
-    }
+    usd = {name: usd_of(total) for name, total in models.items()}
     return usd, {name: total.secondi_audio for name, total in audio.items()}
+
+
+def usd_of(total) -> Decimal:
+    """I dollari di un totale del registro, con le righe senza prezzo al ripiego.
+
+    Il ripiego e' pessimista di proposito: un costo sconosciuto fa scattare il
+    limite prima, mai dopo. Lo usano il contatore e il freno dell'installazione.
+    """
+    rate = Decimal(str(settings.usage_unpriced_usd_per_million_tokens))
+    return total.costo_noto + Decimal(total.token_senza_prezzo) * rate / _MILLION
 
 
 def _hours_limit(value: str | None, default: float) -> int | None:
