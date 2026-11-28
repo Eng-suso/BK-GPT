@@ -122,6 +122,14 @@ def layout_process(process, top: float, connections):
         first_track, rows = min(band_tracks), max(band_tracks) - min(band_tracks) + 1
         content_height = max((sizes[i][1] + (52 if nodes[i].get("name") and (local_name(nodes[i]).endswith("Event") or local_name(nodes[i]).endswith("Gateway")) else 0) for group in grouped.values() for i in group), default=p.task_height)
         row_pitch = max(p.row_gap, content_height + max(p.padding, p.min_node_gap))
+        # A boundary event's label hangs below its host (58 px past the edge,
+        # 52 more per sibling, 44 tall). When the host has a row beneath it -
+        # an urgent branch, an external escalation - that row must start past
+        # the label, or the label lands on the task drawn there.
+        hanging = max((sum(node.get("attachedToRef") == host for node in nodes.values()) for group in grouped.values() for host in group
+                       if tracks[host] < max(band_tracks)), default=0)
+        if hanging:
+            row_pitch = max(row_pitch, content_height + 114 + (hanging - 1) * 52)
         main_height = (rows - 1) * row_pitch + content_height + p.padding * 2
         if not grouped:
             main_height = p.padding * 2  # Retain a real but unused role as a compact band.

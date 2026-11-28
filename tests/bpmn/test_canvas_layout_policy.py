@@ -187,3 +187,23 @@ def test_lane_separator_text_blocks_agent_geometry_and_only_warns_for_manual_geo
     assert not report["valid"]
     assert any("F5 sul separatore" in issue for issue in report["issues"])
     assert any("F5 sul separatore" in issue for issue in lint_visual_model(root, manual=True)["warnings"])
+
+
+def test_a_boundary_label_on_a_host_with_a_branch_below_stays_clear_of_the_branch():
+    # Seen on live golden runs: an exception on "send the request" and an
+    # urgent branch drawn on the row right below it. The label hung onto the
+    # urgent task and the whole diagram was refused.
+    nodes = [("s", "startEvent", ""), ("split", "exclusiveGateway", "Urgente?"), ("a", "userTask", "Inviare richiesta"),
+             ("b", "userTask", "Ordinare urgentemente"), ("join", "exclusiveGateway", ""), ("e", "endEvent", ""),
+             ("h", "userTask", "Completare richiesta"), ("e2", "endEvent", "Richiesta chiusa")]
+    flows = [("s", "split"), ("split", "a"), ("split", "b"), ("a", "join"), ("b", "join"), ("join", "e"), ("x", "h"), ("h", "e2")]
+    boundary = '<b:boundaryEvent id="x" name="Richiesta incompleta" attachedToRef="a"/>'
+    xml = semantic(nodes, flows, [("role", "Acquisti", [id for id, _, _ in nodes] + ["x"])]).replace("</b:process>", boundary + "</b:process>")
+
+    laid_out = apply_enterprise_layout(xml)
+
+    root = ET.fromstring(laid_out)
+    label = root.find(".//bd:BPMNShape[@bpmnElement='x']/bd:BPMNLabel/dc:Bounds", NS)
+    label_bottom = float(label.get("y")) + float(label.get("height"))
+    assert shapes(laid_out)["b"]["y"] > label_bottom
+    assert lint_visual_model(root)["valid"]
