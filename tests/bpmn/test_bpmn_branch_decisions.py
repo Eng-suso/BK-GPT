@@ -181,3 +181,21 @@ def test_task_types_follow_the_plan():
     assert _node(model, "Assegna l'approvatore").type == "businessRuleTask"
     assert _node(model, "Approva la fattura").type == "userTask"
     assert _node(model, "Archivia la fattura").type == "serviceTask"
+
+
+def test_a_branch_that_restates_the_step_before_its_decision_does_not_duplicate_it():
+    # Seen on a live golden run: "I check the part, and if it is wrong I warn
+    # Laura" became a branch starting with the check itself. The copy took the
+    # check's place for loops and gave the gateway a fifth flow.
+    revisione = ProcessPath(
+        id="revisione", label="Revisione", trigger_or_condition="Respinta", sequence=["approva", "rivedi"]
+    )
+    process = _invoice(alternative_paths=[revisione, _invoice().alternative_paths[1]])
+
+    model = _compile(process)
+
+    assert [node.name for node in model.flowNodes].count("Approva la fattura") == 1
+    gateway = _node(model, "Fattura approvata?")
+    review = _node(model, "Rivedi la fattura")
+    assert any(f.sourceRef == gateway.id and f.targetRef == review.id for f in model.sequenceFlows)
+    assert [issue for issue in validate_bpmn_semantic_model(model) if not issue.startswith("Soundness:")] == []

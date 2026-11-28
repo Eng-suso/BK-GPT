@@ -827,6 +827,7 @@ def _add_alternative_paths(
     """
     unassigned_paths = list(process.alternative_paths)
     gateways = list(gateway_by_decision_id.values())
+    anchor_by_decision_id = {decision.id: step_id for step_id, decision in decision_by_anchor_step_id.items()}
     pending = deque(decision for decision in process.decisions if decision.id in gateway_by_decision_id)
 
     while pending:
@@ -852,6 +853,13 @@ def _add_alternative_paths(
             previous_id = gateway.id
             for branch_index, step_id in enumerate(path.sequence, start=1):
                 if step_id == path.rejoins_at and step_id in step_node_by_original_id:
+                    continue
+                # Un modello scrive spesso il ramo a partire dal passo che porta
+                # alla decisione ("verifico il pezzo, e se e' sbagliato avviso"):
+                # quel passo sta gia' prima del gateway. Ridisegnarlo nel ramo
+                # lo duplicava, e la copia prendeva il posto dell'originale per
+                # i cicli che lo citano.
+                if previous_id == gateway.id and step_id == anchor_by_decision_id.get(decision.id):
                     continue
                 source_step = step_by_id.get(step_id)
                 if source_step is None:
