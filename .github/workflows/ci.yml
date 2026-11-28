@@ -55,6 +55,10 @@ jobs:
           sudo grep -rlZ 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -0 -r sudo rm -f
           sudo apt-get update -qq
           sudo apt-get install -y -qq age rclone
+          # pg_dump/pg_restore della versione del server (Postgres 16 nel compose):
+          # quelli del runner sono piu' nuovi e il ripristino li rifiuta.
+          sudo apt-get install -y -qq postgresql-client-16 || \
+            echo "postgresql-client-16 non disponibile: la prova di ripristino verra' saltata"
 
       - name: Ruff check
         run: uv run ruff check backend tests

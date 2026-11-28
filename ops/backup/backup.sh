@@ -21,7 +21,11 @@
 #   BACKUP_RETENTION_DAYS            default 30: i backup piu' vecchi si cancellano dalla destinazione
 #   BACKUP_WORK_DIR                  default /tmp/delir-backup
 #   BACKUP_STATUS_FILE               se impostata, ci scrive l'esito (JSON) per il controllo di salute
+#   PG_BIN                           cartella di pg_dump della versione del server, se non e' nel PATH
 set -Eeuo pipefail
+# Gli strumenti Postgres della versione del server (pg_restore piu' nuovo del
+# server scrive SET che il server rifiuta). Nell'immagine sono gia' quelli giusti.
+[ -n "${PG_BIN:-}" ] && export PATH="$PG_BIN:$PATH"
 
 : "${BACKUP_AGE_RECIPIENT:?serve BACKUP_AGE_RECIPIENT (chiave pubblica age)}"
 : "${BACKUP_REMOTE:?serve BACKUP_REMOTE (destinazione rclone)}"

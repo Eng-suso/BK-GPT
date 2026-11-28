@@ -29,9 +29,31 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def _pg_bin() -> str | None:
+    """Gli strumenti Postgres della versione del server, o `None` se mancano.
+
+    Un pg_restore piu' nuovo del server scrive impostazioni che il server rifiuta
+    (`SET transaction_timeout`): la prova va fatta con la versione del server, come
+    nell'immagine di produzione.
+    """
+    import psycopg
+
+    with psycopg.connect(settings.canonical_migrator_url.replace("+psycopg", "")) as conn:
+        major = conn.info.server_version // 10000
+    for candidate in (Path(f"/usr/lib/postgresql/{major}/bin"), Path(f"/usr/pgsql-{major}/bin")):
+        if (candidate / "pg_restore").exists():
+            return str(candidate)
+    out = subprocess.run(["pg_restore", "--version"], capture_output=True, text=True).stdout
+    client = int(out.split()[-1].split(".")[0])
+    return "" if client == major else None
+
+
 @pytest.fixture()
 def env(tmp_path: Path) -> dict[str, str]:
     url = urlparse(settings.canonical_migrator_url.replace("+psycopg", ""))
+    pg_bin = _pg_bin()
+    if pg_bin is None:
+        pytest.skip("manca pg_restore della versione del server Postgres")
     subprocess.run(["age-keygen", "-o", str(tmp_path / "key.txt")], check=True, capture_output=True)
     public = next(
         line.split(": ", 1)[1]
@@ -55,6 +77,7 @@ def env(tmp_path: Path) -> dict[str, str]:
         "BACKUP_WORK_DIR": str(tmp_path / "work"),
         "BACKUP_STATUS_FILE": str(tmp_path / "status.json"),
         "RCLONE_CONFIG": "/dev/null",
+        "PG_BIN": pg_bin,
     }
 
 

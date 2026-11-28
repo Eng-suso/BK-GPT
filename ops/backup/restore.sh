@@ -18,6 +18,9 @@
 #   BACKUP_APPDATA_DIR               default /appdata: dove tornano i file caricati (--live)
 #   BACKUP_WORK_DIR                  default /tmp/delir-restore
 set -Eeuo pipefail
+# Gli strumenti Postgres della versione del server (pg_restore piu' nuovo del
+# server scrive SET che il server rifiuta). Nell'immagine sono gia' quelli giusti.
+[ -n "${PG_BIN:-}" ] && export PATH="$PG_BIN:$PATH"
 
 MODE=""
 CONFIRMED=""
