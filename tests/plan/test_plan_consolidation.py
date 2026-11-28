@@ -602,3 +602,56 @@ def test_two_rebuilds_on_the_same_sources_give_the_same_plan(monkeypatch, unifie
     second = extract_plan_from_sources("Acquisti", [TECH, PURCHASING], unifier=unifier)
 
     assert first.process.model_dump(mode="json") == second.process.model_dump(mode="json")
+
+
+def _person_and_role(quote: str) -> dict[str, ProcessUnderstanding]:
+    """Una voce nomina la persona, l'altra il suo ruolo; lo stesso passaggio da entrambe."""
+    facility = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="laura_conti", label="Laura Conti", kind="role", source_evidence=[quote])],
+        steps=[ProcessStep(id="porta_in_direzione", label="Portare le offerte in approvazione", actor_ids=["laura_conti"])],
+        main_success_path=["porta_in_direzione"],
+    )
+    direction = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="facility_manager", label="Facility Manager", kind="role")],
+        steps=[ProcessStep(id="presenta_richiesta", label="Presentare la richiesta di approvazione", actor_ids=["facility_manager"])],
+        main_success_path=["presenta_richiesta"],
+    )
+    return {"FACILITY": facility, "DIREZIONE": direction}
+
+
+PERSON_AND_ROLE = PlanUnificationVerdict(
+    groups=[
+        SameElementGroup(kind="actor", element_ids=["facility_manager", "laura_conti"], reason="stessa persona"),
+        SameElementGroup(kind="step", element_ids=["porta_in_direzione", "presenta_richiesta"], reason="stesso passaggio"),
+    ]
+)
+FACILITY = _source("Intervista Facility", "FACILITY: porto le offerte in direzione.")
+DIRECTION = _source("Intervista Direzione", "DIREZIONE: Laura presenta la richiesta.")
+
+
+def test_a_person_and_the_role_a_source_gives_her_are_one_actor(monkeypatch):
+    # Seen on the facility golden case: the unifier grouped "Laura Conti" with
+    # "Facility Manager", the runtime refused it for sharing no words, and the
+    # same approval step told by two voices stayed two steps.
+    _install(monkeypatch, _person_and_role("Laura Conti (Facility Manager)"))
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, DIRECTION], unifier=_fixed_unifier(PERSON_AND_ROLE)
+    )
+
+    assert [actor.id for actor in result.process.actors] == ["facility_manager"]
+    assert len(result.process.steps) == 1
+    assert result.consolidation.discarded == []
+
+
+def test_a_person_and_a_role_no_source_ties_stay_apart(monkeypatch):
+    _install(monkeypatch, _person_and_role("Laura Conti si occupa delle segnalazioni"))
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, DIRECTION], unifier=_fixed_unifier(PERSON_AND_ROLE)
+    )
+
+    assert {actor.id for actor in result.process.actors} == {"facility_manager", "laura_conti"}
+    assert any("parole in comune" in item.reason for item in result.consolidation.discarded)

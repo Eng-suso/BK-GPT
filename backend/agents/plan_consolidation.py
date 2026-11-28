@@ -143,8 +143,9 @@ etichette, quindi lo stesso passaggio raccontato da due voci compare due volte.
    processo - il fabbisogno o l'evento che lo innesca - e non il punto in cui una
    singola voce entra in scena. null se le fonti non lo dicono.
 
-Ogni gruppo viene verificato: etichette senza parole in comune, attori
-incompatibili, elementi collegati fra loro o raccontati dalla stessa voce vengono
+Ogni gruppo viene verificato: etichette senza parole in comune (per due attori
+basta una citazione che li nomini insieme, come "Laura Conti (Facility
+Manager)"), attori incompatibili, elementi collegati fra loro o raccontati dalla stessa voce vengono
 scartati. Liste vuote sono una risposta corretta.
 """.strip()
 
@@ -428,6 +429,28 @@ def _fuse(survivor: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
     return fused
 
 
+def _named_together(entries: list[dict[str, Any]]) -> bool:
+    """Ogni coppia di attori e' nominata insieme in una stessa citazione.
+
+    Una persona e il suo ruolo non condividono parole ("Laura Conti", "Facility
+    Manager"), ma la fonte li lega da se': "Laura Conti (Facility Manager)".
+    La prova e' una citazione di uno dei due che contiene entrambe le etichette;
+    un'etichetta che non dice niente di contenuto non prova niente.
+    """
+    labels = [content_stems(str(entry.get("label") or "")) for entry in entries]
+    if not all(labels):
+        return False
+    quotes = [
+        [content_stems(str(text)) for text in entry.get("source_evidence") or []]
+        for entry in entries
+    ]
+    return all(
+        any(labels[i] | labels[j] <= quote for quote in [*quotes[i], *quotes[j]])
+        for i in range(len(entries))
+        for j in range(i + 1, len(entries))
+    )
+
+
 def _labels_share_words(labels: list[str]) -> bool:
     """Ogni coppia di etichette ha almeno una parola di contenuto in comune."""
     stems = [content_stems(label) for label in labels]
@@ -477,7 +500,9 @@ def _validate_group(
     members = sorted(ids)
     by_id = {entry.get("id"): entry for entry in entries}
 
-    if not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
+    if not _labels_share_words([str(by_id[item].get("label") or "") for item in members]) and not (
+        group.kind == "actor" and _named_together([by_id[item] for item in members])
+    ):
         return None, "etichette senza parole in comune"
 
     for left in range(len(members)):
