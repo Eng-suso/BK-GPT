@@ -90,7 +90,7 @@ describe("UsageMenu", () => {
     expect(screen.getByRole("progressbar", { name: "Sessione corrente" })).toHaveAttribute("aria-valuenow", "64");
     expect(screen.getByRole("progressbar", { name: "Limite settimanale" })).toHaveAttribute("aria-valuenow", "30");
     expect(screen.getByRole("progressbar", { name: "Prova" })).toHaveAttribute("aria-valuenow", "10");
-    expect(screen.getByText(/Si ripristina alle/)).toBeVisible();
+    expect(screen.getByText(/Si ripristina (domani )?alle/)).toBeVisible();
   });
 
   it("un ritmo che esaurisce prima del rinnovo si dice", async () => {
@@ -116,7 +116,26 @@ describe("UsageMenu", () => {
     await user.click(await screen.findByRole("button", { name: "Utilizzo: 100% del limite più vicino" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("Sessione esaurita");
-    expect(screen.getByRole("alert")).toHaveTextContent(/Puoi riprendere alle/);
+    // Fra quattro ore puo' essere gia' domani: la frase lo dice ("domani alle").
+    expect(screen.getByRole("alert")).toHaveTextContent(/Puoi riprendere (domani )?alle \d{2}:\d{2}/);
+  });
+
+  it("un rinnovo dopo mezzanotte dice domani", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 28, 22, 0));
+    try {
+      http.mockResolvedValue(
+        usage({ session: window({ used_share: 1, exhausted: true, resets_at: inHours(4) }), blocking: "session" }),
+      );
+      const user = setupUser();
+      render(<UsageMenu />, { wrapper });
+
+      await user.click(await screen.findByRole("button", { name: "Utilizzo: 100% del limite più vicino" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent(/Puoi riprendere domani alle 02:00/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("una sessione non ancora aperta lo dice invece di inventare un orario", async () => {
