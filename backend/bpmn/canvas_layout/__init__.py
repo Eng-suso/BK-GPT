@@ -107,6 +107,10 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             attrs["isHorizontal"] = "true"
         if kind in CONTAINER_TYPES:
             attrs["isExpanded"] = "false"
+        if kind == "exclusiveGateway":
+            # BPMN 2.0 leaves the X of an exclusive gateway optional in DI:
+            # without the flag other tools draw an empty diamond.
+            attrs["isMarkerVisible"] = "true"
         shape = ET.SubElement(plane, f"{{{BPMNDI}}}BPMNShape", attrs)
         _bounds(shape, box)
         if elements[element_id].get("name") and (kind.endswith("Event") or kind.endswith("Gateway") or kind in {"dataObjectReference", "dataStoreReference"}):
