@@ -65,11 +65,18 @@ def semantic_connections(root, *, expanded_subprocesses=()):
 _DOCUMENT_ROW = 120
 
 
-def layout_process(process, top: float, connections):
+def layout_process(process, top: float, connections, *, ranks=None, column_widths=None):
+    """Boxes, lanes and pool boundary of one process.
+
+    `ranks` and `column_widths`, when given, are the columns shared by every
+    pool of a collaboration (`shared_columns`), so that a message drops
+    straight from its sender to its receiver.
+    """
     p = ENTERPRISE_POLICY
     initial_top = top
     nodes = {e.get("id"): e for e in process if local_name(e) in FLOW_TYPES and e.tag.startswith("{" + BPMN + "}")}
-    ranks, feedback, parents = rank_process(process, nodes)
+    own_ranks, feedback, parents = rank_process(process, nodes)
+    ranks = {node_id: (ranks or {}).get(node_id, rank) for node_id, rank in own_ranks.items()}
     ordinary = {node_id: node for node_id, node in nodes.items() if local_name(node) != "boundaryEvent"}
     terminal = max((ranks[i] for i in ordinary), default=0) + 1
     lane_set = process.find(tag("laneSet"))
@@ -97,9 +104,8 @@ def layout_process(process, top: float, connections):
         bands.append(None)  # Unassigned work stays unassigned; never invent a role.
     tracks = assign_tracks(process, nodes, ranks, feedback, owner)
     sizes = {node_id: _size(node) for node_id, node in ordinary.items()}
-    column_widths = defaultdict(lambda: p.event_size)
-    for node_id in ordinary:
-        column_widths[ranks[node_id]] = max(column_widths[ranks[node_id]], sizes[node_id][0], 160 if ordinary[node_id].get("name") and (local_name(ordinary[node_id]).endswith("Event") or local_name(ordinary[node_id]).endswith("Gateway")) else 0)
+    if column_widths is None:
+        column_widths = _column_widths(ordinary, ranks)
     centers, x = {}, p.origin_x + p.pool_label_width + p.lane_label_width + p.padding
     for rank in sorted(column_widths):
         centers[rank] = x + column_widths[rank] / 2
@@ -171,6 +177,35 @@ def layout_process(process, top: float, connections):
         cx = host.center[0] + (index - (len(siblings) - 1) / 2) * 48
         boxes[node_id] = Box(cx - 18, host.bottom - 18, 36, 36)
     return boxes, lane_boxes, ranks, feedback, Box(p.origin_x, initial_top, right - p.origin_x, top - initial_top), top
+
+
+def _column_widths(ordinary: dict, ranks: dict) -> dict:
+    """The width of every column: its widest node, and room for an event or gateway label."""
+    p = ENTERPRISE_POLICY
+    widths = defaultdict(lambda: p.event_size)
+    for node_id, node in ordinary.items():
+        labelled = node.get("name") and (local_name(node).endswith("Event") or local_name(node).endswith("Gateway"))
+        widths[ranks[node_id]] = max(widths[ranks[node_id]], _size(node)[0], 160 if labelled else 0)
+    return widths
+
+
+def shared_columns(processes, root) -> tuple[dict, dict]:
+    """One grid of columns for every pool of a collaboration.
+
+    Each process keeps its own ranks: a pool stays compact, as people draw it,
+    and a message that answers later is drawn with a bend rather than by
+    stretching both pools (forcing every receiver into its sender's column
+    made the restaurant model of PMo three times wider). Sharing the column
+    widths keeps the columns of the pools aligned, so a message between two
+    nodes in the same column drops straight.
+    """
+    ranks: dict[str, int] = {}
+    ordinary: dict = {}
+    for process in processes:
+        nodes = {e.get("id"): e for e in process if local_name(e) in FLOW_TYPES and e.tag.startswith("{" + BPMN + "}")}
+        ranks.update(rank_process(process, nodes)[0])
+        ordinary.update({node_id: node for node_id, node in nodes.items() if local_name(node) != "boundaryEvent"})
+    return ranks, _column_widths(ordinary, ranks)
 
 
 def _size(node):
