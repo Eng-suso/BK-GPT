@@ -12,6 +12,10 @@ above.
 """
 from .policy import local_name, tag
 
+# Branches stack below the line they leave, as far as rows are free, and only
+# then above it.
+_BELOW_THEN_ABOVE = (*range(1, 13), *range(-1, -13, -1))
+
 
 def assign_tracks(process, nodes, ranks, feedback, owner) -> dict[str, int]:
     """Track (row offset from the lane's main line) of every node that is not a boundary event."""
@@ -105,7 +109,7 @@ def assign_tracks(process, nodes, ranks, feedback, owner) -> dict[str, int]:
             anchor = max(same_lane, key=lambda i: (ranks[i], i))
             desired = tracks[anchor]
             continues = mains.get(anchor) == head
-            steps = (0, 1, 2, 3, 4, -1, -2, -3, -4) if continues else (1, 2, 3, 4, -1, -2, -3, -4)
+            steps = (0, *_BELOW_THEN_ABOVE) if continues else _BELOW_THEN_ABOVE
         else:
             desired, steps = 0, (0, 1, -1, 2, -2, 3, -3, 4, -4)
 
