@@ -53,9 +53,20 @@ def assign_ports(
     used: dict[str, set[str]] = {node: set(sides) for node, sides in reserved.items()}
     direction_of: dict[tuple[str, str], str] = {}
 
-    def take(node: str, preferences: tuple[str, ...], direction: str) -> str:
+    def take(node: str, preferences: tuple[str, ...], direction: str, facing: int | None = None) -> str:
         taken = used.setdefault(node, set())
-        free = [side for side in preferences if side not in taken]
+        # The first `facing` sides face the other end. When they are all
+        # taken, a flow shares one that already fans the same way before it
+        # turns to a side facing away: branches stacked below a gateway leave
+        # through its bottom vertex together, as in reference models.
+        facing = len(preferences) if facing is None else facing
+        free = [side for side in preferences[:facing] if side not in taken]
+        if not free:
+            # The vertical side first: the straight side already carries the
+            # level flow, which must not fork on the shape.
+            same_way = [side for side in reversed(preferences[:facing])
+                        if side not in reserved.get(node, ()) and direction_of.get((node, side)) == direction]
+            free = same_way[:1] or [side for side in preferences[facing:] if side not in taken]
         if free:
             side = free[0]
         else:
@@ -85,11 +96,13 @@ def assign_ports(
     for flow_id, source, target in ordered:
         (sx, sy), (tx, ty) = boxes[source].center, boxes[target].center
         near, far = vertical(ty - sy)
-        out_side[flow_id] = take(source, ("right", near, far) if tx >= sx else ("top", "bottom", "right"), "out")
+        out_side[flow_id] = take(source, ("right", near, far) if tx >= sx else ("top", "bottom", "right"), "out",
+                                 facing=2 if tx >= sx and ty != sy else None)
     for flow_id, source, target in ordered:
         (sx, sy), (tx, ty) = boxes[source].center, boxes[target].center
         near, far = vertical(sy - ty)
-        sides[flow_id] = (out_side[flow_id], take(target, ("left", near, far) if tx >= sx else ("top", "bottom", "left"), "in"))
+        sides[flow_id] = (out_side[flow_id], take(target, ("left", near, far) if tx >= sx else ("top", "bottom", "left"), "in",
+                                                  facing=2 if tx >= sx and ty != sy else None))
     ports = {
         flow_id: (Port(side_point(boxes[source], out), out), Port(side_point(boxes[target], into), into))
         for flow_id, source, target in flows
