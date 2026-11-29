@@ -49,7 +49,11 @@ class ProcessStep(BaseModel):
     label: str
     description: str | None = None
     actor_ids: list[str] = Field(default_factory=list)
+    # "task" e' il task astratto di BPMN (OMG 10.3.3): un lavoro di cui le fonti
+    # non dicono se si fa con un software, a mano o lo fa un sistema. E' il
+    # default: dire "user task" senza saperlo e' inventare.
     type: Literal[
+        "task",
         "user_task",
         "manual_task",
         "service_task",
@@ -62,7 +66,7 @@ class ProcessStep(BaseModel):
         "transaction",
         "ad_hoc_subprocess",
         "event_subprocess",
-    ] = "user_task"
+    ] = "task"
     # call_activity: the reusable process or global task it invokes.
     called_process: str | None = None
     # event_subprocess: what starts it (event_trigger + event_condition when
@@ -1324,7 +1328,8 @@ Regole:
   scrive la riga di registro, manda la notifica) fa parte di quello step: non e'
   uno step a se'. Diventa step solo se la fonte lo descrive come lavoro del
   sistema su cui il processo aspetta o decide.
-- Classifica step.type: user_task (persona con software), manual_task (attivita
+- Classifica step.type: task quando le fonti non dicono come si svolge il lavoro
+  (e' il caso normale in un'intervista), user_task (persona con software), manual_task (attivita
   umana senza sistema), service_task (sistema/applicazione), send_task (invio
   messaggio a un altro partecipante), receive_task (attesa di un messaggio in
   ingresso), business_rule_task (valutazione di regole/decision table),

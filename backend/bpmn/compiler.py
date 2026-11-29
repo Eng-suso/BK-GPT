@@ -362,10 +362,11 @@ def _task_type(step: ProcessStep) -> str:
         step: The process step to classify.
     
     Returns:
-        The mapped BPMN task type, or ``"userTask"`` when the step type is
-        unrecognized.
+        The mapped BPMN task type, or the abstract ``"task"`` when the step
+        type is unrecognized: a type the sources do not state is not invented.
     """
     return {
+        "task": "task",
         "user_task": "userTask",
         "manual_task": "manualTask",
         "service_task": "serviceTask",
@@ -378,7 +379,7 @@ def _task_type(step: ProcessStep) -> str:
         "transaction": "transaction",
         "ad_hoc_subprocess": "adHocSubProcess",
         "event_subprocess": "subProcess",
-    }.get(step.type, "userTask")
+    }.get(step.type, "task")
 
 
 def _detached(step: ProcessStep) -> bool:
