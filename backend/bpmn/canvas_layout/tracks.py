@@ -99,8 +99,9 @@ def assign_tracks(process, nodes, ranks, feedback, owner) -> dict[str, int]:
         lo, hi = min(ranks[n] for n in chain), max(ranks[n] for n in chain)
         # The row stays taken until the flow out of the chain turns into its
         # target's column: a branch of one task still runs along its row to the
-        # join four columns on.
-        tail_targets = [ranks[t] for t, _ in ordinary(chain[-1]) if t not in chain]
+        # join four columns on. A target in another lane is reached by leaving
+        # the lane, not along the row.
+        tail_targets = [ranks[t] for t, _ in ordinary(chain[-1]) if t not in chain and owner.get(t) == band]
         if tail_targets:
             hi = max(hi, max(tail_targets) - 1)
         placed = [p for p in parents[head] if p in tracks]
@@ -108,7 +109,11 @@ def assign_tracks(process, nodes, ranks, feedback, owner) -> dict[str, int]:
         if same_lane:
             anchor = max(same_lane, key=lambda i: (ranks[i], i))
             desired = tracks[anchor]
-            continues = mains.get(anchor) == head
+            # The anchor's row goes on with this chain when it is the path the
+            # anchor continues, or when that path leaves the lane: what stays
+            # in the lane then carries the lane's line.
+            main = mains.get(anchor)
+            continues = main == head or (main is not None and owner.get(main) != band)
             steps = (0, *_BELOW_THEN_ABOVE) if continues else _BELOW_THEN_ABOVE
         else:
             desired, steps = 0, (0, 1, -1, 2, -2, 3, -3, 4, -4)
