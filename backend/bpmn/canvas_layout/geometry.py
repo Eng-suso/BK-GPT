@@ -235,7 +235,9 @@ def _order_lanes(lanes: list, owner: dict, connections) -> list:
     seven lanes every order is tried; beyond, each lane in turn is moved to the
     position that shortens the handoffs most.
     """
-    if len(lanes) < 3:
+    # Nested lanes (childLaneSet) stay inside their parent: the flat list is
+    # kept as given rather than permuted across levels.
+    if len(lanes) < 3 or any(lane.find(tag("childLaneSet")) is not None for lane in lanes):
         return lanes
     ids = [lane.get("id") for lane in lanes]
     pairs = [
