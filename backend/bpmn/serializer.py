@@ -197,23 +197,62 @@ def semantic_model_to_bpmn_xml(model: BPMNSemanticModel, *, include_di: bool = T
     root_event_decls, event_ref_by_node = _event_declarations(model)
     xml_parts.extend(root_event_decls)
     xml_parts.extend(_collaboration_semantic_xml(model))
+    for process_ref, process_id, process_name in _processes(model):
+        xml_parts.extend(
+            _process_xml(model, process_ref, process_id, process_name, incoming, outgoing, gateway_ids, event_ref_by_node)
+        )
+    xml_parts.append("</bpmn:definitions>")
+    semantic_xml = "\n".join(xml_parts)
+    if not include_di:
+        return semantic_xml
+    from backend.bpmn.canvas_layout import apply_enterprise_layout
+    return apply_enterprise_layout(semantic_xml)
+
+
+def _processes(model: BPMNSemanticModel) -> list[tuple[str | None, str, str]]:
+    """I processi del modello: il principale, poi uno per ogni pool espanso che ne ha uno suo."""
+    found: list[tuple[str | None, str, str]] = [(None, model.id, model.name)]
+    for participant in model.participants:
+        ref = participant.processRef
+        if ref and ref != model.id and any(node.processId == ref for node in model.flowNodes):
+            found.append((ref, ref, participant.name))
+    return found
+
+
+def _process_xml(
+    model: BPMNSemanticModel,
+    process_ref: str | None,
+    process_id: str,
+    process_name: str,
+    incoming: dict[str, list[str]],
+    outgoing: dict[str, list[str]],
+    gateway_ids: set[str],
+    event_ref_by_node: dict[str, str],
+) -> list[str]:
+    """Un <bpmn:process> con i suoi nodi, corsie e flussi."""
+    xml_parts: list[str] = []
+    process_lanes = [lane for lane in model.lanes if lane.processId == process_ref]
+    process_nodes = [node for node in model.flowNodes if node.processId == process_ref]
+    node_ids = {node.id for node in process_nodes}
+    process_flows = [flow for flow in model.sequenceFlows if flow.sourceRef in node_ids]
+    main = process_ref is None
     xml_parts.append(
-        f'  <bpmn:process id="{escape(model.id)}" name="{escape(model.name)}" isExecutable="false">'
+        f'  <bpmn:process id="{escape(process_id)}" name="{escape(process_name)}" isExecutable="false">'
     )
-    process_documentation = _process_documentation(model)
+    process_documentation = _process_documentation(model) if main else None
     if process_documentation:
         xml_parts.extend(documentation_xml(process_documentation, indent="    "))
 
-    if model.lanes:
-        xml_parts.append(f'    <bpmn:laneSet id="{escape(model.id)}_LaneSet">')
-        for lane in model.lanes:
+    if process_lanes:
+        xml_parts.append(f'    <bpmn:laneSet id="{escape(process_id)}_LaneSet">')
+        for lane in process_lanes:
             xml_parts.append(f'      <bpmn:lane id="{escape(lane.id)}" name="{escape(lane.name)}">')
             for ref in lane.flowNodeRefs:
                 xml_parts.append(f"        <bpmn:flowNodeRef>{escape(ref)}</bpmn:flowNodeRef>")
             xml_parts.append("      </bpmn:lane>")
         xml_parts.append("    </bpmn:laneSet>")
 
-    for node in model.flowNodes:
+    for node in process_nodes:
         attrs = f' id="{escape(node.id)}" name="{escape(node.name)}"'
         if node.type == "boundaryEvent" and node.attachedToRef:
             attrs += f' attachedToRef="{escape(node.attachedToRef)}"'
@@ -265,7 +304,7 @@ def semantic_model_to_bpmn_xml(model: BPMNSemanticModel, *, include_di: bool = T
                 )
         xml_parts.append(f"    </bpmn:{node.type}>")
 
-    for flow in model.sequenceFlows:
+    for flow in process_flows:
         visible_name = flow.name if flow.sourceRef in gateway_ids else None
         name = f' name="{escape(visible_name)}"' if visible_name else ""
         body: list[str] = []
@@ -291,13 +330,14 @@ def semantic_model_to_bpmn_xml(model: BPMNSemanticModel, *, include_di: bool = T
         else:
             xml_parts.append(open_tag + " />")
 
-    for data_object in model.dataObjects:
+    # Dati, annotazioni e associazioni stanno nel processo principale.
+    for data_object in model.dataObjects if main else []:
         xml_parts.extend(_artifact_xml("dataObjectReference", data_object.id, data_object.name,
                                        data_object.documentation, data_object.sourceRefs))
-    for data_store in model.dataStores:
+    for data_store in model.dataStores if main else []:
         xml_parts.extend(_artifact_xml("dataStoreReference", data_store.id, data_store.name,
                                        data_store.documentation, data_store.sourceRefs))
-    for annotation in model.textAnnotations:
+    for annotation in model.textAnnotations if main else []:
         body = documentation_xml(
             element_documentation("", annotation.sourceRefs), indent="      "
         ) if annotation.sourceRefs else []
@@ -305,7 +345,7 @@ def semantic_model_to_bpmn_xml(model: BPMNSemanticModel, *, include_di: bool = T
         xml_parts.extend(body)  # <bpmn:documentation> must precede <bpmn:text> per XSD
         xml_parts.append(f"      <bpmn:text>{escape(annotation.text)}</bpmn:text>")
         xml_parts.append("    </bpmn:textAnnotation>")
-    for association in model.associations:
+    for association in model.associations if main else []:
         direction = (
             f' associationDirection="{_ASSOCIATION_DIRECTION[association.direction]}"'
             if association.direction != "none"
@@ -315,13 +355,8 @@ def semantic_model_to_bpmn_xml(model: BPMNSemanticModel, *, include_di: bool = T
             f'    <bpmn:association id="{escape(association.id)}" '
             f'sourceRef="{escape(association.sourceRef)}" targetRef="{escape(association.targetRef)}"{direction} />'
         )
-
-    xml_parts.extend(["  </bpmn:process>", "</bpmn:definitions>"])
-    semantic_xml = "\n".join(xml_parts)
-    if not include_di:
-        return semantic_xml
-    from backend.bpmn.canvas_layout import apply_enterprise_layout
-    return apply_enterprise_layout(semantic_xml)
+    xml_parts.append("  </bpmn:process>")
+    return xml_parts
 
 
 def _event_sub_process_start_xml(start, event_ref_by_node: dict[str, str]) -> list[str]:
@@ -360,12 +395,13 @@ def _collaboration_semantic_xml(model: BPMNSemanticModel) -> list[str]:
             f'name="{escape(participant.name)}"{process_ref} />'
         )
     for message_flow in model.messageFlows:
+        name = f' name="{escape(message_flow.name)}"' if message_flow.name else ""
         header = (
-            f'    <bpmn:messageFlow id="{escape(message_flow.id)}" '
+            f'    <bpmn:messageFlow id="{escape(message_flow.id)}"{name} '
             f'sourceRef="{escape(message_flow.sourceRef)}" '
             f'targetRef="{escape(message_flow.targetRef)}"'
         )
-        if message_flow.documentation or message_flow.sourceRefs or message_flow.name:
+        if message_flow.documentation or message_flow.sourceRefs:
             lines.append(header + ">")
             if message_flow.documentation or message_flow.sourceRefs:
                 lines.extend(
@@ -374,8 +410,6 @@ def _collaboration_semantic_xml(model: BPMNSemanticModel) -> list[str]:
                         indent="      ",
                     )
                 )
-            if message_flow.name:
-                lines.extend(documentation_xml(message_flow.name, indent="      "))
             lines.append("    </bpmn:messageFlow>")
         else:
             lines.append(header + " />")

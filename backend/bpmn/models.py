@@ -81,6 +81,9 @@ class BPMNFlowNode(BaseModel):
     ]
     name: str
     laneId: str | None = None
+    # Il processo che contiene il nodo, quando il modello ne ha piu' di uno (un
+    # pool espanso per partecipante). None: il processo principale.
+    processId: str | None = None
     owner: str | None = None
     eventDefinition: EventDefinitionKind | None = None
     eventConditionExpression: str | None = None
@@ -175,6 +178,8 @@ class BPMNSequenceFlow(BaseModel):
 class BPMNLane(BaseModel):
     id: str
     name: str
+    # Il processo della corsia, come per i nodi. None: il processo principale.
+    processId: str | None = None
     flowNodeRefs: list[str] = Field(default_factory=list)
     sourceRefs: list[str] = Field(default_factory=list)
 
