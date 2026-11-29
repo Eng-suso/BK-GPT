@@ -119,7 +119,25 @@ def setup_api_error_handlers(app: FastAPI) -> None:
             detail=str(exc.errors()),
         )
 
+    from backend.llm.budget import UsageLimitReached
+
+    @app.exception_handler(UsageLimitReached)
+    async def usage_limit_handler(request: Request, exc: UsageLimitReached):
+        """Il limite d'uso della prova: un 429 con un messaggio per il consulente.
+
+        Non e' ritentabile a breve: si ripristina con la sessione o la settimana,
+        e il pannello Utilizzo dice quando.
+        """
+        return api_error_response(
+            request,
+            status_code=429,
+            code="usage_limit_reached",
+            message=str(exc),
+            detail=f"window={exc.window}",
+        )
+
     from backend.eventlog.service import ConformanceUnavailable
+    from backend.database import ChatSessionNotAvailable
     from backend.simulation.ir.soundness import UnsoundProcessError
     from backend.workspace_database import UnreadableReviewError
 
@@ -135,6 +153,13 @@ def setup_api_error_handlers(app: FastAPI) -> None:
             code="process_cannot_finish",
             message=str(exc),
             detail=exc.detail,
+        )
+
+    @app.exception_handler(ChatSessionNotAvailable)
+    async def chat_session_not_available_handler(request: Request, exc: ChatSessionNotAvailable):
+        """La conversazione di un altro account: si risponde come se non esistesse."""
+        return api_error_response(
+            request, status_code=404, code="not_found", message="Conversazione non trovata."
         )
 
     @app.exception_handler(ConformanceUnavailable)

@@ -12,6 +12,13 @@ class Settings(BaseSettings):
     # chat. In produzione resta vuoto: lo impostano i test che girano su un
     # modello gratuito o economico (Gemini, Ollama), vedi `tests/live_llm.py`.
     openai_base_url: str | None = None
+    # Claude (Anthropic), per i compiti del gateway che lo scelgono in
+    # `llm_task_models_json`. Senza chiave un compito su Claude non parte, e lo
+    # dice: non ricade in silenzio su un altro fornitore.
+    anthropic_api_key: str | None = None
+    # Il modello di un compito, quando non e' quello di conversazione: JSON
+    # {"retrieval_rerank": "claude-haiku-5-5"}. Vedi backend/llm/tasks.py.
+    llm_task_models_json: str = ""
     openai_transcription_model: str = "gpt-4o-transcribe-diarize"
     openai_live_transcription_model: str = "gpt-realtime-whisper"
     # Lingua attesa dell'audio (ISO-639-1). Passata all'API su entrambi i path e
@@ -168,6 +175,34 @@ class Settings(BaseSettings):
     # plausibile e falso, su cui poi si fanno i budget. Vedi backend/llm/prices.py.
     llm_prices_json: str = ""
 
+    # --- limiti d'uso della prova (backend/llm/budget.py) ------------------
+    # Spenti di default: si accendono quando il budget della prova e' deciso.
+    # Le soglie sono in dollari stimati dal listino, cioe' nella stessa unita'
+    # in cui il fornitore fattura. Al consulente si mostrano come percentuale.
+    usage_limits_enabled: bool = False
+    # Il freno d'emergenza (backend/llm/spend_cap.py): tetto di spesa di tutta
+    # l'installazione sulle ultime 24 ore, in dollari stimati dal listino. Vale
+    # anche con i limiti per consulente spenti, e ferma anche il lavoro in
+    # background: le code si fermano e riprendono da sole. 0 = spento.
+    usage_hard_cap_daily_usd: float = 0.0
+    # La sessione parte dal primo uso e dura queste ore (come Claude e Codex).
+    usage_session_hours: float = 5.0
+    usage_session_budget_usd: float = 1.5
+    # La settimana parte dall'inizio della prova (o dal primo uso) e dura 7 giorni.
+    usage_week_budget_usd: float = 6.0
+    # Il tetto assoluto della prova, e la sua durata. 0 = nessun tetto.
+    usage_trial_budget_usd: float = 20.0
+    usage_trial_days: int = 14
+    # L'audio (registrazioni dal vivo e file trascritti) ha un tetto in ore,
+    # separato dai dollari: e' prevedibile, costa piu' di tutto il resto, e il
+    # consulente lo capisce in ore. 0 = nessun tetto.
+    usage_week_audio_hours: float = 6.0
+    usage_trial_audio_hours: float = 10.0
+    # Le righe del registro senza prezzo (modello non nel listino) si contano a
+    # questo prezzo per milione di token. E' pessimista di proposito: un costo
+    # sconosciuto contato alto fa scattare il limite prima, mai dopo.
+    usage_unpriced_usd_per_million_tokens: float = 10.0
+
     # --- budget del runtime agentico ---------------------------------------
     # L'agente decide cosa fare, il runtime decide per quanto. Senza questi
     # limiti il ciclo agente -> tool -> agente finisce quando il modello decide
@@ -234,6 +269,11 @@ class Settings(BaseSettings):
     # browser per costruzione e il frontend la legge da /v1/auth/config. Mai la
     # secret key: l'avvio la riconosce e si rifiuta di partire.
     supabase_publishable_key: str = ""
+    # Chi puo' entrare con un account personale: email esatte o interi domini
+    # (`@studio.it`), separati da virgola. E' il cancello del backend, oltre
+    # alle registrazioni chiuse in Supabase: un token valido di qualcuno fuori
+    # lista riceve 403. Fuori da dev una lista vuota blocca l'avvio.
+    delir_allowed_emails: str = ""
     supabase_jwt_audience: str = "authenticated"
     # Ogni quanto si rileggono le chiavi pubbliche. Un `kid` sconosciuto le fa
     # rileggere subito (rotazione), al massimo una volta ogni 30 secondi.
@@ -380,8 +420,17 @@ configure_langsmith_environment()
 
 DEFAULT_OPENAI_MODEL = os.getenv("OPENAI_MODEL", settings.openai_model)
 
+# I modelli che una richiesta di chat puo' nominare. Solo OpenAI: chi chiama non
+# puo' scegliere un altro fornitore, cioe' un'altra destinazione dei dati.
 ALLOWED_MODELS = {
     "gpt-5.6-luna",
+}
+
+# I modelli che chi installa puo' scegliere per la chat in LLM_TASK_MODELS_JSON.
+# Claude sta qui e non sopra: e' una scelta della configurazione, dichiarata
+# nell'inventario delle destinazioni (llm_claude), mai della richiesta.
+CHAT_MODELS = ALLOWED_MODELS | {
+    "claude-haiku-5-5",
 }
 
 Path("data").mkdir(exist_ok=True)
