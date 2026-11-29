@@ -126,9 +126,13 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             raise ValueError(f"Collegamento senza estremi visibili: {connection.get('id')}.")
         obstacle_boxes = dict(boxes)
         obstacle_boxes[source], obstacle_boxes[target] = positions[source], positions[target]
-        points = orthogonal_route(source, target, obstacle_boxes, labels, previous,
+        pair = ports.get(connection.get("id"))
+        # Flows leaving the same vertex (or entering the same one) fan out or
+        # in along a shared trunk: they are not obstacles to one another.
+        others = [route for route in previous if pair is None or (route[0] != pair[0].point and route[-1] != pair[1].point)]
+        points = orthogonal_route(source, target, obstacle_boxes, labels, others,
                                   downward=local_name(elements[source]) == "boundaryEvent",
-                                  ports=ports.get(connection.get("id")))
+                                  ports=pair)
         edge = ET.SubElement(plane, f"{{{BPMNDI}}}BPMNEdge", {"id": allocate(f"{connection.get('id')}_di"), "bpmnElement": connection.get("id")})
         for x, y in points:
             ET.SubElement(edge, f"{{{DI}}}waypoint", {"x": _number(x), "y": _number(y)})
