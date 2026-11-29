@@ -37,6 +37,9 @@ class ProcessEvent(BaseModel):
         "compensation", "cancel", "link", "terminate", "multiple",
     ] | None = None
     condition: str | None = None
+    # Chi attende o emette l'evento: la sua corsia. Vuoto quando le fonti non lo
+    # dicono.
+    actor_ids: list[str] = Field(default_factory=list)
     triggers: list[Literal["message", "timer", "conditional", "signal", "escalation", "error", "compensation"]] = Field(
         default_factory=list
     )
@@ -270,6 +273,11 @@ class ProcessDecision(BaseModel):
     # branches (activation_condition, e.g. "2 offerte su 3"); event_based = the
     # first event that arrives picks the branch.
     gateway_type: Literal["exclusive", "inclusive", "parallel", "complex", "event_based"] = "exclusive"
+    # split: la decisione dirama il flusso. join: riunisce rami che si erano
+    # separati (OMG BPMN 10.5: lo stesso gateway, con piu' ingressi e un'uscita).
+    role: Literal["split", "join"] = "split"
+    # Chi decide: la corsia del gateway.
+    actor_ids: list[str] = Field(default_factory=list)
     activation_condition: str | None = None
     # event_based only: the gateway itself starts the process (no start event),
     # and with event_gateway_type="parallel" it waits for every event.

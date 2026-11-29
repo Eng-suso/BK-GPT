@@ -30,6 +30,7 @@ from backend.bpmn.collaboration import (
 from backend.bpmn.compilation_plan import build_bpmn_compilation_plan
 from backend.bpmn.data_flow import build_data_flow
 from backend.bpmn.flow_registry import FlowRegistry, sequence_flow_edges_by_endpoint
+from backend.bpmn.graph_mode import compile_graph, plan_is_a_graph, unsynchronized_parallel_meetings
 from backend.bpmn.models import (
     ACTIVITY_NODE_TYPES,
     EVENT_DEFINITIONS_BY_NODE_TYPE,
@@ -165,6 +166,30 @@ def build_bpmn_semantic_model(
     step_node_by_original_id: dict[str, str] = {}
     gateway_by_decision_id: dict[str, BPMNFlowNode] = {}
     gateway_by_step_id: dict[str, BPMNFlowNode] = {}
+    if plan_is_a_graph(process):
+        # Il piano descrive il grafo intero: si disegna com'e' (graph_mode.py).
+        nodes, step_node_by_original_id = compile_graph(
+            process,
+            used_ids=used_ids,
+            registry=registry,
+            actor_lane_map=actor_lane_map,
+            gateway_by_decision_id=gateway_by_decision_id,
+        )
+        warnings.extend(unsynchronized_parallel_meetings(nodes, registry.flows))
+        for decision in process.decisions:
+            gateway = gateway_by_decision_id.get(decision.id)
+            default = next((item for item in decision.outcome_details if item.is_default and item.target_ref), None)
+            target = registry.compiled_for(default.target_ref) if gateway is not None and default else None
+            flow = next((item for item in registry.flows if gateway is not None and item.sourceRef == gateway.id and item.targetRef == target), None)
+            if flow is not None:
+                flow.conditionExpression = None
+                gateway.defaultFlowId = flow.id
+        return _assemble_model(
+            process=process, process_id=safe_process_id, process_name=process_name,
+            collaboration=collaboration, lanes=lanes, nodes=nodes, flows=registry.flows, warnings=warnings,
+            step_node_by_original_id=step_node_by_original_id, used_ids=used_ids,
+            detached_associations=[],
+        )
     instantiating = next(
         (d for d in process.decisions if d.gateway_type == "event_based" and d.instantiate), None
     )
@@ -314,6 +339,30 @@ def build_bpmn_semantic_model(
     _add_exclusive_merges(nodes, registry, used_ids)
     flows = registry.flows
     _assign_gateway_defaults(nodes, flows, warnings, declared_default_ids={flow.id for flow in declared_defaults})
+    return _assemble_model(
+        process=process, process_id=safe_process_id, process_name=process_name,
+        collaboration=collaboration, lanes=lanes, nodes=nodes, flows=flows, warnings=warnings,
+        step_node_by_original_id=step_node_by_original_id, used_ids=used_ids,
+        detached_associations=detached_associations,
+    )
+
+
+def _assemble_model(
+    *,
+    process: ProcessUnderstanding,
+    process_id: str,
+    process_name: str,
+    collaboration,
+    lanes: list,
+    nodes: list[BPMNFlowNode],
+    flows: list,
+    warnings: list[str],
+    step_node_by_original_id: dict[str, str],
+    used_ids: set[str],
+    detached_associations: list,
+) -> BPMNSemanticModel:
+    """Corsie, message flow, dati e piano di compilazione: la parte comune ai due modi di compilare."""
+    safe_process_id = process_id
     populate_lane_refs(lanes, nodes)
     message_flows = finalize_message_flows(
         collaboration=collaboration,
@@ -353,7 +402,6 @@ def build_bpmn_semantic_model(
             "Compilazione BPMN non lossless: " + "; ".join(model.compilationPlan.coverage.losses)
         )
     return model
-
 
 def _task_type(step: ProcessStep) -> str:
     """Map a process step to its corresponding BPMN task type.
@@ -1526,6 +1574,8 @@ def _add_synchronizing_joins(
             ]
             if len(branches) < 2:
                 continue
+            if next((n.type for n in nodes if n.id == meeting), None) == split.type:
+                break  # the plan already joins here with a gateway of the split's type
             join = BPMNFlowNode(
                 id=xml_id(f"{split.id}_join", "Gateway", used_ids),
                 type=split.type,

@@ -1,0 +1,212 @@
+"""Il piano che descrive il grafo intero si disegna com'e'.
+
+Il compilatore nasce per i piani estratti dalle interviste: un percorso
+principale, dei rami, delle decisioni ancorate a un passaggio, e regole che
+ricuciono cio' che manca. Un piano che dice gia' tutto - ogni passaggio,
+evento e decisione collegato dai suoi flussi, con la sua corsia - non ha
+bisogno di essere ricucito, e ricucirlo lo cambia: rami persi, gateway
+aggiunti, un evento d'inizio al posto di tre.
+
+Qui ogni elemento del piano diventa il suo nodo BPMN e ogni flusso il suo
+flusso, e non si aggiunge niente: i gateway che uniscono sono nel piano
+(`role="join"`). Dove i rami di un parallelo arrivano a un'attivita' senza
+passare da un join (OMG BPMN 2.0, 10.5.4: quell'attivita' partirebbe una volta
+per ramo) il disegno resta com'e' e lo dice un avviso: correggerlo sarebbe
+decidere al posto di chi ha disegnato il modello.
+"""
+
+from __future__ import annotations
+
+from backend.bpmn._helpers import source_ref_id, xml_id
+from backend.bpmn.collaboration import lane_for_step
+from backend.bpmn.flow_registry import FlowRegistry
+from backend.bpmn.models import BPMNFlowNode
+from backend.process_understanding import ProcessUnderstanding
+
+
+def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
+    """Il piano collega ogni suo elemento con i flussi, e ha un inizio e una fine.
+
+    E' la condizione per disegnarlo com'e'. Un piano che lascia anche un solo
+    passaggio fuori dai flussi passa dal compilatore dei percorsi, che sa
+    ricucire.
+    """
+    if not process.flow_edges or not process.steps:
+        return False
+    if not any(event.type == "start" for event in process.events) and not any(
+        decision.gateway_type == "event_based" and decision.instantiate for decision in process.decisions
+    ):
+        return False
+    known = (
+        {step.id for step in process.steps}
+        | {event.id for event in process.events}
+        | {decision.id for decision in process.decisions}
+        | {exception.id for exception in process.exceptions}
+    )
+    touched = {edge.source_id for edge in process.flow_edges if edge.kind == "sequence"} | {
+        edge.target_id for edge in process.flow_edges if edge.kind == "sequence"
+    }
+    if not touched <= known:
+        return False
+    if not any(event.type == "end" for event in process.events):
+        return False
+    nodes = {step.id for step in process.steps} | {event.id for event in process.events} | {
+        decision.id for decision in process.decisions
+    }
+    if not nodes <= touched:
+        return False
+    # Ogni passaggio ha da dove arrivare e dove andare: un passaggio appeso e'
+    # un piano da ricucire, non un grafo da copiare.
+    sources = {edge.source_id for edge in process.flow_edges if edge.kind == "sequence"}
+    targets = {edge.target_id for edge in process.flow_edges if edge.kind == "sequence"}
+    return all(step.id in sources and step.id in targets for step in process.steps)
+
+
+def compile_graph(
+    process: ProcessUnderstanding,
+    *,
+    used_ids: set[str],
+    registry: FlowRegistry,
+    actor_lane_map: dict[str, str],
+    gateway_by_decision_id: dict[str, BPMNFlowNode],
+) -> tuple[list[BPMNFlowNode], dict[str, str]]:
+    """I nodi e i flussi del piano, uno per uno.
+
+    Returns:
+        I nodi, e per ogni id del piano il nodo compilato.
+    """
+    from backend.bpmn import compiler as c
+
+    nodes: list[BPMNFlowNode] = []
+    compiled: dict[str, str] = {}
+
+    def lane_of(actor_ids: list[str]) -> str | None:
+        return next((actor_lane_map[actor] for actor in actor_ids if actor in actor_lane_map), None)
+
+    for event in process.events:
+        node_type = {"start": "startEvent", "end": "endEvent"}.get(event.type)
+        if node_type is None:
+            node = c._event_node(event, used_ids)
+        else:
+            node = BPMNFlowNode(
+                id=xml_id(event.id, node_type[0].upper() + node_type[1:], used_ids),
+                type=node_type,
+                name=event.label,
+                **c._event_definition_fields(event, node_type, event.definition),
+                sourceRefs=[source_ref_id("events", event.id)],
+            )
+        node.laneId = lane_of(event.actor_ids)
+        nodes.append(node)
+        compiled[event.id] = node.id
+        registry.map(event.id, node.id)
+
+    for step in process.steps:
+        node = BPMNFlowNode(
+            id=xml_id(step.id, "Task", used_ids),
+            type=c._task_type(step),
+            calledElement=step.called_process if step.type == "call_activity" else None,
+            name=step.label,
+            laneId=lane_for_step(step, process.actors, actor_lane_map),
+            owner=c.actor_label(process.actors, step.actor_ids),
+            loopCharacteristics=c._loop_characteristics(step),
+            documentation=c.step_documentation(step, process.actors),
+            sourceRefs=[source_ref_id("steps", step.id)],
+        )
+        nodes.append(node)
+        compiled[step.id] = node.id
+        registry.map(step.id, node.id)
+
+    for decision in process.decisions:
+        gateway = c._place_gateway(
+            decision,
+            anchor_id=decision.id,
+            lane_id=lane_of(decision.actor_ids),
+            used_ids=used_ids,
+            nodes=nodes,
+            registry=registry,
+            gateway_by_decision_id=gateway_by_decision_id,
+            gateway_by_step_id={},
+        )
+        compiled[decision.id] = gateway.id
+
+    for exception in process.exceptions:
+        host = compiled.get(exception.attached_to_step_id or "")
+        if host is None:
+            continue
+        definition, interrupting = c._exception_event_definition(exception)
+        boundary = BPMNFlowNode(
+            id=xml_id(exception.id, "BoundaryEvent", used_ids),
+            type="boundaryEvent",
+            name=exception.label,
+            laneId=next((node.laneId for node in nodes if node.id == host), None),
+            attachedToRef=host,
+            cancelActivity=interrupting,
+            eventDefinition=definition,
+            eventConditionExpression=(exception.trigger or None) if definition == "conditional" else None,
+            sourceRefs=[source_ref_id("exceptions", exception.id)],
+        )
+        nodes.append(boundary)
+        compiled[exception.id] = boundary.id
+        registry.map(exception.id, boundary.id)
+
+    outcome_by_pair = {
+        (decision.id, outcome.target_ref): outcome
+        for decision in process.decisions
+        for outcome in decision.outcome_details
+        if outcome.target_ref
+    }
+    for edge in process.flow_edges:
+        if edge.kind != "sequence":
+            continue
+        source, target = compiled.get(edge.source_id), compiled.get(edge.target_id)
+        if not source or not target:
+            continue
+        flow = registry.add(source, target, name=edge.label or None)
+        if flow is None:
+            continue
+        outcome = outcome_by_pair.get((edge.source_id, edge.target_id))
+        if edge.condition and not (outcome and outcome.is_default):
+            flow.conditionExpression = edge.condition
+    return nodes, compiled
+
+
+def unsynchronized_parallel_meetings(nodes: list[BPMNFlowNode], flows: list) -> list[str]:
+    """Le attivita' raggiunte direttamente da piu' rami di uno stesso parallelo."""
+    by_id = {node.id: node for node in nodes}
+    successors: dict[str, list[str]] = {}
+    for flow in flows:
+        successors.setdefault(flow.sourceRef, []).append(flow.targetRef)
+
+    def first_nodes_after(start: str) -> set[str]:
+        """Dove arriva un ramo, attraversando cio' che non e' un gateway che sincronizza."""
+        seen, stack, reached = set(), [start], set()
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            node = by_id.get(current)
+            if node is None:
+                continue
+            if node.type in {"parallelGateway", "inclusiveGateway", "complexGateway"} and current != start:
+                continue
+            reached.add(current)
+            stack.extend(successors.get(current, []))
+        return reached
+
+    warnings: list[str] = []
+    for split in nodes:
+        branches = successors.get(split.id, [])
+        if split.type != "parallelGateway" or len(branches) < 2:
+            continue
+        reached = [first_nodes_after(branch) for branch in branches]
+        shared = set.intersection(*reached) if reached else set()
+        for node_id in shared:
+            node = by_id.get(node_id)
+            if node is not None and not node.type.endswith("Gateway"):
+                warnings.append(
+                    f"I rami del parallelo '{split.name or split.id}' arrivano a '{node.name or node.id}' "
+                    "senza un join: l'attivita' partirebbe una volta per ramo."
+                )
+                break
+    return warnings
