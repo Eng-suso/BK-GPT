@@ -146,6 +146,18 @@ def _detour_p90(edges) -> float:
     return ratios[min(len(ratios) - 1, int(0.9 * len(ratios)))]
 
 
+def drawn_by_hand(xml: str) -> bool:
+    """Flows drawn orthogonally, as modelling tools and people draw them.
+
+    Process-discovery tools export a layout of straight diagonal lines: it is
+    not a drawing anyone chose, and the orthogonal measures above do not apply
+    to it.
+    """
+    segments = [(a, b) for edge in _drawing(xml).edges for a, b in pairwise(edge)]
+    diagonal = sum(a[0] != b[0] and a[1] != b[1] for a, b in segments)
+    return bool(segments) and diagonal <= len(segments) / 2
+
+
 def _ratio(produced: float, original: float) -> float:
     if original == 0:
         return 1.0 if produced == 0 else float(1 + produced)

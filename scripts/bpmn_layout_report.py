@@ -17,7 +17,7 @@ from scripts.bpmn_round_trip import _models, round_trip
 
 
 def main() -> int:
-    from tests.evals.layout_similarity import compare_layouts
+    from tests.evals.layout_similarity import compare_layouts, drawn_by_hand
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*")
@@ -29,7 +29,17 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001 - un modello che non si disegna e' un risultato
             print(f"{path.stem:28} ERRORE {type(exc).__name__}")
             continue
-        layout = compare_layouts(path.read_text(encoding="utf-8"), produced)
+        original = path.read_text(encoding="utf-8")
+        if "BPMNEdge" not in original:
+            # Nessun disegno originale: non c'e' niente con cui confrontare.
+            print(f"{path.stem:28} senza disegno originale")
+            continue
+        if not drawn_by_hand(original):
+            # Linee oblique: e' il disegno automatico di uno strumento di
+            # scoperta, non un riferimento disegnato da una persona.
+            print(f"{path.stem:28} disegno automatico, non confrontabile")
+            continue
+        layout = compare_layouts(original, produced)
         rows.append(layout)
         print(
             f"{path.stem[:28]:28} corsie {'=' if layout.lane_order else 'x'}  ordine-x {layout.x_order:5.2f}  "
