@@ -1316,6 +1316,14 @@ assunzione o finding con certainty="inferred"; non nasconderlo nel flusso.
 Regole:
 - Usa italiano.
 - Mantieni le attivita atomiche.
+- Un passaggio di mano fra due ruoli e' la freccia da uno step all'altro: non
+  aggiungere per chi riceve uno step "ricevere ..." o "ricevere notifica di ...".
+  Aggiungilo solo se la fonte descrive un lavoro di ricezione vero (controllare,
+  registrare, smistare quello che arriva) o un'attesa che conta.
+- Cio' che un sistema fa da solo in conseguenza di uno step (genera il numero,
+  scrive la riga di registro, manda la notifica) fa parte di quello step: non e'
+  uno step a se'. Diventa step solo se la fonte lo descrive come lavoro del
+  sistema su cui il processo aspetta o decide.
 - Classifica step.type: user_task (persona con software), manual_task (attivita
   umana senza sistema), service_task (sistema/applicazione), send_task (invio
   messaggio a un altro partecipante), receive_task (attesa di un messaggio in
@@ -1400,6 +1408,11 @@ Regole:
   conformita, soglie) che nelle note non compaiono. Lascia options vuoto quando
   elencare alternative sarebbe indovinare.
 - Se un'eccezione e citata ma la gestione manca, usa is_defined=false.
+- exception.handling e' il nome dell'attivita' che gestisce l'eccezione, come
+  l'etichetta di uno step: verbo all'infinito, al massimo otto parole, senza
+  soggetto ("Chiamare direttamente il fornitore abituale", non "Il Facility
+  Manager chiama direttamente il fornitore"). Se la gestione e' uno step gia'
+  estratto, usa la sua etichetta.
 - Per ogni eccezione collega attached_to_step_id allo step su cui puo scattare e
   imposta interrupting=false solo se lo step prosegue mentre parte la gestione.
 - Imposta exception.kind quando il tipo di trigger e chiaro (timer, message,
