@@ -131,11 +131,13 @@ def lint_visual_model(root, *, manual: bool = False) -> dict:
         if semantic is not None and local_name(semantic) == "sequenceFlow":
             source, target = semantic.get("sourceRef"), semantic.get("targetRef")
             for old_ref, old_source, old_target, old_points in routes:
-                # Fan-out and fan-in: flows leaving one gateway vertex (or entering
-                # one) share a trunk before they part, as in OMG's own examples.
-                # That shared trunk is the notation, not an overlap.
-                fan_out = source == old_source and is_gateway(source) and points[0] == old_points[0]
-                fan_in = target == old_target and is_gateway(target) and points[-1] == old_points[-1]
+                # Fan-out and fan-in: flows leaving one vertex (or entering one)
+                # share a trunk before they part, as in OMG's own examples. A
+                # gateway does it, and so does an activity entered by several
+                # flows (an implicit merge, legal BPMN). The shared trunk is the
+                # notation, not an overlap.
+                fan_out = source == old_source and points[0] == old_points[0]
+                fan_in = target == old_target and points[-1] == old_points[-1]
                 if not (fan_out or fan_in) and any(
                     _segments_overlap(a, b, c, d) for a, b in pairwise(points) for c, d in pairwise(old_points)
                 ):
@@ -154,8 +156,8 @@ def lint_visual_model(root, *, manual: bool = False) -> dict:
     for (node_id, _point), entries in docks.items():
         if len(entries) < 2:
             continue
-        if is_gateway(node_id) and len({direction for _, direction in entries}) == 1:
-            continue  # a gateway's fan-out or fan-in
+        if len({direction for _, direction in entries}) == 1:
+            continue  # fan-out or fan-in: a gateway's, or an implicit merge or split on a node
         (warnings if manual else issues).append(
             f"Flussi {', '.join(sorted(ref for ref, _ in entries))} condividono lo stesso punto di aggancio su {node_id}."
         )

@@ -76,19 +76,25 @@ def parse(xml: str) -> Model:
                     loop += ":seq" if element.get("isSequential") == "true" else ":par"
                 extra = ("interrupting" if element.get("cancelActivity", "true") != "false" else "non_interrupting") if kind == "boundaryEvent" else ""
                 model.nodes[element.get("id")] = (kind, _norm(element.get("name")), definitions, loop, extra, lane_of.get(element.get("id"), ""), pool)
-                if element.get("default"):
+                # Il flusso di default esiste solo per gateway esclusivi, inclusivi
+                # e complessi (OMG BPMN 2.0, 10.5): su un parallelo e' un errore del
+                # modello sorgente, e non si chiede al compilatore di copiarlo.
+                if element.get("default") and kind in {"exclusiveGateway", "inclusiveGateway", "complexGateway"}:
                     defaults.add(element.get("default"))
                 if kind == "boundaryEvent":
                     model.attached[element.get("id")] = element.get("attachedToRef") or ""
             elif kind in {"dataObjectReference", "dataStoreReference"}:
                 model.data[(kind, _norm(element.get("name")))] += 1
         for flow in process.iter(f"{{{BPMN}}}sequenceFlow"):
-            condition = flow.find(f"{{{BPMN}}}conditionExpression")
+            # La condizione di un flusso di default non conta: il default parte
+            # quando nessun'altra vale (OMG BPMN 2.0, 10.5.1).
+            is_default = flow.get("id") in defaults
+            conditional = flow.find(f"{{{BPMN}}}conditionExpression") is not None and not is_default
             model.flows.append(
                 (
                     flow.get("sourceRef") or "",
                     flow.get("targetRef") or "",
-                    (_norm(flow.get("name")), condition is not None, flow.get("id") in defaults),
+                    (_norm(flow.get("name")), conditional, is_default),
                 )
             )
     for flow in root.iter(f"{{{BPMN}}}messageFlow"):
