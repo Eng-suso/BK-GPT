@@ -34,12 +34,12 @@ def main() -> int:
         print(
             f"{path.stem[:28]:28} corsie {'=' if layout.lane_order else 'x'}  ordine-x {layout.x_order:5.2f}  "
             f"ordine-y {layout.y_order:5.2f}  incroci {layout.crossings:5.2f}  curve {layout.bends:5.2f}  "
-            f"lunghezza {layout.length:5.2f}  area {layout.area_per_node:5.2f}"
+            f"lunghezza {layout.length:5.2f}  area {layout.area_per_node:5.2f}  deviazione {layout.detour:5.2f}"
         )
     if rows:
         print(f"\n{len(rows)} modelli")
         print(f"  corsie nello stesso ordine: {sum(r.lane_order for r in rows)}/{len(rows)}")
-        for field in ("x_order", "y_order", "crossings", "bends", "length", "area_per_node"):
+        for field in ("x_order", "y_order", "crossings", "bends", "length", "area_per_node", "detour"):
             values = [getattr(r, field) for r in rows]
             print(f"  {field:14} mediana {statistics.median(values):6.2f}   peggiore {max(values) if field not in ('x_order', 'y_order') else min(values):6.2f}")
     return 0

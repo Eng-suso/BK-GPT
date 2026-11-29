@@ -39,6 +39,10 @@ class LayoutComparison:
     bends: float
     length: float
     area_per_node: float
+    # Detour of a flow: its length over the shortest orthogonal way between its
+    # ends (1 = straight or a plain L). The 90th percentile over the flows of
+    # the drawing, as a ratio to the original's.
+    detour: float = 1.0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -129,6 +133,19 @@ def _crossings(edges) -> int:
     )
 
 
+def _detour_p90(edges) -> float:
+    ratios = []
+    for points in edges:
+        direct = abs(points[-1][0] - points[0][0]) + abs(points[-1][1] - points[0][1])
+        length = sum(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in pairwise(points))
+        if direct > 0:
+            ratios.append(length / direct)
+    if not ratios:
+        return 1.0
+    ratios.sort()
+    return ratios[min(len(ratios) - 1, int(0.9 * len(ratios)))]
+
+
 def _ratio(produced: float, original: float) -> float:
     if original == 0:
         return 1.0 if produced == 0 else float(1 + produced)
@@ -156,4 +173,5 @@ def compare_layouts(original_xml: str, produced_xml: str) -> LayoutComparison:
         bends=_ratio(bends_p, bends_o),
         length=_ratio(length_p / produced.nodes, length_o / original.nodes),
         area_per_node=_ratio(produced.area / produced.nodes, original.area / original.nodes),
+        detour=_ratio(_detour_p90(produced.edges), _detour_p90(original.edges)),
     )
