@@ -15,7 +15,7 @@ for prefix, uri in (("bpmn", BPMN), ("bpmndi", BPMNDI), ("dc", DC), ("di", DI)):
     ET.register_namespace(prefix, uri)
 
 
-def apply_enterprise_layout(process_model, *, process_name: str | None = None) -> str:
+def apply_enterprise_layout(process_model, *, process_name: str | None = None, preserve: bool = False) -> str:
     """Agent geometry is discarded, including DI in raw proposed XML.
 
     Semantic IDs, owners, conditions, documentation and provenance survive.
@@ -24,7 +24,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None) -
     if not isinstance(process_model, str):
         from backend.bpmn.serializer import semantic_model_to_bpmn_xml
         process_model = semantic_model_to_bpmn_xml(process_model, include_di=False)
-    root = normalize_semantics(process_model, process_name)
+    root = normalize_semantics(process_model, process_name, preserve=preserve)
     connections = semantic_connections(root)
     p = ENTERPRISE_POLICY
     boxes, containers, ranks, feedback = {}, {}, {}, set()
@@ -132,8 +132,9 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None) -
         edge = ET.SubElement(plane, f"{{{BPMNDI}}}BPMNEdge", {"id": allocate(f"{connection.get('id')}_di"), "bpmnElement": connection.get("id")})
         for x, y in points:
             ET.SubElement(edge, f"{{{DI}}}waypoint", {"x": _number(x), "y": _number(y)})
-        if connection.get("name") and local_name(connection) == "sequenceFlow":
-            container = next((box for key, box in containers.items() if local_name(elements[key]) == "participant" and box.x <= boxes[source].x and box.y <= boxes[source].y and box.right >= boxes[source].right and box.bottom >= boxes[source].bottom), None)
+        if connection.get("name") and local_name(connection) in {"sequenceFlow", "messageFlow"}:
+            # A message flow runs between pools: its label may sit in the gap.
+            container = None if local_name(connection) == "messageFlow" or source not in boxes else next((box for key, box in containers.items() if local_name(elements[key]) == "participant" and box.x <= boxes[source].x and box.y <= boxes[source].y and box.right >= boxes[source].right and box.bottom >= boxes[source].bottom), None)
             lane_boundaries = [box for key, box in containers.items() if local_name(elements[key]) == "lane"]
             label = branch_label(points, connection.get("name"), boxes, labels, previous, container, lane_boundaries, stubs)
             labels[connection.get("id")] = label

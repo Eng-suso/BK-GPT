@@ -190,7 +190,7 @@ def build_bpmn_semantic_model(
             process=process, process_id=safe_process_id, process_name=process_name,
             collaboration=collaboration, lanes=lanes, nodes=nodes, flows=registry.flows, warnings=warnings,
             step_node_by_original_id=step_node_by_original_id, used_ids=used_ids,
-            detached_associations=[],
+            detached_associations=[], preserve_notation=True,
         )
     instantiating = next(
         (d for d in process.decisions if d.gateway_type == "event_based" and d.instantiate), None
@@ -362,6 +362,7 @@ def _assemble_model(
     step_node_by_original_id: dict[str, str],
     used_ids: set[str],
     detached_associations: list,
+    preserve_notation: bool = False,
 ) -> BPMNSemanticModel:
     """Corsie, message flow, dati e piano di compilazione: la parte comune ai due modi di compilare."""
     safe_process_id = process_id
@@ -393,6 +394,7 @@ def _assemble_model(
         associations=[*data_flow.associations, *detached_associations],
         model_warnings=warnings,
         sourceProcessUnderstanding=process.model_dump(mode="json"),
+        preserveNotation=preserve_notation,
     )
     model.compilationPlan = build_bpmn_compilation_plan(
         process_id=safe_process_id,

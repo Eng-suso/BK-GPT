@@ -182,7 +182,9 @@ def test_purchase_layout_keeps_lanes_inside_company_pool_and_separates_connector
     for waypoint in message_edge:
         if waypoint.tag.endswith("waypoint"):
             assert company["x"] <= float(waypoint.attrib["x"]) <= company["x"] + company["width"]
-    for flow_id in ("F3", "F8", "Supplier_Message"):
+    # A message flow keeps its visible name: it says what passes between the pools.
+    assert elements["Supplier_Message"].attrib["name"] == "Ordine da confermare"
+    for flow_id in ("F3", "F8"):
         flow = elements[flow_id]
         assert "name" not in flow.attrib
         assert flow.find(f"{{{bpmn_ns}}}documentation") is not None
@@ -287,6 +289,8 @@ def test_serializer_shows_connector_text_only_on_gateway_branches():
     model_ns = "http://www.omg.org/spec/BPMN/20100524/MODEL"
 
     assert elements["Branch"].attrib["name"] == "Sì"
-    for flow_id in ("First", "Last", "Message"):
+    # The message keeps its visible name: unnamed, it says nothing about what passes.
+    assert elements["Message"].attrib["name"] == "Conferma"
+    for flow_id in ("First", "Last"):
         assert "name" not in elements[flow_id].attrib
         assert elements[flow_id].find(f"{{{model_ns}}}documentation") is not None
