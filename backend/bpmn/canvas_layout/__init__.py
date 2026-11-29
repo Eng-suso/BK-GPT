@@ -61,12 +61,21 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None) -
     elements = {e.get("id"): e for e in root.iter() if e.get("id")}
     pools = {key: box for key, box in containers.items() if local_name(elements[key]) == "participant"}
     routable = [(c.get("id"), local_name(c), source, target) for c, source, target in connections
-                if {source, target} <= boxes.keys() | pools.keys() and local_name(elements[source]) != "boundaryEvent"]
+                if {source, target} <= boxes.keys() | pools.keys()]
+    boundary_events = [key for key, e in elements.items() if local_name(e) == "boundaryEvent"]
     ports = assign_ports(
         [(flow_id, source, target) for flow_id, kind, source, target in routable if kind == "sequenceFlow"],
         boxes,
-        attachments=[(flow_id, source, target) for flow_id, kind, source, target in routable if kind != "sequenceFlow"],
-        reserved={e.get("attachedToRef"): {"bottom"} for e in elements.values() if local_name(e) == "boundaryEvent"},
+        attachments=[(flow_id, source, target) for flow_id, kind, source, target in routable
+                     if kind != "sequenceFlow" and local_name(elements[source]) != "boundaryEvent"],
+        # A boundary event sits on its host's bottom edge and its exception flow
+        # leaves downward: the host's bottom and the event's other sides are
+        # never handed out. Its flow still takes a port on the target, so it
+        # cannot land on the point where another flow enters.
+        reserved={
+            **{elements[key].get("attachedToRef"): {"bottom"} for key in boundary_events},
+            **{key: {"left", "right", "top"} for key in boundary_events},
+        },
         pools=pools,
     )
     docked, turns = set(), set()
