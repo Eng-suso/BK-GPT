@@ -38,6 +38,7 @@ from itertools import pairwise
 import heapq
 import json
 import logging
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -450,22 +451,30 @@ def _fuse(survivor: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
 
 
 def _named_together(entries: list[dict[str, Any]]) -> bool:
-    """Ogni coppia di attori e' nominata insieme in una stessa citazione.
+    """Ogni coppia di attori e' detta la stessa da una citazione: "Laura Conti (Facility Manager)".
 
-    Una persona e il suo ruolo non condividono parole ("Laura Conti", "Facility
-    Manager"), ma la fonte li lega da se': "Laura Conti (Facility Manager)".
-    La prova e' una citazione di uno dei due che contiene entrambe le etichette;
-    un'etichetta che non dice niente di contenuto non prova niente.
+    Una persona e il suo ruolo non condividono parole, ma la fonte li lega da
+    se', mettendo l'uno accanto all'altro come apposizione: fra parentesi, dopo
+    una virgola o un trattino. Due etichette che compaiono solo nella stessa
+    frase ("Laura passa la richiesta ad Acquisti") sono due attori che lavorano
+    insieme, non lo stesso attore.
     """
-    labels = [content_stems(str(entry.get("label") or "")) for entry in entries]
+    labels = [str(entry.get("label") or "").strip().casefold() for entry in entries]
     if not all(labels):
         return False
     quotes = [
-        [content_stems(str(text)) for text in entry.get("source_evidence") or []]
+        [str(text).casefold() for text in entry.get("source_evidence") or []]
         for entry in entries
     ]
+
+    def appositive(first: str, second: str, quote: str) -> bool:
+        return re.search(rf"{re.escape(first)}\s*[(,\-\u2013\u2014]\s*{re.escape(second)}", quote) is not None
+
     return all(
-        any(labels[i] | labels[j] <= quote for quote in [*quotes[i], *quotes[j]])
+        any(
+            appositive(labels[i], labels[j], quote) or appositive(labels[j], labels[i], quote)
+            for quote in [*quotes[i], *quotes[j]]
+        )
         for i in range(len(entries))
         for j in range(i + 1, len(entries))
     )
@@ -725,28 +734,34 @@ def _link_voices(
     for handoff in handoffs:
         pair = (handoff.from_id, handoff.to_id)
         missing = [item for item in pair if item not in kind_of]
+        # Un inizio gia' assorbito vale il passaggio in cui e' stato assorbito.
+        source = alias.get(handoff.from_id, handoff.from_id)
         why = ""
         if missing:
             why = "elementi non presenti nel piano: " + ", ".join(missing)
+        elif kind_of.get(source) != "step":
+            # Da una fine o da una decisione non parte lavoro: una fine con un
+            # flusso in uscita non e' piu' una fine.
+            why = "il lavoro passa di mano dopo un passaggio, non dopo una fine o una decisione"
         elif handoff.to_id not in entries or handoff.to_id == start:
             why = "il punto di arrivo non e' un punto in cui una voce entra in scena"
         elif handoff.to_id in {item["to_id"] for item in linked}:
             why = "punto di arrivo gia' legato"
         else:
-            voices = [set(origins.get(f"{kind_of[item]}:{item}") or []) for item in pair]
+            voices = [set(origins.get(f"{kind_of[item]}:{item}") or []) for item in (source, handoff.to_id)]
             if all(voices) and voices[0] & voices[1]:
                 why = "lo stesso racconto: un passaggio di mano e' fra due voci"
         if why:
             discarded.append(DiscardedGroup("handoff", pair, why))
             continue
-        linked.append({"from_id": handoff.from_id, "to_id": handoff.to_id, "reason": handoff.reason})
+        linked.append({"from_id": source, "to_id": handoff.to_id, "reason": handoff.reason})
         if handoff.to_id in start_events:
-            alias[handoff.to_id] = handoff.from_id
+            alias[handoff.to_id] = source
         else:
             edges.append(
                 {
-                    "id": f"handoff_{handoff.from_id}_{handoff.to_id}",
-                    "source_id": handoff.from_id,
+                    "id": f"handoff_{source}_{handoff.to_id}",
+                    "source_id": source,
                     "target_id": handoff.to_id,
                     "label": handoff.reason,
                     "kind": "sequence",

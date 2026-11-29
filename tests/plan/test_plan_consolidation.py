@@ -726,3 +726,58 @@ def test_a_handoff_inside_one_voice_or_to_the_process_start_is_discarded(monkeyp
     assert any("stesso racconto" in reason for reason in reasons)
     assert any("entra in scena" in reason for reason in reasons)
     assert {event.id for event in result.process.events} == {"ev_segnalazione", "ev_assegnata"}
+
+
+def test_two_actors_only_mentioned_in_the_same_sentence_stay_apart(monkeypatch):
+    _install(monkeypatch, _person_and_role("Laura Conti passa la pratica al Facility Manager"))
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, DIRECTION], unifier=_fixed_unifier(PERSON_AND_ROLE)
+    )
+
+    assert {actor.id for actor in result.process.actors} == {"facility_manager", "laura_conti"}
+
+
+def test_a_handoff_from_an_end_is_discarded(monkeypatch):
+    plans = _two_voices_handing_over()
+    plans["FACILITY"].events.append(ProcessEvent(id="ev_assegnata_fine", label="Segnalazione assegnata", type="end"))
+    plans["FACILITY"].flow_edges.append(_edges(("assegnare_tecnico", "ev_assegnata_fine"))[0])
+    _install(monkeypatch, plans)
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[VoiceHandoff(from_id="ev_assegnata_fine", to_id="ev_assegnata", reason="?")],
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
+
+    assert result.consolidation.handoffs == []
+    assert any("non dopo una fine" in item.reason for item in result.consolidation.discarded)
+    assert "ev_assegnata" in {event.id for event in result.process.events}
+
+
+def test_a_handoff_from_an_absorbed_start_continues_from_where_it_was_absorbed(monkeypatch):
+    plans = _two_voices_handing_over()
+    board = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="direzione", label="Direzione", kind="team")],
+        events=[ProcessEvent(id="ev_pratica", label="Pratica arrivata", type="start")],
+        steps=[ProcessStep(id="approvare", label="Approvare l'intervento", actor_ids=["direzione"])],
+        main_success_path=["approvare"],
+        flow_edges=_edges(("ev_pratica", "approvare")),
+    )
+    _install(monkeypatch, {**plans, "DIREZIONE": board})
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[
+            VoiceHandoff(from_id="assegnare_tecnico", to_id="ev_assegnata", reason="il tecnico la riceve"),
+            VoiceHandoff(from_id="ev_assegnata", to_id="ev_pratica", reason="poi va in Direzione"),
+        ],
+    )
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, TECHNICIAN, DIRECTION], unifier=_fixed_unifier(verdict)
+    )
+
+    assert [item["to_id"] for item in result.consolidation.handoffs] == ["ev_assegnata", "ev_pratica"]
+    assert [event.id for event in result.process.events] == ["ev_segnalazione"]
+    assert process_understanding_diagnostics(result.process).blocking == []
