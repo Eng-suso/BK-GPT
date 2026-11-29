@@ -203,6 +203,7 @@ def _resolve_from_topology(
         },
         pool_by_actor=actor_to_pool,
         warnings=warnings,
+        authoritative=authoritative,
     )
     return PoolTopology(
         pools=tuple(pools),
@@ -220,6 +221,7 @@ def _resolve_message_flows(
     pool_by_participant: dict[str, str],
     pool_by_actor: dict[str, str],
     warnings: list[str],
+    authoritative: bool = False,
 ) -> tuple[ResolvedMessageFlow, ...]:
     resolved: list[ResolvedMessageFlow] = []
     for flow in topology.message_flows:
@@ -236,7 +238,8 @@ def _resolve_message_flows(
         resolved.append(
             ResolvedMessageFlow(
                 key=flow.id,
-                label=flow.label or flow.id,
+                # A message the model leaves unnamed stays unnamed: its id is no name.
+                label=flow.label if authoritative else (flow.label or flow.id),
                 from_pool_key=from_pool,
                 to_pool_key=to_pool,
                 from_node_ref=flow.source_ref,
