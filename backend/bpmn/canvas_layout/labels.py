@@ -3,6 +3,7 @@ from itertools import pairwise
 from math import ceil
 
 from .geometry import Box
+from .policy import ENTERPRISE_POLICY
 from .router import segment_hits_box
 
 
@@ -11,7 +12,7 @@ def label_size(name):
     return min(140, max(44, len(name) * 6)), 30 if len(name) <= 22 else 44
 
 
-def branch_label(points, name, boxes, labels, routes, container=None, lane_boundaries=()):
+def branch_label(points, name, boxes, labels, routes, container=None, lane_boundaries=(), stubs=()):
     width, height = label_size(name)
     candidates = []
     for a, b in pairwise(points):
@@ -41,6 +42,11 @@ def branch_label(points, name, boxes, labels, routes, container=None, lane_bound
         if any(_crosses_lane_border(candidate, lane) for lane in lane_boundaries):
             continue
         if any(segment_hits_box(a, b, candidate.expanded(2)) for route in [*routes, points] for a, b in pairwise(route)):
+            continue
+        # The first stretch out of a port must stay a router's clearance away from
+        # any label: the router treats labels as obstacles widened by that
+        # clearance, and a label closer than that walls the port in.
+        if any(segment_hits_box(a, b, candidate.expanded(ENTERPRISE_POLICY.route_clearance)) for a, b in stubs):
             continue
         return candidate
     raise ValueError(f"Nessuno spazio leggibile per l'etichetta del ramo: {name}.")
