@@ -206,7 +206,7 @@ def semantic_model_to_bpmn_xml(model: BPMNSemanticModel, *, include_di: bool = T
     if not include_di:
         return semantic_xml
     from backend.bpmn.canvas_layout import apply_enterprise_layout
-    return apply_enterprise_layout(semantic_xml)
+    return apply_enterprise_layout(semantic_xml, preserve=model.preserveNotation)
 
 
 def _processes(model: BPMNSemanticModel) -> list[tuple[str | None, str, str]]:
@@ -305,7 +305,7 @@ def _process_xml(
         xml_parts.append(f"    </bpmn:{node.type}>")
 
     for flow in process_flows:
-        visible_name = flow.name if flow.sourceRef in gateway_ids else None
+        visible_name = flow.name if flow.sourceRef in gateway_ids or flow.visibleName else None
         name = f' name="{escape(visible_name)}"' if visible_name else ""
         body: list[str] = []
         if flow.documentation or flow.sourceRefs:

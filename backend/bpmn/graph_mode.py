@@ -107,6 +107,9 @@ def compile_graph(
         compiled[event.id] = node.id
         registry.map(event.id, node.id)
 
+    # Un ciclo su un solo passaggio e' il marcatore di loop dell'attivita'
+    # (OMG BPMN 2.0, 10.3.8: standardLoopCharacteristics).
+    looping = {loop.repeated_steps[0] for loop in process.loops if len(loop.repeated_steps) == 1}
     for step in process.steps:
         node = BPMNFlowNode(
             id=xml_id(step.id, "Task", used_ids),
@@ -115,7 +118,7 @@ def compile_graph(
             name=step.label,
             laneId=lane_for_step(step, process.actors, actor_lane_map),
             owner=c.actor_label(process.actors, step.actor_ids),
-            loopCharacteristics=c._loop_characteristics(step),
+            loopCharacteristics="standardLoop" if step.id in looping else c._loop_characteristics(step),
             documentation=c.step_documentation(step, process.actors),
             sourceRefs=[source_ref_id("steps", step.id)],
             processId=process_of(step.actor_ids),
@@ -174,6 +177,8 @@ def compile_graph(
         flow = registry.add(source, target, name=edge.label or None)
         if flow is None:
             continue
+        # Il nome che il modello da' al flusso si vede, da qualunque nodo parta.
+        flow.visibleName = bool(edge.label)
         outcome = outcome_by_pair.get((edge.source_id, edge.target_id))
         if edge.condition and not (outcome and outcome.is_default):
             flow.conditionExpression = edge.condition
