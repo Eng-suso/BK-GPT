@@ -875,6 +875,16 @@ def _add_alternative_paths(
                 existing = step_node_by_original_id.get(step_id) or drawn_on_branch.get(step_id)
                 if existing:
                     _link_branch(registry, path.id, gateway.id, previous_id, existing, outcome_name)
+                    after = path.sequence[branch_index:]
+                    lost = [
+                        item for item in after
+                        if item in step_by_id and item not in step_node_by_original_id and item not in drawn_on_branch
+                    ]
+                    if lost:
+                        warnings.append(
+                            f"Alternative path '{path.label}': rientra su '{source_step.label}', e i passi "
+                            f"dopo ({', '.join(step_by_id[item].label for item in lost)}) non sono stati disegnati."
+                        )
                     break
                 lane_id = lane_for_step(source_step, actors, actor_lane_map)
                 branch_node = BPMNFlowNode(

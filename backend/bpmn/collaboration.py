@@ -183,16 +183,26 @@ def _add_lanes_for_unplaced_performers(
     Systems and outside parties are not lanes of the company's process.
     """
     actors = {actor.id: actor for actor in process.actors if actor.id}
+
+    def can_have_a_lane(actor_id: str) -> bool:
+        actor = actors.get(actor_id)
+        return (
+            actor is not None
+            and bool(actor.label.strip())
+            and actor.kind not in {"system", "external_party"}
+            and resolved.actor_to_pool.get(actor_id, primary.key) == primary.key
+        )
+
+    # Per ogni passaggio fuori da ogni corsia, il primo dei suoi attori che puo'
+    # averne una: "registro, tecnico" e' lavoro del tecnico, non del registro.
     unplaced = [
-        step.actor_ids[0]
+        next((actor_id for actor_id in step.actor_ids if can_have_a_lane(actor_id)), None)
         for step in process.steps
         if step.actor_ids and not any(actor_id in actor_lane_map for actor_id in step.actor_ids)
     ]
-    for actor_id in dict.fromkeys(unplaced):
-        actor = actors.get(actor_id)
-        if actor is None or not actor.label.strip() or actor.kind in {"system", "external_party"}:
-            continue
-        if resolved.actor_to_pool.get(actor_id, primary.key) != primary.key:
+    for actor_id in dict.fromkeys(item for item in unplaced if item):
+        actor = actors[actor_id]
+        if actor_id in actor_lane_map:
             continue
         if len(lanes) >= _MAX_LANES:
             return

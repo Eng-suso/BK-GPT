@@ -242,8 +242,24 @@ def test_a_role_that_does_work_but_no_lane_names_gets_its_own_lane():
             BpmnLaneCandidate(id="lane_cont", label="Contabilità", pool_id="pool", actor_ids=["contabilita"]),
         ],
     )
+    process = _invoice(bpmn_topology=topology)
+    # Il sistema per primo non toglie la corsia a chi fa il lavoro.
+    process.actors.append(ProcessActor(id="gestionale", label="Gestionale", kind="system"))
+    process.steps[0].actor_ids = ["gestionale", "assistente"]
 
-    model = _compile(_invoice(bpmn_topology=topology))
+    model = _compile(process)
 
     assistant_lane = next(lane for lane in model.lanes if lane.name == "Assistente amministrativo")
     assert _node(model, "Assegna l'approvatore").id in assistant_lane.flowNodeRefs
+
+
+def test_steps_a_branch_lists_after_its_rejoin_are_reported_not_dropped_silently():
+    revisione = ProcessPath(
+        id="revisione", label="Revisione", trigger_or_condition="Respinta", sequence=["rivedi", "bonifico", "sollecita"]
+    )
+    process = _invoice(decisions=[APPROVAL], flow_edges=[APPROVAL_EDGE], alternative_paths=[revisione])
+    process.steps.append(ProcessStep(id="sollecita", label="Sollecita il fornitore", actor_ids=["assistente"]))
+
+    model = _compile(process)
+
+    assert any("Sollecita il fornitore" in warning for warning in model.model_warnings)
