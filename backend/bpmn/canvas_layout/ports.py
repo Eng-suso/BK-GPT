@@ -51,12 +51,21 @@ def assign_ports(
     reserved = reserved or {}
     pools = pools or {}
     used: dict[str, set[str]] = {node: set(sides) for node, sides in reserved.items()}
+    direction_of: dict[tuple[str, str], str] = {}
 
-    def take(node: str, preferences: tuple[str, ...]) -> str:
+    def take(node: str, preferences: tuple[str, ...], direction: str) -> str:
         taken = used.setdefault(node, set())
         free = [side for side in preferences if side not in taken]
-        side = free[0] if free else next(side for side in preferences if side not in reserved.get(node, ()))
+        if free:
+            side = free[0]
+        else:
+            # Every side is in use: share one that already carries flows in the
+            # same direction, so a gateway fans out (or in) from one vertex
+            # instead of mixing an entry with its exits.
+            allowed = [side for side in preferences if side not in reserved.get(node, ())]
+            side = next((item for item in allowed if direction_of.get((node, item)) == direction), allowed[0])
         taken.add(side)
+        direction_of.setdefault((node, side), direction)
         return side
 
     def vertical(dy: float) -> tuple[str, str]:
@@ -76,11 +85,11 @@ def assign_ports(
     for flow_id, source, target in ordered:
         (sx, sy), (tx, ty) = boxes[source].center, boxes[target].center
         near, far = vertical(ty - sy)
-        out_side[flow_id] = take(source, ("right", near, far) if tx >= sx else ("top", "bottom", "right"))
+        out_side[flow_id] = take(source, ("right", near, far) if tx >= sx else ("top", "bottom", "right"), "out")
     for flow_id, source, target in ordered:
         (sx, sy), (tx, ty) = boxes[source].center, boxes[target].center
         near, far = vertical(sy - ty)
-        sides[flow_id] = (out_side[flow_id], take(target, ("left", near, far) if tx >= sx else ("top", "bottom", "left")))
+        sides[flow_id] = (out_side[flow_id], take(target, ("left", near, far) if tx >= sx else ("top", "bottom", "left"), "in"))
     ports = {
         flow_id: (Port(side_point(boxes[source], out), out), Port(side_point(boxes[target], into), into))
         for flow_id, source, target in flows
