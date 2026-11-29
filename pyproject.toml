@@ -38,6 +38,7 @@ dependencies = [
     "pyjwt[crypto]>=2.10",
     "mcp>=2,<3",
     "langchain-anthropic==1.7.13",
+    "mini-racer==0.14.1",
 ]
 
 [dependency-groups]
