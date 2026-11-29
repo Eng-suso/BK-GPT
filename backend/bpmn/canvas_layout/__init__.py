@@ -36,7 +36,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     shared_ranks, shared_widths = shared_columns(processes, root) if len(processes) > 1 else (None, None)
     for process in processes:
         placed, lanes, process_ranks, loops, boundary, bottom = layout_process(
-            process, top, connections, ranks=shared_ranks, column_widths=shared_widths
+            process, top, connections, ranks=shared_ranks, column_widths=shared_widths, authored_lanes=preserve
         )
         boxes.update(placed)
         containers.update(lanes)

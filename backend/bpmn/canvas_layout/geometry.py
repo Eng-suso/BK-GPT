@@ -65,7 +65,7 @@ def semantic_connections(root, *, expanded_subprocesses=()):
 _DOCUMENT_ROW = 120
 
 
-def layout_process(process, top: float, connections, *, ranks=None, column_widths=None):
+def layout_process(process, top: float, connections, *, ranks=None, column_widths=None, authored_lanes: bool = False):
     """Boxes, lanes and pool boundary of one process.
 
     `ranks` and `column_widths`, when given, are the columns shared by every
@@ -94,7 +94,9 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         choice = next((owner[i] for i in candidates if i in owner), None)
         if choice:
             owner[node_id] = choice
-    lane_order = _order_lanes(sorted(lanes, key=lambda lane: (
+    # A model a person drew lists its lanes in the order they chose: that order
+    # is the starting point. Otherwise the role that works first comes first.
+    lane_order = _order_lanes(lanes if authored_lanes else sorted(lanes, key=lambda lane: (
         min((ranks.get(ref.text, terminal + 1) for ref in lane.findall(tag("flowNodeRef"))), default=terminal + 1),
         min((e.get("id") for e, _, target in connections if target in {ref.text for ref in lane.findall(tag("flowNodeRef"))} and local_name(e) == "sequenceFlow"), default=""),
         lane.get("id"),
@@ -229,7 +231,7 @@ def _order_lanes(lanes: list, owner: dict, connections) -> list:
     A flow from one lane to another crosses every lane in between: a role that
     only works with one other role belongs next to it. The order minimises the
     lanes crossed by all sequence flows together; among equal orders the one
-    closest to where work first appears wins, so the result is stable. Up to
+    closest to the starting order wins, so the result is stable. Up to
     seven lanes every order is tried; beyond, each lane in turn is moved to the
     position that shortens the handoffs most.
     """
