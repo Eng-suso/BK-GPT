@@ -181,7 +181,9 @@ export class DeliRCanvas {
             if (shape && typeof record.businessObject.attachedToRef === "string")
                 shape.host = registry.get(record.businessObject.attachedToRef);
         }
-        for (const record of document.records.filter(r => r.waypoints)) {
+        // Associations last: one that annotates a flow needs the flow drawn.
+        const connections = document.records.filter(r => r.waypoints);
+        for (const record of [...connections.filter(r => r.type !== "bpmn:Association"), ...connections.filter(r => r.type === "bpmn:Association")]) {
             const source = registry.get(record.sourceId ?? ""), target = registry.get(record.targetId ?? "");
             if (!source || !target)
                 throw new Error("Il collegamento " + record.id + " riferisce un elemento non rappresentato nel diagramma.");

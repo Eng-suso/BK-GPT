@@ -133,10 +133,18 @@ export class BpmnDocument {
         const shapeIds = new Set(this.records.filter(record => !record.waypoints).map(record => record.id));
         const visibleOwner = (id: string | undefined) => { let el = id ? byId.get(id) : undefined; while (el && !shapeIds.has(el.id))
             el = el.parentElement ?? undefined; return el?.id ?? id; };
+        // An association may annotate a flow (BPMN 2.0 allows any element at
+        // either end): modelling tools attach a branch's share or a note to the
+        // sequence flow itself. Such an end is the drawn flow, not a shape.
+        const edgeIds = new Set(this.records.filter(record => record.waypoints).map(record => record.id));
         for (const record of this.records.filter(record => record.waypoints)) {
-            record.sourceId = visibleOwner(record.sourceId);
-            record.targetId = visibleOwner(record.targetId);
-            if (!shapeIds.has(record.sourceId ?? "") || !shapeIds.has(record.targetId ?? ""))
+            const onFlow = (id: string | undefined) => record.type === "bpmn:Association" && id !== record.id && edgeIds.has(id ?? "");
+            if (!onFlow(record.sourceId))
+                record.sourceId = visibleOwner(record.sourceId);
+            if (!onFlow(record.targetId))
+                record.targetId = visibleOwner(record.targetId);
+            const drawn = (id: string | undefined) => shapeIds.has(id ?? "") || onFlow(id);
+            if (!drawn(record.sourceId) || !drawn(record.targetId))
                 throw new Error("Il collegamento " + record.id + " non ha estremi rappresentabili.");
         }
         const ids = this.records.map(record => record.id);
