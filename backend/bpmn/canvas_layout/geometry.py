@@ -1,5 +1,6 @@
 """Graph ranks determine X; semantic ownership determines lane bands and Y."""
 from collections import defaultdict
+from itertools import permutations
 from textwrap import wrap
 from dataclasses import dataclass
 
@@ -86,11 +87,11 @@ def layout_process(process, top: float, connections):
         choice = next((owner[i] for i in candidates if i in owner), None)
         if choice:
             owner[node_id] = choice
-    lane_order = sorted(lanes, key=lambda lane: (
+    lane_order = _order_lanes(sorted(lanes, key=lambda lane: (
         min((ranks.get(ref.text, terminal + 1) for ref in lane.findall(tag("flowNodeRef"))), default=terminal + 1),
         min((e.get("id") for e, _, target in connections if target in {ref.text for ref in lane.findall(tag("flowNodeRef"))} and local_name(e) == "sequenceFlow"), default=""),
         lane.get("id"),
-    ))
+    )), owner, connections)
     bands = [lane.get("id") for lane in lane_order]
     if any(node_id not in owner for node_id in ordinary) or not bands:
         bands.append(None)  # Unassigned work stays unassigned; never invent a role.
@@ -185,3 +186,45 @@ def _size(node):
     # A conservative 7px glyph measure includes wide capitals at the UI's 13px.
     lines = sum(max(1, len(wrap(line, width=int((width - 32) / 7)))) for line in name.splitlines())
     return width, max(p.task_height, 28 + lines * 18)
+
+
+def _order_lanes(lanes: list, owner: dict, connections) -> list:
+    """Lanes in the order that keeps handoffs shortest.
+
+    A flow from one lane to another crosses every lane in between: a role that
+    only works with one other role belongs next to it. The order minimises the
+    lanes crossed by all sequence flows together; among equal orders the one
+    closest to where work first appears wins, so the result is stable. Up to
+    seven lanes every order is tried; beyond, each lane in turn is moved to the
+    position that shortens the handoffs most.
+    """
+    if len(lanes) < 3:
+        return lanes
+    ids = [lane.get("id") for lane in lanes]
+    pairs = [
+        (owner[source], owner[target])
+        for element, source, target in connections
+        if local_name(element) == "sequenceFlow" and owner.get(source) in ids and owner.get(target) in ids
+        and owner[source] != owner[target]
+    ]
+    if not pairs:
+        return lanes
+
+    def cost(order: tuple) -> tuple[int, tuple]:
+        position = {lane_id: index for index, lane_id in enumerate(order)}
+        return sum(abs(position[a] - position[b]) for a, b in pairs), tuple(abs(position[i] - ids.index(i)) for i in ids)
+
+    if len(ids) <= 7:
+        best = min(permutations(ids), key=cost)
+    else:
+        best = tuple(ids)
+        improved = True
+        while improved:
+            improved = False
+            for lane_id in ids:
+                rest = [item for item in best if item != lane_id]
+                candidate = min((tuple(rest[:i] + [lane_id] + rest[i:]) for i in range(len(rest) + 1)), key=cost)
+                if cost(candidate) < cost(best):
+                    best, improved = candidate, True
+    by_id = {lane.get("id"): lane for lane in lanes}
+    return [by_id[lane_id] for lane_id in best]
