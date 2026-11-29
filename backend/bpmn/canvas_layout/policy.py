@@ -37,7 +37,7 @@ class CanvasLayoutPolicy:
     min_node_gap: float = 48
     route_clearance: float = 12
     bend_cost: float = 24
-    crossing_cost: float = 10000
+    crossing_cost: float = 400
 
 
 ENTERPRISE_POLICY = CanvasLayoutPolicy()
