@@ -453,7 +453,7 @@ def _mark_primary(pools: list[ResolvedPool]) -> list[ResolvedPool]:
 
 
 def _fold_internal_pools(pools: list[ResolvedPool]) -> tuple[list[ResolvedPool], dict[str, str]]:
-    """Every expanded internal pool joins the primary one: an organisation is one pool.
+    """Every internal pool joins the primary one: an organisation is one pool.
 
     The plan is extracted voice by voice and each voice may draw its own pool
     for its own office ("Direzione" beside "Sede"). In an AS-IS of one company
@@ -466,10 +466,13 @@ def _fold_internal_pools(pools: list[ResolvedPool]) -> tuple[list[ResolvedPool],
     primary = next((pool for pool in pools if pool.is_primary), None)
     if primary is None:
         return pools, {}
+    # Un ufficio interno resta parte del processo anche quando il modello lo ha
+    # chiamato black box: i suoi passaggi sono lavoro dell'azienda. Fuori restano
+    # solo gli esterni e cio' che e' dichiarato fuori perimetro.
     folded = {
         pool.key: primary.key
         for pool in pools
-        if not pool.is_primary and not pool.is_external and pool.rendering == "expanded"
+        if not pool.is_primary and not pool.is_external and pool.rendering != "out_of_scope"
     }
     if not folded:
         return pools, {}

@@ -204,7 +204,11 @@ def test_an_internal_office_drawn_as_its_own_pool_becomes_a_lane_of_the_company_
     topology = BpmnParticipantTopology(
         pools=[
             BpmnPoolCandidate(id="pool_sede", label="Sede", participant_id="p_sede", actor_ids=["facility", "tecnico"]),
-            BpmnPoolCandidate(id="pool_direzione", label="Direzione", participant_id="p_dir", actor_ids=["direzione"]),
+            # Un ufficio interno chiamato black box resta un ufficio dell'azienda.
+            BpmnPoolCandidate(
+                id="pool_direzione", label="Direzione", participant_id="p_dir", actor_ids=["direzione"],
+                rendering_intent="black_box",
+            ),
             BpmnPoolCandidate(
                 id="pool_fornitore", label="Fornitore", participant_id="p_forn", actor_ids=["fornitore"],
                 is_external=True, rendering_intent="black_box",
