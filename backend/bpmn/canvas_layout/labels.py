@@ -14,6 +14,19 @@ def label_size(name):
 
 def branch_label(points, name, boxes, labels, routes, container=None, lane_boundaries=(), stubs=()):
     width, height = label_size(name)
+    sizes = [(width, height)]
+    # Where the wide label fits nowhere, the same words on more, narrower lines.
+    for narrow in (_NARROW, 72):
+        if narrow < width:
+            sizes.append((narrow, 16 + 14 * ceil(len(name) * 6 / narrow)))
+    for width, height in sizes:
+        found = _branch_label(points, width, height, boxes, labels, routes, container, lane_boundaries, stubs)
+        if found is not None:
+            return found
+    raise ValueError(f"Nessuno spazio leggibile per l'etichetta del ramo: {name}.")
+
+
+def _branch_label(points, width, height, boxes, labels, routes, container, lane_boundaries, stubs):
     candidates = []
     for a, b in pairwise(points):
         cx, cy = (a[0]+b[0])/2, (a[1]+b[1])/2
@@ -49,7 +62,7 @@ def branch_label(points, name, boxes, labels, routes, container=None, lane_bound
         if any(segment_hits_box(a, b, candidate.expanded(ENTERPRISE_POLICY.route_clearance)) for a, b in stubs):
             continue
         return candidate
-    raise ValueError(f"Nessuno spazio leggibile per l'etichetta del ramo: {name}.")
+    return None
 
 
 def node_label(box, name, docked_sides, boxes, labels, container=None, lane_boundaries=(), turns=(), stubs=()):
