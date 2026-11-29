@@ -781,3 +781,27 @@ def test_a_handoff_from_an_absorbed_start_continues_from_where_it_was_absorbed(m
     assert [item["to_id"] for item in result.consolidation.handoffs] == ["ev_assegnata", "ev_pratica"]
     assert [event.id for event in result.process.events] == ["ev_segnalazione"]
     assert process_understanding_diagnostics(result.process).blocking == []
+
+
+def test_one_voice_naming_a_person_by_her_role_unifies_them(monkeypatch):
+    # Seen on the Esaote golden case: "Paolo Marchetti (Capo Manutenzione)" gave
+    # two actors from the same interview, and the group was refused because
+    # both came from one voice.
+    single = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[
+            ProcessActor(id="paolo", label="Paolo Marchetti", kind="person", source_evidence=["Paolo Marchetti (Capo Manutenzione)"]),
+            ProcessActor(id="capo_manutenzione", label="Capo Manutenzione", kind="role"),
+        ],
+        steps=[ProcessStep(id="segnalare", label="Segnalare il guasto", actor_ids=["paolo"])],
+        main_success_path=["segnalare"],
+    )
+    _install(monkeypatch, {"FACILITY": single})
+    verdict = PlanUnificationVerdict(
+        groups=[SameElementGroup(kind="actor", element_ids=["paolo", "capo_manutenzione"], reason="stessa persona")]
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY], unifier=_fixed_unifier(verdict))
+
+    assert [actor.id for actor in result.process.actors] == ["capo_manutenzione"]
+    assert result.process.steps[0].actor_ids == ["capo_manutenzione"]

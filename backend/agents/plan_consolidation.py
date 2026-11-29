@@ -529,9 +529,11 @@ def _validate_group(
     members = sorted(ids)
     by_id = {entry.get("id"): entry for entry in entries}
 
-    if not _labels_share_words([str(by_id[item].get("label") or "") for item in members]) and not (
-        group.kind == "actor" and _named_together([by_id[item] for item in members])
-    ):
+    # Una voce che dice "Paolo Marchetti (Capo Manutenzione)" sta dicendo lei
+    # stessa che sono lo stesso attore: per loro non servono parole in comune
+    # ne' una seconda voce.
+    appositive = group.kind == "actor" and _named_together([by_id[item] for item in members])
+    if not appositive and not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
         return None, "etichette senza parole in comune"
 
     for left in range(len(members)):
@@ -563,7 +565,7 @@ def _validate_group(
             return None, "attori incompatibili"
 
     voices = [origins.get(f"{group.kind}:{item}") for item in members]
-    if all(voices) and len({voice for sources in voices for voice in sources}) < 2:
+    if not appositive and all(voices) and len({voice for sources in voices for voice in sources}) < 2:
         return None, "tutti gli elementi vengono dalla stessa voce"
     return members, ""
 
