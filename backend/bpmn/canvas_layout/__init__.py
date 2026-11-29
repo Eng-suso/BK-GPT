@@ -150,9 +150,17 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             # A message flow runs between pools: its label may sit in the gap.
             container = None if local_name(connection) == "messageFlow" or source not in boxes else next((box for key, box in containers.items() if local_name(elements[key]) == "participant" and box.x <= boxes[source].x and box.y <= boxes[source].y and box.right >= boxes[source].right and box.bottom >= boxes[source].bottom), None)
             lane_boundaries = [box for key, box in containers.items() if local_name(elements[key]) == "lane"]
-            label = branch_label(points, connection.get("name"), boxes, labels, previous, container, lane_boundaries, stubs)
-            labels[connection.get("id")] = label
-            _bounds(ET.SubElement(edge, f"{{{BPMNDI}}}BPMNLabel"), label)
+            try:
+                label = branch_label(points, connection.get("name"), boxes, labels, previous, container, lane_boundaries, stubs)
+            except ValueError:
+                if local_name(connection) != "messageFlow":
+                    raise
+                # A message keeps its name in the model; with no free spot its
+                # label is left to the viewer rather than failing the drawing.
+                label = None
+            if label is not None:
+                labels[connection.get("id")] = label
+                _bounds(ET.SubElement(edge, f"{{{BPMNDI}}}BPMNLabel"), label)
         previous.append(points)
     report = lint_visual_model(root)
     if not report["valid"]:
