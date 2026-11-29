@@ -25,10 +25,12 @@ from backend.schemas.simulation_model import (
     SimulationRunModelResponse,
 )
 from backend.schemas.workspace import BpmnModelResponse
+from backend.llm.budget import require_usage_available
 from backend.security import require_principal
 from backend.simulation.advisor import ExperimentReport, suggest_experiments
 from backend.simulation.ir.from_prosimos import ProsimosImportError, import_prosimos
 from backend.simulation.service import (
+    compatibility_report_for_model,
     claim_proposals_for_model,
     SimulationCapacityError,
     SimulationLogUnavailable,
@@ -52,7 +54,6 @@ from backend.schemas.simulation import (
     BpmnCompatibilityRequest,
     BpmnCompatibilityResponse,
 )
-from backend.simulation.compatibility import compatibility_report_for_model
 from backend.simulation.narrative import (
     NarrativeRejected,
     NarrativeUnavailable,
@@ -184,7 +185,7 @@ def get_workspace_simulation_claims(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-what-if")
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-what-if", dependencies=[Depends(require_usage_available)])
 def translate_workspace_simulation_what_if(
     bpmn_model_id: str,
     request: SimulationWhatIfRequest,
@@ -201,7 +202,7 @@ def translate_workspace_simulation_what_if(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-narrative")
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-narrative", dependencies=[Depends(require_usage_available)])
 def write_workspace_simulation_narrative(
     bpmn_model_id: str,
     request: SimulationNarrativeRequest,

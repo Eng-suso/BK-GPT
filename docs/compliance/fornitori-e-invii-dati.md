@@ -30,15 +30,17 @@ configurazione la accende; una destinazione spenta resta elencata.
 | Chiave | Fornitore (default) | Host di default | Cosa riceve | Attiva quando | Compiti |
 |---|---|---|---|---|---|
 | `llm_chat` | OpenAI, o il fornitore di `OPENAI_BASE_URL` | `api.openai.com` | Interviste, testi dei documenti, messaggi di chat, piani di processo, scenari | `OPENAI_API_KEY` impostata | Tutti tranne embedding e trascrizione (vedi §2) |
+| `llm_claude` | Anthropic (Claude) | `api.anthropic.com` | Come `llm_chat`, per i soli compiti assegnati a un modello `claude-...` | `ANTHROPIC_API_KEY` impostata e almeno un compito in `LLM_TASK_MODELS_JSON` su Claude | Quelli di `LLM_TASK_MODELS_JSON` con un modello `claude-...`, compresa la chat (`chat_turn`, con instradamento e riassunto); mai l'embedding, l'audio o Mem0 |
 | `llm_embedding` | OpenAI | `api.openai.com` | Frammenti di documenti e interviste | `OPENAI_API_KEY` impostata | `embedding` |
 | `transcription` | OpenAI | `api.openai.com` | **File audio** delle interviste (voce = dato personale) | `OPENAI_API_KEY` impostata | `transcription` |
-| `transcription_live` | OpenAI Realtime | `api.openai.com` (wss) | **Audio dal microfono** in tempo reale | `OPENAI_API_KEY` impostata | — (WebSocket diretto, non passa dal gateway) |
-| `memory_extraction` | OpenAI, o il fornitore di `MEM0_LLM_BASE_URL` | `api.openai.com` | Fatti estratti dalle conversazioni (Mem0) | `OPENAI_API_KEY` + `MEM0_DATABASE_URL` | — (libreria Mem0) |
-| `memory_embedding` | OpenAI | `api.openai.com` | Testi delle memorie (Mem0) | come sopra | — (libreria Mem0) |
+| `transcription_live` | OpenAI Realtime | `api.openai.com` (wss) | **Audio dal microfono** in tempo reale | `OPENAI_API_KEY` impostata | `live_transcription` (WebSocket diretto; una riga nel registro per sessione, con i secondi di audio) |
+| `memory_extraction` | OpenAI, o il fornitore di `MEM0_LLM_BASE_URL` | `api.openai.com` | Fatti estratti dalle conversazioni (Mem0) | `OPENAI_API_KEY` + `MEM0_DATABASE_URL` | `memory_extraction` (client di Mem0, contato da `backend/llm/mem0_meter.py`) |
+| `memory_embedding` | OpenAI | `api.openai.com` | Testi delle memorie (Mem0) | come sopra | `memory_embedding` (come sopra) |
 | `tracing` | LangSmith (LangChain Inc.) | `api.smith.langchain.com` | **Prompt e risposte interi** di ogni chiamata al modello | `LANGSMITH_TRACING=true` | Tutti quelli che passano da LangChain |
 | `web_search` | Tavily | `api.tavily.com` | Query di ricerca generate dall'agente (possono citare il cliente) | `TAVILY_API_KEY` impostata | — (strumento dell'agente) |
 | `document_reader` | docling-serve, **self-hosted** | `docling` / `127.0.0.1` | PDF, DOCX e PPTX caricati, interi | sempre | — |
 | `simulation_engine` | Prosimos, **self-hosted** | `prosimos` / `127.0.0.1` | Modelli BPMN e scenari (nomi di attività e ruoli) | sempre | — |
+| `identity_provider` | Supabase Auth (cloud), o la CLI locale in dev/prod-sim | `<ref>.supabase.co` | Email e identificativo dei consulenti; il backend legge solo le chiavi pubbliche (JWKS), il browser fa il login | `DELIR_AUTH_ENABLED=true` + `DELIR_AUTH_PROVIDER=supabase` | — |
 
 ### Cose che dalla lettura del codice non erano ovvie
 
@@ -49,9 +51,13 @@ configurazione la accende; una destinazione spenta resta elencata.
 2. **La trascrizione live non passa dal gateway**: apre un WebSocket diretto
    verso OpenAI Realtime. Ora l'URL viene dal registro e il permesso è
    controllato, ma l'audio esce comunque grezzo, prima di qualunque filtro PII.
-3. **LangSmith riceve tutto quello che riceve il modello.** Accenderlo in
+3. **Un compito su Claude lascia `llm_chat` ed esce verso Anthropic.** La tabella
+   del §2 indica la destinazione di default; con `LLM_TASK_MODELS_JSON` un compito
+   può passare a `llm_claude`, e `GET /v1/observability/egress` lo mostra. Anthropic va
+   registrato fra i subresponsabili prima di accenderlo in produzione.
+4. **LangSmith riceve tutto quello che riceve il modello.** Accenderlo in
    produzione aggiunge un subresponsabile con gli stessi dati del modello.
-4. **Il tracer locale** (`data/traces/*.jsonl`) scriveva i testi dei prompt anche
+5. **Il tracer locale** (`data/traces/*.jsonl`) scriveva i testi dei prompt anche
    in produzione. Dal 23/11/2026 i testi si scrivono solo con `DELIR_ENVIRONMENT`
    `dev`, `local` o `test`. In staging e prod restano solo tempi, token ed esiti, e
    `DELIR_LOCAL_TRACE_PAYLOAD=1` non li riaccende.
@@ -75,12 +81,14 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `playbook_generalization` | `llm_chat` | Playbook già estratti | |
 | `chat_turn` | `llm_chat` | Messaggi di chat + contesto recuperato | |
 | `context_routing` | `llm_chat` | Messaggio del consulente | |
+| `thread_summary` | `llm_chat` | Messaggi più vecchi del thread | Riassunto del contesto, non la risposta |
 | `eval_judge` | `llm_chat` | Output dell'agente sui casi di test | Solo eval, mai in produzione |
 | `claim_matching` | `llm_chat` | Affermazioni + nomi delle attività | |
 | `simulation_what_if` | `llm_chat` | Frase del consulente + id dello scenario | |
 | `simulation_narrative` | `llm_chat` | KPI già calcolati (segnaposti) | Non scrive cifre proprie |
 | `embedding` | `llm_embedding` | Frammenti di testo | |
 | `transcription` | `transcription` | Audio | |
+| `live_transcription` | `transcription_live` | Audio dal microfono | WebSocket diretto, non passa dal gateway |
 
 ## 3. Registro dei fornitori
 
@@ -91,12 +99,13 @@ a memoria.
 | Fornitore | Ruolo | Dati | Destinazioni / uso | Regione | DPA | Conservazione e training | Trasferimento extra-SEE | Stato |
 |---|---|---|---|---|---|---|---|---|
 | OpenAI | Subresponsabile | Contenuti del cliente, audio | `llm_chat`, `llm_embedding`, `transcription`, `transcription_live`, `memory_*` | Da verificare (US di default; data residency UE da valutare) | Da firmare | API: niente training di default; conservazione per abuse monitoring da verificare, Zero Data Retention da richiedere | Sì, se US: SCC + valutazione | NOT VALIDATED |
+| Anthropic | Subresponsabile, se acceso | Contenuti del cliente dei compiti assegnati a Claude | `llm_claude` | Da verificare (US di default) | Da firmare | API: niente training di default; conservazione da verificare, Zero Data Retention da richiedere | Sì, se US: SCC + valutazione | NOT VALIDATED (spento senza `ANTHROPIC_API_KEY`) |
 | LangChain Inc. (LangSmith) | Subresponsabile, se acceso | Prompt e risposte interi | `tracing` | Da verificare (esiste un endpoint UE) | Da firmare | Conservazione delle tracce da configurare | Da verificare | NOT VALIDATED (spento in prod di default) |
 | Tavily | Subresponsabile, se acceso | Query di ricerca | `web_search` | Da verificare | Da verificare | Da verificare | Da verificare | NOT VALIDATED (spento senza chiave) |
 | Oracle (OCI) | Hosting | Tutto, a riposo | VM, Postgres, Neo4j, volumi | Da verificare (regione della VM) | Da verificare | — | Da verificare | NOT VALIDATED |
 | Cloudflare | Rete (Tunnel, Access) | Traffico in transito (TLS terminato al bordo) | Ingresso API | Globale | Da verificare | — | Sì | NOT VALIDATED (previsto, A1) |
 | Vercel | Hosting del frontend | Frontend statico; nessun dato cliente previsto | — | Da verificare | Da verificare | — | Da verificare | NOT VALIDATED (previsto) |
-| Supabase | Identità (Track B) | Email e identità degli utenti | — | Da verificare | Da verificare | — | Da verificare | NOT VALIDATED (non ancora in uso) |
+| Supabase | Identità (Track B) | Email e identità degli utenti | `identity_provider` | UE (Frankfurt) prevista | Da verificare | — | Da verificare | NOT VALIDATED (verifier B1 pronto, progetti cloud da creare) |
 | GitHub (GHCR, Actions) | Codice e immagini | Codice; **nessun dato cliente** ammesso | CI, registry | US | Da verificare | — | Sì | NOT VALIDATED |
 | docling-serve | Self-hosted | Documenti | `document_reader` | Sulla VM | — | — | No | Interno |
 | Prosimos | Self-hosted | Modelli di processo | `simulation_engine` | Sulla VM | — | — | No | Interno |

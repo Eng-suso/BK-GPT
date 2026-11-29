@@ -58,6 +58,7 @@ def api_error_response(
     message: str,
     detail: str | None = None,
     retryable: bool = False,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     request_id = _request_id(request)
     envelope = ApiEnvelope(
@@ -79,7 +80,9 @@ def api_error_response(
     return JSONResponse(
         status_code=status_code,
         content=envelope.model_dump(mode="json"),
-        headers={REQUEST_ID_HEADER: request_id},
+        # Gli header dell'eccezione (WWW-Authenticate sui 401, Retry-After)
+        # fanno parte della risposta: l'envelope non li deve perdere.
+        headers={**(headers or {}), REQUEST_ID_HEADER: request_id},
     )
 
 
@@ -103,6 +106,7 @@ def setup_api_error_handlers(app: FastAPI) -> None:
             code=_error_code(exc.status_code),
             message=message,
             retryable=exc.status_code in {429, 503},
+            headers=dict(exc.headers or {}),
         )
 
     @app.exception_handler(RequestValidationError)
@@ -115,8 +119,48 @@ def setup_api_error_handlers(app: FastAPI) -> None:
             detail=str(exc.errors()),
         )
 
+    from backend.llm.budget import UsageLimitReached
+
+    @app.exception_handler(UsageLimitReached)
+    async def usage_limit_handler(request: Request, exc: UsageLimitReached):
+        """Il limite d'uso della prova: un 429 con un messaggio per il consulente.
+
+        Non e' ritentabile a breve: si ripristina con la sessione o la settimana,
+        e il pannello Utilizzo dice quando.
+        """
+        return api_error_response(
+            request,
+            status_code=429,
+            code="usage_limit_reached",
+            message=str(exc),
+            detail=f"window={exc.window}",
+        )
+
     from backend.eventlog.service import ConformanceUnavailable
+    from backend.database import ChatSessionNotAvailable
+    from backend.simulation.ir.soundness import UnsoundProcessError
     from backend.workspace_database import UnreadableReviewError
+
+    @app.exception_handler(UnsoundProcessError)
+    async def unsound_process_handler(request: Request, exc: UnsoundProcessError):
+        """VAL-01: lo scenario non si importa perche' qualche caso non finirebbe.
+
+        Il messaggio e' per il consulente; gli id del BPMN restano nel dettaglio.
+        """
+        return api_error_response(
+            request,
+            status_code=400,
+            code="process_cannot_finish",
+            message=str(exc),
+            detail=exc.detail,
+        )
+
+    @app.exception_handler(ChatSessionNotAvailable)
+    async def chat_session_not_available_handler(request: Request, exc: ChatSessionNotAvailable):
+        """La conversazione di un altro account: si risponde come se non esistesse."""
+        return api_error_response(
+            request, status_code=404, code="not_found", message="Conversazione non trovata."
+        )
 
     @app.exception_handler(ConformanceUnavailable)
     async def conformance_unavailable_handler(request: Request, exc: ConformanceUnavailable):

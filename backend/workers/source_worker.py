@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import time
 
+from backend.llm import spend_cap
 from backend import workspace_database as wd
 from backend.security import reset_current_tenant_id, set_current_tenant_id
 from backend.settings import settings
@@ -148,6 +149,7 @@ def _extract_one(row: dict) -> bool:
                 tenant_id=row["tenant_id"],
                 project_id=row["project_id"],
                 process_id=row["process_id"],
+                user_id=row.get("uploaded_by"),
             ):
                 result = extract_claims(segments, source_name=row["name"])
         except Exception as exc:  # noqa: BLE001 - un'estrazione storta non ferma la coda
@@ -194,6 +196,7 @@ def _reconcile_one(row: dict) -> bool:
                 tenant_id=row["tenant_id"],
                 project_id=row["project_id"],
                 process_id=row["process_id"],
+                user_id=row.get("uploaded_by"),
             ):
                 result = reconcile_claims(new, existing)
         except Exception as exc:  # noqa: BLE001 - un confronto storto non ferma la coda
@@ -327,6 +330,7 @@ def queue_stats() -> dict[str, int]:
 def run_forever(idle_sleep: float = _IDLE_SLEEP_SECONDS) -> None:
     logger.info("source_worker avviato")
     while True:
+        spend_cap.pause_while_tripped("source_worker")
         try:
             processed = drain_once()
         except Exception:  # noqa: BLE001 - una passata storta non ferma il loop

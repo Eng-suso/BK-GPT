@@ -498,6 +498,10 @@ class WorkspaceSource(WorkspaceBase):
     content_hash: Mapped[str | None] = mapped_column(String, index=True)
     byte_size: Mapped[int | None] = mapped_column(Integer)
     mime_type: Mapped[str | None] = mapped_column(String)
+    # Chi ha caricato la fonte. La lettura e l'estrazione girano dopo, in un
+    # worker che non ha una richiesta: senza questo campo la loro spesa non
+    # apparteneva a nessun consulente.
+    uploaded_by: Mapped[str | None] = mapped_column(String)
     storage_key: Mapped[str | None] = mapped_column(String)
     extracted_text: Mapped[str | None] = mapped_column(Text)
     parser: Mapped[str | None] = mapped_column(String)
@@ -781,9 +785,15 @@ class WorkspaceLlmUsage(WorkspaceBase):
     """
 
     __tablename__ = "workspace_llm_usage"
+    # «Quanto ha speso questo consulente da quell'ora»: e' la domanda del limite
+    # d'uso, e l'indice ha la sua forma.
+    __table_args__ = (Index("ix_workspace_llm_usage_user_created", "user_id", "created_at"),)
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, default="local", index=True)
+    # Il consulente che ha causato la spesa. NULL per le righe scritte prima che
+    # il registro lo sapesse, e per il lavoro che nessuno ha chiesto.
+    user_id: Mapped[str | None] = mapped_column(String)
     # L'operazione: tipo, identita' dell'esecuzione, e il lavoro a cui appartiene.
     operation_kind: Mapped[str] = mapped_column(String, nullable=False, index=True)
     operation_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
@@ -801,6 +811,13 @@ class WorkspaceLlmUsage(WorkspaceBase):
     output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     reasoning_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cached_input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Token scritti in cache: Anthropic li fattura a parte (1,25x l'ingresso).
+    cache_write_input_tokens: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # I secondi di audio, per i compiti che si pagano a minuto (trascrizione).
+    # E' anche cio' che il contatore d'uso mostra in ore al consulente.
+    audio_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # `ok`, `timeout`, `error`, `cache_hit`, `refused`.
     outcome: Mapped[str] = mapped_column(String, nullable=False, index=True)
     error_kind: Mapped[str | None] = mapped_column(String)
@@ -813,6 +830,36 @@ class WorkspaceLlmUsage(WorkspaceBase):
     # L'impronta sha256 del contesto di scope che il modello ha visto
     # (`context_budget.assemble`). NULL per i compiti che non lo ricevono.
     context_fingerprint: Mapped[str | None] = mapped_column(String, index=True)
+
+
+class WorkspaceUsagePlan(WorkspaceBase):
+    """Il piano d'uso di un consulente in prova: soglie, durata, sessione in corso.
+
+    Una riga per consulente, creata al primo uso. Le soglie `NULL` valgono i
+    default dei settings: si scrive un numero solo quando a un consulente si da'
+    qualcosa di diverso dagli altri. La settimana non ha stato suo: e' agganciata
+    all'inizio della prova, a blocchi di sette giorni.
+    """
+
+    __tablename__ = "workspace_usage_plans"
+
+    # Per tenant: lo stesso id in due tenant sono due persone, con due piani.
+    tenant_id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    # Dollari stimati, come stringa decimale (e' denaro). NULL = default, 0 = nessun tetto.
+    session_budget_usd: Mapped[str | None] = mapped_column(String)
+    week_budget_usd: Mapped[str | None] = mapped_column(String)
+    trial_budget_usd: Mapped[str | None] = mapped_column(String)
+    # Il tetto dell'audio in ore, separato dai dollari: il consulente lo legge
+    # come ore di registrazione. NULL = default, 0 = nessun tetto.
+    week_audio_hours: Mapped[str | None] = mapped_column(String)
+    trial_audio_hours: Mapped[str | None] = mapped_column(String)
+    trial_started_at: Mapped[str] = mapped_column(String, nullable=False)
+    # NULL = inizio della prova + `usage_trial_days`.
+    trial_ends_at: Mapped[str | None] = mapped_column(String)
+    # L'inizio della sessione di cinque ore in corso; NULL = nessuna sessione aperta.
+    session_started_at: Mapped[str | None] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
 def build_workspace_engine():

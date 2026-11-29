@@ -33,13 +33,18 @@ import time
 from functools import lru_cache
 from typing import Any, TypeVar, overload
 
+import anthropic
 import openai
 from pydantic import BaseModel
 
+from backend.llm import spend_cap
 from backend.llm.operation import current_operation
+from backend.llm.providers import Provider
 from backend.llm.tasks import LlmTask, TaskProfile, profile_for
 from backend.llm.usage import (
     Outcome,
+    classify_failure,
+    extract_audio_seconds,
     TokenUsage,
     extract_embedding_tokens,
     extract_tokens,
@@ -98,8 +103,20 @@ TRANSIENT_PROVIDER_ERRORS: tuple[type[BaseException], ...] = (
     openai.APIConnectionError,  # comprende APITimeoutError
     openai.RateLimitError,
     openai.InternalServerError,
+    anthropic.APIConnectionError,
+    anthropic.RateLimitError,
+    anthropic.InternalServerError,
+    # 529: Anthropic e' sovraccarico. Passa da solo, come un 503.
+    anthropic.OverloadedError,
     TimeoutError,
     ConnectionError,
+)
+
+# Il fornitore rifiuta la richiesta per come e' fatta (400): il segnale con cui
+# l'output strutturato passa al JSON libero, con qualunque dei due fornitori.
+_BAD_REQUEST_ERRORS: tuple[type[BaseException], ...] = (
+    openai.BadRequestError,
+    anthropic.BadRequestError,
 )
 
 
@@ -109,7 +126,22 @@ def _client(profile: TaskProfile, input_characters: int | None):
     `max_retries` si passa al **costruttore**, non con `bind`: `bind` aggiunge
     kwargs alla chiamata API, e il fornitore rifiuterebbe un parametro che non
     conosce. E' una policy del client, non un argomento della richiesta.
+
+    Il freno d'emergenza sta qui, prima di costruire il client: chi chiama tratta
+    `SpendCapReached` come una chiave mancante, e la riga dice `refused`.
     """
+    spend_cap.check()
+    if profile.provider is Provider.ANTHROPIC:
+        from backend.llm.claude_client import claude_client
+
+        return claude_client(
+            model=profile.model,
+            max_tokens=profile.output_cap,
+            timeout=timeout_for_input(input_characters if profile.scales_with_input else None),
+            max_retries=_max_retries(profile),
+            effort=profile.reasoning_effort,
+        )
+
     from langchain_openai import ChatOpenAI
 
     kwargs = chat_openai_kwargs(
@@ -118,6 +150,9 @@ def _client(profile: TaskProfile, input_characters: int | None):
         # Un compito che legge poco non guadagna niente da un timeout lungo:
         # lo allunga soltanto il tempo che ci vuole ad accorgersi del guasto.
         input_characters=input_characters if profile.scales_with_input else None,
+        # Il modello del compito, che puo' non essere quello di conversazione
+        # (`LLM_TASK_MODELS_JSON`).
+        model=profile.model,
     )
     kwargs["max_retries"] = _max_retries(profile)
     # Quando LangSmith e' spento - nei test, sempre - la traccia la scriviamo
@@ -130,29 +165,12 @@ def _client(profile: TaskProfile, input_characters: int | None):
 
 
 def _max_retries(profile: TaskProfile) -> int:
-    """Quanti tentativi concede l'SDK a questo compito.
-
-    La regola e' quella di P0, qui applicata per compito invece che per modulo:
-    si ritenta dove non c'e' nessun altro che ritenta. Un compito con una coda
-    dietro fallisce e la coda lo riprende con il suo backoff; un turno di chat
-    non ha niente dietro, e un rate limit transitorio diventerebbe un errore in
-    faccia al consulente.
-    """
-    return settings.agent_max_retries if profile.retry else settings.model_max_retries
+    """Quanti tentativi concede l'SDK a questo compito: vedi `TaskProfile.max_retries`."""
+    return profile.max_retries
 
 
-def _error_kind(exc: BaseException) -> tuple[str, str]:
-    """Classifica un guasto in `(outcome, error_kind)`.
-
-    Il timeout ha un esito suo perche' e' l'unico guasto che si paga per intero:
-    il fornitore ha lavorato, noi abbiamo buttato il risultato. Tenerlo dentro
-    `error` renderebbe invisibile proprio la voce che va sorvegliata.
-    """
-    name = type(exc).__name__
-    lowered = name.lower()
-    if isinstance(exc, TimeoutError) or "timeout" in lowered:
-        return Outcome.TIMEOUT, name
-    return Outcome.ERROR, name
+# Un solo modo di classificare un guasto, condiviso con le chiamate di Mem0.
+_error_kind = classify_failure
 
 
 @overload
@@ -311,8 +329,11 @@ _NATIVE_SCHEMA_REJECTED: set[tuple[str, str]] = set()
 _JSON_REPAIRS = 1
 
 
-def _provider_key() -> tuple[str, str]:
-    return (settings.openai_base_url or "", settings.openai_model or "")
+def _provider_key(profile: TaskProfile) -> tuple[str, str]:
+    """Chi ha rifiutato lo schema: l'endpoint e il modello del compito."""
+    if profile.provider is Provider.ANTHROPIC:
+        return (Provider.ANTHROPIC.value, profile.model)
+    return (settings.openai_base_url or "", profile.model)
 
 
 def reset_structured_output_memory() -> None:
@@ -330,7 +351,7 @@ def _run_structured(
     prompt_version: str | None,
 ) -> _Output:
     """Un compito strutturato: schema nativo, e JSON libero dove non passa."""
-    key = _provider_key()
+    key = _provider_key(profile)
     if key not in _NATIVE_SCHEMA_REJECTED:
         try:
             return _run_native_schema(
@@ -341,7 +362,7 @@ def _run_structured(
                 output=output,
                 prompt_version=prompt_version,
             )
-        except openai.BadRequestError:
+        except _BAD_REQUEST_ERRORS:
             # La riga del 400 l'ha gia' lasciata `_run_native_schema`.
             degradation_counters.bump(
                 "llm_structured_output", "native_schema_rejected", detail=key[1] or task.value
@@ -499,7 +520,12 @@ def _run_free_json(
         raise OperationNotOpen(f"il compito {task.value} richiede un'operazione aperta")
     model = profile.model
     conversation = [*_as_message_list(messages), HumanMessage(content=_schema_instruction(output))]
-    runnable = client.bind(response_format={"type": "json_object"})
+    # Claude non ha `json_object`: langchain-anthropic lo rifiuta prima ancora di
+    # mandare la richiesta. Si parte dal testo, con lo schema nel prompt.
+    if profile.provider is Provider.ANTHROPIC:
+        runnable = client
+    else:
+        runnable = client.bind(response_format={"type": "json_object"})
     last_error: Exception | None = None
 
     for attempt in range(_JSON_REPAIRS + 1):
@@ -507,7 +533,7 @@ def _run_free_json(
         try:
             try:
                 message = stream_to_final(runnable, conversation)
-            except openai.BadRequestError as exc:
+            except _BAD_REQUEST_ERRORS as exc:
                 if runnable is client:
                     raise
                 record(
@@ -596,6 +622,7 @@ def _embedding_client() -> Any:
             `chat_openai_kwargs`: senza chiave l'SDK ricadrebbe su
             `OPENAI_API_KEY` dell'ambiente, e i test tornerebbero a pagare.
     """
+    spend_cap.check()
     if not settings.openai_api_key:
         raise MissingProviderKey(
             "OPENAI_API_KEY non configurata: nessun client di embedding puo' "
@@ -766,8 +793,9 @@ async def transcribe(*, file: Any, options: dict[str, Any]) -> Any:
         raise MissingProviderKey("OPENAI_API_KEY non configurata: trascrizione non eseguibile.")
 
     try:
+        spend_cap.check()
         require(Destination.TRANSCRIPTION)
-    except EgressBlocked as exc:
+    except (EgressBlocked, spend_cap.SpendCapReached) as exc:
         record(
             operation=operation,
             task=LlmTask.TRANSCRIPTION.value,
@@ -804,6 +832,7 @@ async def transcribe(*, file: Any, options: dict[str, Any]) -> Any:
         tokens=extract_transcription_tokens(risposta),
         duration_ms=int((time.perf_counter() - started) * 1000),
         reasoning_effort=profile.reasoning_effort,
+        audio_seconds=extract_audio_seconds(risposta),
     )
     return risposta
 

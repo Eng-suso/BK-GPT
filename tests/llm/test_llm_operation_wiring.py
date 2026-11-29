@@ -11,6 +11,8 @@ perche' i `ContextVar` non si ereditano.
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 from backend.llm import OperationKind, current_operation
@@ -292,7 +294,7 @@ def test_the_ingestion_worker_opens_its_operation(monkeypatch):
         vista["process_id"] = op.process_id if op else None
         return {}
 
-    monkeypatch.setattr(ingest_worker, "_consultant", lambda: "c1")
+    monkeypatch.setattr(ingest_worker, "_consultants", lambda _statuses: [str(uuid.uuid4())])
     monkeypatch.setattr(ingest_worker, "_requeue_stuck", lambda *_a, **_k: None)
     monkeypatch.setattr(ingest_worker, "_claim", lambda *_a, **_k: [_Row()])
     monkeypatch.setattr(ingest_worker, "_mark_done", lambda *_a, **_k: True)
@@ -757,8 +759,15 @@ class TestIlTurnoDiChatSiDivideInDueCompiti:
         from backend.llm import LlmTask
         from backend.services.agent_runtime import task_for_node
 
-        for nodo in ("consulting_subgraph", "summarize", "", "process_subgraph"):
+        for nodo in ("consulting_subgraph", "", "process_subgraph"):
             assert task_for_node(nodo) is LlmTask.CHAT_TURN
+
+    def test_il_riassunto_del_thread_e_un_compito_suo(self):
+        from backend.agent import SUMMARY_NODE
+        from backend.llm import LlmTask
+        from backend.services.agent_runtime import task_for_node
+
+        assert task_for_node(SUMMARY_NODE) is LlmTask.THREAD_SUMMARY
 
     def test_il_nodo_esiste_davvero_nel_grafo(self, monkeypatch):
         """Se il nodo si rinomina, la spesa dell'instradamento ricade nel turno.

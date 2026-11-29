@@ -15,9 +15,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.routes.audio import router as audio_router
+from backend.api.routes.identity import public_router as auth_config_router
 from backend.api.routes.identity import router as identity_router
 from backend.api.routes.chat import router as chat_router
 from backend.api.routes.memory import router as memory_router
+from backend.api.routes.usage import router as usage_router
 from backend.api.routes.observability import router as observability_router
 from backend.api.routes.simulation import router as simulation_router
 from backend.api.routes.simulation_scenarios import router as simulation_scenarios_router
@@ -26,8 +28,8 @@ from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
 from backend.security import (
-    assert_allowed_tenant,
-    normalize_tenant_id,
+    SUPABASE_PROVIDER,
+    requested_tenant_id,
     reset_current_tenant_id,
     set_current_tenant_id,
 )
@@ -48,6 +50,61 @@ def _allowed_tenants() -> list[str]:
     return [item.strip() for item in settings.delir_allowed_tenant_ids.split(",") if item.strip()]
 
 
+AUTH_PROVIDERS = ("token", "supabase")
+
+
+def _identity_provider_problems() -> list[str]:
+    """Con `DELIR_AUTH_PROVIDER=supabase`: da dove si verificano i token."""
+    from urllib.parse import urlparse
+
+    from backend.llm.egress import is_internal_host
+
+    problems: list[str] = []
+    publishable = settings.supabase_publishable_key.strip()
+    if not publishable:
+        problems.append(
+            "DELIR_AUTH_PROVIDER=supabase senza SUPABASE_PUBLISHABLE_KEY: il browser non "
+            "potrebbe fare il login."
+        )
+    elif _looks_like_a_secret_key(publishable):
+        # Finisce in /v1/auth/config, cioe' in ogni browser: una secret key li'
+        # darebbe a chiunque i permessi amministrativi sul progetto Supabase.
+        problems.append(
+            "SUPABASE_PUBLISHABLE_KEY contiene una chiave segreta (secret o "
+            "service_role): usa la publishable key del progetto."
+        )
+
+    url = settings.supabase_url.strip()
+    if not url:
+        return [
+            "DELIR_AUTH_PROVIDER=supabase senza SUPABASE_URL: nessun token sarebbe verificabile.",
+            *problems,
+        ]
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        problems.append("SUPABASE_URL non e' un URL http(s) valido.")
+    # In chiaro solo verso un host interno (CLI locale, rete docker): le chiavi
+    # pubbliche lette da internet senza TLS si potrebbero sostituire in transito.
+    elif parsed.scheme != "https" and not is_internal_host(parsed.hostname):
+        problems.append("SUPABASE_URL deve usare https verso un host esterno.")
+    return problems
+
+
+def _looks_like_a_secret_key(key: str) -> bool:
+    """`sb_secret_...`, o una chiave legacy JWT con `role` service_role."""
+    if key.startswith("sb_secret_"):
+        return True
+    if key.count(".") == 2:
+        import jwt
+
+        try:
+            claims = jwt.decode(key, options={"verify_signature": False})
+        except jwt.PyJWTError:
+            return False
+        return claims.get("role") == "service_role"
+    return False
+
+
 def auth_configuration_problems() -> list[str]:
     """Cosa, nella configurazione d'accesso, renderebbe indifendibile questo processo.
 
@@ -63,9 +120,18 @@ def auth_configuration_problems() -> list[str]:
     """
     environment = current_environment()
     api_token = (settings.delir_api_token or "").strip()
+    provider = settings.delir_auth_provider
+
+    if settings.delir_auth_enabled and provider not in AUTH_PROVIDERS:
+        return [f"DELIR_AUTH_PROVIDER deve essere uno fra {', '.join(AUTH_PROVIDERS)}."]
+    uses_shared_token = provider == "token"
 
     if environment in OPEN_ENVIRONMENTS:
-        if settings.delir_auth_enabled and not api_token:
+        if not settings.delir_auth_enabled:
+            return []
+        if not uses_shared_token:
+            return _identity_provider_problems()
+        if not api_token:
             return [
                 "DELIR_AUTH_ENABLED acceso senza DELIR_API_TOKEN: ogni richiesta "
                 "riceverebbe 503, che sembra un guasto e invece e' configurazione."
@@ -86,7 +152,9 @@ def auth_configuration_problems() -> list[str]:
     problems: list[str] = []
     admin_token = (settings.delir_admin_token or "").strip()
 
-    if not api_token:
+    if not uses_shared_token:
+        problems.extend(_identity_provider_problems())
+    elif not api_token:
         problems.append("DELIR_API_TOKEN mancante: ogni richiesta riceverebbe 503.")
     elif len(api_token) < MIN_TOKEN_LENGTH:
         problems.append(
@@ -108,13 +176,29 @@ def auth_configuration_problems() -> list[str]:
         )
 
     allowed = _allowed_tenants()
-    if not allowed:
+    if not uses_shared_token:
+        # Ogni persona lavora nel suo account: il tenant non lo sceglie il client,
+        # ma chi puo' entrare lo decide il backend, non solo Supabase.
+        if not settings.delir_allowed_emails.strip():
+            problems.append(
+                "DELIR_ALLOWED_EMAILS vuota: con gli account personali chiunque abbia "
+                "un account nel progetto Supabase entrerebbe e spenderebbe. Elenca le "
+                "email (o i domini, `@studio.it`) delle persone ammesse."
+            )
+    elif not allowed:
         problems.append(
             "DELIR_ALLOWED_TENANT_IDS vuota: il tenant lo sceglierebbe il client "
             "con un header, senza nessun limite."
         )
     elif settings.delir_default_tenant_id.strip() not in allowed:
         problems.append("DELIR_DEFAULT_TENANT_ID non compare in DELIR_ALLOWED_TENANT_IDS.")
+
+    if settings.usage_limits_enabled and not settings.llm_prices_json.strip():
+        problems.append(
+            "USAGE_LIMITS_ENABLED senza LLM_PRICES_JSON: ogni token si conterebbe al "
+            "prezzo pessimista e i limiti di spesa scatterebbero dopo pochi turni. "
+            "Imposta il listino dei modelli usati."
+        )
 
     origins = [o.strip() for o in settings.delir_cors_origins.split(",") if o.strip()]
     if not origins or "*" in origins:
@@ -246,28 +330,25 @@ def configured_cors_origins() -> list[str]:
     ]
     return origins or ["http://127.0.0.1:3030", "http://localhost:3030"]
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=configured_cors_origins(),
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    # Senza questa riga il browser vede le intestazioni ma non le lascia
-    # leggere al codice della pagina: l'elenco saprebbe di essere tagliato e
-    # non potrebbe dirlo.
-    expose_headers=["X-DeliR-Total", "X-DeliR-Returned", "X-DeliR-Limit", "X-Request-ID"],
-)
+
+
+#: Rotte che si leggono prima di avere uno spazio di lavoro: come entrare.
+#: Un tenant sbagliato rimasto in sessione non deve impedire di rifare il login.
+PUBLIC_PATHS = frozenset({"/v1/auth/config"})
 
 
 @app.middleware("http")
 async def tenant_context_middleware(request: Request, call_next):
     # Il cliente che apre il link non manda lo spazio di lavoro: lo decide il
     # link stesso, nel servizio. Qui non c'e' nulla da controllare.
-    if request.url.path.startswith("/v1/shared/"):
+    if request.url.path.startswith("/v1/shared/") or request.url.path in PUBLIC_PATHS:
+        return await call_next(request)
+    # Con gli account personali lo spazio di lavoro lo decide il token, in
+    # `require_principal`: l'header, se c'e', non conta e non si valida.
+    if settings.delir_auth_enabled and settings.delir_auth_provider == SUPABASE_PROVIDER:
         return await call_next(request)
     try:
-        tenant_id = normalize_tenant_id(request.headers.get("X-DeliR-Tenant-ID"))
-        assert_allowed_tenant(tenant_id)
+        tenant_id = requested_tenant_id(request.headers.get("X-DeliR-Tenant-ID"))
     except HTTPException as exc:
         return JSONResponse(
             status_code=exc.status_code,
@@ -282,13 +363,31 @@ async def tenant_context_middleware(request: Request, call_next):
         reset_current_tenant_id(token)
 
 
+# CORS per ultimo, cioe' piu' esterno: in Starlette l'ultimo middleware aggiunto
+# avvolge gli altri. Prima il 403 del tenant usciva dal middleware qui sopra
+# senza intestazioni CORS, e il browser lo leggeva come "backend irraggiungibile".
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=configured_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    # Senza questa riga il browser vede le intestazioni ma non le lascia
+    # leggere al codice della pagina: l'elenco saprebbe di essere tagliato e
+    # non potrebbe dirlo.
+    expose_headers=["X-DeliR-Total", "X-DeliR-Returned", "X-DeliR-Limit", "X-Request-ID"],
+)
+
+
 app.include_router(workspace_router)
 app.include_router(shared_router)
 app.include_router(simulation_router)
 app.include_router(simulation_scenarios_router)
 app.include_router(eventlog_router)
 app.include_router(memory_router)
+app.include_router(usage_router)
 app.include_router(observability_router)
+app.include_router(auth_config_router)
 app.include_router(identity_router)
 app.include_router(chat_router)
 app.include_router(audio_router)

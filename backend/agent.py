@@ -30,6 +30,7 @@ from backend.process_understanding import (
     ProcessUnderstandingQualityReport,
 )
 from backend.llm import TRANSIENT_PROVIDER_ERRORS, LlmTask, chat_client
+from backend.llm.tasks import chat_model
 from backend.settings import (
     ALLOWED_MODELS,
     DEFAULT_OPENAI_MODEL,
@@ -51,6 +52,16 @@ from backend.services import degradation_counters
 # (`CONTEXT_ROUTING`): rinominare il nodo senza accorgersene farebbe ricadere
 # la spesa dell'instradamento dentro quella del turno, in silenzio.
 CONTEXT_ROUTER_NODE = "classify_and_select_context"
+# Il nodo del riassunto del thread: il runtime lo conta come compito suo
+# (`THREAD_SUMMARY`), non dentro il turno.
+SUMMARY_NODE = "summarize"
+# I nodi che spendono per un compito che non e' il turno. Un nodo nuovo che
+# chiama il modello per un lavoro suo si aggiunge qui; tutti gli altri nodi
+# contano come `CHAT_TURN`.
+NODE_TASKS = {
+    CONTEXT_ROUTER_NODE: LlmTask.CONTEXT_ROUTING,
+    SUMMARY_NODE: LlmTask.THREAD_SUMMARY,
+}
 
 PROCEDURAL_MEMORY_PATH = Path(__file__).parent / "memory" / "procedural" / "how_to_act.md"
 RECENT_MESSAGE_LIMIT = 8
@@ -231,7 +242,9 @@ def recent_context_messages(messages: list, limit: int = RECENT_MESSAGE_LIMIT) -
 def build_context_messages(state: ConsultantState):
     messages = [
         SystemMessage(content=load_procedural_memory()),
-        SystemMessage(content=build_scope_system_prompt(state)),
+        SystemMessage(content=build_scope_system_prompt(
+            state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
+        )),
     ]
     classification_context = format_classification_context(state)
     skill_context = state.get("active_skill_context")
@@ -453,6 +466,14 @@ def summarize_history(state: dict, summarize: Callable[[str, list], str]) -> dic
 
 
 def normalize_model_name(model_name: str | None = None) -> str:
+    """Il modello della chat: quello scelto per `chat_turn`, se c'e', se no il richiesto.
+
+    `LLM_TASK_MODELS_JSON` vince sulla richiesta: e' una scelta di chi installa,
+    mentre il nome che arriva dal frontend e' fisso e non e' una scelta.
+    """
+    chosen = chat_model()
+    if chosen:
+        return chosen
     if not model_name:
         return settings.openai_model
 
@@ -507,7 +528,7 @@ def build_agent(
     # Il riassunto del thread e' manutenzione, non la risposta: resta al livello
     # del profilo anche quando il consulente chiede di ragionare a fondo.
     summary_llm = chat_client(
-        LlmTask.CHAT_TURN,
+        LlmTask.THREAD_SUMMARY,
         model_name=selected_model,
         streaming=True,
         tag="thread-summary",
@@ -556,7 +577,7 @@ def build_agent(
         return tool_scope_type(state.get("scope_type"))
 
     workflow = StateGraph(ConsultantState)
-    workflow.add_node("summarize", summarize_node)
+    workflow.add_node(SUMMARY_NODE, summarize_node)
     workflow.add_node(CONTEXT_ROUTER_NODE, classify_and_select_context_node)
     workflow.add_node(
         "consulting_subgraph",
@@ -599,8 +620,8 @@ def build_agent(
 
     workflow.add_node("task_review_subgraph", build_task_review_subgraph(llm, build_context_messages))
 
-    workflow.add_edge(START, "summarize")
-    workflow.add_edge("summarize", CONTEXT_ROUTER_NODE)
+    workflow.add_edge(START, SUMMARY_NODE)
+    workflow.add_edge(SUMMARY_NODE, CONTEXT_ROUTER_NODE)
     workflow.add_conditional_edges(
         CONTEXT_ROUTER_NODE,
         route_scope,

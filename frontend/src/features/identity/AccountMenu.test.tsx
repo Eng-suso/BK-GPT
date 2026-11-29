@@ -11,6 +11,9 @@ const http = vi.fn<(path: string) => Promise<unknown>>();
 
 vi.mock("@/lib/http", () => ({ http: (path: string) => http(path) }));
 
+const signOutOfSupabase = vi.fn<() => Promise<void>>();
+vi.mock("@/lib/supabaseSession", () => ({ signOutOfSupabase: () => signOutOfSupabase() }));
+
 const { AccountMenu } = await import("./AccountMenu");
 
 type ApiIdentity = {
@@ -21,6 +24,7 @@ type ApiIdentity = {
   caller_id: string;
   has_user_identity: boolean;
   allowed_tenants: string[];
+  email?: string | null;
 };
 
 function identity(overrides: Partial<ApiIdentity> = {}): ApiIdentity {
@@ -93,5 +97,51 @@ describe("AccountMenu", () => {
     renderMenu();
 
     expect(await screen.findByText("Non disponibile", {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("with a personal session it says so and offers to sign out", async () => {
+    http.mockResolvedValue(identity({ auth_mode: "supabase", caller_id: "2b1e5c1a-0000-4000-8000-000000000001", has_user_identity: true }));
+    signOutOfSupabase.mockResolvedValue();
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    const user = setupUser();
+    renderMenu();
+
+    await user.click(await screen.findByRole("button", { name: /Spazio di lavoro/ }, { timeout: 5000 }));
+    expect(screen.getAllByText("Accesso personale").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/non sa ancora chi sei/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Esci" }));
+
+    expect(signOutOfSupabase).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    vi.unstubAllGlobals();
+  });
+
+  it("with the shared token there is no sign-out to offer", async () => {
+    http.mockResolvedValue(identity());
+    const user = setupUser();
+    renderMenu();
+
+    await user.click(await screen.findByRole("button", { name: /Spazio di lavoro/ }, { timeout: 5000 }));
+    expect(screen.queryByRole("menuitem", { name: "Esci" })).not.toBeInTheDocument();
+  });
+
+  it("con il login personale chiama l'account con l'email, non con il suo id tecnico", async () => {
+    http.mockResolvedValue(
+      identity({
+        tenant_id: "acct-6f1c2b0e-0000-4000-8000-000000000001",
+        auth_mode: "supabase",
+        caller_id: "6f1c2b0e-0000-4000-8000-000000000001",
+        has_user_identity: true,
+        email: "anna@studio.it",
+      }),
+    );
+    renderMenu();
+    const user = setupUser();
+
+    await user.click(await screen.findByRole("button", { name: /anna@studio\.it/ }));
+
+    expect(await screen.findByText("Clienti, conversazioni e memoria di questo account sono solo tuoi.")).toBeInTheDocument();
+    expect(screen.queryByText(/acct-/)).not.toBeInTheDocument();
   });
 });
