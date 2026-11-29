@@ -37,12 +37,17 @@ class CollaborationLayer:
     pool_id_by_key: dict[str, str]
     external_actor_ids: set[str]
     warnings: list[str] = field(default_factory=list)
+    # The process of each actor that works in an expanded pool other than the
+    # primary one. Empty unless the plan's topology is authoritative.
+    process_by_actor: dict[str, str] = field(default_factory=dict)
 
 
 def build_collaboration_layer(
     process: ProcessUnderstanding,
     safe_process_id: str,
     used_ids: set[str],
+    *,
+    authoritative: bool = False,
 ) -> CollaborationLayer:
     """Build the BPMN collaboration structure from ProcessUnderstanding.
 
@@ -58,6 +63,7 @@ def build_collaboration_layer(
         topology=process.bpmn_topology,
         participants=process.participants,
         actors=process.actors,
+        authoritative=authoritative,
     )
     if not resolved.is_collaboration or resolved.primary_pool is None:
         lanes = build_lanes(process.actors, used_ids)
@@ -75,26 +81,53 @@ def build_collaboration_layer(
     primary = resolved.primary_pool
     pool_id_by_key: dict[str, str] = {}
     participants: list[BPMNParticipant] = []
+    process_by_pool: dict[str, str] = {}
     for pool in resolved.pools:
         participant_id = xml_id(pool.participant_id or pool.label or pool.key, "Participant", used_ids)
         pool_id_by_key[pool.key] = participant_id
+        process_ref = safe_process_id if pool.is_primary else None
+        if authoritative and not pool.is_primary and pool.rendering == "expanded":
+            # Another participant whose own process the model draws.
+            process_ref = xml_id(f"{safe_process_id}_{pool.key}", "Process", used_ids)
+            process_by_pool[pool.key] = process_ref
         participants.append(
             BPMNParticipant(
                 id=participant_id,
                 name=pool.label,
-                processRef=safe_process_id if pool.is_primary else None,
+                processRef=process_ref,
                 isExternal=pool.is_external and not pool.is_primary,
                 rendering=pool.rendering,
                 sourceRefs=[source_ref_id("bpmn_topology", pool.key)],
             )
         )
 
-    lanes, actor_lane_map = _lanes_for_primary_pool(resolved, primary, process.actors, used_ids)
-    _add_lanes_for_unplaced_performers(process, resolved, primary, lanes, actor_lane_map, used_ids)
+    if authoritative:
+        # Exactly the declared lanes, each in its own pool's process.
+        lanes, actor_lane_map = [], {}
+        for lane in resolved.lanes:
+            lane_id = xml_id(lane.key or lane.label, "Lane", used_ids)
+            lanes.append(
+                BPMNLane(
+                    id=lane_id,
+                    name=lane.label,
+                    processId=process_by_pool.get(lane.pool_key),
+                    sourceRefs=[source_ref_id("bpmn_topology", lane.key)],
+                )
+            )
+            for actor_id in lane.actor_ids:
+                actor_lane_map.setdefault(actor_id, lane_id)
+    else:
+        lanes, actor_lane_map = _lanes_for_primary_pool(resolved, primary, process.actors, used_ids)
+        _add_lanes_for_unplaced_performers(process, resolved, primary, lanes, actor_lane_map, used_ids)
+    process_by_actor = {
+        actor_id: process_by_pool[pool_key]
+        for actor_id, pool_key in resolved.actor_to_pool.items()
+        if pool_key in process_by_pool
+    }
     external_actor_ids = {
         actor_id
         for actor_id, pool_key in resolved.actor_to_pool.items()
-        if pool_key != primary.key
+        if pool_key != primary.key and pool_key not in process_by_pool
     }
     specs = [
         MessageFlowSpec(
@@ -117,6 +150,7 @@ def build_collaboration_layer(
         pool_id_by_key=pool_id_by_key,
         external_actor_ids=external_actor_ids,
         warnings=list(resolved.warnings),
+        process_by_actor=process_by_actor,
     )
 
 
@@ -309,6 +343,7 @@ def finalize_message_flows(
     node_ids: set[str],
     used_ids: set[str],
     warnings: list[str],
+    process_of_node: dict[str, str] | None = None,
 ) -> list[BPMNMessageFlow]:
     """Resolve message flow specifications into concrete BPMN message flows.
 
@@ -332,9 +367,15 @@ def finalize_message_flows(
     primary_id = next(
         (participant.id for participant in collaboration.participants if participant.processRef), None
     )
+    participant_by_process = {
+        participant.processRef: participant.id for participant in collaboration.participants if participant.processRef
+    }
+    process_of_node = process_of_node or {}
 
     def pool_of(ref: str) -> str | None:
-        return ref if ref in participant_ids else primary_id
+        if ref in participant_ids:
+            return ref
+        return participant_by_process.get(process_of_node.get(ref), primary_id)
 
     for spec in collaboration.message_flow_specs:
         source_ref = _message_endpoint(

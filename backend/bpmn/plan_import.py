@@ -172,7 +172,8 @@ def plan_from_bpmn(xml: str, *, title: str | None = None) -> ProcessUnderstandin
         for lane_id, lane_name, refs in process_lanes:
             actor_id = f"actor_{lane_id}"
             actors.append(ProcessActor(id=actor_id, label=lane_name or lane_id, kind="role"))
-            lanes.append(BpmnLaneCandidate(id=lane_id, label=lane_name or lane_id, pool_id=pool_id, actor_ids=[actor_id]))
+            # Una corsia senza nome resta senza nome: darle l'id sarebbe inventarlo.
+            lanes.append(BpmnLaneCandidate(id=lane_id, label=lane_name, pool_id=pool_id, actor_ids=[actor_id]))
             pool_actor_ids.append(actor_id)
             for ref in refs:
                 actor_of_node[ref] = actor_id

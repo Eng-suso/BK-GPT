@@ -26,14 +26,10 @@ PMO = Path(__file__).resolve().parents[2] / "datasets" / "pmo" / "bpmn"
 
 KNOWN_DIFFERENT = {
     "20": "layout: piu' flussi entrano in un parallelo dallo stesso lato",
-    "22": "un solo pool senza corsie: il compilatore non disegna la collaborazione",
-    "23": "piu' processi espansi in pool diversi, con message flow",
-    "24": "piu' processi espansi in pool diversi, con message flow",
     "27": "layout: nessun percorso libero da un gateway alla fine",
     "29": "layout: gateway con quattro rami sullo stesso lato",
     "34": "layout: parallelo con piu' rami sullo stesso lato",
     "36": "layout: gateway con tre rami sullo stesso lato",
-    "38": "piu' processi espansi in pool diversi, con message flow",
 }
 
 

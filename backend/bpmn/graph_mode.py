@@ -69,6 +69,7 @@ def compile_graph(
     registry: FlowRegistry,
     actor_lane_map: dict[str, str],
     gateway_by_decision_id: dict[str, BPMNFlowNode],
+    process_by_actor: dict[str, str] | None = None,
 ) -> tuple[list[BPMNFlowNode], dict[str, str]]:
     """I nodi e i flussi del piano, uno per uno.
 
@@ -80,8 +81,13 @@ def compile_graph(
     nodes: list[BPMNFlowNode] = []
     compiled: dict[str, str] = {}
 
+    process_by_actor = process_by_actor or {}
+
     def lane_of(actor_ids: list[str]) -> str | None:
         return next((actor_lane_map[actor] for actor in actor_ids if actor in actor_lane_map), None)
+
+    def process_of(actor_ids: list[str]) -> str | None:
+        return next((process_by_actor[actor] for actor in actor_ids if actor in process_by_actor), None)
 
     for event in process.events:
         node_type = {"start": "startEvent", "end": "endEvent"}.get(event.type)
@@ -96,6 +102,7 @@ def compile_graph(
                 sourceRefs=[source_ref_id("events", event.id)],
             )
         node.laneId = lane_of(event.actor_ids)
+        node.processId = process_of(event.actor_ids)
         nodes.append(node)
         compiled[event.id] = node.id
         registry.map(event.id, node.id)
@@ -111,6 +118,7 @@ def compile_graph(
             loopCharacteristics=c._loop_characteristics(step),
             documentation=c.step_documentation(step, process.actors),
             sourceRefs=[source_ref_id("steps", step.id)],
+            processId=process_of(step.actor_ids),
         )
         nodes.append(node)
         compiled[step.id] = node.id
@@ -127,6 +135,7 @@ def compile_graph(
             gateway_by_decision_id=gateway_by_decision_id,
             gateway_by_step_id={},
         )
+        gateway.processId = process_of(decision.actor_ids)
         compiled[decision.id] = gateway.id
 
     for exception in process.exceptions:
@@ -140,6 +149,7 @@ def compile_graph(
             name=exception.label,
             laneId=next((node.laneId for node in nodes if node.id == host), None),
             attachedToRef=host,
+            processId=next((node.processId for node in nodes if node.id == host), None),
             cancelActivity=interrupting,
             eventDefinition=definition,
             eventConditionExpression=(exception.trigger or None) if definition == "conditional" else None,

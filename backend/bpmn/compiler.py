@@ -126,7 +126,8 @@ def build_bpmn_semantic_model(
     """
     used_ids: set[str] = set()
     safe_process_id = xml_id(process_id, "Process", used_ids)
-    collaboration = build_collaboration_layer(process, safe_process_id, used_ids)
+    graph = plan_is_a_graph(process)
+    collaboration = build_collaboration_layer(process, safe_process_id, used_ids, authoritative=graph)
     lanes = collaboration.lanes
     actor_lane_map = collaboration.lane_by_actor_id
     step_by_id = {step.id: step for step in process.steps}
@@ -166,7 +167,7 @@ def build_bpmn_semantic_model(
     step_node_by_original_id: dict[str, str] = {}
     gateway_by_decision_id: dict[str, BPMNFlowNode] = {}
     gateway_by_step_id: dict[str, BPMNFlowNode] = {}
-    if plan_is_a_graph(process):
+    if graph:
         # Il piano descrive il grafo intero: si disegna com'e' (graph_mode.py).
         nodes, step_node_by_original_id = compile_graph(
             process,
@@ -174,6 +175,7 @@ def build_bpmn_semantic_model(
             registry=registry,
             actor_lane_map=actor_lane_map,
             gateway_by_decision_id=gateway_by_decision_id,
+            process_by_actor=collaboration.process_by_actor,
         )
         warnings.extend(unsynchronized_parallel_meetings(nodes, registry.flows))
         for decision in process.decisions:
@@ -370,6 +372,7 @@ def _assemble_model(
         node_ids={node.id for node in nodes},
         used_ids=used_ids,
         warnings=warnings,
+        process_of_node={node.id: node.processId for node in nodes if node.processId},
     )
     data_flow = build_data_flow(
         process, step_node_by_original_id=step_node_by_original_id, used_ids=used_ids

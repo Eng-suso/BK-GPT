@@ -69,10 +69,13 @@ class PoolTopology:
     message_flows: tuple[ResolvedMessageFlow, ...]
     actor_to_pool: dict[str, str]
     warnings: list[str] = field(default_factory=list)
+    # The plan states its pools as a model would (an imported BPMN, a plan that
+    # describes the whole graph): they are drawn as declared, even a single one.
+    authoritative: bool = False
 
     @property
     def is_collaboration(self) -> bool:
-        return len(self.pools) >= 2
+        return len(self.pools) >= 2 or (self.authoritative and len(self.pools) == 1)
 
     @property
     def primary_pool(self) -> ResolvedPool | None:
@@ -95,8 +98,13 @@ def resolve_pool_topology(
     topology: BpmnParticipantTopology | None,
     participants: list[ProcessParticipant],
     actors: list[ProcessActor],
+    authoritative: bool = False,
 ) -> PoolTopology:
     """Reconcile pool/lane/message-flow intent into one normalised topology.
+
+    `authoritative` keeps the pools and lanes exactly as declared: no folding of
+    internal pools, no merging of lanes. It is for plans that state their
+    topology as a model does, not for plans extracted voice by voice.
 
     Precedence: an explicit `bpmn_topology.pools` wins; otherwise pools are
     derived from `participants` whose `bpmn_container` is pool-like; otherwise
@@ -106,7 +114,7 @@ def resolve_pool_topology(
     """
     actor_ids = {actor.id for actor in actors if actor.id}
     if topology is not None and topology.pools:
-        return _resolve_from_topology(topology, actor_ids)
+        return _resolve_from_topology(topology, actor_ids, authoritative=authoritative)
     if any(_participant_is_pool(item) for item in participants):
         return _resolve_from_participants(participants, actors, actor_ids)
     return _resolve_from_actors(actors, actor_ids)
@@ -118,6 +126,8 @@ def resolve_pool_topology(
 def _resolve_from_topology(
     topology: BpmnParticipantTopology,
     actor_ids: set[str],
+    *,
+    authoritative: bool = False,
 ) -> PoolTopology:
     warnings: list[str] = []
     external_participant_ids = set(topology.black_box_participant_ids) | set(
@@ -154,7 +164,9 @@ def _resolve_from_topology(
             )
         )
 
-    pools, folded = _fold_internal_pools(_mark_primary(raw_pools))
+    pools, folded = (
+        (_mark_primary(raw_pools), {}) if authoritative else _fold_internal_pools(_mark_primary(raw_pools))
+    )
     actor_to_pool = _actor_pool_index(pools)
 
     lanes: list[ResolvedLane] = []
@@ -171,13 +183,13 @@ def _resolve_from_topology(
         # Due voci che descrivono lo stesso ruolo danno due corsie con gli
         # stessi attori: e' una corsia sola.
         signature = (pool_key, frozenset(lane_actor_ids))
-        if lane_actor_ids and signature in seen_lanes:
+        if lane_actor_ids and signature in seen_lanes and not authoritative:
             continue
         seen_lanes.add(signature)
         lanes.append(
             ResolvedLane(
                 key=lane.id,
-                label=lane.label or lane.id,
+                label=lane.label if authoritative else (lane.label or lane.id),
                 pool_key=pool_key,
                 actor_ids=lane_actor_ids,
             )
@@ -198,6 +210,7 @@ def _resolve_from_topology(
         message_flows=message_flows,
         actor_to_pool=actor_to_pool,
         warnings=warnings,
+        authoritative=authoritative,
     )
 
 
