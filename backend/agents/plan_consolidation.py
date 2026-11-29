@@ -151,6 +151,10 @@ etichette, quindi lo stesso passaggio raccontato da due voci compare due volte.
    manutenzione"). Se e' lo stesso momento del processo, e' lo stesso passaggio.
    Quando due voci non concordano davvero su chi lo fa o su quando avviene, non
    raggruppare: il disaccordo va mostrato, non nascosto.
+   Una persona e il ruolo o l'ufficio con cui le fonti la presentano ("Francesca
+   Neri (Ufficio Acquisti)", "Laura Conti, Responsabile Ufficio Tecnico") sono
+   lo stesso attore: raggruppali, anche se li nomina una voce sola. Il processo
+   si disegna per responsabilita', e la persona e' chi la ricopre oggi.
 2. handoffs: ogni voce racconta il suo pezzo e di solito comincia quando il
    lavoro le arriva ("ricevo la segnalazione assegnata", "Laura mi porta le
    offerte"). Per ogni candidato_inizio che e' il punto in cui una voce entra in
@@ -468,7 +472,10 @@ def _named_together(entries: list[dict[str, Any]]) -> bool:
     ]
 
     def appositive(first: str, second: str, quote: str) -> bool:
-        return re.search(rf"{re.escape(first)}\s*[(,\-\u2013\u2014]\s*{re.escape(second)}", quote) is not None
+        # Fino a tre parole fra il separatore e l'etichetta: "Francesca Neri
+        # (Ufficio Acquisti)", "Laura Conti, Responsabile Ufficio Tecnico".
+        pattern = rf"{re.escape(first)}\s*[(,\-\u2013\u2014]\s*(?:\w+\s+){{0,3}}{re.escape(second)}"
+        return re.search(pattern, quote) is not None
 
     return all(
         any(
@@ -525,9 +532,10 @@ def _validate_group(
         return None, f"elementi gia' unificati in un altro gruppo: {', '.join(taken)}"
     # Il sopravvissuto e' il primo per id, non il primo letto: una regola che
     # dipendesse dall'ordine delle fonti darebbe un piano diverso a ogni fonte
-    # rinominata.
-    members = sorted(ids)
+    # rinominata. Fra una persona e il suo ruolo sopravvive il ruolo: una corsia
+    # BPMN e' una responsabilita', e "Francesca Neri" non lo e'.
     by_id = {entry.get("id"): entry for entry in entries}
+    members = sorted(ids, key=lambda item: (by_id[item].get("kind") == "person", item))
 
     # Una voce che dice "Paolo Marchetti (Capo Manutenzione)" sta dicendo lei
     # stessa che sono lo stesso attore: per loro non servono parole in comune

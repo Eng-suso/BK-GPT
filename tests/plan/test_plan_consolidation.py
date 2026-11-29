@@ -805,3 +805,26 @@ def test_one_voice_naming_a_person_by_her_role_unifies_them(monkeypatch):
 
     assert [actor.id for actor in result.process.actors] == ["capo_manutenzione"]
     assert result.process.steps[0].actor_ids == ["capo_manutenzione"]
+
+
+def test_the_role_survives_when_a_person_is_unified_with_it(monkeypatch):
+    # Seen on the Esaote golden case: "Francesca Neri (Ufficio Acquisti)" and
+    # "Acquisti" were one actor, but the lane was named after the person.
+    single = ProcessUnderstanding(
+        title="Acquisti",
+        actors=[
+            ProcessActor(id="francesca", label="Francesca Neri", kind="person", source_evidence=["Francesca Neri (Ufficio Acquisti)"]),
+            ProcessActor(id="zz_acquisti", label="Acquisti", kind="team"),
+        ],
+        steps=[ProcessStep(id="ordinare", label="Emettere l'ordine", actor_ids=["francesca"])],
+        main_success_path=["ordinare"],
+    )
+    _install(monkeypatch, {"FACILITY": single})
+    verdict = PlanUnificationVerdict(
+        groups=[SameElementGroup(kind="actor", element_ids=["francesca", "zz_acquisti"], reason="stessa responsabilita'")]
+    )
+
+    result = extract_plan_from_sources("Acquisti", [FACILITY], unifier=_fixed_unifier(verdict))
+
+    assert [actor.label for actor in result.process.actors] == ["Acquisti"]
+    assert result.process.steps[0].actor_ids == ["zz_acquisti"]
