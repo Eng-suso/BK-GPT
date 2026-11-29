@@ -7,7 +7,7 @@ beside it. A branch is a chain: a node and the successor it continues into
 Each chain takes one whole row for the columns it spans, so two branches never
 share a row where they overlap - which is what tangled flows across each
 other when rows were handed out one column at a time. Branches are placed in
-the order their flows leave the split, nearest free row below first, then
+the order their flows leave the split, stacked on free rows below first, then
 above.
 """
 from .policy import local_name, tag
@@ -105,7 +105,7 @@ def assign_tracks(process, nodes, ranks, feedback, owner) -> dict[str, int]:
             anchor = max(same_lane, key=lambda i: (ranks[i], i))
             desired = tracks[anchor]
             continues = mains.get(anchor) == head
-            steps = (0, 1, -1, 2, -2, 3, -3, 4, -4) if continues else (1, -1, 2, -2, 3, -3, 4, -4)
+            steps = (0, 1, 2, 3, 4, -1, -2, -3, -4) if continues else (1, 2, 3, 4, -1, -2, -3, -4)
         else:
             desired, steps = 0, (0, 1, -1, 2, -2, 3, -3, 4, -4)
 
