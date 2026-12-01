@@ -349,6 +349,35 @@ def build_bpmn_semantic_model(
     )
 
 
+def _place_events_and_gateways_in_lanes(nodes: list[BPMNFlowNode], flows: list, lane_ids: set[str]) -> None:
+    """Un evento o un gateway senza ruolo sta nella corsia del passo da cui arriva.
+
+    Con le corsie, ogni elemento del flusso appartiene a una corsia. Un evento
+    o un gateway non ha un esecutore suo: e' del ruolo che ci arriva, o, per un
+    evento d'inizio, di quello che parte da li'.
+    """
+    if not lane_ids:
+        return
+    by_id = {node.id: node for node in nodes}
+    incoming: dict[str, list[str]] = {}
+    outgoing: dict[str, list[str]] = {}
+    for flow in flows:
+        incoming.setdefault(flow.targetRef, []).append(flow.sourceRef)
+        outgoing.setdefault(flow.sourceRef, []).append(flow.targetRef)
+    # Ripetuto finche' cambia qualcosa: una catena di gateway prende la corsia
+    # del passo da cui parte.
+    changed = True
+    while changed:
+        changed = False
+        for node in nodes:
+            if node.laneId in lane_ids or node.type == "boundaryEvent" or not (node.type.endswith("Event") or node.type.endswith("Gateway")):
+                continue
+            neighbours = [*incoming.get(node.id, []), *outgoing.get(node.id, [])]
+            lane = next((by_id[n].laneId for n in neighbours if n in by_id and by_id[n].laneId in lane_ids), None)
+            if lane:
+                node.laneId, changed = lane, True
+
+
 def _drop_unreached_ends(nodes: list[BPMNFlowNode], flows: list, warnings: list[str]) -> list[BPMNFlowNode]:
     """Un esito che nessun passo raggiunge non e' un evento di fine (BPMN 2.0: ha almeno un flusso in entrata).
 
@@ -454,6 +483,7 @@ def _assemble_model(
     safe_process_id = process_id
     if not preserve_notation:
         nodes = _drop_unreached_ends(nodes, flows, warnings)
+        _place_events_and_gateways_in_lanes(nodes, flows, {lane.id for lane in lanes})
     populate_lane_refs(lanes, nodes)
     message_flows = finalize_message_flows(
         collaboration=collaboration,
