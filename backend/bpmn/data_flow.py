@@ -66,10 +66,13 @@ def build_data_flow(
     result = DataFlowResult()
     seen: set[str] = set()
 
+    kept: dict[str, BPMNDataObject | BPMNDataStore] = {}
     for index, item in enumerate(process.data_objects, start=1):
         key = _norm(item.label)
-        if key in seen:
-            continue  # the same document listed twice under two ids
+        if key in kept:
+            # The same document listed twice under two ids: one, traced to both.
+            kept[key].sourceRefs.append(source_ref_id("data_objects", item.id))
+            continue
         seen.add(key)
         refs = [source_ref_id("data_objects", item.id)]
         doc = json_documentation(
@@ -84,6 +87,7 @@ def build_data_flow(
                     id=node_id, name=item.label, sourceNodeRef=producer, documentation=doc, sourceRefs=refs
                 )
             )
+            kept[key] = result.data_stores[-1]
         else:
             node_id = xml_id(item.id or f"DataObject_{index}", "DataObject", used_ids)
             result.data_objects.append(
@@ -96,6 +100,7 @@ def build_data_flow(
                     sourceRefs=refs,
                 )
             )
+            kept[key] = result.data_objects[-1]
         _wire(result.associations, node_id, use, used_ids)
 
     for requirement in process.document_requirements:
@@ -160,15 +165,13 @@ def _artifact_usage(
     usage: dict[str, dict[str, set[str]]] = defaultdict(lambda: {"in": set(), "out": set()})
     # A step may name a document by its id ("data_modulo_segnalazione"): that is
     # the document itself, not a new one called after its id.
-    by_id = {
-        _norm(item.id): _norm(item.label)
-        for item in [*process.data_objects, *process.document_requirements]
-        if item.id and item.label
-    }
+    documents = [*process.data_objects, *process.document_requirements]
+    labels = {_norm(item.label) for item in documents if item.label}
+    by_id = {_norm(item.id): _norm(item.label) for item in documents if item.id and item.label}
 
     def document(label: str) -> str:
         key = _norm(label)
-        return by_id.get(key, key)
+        return key if key in labels else by_id.get(key, key)
 
     node_by_step_key: dict[str, str] = {}
     for step in process.steps:
