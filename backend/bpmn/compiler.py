@@ -424,6 +424,8 @@ def _keep_documents_that_carry_the_process(data_flow, lane_of_node: dict[str, st
             if item_id in (association.sourceRef, association.targetRef)
         }
 
+    if len({lane for lane in lane_of_node.values() if lane}) < 2:
+        return  # one role, or none: no handoff to tell apart from inner work
     shown = [
         item for item in data_flow.data_objects
         if item.kind in _FORMAL_DOCUMENT_KINDS or len({lane_of_node.get(node) for node in users(item.id)}) > 1
@@ -454,7 +456,10 @@ def _one_reference_per_activity(data_flow, used_ids: set[str]) -> None:
         ))
         references.append(item)
         for user in users[1:]:
-            copy = item.model_copy(update={"id": xml_id(f"{item.id}_{user}", "DataObject", used_ids), "sourceNodeRef": user})
+            # Traceability stays on the first reference: the others are views.
+            copy = item.model_copy(update={
+                "id": xml_id(f"{item.id}_{user}", "DataObject", used_ids), "sourceNodeRef": user, "sourceRefs": [],
+            })
             for association in data_flow.associations:
                 if association.sourceRef == item.id and association.targetRef == user:
                     association.sourceRef = copy.id
@@ -497,6 +502,13 @@ def _assemble_model(
         process, step_node_by_original_id=step_node_by_original_id, used_ids=used_ids
     )
     if not preserve_notation:
+        # A step dropped from the drawing (an unreached end) takes its data links with it.
+        drawn = {node.id for node in nodes}
+        data_ids = {item.id for item in [*data_flow.data_objects, *data_flow.data_stores]}
+        data_flow.associations = [
+            association for association in data_flow.associations
+            if {association.sourceRef, association.targetRef} <= drawn | data_ids
+        ]
         _drop_unused_documents(data_flow, [*data_flow.associations, *detached_associations], warnings)
         _keep_documents_that_carry_the_process(data_flow, {node.id: node.laneId for node in nodes})
         _one_reference_per_activity(data_flow, used_ids)
