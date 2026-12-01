@@ -376,6 +376,37 @@ def _drop_unused_documents(data_flow, associations: list, warnings: list[str]) -
         setattr(data_flow, kind, [item for item in items if item.id in linked])
 
 
+# Documenti formali: restano agli atti o hanno valore di per se'.
+_FORMAL_DOCUMENT_KINDS = frozenset({"document", "form", "record", "payment", "receipt"})
+
+
+def _keep_documents_that_carry_the_process(data_flow, lane_of_node: dict[str, str | None]) -> None:
+    """Nel disegno solo i documenti formali e quelli che passano fra ruoli diversi.
+
+    Un dato che un solo ruolo usa dentro il proprio lavoro (un campo, uno
+    stato, un appunto) e' un dettaglio del passo: resta fra i suoi input e
+    output, nelle proprieta', e non affolla il disegno. Un modellatore mostra
+    cio' che il processo si passa di mano e cio' che resta agli atti.
+    """
+    def users(item_id: str) -> set[str]:
+        return {
+            association.targetRef if association.sourceRef == item_id else association.sourceRef
+            for association in data_flow.associations
+            if item_id in (association.sourceRef, association.targetRef)
+        }
+
+    shown = [
+        item for item in data_flow.data_objects
+        if item.kind in _FORMAL_DOCUMENT_KINDS or len({lane_of_node.get(node) for node in users(item.id)}) > 1
+    ]
+    kept = {item.id for item in shown} | {store.id for store in data_flow.data_stores}
+    data_flow.data_objects = shown
+    data_flow.associations = [
+        association for association in data_flow.associations
+        if association.sourceRef in kept or association.targetRef in kept
+    ]
+
+
 def _one_reference_per_activity(data_flow, used_ids: set[str]) -> None:
     """Un documento usato da piu' attivita' si mostra accanto a ciascuna.
 
@@ -437,6 +468,7 @@ def _assemble_model(
     )
     if not preserve_notation:
         _drop_unused_documents(data_flow, [*data_flow.associations, *detached_associations], warnings)
+        _keep_documents_that_carry_the_process(data_flow, {node.id: node.laneId for node in nodes})
         _one_reference_per_activity(data_flow, used_ids)
 
     model = BPMNSemanticModel(
