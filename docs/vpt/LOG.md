@@ -18,6 +18,141 @@ Modello:
 
 ---
 
+## 2026-11-26 — B3.1 arrivi non stazionari — in corso
+
+- Branch: `claude/sleepy-dijkstra-3m7c5n` (il branch assegnato alla sessione cloud, al posto di
+  `feat/sim-discovery-arrivals`). Dipendenze chiuse: G3b (#195). In parallelo B3.2 di un altro
+  agente sullo stesso banco: qui solo un driver nuovo in `tests/simulation/benchmark/b3_1/`,
+  che riusa `g3b/run.py` senza cambiarne il comportamento.
+- Meta (PLAN.md, non si abbassa): il componente degli arrivi batte gli arrivi di SIMOD su CAR e
+  AED, prima sulla validazione e poi sul test dei 25 log di sviluppo, con IC 95% separati.
+
+### Scheda B3.1-C1 (scritta il 2026-11-26, prima di ogni misura di B3.1)
+
+| Campo | Contenuto |
+| --- | --- |
+| Ipotesi | gli arrivi del log (i casi di A rigiocati come fa "B = A") seguono andamento, giorno e ora meglio della distribuzione dei tempi fra arrivi di SIMOD: arrivi simulati più vicini al vero (CAR) e, a parità del resto del twin, eventi più vicini nel tempo assoluto (AED) |
+| Candidato | `simod_extr_replay`: lo scenario SIMOD con ritardi estranei, arrivi sostituiti da quelli del gemello "B = A" (`g3b/run.py`, `_replay_arrivals`: casi del fit/train estratti con reinserimento, spostati di settimane intere sul periodo da prevedere, gli istanti prima del suo primo inizio portati al primo inizio) |
+| Basi | `simod_extr` (stesso scenario con gli arrivi di SIMOD: la base della meta); `naive` ("B = A") |
+| Metriche primarie | **CAR e AED, co-primarie**: ognuna sui log dove è identificabile (§4) |
+| Guardie | W1, NGD, RED, CED (ognuna sui log dove è identificabile); tempo e memoria |
+| Log | i 25 log di sviluppo, holdout chiusi; validazione (scoperta sul fit), poi test (scoperta sull'intero train) |
+
+- **GO** se vale, prima sulla validazione e poi sul test, contro ogni base: CAR **e** AED vincono
+  (IC 95% separati) sulla maggioranza dei log dove sono identificabili e non perdono su
+  nessuno; nessuna guardia perde su più di un log; discovery e simulazione entro il budget del
+  §6 e, contro `simod_extr`, al massimo il doppio del suo costo. **NO-GO** se manca una
+  condizione. **NOT VALIDATED** se CAR o AED sono identificabili in meno di 2 log.
+- **Letture dichiarate prima della misura** (da confermare con Sohayb, come
+  `COST_EXEMPT_BASES` di G3b):
+  - *VAL-01.* Il componente produce arrivi, non un modello di processo: il BPMN e lo scenario
+    sono quelli di `simod_extr`. La condizione è "VAL-01 sullo scenario simulato uguale a
+    quello della base"; gli scenari SIMOD che non superano VAL-01 (BPIC 2013 in G3b) si
+    riportano e restano un problema di B3.3, non del componente.
+  - *"B = A".* Contro `naive` si applica la regola intera e si scrive il verdetto. Le guardie
+    W1, NGD e RED misurano il resto del twin SIMOD (control flow, durate, attese: in G3b
+    `simod_extr` perde contro "B = A" su 16-17 log): un NO-GO contro "B = A" dovuto **solo**
+    alle guardie è un NO-GO del twin, scritto così, e non dice nulla sul componente. La meta
+    di B3.1 (PLAN.md) nomina gli arrivi di SIMOD: si chiude solo con il GO contro `simod_extr`.
+    Contro "B = A" il costo non conta (nessuna discovery, come in G3b).
+- **Limite di selezione, dichiarato.** Il candidato è stato scelto **dopo** aver visto il test di
+  G3b (diagnosi `simod_extr_replay`: test CAR 12-7-5, AED 13-11-1 contro SIMOD con ritardi) e la
+  sua validazione (CAR 9-2-12, AED 10-8-7: lì non reggeva). Il test dei 25 log di sviluppo è
+  già stato guardato (§5); una vittoria qui non è una generalizzazione finché gli holdout restano
+  chiusi, e aprirli è una decisione di Sohayb.
+- **Budget (§6).** Discovery ≤ 2 h e ≤ 12 GB per configurazione e log; simulazione ≤ 10 minuti
+  per replica; **≤ 20 valutazioni sulla validazione** per B3.1, contate qui: C1 è la n. 1. Le
+  varianti si scelgono solo sulla validazione, ognuna con scheda propria prima della misura; il
+  test si misura solo per la variante scelta, una volta.
+- **Misura.** Banco di G3b senza modifiche: 10 repliche, seed `20261124 + replica`, tanti casi
+  quanti il periodo da prevedere dal suo primo inizio, le sei distanze di B2 con IC 95% (t),
+  regola "pari" di B2 (`within_intervals`). Discovery SIMOD rifatta in questo container (non ha
+  seed: gli scenari non sono quelli di G3b, che restano il riferimento storico); risultati in
+  `tests/simulation/benchmark/b3_1/results/`. Al massimo due processi pesanti alla volta.
+
+### Diagnosi di C1 in validazione (dai risultati di G3b, solo validazione)
+
+- **Finestra sbagliata.** In validazione il fit è 4 volte il periodo da prevedere: "B = A" estrae
+  casi da tutto il fit e li sposta di settimane intere, così gli arrivi coprono 2-4 volte la
+  finestra vera; il 29-54% finisce prima del primo inizio (e C1 lo schiaccia lì) e il 15-38%
+  dopo l'ultimo arrivo vero (BPIC 2012 W, BPIC 2017 W, Loan_Application, Procure_to_Pay). In
+  test train e test hanno la stessa lunghezza e il problema non si vede: per questo C1 regge lì.
+- **Log di poche ore.** Insurance_Claims e Pharmacy hanno l'input in 0,1-1,1 giorni: lo
+  spostamento a settimane intere arrotonda a zero e il 100% dei casi arriva nello stesso istante.
+- **Rumore dell'estrazione.** Procure_to_Pay ha 16 casi esatti per giorno feriale: estrarre casi
+  con reinserimento dà conteggi giornalieri casuali; SIMOD (CAR 2,4 in validazione) no.
+- **Ritmo di fine train.** Nella validazione di BPIC 2012 W e 2017 W il ritmo cala nelle ultime
+  settimane (casi iniziati tardi e non ancora finiti, tagliati dal train): 31,7 contro 60 casi
+  al giorno su BPIC 2012 W. Nessuna variante lo conosce senza guardare il periodo da prevedere.
+
+### Scheda B3.1-C2 (scritta il 2026-11-26, prima della misura di C2)
+
+Uguale a C1 (basi, primarie, guardie, log, regole, letture dichiarate, misura) tranne il candidato.
+
+| Campo | Contenuto |
+| --- | --- |
+| Ipotesi | gli arrivi del log ricampionati a giorni interi dal primo inizio del periodo tengono il ritmo, il giorno della settimana e l'ora dell'input, senza spargere i casi fuori dalla finestra e senza il rumore dell'estrazione dei casi |
+| Candidato | `simod_extr_days` (`b3_1/arrivals.py`, `day_blocks`): ogni giorno del periodo, dal primo inizio, prende gli arrivi in ora locale di un giorno intero dell'input estratto a caso con lo stesso giorno della settimana (primo e ultimo giorno dell'input esclusi perché parziali), finché i casi sono tutti arrivati; con meno di 7 giorni interi si estrae fra tutti i giorni; con meno di 2 (log di poche ore) si estraggono con reinserimento i tempi fra arrivi dell'input. Seed della replica `20261124 + replica`. Nessun parametro scelto sulla validazione |
+| Basi | `simod_extr`; `naive` |
+
+- **Valutazioni sulla validazione: n. 2 (diagnosi) e n. 3 (misura) di 20.** Prima di questa scheda ho calcolato CAR dei soli
+  arrivi di C2 (senza simulare) su 7 log di validazione, per controllare che la finestra fosse
+  giusta: AcademicCredentials 222, BPIC 2012 W 68,8, BPIC 2017 W 48,8, Insurance_Claims 0,03,
+  Loan_Application 5,5, Pharmacy 7,3, Procure_to_Pay 0,0. La conto come una valutazione.
+  Nessuna scelta di C2 è venuta da quei numeri (le regole erano già scritte nel codice).
+
+### Diagnosi di C2 in validazione (risultati parziali, 2026-11-27)
+
+- Visti i risultati di C2 su 11 log di validazione (gli altri in corso). Contro `simod_extr`
+  CAR vince o pareggia quasi ovunque, AED perde su BPIC 2017 W e bpic2013_incidents.
+- **bpic2013_incidents: CAR 2462 h** (SIMOD 63,6, C1 54,4). L'input della validazione va dal
+  2010-03 al 2012-05, ma 2700 dei suoi 3021 casi arrivano nelle ultime cinque settimane (aprile
+  2012: 2039; nel 2011 da 1 a 12 al mese). C2 estrae i giorni donatori uniformemente fra tutti i
+  giorni interi: quasi sempre giorni vuoti di due anni prima, così i 755 casi si spargono su
+  mesi. È l'andamento (trend) che la diagnosi di C1 non copriva.
+- Contro "B = A" AED perde sui log Insurance_Claims anche dove CAR di C2 è ~0: gli arrivi sono
+  giusti, la distanza viene dalle durate e dalle attese di SIMOD (`simod_extr` 145-166 h, C2
+  22-33, "B = A" 1,3). È il resto del twin; contro "B = A" il verdetto resta NO-GO e si scrive
+  così, come da lettura dichiarata in C1.
+
+### Scheda B3.1-C3 (scritta il 2026-11-27, prima della misura di C3)
+
+Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) tranne il candidato.
+
+| Campo | Contenuto |
+| --- | --- |
+| Ipotesi | il ritmo che serve è quello recente: estraendo i giorni donatori solo dalle ultime settimane dell'input, gli arrivi seguono l'andamento (log in crescita come bpic2013_incidents) e non pescano giorni vuoti di un passato lontano |
+| Candidato | `simod_extr_recent` (`b3_1/arrivals.py`, `recent_day_blocks`): C2 con i giorni donatori ristretti agli ultimi 28 giorni interi dell'input (quattro per giorno della settimana); con meno di 28 giorni interi è identico a C2 |
+| Basi | `simod_extr`; `naive` |
+
+- **Valutazione sulla validazione n. 4 di 20.** Il parametro (28 giorni) è scelto prima della
+  misura, come il minimo che lascia quattro donatori per giorno della settimana, senza provare
+  altri valori. Limite di selezione: la restrizione nasce dal fallimento di C2 su
+  bpic2013_incidents in validazione (lecito per il §6, che sceglie sulla validazione).
+
+### Cambio di meta (decisione di Sohayb, 2026-11-27)
+
+- **Prima:** il componente batte gli arrivi di SIMOD su CAR **e** AED. **Ora:** contro
+  `simod_extr` CAR vince sulla maggioranza dei log dove è identificabile e non perde su
+  nessuno; **AED non perde su nessun log**; W1, NGD, RED, CED non perdono su più di un log;
+  costo al massimo il doppio; VAL-01 uguale a quello della base. Prima validazione, poi test,
+  IC 95% separati. Il requisito "vince su AED" passa a B3 (twin intero), riga di `PLAN.md`.
+- **Perché.** AED misura il tempo di tutti gli eventi: dipende da arrivi, attese (B3.2), percorso
+  (B3.3) e durate (B3.4). Dove gli arrivi sono giusti (CAR di C2 ~0 su Insurance_Claims) AED
+  resta 22-33 h per le durate e le attese di SIMOD; su 12 dei 18 log misurati C2 e SIMOD sono
+  pari su AED. Un componente degli arrivi non può vincere AED sulla maggioranza da solo.
+- **"B = A"** non è più una base della meta: si riporta per informazione (il NO-GO contro "B = A"
+  viene dal resto del twin SIMOD, come già scritto nella lettura dichiarata di C1).
+- **Log dove la base non è misurata** (bpic2012: discovery SIMOD oltre 12 GB, noto da G3b prima
+  delle schede) si escludono e si scrivono: senza scenario non c'è confronto, e il componente nel
+  prodotto userà la discovery di DeliR, non quella di SIMOD.
+- **Limite, dichiarato.** La decisione viene **dopo** aver visto C1 e C2 su 19 log di validazione
+  (non C3, non ancora misurato). Con la nuova regola C2 risulterebbe NO-GO in validazione (CAR
+  perde su Insurance_Claims_5_timers, AED su BPIC 2017 W e bpic2013_incidents), quindi il cambio
+  non fa passare nulla di già misurato. `report.py` scrive entrambi i verdetti per ogni scheda
+  ("regola delle schede" e "meta del 2026-11-27"); il test si misura solo per una variante GO in
+  validazione con la meta nuova.
+
 ## 2026-11-27 — B3.2 discovery delle attese — bloccato
 
 - Branch: `claude/discovery-attese-b3-2-goeah3` (il branch assegnato alla sessione cloud, al posto
