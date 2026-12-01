@@ -62,7 +62,7 @@ def test_semantic_compiler_preserves_paths_loops_handoffs_and_data_objects():
             ProcessActor(id="Actor_Ops", label="Operations", kind="team"),
         ],
         steps=[
-            ProcessStep(id="Task_Receive", label="Ricevi ordine", actor_ids=["Actor_Ops"]),
+            ProcessStep(id="Task_Receive", label="Ricevi ordine", actor_ids=["Actor_Ops"], outputs=["Ordine"]),
             ProcessStep(id="Task_Review", label="Rivedi ordine", actor_ids=["Actor_Ops"]),
             ProcessStep(id="Task_Correct", label="Richiedi correzione ordine", actor_ids=["Actor_Customer"]),
             ProcessStep(id="Task_Ship", label="Spedisci ordine", actor_ids=["Actor_Ops"]),
@@ -189,11 +189,11 @@ def test_semantic_compiler_preserves_paths_loops_handoffs_and_data_objects():
     assert len(outgoing_by_node[gateway.id]) >= 2
     assert any(flow.name == "No" for flow in outgoing_by_node[gateway.id])
     assert any(flow.name == "Serve nuova revisione" for flow in model.sequenceFlows)
-    # "Ordine" is kind=record -> a data store; no step lists it as input/output so
-    # it has no association edge.
+    # "Ordine" is kind=record -> a data store, written by the step that receives it.
+    # A store no step uses would not be drawn at all.
     assert [store.name for store in model.dataStores] == ["Ordine"]
     assert model.dataObjects == []
-    assert model.associations == []
+    assert [(a.sourceRef, a.targetRef) for a in model.associations] == [("Task_Receive", model.dataStores[0].id)]
     assert model.textAnnotations == []
     assert model.sourceProcessUnderstanding is not None
     assert model.compilationPlan is not None

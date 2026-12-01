@@ -99,8 +99,12 @@ def resolve_pool_topology(
     participants: list[ProcessParticipant],
     actors: list[ProcessActor],
     authoritative: bool = False,
+    working_actor_ids: frozenset[str] = frozenset(),
 ) -> PoolTopology:
     """Reconcile pool/lane/message-flow intent into one normalised topology.
+
+    `working_actor_ids` are the actors that carry out steps of the process: a
+    black-box pool whose actors do some of the work is part of the company.
 
     `authoritative` keeps the pools and lanes exactly as declared: no folding of
     internal pools, no merging of lanes. It is for plans that state their
@@ -114,7 +118,7 @@ def resolve_pool_topology(
     """
     actor_ids = {actor.id for actor in actors if actor.id}
     if topology is not None and topology.pools:
-        return _resolve_from_topology(topology, actor_ids, authoritative=authoritative)
+        return _resolve_from_topology(topology, actor_ids, authoritative=authoritative, working_actor_ids=working_actor_ids)
     if any(_participant_is_pool(item) for item in participants):
         return _resolve_from_participants(participants, actors, actor_ids)
     return _resolve_from_actors(actors, actor_ids)
@@ -128,6 +132,7 @@ def _resolve_from_topology(
     actor_ids: set[str],
     *,
     authoritative: bool = False,
+    working_actor_ids: frozenset[str] = frozenset(),
 ) -> PoolTopology:
     warnings: list[str] = []
     external_participant_ids = set(topology.black_box_participant_ids) | set(
@@ -144,8 +149,12 @@ def _resolve_from_topology(
             warnings.append(
                 f"Pool '{pool.label}' cita attori non definiti: {', '.join(sorted(unknown))}."
             )
+        # Black box says how a pool is drawn, not whose it is. A black-box
+        # participant is outside the company unless its people carry out steps
+        # of the process: then it is an office whose work is being mapped.
         is_external = bool(pool.is_external) or (
             pool.participant_id in external_participant_ids
+            and not any(actor_id in working_actor_ids for actor_id in pool.actor_ids)
         )
         rendering: PoolRendering = pool.rendering_intent
         if pool.participant_id in topology.out_of_scope_participant_ids:

@@ -126,11 +126,12 @@ def test_success_end_that_resolves_to_a_terminate_end_falls_back_to_a_plain_end(
         ),
     )
     ends = [n for n in model.flowNodes if n.type == "endEvent"]
-    stop = next(n for n in ends if n.name == "Pratica conclusa")
-    assert stop.eventDefinition == "terminate"
     # a distinct plain end is created and selected as primary
     primary_candidates = [n for n in ends if n.eventDefinition is None]
     assert primary_candidates, "expected at least one non-terminate end"
+    # the terminate end no step reaches is not drawn: the consultant reads it as a warning
+    assert all(n.name != "Pratica conclusa" or n.eventDefinition != "terminate" for n in ends)
+    assert any("Pratica conclusa" in warning for warning in model.model_warnings)
 
 
 def test_no_terminating_ends_means_no_terminate_definition():
@@ -148,6 +149,16 @@ def test_declared_end_event_can_be_marked_terminating_by_its_id():
         process_name="P",
         process=_process(
             events=[ProcessEvent(id="End_Abort", type="end", label="Pratica bloccata")],
+            # the cancellation path ends there, so the end is part of the drawing
+            alternative_paths=[
+                ProcessPath(
+                    id="Alt_Abort",
+                    label="Annullamento",
+                    trigger_or_condition="Annullata",
+                    sequence=[],
+                    ends_at="End_Abort",
+                )
+            ],
             boundaries=ProcessBoundaries(
                 success_end="Richiesta evasa",
                 terminating_ends=["  end_abort  "],
