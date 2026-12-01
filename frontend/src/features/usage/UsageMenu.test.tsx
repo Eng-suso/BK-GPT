@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupUser } from "@/test/user";
 
 import { i18n } from "@/lib/i18n";
@@ -59,8 +59,16 @@ beforeAll(async () => {
   await i18n.changeLanguage("it");
 });
 
+// "alle 13:00" o "domani alle 13:00" dipende dall'ora in cui gira il test:
+// l'orologio e' fermo alle 9 locali, cosi' un ripristino fra 4 ore cade oggi.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 25, 9, 0));
+});
+
 afterEach(() => {
   http.mockReset();
+  vi.useRealTimers();
 });
 
 describe("UsageMenu", () => {
