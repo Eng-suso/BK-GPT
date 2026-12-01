@@ -68,6 +68,8 @@ def build_data_flow(
 
     for index, item in enumerate(process.data_objects, start=1):
         key = _norm(item.label)
+        if key in seen:
+            continue  # the same document listed twice under two ids
         seen.add(key)
         refs = [source_ref_id("data_objects", item.id)]
         doc = json_documentation(
@@ -156,6 +158,17 @@ def _artifact_usage(
         A dict mapping normalized artifact labels to {"in": set[node_ids], "out": set[node_ids]}.
     """
     usage: dict[str, dict[str, set[str]]] = defaultdict(lambda: {"in": set(), "out": set()})
+    # A step may name a document by its id ("data_modulo_segnalazione"): that is
+    # the document itself, not a new one called after its id.
+    by_id = {
+        _norm(item.id): _norm(item.label)
+        for item in [*process.data_objects, *process.document_requirements]
+        if item.id and item.label
+    }
+
+    def document(label: str) -> str:
+        key = _norm(label)
+        return by_id.get(key, key)
 
     node_by_step_key: dict[str, str] = {}
     for step in process.steps:
@@ -165,18 +178,18 @@ def _artifact_usage(
         node_by_step_key[_norm(step.id)] = node
         node_by_step_key[_norm(step.label)] = node
         for label in step.inputs:
-            usage[_norm(label)]["in"].add(node)
+            usage[document(label)]["in"].add(node)
         for label in step.outputs:
-            usage[_norm(label)]["out"].add(node)
+            usage[document(label)]["out"].add(node)
 
     for item in process.input_outputs:
         node = node_by_step_key.get(_norm(item.step))
         if node is None:
             continue
         for label in item.input:
-            usage[_norm(label)]["in"].add(node)
+            usage[document(label)]["in"].add(node)
         for label in item.output:
-            usage[_norm(label)]["out"].add(node)
+            usage[document(label)]["out"].add(node)
 
     return usage
 
