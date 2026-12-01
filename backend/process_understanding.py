@@ -1389,6 +1389,12 @@ Regole:
   condizione di esito positivo e negativo.
 - Per ogni documento importante crea data_objects e, se possibile,
   document_requirements con condizione, fornitore, ricevente e owner della verifica.
+  Un documento e' un oggetto che passa da un ruolo all'altro o resta agli atti:
+  un modulo, una richiesta, un ordine, un'offerta, una fattura, un rapporto, un
+  verbale, un registro. I dati che contiene (piano, locale, quantita', codice,
+  data, descrizione) non sono documenti: non creare data_objects ne' inputs/outputs
+  per ciascuno, nomina il documento che li contiene. Neanche uno stato ("richiesta
+  completa", "segnalazione chiusa") e' un documento: e' l'esito del passo.
 - Usa structured_business_rules per regole condizionali, specialmente requisiti,
   controlli, scadenze, eccezioni e decorrenze.
 - Popola bpmn_topology con pool candidati, lane candidate e message flow
