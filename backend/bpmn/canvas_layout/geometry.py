@@ -146,11 +146,11 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         # above it keeps the loop and its label inside the lane.
         channel = 48 if any(e.get("id") in feedback and owner.get(source) == band for e, source, _ in connections) else 0
         main_height += channel
-        doc_groups = defaultdict(list)
-        for artifact_id, (doc_band, rank) in artifact_owner.items():
-            if doc_band == band:
-                doc_groups[rank].append(artifact_id)
-        doc_rows = max((len(group) for group in doc_groups.values()), default=0)
+        shelf = _shelve(
+            sorted((rank, artifact_id) for artifact_id, (doc_band, rank) in artifact_owner.items() if doc_band == band),
+            centers,
+        )
+        doc_rows = 1 + max((row for _, row in shelf.values()), default=-1)
         boundary_count = max((sum(node.get("attachedToRef") == host for node in nodes.values()) for host in ordinary if owner.get(host) == band), default=0)
         boundary_space = 80 + boundary_count * 52 if boundary_count else 0
         band_height = main_height + boundary_space + (p.padding + doc_rows * _DOCUMENT_ROW if doc_rows else 0)
@@ -161,12 +161,9 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
                 width, height = sizes[node_id]
                 cy = top + channel + p.padding + content_height / 2 + (tracks[node_id] - first_track) * row_pitch
                 boxes[node_id] = Box(centers[rank] - width / 2, cy - height / 2, width, height)
-        for rank, group in sorted(doc_groups.items()):
-            for index, artifact_id in enumerate(sorted(group)):
-                row = index
-                cx = centers.get(rank, p.origin_x + p.padding + 100)
-                width, height = (160, 60) if local_name(artifacts[artifact_id]) == "textAnnotation" else (64, 54)
-                boxes[artifact_id] = Box(cx - width / 2, top + main_height + boundary_space + p.padding + row * _DOCUMENT_ROW, width, height)
+        for artifact_id, (cx, row) in shelf.items():
+            width, height = (160, 60) if local_name(artifacts[artifact_id]) == "textAnnotation" else (64, 54)
+            boxes[artifact_id] = Box(cx - width / 2, top + main_height + boundary_space + p.padding + row * _DOCUMENT_ROW, width, height)
         top += band_height
     for node_id, node in nodes.items():
         if local_name(node) != "boundaryEvent":
@@ -179,6 +176,39 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         cx = host.center[0] + (index - (len(siblings) - 1) / 2) * 48
         boxes[node_id] = Box(cx - 18, host.bottom - 18, 36, 36)
     return boxes, lane_boxes, ranks, feedback, Box(p.origin_x, initial_top, right - p.origin_x, top - initial_top), top
+
+
+# A document and its label (up to 140 px wide, centred under it) take one slot.
+_DOCUMENT_SLOT = 160
+
+
+def _shelve(documents: list[tuple[int, str]], centers: dict) -> dict[str, tuple[float, int]]:
+    """Centre and row of every document of a lane, side by side under the work.
+
+    A document sits under the column of the activity that reads or writes it.
+    When that spot is taken it moves up to two slots right, then left, inside
+    the pool's columns, before it opens a new row: the documents of a busy step
+    spread along the lane instead of stacking into a column that makes the
+    whole lane tall.
+    """
+    p = ENTERPRISE_POLICY
+    rows: list[list[float]] = []
+    placed: dict[str, tuple[float, int]] = {}
+    # A slot never leaves the columns of the pool.
+    low, high = min(centers.values(), default=0.0), max(centers.values(), default=0.0)
+    for rank, document_id in documents:
+        want = centers.get(rank, p.origin_x + p.padding + 100)
+        spots = [want + shift * _DOCUMENT_SLOT for shift in (0, 1, 2, -1, -2)]
+        spots = [spot for spot in spots if low <= spot <= high] or [want]
+        for row, taken in enumerate([*rows, []]):
+            cx = next((spot for spot in spots if all(abs(spot - other) >= _DOCUMENT_SLOT for other in taken)), None)
+            if cx is not None:
+                if row == len(rows):
+                    rows.append([])
+                rows[row].append(cx)
+                placed[document_id] = (cx, row)
+                break
+    return placed
 
 
 def _column_widths(ordinary: dict, ranks: dict) -> dict:
