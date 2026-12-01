@@ -349,6 +349,33 @@ def build_bpmn_semantic_model(
     )
 
 
+def _drop_unreached_ends(nodes: list[BPMNFlowNode], flows: list, warnings: list[str]) -> list[BPMNFlowNode]:
+    """Un esito che nessun passo raggiunge non e' un evento di fine (BPMN 2.0: ha almeno un flusso in entrata).
+
+    Il piano lo nomina ma non dice da dove ci si arriva: resta nel piano e il
+    consulente lo legge come avviso, invece di vederlo disegnato da solo.
+    """
+    reached = {flow.targetRef for flow in flows}
+    kept = []
+    for node in nodes:
+        if node.type == "endEvent" and node.id not in reached:
+            warnings.append(f"L'esito '{node.name or node.id}' non e' raggiunto da nessun passo: non e' nel disegno.")
+            continue
+        kept.append(node)
+    return kept
+
+
+def _drop_unused_documents(data_flow, associations: list, warnings: list[str]) -> None:
+    """Un documento che nessuna attivita' legge o produce resta fuori dal disegno, con un avviso."""
+    linked = {end for association in associations for end in (association.sourceRef, association.targetRef)}
+    for kind in ("data_objects", "data_stores"):
+        items = getattr(data_flow, kind)
+        for item in items:
+            if item.id not in linked:
+                warnings.append(f"Il documento '{item.name}' non e' usato da nessun passo: non e' nel disegno.")
+        setattr(data_flow, kind, [item for item in items if item.id in linked])
+
+
 def _assemble_model(
     *,
     process: ProcessUnderstanding,
@@ -366,6 +393,8 @@ def _assemble_model(
 ) -> BPMNSemanticModel:
     """Corsie, message flow, dati e piano di compilazione: la parte comune ai due modi di compilare."""
     safe_process_id = process_id
+    if not preserve_notation:
+        nodes = _drop_unreached_ends(nodes, flows, warnings)
     populate_lane_refs(lanes, nodes)
     message_flows = finalize_message_flows(
         collaboration=collaboration,
@@ -378,6 +407,8 @@ def _assemble_model(
     data_flow = build_data_flow(
         process, step_node_by_original_id=step_node_by_original_id, used_ids=used_ids
     )
+    if not preserve_notation:
+        _drop_unused_documents(data_flow, [*data_flow.associations, *detached_associations], warnings)
 
     model = BPMNSemanticModel(
         id=safe_process_id,
