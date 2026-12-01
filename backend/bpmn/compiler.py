@@ -127,6 +127,8 @@ def build_bpmn_semantic_model(
     used_ids: set[str] = set()
     safe_process_id = xml_id(process_id, "Process", used_ids)
     graph = plan_is_a_graph(process)
+    if not graph:
+        process = _floating_event_paths_as_event_subprocesses(process)
     collaboration = build_collaboration_layer(process, safe_process_id, used_ids, authoritative=graph)
     lanes = collaboration.lanes
     actor_lane_map = collaboration.lane_by_actor_id
@@ -567,6 +569,64 @@ def _task_type(step: ProcessStep) -> str:
         "ad_hoc_subprocess": "adHocSubProcess",
         "event_subprocess": "subProcess",
     }.get(step.type, "task")
+
+
+_CATCHABLE_TRIGGERS = {"message", "timer", "conditional", "signal", "error", "escalation", "compensation"}
+
+
+def _floating_event_paths_as_event_subprocesses(process: ProcessUnderstanding) -> ProcessUnderstanding:
+    """Un percorso che si apre con un evento atteso e a cui il flusso non arriva e' un event sub-process.
+
+    "Se il reparto mi chiede se e' arrivato, scrivo ad Acquisti": l'evento puo'
+    arrivare in qualunque momento del processo, e il lavoro che fa partire non
+    interrompe quello in corso. In BPMN 2.0 e' un event sub-process non
+    interrompente (10.3.6), non un evento senza entrata e un passo isolato.
+    """
+    events = {event.id: event for event in process.events}
+    steps = {step.id: step for step in process.steps}
+    reached = {edge.target_id for edge in process.flow_edges if edge.path_id is None}
+    targeted_paths = {
+        outcome.target_path_id for decision in process.decisions for outcome in decision.outcome_details if outcome.target_path_id
+    }
+    elsewhere = set(process.sequence) | set(process.main_success_path)
+    converted: dict[str, ProcessStep] = {}
+    for path in process.alternative_paths:
+        if not path.sequence or path.id in targeted_paths:
+            continue
+        first, rest = path.sequence[0], path.sequence[1:]
+        event = events.get(first)
+        trigger = (event.definition or event.type) if event else None
+        others = [other for other in process.alternative_paths if other.id != path.id]
+        if (
+            event is None or event.type in {"start", "end"} or trigger not in _CATCHABLE_TRIGGERS
+            or first in reached or not rest or path.rejoins_at
+            or any(item not in steps or item in elsewhere or any(item in other.sequence for other in others) for item in rest)
+        ):
+            continue
+        work = [steps[item] for item in rest]
+        converted[path.id] = work[0].model_copy(update={
+            "label": work[0].label if len(work) == 1 else path.label,
+            "type": "event_subprocess",
+            "event_trigger": trigger,
+            "event_condition": event.condition,
+            "interrupting": False,
+            "description": "; ".join(filter(None, [event.label, *(step.label for step in work)])),
+            "actor_ids": list(dict.fromkeys(actor for step in work for actor in step.actor_ids)),
+        })
+    if not converted:
+        return process
+    dropped = {item for path in process.alternative_paths if path.id in converted for item in path.sequence}
+    kept_first = {step.id for step in converted.values()}
+    return process.model_copy(update={
+        "alternative_paths": [path for path in process.alternative_paths if path.id not in converted],
+        "events": [event for event in process.events if event.id not in dropped],
+        "steps": [
+            next(step for step in converted.values() if step.id == original.id) if original.id in kept_first else original
+            for original in process.steps
+            if original.id not in dropped or original.id in kept_first
+        ],
+        "flow_edges": [edge for edge in process.flow_edges if not ({edge.source_id, edge.target_id} & dropped)],
+    })
 
 
 def _detached(step: ProcessStep) -> bool:
