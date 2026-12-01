@@ -3,6 +3,7 @@ from itertools import pairwise
 from math import ceil
 
 from .geometry import Box
+from .policy import ENTERPRISE_POLICY
 from .router import segment_hits_box
 
 
@@ -11,8 +12,21 @@ def label_size(name):
     return min(140, max(44, len(name) * 6)), 30 if len(name) <= 22 else 44
 
 
-def branch_label(points, name, boxes, labels, routes, container=None, lane_boundaries=()):
+def branch_label(points, name, boxes, labels, routes, container=None, lane_boundaries=(), stubs=()):
     width, height = label_size(name)
+    sizes = [(width, height)]
+    # Where the wide label fits nowhere, the same words on more, narrower lines.
+    for narrow in (_NARROW, 72):
+        if narrow < width:
+            sizes.append((narrow, 16 + 14 * ceil(len(name) * 6 / narrow)))
+    for width, height in sizes:
+        found = _branch_label(points, width, height, boxes, labels, routes, container, lane_boundaries, stubs)
+        if found is not None:
+            return found
+    raise ValueError(f"Nessuno spazio leggibile per l'etichetta del ramo: {name}.")
+
+
+def _branch_label(points, width, height, boxes, labels, routes, container, lane_boundaries, stubs):
     candidates = []
     for a, b in pairwise(points):
         cx, cy = (a[0]+b[0])/2, (a[1]+b[1])/2
@@ -42,8 +56,13 @@ def branch_label(points, name, boxes, labels, routes, container=None, lane_bound
             continue
         if any(segment_hits_box(a, b, candidate.expanded(2)) for route in [*routes, points] for a, b in pairwise(route)):
             continue
+        # The first stretch out of a port must stay a router's clearance away from
+        # any label: the router treats labels as obstacles widened by that
+        # clearance, and a label closer than that walls the port in.
+        if any(segment_hits_box(a, b, candidate.expanded(ENTERPRISE_POLICY.route_clearance)) for a, b in stubs):
+            continue
         return candidate
-    raise ValueError(f"Nessuno spazio leggibile per l'etichetta del ramo: {name}.")
+    return None
 
 
 def node_label(box, name, docked_sides, boxes, labels, container=None, lane_boundaries=(), turns=(), stubs=()):
@@ -65,10 +84,14 @@ def node_label(box, name, docked_sides, boxes, labels, container=None, lane_boun
     sizes = [label_size(name)]
     if sizes[0][0] > _NARROW:
         sizes.append((_NARROW, 16 + 14 * ceil(len(name) * 6 / _NARROW)))
+    # Above or below the shape the wide label reads best. In a corner it leans
+    # toward the neighbouring shape, and at full width it takes the spot where
+    # that shape's own label goes: there the narrow label is tried first.
+    by_size = [_node_label_candidates(box, width, height, gap, docked_sides, turns) for width, height in sizes]
+    free = sum(1 for side in ("bottom", "top") if side not in docked_sides)
     candidates = [
-        candidate
-        for width, height in sizes
-        for candidate in _node_label_candidates(box, width, height, gap, docked_sides, turns)
+        *(candidate for options in by_size for candidate in options[:free]),
+        *(candidate for options in reversed(by_size) for candidate in options[free:]),
     ]
     def blocks_a_port(candidate):
         return any(segment_hits_box(a, b, candidate.expanded(4)) for a, b in stubs)

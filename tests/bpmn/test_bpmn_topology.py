@@ -194,3 +194,41 @@ def test_single_party_process_is_not_a_collaboration():
     assert resolved.pools == ()
     assert resolved.is_collaboration is False
     assert resolved.primary_pool is None
+
+
+def test_an_internal_office_drawn_as_its_own_pool_becomes_a_lane_of_the_company_pool():
+    # Seen on the facility golden case: the board's interview drew a "Direzione"
+    # pool beside "Sede", with its own "Tecnico di sede" lane again. One company
+    # is one pool; its offices are lanes, once each.
+    actors = [_actor("facility"), _actor("tecnico"), _actor("direzione", "team"), _actor("fornitore", "organization")]
+    topology = BpmnParticipantTopology(
+        pools=[
+            BpmnPoolCandidate(id="pool_sede", label="Sede", participant_id="p_sede", actor_ids=["facility", "tecnico"]),
+            # Un ufficio interno chiamato black box resta un ufficio dell'azienda.
+            BpmnPoolCandidate(
+                id="pool_direzione", label="Direzione", participant_id="p_dir", actor_ids=["direzione"],
+                rendering_intent="black_box",
+            ),
+            BpmnPoolCandidate(
+                id="pool_fornitore", label="Fornitore", participant_id="p_forn", actor_ids=["fornitore"],
+                is_external=True, rendering_intent="black_box",
+            ),
+        ],
+        lanes=[
+            BpmnLaneCandidate(id="lane_facility", label="Facility", pool_id="pool_sede", actor_ids=["facility"]),
+            BpmnLaneCandidate(id="lane_tecnico", label="Tecnico", pool_id="pool_sede", actor_ids=["tecnico"]),
+            BpmnLaneCandidate(id="lane_direzione", label="Direzione", pool_id="pool_direzione", actor_ids=["direzione"]),
+            BpmnLaneCandidate(id="lane_tecnico_bis", label="Tecnico di sede", pool_id="pool_sede", actor_ids=["tecnico"]),
+        ],
+    )
+
+    resolved = resolve_pool_topology(topology=topology, participants=[], actors=actors)
+
+    assert [pool.key for pool in resolved.pools] == ["pool_sede", "pool_fornitore"]
+    assert resolved.primary_pool.actor_ids == ("facility", "tecnico", "direzione")
+    assert [(lane.key, lane.pool_key) for lane in resolved.lanes] == [
+        ("lane_facility", "pool_sede"),
+        ("lane_tecnico", "pool_sede"),
+        ("lane_direzione", "pool_sede"),
+    ]
+    assert resolved.pool_for_actor("direzione") == "pool_sede"

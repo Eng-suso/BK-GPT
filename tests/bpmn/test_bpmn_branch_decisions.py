@@ -179,5 +179,88 @@ def test_task_types_follow_the_plan():
     model = _compile(_invoice())
 
     assert _node(model, "Assegna l'approvatore").type == "businessRuleTask"
-    assert _node(model, "Approva la fattura").type == "userTask"
+    # Nessun tipo dichiarato: il task astratto di BPMN, non un user task inventato.
+    assert _node(model, "Approva la fattura").type == "task"
     assert _node(model, "Archivia la fattura").type == "serviceTask"
+
+
+def test_a_branch_that_restates_the_step_before_its_decision_does_not_duplicate_it():
+    # Seen on a live golden run: "I check the part, and if it is wrong I warn
+    # Laura" became a branch starting with the check itself. The copy took the
+    # check's place for loops and gave the gateway a fifth flow.
+    revisione = ProcessPath(
+        id="revisione", label="Revisione", trigger_or_condition="Respinta", sequence=["approva", "rivedi"]
+    )
+    process = _invoice(alternative_paths=[revisione, _invoice().alternative_paths[1]])
+
+    model = _compile(process)
+
+    assert [node.name for node in model.flowNodes].count("Approva la fattura") == 1
+    gateway = _node(model, "Fattura approvata?")
+    review = _node(model, "Rivedi la fattura")
+    assert any(f.sourceRef == gateway.id and f.targetRef == review.id for f in model.sequenceFlows)
+    assert [issue for issue in validate_bpmn_semantic_model(model) if not issue.startswith("Soundness:")] == []
+
+
+def test_a_branch_that_reaches_an_already_drawn_step_rejoins_it():
+    # Seen on the facility golden case: the under- and over-threshold branches
+    # both end with "charge the cost centre, run, check, close", and the
+    # compiler drew that tail twice.
+    revisione = ProcessPath(
+        id="revisione", label="Revisione", trigger_or_condition="Respinta", sequence=["rivedi", "bonifico", "archivia"]
+    )
+    boundaries = ProcessBoundaries(
+        trigger="Arriva la fattura del fornitore via PEC",
+        start_event="Fattura ricevuta",
+        success_end="Fattura pagata e archiviata",
+    )
+    model = _compile(
+        _invoice(decisions=[APPROVAL], flow_edges=[APPROVAL_EDGE], alternative_paths=[revisione], boundaries=boundaries)
+    )
+
+    names = [node.name for node in model.flowNodes]
+    assert names.count("Prepara il bonifico") == 1
+    assert names.count("Archivia la fattura") == 1
+    review, payment = _node(model, "Rivedi la fattura"), _node(model, "Prepara il bonifico")
+    after_review = {f.targetRef for f in model.sequenceFlows if f.sourceRef == review.id}
+    # Due flussi entrano nel bonifico: il compilatore li unisce in un gateway.
+    assert any(f.sourceRef in after_review | {review.id} and f.targetRef == payment.id for f in model.sequenceFlows)
+    assert [issue for issue in validate_bpmn_semantic_model(model) if not issue.startswith("Soundness:")] == []
+
+
+def test_a_role_that_does_work_but_no_lane_names_gets_its_own_lane():
+    # Seen on the facility golden case: "whoever spots the fault fills in the
+    # form" was in no lane, so the first handoff of the process was invisible.
+    from backend.process_understanding import BpmnLaneCandidate, BpmnParticipantTopology, BpmnPoolCandidate
+
+    topology = BpmnParticipantTopology(
+        pools=[
+            BpmnPoolCandidate(id="pool", label="Azienda", actor_ids=["approvatore", "contabilita"]),
+            BpmnPoolCandidate(id="pool_banca", label="Banca", is_external=True, rendering_intent="black_box"),
+        ],
+        lanes=[
+            BpmnLaneCandidate(id="lane_appr", label="Approvatore", pool_id="pool", actor_ids=["approvatore"]),
+            BpmnLaneCandidate(id="lane_cont", label="Contabilità", pool_id="pool", actor_ids=["contabilita"]),
+        ],
+    )
+    process = _invoice(bpmn_topology=topology)
+    # Il sistema per primo non toglie la corsia a chi fa il lavoro.
+    process.actors.append(ProcessActor(id="gestionale", label="Gestionale", kind="system"))
+    process.steps[0].actor_ids = ["gestionale", "assistente"]
+
+    model = _compile(process)
+
+    assistant_lane = next(lane for lane in model.lanes if lane.name == "Assistente amministrativo")
+    assert _node(model, "Assegna l'approvatore").id in assistant_lane.flowNodeRefs
+
+
+def test_steps_a_branch_lists_after_its_rejoin_are_reported_not_dropped_silently():
+    revisione = ProcessPath(
+        id="revisione", label="Revisione", trigger_or_condition="Respinta", sequence=["rivedi", "bonifico", "sollecita"]
+    )
+    process = _invoice(decisions=[APPROVAL], flow_edges=[APPROVAL_EDGE], alternative_paths=[revisione])
+    process.steps.append(ProcessStep(id="sollecita", label="Sollecita il fornitore", actor_ids=["assistente"]))
+
+    model = _compile(process)
+
+    assert any("Sollecita il fornitore" in warning for warning in model.model_warnings)

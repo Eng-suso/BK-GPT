@@ -38,6 +38,7 @@ from itertools import pairwise
 import heapq
 import json
 import logging
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -93,10 +94,21 @@ class SameElementGroup(BaseModel):
     reason: str = Field(description="Perche' sono lo stesso elemento, in una frase, in italiano.")
 
 
+class VoiceHandoff(BaseModel):
+    """Il punto in cui il racconto di una voce riprende quello di un'altra."""
+
+    from_id: str = Field(description="L'id del passaggio, raccontato da una voce, dopo cui il lavoro passa di mano.")
+    to_id: str = Field(
+        description="Fra i candidati_inizio, l'id del punto in cui un'altra voce entra in scena e riprende il lavoro."
+    )
+    reason: str = Field(description="Perche' il lavoro passa da li', in una frase, in italiano.")
+
+
 class PlanUnificationVerdict(BaseModel):
-    """I doppioni trovati nel piano fuso, e dove comincia il processo."""
+    """I doppioni trovati nel piano fuso, dove le voci si passano il lavoro, e dove comincia il processo."""
 
     groups: list[SameElementGroup] = Field(default_factory=list)
+    handoffs: list[VoiceHandoff] = Field(default_factory=list)
     process_start_id: str | None = Field(
         default=None,
         description=(
@@ -139,12 +151,23 @@ etichette, quindi lo stesso passaggio raccontato da due voci compare due volte.
    manutenzione"). Se e' lo stesso momento del processo, e' lo stesso passaggio.
    Quando due voci non concordano davvero su chi lo fa o su quando avviene, non
    raggruppare: il disaccordo va mostrato, non nascosto.
-2. process_start_id: fra i candidati_inizio, l'elemento da cui parte l'intero
+   Una persona e il ruolo o l'ufficio con cui le fonti la presentano ("Francesca
+   Neri (Ufficio Acquisti)", "Laura Conti, Responsabile Ufficio Tecnico") sono
+   lo stesso attore: raggruppali, anche se li nomina una voce sola. Il processo
+   si disegna per responsabilita', e la persona e' chi la ricopre oggi.
+2. handoffs: ogni voce racconta il suo pezzo e di solito comincia quando il
+   lavoro le arriva ("ricevo la segnalazione assegnata", "Laura mi porta le
+   offerte"). Per ogni candidato_inizio che e' il punto in cui una voce entra in
+   scena, indica in from_id il passaggio di un'ALTRA voce dopo cui il lavoro le
+   arriva ("assegno la segnalazione al tecnico"), e in to_id quel candidato. Solo
+   quando le fonti dicono che il lavoro passa da li'; altrimenti niente.
+3. process_start_id: fra i candidati_inizio, l'elemento da cui parte l'intero
    processo - il fabbisogno o l'evento che lo innesca - e non il punto in cui una
    singola voce entra in scena. null se le fonti non lo dicono.
 
-Ogni gruppo viene verificato: etichette senza parole in comune, attori
-incompatibili, elementi collegati fra loro o raccontati dalla stessa voce vengono
+Ogni gruppo viene verificato: etichette senza parole in comune (per due attori
+basta una citazione che li nomini insieme, come "Laura Conti (Facility
+Manager)"), attori incompatibili, elementi collegati fra loro o raccontati dalla stessa voce vengono
 scartati. Liste vuote sono una risposta corretta.
 """.strip()
 
@@ -227,6 +250,8 @@ class PlanConsolidation:
     llm_calls: int = 0
     start_id: str | None = None
     start_basis: StartBasis = "none"
+    # I punti in cui una voce riprende il lavoro di un'altra, come legati.
+    handoffs: list[dict[str, str]] = field(default_factory=list)
     # I passaggi del percorso che nessun legame collega all'inizio: stanno in
     # coda, e il piano lo dichiara.
     unordered: list[str] = field(default_factory=list)
@@ -243,6 +268,7 @@ class PlanConsolidation:
             ],
             "start_id": self.start_id,
             "start_basis": self.start_basis,
+            "handoffs": list(self.handoffs),
             "unordered": list(self.unordered),
             "llm_calls": self.llm_calls,
         }
@@ -428,6 +454,39 @@ def _fuse(survivor: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
     return fused
 
 
+def _named_together(entries: list[dict[str, Any]]) -> bool:
+    """Ogni coppia di attori e' detta la stessa da una citazione: "Laura Conti (Facility Manager)".
+
+    Una persona e il suo ruolo non condividono parole, ma la fonte li lega da
+    se', mettendo l'uno accanto all'altro come apposizione: fra parentesi, dopo
+    una virgola o un trattino. Due etichette che compaiono solo nella stessa
+    frase ("Laura passa la richiesta ad Acquisti") sono due attori che lavorano
+    insieme, non lo stesso attore.
+    """
+    labels = [str(entry.get("label") or "").strip().casefold() for entry in entries]
+    if not all(labels):
+        return False
+    quotes = [
+        [str(text).casefold() for text in entry.get("source_evidence") or []]
+        for entry in entries
+    ]
+
+    def appositive(first: str, second: str, quote: str) -> bool:
+        # Fino a tre parole fra il separatore e l'etichetta: "Francesca Neri
+        # (Ufficio Acquisti)", "Laura Conti, Responsabile Ufficio Tecnico".
+        pattern = rf"{re.escape(first)}\s*[(,\-\u2013\u2014]\s*(?:\w+\s+){{0,3}}{re.escape(second)}"
+        return re.search(pattern, quote) is not None
+
+    return all(
+        any(
+            appositive(labels[i], labels[j], quote) or appositive(labels[j], labels[i], quote)
+            for quote in [*quotes[i], *quotes[j]]
+        )
+        for i in range(len(entries))
+        for j in range(i + 1, len(entries))
+    )
+
+
 def _labels_share_words(labels: list[str]) -> bool:
     """Ogni coppia di etichette ha almeno una parola di contenuto in comune."""
     stems = [content_stems(label) for label in labels]
@@ -473,11 +532,16 @@ def _validate_group(
         return None, f"elementi gia' unificati in un altro gruppo: {', '.join(taken)}"
     # Il sopravvissuto e' il primo per id, non il primo letto: una regola che
     # dipendesse dall'ordine delle fonti darebbe un piano diverso a ogni fonte
-    # rinominata.
-    members = sorted(ids)
+    # rinominata. Fra una persona e il suo ruolo sopravvive il ruolo: una corsia
+    # BPMN e' una responsabilita', e "Francesca Neri" non lo e'.
     by_id = {entry.get("id"): entry for entry in entries}
+    members = sorted(ids, key=lambda item: (by_id[item].get("kind") == "person", item))
 
-    if not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
+    # Una voce che dice "Paolo Marchetti (Capo Manutenzione)" sta dicendo lei
+    # stessa che sono lo stesso attore: per loro non servono parole in comune
+    # ne' una seconda voce.
+    appositive = group.kind == "actor" and _named_together([by_id[item] for item in members])
+    if not appositive and not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
         return None, "etichette senza parole in comune"
 
     for left in range(len(members)):
@@ -509,7 +573,7 @@ def _validate_group(
             return None, "attori incompatibili"
 
     voices = [origins.get(f"{group.kind}:{item}") for item in members]
-    if all(voices) and len({voice for sources in voices for voice in sources}) < 2:
+    if not appositive and all(voices) and len({voice for sources in voices for voice in sources}) < 2:
         return None, "tutti gli elementi vengono dalla stessa voce"
     return members, ""
 
@@ -642,6 +706,100 @@ def _unify(
         )
         return data, {}, [], discarded
     return rewritten, node_alias, unified, discarded
+
+
+def _link_voices(
+    data: dict[str, Any],
+    handoffs: list[VoiceHandoff],
+    *,
+    entries: list[str],
+    start: str | None,
+    origins: dict[str, list[str]],
+) -> tuple[dict[str, Any], dict[str, str], list[dict[str, str]], list[DiscardedGroup]]:
+    """Lega il punto in cui una voce entra in scena al passaggio dell'altra voce che glielo passa.
+
+    Senza questo legame ogni voce resta un pezzo staccato: il percorso le mette
+    in fila nell'ordine in cui sono state lette, e il passaggio di mano - dove un
+    AS-IS perde tempo e informazioni - non compare. Un evento d'inizio di una
+    voce che riprende il lavoro non e' l'inizio del processo: si assorbe nel
+    passaggio da cui il lavoro arriva, e i suoi flussi partono da li'.
+
+    Returns:
+        Il piano legato, gli alias degli eventi assorbiti, i legami fatti e
+        quelli scartati.
+    """
+    kind_of = {
+        entry.get("id"): kind
+        for kind in _NODE_KINDS
+        for entry in data.get(_KIND_FIELD[kind]) or []
+        if entry.get("id")
+    }
+    start_events = {
+        entry.get("id") for entry in data.get("events") or [] if entry.get("type") == "start"
+    }
+    alias: dict[str, str] = {}
+    edges: list[dict[str, Any]] = []
+    linked: list[dict[str, str]] = []
+    discarded: list[DiscardedGroup] = []
+    for handoff in handoffs:
+        pair = (handoff.from_id, handoff.to_id)
+        missing = [item for item in pair if item not in kind_of]
+        # Un inizio gia' assorbito vale il passaggio in cui e' stato assorbito.
+        source = alias.get(handoff.from_id, handoff.from_id)
+        why = ""
+        if missing:
+            why = "elementi non presenti nel piano: " + ", ".join(missing)
+        elif kind_of.get(source) != "step":
+            # Da una fine o da una decisione non parte lavoro: una fine con un
+            # flusso in uscita non e' piu' una fine.
+            why = "il lavoro passa di mano dopo un passaggio, non dopo una fine o una decisione"
+        elif handoff.to_id not in entries or handoff.to_id == start:
+            why = "il punto di arrivo non e' un punto in cui una voce entra in scena"
+        elif handoff.to_id in {item["to_id"] for item in linked}:
+            why = "punto di arrivo gia' legato"
+        else:
+            voices = [set(origins.get(f"{kind_of[item]}:{item}") or []) for item in (source, handoff.to_id)]
+            if all(voices) and voices[0] & voices[1]:
+                why = "lo stesso racconto: un passaggio di mano e' fra due voci"
+        if why:
+            discarded.append(DiscardedGroup("handoff", pair, why))
+            continue
+        linked.append({"from_id": source, "to_id": handoff.to_id, "reason": handoff.reason})
+        if handoff.to_id in start_events:
+            alias[handoff.to_id] = source
+        else:
+            edges.append(
+                {
+                    "id": f"handoff_{source}_{handoff.to_id}",
+                    "source_id": source,
+                    "target_id": handoff.to_id,
+                    "label": handoff.reason,
+                    "kind": "sequence",
+                }
+            )
+    if not linked:
+        return data, {}, [], discarded
+
+    out = json.loads(json.dumps(data))
+    out["events"] = [entry for entry in out.get("events") or [] if entry.get("id") not in alias]
+    out["flow_edges"] = [*(out.get("flow_edges") or []), *edges]
+    out = rewrite_references(out, alias, {})
+    leftovers = _leftover_references(out, set(alias))
+    before = process_understanding_diagnostics(ProcessUnderstanding.model_validate(data)).blocking
+    after = process_understanding_diagnostics(ProcessUnderstanding.model_validate(out)).blocking
+    if leftovers or len(after) > len(before):
+        why = (
+            "riferimenti ancora rivolti a eventi assorbiti: " + ", ".join(leftovers[:4])
+            if leftovers
+            else "il legame introduce riferimenti rotti: " + "; ".join(after[:3])
+        )
+        logger.warning("passaggi di mano fra le voci annullati: %s", why)
+        discarded.extend(
+            DiscardedGroup("handoff", (item["from_id"], item["to_id"]), f"legame non verificato: {why}")
+            for item in linked
+        )
+        return data, {}, [], discarded
+    return out, alias, linked, discarded
 
 
 # --- ordine ------------------------------------------------------------------
@@ -1021,6 +1179,7 @@ def consolidate_plan(
     llm_calls = 0
     unified: list[UnifiedElement] = []
     discarded: list[DiscardedGroup] = []
+    handoffs: list[dict[str, str]] = []
     agent_start: str | None = None
 
     if unifier is not None:
@@ -1055,6 +1214,23 @@ def consolidate_plan(
                 discarded.append(
                     DiscardedGroup("start", (chosen,), "inizio proposto fuori dai candidati")
                 )
+            data, link_alias, handoffs, link_discarded = _link_voices(
+                data,
+                [
+                    handoff.model_copy(
+                        update={
+                            "from_id": node_alias.get(handoff.from_id, handoff.from_id),
+                            "to_id": node_alias.get(handoff.to_id, handoff.to_id),
+                        }
+                    )
+                    for handoff in verdict.handoffs
+                ],
+                entries=[node_alias.get(item, item) for item in candidates],
+                start=agent_start,
+                origins=origins,
+            )
+            discarded.extend(link_discarded)
+            paths = {name: _remap_list(path, link_alias) for name, path in paths.items()}
 
     ordered, start_id, basis, unordered = derive_path_order(
         data,
@@ -1075,5 +1251,6 @@ def consolidate_plan(
         llm_calls=llm_calls,
         start_id=start_id,
         start_basis=basis,
+        handoffs=handoffs,
         unordered=unordered,
     )

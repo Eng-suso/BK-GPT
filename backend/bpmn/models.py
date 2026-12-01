@@ -81,6 +81,9 @@ class BPMNFlowNode(BaseModel):
     ]
     name: str
     laneId: str | None = None
+    # Il processo che contiene il nodo, quando il modello ne ha piu' di uno (un
+    # pool espanso per partecipante). None: il processo principale.
+    processId: str | None = None
     owner: str | None = None
     eventDefinition: EventDefinitionKind | None = None
     eventConditionExpression: str | None = None
@@ -167,6 +170,10 @@ class BPMNSequenceFlow(BaseModel):
     sourceRef: str
     targetRef: str
     name: str | None = None
+    # Il nome si disegna anche se il flusso non esce da un gateway. Di norma solo i
+    # rami di una decisione portano un'etichetta visibile; un modello importato
+    # dice lui quali flussi hanno un nome.
+    visibleName: bool = False
     conditionExpression: str | None = None
     documentation: str | None = None
     sourceRefs: list[str] = Field(default_factory=list)
@@ -175,6 +182,8 @@ class BPMNSequenceFlow(BaseModel):
 class BPMNLane(BaseModel):
     id: str
     name: str
+    # Il processo della corsia, come per i nodi. None: il processo principale.
+    processId: str | None = None
     flowNodeRefs: list[str] = Field(default_factory=list)
     sourceRefs: list[str] = Field(default_factory=list)
 
@@ -389,5 +398,8 @@ class BPMNSemanticModel(BaseModel):
     textAnnotations: list[BPMNTextAnnotation] = Field(default_factory=list)
     associations: list[BPMNAssociation] = Field(default_factory=list)
     model_warnings: list[str] = Field(default_factory=list)
+    # Drawn as stated: no pool added to a process with lanes, every flow name
+    # shown. Set when the plan describes the whole graph (graph_mode.py).
+    preserveNotation: bool = False
     compilationPlan: BpmnCompilationPlan | None = None
     sourceProcessUnderstanding: dict | None = None

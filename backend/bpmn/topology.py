@@ -69,10 +69,13 @@ class PoolTopology:
     message_flows: tuple[ResolvedMessageFlow, ...]
     actor_to_pool: dict[str, str]
     warnings: list[str] = field(default_factory=list)
+    # The plan states its pools as a model would (an imported BPMN, a plan that
+    # describes the whole graph): they are drawn as declared, even a single one.
+    authoritative: bool = False
 
     @property
     def is_collaboration(self) -> bool:
-        return len(self.pools) >= 2
+        return len(self.pools) >= 2 or (self.authoritative and len(self.pools) == 1)
 
     @property
     def primary_pool(self) -> ResolvedPool | None:
@@ -95,8 +98,13 @@ def resolve_pool_topology(
     topology: BpmnParticipantTopology | None,
     participants: list[ProcessParticipant],
     actors: list[ProcessActor],
+    authoritative: bool = False,
 ) -> PoolTopology:
     """Reconcile pool/lane/message-flow intent into one normalised topology.
+
+    `authoritative` keeps the pools and lanes exactly as declared: no folding of
+    internal pools, no merging of lanes. It is for plans that state their
+    topology as a model does, not for plans extracted voice by voice.
 
     Precedence: an explicit `bpmn_topology.pools` wins; otherwise pools are
     derived from `participants` whose `bpmn_container` is pool-like; otherwise
@@ -106,7 +114,7 @@ def resolve_pool_topology(
     """
     actor_ids = {actor.id for actor in actors if actor.id}
     if topology is not None and topology.pools:
-        return _resolve_from_topology(topology, actor_ids)
+        return _resolve_from_topology(topology, actor_ids, authoritative=authoritative)
     if any(_participant_is_pool(item) for item in participants):
         return _resolve_from_participants(participants, actors, actor_ids)
     return _resolve_from_actors(actors, actor_ids)
@@ -118,6 +126,8 @@ def resolve_pool_topology(
 def _resolve_from_topology(
     topology: BpmnParticipantTopology,
     actor_ids: set[str],
+    *,
+    authoritative: bool = False,
 ) -> PoolTopology:
     warnings: list[str] = []
     external_participant_ids = set(topology.black_box_participant_ids) | set(
@@ -154,35 +164,46 @@ def _resolve_from_topology(
             )
         )
 
-    pools = _mark_primary(raw_pools)
+    pools, folded = (
+        (_mark_primary(raw_pools), {}) if authoritative else _fold_internal_pools(_mark_primary(raw_pools))
+    )
     actor_to_pool = _actor_pool_index(pools)
 
     lanes: list[ResolvedLane] = []
     pool_keys = {pool.key for pool in pools}
+    seen_lanes: set[tuple[str, frozenset[str]]] = set()
     for lane in topology.lanes:
-        if lane.pool_id not in pool_keys:
+        pool_key = folded.get(lane.pool_id, lane.pool_id)
+        if pool_key not in pool_keys:
             warnings.append(
                 f"Lane '{lane.label}' collegata a pool non definito: {lane.pool_id}."
             )
             continue
+        lane_actor_ids = tuple(actor_id for actor_id in lane.actor_ids if actor_id in actor_ids)
+        # Due voci che descrivono lo stesso ruolo danno due corsie con gli
+        # stessi attori: e' una corsia sola.
+        signature = (pool_key, frozenset(lane_actor_ids))
+        if lane_actor_ids and signature in seen_lanes and not authoritative:
+            continue
+        seen_lanes.add(signature)
         lanes.append(
             ResolvedLane(
                 key=lane.id,
-                label=lane.label or lane.id,
-                pool_key=lane.pool_id,
-                actor_ids=tuple(
-                    actor_id for actor_id in lane.actor_ids if actor_id in actor_ids
-                ),
+                label=lane.label if authoritative else (lane.label or lane.id),
+                pool_key=pool_key,
+                actor_ids=lane_actor_ids,
             )
         )
 
     message_flows = _resolve_message_flows(
         topology,
         pool_by_participant={
-            pool.participant_id: pool.key for pool in pools if pool.participant_id
+            **folded_participants(raw_pools, folded),
+            **{pool.participant_id: pool.key for pool in pools if pool.participant_id},
         },
         pool_by_actor=actor_to_pool,
         warnings=warnings,
+        authoritative=authoritative,
     )
     return PoolTopology(
         pools=tuple(pools),
@@ -190,6 +211,7 @@ def _resolve_from_topology(
         message_flows=message_flows,
         actor_to_pool=actor_to_pool,
         warnings=warnings,
+        authoritative=authoritative,
     )
 
 
@@ -199,6 +221,7 @@ def _resolve_message_flows(
     pool_by_participant: dict[str, str],
     pool_by_actor: dict[str, str],
     warnings: list[str],
+    authoritative: bool = False,
 ) -> tuple[ResolvedMessageFlow, ...]:
     resolved: list[ResolvedMessageFlow] = []
     for flow in topology.message_flows:
@@ -215,7 +238,8 @@ def _resolve_message_flows(
         resolved.append(
             ResolvedMessageFlow(
                 key=flow.id,
-                label=flow.label or flow.id,
+                # A message the model leaves unnamed stays unnamed: its id is no name.
+                label=flow.label if authoritative else (flow.label or flow.id),
                 from_pool_key=from_pool,
                 to_pool_key=to_pool,
                 from_node_ref=flow.source_ref,
@@ -442,6 +466,61 @@ def _mark_primary(pools: list[ResolvedPool]) -> list[ResolvedPool]:
             )
         )
     return result
+
+
+def _fold_internal_pools(pools: list[ResolvedPool]) -> tuple[list[ResolvedPool], dict[str, str]]:
+    """Every internal pool joins the primary one: an organisation is one pool.
+
+    The plan is extracted voice by voice and each voice may draw its own pool
+    for its own office ("Direzione" beside "Sede"). In an AS-IS of one company
+    those are lanes of the same process; a separate pool would cut every
+    handoff into a message flow and leave its tasks outside any lane.
+
+    Returns:
+        The remaining pools, and the primary key for each folded pool key.
+    """
+    primary = next((pool for pool in pools if pool.is_primary), None)
+    if primary is None:
+        return pools, {}
+    # Un ufficio interno resta parte del processo anche quando il modello lo ha
+    # chiamato black box: i suoi passaggi sono lavoro dell'azienda. Fuori restano
+    # solo gli esterni e cio' che e' dichiarato fuori perimetro.
+    folded = {
+        pool.key: primary.key
+        for pool in pools
+        if not pool.is_primary and not pool.is_external and pool.rendering != "out_of_scope"
+    }
+    if not folded:
+        return pools, {}
+    merged_actor_ids = tuple(
+        dict.fromkeys(
+            actor_id
+            for pool in pools
+            if pool.is_primary or pool.key in folded
+            for actor_id in pool.actor_ids
+        )
+    )
+    result = [
+        ResolvedPool(
+            key=pool.key,
+            label=pool.label,
+            actor_ids=merged_actor_ids,
+            is_primary=True,
+            is_external=False,
+            rendering=pool.rendering,
+            participant_id=pool.participant_id,
+        )
+        if pool.is_primary
+        else pool
+        for pool in pools
+        if pool.key not in folded
+    ]
+    return result, folded
+
+
+def folded_participants(pools: list[ResolvedPool], folded: dict[str, str]) -> dict[str, str]:
+    """The participant of each folded pool, mapped to the pool that absorbed it."""
+    return {pool.participant_id: folded[pool.key] for pool in pools if pool.key in folded and pool.participant_id}
 
 
 def _actor_pool_index(pools: list[ResolvedPool]) -> dict[str, str]:

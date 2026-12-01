@@ -131,6 +131,20 @@ describe("DeliR BPMN document contract", () => {
         expect(saved.getElementById("plane")!.getAttribute("bpmnElement")).toBe(collaboration.id);
         expect(new BpmnDocument(new XMLSerializer().serializeToString(saved)).records.filter(record=>record.type === "bpmn:MessageFlow")).toHaveLength(1);
     });
+    it("imports a note attached to a sequence flow, as modelling tools export branch shares", () => {
+        const source = xml.replace("</bpmn:process>", '<bpmn:textAnnotation id="share"><bpmn:text>94 %</bpmn:text></bpmn:textAnnotation><bpmn:association id="share_link" sourceRef="flow" targetRef="share"/></bpmn:process>')
+            .replace("</bpmndi:BPMNPlane>", '<bpmndi:BPMNShape id="share_di" bpmnElement="share"><dc:Bounds x="90" y="100" width="60" height="30"/></bpmndi:BPMNShape><bpmndi:BPMNEdge id="share_link_di" bpmnElement="share_link"><di:waypoint x="100" y="58"/><di:waypoint x="100" y="100"/></bpmndi:BPMNEdge></bpmndi:BPMNPlane>');
+        const { doc, elements } = importDocument(source);
+        const link = doc.records.find(record => record.id === "share_link")!;
+        expect(link.sourceId).toBe("flow");
+        expect(link.targetId).toBe("share");
+        expect(doc.serialize(elements)).toBe(source);
+    });
+    it("still rejects an association whose end is drawn nowhere", () => {
+        const source = xml.replace("</bpmn:process>", '<bpmn:textAnnotation id="share"><bpmn:text>94 %</bpmn:text></bpmn:textAnnotation><bpmn:association id="share_link" sourceRef="missing" targetRef="share"/></bpmn:process>')
+            .replace("</bpmndi:BPMNPlane>", '<bpmndi:BPMNShape id="share_di" bpmnElement="share"><dc:Bounds x="90" y="100" width="60" height="30"/></bpmndi:BPMNShape><bpmndi:BPMNEdge id="share_link_di" bpmnElement="share_link"><di:waypoint x="100" y="58"/><di:waypoint x="100" y="100"/></bpmndi:BPMNEdge></bpmndi:BPMNPlane>');
+        expect(() => new BpmnDocument(source)).toThrow(/non ha estremi rappresentabili/);
+    });
     it("rejects malformed or unrelated XML instead of replacing it with an empty diagram", () => {
         expect(() => new BpmnDocument("<broken")).toThrow();
         expect(() => new BpmnDocument("<definitions/>")).toThrow();

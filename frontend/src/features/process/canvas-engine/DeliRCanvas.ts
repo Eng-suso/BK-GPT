@@ -181,7 +181,20 @@ export class DeliRCanvas {
             if (shape && typeof record.businessObject.attachedToRef === "string")
                 shape.host = registry.get(record.businessObject.attachedToRef);
         }
-        for (const record of document.records.filter(r => r.waypoints)) {
+        // A connection whose end is another connection (an association that
+        // annotates a flow, or another association) waits until that one is drawn.
+        const waiting = document.records.filter(r => r.waypoints);
+        const ordered: typeof waiting = [];
+        const drawnIds = new Set(document.records.filter(r => !r.waypoints).map(r => r.id));
+        while (waiting.length) {
+            const index = waiting.findIndex(r => drawnIds.has(r.sourceId ?? "") && drawnIds.has(r.targetId ?? ""));
+            if (index < 0)
+                break;
+            const [next] = waiting.splice(index, 1);
+            drawnIds.add(next.id);
+            ordered.push(next);
+        }
+        for (const record of [...ordered, ...waiting]) {
             const source = registry.get(record.sourceId ?? ""), target = registry.get(record.targetId ?? "");
             if (!source || !target)
                 throw new Error("Il collegamento " + record.id + " riferisce un elemento non rappresentato nel diagramma.");

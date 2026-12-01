@@ -1,5 +1,6 @@
 """Graph ranks determine X; semantic ownership determines lane bands and Y."""
 from collections import defaultdict
+from itertools import permutations
 from textwrap import wrap
 from dataclasses import dataclass
 
@@ -64,11 +65,18 @@ def semantic_connections(root, *, expanded_subprocesses=()):
 _DOCUMENT_ROW = 120
 
 
-def layout_process(process, top: float, connections):
+def layout_process(process, top: float, connections, *, ranks=None, column_widths=None, authored_lanes: bool = False):
+    """Boxes, lanes and pool boundary of one process.
+
+    `ranks` and `column_widths`, when given, are the columns shared by every
+    pool of a collaboration (`shared_columns`), so that a message drops
+    straight from its sender to its receiver.
+    """
     p = ENTERPRISE_POLICY
     initial_top = top
     nodes = {e.get("id"): e for e in process if local_name(e) in FLOW_TYPES and e.tag.startswith("{" + BPMN + "}")}
-    ranks, feedback, parents = rank_process(process, nodes)
+    own_ranks, feedback, parents = rank_process(process, nodes)
+    ranks = {node_id: (ranks or {}).get(node_id, rank) for node_id, rank in own_ranks.items()}
     ordinary = {node_id: node for node_id, node in nodes.items() if local_name(node) != "boundaryEvent"}
     terminal = max((ranks[i] for i in ordinary), default=0) + 1
     lane_set = process.find(tag("laneSet"))
@@ -86,19 +94,20 @@ def layout_process(process, top: float, connections):
         choice = next((owner[i] for i in candidates if i in owner), None)
         if choice:
             owner[node_id] = choice
-    lane_order = sorted(lanes, key=lambda lane: (
+    # A model a person drew lists its lanes in the order they chose: that order
+    # is the starting point. Otherwise the role that works first comes first.
+    lane_order = _order_lanes(lanes if authored_lanes else sorted(lanes, key=lambda lane: (
         min((ranks.get(ref.text, terminal + 1) for ref in lane.findall(tag("flowNodeRef"))), default=terminal + 1),
         min((e.get("id") for e, _, target in connections if target in {ref.text for ref in lane.findall(tag("flowNodeRef"))} and local_name(e) == "sequenceFlow"), default=""),
         lane.get("id"),
-    ))
+    )), owner, connections)
     bands = [lane.get("id") for lane in lane_order]
     if any(node_id not in owner for node_id in ordinary) or not bands:
         bands.append(None)  # Unassigned work stays unassigned; never invent a role.
     tracks = assign_tracks(process, nodes, ranks, feedback, owner)
     sizes = {node_id: _size(node) for node_id, node in ordinary.items()}
-    column_widths = defaultdict(lambda: p.event_size)
-    for node_id in ordinary:
-        column_widths[ranks[node_id]] = max(column_widths[ranks[node_id]], sizes[node_id][0], 160 if ordinary[node_id].get("name") and (local_name(ordinary[node_id]).endswith("Event") or local_name(ordinary[node_id]).endswith("Gateway")) else 0)
+    if column_widths is None:
+        column_widths = _column_widths(ordinary, ranks)
     centers, x = {}, p.origin_x + p.pool_label_width + p.lane_label_width + p.padding
     for rank in sorted(column_widths):
         centers[rank] = x + column_widths[rank] / 2
@@ -122,6 +131,14 @@ def layout_process(process, top: float, connections):
         first_track, rows = min(band_tracks), max(band_tracks) - min(band_tracks) + 1
         content_height = max((sizes[i][1] + (52 if nodes[i].get("name") and (local_name(nodes[i]).endswith("Event") or local_name(nodes[i]).endswith("Gateway")) else 0) for group in grouped.values() for i in group), default=p.task_height)
         row_pitch = max(p.row_gap, content_height + max(p.padding, p.min_node_gap))
+        # A boundary event's label hangs below its host (58 px past the edge,
+        # 52 more per sibling, 44 tall). When the host has a row beneath it -
+        # an urgent branch, an external escalation - that row must start past
+        # the label, or the label lands on the task drawn there.
+        hanging = max((sum(node.get("attachedToRef") == host for node in nodes.values()) for group in grouped.values() for host in group
+                       if tracks[host] < max(band_tracks)), default=0)
+        if hanging:
+            row_pitch = max(row_pitch, content_height + 114 + (hanging - 1) * 52)
         main_height = (rows - 1) * row_pitch + content_height + p.padding * 2
         if not grouped:
             main_height = p.padding * 2  # Retain a real but unused role as a compact band.
@@ -164,6 +181,35 @@ def layout_process(process, top: float, connections):
     return boxes, lane_boxes, ranks, feedback, Box(p.origin_x, initial_top, right - p.origin_x, top - initial_top), top
 
 
+def _column_widths(ordinary: dict, ranks: dict) -> dict:
+    """The width of every column: its widest node, and room for an event or gateway label."""
+    p = ENTERPRISE_POLICY
+    widths = defaultdict(lambda: p.event_size)
+    for node_id, node in ordinary.items():
+        labelled = node.get("name") and (local_name(node).endswith("Event") or local_name(node).endswith("Gateway"))
+        widths[ranks[node_id]] = max(widths[ranks[node_id]], _size(node)[0], 160 if labelled else 0)
+    return widths
+
+
+def shared_columns(processes, root) -> tuple[dict, dict]:
+    """One grid of columns for every pool of a collaboration.
+
+    Each process keeps its own ranks: a pool stays compact, as people draw it,
+    and a message that answers later is drawn with a bend rather than by
+    stretching both pools (forcing every receiver into its sender's column
+    made the restaurant model of PMo three times wider). Sharing the column
+    widths keeps the columns of the pools aligned, so a message between two
+    nodes in the same column drops straight.
+    """
+    ranks: dict[str, int] = {}
+    ordinary: dict = {}
+    for process in processes:
+        nodes = {e.get("id"): e for e in process if local_name(e) in FLOW_TYPES and e.tag.startswith("{" + BPMN + "}")}
+        ranks.update(rank_process(process, nodes)[0])
+        ordinary.update({node_id: node for node_id, node in nodes.items() if local_name(node) != "boundaryEvent"})
+    return ranks, _column_widths(ordinary, ranks)
+
+
 def _size(node):
     p = ENTERPRISE_POLICY
     kind = local_name(node)
@@ -177,3 +223,47 @@ def _size(node):
     # A conservative 7px glyph measure includes wide capitals at the UI's 13px.
     lines = sum(max(1, len(wrap(line, width=int((width - 32) / 7)))) for line in name.splitlines())
     return width, max(p.task_height, 28 + lines * 18)
+
+
+def _order_lanes(lanes: list, owner: dict, connections) -> list:
+    """Lanes in the order that keeps handoffs shortest.
+
+    A flow from one lane to another crosses every lane in between: a role that
+    only works with one other role belongs next to it. The order minimises the
+    lanes crossed by all sequence flows together; among equal orders the one
+    closest to the starting order wins, so the result is stable. Up to
+    seven lanes every order is tried; beyond, each lane in turn is moved to the
+    position that shortens the handoffs most.
+    """
+    # Nested lanes (childLaneSet) stay inside their parent: the flat list is
+    # kept as given rather than permuted across levels.
+    if len(lanes) < 3 or any(lane.find(tag("childLaneSet")) is not None for lane in lanes):
+        return lanes
+    ids = [lane.get("id") for lane in lanes]
+    pairs = [
+        (owner[source], owner[target])
+        for element, source, target in connections
+        if local_name(element) == "sequenceFlow" and owner.get(source) in ids and owner.get(target) in ids
+        and owner[source] != owner[target]
+    ]
+    if not pairs:
+        return lanes
+
+    def cost(order: tuple) -> tuple[int, tuple]:
+        position = {lane_id: index for index, lane_id in enumerate(order)}
+        return sum(abs(position[a] - position[b]) for a, b in pairs), tuple(abs(position[i] - ids.index(i)) for i in ids)
+
+    if len(ids) <= 7:
+        best = min(permutations(ids), key=cost)
+    else:
+        best = tuple(ids)
+        improved = True
+        while improved:
+            improved = False
+            for lane_id in ids:
+                rest = [item for item in best if item != lane_id]
+                candidate = min((tuple(rest[:i] + [lane_id] + rest[i:]) for i in range(len(rest) + 1)), key=cost)
+                if cost(candidate) < cost(best):
+                    best, improved = candidate, True
+    by_id = {lane.get("id"): lane for lane in lanes}
+    return [by_id[lane_id] for lane_id in best]

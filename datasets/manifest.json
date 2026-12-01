@@ -53,6 +53,23 @@
       ]
     },
     {
+      "id": "pmo",
+      "title": "PMo Dataset: 55 modelli BPMN 2.0 con la loro descrizione testuale",
+      "mode": "vendored",
+      "path": "datasets/pmo",
+      "license": "CC-BY-4.0",
+      "source": "https://zenodo.org/records/15857589",
+      "origin_file": {
+        "name": "pmo-dataset.zip",
+        "md5": "414d9fbc5aa04bc70db8bf1673f4c69a",
+        "bytes": 1033012
+      },
+      "use": [
+        "Riferimento esterno del compilatore BPMN: round trip modello -> piano -> modello",
+        "Golden set: testo -> modello"
+      ]
+    },
+    {
       "id": "extraneous-delays-outputs",
       "title": "Extraneous Activity Delays: tutti gli output del paper, log simulati compresi",
       "mode": "fetch",

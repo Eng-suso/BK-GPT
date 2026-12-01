@@ -97,8 +97,13 @@ def test_client_narrative_on_the_live_model():
         scores.append(score)
         rows.append({"case": case.case_id, "text": result.text, **asdict(score)})
         # Dopo la verifica le sole cifre ammesse sono quelle dei valori dei KPI e dei nomi.
+        # Prima i piu' lunghi: un nome contenuto in un altro ("Responsabile
+        # acquisti" dentro "A · +1 Responsabile acquisti") tolto per primo
+        # spezzerebbe il piu' lungo e lascerebbe le sue cifre ("+1") come non
+        # verificate.
         leftover = result.text
-        for allowed in [kpi.value for kpi in request.kpis] + request.names + [request.scenario_name, request.as_is_name]:
+        allowed_texts = [kpi.value for kpi in request.kpis] + request.names + [request.scenario_name, request.as_is_name]
+        for allowed in sorted(allowed_texts, key=len, reverse=True):
             leftover = leftover.replace(allowed, " ")
         assert not re.search(r"\d", leftover), f"{case.case_id}: cifra non verificata nel testo: {result.text}"
 

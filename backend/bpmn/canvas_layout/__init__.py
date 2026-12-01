@@ -1,7 +1,7 @@
 """Mandatory semantic normalization → layout → visual lint → BPMN DI."""
 import xml.etree.ElementTree as ET
 
-from .geometry import Box, layout_process, semantic_connections
+from .geometry import Box, layout_process, semantic_connections, shared_columns
 from .labels import branch_label, node_label
 from .lint import lint_visual_model
 from .normalizer import normalize_semantics
@@ -15,7 +15,7 @@ for prefix, uri in (("bpmn", BPMN), ("bpmndi", BPMNDI), ("dc", DC), ("di", DI)):
     ET.register_namespace(prefix, uri)
 
 
-def apply_enterprise_layout(process_model, *, process_name: str | None = None) -> str:
+def apply_enterprise_layout(process_model, *, process_name: str | None = None, preserve: bool = False) -> str:
     """Agent geometry is discarded, including DI in raw proposed XML.
 
     Semantic IDs, owners, conditions, documentation and provenance survive.
@@ -24,14 +24,20 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None) -
     if not isinstance(process_model, str):
         from backend.bpmn.serializer import semantic_model_to_bpmn_xml
         process_model = semantic_model_to_bpmn_xml(process_model, include_di=False)
-    root = normalize_semantics(process_model, process_name)
+    root = normalize_semantics(process_model, process_name, preserve=preserve)
     connections = semantic_connections(root)
     p = ENTERPRISE_POLICY
     boxes, containers, ranks, feedback = {}, {}, {}, set()
     top = p.origin_y
     participants = list(root.iter(tag("participant")))
-    for process in sorted(root.findall(tag("process")), key=lambda e: e.get("id")):
-        placed, lanes, process_ranks, loops, boundary, bottom = layout_process(process, top, connections)
+    # Pools stack in the order the model lists its participants.
+    order = {participant.get("processRef"): index for index, participant in enumerate(participants)}
+    processes = sorted(root.findall(tag("process")), key=lambda e: (order.get(e.get("id"), len(order)), e.get("id")))
+    shared_ranks, shared_widths = shared_columns(processes, root) if len(processes) > 1 else (None, None)
+    for process in processes:
+        placed, lanes, process_ranks, loops, boundary, bottom = layout_process(
+            process, top, connections, ranks=shared_ranks, column_widths=shared_widths, authored_lanes=preserve
+        )
         boxes.update(placed)
         containers.update(lanes)
         ranks.update(process_ranks)
@@ -61,12 +67,21 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None) -
     elements = {e.get("id"): e for e in root.iter() if e.get("id")}
     pools = {key: box for key, box in containers.items() if local_name(elements[key]) == "participant"}
     routable = [(c.get("id"), local_name(c), source, target) for c, source, target in connections
-                if {source, target} <= boxes.keys() | pools.keys() and local_name(elements[source]) != "boundaryEvent"]
+                if {source, target} <= boxes.keys() | pools.keys()]
+    boundary_events = [key for key, e in elements.items() if local_name(e) == "boundaryEvent"]
     ports = assign_ports(
         [(flow_id, source, target) for flow_id, kind, source, target in routable if kind == "sequenceFlow"],
         boxes,
-        attachments=[(flow_id, source, target) for flow_id, kind, source, target in routable if kind != "sequenceFlow"],
-        reserved={e.get("attachedToRef"): {"bottom"} for e in elements.values() if local_name(e) == "boundaryEvent"},
+        attachments=[(flow_id, source, target) for flow_id, kind, source, target in routable
+                     if kind != "sequenceFlow" and local_name(elements[source]) != "boundaryEvent"],
+        # A boundary event sits on its host's bottom edge and its exception flow
+        # leaves downward: the host's bottom and the event's other sides are
+        # never handed out. Its flow still takes a port on the target, so it
+        # cannot land on the point where another flow enters.
+        reserved={
+            **{elements[key].get("attachedToRef"): {"bottom"} for key in boundary_events},
+            **{key: {"left", "right", "top"} for key in boundary_events},
+        },
         pools=pools,
     )
     docked, turns = set(), set()
@@ -92,6 +107,10 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None) -
             attrs["isHorizontal"] = "true"
         if kind in CONTAINER_TYPES:
             attrs["isExpanded"] = "false"
+        if kind == "exclusiveGateway":
+            # BPMN 2.0 leaves the X of an exclusive gateway optional in DI:
+            # without the flag other tools draw an empty diamond.
+            attrs["isMarkerVisible"] = "true"
         shape = ET.SubElement(plane, f"{{{BPMNDI}}}BPMNShape", attrs)
         _bounds(shape, box)
         if elements[element_id].get("name") and (kind.endswith("Event") or kind.endswith("Gateway") or kind in {"dataObjectReference", "dataStoreReference"}):
@@ -117,18 +136,31 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None) -
             raise ValueError(f"Collegamento senza estremi visibili: {connection.get('id')}.")
         obstacle_boxes = dict(boxes)
         obstacle_boxes[source], obstacle_boxes[target] = positions[source], positions[target]
-        points = orthogonal_route(source, target, obstacle_boxes, labels, previous,
+        pair = ports.get(connection.get("id"))
+        # Flows leaving the same vertex (or entering the same one) fan out or
+        # in along a shared trunk: they are not obstacles to one another.
+        others = [route for route in previous if pair is None or (route[0] != pair[0].point and route[-1] != pair[1].point)]
+        points = orthogonal_route(source, target, obstacle_boxes, labels, others,
                                   downward=local_name(elements[source]) == "boundaryEvent",
-                                  ports=ports.get(connection.get("id")))
+                                  ports=pair)
         edge = ET.SubElement(plane, f"{{{BPMNDI}}}BPMNEdge", {"id": allocate(f"{connection.get('id')}_di"), "bpmnElement": connection.get("id")})
         for x, y in points:
             ET.SubElement(edge, f"{{{DI}}}waypoint", {"x": _number(x), "y": _number(y)})
-        if connection.get("name") and local_name(connection) == "sequenceFlow":
-            container = next((box for key, box in containers.items() if local_name(elements[key]) == "participant" and box.x <= boxes[source].x and box.y <= boxes[source].y and box.right >= boxes[source].right and box.bottom >= boxes[source].bottom), None)
+        if connection.get("name") and local_name(connection) in {"sequenceFlow", "messageFlow"}:
+            # A message flow runs between pools: its label may sit in the gap.
+            container = None if local_name(connection) == "messageFlow" or source not in boxes else next((box for key, box in containers.items() if local_name(elements[key]) == "participant" and box.x <= boxes[source].x and box.y <= boxes[source].y and box.right >= boxes[source].right and box.bottom >= boxes[source].bottom), None)
             lane_boundaries = [box for key, box in containers.items() if local_name(elements[key]) == "lane"]
-            label = branch_label(points, connection.get("name"), boxes, labels, [*previous, *stubs], container, lane_boundaries)
-            labels[connection.get("id")] = label
-            _bounds(ET.SubElement(edge, f"{{{BPMNDI}}}BPMNLabel"), label)
+            try:
+                label = branch_label(points, connection.get("name"), boxes, labels, previous, container, lane_boundaries, stubs)
+            except ValueError:
+                if local_name(connection) != "messageFlow":
+                    raise
+                # A message keeps its name in the model; with no free spot its
+                # label is left to the viewer rather than failing the drawing.
+                label = None
+            if label is not None:
+                labels[connection.get("id")] = label
+                _bounds(ET.SubElement(edge, f"{{{BPMNDI}}}BPMNLabel"), label)
         previous.append(points)
     report = lint_visual_model(root)
     if not report["valid"]:

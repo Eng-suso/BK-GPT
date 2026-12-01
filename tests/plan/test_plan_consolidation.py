@@ -28,6 +28,7 @@ from backend.agents.plan_consolidation import (
     ORDER_FINDING_ID,
     PlanUnificationVerdict,
     SameElementGroup,
+    VoiceHandoff,
 )
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.agents.process_plan import merge_process_understanding
@@ -602,3 +603,228 @@ def test_two_rebuilds_on_the_same_sources_give_the_same_plan(monkeypatch, unifie
     second = extract_plan_from_sources("Acquisti", [TECH, PURCHASING], unifier=unifier)
 
     assert first.process.model_dump(mode="json") == second.process.model_dump(mode="json")
+
+
+def _person_and_role(quote: str) -> dict[str, ProcessUnderstanding]:
+    """Una voce nomina la persona, l'altra il suo ruolo; lo stesso passaggio da entrambe."""
+    facility = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="laura_conti", label="Laura Conti", kind="role", source_evidence=[quote])],
+        steps=[ProcessStep(id="porta_in_direzione", label="Portare le offerte in approvazione", actor_ids=["laura_conti"])],
+        main_success_path=["porta_in_direzione"],
+    )
+    direction = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="facility_manager", label="Facility Manager", kind="role")],
+        steps=[ProcessStep(id="presenta_richiesta", label="Presentare la richiesta di approvazione", actor_ids=["facility_manager"])],
+        main_success_path=["presenta_richiesta"],
+    )
+    return {"FACILITY": facility, "DIREZIONE": direction}
+
+
+PERSON_AND_ROLE = PlanUnificationVerdict(
+    groups=[
+        SameElementGroup(kind="actor", element_ids=["facility_manager", "laura_conti"], reason="stessa persona"),
+        SameElementGroup(kind="step", element_ids=["porta_in_direzione", "presenta_richiesta"], reason="stesso passaggio"),
+    ]
+)
+FACILITY = _source("Intervista Facility", "FACILITY: porto le offerte in direzione.")
+DIRECTION = _source("Intervista Direzione", "DIREZIONE: Laura presenta la richiesta.")
+
+
+def test_a_person_and_the_role_a_source_gives_her_are_one_actor(monkeypatch):
+    # Seen on the facility golden case: the unifier grouped "Laura Conti" with
+    # "Facility Manager", the runtime refused it for sharing no words, and the
+    # same approval step told by two voices stayed two steps.
+    _install(monkeypatch, _person_and_role("Laura Conti (Facility Manager)"))
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, DIRECTION], unifier=_fixed_unifier(PERSON_AND_ROLE)
+    )
+
+    assert [actor.id for actor in result.process.actors] == ["facility_manager"]
+    assert len(result.process.steps) == 1
+    assert result.consolidation.discarded == []
+
+
+def test_a_person_and_a_role_no_source_ties_stay_apart(monkeypatch):
+    _install(monkeypatch, _person_and_role("Laura Conti si occupa delle segnalazioni"))
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, DIRECTION], unifier=_fixed_unifier(PERSON_AND_ROLE)
+    )
+
+    assert {actor.id for actor in result.process.actors} == {"facility_manager", "laura_conti"}
+    assert any("parole in comune" in item.reason for item in result.consolidation.discarded)
+
+
+def _two_voices_handing_over() -> dict[str, ProcessUnderstanding]:
+    """La Facility assegna la segnalazione, il tecnico racconta da quando la riceve."""
+    facility = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="facility", label="Facility Manager", kind="role")],
+        events=[ProcessEvent(id="ev_segnalazione", label="Segnalazione aperta", type="start")],
+        steps=[
+            ProcessStep(id="verificare_gravita", label="Verificare la gravita'", actor_ids=["facility"]),
+            ProcessStep(id="assegnare_tecnico", label="Assegnare al tecnico", actor_ids=["facility"]),
+        ],
+        main_success_path=["verificare_gravita", "assegnare_tecnico"],
+        flow_edges=_edges(("ev_segnalazione", "verificare_gravita"), ("verificare_gravita", "assegnare_tecnico")),
+    )
+    technician = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="tecnico", label="Tecnico di sede", kind="role")],
+        events=[ProcessEvent(id="ev_assegnata", label="Segnalazione assegnata", type="start")],
+        steps=[
+            ProcessStep(id="sopralluogo", label="Verificare il guasto sul posto", actor_ids=["tecnico"]),
+            ProcessStep(id="intervenire", label="Eseguire l'intervento", actor_ids=["tecnico"]),
+        ],
+        main_success_path=["sopralluogo", "intervenire"],
+        flow_edges=_edges(("ev_assegnata", "sopralluogo"), ("sopralluogo", "intervenire")),
+    )
+    return {"FACILITY": facility, "TECNICO": technician}
+
+
+TECHNICIAN = _source("Intervista Tecnico", "TECNICO: ricevo la segnalazione assegnata.")
+
+
+def test_a_voice_that_picks_up_the_work_continues_the_other_voice(monkeypatch):
+    # Seen on both golden cases: each interview told its own piece, nothing tied
+    # "assign to the technician" to "the technician receives it", and half the
+    # process sat unordered at the tail with no handoff between lanes.
+    _install(monkeypatch, _two_voices_handing_over())
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[VoiceHandoff(from_id="assegnare_tecnico", to_id="ev_assegnata", reason="il tecnico la riceve")],
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
+
+    plan = result.process
+    assert plan.main_success_path == ["verificare_gravita", "assegnare_tecnico", "sopralluogo", "intervenire"]
+    assert [event.id for event in plan.events] == ["ev_segnalazione"], "una sola partenza"
+    assert any(e.source_id == "assegnare_tecnico" and e.target_id == "sopralluogo" for e in plan.flow_edges)
+    assert result.consolidation.unordered == []
+    assert result.consolidation.handoffs[0]["to_id"] == "ev_assegnata"
+    assert process_understanding_diagnostics(plan).blocking == []
+
+
+def test_a_handoff_inside_one_voice_or_to_the_process_start_is_discarded(monkeypatch):
+    _install(monkeypatch, _two_voices_handing_over())
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[
+            VoiceHandoff(from_id="sopralluogo", to_id="ev_assegnata", reason="?"),
+            VoiceHandoff(from_id="intervenire", to_id="ev_segnalazione", reason="?"),
+        ],
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
+
+    reasons = [item.reason for item in result.consolidation.discarded if item.kind == "handoff"]
+    assert len(reasons) == 2, reasons
+    assert any("stesso racconto" in reason for reason in reasons)
+    assert any("entra in scena" in reason for reason in reasons)
+    assert {event.id for event in result.process.events} == {"ev_segnalazione", "ev_assegnata"}
+
+
+def test_two_actors_only_mentioned_in_the_same_sentence_stay_apart(monkeypatch):
+    _install(monkeypatch, _person_and_role("Laura Conti passa la pratica al Facility Manager"))
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, DIRECTION], unifier=_fixed_unifier(PERSON_AND_ROLE)
+    )
+
+    assert {actor.id for actor in result.process.actors} == {"facility_manager", "laura_conti"}
+
+
+def test_a_handoff_from_an_end_is_discarded(monkeypatch):
+    plans = _two_voices_handing_over()
+    plans["FACILITY"].events.append(ProcessEvent(id="ev_assegnata_fine", label="Segnalazione assegnata", type="end"))
+    plans["FACILITY"].flow_edges.append(_edges(("assegnare_tecnico", "ev_assegnata_fine"))[0])
+    _install(monkeypatch, plans)
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[VoiceHandoff(from_id="ev_assegnata_fine", to_id="ev_assegnata", reason="?")],
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
+
+    assert result.consolidation.handoffs == []
+    assert any("non dopo una fine" in item.reason for item in result.consolidation.discarded)
+    assert "ev_assegnata" in {event.id for event in result.process.events}
+
+
+def test_a_handoff_from_an_absorbed_start_continues_from_where_it_was_absorbed(monkeypatch):
+    plans = _two_voices_handing_over()
+    board = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[ProcessActor(id="direzione", label="Direzione", kind="team")],
+        events=[ProcessEvent(id="ev_pratica", label="Pratica arrivata", type="start")],
+        steps=[ProcessStep(id="approvare", label="Approvare l'intervento", actor_ids=["direzione"])],
+        main_success_path=["approvare"],
+        flow_edges=_edges(("ev_pratica", "approvare")),
+    )
+    _install(monkeypatch, {**plans, "DIREZIONE": board})
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[
+            VoiceHandoff(from_id="assegnare_tecnico", to_id="ev_assegnata", reason="il tecnico la riceve"),
+            VoiceHandoff(from_id="ev_assegnata", to_id="ev_pratica", reason="poi va in Direzione"),
+        ],
+    )
+
+    result = extract_plan_from_sources(
+        "Segnalazioni", [FACILITY, TECHNICIAN, DIRECTION], unifier=_fixed_unifier(verdict)
+    )
+
+    assert [item["to_id"] for item in result.consolidation.handoffs] == ["ev_assegnata", "ev_pratica"]
+    assert [event.id for event in result.process.events] == ["ev_segnalazione"]
+    assert process_understanding_diagnostics(result.process).blocking == []
+
+
+def test_one_voice_naming_a_person_by_her_role_unifies_them(monkeypatch):
+    # Seen on the Esaote golden case: "Paolo Marchetti (Capo Manutenzione)" gave
+    # two actors from the same interview, and the group was refused because
+    # both came from one voice.
+    single = ProcessUnderstanding(
+        title="Segnalazioni",
+        actors=[
+            ProcessActor(id="paolo", label="Paolo Marchetti", kind="person", source_evidence=["Paolo Marchetti (Capo Manutenzione)"]),
+            ProcessActor(id="capo_manutenzione", label="Capo Manutenzione", kind="role"),
+        ],
+        steps=[ProcessStep(id="segnalare", label="Segnalare il guasto", actor_ids=["paolo"])],
+        main_success_path=["segnalare"],
+    )
+    _install(monkeypatch, {"FACILITY": single})
+    verdict = PlanUnificationVerdict(
+        groups=[SameElementGroup(kind="actor", element_ids=["paolo", "capo_manutenzione"], reason="stessa persona")]
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY], unifier=_fixed_unifier(verdict))
+
+    assert [actor.id for actor in result.process.actors] == ["capo_manutenzione"]
+    assert result.process.steps[0].actor_ids == ["capo_manutenzione"]
+
+
+def test_the_role_survives_when_a_person_is_unified_with_it(monkeypatch):
+    # Seen on the Esaote golden case: "Francesca Neri (Ufficio Acquisti)" and
+    # "Acquisti" were one actor, but the lane was named after the person.
+    single = ProcessUnderstanding(
+        title="Acquisti",
+        actors=[
+            ProcessActor(id="francesca", label="Francesca Neri", kind="person", source_evidence=["Francesca Neri (Ufficio Acquisti)"]),
+            ProcessActor(id="zz_acquisti", label="Acquisti", kind="team"),
+        ],
+        steps=[ProcessStep(id="ordinare", label="Emettere l'ordine", actor_ids=["francesca"])],
+        main_success_path=["ordinare"],
+    )
+    _install(monkeypatch, {"FACILITY": single})
+    verdict = PlanUnificationVerdict(
+        groups=[SameElementGroup(kind="actor", element_ids=["francesca", "zz_acquisti"], reason="stessa responsabilita'")]
+    )
+
+    result = extract_plan_from_sources("Acquisti", [FACILITY], unifier=_fixed_unifier(verdict))
+
+    assert [actor.label for actor in result.process.actors] == ["Acquisti"]
+    assert result.process.steps[0].actor_ids == ["zz_acquisti"]

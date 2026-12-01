@@ -37,6 +37,9 @@ class ProcessEvent(BaseModel):
         "compensation", "cancel", "link", "terminate", "multiple",
     ] | None = None
     condition: str | None = None
+    # Chi attende o emette l'evento: la sua corsia. Vuoto quando le fonti non lo
+    # dicono.
+    actor_ids: list[str] = Field(default_factory=list)
     triggers: list[Literal["message", "timer", "conditional", "signal", "escalation", "error", "compensation"]] = Field(
         default_factory=list
     )
@@ -49,7 +52,11 @@ class ProcessStep(BaseModel):
     label: str
     description: str | None = None
     actor_ids: list[str] = Field(default_factory=list)
+    # "task" e' il task astratto di BPMN (OMG 10.3.3): un lavoro di cui le fonti
+    # non dicono se si fa con un software, a mano o lo fa un sistema. E' il
+    # default: dire "user task" senza saperlo e' inventare.
     type: Literal[
+        "task",
         "user_task",
         "manual_task",
         "service_task",
@@ -62,7 +69,7 @@ class ProcessStep(BaseModel):
         "transaction",
         "ad_hoc_subprocess",
         "event_subprocess",
-    ] = "user_task"
+    ] = "task"
     # call_activity: the reusable process or global task it invokes.
     called_process: str | None = None
     # event_subprocess: what starts it (event_trigger + event_condition when
@@ -266,6 +273,11 @@ class ProcessDecision(BaseModel):
     # branches (activation_condition, e.g. "2 offerte su 3"); event_based = the
     # first event that arrives picks the branch.
     gateway_type: Literal["exclusive", "inclusive", "parallel", "complex", "event_based"] = "exclusive"
+    # split: la decisione dirama il flusso. join: riunisce rami che si erano
+    # separati (OMG BPMN 10.5: lo stesso gateway, con piu' ingressi e un'uscita).
+    role: Literal["split", "join"] = "split"
+    # Chi decide: la corsia del gateway.
+    actor_ids: list[str] = Field(default_factory=list)
     activation_condition: str | None = None
     # event_based only: the gateway itself starts the process (no start event),
     # and with event_gateway_type="parallel" it waits for every event.
@@ -1316,7 +1328,16 @@ assunzione o finding con certainty="inferred"; non nasconderlo nel flusso.
 Regole:
 - Usa italiano.
 - Mantieni le attivita atomiche.
-- Classifica step.type: user_task (persona con software), manual_task (attivita
+- Un passaggio di mano fra due ruoli e' la freccia da uno step all'altro: non
+  aggiungere per chi riceve uno step "ricevere ..." o "ricevere notifica di ...".
+  Aggiungilo solo se la fonte descrive un lavoro di ricezione vero (controllare,
+  registrare, smistare quello che arriva) o un'attesa che conta.
+- Cio' che un sistema fa da solo in conseguenza di uno step (genera il numero,
+  scrive la riga di registro, manda la notifica) fa parte di quello step: non e'
+  uno step a se'. Diventa step solo se la fonte lo descrive come lavoro del
+  sistema su cui il processo aspetta o decide.
+- Classifica step.type: task quando le fonti non dicono come si svolge il lavoro
+  (e' il caso normale in un'intervista), user_task (persona con software), manual_task (attivita
   umana senza sistema), service_task (sistema/applicazione), send_task (invio
   messaggio a un altro partecipante), receive_task (attesa di un messaggio in
   ingresso), business_rule_task (valutazione di regole/decision table),
@@ -1400,6 +1421,11 @@ Regole:
   conformita, soglie) che nelle note non compaiono. Lascia options vuoto quando
   elencare alternative sarebbe indovinare.
 - Se un'eccezione e citata ma la gestione manca, usa is_defined=false.
+- exception.handling e' il nome dell'attivita' che gestisce l'eccezione, come
+  l'etichetta di uno step: verbo all'infinito, al massimo otto parole, senza
+  soggetto ("Chiamare direttamente il fornitore abituale", non "Il Facility
+  Manager chiama direttamente il fornitore"). Se la gestione e' uno step gia'
+  estratto, usa la sua etichetta.
 - Per ogni eccezione collega attached_to_step_id allo step su cui puo scattare e
   imposta interrupting=false solo se lo step prosegue mentre parte la gestione.
 - Imposta exception.kind quando il tipo di trigger e chiaro (timer, message,

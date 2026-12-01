@@ -8,7 +8,7 @@ from defusedxml.ElementTree import fromstring, iterparse
 from .policy import ARTIFACT_TYPES, BPMN, BPMNDI, CONTAINER_TYPES, FLOW_TYPES, local_name, tag
 
 
-def normalize_semantics(xml: str, process_name: str | None = None) -> ET.Element:
+def normalize_semantics(xml: str, process_name: str | None = None, *, preserve: bool = False) -> ET.Element:
     try:
         root = fromstring(xml)
     except (ET.ParseError, ValueError) as exc:
@@ -92,7 +92,10 @@ def normalize_semantics(xml: str, process_name: str | None = None) -> ET.Element
     participant_processes = [p.get("processRef") for p in participants if p.get("processRef")]
     if any(ref not in process_ids for ref in participant_processes) or len(set(participant_processes)) != len(participant_processes):
         raise ValueError("I participant devono riferire processi distinti presenti nel modello.")
-    for process in processes:
+    # `preserve`: the model is drawn as it is (an imported BPMN, a plan that
+    # states the whole graph). BPMN allows lanes without a pool (OMG 10.8) and a
+    # name on any flow: nothing is added and nothing is hidden.
+    for process in [] if preserve else processes:
         if process.find(tag("laneSet")) is None or any(p.get("processRef") == process.get("id") for p in participants):
             continue
         if collaboration is None:
@@ -103,9 +106,12 @@ def normalize_semantics(xml: str, process_name: str | None = None) -> ET.Element
         })
         participants.append(participant)
     gateway_ids = {e.get("id") for e in root.iter() if local_name(e).endswith("Gateway")}
-    for flow in [*root.iter(tag("sequenceFlow")), *root.iter(tag("messageFlow"))]:
+    # House style for generated diagrams: a visible label only on a decision's
+    # branches. A message flow keeps its name: unnamed, it says nothing about
+    # what passes between the pools.
+    for flow in [] if preserve else root.iter(tag("sequenceFlow")):
         name = flow.get("name")
-        if name and (local_name(flow) == "messageFlow" or flow.get("sourceRef") not in gateway_ids):
+        if name and flow.get("sourceRef") not in gateway_ids:
             del flow.attrib["name"]
             if not any((doc.text or "") == name for doc in flow.findall(tag("documentation"))):
                 doc = ET.Element(tag("documentation"))

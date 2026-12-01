@@ -26,6 +26,7 @@ host `zenodo.org` e `data.4tu.nl` (ambiente **BK-GPT**); GitHub passa dal proxy 
 | --- | --- | --- | --- |
 | `extraneous-delays-inputs` | nel repo, `extraneous-delays/inputs` | CC BY 4.0 | 4 processi sintetici con 0, 1, 3, 5 timer (verità nota) e 3 log reali con split train/test e scenari SIMOD. B1, B2, B3, B5 |
 | `extraneous-delays-paper-metrics` | nel repo, `extraneous-delays/paper-results` | CC BY 4.0 | metriche pubblicate dal paper: la baseline da battere. B2, B5 |
+| `pmo` | nel repo, `pmo/` | CC BY 4.0 | 55 modelli BPMN 2.0 pubblicati (fra cui 4 di Camunda con pool e corsie) e il loro testo: riferimento esterno del compilatore e del golden set |
 | `simod-samples` | nel repo, `simod/` | Apache-2.0 | configurazioni SIMOD e log Insurance Claims con ritardi noti. Spike G3, B5 |
 | `extraneous-delays-outputs` | cache, 99,6 MB | CC BY 4.0 | tutti i log simulati del paper, per confronti distribuzione per distribuzione |
 | `camargo-2022-reproducibility` | cache, 282,8 MB | CC BY 4.0 | log completi e divisi, modelli, risultati di Camargo et al.: validazione predittiva (H1) |

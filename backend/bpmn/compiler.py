@@ -30,6 +30,7 @@ from backend.bpmn.collaboration import (
 from backend.bpmn.compilation_plan import build_bpmn_compilation_plan
 from backend.bpmn.data_flow import build_data_flow
 from backend.bpmn.flow_registry import FlowRegistry, sequence_flow_edges_by_endpoint
+from backend.bpmn.graph_mode import compile_graph, plan_is_a_graph, unsynchronized_parallel_meetings
 from backend.bpmn.models import (
     ACTIVITY_NODE_TYPES,
     EVENT_DEFINITIONS_BY_NODE_TYPE,
@@ -125,7 +126,8 @@ def build_bpmn_semantic_model(
     """
     used_ids: set[str] = set()
     safe_process_id = xml_id(process_id, "Process", used_ids)
-    collaboration = build_collaboration_layer(process, safe_process_id, used_ids)
+    graph = plan_is_a_graph(process)
+    collaboration = build_collaboration_layer(process, safe_process_id, used_ids, authoritative=graph)
     lanes = collaboration.lanes
     actor_lane_map = collaboration.lane_by_actor_id
     step_by_id = {step.id: step for step in process.steps}
@@ -165,6 +167,31 @@ def build_bpmn_semantic_model(
     step_node_by_original_id: dict[str, str] = {}
     gateway_by_decision_id: dict[str, BPMNFlowNode] = {}
     gateway_by_step_id: dict[str, BPMNFlowNode] = {}
+    if graph:
+        # Il piano descrive il grafo intero: si disegna com'e' (graph_mode.py).
+        nodes, step_node_by_original_id = compile_graph(
+            process,
+            used_ids=used_ids,
+            registry=registry,
+            actor_lane_map=actor_lane_map,
+            gateway_by_decision_id=gateway_by_decision_id,
+            process_by_actor=collaboration.process_by_actor,
+        )
+        warnings.extend(unsynchronized_parallel_meetings(nodes, registry.flows))
+        for decision in process.decisions:
+            gateway = gateway_by_decision_id.get(decision.id)
+            default = next((item for item in decision.outcome_details if item.is_default and item.target_ref), None)
+            target = registry.compiled_for(default.target_ref) if gateway is not None and default else None
+            flow = next((item for item in registry.flows if gateway is not None and item.sourceRef == gateway.id and item.targetRef == target), None)
+            if flow is not None:
+                flow.conditionExpression = None
+                gateway.defaultFlowId = flow.id
+        return _assemble_model(
+            process=process, process_id=safe_process_id, process_name=process_name,
+            collaboration=collaboration, lanes=lanes, nodes=nodes, flows=registry.flows, warnings=warnings,
+            step_node_by_original_id=step_node_by_original_id, used_ids=used_ids,
+            detached_associations=[], preserve_notation=True,
+        )
     instantiating = next(
         (d for d in process.decisions if d.gateway_type == "event_based" and d.instantiate), None
     )
@@ -314,6 +341,31 @@ def build_bpmn_semantic_model(
     _add_exclusive_merges(nodes, registry, used_ids)
     flows = registry.flows
     _assign_gateway_defaults(nodes, flows, warnings, declared_default_ids={flow.id for flow in declared_defaults})
+    return _assemble_model(
+        process=process, process_id=safe_process_id, process_name=process_name,
+        collaboration=collaboration, lanes=lanes, nodes=nodes, flows=flows, warnings=warnings,
+        step_node_by_original_id=step_node_by_original_id, used_ids=used_ids,
+        detached_associations=detached_associations,
+    )
+
+
+def _assemble_model(
+    *,
+    process: ProcessUnderstanding,
+    process_id: str,
+    process_name: str,
+    collaboration,
+    lanes: list,
+    nodes: list[BPMNFlowNode],
+    flows: list,
+    warnings: list[str],
+    step_node_by_original_id: dict[str, str],
+    used_ids: set[str],
+    detached_associations: list,
+    preserve_notation: bool = False,
+) -> BPMNSemanticModel:
+    """Corsie, message flow, dati e piano di compilazione: la parte comune ai due modi di compilare."""
+    safe_process_id = process_id
     populate_lane_refs(lanes, nodes)
     message_flows = finalize_message_flows(
         collaboration=collaboration,
@@ -321,6 +373,7 @@ def build_bpmn_semantic_model(
         node_ids={node.id for node in nodes},
         used_ids=used_ids,
         warnings=warnings,
+        process_of_node={node.id: node.processId for node in nodes if node.processId},
     )
     data_flow = build_data_flow(
         process, step_node_by_original_id=step_node_by_original_id, used_ids=used_ids
@@ -341,6 +394,7 @@ def build_bpmn_semantic_model(
         associations=[*data_flow.associations, *detached_associations],
         model_warnings=warnings,
         sourceProcessUnderstanding=process.model_dump(mode="json"),
+        preserveNotation=preserve_notation,
     )
     model.compilationPlan = build_bpmn_compilation_plan(
         process_id=safe_process_id,
@@ -354,7 +408,6 @@ def build_bpmn_semantic_model(
         )
     return model
 
-
 def _task_type(step: ProcessStep) -> str:
     """Map a process step to its corresponding BPMN task type.
     
@@ -362,10 +415,11 @@ def _task_type(step: ProcessStep) -> str:
         step: The process step to classify.
     
     Returns:
-        The mapped BPMN task type, or ``"userTask"`` when the step type is
-        unrecognized.
+        The mapped BPMN task type, or the abstract ``"task"`` when the step
+        type is unrecognized: a type the sources do not state is not invented.
     """
     return {
+        "task": "task",
         "user_task": "userTask",
         "manual_task": "manualTask",
         "service_task": "serviceTask",
@@ -378,7 +432,7 @@ def _task_type(step: ProcessStep) -> str:
         "transaction": "transaction",
         "ad_hoc_subprocess": "adHocSubProcess",
         "event_subprocess": "subProcess",
-    }.get(step.type, "userTask")
+    }.get(step.type, "task")
 
 
 def _detached(step: ProcessStep) -> bool:
@@ -827,6 +881,10 @@ def _add_alternative_paths(
     """
     unassigned_paths = list(process.alternative_paths)
     gateways = list(gateway_by_decision_id.values())
+    anchor_by_decision_id = {decision.id: step_id for step_id, decision in decision_by_anchor_step_id.items()}
+    # I passaggi che un ramo ha gia' disegnato: un secondo ramo che li cita li
+    # raggiunge, non li ridisegna.
+    drawn_on_branch: dict[str, str] = {}
     pending = deque(decision for decision in process.decisions if decision.id in gateway_by_decision_id)
 
     while pending:
@@ -853,10 +911,35 @@ def _add_alternative_paths(
             for branch_index, step_id in enumerate(path.sequence, start=1):
                 if step_id == path.rejoins_at and step_id in step_node_by_original_id:
                     continue
+                # Un modello scrive spesso il ramo a partire dal passo che porta
+                # alla decisione ("verifico il pezzo, e se e' sbagliato avviso"):
+                # quel passo sta gia' prima del gateway. Ridisegnarlo nel ramo
+                # lo duplicava, e la copia prendeva il posto dell'originale per
+                # i cicli che lo citano.
+                if previous_id == gateway.id and step_id == anchor_by_decision_id.get(decision.id):
+                    continue
                 source_step = step_by_id.get(step_id)
                 if source_step is None:
                     warnings.append(f"Alternative path '{path.label}' cita step non trovato: {step_id}")
                     continue
+                # Un passaggio gia' disegnato - sul percorso principale o da un
+                # altro ramo - e' il punto in cui questo ramo rientra. Due rami
+                # che finiscono con la stessa coda ("imputa, esegui, chiudi")
+                # la disegnavano due volte, e il consulente leggeva due processi.
+                existing = step_node_by_original_id.get(step_id) or drawn_on_branch.get(step_id)
+                if existing:
+                    _link_branch(registry, path.id, gateway.id, previous_id, existing, outcome_name)
+                    after = path.sequence[branch_index:]
+                    lost = [
+                        item for item in after
+                        if item in step_by_id and item not in step_node_by_original_id and item not in drawn_on_branch
+                    ]
+                    if lost:
+                        warnings.append(
+                            f"Alternative path '{path.label}': rientra su '{source_step.label}', e i passi "
+                            f"dopo ({', '.join(step_by_id[item].label for item in lost)}) non sono stati disegnati."
+                        )
+                    break
                 lane_id = lane_for_step(source_step, actors, actor_lane_map)
                 branch_node = BPMNFlowNode(
                     id=xml_id(f"{path.id}_{source_step.id or branch_index}", "Task", used_ids),
@@ -869,6 +952,7 @@ def _add_alternative_paths(
                 )
                 nodes.append(branch_node)
                 registry.map(source_step.id, branch_node.id)
+                drawn_on_branch[step_id] = branch_node.id
                 _link_branch(registry, path.id, gateway.id, previous_id, branch_node.id, outcome_name)
                 previous_id = branch_node.id
 
@@ -1495,6 +1579,8 @@ def _add_synchronizing_joins(
             ]
             if len(branches) < 2:
                 continue
+            if next((n.type for n in nodes if n.id == meeting), None) == split.type:
+                break  # the plan already joins here with a gateway of the split's type
             join = BPMNFlowNode(
                 id=xml_id(f"{split.id}_join", "Gateway", used_ids),
                 type=split.type,
