@@ -232,3 +232,29 @@ def test_an_internal_office_drawn_as_its_own_pool_becomes_a_lane_of_the_company_
         ("lane_direzione", "pool_sede"),
     ]
     assert resolved.pool_for_actor("direzione") == "pool_sede"
+
+
+def _black_box_topology() -> BpmnParticipantTopology:
+    return BpmnParticipantTopology(
+        pools=[
+            BpmnPoolCandidate(id="Pool_Company", label="Azienda", participant_id="P_Company", actor_ids=["Ops"]),
+            BpmnPoolCandidate(id="Pool_Ward", label="Reparto", participant_id="P_Ward", actor_ids=["Ward"]),
+            BpmnPoolCandidate(id="Pool_Customer", label="Cliente", participant_id="P_Customer", actor_ids=["Customer"]),
+        ],
+        black_box_participant_ids=["P_Ward", "P_Customer"],
+    )
+
+
+def test_a_black_box_whose_people_do_steps_joins_the_company_and_one_that_does_none_stays_outside():
+    actors = [
+        ProcessActor(id="Ops", label="Operazioni", kind="team"),
+        ProcessActor(id="Ward", label="Reparto", kind="team"),
+        ProcessActor(id="Customer", label="Cliente", kind="organization"),
+    ]
+    resolved = resolve_pool_topology(
+        topology=_black_box_topology(), participants=[], actors=actors,
+        working_actor_ids=frozenset({"Ops", "Ward"}),
+    )
+    pool_of = {actor: resolved.pool_for_actor(actor) for actor in ("Ops", "Ward", "Customer")}
+    assert pool_of["Ward"] == pool_of["Ops"]
+    assert pool_of["Customer"] != pool_of["Ops"]

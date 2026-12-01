@@ -64,6 +64,7 @@ def build_collaboration_layer(
         participants=process.participants,
         actors=process.actors,
         authoritative=authoritative,
+        working_actor_ids=frozenset(actor_id for step in process.steps for actor_id in step.actor_ids),
     )
     if not resolved.is_collaboration or resolved.primary_pool is None:
         lanes = build_lanes(process.actors, used_ids)
