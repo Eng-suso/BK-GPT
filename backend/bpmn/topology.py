@@ -144,8 +144,13 @@ def _resolve_from_topology(
             warnings.append(
                 f"Pool '{pool.label}' cita attori non definiti: {', '.join(sorted(unknown))}."
             )
-        is_external = bool(pool.is_external) or (
-            pool.participant_id in external_participant_ids
+        # Black box says how a pool is drawn, not whose it is: when the plan
+        # states whether the pool is outside the company, that statement wins.
+        # Only when it is silent does a black-box participant count as external.
+        is_external = (
+            bool(pool.is_external)
+            if "is_external" in pool.model_fields_set
+            else pool.participant_id in external_participant_ids
         )
         rendering: PoolRendering = pool.rendering_intent
         if pool.participant_id in topology.out_of_scope_participant_ids:
