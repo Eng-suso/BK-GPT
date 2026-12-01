@@ -376,6 +376,34 @@ def _drop_unused_documents(data_flow, associations: list, warnings: list[str]) -
         setattr(data_flow, kind, [item for item in items if item.id in linked])
 
 
+def _one_reference_per_activity(data_flow, used_ids: set[str]) -> None:
+    """Un documento usato da piu' attivita' si mostra accanto a ciascuna.
+
+    Un solo riferimento collegato a passi lontani attraversa il disegno con
+    linee lunghe. BPMN 2.0 separa il documento (dataObject) da dove lo si
+    mostra (dataObjectReference): un riferimento per attivita', tutti dello
+    stesso dataObject, come li disegna un modellatore.
+    """
+    references = []
+    for item in data_flow.data_objects:
+        item.dataObjectRef = xml_id(f"{item.id}_Object", "DataObject", used_ids)
+        users = list(dict.fromkeys(
+            association.targetRef if association.sourceRef == item.id else association.sourceRef
+            for association in data_flow.associations
+            if item.id in (association.sourceRef, association.targetRef)
+        ))
+        references.append(item)
+        for user in users[1:]:
+            copy = item.model_copy(update={"id": xml_id(f"{item.id}_{user}", "DataObject", used_ids), "sourceNodeRef": user})
+            for association in data_flow.associations:
+                if association.sourceRef == item.id and association.targetRef == user:
+                    association.sourceRef = copy.id
+                elif association.targetRef == item.id and association.sourceRef == user:
+                    association.targetRef = copy.id
+            references.append(copy)
+    data_flow.data_objects = references
+
+
 def _assemble_model(
     *,
     process: ProcessUnderstanding,
@@ -409,6 +437,7 @@ def _assemble_model(
     )
     if not preserve_notation:
         _drop_unused_documents(data_flow, [*data_flow.associations, *detached_associations], warnings)
+        _one_reference_per_activity(data_flow, used_ids)
 
     model = BPMNSemanticModel(
         id=safe_process_id,

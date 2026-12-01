@@ -192,6 +192,9 @@ class BPMNDataObject(BaseModel):
     id: str
     name: str
     kind: str = "data"
+    # The dataObject this reference shows: several references, one beside each
+    # activity that uses the document, share it (BPMN 2.0 §10.4.1).
+    dataObjectRef: str | None = None
     sourceNodeRef: str | None = None
     documentation: str | None = None
     sourceRefs: list[str] = Field(default_factory=list)

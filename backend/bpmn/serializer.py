@@ -331,9 +331,13 @@ def _process_xml(
             xml_parts.append(open_tag + " />")
 
     # Dati, annotazioni e associazioni stanno nel processo principale.
+    shared = {item.dataObjectRef: item.name for item in (model.dataObjects if main else []) if item.dataObjectRef}
+    for object_id, name in shared.items():
+        xml_parts.append(f'    <bpmn:dataObject id="{escape(object_id)}" name="{escape(name)}" />')
     for data_object in model.dataObjects if main else []:
         xml_parts.extend(_artifact_xml("dataObjectReference", data_object.id, data_object.name,
-                                       data_object.documentation, data_object.sourceRefs))
+                                       data_object.documentation, data_object.sourceRefs,
+                                       {"dataObjectRef": data_object.dataObjectRef} if data_object.dataObjectRef else None))
     for data_store in model.dataStores if main else []:
         xml_parts.extend(_artifact_xml("dataStoreReference", data_store.id, data_store.name,
                                        data_store.documentation, data_store.sourceRefs))
@@ -438,7 +442,8 @@ _ASSOCIATION_DIRECTION = {"none": "None", "one": "One", "both": "Both"}
 
 
 def _artifact_xml(
-    tag: str, artifact_id: str, name: str, documentation: str | None, source_refs: list[str]
+    tag: str, artifact_id: str, name: str, documentation: str | None, source_refs: list[str],
+    attributes: dict[str, str] | None = None,
 ) -> list[str]:
     """Generate XML lines for a data artifact (dataObjectReference or dataStoreReference).
 
@@ -452,7 +457,8 @@ def _artifact_xml(
     Returns:
         A list of XML lines for the artifact element.
     """
-    open_tag = f'    <bpmn:{tag} id="{escape(artifact_id)}" name="{escape(name)}"'
+    extra = "".join(f' {key}="{escape(value)}"' for key, value in (attributes or {}).items())
+    open_tag = f'    <bpmn:{tag} id="{escape(artifact_id)}" name="{escape(name)}"{extra}'
     if documentation or source_refs:
         return [
             open_tag + ">",
