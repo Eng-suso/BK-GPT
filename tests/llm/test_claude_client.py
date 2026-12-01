@@ -337,7 +337,7 @@ class TestLaChatSuClaudeTieneLeDestinazioni:
         from backend.agent import normalize_model_name
 
         monkeypatch.setattr(settings, "llm_task_models_json", '{"chat_turn": "claude-haiku-55"}')
-        assert normalize_model_name("gpt-5.6-luna") == "gpt-5.6-luna"
+        assert normalize_model_name("gpt-6-luna") == "gpt-6-luna"
 
     def test_senza_chiave_l_avvio_lo_dice(self, monkeypatch):
         from backend.llm import egress
