@@ -842,10 +842,12 @@ def test_merging_two_actors_rewrites_the_events_and_decisions_they_carry_out():
         "steps": [{"id": "s1", "label": "Valutare", "actor_ids": ["laura_conti"]}],
         "events": [{"id": "e1", "label": "Arriva la segnalazione", "actor_ids": ["laura_conti"]}],
         "decisions": [{"id": "d1", "label": "Interno?", "actor_ids": ["laura_conti"], "outcome_details": []}],
+        "structured_business_rules": [{"id": "r1", "applies_to_ids": ["s1", "laura_conti"]}],
     }
     rewritten = rewrite_references(data, {}, {"laura_conti": "facility_manager"})
 
     assert rewritten["steps"][0]["actor_ids"] == ["facility_manager"]
     assert rewritten["events"][0]["actor_ids"] == ["facility_manager"]
     assert rewritten["decisions"][0]["actor_ids"] == ["facility_manager"]
+    assert rewritten["structured_business_rules"][0]["applies_to_ids"] == ["s1", "facility_manager"]
     assert not _leftover_references(rewritten, {"laura_conti"})

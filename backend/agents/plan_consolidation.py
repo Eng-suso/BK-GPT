@@ -354,7 +354,8 @@ def rewrite_references(
         control["subject_ids"] = _remap_list(control.get("subject_ids"), n)
         control["control_owner_actor_id"] = _remap(control.get("control_owner_actor_id"), a)
     for rule in out.get("structured_business_rules") or []:
-        rule["applies_to_ids"] = _remap_list(rule.get("applies_to_ids"), n)
+        # Una regola si applica a passaggi o ad attori ("vale per Laura").
+        rule["applies_to_ids"] = _remap_list(_remap_list(rule.get("applies_to_ids"), n), a)
     for item in out.get("input_outputs") or []:
         item["step"] = _remap(item.get("step"), n)
     for handoff in out.get("handoffs") or []:
