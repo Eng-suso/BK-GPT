@@ -857,7 +857,17 @@ def test_two_names_of_the_same_step_keep_the_one_that_says_more():
     from backend.agents.plan_consolidation import _richer_label
 
     assert _richer_label(
-        "Presentare richiesta di approvazione", "Raccogliere offerte e presentarle alla Direzione"
+        ["Presentare richiesta di approvazione", "Raccogliere offerte e presentarle alla Direzione"]
     ) == "Raccogliere offerte e presentarle alla Direzione"
     # A parita' di contenuto resta il nome del sopravvissuto.
-    assert _richer_label("Approvare intervento esterno", "Valutare e approvare intervento") == "Approvare intervento esterno"
+    assert _richer_label(["Approvare intervento esterno", "Valutare e approvare intervento"]) == "Approvare intervento esterno"
+    # L'ordine dei nomi assorbiti non cambia il risultato.
+    tied = ["Approvare", "Valutare richiesta interna", "Verificare richiesta interna"]
+    assert _richer_label(tied) == _richer_label([tied[0], tied[2], tied[1]])
+
+
+def test_a_document_named_like_an_absorbed_actor_is_not_a_broken_reference():
+    from backend.agents.plan_consolidation import _leftover_references
+
+    data = {"steps": [{"id": "s1", "inputs": ["registro_segnalazioni"], "actor_ids": ["tecnico"]}]}
+    assert _leftover_references(data, {"registro_segnalazioni"}) == []

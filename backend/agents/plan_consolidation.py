@@ -354,8 +354,11 @@ def rewrite_references(
         control["subject_ids"] = _remap_list(control.get("subject_ids"), n)
         control["control_owner_actor_id"] = _remap(control.get("control_owner_actor_id"), a)
     for rule in out.get("structured_business_rules") or []:
-        # Una regola si applica a passaggi o ad attori ("vale per Laura").
-        rule["applies_to_ids"] = _remap_list(_remap_list(rule.get("applies_to_ids"), n), a)
+        # Una regola si applica a passaggi o ad attori ("vale per Laura"): ogni id
+        # si riscrive nel suo spazio di nomi, mai due volte.
+        rule["applies_to_ids"] = _dedupe(
+            a[item] if item in a else n.get(item, item) for item in rule.get("applies_to_ids") or []
+        )
     for item in out.get("input_outputs") or []:
         item["step"] = _remap(item.get("step"), n)
     for handoff in out.get("handoffs") or []:
@@ -408,7 +411,10 @@ def _leftover_references(data: dict[str, Any], absorbed: set[str]) -> list[str]:
     def walk(value: Any, path: str) -> None:
         if isinstance(value, dict):
             for key, item in value.items():
-                if key == "unified_elements" or key == "id":
+                # Input e output di un passaggio sono nomi di documenti in testo
+                # libero, non riferimenti: "registro_segnalazioni" lo e' anche
+                # quando un attore con quell'id viene assorbito.
+                if key in {"unified_elements", "id", "inputs", "outputs", "input", "output", "source_evidence"}:
                     continue
                 walk(item, f"{path}.{key}")
         elif isinstance(value, list):
@@ -428,17 +434,18 @@ def _leftover_references(data: dict[str, Any], absorbed: set[str]) -> list[str]:
 # --- unificazione ----------------------------------------------------------
 
 
-def _richer_label(kept: Any, other: Any) -> Any:
-    """Fra due nomi dello stesso passaggio, quello che dice di piu'.
+def _richer_label(labels: list[str]) -> str:
+    """Fra i nomi dello stesso passaggio, quello che dice di piu'.
 
     "Presentare richiesta di approvazione" e "Raccogliere offerte e presentarle
     alla Direzione" sono lo stesso lavoro (l'unificatore e la verifica lo hanno
     gia' stabilito), ma solo il secondo dice che le offerte si raccolgono. Vince
-    il nome con piu' parole di contenuto; a parita' resta quello del
-    sopravvissuto, cosi' il risultato non dipende dall'ordine delle voci.
+    il nome con piu' parole di contenuto; a parita' quello del sopravvissuto (il
+    primo), poi il primo in ordine alfabetico: il risultato non dipende
+    dall'ordine in cui arrivano le voci.
     """
-    kept_stems, other_stems = content_stems(str(kept or "")), content_stems(str(other or ""))
-    return other if len(other_stems) > len(kept_stems) else kept
+    survivor = labels[0]
+    return max(labels, key=lambda label: (len(content_stems(label)), label == survivor, [-ord(c) for c in label]))
 
 
 def _fuse(survivor: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
@@ -640,8 +647,9 @@ def _apply_groups(
         fused = by_id[survivor_id]
         for other in absorbed:
             fused = _fuse(fused, by_id[other])
-            if kind == "step":
-                fused["label"] = _richer_label(fused.get("label"), by_id[other].get("label"))
+        labels = [str(by_id[member].get("label") or "") for member in members]
+        if kind == "step":
+            fused["label"] = _richer_label(labels)
         out[kind_field] = [
             fused if entry.get("id") == survivor_id else entry
             for entry in out.get(kind_field) or []
@@ -655,7 +663,9 @@ def _apply_groups(
                 id=survivor_id,
                 kind=kind,
                 absorbed_ids=list(absorbed),
-                absorbed_labels=[str(by_id[other].get("label") or "") for other in absorbed],
+                # Ogni nome che il passaggio non porta piu', anche quello del
+                # sopravvissuto quando ha vinto un nome assorbito.
+                absorbed_labels=[label for label in labels if label != fused.get("label")],
                 reason=reason,
             )
         )
