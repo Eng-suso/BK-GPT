@@ -4,7 +4,7 @@ from itertools import permutations
 from textwrap import wrap
 from dataclasses import dataclass
 
-from .policy import BPMN, ARTIFACT_TYPES, CONTAINER_TYPES, FLOW_TYPES, ENTERPRISE_POLICY, local_name, tag
+from .policy import BPMN, ARTIFACT_TYPES, CONTAINER_TYPES, FLOW_TYPES, ENTERPRISE_POLICY, boundary_label_area, local_name, tag
 from .ranks import rank_process
 from .tracks import assign_tracks
 
@@ -115,11 +115,12 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
     right = x - p.column_gap + p.padding if centers else x + p.task_width
     boxes, lane_boxes = {}, {}
     artifacts = {e.get("id"): e for e in process if local_name(e) in ARTIFACT_TYPES and e.get("id")}
-    artifact_owner = {}
+    artifact_owner, artifact_neighbor = {}, {}
     for artifact_id in artifacts:
         neighbors = {other for _, source, target in connections for other in ([target] if source == artifact_id else [source] if target == artifact_id else []) if other in ordinary}
         neighbor = min(neighbors, key=lambda i: (ranks[i], i)) if neighbors else None
         artifact_owner[artifact_id] = (owner.get(neighbor), ranks.get(neighbor, 0))
+        artifact_neighbor[artifact_id] = neighbor
     if any(band is None for band, _ in artifact_owner.values()) and None not in bands:
         bands.append(None)
     for band in bands:
@@ -128,39 +129,56 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
             if owner.get(node_id) == band:
                 grouped[ranks[node_id]].append(node_id)
         band_tracks = [tracks[i] for group in grouped.values() for i in group] or [0]
-        first_track, rows = min(band_tracks), max(band_tracks) - min(band_tracks) + 1
+        first_track = min(band_tracks)
         content_height = max((sizes[i][1] + (52 if nodes[i].get("name") and (local_name(nodes[i]).endswith("Event") or local_name(nodes[i]).endswith("Gateway")) else 0) for group in grouped.values() for i in group), default=p.task_height)
         row_pitch = max(p.row_gap, content_height + max(p.padding, p.min_node_gap))
-        # A boundary event's label hangs below its host (58 px past the edge,
-        # 52 more per sibling, 44 tall). When the host has a row beneath it -
-        # an urgent branch, an external escalation - that row must start past
-        # the label, or the label lands on the task drawn there.
-        hanging = max((sum(node.get("attachedToRef") == host for node in nodes.values()) for group in grouped.values() for host in group
-                       if tracks[host] < max(band_tracks)), default=0)
-        if hanging:
-            row_pitch = max(row_pitch, content_height + 114 + (hanging - 1) * 52)
-        main_height = (rows - 1) * row_pitch + content_height + p.padding * 2
+        # A boundary event's label hangs below its host (`boundary_label_area`).
+        # The row beneath that host - an urgent
+        # branch, an external escalation - starts past the label, or the label
+        # lands on the task drawn there. Only that gap widens: the other rows
+        # of the lane keep their pitch.
+        last_track = max(band_tracks)
+        hanging_at: dict[int, int] = defaultdict(int)
+        for group in grouped.values():
+            for host in group:
+                count = sum(node.get("attachedToRef") == host for node in nodes.values())
+                hanging_at[tracks[host]] = max(hanging_at[tracks[host]], count)
+        offset, row_offset = 0.0, {}
+        for track in range(first_track, last_track + 1):
+            row_offset[track] = offset
+            hanging = hanging_at.get(track, 0)
+            labels_below = p.boundary_label_gap + (hanging - 1) * p.boundary_label_step + p.boundary_label_height
+            offset += max(row_pitch, content_height + labels_below + p.route_clearance) if hanging else row_pitch
+        main_height = row_offset[last_track] + content_height + p.padding * 2
         if not grouped:
             main_height = p.padding * 2  # Retain a real but unused role as a compact band.
         # Return flows run back over the top of the row they leave: a channel
         # above it keeps the loop and its label inside the lane.
         channel = 48 if any(e.get("id") in feedback and owner.get(source) == band for e, source, _ in connections) else 0
         main_height += channel
-        shelf = _shelve(
-            sorted((rank, artifact_id) for artifact_id, (doc_band, rank) in artifact_owner.items() if doc_band == band),
-            centers,
-        )
-        doc_rows = 1 + max((row for _, row in shelf.values()), default=-1)
-        boundary_count = max((sum(node.get("attachedToRef") == host for node in nodes.values()) for host in ordinary if owner.get(host) == band), default=0)
-        boundary_space = 80 + boundary_count * 52 if boundary_count else 0
-        band_height = main_height + boundary_space + (p.padding + doc_rows * _DOCUMENT_ROW if doc_rows else 0)
-        if band is not None:
-            lane_boxes[band] = Box(p.origin_x + p.pool_label_width, top, right - p.origin_x - p.pool_label_width, band_height)
         for rank, group in sorted(grouped.items()):
             for node_id in group:
                 width, height = sizes[node_id]
-                cy = top + channel + p.padding + content_height / 2 + (tracks[node_id] - first_track) * row_pitch
+                cy = top + channel + p.padding + content_height / 2 + row_offset[tracks[node_id]]
                 boxes[node_id] = Box(centers[rank] - width / 2, cy - height / 2, width, height)
+        documents = sorted((rank, artifact_id) for artifact_id, (doc_band, rank) in artifact_owner.items() if doc_band == band)
+        beside = _under_their_activity(
+            documents, artifact_neighbor, boxes, band=band, bands=bands, owner=owner, tracks=tracks,
+            nodes=nodes, connections=connections, floor=top + main_height,
+        )
+        boxes.update(beside)
+        shelf = _shelve([item for item in documents if item[1] not in beside], centers)
+        doc_rows = 1 + max((row for _, row in shelf.values()), default=-1)
+        # Room under the lane only for labels hanging from the last row: the
+        # others hang into the gap before the next row.
+        boundary_count = hanging_at.get(last_track, 0) if grouped else 0
+        boundary_space = (
+            p.boundary_label_gap + (boundary_count - 1) * p.boundary_label_step + p.boundary_label_height + p.padding
+            if boundary_count else 0
+        )
+        band_height = main_height + boundary_space + (p.padding + doc_rows * _DOCUMENT_ROW if doc_rows else 0)
+        if band is not None:
+            lane_boxes[band] = Box(p.origin_x + p.pool_label_width, top, right - p.origin_x - p.pool_label_width, band_height)
         for artifact_id, (cx, row) in shelf.items():
             width, height = (160, 60) if local_name(artifacts[artifact_id]) == "textAnnotation" else (64, 54)
             boxes[artifact_id] = Box(cx - width / 2, top + main_height + boundary_space + p.padding + row * _DOCUMENT_ROW, width, height)
@@ -176,6 +194,74 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         cx = host.center[0] + (index - (len(siblings) - 1) / 2) * 48
         boxes[node_id] = Box(cx - 18, host.bottom - 18, 36, 36)
     return boxes, lane_boxes, ranks, feedback, Box(p.origin_x, initial_top, right - p.origin_x, top - initial_top), top
+
+
+def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, tracks, nodes, connections, floor) -> dict:
+    """Documents drawn right under the activity that uses them, where that spot is free.
+
+    A modeller puts a document next to its task, not at the bottom of the lane.
+    The spot is free when nothing of the lane sits there (document and label
+    included), it stays inside the lane's rows, and no flow leaves the task
+    downward - toward a lower row or a lower lane - through the same spot.
+    Documents that find no such spot go to the shelf under the work.
+    """
+    placed: dict = {}
+    band_index = {lane: index for index, lane in enumerate(bands)}
+    lane_boxes = [box for node_id, box in boxes.items() if owner.get(node_id) == band]
+    # Labels take room too: a boundary event's hangs under its host and is
+    # wider than it; a named event's or gateway's sits under the shape.
+    hosts: dict[str, list[str]] = {}
+    for node_id, node in nodes.items():
+        if node.get("attachedToRef") in boxes:
+            hosts.setdefault(node.get("attachedToRef"), []).append(node_id)
+    for host_id, events in hosts.items():
+        host_box = boxes[host_id]
+        for index, _ in enumerate(sorted(events)):
+            lane_boxes.append(Box(*boundary_label_area(host_box.center[0], host_box.bottom, index)))
+    for node_id, box in boxes.items():
+        node = nodes.get(node_id)
+        if node is not None and owner.get(node_id) == band and node.get("name") and (
+            local_name(node).endswith("Event") or local_name(node).endswith("Gateway")
+        ):
+            lane_boxes.append(Box(box.center[0] - 70, box.bottom + 4, 140, 52))
+    documents_ids = {document_id for _, document_id in documents}
+    for _, document_id in documents:
+        activity = neighbor_of.get(document_id)
+        host = boxes.get(activity)
+        if host is None or any(node.get("attachedToRef") == activity for node in nodes.values()):
+            continue
+        partners = {target if source == activity else source for _, source, target in connections
+                    if activity in (source, target) and (source in nodes and target in nodes)}
+        # A message flow to another pool leaves the activity straight down or up:
+        # the spot under it is its way out.
+        if any(
+            activity in (source, target) and (target if source == activity else source) not in nodes
+            and (target if source == activity else source) not in documents_ids
+            for _, source, target in connections
+        ):
+            continue
+        if any(
+            (owner.get(other) == band and tracks.get(other, 0) > tracks.get(activity, 0))
+            or band_index.get(owner.get(other), -1) > band_index.get(band, -1)
+            for other in partners
+        ):
+            continue
+        cx = host.center[0]
+        for slot in range(2):
+            box = Box(cx - 32 + slot * 80, host.bottom + 28, 64, 54)
+            # The document and its label underneath, up to 140 px wide.
+            zone = Box(box.center[0] - 75, box.y, 150, 54 + 50)
+            if zone.bottom > floor:
+                break
+            if any(_overlap(zone, other) for other in [*lane_boxes, *placed.values()]):
+                continue
+            placed[document_id] = box
+            break
+    return placed
+
+
+def _overlap(a: "Box", b: "Box") -> bool:
+    return a.x < b.right and b.x < a.right and a.y < b.bottom and b.y < a.bottom
 
 
 # A document and its label (up to 140 px wide, centred under it) take one slot.

@@ -1,0 +1,3177 @@
+{
+  "schema_version": "process_understanding.v1",
+  "language": "it",
+  "title": "Gestione acquisto materiali indiretti e servizi",
+  "objective": "Gestire richieste di acquisto di materiali indiretti e servizi fino all'emissione dell'ordine e raccordare a posteriori gli acquisti urgenti già effettuati.",
+  "scope": "Fonte limitata all'intervista di Francesca Neri, Ufficio Acquisti.",
+  "actors": [
+    {
+      "id": "reparto",
+      "label": "Reparto",
+      "kind": "team",
+      "source_evidence": [
+        "Quasi sempre se ne accorge chi sta in reparto."
+      ]
+    },
+    {
+      "id": "capoturno",
+      "label": "Capoturno",
+      "kind": "role",
+      "source_evidence": [
+        "Un capoturno vede che sta finendo il materiale di consumo"
+      ]
+    },
+    {
+      "id": "tecnico",
+      "label": "Tecnico",
+      "kind": "role",
+      "source_evidence": [
+        "un tecnico si rende conto che per un intervento programmato gli serve una attrezzatura che non abbiamo."
+      ]
+    },
+    {
+      "id": "laura_conti",
+      "label": "Laura Conti - Responsabile Ufficio Tecnico",
+      "kind": "role",
+      "source_evidence": [
+        "Laura Conti, Responsabile Ufficio Tecnico"
+      ]
+    },
+    {
+      "id": "acquisti",
+      "label": "Acquisti",
+      "kind": "team",
+      "source_evidence": [
+        "La passo ad Acquisti.",
+        "Ho provato una volta a scrivere direttamente ad Acquisti",
+        "anche lei spesso deve chiedere ad Acquisti"
+      ]
+    },
+    {
+      "id": "capo_manutenzione",
+      "label": "Capo Manutenzione",
+      "kind": "role",
+      "source_evidence": [
+        "Paolo Marchetti (Capo Manutenzione)"
+      ]
+    },
+    {
+      "id": "laura",
+      "label": "Laura",
+      "kind": "person",
+      "source_evidence": [
+        "Mail. Sempre mail, a Laura.",
+        "Se non e' quello giusto avviso Laura e ricomincia il giro.",
+        "Mi arrivano via mail, quasi sempre da Laura."
+      ]
+    },
+    {
+      "id": "ufficio_tecnico",
+      "label": "Ufficio Tecnico",
+      "kind": "team",
+      "source_evidence": [
+        "dovevo passare dall'Ufficio Tecnico",
+        "tu ricevi le richieste dall'Ufficio Tecnico"
+      ]
+    },
+    {
+      "id": "magazziniere",
+      "label": "Magazziniere",
+      "kind": "role",
+      "source_evidence": [
+        "di solito mi avvisa il magazziniere"
+      ]
+    },
+    {
+      "id": "fornitore",
+      "label": "Fornitore",
+      "kind": "external_party",
+      "source_evidence": [
+        "chiamo direttamente il fornitore, mi faccio mandare il pezzo",
+        "agganciarlo al fornitore"
+      ]
+    },
+    {
+      "id": "francesca_neri",
+      "label": "Francesca Neri",
+      "kind": "person",
+      "source_evidence": [
+        "Francesca Neri (Ufficio Acquisti)"
+      ]
+    },
+    {
+      "id": "ufficio_acquisti",
+      "label": "Ufficio Acquisti",
+      "kind": "team",
+      "source_evidence": [
+        "Francesca Neri, Ufficio Acquisti"
+      ]
+    },
+    {
+      "id": "reparto_richiedente",
+      "label": "Reparto richiedente",
+      "kind": "team",
+      "source_evidence": [
+        "Ogni tanto arriva qualcosa da un reparto direttamente"
+      ]
+    },
+    {
+      "id": "responsabile_acquisti",
+      "label": "Responsabile di Francesca",
+      "kind": "role",
+      "source_evidence": [
+        "devo chiedere una autorizzazione al mio responsabile"
+      ]
+    },
+    {
+      "id": "paolo",
+      "label": "Paolo",
+      "kind": "person",
+      "source_evidence": [
+        "quando Paolo mi manda la mail con il riferimento dell'ordine che ha fatto lui"
+      ]
+    },
+    {
+      "id": "manutenzione",
+      "label": "Manutenzione",
+      "kind": "team",
+      "source_evidence": [
+        "le richieste urgenti che partono dalla manutenzione"
+      ]
+    },
+    {
+      "id": "amministrazione",
+      "label": "Amministrazione",
+      "kind": "team",
+      "source_evidence": [
+        "La parte contabile la fa Amministrazione"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "start_bisogno_rilevato",
+      "label": "Bisogno rilevato in reparto",
+      "type": "start",
+      "direction": "catch",
+      "timing": "Di solito la mattina presto quando si prepara la giornata",
+      "definition": "conditional",
+      "condition": "Si rileva che il materiale di consumo sta finendo o serve un'attrezzatura non disponibile",
+      "actor_ids": [
+        "reparto",
+        "capoturno",
+        "tecnico"
+      ],
+      "triggers": [
+        "conditional"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Quasi sempre se ne accorge chi sta in reparto.",
+        "Un capoturno vede che sta finendo il materiale di consumo, oppure un tecnico si rende conto che per un intervento programmato gli serve una attrezzatura che non abbiamo.",
+        "di solito la mattina presto quando si prepara la giornata."
+      ]
+    },
+    {
+      "id": "end_richiesta_inviata_acquisti",
+      "label": "Richiesta inviata ad Acquisti",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": "message",
+      "condition": null,
+      "actor_ids": [
+        "laura_conti",
+        "acquisti"
+      ],
+      "triggers": [
+        "message"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "La passo ad Acquisti. Gli mando una mail con quello che sono riuscita a mettere insieme"
+      ]
+    },
+    {
+      "id": "ev_start_fabbisogno",
+      "label": "Fabbisogno rilevato durante il giro",
+      "type": "start",
+      "direction": "catch",
+      "timing": null,
+      "definition": "conditional",
+      "condition": "Durante il giro degli impianti manca qualcosa o un componente va sostituito.",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "triggers": [
+        "conditional"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Se durante il giro vedo che manca qualcosa, o che un componente e' da sostituire prima che diventi un problema, me lo segno."
+      ]
+    },
+    {
+      "id": "ev_arrivo_materiale",
+      "label": "Materiale arrivato in magazzino",
+      "type": "message",
+      "direction": "catch",
+      "timing": null,
+      "definition": "message",
+      "condition": null,
+      "actor_ids": [
+        "capo_manutenzione",
+        "magazziniere"
+      ],
+      "triggers": [
+        "message"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Arriva al magazzino e di solito mi avvisa il magazziniere, oppure me ne accorgo perche' passo di li'."
+      ]
+    },
+    {
+      "id": "ev_end_materiale_corretto",
+      "label": "Materiale verificato corretto",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": "none",
+      "condition": null,
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "triggers": [],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Guardo. Apro la scatola e guardo se e' il pezzo giusto."
+      ]
+    },
+    {
+      "id": "ev_end_urgenza_comunicata",
+      "label": "Urgenza comunicata per regolarizzazione",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": "none",
+      "condition": null,
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "triggers": [],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Io mando la mail con quello che ho ordinato e il numero di riferimento che mi ha dato il fornitore, e poi qualcuno lo mette a posto."
+      ]
+    },
+    {
+      "id": "event_risposta_autorizzazione",
+      "label": "Risposta all'autorizzazione ricevuta",
+      "type": "message",
+      "direction": "catch",
+      "timing": "Dopo l'invio della mail di autorizzazione; può richiedere ore o giorni.",
+      "definition": "message",
+      "condition": null,
+      "actor_ids": [
+        "francesca_neri",
+        "responsabile_acquisti"
+      ],
+      "triggers": [
+        "message"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "e' una mail che mando e una risposta che aspetto.",
+        "Se il mio responsabile e' in ufficio, e' questione di ore. Se e' fuori, possono essere giorni."
+      ]
+    },
+    {
+      "id": "end_ordine_emesso",
+      "label": "Ordine emesso",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": null,
+      "condition": null,
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "triggers": [],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "emetto l'ordine e via."
+      ]
+    },
+    {
+      "id": "end_raccordo_contabile_avviato",
+      "label": "Ordine aperto per la contabilizzazione",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": null,
+      "condition": null,
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "triggers": [],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "per farla loro hanno bisogno che io abbia aperto l'ordine."
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "step_comunicare_bisogno_laura",
+      "label": "Comunicare il bisogno a Laura",
+      "description": "Il bisogno viene comunicato a Laura tramite email, messaggio o verbalmente presso il suo ufficio.",
+      "actor_ids": [
+        "reparto",
+        "capoturno",
+        "tecnico"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [],
+      "outputs": [
+        "Richiesta non strutturata"
+      ],
+      "source_evidence": [
+        "Poi la richiesta arriva a me, e arriva in tre modi diversi a seconda di chi la manda. C'e' chi mi scrive una mail, c'e' chi mi manda un messaggio, e c'e' chi passa dal mio ufficio e me lo dice a voce."
+      ]
+    },
+    {
+      "id": "step_annotare_e_ricostruire_richiesta",
+      "label": "Annotare e ricostruire la richiesta",
+      "description": "Laura annota la richiesta e raccoglie le informazioni mancanti con telefonate; ricostruisce anche il riferimento del materiale, anche ripescando un ordine vecchio.",
+      "actor_ids": [
+        "laura_conti"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta non strutturata"
+      ],
+      "outputs": [
+        "Richiesta ricostruita"
+      ],
+      "source_evidence": [
+        "Io in tutti e tre i casi finisco per riscrivermela da qualche parte, perche' altrimenti me la dimentico.",
+        "La prima cosa che faccio e' capire se ho abbastanza informazioni per portarla avanti.",
+        "Quindi comincia il giro di telefonate.",
+        "quando devo chiedere una quotazione mi tocca ricostruire il riferimento giusto, spesso andando a ripescare un ordine vecchio."
+      ]
+    },
+    {
+      "id": "step_inviare_richiesta_acquisti",
+      "label": "Inviare richiesta ad Acquisti",
+      "description": "Laura invia ad Acquisti una email con le informazioni che è riuscita a raccogliere.",
+      "actor_ids": [
+        "laura_conti"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta ricostruita"
+      ],
+      "outputs": [
+        "Email di richiesta ad Acquisti"
+      ],
+      "source_evidence": [
+        "Gli mando una mail con quello che sono riuscita a mettere insieme: descrizione, quantita', per quando serve, e se ho un riferimento lo metto."
+      ]
+    },
+    {
+      "id": "st_rilevare_fabbisogni",
+      "label": "Rilevare fabbisogni durante il giro",
+      "description": "Effettua il giro degli impianti, annota materiali mancanti o componenti da sostituire e compone una lista di richieste.",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "type": "manual_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": false,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [],
+      "outputs": [
+        "lista_richieste_manutenzione"
+      ],
+      "source_evidence": [
+        "La giornata tipo comincia con il giro degli impianti.",
+        "Se durante il giro vedo che manca qualcosa, o che un componente e' da sostituire prima che diventi un problema, me lo segno. A fine giro ho una lista, di solito tre o quattro voci. Quelle voci diventano richieste."
+      ]
+    },
+    {
+      "id": "st_inviare_richiesta_laura",
+      "label": "Inviare richiesta a Laura",
+      "description": "Invia via mail a Laura cosa serve, quantità e data richiesta; include il codice del pezzo quando disponibile oppure una descrizione a parole.",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": false,
+      "compensates_step_id": null,
+      "multiplicity": "per_item",
+      "inputs": [
+        "lista_richieste_manutenzione"
+      ],
+      "outputs": [
+        "richiesta_materiale"
+      ],
+      "source_evidence": [
+        "Mail. Sempre mail, a Laura.",
+        "Nella mail scrivo cosa serve, quanti pezzi, e per quando.",
+        "Se ho il codice del pezzo lo metto, ma spesso non ce l'ho.",
+        "mando la richiesta descrivendo il pezzo a parole"
+      ]
+    },
+    {
+      "id": "st_verificare_materiale_ricevuto",
+      "label": "Verificare materiale ricevuto",
+      "description": "Apre la scatola e controlla visivamente che il pezzo ricevuto sia quello richiesto; non firma una bolla né applica una procedura formale.",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "type": "manual_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": false,
+      "compensates_step_id": null,
+      "multiplicity": "per_item",
+      "inputs": [
+        "materiale_ricevuto"
+      ],
+      "outputs": [
+        "esito_verifica_materiale"
+      ],
+      "source_evidence": [
+        "Guardo. Apro la scatola e guardo se e' il pezzo giusto.",
+        "Non ho una bolla da firmare o una procedura formale, io guardo e basta."
+      ]
+    },
+    {
+      "id": "st_avvisare_laura_materiale_errato",
+      "label": "Avvisare Laura del materiale errato",
+      "description": "Comunica a Laura che il pezzo ricevuto non è corretto, facendo ripartire il giro.",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": false,
+      "compensates_step_id": null,
+      "multiplicity": "per_item",
+      "inputs": [
+        "esito_verifica_materiale"
+      ],
+      "outputs": [],
+      "source_evidence": [
+        "Se non e' quello giusto avviso Laura e ricomincia il giro."
+      ]
+    },
+    {
+      "id": "st_ordinare_urgenza_fornitore",
+      "label": "Ordinare direttamente al fornitore",
+      "description": "In caso di linea ferma chiama direttamente il fornitore e richiede l'invio del pezzo.",
+      "actor_ids": [
+        "capo_manutenzione",
+        "fornitore"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": false,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [],
+      "outputs": [
+        "numero_riferimento_fornitore"
+      ],
+      "source_evidence": [
+        "Se ho una linea ferma non posso permettermi di aspettare il giro normale, quindi chiamo direttamente il fornitore, mi faccio mandare il pezzo"
+      ]
+    },
+    {
+      "id": "st_inviare_mail_urgenza",
+      "label": "Inviare mail dell'ordine urgente",
+      "description": "Invia una mail con quanto ordinato e il numero di riferimento fornito dal fornitore affinché l'operazione sia sistemata successivamente.",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": false,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "numero_riferimento_fornitore"
+      ],
+      "outputs": [
+        "comunicazione_ordine_urgente"
+      ],
+      "source_evidence": [
+        "Io mando la mail con quello che ho ordinato e il numero di riferimento che mi ha dato il fornitore, e poi qualcuno lo mette a posto."
+      ]
+    },
+    {
+      "id": "step_verificare_lavorabilita_richiesta",
+      "label": "Verificare lavorabilità della richiesta",
+      "description": "Leggere la mail e verificare di comprendere cosa acquistare e da quale fornitore potenziale acquistarlo.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta di acquisto via mail"
+      ],
+      "outputs": [
+        "Esito di lavorabilità della richiesta"
+      ],
+      "source_evidence": [
+        "Leggo e verifico se e' lavorabile. Lavorabile vuol dire che capisco cosa devo comprare e da chi posso comprarlo."
+      ]
+    },
+    {
+      "id": "step_richiedere_completamento",
+      "label": "Richiedere completamento della richiesta",
+      "description": "Rinviare la richiesta quando mancano informazioni necessarie per renderla lavorabile.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta non lavorabile"
+      ],
+      "outputs": [
+        "Richiesta di completamento"
+      ],
+      "source_evidence": [
+        "Se manca qualcosa richiedo, e questo e' il grosso del mio lavoro sugli indiretti: rimbalzare indietro le richieste per completarle."
+      ]
+    },
+    {
+      "id": "step_respingere_richiesta_canale_non_conforme",
+      "label": "Rinviare richiesta da canale non conforme",
+      "description": "Rimandare indietro le richieste ricevute direttamente da un reparto, poiché il canale informale previsto è unico.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta diretta da reparto"
+      ],
+      "outputs": [
+        "Richiesta rinviata al reparto"
+      ],
+      "source_evidence": [
+        "Ogni tanto arriva qualcosa da un reparto direttamente e io la rimando indietro",
+        "la regola informale e' che il canale e' uno solo"
+      ]
+    },
+    {
+      "id": "step_selezionare_fornitore_ricorrente",
+      "label": "Selezionare fornitore ricorrente",
+      "description": "Rivolgersi prioritariamente ai nominativi della lista personale di fornitori abituali.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta completa",
+        "Lista personale di fornitori"
+      ],
+      "outputs": [
+        "Fornitore selezionato"
+      ],
+      "source_evidence": [
+        "Per le cose ricorrenti ho una lista di nomi con cui lavoriamo da tempo e a cui mi rivolgo per prima."
+      ]
+    },
+    {
+      "id": "step_richiedere_e_confrontare_quotazioni",
+      "label": "Richiedere e confrontare quotazioni",
+      "description": "Per acquisti nuovi, richiedere quotazioni e confrontarle usando il buon senso, senza una quantità formalizzata di offerte.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta completa"
+      ],
+      "outputs": [
+        "Fornitore selezionato"
+      ],
+      "source_evidence": [
+        "Per le cose nuove chiedo delle quotazioni in giro e confronto.",
+        "Non c'e' una regola scritta su quante ne devo chiedere, uso il buon senso."
+      ]
+    },
+    {
+      "id": "step_inviare_richiesta_autorizzazione",
+      "label": "Inviare richiesta di autorizzazione",
+      "description": "Inviare una mail al responsabile quando l'importo richiede autorizzazione.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Acquisto soggetto ad autorizzazione"
+      ],
+      "outputs": [
+        "Mail di richiesta autorizzazione"
+      ],
+      "source_evidence": [
+        "Sopra una certa cifra devo chiedere una autorizzazione al mio responsabile",
+        "e' una mail che mando"
+      ]
+    },
+    {
+      "id": "step_sollecitare_responsabile",
+      "label": "Sollecitare responsabile",
+      "description": "Sollecitare occasionalmente il responsabile se la risposta di autorizzazione non arriva.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": false,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Autorizzazione in attesa"
+      ],
+      "outputs": [
+        "Sollecito al responsabile"
+      ],
+      "source_evidence": [
+        "Ogni tanto sollecito."
+      ]
+    },
+    {
+      "id": "step_emettere_ordine",
+      "label": "Emettere ordine",
+      "description": "Emettere l'ordine per l'acquisto.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta completa",
+        "Fornitore selezionato",
+        "Autorizzazione se richiesta"
+      ],
+      "outputs": [
+        "Ordine"
+      ],
+      "source_evidence": [
+        "emetto l'ordine e via."
+      ]
+    },
+    {
+      "id": "step_ricostruire_pratica_urgente",
+      "label": "Ricostruire pratica urgente a posteriori",
+      "description": "Aprire l'ordine, agganciarlo al fornitore e raccordare la pratica per un acquisto urgente già effettuato.",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Fattura oppure riferimento dell'ordine di Paolo"
+      ],
+      "outputs": [
+        "Ordine aperto e agganciato al fornitore"
+      ],
+      "source_evidence": [
+        "A quel punto io devo ricostruire la pratica a posteriori: aprire l'ordine, agganciarlo al fornitore, sistemare la parte contabile.",
+        "La parte di ordine si', la faccio io."
+      ]
+    }
+  ],
+  "sequence": [
+    "start_bisogno_rilevato",
+    "step_comunicare_bisogno_laura",
+    "step_annotare_e_ricostruire_richiesta",
+    "step_inviare_richiesta_acquisti",
+    "end_richiesta_inviata_acquisti",
+    "decision_canale_richiesta",
+    "step_verificare_lavorabilita_richiesta",
+    "decision_richiesta_lavorabile",
+    "decision_tipologia_acquisto",
+    "decision_autorizzazione_richiesta",
+    "step_emettere_ordine",
+    "end_ordine_emesso",
+    "ev_start_fabbisogno",
+    "gw_linea_ferma",
+    "st_rilevare_fabbisogni",
+    "st_inviare_richiesta_laura",
+    "ev_arrivo_materiale",
+    "st_verificare_materiale_ricevuto",
+    "gw_materiale_corretto",
+    "ev_end_materiale_corretto"
+  ],
+  "decisions": [
+    {
+      "id": "gw_linea_ferma",
+      "label": "Linea ferma?",
+      "question": "La richiesta è un'urgenza dovuta a una linea ferma?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Linea ferma",
+        "Nessuna linea ferma"
+      ],
+      "outcome_details": [
+        {
+          "id": "out_linea_ferma",
+          "label": "Linea ferma",
+          "condition": "Il Capo Manutenzione ha una linea ferma.",
+          "target_ref": "st_ordinare_urgenza_fornitore",
+          "target_path_id": "path_urgenza_linea_ferma",
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se ho una linea ferma non posso permettermi di aspettare il giro normale"
+          ]
+        },
+        {
+          "id": "out_normale",
+          "label": "Nessuna linea ferma",
+          "condition": "Non è presente una linea ferma.",
+          "target_ref": "st_rilevare_fabbisogni",
+          "target_path_id": "path_normale",
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": true,
+          "certainty": "inferred",
+          "source_evidence": []
+        }
+      ],
+      "source_evidence": [
+        "Le urgenze sono un capitolo a parte. Se ho una linea ferma non posso permettermi di aspettare il giro normale"
+      ]
+    },
+    {
+      "id": "gw_materiale_corretto",
+      "label": "Materiale corretto?",
+      "question": "Il pezzo ricevuto è quello giusto?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "capo_manutenzione"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Materiale corretto",
+        "Materiale non corretto"
+      ],
+      "outcome_details": [
+        {
+          "id": "out_materiale_corretto",
+          "label": "Materiale corretto",
+          "condition": "Il pezzo controllato è quello giusto.",
+          "target_ref": "ev_end_materiale_corretto",
+          "target_path_id": "path_normale",
+          "rejoins_at": null,
+          "ends_process": true,
+          "is_default": false,
+          "certainty": "inferred",
+          "source_evidence": [
+            "Apro la scatola e guardo se e' il pezzo giusto."
+          ]
+        },
+        {
+          "id": "out_materiale_non_corretto",
+          "label": "Materiale non corretto",
+          "condition": "Il pezzo controllato non è quello giusto.",
+          "target_ref": "st_avvisare_laura_materiale_errato",
+          "target_path_id": "path_materiale_errato",
+          "rejoins_at": "st_rilevare_fabbisogni",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se non e' quello giusto avviso Laura e ricomincia il giro."
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Apro la scatola e guardo se e' il pezzo giusto.",
+        "Se non e' quello giusto avviso Laura e ricomincia il giro."
+      ]
+    },
+    {
+      "id": "decision_canale_richiesta",
+      "label": "Canale della richiesta conforme",
+      "question": "La richiesta arriva tramite il canale unico informale, normalmente Laura/Ufficio Tecnico?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Canale conforme",
+        "Richiesta diretta da reparto"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_canale_conforme",
+          "label": "Canale conforme",
+          "condition": "Richiesta ricevuta attraverso il canale unico.",
+          "target_ref": "step_verificare_lavorabilita_richiesta",
+          "target_path_id": null,
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": true,
+          "certainty": "explicit",
+          "source_evidence": [
+            "la regola informale e' che il canale e' uno solo"
+          ]
+        },
+        {
+          "id": "outcome_canale_non_conforme",
+          "label": "Richiesta diretta da reparto",
+          "condition": "La richiesta arriva direttamente da un reparto.",
+          "target_ref": "step_respingere_richiesta_canale_non_conforme",
+          "target_path_id": "path_richiesta_canale_non_conforme",
+          "rejoins_at": null,
+          "ends_process": true,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Ogni tanto arriva qualcosa da un reparto direttamente e io la rimando indietro"
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Mi arrivano via mail, quasi sempre da Laura.",
+        "Ogni tanto arriva qualcosa da un reparto direttamente e io la rimando indietro",
+        "la regola informale e' che il canale e' uno solo"
+      ]
+    },
+    {
+      "id": "decision_richiesta_lavorabile",
+      "label": "Richiesta lavorabile",
+      "question": "La richiesta consente di capire cosa acquistare e da chi può essere acquistato?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Sì, richiesta completa",
+        "No, mancano informazioni"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_richiesta_lavorabile",
+          "label": "Sì, richiesta completa",
+          "condition": "Francesca comprende cosa acquistare e da chi può comprarlo.",
+          "target_ref": "decision_tipologia_acquisto",
+          "target_path_id": null,
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": true,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Lavorabile vuol dire che capisco cosa devo comprare e da chi posso comprarlo."
+          ]
+        },
+        {
+          "id": "outcome_richiesta_non_lavorabile",
+          "label": "No, mancano informazioni",
+          "condition": "Manca qualcosa per rendere la richiesta lavorabile.",
+          "target_ref": "step_richiedere_completamento",
+          "target_path_id": "path_completamento_richiesta",
+          "rejoins_at": "step_verificare_lavorabilita_richiesta",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se manca qualcosa richiedo",
+            "rimbalzare indietro le richieste per completarle."
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Leggo e verifico se e' lavorabile.",
+        "Lavorabile vuol dire che capisco cosa devo comprare e da chi posso comprarlo."
+      ]
+    },
+    {
+      "id": "decision_tipologia_acquisto",
+      "label": "Tipologia di acquisto",
+      "question": "L'acquisto è ricorrente oppure nuovo?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Ricorrente",
+        "Nuovo"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_acquisto_ricorrente",
+          "label": "Ricorrente",
+          "condition": "Acquisto ricorrente.",
+          "target_ref": "step_selezionare_fornitore_ricorrente",
+          "target_path_id": "path_acquisto_ricorrente",
+          "rejoins_at": "decision_autorizzazione_richiesta",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Per le cose ricorrenti ho una lista di nomi con cui lavoriamo da tempo e a cui mi rivolgo per prima."
+          ]
+        },
+        {
+          "id": "outcome_acquisto_nuovo",
+          "label": "Nuovo",
+          "condition": "Acquisto nuovo.",
+          "target_ref": "step_richiedere_e_confrontare_quotazioni",
+          "target_path_id": "path_acquisto_nuovo",
+          "rejoins_at": "decision_autorizzazione_richiesta",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Per le cose nuove chiedo delle quotazioni in giro e confronto."
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Per le cose ricorrenti",
+        "Per le cose nuove"
+      ]
+    },
+    {
+      "id": "decision_autorizzazione_richiesta",
+      "label": "Autorizzazione richiesta",
+      "question": "L'importo e il tipo di acquisto richiedono autorizzazione del responsabile?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "francesca_neri"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Autorizzazione necessaria",
+        "Procedere autonomamente"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_autorizzazione_necessaria",
+          "label": "Autorizzazione necessaria",
+          "condition": "Importo sopra una soglia non specificata o caso che richiede autorizzazione.",
+          "target_ref": "step_inviare_richiesta_autorizzazione",
+          "target_path_id": "path_autorizzazione",
+          "rejoins_at": "step_emettere_ordine",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Sopra una certa cifra devo chiedere una autorizzazione al mio responsabile"
+          ]
+        },
+        {
+          "id": "outcome_procedere_autonomamente",
+          "label": "Procedere autonomamente",
+          "condition": "Cose piccole e ricorrenti.",
+          "target_ref": "step_emettere_ordine",
+          "target_path_id": null,
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": true,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Per le cose piccole e ricorrenti ho margine per procedere da sola"
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Dipende dall'importo e dal tipo di acquisto.",
+        "Per le cose piccole e ricorrenti ho margine per procedere da sola",
+        "Sopra una certa cifra devo chiedere una autorizzazione al mio responsabile"
+      ]
+    }
+  ],
+  "handoffs": [
+    {
+      "id": "handoff_reparto_laura",
+      "from_actor_id": "reparto",
+      "to_actor_id": "laura_conti",
+      "artifact": "Richiesta non strutturata",
+      "trigger": "Comunicazione tramite email, messaggio o voce",
+      "source_evidence": [
+        "Poi la richiesta arriva a me, e arriva in tre modi diversi a seconda di chi la manda."
+      ]
+    },
+    {
+      "id": "handoff_laura_acquisti",
+      "from_actor_id": "laura_conti",
+      "to_actor_id": "acquisti",
+      "artifact": "Email di richiesta con descrizione, quantità, data necessaria e riferimento se disponibile",
+      "trigger": "Richiesta ricostruita",
+      "source_evidence": [
+        "La passo ad Acquisti. Gli mando una mail con quello che sono riuscita a mettere insieme: descrizione, quantita', per quando serve, e se ho un riferimento lo metto."
+      ]
+    },
+    {
+      "id": "ho_richiesta_a_laura",
+      "from_actor_id": "capo_manutenzione",
+      "to_actor_id": "laura",
+      "artifact": "richiesta_materiale",
+      "trigger": "Invio mail",
+      "source_evidence": [
+        "Mail. Sempre mail, a Laura."
+      ]
+    },
+    {
+      "id": "ho_arrivo_materiale",
+      "from_actor_id": "magazziniere",
+      "to_actor_id": "capo_manutenzione",
+      "artifact": "materiale_ricevuto",
+      "trigger": "Avviso del magazziniere",
+      "source_evidence": [
+        "di solito mi avvisa il magazziniere"
+      ]
+    },
+    {
+      "id": "ho_materiale_errato_laura",
+      "from_actor_id": "capo_manutenzione",
+      "to_actor_id": "laura",
+      "artifact": null,
+      "trigger": "Materiale non corretto",
+      "source_evidence": [
+        "Se non e' quello giusto avviso Laura e ricomincia il giro."
+      ]
+    },
+    {
+      "id": "ho_urgenza_fornitore",
+      "from_actor_id": "capo_manutenzione",
+      "to_actor_id": "fornitore",
+      "artifact": "ordine urgente",
+      "trigger": "Linea ferma",
+      "source_evidence": [
+        "chiamo direttamente il fornitore, mi faccio mandare il pezzo"
+      ]
+    },
+    {
+      "id": "handoff_richiesta_tecnico_acquisti",
+      "from_actor_id": "laura",
+      "to_actor_id": "francesca_neri",
+      "artifact": "Richiesta di acquisto via mail",
+      "trigger": "Invio richiesta",
+      "source_evidence": [
+        "Mi arrivano via mail, quasi sempre da Laura."
+      ]
+    },
+    {
+      "id": "handoff_autorizzazione",
+      "from_actor_id": "francesca_neri",
+      "to_actor_id": "responsabile_acquisti",
+      "artifact": "Mail di richiesta autorizzazione",
+      "trigger": "Acquisto sopra soglia",
+      "source_evidence": [
+        "devo chiedere una autorizzazione al mio responsabile",
+        "e' una mail che mando"
+      ]
+    },
+    {
+      "id": "handoff_urgenza_paolo_acquisti",
+      "from_actor_id": "paolo",
+      "to_actor_id": "francesca_neri",
+      "artifact": "Mail con riferimento dell'ordine",
+      "trigger": "Acquisto urgente già effettuato",
+      "source_evidence": [
+        "quando Paolo mi manda la mail con il riferimento dell'ordine che ha fatto lui"
+      ]
+    },
+    {
+      "id": "handoff_ordine_amministrazione",
+      "from_actor_id": "francesca_neri",
+      "to_actor_id": "amministrazione",
+      "artifact": "Ordine aperto",
+      "trigger": "Necessità di contabilizzazione",
+      "source_evidence": [
+        "La parte contabile la fa Amministrazione, ma per farla loro hanno bisogno che io abbia aperto l'ordine."
+      ]
+    }
+  ],
+  "data_objects": [
+    {
+      "id": "doc_richiesta_non_strutturata",
+      "label": "Richiesta non strutturata",
+      "kind": "document",
+      "source_evidence": [
+        "Mi arriva \"serve il ricambio della pompa\""
+      ]
+    },
+    {
+      "id": "doc_email_richiesta_acquisti",
+      "label": "Email di richiesta ad Acquisti",
+      "kind": "document",
+      "source_evidence": [
+        "Gli mando una mail con quello che sono riuscita a mettere insieme"
+      ]
+    },
+    {
+      "id": "doc_ordine_vecchio",
+      "label": "Ordine vecchio",
+      "kind": "document",
+      "source_evidence": [
+        "spesso andando a ripescare un ordine vecchio."
+      ]
+    },
+    {
+      "id": "doc_file_excel_personale",
+      "label": "File Excel personale",
+      "kind": "record",
+      "source_evidence": [
+        "esiste un file Excel che avevo preparato io due anni fa, ma lo uso praticamente solo io.",
+        "il file esiste come mia agenda personale, non come strumento del processo."
+      ]
+    },
+    {
+      "id": "lista_richieste_manutenzione",
+      "label": "Lista richieste manutenzione",
+      "kind": "record",
+      "source_evidence": [
+        "A fine giro ho una lista, di solito tre o quattro voci. Quelle voci diventano richieste."
+      ]
+    },
+    {
+      "id": "richiesta_materiale",
+      "label": "Richiesta materiale via mail",
+      "kind": "document",
+      "source_evidence": [
+        "Nella mail scrivo cosa serve, quanti pezzi, e per quando."
+      ]
+    },
+    {
+      "id": "materiale_ricevuto",
+      "label": "Materiale ricevuto",
+      "kind": "other",
+      "source_evidence": [
+        "Arriva al magazzino"
+      ]
+    },
+    {
+      "id": "numero_riferimento_fornitore",
+      "label": "Numero di riferimento fornitore",
+      "kind": "data",
+      "source_evidence": [
+        "il numero di riferimento che mi ha dato il fornitore"
+      ]
+    },
+    {
+      "id": "comunicazione_ordine_urgente",
+      "label": "Mail ordine urgente",
+      "kind": "document",
+      "source_evidence": [
+        "Io mando la mail con quello che ho ordinato e il numero di riferimento che mi ha dato il fornitore"
+      ]
+    },
+    {
+      "id": "doc_richiesta_acquisto",
+      "label": "Richiesta di acquisto",
+      "kind": "document",
+      "source_evidence": [
+        "Mi arrivano via mail",
+        "rimbalzare indietro le richieste per completarle."
+      ]
+    },
+    {
+      "id": "doc_quotazioni",
+      "label": "Quotazioni",
+      "kind": "document",
+      "source_evidence": [
+        "chiedo delle quotazioni in giro e confronto."
+      ]
+    },
+    {
+      "id": "doc_mail_autorizzazione",
+      "label": "Mail di richiesta autorizzazione",
+      "kind": "document",
+      "source_evidence": [
+        "e' una mail che mando e una risposta che aspetto."
+      ]
+    },
+    {
+      "id": "doc_ordine",
+      "label": "Ordine",
+      "kind": "document",
+      "source_evidence": [
+        "emetto l'ordine",
+        "aprire l'ordine"
+      ]
+    },
+    {
+      "id": "doc_fattura",
+      "label": "Fattura",
+      "kind": "document",
+      "source_evidence": [
+        "scopro che e' stato comprato qualcosa quando arriva la fattura"
+      ]
+    }
+  ],
+  "participants": [
+    {
+      "id": "participant_ufficio_tecnico",
+      "label": "Ufficio Tecnico",
+      "actor_id": "laura_conti",
+      "kind": "role",
+      "responsibility": "intermediary",
+      "bpmn_container": "lane",
+      "parent_pool_id": "pool_organizzazione",
+      "rationale": "Laura riceve, ricostruisce e inoltra la richiesta.",
+      "source_evidence": [
+        "La passo ad Acquisti."
+      ]
+    },
+    {
+      "id": "participant_reparto",
+      "label": "Reparto",
+      "actor_id": "reparto",
+      "kind": "role",
+      "responsibility": "initiator",
+      "bpmn_container": "lane",
+      "parent_pool_id": "pool_organizzazione",
+      "rationale": "Il bisogno viene normalmente rilevato in reparto.",
+      "source_evidence": [
+        "Quasi sempre se ne accorge chi sta in reparto."
+      ]
+    },
+    {
+      "id": "participant_acquisti",
+      "label": "Acquisti",
+      "actor_id": "acquisti",
+      "kind": "role",
+      "responsibility": "executor",
+      "bpmn_container": "out_of_scope",
+      "parent_pool_id": "pool_organizzazione",
+      "rationale": "L'intervista dichiara che dopo l'invio la gestione non è più in carico a Laura.",
+      "source_evidence": [
+        "Da li' in poi non e' piu' in mano mia."
+      ]
+    },
+    {
+      "id": "part_manutenzione",
+      "label": "Manutenzione",
+      "actor_id": "capo_manutenzione",
+      "kind": "role",
+      "responsibility": "initiator",
+      "bpmn_container": "lane",
+      "parent_pool_id": "pool_azienda",
+      "rationale": "Il Capo Manutenzione avvia richieste, verifica il materiale e gestisce l'urgenza.",
+      "source_evidence": [
+        "Paolo Marchetti (Capo Manutenzione)"
+      ]
+    },
+    {
+      "id": "part_ufficio_tecnico",
+      "label": "Ufficio Tecnico / Laura",
+      "actor_id": "ufficio_tecnico",
+      "kind": "role",
+      "responsibility": "intermediary",
+      "bpmn_container": "lane",
+      "parent_pool_id": "pool_azienda",
+      "rationale": "È il canale obbligatorio indicato per le richieste; le attività svolte dopo la mail non sono descritte.",
+      "source_evidence": [
+        "dovevo passare dall'Ufficio Tecnico",
+        "Mail. Sempre mail, a Laura."
+      ]
+    },
+    {
+      "id": "part_acquisti",
+      "label": "Acquisti",
+      "actor_id": "acquisti",
+      "kind": "role",
+      "responsibility": "executor",
+      "bpmn_container": "black_box",
+      "parent_pool_id": "pool_azienda",
+      "rationale": "È nominato ma il Capo Manutenzione dichiara di non conoscere cosa accade dopo l'invio.",
+      "source_evidence": [
+        "Non lo so. Onestamente non lo so",
+        "anche lei spesso deve chiedere ad Acquisti"
+      ]
+    },
+    {
+      "id": "part_magazzino",
+      "label": "Magazzino",
+      "actor_id": "magazziniere",
+      "kind": "role",
+      "responsibility": "intermediary",
+      "bpmn_container": "lane",
+      "parent_pool_id": "pool_azienda",
+      "rationale": "Riceve il materiale e talvolta avvisa il Capo Manutenzione.",
+      "source_evidence": [
+        "Arriva al magazzino e di solito mi avvisa il magazziniere"
+      ]
+    },
+    {
+      "id": "part_fornitore",
+      "label": "Fornitore",
+      "actor_id": "fornitore",
+      "kind": "organization",
+      "responsibility": "service_provider",
+      "bpmn_container": "black_box",
+      "parent_pool_id": null,
+      "rationale": "Interlocutore esterno chiamato direttamente durante un'urgenza.",
+      "source_evidence": [
+        "chiamo direttamente il fornitore, mi faccio mandare il pezzo"
+      ]
+    },
+    {
+      "id": "participant_azienda",
+      "label": "Azienda",
+      "actor_id": null,
+      "kind": "organization",
+      "responsibility": "executor",
+      "bpmn_container": "pool",
+      "parent_pool_id": null,
+      "rationale": "Contiene i ruoli interni che gestiscono richiesta, autorizzazione e contabilizzazione.",
+      "source_evidence": [
+        "Ufficio Acquisti",
+        "Ufficio Tecnico",
+        "Amministrazione"
+      ]
+    },
+    {
+      "id": "participant_ufficio_acquisti",
+      "label": "Ufficio Acquisti",
+      "actor_id": "ufficio_acquisti",
+      "kind": "role",
+      "responsibility": "executor",
+      "bpmn_container": "lane",
+      "parent_pool_id": "participant_azienda",
+      "rationale": "Francesca svolge le attività operative di acquisto.",
+      "source_evidence": [
+        "Francesca Neri, Ufficio Acquisti"
+      ]
+    },
+    {
+      "id": "participant_responsabile",
+      "label": "Responsabile di Francesca",
+      "actor_id": "responsabile_acquisti",
+      "kind": "role",
+      "responsibility": "decision_owner",
+      "bpmn_container": "lane",
+      "parent_pool_id": "participant_azienda",
+      "rationale": "Riceve la richiesta di autorizzazione e risponde.",
+      "source_evidence": [
+        "devo chiedere una autorizzazione al mio responsabile"
+      ]
+    },
+    {
+      "id": "participant_amministrazione",
+      "label": "Amministrazione",
+      "actor_id": "amministrazione",
+      "kind": "role",
+      "responsibility": "executor",
+      "bpmn_container": "lane",
+      "parent_pool_id": "participant_azienda",
+      "rationale": "Gestisce la parte contabile fuori dal dettaglio operativo della fonte.",
+      "source_evidence": [
+        "La parte contabile la fa Amministrazione"
+      ]
+    },
+    {
+      "id": "participant_fornitore",
+      "label": "Fornitore",
+      "actor_id": "fornitore",
+      "kind": "organization",
+      "responsibility": "service_provider",
+      "bpmn_container": "black_box",
+      "parent_pool_id": null,
+      "rationale": "La fonte cita il fornitore ma non ne descrive le attività.",
+      "source_evidence": [
+        "agganciarlo al fornitore"
+      ]
+    }
+  ],
+  "bpmn_topology": {
+    "pools": [
+      {
+        "id": "pool_organizzazione",
+        "label": "Organizzazione",
+        "participant_id": null,
+        "actor_ids": [
+          "reparto",
+          "capoturno",
+          "tecnico",
+          "laura_conti",
+          "acquisti"
+        ],
+        "is_external": false,
+        "rendering_intent": "expanded",
+        "rationale": "Tutti gli attori nominati appartengono apparentemente alla stessa organizzazione; il dettaglio di Acquisti non è coperto dalla fonte."
+      },
+      {
+        "id": "pool_azienda",
+        "label": "Azienda",
+        "participant_id": "participant_azienda",
+        "actor_ids": [
+          "capo_manutenzione",
+          "laura",
+          "ufficio_tecnico",
+          "acquisti",
+          "magazziniere",
+          "francesca_neri",
+          "responsabile_acquisti",
+          "paolo",
+          "manutenzione",
+          "amministrazione"
+        ],
+        "is_external": false,
+        "rendering_intent": "expanded",
+        "rationale": "I ruoli citati sono interni e interagiscono nel processo."
+      },
+      {
+        "id": "pool_fornitore",
+        "label": "Fornitore",
+        "participant_id": "participant_fornitore",
+        "actor_ids": [
+          "fornitore"
+        ],
+        "is_external": true,
+        "rendering_intent": "black_box",
+        "rationale": "Sono citate quotazioni e fornitore, senza attività esterne dettagliate."
+      }
+    ],
+    "lanes": [
+      {
+        "id": "lane_reparto",
+        "label": "Reparto",
+        "pool_id": "pool_organizzazione",
+        "participant_id": "participant_reparto",
+        "actor_ids": [
+          "reparto",
+          "capoturno",
+          "tecnico"
+        ],
+        "role": "Rilevazione e comunicazione del bisogno",
+        "rationale": "Il reparto, capoturno o tecnico rileva il bisogno."
+      },
+      {
+        "id": "lane_ufficio_tecnico",
+        "label": "Ufficio Tecnico / Laura",
+        "pool_id": "pool_azienda",
+        "participant_id": "part_ufficio_tecnico",
+        "actor_ids": [
+          "laura_conti",
+          "laura",
+          "ufficio_tecnico"
+        ],
+        "role": "Intermediario richieste",
+        "rationale": "Destinatario delle comunicazioni del Capo Manutenzione."
+      },
+      {
+        "id": "lane_manutenzione",
+        "label": "Manutenzione",
+        "pool_id": "pool_azienda",
+        "participant_id": "part_manutenzione",
+        "actor_ids": [
+          "capo_manutenzione"
+        ],
+        "role": "Capo Manutenzione",
+        "rationale": "Esegue le attività esplicitamente descritte."
+      },
+      {
+        "id": "lane_magazzino",
+        "label": "Magazzino",
+        "pool_id": "pool_azienda",
+        "participant_id": "part_magazzino",
+        "actor_ids": [
+          "magazziniere"
+        ],
+        "role": "Magazziniere",
+        "rationale": "Gestisce l'arrivo fisico del materiale secondo la fonte."
+      },
+      {
+        "id": "lane_acquisti",
+        "label": "Ufficio Acquisti",
+        "pool_id": "pool_azienda",
+        "participant_id": "participant_ufficio_acquisti",
+        "actor_ids": [
+          "francesca_neri",
+          "ufficio_acquisti"
+        ],
+        "role": "Gestione operativa acquisti",
+        "rationale": "Francesca verifica, seleziona, autorizza e apre gli ordini."
+      },
+      {
+        "id": "lane_responsabile",
+        "label": "Responsabile di Francesca",
+        "pool_id": "pool_azienda",
+        "participant_id": "participant_responsabile",
+        "actor_ids": [
+          "responsabile_acquisti"
+        ],
+        "role": "Autorizzazione",
+        "rationale": "Il responsabile risponde alla mail di autorizzazione."
+      },
+      {
+        "id": "lane_amministrazione",
+        "label": "Amministrazione",
+        "pool_id": "pool_azienda",
+        "participant_id": "participant_amministrazione",
+        "actor_ids": [
+          "amministrazione"
+        ],
+        "role": "Contabilizzazione",
+        "rationale": "La contabilizzazione dipende dall'ordine aperto."
+      }
+    ],
+    "message_flows": [
+      {
+        "id": "mf_ordine_urgente",
+        "label": "Richiesta urgente del pezzo",
+        "from_participant_id": "part_manutenzione",
+        "to_participant_id": "part_fornitore",
+        "from_actor_id": "capo_manutenzione",
+        "to_actor_id": "fornitore",
+        "source_ref": "st_ordinare_urgenza_fornitore",
+        "target_ref": null,
+        "artifact": "ordine urgente",
+        "trigger": "Linea ferma",
+        "source_evidence": [
+          "chiamo direttamente il fornitore, mi faccio mandare il pezzo"
+        ]
+      },
+      {
+        "id": "msg_autorizzazione",
+        "label": "Mail di richiesta autorizzazione",
+        "from_participant_id": "participant_ufficio_acquisti",
+        "to_participant_id": "participant_responsabile",
+        "from_actor_id": "francesca_neri",
+        "to_actor_id": "responsabile_acquisti",
+        "source_ref": "step_inviare_richiesta_autorizzazione",
+        "target_ref": "event_risposta_autorizzazione",
+        "artifact": "Mail di richiesta autorizzazione",
+        "trigger": "Acquisto sopra soglia",
+        "source_evidence": [
+          "e' una mail che mando e una risposta che aspetto."
+        ]
+      }
+    ],
+    "black_box_participant_ids": [
+      "part_acquisti",
+      "part_fornitore",
+      "participant_fornitore"
+    ],
+    "out_of_scope_participant_ids": [
+      "participant_acquisti"
+    ],
+    "rationale": "La mappa operativa è centrata sul pool aziendale; il fornitore resta black box."
+  },
+  "document_requirements": [
+    {
+      "id": "req_contenuto_email_acquisti",
+      "label": "Informazioni nella richiesta ad Acquisti",
+      "data_object_id": "doc_email_richiesta_acquisti",
+      "required_when": "Quando Laura inoltra la richiesta ad Acquisti",
+      "provided_by_actor_id": "laura_conti",
+      "received_by_actor_id": "acquisti",
+      "validation_owner_actor_id": null,
+      "mandatory": null,
+      "source_evidence": [
+        "Gli mando una mail con quello che sono riuscita a mettere insieme: descrizione, quantita', per quando serve, e se ho un riferimento lo metto."
+      ]
+    }
+  ],
+  "input_outputs": [
+    {
+      "step": "step_annotare_e_ricostruire_richiesta",
+      "input": [
+        "Richiesta non strutturata",
+        "Informazioni ottenute telefonicamente",
+        "Ordine vecchio, se necessario"
+      ],
+      "output": [
+        "Richiesta ricostruita"
+      ]
+    },
+    {
+      "step": "step_inviare_richiesta_acquisti",
+      "input": [
+        "Richiesta ricostruita"
+      ],
+      "output": [
+        "Email di richiesta ad Acquisti"
+      ]
+    },
+    {
+      "step": "st_inviare_richiesta_laura",
+      "input": [
+        "Lista richieste manutenzione"
+      ],
+      "output": [
+        "Richiesta materiale via mail"
+      ]
+    },
+    {
+      "step": "st_verificare_materiale_ricevuto",
+      "input": [
+        "Materiale ricevuto"
+      ],
+      "output": [
+        "Esito verifica materiale"
+      ]
+    },
+    {
+      "step": "st_inviare_mail_urgenza",
+      "input": [
+        "Numero di riferimento fornitore"
+      ],
+      "output": [
+        "Mail ordine urgente"
+      ]
+    },
+    {
+      "step": "step_verificare_lavorabilita_richiesta",
+      "input": [
+        "Richiesta di acquisto via mail"
+      ],
+      "output": [
+        "Esito di lavorabilità della richiesta"
+      ]
+    },
+    {
+      "step": "step_emettere_ordine",
+      "input": [
+        "Richiesta completa",
+        "Fornitore selezionato",
+        "Autorizzazione se richiesta"
+      ],
+      "output": [
+        "Ordine"
+      ]
+    },
+    {
+      "step": "step_ricostruire_pratica_urgente",
+      "input": [
+        "Fattura oppure riferimento dell'ordine di Paolo"
+      ],
+      "output": [
+        "Ordine aperto e agganciato al fornitore"
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "exception_urgenza_linea_ferma",
+      "label": "Urgenza con linea ferma",
+      "trigger": "La linea è ferma",
+      "handling": null,
+      "kind": "conditional",
+      "attached_to_step_id": "step_comunicare_bisogno_laura",
+      "interrupting": true,
+      "is_defined": false
+    },
+    {
+      "id": "ex_urgenza_linea_ferma",
+      "label": "Urgenza per linea ferma",
+      "trigger": "Linea ferma",
+      "handling": "Ordinare direttamente al fornitore",
+      "kind": "conditional",
+      "attached_to_step_id": "st_rilevare_fabbisogni",
+      "interrupting": true,
+      "is_defined": true
+    },
+    {
+      "id": "exception_ritardo_autorizzazione",
+      "label": "Ritardo nella risposta di autorizzazione",
+      "trigger": "Il responsabile non risponde e la pratica resta ferma.",
+      "handling": "Sollecitare responsabile",
+      "kind": "timer",
+      "attached_to_step_id": "step_inviare_richiesta_autorizzazione",
+      "interrupting": false,
+      "is_defined": true
+    },
+    {
+      "id": "exception_acquisto_urgente_posteriori",
+      "label": "Acquisto urgente scoperto a posteriori",
+      "trigger": "Arriva la fattura o Paolo invia il riferimento dell'ordine già effettuato.",
+      "handling": "Ricostruire pratica urgente a posteriori",
+      "kind": "message",
+      "attached_to_step_id": null,
+      "interrupting": true,
+      "is_defined": true
+    }
+  ],
+  "controls": [
+    {
+      "id": "control_completezza_informazioni",
+      "label": "Verificare informazioni sufficienti",
+      "control_type": "document_completeness",
+      "checked_item": "Informazioni della richiesta ricevuta",
+      "control_owner_actor_id": "laura_conti",
+      "subject_ids": [
+        "step_annotare_e_ricostruire_richiesta",
+        "doc_richiesta_non_strutturata"
+      ],
+      "pass_condition": "Laura ha informazioni sufficienti per portare avanti la richiesta",
+      "fail_condition": "Mancano informazioni quali identificazione del bene, disponibilità in magazzino o riferimento",
+      "pass_target_ref": "step_inviare_richiesta_acquisti",
+      "fail_target_ref": "step_annotare_e_ricostruire_richiesta",
+      "source_evidence": [
+        "La prima cosa che faccio e' capire se ho abbastanza informazioni per portarla avanti.",
+        "io non so quale pompa, non so se e' quella della linea due o quella del gruppo frigo, non so se hanno gia' guardato in magazzino."
+      ]
+    },
+    {
+      "id": "ctrl_verifica_materiale",
+      "label": "Controllo visivo del materiale",
+      "control_type": "document_correctness",
+      "checked_item": "Corrispondenza tra pezzo ricevuto e pezzo richiesto",
+      "control_owner_actor_id": "capo_manutenzione",
+      "subject_ids": [
+        "st_verificare_materiale_ricevuto",
+        "materiale_ricevuto"
+      ],
+      "pass_condition": "Il pezzo ricevuto è quello giusto.",
+      "fail_condition": "Il pezzo ricevuto non è quello giusto.",
+      "pass_target_ref": "ev_end_materiale_corretto",
+      "fail_target_ref": "st_avvisare_laura_materiale_errato",
+      "source_evidence": [
+        "Apro la scatola e guardo se e' il pezzo giusto.",
+        "Se non e' quello giusto avviso Laura e ricomincia il giro."
+      ]
+    },
+    {
+      "id": "control_lavorabilita",
+      "label": "Controllo di lavorabilità richiesta",
+      "control_type": "document_completeness",
+      "checked_item": "Richiesta di acquisto",
+      "control_owner_actor_id": "francesca_neri",
+      "subject_ids": [
+        "step_verificare_lavorabilita_richiesta",
+        "doc_richiesta_acquisto"
+      ],
+      "pass_condition": "È chiaro cosa acquistare e da chi può essere acquistato.",
+      "fail_condition": "Mancano informazioni necessarie.",
+      "pass_target_ref": "decision_tipologia_acquisto",
+      "fail_target_ref": "step_richiedere_completamento",
+      "source_evidence": [
+        "Lavorabile vuol dire che capisco cosa devo comprare e da chi posso comprarlo.",
+        "Se manca qualcosa richiedo"
+      ]
+    },
+    {
+      "id": "control_autorizzazione",
+      "label": "Controllo di autorizzazione",
+      "control_type": "approval",
+      "checked_item": "Acquisto sopra una certa cifra",
+      "control_owner_actor_id": "responsabile_acquisti",
+      "subject_ids": [
+        "decision_autorizzazione_richiesta",
+        "step_inviare_richiesta_autorizzazione"
+      ],
+      "pass_condition": "Il responsabile invia una risposta di autorizzazione.",
+      "fail_condition": "Non specificato dalla fonte.",
+      "pass_target_ref": "step_emettere_ordine",
+      "fail_target_ref": null,
+      "source_evidence": [
+        "Sopra una certa cifra devo chiedere una autorizzazione al mio responsabile",
+        "una risposta che aspetto."
+      ]
+    }
+  ],
+  "business_rules": [
+    "Per i materiali indiretti non esiste un codice interno univoco; possono essere usati nomi liberi, codici di catalogo del fornitore o descrizioni di bolle precedenti.",
+    "Per spese sopra una certa cifra è previsto un passaggio ulteriore, ma soglia, approvatore e criteri non sono noti a questa fonte.",
+    "In caso di urgenza reale, quale una linea ferma, il flusso non passa quasi per niente da Laura; la gestione documentale avviene successivamente ma non è descritta.",
+    "Le richieste ordinarie del Capo Manutenzione sono inviate sempre via mail a Laura e devono passare dall'Ufficio Tecnico.",
+    "Una linea ferma attiva il canale urgente diretto verso il fornitore.",
+    "Se il materiale ricevuto non è corretto, il Capo Manutenzione avvisa Laura e il giro ricomincia.",
+    "Le richieste urgenti non risultano agganciate alla richiesta iniziale perché questa non è stata creata.",
+    "Il canale informale per le richieste è unico; le richieste dirette dai reparti vengono rinviate.",
+    "Una richiesta è lavorabile se consente di comprendere cosa acquistare e da chi acquistarlo.",
+    "Per cose piccole e ricorrenti Francesca può procedere autonomamente.",
+    "Sopra una certa cifra serve autorizzazione del responsabile.",
+    "Per acquisti nuovi Francesca richiede e confronta quotazioni senza un numero formalizzato di offerte.",
+    "Amministrazione può svolgere la parte contabile solo dopo l'apertura dell'ordine da parte di Francesca."
+  ],
+  "structured_business_rules": [
+    {
+      "id": "rule_riferimento_indiretti",
+      "label": "Ricostruzione del riferimento per materiali indiretti",
+      "condition": "Serve richiedere una quotazione per un materiale indiretto",
+      "consequence": "Laura ricostruisce il riferimento corretto, spesso recuperando un ordine vecchio.",
+      "applies_to_ids": [
+        "step_annotare_e_ricostruire_richiesta"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Noi non abbiamo un codice interno univoco per i materiali indiretti.",
+        "quando devo chiedere una quotazione mi tocca ricostruire il riferimento giusto, spesso andando a ripescare un ordine vecchio."
+      ]
+    },
+    {
+      "id": "rule_urgenza_linea_ferma",
+      "label": "Gestione urgente fuori dal flusso Laura",
+      "condition": "C'e' una urgenza vera, tipo che la linea e' ferma",
+      "consequence": "Il caso si muove direttamente senza passare quasi per niente da Laura; la documentazione viene sistemata dopo.",
+      "applies_to_ids": [
+        "exception_urgenza_linea_ferma"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "quando c'e' una urgenza vera, tipo che la linea e' ferma. In quel caso non passa da me quasi per niente, si muovono direttamente loro.",
+        "So che poi la parte di carta viene messa a posto dopo"
+      ]
+    },
+    {
+      "id": "br_canale_richiesta_ordinaria",
+      "label": "Canale obbligatorio per richiesta ordinaria",
+      "condition": "Il Capo Manutenzione deve inviare una richiesta ordinaria.",
+      "consequence": "Invia sempre una mail a Laura passando dall'Ufficio Tecnico, non direttamente ad Acquisti.",
+      "applies_to_ids": [
+        "st_inviare_richiesta_laura"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Mail. Sempre mail, a Laura.",
+        "dovevo passare dall'Ufficio Tecnico"
+      ]
+    },
+    {
+      "id": "br_urgenza_linea_ferma",
+      "label": "Deroga per linea ferma",
+      "condition": "È presente una linea ferma.",
+      "consequence": "Il Capo Manutenzione chiama direttamente il fornitore e la parte amministrativa viene sistemata dopo.",
+      "applies_to_ids": [
+        "gw_linea_ferma",
+        "st_ordinare_urgenza_fornitore",
+        "st_inviare_mail_urgenza"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Se ho una linea ferma non posso permettermi di aspettare il giro normale, quindi chiamo direttamente il fornitore, mi faccio mandare il pezzo e poi la parte amministrativa viene sistemata dopo."
+      ]
+    },
+    {
+      "id": "br_materiale_non_corretto",
+      "label": "Riesecuzione dopo materiale errato",
+      "condition": "Il materiale ricevuto non è quello giusto.",
+      "consequence": "Il Capo Manutenzione avvisa Laura e il giro ricomincia.",
+      "applies_to_ids": [
+        "gw_materiale_corretto",
+        "st_avvisare_laura_materiale_errato",
+        "st_rilevare_fabbisogni"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Se non e' quello giusto avviso Laura e ricomincia il giro."
+      ]
+    },
+    {
+      "id": "rule_canale_unico",
+      "label": "Canale unico informale",
+      "condition": "La richiesta arriva direttamente da un reparto anziché dal canale normalmente usato.",
+      "consequence": "Francesca rinvia indietro la richiesta.",
+      "applies_to_ids": [
+        "decision_canale_richiesta",
+        "step_respingere_richiesta_canale_non_conforme"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "la regola informale e' che il canale e' uno solo, ma e' una regola nostra, non e' scritta da nessuna parte."
+      ]
+    },
+    {
+      "id": "rule_autorizzazione_soglia",
+      "label": "Autorizzazione per importi sopra soglia",
+      "condition": "Importo sopra una certa cifra.",
+      "consequence": "Francesca deve chiedere autorizzazione al proprio responsabile.",
+      "applies_to_ids": [
+        "decision_autorizzazione_richiesta",
+        "step_inviare_richiesta_autorizzazione"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Sopra una certa cifra devo chiedere una autorizzazione al mio responsabile"
+      ]
+    },
+    {
+      "id": "rule_ordine_per_contabilita",
+      "label": "Ordine necessario alla contabilizzazione",
+      "condition": "Amministrazione deve gestire la parte contabile dell'acquisto urgente.",
+      "consequence": "Francesca deve avere aperto l'ordine.",
+      "applies_to_ids": [
+        "step_ricostruire_pratica_urgente",
+        "participant_amministrazione"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "La parte contabile la fa Amministrazione, ma per farla loro hanno bisogno che io abbia aperto l'ordine."
+      ]
+    }
+  ],
+  "assumptions": [
+    "La comunicazione del bisogno a Laura è modellata come attività del reparto, poiché le note descrivono i canali di arrivo ma non un'attività formalizzata del richiedente.",
+    "Il processo modellato termina per questa fonte all'invio dell'email ad Acquisti, poiché la fonte non descrive il seguito operativo.",
+    "Il ramo «Nessuna linea ferma» del gateway gw_linea_ferma è inferito per rendere esplicita la prosecuzione del giro ordinario descritta nella fonte.",
+    "L'esito positivo della verifica del materiale conclude lo scope osservato, poiché la fonte non descrive ulteriori attività del Capo Manutenzione dopo il controllo.",
+    "L'esito positivo della risposta del responsabile consente l'emissione dell'ordine; la fonte non descrive esplicitamente il trattamento di una mancata autorizzazione o di un rifiuto.",
+    "Nel percorso ordinario, la selezione del fornitore avviene prima dell'emissione dell'ordine; la fonte non specifica l'ordine esatto tra selezione fornitore e richiesta di autorizzazione."
+  ],
+  "unknowns": [
+    {
+      "question": "Nell'urgenza con linea ferma, chi avvia il percorso diretto e chi sistema successivamente la documentazione?",
+      "affects": "Gestione dell'eccezione urgente e responsabilità della regolarizzazione documentale.",
+      "severity": "non_blocking",
+      "grounded_in": "Laura Conti dice che in urgenza «si muovono direttamente loro» e che «la parte di carta viene messa a posto dopo», ma afferma di non sapere da chi né come.",
+      "options": []
+    },
+    {
+      "question": "Quale soglia, approvatore e tipo di spesa determinano il passaggio aggiuntivo di approvazione gestito da Acquisti?",
+      "affects": "Modellazione dell'approvazione successiva all'invio ad Acquisti.",
+      "severity": "optional_extension",
+      "grounded_in": "Laura Conti dice: «sopra una certa cifra serve un passaggio in piu'», ma non conosce «quale sia la cifra e chi firmi» e ritiene che dipenda dal tipo di spesa.",
+      "options": []
+    },
+    {
+      "question": "Dopo la mail a Laura, quali attività svolgono Ufficio Tecnico e Acquisti fino all'arrivo del materiale in magazzino?",
+      "affects": "Dettaglio del tratto tra richiesta ordinaria e arrivo materiale.",
+      "severity": "non_blocking",
+      "grounded_in": "Paolo dice: «Non lo so. Onestamente non lo so» dopo l'invio della mail e aggiunge che Laura spesso deve chiedere ad Acquisti.",
+      "options": []
+    },
+    {
+      "question": "Chi riceve la mail dell'ordine urgente e chi registra successivamente l'operazione a sistema?",
+      "affects": "Destinatario della comunicazione urgente e attività di regolarizzazione amministrativa.",
+      "severity": "non_blocking",
+      "grounded_in": "Paolo afferma: «Io mando la mail con quello che ho ordinato e il numero di riferimento che mi ha dato il fornitore, e poi qualcuno lo mette a posto» e precisa di non sapere chi lo fa materialmente.",
+      "options": []
+    },
+    {
+      "question": "La raccolta fisica del codice dalla targhetta o dal manuale è un'alternativa formalmente prevista prima della richiesta oppure un comportamento occasionale?",
+      "affects": "Eventuale gateway o sotto-processo di identificazione del pezzo.",
+      "severity": "optional_extension",
+      "grounded_in": "Paolo dice che può andare fisicamente a guardare il codice, ma che «Nove volte su dieci» invia invece una descrizione e riceve successivi chiarimenti.",
+      "options": [
+        {
+          "label": "Comportamento occasionale",
+          "implication": "Resta un dettaglio descrittivo della compilazione della mail, senza ramo BPMN dedicato."
+        },
+        {
+          "label": "Alternativa operativa formale",
+          "implication": "Si aggiunge una decisione sulla disponibilità del codice e un ramo di ricerca del riferimento prima dell'invio."
+        }
+      ]
+    },
+    {
+      "question": "Quale esito della risposta del responsabile permette o impedisce l'emissione dell'ordine?",
+      "affects": "Ramo successivo all'evento di risposta all'autorizzazione.",
+      "severity": "non_blocking",
+      "grounded_in": "Francesca dice che invia una mail e aspetta una risposta, ma non descrive né il contenuto della risposta né cosa accade se l'autorizzazione viene negata.",
+      "options": [
+        {
+          "label": "Solo approvazione",
+          "implication": "Si modella un gateway approvato/non approvato prima dell'emissione dell'ordine."
+        },
+        {
+          "label": "Risposta sempre autorizzativa",
+          "implication": "La risposta rientra direttamente nell'emissione dell'ordine."
+        }
+      ]
+    },
+    {
+      "question": "Qual è la soglia di importo e quali casi richiedono anche il confronto tra più offerte?",
+      "affects": "Regola di autorizzazione e decisione sulle quotazioni.",
+      "severity": "non_blocking",
+      "grounded_in": "Francesca afferma che sopra una certa cifra serve autorizzazione e che in alcuni casi serve confronto tra più offerte, ma preferisce non indicare la cifra e rimanda a una procedura interna.",
+      "options": [
+        {
+          "label": "Definito in procedura interna",
+          "implication": "Si collega una decision table o business rule task alla procedura."
+        },
+        {
+          "label": "Valutazione discrezionale",
+          "implication": "Restano gateway basati sul giudizio di Francesca."
+        }
+      ]
+    },
+    {
+      "question": "Come viene restituita a Francesca una richiesta completata dopo il rimbalzo?",
+      "affects": "Loop di completamento della richiesta.",
+      "severity": "non_blocking",
+      "grounded_in": "Francesca dice di rimbalzare indietro le richieste per completarle, ma non specifica chi le completa né come e quando le rinvia.",
+      "options": [
+        {
+          "label": "Ritorno via mail da Laura",
+          "implication": "Si aggiunge un evento messaggio di richiesta completata proveniente da Laura."
+        },
+        {
+          "label": "Ritorno dal reparto richiedente",
+          "implication": "Si aggiunge un evento messaggio dal reparto che fornisce le integrazioni."
+        }
+      ]
+    }
+  ],
+  "narrative_focus": [
+    "Il bisogno nasce quasi sempre in reparto, non dall'Ufficio Tecnico.",
+    "La ricostruzione delle informazioni mancanti assorbe una parte rilevante del lavoro di Laura.",
+    "Dopo l'invio ad Acquisti manca visibilità sullo stato della richiesta per Laura.",
+    "Richieste ordinarie originate dal giro impianti.",
+    "Invio obbligatorio via Laura/Ufficio Tecnico.",
+    "Mancanza di visibilità sullo stato dopo l'invio.",
+    "Verifica informale del materiale ricevuto e ripartenza del giro se errato.",
+    "Deroga urgente per linea ferma e successiva regolarizzazione non dettagliata.",
+    "Incompletezza frequente delle richieste indirette.",
+    "Autorizzazione gestita via mail e dipendente dalla disponibilità del responsabile.",
+    "Acquisti urgenti di manutenzione regolarizzati a posteriori.",
+    "Assenza di aggiornamenti di stato ai richiedenti."
+  ],
+  "boundaries": {
+    "trigger": "Rilevazione di necessità di materiale indiretto o attrezzatura/servizio in reparto.",
+    "start_event": "Bisogno rilevato in reparto",
+    "success_end": "ev_end_materiale_corretto",
+    "failure_ends": [
+      "Richiesta rinviata per canale non conforme"
+    ],
+    "terminating_ends": [],
+    "in_scope": [
+      "Verifica e completamento della richiesta",
+      "Scelta del fornitore",
+      "Richiesta di autorizzazione",
+      "Emissione dell'ordine",
+      "Ricostruzione dell'ordine per acquisti urgenti già effettuati"
+    ],
+    "out_of_scope": [
+      "Dettaglio della procedura interna con soglie e criteri",
+      "Attività operative del fornitore",
+      "Esecuzione della contabilizzazione da parte di Amministrazione",
+      "Aggiornamenti di stato verso i richiedenti"
+    ]
+  },
+  "main_success_path": [
+    "start_bisogno_rilevato",
+    "step_comunicare_bisogno_laura",
+    "step_annotare_e_ricostruire_richiesta",
+    "step_inviare_richiesta_acquisti",
+    "end_richiesta_inviata_acquisti",
+    "decision_canale_richiesta",
+    "step_verificare_lavorabilita_richiesta",
+    "decision_richiesta_lavorabile",
+    "decision_tipologia_acquisto",
+    "step_selezionare_fornitore_ricorrente",
+    "decision_autorizzazione_richiesta",
+    "step_emettere_ordine",
+    "end_ordine_emesso",
+    "ev_start_fabbisogno",
+    "gw_linea_ferma",
+    "st_rilevare_fabbisogni",
+    "st_inviare_richiesta_laura",
+    "ev_arrivo_materiale",
+    "st_verificare_materiale_ricevuto",
+    "gw_materiale_corretto",
+    "ev_end_materiale_corretto"
+  ],
+  "alternative_paths": [
+    {
+      "id": "path_urgenza_linea_ferma",
+      "label": "Urgenza per linea ferma",
+      "trigger_or_condition": "Linea ferma",
+      "sequence": [
+        "gw_linea_ferma",
+        "st_ordinare_urgenza_fornitore",
+        "st_inviare_mail_urgenza",
+        "ev_end_urgenza_comunicata"
+      ],
+      "rejoins_at": null,
+      "ends_at": "ev_end_urgenza_comunicata",
+      "is_confirmed": true
+    },
+    {
+      "id": "path_materiale_errato",
+      "label": "Materiale ricevuto non corretto",
+      "trigger_or_condition": "Il pezzo ricevuto non è quello giusto.",
+      "sequence": [
+        "gw_materiale_corretto",
+        "st_avvisare_laura_materiale_errato",
+        "st_rilevare_fabbisogni"
+      ],
+      "rejoins_at": "st_rilevare_fabbisogni",
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_completamento_richiesta",
+      "label": "Richiesta incompleta",
+      "trigger_or_condition": "Mancano informazioni per capire cosa acquistare o da chi acquistarlo.",
+      "sequence": [
+        "step_richiedere_completamento",
+        "step_verificare_lavorabilita_richiesta"
+      ],
+      "rejoins_at": "step_verificare_lavorabilita_richiesta",
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_acquisto_nuovo",
+      "label": "Acquisto nuovo",
+      "trigger_or_condition": "L'acquisto non è ricorrente.",
+      "sequence": [
+        "step_richiedere_e_confrontare_quotazioni",
+        "decision_autorizzazione_richiesta"
+      ],
+      "rejoins_at": "decision_autorizzazione_richiesta",
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_autorizzazione",
+      "label": "Acquisto soggetto ad autorizzazione",
+      "trigger_or_condition": "Importo sopra una certa cifra.",
+      "sequence": [
+        "step_inviare_richiesta_autorizzazione",
+        "event_risposta_autorizzazione",
+        "step_emettere_ordine"
+      ],
+      "rejoins_at": "step_emettere_ordine",
+      "ends_at": "end_ordine_emesso",
+      "is_confirmed": true
+    },
+    {
+      "id": "path_acquisto_urgente",
+      "label": "Ricostruzione acquisto urgente",
+      "trigger_or_condition": "Arriva fattura o mail di Paolo con riferimento dell'ordine già effettuato.",
+      "sequence": [
+        "st_inviare_mail_urgenza",
+        "step_ricostruire_pratica_urgente",
+        "end_raccordo_contabile_avviato"
+      ],
+      "rejoins_at": null,
+      "ends_at": "end_raccordo_contabile_avviato",
+      "is_confirmed": true
+    }
+  ],
+  "out_of_scope_alternatives": [
+    {
+      "id": "path_urgenza_linea_ferma",
+      "label": "Gestione urgenza con linea ferma",
+      "trigger_or_condition": "Urgenza vera con linea ferma",
+      "sequence": [],
+      "rejoins_at": null,
+      "ends_at": null,
+      "is_confirmed": true
+    }
+  ],
+  "flow_edges": [
+    {
+      "id": "flow_1",
+      "source_id": "start_bisogno_rilevato",
+      "target_id": "step_comunicare_bisogno_laura",
+      "label": "Il bisogno viene comunicato a Laura",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Poi la richiesta arriva a me"
+      ]
+    },
+    {
+      "id": "flow_2",
+      "source_id": "step_comunicare_bisogno_laura",
+      "target_id": "step_annotare_e_ricostruire_richiesta",
+      "label": "Laura annota e verifica se le informazioni bastano",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Io in tutti e tre i casi finisco per riscrivermela da qualche parte",
+        "La prima cosa che faccio e' capire se ho abbastanza informazioni per portarla avanti."
+      ]
+    },
+    {
+      "id": "flow_3",
+      "source_id": "step_annotare_e_ricostruire_richiesta",
+      "target_id": "step_inviare_richiesta_acquisti",
+      "label": "La richiesta è stata ricostruita con le informazioni disponibili",
+      "condition": "Informazioni sufficienti per portarla avanti",
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "E una volta che hai ricostruito la richiesta?",
+        "La passo ad Acquisti."
+      ]
+    },
+    {
+      "id": "flow_4",
+      "source_id": "step_inviare_richiesta_acquisti",
+      "target_id": "end_richiesta_inviata_acquisti",
+      "label": "Email inviata ad Acquisti",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Gli mando una mail"
+      ]
+    },
+    {
+      "id": "fe_start_linea_ferma",
+      "source_id": "ev_start_fabbisogno",
+      "target_id": "gw_linea_ferma",
+      "label": "Valutare se il caso è urgente per linea ferma",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Se ho una linea ferma non posso permettermi di aspettare il giro normale"
+      ]
+    },
+    {
+      "id": "fe_linea_normale_rilevazione",
+      "source_id": "gw_linea_ferma",
+      "target_id": "st_rilevare_fabbisogni",
+      "label": "Nessuna linea ferma: svolgere il giro ordinario",
+      "condition": "Non è presente una linea ferma.",
+      "kind": "sequence",
+      "path_id": "path_normale",
+      "source_evidence": []
+    },
+    {
+      "id": "fe_linea_ferma_ordine",
+      "source_id": "gw_linea_ferma",
+      "target_id": "st_ordinare_urgenza_fornitore",
+      "label": "Linea ferma: ordinare direttamente al fornitore",
+      "condition": "Linea ferma.",
+      "kind": "sequence",
+      "path_id": "path_urgenza_linea_ferma",
+      "source_evidence": [
+        "Se ho una linea ferma non posso permettermi di aspettare il giro normale, quindi chiamo direttamente il fornitore"
+      ]
+    },
+    {
+      "id": "fe_rilevazione_richiesta",
+      "source_id": "st_rilevare_fabbisogni",
+      "target_id": "st_inviare_richiesta_laura",
+      "label": "Le voci della lista diventano richieste",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_normale",
+      "source_evidence": [
+        "A fine giro ho una lista, di solito tre o quattro voci. Quelle voci diventano richieste."
+      ]
+    },
+    {
+      "id": "fe_richiesta_arrivo",
+      "source_id": "st_inviare_richiesta_laura",
+      "target_id": "ev_arrivo_materiale",
+      "label": "Materiale arriva in magazzino",
+      "condition": null,
+      "kind": "temporal",
+      "path_id": "path_normale",
+      "source_evidence": [
+        "Arriva al magazzino"
+      ]
+    },
+    {
+      "id": "fe_arrivo_verifica",
+      "source_id": "ev_arrivo_materiale",
+      "target_id": "st_verificare_materiale_ricevuto",
+      "label": "Materiale disponibile per controllo",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_normale",
+      "source_evidence": [
+        "Arriva al magazzino e di solito mi avvisa il magazziniere, oppure me ne accorgo perche' passo di li'."
+      ]
+    },
+    {
+      "id": "fe_verifica_esito",
+      "source_id": "st_verificare_materiale_ricevuto",
+      "target_id": "gw_materiale_corretto",
+      "label": "Determinare se il pezzo è corretto",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_normale",
+      "source_evidence": [
+        "Apro la scatola e guardo se e' il pezzo giusto."
+      ]
+    },
+    {
+      "id": "fe_materiale_corretto_fine",
+      "source_id": "gw_materiale_corretto",
+      "target_id": "ev_end_materiale_corretto",
+      "label": "Materiale corretto: concludere la verifica",
+      "condition": "Il pezzo è quello giusto.",
+      "kind": "sequence",
+      "path_id": "path_normale",
+      "source_evidence": [
+        "Apro la scatola e guardo se e' il pezzo giusto."
+      ]
+    },
+    {
+      "id": "fe_materiale_errato_avviso",
+      "source_id": "gw_materiale_corretto",
+      "target_id": "st_avvisare_laura_materiale_errato",
+      "label": "Materiale errato: avvisare Laura",
+      "condition": "Il pezzo non è quello giusto.",
+      "kind": "sequence",
+      "path_id": "path_materiale_errato",
+      "source_evidence": [
+        "Se non e' quello giusto avviso Laura"
+      ]
+    },
+    {
+      "id": "fe_avviso_ripartenza",
+      "source_id": "st_avvisare_laura_materiale_errato",
+      "target_id": "st_rilevare_fabbisogni",
+      "label": "Ricominiciare il giro",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_materiale_errato",
+      "source_evidence": [
+        "Se non e' quello giusto avviso Laura e ricomincia il giro."
+      ]
+    },
+    {
+      "id": "fe_ordine_urgenza_mail",
+      "source_id": "st_ordinare_urgenza_fornitore",
+      "target_id": "st_inviare_mail_urgenza",
+      "label": "Comunicare ordine e riferimento del fornitore",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_urgenza_linea_ferma",
+      "source_evidence": [
+        "Io mando la mail con quello che ho ordinato e il numero di riferimento che mi ha dato il fornitore"
+      ]
+    },
+    {
+      "id": "fe_mail_urgenza_fine",
+      "source_id": "st_inviare_mail_urgenza",
+      "target_id": "ev_end_urgenza_comunicata",
+      "label": "Comunicazione urgente inviata",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_urgenza_linea_ferma",
+      "source_evidence": [
+        "Io mando la mail con quello che ho ordinato e il numero di riferimento che mi ha dato il fornitore"
+      ]
+    },
+    {
+      "id": "edge_start_canale",
+      "source_id": "step_inviare_richiesta_acquisti",
+      "target_id": "decision_canale_richiesta",
+      "label": "La richiesta via mail deve rispettare il canale previsto",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Mi arrivano via mail, quasi sempre da Laura."
+      ]
+    },
+    {
+      "id": "edge_canale_conforme_verifica",
+      "source_id": "decision_canale_richiesta",
+      "target_id": "step_verificare_lavorabilita_richiesta",
+      "label": "Canale conforme",
+      "condition": "Richiesta dal canale unico",
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "la regola informale e' che il canale e' uno solo"
+      ]
+    },
+    {
+      "id": "edge_canale_non_conforme_rinvio",
+      "source_id": "decision_canale_richiesta",
+      "target_id": "step_respingere_richiesta_canale_non_conforme",
+      "label": "Richiesta diretta da reparto",
+      "condition": "Canale non conforme",
+      "kind": "sequence",
+      "path_id": "path_richiesta_canale_non_conforme",
+      "source_evidence": [
+        "Ogni tanto arriva qualcosa da un reparto direttamente e io la rimando indietro"
+      ]
+    },
+    {
+      "id": "edge_verifica_lavorabilita",
+      "source_id": "step_verificare_lavorabilita_richiesta",
+      "target_id": "decision_richiesta_lavorabile",
+      "label": "Verifica completata",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Leggo e verifico se e' lavorabile."
+      ]
+    },
+    {
+      "id": "edge_incompleta_completamento",
+      "source_id": "decision_richiesta_lavorabile",
+      "target_id": "step_richiedere_completamento",
+      "label": "Mancano informazioni",
+      "condition": "Richiesta non lavorabile",
+      "kind": "sequence",
+      "path_id": "path_completamento_richiesta",
+      "source_evidence": [
+        "Se manca qualcosa richiedo"
+      ]
+    },
+    {
+      "id": "edge_completamento_loop",
+      "source_id": "step_richiedere_completamento",
+      "target_id": "step_verificare_lavorabilita_richiesta",
+      "label": "Richiesta completata da riesaminare",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_completamento_richiesta",
+      "source_evidence": [
+        "rimbalzare indietro le richieste per completarle."
+      ]
+    },
+    {
+      "id": "edge_lavorabile_tipo",
+      "source_id": "decision_richiesta_lavorabile",
+      "target_id": "decision_tipologia_acquisto",
+      "label": "Richiesta lavorabile",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Lavorabile vuol dire che capisco cosa devo comprare e da chi posso comprarlo."
+      ]
+    },
+    {
+      "id": "edge_ricorrente_fornitore",
+      "source_id": "decision_tipologia_acquisto",
+      "target_id": "step_selezionare_fornitore_ricorrente",
+      "label": "Acquisto ricorrente",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_acquisto_ricorrente",
+      "source_evidence": [
+        "Per le cose ricorrenti ho una lista di nomi"
+      ]
+    },
+    {
+      "id": "edge_nuovo_quotazioni",
+      "source_id": "decision_tipologia_acquisto",
+      "target_id": "step_richiedere_e_confrontare_quotazioni",
+      "label": "Acquisto nuovo",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_acquisto_nuovo",
+      "source_evidence": [
+        "Per le cose nuove chiedo delle quotazioni in giro e confronto."
+      ]
+    },
+    {
+      "id": "edge_fornitore_autorizzazione",
+      "source_id": "step_selezionare_fornitore_ricorrente",
+      "target_id": "decision_autorizzazione_richiesta",
+      "label": "Fornitore selezionato",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_acquisto_ricorrente",
+      "source_evidence": []
+    },
+    {
+      "id": "edge_quotazioni_autorizzazione",
+      "source_id": "step_richiedere_e_confrontare_quotazioni",
+      "target_id": "decision_autorizzazione_richiesta",
+      "label": "Confronto concluso",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_acquisto_nuovo",
+      "source_evidence": []
+    },
+    {
+      "id": "edge_autorizzazione_richiesta",
+      "source_id": "decision_autorizzazione_richiesta",
+      "target_id": "step_inviare_richiesta_autorizzazione",
+      "label": "Autorizzazione necessaria",
+      "condition": "Importo sopra soglia",
+      "kind": "sequence",
+      "path_id": "path_autorizzazione",
+      "source_evidence": [
+        "Sopra una certa cifra devo chiedere una autorizzazione al mio responsabile"
+      ]
+    },
+    {
+      "id": "edge_invio_attesa",
+      "source_id": "step_inviare_richiesta_autorizzazione",
+      "target_id": "event_risposta_autorizzazione",
+      "label": "Attendere risposta del responsabile",
+      "condition": null,
+      "kind": "temporal",
+      "path_id": "path_autorizzazione",
+      "source_evidence": [
+        "una risposta che aspetto."
+      ]
+    },
+    {
+      "id": "edge_risposta_ordine",
+      "source_id": "event_risposta_autorizzazione",
+      "target_id": "step_emettere_ordine",
+      "label": "Risposta ricevuta",
+      "condition": "Assunzione: risposta autorizzativa",
+      "kind": "sequence",
+      "path_id": "path_autorizzazione",
+      "source_evidence": []
+    },
+    {
+      "id": "edge_autonomo_ordine",
+      "source_id": "decision_autorizzazione_richiesta",
+      "target_id": "step_emettere_ordine",
+      "label": "Procedere autonomamente",
+      "condition": "Cose piccole e ricorrenti",
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Per le cose piccole e ricorrenti ho margine per procedere da sola"
+      ]
+    },
+    {
+      "id": "edge_ordine_fine",
+      "source_id": "step_emettere_ordine",
+      "target_id": "end_ordine_emesso",
+      "label": "Ordine emesso",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "emetto l'ordine e via."
+      ]
+    },
+    {
+      "id": "edge_urgenza_ricostruzione",
+      "source_id": "st_inviare_mail_urgenza",
+      "target_id": "step_ricostruire_pratica_urgente",
+      "label": "Acquisto già effettuato rilevato",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_acquisto_urgente",
+      "source_evidence": [
+        "scopro che e' stato comprato qualcosa quando arriva la fattura, oppure quando Paolo mi manda la mail"
+      ]
+    },
+    {
+      "id": "edge_ricostruzione_fine",
+      "source_id": "step_ricostruire_pratica_urgente",
+      "target_id": "end_raccordo_contabile_avviato",
+      "label": "Ordine aperto per Amministrazione",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_acquisto_urgente",
+      "source_evidence": [
+        "per farla loro hanno bisogno che io abbia aperto l'ordine."
+      ]
+    }
+  ],
+  "loops": [
+    {
+      "id": "loop_raccolta_informazioni",
+      "label": "Raccolta informazioni mancanti",
+      "repeated_steps": [
+        "step_annotare_e_ricostruire_richiesta"
+      ],
+      "condition": "La richiesta non contiene informazioni sufficienti",
+      "exit_condition": "Laura dispone di informazioni sufficienti per portare avanti la richiesta"
+    },
+    {
+      "id": "loop_materiale_errato",
+      "label": "Ripetizione del giro per materiale errato",
+      "repeated_steps": [
+        "st_rilevare_fabbisogni",
+        "st_inviare_richiesta_laura"
+      ],
+      "condition": "Il materiale ricevuto non è quello giusto.",
+      "exit_condition": "Il materiale ricevuto è verificato come corretto."
+    },
+    {
+      "id": "loop_completamento_richiesta",
+      "label": "Completamento della richiesta",
+      "repeated_steps": [
+        "step_verificare_lavorabilita_richiesta",
+        "step_richiedere_completamento"
+      ],
+      "condition": "La richiesta non è lavorabile perché mancano informazioni.",
+      "exit_condition": "La richiesta permette di capire cosa acquistare e da chi può essere acquistato."
+    }
+  ],
+  "actor_relationships": [
+    {
+      "actor_id": "reparto",
+      "organization_id": "pool_organizzazione",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "capoturno",
+      "organization_id": "pool_organizzazione",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "tecnico",
+      "organization_id": "pool_organizzazione",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "laura_conti",
+      "organization_id": "pool_organizzazione",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "acquisti",
+      "organization_id": "pool_azienda",
+      "relationship": "black_box",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": false
+    },
+    {
+      "actor_id": "capo_manutenzione",
+      "organization_id": "pool_azienda",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "laura",
+      "organization_id": "participant_azienda",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": false
+    },
+    {
+      "actor_id": "ufficio_tecnico",
+      "organization_id": "pool_azienda",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "magazziniere",
+      "organization_id": "pool_azienda",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "fornitore",
+      "organization_id": "participant_fornitore",
+      "relationship": "external_participant",
+      "bpmn_pool_candidate": true,
+      "bpmn_lane_candidate": false
+    },
+    {
+      "actor_id": "francesca_neri",
+      "organization_id": "participant_azienda",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": true,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "responsabile_acquisti",
+      "organization_id": "participant_azienda",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "amministrazione",
+      "organization_id": "participant_azienda",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    }
+  ],
+  "bpmn_modeling_hints": [
+    {
+      "element": "step_annotare_e_ricostruire_richiesta",
+      "hint": "Mantenere in un'unica attività annotazione, telefonate e ricostruzione del riferimento: sono azioni consecutive dello stesso ruolo senza passaggio di mano.",
+      "confidence": "high"
+    },
+    {
+      "element": "participant_acquisti",
+      "hint": "Rappresentare Acquisti fuori ambito o senza dettaglio successivo, poiché questa fonte si ferma all'invio dell'email.",
+      "confidence": "high"
+    },
+    {
+      "element": "st_inviare_richiesta_laura",
+      "hint": "Rappresentare come send task nella lane Manutenzione; la lavorazione post-invio non va inventata nel pool interno.",
+      "confidence": "high"
+    },
+    {
+      "element": "ev_arrivo_materiale",
+      "hint": "Rappresentare come evento intermedio di messaggio catch, pur rilevando che l'avviso può mancare e il Capo Manutenzione può accorgersene passando dal magazzino.",
+      "confidence": "medium"
+    },
+    {
+      "element": "part_acquisti",
+      "hint": "Mantenere Acquisti opaco: la fonte lo nomina ma non descrive le sue attività.",
+      "confidence": "high"
+    },
+    {
+      "element": "Autorizzazione",
+      "hint": "Modellare l'invio della mail come send task seguito da evento intermedio message catch per la risposta; collegare il sollecito come boundary timer non interrompente senza durata formalizzata.",
+      "confidence": "high"
+    },
+    {
+      "element": "Acquisto urgente",
+      "hint": "Modellare come percorso alternativo avviato da evento messaggio multiplo: fattura oppure mail di Paolo.",
+      "confidence": "high"
+    },
+    {
+      "element": "Selezione fornitore e autorizzazione",
+      "hint": "L'ordine relativo tra scelta fornitore e autorizzazione è inferito; validarlo prima della generazione BPMN definitiva.",
+      "confidence": "medium"
+    }
+  ],
+  "consultant_findings": [
+    {
+      "id": "finding_richieste_non_strutturate",
+      "finding": "Le richieste arrivano con canali non strutturati e spesso prive di informazioni sufficienti; Laura deve ricostruirle telefonicamente.",
+      "category": "activity",
+      "severity": "warning",
+      "recommendation": "Introdurre un punto unico di raccolta con campi minimi per identificazione, quantità, data necessaria e verifica disponibilità."
+    },
+    {
+      "id": "finding_tracciabilita_post_acquisti",
+      "finding": "Dopo l'invio ad Acquisti, Laura non dispone di un luogo per verificare stato, offerte o ordine.",
+      "category": "handoff",
+      "severity": "warning",
+      "recommendation": "Rendere consultabile uno stato condiviso della richiesta dopo il passaggio ad Acquisti."
+    },
+    {
+      "id": "finding_codifica_indiretti",
+      "finding": "I materiali indiretti non hanno un codice interno univoco, causando ricostruzione manuale dei riferimenti.",
+      "category": "document",
+      "severity": "warning",
+      "recommendation": "Definire un'anagrafica o criteri condivisi di identificazione dei materiali indiretti."
+    },
+    {
+      "id": "finding_visibilita_stato",
+      "finding": "Dopo l'invio della mail il Capo Manutenzione non riceve conferma di presa in carico né data prevista.",
+      "category": "handoff",
+      "severity": "warning",
+      "recommendation": "Definire una conferma di presa in carico e un aggiornamento di stato consultabile."
+    },
+    {
+      "id": "finding_richieste_incomplete",
+      "finding": "Le richieste di materiali indiretti risultano frequentemente incomplete e richiedono ritorni per completamento.",
+      "category": "activity",
+      "severity": "warning",
+      "recommendation": "Introdurre campi obbligatori nella richiesta, come proposto da Francesca."
+    },
+    {
+      "id": "finding_urgenze_non_agganciate",
+      "finding": "Gli acquisti urgenti non sono agganciati alla richiesta iniziale perché la richiesta iniziale non viene creata.",
+      "category": "exception",
+      "severity": "warning",
+      "recommendation": "Definire una regolarizzazione tracciabile dell'urgenza collegata all'ordine diretto."
+    },
+    {
+      "id": "finding_materiale_errato",
+      "finding": "La fonte stabilisce esplicitamente che, se il materiale non è corretto, Laura viene avvisata e il giro ricomincia.",
+      "category": "activity",
+      "severity": "note",
+      "recommendation": "Mantenere il loop di riesecuzione nel modello."
+    },
+    {
+      "id": "finding_autorizzazione_non_trasparente",
+      "finding": "L'autorizzazione è gestita tramite mail, senza sostituto formale e con tempi variabili.",
+      "category": "decision",
+      "severity": "warning",
+      "recommendation": "Rendere visibile lo stato autorizzativo e definire una delega o escalation."
+    },
+    {
+      "id": "finding_urgenze_non_definite",
+      "finding": "Per gli acquisti urgenti di manutenzione Paolo invia il riferimento dell'ordine, ma non è formalmente definito chi fa cosa; Francesca ricostruisce la pratica a posteriori.",
+      "category": "handoff",
+      "severity": "warning",
+      "recommendation": "Formalizzare responsabilità e flusso di regolarizzazione delle urgenze."
+    },
+    {
+      "id": "finding_visibilita_assente",
+      "finding": "Non vengono inviati aggiornamenti di stato ai richiedenti salvo richiesta esplicita.",
+      "category": "scope",
+      "severity": "note",
+      "recommendation": "Prevedere notifiche o uno strumento condiviso di stato."
+    },
+    {
+      "id": "ordine_percorso_da_confermare",
+      "finding": "Le fonti non collegano all'inizio del processo 8 passaggi del percorso principale (\"Fabbisogno rilevato durante il giro\", \"Linea ferma?\", \"Rilevare fabbisogni durante il giro\", \"Inviare richiesta a Laura\", \"Materiale arrivato in magazzino\", \"Verificare materiale ricevuto\" e altri 2): la loro posizione non si deduce da cio' che le voci raccontano, e sono in coda al percorso.",
+      "category": "scope",
+      "severity": "warning",
+      "recommendation": "Conferma dove si collocano nel processo, o quale passaggio li precede."
+    }
+  ],
+  "unified_elements": [],
+  "quality_report": {
+    "schema_version": "process_understanding_quality_report.v1",
+    "overall_score": 1,
+    "dimension_scores": [
+      {
+        "dimension": "scope_boundaries",
+        "score": 2,
+        "findings": [
+          "Lo scope dichiara che la fonte è limitata a Francesca, ma il modello usa tutte e tre le interviste.",
+          "Confini, start/end e in-scope sono contraddittori: il processo è dichiarato fino all'ordine, ma include ricevimento e verifica materiale."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "actor_responsibility",
+        "score": 4,
+        "findings": [
+          "Molti task hanno owner esplicito.",
+          "Sono però duplicati e non riconciliati Laura/Laura Conti, Paolo/Capo Manutenzione e Acquisti/Francesca.",
+          "Il task di ordine urgente assegna contemporaneamente Capo Manutenzione e Fornitore come owner di una singola attività."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "pool_lane_separation",
+        "score": 1,
+        "findings": [
+          "Sono presenti due pool interni sovrapposti, Organizzazione e Azienda, che rappresentano gli stessi soggetti.",
+          "Acquisti è contemporaneamente lane dettagliata, black box e out of scope.",
+          "Il fornitore è duplicato come black box tramite partecipanti diversi."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "main_path_clarity",
+        "score": 1,
+        "findings": [
+          "Il main_success_path concatena percorsi incompatibili: passa da un end event a gateway e task successivi, poi dall'end dell'ordine a un nuovo start event.",
+          "Il percorso ordinario manutenzione salta senza flusso esplicito dalla richiesta a Laura all'arrivo del materiale, omettendo il tratto Acquisti/ordine.",
+          "La sequenza generale mescola prospettive e casi d'uso non consolidati."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "decision_gateway_quality",
+        "score": 5,
+        "findings": [
+          "Le decisioni principali hanno domande e condizioni generalmente comprensibili.",
+          "Il gateway di autorizzazione non gestisce rifiuto, diniego o mancata risposta; il collegamento risposta-ordine è un'assunzione.",
+          "La sequenza tra selezione fornitore e autorizzazione è esplicitamente inferita e va validata."
+        ],
+        "blocking": false
+      },
+      {
+        "dimension": "alternative_exception_paths",
+        "score": 3,
+        "findings": [
+          "L'urgenza e il materiale errato sono identificati.",
+          "L'urgenza è contemporaneamente rappresentata come alternativa in scope, alternativa fuori scope e percorso di raccordo, con confini incoerenti.",
+          "Il percorso di ricostruzione urgente parte da una mail che è già parte di un altro percorso, senza un evento ricevente coerente in Acquisti."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "document_data_rules",
+        "score": 5,
+        "findings": [
+          "Sono rilevati documenti, controlli e regole utili.",
+          "Il solo document_requirement non formalizza i requisiti minimi della richiesta, né owner di validazione e conseguenze complete.",
+          "Soglie autorizzative e regole per pluralità di offerte restano correttamente sconosciute, ma non sono isolate come decisioni non compilabili."
+        ],
+        "blocking": false
+      },
+      {
+        "dimension": "handoffs",
+        "score": 4,
+        "findings": [
+          "Diversi handoff sono identificati con evidenze.",
+          "Gli handoff sono duplicati tra Laura/Laura Conti e Acquisti/Francesca.",
+          "Mancano handoff coerenti per completamento richiesta, risposta autorizzativa e ricezione della comunicazione urgente."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "flow_edge_readability",
+        "score": 4,
+        "findings": [
+          "La maggior parte delle frecce ha label leggibili.",
+          "Alcuni edge hanno evidenza assente pur rappresentando passaggi sostanziali, inclusa la continuazione normale e il raccordo selezione-fornitore/autorizzazione.",
+          "Le flow_edges producono una rete non eseguibile perché attraversano end event, start event e segmenti non collegati."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "consultant_summary_quality",
+        "score": 3,
+        "findings": [
+          "Sono presenti pain point e osservazioni consulenziali pertinenti.",
+          "Il sommario non è una vista unificata approvabile: accumula tre narrazioni senza riconciliare fonte, scope, topologia e percorso end-to-end.",
+          "Le assunzioni rilevanti sono elencate ma non contenute in un modello coerente."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "bpmn_compilability",
+        "score": 1,
+        "findings": [
+          "I diagnostici strutturali segnalano riferimenti di outcome a target non definiti e warning di gateway non correttamente diviso.",
+          "Il modello contiene più start/end concatenati, pool duplicati e partecipanti con classificazioni incompatibili.",
+          "La generazione BPMN sarebbe fuorviante e potenzialmente non valida."
+        ],
+        "blocking": true
+      }
+    ],
+    "blocking_issues": [
+      {
+        "id": "BI-01",
+        "severity": "blocking",
+        "category": "topology",
+        "message": "La topologia interna è duplicata e contraddittoria: Organizzazione e Azienda rappresentano soggetti sovrapposti; Acquisti è contemporaneamente lane, black box e out of scope.",
+        "recommendation": "Consolidare un solo pool interno con lane coerenti e scegliere una sola rappresentazione per Acquisti."
+      },
+      {
+        "id": "BI-02",
+        "severity": "blocking",
+        "category": "main_path",
+        "message": "Il main_success_path non è un percorso BPMN valido: include end event seguiti da ulteriori attività e un nuovo start event dopo l'emissione dell'ordine.",
+        "recommendation": "Ricostruire un unico percorso principale con un solo trigger, continuità tra nodi e un end coerente con lo scope."
+      },
+      {
+        "id": "BI-03",
+        "severity": "blocking",
+        "category": "flow_integrity",
+        "message": "Il tratto ordinario dalla richiesta manutenzione fino a ricevimento/verifica materiale è rappresentato come salto temporale, mentre Acquisti è anche dettagliato altrove; i percorsi non sono riconciliati.",
+        "recommendation": "Collegare esplicitamente il flusso ordinario alle attività Acquisti oppure dichiarare il tratto fuori scope senza proseguire direttamente al ricevimento."
+      },
+      {
+        "id": "BI-04",
+        "severity": "blocking",
+        "category": "structural_validation",
+        "message": "I diagnostici dichiarano outcome di gateway con target non definiti e warning sul gateway del canale richiesta; ciò impedisce una compilazione affidabile.",
+        "recommendation": "Allineare decisions.outcome_details.target_ref, sequence, flow_edges e nodi effettivamente definiti."
+      },
+      {
+        "id": "BI-05",
+        "severity": "blocking",
+        "category": "scope",
+        "message": "Lo scope dichiara una sola fonte, ma il ProcessUnderstanding integra le tre fonti autoritative senza dichiarare una sintesi multi-fonte.",
+        "recommendation": "Correggere scope e boundaries per riflettere l'intero source set e la prospettiva end-to-end effettivamente modellata."
+      },
+      {
+        "id": "StructuralBlocker_1",
+        "severity": "blocking",
+        "category": "structural_diagnostic",
+        "message": "Esito out_normale della decisione gw_linea_ferma punta a un target non definito.",
+        "recommendation": "Correggere il piano prima della generazione BPMN."
+      },
+      {
+        "id": "StructuralBlocker_2",
+        "severity": "blocking",
+        "category": "structural_diagnostic",
+        "message": "Esito out_materiale_corretto della decisione gw_materiale_corretto punta a un target non definito.",
+        "recommendation": "Correggere il piano prima della generazione BPMN."
+      },
+      {
+        "id": "StructuralBlocker_3",
+        "severity": "blocking",
+        "category": "structural_diagnostic",
+        "message": "Esito outcome_canale_non_conforme della decisione decision_canale_richiesta punta a un target non definito.",
+        "recommendation": "Correggere il piano prima della generazione BPMN."
+      },
+      {
+        "id": "StructuralBlocker_4",
+        "severity": "blocking",
+        "category": "structural_diagnostic",
+        "message": "Esito outcome_acquisto_ricorrente della decisione decision_tipologia_acquisto punta a un target non definito.",
+        "recommendation": "Correggere il piano prima della generazione BPMN."
+      }
+    ],
+    "warnings": [
+      {
+        "id": "W-01",
+        "severity": "warning",
+        "category": "approval",
+        "message": "L'esito della risposta del responsabile è assunto come autorizzativo; diniego e mancata risposta non hanno destinazione definita.",
+        "recommendation": "Esplicitare il limite della fonte e modellare solo attesa/ricezione risposta oppure richiedere chiarimento."
+      },
+      {
+        "id": "W-02",
+        "severity": "warning",
+        "category": "ownership",
+        "message": "Il task di ordine urgente ha due owner, incluso il fornitore esterno.",
+        "recommendation": "Mantenere il Capo Manutenzione come owner del send task e rappresentare il fornitore esclusivamente come destinatario black box."
+      },
+      {
+        "id": "W-03",
+        "severity": "warning",
+        "category": "data_requirements",
+        "message": "I requisiti minimi della richiesta non sono formalizzati in modo completo, nonostante siano un controllo centrale del processo.",
+        "recommendation": "Esplicitare campi, owner di compilazione/validazione e conseguenza di incompletezza nei document_requirements."
+      },
+      {
+        "id": "W-04",
+        "severity": "warning",
+        "category": "identity_normalization",
+        "message": "Gli attori personali e organizzativi sono duplicati: Laura/Laura Conti, Paolo/Capo Manutenzione, Acquisti/Ufficio Acquisti/Francesca.",
+        "recommendation": "Normalizzare gli identificativi e associare persona, ruolo e lane una sola volta."
+      }
+    ],
+    "improvement_actions": [
+      {
+        "id": "IA-01",
+        "priority": "high",
+        "target_field": "bpmn_topology.pools, bpmn_topology.lanes, participants, actor_relationships",
+        "action": "Eliminare il pool interno duplicato e normalizzare i partecipanti; rappresentare Acquisti una sola volta come lane dettagliata oppure come black box/out of scope, non in più modalità."
+      },
+      {
+        "id": "IA-02",
+        "priority": "high",
+        "target_field": "scope, boundaries, main_success_path, sequence",
+        "action": "Definire un unico scope multi-fonte e ricostruire un main path continuo dal bisogno all'end scelto, senza nodi successivi a end event né nuovi start event intermedi."
+      },
+      {
+        "id": "IA-03",
+        "priority": "high",
+        "target_field": "flow_edges, decisions, alternative_paths, events",
+        "action": "Allineare tutte le destinazioni dei gateway ai nodi definiti e rimuovere/risolvere i riferimenti segnalati dai structural_diagnostics; ogni ramo deve avere arrivo o end esplicito."
+      },
+      {
+        "id": "IA-04",
+        "priority": "high",
+        "target_field": "flow_edges, handoffs, bpmn_topology.message_flows",
+        "action": "Collegare coerentemente richiesta ordinaria, lavorazione Acquisti, emissione ordine, consegna e verifica, distinguendo sequence flow interni da message flow verso il fornitore."
+      },
+      {
+        "id": "IA-05",
+        "priority": "medium",
+        "target_field": "actors, steps, handoffs",
+        "action": "Normalizzare Laura/Laura Conti e Paolo/Capo Manutenzione; assegnare un solo owner operativo a ciascun task e destinatari separati nei handoff."
+      },
+      {
+        "id": "IA-06",
+        "priority": "medium",
+        "target_field": "document_requirements, controls, structured_business_rules",
+        "action": "Formalizzare i requisiti minimi della richiesta, indicando campi richiesti, owner di compilazione, owner di verifica, condizione di accettazione e loop di integrazione."
+      },
+      {
+        "id": "IA-07",
+        "priority": "medium",
+        "target_field": "decision_autorizzazione_richiesta, event_risposta_autorizzazione, exceptions, assumptions",
+        "action": "Non far proseguire automaticamente la risposta autorizzativa all'ordine: aggiungere un esito non noto o mantenere il caso come chiarimento necessario."
+      }
+    ],
+    "approval_recommendation": "needs_auto_revision"
+  },
+  "confidence": {
+    "overall": "medium",
+    "weak_points": [
+      "Soglia autorizzativa e criteri per confronto offerte non disponibili.",
+      "Gestione di rifiuto o mancata approvazione non descritta.",
+      "Sequenza tra selezione fornitore e autorizzazione inferita.",
+      "Flusso di ritorno della richiesta completata non descritto."
+    ]
+  }
+}

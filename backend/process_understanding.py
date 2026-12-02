@@ -1327,7 +1327,17 @@ assunzione o finding con certainty="inferred"; non nasconderlo nel flusso.
 
 Regole:
 - Usa italiano.
-- Mantieni le attivita atomiche.
+- Un'attivita' e' un'unita' di lavoro di un solo ruolo che finisce con un
+  risultato, una decisione o un passaggio di mano. Le azioni che lo stesso ruolo
+  fa una dopo l'altra senza passare la mano ne' decidere (fare il giro e annotare
+  cosa serve; raccogliere i dati e ricostruire il riferimento) sono una sola
+  attivita': il dettaglio va nella sua descrizione. Due ruoli diversi, o una
+  decisione in mezzo, sono attivita' diverse.
+- Attendere non e' un'attivita': un'attesa che conta e' un evento intermedio
+  (timer o messaggio), il sollecito e' un'attivita' solo se la fonte lo
+  descrive come lavoro.
+- Un lavoro periodico fuori dal singolo caso (riepilogo mensile, statistiche)
+  non e' un passo del flusso del caso: mettilo in business_rules o findings.
 - Un passaggio di mano fra due ruoli e' la freccia da uno step all'altro: non
   aggiungere per chi riceve uno step "ricevere ..." o "ricevere notifica di ...".
   Aggiungilo solo se la fonte descrive un lavoro di ricezione vero (controllare,

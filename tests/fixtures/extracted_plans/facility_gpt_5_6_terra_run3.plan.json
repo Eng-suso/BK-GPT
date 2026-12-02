@@ -1,0 +1,2754 @@
+{
+  "schema_version": "process_understanding.v1",
+  "language": "it",
+  "title": "Gestione segnalazioni tecniche e guasti impianti sede",
+  "objective": "Gestire il segmento di approvazione della Direzione per interventi superiori a 5.000 euro.",
+  "scope": "Solo quanto dichiarato dalla Direzione: approvazione degli interventi sopra soglia, gestione delle emergenze e consultazione del riepilogo mensile.",
+  "actors": [
+    {
+      "id": "segnalante",
+      "label": "Chi rileva il guasto tecnico",
+      "kind": "role",
+      "source_evidence": [
+        "chi rileva un guasto tecnico compila il modulo standard"
+      ]
+    },
+    {
+      "id": "facility_manager",
+      "label": "Facility Manager",
+      "kind": "role",
+      "source_evidence": [
+        "Laura Conti (Facility Manager)",
+        "Sotto quella cifra il Facility Manager procede in autonomia",
+        "Laura Conti assegna",
+        "Laura Conti manda un riepilogo mensile alla Direzione",
+        "lo segnalo a Laura Conti e lo ordina lei.",
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate."
+      ]
+    },
+    {
+      "id": "tecnico_sede",
+      "label": "Tecnico di sede",
+      "kind": "role",
+      "source_evidence": [
+        "nostro tecnico di sede",
+        "Marco Gallo (Tecnico di sede)"
+      ]
+    },
+    {
+      "id": "zentrix_impianti",
+      "label": "Zentrix Impianti",
+      "kind": "external_party",
+      "source_evidence": [
+        "Per gli impianti elettrici e di climatizzazione lavoriamo da anni con Zentrix Impianti.",
+        "Per elettrico e clima si', e' sempre Zentrix Impianti.",
+        "Zentrix Impianti e' il fornitore abituale con contratto quadro."
+      ]
+    },
+    {
+      "id": "direzione",
+      "label": "Direzione",
+      "kind": "team",
+      "source_evidence": [
+        "portarle alla Direzione per l'approvazione",
+        "sopra la soglia di 5.000 euro serve il passaggio in Direzione con due offerte",
+        "Laura Conti manda un riepilogo mensile alla Direzione",
+        "il nostro punto di contatto e' l'approvazione degli interventi sopra la soglia di 5.000 euro"
+      ]
+    },
+    {
+      "id": "amministrazione",
+      "label": "Amministrazione",
+      "kind": "role",
+      "source_evidence": [
+        "Amministrazione se ne accorge alla fattura e mi chiede di correggere."
+      ]
+    },
+    {
+      "id": "fornitore_abituale",
+      "label": "Fornitore abituale",
+      "kind": "external_party",
+      "source_evidence": [
+        "Laura Conti che apre la richiesta verso il fornitore abituale.",
+        "Sono il fornitore abituale"
+      ]
+    },
+    {
+      "id": "registro",
+      "label": "Registro",
+      "kind": "system",
+      "source_evidence": [
+        "Le vedo nel registro.",
+        "uso solo il registro."
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "start_segnalazione_modulo",
+      "label": "Segnalazione inviata tramite modulo standard",
+      "type": "start",
+      "direction": "catch",
+      "timing": null,
+      "definition": "message",
+      "condition": null,
+      "actor_ids": [
+        "segnalante",
+        "facility_manager"
+      ],
+      "triggers": [
+        "message"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "la segnalazione arriva a me con un numero progressivo."
+      ]
+    },
+    {
+      "id": "event_conferma_intervento",
+      "label": "Conferma di intervento terminato",
+      "type": "message",
+      "direction": "catch",
+      "timing": null,
+      "definition": "message",
+      "condition": null,
+      "actor_ids": [
+        "tecnico_sede",
+        "zentrix_impianti",
+        "facility_manager"
+      ],
+      "triggers": [
+        "message"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "La chiudo quando il tecnico o la ditta esterna mi conferma che l'intervento è terminato"
+      ]
+    },
+    {
+      "id": "event_attesa_riunione_direzione",
+      "label": "Attesa riunione settimanale della Direzione",
+      "type": "timer",
+      "direction": "catch",
+      "timing": "Se la pratica non è pronta per la riunione settimanale corrente",
+      "definition": "timer",
+      "condition": null,
+      "actor_ids": [
+        "direzione"
+      ],
+      "triggers": [
+        "timer"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "La Direzione si riunisce settimanalmente, quindi se la pratica è pronta per la riunione passa subito, altrimenti aspetta la settimana dopo."
+      ]
+    },
+    {
+      "id": "end_segnalazione_chiusa",
+      "label": "Segnalazione chiusa",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": "none",
+      "condition": null,
+      "actor_ids": [
+        "facility_manager",
+        "tecnico_sede"
+      ],
+      "triggers": [],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Poi allego il rapporto di intervento e la riga si chiude.",
+        "Se lo risolvo io, chiudo la riga con una nota."
+      ]
+    },
+    {
+      "id": "event_attesa_approvazione",
+      "label": "In attesa di approvazione",
+      "type": "intermediate",
+      "direction": "catch",
+      "timing": null,
+      "definition": "conditional",
+      "condition": "L'intervento non è ancora approvato",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "triggers": [
+        "conditional"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "io magari resto fermo perche' l'intervento non e' ancora approvato",
+        "Resta nello stato \"in attesa di approvazione\"."
+      ]
+    },
+    {
+      "id": "start_richiesta_approvazione",
+      "label": "Richiesta di approvazione presentata in riunione",
+      "type": "start",
+      "direction": "catch",
+      "timing": "Riunione settimanale",
+      "definition": "message",
+      "condition": "Intervento sopra la soglia di 5.000 euro",
+      "actor_ids": [
+        "facility_manager",
+        "direzione"
+      ],
+      "triggers": [
+        "message"
+      ],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate.",
+        "il nostro punto di contatto e' l'approvazione degli interventi sopra la soglia di 5.000 euro."
+      ]
+    },
+    {
+      "id": "end_approvazione_decisa",
+      "label": "Decisione di approvazione presa",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": null,
+      "condition": null,
+      "actor_ids": [
+        "direzione"
+      ],
+      "triggers": [],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Se e' una emergenza vera si decide fuori riunione"
+      ]
+    },
+    {
+      "id": "end_punto_non_discusso",
+      "label": "Punto non discusso",
+      "type": "end",
+      "direction": "throw",
+      "timing": null,
+      "definition": null,
+      "condition": "Le due offerte non sono allegate",
+      "actor_ids": [
+        "direzione"
+      ],
+      "triggers": [],
+      "parallel_multiple": false,
+      "source_evidence": [
+        "Se le due offerte non ci sono, il punto non viene discusso"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "step_valutare_segnalazione",
+      "label": "Valutare gravità e modalità di intervento",
+      "description": "Il Facility Manager verifica la gravità e stabilisce se l'intervento è interno o richiede una ditta esterna.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Modulo standard di segnalazione"
+      ],
+      "outputs": [
+        "Esito della valutazione"
+      ],
+      "source_evidence": [
+        "Verifico la gravità e decido se è un intervento interno o se serve una ditta esterna."
+      ]
+    },
+    {
+      "id": "step_assegnare_tecnico",
+      "label": "Assegnare intervento al tecnico di sede",
+      "description": "Il Facility Manager assegna l'intervento interno e indica il centro di costo della segnalazione.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Segnalazione valutata"
+      ],
+      "outputs": [
+        "Intervento assegnato",
+        "Centro di costo valorizzato"
+      ],
+      "source_evidence": [
+        "Se è interno lo assegno al nostro tecnico di sede.",
+        "Lo metto io quando assegno l'intervento."
+      ]
+    },
+    {
+      "id": "step_eseguire_intervento_interno",
+      "label": "Eseguire intervento interno",
+      "description": "Il tecnico di sede realizza l'intervento assegnato e ne conferma il completamento.",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Intervento assegnato"
+      ],
+      "outputs": [
+        "Conferma di intervento terminato"
+      ],
+      "source_evidence": []
+    },
+    {
+      "id": "step_approvare_intervento",
+      "label": "Approvare intervento esterno",
+      "description": "La Direzione approva la pratica completa delle due offerte.",
+      "actor_ids": [
+        "direzione"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Pratica con due offerte",
+        "richiesta_approvazione",
+        "offerte_allegate"
+      ],
+      "outputs": [
+        "Intervento approvato",
+        "decisione_approvazione"
+      ],
+      "source_evidence": [
+        "portarle alla Direzione per l'approvazione.",
+        "Le due offerte devono essere allegate, senza quelle la pratica non viene nemmeno guardata.",
+        "Guardiamo il costo, l'urgenza e se l'intervento e' su un impianto che ci sta gia' dando problemi.",
+        "Se un impianto e' tornato piu' volte, tendiamo a chiederci se ha senso ripararlo ancora o se conviene sostituirlo."
+      ]
+    },
+    {
+      "id": "step_eseguire_intervento_esterno",
+      "label": "Eseguire intervento esterno",
+      "description": "Il fornitore abituale realizza l'intervento richiesto e ne conferma il completamento.",
+      "actor_ids": [
+        "zentrix_impianti"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta di intervento autorizzata"
+      ],
+      "outputs": [
+        "Conferma di intervento terminato",
+        "Rapporto di intervento"
+      ],
+      "source_evidence": []
+    },
+    {
+      "id": "step_verificare_chiudere_segnalazione",
+      "label": "Verificare e chiudere segnalazione",
+      "description": "Il Facility Manager verifica personalmente l'intervento oppure acquisisce la conferma del segnalante, allega il rapporto di intervento e chiude la riga di registro.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Conferma di intervento terminato",
+        "Rapporto di intervento"
+      ],
+      "outputs": [
+        "Segnalazione chiusa"
+      ],
+      "source_evidence": [
+        "io ho verificato di persona, oppure ho la conferma di chi aveva segnalato. Poi allego il rapporto di intervento e la riga si chiude."
+      ]
+    },
+    {
+      "id": "step_chiamare_fornitore_urgenza",
+      "label": "Chiamare direttamente il fornitore abituale",
+      "description": "Per un guasto che blocca un'attività critica, il Facility Manager contatta direttamente il fornitore abituale prima dell'apertura del modulo.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Guasto che blocca attività critica"
+      ],
+      "outputs": [
+        "Fornitore contattato direttamente"
+      ],
+      "source_evidence": [
+        "In quel caso chiamo direttamente il fornitore abituale e apro il modulo standard dopo, ma entro la giornata."
+      ]
+    },
+    {
+      "id": "step_aprire_modulo_urgenza",
+      "label": "Aprire modulo standard dopo urgenza",
+      "description": "Il Facility Manager apre il modulo standard entro la stessa giornata successivamente alla chiamata urgente.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Fornitore contattato direttamente"
+      ],
+      "outputs": [
+        "Modulo standard di segnalazione"
+      ],
+      "source_evidence": [
+        "apro il modulo standard dopo, ma entro la giornata."
+      ]
+    },
+    {
+      "id": "step_correggere_centro_costo",
+      "label": "Correggere centro di costo",
+      "description": "Il Facility Manager corregge il centro di costo quando Amministrazione rileva un errore in fattura.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "Richiesta di correzione di Amministrazione"
+      ],
+      "outputs": [
+        "Centro di costo corretto"
+      ],
+      "source_evidence": [
+        "Amministrazione se ne accorge alla fattura e mi chiede di correggere."
+      ]
+    },
+    {
+      "id": "valutare_segnalazione_sul_posto",
+      "label": "Valutare segnalazione sul posto",
+      "description": "Il Tecnico si reca sul posto, verifica il guasto e determina se può risolverlo internamente o se occorre una ditta esterna.",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "numero della segnalazione",
+        "piano",
+        "locale",
+        "descrizione del guasto tecnico"
+      ],
+      "outputs": [
+        "esito della verifica",
+        "decisione di risoluzione"
+      ],
+      "source_evidence": [
+        "Vado sul posto, verifico e decido se lo risolvo io o se serve la ditta esterna."
+      ]
+    },
+    {
+      "id": "chiudere_segnalazione_risolta",
+      "label": "Chiudere segnalazione risolta",
+      "description": "Il Tecnico registra nel registro una nota di chiusura con quanto trovato, quanto sostituito, il tempo impiegato e l'eventuale materiale di magazzino usato.",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "type": "user_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "esito della verifica",
+        "materiale di magazzino eventualmente usato"
+      ],
+      "outputs": [
+        "nota di chiusura nel registro",
+        "riga chiusa"
+      ],
+      "source_evidence": [
+        "Se lo risolvo io, chiudo la riga con una nota.",
+        "Scrivo una nota di chiusura nel registro: cosa ho trovato, cosa ho sostituito, quanto ci ho messo. Se ho usato un materiale di magazzino lo indico."
+      ]
+    },
+    {
+      "id": "rinviare_richiesta_a_laura",
+      "label": "Rinviare richiesta a Laura Conti",
+      "description": "Il Tecnico rimanda la segnalazione a Laura Conti quando è necessario l'intervento di una ditta esterna.",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "esito della verifica"
+      ],
+      "outputs": [
+        "richiesta di intervento esterno per Laura Conti"
+      ],
+      "source_evidence": [
+        "Se serve la ditta esterna, rimando a Laura Conti che apre la richiesta verso il fornitore abituale."
+      ]
+    },
+    {
+      "id": "aprire_richiesta_fornitore",
+      "label": "Aprire richiesta al fornitore",
+      "description": "Laura Conti apre la richiesta verso il fornitore abituale; per elettrico e clima il fornitore indicato è Zentrix Impianti. Per altre categorie il fornitore viene cercato di volta in volta.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "richiesta di intervento esterno",
+        "Segnalazione valutata"
+      ],
+      "outputs": [
+        "richiesta verso fornitore",
+        "Richiesta di intervento",
+        "Centro di costo valorizzato"
+      ],
+      "source_evidence": [
+        "Laura Conti che apre la richiesta verso il fornitore abituale.",
+        "Per elettrico e clima si', e' sempre Zentrix Impianti.",
+        "Su altre categorie invece si cerca di volta in volta.",
+        "Se serve una ditta esterna, apro una richiesta di intervento verso il fornitore abituale.",
+        "Lo metto io quando assegno l'intervento."
+      ]
+    },
+    {
+      "id": "segnalare_materiale_mancante",
+      "label": "Segnalare materiale mancante",
+      "description": "Il Tecnico segnala a Laura Conti la mancanza di materiale nel piccolo magazzino di sede.",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "type": "send_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "materiale di consumo mancante"
+      ],
+      "outputs": [
+        "segnalazione di materiale mancante"
+      ],
+      "source_evidence": [
+        "Se manca qualcosa lo segnalo a Laura Conti e lo ordina lei."
+      ]
+    },
+    {
+      "id": "ordinare_materiale_mancante",
+      "label": "Ordinare materiale mancante",
+      "description": "Laura Conti ordina il materiale segnalato come mancante.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "segnalazione di materiale mancante"
+      ],
+      "outputs": [
+        "ordine di materiale"
+      ],
+      "source_evidence": [
+        "Se manca qualcosa lo segnalo a Laura Conti e lo ordina lei."
+      ]
+    },
+    {
+      "id": "chiudere_segnalazione_duplicata",
+      "label": "Chiudere segnalazione come duplicato",
+      "description": "Il Tecnico chiude le righe duplicate relative allo stesso guasto.",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "type": "user_task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "per_item",
+      "inputs": [
+        "segnalazione duplicata"
+      ],
+      "outputs": [
+        "riga chiusa come duplicato"
+      ],
+      "source_evidence": [
+        "Le chiudo come duplicato"
+      ]
+    },
+    {
+      "id": "step_presentare_richiesta",
+      "label": "Presentare richiesta di approvazione",
+      "description": "Laura Conti porta il punto in riunione con le due offerte allegate.",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "offerte_allegate",
+        "Richiesta di intervento"
+      ],
+      "outputs": [
+        "richiesta_approvazione",
+        "Due offerte",
+        "Pratica presentata alla Direzione"
+      ],
+      "source_evidence": [
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate.",
+        "Sopra la soglia di 5.000 euro devo obbligatoriamente raccogliere due offerte e portarle alla Direzione per l'approvazione."
+      ]
+    },
+    {
+      "id": "step_verbalizzare_decisione_emergenza",
+      "label": "Verbalizzare decisione di emergenza",
+      "description": "La decisione presa fuori riunione per una vera emergenza viene verbalizzata successivamente.",
+      "actor_ids": [
+        "direzione"
+      ],
+      "type": "task",
+      "called_process": null,
+      "event_trigger": null,
+      "event_condition": null,
+      "interrupting": true,
+      "compensates_step_id": null,
+      "multiplicity": "single",
+      "inputs": [
+        "decisione_approvazione"
+      ],
+      "outputs": [
+        "verbale_decisione"
+      ],
+      "source_evidence": [
+        "Se e' una emergenza vera si decide fuori riunione, ma succede raramente e comunque poi lo verbalizziamo."
+      ]
+    }
+  ],
+  "sequence": [
+    "start_segnalazione_modulo",
+    "step_valutare_segnalazione",
+    "decision_modalita_intervento",
+    "step_assegnare_tecnico",
+    "valutare_segnalazione_sul_posto",
+    "decision_segnalazione_duplicata",
+    "decision_risoluzione_interna",
+    "step_presentare_richiesta",
+    "decision_offerte_presenti",
+    "step_approvare_intervento",
+    "end_approvazione_decisa",
+    "chiudere_segnalazione_risolta",
+    "end_segnalazione_chiusa",
+    "start_richiesta_approvazione"
+  ],
+  "decisions": [
+    {
+      "id": "decision_modalita_intervento",
+      "label": "Modalità di intervento",
+      "question": "L'intervento è interno o richiede una ditta esterna?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Intervento interno",
+        "Ditta esterna"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_intervento_interno",
+          "label": "Intervento interno",
+          "condition": "L'intervento è interno",
+          "target_ref": "step_assegnare_tecnico",
+          "target_path_id": "path_intervento_interno",
+          "rejoins_at": "step_verificare_chiudere_segnalazione",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se è interno lo assegno al nostro tecnico di sede."
+          ]
+        },
+        {
+          "id": "outcome_ditta_esterna",
+          "label": "Ditta esterna",
+          "condition": "Serve una ditta esterna",
+          "target_ref": "aprire_richiesta_fornitore",
+          "target_path_id": "path_intervento_esterno",
+          "rejoins_at": "step_verificare_chiudere_segnalazione",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se serve una ditta esterna, apro una richiesta di intervento verso il fornitore abituale."
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Verifico la gravità e decido se è un intervento interno o se serve una ditta esterna."
+      ]
+    },
+    {
+      "id": "decision_soglia_importo",
+      "label": "Verifica soglia di 5.000 euro",
+      "question": "L'intervento esterno supera 5.000 euro?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "facility_manager"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Oltre 5.000 euro",
+        "Fino a 5.000 euro"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_oltre_soglia",
+          "label": "Oltre 5.000 euro",
+          "condition": "Intervento superiore a 5.000 euro",
+          "target_ref": "step_presentare_richiesta",
+          "target_path_id": "path_approvazione_direzione",
+          "rejoins_at": "step_eseguire_intervento_esterno",
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Quando l'intervento supera la soglia di 5.000 euro."
+          ]
+        },
+        {
+          "id": "outcome_sotto_soglia",
+          "label": "Fino a 5.000 euro",
+          "condition": "Intervento sotto la soglia di 5.000 euro",
+          "target_ref": "step_eseguire_intervento_esterno",
+          "target_path_id": "path_intervento_esterno",
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Sotto quella cifra decido io e procedo con il fornitore abituale."
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Sopra la soglia di 5.000 euro devo obbligatoriamente raccogliere due offerte e portarle alla Direzione per l'approvazione."
+      ]
+    },
+    {
+      "id": "decision_segnalazione_duplicata",
+      "label": "Segnalazione duplicata?",
+      "question": "La riga riguarda lo stesso guasto già segnalato?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Sì, duplicata",
+        "No, non duplicata"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_duplicata",
+          "label": "Sì, duplicata",
+          "condition": "Il guasto è già presente in un'altra riga",
+          "target_ref": "chiudere_segnalazione_duplicata",
+          "target_path_id": "path_segnalazione_duplicata",
+          "rejoins_at": null,
+          "ends_process": true,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "arrivano due o tre righe per la stessa cosa. Le chiudo come duplicato"
+          ]
+        },
+        {
+          "id": "outcome_non_duplicata",
+          "label": "No, non duplicata",
+          "condition": "Non risulta una riga duplicata per lo stesso guasto",
+          "target_ref": "decision_risoluzione_interna",
+          "target_path_id": null,
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": true,
+          "certainty": "inferred",
+          "source_evidence": []
+        }
+      ],
+      "source_evidence": [
+        "Ti capita di ricevere segnalazioni doppie?",
+        "arrivano due o tre righe per la stessa cosa. Le chiudo come duplicato"
+      ]
+    },
+    {
+      "id": "decision_risoluzione_interna",
+      "label": "Risoluzione interna possibile?",
+      "question": "Il Tecnico può risolvere il guasto direttamente?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "tecnico_sede"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Sì, risolvo io",
+        "No, serve ditta esterna"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_risolvo_io",
+          "label": "Sì, risolvo io",
+          "condition": "Il Tecnico può risolvere il guasto",
+          "target_ref": "chiudere_segnalazione_risolta",
+          "target_path_id": "path_risoluzione_interna",
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se lo risolvo io, chiudo la riga con una nota."
+          ]
+        },
+        {
+          "id": "outcome_serve_ditta",
+          "label": "No, serve ditta esterna",
+          "condition": "È necessario un intervento della ditta esterna",
+          "target_ref": "rinviare_richiesta_a_laura",
+          "target_path_id": "path_intervento_esterno",
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se serve la ditta esterna, rimando a Laura Conti"
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Vado sul posto, verifico e decido se lo risolvo io o se serve la ditta esterna."
+      ]
+    },
+    {
+      "id": "decision_offerte_presenti",
+      "label": "Verificare presenza di due offerte",
+      "question": "Le due offerte sono allegate alla richiesta?",
+      "gateway_type": "exclusive",
+      "role": "split",
+      "actor_ids": [
+        "direzione"
+      ],
+      "activation_condition": null,
+      "instantiate": false,
+      "event_gateway_type": "exclusive",
+      "outcomes": [
+        "Due offerte allegate",
+        "Offerte mancanti"
+      ],
+      "outcome_details": [
+        {
+          "id": "outcome_offerte_presenti",
+          "label": "Due offerte allegate",
+          "condition": "Sono presenti due offerte",
+          "target_ref": "step_approvare_intervento",
+          "target_path_id": null,
+          "rejoins_at": null,
+          "ends_process": false,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate."
+          ]
+        },
+        {
+          "id": "outcome_offerte_mancanti",
+          "label": "Offerte mancanti",
+          "condition": "Le due offerte non ci sono",
+          "target_ref": "end_punto_non_discusso",
+          "target_path_id": "path_offerte_mancanti",
+          "rejoins_at": null,
+          "ends_process": true,
+          "is_default": false,
+          "certainty": "explicit",
+          "source_evidence": [
+            "Se le due offerte non ci sono, il punto non viene discusso"
+          ]
+        }
+      ],
+      "source_evidence": [
+        "Se le due offerte non ci sono, il punto non viene discusso: e' una regola che ci siamo dati e la rispettiamo"
+      ]
+    }
+  ],
+  "handoffs": [
+    {
+      "id": "handoff_segnalante_facility",
+      "from_actor_id": "segnalante",
+      "to_actor_id": "facility_manager",
+      "artifact": "Modulo standard di segnalazione",
+      "trigger": "Invio della segnalazione",
+      "source_evidence": [
+        "la segnalazione arriva a me con un numero progressivo."
+      ]
+    },
+    {
+      "id": "handoff_facility_tecnico",
+      "from_actor_id": "facility_manager",
+      "to_actor_id": "tecnico_sede",
+      "artifact": "Intervento assegnato",
+      "trigger": "Intervento valutato come interno",
+      "source_evidence": [
+        "Se è interno lo assegno al nostro tecnico di sede."
+      ]
+    },
+    {
+      "id": "handoff_facility_fornitore",
+      "from_actor_id": "facility_manager",
+      "to_actor_id": "zentrix_impianti",
+      "artifact": "Richiesta di intervento",
+      "trigger": "Necessità di ditta esterna",
+      "source_evidence": [
+        "apro una richiesta di intervento verso il fornitore abituale."
+      ]
+    },
+    {
+      "id": "handoff_facility_direzione",
+      "from_actor_id": "facility_manager",
+      "to_actor_id": "direzione",
+      "artifact": "Pratica con due offerte",
+      "trigger": "Intervento superiore a 5.000 euro",
+      "source_evidence": [
+        "raccogliere due offerte e portarle alla Direzione per l'approvazione."
+      ]
+    },
+    {
+      "id": "handoff_laura_tecnico",
+      "from_actor_id": "facility_manager",
+      "to_actor_id": "tecnico_sede",
+      "artifact": "segnalazione nel registro",
+      "trigger": "assegnazione e notifica",
+      "source_evidence": [
+        "Laura Conti assegna e a me arriva una notifica con il numero della segnalazione, il piano, il locale e la descrizione del guasto tecnico."
+      ]
+    },
+    {
+      "id": "handoff_tecnico_laura_intervento_esterno",
+      "from_actor_id": "tecnico_sede",
+      "to_actor_id": "facility_manager",
+      "artifact": "richiesta di intervento esterno",
+      "trigger": "necessità di ditta esterna",
+      "source_evidence": [
+        "Se serve la ditta esterna, rimando a Laura Conti"
+      ]
+    },
+    {
+      "id": "handoff_tecnico_laura_materiale",
+      "from_actor_id": "tecnico_sede",
+      "to_actor_id": "facility_manager",
+      "artifact": "segnalazione di materiale mancante",
+      "trigger": "mancanza di materiale",
+      "source_evidence": [
+        "Se manca qualcosa lo segnalo a Laura Conti e lo ordina lei."
+      ]
+    },
+    {
+      "id": "handoff_laura_direzione",
+      "from_actor_id": "facility_manager",
+      "to_actor_id": "direzione",
+      "artifact": "Richiesta di approvazione con due offerte allegate",
+      "trigger": "Punto portato in riunione",
+      "source_evidence": [
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate."
+      ]
+    }
+  ],
+  "data_objects": [
+    {
+      "id": "doc_modulo_segnalazione",
+      "label": "Modulo standard di segnalazione",
+      "kind": "form",
+      "source_evidence": [
+        "modulo standard di segnalazione"
+      ]
+    },
+    {
+      "id": "record_registro_segnalazioni",
+      "label": "Registro delle segnalazioni",
+      "kind": "record",
+      "source_evidence": [
+        "Il modulo standard genera una riga in un registro."
+      ]
+    },
+    {
+      "id": "doc_richiesta_intervento",
+      "label": "Richiesta di intervento",
+      "kind": "document",
+      "source_evidence": [
+        "apro una richiesta di intervento verso il fornitore abituale."
+      ]
+    },
+    {
+      "id": "doc_offerte",
+      "label": "Due offerte",
+      "kind": "document",
+      "source_evidence": [
+        "raccogliere due offerte"
+      ]
+    },
+    {
+      "id": "doc_rapporto_intervento",
+      "label": "Rapporto di intervento",
+      "kind": "document",
+      "source_evidence": [
+        "allego il rapporto di intervento"
+      ]
+    },
+    {
+      "id": "doc_fattura_mensile",
+      "label": "Fattura mensile riepilogativa",
+      "kind": "document",
+      "source_evidence": [
+        "Fattura mensilmente con il riepilogo degli interventi."
+      ]
+    },
+    {
+      "id": "registro_segnalazioni",
+      "label": "Registro delle segnalazioni",
+      "kind": "record",
+      "source_evidence": [
+        "Le vedo nel registro.",
+        "uso solo il registro."
+      ]
+    },
+    {
+      "id": "modulo_standard",
+      "label": "Modulo standard",
+      "kind": "form",
+      "source_evidence": [
+        "Il modulo standard ha i campi obbligatori giusti: dove, cosa, da quando.",
+        "quando abbiamo introdotto il modulo standard obbligatorio"
+      ]
+    },
+    {
+      "id": "nota_chiusura",
+      "label": "Nota di chiusura",
+      "kind": "record",
+      "source_evidence": [
+        "Scrivo una nota di chiusura nel registro",
+        "la nota e' quello."
+      ]
+    },
+    {
+      "id": "offerte_allegate",
+      "label": "Due offerte",
+      "kind": "document",
+      "source_evidence": [
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate."
+      ]
+    },
+    {
+      "id": "riepilogo_mensile",
+      "label": "Riepilogo mensile",
+      "kind": "record",
+      "source_evidence": [
+        "noi vediamo solo il riepilogo mensile."
+      ]
+    },
+    {
+      "id": "verbale_decisione",
+      "label": "Verbale della decisione di emergenza",
+      "kind": "record",
+      "source_evidence": [
+        "comunque poi lo verbalizziamo."
+      ]
+    }
+  ],
+  "participants": [
+    {
+      "id": "participant_sede",
+      "label": "Sede",
+      "actor_id": null,
+      "kind": "organization",
+      "responsibility": "executor",
+      "bpmn_container": "pool",
+      "parent_pool_id": null,
+      "rationale": "Contiene i ruoli interni Marco Gallo e Laura Conti e il registro utilizzato per la gestione.",
+      "source_evidence": [
+        "Marco Gallo (Tecnico di sede)",
+        "Laura Conti assegna"
+      ]
+    },
+    {
+      "id": "participant_zentrix",
+      "label": "Zentrix Impianti",
+      "actor_id": "zentrix_impianti",
+      "kind": "organization",
+      "responsibility": "service_provider",
+      "bpmn_container": "black_box",
+      "parent_pool_id": null,
+      "rationale": "Fornitore nominato, ma la fonte non descrive sue attività nel segmento di approvazione.",
+      "source_evidence": [
+        "Zentrix Impianti. È il fornitore abituale",
+        "Zentrix Impianti e' il fornitore abituale con contratto quadro."
+      ]
+    },
+    {
+      "id": "participant_tecnico_sede",
+      "label": "Tecnico di sede",
+      "actor_id": "tecnico_sede",
+      "kind": "role",
+      "responsibility": "executor",
+      "bpmn_container": "lane",
+      "parent_pool_id": "pool_sede",
+      "rationale": "Ruolo che prende in carico, verifica, risolve o rinvia la segnalazione.",
+      "source_evidence": [
+        "Cosa fai quando prendi in carico un intervento?"
+      ]
+    },
+    {
+      "id": "participant_laura_conti",
+      "label": "Laura Conti",
+      "actor_id": "facility_manager",
+      "kind": "individual",
+      "responsibility": "intermediary",
+      "bpmn_container": "lane",
+      "parent_pool_id": "pool_sede",
+      "rationale": "Assegna le segnalazioni, apre richieste esterne e ordina materiale.",
+      "source_evidence": [
+        "Laura Conti assegna",
+        "Laura Conti che apre la richiesta",
+        "lo ordina lei."
+      ]
+    },
+    {
+      "id": "participant_fornitore",
+      "label": "Fornitore esterno",
+      "actor_id": "fornitore_abituale",
+      "kind": "organization",
+      "responsibility": "service_provider",
+      "bpmn_container": "black_box",
+      "parent_pool_id": null,
+      "rationale": "L'intervento del fornitore non è descritto dalla fonte.",
+      "source_evidence": [
+        "vengono in giornata sugli interventi urgenti"
+      ]
+    },
+    {
+      "id": "participant_direzione",
+      "label": "Direzione",
+      "actor_id": "direzione",
+      "kind": "organization",
+      "responsibility": "decision_owner",
+      "bpmn_container": "pool",
+      "parent_pool_id": null,
+      "rationale": "La fonte descrive il lavoro operativo della Direzione nel segmento di approvazione.",
+      "source_evidence": [
+        "serve il passaggio in Direzione con due offerte",
+        "il nostro punto di contatto e' l'approvazione degli interventi sopra la soglia di 5.000 euro"
+      ]
+    }
+  ],
+  "bpmn_topology": {
+    "pools": [
+      {
+        "id": "pool_sede",
+        "label": "Sede",
+        "participant_id": "participant_sede",
+        "actor_ids": [
+          "segnalante",
+          "facility_manager",
+          "tecnico_sede",
+          "direzione",
+          "amministrazione",
+          "registro"
+        ],
+        "is_external": false,
+        "rendering_intent": "expanded",
+        "rationale": "Processo operativo interno descritto dall'intervista."
+      },
+      {
+        "id": "pool_zentrix",
+        "label": "Zentrix Impianti",
+        "participant_id": "participant_zentrix",
+        "actor_ids": [
+          "zentrix_impianti"
+        ],
+        "is_external": true,
+        "rendering_intent": "black_box",
+        "rationale": "Il fornitore è citato senza flusso operativo descritto."
+      },
+      {
+        "id": "pool_fornitore",
+        "label": "Fornitore esterno",
+        "participant_id": "participant_fornitore",
+        "actor_ids": [
+          "fornitore_abituale",
+          "zentrix_impianti"
+        ],
+        "is_external": true,
+        "rendering_intent": "black_box",
+        "rationale": "La fonte non dettaglia il processo del fornitore."
+      },
+      {
+        "id": "pool_direzione",
+        "label": "Direzione",
+        "participant_id": "participant_direzione",
+        "actor_ids": [
+          "direzione",
+          "facility_manager"
+        ],
+        "is_external": false,
+        "rendering_intent": "expanded",
+        "rationale": "Pool operativo candidato limitato al segmento descritto dalla fonte."
+      }
+    ],
+    "lanes": [
+      {
+        "id": "lane_segnalante",
+        "label": "Segnalante",
+        "pool_id": "pool_sede",
+        "participant_id": null,
+        "actor_ids": [
+          "segnalante"
+        ],
+        "role": "Segnalare il guasto",
+        "rationale": null
+      },
+      {
+        "id": "lane_facility",
+        "label": "Facility Manager",
+        "pool_id": "pool_sede",
+        "participant_id": null,
+        "actor_ids": [
+          "facility_manager"
+        ],
+        "role": "Gestire e chiudere la segnalazione",
+        "rationale": null
+      },
+      {
+        "id": "lane_tecnico",
+        "label": "Tecnico di sede",
+        "pool_id": "pool_sede",
+        "participant_id": null,
+        "actor_ids": [
+          "tecnico_sede"
+        ],
+        "role": "Eseguire interventi interni",
+        "rationale": null
+      },
+      {
+        "id": "lane_direzione",
+        "label": "Direzione",
+        "pool_id": "pool_direzione",
+        "participant_id": "participant_direzione",
+        "actor_ids": [
+          "direzione"
+        ],
+        "role": "Decision owner",
+        "rationale": "Svolge la valutazione e l'approvazione."
+      },
+      {
+        "id": "lane_amministrazione",
+        "label": "Amministrazione",
+        "pool_id": "pool_sede",
+        "participant_id": null,
+        "actor_ids": [
+          "amministrazione"
+        ],
+        "role": "Rilevare errori di centro di costo in fattura",
+        "rationale": null
+      },
+      {
+        "id": "lane_tecnico_sede",
+        "label": "Tecnico di sede",
+        "pool_id": "pool_sede",
+        "participant_id": "participant_tecnico_sede",
+        "actor_ids": [
+          "tecnico_sede"
+        ],
+        "role": "Tecnico di sede",
+        "rationale": "Esegue le attività tecniche e le chiusure."
+      },
+      {
+        "id": "lane_laura_conti",
+        "label": "Laura Conti",
+        "pool_id": "pool_direzione",
+        "participant_id": "participant_laura_conti",
+        "actor_ids": [
+          "facility_manager"
+        ],
+        "role": "Gestione assegnazioni e fornitori",
+        "rationale": "Presenta il punto alla Direzione; l'appartenenza organizzativa è inferita solo per rappresentare l'handoff interno."
+      }
+    ],
+    "message_flows": [
+      {
+        "id": "msg_richiesta_fornitore",
+        "label": "Richiesta di intervento",
+        "from_participant_id": "participant_sede",
+        "to_participant_id": "participant_zentrix",
+        "from_actor_id": "facility_manager",
+        "to_actor_id": "zentrix_impianti",
+        "source_ref": "aprire_richiesta_fornitore",
+        "target_ref": "step_eseguire_intervento_esterno",
+        "artifact": "Richiesta di intervento",
+        "trigger": "Serve una ditta esterna",
+        "source_evidence": [
+          "apro una richiesta di intervento verso il fornitore abituale."
+        ]
+      },
+      {
+        "id": "message_tecnico_laura_esterno",
+        "label": "Rinvio per intervento esterno",
+        "from_participant_id": "participant_tecnico_sede",
+        "to_participant_id": "participant_laura_conti",
+        "from_actor_id": "tecnico_sede",
+        "to_actor_id": "facility_manager",
+        "source_ref": "rinviare_richiesta_a_laura",
+        "target_ref": "aprire_richiesta_fornitore",
+        "artifact": "richiesta di intervento esterno",
+        "trigger": "serve la ditta esterna",
+        "source_evidence": [
+          "Se serve la ditta esterna, rimando a Laura Conti che apre la richiesta verso il fornitore abituale."
+        ]
+      },
+      {
+        "id": "message_laura_fornitore",
+        "label": "Richiesta al fornitore",
+        "from_participant_id": "participant_laura_conti",
+        "to_participant_id": "participant_fornitore",
+        "from_actor_id": "facility_manager",
+        "to_actor_id": "fornitore_abituale",
+        "source_ref": "aprire_richiesta_fornitore",
+        "target_ref": null,
+        "artifact": "richiesta verso fornitore",
+        "trigger": "intervento esterno richiesto",
+        "source_evidence": [
+          "Laura Conti che apre la richiesta verso il fornitore abituale."
+        ]
+      }
+    ],
+    "black_box_participant_ids": [
+      "participant_zentrix",
+      "participant_fornitore",
+      "participant_direzione"
+    ],
+    "out_of_scope_participant_ids": [],
+    "rationale": "La fonte descrive in dettaglio la Direzione; il fornitore è esterno e non dettagliato."
+  },
+  "document_requirements": [
+    {
+      "id": "req_modulo_obbligatorio",
+      "label": "Modulo standard obbligatorio",
+      "data_object_id": "doc_modulo_segnalazione",
+      "required_when": "Per ogni segnalazione tecnica",
+      "provided_by_actor_id": "segnalante",
+      "received_by_actor_id": "facility_manager",
+      "validation_owner_actor_id": "facility_manager",
+      "mandatory": true,
+      "source_evidence": [
+        "Sì, ed è l'unico canale accettato."
+      ]
+    },
+    {
+      "id": "req_due_offerte",
+      "label": "Due offerte per pratica oltre soglia",
+      "data_object_id": "doc_offerte",
+      "required_when": "Intervento superiore a 5.000 euro sottoposto alla Direzione",
+      "provided_by_actor_id": "facility_manager",
+      "received_by_actor_id": "direzione",
+      "validation_owner_actor_id": "direzione",
+      "mandatory": true,
+      "source_evidence": [
+        "Le due offerte devono essere allegate, senza quelle la pratica non viene nemmeno guardata."
+      ]
+    },
+    {
+      "id": "req_modulo_standard",
+      "label": "Modulo standard obbligatorio",
+      "data_object_id": "modulo_standard",
+      "required_when": "Alla registrazione della segnalazione",
+      "provided_by_actor_id": null,
+      "received_by_actor_id": "tecnico_sede",
+      "validation_owner_actor_id": null,
+      "mandatory": true,
+      "source_evidence": [
+        "Il modulo standard ha i campi obbligatori giusti: dove, cosa, da quando.",
+        "quando abbiamo introdotto il modulo standard obbligatorio"
+      ]
+    },
+    {
+      "id": "req_due_offerte_sopra_soglia",
+      "label": "Due offerte per discussione in Direzione",
+      "data_object_id": "offerte_allegate",
+      "required_when": "Richiesta di approvazione di intervento sopra 5.000 euro",
+      "provided_by_actor_id": "facility_manager",
+      "received_by_actor_id": "direzione",
+      "validation_owner_actor_id": "direzione",
+      "mandatory": true,
+      "source_evidence": [
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate.",
+        "Se le due offerte non ci sono, il punto non viene discusso"
+      ]
+    }
+  ],
+  "input_outputs": [
+    {
+      "step": "valutare_segnalazione_sul_posto",
+      "input": [
+        "numero della segnalazione",
+        "piano",
+        "locale",
+        "descrizione del guasto tecnico"
+      ],
+      "output": [
+        "esito della verifica",
+        "decisione di risoluzione"
+      ]
+    },
+    {
+      "step": "chiudere_segnalazione_risolta",
+      "input": [
+        "esito della verifica",
+        "materiale di magazzino eventualmente usato"
+      ],
+      "output": [
+        "nota di chiusura nel registro"
+      ]
+    },
+    {
+      "step": "step_presentare_richiesta",
+      "input": [
+        "Due offerte"
+      ],
+      "output": [
+        "Richiesta di approvazione presentata in riunione"
+      ]
+    },
+    {
+      "step": "step_approvare_intervento",
+      "input": [
+        "Richiesta di approvazione con due offerte"
+      ],
+      "output": [
+        "Decisione di approvazione"
+      ]
+    },
+    {
+      "step": "step_verbalizzare_decisione_emergenza",
+      "input": [
+        "Decisione fuori riunione"
+      ],
+      "output": [
+        "Verbale della decisione di emergenza"
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "exception_guasto_critico",
+      "label": "Guasto che blocca attività critica",
+      "trigger": "Guasto tecnico che blocca una attività critica",
+      "handling": "Chiamare direttamente il fornitore abituale",
+      "kind": "conditional",
+      "attached_to_step_id": "step_valutare_segnalazione",
+      "interrupting": true,
+      "is_defined": true
+    },
+    {
+      "id": "exception_centro_costo_errato",
+      "label": "Errore di centro di costo rilevato in fattura",
+      "trigger": "Amministrazione rileva un errore alla fattura",
+      "handling": "Correggere centro di costo",
+      "kind": "message",
+      "attached_to_step_id": "step_assegnare_tecnico",
+      "interrupting": true,
+      "is_defined": true
+    },
+    {
+      "id": "exception_materiale_mancante",
+      "label": "Materiale di magazzino mancante",
+      "trigger": "Manca materiale necessario all'intervento",
+      "handling": "Segnalare materiale mancante",
+      "kind": "conditional",
+      "attached_to_step_id": "valutare_segnalazione_sul_posto",
+      "interrupting": true,
+      "is_defined": true
+    },
+    {
+      "id": "exception_intervento_non_approvato",
+      "label": "Intervento non ancora approvato",
+      "trigger": "L'intervento non è ancora approvato",
+      "handling": null,
+      "kind": "conditional",
+      "attached_to_step_id": "aprire_richiesta_fornitore",
+      "interrupting": true,
+      "is_defined": false
+    },
+    {
+      "id": "exception_emergenza",
+      "label": "Emergenza vera",
+      "trigger": "È una emergenza vera",
+      "handling": "Decidere fuori riunione",
+      "kind": "conditional",
+      "attached_to_step_id": "step_approvare_intervento",
+      "interrupting": true,
+      "is_defined": true
+    }
+  ],
+  "controls": [
+    {
+      "id": "control_canale_segnalazione",
+      "label": "Controllo del canale di segnalazione",
+      "control_type": "compliance",
+      "checked_item": "Canale di invio della segnalazione",
+      "control_owner_actor_id": "facility_manager",
+      "subject_ids": [
+        "doc_modulo_segnalazione"
+      ],
+      "pass_condition": "La segnalazione è inviata tramite modulo standard.",
+      "fail_condition": "La segnalazione arriva via email.",
+      "pass_target_ref": "step_valutare_segnalazione",
+      "fail_target_ref": "step_aprire_modulo_urgenza",
+      "source_evidence": [
+        "Sì, ed è l'unico canale accettato. Se qualcuno mi manda una mail io la rimando al modulo standard."
+      ]
+    },
+    {
+      "id": "control_offerte_direzione",
+      "label": "Verifica offerte obbligatorie",
+      "control_type": "document_completeness",
+      "checked_item": "Due offerte allegate alla pratica",
+      "control_owner_actor_id": "direzione",
+      "subject_ids": [
+        "doc_offerte"
+      ],
+      "pass_condition": "Sono allegate due offerte.",
+      "fail_condition": "Le due offerte non sono allegate.",
+      "pass_target_ref": "step_approvare_intervento",
+      "fail_target_ref": null,
+      "source_evidence": [
+        "Le due offerte devono essere allegate, senza quelle la pratica non viene nemmeno guardata."
+      ]
+    },
+    {
+      "id": "control_doppioni",
+      "label": "Controllo segnalazioni duplicate",
+      "control_type": "document_correctness",
+      "checked_item": "Righe del registro riferite allo stesso guasto",
+      "control_owner_actor_id": "tecnico_sede",
+      "subject_ids": [
+        "registro_segnalazioni",
+        "chiudere_segnalazione_duplicata"
+      ],
+      "pass_condition": "La segnalazione non è duplicata",
+      "fail_condition": "Due o tre righe riguardano la stessa cosa",
+      "pass_target_ref": "decision_risoluzione_interna",
+      "fail_target_ref": "chiudere_segnalazione_duplicata",
+      "source_evidence": [
+        "Il modulo standard non controlla i doppioni, quindi arrivano due o tre righe per la stessa cosa. Le chiudo come duplicato"
+      ]
+    },
+    {
+      "id": "control_due_offerte",
+      "label": "Controllo delle due offerte",
+      "control_type": "document_completeness",
+      "checked_item": "Due offerte allegate alla richiesta",
+      "control_owner_actor_id": "direzione",
+      "subject_ids": [
+        "offerte_allegate",
+        "step_presentare_richiesta"
+      ],
+      "pass_condition": "Sono presenti due offerte",
+      "fail_condition": "Le due offerte non sono presenti",
+      "pass_target_ref": "step_approvare_intervento",
+      "fail_target_ref": "end_punto_non_discusso",
+      "source_evidence": [
+        "Se le due offerte non ci sono, il punto non viene discusso"
+      ]
+    }
+  ],
+  "business_rules": [
+    "Il modulo standard è l'unico canale accettato; le email sono rinviate al modulo.",
+    "Per gli interventi ordinari su impianti elettrici e climatizzazione non si chiedono altre offerte al fornitore abituale.",
+    "Oltre 5.000 euro sono obbligatorie due offerte e l'approvazione della Direzione.",
+    "Il modulo standard deve essere aperto nello stesso giorno anche per il guasto critico gestito telefonicamente.",
+    "Il Facility Manager invia mensilmente alla Direzione un riepilogo delle segnalazioni chiuse e dei tempi; è un'attività periodica fuori dal flusso del singolo caso.",
+    "Per elettrico e clima il fornitore abituale è Zentrix Impianti.",
+    "Per le altre categorie il fornitore viene cercato di volta in volta.",
+    "Sopra la soglia di 5.000 euro serve il passaggio in Direzione con due offerte.",
+    "Le segnalazioni duplicate sono chiuse come duplicato.",
+    "La foto nel modulo standard non è obbligatoria.",
+    "Per gli interventi sopra 5.000 euro la Direzione è il punto di approvazione.",
+    "Sotto 5.000 euro il Facility Manager procede in autonomia; la Direzione vede solo il riepilogo mensile.",
+    "Senza due offerte il punto non viene discusso.",
+    "Per interventi ordinari il fornitore abituale Zentrix Impianti non richiede altre offerte; sopra 5.000 euro la seconda offerta è comunque richiesta.",
+    "Il riepilogo mensile è un'attività periodica di monitoraggio e non un passo del singolo caso.",
+    "La manutenzione preventiva è separata dal processo dei guasti tecnici."
+  ],
+  "structured_business_rules": [
+    {
+      "id": "rule_soglia_approvazione",
+      "label": "Approvazione per interventi oltre soglia",
+      "condition": "Intervento superiore a 5.000 euro",
+      "consequence": "Raccogliere due offerte e portarle alla Direzione per l'approvazione.",
+      "applies_to_ids": [
+        "decision_soglia_importo",
+        "step_presentare_richiesta"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Sopra la soglia di 5.000 euro devo obbligatoriamente raccogliere due offerte e portarle alla Direzione per l'approvazione."
+      ]
+    },
+    {
+      "id": "rule_urgenza_modulo_stesso_giorno",
+      "label": "Registrazione urgenza nello stesso giorno",
+      "condition": "Guasto che blocca un'attività critica e fornitore chiamato direttamente",
+      "consequence": "Aprire comunque il modulo standard nello stesso giorno.",
+      "applies_to_ids": [
+        "exception_guasto_critico",
+        "step_aprire_modulo_urgenza"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "La regola interna è che il modulo standard va comunque aperto lo stesso giorno."
+      ]
+    },
+    {
+      "id": "rule_fornitore_elettrico_clima",
+      "label": "Fornitore abituale per elettrico e clima",
+      "condition": "La categoria dell'intervento è elettrico o clima",
+      "consequence": "Utilizzare Zentrix Impianti come fornitore abituale.",
+      "applies_to_ids": [
+        "aprire_richiesta_fornitore",
+        "zentrix_impianti"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Per elettrico e clima si', e' sempre Zentrix Impianti."
+      ]
+    },
+    {
+      "id": "rule_ricerca_altre_categorie",
+      "label": "Ricerca fornitore per altre categorie",
+      "condition": "La categoria non è elettrico o clima",
+      "consequence": "Cercare il fornitore di volta in volta.",
+      "applies_to_ids": [
+        "aprire_richiesta_fornitore"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Su altre categorie invece si cerca di volta in volta."
+      ]
+    },
+    {
+      "id": "rule_approvazione_soglia",
+      "label": "Approvazione per importi oltre soglia",
+      "condition": "L'importo supera 5.000 euro",
+      "consequence": "È richiesto il passaggio in Direzione con due offerte.",
+      "applies_to_ids": [
+        "aprire_richiesta_fornitore",
+        "event_attesa_approvazione"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "sopra la soglia di 5.000 euro serve il passaggio in Direzione con due offerte"
+      ]
+    },
+    {
+      "id": "rule_foto_non_obbligatoria",
+      "label": "Foto non obbligatoria nel modulo",
+      "condition": "Compilazione del modulo standard",
+      "consequence": "La foto può mancare, pur essendo utile alla gestione tecnica.",
+      "applies_to_ids": [
+        "modulo_standard"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Quello che manca a volte e' la foto, che non e' obbligatoria e invece aiuterebbe molto."
+      ]
+    },
+    {
+      "id": "rule_soglia_direzione",
+      "label": "Approvazione Direzione sopra soglia",
+      "condition": "Importo dell'intervento superiore a 5.000 euro",
+      "consequence": "La richiesta è sottoposta alla Direzione.",
+      "applies_to_ids": [
+        "start_richiesta_approvazione",
+        "step_approvare_intervento"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "il nostro punto di contatto e' l'approvazione degli interventi sopra la soglia di 5.000 euro"
+      ]
+    },
+    {
+      "id": "rule_autonomia_sotto_soglia",
+      "label": "Autonomia Facility Manager sotto soglia",
+      "condition": "Importo dell'intervento inferiore o pari a 5.000 euro",
+      "consequence": "Il Facility Manager procede in autonomia; la Direzione vede il riepilogo mensile.",
+      "applies_to_ids": [
+        "facility_manager",
+        "riepilogo_mensile"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Sotto quella cifra il Facility Manager procede in autonomia e noi vediamo solo il riepilogo mensile."
+      ]
+    },
+    {
+      "id": "rule_seconda_offerta",
+      "label": "Seconda offerta obbligatoria sopra soglia",
+      "condition": "Intervento superiore a 5.000 euro, anche se assegnato a Zentrix Impianti",
+      "consequence": "Deve essere richiesta una seconda offerta.",
+      "applies_to_ids": [
+        "offerte_allegate",
+        "decision_offerte_presenti"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Quando si supera la soglia di 5.000 euro pero' la seconda offerta va chiesta comunque, anche se poi assegniamo a loro."
+      ]
+    },
+    {
+      "id": "rule_nessun_criterio_guasti",
+      "label": "Valutazione riparazione o sostituzione non formalizzata",
+      "condition": "Impianto tornato più volte con problemi",
+      "consequence": "La Direzione valuta riparazione o sostituzione tramite discussione basata su esperienza e buon senso, senza criterio scritto.",
+      "applies_to_ids": [
+        "step_approvare_intervento"
+      ],
+      "certainty": "explicit",
+      "source_evidence": [
+        "Non abbiamo un criterio scritto tipo \"dopo n guasti si sostituisce\". E' esperienza e buon senso"
+      ]
+    }
+  ],
+  "assumptions": [
+    "L'esecuzione dell'intervento da parte del tecnico di sede o del fornitore è inferita dalla successiva conferma di intervento terminato.",
+    "Il percorso urgente viene ricongiunto alla gestione ordinaria dopo l'apertura tardiva del modulo; la fonte non precisa l'applicazione della soglia di 5.000 euro al caso urgente.",
+    "Il controllo della duplicazione è collocato dopo la verifica sul posto per rendere coerente la chiusura tecnica delle righe duplicate; la fonte non precisa il momento esatto del controllo.",
+    "Il percorso con ditta esterna termina, nello scope di questa fonte, con l'apertura della richiesta da parte di Laura Conti; le fasi successive non sono descritte.",
+    "Laura Conti è rappresentata come lane nello stesso pool della Direzione solo per modellare la consegna interna della richiesta; la fonte non ne dichiara ruolo o collocazione organizzativa.",
+    "La fine «Decisione di approvazione presa» rappresenta la chiusura del segmento Direzione; la fonte non descrive l'esito operativo successivo della decisione."
+  ],
+  "unknowns": [],
+  "narrative_focus": [
+    "Canale obbligatorio tramite modulo standard",
+    "Scelta tra intervento interno ed esterno",
+    "Approvazione della Direzione sopra soglia",
+    "Eccezione per guasti che bloccano attività critiche",
+    "Chiusura solo dopo conferma e verifica",
+    "Presa in carico delle segnalazioni assegnate nel registro.",
+    "Decisione tecnica tra risoluzione interna e ditta esterna.",
+    "Gestione delle segnalazioni duplicate e del materiale mancante.",
+    "Attesa di approvazione economica citata ma non gestita dal Tecnico.",
+    "Approvazione della Direzione per interventi sopra 5.000 euro.",
+    "Obbligo di due offerte come precondizione alla discussione.",
+    "Valutazione discrezionale di riparazione rispetto a sostituzione per impianti ricorrenti.",
+    "Gestione eccezionale delle emergenze fuori riunione."
+  ],
+  "boundaries": {
+    "trigger": "Invio del modulo standard di segnalazione; per guasto critico, chiamata diretta al fornitore seguita dal modulo nello stesso giorno.",
+    "start_event": "start_segnalazione_modulo",
+    "success_end": "end_approvazione_decisa",
+    "failure_ends": [
+      "end_punto_non_discusso"
+    ],
+    "terminating_ends": [],
+    "in_scope": [
+      "Presentazione della richiesta alla Direzione.",
+      "Verifica delle due offerte.",
+      "Valutazione e approvazione della Direzione.",
+      "Decisione e verbalizzazione per emergenze."
+    ],
+    "out_of_scope": [
+      "Esecuzione dell'intervento.",
+      "Gestione operativa sotto 5.000 euro da parte del Facility Manager.",
+      "Manutenzione preventiva e contratti di manutenzione periodica.",
+      "Elaborazione operativa del riepilogo mensile."
+    ]
+  },
+  "main_success_path": [
+    "start_segnalazione_modulo",
+    "step_valutare_segnalazione",
+    "decision_modalita_intervento",
+    "step_assegnare_tecnico",
+    "step_eseguire_intervento_interno",
+    "event_conferma_intervento",
+    "step_verificare_chiudere_segnalazione",
+    "valutare_segnalazione_sul_posto",
+    "decision_segnalazione_duplicata",
+    "decision_risoluzione_interna",
+    "step_presentare_richiesta",
+    "decision_offerte_presenti",
+    "step_approvare_intervento",
+    "end_approvazione_decisa",
+    "chiudere_segnalazione_risolta",
+    "end_segnalazione_chiusa",
+    "start_richiesta_approvazione"
+  ],
+  "alternative_paths": [
+    {
+      "id": "path_intervento_esterno",
+      "label": "Intervento con ditta esterna",
+      "trigger_or_condition": "Serve la ditta esterna",
+      "sequence": [
+        "aprire_richiesta_fornitore",
+        "decision_soglia_importo",
+        "step_eseguire_intervento_esterno",
+        "event_conferma_intervento",
+        "rinviare_richiesta_a_laura"
+      ],
+      "rejoins_at": "step_verificare_chiudere_segnalazione",
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_approvazione_direzione",
+      "label": "Intervento esterno oltre soglia",
+      "trigger_or_condition": "Intervento superiore a 5.000 euro",
+      "sequence": [
+        "step_presentare_richiesta",
+        "event_attesa_riunione_direzione",
+        "step_approvare_intervento",
+        "step_eseguire_intervento_esterno",
+        "event_conferma_intervento"
+      ],
+      "rejoins_at": "step_verificare_chiudere_segnalazione",
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_guasto_critico",
+      "label": "Gestione urgente di guasto critico",
+      "trigger_or_condition": "Guasto tecnico che blocca un'attività critica",
+      "sequence": [
+        "step_chiamare_fornitore_urgenza",
+        "step_aprire_modulo_urgenza",
+        "step_valutare_segnalazione"
+      ],
+      "rejoins_at": "decision_modalita_intervento",
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_correzione_centro_costo",
+      "label": "Correzione del centro di costo",
+      "trigger_or_condition": "Amministrazione rileva un errore alla fattura",
+      "sequence": [
+        "step_correggere_centro_costo"
+      ],
+      "rejoins_at": null,
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_segnalazione_duplicata",
+      "label": "Chiusura segnalazione duplicata",
+      "trigger_or_condition": "La riga è duplicata",
+      "sequence": [
+        "chiudere_segnalazione_duplicata"
+      ],
+      "rejoins_at": null,
+      "ends_at": "end_segnalazione_chiusa",
+      "is_confirmed": true
+    },
+    {
+      "id": "path_materiale_mancante",
+      "label": "Materiale mancante",
+      "trigger_or_condition": "Manca materiale nel magazzino di sede",
+      "sequence": [
+        "segnalare_materiale_mancante",
+        "ordinare_materiale_mancante"
+      ],
+      "rejoins_at": null,
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_offerte_mancanti",
+      "label": "Offerte mancanti",
+      "trigger_or_condition": "Le due offerte non sono presenti",
+      "sequence": [
+        "decision_offerte_presenti",
+        "end_punto_non_discusso"
+      ],
+      "rejoins_at": null,
+      "ends_at": "end_punto_non_discusso",
+      "is_confirmed": true
+    },
+    {
+      "id": "path_emergenza",
+      "label": "Decisione di emergenza",
+      "trigger_or_condition": "Emergenza vera",
+      "sequence": [
+        "step_approvare_intervento",
+        "step_verbalizzare_decisione_emergenza",
+        "end_approvazione_decisa"
+      ],
+      "rejoins_at": "end_approvazione_decisa",
+      "ends_at": null,
+      "is_confirmed": true
+    }
+  ],
+  "out_of_scope_alternatives": [
+    {
+      "id": "path_manutenzione_preventiva",
+      "label": "Manutenzione preventiva",
+      "trigger_or_condition": "Richiesta relativa a manutenzione preventiva",
+      "sequence": [],
+      "rejoins_at": null,
+      "ends_at": null,
+      "is_confirmed": true
+    },
+    {
+      "id": "path_sotto_soglia",
+      "label": "Intervento sotto soglia",
+      "trigger_or_condition": "Importo sotto 5.000 euro",
+      "sequence": [],
+      "rejoins_at": null,
+      "ends_at": null,
+      "is_confirmed": true
+    }
+  ],
+  "flow_edges": [
+    {
+      "id": "edge_start_valutazione",
+      "source_id": "start_segnalazione_modulo",
+      "target_id": "step_valutare_segnalazione",
+      "label": "Segnalazione ricevuta con numero progressivo",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "la segnalazione arriva a me con un numero progressivo."
+      ]
+    },
+    {
+      "id": "edge_valutazione_modalita",
+      "source_id": "step_valutare_segnalazione",
+      "target_id": "decision_modalita_intervento",
+      "label": "Gravità verificata e modalità da decidere",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Verifico la gravità e decido se è un intervento interno o se serve una ditta esterna."
+      ]
+    },
+    {
+      "id": "edge_interno_assegnazione",
+      "source_id": "decision_modalita_intervento",
+      "target_id": "step_assegnare_tecnico",
+      "label": "Intervento interno",
+      "condition": "Intervento interno",
+      "kind": "sequence",
+      "path_id": "path_intervento_interno",
+      "source_evidence": [
+        "Se è interno lo assegno al nostro tecnico di sede."
+      ]
+    },
+    {
+      "id": "edge_assegnazione_esecuzione",
+      "source_id": "step_assegnare_tecnico",
+      "target_id": "step_eseguire_intervento_interno",
+      "label": "Intervento assegnato al tecnico",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_intervento_interno",
+      "source_evidence": [
+        "Se è interno lo assegno al nostro tecnico di sede."
+      ]
+    },
+    {
+      "id": "edge_esterno_richiesta",
+      "source_id": "decision_modalita_intervento",
+      "target_id": "aprire_richiesta_fornitore",
+      "label": "Serve ditta esterna",
+      "condition": "Serve una ditta esterna",
+      "kind": "sequence",
+      "path_id": "path_intervento_esterno",
+      "source_evidence": [
+        "Se serve una ditta esterna, apro una richiesta di intervento verso il fornitore abituale."
+      ]
+    },
+    {
+      "id": "edge_richiesta_soglia",
+      "source_id": "aprire_richiesta_fornitore",
+      "target_id": "decision_soglia_importo",
+      "label": "Richiesta esterna aperta",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_intervento_esterno",
+      "source_evidence": []
+    },
+    {
+      "id": "edge_sotto_soglia_esecuzione",
+      "source_id": "decision_soglia_importo",
+      "target_id": "step_eseguire_intervento_esterno",
+      "label": "Procedere con fornitore abituale",
+      "condition": "Importo fino a 5.000 euro",
+      "kind": "sequence",
+      "path_id": "path_intervento_esterno",
+      "source_evidence": [
+        "Sotto quella cifra decido io e procedo con il fornitore abituale."
+      ]
+    },
+    {
+      "id": "edge_sopra_soglia_offerte",
+      "source_id": "decision_soglia_importo",
+      "target_id": "step_presentare_richiesta",
+      "label": "Raccogliere due offerte",
+      "condition": "Importo superiore a 5.000 euro",
+      "kind": "sequence",
+      "path_id": "path_approvazione_direzione",
+      "source_evidence": [
+        "Sopra la soglia di 5.000 euro devo obbligatoriamente raccogliere due offerte"
+      ]
+    },
+    {
+      "id": "edge_offerte_approvazione",
+      "source_id": "step_presentare_richiesta",
+      "target_id": "step_approvare_intervento",
+      "label": "Pratica completa presentata alla Direzione",
+      "condition": "Due offerte allegate",
+      "kind": "sequence",
+      "path_id": "path_approvazione_direzione",
+      "source_evidence": [
+        "Le due offerte devono essere allegate, senza quelle la pratica non viene nemmeno guardata."
+      ]
+    },
+    {
+      "id": "edge_approvazione_esecuzione",
+      "source_id": "step_approvare_intervento",
+      "target_id": "step_eseguire_intervento_esterno",
+      "label": "Intervento approvato",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_approvazione_direzione",
+      "source_evidence": [
+        "portarle alla Direzione per l'approvazione."
+      ]
+    },
+    {
+      "id": "edge_conferma_chiusura",
+      "source_id": "event_conferma_intervento",
+      "target_id": "step_verificare_chiudere_segnalazione",
+      "label": "Intervento confermato terminato",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "il tecnico o la ditta esterna mi conferma che l'intervento è terminato"
+      ]
+    },
+    {
+      "id": "edge_chiusura_end",
+      "source_id": "step_verificare_chiudere_segnalazione",
+      "target_id": "end_segnalazione_chiusa",
+      "label": "Rapporto allegato e riga chiusa",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Poi allego il rapporto di intervento e la riga si chiude."
+      ]
+    },
+    {
+      "id": "edge_start_valutazione",
+      "source_id": "step_assegnare_tecnico",
+      "target_id": "valutare_segnalazione_sul_posto",
+      "label": "Segnalazione assegnata da verificare",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Laura Conti assegna e a me arriva una notifica"
+      ]
+    },
+    {
+      "id": "edge_valutazione_doppione",
+      "source_id": "valutare_segnalazione_sul_posto",
+      "target_id": "decision_segnalazione_duplicata",
+      "label": "Verifica completata",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Vado sul posto, verifico"
+      ]
+    },
+    {
+      "id": "edge_doppione_chiusura",
+      "source_id": "decision_segnalazione_duplicata",
+      "target_id": "chiudere_segnalazione_duplicata",
+      "label": "La riga è duplicata",
+      "condition": "Due o tre righe per la stessa cosa",
+      "kind": "sequence",
+      "path_id": "path_segnalazione_duplicata",
+      "source_evidence": [
+        "arrivano due o tre righe per la stessa cosa. Le chiudo come duplicato"
+      ]
+    },
+    {
+      "id": "edge_non_doppione_risoluzione",
+      "source_id": "decision_segnalazione_duplicata",
+      "target_id": "decision_risoluzione_interna",
+      "label": "La segnalazione non è duplicata",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": []
+    },
+    {
+      "id": "edge_risoluzione_chiusura",
+      "source_id": "decision_risoluzione_interna",
+      "target_id": "chiudere_segnalazione_risolta",
+      "label": "Il Tecnico risolve il guasto",
+      "condition": "Risoluzione interna possibile",
+      "kind": "sequence",
+      "path_id": "path_risoluzione_interna",
+      "source_evidence": [
+        "Se lo risolvo io, chiudo la riga con una nota."
+      ]
+    },
+    {
+      "id": "edge_risoluzione_esterno",
+      "source_id": "decision_risoluzione_interna",
+      "target_id": "rinviare_richiesta_a_laura",
+      "label": "Serve una ditta esterna",
+      "condition": "Risoluzione interna non possibile",
+      "kind": "sequence",
+      "path_id": "path_intervento_esterno",
+      "source_evidence": [
+        "Se serve la ditta esterna, rimando a Laura Conti"
+      ]
+    },
+    {
+      "id": "edge_rinvio_richiesta",
+      "source_id": "rinviare_richiesta_a_laura",
+      "target_id": "aprire_richiesta_fornitore",
+      "label": "Laura riceve il rinvio e apre la richiesta",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_intervento_esterno",
+      "source_evidence": [
+        "Laura Conti che apre la richiesta verso il fornitore abituale."
+      ]
+    },
+    {
+      "id": "edge_chiusura_fine",
+      "source_id": "chiudere_segnalazione_risolta",
+      "target_id": "end_segnalazione_chiusa",
+      "label": "Nota di chiusura registrata",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "chiudo la riga con una nota."
+      ]
+    },
+    {
+      "id": "edge_start_presentazione",
+      "source_id": "start_richiesta_approvazione",
+      "target_id": "step_presentare_richiesta",
+      "label": "Laura Conti presenta il punto in riunione",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate."
+      ]
+    },
+    {
+      "id": "edge_presentazione_controllo",
+      "source_id": "step_presentare_richiesta",
+      "target_id": "decision_offerte_presenti",
+      "label": "Verificare che le due offerte siano allegate",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Se le due offerte non ci sono, il punto non viene discusso"
+      ]
+    },
+    {
+      "id": "edge_offerte_valutazione",
+      "source_id": "decision_offerte_presenti",
+      "target_id": "step_approvare_intervento",
+      "label": "Le due offerte sono presenti",
+      "condition": "Due offerte allegate",
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Ce la porta Laura Conti come punto in riunione, con le due offerte allegate."
+      ]
+    },
+    {
+      "id": "edge_offerte_mancanti",
+      "source_id": "decision_offerte_presenti",
+      "target_id": "end_punto_non_discusso",
+      "label": "Il punto non viene discusso",
+      "condition": "Le due offerte non ci sono",
+      "kind": "sequence",
+      "path_id": "path_offerte_mancanti",
+      "source_evidence": [
+        "Se le due offerte non ci sono, il punto non viene discusso"
+      ]
+    },
+    {
+      "id": "edge_valutazione_fine",
+      "source_id": "step_approvare_intervento",
+      "target_id": "end_approvazione_decisa",
+      "label": "Decisione della Direzione presa",
+      "condition": "Caso non emergenziale",
+      "kind": "sequence",
+      "path_id": null,
+      "source_evidence": [
+        "Al massimo una settimana, perche' la riunione e' settimanale."
+      ]
+    },
+    {
+      "id": "edge_emergenza_verbalizzazione",
+      "source_id": "step_approvare_intervento",
+      "target_id": "step_verbalizzare_decisione_emergenza",
+      "label": "Decidere fuori riunione per emergenza",
+      "condition": "Emergenza vera",
+      "kind": "sequence",
+      "path_id": "path_emergenza",
+      "source_evidence": [
+        "Se e' una emergenza vera si decide fuori riunione"
+      ]
+    },
+    {
+      "id": "edge_verbalizzazione_fine",
+      "source_id": "step_verbalizzare_decisione_emergenza",
+      "target_id": "end_approvazione_decisa",
+      "label": "Decisione di emergenza verbalizzata",
+      "condition": null,
+      "kind": "sequence",
+      "path_id": "path_emergenza",
+      "source_evidence": [
+        "comunque poi lo verbalizziamo."
+      ]
+    }
+  ],
+  "loops": [],
+  "actor_relationships": [
+    {
+      "actor_id": "segnalante",
+      "organization_id": "participant_sede",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "facility_manager",
+      "organization_id": "participant_sede",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": false
+    },
+    {
+      "actor_id": "tecnico_sede",
+      "organization_id": "participant_sede",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "direzione",
+      "organization_id": "participant_direzione",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": true,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "amministrazione",
+      "organization_id": "participant_sede",
+      "relationship": "internal_role",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": true
+    },
+    {
+      "actor_id": "zentrix_impianti",
+      "organization_id": "participant_zentrix",
+      "relationship": "external_participant",
+      "bpmn_pool_candidate": true,
+      "bpmn_lane_candidate": false
+    },
+    {
+      "actor_id": "registro",
+      "organization_id": "participant_sede",
+      "relationship": "system",
+      "bpmn_pool_candidate": false,
+      "bpmn_lane_candidate": false
+    },
+    {
+      "actor_id": "fornitore_abituale",
+      "organization_id": "participant_fornitore",
+      "relationship": "external_participant",
+      "bpmn_pool_candidate": true,
+      "bpmn_lane_candidate": false
+    }
+  ],
+  "bpmn_modeling_hints": [
+    {
+      "element": "exception_guasto_critico",
+      "hint": "Modellare come percorso condizionale urgente con chiamata al fornitore prima della registrazione del modulo.",
+      "confidence": "high"
+    },
+    {
+      "element": "event_attesa_riunione_direzione",
+      "hint": "Usare un timer intermedio solo nel ramo oltre soglia quando la pratica non è pronta per la riunione corrente.",
+      "confidence": "medium"
+    },
+    {
+      "element": "event_attesa_approvazione",
+      "hint": "Rappresentare come evento intermedio condizionale nel ramo esterno; la fonte dichiara lo stato di attesa ma non descrive la ripresa del flusso.",
+      "confidence": "medium"
+    },
+    {
+      "element": "path_intervento_esterno",
+      "hint": "Non modellare le attività del fornitore né la chiusura successiva: non sono descritte dalla fonte.",
+      "confidence": "high"
+    },
+    {
+      "element": "decision_offerte_presenti",
+      "hint": "Modellare come gateway XOR dopo la presentazione della richiesta; il ramo senza offerte chiude il segmento Direzione senza discussione.",
+      "confidence": "high"
+    },
+    {
+      "element": "exception_emergenza",
+      "hint": "Modellare come percorso condizionale alternativo verso decisione fuori riunione e successiva verbalizzazione.",
+      "confidence": "medium"
+    },
+    {
+      "element": "riepilogo_mensile",
+      "hint": "Non inserirlo nel flusso del singolo caso: rappresentarlo come report periodico o regola di monitoraggio separata.",
+      "confidence": "high"
+    }
+  ],
+  "consultant_findings": [
+    {
+      "id": "finding_esecuzione_inferita",
+      "finding": "La fonte descrive assegnazione/richiesta e conferma di fine, ma non dettaglia l'esecuzione operativa dell'intervento; gli step di esecuzione sono inferiti.",
+      "category": "activity",
+      "severity": "note",
+      "recommendation": "Confermare le attività svolte dal tecnico di sede e dal fornitore."
+    },
+    {
+      "id": "finding_urgenza_soglia",
+      "finding": "Per il guasto critico la fonte prescrive chiamata diretta e apertura del modulo nello stesso giorno, ma non esplicita come si applichino soglia, offerte e approvazione.",
+      "category": "exception",
+      "severity": "warning",
+      "recommendation": "Definire se e come il controllo economico successivo si applichi agli interventi urgenti."
+    },
+    {
+      "id": "finding_riepilogo_mensile",
+      "finding": "Laura Conti invia un riepilogo mensile alla Direzione sugli impianti ricorrenti; è un'attività periodica esterna al singolo caso.",
+      "category": "scope",
+      "severity": "note",
+      "recommendation": "Trattare il riepilogo come reporting separato, non come passo del flusso della segnalazione."
+    },
+    {
+      "id": "finding_preventiva_separata",
+      "finding": "Registro dei guasti tecnici e contratti di manutenzione periodica sono descritti come mondi separati.",
+      "category": "scope",
+      "severity": "warning",
+      "recommendation": "Valutare un collegamento informativo tra manutenzione preventiva e storico guasti."
+    },
+    {
+      "id": "finding_discrezionalita_ripara_sostituisci",
+      "finding": "La decisione tra riparazione e sostituzione non ha un criterio scritto e può produrre esiti differenti per casi simili.",
+      "category": "decision",
+      "severity": "warning",
+      "recommendation": "Definire criteri minimi o rendere disponibile il costo complessivo annuo per impianto."
+    },
+    {
+      "id": "finding_monitoraggio_mensile",
+      "finding": "Il riepilogo mensile monitora numero di segnalazioni, tempi medi di chiusura e impianti ricorrenti, ma non il costo complessivo per impianto.",
+      "category": "document",
+      "severity": "note",
+      "recommendation": "Integrare nel riepilogo il costo cumulato annuale per impianto."
+    },
+    {
+      "id": "ordine_percorso_da_confermare",
+      "finding": "Le fonti non collegano all'inizio del processo 1 passaggi del percorso principale (\"Richiesta di approvazione presentata in riunione\"): la loro posizione non si deduce da cio' che le voci raccontano, e sono in coda al percorso.",
+      "category": "scope",
+      "severity": "warning",
+      "recommendation": "Conferma dove si collocano nel processo, o quale passaggio li precede."
+    }
+  ],
+  "unified_elements": [
+    {
+      "id": "facility_manager",
+      "kind": "actor",
+      "absorbed_ids": [
+        "laura_conti"
+      ],
+      "absorbed_labels": [
+        "Laura Conti"
+      ],
+      "reason": "Laura Conti è identificata dalle fonti come la persona che ricopre il ruolo di Facility Manager."
+    },
+    {
+      "id": "tecnico_sede",
+      "kind": "actor",
+      "absorbed_ids": [
+        "marco_gallo"
+      ],
+      "absorbed_labels": [
+        "Marco Gallo"
+      ],
+      "reason": "Marco Gallo è identificato dalle fonti come il Tecnico di sede."
+    },
+    {
+      "id": "aprire_richiesta_fornitore",
+      "kind": "step",
+      "absorbed_ids": [
+        "step_aprire_richiesta_fornitore"
+      ],
+      "absorbed_labels": [
+        "Aprire richiesta di intervento al fornitore"
+      ],
+      "reason": "Entrambe le voci descrivono Laura Conti/Facility Manager che apre la richiesta al fornitore abituale."
+    },
+    {
+      "id": "step_presentare_richiesta",
+      "kind": "step",
+      "absorbed_ids": [
+        "step_raccogliere_offerte_presentare_direzione"
+      ],
+      "absorbed_labels": [
+        "Raccogliere offerte e presentarle alla Direzione"
+      ],
+      "reason": "Entrambi descrivono Laura Conti che porta alla Direzione la richiesta corredata dalle due offerte."
+    },
+    {
+      "id": "step_approvare_intervento",
+      "kind": "step",
+      "absorbed_ids": [
+        "step_valutare_intervento"
+      ],
+      "absorbed_labels": [
+        "Valutare e approvare intervento"
+      ],
+      "reason": "Entrambi descrivono la Direzione che esamina e approva l'intervento esterno sottoposto alla sua approvazione."
+    }
+  ],
+  "quality_report": {
+    "schema_version": "process_understanding_quality_report.v1",
+    "overall_score": 1,
+    "dimension_scores": [
+      {
+        "dimension": "scope_boundaries",
+        "score": 2,
+        "findings": [
+          "Objective e scope dichiarano il solo segmento Direzione, ma steps, main path e alternative descrivono l'intero ciclo di gestione guasto.",
+          "Boundaries indicano come end di successo la decisione Direzione, mentre il main path prosegue fino alla chiusura della segnalazione."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "actor_responsibility",
+        "score": 6,
+        "findings": [
+          "I task principali hanno owner assegnati.",
+          "L'esecuzione del fornitore è modellata come task pur essendo dichiarata non descritta e black box."
+        ],
+        "blocking": false
+      },
+      {
+        "dimension": "pool_lane_separation",
+        "score": 1,
+        "findings": [
+          "Facility Manager è collocato contemporaneamente nel pool Sede e nel pool Direzione.",
+          "Direzione è definita expanded pool ma inclusa anche nei black box.",
+          "Zentrix e Fornitore abituale sono duplicati come pool black-box sovrapposti.",
+          "Sono presenti lane duplicate per Tecnico di sede."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "main_path_clarity",
+        "score": 1,
+        "findings": [
+          "Il main_success_path contiene attività in ordine non causale, end event intermedi e uno start event in coda.",
+          "Il percorso combina il ramo interno con quello di approvazione esterna come se fossero sequenziali.",
+          "Numerosi nodi del percorso non sono collegati coerentemente da flow_edges."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "decision_gateway_quality",
+        "score": 4,
+        "findings": [
+          "Le domande e gli esiti dei gateway sono generalmente chiari.",
+          "Il gateway di soglia non è collegato in modo univoco nel percorso principale; la validazione BPMN segnala un problema di split/join.",
+          "Manca un esito esplicito di approvazione/rifiuto/rinvio della Direzione: l'attività 'Approvare' presuppone un esito non attestato."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "alternative_exception_paths",
+        "score": 3,
+        "findings": [
+          "Urgenza, doppioni e offerte mancanti sono individuati.",
+          "I percorsi urgenti e di approvazione non hanno ricongiungimenti coerenti né trattamento economico definito.",
+          "Materiale mancante e correzione centro di costo sono attività accessorie senza punto di rientro o confine di processo."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "document_data_rules",
+        "score": 6,
+        "findings": [
+          "Obbligo del modulo e delle due offerte, owner e conseguenza delle offerte mancanti sono ben documentati.",
+          "Il rapporto di intervento è richiesto anche per la chiusura interna, in conflitto con la fonte che dichiara la nota come unico riscontro formale interno.",
+          "Data object e requisiti sono duplicati."
+        ],
+        "blocking": false
+      },
+      {
+        "dimension": "handoffs",
+        "score": 4,
+        "findings": [
+          "Gli handoff principali sono identificati.",
+          "Gli stessi passaggi sono rappresentati sia come sequence flow sia come message flow tra partecipanti non coerenti.",
+          "Manca il handoff della decisione Direzione verso chi deve attivare l'intervento."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "flow_edge_readability",
+        "score": 4,
+        "findings": [
+          "Le label delle frecce sono in gran parte leggibili.",
+          "Esistono edge con evidenza vuota e un id duplicato ('edge_start_valutazione').",
+          "Mancano frecce essenziali, incluse esecuzione→conferma e chiusura tecnica→fine; alcuni edge duplicano o contraddicono i percorsi dichiarati."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "consultant_summary_quality",
+        "score": 3,
+        "findings": [
+          "Sono presenti evidenze, regole e finding utili.",
+          "Il sommario mescola segmenti incompatibili, assunzioni operative e confini dichiarati; non è approvabile come rappresentazione consulenziale unica."
+        ],
+        "blocking": true
+      },
+      {
+        "dimension": "bpmn_compilability",
+        "score": 1,
+        "findings": [
+          "La topologia contiene pool/lane sovrapposti e black box incoerenti.",
+          "Il grafo ha start/end scollegati, riferimenti/diagnostiche non risolti, percorsi non connessi e duplicazione di id.",
+          "Le warnings di validazione BPMN segnalano inoltre il gateway di soglia come non sound."
+        ],
+        "blocking": true
+      }
+    ],
+    "blocking_issues": [
+      {
+        "id": "B01",
+        "severity": "blocking",
+        "category": "scope_and_main_flow",
+        "message": "Il modello dichiara il solo segmento Direzione ma rappresenta anche l'intero processo operativo; main_success_path e boundaries hanno start/end incompatibili e ordine non eseguibile.",
+        "recommendation": "Scegliere un unico perimetro e ricostruire un solo percorso end-to-end coerente."
+      },
+      {
+        "id": "B02",
+        "severity": "blocking",
+        "category": "topology",
+        "message": "Pool, lane e black box sono strutturalmente incoerenti: Facility Manager appare in due pool, Direzione è expanded e black box, e il fornitore è duplicato.",
+        "recommendation": "Normalizzare participant e bpmn_topology con un solo pool interno organizzativo e un solo pool black-box per ciascun fornitore esterno."
+      },
+      {
+        "id": "B03",
+        "severity": "blocking",
+        "category": "flow_integrity",
+        "message": "Flow_edges, main_success_path e alternative_paths non formano un grafo BPMN connesso e sound; mancano collegamenti essenziali e sono presenti id duplicati.",
+        "recommendation": "Rigenerare flow_edges e path a partire dal percorso scelto, garantendo un solo start/end per caso e riferimenti univoci."
+      },
+      {
+        "id": "B04",
+        "severity": "blocking",
+        "category": "decision_outcome",
+        "message": "La Direzione 'approva' senza esito modellato; il testo attesta una decisione ma non conferma che ogni pratica sia approvata né come gestire eventuale rinvio/rifiuto.",
+        "recommendation": "Richiedere chiarimento sull'esito della decisione oppure modellare la decisione senza inventare un ramo di approvazione automatica."
+      },
+      {
+        "id": "StructuralBlocker_1",
+        "severity": "blocking",
+        "category": "structural_diagnostic",
+        "message": "Esito outcome_intervento_interno della decisione decision_modalita_intervento punta a un target non definito.",
+        "recommendation": "Correggere il piano prima della generazione BPMN."
+      },
+      {
+        "id": "StructuralBlocker_2",
+        "severity": "blocking",
+        "category": "structural_diagnostic",
+        "message": "Esito outcome_risolvo_io della decisione decision_risoluzione_interna punta a un target non definito.",
+        "recommendation": "Correggere il piano prima della generazione BPMN."
+      }
+    ],
+    "warnings": [
+      {
+        "id": "W01",
+        "severity": "warning",
+        "category": "source_fidelity",
+        "message": "Le attività di esecuzione di tecnico e fornitore sono inserite come task nonostante la fonte non descriva completamente tali attività.",
+        "recommendation": "Marcare i task come inferred oppure limitarli a handoff/conferma esplicitamente attestati."
+      },
+      {
+        "id": "W02",
+        "severity": "warning",
+        "category": "document_rule",
+        "message": "La chiusura Facility Manager richiede il rapporto di intervento anche nel ramo interno, mentre per gli interventi interni la fonte indica una nota di chiusura senza rapporto formale.",
+        "recommendation": "Distinguere i requisiti documentali dei rami interno ed esterno."
+      },
+      {
+        "id": "W03",
+        "severity": "warning",
+        "category": "controls",
+        "message": "Il controllo del canale email indirizza erroneamente al modulo post-urgenza, che è previsto solo dopo una chiamata urgente.",
+        "recommendation": "Rinviare le email al normale avvio tramite modulo standard."
+      }
+    ],
+    "improvement_actions": [
+      {
+        "id": "A01",
+        "priority": "high",
+        "target_field": "objective, scope, boundaries, main_success_path",
+        "action": "Allineare il perimetro: o segmento Direzione sopra soglia oppure processo end-to-end; definire start, end e inclusioni coerenti."
+      },
+      {
+        "id": "A02",
+        "priority": "high",
+        "target_field": "participants, bpmn_topology.pools, bpmn_topology.lanes, bpmn_topology.black_box_participant_ids",
+        "action": "Eliminare duplicazioni e sovrapposizioni; assegnare ogni attore a un solo pool/lane coerente e non marcare Direzione expanded come black box."
+      },
+      {
+        "id": "A03",
+        "priority": "high",
+        "target_field": "flow_edges, sequence, main_success_path, alternative_paths",
+        "action": "Ricostruire il grafo con id univoci, collegamenti completi, ordine causale e ricongiungimenti/terminazioni espliciti."
+      },
+      {
+        "id": "A04",
+        "priority": "high",
+        "target_field": "decisions, steps, handoffs",
+        "action": "Esplicitare il risultato della valutazione Direzione e il relativo handoff verso Facility Manager; se non noto, registrarlo in unknowns invece di assumere approvazione."
+      },
+      {
+        "id": "A05",
+        "priority": "medium",
+        "target_field": "steps.step_eseguire_intervento_interno, steps.step_eseguire_intervento_esterno, assumptions",
+        "action": "Marcare le attività non direttamente descritte come inferred o rimuoverle dal BPMN dettagliato."
+      },
+      {
+        "id": "A06",
+        "priority": "medium",
+        "target_field": "document_requirements, steps.step_verificare_chiudere_segnalazione",
+        "action": "Separare nota di chiusura interna e rapporto di intervento esterno."
+      }
+    ],
+    "approval_recommendation": "needs_user_clarification"
+  },
+  "confidence": {
+    "overall": "medium",
+    "weak_points": [
+      "La fonte non descrive gli esiti possibili dell'approvazione né il passaggio successivo alla decisione.",
+      "Il ruolo organizzativo di Laura Conti non è dichiarato.",
+      "Il processo operativo degli interventi sotto soglia è esplicitamente fuori dal punto di vista della Direzione."
+    ]
+  }
+}

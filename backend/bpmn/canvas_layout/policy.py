@@ -36,11 +36,32 @@ class CanvasLayoutPolicy:
     # Vertical gap the visual validator requires between stacked nodes.
     min_node_gap: float = 48
     route_clearance: float = 12
+    # A boundary event's label hangs under its host: this far below the host's
+    # bottom edge, one step lower for each further event on the same host.
+    boundary_label_gap: float = 58
+    boundary_label_step: float = 52
+    boundary_label_width: float = 140
+    boundary_label_height: float = 44
     bend_cost: float = 24
     crossing_cost: float = 400
 
 
 ENTERPRISE_POLICY = CanvasLayoutPolicy()
+
+
+def boundary_label_area(host_center_x: float, host_bottom: float, index: int,
+                        policy: CanvasLayoutPolicy = ENTERPRISE_POLICY) -> tuple[float, float, float, float]:
+    """Where the label of a host's `index`-th boundary event hangs: x, y, width, height.
+
+    One place for it: the labels are drawn there, and the layout keeps that
+    room free.
+    """
+    return (
+        host_center_x - policy.boundary_label_width / 2,
+        host_bottom + policy.boundary_label_gap + index * policy.boundary_label_step,
+        policy.boundary_label_width,
+        policy.boundary_label_height,
+    )
 
 
 def local_name(element) -> str:

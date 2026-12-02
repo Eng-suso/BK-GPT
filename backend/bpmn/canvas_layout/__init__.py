@@ -5,7 +5,7 @@ from .geometry import Box, layout_process, semantic_connections, shared_columns
 from .labels import branch_label, node_label
 from .lint import lint_visual_model
 from .normalizer import normalize_semantics
-from .policy import BPMN, BPMNDI, CONTAINER_TYPES, DC, DI, ENTERPRISE_POLICY, CanvasLayoutPolicy, local_name, tag
+from .policy import BPMN, BPMNDI, CONTAINER_TYPES, DC, DI, ENTERPRISE_POLICY, CanvasLayoutPolicy, boundary_label_area, local_name, tag
 from .ports import assign_ports
 from .router import orthogonal_route
 
@@ -100,7 +100,10 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     stubs = [[port.point, (port.point[0] + port.normal[0] * clearance, port.point[1] + port.normal[1] * clearance)]
              for pair in ports.values() for port in pair]
     labels = {}
-    for element_id, box in sorted({**containers, **boxes}.items(), key=lambda item: (item[0] in boxes, ranks.get(item[0], -1), item[0])):
+    # Boundary-event labels have a fixed place under their host: they go first,
+    # so every label placed after them can step around them.
+    for element_id, box in sorted({**containers, **boxes}.items(), key=lambda item: (
+            item[0] in boxes, local_name(elements[item[0]]) != "boundaryEvent", ranks.get(item[0], -1), item[0])):
         kind = local_name(elements[element_id])
         attrs = {"id": allocate(f"{element_id}_di"), "bpmnElement": element_id}
         if kind in {"participant", "lane"}:
@@ -117,7 +120,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             if kind == "boundaryEvent":
                 host_id = elements[element_id].get("attachedToRef")
                 siblings = sorted(i for i, e in elements.items() if e.get("attachedToRef") == host_id)
-                label = Box(boxes[host_id].center[0] - 70, boxes[host_id].bottom + 58 + siblings.index(element_id) * 52, 140, 44)
+                label = Box(*boundary_label_area(boxes[host_id].center[0], boxes[host_id].bottom, siblings.index(element_id)))
             else:
                 pool = next((c for key, c in containers.items() if local_name(elements[key]) == "participant"
                              and c.x <= box.x and c.y <= box.y and c.right >= box.right and c.bottom >= box.bottom), None)

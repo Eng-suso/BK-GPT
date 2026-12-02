@@ -828,3 +828,46 @@ def test_the_role_survives_when_a_person_is_unified_with_it(monkeypatch):
 
     assert [actor.label for actor in result.process.actors] == ["Acquisti"]
     assert result.process.steps[0].actor_ids == ["zz_acquisti"]
+
+
+def test_merging_two_actors_rewrites_the_events_and_decisions_they_carry_out():
+    # Laura Conti e' la Facility Manager: un evento e una decisione che citano
+    # Laura devono passare al ruolo, altrimenti la verifica annulla tutta
+    # l'unificazione, anche i gruppi giusti.
+    from backend.agents.plan_consolidation import _leftover_references, rewrite_references
+
+    data = {
+        # L'attore assorbito e' gia' tolto dall'elenco: restano i riferimenti.
+        "actors": [{"id": "facility_manager", "label": "Facility Manager"}],
+        "steps": [{"id": "s1", "label": "Valutare", "actor_ids": ["laura_conti"]}],
+        "events": [{"id": "e1", "label": "Arriva la segnalazione", "actor_ids": ["laura_conti"]}],
+        "decisions": [{"id": "d1", "label": "Interno?", "actor_ids": ["laura_conti"], "outcome_details": []}],
+        "structured_business_rules": [{"id": "r1", "applies_to_ids": ["s1", "laura_conti"]}],
+    }
+    rewritten = rewrite_references(data, {}, {"laura_conti": "facility_manager"})
+
+    assert rewritten["steps"][0]["actor_ids"] == ["facility_manager"]
+    assert rewritten["events"][0]["actor_ids"] == ["facility_manager"]
+    assert rewritten["decisions"][0]["actor_ids"] == ["facility_manager"]
+    assert rewritten["structured_business_rules"][0]["applies_to_ids"] == ["s1", "facility_manager"]
+    assert not _leftover_references(rewritten, {"laura_conti"})
+
+
+def test_two_names_of_the_same_step_keep_the_one_that_says_more():
+    from backend.agents.plan_consolidation import _richer_label
+
+    assert _richer_label(
+        ["Presentare richiesta di approvazione", "Raccogliere offerte e presentarle alla Direzione"]
+    ) == "Raccogliere offerte e presentarle alla Direzione"
+    # A parita' di contenuto resta il nome del sopravvissuto.
+    assert _richer_label(["Approvare intervento esterno", "Valutare e approvare intervento"]) == "Approvare intervento esterno"
+    # L'ordine dei nomi assorbiti non cambia il risultato.
+    tied = ["Approvare", "Valutare richiesta interna", "Verificare richiesta interna"]
+    assert _richer_label(tied) == _richer_label([tied[0], tied[2], tied[1]])
+
+
+def test_a_document_named_like_an_absorbed_actor_is_not_a_broken_reference():
+    from backend.agents.plan_consolidation import _leftover_references
+
+    data = {"steps": [{"id": "s1", "inputs": ["registro_segnalazioni"], "actor_ids": ["tecnico"]}]}
+    assert _leftover_references(data, {"registro_segnalazioni"}) == []
