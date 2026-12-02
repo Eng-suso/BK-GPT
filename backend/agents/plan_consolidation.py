@@ -428,6 +428,19 @@ def _leftover_references(data: dict[str, Any], absorbed: set[str]) -> list[str]:
 # --- unificazione ----------------------------------------------------------
 
 
+def _richer_label(kept: Any, other: Any) -> Any:
+    """Fra due nomi dello stesso passaggio, quello che dice di piu'.
+
+    "Presentare richiesta di approvazione" e "Raccogliere offerte e presentarle
+    alla Direzione" sono lo stesso lavoro (l'unificatore e la verifica lo hanno
+    gia' stabilito), ma solo il secondo dice che le offerte si raccolgono. Vince
+    il nome con piu' parole di contenuto; a parita' resta quello del
+    sopravvissuto, cosi' il risultato non dipende dall'ordine delle voci.
+    """
+    kept_stems, other_stems = content_stems(str(kept or "")), content_stems(str(other or ""))
+    return other if len(other_stems) > len(kept_stems) else kept
+
+
 def _fuse(survivor: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
     """L'elemento sopravvissuto con cio' che l'altra voce aggiunge.
 
@@ -627,6 +640,8 @@ def _apply_groups(
         fused = by_id[survivor_id]
         for other in absorbed:
             fused = _fuse(fused, by_id[other])
+            if kind == "step":
+                fused["label"] = _richer_label(fused.get("label"), by_id[other].get("label"))
         out[kind_field] = [
             fused if entry.get("id") == survivor_id else entry
             for entry in out.get(kind_field) or []

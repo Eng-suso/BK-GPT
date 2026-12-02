@@ -851,3 +851,13 @@ def test_merging_two_actors_rewrites_the_events_and_decisions_they_carry_out():
     assert rewritten["decisions"][0]["actor_ids"] == ["facility_manager"]
     assert rewritten["structured_business_rules"][0]["applies_to_ids"] == ["s1", "facility_manager"]
     assert not _leftover_references(rewritten, {"laura_conti"})
+
+
+def test_two_names_of_the_same_step_keep_the_one_that_says_more():
+    from backend.agents.plan_consolidation import _richer_label
+
+    assert _richer_label(
+        "Presentare richiesta di approvazione", "Raccogliere offerte e presentarle alla Direzione"
+    ) == "Raccogliere offerte e presentarle alla Direzione"
+    # A parita' di contenuto resta il nome del sopravvissuto.
+    assert _richer_label("Approvare intervento esterno", "Valutare e approvare intervento") == "Approvare intervento esterno"
