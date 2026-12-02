@@ -67,3 +67,23 @@ def test_an_extracted_plan_draws_readable(path: Path) -> None:
     width = max(x + w for x, _, w, _ in bounds) - min(x for x, _, _, _ in bounds)
     height = max(y + h for _, y, _, h in bounds) - min(y for _, y, _, _ in bounds)
     assert min(1600 / width, 860 / height) >= MIN_FIT_SCALE, f"Centra al {min(1600 / width, 860 / height):.0%}"
+
+
+@pytest.mark.parametrize("path", PLANS, ids=lambda path: path.stem)
+def test_the_drawing_is_the_same_every_time_and_redrawing_it_changes_nothing(path: Path) -> None:
+    import re
+
+    from backend.bpmn.canvas_layout import apply_enterprise_layout
+
+    def compiled() -> str:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        plan = ProcessUnderstanding.model_validate(data.get("plan", data))
+        return semantic_model_to_bpmn_xml(build_bpmn_semantic_model(process_id="P", process_name=path.stem, process=plan))
+
+    def diagram(xml: str) -> str:
+        match = re.search(r"<bpmndi:BPMNDiagram.*</bpmndi:BPMNDiagram>", xml, re.S)
+        return match.group(0) if match else ""
+
+    first = compiled()
+    assert compiled() == first
+    assert diagram(apply_enterprise_layout(first)) == diagram(first)
