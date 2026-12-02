@@ -100,7 +100,10 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     stubs = [[port.point, (port.point[0] + port.normal[0] * clearance, port.point[1] + port.normal[1] * clearance)]
              for pair in ports.values() for port in pair]
     labels = {}
-    for element_id, box in sorted({**containers, **boxes}.items(), key=lambda item: (item[0] in boxes, ranks.get(item[0], -1), item[0])):
+    # Boundary-event labels have a fixed place under their host: they go first,
+    # so every label placed after them can step around them.
+    for element_id, box in sorted({**containers, **boxes}.items(), key=lambda item: (
+            item[0] in boxes, local_name(elements[item[0]]) != "boundaryEvent", ranks.get(item[0], -1), item[0])):
         kind = local_name(elements[element_id])
         attrs = {"id": allocate(f"{element_id}_di"), "bpmnElement": element_id}
         if kind in {"participant", "lane"}:

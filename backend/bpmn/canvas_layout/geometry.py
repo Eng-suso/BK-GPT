@@ -205,9 +205,24 @@ def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, 
     downward - toward a lower row or a lower lane - through the same spot.
     Documents that find no such spot go to the shelf under the work.
     """
+    policy = ENTERPRISE_POLICY
     placed: dict = {}
     band_index = {lane: index for index, lane in enumerate(bands)}
     lane_boxes = [box for node_id, box in boxes.items() if owner.get(node_id) == band]
+    # The label of a boundary event hangs under its host and is wider than the
+    # host: it takes room under the neighbouring columns too.
+    hosts: dict[str, list[str]] = {}
+    for node_id, node in nodes.items():
+        if node.get("attachedToRef") in boxes:
+            hosts.setdefault(node.get("attachedToRef"), []).append(node_id)
+    for host_id, events in hosts.items():
+        host_box = boxes[host_id]
+        for index, _ in enumerate(sorted(events)):
+            lane_boxes.append(Box(
+                host_box.center[0] - policy.boundary_label_width / 2,
+                host_box.bottom + policy.boundary_label_gap + index * policy.boundary_label_step,
+                policy.boundary_label_width, policy.boundary_label_height,
+            ))
     for _, document_id in documents:
         activity = neighbor_of.get(document_id)
         host = boxes.get(activity)
