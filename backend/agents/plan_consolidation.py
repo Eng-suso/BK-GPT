@@ -330,8 +330,11 @@ def rewrite_references(
         edges.append(edge)
     out["flow_edges"] = edges
 
-    for step in out.get("steps") or []:
-        step["actor_ids"] = _remap_list(step.get("actor_ids"), a)
+    # Passaggi, eventi e decisioni dicono chi li fa: tutti si riscrivono.
+    for key in ("steps", "events", "decisions"):
+        for item in out.get(key) or []:
+            if "actor_ids" in item:
+                item["actor_ids"] = _remap_list(item.get("actor_ids"), a)
     for decision in out.get("decisions") or []:
         for outcome in decision.get("outcome_details") or []:
             outcome["target_ref"] = _remap(outcome.get("target_ref"), n)

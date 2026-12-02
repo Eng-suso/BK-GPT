@@ -828,3 +828,24 @@ def test_the_role_survives_when_a_person_is_unified_with_it(monkeypatch):
 
     assert [actor.label for actor in result.process.actors] == ["Acquisti"]
     assert result.process.steps[0].actor_ids == ["zz_acquisti"]
+
+
+def test_merging_two_actors_rewrites_the_events_and_decisions_they_carry_out():
+    # Laura Conti e' la Facility Manager: un evento e una decisione che citano
+    # Laura devono passare al ruolo, altrimenti la verifica annulla tutta
+    # l'unificazione, anche i gruppi giusti.
+    from backend.agents.plan_consolidation import _leftover_references, rewrite_references
+
+    data = {
+        # L'attore assorbito e' gia' tolto dall'elenco: restano i riferimenti.
+        "actors": [{"id": "facility_manager", "label": "Facility Manager"}],
+        "steps": [{"id": "s1", "label": "Valutare", "actor_ids": ["laura_conti"]}],
+        "events": [{"id": "e1", "label": "Arriva la segnalazione", "actor_ids": ["laura_conti"]}],
+        "decisions": [{"id": "d1", "label": "Interno?", "actor_ids": ["laura_conti"], "outcome_details": []}],
+    }
+    rewritten = rewrite_references(data, {}, {"laura_conti": "facility_manager"})
+
+    assert rewritten["steps"][0]["actor_ids"] == ["facility_manager"]
+    assert rewritten["events"][0]["actor_ids"] == ["facility_manager"]
+    assert rewritten["decisions"][0]["actor_ids"] == ["facility_manager"]
+    assert not _leftover_references(rewritten, {"laura_conti"})
