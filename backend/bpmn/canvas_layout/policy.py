@@ -36,6 +36,12 @@ class CanvasLayoutPolicy:
     # Vertical gap the visual validator requires between stacked nodes.
     min_node_gap: float = 48
     route_clearance: float = 12
+    # A boundary event's label hangs under its host: this far below the host's
+    # bottom edge, one step lower for each further event on the same host.
+    boundary_label_gap: float = 58
+    boundary_label_step: float = 52
+    boundary_label_width: float = 140
+    boundary_label_height: float = 44
     bend_cost: float = 24
     crossing_cost: float = 400
 

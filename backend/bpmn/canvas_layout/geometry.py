@@ -129,18 +129,27 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
             if owner.get(node_id) == band:
                 grouped[ranks[node_id]].append(node_id)
         band_tracks = [tracks[i] for group in grouped.values() for i in group] or [0]
-        first_track, rows = min(band_tracks), max(band_tracks) - min(band_tracks) + 1
+        first_track = min(band_tracks)
         content_height = max((sizes[i][1] + (52 if nodes[i].get("name") and (local_name(nodes[i]).endswith("Event") or local_name(nodes[i]).endswith("Gateway")) else 0) for group in grouped.values() for i in group), default=p.task_height)
         row_pitch = max(p.row_gap, content_height + max(p.padding, p.min_node_gap))
         # A boundary event's label hangs below its host (58 px past the edge,
-        # 52 more per sibling, 44 tall). When the host has a row beneath it -
-        # an urgent branch, an external escalation - that row must start past
-        # the label, or the label lands on the task drawn there.
-        hanging = max((sum(node.get("attachedToRef") == host for node in nodes.values()) for group in grouped.values() for host in group
-                       if tracks[host] < max(band_tracks)), default=0)
-        if hanging:
-            row_pitch = max(row_pitch, content_height + 114 + (hanging - 1) * 52)
-        main_height = (rows - 1) * row_pitch + content_height + p.padding * 2
+        # 52 more per sibling, 44 tall). The row beneath that host - an urgent
+        # branch, an external escalation - starts past the label, or the label
+        # lands on the task drawn there. Only that gap widens: the other rows
+        # of the lane keep their pitch.
+        last_track = max(band_tracks)
+        hanging_at: dict[int, int] = defaultdict(int)
+        for group in grouped.values():
+            for host in group:
+                count = sum(node.get("attachedToRef") == host for node in nodes.values())
+                hanging_at[tracks[host]] = max(hanging_at[tracks[host]], count)
+        offset, row_offset = 0.0, {}
+        for track in range(first_track, last_track + 1):
+            row_offset[track] = offset
+            hanging = hanging_at.get(track, 0)
+            labels_below = p.boundary_label_gap + (hanging - 1) * p.boundary_label_step + p.boundary_label_height
+            offset += max(row_pitch, content_height + labels_below + p.route_clearance) if hanging else row_pitch
+        main_height = row_offset[last_track] + content_height + p.padding * 2
         if not grouped:
             main_height = p.padding * 2  # Retain a real but unused role as a compact band.
         # Return flows run back over the top of the row they leave: a channel
@@ -150,7 +159,7 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         for rank, group in sorted(grouped.items()):
             for node_id in group:
                 width, height = sizes[node_id]
-                cy = top + channel + p.padding + content_height / 2 + (tracks[node_id] - first_track) * row_pitch
+                cy = top + channel + p.padding + content_height / 2 + row_offset[tracks[node_id]]
                 boxes[node_id] = Box(centers[rank] - width / 2, cy - height / 2, width, height)
         documents = sorted((rank, artifact_id) for artifact_id, (doc_band, rank) in artifact_owner.items() if doc_band == band)
         beside = _under_their_activity(
@@ -160,8 +169,13 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         boxes.update(beside)
         shelf = _shelve([item for item in documents if item[1] not in beside], centers)
         doc_rows = 1 + max((row for _, row in shelf.values()), default=-1)
-        boundary_count = max((sum(node.get("attachedToRef") == host for node in nodes.values()) for host in ordinary if owner.get(host) == band), default=0)
-        boundary_space = 80 + boundary_count * 52 if boundary_count else 0
+        # Room under the lane only for labels hanging from the last row: the
+        # others hang into the gap before the next row.
+        boundary_count = hanging_at.get(last_track, 0) if grouped else 0
+        boundary_space = (
+            p.boundary_label_gap + (boundary_count - 1) * p.boundary_label_step + p.boundary_label_height + p.padding
+            if boundary_count else 0
+        )
         band_height = main_height + boundary_space + (p.padding + doc_rows * _DOCUMENT_ROW if doc_rows else 0)
         if band is not None:
             lane_boxes[band] = Box(p.origin_x + p.pool_label_width, top, right - p.origin_x - p.pool_label_width, band_height)
