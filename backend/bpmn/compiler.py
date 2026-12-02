@@ -584,48 +584,55 @@ def _floating_event_paths_as_event_subprocesses(process: ProcessUnderstanding) -
     """
     events = {event.id: event for event in process.events}
     steps = {step.id: step for step in process.steps}
-    reached = {edge.target_id for edge in process.flow_edges if edge.path_id is None}
-    targeted_paths = {
-        outcome.target_path_id for decision in process.decisions for outcome in decision.outcome_details if outcome.target_path_id
+    outcome_targets = {
+        target
+        for decision in process.decisions
+        for outcome in decision.outcome_details
+        for target in (outcome.target_path_id, outcome.target_ref, outcome.rejoins_at)
+        if target
     }
-    elsewhere = set(process.sequence) | set(process.main_success_path)
+    # Cio' che il resto del piano nomina: un passo citato qui non si puo'
+    # spostare in un sotto-processo senza lasciare un riferimento rotto.
+    cited = (
+        outcome_targets
+        | {exception.attached_to_step_id for exception in process.exceptions if exception.attached_to_step_id}
+        | {step_id for loop in process.loops for step_id in loop.repeated_steps}
+        | set(process.sequence) | set(process.main_success_path)
+    )
     converted: dict[str, ProcessStep] = {}
     for path in process.alternative_paths:
-        if not path.sequence or path.id in targeted_paths:
+        if len(path.sequence) != 2 or path.rejoins_at or path.ends_at or path.id in outcome_targets:
             continue
-        first, rest = path.sequence[0], path.sequence[1:]
+        first, only = path.sequence
         event = events.get(first)
         trigger = (event.definition or event.type) if event else None
         others = [other for other in process.alternative_paths if other.id != path.id]
+        entered = any(
+            edge.target_id == first and edge.source_id not in path.sequence for edge in process.flow_edges
+        )
         if (
             event is None or event.type in {"start", "end"} or trigger not in _CATCHABLE_TRIGGERS
-            or first in reached or not rest or path.rejoins_at
-            or any(item not in steps or item in elsewhere or any(item in other.sequence for other in others) for item in rest)
+            or entered or only not in steps or first in cited or only in cited
+            or any(first in other.sequence or only in other.sequence for other in others)
         ):
             continue
-        work = [steps[item] for item in rest]
-        converted[path.id] = work[0].model_copy(update={
-            "label": work[0].label if len(work) == 1 else path.label,
+        step = steps[only]
+        converted[path.id] = step.model_copy(update={
             "type": "event_subprocess",
             "event_trigger": trigger,
             "event_condition": event.condition,
             "interrupting": False,
-            "description": "; ".join(filter(None, [event.label, *(step.label for step in work)])),
-            "actor_ids": list(dict.fromkeys(actor for step in work for actor in step.actor_ids)),
+            "description": "; ".join(filter(None, [event.label, step.description])),
         })
     if not converted:
         return process
-    dropped = {item for path in process.alternative_paths if path.id in converted for item in path.sequence}
-    kept_first = {step.id for step in converted.values()}
+    started = {path.sequence[0] for path in process.alternative_paths if path.id in converted}
+    by_step = {step.id: step for step in converted.values()}
     return process.model_copy(update={
         "alternative_paths": [path for path in process.alternative_paths if path.id not in converted],
-        "events": [event for event in process.events if event.id not in dropped],
-        "steps": [
-            next(step for step in converted.values() if step.id == original.id) if original.id in kept_first else original
-            for original in process.steps
-            if original.id not in dropped or original.id in kept_first
-        ],
-        "flow_edges": [edge for edge in process.flow_edges if not ({edge.source_id, edge.target_id} & dropped)],
+        "events": [event for event in process.events if event.id not in started],
+        "steps": [by_step.get(original.id, original) for original in process.steps],
+        "flow_edges": [edge for edge in process.flow_edges if not ({edge.source_id, edge.target_id} & started)],
     })
 
 
