@@ -49,6 +49,21 @@ class CanvasLayoutPolicy:
 ENTERPRISE_POLICY = CanvasLayoutPolicy()
 
 
+def boundary_label_area(host_center_x: float, host_bottom: float, index: int,
+                        policy: CanvasLayoutPolicy = ENTERPRISE_POLICY) -> tuple[float, float, float, float]:
+    """Where the label of a host's `index`-th boundary event hangs: x, y, width, height.
+
+    One place for it: the labels are drawn there, and the layout keeps that
+    room free.
+    """
+    return (
+        host_center_x - policy.boundary_label_width / 2,
+        host_bottom + policy.boundary_label_gap + index * policy.boundary_label_step,
+        policy.boundary_label_width,
+        policy.boundary_label_height,
+    )
+
+
 def local_name(element) -> str:
     return element.tag.rsplit("}", 1)[-1]
 

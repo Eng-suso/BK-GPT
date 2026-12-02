@@ -4,7 +4,7 @@ from itertools import permutations
 from textwrap import wrap
 from dataclasses import dataclass
 
-from .policy import BPMN, ARTIFACT_TYPES, CONTAINER_TYPES, FLOW_TYPES, ENTERPRISE_POLICY, local_name, tag
+from .policy import BPMN, ARTIFACT_TYPES, CONTAINER_TYPES, FLOW_TYPES, ENTERPRISE_POLICY, boundary_label_area, local_name, tag
 from .ranks import rank_process
 from .tracks import assign_tracks
 
@@ -132,8 +132,8 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         first_track = min(band_tracks)
         content_height = max((sizes[i][1] + (52 if nodes[i].get("name") and (local_name(nodes[i]).endswith("Event") or local_name(nodes[i]).endswith("Gateway")) else 0) for group in grouped.values() for i in group), default=p.task_height)
         row_pitch = max(p.row_gap, content_height + max(p.padding, p.min_node_gap))
-        # A boundary event's label hangs below its host (58 px past the edge,
-        # 52 more per sibling, 44 tall). The row beneath that host - an urgent
+        # A boundary event's label hangs below its host (`boundary_label_area`).
+        # The row beneath that host - an urgent
         # branch, an external escalation - starts past the label, or the label
         # lands on the task drawn there. Only that gap widens: the other rows
         # of the lane keep their pitch.
@@ -205,12 +205,11 @@ def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, 
     downward - toward a lower row or a lower lane - through the same spot.
     Documents that find no such spot go to the shelf under the work.
     """
-    policy = ENTERPRISE_POLICY
     placed: dict = {}
     band_index = {lane: index for index, lane in enumerate(bands)}
     lane_boxes = [box for node_id, box in boxes.items() if owner.get(node_id) == band]
-    # The label of a boundary event hangs under its host and is wider than the
-    # host: it takes room under the neighbouring columns too.
+    # Labels take room too: a boundary event's hangs under its host and is
+    # wider than it; a named event's or gateway's sits under the shape.
     hosts: dict[str, list[str]] = {}
     for node_id, node in nodes.items():
         if node.get("attachedToRef") in boxes:
@@ -218,11 +217,14 @@ def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, 
     for host_id, events in hosts.items():
         host_box = boxes[host_id]
         for index, _ in enumerate(sorted(events)):
-            lane_boxes.append(Box(
-                host_box.center[0] - policy.boundary_label_width / 2,
-                host_box.bottom + policy.boundary_label_gap + index * policy.boundary_label_step,
-                policy.boundary_label_width, policy.boundary_label_height,
-            ))
+            lane_boxes.append(Box(*boundary_label_area(host_box.center[0], host_box.bottom, index)))
+    for node_id, box in boxes.items():
+        node = nodes.get(node_id)
+        if node is not None and owner.get(node_id) == band and node.get("name") and (
+            local_name(node).endswith("Event") or local_name(node).endswith("Gateway")
+        ):
+            lane_boxes.append(Box(box.center[0] - 70, box.bottom + 4, 140, 52))
+    documents_ids = {document_id for _, document_id in documents}
     for _, document_id in documents:
         activity = neighbor_of.get(document_id)
         host = boxes.get(activity)
@@ -230,6 +232,14 @@ def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, 
             continue
         partners = {target if source == activity else source for _, source, target in connections
                     if activity in (source, target) and (source in nodes and target in nodes)}
+        # A message flow to another pool leaves the activity straight down or up:
+        # the spot under it is its way out.
+        if any(
+            activity in (source, target) and (target if source == activity else source) not in nodes
+            and (target if source == activity else source) not in documents_ids
+            for _, source, target in connections
+        ):
+            continue
         if any(
             (owner.get(other) == band and tracks.get(other, 0) > tracks.get(activity, 0))
             or band_index.get(owner.get(other), -1) > band_index.get(band, -1)

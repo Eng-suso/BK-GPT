@@ -5,7 +5,7 @@ from .geometry import Box, layout_process, semantic_connections, shared_columns
 from .labels import branch_label, node_label
 from .lint import lint_visual_model
 from .normalizer import normalize_semantics
-from .policy import BPMN, BPMNDI, CONTAINER_TYPES, DC, DI, ENTERPRISE_POLICY, CanvasLayoutPolicy, local_name, tag
+from .policy import BPMN, BPMNDI, CONTAINER_TYPES, DC, DI, ENTERPRISE_POLICY, CanvasLayoutPolicy, boundary_label_area, local_name, tag
 from .ports import assign_ports
 from .router import orthogonal_route
 
@@ -120,9 +120,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             if kind == "boundaryEvent":
                 host_id = elements[element_id].get("attachedToRef")
                 siblings = sorted(i for i, e in elements.items() if e.get("attachedToRef") == host_id)
-                label = Box(boxes[host_id].center[0] - p.boundary_label_width / 2,
-                            boxes[host_id].bottom + p.boundary_label_gap + siblings.index(element_id) * p.boundary_label_step,
-                            p.boundary_label_width, p.boundary_label_height)
+                label = Box(*boundary_label_area(boxes[host_id].center[0], boxes[host_id].bottom, siblings.index(element_id)))
             else:
                 pool = next((c for key, c in containers.items() if local_name(elements[key]) == "participant"
                              and c.x <= box.x and c.y <= box.y and c.right >= box.right and c.bottom >= box.bottom), None)
