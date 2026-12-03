@@ -1,0 +1,162 @@
+DeliR
+Avanzamento del lavoro
+32s
+Leggo la richiesta
+6s
+Preparo la risposta
+1s
+Cerco nella memoria di lavoro · fasi progetto process mining medie aziende deli…
+1s
+Preparo la risposta
+24s
+
+Le fasi sono queste:In un'azienda di medie dimensioni terrei il progetto snello ma rigoroso: prima si sceglie un problema di business e si verifica la qualità dei dati, poi si analizza il processo reale e si trasformano i risultati in azioni. Il process mining non coincide con la sola discovery automatica: richiede anche validazione operativa, analisi delle cause e misurazione dei benefici.
+
+Lo schema mostra il percorso che adotterei, dal primo inquadramento fino al miglioramento continuo.
+
+Fasi di un progetto di process mining
+
+1
+
+FASE 1
+
+Obiettivo e perimetro
+
+Problema da risolvere, processo, confini e criteri di successo
+
+2
+
+FASE 2
+
+Conoscenza del processo
+
+Interviste, regole attese, sistemi, ruoli e casi reali
+
+3
+
+FASE 3
+
+Dati e fattibilità
+
+Disponibilità dei log, chiavi di caso, qualità e autorizzazioni
+
+4
+
+FASE 4
+
+Preparazione dei dati
+
+Estrazione, pulizia e costruzione dell’event log
+
+5
+
+FASE 5
+
+Analisi e validazione
+
+Varianti, tempi, colli di bottiglia e conformità con il business
+
+6
+
+FASE 6
+
+Interventi
+
+Cause, priorità, azioni, responsabilità e business case
+
+7
+
+FASE 7
+
+Monitoraggio
+
+Misura dei benefici, indicatori e revisione periodica
+
+Percorso indicativo per un’azienda di medie dimensioni
+1. Obiettivo e perimetro
+
+Si parte da una domanda concreta, per esempio: perché gli ordini rallentano, dove si generano rilavorazioni o quali pratiche aggirano le approvazioni.
+
+In questa fase si definiscono:
+
+processo iniziale e relativo problema;
+evento di inizio e di fine;
+segmenti inclusi, come sedi, prodotti o categorie di clienti;
+sponsor, process owner e gruppo di lavoro;
+risultato atteso e indicatori iniziali.
+
+Output utile: una carta di progetto breve, con obiettivo, perimetro e criteri di successo.
+
+2. Ricostruzione preliminare del processo
+
+Prima di leggere i dati occorre capire come l’azienda dichiara di lavorare e come funziona realmente il processo. Si raccolgono procedure, esempi di casi, regole decisionali e informazioni sui sistemi coinvolti.
+
+Serve anche distinguere:
+
+processo ufficiale e pratica operativa;
+attività reali e semplici aggiornamenti tecnici nei sistemi;
+casi normali ed eccezioni;
+ipotesi degli intervistati e fatti verificabili.
+
+Output utile: un quadro preliminare di attori, attività, sistemi, decisioni e possibili eccezioni, con le evidenze ancora mancanti.
+
+3. Verifica dei dati e della fattibilità
+
+Per ogni sistema si verifica se esistono almeno tre elementi fondamentali:
+
+Case ID: l’identificativo dell’istanza, per esempio ordine, pratica o ticket;
+attività: che cosa è accaduto;
+timestamp: quando è accaduto.
+
+Si controllano inoltre copertura temporale, eventi mancanti, duplicazioni, orari incoerenti, cambiamenti applicativi e accesso ai dati. Se manca una chiave di caso affidabile o i log registrano solo poche operazioni, bisogna ridurre il perimetro oppure prevedere un lavoro specifico sui dati.
+
+Output utile: una verifica di fattibilità che dica quali domande si possono davvero analizzare e con quali limiti.
+
+4. Preparazione dell’event log
+
+Qui si estraggono e trasformano i dati in una sequenza di eventi analizzabile. Il lavoro comprende la riconciliazione tra sistemi, la gestione dei duplicati, la definizione delle attività e il controllo di casi incompleti.
+
+Le scelte vanno condivise con chi conosce processo e sistemi: filtrare i casi aperti, aggregare eventi tecnici o escludere alcune eccezioni può cambiare sensibilmente i risultati.
+
+Output utile: un event log documentato, controllato su alcuni casi campione e corredato dalle regole di preparazione adottate.
+
+5. Analisi e validazione operativa
+
+L’analisi tipicamente comprende:
+
+varianti e frequenze dei percorsi;
+durata complessiva, tempi di attesa e rilavorazioni;
+colli di bottiglia e passaggi tra funzioni;
+deviazioni dalle regole attese;
+differenze tra sedi, team, clienti o tipologie di caso;
+confronto tra segmenti ad alte e basse prestazioni.
+
+Le anomalie non vanno interpretate automaticamente come errori: possono essere eccezioni legittime o difetti nella registrazione. Per questo i risultati vanno verificati con process owner e operatori su casi concreti.
+
+Output utile: una sintesi dei problemi rilevanti, con evidenza quantitativa, spiegazione operativa e residui dubbi sui dati.
+
+6. Definizione e avvio degli interventi
+
+Si collegano i problemi alle cause probabili e si valutano le opzioni: semplificazione, chiarimento delle responsabilità, modifica dei controlli, formazione, integrazione tra sistemi o automazione.
+
+Le iniziative vanno ordinate per impatto, frequenza del problema, fattibilità e rischio. Ogni azione dovrebbe avere responsabile, scadenza, indicatore e baseline.
+
+Output utile: una roadmap prioritaria con owner e benefici attesi, non soltanto una raccolta di visualizzazioni.
+
+7. Monitoraggio e miglioramento continuo
+
+Dopo gli interventi si ripete la misurazione per verificare se tempi, rilavorazioni o non conformità sono effettivamente diminuiti. Se l’esigenza è ricorrente, si passa da un’analisi una tantum a un monitoraggio periodico degli indicatori.
+
+Output utile: un confronto prima/dopo e una cadenza di revisione con il process owner.
+
+Come lo imposterei in una media impresa
+
+Partirei da un solo processo ad alto valore e con dati accessibili, non da un programma aziendale generalizzato. Il primo ciclo dovrebbe arrivare rapidamente a una decisione: intervenire, approfondire oppure fermarsi perché i dati non sostengono conclusioni affidabili.
+
+Tre errori da evitare:
+
+acquistare o configurare lo strumento prima di aver chiarito la domanda di business;
+considerare affidabile il modello generato dai dati senza verificarlo con chi opera;
+terminare il progetto con la mappa delle varianti, senza azioni, responsabili e misurazione dei risultati.
+
+La principale variabile che cambia il piano è il processo di partenza: Order-to-Cash, Purchase-to-Pay, gestione ticket e pratiche amministrative, per esempio, hanno eventi, dati e indicatori molto diversi. Un primo assessment congiunto tra process owner e referente IT serve proprio a capire se il processo scelto è pronto per l’analisi.

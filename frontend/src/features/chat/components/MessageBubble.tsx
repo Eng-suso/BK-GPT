@@ -35,11 +35,18 @@ import { cn } from "@/lib/utils";
 import type { AgentActivity, ChatMessage } from "../types";
 import { activityDurationMs, formatElapsed } from "../lib/agentActivity";
 import { renderMarkdown } from "../lib/markdown";
+import { splitChatContent } from "../lib/visualSegments";
+import { ChatVisual } from "./visuals/ChatVisual";
 
 interface MessageBubbleProps {
   message: ChatMessage;
   /** True for the last message in the list — gates the retry action. */
   isLast?: boolean;
+  /**
+   * The answer is still arriving. Once it is not, an unclosed visual block
+   * (stopped turn, cut-off answer) is judged as it is instead of waiting.
+   */
+  isStreaming?: boolean;
   onRetry?: () => void;
 }
 
@@ -226,11 +233,23 @@ function ActivityTimeline({
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
   message,
   isLast,
+  isStreaming = false,
   onRetry,
 }) => {
   const { t, i18n } = useTranslation("chat");
   const locale = i18n.language || "it";
   const [copied, setCopied] = React.useState(false);
+  // Each streamed token re-renders the bubble: split and render the prose
+  // only when the text changed, not on every state change around it.
+  const segments = React.useMemo(
+    () =>
+      message.role === "assistant"
+        ? splitChatContent(message.content).map((segment) =>
+            segment.kind === "markdown" ? { ...segment, html: renderMarkdown(segment.source) } : segment,
+          )
+        : [],
+    [message.role, message.content],
+  );
 
   const copy = async () => {
     try {
@@ -268,7 +287,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const time = formatClock(message.createdAt, locale);
 
   if (message.role === "assistant") {
-    const htmlContent = renderMarkdown(message.content);
     const hasBody = Boolean(message.content?.trim());
     return (
       <div className="message assistant markdown group/msg w-full max-w-full text-base leading-relaxed text-foreground">
@@ -315,7 +333,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           />
         ) : null}
 
-        <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
+        {segments.map((segment, index) =>
+          segment.kind === "visual" ? (
+            <ChatVisual key={index} source={segment.source} complete={segment.complete || !isStreaming} format={segment.format} />
+          ) : (
+            <div key={index} dangerouslySetInnerHTML={{ __html: segment.html }} />
+          ),
+        )}
 
         {message.stoppedByUser ? (
           <p className="mt-2 text-xs text-muted-foreground">

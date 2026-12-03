@@ -1,0 +1,63 @@
+DeliR
+Avanzamento del lavoro
+13s
+Leggo la richiesta
+4s
+Preparo la risposta
+9s
+
+Ecco lo schema decisionale di Capron e Mitchell basato sul resource gap, con i quattro percorsi strategici per colmare il divario di risorse.
+
+Il modello Build-Borrow-Buy
+
+Capron e Mitchell propongono un albero decisionale che parte dalla valutazione del divario tra risorse possedute e necessarie, per arrivare alla scelta ottimale tra quattro modalità di acquisizione delle risorse mancanti.
+
+Resource gap identificato
+Divario tra risorse attuali e necessarie
+Risorse simili internamente?
+Risorse disponibili sul mercato?
+Integrazione complessa?
+SVILUPPO INTERNO
+Build - Sviluppo organico
+CONTRATTO
+Borrow - Accordo commerciale
+ALLEANZA
+Borrow - Partnership strategica
+ACQUISIZIONE
+Buy - M&A
+Si
+No
+Si
+No
+No
+Si
+Resource gap identificato → Risorse simili internamente?
+Risorse simili internamente? → Si: SVILUPPO INTERNO; No: Risorse disponibili sul mercato?
+Risorse disponibili sul mercato? → Si: Integrazione complessa?; No: CONTRATTO
+Integrazione complessa? → No: ALLEANZA; Si: ACQUISIZIONE
+SVILUPPO INTERNO
+CONTRATTO
+ALLEANZA
+ACQUISIZIONE
+Modello Build-Borrow-Buy di Capron e Mitchell
+
+Lettura dello schema
+
+Sviluppo interno (Build): si sceglie quando l'azienda possiede già risorse simili internamente. È il percorso preferibile per competenze core e quando si vuole mantenere controllo totale, anche se richiede più tempo.
+
+Contratto (Borrow): appropriato quando le risorse sono disponibili sul mercato e non richiedono integrazione complessa. Include licensing, outsourcing e accordi commerciali standard. Minore investimento, minore controllo.
+
+Alleanza (Borrow): si opta per partnership strategiche quando le risourcesono disponibili ma l'integrazione non è eccessivamente complessa. Permette condivisione di rischi e investimenti mantenendo autonomia.
+
+Acquisizione (Buy): necessaria quando le risorse sono disponibili e l'integrazione è complessa, richiedendo controllo diretto.Massimo investimento ma controllo totale e velocità di accesso alle risorse.
+
+Criteri decisionali chiave
+
+Criterio	Sviluppo Interno	Contratto	Alleanza	Acquisizione
+Controllo	Alto	Basso	Medio	Alto
+Velocità	Bassa	Alta	Media	Alta
+Investimento	Medio	Basso	Medio	Alto
+Rischio	Medio	Basso	Condiviso	Alto
+Integrazione	Interna	Minima	Parziale	Completa
+
+Il modello suggerisce di iniziare sempre valutando la fattibilità dello sviluppo interno prima di considerare opzioni esterne, privilegiando il controllo sulle risorse critiche per il vantaggio competitivo.

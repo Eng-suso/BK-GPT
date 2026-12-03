@@ -1,0 +1,9 @@
+DeliR
+Avanzamento del lavoro
+12s
+Leggo la richiesta
+11s
+Preparo la risposta
+0s
+
+Margot, il resource gap è la differenza tra le risorse necessarie per eseguire una strategia o un processo e quelle effettivamente disponibili, in termini di persone, competenze, tempo, budget o tecnologie.

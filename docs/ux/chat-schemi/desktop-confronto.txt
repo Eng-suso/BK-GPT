@@ -1,0 +1,27 @@
+DeliR
+Avanzamento del lavoro
+16s
+Leggo la richiesta
+5s
+Preparo la risposta
+11s
+
+Ecco cosa ciascuna parte metteva sul tavolo nell'acquisizione del 2006: non un semplice scambio denaro-contro-tecnologia, ma due asset complementari.
+
+Disney + Pixar, 2006: cosa porta ciascuno
+
+	Disney porta	Pixar porta
+Asset principale	Macchina distributiva globale: canali TV, parchi a tema, licensing e merchandising su scala mondiale	Contenuto e capacita' creativa: una pipeline di storie originali con successo commerciale quasi ininterrotto
+Capitale di marca	Un secolo di brand entertainment, ma animazione in declino creativo dai successi dei primi anni '90	Fortezza creativa: Toy Story, Monsters & Co., Alla ricerca di Nemo, Gli Incredibili; fiducia del pubblico nella qualita'
+Competenze distintive	Monetizzazione dei personaggi su ogni canale: consumer products, home video, parchi, TV	Cultura dello sviluppo (braintrust, iterazione sulle storie) e tecnologia di animazione CG all'avanguardia
+Asset tangibili	Capitale, relazioni distributive, infrastruttura commerciale globale	Studi di Emeryville, talenti chiave: John Lasseter, Ed Catmull, Steve Jobs come azionista di riferimento
+Debolezza che l'altro colma	Dipendenza da Pixar per i successi d'animazione, con la distribuzione in scadenza e rapporti logori tra Eisner e Jobs	Rischio di concentrazione su un solo prodotto all'anno e dipendenza da un distributore esterno per monetizzare
+Acquisizione annunciata il 24 gennaio 2006, per 7,4 miliardi di dollari in azioni Disney
+
+La lettura strategica in tre punti:
+
+Disney comprava la capacita' di creare, non solo i film. Il valore non era il catalogo Pixar, ma il sistema che lo produceva: per questo Lasseter e Catmull furono messi a capo anche di Walt Disney Animation Studios, con l'obiettivo esplicito di rivitalizzare l'animazione Disney dall'interno.
+Pixar vendeva autonomia in cambio di scala. La clausola centrale dell'accordo fu la protezione della cultura Pixar: sede, nome e metodo creativo restarono distinti. In cambio Pixar otteneva accesso diretto alla macchina di monetizzazione Disney senza piu' negoziare la distribuzione film per film.
+Il deal era in realta' una soluzione a un problema di governanece. I rapporti Disney-Pixar si erano deteriorati proprio sulla ripartizione del valore: con l'acquisizione il conflitto distributore-produttore spariva, e Jobs entrava nel consiglio Disney come maggiore azionista individuale.
+
+Se vuoi, posso confrontare questo schema con l'acquisizione di Marvel o Lucasfilm, dove Disney applico' una logica simile ma con assetti creativi molto diversi.

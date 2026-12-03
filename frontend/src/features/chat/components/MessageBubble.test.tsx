@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MessageBubble } from "./MessageBubble";
 import type { ChatMessage } from "../types";
@@ -53,5 +53,154 @@ describe("allegati del messaggio", () => {
     );
     const list = screen.getByRole("list", { name: "attach.sentLabel" });
     expect(list).toHaveTextContent("procedura.pdf");
+  });
+});
+
+const visual = (spec: object) => "```delir-visual\n" + JSON.stringify(spec) + "\n```";
+
+describe("visuals in an answer", () => {
+  it("draws a cards visual between the prose, as a list", () => {
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: `Prima\n\n${visual({ type: "cards", title: "Le parti", items: [{ title: "Disney", points: ["Marketing"] }, { title: "Pixar" }] })}\n\nDopo`,
+        }}
+      />,
+    );
+    expect(screen.getByRole("figure", { name: "Le parti" })).toBeInTheDocument();
+    expect(screen.getByText("Disney")).toBeInTheDocument();
+    expect(screen.getByText("Marketing")).toBeInTheDocument();
+    expect(screen.getByText("Prima")).toBeInTheDocument();
+    expect(screen.getByText("Dopo")).toBeInTheDocument();
+  });
+
+  it("draws a flow with a text summary for screen readers", async () => {
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: visual({
+            type: "flow",
+            nodes: [
+              { id: "q", kind: "question", label: "Basta un contratto?" },
+              { id: "c", kind: "outcome", label: "Contract" },
+            ],
+            edges: [{ from: "q", to: "c", label: "Sì" }],
+          }),
+        }}
+      />,
+    );
+    expect(await screen.findByText("Basta un contratto? → Sì: Contract")).toBeInTheDocument();
+  });
+
+  it("turns a flow too wide for a phone into a numbered outline", async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          observers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: visual({
+            type: "flow",
+            nodes: [
+              { id: "q1", kind: "question", label: "Risorsa strategica?" },
+              { id: "c", kind: "outcome", label: "Contratto" },
+              { id: "q2", kind: "question", label: "Partner affidabile?" },
+              { id: "a", kind: "outcome", label: "Alleanza" },
+              { id: "b", kind: "outcome", label: "Acquisizione" },
+            ],
+            edges: [
+              { from: "q1", to: "c", label: "No" },
+              { from: "q1", to: "q2", label: "Sì" },
+              { from: "q2", to: "a", label: "Sì" },
+              { from: "q2", to: "b", label: "No" },
+            ],
+          }),
+        }}
+      />,
+    );
+    await screen.findByText("Risorsa strategica? → No: Contratto; Sì: Partner affidabile?");
+    act(() => {
+      for (const notify of observers) {
+        notify([{ contentRect: { width: 120 } } as ResizeObserverEntry], {} as ResizeObserver);
+      }
+    });
+    expect(document.querySelector(".visual-flow-node")).toBeNull();
+    const outline = within(document.querySelector<HTMLElement>(".visual-outline")!);
+    expect(outline.getByText("2. Partner affidabile?")).toBeInTheDocument();
+    expect(outline.getByText("Alleanza")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps a loop no start reaches in the numbered outline", async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          observers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: visual({
+            type: "flow",
+            nodes: [
+              { id: "s", kind: "start", label: "Richiesta" },
+              { id: "o", kind: "outcome", label: "Evasa" },
+              { id: "q", kind: "question", label: "Documenti completi?" },
+              { id: "r", kind: "step", label: "Integrazione documenti" },
+            ],
+            edges: [
+              { from: "s", to: "o" },
+              { from: "q", to: "r", label: "No" },
+              { from: "r", to: "q" },
+            ],
+          }),
+        }}
+      />,
+    );
+    await screen.findByText("Richiesta → Evasa");
+    act(() => {
+      for (const notify of observers) {
+        notify([{ contentRect: { width: 60 } } as ResizeObserverEntry], {} as ResizeObserver);
+      }
+    });
+    const outline = within(document.querySelector<HTMLElement>(".visual-outline")!);
+    expect(outline.getByText("Documenti completi?")).toBeInTheDocument();
+    expect(outline.getByText("Integrazione documenti")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows a placeholder while the block is still being written", () => {
+    render(<MessageBubble isStreaming message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"flow\"," }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("visual.drawing");
+  });
+
+  it("does not wait forever for a block that a stopped turn left open", () => {
+    render(<MessageBubble message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"flow\",", stoppedByUser: true }} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("visual.unavailable")).toBeInTheDocument();
+  });
+
+  it("never shows the raw block when it cannot be drawn", () => {
+    render(<MessageBubble message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"pie\"}\n```" }} />);
+    expect(screen.getByText("visual.unavailable")).toBeInTheDocument();
+    expect(screen.queryByText(/pie/)).toBeNull();
   });
 });

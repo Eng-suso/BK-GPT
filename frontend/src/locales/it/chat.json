@@ -450,5 +450,17 @@
     "keep": "Salva tra le Fonti e togli dal messaggio",
     "menuLabel": "{{file}}, a cosa serve: {{roles}}",
     "rolesFailed": "Ruolo non salvato: riprova"
+  },
+  "visual": {
+    "drawing": "Sto preparando lo schema…",
+    "unavailable": "Lo schema di questa risposta non è disponibile: il testo resta valido.",
+    "types": {
+      "flow": "Schema decisionale",
+      "cards": "Schede a confronto",
+      "steps": "Fasi",
+      "matrix": "Matrice",
+      "compare": "Confronto",
+      "stats": "Numeri chiave"
+    }
   }
 }

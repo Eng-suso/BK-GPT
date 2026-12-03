@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from backend.agents.product_language import internal_language_leaks
+from backend.agents.visual_output import visual_block_problems
 from backend.database import (
     append_chat_message,
     create_chat_session,
@@ -121,6 +122,30 @@ def record_product_language(*, answer: str, asked: str, scope_type: str | None) 
             detail=f"scope={scope_type or 'consultant'} terms={','.join(leaks)}",
         )
     return leaks
+
+
+def record_visual_output(*, answer: str, scope_type: str | None) -> list[str]:
+    """Segna gli schemi della risposta che la chat non puo' disegnare.
+
+    Il consulente vede al loro posto una nota, non il JSON: senza questo
+    contatore un blocco rotto sarebbe un difetto che nessuno vede. Come per la
+    lingua, qui si misura e non si riscrive.
+
+    Args:
+        answer: Testo consegnato al consulente.
+        scope_type: Scope della chat, per sapere dove si rompe.
+
+    Returns:
+        list[str]: Un problema per blocco rotto, vuota se tutti sono validi.
+    """
+    problems = visual_block_problems(answer)
+    if problems:
+        degradation_counters.bump(
+            "visual_output",
+            "invalid_block",
+            detail=f"scope={scope_type or 'consultant'} {'; '.join(problems)[:300]}",
+        )
+    return problems
 
 
 def persist_interrupted_answer(
@@ -345,6 +370,7 @@ def send_consultant_chat_message(
         asked=request.message,
         scope_type=fields.get("scope_type"),
     )
+    record_visual_output(answer=response_message, scope_type=fields.get("scope_type"))
     append_chat_message(
         thread_id=thread_id,
         role="assistant",
@@ -469,6 +495,7 @@ def chat_turn_events(
             asked=request.message,
             scope_type=fields.get("scope_type"),
         )
+        record_visual_output(answer=response_message, scope_type=fields.get("scope_type"))
         append_chat_message(
             thread_id=thread_id,
             role="assistant",

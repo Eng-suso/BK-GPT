@@ -26,6 +26,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from backend.agents.visual_output import visible_text
+
 
 @dataclass(frozen=True)
 class InternalTerm:
@@ -158,6 +160,7 @@ def internal_language_leaks(text: str, *, consultant_asked: str = "") -> list[st
         return []
 
     asked = consultant_asked or ""
+    text = visible_text(text)
     return [
         term.label
         for term in INTERNAL_VOCABULARY

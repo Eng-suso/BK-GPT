@@ -450,5 +450,17 @@
     "keep": "Save to Sources and remove from the message",
     "menuLabel": "{{file}}, what it is for: {{roles}}",
     "rolesFailed": "Role not saved: try again"
+  },
+  "visual": {
+    "drawing": "Preparing the visual…",
+    "unavailable": "The visual for this answer is not available: the text still stands.",
+    "types": {
+      "flow": "Decision diagram",
+      "cards": "Side-by-side cards",
+      "steps": "Phases",
+      "matrix": "Matrix",
+      "compare": "Comparison",
+      "stats": "Key figures"
+    }
   }
 }
