@@ -12,6 +12,7 @@ from backend.agents.attachments import build_attachments_prompt, resolve_attachm
 from backend.agents.context_budget import ContextBlock, assemble, count_tokens, note_context_fingerprint
 from backend.agents.evidence_brief import evidence_prompt_block
 from backend.agents.product_language import PRODUCT_LANGUAGE_CONTRACT
+from backend.agents.visual_output import VISUAL_OUTPUT_CONTRACT
 from backend.bpmn.compact_canvas_map import compact_canvas_map
 from backend.schemas.chat import (
     DEFAULT_CHAT_MODE,
@@ -598,6 +599,11 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
             PRODUCT_LANGUAGE_CONTRACT,
         ]
     )
+    # Ogni chat puo' rispondere con uno schema. Il turno compatto di modifica
+    # del canvas no: produce una patch, il disegno e' il canvas stesso, e il
+    # suo prompt e' tenuto al minimo di proposito.
+    if not compact_canvas_patch:
+        lines.extend(["", VISUAL_OUTPUT_CONTRACT])
     assembled = assemble(lines, settings.agent_scope_context_budget_tokens)
     if compact_canvas_patch and any(
         block.name == "mappa canvas locale" and block.fate != "included"
