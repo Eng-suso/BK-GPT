@@ -239,6 +239,17 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const { t, i18n } = useTranslation("chat");
   const locale = i18n.language || "it";
   const [copied, setCopied] = React.useState(false);
+  // Each streamed token re-renders the bubble: split and render the prose
+  // only when the text changed, not on every state change around it.
+  const segments = React.useMemo(
+    () =>
+      message.role === "assistant"
+        ? splitChatContent(message.content).map((segment) =>
+            segment.kind === "markdown" ? { ...segment, html: renderMarkdown(segment.source) } : segment,
+          )
+        : [],
+    [message.role, message.content],
+  );
 
   const copy = async () => {
     try {
@@ -276,7 +287,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const time = formatClock(message.createdAt, locale);
 
   if (message.role === "assistant") {
-    const segments = splitChatContent(message.content);
     const hasBody = Boolean(message.content?.trim());
     return (
       <div className="message assistant markdown group/msg w-full max-w-full text-base leading-relaxed text-foreground">
@@ -327,7 +337,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           segment.kind === "visual" ? (
             <ChatVisual key={index} source={segment.source} complete={segment.complete || !isStreaming} format={segment.format} />
           ) : (
-            <div key={index} dangerouslySetInnerHTML={{ __html: renderMarkdown(segment.source) }} />
+            <div key={index} dangerouslySetInnerHTML={{ __html: segment.html }} />
           ),
         )}
 

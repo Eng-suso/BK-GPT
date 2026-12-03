@@ -39,7 +39,8 @@ function fenceIsClosed(raw: string): boolean {
 
 export function splitChatContent(content: string | undefined | null): ChatSegment[] {
   const source = content ?? "";
-  if (!/```|~~~/.test(source)) return [{ kind: "markdown", source }];
+  // Runs on every streamed token: only a visual fence is worth the lexer.
+  if (!/(`{3,}|~{3,})[ \t]*(delir-visual|mermaid)\b/i.test(source)) return [{ kind: "markdown", source }];
 
   const segments: ChatSegment[] = [];
   let pending = "";
