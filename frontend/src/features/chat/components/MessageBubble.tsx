@@ -35,8 +35,8 @@ import { cn } from "@/lib/utils";
 import type { AgentActivity, ChatMessage } from "../types";
 import { activityDurationMs, formatElapsed } from "../lib/agentActivity";
 import { renderMarkdown } from "../lib/markdown";
-import { splitChatContent } from "../lib/diagramSegments";
-import { ChatDiagram } from "./ChatDiagram";
+import { splitChatContent } from "../lib/visualSegments";
+import { ChatVisual } from "./visuals/ChatVisual";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -318,8 +318,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         ) : null}
 
         {segments.map((segment, index) =>
-          segment.kind === "diagram" ? (
-            <ChatDiagram key={index} source={segment.source} complete={segment.complete} />
+          segment.kind === "visual" ? (
+            <ChatVisual key={index} source={segment.source} complete={segment.complete} />
           ) : (
             <div key={index} dangerouslySetInnerHTML={{ __html: renderMarkdown(segment.source) }} />
           ),

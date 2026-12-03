@@ -56,36 +56,52 @@ describe("allegati del messaggio", () => {
   });
 });
 
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: vi.fn(),
-    render: vi.fn(async (_id: string, source: string) => {
-      if (source.includes("rotto")) throw new Error("parse error");
-      return { svg: '<svg data-testid="diagram-svg"><text>ok</text></svg>' };
-    }),
-  },
-}));
+const visual = (spec: object) => "```delir-visual\n" + JSON.stringify(spec) + "\n```";
 
-describe("diagrams in an answer", () => {
-  it("draws a closed mermaid block between the prose", async () => {
+describe("visuals in an answer", () => {
+  it("draws a cards visual between the prose, as a list", () => {
     render(
       <MessageBubble
-        message={{ role: "assistant", content: "Prima\n\n```mermaid\nflowchart TD\n A-->B\n```\n\nDopo" }}
+        message={{
+          role: "assistant",
+          content: `Prima\n\n${visual({ type: "cards", title: "Le parti", items: [{ title: "Disney", points: ["Marketing"] }, { title: "Pixar" }] })}\n\nDopo`,
+        }}
       />,
     );
-    expect(await screen.findByTestId("diagram-svg")).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "Le parti" })).toBeInTheDocument();
+    expect(screen.getByText("Disney")).toBeInTheDocument();
+    expect(screen.getByText("Marketing")).toBeInTheDocument();
     expect(screen.getByText("Prima")).toBeInTheDocument();
     expect(screen.getByText("Dopo")).toBeInTheDocument();
   });
 
-  it("waits for the closing fence before drawing", () => {
-    render(<MessageBubble message={{ role: "assistant", content: "```mermaid\nflowchart TD\n A-->" }} />);
-    expect(screen.getByRole("status")).toHaveTextContent("diagram.drawing");
+  it("draws a flow with a text summary for screen readers", async () => {
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: visual({
+            type: "flow",
+            nodes: [
+              { id: "q", kind: "question", label: "Basta un contratto?" },
+              { id: "c", kind: "outcome", label: "Contract" },
+            ],
+            edges: [{ from: "q", to: "c", label: "Sì" }],
+          }),
+        }}
+      />,
+    );
+    expect(await screen.findByText("Basta un contratto? → Sì: Contract")).toBeInTheDocument();
   });
 
-  it("falls back to the text description when the diagram does not parse", async () => {
-    render(<MessageBubble message={{ role: "assistant", content: "```mermaid\nrotto\n```" }} />);
-    expect(await screen.findByText("diagram.failed")).toBeInTheDocument();
-    expect(screen.getByText("rotto")).toBeInTheDocument();
+  it("shows a placeholder while the block is still being written", () => {
+    render(<MessageBubble message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"flow\"," }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("visual.drawing");
+  });
+
+  it("never shows the raw block when it cannot be drawn", () => {
+    render(<MessageBubble message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"pie\"}\n```" }} />);
+    expect(screen.getByText("visual.unavailable")).toBeInTheDocument();
+    expect(screen.queryByText(/pie/)).toBeNull();
   });
 });
