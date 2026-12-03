@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MessageBubble } from "./MessageBubble";
 import type { ChatMessage } from "../types";
@@ -92,6 +92,54 @@ describe("visuals in an answer", () => {
       />,
     );
     expect(await screen.findByText("Basta un contratto? → Sì: Contract")).toBeInTheDocument();
+  });
+
+  it("turns a flow too wide for a phone into a numbered outline", async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          observers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: visual({
+            type: "flow",
+            nodes: [
+              { id: "q1", kind: "question", label: "Risorsa strategica?" },
+              { id: "c", kind: "outcome", label: "Contratto" },
+              { id: "q2", kind: "question", label: "Partner affidabile?" },
+              { id: "a", kind: "outcome", label: "Alleanza" },
+              { id: "b", kind: "outcome", label: "Acquisizione" },
+            ],
+            edges: [
+              { from: "q1", to: "c", label: "No" },
+              { from: "q1", to: "q2", label: "Sì" },
+              { from: "q2", to: "a", label: "Sì" },
+              { from: "q2", to: "b", label: "No" },
+            ],
+          }),
+        }}
+      />,
+    );
+    await screen.findByText("Risorsa strategica? → No: Contratto; Sì: Partner affidabile?");
+    act(() => {
+      for (const notify of observers) {
+        notify([{ contentRect: { width: 120 } } as ResizeObserverEntry], {} as ResizeObserver);
+      }
+    });
+    expect(document.querySelector(".visual-flow-node")).toBeNull();
+    const outline = within(document.querySelector<HTMLElement>(".visual-outline")!);
+    expect(outline.getByText("2. Partner affidabile?")).toBeInTheDocument();
+    expect(outline.getByText("Alleanza")).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("shows a placeholder while the block is still being written", () => {
