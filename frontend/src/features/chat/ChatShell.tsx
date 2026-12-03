@@ -281,7 +281,7 @@ export const ChatShell: React.FC<ChatShellProps> = ({
           {messages.length === 0 ? (
             <EmptyState scope={scope} onSelectPrompt={onSelectPrompt} />
           ) : (
-            <MessageList messages={messages} onRetry={onRetry} />
+            <MessageList messages={messages} onRetry={onRetry} isBusy={isBusy} />
           )}
           <QueuedMessages items={queuedMessages} onCancel={onCancelQueued} />
           <div ref={messagesEndRef} />
@@ -353,7 +353,7 @@ export const ChatShell: React.FC<ChatShellProps> = ({
               {messages.length === 0 ? (
                 <EmptyState scope={scope} onSelectPrompt={onSelectPrompt} />
               ) : (
-                <MessageList messages={messages} onRetry={onRetry} />
+                <MessageList messages={messages} onRetry={onRetry} isBusy={isBusy} />
               )}
               <QueuedMessages items={queuedMessages} onCancel={onCancelQueued} />
               <div ref={messagesEndRef} />

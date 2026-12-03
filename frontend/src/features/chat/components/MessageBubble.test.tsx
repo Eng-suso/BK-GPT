@@ -143,8 +143,14 @@ describe("visuals in an answer", () => {
   });
 
   it("shows a placeholder while the block is still being written", () => {
-    render(<MessageBubble message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"flow\"," }} />);
+    render(<MessageBubble isStreaming message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"flow\"," }} />);
     expect(screen.getByRole("status")).toHaveTextContent("visual.drawing");
+  });
+
+  it("does not wait forever for a block that a stopped turn left open", () => {
+    render(<MessageBubble message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"flow\",", stoppedByUser: true }} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("visual.unavailable")).toBeInTheDocument();
   });
 
   it("never shows the raw block when it cannot be drawn", () => {

@@ -42,6 +42,11 @@ interface MessageBubbleProps {
   message: ChatMessage;
   /** True for the last message in the list — gates the retry action. */
   isLast?: boolean;
+  /**
+   * The answer is still arriving. Once it is not, an unclosed visual block
+   * (stopped turn, cut-off answer) is judged as it is instead of waiting.
+   */
+  isStreaming?: boolean;
   onRetry?: () => void;
 }
 
@@ -228,6 +233,7 @@ function ActivityTimeline({
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
   message,
   isLast,
+  isStreaming = false,
   onRetry,
 }) => {
   const { t, i18n } = useTranslation("chat");
@@ -319,7 +325,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
         {segments.map((segment, index) =>
           segment.kind === "visual" ? (
-            <ChatVisual key={index} source={segment.source} complete={segment.complete} format={segment.format} />
+            <ChatVisual key={index} source={segment.source} complete={segment.complete || !isStreaming} format={segment.format} />
           ) : (
             <div key={index} dangerouslySetInnerHTML={{ __html: renderMarkdown(segment.source) }} />
           ),
