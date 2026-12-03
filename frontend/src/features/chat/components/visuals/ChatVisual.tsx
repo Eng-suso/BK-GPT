@@ -1,6 +1,8 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 
+import { ErrorBoundary } from "@/components/feedback";
+
 import { mermaidToFlow } from "../../lib/mermaidFlow";
 import type { VisualFormat } from "../../lib/visualSegments";
 import { parseVisual, type ParsedVisual } from "../../lib/visualSpec";
@@ -24,29 +26,6 @@ import {
 // on first use keeps it out of every chat that never draws one.
 const FlowVisual = React.lazy(() => import("./FlowVisual"));
 
-/**
- * A visual that throws while drawing (or whose chunk fails to load after a
- * deploy) must not take the whole answer down with it.
- */
-class VisualBoundary extends React.Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: unknown) {
-    console.warn("chat visual not drawn:", error);
-  }
-
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
 interface ChatVisualProps {
   source: string;
   /** False while the agent is still writing the block. */
@@ -57,7 +36,9 @@ interface ChatVisualProps {
 function parseBlock(source: string, format: VisualFormat): ParsedVisual {
   if (format === "delir") return parseVisual(source);
   const flow = mermaidToFlow(source);
-  return flow ? { ok: true, spec: flow } : { ok: false, reason: "mermaid non convertibile" };
+  return flow
+    ? { ok: true, spec: flow }
+    : { ok: false, reason: "mermaid non convertibile" };
 }
 
 export const ChatVisual: React.FC<ChatVisualProps> = ({
@@ -113,7 +94,9 @@ export const ChatVisual: React.FC<ChatVisualProps> = ({
   }
 
   return (
-    <VisualBoundary fallback={unavailable}>
+    // A visual that throws while drawing (or whose chunk fails to load after
+    // a deploy) must not take the whole answer down with it.
+    <ErrorBoundary resetKey={source} fallback={() => unavailable}>
       <figure
         className="chat-visual"
         data-type={spec.type}
@@ -127,6 +110,6 @@ export const ChatVisual: React.FC<ChatVisualProps> = ({
           </figcaption>
         ) : null}
       </figure>
-    </VisualBoundary>
+    </ErrorBoundary>
   );
 };
