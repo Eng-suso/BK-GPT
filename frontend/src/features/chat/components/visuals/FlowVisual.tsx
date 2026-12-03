@@ -288,6 +288,95 @@ function useAvailableWidth(): [
   return [ref, width];
 }
 
+/**
+ * The same flow as a numbered outline, for frames too narrow for the tree:
+ * each question once, its branches as rows that lead to an outcome or to the
+ * number of the next question. Reads top to bottom, never sideways.
+ */
+function FlowOutline({ spec }: { spec: FlowSpec }) {
+  const outgoing = new Map<string, FlowSpec["edges"]>();
+  for (const edge of spec.edges) {
+    outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge]);
+  }
+  const byId = new Map(spec.nodes.map((node) => [node.id, node]));
+  const incoming = new Set(spec.edges.map((edge) => edge.to));
+
+  // Breadth-first from the roots, so a question is numbered before the
+  // questions its branches lead to.
+  const order: string[] = [];
+  const queue = spec.nodes
+    .filter((node) => !incoming.has(node.id))
+    .map((node) => node.id);
+  if (queue.length === 0 && spec.nodes[0]) queue.push(spec.nodes[0].id);
+  const seen = new Set(queue);
+  while (queue.length) {
+    const id = queue.shift()!;
+    if (outgoing.has(id)) order.push(id);
+    for (const edge of outgoing.get(id) ?? []) {
+      if (!seen.has(edge.to)) {
+        seen.add(edge.to);
+        queue.push(edge.to);
+      }
+    }
+  }
+  const number = new Map(order.map((id, index) => [id, index + 1]));
+
+  return (
+    <ol className="visual-outline">
+      {order.map((id) => {
+        const node = byId.get(id)!;
+        return (
+          <li key={id} className="visual-outline-item" data-kind={node.kind}>
+            <span className="visual-outline-num" aria-hidden="true">
+              {number.get(id)}
+            </span>
+            <div className="visual-outline-body">
+              <p className="visual-outline-label">{node.label}</p>
+              {node.detail ? (
+                <p className="visual-outline-detail">{node.detail}</p>
+              ) : null}
+              <ul className="visual-outline-branches">
+                {(outgoing.get(id) ?? []).map((edge, index) => {
+                  const target = byId.get(edge.to)!;
+                  const next = number.get(edge.to);
+                  return (
+                    <li key={index}>
+                      {edge.label ? (
+                        <span className="visual-outline-when">
+                          {edge.label}
+                        </span>
+                      ) : null}
+                      <span className="visual-outline-arrow" aria-hidden="true">
+                        →
+                      </span>
+                      {next !== undefined ? (
+                        <span className="visual-outline-goto">
+                          {next}. {target.label}
+                        </span>
+                      ) : (
+                        <span
+                          className="visual-outline-outcome"
+                          data-tone={
+                            target.tone ??
+                            (target.kind === "outcome" ? "blue" : "neutral")
+                          }
+                        >
+                          <strong>{target.label}</strong>
+                          {target.detail ? <span>{target.detail}</span> : null}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
   const [frameRef, available] = useAvailableWidth();
   const roomy = React.useMemo(() => layout(spec, false), [spec]);
@@ -301,88 +390,95 @@ const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
     available !== null && drawn.width > available
       ? Math.max(MIN_SCALE, available / drawn.width)
       : 1;
+  // Still wider than the frame at the smallest readable scale: a tree that
+  // scrolls sideways on a phone is hard to follow, an outline is not.
+  const outline = available !== null && drawn.width * MIN_SCALE > available;
   const markerId = React.useId().replace(/:/g, "");
 
   return (
     <>
       <div className="visual-flow-scroll" ref={frameRef}>
-        <div
-          className="visual-flow-sizer"
-          style={{ width: drawn.width * scale, height: drawn.height * scale }}
-        >
+        {outline ? (
+          <FlowOutline spec={spec} />
+        ) : (
           <div
-            className="visual-flow"
-            style={{
-              width: drawn.width,
-              height: drawn.height,
-              transform: scale < 1 ? `scale(${scale})` : undefined,
-            }}
-            aria-hidden="true"
+            className="visual-flow-sizer"
+            style={{ width: drawn.width * scale, height: drawn.height * scale }}
           >
-            <svg
-              className="visual-flow-edges"
-              width={drawn.width}
-              height={drawn.height}
+            <div
+              className="visual-flow"
+              style={{
+                width: drawn.width,
+                height: drawn.height,
+                transform: scale < 1 ? `scale(${scale})` : undefined,
+              }}
+              aria-hidden="true"
             >
-              <defs>
-                <marker
-                  id={markerId}
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="7"
-                  markerHeight="7"
-                  orient="auto"
-                >
-                  <path d="M 0 0 L 8 4 L 0 8 z" />
-                </marker>
-              </defs>
-              {drawn.edges.map((edge) => (
-                <path
-                  key={edge.key}
-                  d={edge.path}
-                  markerEnd={`url(#${markerId})`}
-                />
-              ))}
-            </svg>
-            {drawn.nodes.map((node) => (
-              <div
-                key={node.id}
-                className="visual-flow-node"
-                data-kind={node.kind}
-                data-tone={
-                  node.tone ?? (node.kind === "outcome" ? "blue" : "neutral")
-                }
-                style={{
-                  left: node.x - node.width / 2,
-                  top: node.y - node.height / 2,
-                  width: node.width,
-                  height: node.height,
-                }}
+              <svg
+                className="visual-flow-edges"
+                width={drawn.width}
+                height={drawn.height}
               >
-                <span className="visual-flow-label">{node.label}</span>
-                {node.detail ? (
-                  <span className="visual-flow-detail">{node.detail}</span>
-                ) : null}
-              </div>
-            ))}
-            {drawn.edges.map((edge) =>
-              edge.label && edge.labelAt ? (
-                <span
-                  key={`${edge.key}-label`}
-                  className="visual-flow-edge-label"
+                <defs>
+                  <marker
+                    id={markerId}
+                    viewBox="0 0 8 8"
+                    refX="7"
+                    refY="4"
+                    markerWidth="7"
+                    markerHeight="7"
+                    orient="auto"
+                  >
+                    <path d="M 0 0 L 8 4 L 0 8 z" />
+                  </marker>
+                </defs>
+                {drawn.edges.map((edge) => (
+                  <path
+                    key={edge.key}
+                    d={edge.path}
+                    markerEnd={`url(#${markerId})`}
+                  />
+                ))}
+              </svg>
+              {drawn.nodes.map((node) => (
+                <div
+                  key={node.id}
+                  className="visual-flow-node"
+                  data-kind={node.kind}
+                  data-tone={
+                    node.tone ?? (node.kind === "outcome" ? "blue" : "neutral")
+                  }
                   style={{
-                    left: edge.labelAt.x,
-                    top: edge.labelAt.y,
-                    lineHeight: `${EDGE_LABEL_LINE}px`,
+                    left: node.x - node.width / 2,
+                    top: node.y - node.height / 2,
+                    width: node.width,
+                    height: node.height,
                   }}
                 >
-                  {edge.label}
-                </span>
-              ) : null,
-            )}
+                  <span className="visual-flow-label">{node.label}</span>
+                  {node.detail ? (
+                    <span className="visual-flow-detail">{node.detail}</span>
+                  ) : null}
+                </div>
+              ))}
+              {drawn.edges.map((edge) =>
+                edge.label && edge.labelAt ? (
+                  <span
+                    key={`${edge.key}-label`}
+                    className="visual-flow-edge-label"
+                    style={{
+                      left: edge.labelAt.x,
+                      top: edge.labelAt.y,
+                      lineHeight: `${EDGE_LABEL_LINE}px`,
+                    }}
+                  >
+                    {edge.label}
+                  </span>
+                ) : null,
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
       <ul className="sr-only">
         {summary(spec).map((line, index) => (
