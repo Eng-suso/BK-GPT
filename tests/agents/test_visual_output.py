@@ -94,6 +94,12 @@ def test_broken_blocks_are_named_one_by_one():
     assert "un valore per colonna" in problems[2]
 
 
+def test_a_mermaid_block_is_a_deviation_to_count():
+    answer = "Ecco:\n\n```mermaid\nflowchart TD\n  A --> B\n```"
+    assert visual_block_problems(answer) == ["blocco mermaid al posto di delir-visual"]
+    assert "Mai Mermaid" in VISUAL_OUTPUT_CONTRACT
+
+
 def test_an_unknown_tone_does_not_break_the_drawing():
     """Il frontend ripiega su neutro: contarlo come rotto sarebbe un falso allarme."""
     assert visual_block_problems(block({**FLOW, "nodes": [{**n, "tone": "pink"} for n in FLOW["nodes"]]})) == []

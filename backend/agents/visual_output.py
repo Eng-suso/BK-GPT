@@ -166,6 +166,9 @@ def visual_blocks(text: str) -> list[str]:
     return [match.group("body") for match in _BLOCK.finditer(text or "")]
 
 
+_MERMAID = re.compile(r"^(`{3,}|~{3,})[ \t]*mermaid\b", re.MULTILINE | re.IGNORECASE)
+
+
 def visual_block_problems(text: str) -> list[str]:
     """Cosa non va nei blocchi visuali della risposta, uno per blocco rotto.
 
@@ -173,10 +176,15 @@ def visual_block_problems(text: str) -> list[str]:
         text: Risposta dell'agente al consulente.
 
     Returns:
-        list[str]: Una riga per blocco che il frontend non puo' disegnare,
-            vuota quando tutti i blocchi sono validi (o non ce ne sono).
+        list[str]: Una riga per blocco che il frontend non puo' disegnare (o
+            che ha disegnato solo convertendolo da Mermaid), vuota quando tutti
+            i blocchi sono validi o non ce ne sono.
     """
     problems: list[str] = []
+    # La chat converte i flowchart Mermaid in un flow DeliR, quindi il
+    # consulente vede comunque uno schema: resta una deviazione dal contratto
+    # da contare, perche' il resto di Mermaid non si converte.
+    problems.extend("blocco mermaid al posto di delir-visual" for _ in _MERMAID.finditer(text or ""))
     for index, body in enumerate(visual_blocks(text)):
         try:
             _VISUAL.validate_python(json.loads(body))
@@ -234,7 +242,8 @@ semplice. Al massimo due schemi per risposta.
 
 Come si scrive: un blocco di codice con linguaggio `delir-visual` che contiene
 un solo oggetto JSON valido (virgolette doppie, niente commenti, niente
-virgole finali). Campi comuni facoltativi: "title" (breve), "caption" (fonte
+virgole finali). Mai Mermaid, mai ASCII art, mai altri formati di diagramma:
+solo `delir-visual`. Campi comuni facoltativi: "title" (breve), "caption" (fonte
 o nota). Testi corti: etichette di due-sei parole, nella lingua del consulente
 e in linguaggio di consulenza. "tone" facoltativo, uno tra neutral, blue,
 green, violet, amber, red: usalo per distinguere gli esiti, non per decorare.
