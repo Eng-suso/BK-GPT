@@ -106,6 +106,16 @@ def test_an_unknown_tone_does_not_break_the_drawing():
     assert visual_block_problems(block({**FLOW, "nodes": [{**n, "tone": "pink"} for n in FLOW["nodes"]]})) == []
 
 
+def test_the_check_judges_like_the_chat_draws():
+    """Il contatore conta cio' che il consulente non vede disegnato, non di piu' ne' di meno."""
+    long_detail = {**FLOW, "nodes": [{**FLOW["nodes"][0], "detail": "x" * 300}, *FLOW["nodes"][1:]]}
+    many_points = {"type": "cards", "items": [{"title": "Disney", "points": [f"voce {i}" for i in range(9)]}]}
+    assert visual_block_problems("\n\n".join([block(long_detail), block(many_points)])) == []
+    blank_id = {**FLOW, "nodes": [{**FLOW["nodes"][0], "id": "  "}, *FLOW["nodes"][1:]]}
+    empty_value = {"type": "stats", "items": [{"value": " ", "label": "Prezzo"}]}
+    assert len(visual_block_problems("\n\n".join([block(blank_id), block(empty_value)]))) == 2
+
+
 def test_an_unclosed_block_is_not_judged():
     assert visual_block_problems("```delir-visual\n{\"type\": \"flow\"") == []
 

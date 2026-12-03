@@ -26,15 +26,17 @@ import json
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError, model_validator
 
 VISUAL_LANGUAGE = "delir-visual"
 
-# Un tono o un tipo di nodo sconosciuto non impedisce il disegno (il frontend
-# ripiega su neutro e su "step"): non e' un blocco rotto, quindi qui non si
-# rifiuta. Rotto e' cio' che il frontend non sa disegnare.
+# Gli stessi giudizi di `visualSpec.ts`, ne' piu' severi ne' piu' larghi: il
+# contatore deve contare i blocchi che il consulente non vede disegnati. Un
+# tono, un tipo di nodo o una direzione sconosciuti non impediscono il disegno
+# (il frontend ripiega su neutro, "step" e "down"); le voci di una scheda oltre
+# la sesta il frontend le taglia; un testo fatto di soli spazi invece manca.
 Tone = str
-Text = Annotated[str, Field(min_length=1, max_length=160)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class _Visual(BaseModel):
@@ -60,7 +62,7 @@ class FlowEdge(BaseModel):
 
 class FlowVisual(_Visual):
     type: Literal["flow"]
-    direction: Literal["down", "right"] = "down"
+    direction: str = "down"
     nodes: list[FlowNode] = Field(min_length=2, max_length=16)
     edges: list[FlowEdge] = Field(min_length=1, max_length=32)
 
@@ -79,7 +81,7 @@ class FlowVisual(_Visual):
 class Card(BaseModel):
     title: Text
     subtitle: str | None = None
-    points: list[str] = Field(default_factory=list, max_length=6)
+    points: list[str] = Field(default_factory=list)
     tone: Tone | None = None
 
 
@@ -138,7 +140,7 @@ class CompareVisual(_Visual):
 
 
 class Stat(BaseModel):
-    value: str | int | float
+    value: Text | int | float
     label: Text
     detail: str | None = None
     tone: Tone | None = None
