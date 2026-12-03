@@ -1,22 +1,22 @@
 import { marked, type Token } from "marked";
 
+import { VISUAL_LANGUAGE } from "./visualSpec";
+
 /**
  * A chat answer, cut into the parts the bubble draws differently: prose that
- * goes through `renderMarkdown`, and diagrams the agent wrote as a fenced
- * ```mermaid block (the visual-output rule of the scope prompt asks for it).
+ * goes through `renderMarkdown`, and visuals the agent wrote as a fenced
+ * ```delir-visual block (the visual-output rule of the scope prompt asks for it).
  *
  * `complete` is false while the closing fence has not arrived yet: during
- * streaming the block grows token by token, and drawing a half-written
- * diagram would flash a parse error on every chunk.
+ * streaming the block grows token by token, and parsing half-written JSON
+ * would flash an error on every chunk.
  */
 export type ChatSegment =
   | { kind: "markdown"; source: string }
-  | { kind: "diagram"; source: string; complete: boolean };
+  | { kind: "visual"; source: string; complete: boolean };
 
-const DIAGRAM_LANGUAGES = new Set(["mermaid"]);
-
-function isDiagram(token: Token): token is Token & { type: "code"; lang?: string; text: string; raw: string } {
-  return token.type === "code" && DIAGRAM_LANGUAGES.has(((token as { lang?: string }).lang ?? "").trim().toLowerCase());
+function isVisual(token: Token): token is Token & { type: "code"; lang?: string; text: string; raw: string } {
+  return token.type === "code" && ((token as { lang?: string }).lang ?? "").trim().toLowerCase() === VISUAL_LANGUAGE;
 }
 
 /** The fence is closed when the raw block ends with the same fence it opened with. */
@@ -37,10 +37,10 @@ export function splitChatContent(content: string | undefined | null): ChatSegmen
   const segments: ChatSegment[] = [];
   let pending = "";
   for (const token of marked.lexer(source)) {
-    if (isDiagram(token)) {
+    if (isVisual(token)) {
       if (pending.trim()) segments.push({ kind: "markdown", source: pending });
       pending = "";
-      segments.push({ kind: "diagram", source: token.text, complete: fenceIsClosed(token.raw) });
+      segments.push({ kind: "visual", source: token.text, complete: fenceIsClosed(token.raw) });
     } else {
       pending += token.raw;
     }
