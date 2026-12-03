@@ -1,0 +1,59 @@
+DeliR
+Avanzamento del lavoro
+13s
+Leggo la richiesta
+5s
+Preparo la risposta
+8s
+
+Ecco la logica di scelta in uno schema decisionale: partendo dal resource gap, si valuta prima la rilevanza strategica della risorsa mancante, poi la possibilità di acquisirla sul mercato, e infine il grado di controllo e integrazione necessario.
+
+Build, Borrow or Buy: la scelta secondo Capron e Mitchell
+
+Resource gap
+Quale risorsa manca per colmare il divario strategico?
+Risorsa strategica?
+Contratto
+Acquisto sul mercato
+Risorse interne simili?
+Sviluppo interno
+Build
+Risorsa disponibile fuori?
+Sviluppo interno
+Percorso lento e rischioso
+Partner affidabile?
+Integrazione profonda?
+Alleanza
+Borrow
+Acquisizione
+Buy
+No
+Sì
+Sì
+No
+No
+Sì
+No
+Sì
+No
+Sì
+Resource gap → Risorsa strategica?
+Risorsa strategica? → No: Contratto; Sì: Risorse interne simili?
+Contratto
+Risorse interne simili? → Sì: Sviluppo interno; No: Risorsa disponibile fuori?
+Sviluppo interno
+Risorsa disponibile fuori? → No: Sviluppo interno; Sì: Partner affidabile?
+Sviluppo interno
+Partner affidabile? → No: Acquisizione; Sì: Integrazione profonda?
+Integrazione profonda? → No: Alleanza; Sì: Acquisizione
+Alleanza
+Acquisizione
+Elaborazione dal modello Build, Borrow or Buy di Capron e Mitchell
+Le quattro opzioni in sintesi
+Sviluppo interno (Build): quando la risorsa è strategica e puoi costruirla partendo da competenze già presenti in azienda. È la via del massimo controllo, ma richiede tempo.
+Contratto: quando la risorsa non è strategica o è facilmente acquistabile sul mercato senza legami duraturi. È la soluzione più semplice e reversibile.
+Alleanza (Borrow): quando la risorsa è strategica, non disponibile internamente, ma un partner affidabile può fornirla senza bisogno di integrazione profonda. Condividi risorse e rischi, mantenendo autonomia.
+Acquisizione (Buy): quando serve integrazione profonda della risorsa strategica, o non esiste un partner affidabile. Massimo controllo, ma costi e complessità di integrazione elevati.
+Lettura critica
+
+Il criterio chiave non è solo "comprare o costruire", ma quanto la risorsa è vicina al core strategico e quanto controllo serve davvero. Capron e Mitchell avvertono che le aziende tendono a sovrastimare la propria capacità di sviluppo interno e a sottovalutare i costi di integrazione delle acquisizioni. L'alleanza è spesso la via sottoutilizzata: offre accesso rapido a risorse strategiche senza l'irreversibilità dell'M&A.
