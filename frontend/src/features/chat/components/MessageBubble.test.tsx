@@ -55,3 +55,37 @@ describe("allegati del messaggio", () => {
     expect(list).toHaveTextContent("procedura.pdf");
   });
 });
+
+vi.mock("mermaid", () => ({
+  default: {
+    initialize: vi.fn(),
+    render: vi.fn(async (_id: string, source: string) => {
+      if (source.includes("rotto")) throw new Error("parse error");
+      return { svg: '<svg data-testid="diagram-svg"><text>ok</text></svg>' };
+    }),
+  },
+}));
+
+describe("diagrams in an answer", () => {
+  it("draws a closed mermaid block between the prose", async () => {
+    render(
+      <MessageBubble
+        message={{ role: "assistant", content: "Prima\n\n```mermaid\nflowchart TD\n A-->B\n```\n\nDopo" }}
+      />,
+    );
+    expect(await screen.findByTestId("diagram-svg")).toBeInTheDocument();
+    expect(screen.getByText("Prima")).toBeInTheDocument();
+    expect(screen.getByText("Dopo")).toBeInTheDocument();
+  });
+
+  it("waits for the closing fence before drawing", () => {
+    render(<MessageBubble message={{ role: "assistant", content: "```mermaid\nflowchart TD\n A-->" }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("diagram.drawing");
+  });
+
+  it("falls back to the text description when the diagram does not parse", async () => {
+    render(<MessageBubble message={{ role: "assistant", content: "```mermaid\nrotto\n```" }} />);
+    expect(await screen.findByText("diagram.failed")).toBeInTheDocument();
+    expect(screen.getByText("rotto")).toBeInTheDocument();
+  });
+});

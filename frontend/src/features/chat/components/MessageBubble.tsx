@@ -35,6 +35,8 @@ import { cn } from "@/lib/utils";
 import type { AgentActivity, ChatMessage } from "../types";
 import { activityDurationMs, formatElapsed } from "../lib/agentActivity";
 import { renderMarkdown } from "../lib/markdown";
+import { splitChatContent } from "../lib/diagramSegments";
+import { ChatDiagram } from "./ChatDiagram";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -268,7 +270,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const time = formatClock(message.createdAt, locale);
 
   if (message.role === "assistant") {
-    const htmlContent = renderMarkdown(message.content);
+    const segments = splitChatContent(message.content);
     const hasBody = Boolean(message.content?.trim());
     return (
       <div className="message assistant markdown group/msg w-full max-w-full text-base leading-relaxed text-foreground">
@@ -315,7 +317,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           />
         ) : null}
 
-        <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
+        {segments.map((segment, index) =>
+          segment.kind === "diagram" ? (
+            <ChatDiagram key={index} source={segment.source} complete={segment.complete} />
+          ) : (
+            <div key={index} dangerouslySetInnerHTML={{ __html: renderMarkdown(segment.source) }} />
+          ),
+        )}
 
         {message.stoppedByUser ? (
           <p className="mt-2 text-xs text-muted-foreground">
