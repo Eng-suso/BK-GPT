@@ -1,20 +1,50 @@
-"""La regola degli schemi vale in ogni chat e non sporca il contatore di lingua."""
+"""Gli schemi nella chat: la regola in ogni scope, il controllo dei blocchi, il contatore."""
+
+import json
 
 from backend.agents.primary_scope import build_scope_system_prompt
 from backend.agents.product_language import internal_language_leaks
-from backend.agents.visual_output import VISUAL_OUTPUT_CONTRACT, without_diagram_syntax
+from backend.agents.visual_output import (
+    VISUAL_OUTPUT_CONTRACT,
+    visible_text,
+    visual_block_problems,
+    visual_blocks,
+)
+from backend.api.routes.chat import record_visual_output
+from backend.services import degradation_counters
 
-ANSWER_WITH_GROUPS = """Ecco come si sceglie:
 
-```mermaid
-flowchart TD
-  subgraph scelta["Scelta"]
-    gap["Gap di risorse"] --> interne{"Risorse interne simili?"}
-  end
-```
+def block(spec: dict) -> str:
+    return f"```delir-visual\n{json.dumps(spec, ensure_ascii=False)}\n```"
 
-La lettura: si parte dal gap."""
 
+FLOW = {
+    "type": "flow",
+    "title": "Build o acquisizione",
+    "nodes": [
+        {"id": "gap", "kind": "start", "label": "Resource gap"},
+        {"id": "q1", "kind": "question", "label": "Risorse interne simili?"},
+        {"id": "build", "kind": "outcome", "tone": "green", "label": "Build"},
+    ],
+    "edges": [{"from": "gap", "to": "q1"}, {"from": "q1", "to": "build", "label": "Si'"}],
+}
+
+EVERY_TYPE = [
+    FLOW,
+    {"type": "cards", "items": [{"title": "Disney", "points": ["Marketing"]}]},
+    {"type": "steps", "items": [{"title": "Analisi"}, {"title": "Disegno"}]},
+    {
+        "type": "matrix",
+        "x": {"label": "Integrazione", "low": "Bassa", "high": "Alta"},
+        "y": {"label": "Incertezza", "low": "Bassa", "high": "Alta"},
+        "quadrants": [{"title": "A"}, {"title": "B"}, {"title": "C"}, {"title": "D"}],
+    },
+    {"type": "compare", "columns": ["Build", "Alleanza"], "rows": [{"label": "Tempo", "values": ["Lungo", "Medio"]}]},
+    {"type": "stats", "items": [{"value": 7.4, "label": "Prezzo"}]},
+]
+
+
+# --- la regola nel prompt ---------------------------------------------------
 
 def test_every_scope_carries_the_visual_output_contract():
     for scope_type in ("consultant", "project", "process", "canvas"):
@@ -22,28 +52,76 @@ def test_every_scope_carries_the_visual_output_contract():
         assert VISUAL_OUTPUT_CONTRACT in prompt
 
 
-def test_the_contract_names_the_format_and_when_not_to_draw():
-    assert "```mermaid" in VISUAL_OUTPUT_CONTRACT
-    assert "Non disegnare" in VISUAL_OUTPUT_CONTRACT
-    assert "canvas BPMN" in VISUAL_OUTPUT_CONTRACT
-
-
-def test_diagram_keywords_are_not_internal_jargon():
-    assert internal_language_leaks(ANSWER_WITH_GROUPS) == []
-
-
-def test_labels_inside_a_diagram_are_still_prose():
-    leaky = "```mermaid\nflowchart LR\n  a[\"Chiamata al tool\"] --> b\n```"
-    assert internal_language_leaks(leaky) == ["internal_machinery"]
-
-
-def test_subgraph_outside_a_diagram_still_counts():
-    assert internal_language_leaks("Ho lanciato il subgraph di modeling") == ["internal_machinery"]
-    assert without_diagram_syntax("Nessuno schema") == "Nessuno schema"
-
-
 def test_the_compact_canvas_patch_turn_stays_minimal():
     prompt = build_scope_system_prompt(
         {"scope_type": "canvas", "chat_mode": "edit", "project_id": "p-1"}, compact_canvas_patch=True
     )
     assert VISUAL_OUTPUT_CONTRACT not in prompt
+
+
+def test_the_contract_offers_more_than_a_process():
+    for kind in ("flow", "cards", "steps", "matrix", "compare", "stats"):
+        assert f"{kind}:" in VISUAL_OUTPUT_CONTRACT
+    assert "non tutto e' un processo" in VISUAL_OUTPUT_CONTRACT
+    assert "Non disegnare" in VISUAL_OUTPUT_CONTRACT
+
+
+def test_every_example_in_the_contract_is_a_valid_block():
+    """Il prompt non deve insegnare al modello un formato che poi rifiutiamo."""
+    examples = [line for line in VISUAL_OUTPUT_CONTRACT.split("\n\n") if line.startswith("flow: {")]
+    assert examples, "l'esempio del flow deve restare nel contratto"
+    flow_example = examples[0].split("\n  kind:")[0].removeprefix("flow: ").replace("\n", "")
+    assert visual_block_problems(block(json.loads(flow_example))) == []
+
+
+# --- il controllo dei blocchi ----------------------------------------------
+
+def test_valid_blocks_of_every_type_have_no_problems():
+    answer = "\n\n".join(["Ecco:", *(block(spec) for spec in EVERY_TYPE), "Lettura."])
+    assert len(visual_blocks(answer)) == len(EVERY_TYPE)
+    assert visual_block_problems(answer) == []
+
+
+def test_broken_blocks_are_named_one_by_one():
+    broken_json = "```delir-visual\n{\"type\": \"flow\",}\n```"
+    dangling_edge = block({**FLOW, "edges": [{"from": "gap", "to": "nowhere"}]})
+    short_row = block({"type": "compare", "columns": ["A", "B"], "rows": [{"label": "x", "values": ["1"]}]})
+    unknown = block({"type": "pie", "items": []})
+    problems = visual_block_problems("\n\n".join([broken_json, dangling_edge, short_row, unknown]))
+    assert len(problems) == 4
+    assert "JSON non valido" in problems[0]
+    assert "nowhere" in problems[1]
+    assert "un valore per colonna" in problems[2]
+
+
+def test_an_unknown_tone_does_not_break_the_drawing():
+    """Il frontend ripiega su neutro: contarlo come rotto sarebbe un falso allarme."""
+    assert visual_block_problems(block({**FLOW, "nodes": [{**n, "tone": "pink"} for n in FLOW["nodes"]]})) == []
+
+
+def test_an_unclosed_block_is_not_judged():
+    assert visual_block_problems("```delir-visual\n{\"type\": \"flow\"") == []
+
+
+# --- la lingua del prodotto legge le parole, non la sintassi ----------------
+
+def test_visual_syntax_is_not_internal_jargon():
+    answer = f"Ecco lo schema:\n\n{block(FLOW)}\n\nLa lettura: si parte dal gap."
+    assert internal_language_leaks(answer) == []
+    assert "Resource gap" in visible_text(answer)
+    assert '"edges"' not in visible_text(answer)
+
+
+def test_labels_inside_a_visual_are_still_prose():
+    leaky = block({**FLOW, "nodes": [*FLOW["nodes"][:2], {"id": "build", "label": "Chiamata al tool"}]})
+    assert internal_language_leaks(leaky) == ["internal_machinery"]
+
+
+# --- il contatore -----------------------------------------------------------
+
+def test_a_broken_block_bumps_the_degradation_counter():
+    before = degradation_counters.snapshot().get("visual_output:invalid_block", 0)
+    problems = record_visual_output(answer="```delir-visual\nnon json\n```", scope_type="process")
+    after = degradation_counters.snapshot().get("visual_output:invalid_block", 0)
+    assert problems and after == before + 1
+    assert record_visual_output(answer=block(FLOW), scope_type="process") == []
