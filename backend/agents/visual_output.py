@@ -1,81 +1,272 @@
-"""La chat disegna quando un disegno spiega meglio della prosa.
+"""La chat risponde con un disegno quando un disegno spiega meglio della prosa.
 
-Un consulente capisce un albero decisionale, un flusso tra reparti o una
-sequenza di passaggi molto prima guardandolo che leggendolo descritto. La chat
-di DeliR mostra gli schemi dentro la risposta: l'agente scrive il disegno come
-blocco ```mermaid e l'interfaccia lo disegna con i colori del prodotto (vedi
-`frontend/src/features/chat/components/ChatDiagram.tsx`).
+Un consulente capisce un albero decisionale, un confronto tra opzioni o una
+sequenza di fasi molto prima guardandoli che leggendoli descritti. L'agente
+scrive il disegno come blocco ```delir-visual con un oggetto JSON; la chat lo
+disegna con i componenti di DeliR (`frontend/src/features/chat/components/visuals`).
 
-`VISUAL_OUTPUT_CONTRACT` e' la regola di prompt: sta nel prompt di scope, cosi'
-vale per ogni chat (consultant, progetto, processo, canvas) e non solo dove
-qualcuno si e' ricordato di scriverla, come il contratto di lingua.
+Non tutto e' un processo: i tipi sono sei (flusso, schede, fasi, matrice,
+confronto, numeri chiave) e il contratto chiede di scegliere quello che ha la
+forma del contenuto.
 
-La parte sulla sintassi e' stretta di proposito: un blocco che Mermaid non
-legge arriva al consulente come testo, non come disegno. Le regole elencano i
-punti in cui i modelli sbagliano di solito (etichette con parentesi o virgole
-non tra virgolette, id con spazi, HTML nelle etichette).
+Questo modulo tiene insieme le tre parti dell'harness:
+
+- `VISUAL_OUTPUT_CONTRACT`, la regola nel prompt di scope, cosi' vale per ogni
+  chat (consultant, progetto, processo, canvas), come il contratto di lingua;
+- i modelli Pydantic dei sei tipi, gli stessi vincoli di
+  `frontend/src/features/chat/lib/visualSpec.ts`;
+- `visual_block_problems`, il controllo deterministico usato dai test e dal
+  contatore di degradazione: un blocco che il frontend non puo' disegnare e'
+  un difetto dell'agente, e senza contarlo resterebbe invisibile.
 """
 
 from __future__ import annotations
 
+import json
 import re
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
+
+VISUAL_LANGUAGE = "delir-visual"
+
+# Un tono o un tipo di nodo sconosciuto non impedisce il disegno (il frontend
+# ripiega su neutro e su "step"): non e' un blocco rotto, quindi qui non si
+# rifiuta. Rotto e' cio' che il frontend non sa disegnare.
+Tone = str
+Text = Annotated[str, Field(min_length=1, max_length=160)]
+
+
+class _Visual(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    title: str | None = None
+    caption: str | None = None
+
+
+class FlowNode(BaseModel):
+    id: Text
+    label: Text
+    detail: str | None = None
+    kind: str = "step"
+    tone: Tone | None = None
+
+
+class FlowEdge(BaseModel):
+    from_: Text = Field(alias="from")
+    to: Text
+    label: str | None = None
+
+
+class FlowVisual(_Visual):
+    type: Literal["flow"]
+    direction: Literal["down", "right"] = "down"
+    nodes: list[FlowNode] = Field(min_length=2, max_length=16)
+    edges: list[FlowEdge] = Field(min_length=1, max_length=32)
+
+    @model_validator(mode="after")
+    def _edges_join_known_nodes(self) -> FlowVisual:
+        ids = [node.id for node in self.nodes]
+        if len(set(ids)) != len(ids):
+            raise ValueError("id dei nodi ripetuti")
+        known = set(ids)
+        for edge in self.edges:
+            if edge.from_ not in known or edge.to not in known:
+                raise ValueError(f"collegamento verso un nodo che non esiste: {edge.from_} -> {edge.to}")
+        return self
+
+
+class Card(BaseModel):
+    title: Text
+    subtitle: str | None = None
+    points: list[str] = Field(default_factory=list, max_length=6)
+    tone: Tone | None = None
+
+
+class CardsVisual(_Visual):
+    type: Literal["cards"]
+    items: list[Card] = Field(min_length=1, max_length=6)
+
+
+class Step(BaseModel):
+    title: Text
+    detail: str | None = None
+    tag: str | None = None
+
+
+class StepsVisual(_Visual):
+    type: Literal["steps"]
+    items: list[Step] = Field(min_length=2, max_length=8)
+
+
+class Axis(BaseModel):
+    label: Text
+    low: Text
+    high: Text
+
+
+class Quadrant(BaseModel):
+    title: Text
+    detail: str | None = None
+    tone: Tone | None = None
+
+
+class MatrixVisual(_Visual):
+    type: Literal["matrix"]
+    x: Axis
+    y: Axis
+    quadrants: list[Quadrant] = Field(min_length=4, max_length=4)
+
+
+class CompareRow(BaseModel):
+    label: Text
+    values: list[str | int | float]
+
+
+class CompareVisual(_Visual):
+    type: Literal["compare"]
+    columns: list[Text] = Field(min_length=2, max_length=4)
+    rows: list[CompareRow] = Field(min_length=1, max_length=10)
+    highlight: int | None = None
+
+    @model_validator(mode="after")
+    def _rows_match_columns(self) -> CompareVisual:
+        for row in self.rows:
+            if len(row.values) != len(self.columns):
+                raise ValueError(f"la riga '{row.label}' non ha un valore per colonna")
+        return self
+
+
+class Stat(BaseModel):
+    value: str | int | float
+    label: Text
+    detail: str | None = None
+    tone: Tone | None = None
+
+
+class StatsVisual(_Visual):
+    type: Literal["stats"]
+    items: list[Stat] = Field(min_length=1, max_length=6)
+
+
+VisualSpec = Annotated[
+    FlowVisual | CardsVisual | StepsVisual | MatrixVisual | CompareVisual | StatsVisual,
+    Field(discriminator="type"),
+]
+_VISUAL = TypeAdapter(VisualSpec)
+
+_BLOCK = re.compile(
+    r"^(?P<fence>`{3,}|~{3,})[ \t]*" + re.escape(VISUAL_LANGUAGE) + r"[ \t]*\n(?P<body>.*?)^(?P=fence)[ \t]*$",
+    re.DOTALL | re.MULTILINE,
+)
+
+
+def visual_blocks(text: str) -> list[str]:
+    """I corpi dei blocchi visuali chiusi presenti nella risposta."""
+    return [match.group("body") for match in _BLOCK.finditer(text or "")]
+
+
+def visual_block_problems(text: str) -> list[str]:
+    """Cosa non va nei blocchi visuali della risposta, uno per blocco rotto.
+
+    Args:
+        text: Risposta dell'agente al consulente.
+
+    Returns:
+        list[str]: Una riga per blocco che il frontend non puo' disegnare,
+            vuota quando tutti i blocchi sono validi (o non ce ne sono).
+    """
+    problems: list[str] = []
+    for index, body in enumerate(visual_blocks(text)):
+        try:
+            _VISUAL.validate_python(json.loads(body))
+        except json.JSONDecodeError:
+            problems.append(f"blocco {index + 1}: JSON non valido")
+        except ValidationError as error:
+            first = error.errors()[0]
+            where = ".".join(str(part) for part in first["loc"])
+            problems.append(f"blocco {index + 1}: {where}: {first['msg']}")
+    return problems
+
+
+def _strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [text for key, item in value.items() if key not in {"type", "id", "from", "to", "kind", "tone", "direction"} for text in _strings(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _strings(item)]
+    return []
+
+
+def visible_text(text: str) -> str:
+    """La risposta come la legge il consulente: i blocchi visuali ridotti alle loro parole.
+
+    Il contatore di lingua deve leggere le etichette di uno schema - sono prosa
+    rivolta al consulente - ma non le chiavi del JSON, che sono sintassi.
+    """
+
+    def words(match: re.Match[str]) -> str:
+        try:
+            return "\n".join(_strings(json.loads(match.group("body"))))
+        except json.JSONDecodeError:
+            return ""
+
+    return _BLOCK.sub(words, text or "")
+
 
 VISUAL_OUTPUT_CONTRACT = """
 Schemi nella risposta.
 
-Quando un disegno spiega meglio della prosa, mettilo nella risposta: la chat
-lo mostra come schema. Disegna quando la risposta e':
-- una decisione con rami (se... allora...), un albero decisionale;
-- una sequenza di passaggi, un flusso tra persone o reparti;
-- una gerarchia, una scomposizione, le relazioni tra concetti;
-- una sequenza nel tempo (fasi, tappe, cronologia);
-- un confronto su due assi (matrice, quadrante).
-Non disegnare per una risposta breve, una domanda di chiarimento, un elenco
-semplice o un confronto che sta meglio in una tabella markdown.
+Quando la forma del contenuto e' visiva, accompagna la spiegazione con uno
+schema: la chat lo disegna dentro la risposta. Scegli il tipo che ha la forma
+del contenuto; non tutto e' un processo:
+- flow: una decisione con rami (se... allora...), un albero decisionale, un
+  flusso di passaggi con condizioni;
+- cards: opzioni, alternative, attori o categorie messi uno accanto all'altro,
+  ciascuno con poche voci;
+- steps: fasi in sequenza, tappe, una cronologia, un piano;
+- matrix: una scelta che dipende da due fattori (matrice 2x2, quadranti);
+- compare: le stesse caratteristiche confrontate su piu' opzioni;
+- stats: due-sei numeri chiave da far vedere subito.
+Non disegnare per una risposta breve, una domanda di chiarimento o un elenco
+semplice. Al massimo due schemi per risposta.
 
-Come si scrive uno schema:
-- un blocco di codice con linguaggio `mermaid`, aperto da ```mermaid e chiuso
-  da ```; uno schema per blocco, al massimo due schemi per risposta;
-- tipi da usare: `flowchart TD` o `flowchart LR` (decisioni, flussi,
-  gerarchie), `sequenceDiagram` (scambi tra attori), `timeline` (fasi nel
-  tempo), `quadrantChart` (matrici), `mindmap` (scomposizioni);
-- id dei nodi brevi, senza spazi ne' accenti (A, B, gap, build); il testo
-  visibile va tra virgolette: A["Risorse interne sufficienti?"];
-- i rombi per le domande: B{"Basta un contratto?"}; le etichette dei rami
-  sui collegamenti: B -->|"Si'"| C;
-- niente HTML, niente stili, niente `click`, niente emoji nelle etichette;
-- al massimo una quindicina di nodi; etichette corte, in linguaggio di
-  consulenza e nella lingua del consulente;
-- prima dello schema una frase che dice cosa mostra, dopo lo schema la
-  lettura: cosa se ne ricava. Lo schema accompagna la spiegazione, non la
-  sostituisce.
+Come si scrive: un blocco di codice con linguaggio `delir-visual` che contiene
+un solo oggetto JSON valido (virgolette doppie, niente commenti, niente
+virgole finali). Campi comuni facoltativi: "title" (breve), "caption" (fonte
+o nota). Testi corti: etichette di due-sei parole, nella lingua del consulente
+e in linguaggio di consulenza. "tone" facoltativo, uno tra neutral, blue,
+green, violet, amber, red: usalo per distinguere gli esiti, non per decorare.
 
-Non nominare Mermaid ne' il codice dello schema: per il consulente e' "lo
-schema". Il processo del cliente si modella nel canvas BPMN: in chat uno
-schema di processo e' un abbozzo per spiegare, non il modello del processo.
+flow: {"type":"flow","direction":"down","nodes":[{"id":"gap","kind":"start",
+"label":"Resource gap","detail":"Quali risorse mancano?"},{"id":"q1",
+"kind":"question","label":"Risorse interne simili?"},{"id":"build",
+"kind":"outcome","tone":"green","label":"Build","detail":"Sviluppo interno"}],
+"edges":[{"from":"gap","to":"q1"},{"from":"q1","to":"build","label":"Si'"}]}
+  kind: start (il punto di partenza), question (una domanda), step (un
+  passaggio), outcome (un esito). Al massimo 16 nodi; id brevi e unici; ogni
+  edge collega id esistenti; i rami di una domanda nell'ordine in cui vanno
+  letti (prima "Si'", poi "No"). "direction":"right" solo per un flusso
+  lineare corto.
+cards: {"type":"cards","items":[{"title":"Disney","subtitle":"Distribuzione",
+"tone":"blue","points":["Marketing","Merchandising"]}]}  (1-6 schede, 0-6 voci)
+steps: {"type":"steps","items":[{"tag":"Mesi 0-3","title":"Due diligence",
+"detail":"Cultura e persone chiave"}]}  (2-8 fasi)
+matrix: {"type":"matrix","x":{"label":"Integrazione","low":"Bassa",
+"high":"Alta"},"y":{"label":"Incertezza","low":"Bassa","high":"Alta"},
+"quadrants":[{"title":"..."},{"title":"..."},{"title":"..."},{"title":"..."}]}
+  quadranti in quest'ordine: alto-sinistra, alto-destra, basso-sinistra,
+  basso-destra (alto = y alta, destra = x alta).
+compare: {"type":"compare","columns":["Build","Alleanza"],"highlight":1,
+"rows":[{"label":"Tempo","values":["Lungo","Medio"]}]}  (2-4 colonne, un
+  valore per colonna in ogni riga, "highlight" facoltativo: indice da 0)
+stats: {"type":"stats","items":[{"value":"7,4 mld $","label":"Prezzo",
+"detail":"Nel 2006"}]}  (1-6 numeri)
+
+Prima dello schema una frase che dice cosa mostra, dopo lo schema la lettura:
+cosa se ne ricava. Lo schema accompagna la spiegazione, non la sostituisce.
+Non nominare il formato del blocco: per il consulente e' "lo schema". Il
+processo del cliente si modella nel canvas BPMN: in chat uno schema di
+processo e' un abbozzo per spiegare, non il modello del processo.
 """.strip()
-
-
-_MERMAID_BLOCK = re.compile(r"(```|~~~)\s*mermaid\b[^\n]*\n(?P<body>.*?)(?:\1|\Z)", re.DOTALL | re.IGNORECASE)
-_MERMAID_KEYWORD_LINE = re.compile(r"^(\s*)(?:subgraph|end)\b", re.MULTILINE)
-
-
-def without_diagram_syntax(text: str) -> str:
-    """Toglie dagli schemi le parole chiave di Mermaid, lasciando le etichette.
-
-    `subgraph` e' sintassi di Mermaid, non il gergo interno che il contatore di
-    lingua cerca: senza questo, ogni schema con un gruppo conterebbe come una
-    fuga. Le etichette restano, perche' sono prosa che il consulente legge.
-
-    Args:
-        text: Risposta dell'agente.
-
-    Returns:
-        str: Lo stesso testo, con le righe-chiave degli schemi neutralizzate.
-    """
-    return _MERMAID_BLOCK.sub(
-        lambda match: match.group(0).replace(
-            match.group("body"), _MERMAID_KEYWORD_LINE.sub(r"\1", match.group("body"))
-        ),
-        text,
-    )
