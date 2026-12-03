@@ -13,10 +13,17 @@ import { VISUAL_LANGUAGE } from "./visualSpec";
  */
 export type ChatSegment =
   | { kind: "markdown"; source: string }
-  | { kind: "visual"; source: string; complete: boolean };
+  | { kind: "visual"; source: string; complete: boolean; format: VisualFormat };
 
-function isVisual(token: Token): token is Token & { type: "code"; lang?: string; text: string; raw: string } {
-  return token.type === "code" && ((token as { lang?: string }).lang ?? "").trim().toLowerCase() === VISUAL_LANGUAGE;
+/** `mermaid` is the habit models fall back to: read, not shown as code. */
+export type VisualFormat = "delir" | "mermaid";
+
+function formatOf(token: Token): VisualFormat | null {
+  if (token.type !== "code") return null;
+  const lang = ((token as { lang?: string }).lang ?? "").trim().toLowerCase();
+  if (lang === VISUAL_LANGUAGE) return "delir";
+  if (lang === "mermaid") return "mermaid";
+  return null;
 }
 
 /** The fence is closed when the raw block ends with the same fence it opened with. */
@@ -37,10 +44,12 @@ export function splitChatContent(content: string | undefined | null): ChatSegmen
   const segments: ChatSegment[] = [];
   let pending = "";
   for (const token of marked.lexer(source)) {
-    if (isVisual(token)) {
+    const format = formatOf(token);
+    if (format) {
       if (pending.trim()) segments.push({ kind: "markdown", source: pending });
       pending = "";
-      segments.push({ kind: "visual", source: token.text, complete: fenceIsClosed(token.raw) });
+      const { text, raw } = token as Token & { text: string; raw: string };
+      segments.push({ kind: "visual", source: text, complete: fenceIsClosed(raw), format });
     } else {
       pending += token.raw;
     }

@@ -1,7 +1,9 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 
-import { parseVisual } from "../../lib/visualSpec";
+import { mermaidToFlow } from "../../lib/mermaidFlow";
+import type { VisualFormat } from "../../lib/visualSegments";
+import { parseVisual, type ParsedVisual } from "../../lib/visualSpec";
 import {
   CardsBlock,
   CompareBlock,
@@ -49,13 +51,24 @@ interface ChatVisualProps {
   source: string;
   /** False while the agent is still writing the block. */
   complete: boolean;
+  format?: VisualFormat;
 }
 
-export const ChatVisual: React.FC<ChatVisualProps> = ({ source, complete }) => {
+function parseBlock(source: string, format: VisualFormat): ParsedVisual {
+  if (format === "delir") return parseVisual(source);
+  const flow = mermaidToFlow(source);
+  return flow ? { ok: true, spec: flow } : { ok: false, reason: "mermaid non convertibile" };
+}
+
+export const ChatVisual: React.FC<ChatVisualProps> = ({
+  source,
+  complete,
+  format = "delir",
+}) => {
   const { t } = useTranslation("chat");
   const parsed = React.useMemo(
-    () => (complete ? parseVisual(source) : null),
-    [source, complete],
+    () => (complete ? parseBlock(source, format) : null),
+    [source, complete, format],
   );
 
   if (!parsed) {

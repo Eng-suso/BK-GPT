@@ -319,7 +319,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
         {segments.map((segment, index) =>
           segment.kind === "visual" ? (
-            <ChatVisual key={index} source={segment.source} complete={segment.complete} />
+            <ChatVisual key={index} source={segment.source} complete={segment.complete} format={segment.format} />
           ) : (
             <div key={index} dangerouslySetInnerHTML={{ __html: renderMarkdown(segment.source) }} />
           ),
