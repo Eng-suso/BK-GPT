@@ -2239,3 +2239,49 @@
  .composer-bottom-bar { column-gap:4px; row-gap:4px; }
  .chat-autonomy-trigger { flex:1 1 auto; justify-content:flex-start; }
 }
+
+/* Diagrams the agent draws inside an answer (```mermaid blocks). */
+.message.markdown .chat-diagram {
+  margin: var(--space-400) 0;
+  padding: var(--space-400);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-300);
+  background: #ffffff;
+}
+.chat-diagram-canvas {
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+}
+.chat-diagram-canvas svg {
+  max-width: 100%;
+  height: auto;
+}
+.chat-diagram-placeholder,
+.chat-diagram-failed {
+  margin: 0;
+  font-size: var(--font-size-200);
+  color: var(--color-text-secondary);
+}
+.chat-diagram-placeholder {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+}
+.chat-diagram-source {
+  margin-top: var(--space-300);
+  font-size: var(--font-size-100);
+  color: var(--color-text-secondary);
+}
+.chat-diagram-source > summary {
+  cursor: pointer;
+  width: fit-content;
+  border-radius: var(--radius-200);
+}
+.chat-diagram-source > summary:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+.message.markdown .chat-diagram-source pre {
+  margin-bottom: 0;
+}

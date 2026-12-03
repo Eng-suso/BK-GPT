@@ -450,5 +450,11 @@
     "keep": "Save to Sources and remove from the message",
     "menuLabel": "{{file}}, what it is for: {{roles}}",
     "rolesFailed": "Role not saved: try again"
+  },
+  "diagram": {
+    "drawing": "Drawing the diagram…",
+    "label": "Diagram",
+    "failed": "I couldn't draw this diagram. Here is its text description.",
+    "showSource": "Show the text description"
   }
 }

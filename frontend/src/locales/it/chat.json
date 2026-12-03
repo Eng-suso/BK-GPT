@@ -450,5 +450,11 @@
     "keep": "Salva tra le Fonti e togli dal messaggio",
     "menuLabel": "{{file}}, a cosa serve: {{roles}}",
     "rolesFailed": "Ruolo non salvato: riprova"
+  },
+  "diagram": {
+    "drawing": "Sto disegnando lo schema…",
+    "label": "Schema",
+    "failed": "Non sono riuscito a disegnare questo schema. Ecco la sua descrizione testuale.",
+    "showSource": "Mostra la descrizione testuale"
   }
 }
