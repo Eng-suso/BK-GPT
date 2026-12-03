@@ -98,7 +98,7 @@ interface LaidEdge {
   key: string;
   path: string;
   label?: string;
-  labelAt?: Point;
+  labelAt: Point;
 }
 
 /** An orthogonal polyline with softly rounded corners. */
@@ -288,6 +288,11 @@ function useAvailableWidth(): [
   return [ref, width];
 }
 
+/** The colour a node is drawn in: its own tone, or blue for an untoned outcome. */
+function nodeTone(node: FlowSpec["nodes"][number]): string {
+  return node.tone ?? (node.kind === "outcome" ? "blue" : "neutral");
+}
+
 /**
  * The same flow as a numbered outline, for frames too narrow for the tree:
  * each question once, its branches as rows that lead to an outcome or to the
@@ -320,7 +325,9 @@ function FlowOutline({ spec }: { spec: FlowSpec }) {
       }
     }
   };
-  walk(spec.nodes.filter((node) => !incoming.has(node.id)).map((node) => node.id));
+  walk(
+    spec.nodes.filter((node) => !incoming.has(node.id)).map((node) => node.id),
+  );
   for (const node of spec.nodes) walk([node.id]);
   const number = new Map(order.map((id, index) => [id, index + 1]));
 
@@ -359,10 +366,7 @@ function FlowOutline({ spec }: { spec: FlowSpec }) {
                       ) : (
                         <span
                           className="visual-outline-outcome"
-                          data-tone={
-                            target.tone ??
-                            (target.kind === "outcome" ? "blue" : "neutral")
-                          }
+                          data-tone={nodeTone(target)}
                         >
                           <strong>{target.label}</strong>
                           {target.detail ? <span>{target.detail}</span> : null}
@@ -448,9 +452,7 @@ const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
                   key={node.id}
                   className="visual-flow-node"
                   data-kind={node.kind}
-                  data-tone={
-                    node.tone ?? (node.kind === "outcome" ? "blue" : "neutral")
-                  }
+                  data-tone={nodeTone(node)}
                   style={{
                     left: node.x - node.width / 2,
                     top: node.y - node.height / 2,
@@ -465,7 +467,7 @@ const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
                 </div>
               ))}
               {drawn.edges.map((edge) =>
-                edge.label && edge.labelAt ? (
+                edge.label ? (
                   <span
                     key={`${edge.key}-label`}
                     className="visual-flow-edge-label"

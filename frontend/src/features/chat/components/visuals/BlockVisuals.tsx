@@ -16,7 +16,7 @@ import type {
  */
 
 export const CardsBlock: React.FC<{ spec: CardsVisual }> = ({ spec }) => (
-  <ul className="visual-cards" data-count={spec.items.length}>
+  <ul className="visual-cards">
     {spec.items.map((item, index) => (
       <li
         key={index}
@@ -40,7 +40,7 @@ export const CardsBlock: React.FC<{ spec: CardsVisual }> = ({ spec }) => (
 );
 
 export const StepsBlock: React.FC<{ spec: StepsVisual }> = ({ spec }) => (
-  <ol className="visual-steps" data-count={spec.items.length}>
+  <ol className="visual-steps">
     {spec.items.map((item, index) => (
       <li key={index} className="visual-step">
         <span className="visual-step-marker" aria-hidden="true">
@@ -59,22 +59,6 @@ export const StepsBlock: React.FC<{ spec: StepsVisual }> = ({ spec }) => (
 );
 
 export const MatrixBlock: React.FC<{ spec: MatrixVisual }> = ({ spec }) => {
-  const [topLeft, topRight, bottomLeft, bottomRight] = spec.quadrants;
-  const quadrant = (
-    item: MatrixVisual["quadrants"][number],
-    position: string,
-  ) => (
-    <li
-      className="visual-quadrant"
-      data-tone={item.tone ?? "neutral"}
-      data-position={position}
-    >
-      <p className="visual-quadrant-title">{item.title}</p>
-      {item.detail ? (
-        <p className="visual-quadrant-detail">{item.detail}</p>
-      ) : null}
-    </li>
-  );
   return (
     <div className="visual-matrix">
       <p className="visual-matrix-y">
@@ -83,10 +67,19 @@ export const MatrixBlock: React.FC<{ spec: MatrixVisual }> = ({ spec }) => {
         <span>{spec.y.low}</span>
       </p>
       <ul className="visual-matrix-grid">
-        {quadrant(topLeft, `${spec.y.high} · ${spec.x.low}`)}
-        {quadrant(topRight, `${spec.y.high} · ${spec.x.high}`)}
-        {quadrant(bottomLeft, `${spec.y.low} · ${spec.x.low}`)}
-        {quadrant(bottomRight, `${spec.y.low} · ${spec.x.high}`)}
+        {/* In reading order: top-left, top-right, bottom-left, bottom-right. */}
+        {spec.quadrants.map((item, index) => (
+          <li
+            key={index}
+            className="visual-quadrant"
+            data-tone={item.tone ?? "neutral"}
+          >
+            <p className="visual-quadrant-title">{item.title}</p>
+            {item.detail ? (
+              <p className="visual-quadrant-detail">{item.detail}</p>
+            ) : null}
+          </li>
+        ))}
       </ul>
       <p className="visual-matrix-x">
         <span>{spec.x.low}</span>
@@ -134,7 +127,7 @@ export const CompareBlock: React.FC<{ spec: CompareVisual }> = ({ spec }) => (
 );
 
 export const StatsBlock: React.FC<{ spec: StatsVisual }> = ({ spec }) => (
-  <ul className="visual-stats" data-count={spec.items.length}>
+  <ul className="visual-stats">
     {spec.items.map((item, index) => (
       <li
         key={index}
