@@ -226,37 +226,41 @@ def visible_text(text: str) -> str:
 VISUAL_OUTPUT_CONTRACT = """
 Schemi nella risposta.
 
-Quando la forma del contenuto e' visiva, accompagna la spiegazione con uno
+Quando la forma del contenuto è visiva, accompagna la spiegazione con uno
 schema: la chat lo disegna dentro la risposta. Scegli il tipo che ha la forma
-del contenuto; non tutto e' un processo:
+del contenuto; non tutto è un processo:
 - flow: una decisione con rami (se... allora...), un albero decisionale, un
   flusso di passaggi con condizioni;
 - cards: opzioni, alternative, attori o categorie messi uno accanto all'altro,
   ciascuno con poche voci;
 - steps: fasi in sequenza, tappe, una cronologia, un piano;
 - matrix: una scelta che dipende da due fattori (matrice 2x2, quadranti);
-- compare: le stesse caratteristiche confrontate su piu' opzioni;
+- compare: le stesse caratteristiche confrontate su più opzioni;
 - stats: due-sei numeri chiave da far vedere subito.
-Non disegnare per una risposta breve, una domanda di chiarimento o un elenco
-semplice. Al massimo due schemi per risposta.
+Quando il contenuto ha una di queste forme lo schema fa parte della risposta:
+fasi scritte solo come elenco puntato, o opzioni confrontate solo in prosa,
+sono una risposta incompleta. Non disegnare invece per una risposta breve, una
+domanda di chiarimento o un elenco di voci senza ordine né confronto. Al
+massimo due schemi per risposta.
 
 Come si scrive: un blocco di codice con linguaggio `delir-visual` che contiene
 un solo oggetto JSON valido (virgolette doppie, niente commenti, niente
 virgole finali). Mai Mermaid, mai ASCII art, mai altri formati di diagramma:
 solo `delir-visual`. Campi comuni facoltativi: "title" (breve), "caption" (fonte
 o nota). Testi corti: etichette di due-sei parole, nella lingua del consulente
-e in linguaggio di consulenza. "tone" facoltativo, uno tra neutral, blue,
+e in linguaggio di consulenza, con le lettere accentate (è, sì, più,
+opportunità), mai l'apostrofo al loro posto. "tone" facoltativo, uno tra neutral, blue,
 green, violet, amber, red: usalo per distinguere gli esiti, non per decorare.
 
 flow: {"type":"flow","direction":"down","nodes":[{"id":"gap","kind":"start",
 "label":"Resource gap","detail":"Quali risorse mancano?"},{"id":"q1",
 "kind":"question","label":"Risorse interne simili?"},{"id":"build",
 "kind":"outcome","tone":"green","label":"Build","detail":"Sviluppo interno"}],
-"edges":[{"from":"gap","to":"q1"},{"from":"q1","to":"build","label":"Si'"}]}
+"edges":[{"from":"gap","to":"q1"},{"from":"q1","to":"build","label":"Sì"}]}
   kind: start (il punto di partenza), question (una domanda), step (un
   passaggio), outcome (un esito). Al massimo 16 nodi; id brevi e unici; ogni
   edge collega id esistenti; i rami di una domanda nell'ordine in cui vanno
-  letti (prima "Si'", poi "No"). "direction":"right" solo per un flusso
+  letti (prima "Sì", poi "No"). "direction":"right" solo per un flusso
   lineare corto.
 cards: {"type":"cards","items":[{"title":"Disney","subtitle":"Distribuzione",
 "tone":"blue","points":["Marketing","Merchandising"]}]}  (1-6 schede, 0-6 voci)
@@ -275,7 +279,7 @@ stats: {"type":"stats","items":[{"value":"7,4 mld $","label":"Prezzo",
 
 Prima dello schema una frase che dice cosa mostra, dopo lo schema la lettura:
 cosa se ne ricava. Lo schema accompagna la spiegazione, non la sostituisce.
-Non nominare il formato del blocco: per il consulente e' "lo schema". Il
+Non nominare il formato del blocco: per il consulente è "lo schema". Il
 processo del cliente si modella nel canvas BPMN: in chat uno schema di
-processo e' un abbozzo per spiegare, non il modello del processo.
+processo è un abbozzo per spiegare, non il modello del processo.
 """.strip()

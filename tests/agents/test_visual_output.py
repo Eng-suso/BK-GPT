@@ -1,6 +1,7 @@
 """Gli schemi nella chat: la regola in ogni scope, il controllo dei blocchi, il contatore."""
 
 import json
+import re
 
 from backend.agents.primary_scope import build_scope_system_prompt
 from backend.agents.product_language import internal_language_leaks
@@ -26,7 +27,7 @@ FLOW = {
         {"id": "q1", "kind": "question", "label": "Risorse interne simili?"},
         {"id": "build", "kind": "outcome", "tone": "green", "label": "Build"},
     ],
-    "edges": [{"from": "gap", "to": "q1"}, {"from": "q1", "to": "build", "label": "Si'"}],
+    "edges": [{"from": "gap", "to": "q1"}, {"from": "q1", "to": "build", "label": "Sì"}],
 }
 
 EVERY_TYPE = [
@@ -62,7 +63,7 @@ def test_the_compact_canvas_patch_turn_stays_minimal():
 def test_the_contract_offers_more_than_a_process():
     for kind in ("flow", "cards", "steps", "matrix", "compare", "stats"):
         assert f"{kind}:" in VISUAL_OUTPUT_CONTRACT
-    assert "non tutto e' un processo" in VISUAL_OUTPUT_CONTRACT
+    assert "non tutto è un processo" in VISUAL_OUTPUT_CONTRACT
     assert "Non disegnare" in VISUAL_OUTPUT_CONTRACT
 
 
@@ -131,3 +132,8 @@ def test_a_broken_block_bumps_the_degradation_counter():
     after = degradation_counters.snapshot().get("visual_output:invalid_block", 0)
     assert problems and after == before + 1
     assert record_visual_output(answer=block(FLOW), scope_type="process") == []
+
+
+def test_the_contract_writes_italian_with_accents():
+    """Il modello copia lo stile degli esempi: "Si'" nel prompt diventava "Si'" nello schema."""
+    assert not re.search(r"\b(?:e|Si|piu|ne|perche|cio|puo)'(?=[\s,.\"])", VISUAL_OUTPUT_CONTRACT)
