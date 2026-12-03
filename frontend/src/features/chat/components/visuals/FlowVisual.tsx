@@ -302,23 +302,26 @@ function FlowOutline({ spec }: { spec: FlowSpec }) {
   const incoming = new Set(spec.edges.map((edge) => edge.to));
 
   // Breadth-first from the roots, so a question is numbered before the
-  // questions its branches lead to.
+  // questions its branches lead to; then from any node still unseen (a loop
+  // or a part no root reaches), so nothing of the flow is left out.
   const order: string[] = [];
-  const queue = spec.nodes
-    .filter((node) => !incoming.has(node.id))
-    .map((node) => node.id);
-  if (queue.length === 0 && spec.nodes[0]) queue.push(spec.nodes[0].id);
-  const seen = new Set(queue);
-  while (queue.length) {
-    const id = queue.shift()!;
-    if (outgoing.has(id)) order.push(id);
-    for (const edge of outgoing.get(id) ?? []) {
-      if (!seen.has(edge.to)) {
-        seen.add(edge.to);
-        queue.push(edge.to);
+  const seen = new Set<string>();
+  const walk = (starts: string[]) => {
+    const queue = starts.filter((id) => !seen.has(id));
+    queue.forEach((id) => seen.add(id));
+    while (queue.length) {
+      const id = queue.shift()!;
+      if (outgoing.has(id)) order.push(id);
+      for (const edge of outgoing.get(id) ?? []) {
+        if (!seen.has(edge.to)) {
+          seen.add(edge.to);
+          queue.push(edge.to);
+        }
       }
     }
-  }
+  };
+  walk(spec.nodes.filter((node) => !incoming.has(node.id)).map((node) => node.id));
+  for (const node of spec.nodes) walk([node.id]);
   const number = new Map(order.map((id, index) => [id, index + 1]));
 
   return (

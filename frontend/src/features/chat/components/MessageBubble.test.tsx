@@ -142,6 +142,51 @@ describe("visuals in an answer", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps a loop no start reaches in the numbered outline", async () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          observers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: visual({
+            type: "flow",
+            nodes: [
+              { id: "s", kind: "start", label: "Richiesta" },
+              { id: "o", kind: "outcome", label: "Evasa" },
+              { id: "q", kind: "question", label: "Documenti completi?" },
+              { id: "r", kind: "step", label: "Integrazione documenti" },
+            ],
+            edges: [
+              { from: "s", to: "o" },
+              { from: "q", to: "r", label: "No" },
+              { from: "r", to: "q" },
+            ],
+          }),
+        }}
+      />,
+    );
+    await screen.findByText("Richiesta → Evasa");
+    act(() => {
+      for (const notify of observers) {
+        notify([{ contentRect: { width: 60 } } as ResizeObserverEntry], {} as ResizeObserver);
+      }
+    });
+    const outline = within(document.querySelector<HTMLElement>(".visual-outline")!);
+    expect(outline.getByText("Documenti completi?")).toBeInTheDocument();
+    expect(outline.getByText("Integrazione documenti")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("shows a placeholder while the block is still being written", () => {
     render(<MessageBubble isStreaming message={{ role: "assistant", content: "```delir-visual\n{\"type\": \"flow\"," }} />);
     expect(screen.getByRole("status")).toHaveTextContent("visual.drawing");
