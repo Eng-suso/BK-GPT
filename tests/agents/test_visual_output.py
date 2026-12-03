@@ -5,6 +5,7 @@ import re
 
 from backend.agents.primary_scope import build_scope_system_prompt
 from backend.agents.product_language import internal_language_leaks
+from backend.agents import visual_output
 from backend.agents.visual_output import (
     VISUAL_OUTPUT_CONTRACT,
     visible_text,
@@ -67,6 +68,26 @@ def test_the_contract_offers_more_than_a_process():
     assert "Non disegnare" in VISUAL_OUTPUT_CONTRACT
 
 
+def _bounds(model: type, field: str) -> tuple[int, int]:
+    metadata = model.model_fields[field].metadata
+    low = next(item.min_length for item in metadata if getattr(item, "min_length", None) is not None)
+    high = next(item.max_length for item in metadata if getattr(item, "max_length", None) is not None)
+    return low, high
+
+
+def test_the_contract_states_the_limits_the_check_applies():
+    """Il prompt, il controllo e la chat devono contare allo stesso modo: qui il prompt contro il controllo."""
+    assert f"Al massimo {_bounds(visual_output.FlowVisual, 'nodes')[1]} nodi" in VISUAL_OUTPUT_CONTRACT
+    for model, field, words in (
+        (visual_output.CardsVisual, "items", "schede"),
+        (visual_output.StepsVisual, "items", "fasi"),
+        (visual_output.CompareVisual, "columns", "colonne"),
+        (visual_output.StatsVisual, "items", "numeri"),
+    ):
+        low, high = _bounds(model, field)
+        assert f"({low}-{high} {words}" in VISUAL_OUTPUT_CONTRACT, words
+
+
 def test_every_example_in_the_contract_is_a_valid_block():
     """Il prompt non deve insegnare al modello un formato che poi rifiutiamo."""
     examples = [line for line in VISUAL_OUTPUT_CONTRACT.split("\n\n") if line.startswith("flow: {")]
@@ -116,8 +137,12 @@ def test_the_check_judges_like_the_chat_draws():
     assert len(visual_block_problems("\n\n".join([block(blank_id), block(empty_value)]))) == 2
 
 
-def test_an_unclosed_block_is_not_judged():
-    assert visual_block_problems("```delir-visual\n{\"type\": \"flow\"") == []
+def test_an_answer_cut_inside_a_block_is_counted():
+    """Il contatore legge la risposta finita: un blocco aperto e' uno schema che il consulente non vede."""
+    assert visual_block_problems("```delir-visual\n{\"type\": \"flow\"") == [
+        "blocco non chiuso: risposta interrotta dentro lo schema"
+    ]
+    assert visual_block_problems(f"{block(FLOW)}\n\nFine.") == []
 
 
 # --- la lingua del prodotto legge le parole, non la sintassi ----------------
