@@ -169,13 +169,16 @@ def visual_blocks(text: str) -> list[str]:
 
 
 _MERMAID = re.compile(r"^(`{3,}|~{3,})[ \t]*mermaid\b", re.MULTILINE | re.IGNORECASE)
+_OPENING = re.compile(r"^(`{3,}|~{3,})[ \t]*" + re.escape(VISUAL_LANGUAGE) + r"[ \t]*$", re.MULTILINE)
 
 
 def visual_block_problems(text: str) -> list[str]:
     """Cosa non va nei blocchi visuali della risposta, uno per blocco rotto.
 
     Args:
-        text: Risposta dell'agente al consulente.
+        text: Risposta dell'agente al consulente, finita: un blocco che resta
+            aperto e' una risposta tagliata a meta' schema, e la chat mostra
+            la nota "schema non disponibile".
 
     Returns:
         list[str]: Una riga per blocco che il frontend non puo' disegnare (o
@@ -196,6 +199,8 @@ def visual_block_problems(text: str) -> list[str]:
             first = error.errors()[0]
             where = ".".join(str(part) for part in first["loc"])
             problems.append(f"blocco {index + 1}: {where}: {first['msg']}")
+    closed = len(visual_blocks(text))
+    problems.extend("blocco non chiuso: risposta interrotta dentro lo schema" for _ in range(len(_OPENING.findall(text or "")) - closed))
     return problems
 
 
