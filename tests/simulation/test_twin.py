@@ -92,7 +92,6 @@ def _fidelity(**changes) -> TwinFidelity:
         cycle_real_s=3600.0,
         cycle_simulated_s=3600.0,
         cycle_ci95_half_s=0.0,
-        cycle_error=0.0,
         path_distance=0.0,
         path_distance_ci95_half=0.0,
     )
@@ -134,8 +133,16 @@ def test_too_few_replications_or_cases_cannot_validate(changes):
 
 
 def test_within_the_thresholds_the_twin_is_validated():
-    status, _ = twin_status(kpi_affecting=0, has_event_log=True, fidelity=_fidelity(cycle_error=MAX_CYCLE_ERROR))
-    assert status == "validato"
+    # 5% di scarto piu' 4% di mezzo intervallo: dentro il 10%.
+    near = _fidelity(cycle_simulated_s=3600 * 1.05, cycle_ci95_half_s=3600 * 0.04)
+    assert near.cycle_error < MAX_CYCLE_ERROR
+    assert twin_status(kpi_affecting=0, has_event_log=True, fidelity=near)[0] == "validato"
+
+
+def test_the_interval_of_the_case_time_counts_in_the_error():
+    # Media vicina, intervallo largo: fuori.
+    wide = _fidelity(cycle_simulated_s=3600 * 1.05, cycle_ci95_half_s=3600 * 0.2)
+    assert twin_status(kpi_affecting=0, has_event_log=True, fidelity=wide)[0] == "da_calibrare"
 
 
 def test_the_interval_counts_a_close_mean_with_a_wide_interval_is_not_validated():

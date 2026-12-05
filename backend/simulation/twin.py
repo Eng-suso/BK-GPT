@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from backend.schemas.simulation import CreateSimulationRunRequest
 from backend.simulation.ir.model import Provenance, SimulationModel
@@ -57,13 +57,15 @@ MAX_PATH_DISTANCE = 0.20
 ParameterKind = Literal["arrivi", "durata", "ramo", "risorsa"]
 
 ORIGIN_SOURCES = {
-    "observed": "misurato sull'event log",
-    "inferred": "ricavato dai dati",
+    # Le parole della UI (`provenance.source`, come `toolsets/simulation_read.ORIGIN_LABELS`),
+    # con cosa vogliono dire.
+    "observed": "osservato: misurato sull'event log",
+    "inferred": "dedotto dai dati",
     "declared": "dichiarato nelle fonti e confermato dal consulente",
-    "estimated": "proposto dall'AI, da confermare",
+    "estimated": "stimato dall'AI, da confermare",
     "manual": "inserito dal consulente",
 }
-DEFAULT_SOURCE = "valore di partenza del motore: nessuna fonte"
+DEFAULT_SOURCE = "predefinito: valore di partenza del motore, nessuna fonte"
 
 
 class TwinParameter(BaseModel):
@@ -84,10 +86,15 @@ class TwinFidelity(BaseModel):
     cycle_real_s: float
     cycle_simulated_s: float
     cycle_ci95_half_s: float | None
-    # |simulato - reale| + mezzo intervallo, sul reale.
-    cycle_error: float
     path_distance: float
     path_distance_ci95_half: float | None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def cycle_error(self) -> float:
+        """|simulato - reale| piu' il mezzo intervallo, sul reale."""
+        gap = abs(self.cycle_simulated_s - self.cycle_real_s) + float(self.cycle_ci95_half_s or 0.0)
+        return gap / self.cycle_real_s
 
 
 class TwinGap(BaseModel):
@@ -109,13 +116,17 @@ class TwinBaseline(BaseModel):
 class TwinReport(BaseModel):
     bpmn_model_id: str
     status: TwinStatus
-    status_label: str
     reasons: list[str]
     baseline: TwinBaseline
     parameters: list[TwinParameter]
     fidelity: TwinFidelity | None = None
     gaps: list[TwinGap]
     gap_order: str
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def status_label(self) -> str:
+        return STATUS_LABELS[self.status]
 
 
 GAP_ORDER = (
@@ -191,8 +202,6 @@ def twin_fidelity(event_log_id: str, measured: dict) -> TwinFidelity:
     real = float(cycle["real"])
     if real <= 0:
         raise ValueError("nel log reale i casi durano zero: il tempo dei casi non si confronta.")
-    half = cycle.get("ci95Half")
-    error = (abs(float(cycle["mean"]) - real) + float(half or 0.0)) / real
     return TwinFidelity(
         event_log_id=event_log_id,
         run_ids=list(measured["runIds"]),
@@ -200,8 +209,7 @@ def twin_fidelity(event_log_id: str, measured: dict) -> TwinFidelity:
         reference_cases=int(measured["referenceCases"]),
         cycle_real_s=real,
         cycle_simulated_s=float(cycle["mean"]),
-        cycle_ci95_half_s=half,
-        cycle_error=error,
+        cycle_ci95_half_s=cycle.get("ci95Half"),
         path_distance=float(path["mean"]),
         path_distance_ci95_half=path.get("ci95Half"),
     )
@@ -314,6 +322,7 @@ def ranked(gaps: list[TwinGap]) -> list[TwinGap]:
 
 def _is_baseline_run(run: dict, baseline_id: int | None) -> bool:
     request = run.get("request") or {}
+    # Le varianti di sensitivita' spostano un'ipotesi apposta: non sono la baseline.
     if run.get("status") != "completed" or request.get("sensitivity"):
         return False
     scenario = request.get("workspace_scenario")
@@ -324,16 +333,21 @@ def _is_baseline_run(run: dict, baseline_id: int | None) -> bool:
     return scenario is None
 
 
+# Le simulazioni lette per trovare l'ultima baseline: un gruppo ha al massimo 20
+# repliche, e fra loro possono stare varianti e alternative.
+RUNS_READ = 200
+
+
 def _baseline_group(runs: list[dict], baseline_id: int | None) -> list[dict]:
     """Le repliche completate dell'ultima simulazione della baseline (newest first in `runs`)."""
-    latest = next((run for run in runs if _is_baseline_run(run, baseline_id)), None)
-    if latest is None:
+    baseline = [run for run in runs if _is_baseline_run(run, baseline_id)]
+    if not baseline:
         return []
-    group = (latest.get("request") or {}).get("replication_group")
+    group = (baseline[0].get("request") or {}).get("replication_group")
     if not group:
-        return [latest]
+        return [baseline[0]]
     return sorted(
-        (run for run in runs if _is_baseline_run(run, baseline_id) and (run.get("request") or {}).get("replication_group") == group),
+        (run for run in baseline if (run.get("request") or {}).get("replication_group") == group),
         key=lambda run: run["id"],
     )
 
@@ -349,8 +363,10 @@ def _arrivals_untouched(request: CreateSimulationRunRequest) -> bool:
     """Arrivi lasciati al valore di partenza: l'IR li segna `manual` comunque.
 
     `ir/from_request._arrival` da' provenienza `manual` anche all'intervallo
-    storico di default; per il gemello quello non e' una fonte. Un consulente che
-    ha scritto proprio quel valore non si distingue: resta una lacuna da confermare.
+    storico di default, e la richiesta salvata li riporta tutti: non si
+    distingue un default da un valore scritto. Per il gemello il default non e'
+    una fonte; un consulente che ha scritto proprio quel valore resta una lacuna
+    da confermare.
     """
     default = type(request).model_fields["arrival_interval_seconds"].default
     return request.arrival is None and request.arrival_interval_seconds == default
@@ -359,7 +375,6 @@ def _arrivals_untouched(request: CreateSimulationRunRequest) -> bool:
 def _baseline_request(bpmn_model, latest: dict | None, baseline) -> CreateSimulationRunRequest:
     """La richiesta della baseline: quella dell'ultimo run, o la bozza dell'AS-IS tradotta
     come la manda il pannello (`draft_request`), o i valori di partenza."""
-    from backend.schemas.simulation import CreateSimulationRunRequest
     from backend.simulation.draft_request import DraftTranslationError, expected_request_body
     from backend.simulation.service import scenario_template_for_model
 
@@ -374,24 +389,51 @@ def _baseline_request(bpmn_model, latest: dict | None, baseline) -> CreateSimula
     return CreateSimulationRunRequest()
 
 
-def _model(bpmn_xml: str, request: CreateSimulationRunRequest) -> SimulationModel:
+def _baseline_model(bpmn_xml: str, latest: dict | None, request: CreateSimulationRunRequest) -> tuple[SimulationModel, dict[str, str]]:
+    """Il modello IR della baseline e i nomi degli elementi del BPMN.
+
+    Il modello che il run ha simulato, se il run l'ha conservato (dalla 0033):
+    con esiti, regole e attese com'erano. Altrimenti si ricostruisce dalla
+    richiesta; una richiesta che non si traduce piu' (BPMN cambiato) lascia i
+    valori di partenza.
+    """
     from backend.simulation.engine import get_engine
     from backend.simulation.ir import model_from_request
     from backend.simulation.scenario_builder import parse_bpmn_for_simulation
+    from backend.simulation.storage import get_simulation_run_model
 
-    prepared = get_engine().prepare_bpmn(bpmn_xml)
-    tasks, gateways = parse_bpmn_for_simulation(prepared)
-    return model_from_request(request, tasks, gateways)
-
-
-def _names(bpmn_xml: str) -> dict[str, str]:
-    from xml.etree import ElementTree
-
+    tasks, gateways = parse_bpmn_for_simulation(get_engine().prepare_bpmn(bpmn_xml))
+    names = {item.id: item.name for item in [*tasks, *gateways] if item.name}
+    if latest is not None:
+        _, stored = get_simulation_run_model(latest["id"])
+        if stored:
+            return SimulationModel.model_validate(stored), names
     try:
-        root = ElementTree.fromstring(bpmn_xml)
-    except ElementTree.ParseError:
-        return {}
-    return {element.get("id", ""): element.get("name") or "" for element in root.iter() if element.get("id") and element.get("name")}
+        return model_from_request(request, tasks, gateways), names
+    except ValueError:
+        logger.info("baseline non traducibile: valori di partenza", exc_info=True)
+        return model_from_request(CreateSimulationRunRequest(), tasks, gateways), names
+
+
+def _fidelity_gap(
+    event_log_id: str | None, group: list[dict], current: bool
+) -> tuple[TwinFidelity | None, str | None, TwinGap | None]:
+    """La fedelta' misurata, o perche' non si misura, e la lacuna che ne viene."""
+    from backend.eventlog.fidelity import MappedLogNotFound, fidelity_for_runs
+
+    if event_log_id is None:
+        why = "Con un event log del processo si misura quanto il gemello somiglia alla realta'."
+        return None, None, TwinGap(what="Event log del processo", why=why, weight=1.0)
+    if not group:
+        unmeasured = "La baseline non e' ancora stata simulata: serve una simulazione con ripetizioni per confrontarla con il log."
+    elif not current:
+        unmeasured = "L'ultima simulazione della baseline e' di una versione precedente del BPMN: va rifatta."
+    else:
+        try:
+            return twin_fidelity(event_log_id, fidelity_for_runs(event_log_id, group)), None, None
+        except (MappedLogNotFound, ValueError) as exc:
+            unmeasured = f"Il confronto con il log reale non si puo' fare: {exc}"
+    return None, unmeasured, TwinGap(what="Confronto con il log reale", why=unmeasured, weight=1.0)
 
 
 def assess_twin(bpmn_model_id: str) -> TwinReport:
@@ -400,7 +442,6 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
     Raises:
         ValueError: il modello BPMN non c'e' o non ha un BPMN salvato.
     """
-    from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
     from backend.schemas.workspace import BpmnModelResponse
     from backend.simulation.scenarios import bpmn_fingerprint, get_scenario_workspace
     from backend.simulation.service import compatibility_report_for_model
@@ -418,7 +459,7 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
     compatibility = compatibility_report_for_model(bpmn_model=bpmn_model, current_bpmn_xml=None)
     workspace = get_scenario_workspace(bpmn_model_id)
     baseline_id = workspace.baseline.id if workspace.baseline else None
-    group = _baseline_group(list_simulation_runs(bpmn_model_id), baseline_id)
+    group = _baseline_group(list_simulation_runs(bpmn_model_id, limit=RUNS_READ), baseline_id)
     latest = group[-1] if group else None
     request = _baseline_request(bpmn_model, latest, workspace.baseline)
     fingerprint = ((latest or {}).get("request") or {}).get("bpmn_fingerprint")
@@ -431,45 +472,21 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
         current_revision=current,
     )
 
-    names = _names(bpmn_xml)
-    try:
-        parameters = twin_parameters(_model(bpmn_xml, request), names)
-    except ValueError:
-        # Una richiesta che non si traduce piu' (BPMN cambiato): i valori di partenza.
-        logger.info("baseline non traducibile per %s: valori di partenza", bpmn_model_id, exc_info=True)
-        request = CreateSimulationRunRequest()
-        parameters = twin_parameters(_model(bpmn_xml, request), names)
-
+    model, names = _baseline_model(bpmn_xml, latest, request)
+    parameters = twin_parameters(model, names)
     if _arrivals_untouched(request):
         parameters[0] = parameters[0].model_copy(update={"source": DEFAULT_SOURCE, "origin": None, "confidence": None})
     gaps = parameter_gaps(parameters, activity_weights((latest or {}).get("summary")))
-    for item in compatibility.elements:
-        # Gli stessi elementi che contano in `kpi_affecting`.
-        if item.status != "preserved" and item.impact != "none":
-            gaps.append(TwinGap(what=f"Elemento simulato diversamente: {item.name or item.element_id}", why=item.note or "", element_id=item.element_id, weight=1.0))
+    gaps.extend(
+        TwinGap(what=f"Elemento simulato diversamente: {item.name or item.element_id}", why=item.note or "", element_id=item.element_id, weight=1.0)
+        for item in compatibility.elements
+        if item.affects_kpi
+    )
 
     event_log_id = _mapped_event_log(bpmn_model.process_id)
-    fidelity = None
-    unmeasured = None
-    if event_log_id and not group:
-        unmeasured = "La baseline non e' ancora stata simulata: serve una simulazione con ripetizioni per confrontarla con il log."
-    elif event_log_id and not current:
-        unmeasured = "L'ultima simulazione della baseline e' di una versione precedente del BPMN: va rifatta."
-    elif event_log_id:
-        try:
-            fidelity = twin_fidelity(event_log_id, fidelity_against_runs(event_log_id, baseline.run_ids))
-        except (MappedLogNotFound, ValueError) as exc:
-            unmeasured = f"Il confronto con il log reale non si puo' fare: {exc}"
-    if unmeasured:
-        gaps.append(TwinGap(what="Confronto con il log reale", why=unmeasured, weight=1.0))
-    elif not event_log_id:
-        gaps.append(
-            TwinGap(
-                what="Event log del processo",
-                why="Con un event log del processo si misura quanto il gemello somiglia alla realta'.",
-                weight=1.0,
-            )
-        )
+    fidelity, unmeasured, gap = _fidelity_gap(event_log_id, group, current)
+    if gap is not None:
+        gaps.append(gap)
 
     status, reasons = twin_status(
         kpi_affecting=compatibility.kpi_affecting,
@@ -480,7 +497,6 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
     return TwinReport(
         bpmn_model_id=bpmn_model_id,
         status=status,
-        status_label=STATUS_LABELS[status],
         reasons=reasons,
         baseline=baseline,
         parameters=parameters,

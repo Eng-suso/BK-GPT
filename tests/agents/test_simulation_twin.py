@@ -26,13 +26,12 @@ def _report(status: str = "da_calibrare") -> TwinReport:
     return TwinReport(
         bpmn_model_id="m1",
         status=status,
-        status_label=STATUS_LABELS[status],
         reasons=["Il tempo medio di un caso simulato si allontana dal reale."],
         baseline=TwinBaseline(run_ids=[7, 8, 9], current_revision=True),
         parameters=[TwinParameter(kind="durata", element_id="T1", name="Ricevi", source="inserito dal consulente", origin="manual")],
         fidelity=TwinFidelity(
             event_log_id="log", run_ids=[7, 8, 9], replications=3, reference_cases=40,
-            cycle_real_s=10800, cycle_simulated_s=5400, cycle_ci95_half_s=0.0, cycle_error=0.5,
+            cycle_real_s=10800, cycle_simulated_s=5400, cycle_ci95_half_s=0.0,
             path_distance=0.0, path_distance_ci95_half=0.0,
         ),
         gaps=[TwinGap(what="Durata: Paga", why="Nessuna fonte.", element_id="T3", weight=0.333)],
