@@ -145,7 +145,7 @@ _TOOL_PHASES: dict[str, ProgressPhase] = {
     "add_workspace_source": READING_SOURCES,
     "list_workspace_project_decisions": READING_WORKSPACE,
     "delegate": HANDING_OVER,
-    "submit_delegation_report": DRAFTING,
+    "submit_delegation_report": HANDING_OVER,
     "ask_canvas_clarification": ASKING,
     "inspect_process_knowledge": READING_PROCESS_KNOWLEDGE,
     "raise_modeling_question": ASKING,

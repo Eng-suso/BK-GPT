@@ -1,5 +1,3 @@
-
-
 from backend.toolsets.simulation_read import read_simulation
 from backend.toolsets.memory import (
     manage_consultant_memory,

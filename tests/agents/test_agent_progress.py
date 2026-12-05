@@ -43,7 +43,7 @@ def test_phase_ids_are_unique():
         ("create_workspace_project", "recording"),
         ("update_workspace_process", "recording"),
         ("delegate", "handing_over"),
-        ("submit_delegation_report", "drafting"),
+        ("submit_delegation_report", "handing_over"),
     ],
 )
 def test_known_tools_map_to_a_phase(tool_name, expected_phase):
