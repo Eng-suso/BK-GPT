@@ -319,15 +319,19 @@ def get_simulation_run(run_id: int) -> dict[str, Any] | None:
         return simulation_run_to_dict(run, summary=_summary_for(session, run_id))
 
 
-def list_simulation_runs(bpmn_model_id: str) -> list[dict[str, Any]]:
+def list_simulation_runs(bpmn_model_id: str, limit: int | None = None) -> list[dict[str, Any]]:
+    """Le simulazioni di un modello, le piu' recenti prima; `limit` legge solo le ultime."""
     with workspace_connection() as session:
         reap_stale_runs(session)
-        rows = session.execute(
+        query = (
             select(WorkspaceSimulationRun)
             .where(WorkspaceSimulationRun.tenant_id == get_current_tenant_id())
             .where(WorkspaceSimulationRun.bpmn_model_id == bpmn_model_id)
             .order_by(WorkspaceSimulationRun.id.desc())
-        ).scalars().all()
+        )
+        if limit is not None:
+            query = query.limit(limit)
+        rows = session.execute(query).scalars().all()
         return [
             simulation_run_to_dict(row, summary=_summary_for(session, row.id))
             for row in rows

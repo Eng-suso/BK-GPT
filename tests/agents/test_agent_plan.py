@@ -244,3 +244,33 @@ def test_two_plan_updates_in_one_step_keep_the_last():
 
     assert len(result[PLAN_KEY]) == 1
     assert result["messages"][-1].content == "Fatto."
+
+
+def test_an_answer_check_reads_the_close_and_adds_to_the_note():
+    from backend.graphs.common import build_tool_chat_subgraph as build
+
+    seen: list[str] = []
+
+    def no_invented_numbers(state: dict, answer: str) -> list[str]:
+        seen.append(answer)
+        return ["La cifra 30% non ha fonte."] if "30%" in answer else []
+
+    llm = _Scripted(AIMessage(content="Si taglia del 30%."))
+    graph = build(
+        state_schema=ConversationState,
+        tools=[],
+        llm_with_tools=llm,
+        build_context_messages=lambda state: list(state["messages"]),
+        agent_node_name="test_agent",
+        tool_node_name="test_tools",
+        answer_checks=[no_invented_numbers],
+    )
+
+    result = graph.invoke({"messages": [HumanMessage(content="vai")]})
+
+    assert seen == ["Si taglia del 30%."]
+    # La risposta e' gia' arrivata: resta, e la nota dice cosa non e' verificato.
+    assert result["messages"][-2].content == "Si taglia del 30%."
+    note = result["messages"][-1].content
+    assert note.lstrip().startswith("Da verificare:") and "La cifra 30% non ha fonte." in note
+    assert "Mi fermo qui" not in note

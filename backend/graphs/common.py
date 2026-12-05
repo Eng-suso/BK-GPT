@@ -13,10 +13,13 @@ from backend.graphs.agent_plan import (
     PLAN_TOOL_NAME,
     VERIFY_FEEDBACK_KEY,
     VERIFY_ROUNDS_KEY,
+    AnswerCheck,
     Verifier,
+    answer_note,
     open_plan_steps,
     plan_prompt,
     run_verifiers,
+    tool_answer_checks,
     unverified_note,
     verification_feedback,
 )
@@ -73,11 +76,20 @@ def latest_user_text(state: dict) -> str:
         str: The message content, or an empty string when no human or user message is present.
     """
     for message in reversed(state.get("messages", [])):
-        role = getattr(message, "type", None) or getattr(message, "role", "")
-        if role in {"human", "user"}:
+        if is_user_message(message):
             return message_text(message)
 
     return ""
+
+
+def is_user_message(message) -> bool:
+    role = getattr(message, "type", None) or getattr(message, "role", "")
+    return role in {"human", "user"}
+
+
+def latest_user_index(messages: list) -> int:
+    """Dove comincia il turno: l'indice dell'ultimo messaggio del consulente (0 se non c'e')."""
+    return max((index for index, message in enumerate(messages) if is_user_message(message)), default=0)
 
 
 # What a router gets to read of the conversation before it decides. Runtime
@@ -330,6 +342,7 @@ def build_tool_chat_subgraph(
     findings_channel: str | None = None,
     specialist: str | None = None,
     verifiers: list[Verifier] | None = None,
+    answer_checks: list[AnswerCheck] | None = None,
 ):
     """Un agente con i suoi tool, come sottografo.
 
@@ -351,7 +364,10 @@ def build_tool_chat_subgraph(
     passano, la risposta non va nello stream, e una chiusura viene rifiutata
     con i problemi da risolvere (`MAX_VERIFY_ROUNDS` giri). Dopo l'ultimo giro
     la chiusura resta, seguita da una nota su cosa non e' verificato
-    (`graphs/agent_plan.py`).
+    (`graphs/agent_plan.py`). `answer_checks` (piu' quelli che i tool
+    portano nei loro `metadata`) leggono la chiusura gia' scritta, per esempio
+    le cifre senza fonte: non la fermano, quello che trovano va in una nota
+    "Da verificare".
 
     I messaggi con tool call restano sempre in `messages`: sono l'appiglio a cui
     ToolNode aggancia i risultati. In una passata muta ci restano senza testo:
@@ -452,7 +468,8 @@ def build_tool_chat_subgraph(
             # rigira e dice lei se i problemi ci sono ancora.
             spent[VERIFY_FEEDBACK_KEY] = None
 
-        if gated and not getattr(response, "tool_calls", None):
+        closing = not getattr(response, "tool_calls", None)
+        if gated and closing:
             # Voleva chiudere con i controlli aperti: la risposta non entra nel
             # transcript, l'agente riceve i problemi e ha un giro per risolverli.
             logger.info("verifica non superata in %s, giro %d: %s", agent_node_name, rounds + 1, problems)
@@ -461,12 +478,18 @@ def build_tool_chat_subgraph(
         # Chiude con i controlli ancora aperti (il giro di correzione e' gia'
         # stato usato): la risposta resta, e il turno dice cosa non e' verificato.
         open_note = None
-        if problems and not getattr(response, "tool_calls", None):
+        answer_text = message_content_to_text(response.content) if closing else ""
+        if problems and closing:
             logger.warning("turno chiuso con verifiche aperte in %s: %s", agent_node_name, problems)
             open_note = unverified_note(problems)
+        if all_answer_checks and closing:
+            answer_problems = run_verifiers(all_answer_checks, state, answer_text)
+            if answer_problems:
+                logger.info("risposta con punti da verificare in %s: %s", agent_node_name, answer_problems)
+                open_note = (open_note or "") + answer_note(answer_problems)
 
-        if findings_channel and not getattr(response, "tool_calls", None):
-            finding = message_content_to_text(response.content).strip()
+        if findings_channel and closing:
+            finding = answer_text.strip()
             findings = [{"owner": specialist or agent_node_name, "finding": finding}] if finding else []
             findings += _note_findings(open_note)
             return {**spent, findings_channel: findings} if findings else spent
@@ -475,6 +498,7 @@ def build_tool_chat_subgraph(
 
     planning = any(getattr(tool, "name", None) == PLAN_TOOL_NAME for tool in tools)
     checks: list[Verifier] = [*([open_plan_steps] if planning else []), *(verifiers or [])]
+    all_answer_checks: list[AnswerCheck] = [*tool_answer_checks(tools), *(answer_checks or [])]
     def after_agent(state) -> str:
         # Una chiusura rifiutata torna all'agente, con i problemi da leggere.
         if state.get(VERIFY_FEEDBACK_KEY):

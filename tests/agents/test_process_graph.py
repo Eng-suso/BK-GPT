@@ -426,7 +426,9 @@ def test_process_states_define_orchestration_fields():
 
 
 def test_process_toolsets_are_small_and_owned():
-    assert len(process_tools) <= 8
+    # 9 e non 8: la simulazione (S0) e' entrata come UN facade a quattro viste,
+    # `read_simulation`, non come quattro tool.
+    assert len(process_tools) <= 9
     assert len(discovery_tools) <= 8
     assert len(evidence_tools) <= 8
     assert len(modeling_tools) <= 8
@@ -440,6 +442,7 @@ def test_process_toolsets_are_small_and_owned():
         "retrieve_process_graph_context",
         "retrieve_process_gap_context",
         "prepare_canvas_handoff",
+        "read_simulation",
     }
     assert "assess_discovery_readiness" in {tool.name for tool in discovery_tools}
     assert "manage_process_evidence" in {tool.name for tool in evidence_tools}

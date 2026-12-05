@@ -53,6 +53,10 @@ STATUS_LABELS = {
 
 # Un verificatore legge lo stato del turno e dice cosa impedisce di chiudere.
 Verifier = Callable[[dict], list[str]]
+# Un controllo della risposta legge la chiusura gia' scritta (e lo stato): la
+# risposta e' arrivata al consulente, quindi non la ferma, ma quello che trova
+# finisce nella nota su cosa non e' verificato.
+AnswerCheck = Callable[[dict, str], list[str]]
 
 
 class PlanStep(BaseModel):
@@ -172,12 +176,33 @@ def unverified_note(problems: list[str]) -> str:
     )
 
 
-def run_verifiers(verifiers: list[Verifier], state: dict) -> list[str]:
-    """I problemi trovati da tutti i verificatori; uno che si rompe e' un problema."""
+def answer_note(problems: list[str]) -> str:
+    # La risposta e' completa: la nota non dice "mi fermo qui", dice cosa verificare.
+    return "\n\nDa verificare:\n" + "\n".join(f"- {problem}" for problem in problems)
+
+
+ANSWER_CHECK_METADATA_KEY = "answer_check"
+
+
+def tool_answer_checks(tools: list) -> list[AnswerCheck]:
+    """I controlli della risposta che i tool portano con se' (`metadata`).
+
+    Un tool che fa citare i suoi numeri porta il controllo che li verifica:
+    ogni chat che riceve il tool riceve anche il controllo.
+    """
+    checks = [(getattr(tool, "metadata", None) or {}).get(ANSWER_CHECK_METADATA_KEY) for tool in tools]
+    return [check for check in checks if check is not None]
+
+
+def run_verifiers(verifiers: list[Verifier] | list[AnswerCheck], state: dict, *answer: str) -> list[str]:
+    """I problemi trovati da tutti i verificatori; uno che si rompe e' un problema.
+
+    Con la risposta (`answer`) girano i controlli della risposta.
+    """
     problems: list[str] = []
     for verifier in verifiers:
         try:
-            problems.extend(verifier(state))
+            problems.extend(verifier(state, *answer))
         except Exception:  # noqa: BLE001 - una verifica che non gira non e' superata
             logger.warning("verificatore %s fallito", getattr(verifier, "__name__", verifier), exc_info=True)
             # Il nome del controllo e l'eccezione restano nel log: il consulente
