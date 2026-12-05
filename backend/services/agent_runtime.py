@@ -665,17 +665,25 @@ def detected_posture(update: Any) -> str | None:
     return None
 
 def plan_in_update(update: Any) -> list[dict] | None:
-    """Il piano del compito, se questo aggiornamento di stato lo porta.
+    """Il piano del compito, se questo aggiornamento lo porta da un nodo dei tool.
 
-    Arriva dal nodo dei tool che ha eseguito `plan_update`, un livello sotto il
-    nome del nodo; come la postura, si cerca anche un livello piu' in basso.
+    Solo il nodo dei tool che ha eseguito `plan_update` conta: l'update di un
+    sotto-grafo che ritorna porta di nuovo il suo stato intero, e rimostrarlo
+    sostituirebbe il piano dell'agente che sta lavorando adesso (per esempio
+    il Canvas dentro un turno di processo). Quando un nodo scrive piu' volte lo
+    stesso canale nello stesso passo, LangGraph consegna una lista di update
+    parziali invece di un dizionario.
     """
     if not isinstance(update, dict):
         return None
-    for candidate in (update, *[value for value in update.values() if isinstance(value, dict)]):
-        plan = candidate.get(PLAN_KEY)
-        if isinstance(plan, list) and plan:
-            return [step for step in plan if isinstance(step, dict)]
+    for node, value in update.items():
+        if not (node == "tools" or str(node).endswith("_tools")):
+            continue
+        parts = value if isinstance(value, list | tuple) else [value]
+        for part in reversed(parts):
+            plan = part.get(PLAN_KEY) if isinstance(part, dict) else None
+            if isinstance(plan, list) and plan:
+                return [step for step in plan if isinstance(step, dict)]
     return None
 
 
