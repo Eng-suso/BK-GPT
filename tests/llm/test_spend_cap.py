@@ -190,3 +190,40 @@ class TestDallaReview:
 
         failure = retry.classify(spend_cap.SpendCapReached(spend_cap.MESSAGE), attempts=4)
         assert failure.kind == "exhausted"
+
+
+def test_token_cap_trips_on_its_own(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 0.0)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 2_500_000)
+    monkeypatch.setattr(spend_cap, "tokens_last_24h", lambda now=None: 2_500_001)
+
+    assert spend_cap.tripped()
+    with pytest.raises(spend_cap.SpendCapReached):
+        spend_cap.check()
+
+
+def test_token_cap_below_the_limit_lets_calls_through(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 2_500_000)
+    monkeypatch.setattr(spend_cap, "tokens_last_24h", lambda now=None: 2_499_999)
+
+    assert not spend_cap.tripped()
+
+
+def test_token_cap_off_by_default_never_reads_the_ledger(monkeypatch):
+    def unexpected(now=None):
+        raise AssertionError("con il tetto spento il registro non si legge")
+
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 0)
+    monkeypatch.setattr(spend_cap, "tokens_last_24h", unexpected)
+
+    assert not spend_cap.tripped()
+
+
+def test_tokens_last_24h_counts_input_and_output_of_the_window():
+    now = datetime.now(UTC)
+    before = spend_cap.tokens_last_24h(now)
+
+    _row(now - timedelta(hours=1), "0.10", tokens=1_000)
+    _row(now - timedelta(hours=30), "0.10", tokens=50_000)
+
+    assert spend_cap.tokens_last_24h(now) - before == 1_000
