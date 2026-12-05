@@ -25,10 +25,11 @@ Sohayb (sezione 6 del documento): stanno qui, in un posto solo.
 from __future__ import annotations
 
 import logging
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from backend.schemas.simulation import CreateSimulationRunRequest
 from backend.simulation.ir.model import Provenance, SimulationModel
 
 logger = logging.getLogger(__name__)
@@ -142,16 +143,32 @@ def _parameter(kind: ParameterKind, element_id: str, name: str, provenance: Prov
     )
 
 
+# Dalla fonte piu' forte alla piu' debole: un parametro vale quanto la sua parte piu' debole.
+_ORIGIN_STRENGTH = ("observed", "inferred", "declared", "manual", "estimated")
+
+
+def weakest(provenances) -> Provenance | None:
+    """La provenienza piu' debole fra quelle di un parametro con piu' parti.
+
+    Una durata ha piu' assegnazioni, una decisione piu' rami: se una parte non ha
+    fonte, il parametro non ce l'ha.
+    """
+    items = list(provenances)
+    if not items or any(item is None for item in items):
+        return None
+    return max(items, key=lambda item: _ORIGIN_STRENGTH.index(item.origin))
+
+
 def twin_parameters(model: SimulationModel, names: dict[str, str] | None = None) -> list[TwinParameter]:
     """Ogni parametro del modello con la sua fonte: arrivi, durate, rami, risorse."""
     names = names or {}
     parameters = [_parameter("arrivi", "arrival", "Arrivo dei casi", model.arrival.provenance)]
     for activity in model.activities:
         name = activity.name or names.get(activity.element_id) or activity.element_id
-        parameters.append(_parameter("durata", activity.element_id, name, activity.assignments[0].provenance))
+        parameters.append(_parameter("durata", activity.element_id, name, weakest(a.provenance for a in activity.assignments)))
     for gateway in model.gateways:
         name = names.get(gateway.element_id) or gateway.element_id
-        parameters.append(_parameter("ramo", gateway.element_id, name, gateway.branches[0].provenance))
+        parameters.append(_parameter("ramo", gateway.element_id, name, weakest(b.provenance for b in gateway.branches)))
     for pool in model.pools:
         for resource in pool.resources:
             parameters.append(_parameter("risorsa", resource.id, resource.name, resource.provenance))
@@ -164,12 +181,18 @@ def twin_parameters(model: SimulationModel, names: dict[str, str] | None = None)
 
 
 def twin_fidelity(event_log_id: str, measured: dict) -> TwinFidelity:
-    """La parte del confronto che serve allo stato, dal risultato di `fidelity_against_runs`."""
+    """La parte del confronto che serve allo stato, dal risultato di `fidelity_against_runs`.
+
+    Raises:
+        ValueError: il log reale non ha un tempo dei casi da confrontare.
+    """
     cycle = measured["kpis"]["cycle"]
     path = measured["distances"]["ngd"]
     real = float(cycle["real"])
+    if real <= 0:
+        raise ValueError("nel log reale i casi durano zero: il tempo dei casi non si confronta.")
     half = cycle.get("ci95Half")
-    error = (abs(float(cycle["mean"]) - real) + float(half or 0.0)) / real if real > 0 else float("inf")
+    error = (abs(float(cycle["mean"]) - real) + float(half or 0.0)) / real
     return TwinFidelity(
         event_log_id=event_log_id,
         run_ids=list(measured["runIds"]),
@@ -294,7 +317,11 @@ def _is_baseline_run(run: dict, baseline_id: int | None) -> bool:
     if run.get("status") != "completed" or request.get("sensitivity"):
         return False
     scenario = request.get("workspace_scenario")
-    return scenario is None or scenario.get("id") == baseline_id
+    # Con un AS-IS salvato contano solo i suoi run: un run a mano con altri
+    # parametri non e' la baseline. Senza AS-IS, il run del pannello lo e'.
+    if baseline_id is not None:
+        return isinstance(scenario, dict) and scenario.get("id") == baseline_id
+    return scenario is None
 
 
 def _baseline_group(runs: list[dict], baseline_id: int | None) -> list[dict]:
@@ -318,28 +345,43 @@ def _mapped_event_log(process_id: str) -> str | None:
     return max(logs, key=lambda log: log.mapped_at or log.created_at).id if logs else None
 
 
-def _arrivals_untouched(request: dict | None) -> bool:
+def _arrivals_untouched(request: CreateSimulationRunRequest) -> bool:
     """Arrivi lasciati al valore di partenza: l'IR li segna `manual` comunque.
 
     `ir/from_request._arrival` da' provenienza `manual` anche all'intervallo
-    storico di default; per il gemello quello non e' una fonte.
+    storico di default; per il gemello quello non e' una fonte. Un consulente che
+    ha scritto proprio quel valore non si distingue: resta una lacuna da confermare.
     """
+    default = type(request).model_fields["arrival_interval_seconds"].default
+    return request.arrival is None and request.arrival_interval_seconds == default
+
+
+def _baseline_request(bpmn_model, latest: dict | None, baseline) -> CreateSimulationRunRequest:
+    """La richiesta della baseline: quella dell'ultimo run, o la bozza dell'AS-IS tradotta
+    come la manda il pannello (`draft_request`), o i valori di partenza."""
     from backend.schemas.simulation import CreateSimulationRunRequest
+    from backend.simulation.draft_request import DraftTranslationError, expected_request_body
+    from backend.simulation.service import scenario_template_for_model
 
-    request = request or {}
-    default = CreateSimulationRunRequest.model_fields["arrival_interval_seconds"].default
-    return not request.get("arrival") and request.get("arrival_interval_seconds", default) == default
+    if latest is not None and latest.get("request"):
+        return CreateSimulationRunRequest.model_validate(latest["request"])
+    if baseline is not None:
+        try:
+            template = scenario_template_for_model(bpmn_model=bpmn_model, current_bpmn_xml=None)
+            return CreateSimulationRunRequest.model_validate(expected_request_body(baseline.draft, baseline.name, template))
+        except (DraftTranslationError, ValueError):
+            logger.info("bozza dell'AS-IS non traducibile per %s: valori di partenza", bpmn_model.id, exc_info=True)
+    return CreateSimulationRunRequest()
 
 
-def _model(bpmn_xml: str, request: dict | None) -> SimulationModel:
-    from backend.schemas.simulation import CreateSimulationRunRequest
+def _model(bpmn_xml: str, request: CreateSimulationRunRequest) -> SimulationModel:
     from backend.simulation.engine import get_engine
     from backend.simulation.ir import model_from_request
     from backend.simulation.scenario_builder import parse_bpmn_for_simulation
 
     prepared = get_engine().prepare_bpmn(bpmn_xml)
     tasks, gateways = parse_bpmn_for_simulation(prepared)
-    return model_from_request(CreateSimulationRunRequest(**(request or {})), tasks, gateways)
+    return model_from_request(request, tasks, gateways)
 
 
 def _names(bpmn_xml: str) -> dict[str, str]:
@@ -378,8 +420,8 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
     baseline_id = workspace.baseline.id if workspace.baseline else None
     group = _baseline_group(list_simulation_runs(bpmn_model_id), baseline_id)
     latest = group[-1] if group else None
-    request: dict[str, Any] | None = (latest or {}).get("request") or (workspace.baseline.draft if workspace.baseline else None)
-    fingerprint = (latest or {}).get("request", {}).get("bpmn_fingerprint") if latest else None
+    request = _baseline_request(bpmn_model, latest, workspace.baseline)
+    fingerprint = ((latest or {}).get("request") or {}).get("bpmn_fingerprint")
     current = latest is not None and fingerprint == bpmn_fingerprint(bpmn_xml)
     baseline = TwinBaseline(
         scenario=workspace.baseline.name if workspace.baseline else None,
@@ -393,9 +435,10 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
     try:
         parameters = twin_parameters(_model(bpmn_xml, request), names)
     except ValueError:
-        # Una bozza che non si traduce piu' (BPMN cambiato): i valori di partenza.
-        logger.info("bozza della baseline non traducibile per %s: valori di partenza", bpmn_model_id, exc_info=True)
-        parameters = twin_parameters(_model(bpmn_xml, None), names)
+        # Una richiesta che non si traduce piu' (BPMN cambiato): i valori di partenza.
+        logger.info("baseline non traducibile per %s: valori di partenza", bpmn_model_id, exc_info=True)
+        request = CreateSimulationRunRequest()
+        parameters = twin_parameters(_model(bpmn_xml, request), names)
 
     if _arrivals_untouched(request):
         parameters[0] = parameters[0].model_copy(update={"source": DEFAULT_SOURCE, "origin": None, "confidence": None})

@@ -303,3 +303,64 @@ def test_a_log_without_a_simulated_baseline_asks_for_the_simulation(client):
     assert report.status == "insufficiente"
     assert "simulata" in report.reasons[0]
     assert any(gap.what == "Confronto con il log reale" for gap in report.gaps)
+
+
+def test_a_parameter_with_several_parts_is_as_strong_as_its_weakest():
+    from backend.simulation.twin import weakest
+
+    observed, manual = Provenance(origin="observed"), Provenance(origin="manual")
+    assert weakest([observed, manual]) == manual
+    assert weakest([observed, None]) is None
+    assert weakest([]) is None
+
+
+def test_with_a_saved_as_is_only_its_runs_are_the_baseline():
+    from backend.simulation.twin import _baseline_group
+
+    def run(run_id, scenario_id=None, group=None):
+        request = {"replication_group": group}
+        if scenario_id is not None:
+            request["workspace_scenario"] = {"id": scenario_id, "revision": 1, "baseline_revision": 1}
+        return {"id": run_id, "status": "completed", "request": request}
+
+    runs = [run(9), run(8, 5, "g"), run(7, 5, "g"), run(6, 3, "h")]
+    assert [r["id"] for r in _baseline_group(runs, 5)] == [7, 8]
+    # Senza AS-IS salvato, il run del pannello e' la baseline.
+    assert [r["id"] for r in _baseline_group(runs, None)] == [9]
+    assert _baseline_group([{"id": 1, "status": "completed", "request": None}], None)[0]["id"] == 1
+
+
+def test_a_real_log_with_zero_long_cases_cannot_be_compared():
+    from backend.simulation.twin import twin_fidelity
+
+    measured = {"kpis": {"cycle": {"real": 0.0, "mean": 10.0, "ci95Half": 1.0}}, "distances": {"ngd": {"mean": 0.0}},
+                "runIds": [1], "replications": 1, "referenceCases": 1}
+    with pytest.raises(ValueError, match="durano zero"):
+        twin_fidelity("log", measured)
+
+
+def test_an_as_is_draft_not_yet_simulated_gives_its_parameters_their_source(client):
+    headers = {"X-DeliR-Tenant-ID": f"twin-{uuid.uuid4().hex[:8]}"}
+    _, model_id = _process(client, headers, real=None, simulate=False)
+    draft = {
+        "arrivalIntervalMinutes": 45,
+        "tasks": {
+            "T1": {"resourceId": "ufficio", "distribution": "fixed", "meanMinutes": 20},
+            "T2": {"resourceId": "ufficio", "distribution": "fixed", "meanMinutes": 40},
+            "T3": {"resourceId": "ufficio", "distribution": "fixed", "meanMinutes": 30},
+        },
+        "resources": [{"id": "ufficio", "name": "Ufficio acquisti", "costPerHour": 30, "amount": 2}],
+    }
+    saved = client.put(
+        f"/v1/workspace/bpmn-models/{model_id}/simulation-scenarios/baseline",
+        json={"name": "AS-IS", "draft": draft},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    report = _report(model_id, headers)
+
+    origins = {p.element_id: p.origin for p in report.parameters}
+    assert origins["arrival"] == "manual"
+    assert origins["T2"] == "manual"
+    assert report.baseline.run_ids == []
