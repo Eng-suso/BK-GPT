@@ -61,9 +61,10 @@ def test_recent_context_messages_does_not_cut_into_tool_group():
 
     result = recent_context_messages(messages, limit=1)
 
-    # Il gruppo resta intero; in testa c'e' l'ultima richiesta dell'utente.
-    assert [message.type for message in result] == ["human", "ai", "tool"]
-    assert result[0].content == "old 9"
+    # Il gruppo resta intero, preceduto dall'ultima richiesta dell'utente; i
+    # turni precedenti stanno nella loro finestra di `limit` messaggi.
+    assert [message.type for message in result] == ["human", "human", "ai", "tool"]
+    assert [message.content for message in result[:2]] == ["old 8", "old 9"]
 
 
 def _tool_round(round_index: int) -> list:
@@ -88,8 +89,10 @@ def test_recent_context_messages_keeps_the_request_after_many_tool_rounds():
 
     result = recent_context_messages(messages)
 
-    assert result[0].content == "richiesta del turno"
-    assert all(message.content != "turno vecchio" for message in result)
+    # H0.4: il turno in corso entra intero e i turni precedenti restano nella
+    # loro finestra, che non si accorcia quando il turno si allunga.
+    assert result[2].content == "richiesta del turno"
+    assert [message.content for message in result[:2]] == ["turno vecchio", "risposta vecchia"]
     assert [message.type for message in result[-3:]] == ["ai", "tool", "tool"]
 
 
@@ -102,3 +105,36 @@ def test_recent_context_messages_keeps_the_request_beyond_the_scan_window():
 
     assert result[0].content == "richiesta del turno"
     assert result[1].type == "ai"
+
+
+def test_the_current_turn_stays_whole_after_many_tool_rounds():
+    # H0.4: dopo molti giri l'agente vede ancora i risultati del primo giro.
+    messages = [HumanMessage(content="richiesta del turno")]
+    for round_index in range(10):
+        messages.extend(_tool_round(round_index))
+
+    result = recent_context_messages(messages)
+
+    assert len(result) == 31
+    assert result[1].tool_calls[0]["id"] == "call_0_a"
+
+
+def test_each_step_extends_the_previous_prompt():
+    # Dentro il turno la storia si appende soltanto: il prompt di un passo e'
+    # il prefisso del passo successivo, cosi' la cache del provider lavora.
+    messages = [HumanMessage(content="vecchio"), AIMessage(content="ok"), HumanMessage(content="richiesta")]
+    previous = recent_context_messages(messages)
+    for round_index in range(6):
+        messages.extend(_tool_round(round_index))
+        current = recent_context_messages(messages)
+        assert current[: len(previous)] == previous
+        previous = current
+
+
+def test_earlier_turns_keep_their_own_window():
+    messages = [HumanMessage(content=f"vecchio {index}") for index in range(5)]
+    messages.append(HumanMessage(content="richiesta"))
+
+    result = recent_context_messages(messages, limit=2)
+
+    assert [message.content for message in result] == ["vecchio 3", "vecchio 4", "richiesta"]

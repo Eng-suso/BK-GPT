@@ -172,13 +172,13 @@ def tool_message_id(message) -> str | None:
     return str(tool_call_id) if tool_call_id else None
 
 
-def recent_context_messages(messages: list, limit: int = RECENT_MESSAGE_LIMIT) -> list:
+def _valid_groups(candidates: list) -> list[list[Any]]:
+    """I messaggi raggruppati come li accetta il provider.
+
+    Un ToolMessage e' legale solo dopo il messaggio AI che l'ha chiesto, e un
+    messaggio AI con tool call solo se tutte le sue risposte ci sono: un taglio
+    ingenuo della coda crea tool message orfani.
     """
-    Keep recent chat context valid for OpenAI tool-calling.
-    A ToolMessage is legal only when its matching AI tool_call message is included
-    immediately before the group; naive tail slicing can create orphan tool messages.
-    """
-    candidates = messages[-RECENT_MESSAGE_SCAN_LIMIT:]
     groups: list[list[Any]] = []
     index = 0
 
@@ -213,54 +213,79 @@ def recent_context_messages(messages: list, limit: int = RECENT_MESSAGE_LIMIT) -
 
         index = scan
 
+    return groups
+
+
+def recent_context_messages(messages: list, limit: int = RECENT_MESSAGE_LIMIT) -> list:
+    """I messaggi della conversazione che entrano nel prompt.
+
+    Il turno in corso entra **intero**: dalla richiesta del consulente fino
+    all'ultimo risultato di tool. Prima una finestra di `limit` messaggi
+    scorreva anche dentro il turno, e dopo tre o quattro giri di tool l'agente
+    non vedeva piu' cio' che aveva letto all'inizio dello stesso lavoro; e la
+    finestra che scorre cambiava il prefisso del prompt a ogni passo, quindi la
+    cache del provider non serviva mai. Ora dentro il turno la storia si
+    appende soltanto: ogni passo e' il prefisso del successivo.
+
+    Dei turni precedenti entrano gli ultimi `limit` messaggi (il resto lo
+    porta il riassunto del thread). Il peso del turno in corso lo
+    tiene sotto controllo il tetto sui risultati dei tool e la loro
+    compattazione (`backend/agents/tool_results.py`).
+    """
+    latest_index = next(
+        (
+            index
+            for index in range(len(messages) - 1, -1, -1)
+            if message_role(messages[index]) in {"human", "user"}
+        ),
+        None,
+    )
+    if latest_index is None:
+        current: list = []
+        earlier = messages
+    else:
+        current = [message for group in _valid_groups(messages[latest_index:]) for message in group]
+        earlier = messages[:latest_index]
+
+    # La finestra dei turni precedenti non dipende da quanto e' lungo il turno
+    # in corso: se si accorciasse a ogni giro di tool, il prefisso del prompt
+    # cambierebbe a ogni passo e la cache non servirebbe.
     selected_groups: list[list[Any]] = []
     selected_count = 0
 
-    for group in reversed(groups):
-        group_size = len(group)
-        if selected_groups and selected_count + group_size > limit:
+    for group in reversed(_valid_groups(earlier[-RECENT_MESSAGE_SCAN_LIMIT:])):
+        # Almeno l'ultimo gruppo entra anche se da solo supera la misura.
+        if selected_groups and selected_count + len(group) > limit:
             break
-
         selected_groups.append(group)
-        selected_count += group_size
-
+        selected_count += len(group)
         if selected_count >= limit:
             break
 
-    selected = []
-    for group in reversed(selected_groups):
-        selected.extend(group)
-
-    # La richiesta del turno resta sempre nel prompt. Dentro il loop dei tool
-    # ogni giro aggiunge una chiamata e i suoi risultati: dopo pochi giri la
-    # finestra ne e' piena e l'agente proseguirebbe senza sapere cosa gli e'
-    # stato chiesto. Se non e' gia' dentro, tutto il selezionato e' successivo
-    # a lei, quindi in testa e' al suo posto nell'ordine della conversazione.
-    latest_request = next(
-        (message for message in reversed(messages) if message_role(message) in {"human", "user"}),
-        None,
-    )
-    if latest_request is not None and not any(message is latest_request for message in selected):
-        selected.insert(0, latest_request)
-
-    return selected
+    selected = [message for group in reversed(selected_groups) for message in group]
+    return selected + current
 
 
 def build_context_messages(state: ConsultantState):
-    messages = [
-        SystemMessage(content=load_procedural_memory()),
-        SystemMessage(content=build_scope_system_prompt(
-            state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
-        )),
-    ]
+    """Il prompt del turno, dal piu' stabile al piu' variabile.
+
+    La cache dei provider riusa solo il prefisso identico del prompt. In testa
+    sta cio' che non cambia mai (le regole), poi cio' che cambia una volta per
+    turno (skill, classificazione, riassunto), poi il contesto di scope, che
+    puo' cambiare dentro il turno quando un tool scrive, e infine la
+    conversazione, che dentro il turno si allunga soltanto. Chi aggiunge
+    contesto statico (il contratto di un sottografo) lo mette subito dopo le
+    regole: vedi `build_tool_chat_subgraph`.
+    """
+    messages = [SystemMessage(content=load_procedural_memory())]
     classification_context = format_classification_context(state)
     skill_context = state.get("active_skill_context")
 
-    if classification_context:
-        messages.append(SystemMessage(content=classification_context))
-
     if skill_context:
         messages.append(SystemMessage(content=skill_context))
+
+    if classification_context:
+        messages.append(SystemMessage(content=classification_context))
 
     running_summary = state.get("running_summary")
 
@@ -275,6 +300,12 @@ def build_context_messages(state: ConsultantState):
                 )
             )
         )
+
+    messages.append(
+        SystemMessage(content=build_scope_system_prompt(
+            state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
+        ))
+    )
 
     # Ogni risultato di tool arriva al modello come dato, nel suo involucro e
     # con un tetto (backend/agents/tool_results.py).
