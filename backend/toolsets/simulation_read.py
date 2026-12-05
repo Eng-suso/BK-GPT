@@ -321,8 +321,9 @@ def read_simulation(view: SimulationView, bpmn_model_id: str, run_id: int | None
     return _read_readiness(bpmn_model_id)
 
 
-# Un numero in una risposta: cifre con separatori italiani o inglesi, opzionale %.
-_FIGURE = re.compile(r"\d+(?:[.,  ]\d+)*")
+# Un numero in una risposta: cifre con separatori italiani o inglesi, con il % se c'e':
+# "30%" non e' tracciato da "1 h 30 min".
+_FIGURE = re.compile(r"\d+(?:[.,  ]\d+)*%?")
 # I riferimenti ai fatti non sono cifre del consulente: [K12] e' un id.
 _FACT_REF = re.compile(r"\[K\d+\]")
 
