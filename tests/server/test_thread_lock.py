@@ -66,3 +66,34 @@ def test_without_database_the_process_lock_still_works(monkeypatch):
     lock.release()
     assert lock.acquire(timeout=1)
     lock.release()
+
+
+def test_a_failed_unlock_still_frees_the_thread(monkeypatch):
+    # La connessione del lock e' fuori dal pool: chiuderla disconnette, e
+    # Postgres rilascia il lock anche se l'unlock esplicito fallisce.
+    thread_id = _thread_id()
+    first = ThreadLock(thread_id)
+    assert first.acquire(timeout=1)
+    connection = first._connection
+
+    def failing_execute(*args, **kwargs):
+        raise RuntimeError("unlock fallito")
+
+    monkeypatch.setattr(connection, "execute", failing_execute)
+    first.release()
+
+    second = ThreadLock(thread_id)
+    assert second.acquire(timeout=2)
+    second.release()
+
+
+def test_the_lock_does_not_use_the_shared_pool():
+    from backend.workspace_storage import workspace_engine
+
+    lock = ThreadLock(_thread_id())
+    before = workspace_engine.pool.checkedout()
+    assert lock.acquire(timeout=1)
+    try:
+        assert workspace_engine.pool.checkedout() == before
+    finally:
+        lock.release()

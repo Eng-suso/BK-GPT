@@ -10,9 +10,13 @@ Qui il lock ha due livelli:
 - **nel processo**, un `threading.Lock`: il caso comune (stesso worker) non
   tocca il database;
 - **fra processi**, un advisory lock di sessione di Postgres, sulla stessa base
-  del checkpointer, tenuto su una connessione dedicata per tutto il turno. Se
-  il processo muore la connessione cade e Postgres rilascia il lock da solo:
-  e' la scadenza, senza timer da indovinare.
+  del checkpointer, tenuto per tutto il turno su una connessione **fuori dal
+  pool** (`NullPool`). Fuori dal pool per due motivi: un turno dura minuti, e
+  tenere una connessione del pool condiviso per turno lo svuoterebbe con una
+  decina di chat; e chiudere una connessione del pool la restituisce al pool con
+  la sessione viva, quindi con il lock ancora preso. Qui chiudere vuol dire
+  disconnettere, e Postgres rilascia il lock da solo, anche quando il processo
+  muore: e' la scadenza, senza timer da indovinare.
 
 I lock vivono finche' qualcuno li usa (`WeakValueDictionary`): una
 conversazione chiusa non lascia niente in memoria.
@@ -29,7 +33,8 @@ import threading
 import time
 import weakref
 
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
+from sqlalchemy.pool import NullPool
 
 from backend.services import degradation_counters
 
@@ -44,10 +49,19 @@ _LOCKS: weakref.WeakValueDictionary[str, ThreadLock] = weakref.WeakValueDictiona
 _LOCKS_GUARD = threading.Lock()
 
 
-def _engine():
-    from backend.workspace_storage import workspace_engine
+_ENGINE = None
+_ENGINE_GUARD = threading.Lock()
 
-    return workspace_engine
+
+def _engine():
+    """L'engine dei lock: stessa base del workspace, nessun pool."""
+    global _ENGINE
+    with _ENGINE_GUARD:
+        if _ENGINE is None:
+            from backend.settings import settings
+
+            _ENGINE = create_engine(settings.workspace_database_url, poolclass=NullPool, future=True)
+        return _ENGINE
 
 
 class ThreadLock:
@@ -113,8 +127,8 @@ class ThreadLock:
                     {"key": _KEY_PREFIX + self.thread_id},
                 )
                 connection.commit()
-            except Exception:  # noqa: BLE001 - chiudere la connessione rilascia comunque il lock
-                logger.warning("advisory unlock fallito: la chiusura della connessione lo rilascia", exc_info=True)
+            except Exception:  # noqa: BLE001 - chiudere la connessione (fuori dal pool) rilascia il lock
+                logger.warning("advisory unlock fallito: la disconnessione lo rilascia", exc_info=True)
             finally:
                 connection.close()
         self._local.release()
