@@ -212,7 +212,10 @@ def test_the_chats_that_delegate_and_to_whom():
     from backend.agent import chat_tools
     from backend.graphs.consulting.tools import CONSULTANT_TOOL_BUDGET
 
-    tools = chat_tools({"project": object(), "process": object(), "twin": object()})
+    from types import SimpleNamespace
+
+    agent = SimpleNamespace(answer_checks=[])
+    tools = chat_tools({"project": agent, "process": agent, "twin": agent})
     names = {scope: {item.name for item in items} for scope, items in tools.items()}
 
     assert all("delegate" in names[scope] for scope in ("consultant", "project", "process"))

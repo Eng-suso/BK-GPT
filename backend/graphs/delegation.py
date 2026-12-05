@@ -49,7 +49,12 @@ from backend.graphs.agent_budget import (
     TOOL_CALLS_KEY,
     turn_spent,
 )
-from backend.graphs.agent_plan import NOTE_MESSAGE_NAME, run_verifiers, tool_answer_checks
+from backend.graphs.agent_plan import (
+    ANSWER_CHECK_METADATA_KEY,
+    NOTE_MESSAGE_NAME,
+    run_verifiers,
+    tool_answer_checks,
+)
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph, message_text
 from backend.schemas.chat import ProcessChatScope, ProjectChatScope, chat_scope_key
 from backend.llm_streaming import unstreamed_config
@@ -378,4 +383,9 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
             }
         )
 
+    # Chi delega risponde con il rapporto dello specialista: i controlli dei tool
+    # dello specialista valgono anche per la sua risposta (es. lo stato del gemello).
+    delegate.metadata = {
+        ANSWER_CHECK_METADATA_KEY: [check for agent in agents.values() for check in agent.answer_checks]
+    }
     return delegate
