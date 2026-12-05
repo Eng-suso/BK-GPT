@@ -138,8 +138,6 @@ def _canvas_base_versions(scope: ChatScope | None) -> dict[str, int | None]:
     return {}
 
 
-
-
 def merge_usage_metadata(
     totals: dict[str, Any],
     usage_metadata: dict[str, Any] | None,

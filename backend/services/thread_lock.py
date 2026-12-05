@@ -28,6 +28,7 @@ sulla stessa base, fallira' comunque in modo visibile.
 
 from __future__ import annotations
 
+import functools
 import logging
 import threading
 import time
@@ -48,20 +49,12 @@ _POLL_SECONDS = 0.2
 _LOCKS: weakref.WeakValueDictionary[str, ThreadLock] = weakref.WeakValueDictionary()
 _LOCKS_GUARD = threading.Lock()
 
-
-_ENGINE = None
-_ENGINE_GUARD = threading.Lock()
-
-
+@functools.cache
 def _engine():
     """L'engine dei lock: stessa base del workspace, nessun pool."""
-    global _ENGINE
-    with _ENGINE_GUARD:
-        if _ENGINE is None:
-            from backend.settings import settings
+    from backend.settings import settings
 
-            _ENGINE = create_engine(settings.workspace_database_url, poolclass=NullPool, future=True)
-        return _ENGINE
+    return create_engine(settings.workspace_database_url, poolclass=NullPool, future=True)
 
 
 class ThreadLock:
@@ -69,16 +62,18 @@ class ThreadLock:
 
     def __init__(self, thread_id: str) -> None:
         self.thread_id = thread_id
+        self._key = {"key": _KEY_PREFIX + thread_id}
         self._local = threading.Lock()
         self._connection = None
 
     def _try_database(self, connection) -> bool:
-        return bool(
-            connection.execute(
-                text("SELECT pg_try_advisory_lock(hashtextextended(:key, 0))"),
-                {"key": _KEY_PREFIX + self.thread_id},
-            ).scalar()
+        taken = bool(
+            connection.execute(text("SELECT pg_try_advisory_lock(hashtextextended(:key, 0))"), self._key).scalar()
         )
+        # Il lock di sessione vive con la connessione: senza transazioni
+        # aperte, cosi' non tiene una transazione per tutto il turno.
+        connection.commit()
+        return taken
 
     def acquire(self, timeout: float) -> bool:
         """Prende il lock entro `timeout` secondi.
@@ -87,8 +82,9 @@ class ThreadLock:
             `True` se il turno puo' partire, `False` se un altro turno della
             stessa conversazione lavora ancora (in questo processo o in un altro).
         """
-        deadline = time.monotonic() + max(0.0, timeout)
-        if not self._local.acquire(timeout=max(0.0, timeout)):
+        timeout = max(0.0, timeout)
+        deadline = time.monotonic() + timeout
+        if not self._local.acquire(timeout=timeout):
             return False
         try:
             connection = _engine().connect()
@@ -99,12 +95,8 @@ class ThreadLock:
         try:
             while True:
                 if self._try_database(connection):
-                    # Il lock di sessione vive con la connessione: senza commit
-                    # aperti, cosi' non tiene una transazione per tutto il turno.
-                    connection.commit()
                     self._connection = connection
                     return True
-                connection.commit()
                 if time.monotonic() >= deadline:
                     break
                 time.sleep(_POLL_SECONDS)
@@ -122,10 +114,7 @@ class ThreadLock:
         connection, self._connection = self._connection, None
         if connection is not None:
             try:
-                connection.execute(
-                    text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"),
-                    {"key": _KEY_PREFIX + self.thread_id},
-                )
+                connection.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), self._key)
                 connection.commit()
             except Exception:  # noqa: BLE001 - chiudere la connessione (fuori dal pool) rilascia il lock
                 logger.warning("advisory unlock fallito: la disconnessione lo rilascia", exc_info=True)
