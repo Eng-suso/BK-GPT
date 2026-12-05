@@ -1,4 +1,3 @@
-import json
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
@@ -33,16 +32,6 @@ class ProjectProcessRecordInput(BaseModel):
             "Use their words. Leave empty when they did not state one."
         ),
     )
-
-
-class ProjectDelegationPayloadInput(BaseModel):
-    target_owner: str = Field(
-        description="Destination owner: delivery, process_coordination, process_macro, or canvas_macro."
-    )
-    user_request: str = Field(description="Latest user request to delegate.")
-    expected_result: str = Field(description="What the receiving owner should produce.")
-    reason: str = Field(description="Why this owner is responsible.")
-    known_context: str = Field(default="", description="Minimal project/process ids or facts needed for handoff.")
 
 
 class ProjectStatusUpdateInput(BaseModel):
@@ -270,35 +259,6 @@ def create_project_process(
                 ),
             },
         ],
-    )
-
-
-@tool(args_schema=ProjectDelegationPayloadInput)
-def prepare_project_delegation_payload(
-    target_owner: str,
-    user_request: str,
-    expected_result: str,
-    reason: str,
-    known_context: str = "",
-) -> str:
-    """
-    Purpose: create a narrow structured handoff payload from Project Macro to a
-    project subgraph, Process Macro or Canvas Macro. This does not execute the
-    delegated work.
-
-    """
-    return "Project delegation payload\n" + json.dumps(
-        {
-            "status": "prepared",
-            "action": "prepare_project_delegation_payload",
-            "target_owner": target_owner,
-            "user_request": user_request,
-            "expected_result": expected_result,
-            "reason": reason,
-            "known_context": known_context,
-        },
-        ensure_ascii=False,
-        indent=2,
     )
 
 
@@ -662,7 +622,6 @@ project_tools = [
     get_project_workspace_brief,
     update_workspace_project,
     create_project_process,
-    prepare_project_delegation_payload,
     manage_project_evidence,
     extract_project_graph_from_evidence,
     extract_playbook_from_episodes,
