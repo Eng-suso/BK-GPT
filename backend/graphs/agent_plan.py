@@ -53,6 +53,10 @@ STATUS_LABELS = {
 
 # Un verificatore legge lo stato del turno e dice cosa impedisce di chiudere.
 Verifier = Callable[[dict], list[str]]
+# Un controllo della risposta legge la chiusura gia' scritta (e lo stato): la
+# risposta e' arrivata al consulente, quindi non la ferma, ma quello che trova
+# finisce nella nota su cosa non e' verificato.
+AnswerCheck = Callable[[dict, str], list[str]]
 
 
 class PlanStep(BaseModel):
@@ -170,6 +174,19 @@ def unverified_note(problems: list[str]) -> str:
         + "\n".join(f"- {problem}" for problem in problems)
         + "\nQuello che e' salvato resta salvato; questi punti restano aperti."
     )
+
+
+def run_answer_checks(checks: list[AnswerCheck], state: dict, answer: str) -> list[str]:
+    """I problemi trovati nella risposta, con le stesse regole dei verificatori."""
+    return run_verifiers([_with_answer(check, answer) for check in checks], state)
+
+
+def _with_answer(check: AnswerCheck, answer: str) -> Verifier:
+    def verifier(state: dict) -> list[str]:
+        return check(state, answer)
+
+    verifier.__name__ = getattr(check, "__name__", "answer_check")
+    return verifier
 
 
 def run_verifiers(verifiers: list[Verifier], state: dict) -> list[str]:

@@ -13,9 +13,11 @@ from backend.graphs.agent_plan import (
     PLAN_TOOL_NAME,
     VERIFY_FEEDBACK_KEY,
     VERIFY_ROUNDS_KEY,
+    AnswerCheck,
     Verifier,
     open_plan_steps,
     plan_prompt,
+    run_answer_checks,
     run_verifiers,
     unverified_note,
     verification_feedback,
@@ -330,6 +332,7 @@ def build_tool_chat_subgraph(
     findings_channel: str | None = None,
     specialist: str | None = None,
     verifiers: list[Verifier] | None = None,
+    answer_checks: list[AnswerCheck] | None = None,
 ):
     """Un agente con i suoi tool, come sottografo.
 
@@ -351,7 +354,9 @@ def build_tool_chat_subgraph(
     passano, la risposta non va nello stream, e una chiusura viene rifiutata
     con i problemi da risolvere (`MAX_VERIFY_ROUNDS` giri). Dopo l'ultimo giro
     la chiusura resta, seguita da una nota su cosa non e' verificato
-    (`graphs/agent_plan.py`).
+    (`graphs/agent_plan.py`). `answer_checks` legge la chiusura gia' scritta
+    (per esempio le cifre senza fonte): non la ferma, ma quello che trova
+    entra nella stessa nota.
 
     I messaggi con tool call restano sempre in `messages`: sono l'appiglio a cui
     ToolNode aggancia i risultati. In una passata muta ci restano senza testo:
@@ -461,6 +466,11 @@ def build_tool_chat_subgraph(
         # Chiude con i controlli ancora aperti (il giro di correzione e' gia'
         # stato usato): la risposta resta, e il turno dice cosa non e' verificato.
         open_note = None
+        if answer_checks and not getattr(response, "tool_calls", None):
+            problems = [
+                *problems,
+                *run_answer_checks(answer_checks, state, message_content_to_text(response.content)),
+            ]
         if problems and not getattr(response, "tool_calls", None):
             logger.warning("turno chiuso con verifiche aperte in %s: %s", agent_node_name, problems)
             open_note = unverified_note(problems)
