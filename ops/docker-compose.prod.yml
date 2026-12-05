@@ -101,6 +101,9 @@ services:
       USAGE_TRIAL_DAYS: ${USAGE_TRIAL_DAYS:-14}
       USAGE_WEEK_AUDIO_HOURS: ${USAGE_WEEK_AUDIO_HOURS:-6}
       USAGE_TRIAL_AUDIO_HOURS: ${USAGE_TRIAL_AUDIO_HOURS:-10}
+      # Il tetto dell'installazione in token sulle 24 ore (il piano gratuito
+      # del fornitore). 0 = spento.
+      USAGE_HARD_CAP_DAILY_TOKENS: ${USAGE_HARD_CAP_DAILY_TOKENS:-2500000}
       # Compatibilita' col pilota a tenant singolo. Un deploy multi-tenant puo'
       # configurare default e allowlist separatamente.
       DELIR_DEFAULT_TENANT_ID: ${DELIR_DEFAULT_TENANT_ID:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_DEFAULT_TENANT_ID}}

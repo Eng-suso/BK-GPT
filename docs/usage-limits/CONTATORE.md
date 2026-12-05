@@ -45,8 +45,13 @@ Note:
 ## Il freno d'emergenza: un tetto per tutta l'installazione
 
 ```bash
-USAGE_HARD_CAP_DAILY_USD=15   # 0 = spento
+USAGE_HARD_CAP_DAILY_USD=15          # 0 = spento
+USAGE_HARD_CAP_DAILY_TOKENS=2500000  # token letti + prodotti nelle 24 ore; 0 = spento
 ```
+
+Il tetto in token serve quando il budget è un piano gratuito del fornitore, che
+concede token al giorno e non dollari (il pilota: 2.500.000, decisione del
+2026-12-05). I due tetti valgono insieme: scatta il primo che si raggiunge.
 
 Il contatore per consulente ferma la richiesta successiva, ma lascia finire il
 lavoro già accettato: lettura dei file, grafo, memoria, ricostruzione del piano.
