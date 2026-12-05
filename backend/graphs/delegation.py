@@ -1,0 +1,267 @@
+"""La delega vera fra agenti (H1.3).
+
+Prima, quando il lavoro era di un progetto o di un processo, il Consulente
+rispondeva "apri la chat processo": il consulente faceva da router fra le chat
+(docs/agents/ANALISI_HARNESS_AGENTI.md, problema 4 e V7). `prepare_delegation_payload`
+preparava una consegna che nessuno leggeva.
+
+Qui c'e' `delegate`: l'agente che delega manda un compito a uno specialista con
+scope proprio (un progetto o un processo), lo specialista lavora nel suo
+contesto pulito con i suoi tool di lettura, e restituisce **un rapporto
+tipizzato** (`DelegationReport`), non prosa. Chi delega integra il rapporto
+nella sua risposta.
+
+Confini, voluti:
+
+- **sola lettura.** Lo specialista delegato legge e analizza; non scrive. Una
+  scrittura in un altro scope chiede la conferma del consulente nel thread dove
+  avviene, e la conferma a meta' di un compito arriva con le approvazioni
+  (interrupt) del kernel, non prima. Il rapporto dice cosa andrebbe scritto.
+- **scope verificato.** Il processo o il progetto delegato si legge nel tenant;
+  un processo deve essere del progetto indicato. Nella chat progetto il runtime
+  controlla gia' che il processo sia di quel progetto (`scoped_tools`).
+- **niente catene.** Lo specialista delegato non ha `delegate`.
+- **muto.** I suoi token non vanno nello stream (`unstreamed_config`): il
+  consulente legge la risposta di chi ha delegato; vede pero' i passi del
+  delegato fra le attivita' del turno.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Annotated, Literal
+
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
+from langchain_core.tools import InjectedToolCallId, tool
+from langgraph.types import Command
+from pydantic import BaseModel, Field
+
+from backend.graphs.agent_plan import NOTE_MESSAGE_NAME
+from backend.graphs.common import ConversationState, build_tool_chat_subgraph
+from backend.llm_streaming import unstreamed_config
+from backend.memory.procedural.skill_loader import message_content_to_text
+from backend.toolsets.workspace import enterprise_tool_result
+
+logger = logging.getLogger(__name__)
+
+DELEGATE_TOOL_NAME = "delegate"
+REPORT_TOOL_NAME = "submit_delegation_report"
+REPORT_KEY = "delegation_report"
+
+DelegationTarget = Literal["project", "process"]
+
+
+class ReportFact(BaseModel):
+    claim: str = Field(min_length=1, max_length=400, description="Un fatto trovato, in una frase.")
+    source: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Da dove viene: il tool o il record letto (per una cifra della simulazione, il suo [K#]).",
+    )
+
+
+class DelegationReport(BaseModel):
+    status: Literal["done", "partial", "blocked"] = Field(
+        description="done: compito fatto; partial: fatto in parte; blocked: non si e' potuto fare."
+    )
+    answer: str = Field(
+        min_length=1,
+        max_length=4_000,
+        description="Il risultato per chi ha delegato, nelle parole del consulente.",
+    )
+    facts: list[ReportFact] = Field(default_factory=list, max_length=20)
+    open_points: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Cosa manca, cosa non e' verificato, cosa andrebbe scritto e dove.",
+    )
+
+
+class DelegateInput(BaseModel):
+    target: DelegationTarget = Field(description="project: l'agente di un progetto; process: quello di un processo.")
+    project_id: str | None = Field(default=None, description="Il progetto (per target=project; facoltativo per process).")
+    process_id: str | None = Field(default=None, description="Il processo, per target=process.")
+    task: str = Field(
+        min_length=1,
+        max_length=2_000,
+        description=(
+            "Il compito, completo: lo specialista non vede questa conversazione. Scrivi cosa deve "
+            "trovare o analizzare e con quali dati che conosci gia'."
+        ),
+    )
+    expected_output: str = Field(
+        min_length=1,
+        max_length=500,
+        description="Cosa ti serve indietro (es. 'stato della discovery e le tre lacune principali').",
+    )
+
+
+class DelegationState(ConversationState):
+    scope_type: str
+    scope_key: str
+    project_id: str | None
+    process_id: str | None
+    bpmn_model_id: str | None
+    chat_mode: str
+    delegation_report: dict | None
+
+
+@tool(REPORT_TOOL_NAME, args_schema=DelegationReport)
+def submit_delegation_report(
+    status: str,
+    answer: str,
+    facts: list[ReportFact] | None = None,
+    open_points: list[str] | None = None,
+    tool_call_id: Annotated[str, InjectedToolCallId] = "",
+) -> Command:
+    """Consegna il risultato del compito delegato a chi l'ha chiesto. Chiamalo una volta, alla fine."""
+    report = DelegationReport(status=status, answer=answer, facts=facts or [], open_points=open_points or [])
+    return Command(
+        update={
+            REPORT_KEY: report.model_dump(),
+            "messages": [ToolMessage(content="Rapporto consegnato.", tool_call_id=tool_call_id, name=REPORT_TOOL_NAME)],
+        }
+    )
+
+
+def report_delivered(state: dict) -> list[str]:
+    """Verificatore del delegato: senza rapporto il compito non e' consegnato."""
+    if state.get(REPORT_KEY):
+        return []
+    return [f"Il risultato non e' consegnato: chiama {REPORT_TOOL_NAME} con quello che hai trovato."]
+
+
+DELEGATION_CONTRACT = f"""
+Lavori su un compito delegato da un altro agente di DeliR, non in una chat con il consulente.
+- Il compito e' nel messaggio; lo scope (progetto o processo) e' nel contesto operativo.
+- Usa solo i tuoi tool di lettura: non puoi scrivere. Se il compito chiede una scrittura,
+  dillo nei punti aperti (cosa scrivere e dove), non fingere di averla fatta.
+- Chiudi chiamando {REPORT_TOOL_NAME}: la risposta, i fatti con la loro fonte (il tool o il
+  record; per una cifra della simulazione il suo [K#] e il valore com'e' scritto), i punti aperti.
+- Se non riesci, consegna lo stesso con status blocked e il motivo.
+""".strip()
+
+
+def delegation_task_message(task: str, expected_output: str) -> HumanMessage:
+    return HumanMessage(content=f"Compito delegato:\n{task}\n\nCosa serve indietro:\n{expected_output}")
+
+
+def resolve_target(
+    target: DelegationTarget, project_id: str | None, process_id: str | None, *, owners=None
+) -> dict[str, str | None]:
+    """Lo scope del delegato, letto nel tenant. Un id che non c'e' o non torna e' un errore."""
+    from backend.graphs.scoped_tools import _owners
+
+    owners = owners or _owners
+    if target == "process":
+        if not process_id:
+            raise ValueError("Per delegare a un processo serve process_id.")
+        owner = owners("process_id", process_id)
+        if owner is None:
+            raise ValueError(f"Il processo {process_id} non esiste in questo workspace.")
+        if project_id and owner["project_id"] != project_id:
+            raise ValueError(f"Il processo {process_id} non e' del progetto {project_id}.")
+        return {
+            "scope_type": "process",
+            "project_id": owner["project_id"],
+            "process_id": process_id,
+            "scope_key": f"process:{owner['project_id']}:{process_id}",
+        }
+    if not project_id:
+        raise ValueError("Per delegare a un progetto serve project_id.")
+    from backend.workspace_database import get_project
+
+    if get_project(project_id) is None:
+        raise ValueError(f"Il progetto {project_id} non esiste in questo workspace.")
+    return {"scope_type": "project", "project_id": project_id, "process_id": None, "scope_key": f"project:{project_id}"}
+
+
+def _fallback_report(result: dict) -> DelegationReport:
+    """Il delegato ha chiuso senza rapporto anche dopo il giro di verifica."""
+    last = next(
+        (
+            m
+            for m in reversed(result.get("messages") or [])
+            if isinstance(m, AIMessage) and not m.tool_calls and m.name != NOTE_MESSAGE_NAME
+        ),
+        None,
+    )
+    text = message_content_to_text(last.content).strip() if last is not None else ""
+    return DelegationReport(
+        status="partial",
+        answer=text[:4_000] or "Lo specialista non ha consegnato un risultato.",
+        open_points=["Il risultato non e' stato consegnato nel formato richiesto: verificalo prima di usarlo."],
+    )
+
+
+def build_delegated_agents(llm, build_context_messages, tools_by_target: dict[str, list]) -> dict:
+    """Gli specialisti a cui si puo' delegare, uno per scope, con i loro tool di lettura.
+
+    Args:
+        llm: Il modello del turno.
+        build_context_messages: Il prompt dello scope (regole, contesto operativo).
+        tools_by_target: I tool di sola lettura di ogni scope delegabile.
+    """
+    agents = {}
+    for target, read_tools in tools_by_target.items():
+        tools = [*read_tools, submit_delegation_report]
+        agents[target] = build_tool_chat_subgraph(
+            state_schema=DelegationState,
+            tools=tools,
+            llm_with_tools=llm.bind_tools(tools),
+            build_context_messages=build_context_messages,
+            subgraph_contract=DELEGATION_CONTRACT,
+            agent_node_name=f"delegated_{target}_agent",
+            tool_node_name=f"delegated_{target}_tools",
+            verifiers=[report_delivered],
+            # Ogni delega e' un compito nuovo: due deleghe nello stesso passo non
+            # devono ritrovarsi lo stato l'una dell'altra nel checkpoint del thread.
+            checkpointer=False,
+        )
+    return agents
+
+
+def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
+    """Il tool `delegate` per un agente che puo' delegare a `targets`."""
+    agents = {target: delegated_agents[target] for target in targets}
+    allowed = " o ".join(targets)
+
+    @tool(DELEGATE_TOOL_NAME, args_schema=DelegateInput)
+    def delegate(
+        target: DelegationTarget,
+        task: str,
+        expected_output: str,
+        project_id: str | None = None,
+        process_id: str | None = None,
+        config: RunnableConfig | None = None,
+    ) -> str:
+        """Affida un compito di lettura e analisi all'agente di un progetto o di un processo e ne riceve il risultato.
+
+        Usalo quando la richiesta riguarda un progetto o un processo preciso (stato,
+        evidenze, lacune, modello, simulazione) invece di dire al consulente di aprire
+        un'altra chat. Il compito deve essere completo: lo specialista non vede questa
+        conversazione. Ricevi un rapporto con risposta, fatti con fonte e punti aperti:
+        usalo nella tua risposta e cita le fonti. Lo specialista non scrive: le scritture
+        si fanno nella chat dello scope, con la conferma del consulente.
+        """
+        if target not in agents:
+            raise ValueError(f"Da qui si delega solo a: {allowed}.")
+        scope = resolve_target(target, project_id, process_id)
+        logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
+        result = agents[target].invoke(
+            {**scope, "chat_mode": "conversation", "messages": [delegation_task_message(task, expected_output)]},
+            unstreamed_config(config),
+        )
+        raw = result.get(REPORT_KEY)
+        report = DelegationReport(**raw) if raw else _fallback_report(result)
+        return enterprise_tool_result(
+            status=report.status,
+            action="delegate",
+            entity_type=target,
+            entity_id=scope["process_id"] or scope["project_id"],
+            summary=report.answer,
+            payload={"fatti": [fact.model_dump() for fact in report.facts], "punti_aperti": report.open_points},
+        )
+
+    return delegate

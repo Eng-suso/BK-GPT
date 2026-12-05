@@ -1,0 +1,196 @@
+"""H1.3: la delega vera fra agenti.
+
+Il contratto:
+- chi delega manda un compito e riceve un rapporto tipizzato, non prosa;
+- il delegato lavora nel suo scope, con i suoi tool di lettura, e non vede la
+  conversazione di chi delega;
+- un processo che non c'e' o non e' del progetto indicato non si delega;
+- senza rapporto il delegato ha un giro per consegnarlo; poi il risultato e'
+  "parziale" e lo dice;
+- due deleghe non si ritrovano lo stato l'una dell'altra.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.tools import tool
+
+import backend.graphs.scoped_tools as scoped_tools_module
+from backend.graphs.delegation import (
+    REPORT_TOOL_NAME,
+    build_delegate_tool,
+    build_delegated_agents,
+    resolve_target,
+)
+
+
+class _Scripted:
+    """Un modello con risposte fisse che registra cosa ha letto."""
+
+    def __init__(self, *responses: AIMessage) -> None:
+        self.responses = list(responses)
+        self.seen: list[list] = []
+        self.tags: list[list] = []
+
+    def bind_tools(self, tools):
+        return self
+
+    def stream(self, messages, config=None):
+        self.seen.append(list(messages))
+        self.tags.append(list((config or {}).get("tags") or []))
+        yield self.responses.pop(0)
+
+
+READS: list[dict] = []
+
+
+@tool
+def read_process_status(process_id: str) -> str:
+    """Legge lo stato del processo."""
+    READS.append({"process_id": process_id})
+    return f"Processo {process_id}: discovery al 60%, manca l'intervista al credito."
+
+
+def _call(name: str, args: dict, call_id: str) -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+def _report(status: str = "done") -> AIMessage:
+    return _call(
+        REPORT_TOOL_NAME,
+        {
+            "status": status,
+            "answer": "La discovery e' al 60%; manca l'intervista al credito.",
+            "facts": [{"claim": "Discovery al 60%", "source": "read_process_status"}],
+            "open_points": ["Intervista al credito da fare"],
+        },
+        "r1",
+    )
+
+
+def _context(state: dict) -> list:
+    return [SystemMessage(content=f"scope={state.get('scope_type')}:{state.get('process_id')}"), *state["messages"]]
+
+
+@pytest.fixture(autouse=True)
+def _tenant_owners(monkeypatch):
+    READS.clear()
+    owners = {"proc-1": {"project_id": "proj-1", "process_id": "proc-1"}}
+    monkeypatch.setattr(scoped_tools_module, "_owners", lambda kind, row_id: owners.get(row_id))
+
+
+def _delegate(llm, targets=("project", "process")):
+    agents = build_delegated_agents(llm, _context, {"project": [], "process": [read_process_status]})
+    return build_delegate_tool(agents, targets=targets)
+
+
+def _payload(result: str) -> dict:
+    return json.loads(result[result.index("{") : result.rindex("}") + 1])
+
+
+def test_the_delegate_works_in_its_scope_and_returns_a_typed_report():
+    llm = _Scripted(
+        _call("read_process_status", {"process_id": "proc-1"}, "c1"),
+        _report(),
+        AIMessage(content="Consegnato."),
+    )
+
+    result = _payload(
+        _delegate(llm).invoke(
+            {
+                "target": "process",
+                "process_id": "proc-1",
+                "task": "A che punto e' la discovery del processo crediti?",
+                "expected_output": "Stato e lacune",
+            }
+        )
+    )
+
+    assert result["status"] == "done"
+    assert result["entity_id"] == "proc-1"
+    assert result["summary"].startswith("La discovery e' al 60%")
+    assert result["payload"]["fatti"] == [{"claim": "Discovery al 60%", "source": "read_process_status"}]
+    assert result["payload"]["punti_aperti"] == ["Intervista al credito da fare"]
+    assert READS == [{"process_id": "proc-1"}]
+    # Il delegato parte pulito: vede il suo scope e il compito, non la chat di chi delega.
+    first = llm.seen[0]
+    assert first[0].content == "scope=process:proc-1"
+    asked = [m.content for m in first if isinstance(m, HumanMessage)]
+    assert len(asked) == 1 and "discovery del processo crediti" in asked[0]
+    # I token del delegato non vanno nello stream del consulente.
+    assert all("nostream" in tags for tags in llm.tags)
+
+
+def test_the_delegate_cannot_read_outside_its_scope():
+    llm = _Scripted(
+        _call("read_process_status", {"process_id": "proc-2"}, "c1"),
+        _report("blocked"),
+        AIMessage(content="Fatto."),
+    )
+
+    _delegate(llm).invoke(
+        {"target": "process", "process_id": "proc-1", "task": "Leggi l'altro processo", "expected_output": "Stato"}
+    )
+
+    # La chiamata su un altro processo e' rifiutata dal runtime prima del tool.
+    assert READS == []
+    refusal = [m for m in llm.seen[1] if getattr(m, "tool_call_id", None) == "c1"]
+    assert refusal and "proc-2" in str(refusal[0].content)
+
+
+def test_a_process_that_does_not_exist_or_belongs_elsewhere_is_not_delegated():
+    with pytest.raises(ValueError, match="non esiste"):
+        resolve_target("process", None, "proc-9")
+    with pytest.raises(ValueError, match="non e' del progetto"):
+        resolve_target("process", "proj-2", "proc-1")
+    with pytest.raises(ValueError, match="serve process_id"):
+        resolve_target("process", None, None)
+    assert resolve_target("process", None, "proc-1") == {
+        "scope_type": "process",
+        "project_id": "proj-1",
+        "process_id": "proc-1",
+        "scope_key": "process:proj-1:proc-1",
+    }
+
+
+def test_an_agent_delegates_only_to_its_targets():
+    delegate = _delegate(_Scripted(), targets=("process",))
+
+    with pytest.raises(ValueError, match="solo a: process"):
+        delegate.func(target="project", project_id="proj-1", task="x", expected_output="y")
+
+
+def test_without_a_report_the_delegate_gets_one_round_then_the_result_is_partial():
+    llm = _Scripted(
+        AIMessage(content="Ho guardato, e' al 60%."),
+        AIMessage(content="Te l'ho detto: al 60%."),
+    )
+
+    result = _payload(
+        _delegate(llm).invoke(
+            {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
+        )
+    )
+
+    assert not llm.responses, "il delegato ha avuto il giro per consegnare"
+    assert any(
+        isinstance(m, SystemMessage) and REPORT_TOOL_NAME in m.content for m in llm.seen[1]
+    ), "il giro dice cosa manca"
+    assert result["status"] == "partial"
+    assert "60%" in result["summary"]
+    assert any("non e' stato consegnato" in point for point in result["payload"]["punti_aperti"])
+
+
+def test_two_delegations_start_clean():
+    llm = _Scripted(_report(), AIMessage(content="Ok."), _report("partial"), AIMessage(content="Ok."))
+    delegate = _delegate(llm)
+    args = {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
+
+    first = _payload(delegate.invoke(args))
+    second = _payload(delegate.invoke(args))
+
+    assert (first["status"], second["status"]) == ("done", "partial")
+    assert len([m for m in llm.seen[2] if isinstance(m, HumanMessage)]) == 1
