@@ -52,6 +52,13 @@ CHAT_MODE_CONTRACTS: dict[str, str] = {
         "Autonomia Auto, modifica puntuale: applica la modifica richiesta e "
         "verificala. Non rifare il piano e non ricostruire il modello da zero."
     ),
+    # Non e' un'autonomia del consulente: e' il compito delegato da un altro
+    # agente (`graphs/delegation.py`), che legge e riferisce.
+    "delegated": (
+        "Compito delegato da un altro agente, in sola lettura: leggi, analizza e riferisci. "
+        "Non scrivi niente; se servirebbe una scrittura, dilla nei punti aperti del rapporto "
+        "(cosa e in quale chat il consulente la conferma)."
+    ),
     "agent": (
         "Autonomia Auto: il consulente ti affida il lavoro. Pianifica, applica e "
         "verifica fino a chiudere la richiesta. Le azioni distruttive chiedono "
