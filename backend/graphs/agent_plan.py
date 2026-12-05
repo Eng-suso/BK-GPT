@@ -94,34 +94,29 @@ def plan_update(steps: list[PlanStep], tool_call_id: Annotated[str, InjectedTool
     blocked con il motivo nella nota. Il runtime controlla il piano prima che
     tu chiuda.
     """
-    steps = [step if isinstance(step, PlanStep) else PlanStep.model_validate(step) for step in steps]
     problems = plan_problems(steps)
     if problems:
-        return Command(
-            update={
-                "messages": [
-                    ToolMessage(
-                        content="Piano non salvato: " + " ".join(problems),
-                        tool_call_id=tool_call_id,
-                        name=PLAN_TOOL_NAME,
-                        status="error",
-                    )
-                ]
-            }
-        )
-    done = sum(step.status == "done" for step in steps)
+        # Lo trasforma in esito per il modello il gestore comune dei tool
+        # (`graphs/tool_errors.py`), come per gli argomenti fuori schema.
+        raise ValueError("Piano non salvato: " + " ".join(problems))
+    done, total = plan_progress([step.model_dump() for step in steps])
     return Command(
         update={
             PLAN_KEY: [step.model_dump() for step in steps],
             "messages": [
                 ToolMessage(
-                    content=f"Piano salvato: {done} passi fatti su {len(steps)}.",
+                    content=f"Piano salvato: {done} passi fatti su {total}.",
                     tool_call_id=tool_call_id,
                     name=PLAN_TOOL_NAME,
                 )
             ],
         }
     )
+
+
+def plan_progress(plan: list[dict]) -> tuple[int, int]:
+    """Passi fatti e passi totali di un piano."""
+    return sum(step.get("status") == "done" for step in plan), len(plan)
 
 
 def with_planning(tools: list) -> list:
