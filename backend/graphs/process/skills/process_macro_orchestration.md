@@ -17,6 +17,7 @@ Use this skill whenever Process Chat must coordinate work for the current proces
 6. Route evidence-backed As-Is structuring and BPMN semantic readiness to Modeling.
 7. Route XML inspection, layout, validation and edits to Canvas Macro.
 8. Keep GraphRAG as a future process memory layer until process GraphRAG tools are enabled.
+9. When the consultant asks how far the simulation resembles the real process, where its parameters come from or what to ask the client to trust it, call `delegate` with `target="twin"` and this process's `process_id`. The AS-IS Twin Agent only reads; its status is decided by code: report it as it comes, with its reasons and gaps.
 
 ## Output Standard
 
