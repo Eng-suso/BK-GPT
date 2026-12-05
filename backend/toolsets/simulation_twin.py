@@ -17,6 +17,7 @@ validato un gemello che non lo e' viene segnata.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
 from langchain_core.messages import ToolMessage
@@ -25,10 +26,15 @@ from pydantic import BaseModel, Field
 
 from backend.graphs.agent_plan import ANSWER_CHECK_METADATA_KEY
 from backend.simulation.twin import STATUS_LABELS, TwinReport, assess_twin as assess_twin_report
-from backend.toolsets.simulation_read import _percent, duration_label, simulation_figures_have_a_source
+from backend.graphs.delegation import DELEGATE_TOOL_NAME
+from backend.toolsets.simulation_read import (
+    ASSESS_TWIN_TOOL_NAME,
+    _percent,
+    duration_label,
+    simulation_figures_have_a_source,
+)
 from backend.toolsets.workspace import enterprise_tool_result
 
-ASSESS_TWIN_TOOL_NAME = "assess_twin"
 TOP_GAPS = 5
 TOP_PARAMETERS = 12
 
@@ -53,9 +59,7 @@ def _fidelity(report: TwinReport) -> dict[str, Any] | None:
 
 def twin_payload(report: TwinReport) -> dict[str, Any]:
     """Il rapporto come lo legge l'agente: parole del consulente, cifre scritte dal codice."""
-    sources: dict[str, int] = {}
-    for parameter in report.parameters:
-        sources[parameter.source] = sources.get(parameter.source, 0) + 1
+    sources = dict(Counter(parameter.source for parameter in report.parameters))
     return {
         "stato": report.status_label,
         "perche": report.reasons,
@@ -123,7 +127,7 @@ def _twin_artifact(message: ToolMessage) -> dict | None:
         return None
     if message.name == ASSESS_TWIN_TOOL_NAME:
         return artifact
-    if message.name == "delegate":
+    if message.name == DELEGATE_TOOL_NAME:
         found = (artifact.get("artifacts") or {}).get(ASSESS_TWIN_TOOL_NAME)
         return found if isinstance(found, dict) else None
     return None

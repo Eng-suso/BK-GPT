@@ -376,7 +376,8 @@ def untraced_figures(answer: str, sources: list[str]) -> set[str]:
 
 # Le letture della simulazione le cui cifre l'agente cita: questa e il gemello
 # AS-IS (`toolsets/simulation_twin.py`, S1).
-FIGURE_SOURCE_TOOLS = frozenset({"read_simulation", "assess_twin"})
+ASSESS_TWIN_TOOL_NAME = "assess_twin"
+FIGURE_SOURCE_TOOLS = frozenset({"read_simulation", ASSESS_TWIN_TOOL_NAME})
 
 
 def _read_ok(message: Any) -> bool:
@@ -421,4 +422,4 @@ def simulation_figures_have_a_source(state: dict, answer: str) -> list[str]:
     ]
 
 
-read_simulation.metadata = {ANSWER_CHECK_METADATA_KEY: simulation_figures_have_a_source}
+read_simulation.metadata = {ANSWER_CHECK_METADATA_KEY: [simulation_figures_have_a_source]}

@@ -196,11 +196,10 @@ def tool_answer_checks(tools: list) -> list[AnswerCheck]:
     """
     checks: list[AnswerCheck] = []
     for item in tools:
-        carried = (getattr(item, "metadata", None) or {}).get(ANSWER_CHECK_METADATA_KEY)
-        # Un tool porta un controllo o una lista; due tool con lo stesso controllo
+        # Un tool porta una lista di controlli; due tool con lo stesso controllo
         # lo fanno girare una volta, non due (stesso problema detto due volte).
-        for check in carried if isinstance(carried, list | tuple) else [carried]:
-            if check is not None and check not in checks:
+        for check in (getattr(item, "metadata", None) or {}).get(ANSWER_CHECK_METADATA_KEY) or []:
+            if check not in checks:
                 checks.append(check)
     return checks
 
