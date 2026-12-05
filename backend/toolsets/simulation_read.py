@@ -28,9 +28,11 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
+from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
+from backend.memory.procedural.skill_loader import message_content_to_text
 from backend.toolsets.workspace import enterprise_tool_result
 
 RUNS_LIMIT = 5
@@ -343,3 +345,35 @@ def untraced_figures(answer: str, tool_results: list[str]) -> set[str]:
     for result in tool_results:
         known |= _figures(result)
     return _figures(answer) - known
+
+
+# Contare ("3 alternative", "il passo 2") non e' citare un KPI.
+_SMALL_COUNT = re.compile(r"\d")
+
+
+def simulation_figures_have_a_source(state: dict, answer: str) -> list[str]:
+    """Controllo della risposta: le cifre di un turno che ha letto la simulazione.
+
+    Gira solo se nel turno c'e' un risultato di `read_simulation`. Una cifra e'
+    tracciata se compare in un risultato di tool del turno o nella domanda del
+    consulente; le cifre di una sola unita' senza % sono conteggi, non KPI.
+    """
+    messages = list(state.get("messages") or [])
+    start = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=-1)
+    turn = messages[start:] if start >= 0 else messages
+    results = [message for message in turn if isinstance(message, ToolMessage)]
+    if not any(message.name == read_simulation.name for message in results):
+        return []
+    sources = [
+        message_content_to_text(message.content)
+        for message in turn
+        if isinstance(message, (ToolMessage, HumanMessage))
+    ]
+    untraced = sorted(figure for figure in untraced_figures(answer, sources) if not _SMALL_COUNT.fullmatch(figure))
+    if not untraced:
+        return []
+    return [
+        "Queste cifre della risposta non vengono dalla simulazione letta: "
+        + ", ".join(untraced)
+        + ". Prendile come non verificate."
+    ]

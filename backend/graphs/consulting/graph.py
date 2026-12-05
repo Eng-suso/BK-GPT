@@ -4,6 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import START, END, StateGraph
 
+from backend.toolsets.simulation_read import simulation_figures_have_a_source
 from backend.graphs.common import (
     build_tool_chat_subgraph,
     latest_user_text,
@@ -392,6 +393,8 @@ def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_me
         subgraph_contract=(
             CONSULTING_SUBGRAPH_CONTRACT + "\n\n" + tool_prompt_block(tools)
         ),
+        # S0: una cifra della simulazione che non viene dal tool si dice.
+        answer_checks=[simulation_figures_have_a_source],
     )
 
     workflow = StateGraph(ConsultingState)

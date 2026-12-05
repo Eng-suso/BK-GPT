@@ -182,3 +182,40 @@ def test_the_scenarios_view_counts_changes_and_stale_edits(monkeypatch):
     alternative = body["payload"]["alternative"][0]
     assert alternative["modifiche_rispetto_ad_as_is"] == 2
     assert alternative["modifiche_che_non_si_applicano_piu"] == 1
+
+
+def _turn(result: str, question: str = "Com'e' andata l'ultima simulazione?") -> dict:
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    return {
+        "messages": [
+            HumanMessage(content="Domanda vecchia con 30% dentro."),
+            AIMessage(content="Risposta vecchia."),
+            HumanMessage(content=question),
+            AIMessage(content="", tool_calls=[{"name": "read_simulation", "args": {}, "id": "c1"}]),
+            ToolMessage(content=result, tool_call_id="c1", name="read_simulation"),
+        ]
+    }
+
+
+def test_the_runtime_flags_figures_without_a_source(stored_run):
+    from backend.toolsets.simulation_read import simulation_figures_have_a_source
+
+    result = read_simulation.invoke({"view": "run", "bpmn_model_id": "bpmn-1", "run_id": 7})
+
+    assert simulation_figures_have_a_source(_turn(result), "Dura 2 h 15 min [K2], nel 67% [K5] e' attesa.") == []
+    # Una cifra di un turno vecchio non fa da fonte; contare (3 alternative) non e' un KPI.
+    problems = simulation_figures_have_a_source(_turn(result), "Con 3 alternative si taglia del 30%.")
+    assert problems == [
+        "Queste cifre della risposta non vengono dalla simulazione letta: 30%. Prendile come non verificate."
+    ]
+    # La cifra scritta dal consulente nella domanda e' una fonte.
+    assert simulation_figures_have_a_source(_turn(result, "E se tagliassi del 30%?"), "Tagliare del 30% ...") == []
+
+
+def test_without_a_simulation_read_the_check_stays_quiet():
+    from langchain_core.messages import HumanMessage
+
+    from backend.toolsets.simulation_read import simulation_figures_have_a_source
+
+    assert simulation_figures_have_a_source({"messages": [HumanMessage(content="ciao")]}, "Fatturato 1.200.000") == []
