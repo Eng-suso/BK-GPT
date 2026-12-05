@@ -46,10 +46,11 @@ ChatScopeType: TypeAlias = Literal["consultant", "project", "process", "canvas"]
 # modalita'), ma quanto tempo e quanti token valgono questa domanda.
 ReasoningEffort: TypeAlias = Literal["low", "medium", "high"]
 
-# Il livello piu' basso e' quello con cui il prodotto ha sempre risposto finora:
-# resta il default, cosi' un turno costa quanto costava e i livelli piu' alti si
-# pagano solo quando qualcuno li chiede.
-DEFAULT_REASONING_EFFORT: ReasoningEffort = "low"
+# Il default e' "medium" dal 2026-12-05 (docs/agents/ANALISI_HARNESS_AGENTI.md,
+# blocco 2): un agente che pianifica e sceglie strumenti senza ragionare sbaglia
+# rotte e chiamate. "Rapido" (nessun ragionamento) resta a disposizione di chi
+# lo sceglie; il costo del turno ha il suo tetto (`agent_max_turn_cost_usd`).
+DEFAULT_REASONING_EFFORT: ReasoningEffort = "medium"
 
 # Cio' che l'interfaccia chiama "Rapido" per il fornitore e' "nessun
 # ragionamento": e' il valore con cui l'agente ha sempre girato, ed e' anche cio'
