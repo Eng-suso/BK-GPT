@@ -518,6 +518,11 @@ class BpmnElementCompatibility(BaseModel):
     parent_id: str | None = None
     note: str = ""
 
+    @property
+    def affects_kpi(self) -> bool:
+        """Il motore lo simula diversamente da com'e' disegnato, e questo sposta i KPI."""
+        return self.status != "preserved" and self.impact != "none"
+
 
 class BpmnCompatibilityResponse(BaseModel):
     """Ogni elemento del BPMN, con lo stato dopo la normalizzazione.

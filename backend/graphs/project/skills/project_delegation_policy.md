@@ -19,6 +19,7 @@ description: Decide Project Chat ownership and handoffs to subgraphs or macro ag
 | Phase, progress, milestone, deliverable, next step: recording the decision | Project Macro (`update_workspace_project`) |
 | Several processes, sequencing, readiness matrix, dependencies | Process Coordination subgraph |
 | Reading or analysing one process of this project: status, evidence, gaps, model, simulation | Project Macro, with `delegate` (target `process`) |
+| How far to trust the simulation of one process: fidelity to the real process, parameter sources, questions for the client | Project Macro, with `delegate` (target `twin`); its status is decided by code, report it as it comes |
 | One process AS-IS/TO-BE discovery work or BPMN semantic review that writes | Process Macro, in Process Chat |
 | BPMN XML, canvas edits, layout, versions, validation | Canvas Macro |
 

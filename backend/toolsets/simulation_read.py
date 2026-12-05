@@ -374,10 +374,16 @@ def untraced_figures(answer: str, sources: list[str]) -> set[str]:
     return _figures(answer) - set().union(*map(_reported_figures, sources))
 
 
+# Le letture della simulazione le cui cifre l'agente cita: questa e il gemello
+# AS-IS (`toolsets/simulation_twin.py`, S1).
+ASSESS_TWIN_TOOL_NAME = "assess_twin"
+FIGURE_SOURCE_TOOLS = frozenset({"read_simulation", ASSESS_TWIN_TOOL_NAME})
+
+
 def _read_ok(message: Any) -> bool:
     return (
         isinstance(message, ToolMessage)
-        and message.name == read_simulation.name
+        and message.name in FIGURE_SOURCE_TOOLS
         and getattr(message, "status", "success") != "error"
     )
 
@@ -385,7 +391,7 @@ def _read_ok(message: Any) -> bool:
 def simulation_figures_have_a_source(state: dict, answer: str) -> list[str]:
     """Controllo della risposta: le cifre di un turno che ha letto la simulazione.
 
-    Gira solo se nel turno una lettura di `read_simulation` e' riuscita. Sono
+    Gira solo se nel turno una lettura della simulazione (`FIGURE_SOURCE_TOOLS`) e' riuscita. Sono
     fonti i risultati di tool e la domanda del turno, e le letture della
     simulazione dei turni prima (l'agente puo' ripetere un KPI gia' letto). Le
     cifre di una sola unita' senza % sono conteggi, non KPI.
@@ -416,4 +422,4 @@ def simulation_figures_have_a_source(state: dict, answer: str) -> list[str]:
     ]
 
 
-read_simulation.metadata = {ANSWER_CHECK_METADATA_KEY: simulation_figures_have_a_source}
+read_simulation.metadata = {ANSWER_CHECK_METADATA_KEY: [simulation_figures_have_a_source]}

@@ -49,7 +49,12 @@ from backend.graphs.agent_budget import (
     TOOL_CALLS_KEY,
     turn_spent,
 )
-from backend.graphs.agent_plan import NOTE_MESSAGE_NAME, run_verifiers, tool_answer_checks
+from backend.graphs.agent_plan import (
+    ANSWER_CHECK_METADATA_KEY,
+    NOTE_MESSAGE_NAME,
+    run_verifiers,
+    tool_answer_checks,
+)
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph, message_text
 from backend.schemas.chat import ProcessChatScope, ProjectChatScope, chat_scope_key
 from backend.llm_streaming import unstreamed_config
@@ -61,7 +66,10 @@ DELEGATE_TOOL_NAME = "delegate"
 REPORT_TOOL_NAME = "submit_delegation_report"
 REPORT_KEY = "delegation_report"
 
-DelegationTarget = Literal["project", "process"]
+DelegationTarget = Literal["project", "process", "twin"]
+# Gli specialisti che lavorano sullo scope di un processo (il gemello AS-IS e'
+# l'agente di simulazione del processo, S1).
+PROCESS_TARGETS = ("process", "twin")
 
 
 class ReportFact(BaseModel):
@@ -91,9 +99,15 @@ class DelegationReport(BaseModel):
 
 
 class DelegateInput(BaseModel):
-    target: DelegationTarget = Field(description="project: l'agente di un progetto; process: quello di un processo.")
+    target: DelegationTarget = Field(
+        description=(
+            "project: l'agente di un progetto; process: quello di un processo; twin: l'agente del "
+            "gemello AS-IS di un processo (quanto la simulazione somiglia al processo reale, da "
+            "dove vengono i parametri, cosa manca)."
+        )
+    )
     project_id: str | None = Field(default=None, description="Il progetto (per target=project; facoltativo per process).")
-    process_id: str | None = Field(default=None, description="Il processo, per target=process.")
+    process_id: str | None = Field(default=None, description="Il processo, per target=process o twin.")
     task: str = Field(
         min_length=1,
         max_length=2_000,
@@ -169,7 +183,7 @@ def resolve_target(
     from backend.graphs.scoped_tools import _owners
 
     owners = owners or _owners
-    if target == "process":
+    if target in PROCESS_TARGETS:
         if not process_id:
             raise ValueError("Per delegare a un processo serve process_id.")
         owner = owners("process_id", process_id)
@@ -182,6 +196,8 @@ def resolve_target(
             "scope_type": "process",
             "project_id": scope.project_id,
             "process_id": process_id,
+            # Il modello del processo: i tool della simulazione lo chiedono.
+            "bpmn_model_id": owner.get("bpmn_model_id"),
             "scope_key": chat_scope_key(scope),
         }
     if not project_id:
@@ -191,7 +207,13 @@ def resolve_target(
     if get_project(project_id) is None:
         raise ValueError(f"Il progetto {project_id} non esiste in questo workspace.")
     scope_key = chat_scope_key(ProjectChatScope(type="project", project_id=project_id))
-    return {"scope_type": "project", "project_id": project_id, "process_id": None, "scope_key": scope_key}
+    return {
+        "scope_type": "project",
+        "project_id": project_id,
+        "process_id": None,
+        "bpmn_model_id": None,
+        "scope_key": scope_key,
+    }
 
 
 def _fallback_report(result: dict) -> DelegationReport:
@@ -219,6 +241,20 @@ class DelegatedAgent:
     answer_checks: list
 
 
+def tool_artifacts(result: dict) -> dict[str, Any]:
+    """Gli artefatti dei tool letti dal delegato, per nome del tool (l'ultimo vince).
+
+    Un artefatto lo scrive il codice del tool (es. il `TwinReport` di
+    `assess_twin`): passa a chi ha delegato intatto, non riassunto dal modello.
+    """
+    return {
+        message.name: message.artifact
+        for message in result.get("messages") or []
+        if isinstance(message, ToolMessage) and message.name and isinstance(message.artifact, dict)
+        and getattr(message, "status", "success") != "error"
+    }
+
+
 def _checked(report: DelegationReport, result: dict, checks: list) -> DelegationReport:
     """Il rapporto passa dai controlli della risposta dei tool letti (es. le cifre della simulazione).
 
@@ -234,14 +270,18 @@ def _checked(report: DelegationReport, result: dict, checks: list) -> Delegation
     return report.model_copy(update={"open_points": [*report.open_points, *problems][:10]})
 
 
-def build_delegated_agents(llm, build_context_messages, tools_by_target: dict[str, list]) -> dict:
-    """Gli specialisti a cui si puo' delegare, uno per scope, con i loro tool di lettura.
+def build_delegated_agents(
+    llm, build_context_messages, tools_by_target: dict[str, list], contracts: dict[str, str] | None = None
+) -> dict:
+    """Gli specialisti a cui si puo' delegare, uno per target, con i loro tool di lettura.
 
     Args:
         llm: Il modello del turno.
         build_context_messages: Il prompt dello scope (regole, contesto operativo).
-        tools_by_target: I tool di sola lettura di ogni scope delegabile.
+        tools_by_target: I tool di sola lettura di ogni specialista.
+        contracts: Il mestiere di uno specialista, oltre al contratto della delega.
     """
+    contracts = contracts or {}
     agents = {}
     for target, read_tools in tools_by_target.items():
         tools = [*read_tools, submit_delegation_report]
@@ -250,7 +290,7 @@ def build_delegated_agents(llm, build_context_messages, tools_by_target: dict[st
             tools=tools,
             llm_with_tools=llm.bind_tools(tools),
             build_context_messages=build_context_messages,
-            subgraph_contract=DELEGATION_CONTRACT,
+            subgraph_contract="\n\n".join(filter(None, [DELEGATION_CONTRACT, contracts.get(target)])),
             agent_node_name=f"delegated_{target}_agent",
             tool_node_name=f"delegated_{target}_tools",
             verifiers=[report_delivered],
@@ -288,6 +328,10 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         conversazione. Ricevi un rapporto con risposta, fatti con fonte e punti aperti:
         usalo nella tua risposta e cita le fonti. Lo specialista non scrive: le scritture
         si fanno nella chat dello scope, con la conferma del consulente.
+
+        Per sapere quanto fidarsi della simulazione di un processo (fedelta' al
+        processo reale, fonti dei parametri, cosa chiedere al cliente) delega a twin:
+        lo stato del gemello lo decide il codice, riportalo com'e'.
         """
         if target not in agents:
             raise ValueError(f"Da qui si delega solo a: {allowed}.")
@@ -320,13 +364,26 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
             summary=report.answer,
             payload={"fatti": [fact.model_dump() for fact in report.facts], "punti_aperti": report.open_points},
         )
+        artifacts = tool_artifacts(result)
         return Command(
             update={
                 DELEGATED_STEPS_KEY: int(result.get(STEPS_KEY) or 0) - steps,
                 DELEGATED_TOOL_CALLS_KEY: int(result.get(TOOL_CALLS_KEY) or 0) - tool_calls,
                 DELEGATED_COST_KEY: float(result.get(COST_KEY) or 0.0) - cost,
-                "messages": [ToolMessage(content=content, tool_call_id=tool_call_id, name=DELEGATE_TOOL_NAME)],
+                "messages": [
+                    ToolMessage(
+                        content=content,
+                        tool_call_id=tool_call_id,
+                        name=DELEGATE_TOOL_NAME,
+                        artifact={"report": report.model_dump(), "artifacts": artifacts},
+                    )
+                ],
             }
         )
 
+    # Chi delega risponde con il rapporto dello specialista: i controlli dei tool
+    # dello specialista valgono anche per la sua risposta (es. lo stato del gemello).
+    delegate.metadata = {
+        ANSWER_CHECK_METADATA_KEY: [check for agent in agents.values() for check in agent.answer_checks]
+    }
     return delegate

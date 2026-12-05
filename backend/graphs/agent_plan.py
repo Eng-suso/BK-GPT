@@ -191,10 +191,17 @@ def tool_answer_checks(tools: list) -> list[AnswerCheck]:
     """I controlli della risposta che i tool portano con se' (`metadata`).
 
     Un tool che fa citare i suoi numeri porta il controllo che li verifica:
-    ogni chat che riceve il tool riceve anche il controllo.
+    ogni chat che riceve il tool riceve anche il controllo. Un controllo
+    portato da piu' tool compare una volta.
     """
-    checks = [(getattr(tool, "metadata", None) or {}).get(ANSWER_CHECK_METADATA_KEY) for tool in tools]
-    return [check for check in checks if check is not None]
+    checks: list[AnswerCheck] = []
+    for item in tools:
+        # Un tool porta una lista di controlli; due tool con lo stesso controllo
+        # lo fanno girare una volta, non due (stesso problema detto due volte).
+        for check in (getattr(item, "metadata", None) or {}).get(ANSWER_CHECK_METADATA_KEY) or []:
+            if check not in checks:
+                checks.append(check)
+    return checks
 
 
 def run_verifiers(verifiers: list[Verifier] | list[AnswerCheck], state: dict, *answer: str) -> list[str]:

@@ -191,6 +191,12 @@ def test_owners_reads_the_real_workspace():
     project = workspace_database.create_project(client_id=client["id"], name="Progetto scope")
     process = workspace_database.create_process(project_id=project["id"], name="Processo scope")
 
-    assert _owners("process_id", process["id"]) == {"project_id": project["id"], "process_id": process["id"]}
+    assert _owners("process_id", process["id"]) == {
+        "project_id": project["id"],
+        "process_id": process["id"],
+        # Il modello del processo: la delega lo passa ai tool della simulazione.
+        "bpmn_model_id": process["bpmn_model_id"],
+    }
+    assert _owners("bpmn_model_id", process["bpmn_model_id"])["process_id"] == process["id"]
     assert _owners("process_id", "non-esiste") is None
     assert _owners("bpmn_model_id", "non-esiste") is None

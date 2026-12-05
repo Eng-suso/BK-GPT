@@ -84,7 +84,9 @@ def _owners(kind: str, row_id: str) -> dict[str, str] | None:
                 return None
             process_id = model.process_id
         process = tenant_row(session, WorkspaceProcess, process_id)
-        return {"project_id": process.project_id, "process_id": process.id} if process else None
+        if process is None:
+            return None
+        return {"project_id": process.project_id, "process_id": process.id, "bpmn_model_id": process.bpmn_model_id}
 
 
 # Gli id che uno scope non fissa ma che devono appartenergli: chiave
@@ -106,17 +108,19 @@ def _requested_ids(args: dict, key: str) -> list[str]:
     return [value for value in values if value]
 
 
-def scope_refusal(state: dict, call: dict, owners=_owners) -> str | None:
+def scope_refusal(state: dict, call: dict, owners=None) -> str | None:
     """Perche' questa chiamata non puo' girare nello scope del thread, se non puo'.
 
     Args:
         state: Lo stato del sottografo; `scope_type` e gli id arrivano dal runtime.
         call: La chiamata a tool proposta dal modello (`name`, `args`, `id`).
-        owners: Chi possiede un id (iniettabile per i test).
+        owners: Chi possiede un id (iniettabile per i test); di default `_owners`,
+            letto alla chiamata.
 
     Returns:
         Il testo del rifiuto per il modello, o `None` se la chiamata e' nello scope.
     """
+    owners = owners or _owners
     scope_type = _text(state.get("scope_type"))
     keys = BOUND_KEYS.get(scope_type)
     if not keys:

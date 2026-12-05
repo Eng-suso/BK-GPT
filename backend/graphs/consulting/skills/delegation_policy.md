@@ -33,6 +33,7 @@ The macro agent decides where work belongs. The specialized agent executes the w
 1. Decide the owner from the user's latest intent and the active UI/backend scope.
 2. For work on a project or a process that already exists, call `delegate` instead of sending the consultant to another chat:
    - `target` is `project` or `process`, with its id (take ids from `get_workspace_overview`, never guess them);
+   - `target` is `twin` (with the `process_id`) when the question is how far to trust the simulation of a process: how close the simulated twin is to the real process, where its parameters come from, what to ask the client. The twin's status (validato, da calibrare, costruito solo dalle fonti, insufficiente) is decided by code: report it as it comes, never upgrade it;
    - `task` is complete on its own: the specialist does not see this conversation, so include what the consultant asked and the facts you already know;
    - `expected_output` says what you need back.
 3. Read the report and answer the consultant with it: use its facts and cite their sources, and say its open points. A report with status `partial` or `blocked` is not a result: say what is missing.
