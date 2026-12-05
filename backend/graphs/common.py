@@ -1,4 +1,5 @@
 import logging
+import operator
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages import SystemMessage
@@ -269,12 +270,6 @@ def _last_value(_old, new):
     return new
 
 
-def _highest(old, new):
-    # I contatori del turno crescono soltanto. Due scritture nello stesso passo
-    # (due deleghe in parallelo) non sono un errore: vale la piu' alta.
-    return max(old or 0, new or 0)
-
-
 class ConversationState(MessagesState):
     review_task_context: dict | None
     # The user's chat mode for this turn (plan / edit / agent). It arrives from the
@@ -302,11 +297,15 @@ class ConversationState(MessagesState):
     # Il budget del runtime agentico (vedi `graphs/agent_budget.py`). Vive qui e
     # non nei singoli stati perche' il tetto vale sul turno: tre subagenti che
     # contano ognuno i propri passi non sono un limite, sono tre limiti.
-    agent_decision_steps: Annotated[int, _highest]
-    agent_tool_calls: Annotated[int, _highest]
-    agent_run_started_at: Annotated[float | None, _last_value]
-    agent_budget_exhausted: Annotated[str | None, _last_value]
-    agent_turn_cost_usd: Annotated[float, _highest]
+    agent_decision_steps: int
+    agent_tool_calls: int
+    agent_run_started_at: float | None
+    agent_budget_exhausted: str | None
+    agent_turn_cost_usd: float
+    # Le deleghe del turno sommano qui quello che spendono (vedi agent_budget).
+    agent_delegated_steps: Annotated[int, operator.add]
+    agent_delegated_tool_calls: Annotated[int, operator.add]
+    agent_delegated_cost_usd: Annotated[float, operator.add]
     # Il piano del compito e la verifica prima di chiudere
     # (`graphs/agent_plan.py`). Come il budget, valgono per il turno.
     # Ultimo valore vince: due `plan_update` nello stesso passo non sono un
@@ -351,6 +350,7 @@ def build_tool_chat_subgraph(
     verifiers: list[Verifier] | None = None,
     answer_checks: list[AnswerCheck] | None = None,
     checkpointer: bool | None = None,
+    done_when=None,
 ):
     """Un agente con i suoi tool, come sottografo.
 
@@ -464,7 +464,7 @@ def build_tool_chat_subgraph(
         if (findings_channel or gated) and getattr(response, "tool_calls", None) and response.content:
             response = response.model_copy(update={"content": ""})
 
-        spent = {
+        spent: dict[str, object] = {
             STARTED_AT_KEY: started_at,
             STEPS_KEY: int(state.get(STEPS_KEY) or 0) + 1,
             TOOL_CALLS_KEY: int(state.get(TOOL_CALLS_KEY) or 0)
@@ -534,7 +534,16 @@ def build_tool_chat_subgraph(
         # Una chiusura rifiutata dalla verifica torna all'agente.
         routes[agent_node_name] = agent_node_name
     workflow.add_conditional_edges(agent_node_name, after_agent if checks else tools_condition, routes)
-    workflow.add_edge(tool_node_name, agent_node_name)
+    if done_when is None:
+        workflow.add_edge(tool_node_name, agent_node_name)
+    else:
+        # Il compito finisce con un tool (la delega consegna il rapporto): dopo,
+        # un'altra decisione del modello costerebbe e basta.
+        workflow.add_conditional_edges(
+            tool_node_name,
+            lambda state: END if done_when(state) else agent_node_name,
+            {END: END, agent_node_name: agent_node_name},
+        )
     # `None`: un sotto-grafo usa il checkpointer di chi lo esegue. `False`: un
     # agente eseguito dentro un tool (la delega) riparte pulito a ogni chiamata.
     return workflow.compile(checkpointer=checkpointer)

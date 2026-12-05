@@ -72,6 +72,12 @@ TOOL_CALLS_KEY = "agent_tool_calls"
 STARTED_AT_KEY = "agent_run_started_at"
 EXHAUSTED_KEY = "agent_budget_exhausted"
 COST_KEY = "agent_turn_cost_usd"
+# Quello che hanno speso le deleghe del turno (`graphs/delegation.py`). Canali a
+# somma: due deleghe nello stesso passo partono dagli stessi contatori, e ognuna
+# restituisce solo cio' che ha aggiunto, cosi' la spesa di entrambe resta.
+DELEGATED_STEPS_KEY = "agent_delegated_steps"
+DELEGATED_TOOL_CALLS_KEY = "agent_delegated_tool_calls"
+DELEGATED_COST_KEY = "agent_delegated_cost_usd"
 # I canali che misurano il turno: chi invoca un sottografo a mano (non come
 # nodo) deve passarli, o il sottografo riparte con un budget nuovo.
 TURN_BUDGET_KEYS = (STEPS_KEY, TOOL_CALLS_KEY, STARTED_AT_KEY, EXHAUSTED_KEY, COST_KEY)
@@ -90,6 +96,15 @@ def run_started_at(state: dict) -> float:
     return monotonic()
 
 
+def turn_spent(state: dict) -> tuple[int, int, float]:
+    """Passi, chiamate a tool e spesa del turno: dell'agente piu' delle sue deleghe."""
+    return (
+        int(state.get(STEPS_KEY) or 0) + int(state.get(DELEGATED_STEPS_KEY) or 0),
+        int(state.get(TOOL_CALLS_KEY) or 0) + int(state.get(DELEGATED_TOOL_CALLS_KEY) or 0),
+        float(state.get(COST_KEY) or 0.0) + float(state.get(DELEGATED_COST_KEY) or 0.0),
+    )
+
+
 def exhausted_reason(state: dict, budget: AgentBudget, *, now: float | None = None) -> str | None:
     """Perche' questo run deve fermarsi adesso, se deve.
 
@@ -101,8 +116,7 @@ def exhausted_reason(state: dict, budget: AgentBudget, *, now: float | None = No
     Returns:
         La ragione tecnica, o `None` se il run puo' proseguire.
     """
-    steps = int(state.get(STEPS_KEY) or 0)
-    tool_calls = int(state.get(TOOL_CALLS_KEY) or 0)
+    steps, tool_calls, cost = turn_spent(state)
     elapsed = (now if now is not None else monotonic()) - run_started_at(state)
 
     if steps >= budget.max_decision_steps:
@@ -120,7 +134,6 @@ def exhausted_reason(state: dict, budget: AgentBudget, *, now: float | None = No
             f"Tempo massimo del turno superato: {int(elapsed)}s su "
             f"{int(budget.deadline_seconds)}s."
         )
-    cost = float(state.get(COST_KEY) or 0.0)
     if budget.max_cost_usd is not None and cost >= budget.max_cost_usd:
         return (
             f"Budget di spesa del compito esaurito: {cost:.2f} $ su un massimo di "
