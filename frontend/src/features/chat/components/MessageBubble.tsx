@@ -34,6 +34,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/ui/button";
+import { Surface } from "@/ui/surface";
 import { cn } from "@/lib/utils";
 import type { AgentActivity, AgentPlanStep, ChatMessage } from "../types";
 import { activityDurationMs, formatElapsed } from "../lib/agentActivity";
@@ -271,38 +272,40 @@ function TaskPlan({ plan, live }: { plan: AgentPlanStep[]; live: boolean }): Rea
   const { t } = useTranslation("chat");
   const done = plan.filter((step) => step.status === "done").length;
   return (
-    <section className="chat-task-plan mb-3 rounded-md border border-border bg-muted/30 px-3 py-2" aria-label={t("status.planLabel")}>
-      <div className="mb-1.5 flex items-center gap-2 text-xs">
-        <span className="font-medium text-foreground">{t("status.planLabel")}</span>
-        <span className="ml-auto tabular-nums text-micro text-muted-foreground">
-          {t("status.planCount", { done, total: plan.length })}
-        </span>
-      </div>
-      <ol className="flex flex-col gap-1">
-        {plan.map((step, index) => (
-          <li
-            key={`${index}-${step.title}`}
-            className={cn(
-              "flex items-start gap-2 text-xs",
-              step.status === "in_progress" && live ? "text-foreground" : "text-muted-foreground",
-            )}
-          >
-            <span className="mt-px">
-              <PlanStepIcon status={step.status} live={live} />
-            </span>
-            <span className="min-w-0 break-words">
-              <span className={cn(step.status === "done" && "line-through decoration-muted-foreground/50")}>
-                {step.title}
+    <Surface asChild variant="inset">
+      <section className="chat-task-plan mb-3 px-3 py-2" aria-label={t("status.planLabel")}>
+        <div className="mb-1.5 flex items-center gap-2 text-xs">
+          <span className="font-medium text-foreground">{t("status.planLabel")}</span>
+          <span className="ml-auto tabular-nums text-micro text-muted-foreground">
+            {t("status.planCount", { done, total: plan.length })}
+          </span>
+        </div>
+        <ol className="flex flex-col gap-1">
+          {plan.map((step, index) => (
+            <li
+              key={`${index}-${step.title}`}
+              className={cn(
+                "flex items-start gap-2 text-xs",
+                step.status === "in_progress" && live ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
+              <span className="mt-px">
+                <PlanStepIcon status={step.status} live={live} />
               </span>
-              <span className="sr-only"> · {t(`status.planStatus.${step.status}`)}</span>
-              {step.status === "blocked" && step.note ? (
-                <span className="block text-micro text-muted-foreground">{step.note}</span>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
+              <span className="min-w-0 break-words">
+                <span className={cn(step.status === "done" && "line-through decoration-muted-foreground/50")}>
+                  {step.title}
+                </span>
+                <span className="sr-only"> · {t(`status.planStatus.${step.status}`)}</span>
+                {step.status === "blocked" && step.note ? (
+                  <span className="block text-micro text-muted-foreground">{step.note}</span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </Surface>
   );
 }
 

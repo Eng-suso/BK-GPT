@@ -2256,21 +2256,15 @@
 .message.markdown .chat-visual p {
   margin: 0;
 }
+/* I visual e il piano del compito non sono prosa: niente rientro ne' numeri. */
 .message.markdown .chat-visual ul,
-.message.markdown .chat-visual ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.message.markdown .chat-visual li {
-  margin: 0;
-}
-/* Il piano del compito e' una lista di stato, non prosa: niente rientro ne' numeri. */
+.message.markdown .chat-visual ol,
 .message.markdown .chat-task-plan ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.message.markdown .chat-visual li,
 .message.markdown .chat-task-plan li {
   margin: 0;
 }
