@@ -164,6 +164,8 @@ def test_a_process_that_does_not_exist_or_belongs_elsewhere_is_not_delegated():
         "scope_type": "process",
         "project_id": "proj-1",
         "process_id": "proc-1",
+        # Il processo non e' nel database del test: il suo modello non si trova.
+        "bpmn_model_id": None,
         "scope_key": "process:proj-1:proc-1",
     }
 
@@ -210,12 +212,15 @@ def test_the_chats_that_delegate_and_to_whom():
     from backend.agent import chat_tools
     from backend.graphs.consulting.tools import CONSULTANT_TOOL_BUDGET
 
-    tools = chat_tools({"project": object(), "process": object()})
+    tools = chat_tools({"project": object(), "process": object(), "twin": object()})
     names = {scope: {item.name for item in items} for scope, items in tools.items()}
 
-    assert "delegate" in names["consultant"] and "delegate" in names["project"]
-    # Il processo non delega: niente catene di specialisti.
-    assert "delegate" not in names["process"]
+    assert all("delegate" in names[scope] for scope in ("consultant", "project", "process"))
+    # Il processo delega solo al gemello, e il gemello non delega: niente catene.
+    from backend.toolsets.registry import DELEGATION_TARGETS, delegated_tools_by_scope
+
+    assert DELEGATION_TARGETS["process"] == ("twin",)
+    assert all(item.name != "delegate" for items in delegated_tools_by_scope.values() for item in items)
     # La consegna che nessuno leggeva non c'e' piu'.
     assert not {"prepare_delegation_payload", "prepare_project_delegation_payload"} & (
         names["consultant"] | names["project"]
@@ -338,3 +343,44 @@ def test_the_delegated_budget_channels_are_the_ones_the_budget_reads():
     from backend.graphs.common import ConversationState
 
     assert set(DELEGATED_BUDGET_KEYS) <= set(ConversationState.__annotations__)
+
+
+def test_the_twin_specialist_returns_the_code_report_and_cannot_promote_it(monkeypatch):
+    """S1: il gemello AS-IS come specialista delegato.
+
+    Il `TwinReport` arriva a chi delega com'e' uscito dal codice (artefatto di
+    `assess_twin`), e un rapporto che chiama validato un gemello da calibrare
+    torna con il problema fra i punti aperti.
+    """
+    from backend.toolsets import simulation_twin
+    from backend.toolsets.simulation_twin import assess_twin
+    from tests.agents.test_simulation_twin import _report as twin_report
+
+    report = twin_report("da_calibrare")
+    monkeypatch.setattr(simulation_twin, "assess_twin_report", lambda _id: report)
+    monkeypatch.setattr("backend.workspace_database.get_process", lambda _id: {"bpmn_model_id": "m1"})
+    owners = {"proc-1": {"project_id": "proj-1", "process_id": "proc-1"}, "m1": {"project_id": "proj-1", "process_id": "proc-1"}}
+    monkeypatch.setattr(scoped_tools_module, "_owners", lambda kind, row_id: owners.get(row_id))
+    llm = _Scripted(
+        _call("assess_twin", {"bpmn_model_id": "m1"}, "c1"),
+        _call(
+            REPORT_TOOL_NAME,
+            {"status": "done", "answer": "Il gemello e' validato: si puo' usare per le previsioni."},
+            "r1",
+        ),
+    )
+    agents = build_delegated_agents(llm, _context, {"twin": [assess_twin]}, {"twin": "mestiere del gemello"})
+    delegate = build_delegate_tool(agents, targets=("twin",))
+
+    result = _run(
+        delegate,
+        {"target": "twin", "process_id": "proc-1", "task": "Quanto e' affidabile il gemello?", "expected_output": "Stato"},
+    )
+
+    message = result["messages"][-1]
+    assert message.artifact["artifacts"]["assess_twin"] == report.model_dump()
+    assert any("da calibrare" in point for point in _payload(message.content)["payload"]["punti_aperti"])
+    # Il mestiere del gemello sta nel suo contratto; lo scope porta il modello del processo.
+    assert "mestiere del gemello" in str(llm.seen[0][0].content) or any(
+        "mestiere del gemello" in str(m.content) for m in llm.seen[0]
+    )
