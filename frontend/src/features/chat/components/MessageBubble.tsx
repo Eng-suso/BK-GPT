@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Circle,
   CircleHelp,
   Copy,
   DraftingCompass,
@@ -14,6 +15,7 @@ import {
   GitCompare,
   Hammer,
   History,
+  LoaderCircle,
   Map,
   Paperclip,
   PenLine,
@@ -32,7 +34,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
-import type { AgentActivity, ChatMessage } from "../types";
+import type { AgentActivity, AgentPlanStep, ChatMessage } from "../types";
 import { activityDurationMs, formatElapsed } from "../lib/agentActivity";
 import { renderMarkdown } from "../lib/markdown";
 import { splitChatContent } from "../lib/visualSegments";
@@ -230,6 +232,69 @@ function ActivityTimeline({
   );
 }
 
+function PlanStepIcon({ status }: { status: AgentPlanStep["status"] }): React.JSX.Element {
+  switch (status) {
+    case "done":
+      return <CheckCircle2 className="size-3.5 flex-none text-muted-foreground" aria-hidden="true" />;
+    case "in_progress":
+      return (
+        <LoaderCircle
+          className="size-3.5 flex-none animate-spin text-primary motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+      );
+    case "blocked":
+      return <TriangleAlert className="size-3.5 flex-none text-warning" aria-hidden="true" />;
+    default:
+      return <Circle className="size-3.5 flex-none text-muted-foreground/60" aria-hidden="true" />;
+  }
+}
+
+/**
+ * Il piano del compito: i passi che l'agente si e' dato e a che punto sono.
+ *
+ * Sempre aperto, a differenza della traccia di lavoro: e' il contratto su cosa
+ * l'agente sta facendo, e un passo bloccato dice perche' senza un clic in piu'.
+ */
+function TaskPlan({ plan }: { plan: AgentPlanStep[] }): React.JSX.Element {
+  const { t } = useTranslation("chat");
+  const done = plan.filter((step) => step.status === "done").length;
+  return (
+    <section className="mb-3 rounded-md border border-border bg-muted/30 px-3 py-2" aria-label={t("status.planLabel")}>
+      <div className="mb-1.5 flex items-center gap-2 text-xs">
+        <span className="font-medium text-foreground">{t("status.planLabel")}</span>
+        <span className="ml-auto tabular-nums text-micro text-muted-foreground">
+          {t("status.planCount", { done, total: plan.length })}
+        </span>
+      </div>
+      <ol className="flex flex-col gap-1">
+        {plan.map((step, index) => (
+          <li
+            key={`${index}-${step.title}`}
+            className={cn(
+              "flex items-start gap-2 text-xs",
+              step.status === "in_progress" ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            <span className="mt-px">
+              <PlanStepIcon status={step.status} />
+            </span>
+            <span className="min-w-0 break-words">
+              <span className={cn(step.status === "done" && "line-through decoration-muted-foreground/50")}>
+                {step.title}
+              </span>
+              <span className="sr-only"> · {t(`status.planStatus.${step.status}`)}</span>
+              {step.status === "blocked" && step.note ? (
+                <span className="block text-micro text-muted-foreground">{step.note}</span>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
   message,
   isLast,
@@ -324,6 +389,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             </div>
           ) : null}
         </div>
+
+        {message.plan && message.plan.length > 0 ? <TaskPlan plan={message.plan} /> : null}
 
         {message.activity && message.activity.length > 0 ? (
           <ActivityDisclosure

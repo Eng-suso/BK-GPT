@@ -93,7 +93,15 @@
     "thinking": "Sto elaborando…",
     "progressLabel": "Avanzamento del lavoro",
     "stoppedByUser": "Turno fermato: questa è la parte di risposta già prodotta.",
-    "queuedLabel": "In coda"
+    "queuedLabel": "In coda",
+    "planLabel": "Piano del compito",
+    "planCount": "{{done}} di {{total}} fatti",
+    "planStatus": {
+      "pending": "da fare",
+      "in_progress": "in corso",
+      "done": "fatto",
+      "blocked": "bloccato"
+    }
   },
   "empty": {
     "tryLabel": "Prova a chiedere"

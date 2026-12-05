@@ -204,3 +204,33 @@ describe("visuals in an answer", () => {
     expect(screen.queryByText(/pie/)).toBeNull();
   });
 });
+
+describe("task plan", () => {
+  it("shows every step with its state and why a step is blocked", () => {
+    render(
+      <MessageBubble
+        message={{
+          role: "assistant",
+          content: "",
+          plan: [
+            { title: "Leggi le interviste", status: "done" },
+            { title: "Confronta le versioni", status: "in_progress" },
+            { title: "Leggi il contratto", status: "blocked", note: "Manca il file del contratto" },
+            { title: "Scrivi il brief", status: "pending" },
+          ],
+        }}
+      />,
+    );
+    const plan = screen.getByRole("region", { name: "status.planLabel" });
+    const steps = within(plan).getAllByRole("listitem");
+    expect(steps).toHaveLength(4);
+    expect(steps[1]).toHaveTextContent("status.planStatus.in_progress");
+    expect(steps[2]).toHaveTextContent("Manca il file del contratto");
+    expect(within(plan).getByText("status.planCount")).toBeInTheDocument();
+  });
+
+  it("is absent without a plan", () => {
+    render(<MessageBubble message={{ role: "assistant", content: "Ciao" }} />);
+    expect(screen.queryByRole("region", { name: "status.planLabel" })).toBeNull();
+  });
+});
