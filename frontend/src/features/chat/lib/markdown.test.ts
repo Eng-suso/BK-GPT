@@ -39,6 +39,8 @@ describe("renderMarkdown", () => {
     expect(renderMarkdown("[p](/projects/a)")).toContain('href="/projects/a"');
     expect(renderMarkdown("[x](//evil.example)")).not.toContain("<a");
     expect(renderMarkdown("[x](/\\evil.example)")).not.toContain("<a");
+    expect(renderMarkdown("[x](</\t/evil.example>)")).not.toContain("<a");
+    expect(renderMarkdown("[x](<\tjavascript:alert(1)>)")).not.toContain("<a");
   });
 
   it("drops images", () => {

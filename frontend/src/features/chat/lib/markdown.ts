@@ -7,9 +7,26 @@ import { marked } from "marked";
  * `rel="noopener"`. Markdown proper (headings, lists, tables, code, emphasis)
  * is untouched.
  */
-// A path of this app (`/projects/...`), never `//host` or `/\host`: browsers
-// read both as a link to another site.
-const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|#|\/(?![/\\]))/i;
+const SAFE_PROTOCOL = /^(https?:\/\/|mailto:|tel:)/i;
+
+/**
+ * The href to emit, or `null` to drop the link. Browsers strip tabs, newlines
+ * and leading control characters before reading a URL, so the check runs on
+ * the same string they will read. A path must stay on this site: `//host`,
+ * `/\host` and their whitespace-padded variants resolve elsewhere.
+ */
+function safeHref(raw: string): string | null {
+  // eslint-disable-next-line no-control-regex
+  const href = raw.replace(/[\t\n\r]/g, "").replace(/^[\u0000-\u0020]+/, "");
+  if (SAFE_PROTOCOL.test(href) || href.startsWith("#")) return href;
+  if (!href.startsWith("/")) return null;
+  const here = globalThis.location?.origin ?? "http://localhost";
+  try {
+    return new URL(href, here).origin === here ? href : null;
+  } catch {
+    return null;
+  }
+}
 
 function escapeAttr(value: string): string {
   return value
@@ -27,8 +44,8 @@ marked.use({
     image: () => "",
     link(token) {
       const text = this.parser.parseInline(token.tokens);
-      const href = token.href || "";
-      if (!SAFE_HREF.test(href)) return text;
+      const href = safeHref(token.href || "");
+      if (href === null) return text;
       const title = token.title ? ` title="${escapeAttr(token.title)}"` : "";
       return `<a href="${escapeAttr(href)}"${title} target="_blank" rel="noopener noreferrer nofollow">${text}</a>`;
     },
