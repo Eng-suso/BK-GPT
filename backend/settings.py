@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     # GPT-6 Luna: il modello di conversazione e di ogni compito che non ne sceglie
     # un altro (Haiku per i compiti piccoli: LLM_TASK_MODELS_JSON).
-    openai_model: str = "gpt-6-luna"
+    openai_model: str = "gpt-5.6-luna"
     # Un endpoint compatibile OpenAI al posto di api.openai.com, per i client di
     # chat. In produzione resta vuoto: lo impostano i test che girano su un
     # modello gratuito o economico (Gemini, Ollama), vedi `tests/live_llm.py`.
@@ -461,6 +461,8 @@ DEFAULT_OPENAI_MODEL = os.getenv("OPENAI_MODEL", settings.openai_model)
 # I modelli che una richiesta di chat puo' nominare. Solo OpenAI: chi chiama non
 # puo' scegliere un altro fornitore, cioe' un'altra destinazione dei dati.
 ALLOWED_MODELS = {
+    # Il modello della chat scelto da Sohayb (2026-12-05), finche' i token sono gratis.
+    "gpt-5.6-luna",
     "gpt-6-luna",
 }
 
