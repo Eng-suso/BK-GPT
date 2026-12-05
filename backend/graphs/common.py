@@ -269,6 +269,12 @@ def _last_value(_old, new):
     return new
 
 
+def _highest(old, new):
+    # I contatori del turno crescono soltanto. Due scritture nello stesso passo
+    # (due deleghe in parallelo) non sono un errore: vale la piu' alta.
+    return max(old or 0, new or 0)
+
+
 class ConversationState(MessagesState):
     review_task_context: dict | None
     # The user's chat mode for this turn (plan / edit / agent). It arrives from the
@@ -296,11 +302,11 @@ class ConversationState(MessagesState):
     # Il budget del runtime agentico (vedi `graphs/agent_budget.py`). Vive qui e
     # non nei singoli stati perche' il tetto vale sul turno: tre subagenti che
     # contano ognuno i propri passi non sono un limite, sono tre limiti.
-    agent_decision_steps: int
-    agent_tool_calls: int
-    agent_run_started_at: float | None
-    agent_budget_exhausted: str | None
-    agent_turn_cost_usd: float
+    agent_decision_steps: Annotated[int, _highest]
+    agent_tool_calls: Annotated[int, _highest]
+    agent_run_started_at: Annotated[float | None, _last_value]
+    agent_budget_exhausted: Annotated[str | None, _last_value]
+    agent_turn_cost_usd: Annotated[float, _highest]
     # Il piano del compito e la verifica prima di chiudere
     # (`graphs/agent_plan.py`). Come il budget, valgono per il turno.
     # Ultimo valore vince: due `plan_update` nello stesso passo non sono un
