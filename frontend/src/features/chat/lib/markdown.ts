@@ -7,7 +7,9 @@ import { marked } from "marked";
  * `rel="noopener"`. Markdown proper (headings, lists, tables, code, emphasis)
  * is untouched.
  */
-const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|#|\/)/i;
+// A path of this app (`/projects/...`), never `//host` or `/\host`: browsers
+// read both as a link to another site.
+const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|#|\/(?![/\\]))/i;
 
 function escapeAttr(value: string): string {
   return value

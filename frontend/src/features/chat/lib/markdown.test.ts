@@ -35,6 +35,12 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("javascript:");
   });
 
+  it("keeps app paths but not links that only look like paths", () => {
+    expect(renderMarkdown("[p](/projects/a)")).toContain('href="/projects/a"');
+    expect(renderMarkdown("[x](//evil.example)")).not.toContain("<a");
+    expect(renderMarkdown("[x](/\\evil.example)")).not.toContain("<a");
+  });
+
   it("drops images", () => {
     expect(renderMarkdown("![alt](https://example.com/a.png)")).not.toContain(
       "<img",
