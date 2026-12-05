@@ -1,4 +1,5 @@
 import logging
+import operator
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages import SystemMessage
@@ -10,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 from backend.graphs.agent_plan import (
     MAX_VERIFY_ROUNDS,
+    NOTE_MESSAGE_NAME,
     PLAN_TOOL_NAME,
     VERIFY_FEEDBACK_KEY,
     VERIFY_ROUNDS_KEY,
@@ -300,6 +302,11 @@ class ConversationState(MessagesState):
     agent_run_started_at: float | None
     agent_budget_exhausted: str | None
     agent_turn_cost_usd: float
+    # Le deleghe del turno sommano qui quello che spendono: i nomi sono
+    # `agent_budget.DELEGATED_BUDGET_KEYS` (un test controlla che coincidano).
+    agent_delegated_steps: Annotated[int, operator.add]
+    agent_delegated_tool_calls: Annotated[int, operator.add]
+    agent_delegated_cost_usd: Annotated[float, operator.add]
     # Il piano del compito e la verifica prima di chiudere
     # (`graphs/agent_plan.py`). Come il budget, valgono per il turno.
     # Ultimo valore vince: due `plan_update` nello stesso passo non sono un
@@ -323,7 +330,7 @@ def _findings_digest(findings: list[dict]) -> str:
 
 
 def _note_messages(note: str | None) -> list:
-    return [AIMessage(content=note)] if note else []
+    return [AIMessage(content=note, name=NOTE_MESSAGE_NAME)] if note else []
 
 
 def _note_findings(note: str | None) -> list[dict]:
@@ -343,6 +350,8 @@ def build_tool_chat_subgraph(
     specialist: str | None = None,
     verifiers: list[Verifier] | None = None,
     answer_checks: list[AnswerCheck] | None = None,
+    checkpointer: bool | None = None,
+    done_when=None,
 ):
     """Un agente con i suoi tool, come sottografo.
 
@@ -456,7 +465,7 @@ def build_tool_chat_subgraph(
         if (findings_channel or gated) and getattr(response, "tool_calls", None) and response.content:
             response = response.model_copy(update={"content": ""})
 
-        spent = {
+        spent: dict[str, object] = {
             STARTED_AT_KEY: started_at,
             STEPS_KEY: int(state.get(STEPS_KEY) or 0) + 1,
             TOOL_CALLS_KEY: int(state.get(TOOL_CALLS_KEY) or 0)
@@ -526,5 +535,16 @@ def build_tool_chat_subgraph(
         # Una chiusura rifiutata dalla verifica torna all'agente.
         routes[agent_node_name] = agent_node_name
     workflow.add_conditional_edges(agent_node_name, after_agent if checks else tools_condition, routes)
-    workflow.add_edge(tool_node_name, agent_node_name)
-    return workflow.compile()
+    if done_when is None:
+        workflow.add_edge(tool_node_name, agent_node_name)
+    else:
+        # Il compito finisce con un tool (la delega consegna il rapporto): dopo,
+        # un'altra decisione del modello costerebbe e basta.
+        workflow.add_conditional_edges(
+            tool_node_name,
+            lambda state: END if done_when(state) else agent_node_name,
+            {END: END, agent_node_name: agent_node_name},
+        )
+    # `None`: un sotto-grafo usa il checkpointer di chi lo esegue. `False`: un
+    # agente eseguito dentro un tool (la delega) riparte pulito a ogni chiamata.
+    return workflow.compile(checkpointer=checkpointer)

@@ -18,12 +18,17 @@ description: Decide Project Chat ownership and handoffs to subgraphs or macro ag
 | Phase, progress, milestone, deliverable, risk, next step: planning and framing | Delivery subgraph |
 | Phase, progress, milestone, deliverable, next step: recording the decision | Project Macro (`update_workspace_project`) |
 | Several processes, sequencing, readiness matrix, dependencies | Process Coordination subgraph |
-| One process AS-IS/TO-BE discovery or BPMN semantic review | Process Macro |
+| Reading or analysing one process of this project: status, evidence, gaps, model, simulation | Project Macro, with `delegate` (target `process`) |
+| One process AS-IS/TO-BE discovery work or BPMN semantic review that writes | Process Macro, in Process Chat |
 | BPMN XML, canvas edits, layout, versions, validation | Canvas Macro |
 
 ## Tool Budget
 
 No Project macro agent or project subagent should expose more than 10 direct tools. The budget keeps the menu legible; it was 8 until the scope took back two capabilities it already owned on paper - registering a process, and writing the project record - because a capability the scope owns is worth more than a round number, and a tool the prompt names has to be a tool the agent has.
+
+## Delegation
+
+`delegate` sends a complete, self-contained task to the agent of one process of this project and returns a report: an answer, facts with their source, open points. Use its facts and sources in your answer; a `partial` or `blocked` report is not a result. The delegated agent only reads: a write on the process is confirmed by the consultant in its Process Chat, and you say exactly what to confirm there. For several processes, delegate once per process and compare the reports.
 
 ## Guardrails
 

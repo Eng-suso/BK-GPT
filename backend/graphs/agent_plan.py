@@ -36,6 +36,9 @@ VERIFY_ROUNDS_KEY = "agent_verify_rounds"
 VERIFY_FEEDBACK_KEY = "agent_verify_feedback"
 
 PLAN_TOOL_NAME = "plan_update"
+# Il nome del messaggio con la nota della verifica: chi legge il transcript
+# (la delega) distingue la nota del runtime dalla risposta dell'agente.
+NOTE_MESSAGE_NAME = "verification_note"
 MAX_PLAN_STEPS = 12
 # Quanti giri di correzione dopo una verifica fallita. Uno: chi non risolve con
 # l'elenco dei problemi davanti non risolvera' al terzo tentativo, e ogni giro

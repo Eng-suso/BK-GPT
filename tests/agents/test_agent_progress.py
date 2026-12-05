@@ -42,7 +42,8 @@ def test_phase_ids_are_unique():
         ("list_workspace_projects", "reading_workspace"),
         ("create_workspace_project", "recording"),
         ("update_workspace_process", "recording"),
-        ("prepare_delegation_payload", "handing_over"),
+        ("delegate", "handing_over"),
+        ("submit_delegation_report", "handing_over"),
     ],
 )
 def test_known_tools_map_to_a_phase(tool_name, expected_phase):

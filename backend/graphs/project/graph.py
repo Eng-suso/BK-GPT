@@ -42,8 +42,9 @@ source/decision awareness, deliverable framing and coordination across processes
 It answers directly for project-level synthesis and light coordination. It
 delegates delivery planning/status work to the Delivery subgraph, multi-process
 sequencing/dependencies/interview planning to the Process Coordination subgraph,
-deep AS-IS/BPMN semantic work to Process Macro, and BPMN XML/canvas work to
-Canvas Macro.
+and reading or analysis of one of its processes to that process's agent with
+`delegate`, which returns a report. Discovery work and writes on a process are
+confirmed in Process Chat; BPMN XML/canvas edits in the canvas.
 
 When the user provides real project evidence in Project Chat, such as an
 interview transcript, interview notes, workshop notes, call notes, or a dated
@@ -375,34 +376,6 @@ def ask_project_clarification(state: ProjectState) -> dict:
     }
 
 
-def delegate_to_process_macro(state: ProjectState) -> dict:
-    return {
-        "messages": [
-            AIMessage(
-                content=(
-                    "Questo lavoro appartiene al Process Macro Agent. "
-                    "Apri o usa la chat processo per discovery AS-IS/TO-BE, "
-                    "evidence synthesis, readiness o review BPMN semantica."
-                )
-            )
-        ]
-    }
-
-
-def delegate_to_canvas_macro(state: ProjectState) -> dict:
-    return {
-        "messages": [
-            AIMessage(
-                content=(
-                    "Questo lavoro appartiene al Canvas Macro Agent. "
-                    "Usa la chat canvas per leggere o modificare BPMN XML, "
-                    "validare, fare layout o gestire versioni."
-                )
-            )
-        ]
-    }
-
-
 def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messages):
     project_macro_agent = build_tool_chat_subgraph(
         state_schema=ProjectState,
@@ -432,8 +405,6 @@ def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messa
             build_context_messages=build_context_messages,
         ),
     )
-    workflow.add_node("delegate_to_process_macro", delegate_to_process_macro)
-    workflow.add_node("delegate_to_canvas_macro", delegate_to_canvas_macro)
     workflow.add_node("ask_project_clarification", ask_project_clarification)
 
     workflow.add_edge(START, "load_project_context")
@@ -445,16 +416,15 @@ def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messa
             "direct": "project_macro_agent",
             "delivery": "delivery_subgraph",
             "process_coordination": "process_coordination_subgraph",
-            "delegate_process": "delegate_to_process_macro",
-            "delegate_canvas": "delegate_to_canvas_macro",
+            # Il lavoro di un processo si delega dal macro agente (H1.3).
+            "delegate_process": "project_macro_agent",
+            "delegate_canvas": "project_macro_agent",
             "clarification": "ask_project_clarification",
         },
     )
     workflow.add_edge("project_macro_agent", END)
     workflow.add_edge("delivery_subgraph", END)
     workflow.add_edge("process_coordination_subgraph", END)
-    workflow.add_edge("delegate_to_process_macro", END)
-    workflow.add_edge("delegate_to_canvas_macro", END)
     workflow.add_edge("ask_project_clarification", END)
 
     return workflow.compile()

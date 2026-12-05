@@ -116,7 +116,6 @@ def test_project_toolsets_are_small_and_owned():
         "get_project_workspace_brief",
         "update_workspace_project",
         "create_project_process",
-        "prepare_project_delegation_payload",
         "manage_project_evidence",
         "extract_project_graph_from_evidence",
         "extract_playbook_from_episodes",

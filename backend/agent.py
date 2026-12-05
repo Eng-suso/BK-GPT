@@ -16,6 +16,7 @@ from backend.agents.context_budget import count_tokens
 from backend.agents.primary_scope import build_scope_system_prompt, tool_scope_type
 from backend.agents.tool_results import enveloped, model_view, result_tokens
 from backend.graphs.agent_plan import with_planning
+from backend.graphs.delegation import build_delegate_tool, build_delegated_agents
 from backend.graphs.canvas_edit import build_canvas_subgraph
 from backend.graphs.consulting import build_consulting_subgraph
 from backend.graphs.process import build_process_subgraph
@@ -39,6 +40,7 @@ from backend.settings import (
     settings,
 )
 from backend.tools import tools_by_scope
+from backend.toolsets.registry import DELEGATION_TARGETS, delegated_tools_by_scope
 from backend.memory.consultant_context_classifier import (
     classify_and_select_context,
     format_classification_context,
@@ -582,6 +584,21 @@ def normalize_model_name(model_name: str | None = None) -> str:
     return DEFAULT_OPENAI_MODEL
 
 
+def chat_tools(delegated_agents: dict) -> dict[str, list]:
+    """I tool degli agenti di chat: quelli dello scope, piu' `delegate` dove si delega."""
+    return {
+        scope: [
+            *tools_by_scope[scope],
+            *(
+                [build_delegate_tool(delegated_agents, targets=DELEGATION_TARGETS[scope])]
+                if scope in DELEGATION_TARGETS
+                else []
+            ),
+        ]
+        for scope in ("consultant", "project", "process")
+    }
+
+
 def build_agent(
     model_name: str | None = None,
     reasoning_effort: ReasoningEffort = DEFAULT_REASONING_EFFORT,
@@ -675,7 +692,10 @@ def build_agent(
 
     # Gli agenti delle chat lavorano con un piano (`graphs/agent_plan.py`);
     # gli specialisti interni no: eseguono un passo del piano di chi li chiama.
-    planned_tools = {scope: with_planning(tools_by_scope[scope]) for scope in ("consultant", "project", "process")}
+    # La delega vera (H1.3): il consulente e il progetto mandano un compito allo
+    # specialista di un progetto o di un processo e ne ricevono il rapporto.
+    delegated_agents = build_delegated_agents(llm, build_context_messages, delegated_tools_by_scope)
+    planned_tools = {scope: with_planning(tools) for scope, tools in chat_tools(delegated_agents).items()}
 
     workflow = StateGraph(ConsultantState)
     workflow.add_node(SUMMARY_NODE, summarize_node)

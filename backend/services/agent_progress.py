@@ -56,7 +56,7 @@ DRAWING = ProgressPhase("drawing", "Disegno il diagramma", "draw")
 CHECKING = ProgressPhase("checking", "Verifico coerenza e copertura", "check")
 RECORDING = ProgressPhase("recording", "Aggiorno il registro del progetto", "edit")
 SAVING_MEMORY = ProgressPhase("saving_memory", "Aggiorno la memoria di lavoro", "recall")
-HANDING_OVER = ProgressPhase("handing_over", "Preparo il passaggio di consegne", "route")
+HANDING_OVER = ProgressPhase("handing_over", "Affido il lavoro allo specialista", "route")
 ASKING = ProgressPhase("asking", "Preparo le domande aperte", "help")
 DRAFTING = ProgressPhase("drafting", "Preparo la risposta", "pen")
 # Le fasi lunghe di «Genera BPMN»: senza, il consulente vedeva un'unica riga
@@ -144,7 +144,8 @@ _TOOL_PHASES: dict[str, ProgressPhase] = {
     "list_workspace_project_sources": READING_SOURCES,
     "add_workspace_source": READING_SOURCES,
     "list_workspace_project_decisions": READING_WORKSPACE,
-    "prepare_delegation_payload": HANDING_OVER,
+    "delegate": HANDING_OVER,
+    "submit_delegation_report": HANDING_OVER,
     "ask_canvas_clarification": ASKING,
     "inspect_process_knowledge": READING_PROCESS_KNOWLEDGE,
     "raise_modeling_question": ASKING,

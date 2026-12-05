@@ -31,10 +31,14 @@ The macro agent decides where work belongs. The specialized agent executes the w
 ## Operating Procedure
 
 1. Decide the owner from the user's latest intent and the active UI/backend scope.
-2. Keep the delegation payload narrow: user intent, known ids, relevant context, and expected outcome.
-3. Do not include unrelated memory or all chat history in the delegation payload.
-4. If the owner is unclear, ask one focused question.
-5. After delegation, summarize the result and next step for the user.
+2. For work on a project or a process that already exists, call `delegate` instead of sending the consultant to another chat:
+   - `target` is `project` or `process`, with its id (take ids from `get_workspace_overview`, never guess them);
+   - `task` is complete on its own: the specialist does not see this conversation, so include what the consultant asked and the facts you already know;
+   - `expected_output` says what you need back.
+3. Read the report and answer the consultant with it: use its facts and cite their sources, and say its open points. A report with status `partial` or `blocked` is not a result: say what is missing.
+4. To compare several processes or projects, delegate once per process or project, then compare the reports yourself.
+5. The specialist only reads. When the work needs a write (a record update, saving evidence, a BPMN edit), do the reading by delegation and tell the consultant exactly what to confirm and where: records and evidence of a process in its process chat, BPMN changes in the canvas. Never say a write was done or forwarded.
+6. If the owner is unclear, ask one focused question.
 
 ## Tool Budget
 
@@ -51,3 +55,4 @@ If a responsibility needs more than 8 tools, split it into a narrower subagent o
 - Do not delegate just to avoid answering a strategic question.
 - Do not execute low-level operations in Consult Macro when a specialized owner exists.
 - Do not let specialized agents mutate outside their ownership boundary.
+- Do not delegate what you can answer from consultant memory or the workspace overview.
