@@ -42,12 +42,13 @@ def run_observability_smoke_eval() -> EvalRunResponse:
     )
 
     # 9: la gestione del ciclo di vita della memoria e' entrata come un solo
-    # facade (`manage_consultant_memory`), non come tre tool separati.
+    # facade (`manage_consultant_memory`), non come tre tool separati. 10: la
+    # simulazione (S0) e' entrata allo stesso modo, `read_simulation`.
     checks.append(
         EvalCheckResult(
             name="consult_macro_tool_budget",
-            status="pass" if len(consultant_tools) <= 9 else "fail",
-            summary="Consult Macro direct toolset stays within the 9-tool budget.",
+            status="pass" if len(consultant_tools) <= 10 else "fail",
+            summary="Consult Macro direct toolset stays within the 10-tool budget.",
             details={"tool_count": len(consultant_tools), "tools": [tool.name for tool in consultant_tools]},
         )
     )
