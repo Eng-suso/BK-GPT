@@ -251,6 +251,11 @@ class Settings(BaseSettings):
     # dichiara, ed e' proprio quella dichiarazione a chiudere la porta.
     delir_environment: str = "dev"
 
+    # Il corpo massimo di una richiesta HTTP, in byte; oltre, 413 prima che una
+    # rotta legga qualcosa. Vuoto: il limite dei file caricati piu' il margine
+    # del multipart (`backend/app.py::max_request_body_bytes`).
+    delir_max_request_body_bytes: int | None = None
+
     # Chi porta lo schema a head. In sviluppo l'app, a ogni avvio: comodo. In
     # un deploy due container possono partire insieme e migrare in parallelo lo
     # stesso schema; li' lo fa un solo comando prima dell'app

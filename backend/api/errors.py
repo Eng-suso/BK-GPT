@@ -41,6 +41,8 @@ def _error_code(status_code: int) -> str:
         return "not_found"
     if status_code == 409:
         return "conflict"
+    if status_code == 413:
+        return "payload_too_large"
     if status_code == 422:
         return "validation_error"
     if status_code == 429:

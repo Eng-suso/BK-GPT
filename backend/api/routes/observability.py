@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from backend.services import degradation_counters
@@ -5,6 +7,8 @@ from backend.services.eval_runner import run_observability_smoke_eval
 from backend.services.trace_recorder import read_trace
 from backend.security import get_current_tenant_id, require_principal
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["observability"], dependencies=[Depends(require_principal)])
 
@@ -72,6 +76,9 @@ def get_queue_health():
     ):
         try:
             out[name] = worker.queue_stats()
-        except Exception as exc:  # noqa: BLE001
-            out[name] = {"error": str(exc)}
+        except Exception:  # noqa: BLE001
+            # Il testo dell'eccezione (DSN, host, SQL) resta nei log: ogni
+            # consulente vede questo pannello, e gli basta sapere che non risponde.
+            logger.exception("statistiche della coda %s non leggibili", name)
+            out[name] = {"error": "Coda non raggiungibile."}
     return out

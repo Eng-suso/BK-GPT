@@ -84,6 +84,13 @@ def test_production_does_not_start_without_an_admin_token():
     assert prod["DELIR_CORS_ORIGINS"].startswith("${DELIR_PUBLIC_ORIGIN:?")
 
 
+def test_production_does_not_start_the_simulator_without_its_token():
+    """Il runner Prosimos e l'app condividono un token obbligatorio, non solo la rete."""
+    services = yaml.safe_load(PROD.read_text(encoding="utf-8"))["services"]
+    assert services["prosimos"]["environment"]["RUNNER_API_TOKEN"].startswith("${PROSIMOS_API_TOKEN:?")
+    assert services["app"]["environment"]["PROSIMOS_API_TOKEN"].startswith("${PROSIMOS_API_TOKEN:?")
+
+
 def test_production_gives_every_person_an_account_and_a_spending_limit():
     """In produzione si entra da persona (Supabase) e ognuno ha il suo limite."""
     prod = yaml.safe_load(PROD.read_text(encoding="utf-8"))["services"]["app"]["environment"]

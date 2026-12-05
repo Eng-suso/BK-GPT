@@ -624,3 +624,15 @@ def test_live_websocket_rejects_tenant_outside_allowlist(monkeypatch):
 
     assert exc_info.value.code == 1008
     assert connect_calls == []
+
+
+def test_an_audio_file_over_the_limit_is_refused_without_reading_it_all(transcription_client, monkeypatch):
+    client, calls = transcription_client
+    from backend.api.routes import audio
+
+    monkeypatch.setattr(audio, "MAX_AUDIO_UPLOAD_BYTES", 4)
+
+    response = _post_audio(client)
+
+    assert response.status_code == 413
+    assert calls == []

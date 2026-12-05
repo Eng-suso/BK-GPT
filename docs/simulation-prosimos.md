@@ -54,7 +54,7 @@ docker run --rm -p 5000:5000 delir-prosimos-runner
 in sviluppo (`scripts/dev.ps1`) e l'adapter rifiuta un motore che non dichiara
 `EngineVersion` 2.x: il microservizio 1.2.6 qui sotto è dismesso. L'adapter chiede
 il log nella risposta (`inlineLog=1`), fa fallire un run senza log e manda
-`PROSIMOS_API_TOKEN` se impostato (stesso valore di `RUNNER_API_TOKEN` nel runner).
+`PROSIMOS_API_TOKEN` (stesso valore di `RUNNER_API_TOKEN` nel runner; obbligatorio in produzione, `docker-compose.prod.yml` non parte senza).
 
 ## Local Prosimos Service (dismesso, 1.2.6)
 

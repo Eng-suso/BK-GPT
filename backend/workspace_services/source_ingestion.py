@@ -23,6 +23,7 @@ from backend.workspace_services.evidence.xlsx import WorkbookUnreadable, check_o
 from backend.workspace_services.evidence.xlsx import render_text as render_workbook_text
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
+FILE_TOO_LARGE_MESSAGE = f"Il file supera il limite di {MAX_FILE_BYTES // (1024 * 1024)} MB."
 MAX_EXTRACTED_CHARACTERS = 5_000_000
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".csv", ".txt", ".md", ".pptx"}
 # Testo semplice: leggerlo costa millisecondi, e mandarlo in coda costerebbe al
@@ -132,7 +133,7 @@ def inspect_upload(filename: str, payload: bytes) -> UploadedFile:
     if not payload:
         raise SourceFileError("Il file è vuoto.")
     if len(payload) > MAX_FILE_BYTES:
-        raise SourceFileTooLarge("Il file supera il limite di 25 MB.")
+        raise SourceFileTooLarge(FILE_TOO_LARGE_MESSAGE)
     try:
         if extension == ".pdf":
             documents.check_pdf(payload)

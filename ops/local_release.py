@@ -45,11 +45,12 @@ SECRET_KEYS = (
     "NEO4J_PASSWORD",
     "DELIR_API_TOKEN",
     "DELIR_ADMIN_TOKEN",
+    "PROSIMOS_API_TOKEN",
 )
 #: Segreti che `init` puo' aggiungere a un file gia' esistente. Solo quelli che
 #: non vivono dentro un volume: una password PostgreSQL o Neo4j nuova non
 #: cambierebbe quella gia' inizializzata nel volume e lo stack non partirebbe.
-UPGRADABLE_SECRET_KEYS = ("DELIR_ADMIN_TOKEN",)
+UPGRADABLE_SECRET_KEYS = ("DELIR_ADMIN_TOKEN", "PROSIMOS_API_TOKEN")
 COMPARISON_SECRET_KEYS = (*SECRET_KEYS, "OPENAI_API_KEY")
 COMPOSE_ENV_KEYS = (
     *COMPARISON_SECRET_KEYS,

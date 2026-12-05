@@ -124,7 +124,9 @@ async def transcribe_audio(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    audio_bytes = await file.read()
+    # Mai piu' del limite in memoria: un file enorme si riconosce dal byte in
+    # piu', senza caricarlo tutto prima di rifiutarlo.
+    audio_bytes = await file.read(MAX_AUDIO_UPLOAD_BYTES + 1)
 
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="File audio vuoto.")
