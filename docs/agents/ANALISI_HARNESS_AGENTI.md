@@ -365,4 +365,7 @@ l'installazione, ragionamento di default `medium`.
 
 | **H1.3** | Fatto (lettura), meta L3 da misurare | `backend/graphs/delegation.py`: tool `delegate` per il Consulente (verso progetti e processi) e per il Progetto (verso i suoi processi). Lo specialista gira come sotto-agente con contesto pulito, nel suo scope verificato nel tenant, con i soli tool di lettura (`registry.delegated_tools_by_scope`), e chiude consegnando un `DelegationReport` (stato, risposta, fatti con fonte, punti aperti): il verificatore del kernel gli dà un giro se non lo consegna, poi il risultato torna "parziale". Token fuori dallo stream; passi visibili fra le attività; budget del turno condiviso (passi, chiamate, spesa). Le rotte "apri la chat progetto/processo/canvas" di Consulente e Progetto vanno al macro agente che delega; `prepare_*_delegation_payload` rimossi (V7 chiusa). | Le scritture in un altro scope restano nella chat di quello scope, con la conferma del consulente: arrivano con le approvazioni a metà compito (interrupt). Due deleghe nello stesso passo contano la spesa più alta, non la somma. Meta L3 "cross-scope senza cambio di chat" da misurare con il modello vero. |
 
-Prossimi: S1 (AS-IS Twin Agent + `TwinReport`).
+S1 (2026-12-05): AS-IS Twin Agent come destinatario della delega, `TwinReport` del codice
+passato come artefatto; dettagli in [`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md).
+
+Prossimi: S2 (Experiment Runner + `ComparisonVerdict`).

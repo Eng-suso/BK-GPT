@@ -196,6 +196,32 @@ Stato S0 (2026-12-05): fatto, tool `read_simulation` e controllo delle cifre nel
 (dettagli in `ANALISI_HARNESS_AGENTI.md`, sezione 8); il set L3 resta da misurare con il
 modello vero.
 
+Stato S1 (2026-12-05): fatto lato codice, misura con il modello vero da fare.
+
+- `simulation/twin.py`: il `TwinReport` (stato, ragioni, parametri con fonte, fedeltà,
+  lacune in ordine di peso). Lo stato lo decide `twin_status`, sulle soglie qui sotto.
+- `eventlog/fidelity.py`: il confronto log reale contro repliche, uscito dalla route di
+  validazione perché lo usa anche il gemello.
+- `toolsets/simulation_twin.py`: `assess_twin` per gli agenti. Il testo per l'agente ha le
+  cifre scritte dal codice; il `TwinReport` viaggia come artefatto del tool, intatto, e
+  `delegate` lo passa a chi ha delegato. Il controllo della risposta segna un rapporto che
+  chiama validato un gemello che non lo è, o che non dice lo stato del codice.
+- L'agente è un destinatario della delega (`target="twin"`) da Consulente, Progetto e
+  Processo, in sola lettura; il suo mestiere è nel contratto `TWIN_AGENT_CONTRACT`.
+- Meta: sui 3 processi di `tests/simulation/test_twin.py` (senza log, log uguale alla
+  simulazione, casi lunghi il doppio) il rapporto è `da_fonti`, `validato`, `da_calibrare`
+  come calcolato dal codice, 3/3, e ogni parametro ha una fonte (un valore di partenza del
+  motore lo dice ed è una lacuna). Il rapporto è del codice per costruzione; quello che resta
+  da misurare con il modello vero è che l'agente lo riporti senza promuoverlo (il controllo
+  lo segna; serve il limite di spesa OpenAI alzato).
+- Lacune ordinate per quota del tempo dei casi nell'ultimo run: euristica dichiarata nel
+  rapporto finché VPT-04 non chiude.
+
+Soglie di `validato` (proposta, decisione 4 qui sotto): almeno 3 ripetizioni della baseline
+sulla revisione attuale del BPMN, almeno 30 casi completi nel log reale, tempo medio di un
+caso entro il 10% del reale contando il mezzo intervallo al 95%, distanza dei percorsi (NGD)
+sotto 0,20 contando il suo intervallo.
+
 S0 è utile da subito e non dipende dalla ricerca in corso (B3). S1 usa la discovery
 quando B3 chiude; prima lavora con parametri da fonti e template, dichiarandolo.
 
@@ -207,3 +233,6 @@ quando B3 chiude; prima lavora con parametri da fonti e template, dichiarandolo.
 2. **Budget di calcolo per esperimento** (ripetizioni massime, minuti) e se gli
    esperimenti lunghi girano nei worker.
 3. **Formato della consegna**: documento, slide, o entrambi.
+4. **Soglie di `validato` del gemello** (S1): la proposta sopra (10% sul tempo medio di un
+   caso con l'intervallo, NGD 0,20, 3 ripetizioni, 30 casi). Stanno in un posto solo,
+   `simulation/twin.py`.
