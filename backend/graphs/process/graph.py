@@ -4,7 +4,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import START, END, StateGraph
 
-from backend.graphs.agent_budget import TURN_BUDGET_KEYS
+from backend.graphs.agent_budget import DELEGATED_BUDGET_KEYS, TURN_BUDGET_KEYS
 from backend.llm_streaming import unstreamed_config
 from backend.graphs.common import (
     artifact_field,
@@ -1148,7 +1148,11 @@ def build_canvas_delegation_node(canvas_subgraph):
                 "workflow_scope": payload.get("workflow_scope") or state.get("workflow_scope"),
                 # Il tetto del runtime vale sul turno: il Canvas continua a
                 # spendere lo stesso budget, non ne riceve uno nuovo.
-                **{key: state[key] for key in TURN_BUDGET_KEYS if state.get(key) is not None},
+                **{
+                    key: state[key]
+                    for key in (*TURN_BUDGET_KEYS, *DELEGATED_BUDGET_KEYS)
+                    if state.get(key) is not None
+                },
             },
             config=config,
         )

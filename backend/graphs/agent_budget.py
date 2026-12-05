@@ -81,6 +81,10 @@ DELEGATED_COST_KEY = "agent_delegated_cost_usd"
 # I canali che misurano il turno: chi invoca un sottografo a mano (non come
 # nodo) deve passarli, o il sottografo riparte con un budget nuovo.
 TURN_BUDGET_KEYS = (STEPS_KEY, TOOL_CALLS_KEY, STARTED_AT_KEY, EXHAUSTED_KEY, COST_KEY)
+# Le spese delle deleghe: si passano in ingresso a un sottografo invocato a mano,
+# perche' veda quanto ha gia' speso il turno, ma non si riportano indietro: i
+# canali sommano, e riportarli li conterebbe due volte.
+DELEGATED_BUDGET_KEYS = (DELEGATED_STEPS_KEY, DELEGATED_TOOL_CALLS_KEY, DELEGATED_COST_KEY)
 
 
 def run_started_at(state: dict) -> float:

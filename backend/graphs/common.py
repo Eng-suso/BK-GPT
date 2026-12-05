@@ -302,7 +302,8 @@ class ConversationState(MessagesState):
     agent_run_started_at: float | None
     agent_budget_exhausted: str | None
     agent_turn_cost_usd: float
-    # Le deleghe del turno sommano qui quello che spendono (vedi agent_budget).
+    # Le deleghe del turno sommano qui quello che spendono: i nomi sono
+    # `agent_budget.DELEGATED_BUDGET_KEYS` (un test controlla che coincidano).
     agent_delegated_steps: Annotated[int, operator.add]
     agent_delegated_tool_calls: Annotated[int, operator.add]
     agent_delegated_cost_usd: Annotated[float, operator.add]
