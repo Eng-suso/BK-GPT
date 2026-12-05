@@ -15,6 +15,9 @@ TraceEventType = Literal[
     "usage",
     # La postura con cui il router ha letto la richiesta; la UI la mostra.
     "posture",
+    # Il piano del compito dell'agente, ogni volta che cambia
+    # (`graphs/agent_plan.py`); la UI lo mostra come lista di passi.
+    "plan",
     "warning",
     "error",
 ]

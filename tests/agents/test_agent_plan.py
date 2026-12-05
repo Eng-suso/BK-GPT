@@ -200,3 +200,21 @@ def test_plan_helpers():
     assert "2. [da fare] B" in plan_prompt(state)
     assert plan_prompt({}) is None
     assert plan_update.name == "plan_update"
+
+
+def test_the_runtime_finds_the_plan_in_a_tool_node_update():
+    from backend.services.agent_runtime import plan_in_update
+
+    steps = [{"title": "A", "status": "done", "note": ""}]
+    assert plan_in_update({"process_macro_tools": {PLAN_KEY: steps, "messages": []}}) == steps
+    assert plan_in_update({PLAN_KEY: steps}) == steps
+    assert plan_in_update({"process_macro_tools": {"messages": []}}) is None
+    assert plan_in_update(["non un dict"]) is None
+
+
+def test_the_plan_is_a_known_trace_event():
+    from typing import get_args
+
+    from backend.schemas.api import TraceEventType
+
+    assert "plan" in get_args(TraceEventType)

@@ -17,6 +17,7 @@ from backend.agents.context_budget import collect_context_fingerprints, latest_c
 from backend.agents.chat_mode import bind_active_mode
 from backend.agents.primary_scope import agent_scope_state
 from backend.agents.run_context import bind_active_thread, bind_turn_writes
+from backend.graphs.agent_plan import PLAN_KEY
 from backend.agents.scope_guard import bind_active_scope
 from backend.llm import LlmTask, OperationKind, adopt, new_operation, record_streamed_usage
 from backend.llm_streaming import (
@@ -663,6 +664,21 @@ def detected_posture(update: Any) -> str | None:
                 return value
     return None
 
+def plan_in_update(update: Any) -> list[dict] | None:
+    """Il piano del compito, se questo aggiornamento di stato lo porta.
+
+    Arriva dal nodo dei tool che ha eseguito `plan_update`, un livello sotto il
+    nome del nodo; come la postura, si cerca anche un livello piu' in basso.
+    """
+    if not isinstance(update, dict):
+        return None
+    for candidate in (update, *[value for value in update.values() if isinstance(value, dict)]):
+        plan = candidate.get(PLAN_KEY)
+        if isinstance(plan, list) and plan:
+            return [step for step in plan if isinstance(step, dict)]
+    return None
+
+
 def stream_agent_events(
     *,
     thread_id: str,
@@ -900,6 +916,7 @@ def stream_agent_events(
                 bind_progress_sink(announce_phase),
             ):
                 announced_posture: str | None = None
+                announced_plan: list[dict] | None = None
                 events = agent.stream(
                     {
                         "messages": messages,
@@ -960,6 +977,26 @@ def stream_agent_events(
                                         "posture",
                                         message=f"Postura: {posture_seen}",
                                         payload={"posture": posture_seen, "requested": posture},
+                                    ).model_dump(),
+                                )
+                            )
+                        plan_seen = plan_in_update(payload)
+                        if plan_seen and plan_seen != announced_plan:
+                            # Il piano del compito: la UI lo mostra e lo aggiorna
+                            # a ogni passo spuntato.
+                            announced_plan = plan_seen
+                            done = sum(step.get("status") == "done" for step in plan_seen)
+                            enqueue(
+                                AgentStreamEvent(
+                                    type="trace",
+                                    request_id=context.request_id,
+                                    trace_id=context.trace_id,
+                                    thread_id=thread_id,
+                                    payload=trace_event(
+                                        context,
+                                        "plan",
+                                        message=f"Piano: {done} passi fatti su {len(plan_seen)}",
+                                        payload={"steps": plan_seen},
                                     ).model_dump(),
                                 )
                             )
