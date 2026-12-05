@@ -79,6 +79,11 @@ consultant_memory_tools = [
     manage_consultant_playbook,
 ]
 
+# Quanti tool diretti ha il consulente: pochi, perche' scelga bene. 9 e non 8: il
+# ciclo di vita della memoria e' entrato come UN facade (`manage_consultant_memory`);
+# 10: la simulazione (S0) allo stesso modo (`read_simulation`).
+CONSULTANT_TOOL_BUDGET = 10
+
 consultant_tools = [
     get_workspace_overview,
     prepare_delegation_payload,

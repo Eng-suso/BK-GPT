@@ -6,7 +6,7 @@ from backend.graphs.consulting.subgraphs.home.tools import home_tools
 from backend.graphs.consulting.subgraphs.home.state import HomeState
 from backend.graphs.consulting.subgraphs.setup.tools import setup_tools
 from backend.graphs.consulting.subgraphs.setup.state import SetupState
-from backend.graphs.consulting.tools import consultant_tools
+from backend.graphs.consulting.tools import CONSULTANT_TOOL_BUDGET, consultant_tools
 from backend.memory.models import (
     ConsultantSemanticMemory,
     ConsultingGraphRetrievalRequest,
@@ -102,10 +102,9 @@ def test_consulting_subgraph_states_define_operational_fields():
 
 
 def test_consulting_toolsets_are_small_and_owned():
-    # 9 e non 8: il ciclo di vita della memoria (vedere / dimenticare / confermare)
-    # e' entrato come UN facade, `manage_consultant_memory`, non come tre tool.
-    # 10: la simulazione (S0) e' entrata allo stesso modo, `read_simulation`.
-    assert len(consultant_tools) <= 10
+    # Il budget e i suoi motivi stanno accanto ai tool (CONSULTANT_TOOL_BUDGET).
+    assert CONSULTANT_TOOL_BUDGET <= 10
+    assert len(consultant_tools) <= CONSULTANT_TOOL_BUDGET
     assert len(home_tools) <= 8
     assert len(clients_tools) <= 8
     assert len(setup_tools) <= 8
@@ -201,7 +200,7 @@ def test_graph_retrieval_tool_is_explicit_and_consulting_owned():
     tool_names = {tool.name for tool in consultant_tools}
 
     assert "retrieve_consulting_graph_context" in tool_names
-    assert len(consultant_tools) <= 10
+    assert len(consultant_tools) <= CONSULTANT_TOOL_BUDGET
 
     request = ConsultingGraphRetrievalRequest(
         query="Quali progetti sono collegati alle decisioni di delivery?",

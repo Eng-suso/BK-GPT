@@ -1,5 +1,5 @@
 from backend.graphs.consulting.graph import parse_router_json
-from backend.graphs.consulting.tools import consultant_tools
+from backend.graphs.consulting.tools import CONSULTANT_TOOL_BUDGET, consultant_tools
 from backend.graphs.routing_contracts import CAPABILITY_REGISTRY
 from backend.schemas.api import EvalCheckResult, EvalRunResponse
 from backend.services.trace_recorder import new_trace_context
@@ -41,14 +41,11 @@ def run_observability_smoke_eval() -> EvalRunResponse:
         )
     )
 
-    # 9: la gestione del ciclo di vita della memoria e' entrata come un solo
-    # facade (`manage_consultant_memory`), non come tre tool separati. 10: la
-    # simulazione (S0) e' entrata allo stesso modo, `read_simulation`.
     checks.append(
         EvalCheckResult(
             name="consult_macro_tool_budget",
-            status="pass" if len(consultant_tools) <= 10 else "fail",
-            summary="Consult Macro direct toolset stays within the 10-tool budget.",
+            status="pass" if len(consultant_tools) <= CONSULTANT_TOOL_BUDGET else "fail",
+            summary=f"Consult Macro direct toolset stays within the {CONSULTANT_TOOL_BUDGET}-tool budget.",
             details={"tool_count": len(consultant_tools), "tools": [tool.name for tool in consultant_tools]},
         )
     )
