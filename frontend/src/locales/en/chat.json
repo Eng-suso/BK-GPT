@@ -93,7 +93,15 @@
     "thinking": "Working on it…",
     "progressLabel": "Work progress",
     "stoppedByUser": "Turn stopped: this is the part of the answer already produced.",
-    "queuedLabel": "Queued"
+    "queuedLabel": "Queued",
+    "planLabel": "Task plan",
+    "planCount": "{{done}} of {{total}} done",
+    "planStatus": {
+      "pending": "to do",
+      "in_progress": "in progress",
+      "done": "done",
+      "blocked": "blocked"
+    }
   },
   "empty": {
     "tryLabel": "Try asking"

@@ -21,6 +21,7 @@ import {
   nextAgentActivity,
   readProgressEvent,
 } from "../lib/agentActivity";
+import { readPlanSteps } from "../lib/agentPlan";
 
 export type ChatRunStatus = "streaming" | "stopped" | "done" | "error";
 
@@ -249,6 +250,10 @@ export async function startRun(input: StartRunInput): Promise<void> {
         if (event.type === "trace") {
           const trace = event.payload as { event_type?: string; payload?: { posture?: string } } | undefined;
           if (trace?.event_type === "posture" && trace.payload?.posture) write(threadId, { detectedPosture: trace.payload.posture });
+          if (trace?.event_type === "plan") {
+            const plan = readPlanSteps(trace.payload);
+            if (plan) patchAssistant({ plan });
+          }
         }
         if (event.type === "delta") { answer += String(event.content ?? ""); patchAssistant({ content: answer }); }
         if (event.type === "done") { answer = String(event.message ?? answer); patchAssistant({ content: answer }); }

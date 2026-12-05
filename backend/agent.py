@@ -15,6 +15,7 @@ from backend.agent_checkpoint import get_checkpointer
 from backend.agents.context_budget import count_tokens
 from backend.agents.primary_scope import build_scope_system_prompt, tool_scope_type
 from backend.agents.tool_results import enveloped, model_view, result_tokens
+from backend.graphs.agent_plan import with_planning
 from backend.graphs.canvas_edit import build_canvas_subgraph
 from backend.graphs.consulting import build_consulting_subgraph
 from backend.graphs.process import build_process_subgraph
@@ -672,24 +673,28 @@ def build_agent(
             return "task_review"
         return tool_scope_type(state.get("scope_type"))
 
+    # Gli agenti delle chat lavorano con un piano (`graphs/agent_plan.py`);
+    # gli specialisti interni no: eseguono un passo del piano di chi li chiama.
+    planned_tools = {scope: with_planning(tools_by_scope[scope]) for scope in ("consultant", "project", "process")}
+
     workflow = StateGraph(ConsultantState)
     workflow.add_node(SUMMARY_NODE, summarize_node)
     workflow.add_node(CONTEXT_ROUTER_NODE, classify_and_select_context_node)
     workflow.add_node(
         "consulting_subgraph",
         build_consulting_subgraph(
-            tools=tools_by_scope["consultant"],
+            tools=planned_tools["consultant"],
             llm=llm,
-            llm_with_tools=llm.bind_tools(tools_by_scope["consultant"]),
+            llm_with_tools=llm.bind_tools(planned_tools["consultant"]),
             build_context_messages=build_context_messages,
         ),
     )
     workflow.add_node(
         "project_subgraph",
         build_project_subgraph(
-            tools=tools_by_scope["project"],
+            tools=planned_tools["project"],
             llm=llm,
-            llm_with_tools=llm.bind_tools(tools_by_scope["project"]),
+            llm_with_tools=llm.bind_tools(planned_tools["project"]),
             build_context_messages=build_context_messages,
         ),
     )
@@ -702,9 +707,9 @@ def build_agent(
     workflow.add_node(
         "process_subgraph",
         build_process_subgraph(
-            tools=tools_by_scope["process"],
+            tools=planned_tools["process"],
             llm=llm,
-            llm_with_tools=llm.bind_tools(tools_by_scope["process"]),
+            llm_with_tools=llm.bind_tools(planned_tools["process"]),
             build_context_messages=build_context_messages,
             # An authorized canvas handoff runs the Canvas Macro Agent for real
             # instead of telling the user to reopen the request elsewhere.

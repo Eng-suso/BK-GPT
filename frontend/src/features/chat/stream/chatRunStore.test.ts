@@ -133,6 +133,37 @@ describe("la postura del turno", () => {
 
     expect(getRun("t-posture")?.detectedPosture).toBe("validate");
   });
+
+  it("mostra l'ultimo piano del compito sulla risposta", async () => {
+    const pipe = controllableStream();
+    const run = startRun({
+      threadId: "t-plan",
+      base: [],
+      content: "Prepara il brief del cliente",
+      attachments: [],
+      transport: () => Promise.resolve(new Response(pipe.stream)),
+      commit: async () => {},
+    });
+
+    await vi.waitFor(() => expect(isRunning("t-plan")).toBe(true));
+    const plan = (statuses: string[]) =>
+      ndjson({
+        type: "trace",
+        payload: {
+          event_type: "plan",
+          payload: { steps: statuses.map((status, index) => ({ title: `Passo ${index + 1}`, status, note: "" })) },
+        },
+      });
+    pipe.push(plan(["in_progress", "pending"]));
+    pipe.push(plan(["done", "done"]));
+    pipe.push(ndjson({ type: "done", message: "Brief pronto." }));
+    pipe.close();
+    await run;
+
+    const answer = getRun("t-plan")?.messages.at(-1);
+    expect(answer?.plan?.map((step) => step.status)).toEqual(["done", "done"]);
+    expect(answer?.content).toBe("Brief pronto.");
+  });
 });
 
 describe("fermare il turno", () => {

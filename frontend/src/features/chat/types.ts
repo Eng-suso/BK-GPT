@@ -16,6 +16,16 @@ export interface AgentActivity {
   endedAtMs?: number;
 }
 
+export type AgentPlanStepStatus = "pending" | "in_progress" | "done" | "blocked";
+
+/** Un passo del piano del compito, come l'agente lo ha scritto con `plan_update`. */
+export interface AgentPlanStep {
+  title: string;
+  status: AgentPlanStepStatus;
+  /** Per un passo bloccato: perche'. */
+  note?: string;
+}
+
 /** Un allegato com'e' partito con un messaggio: quanto basta per mostrarlo. */
 export interface MessageAttachment {
   kind: string;
@@ -31,6 +41,8 @@ export interface ChatMessage {
   attachments?: MessageAttachment[];
   createdAt?: string;
   activity?: AgentActivity[];
+  /** Il piano del compito, l'ultimo che l'agente ha scritto in questo turno. */
+  plan?: AgentPlanStep[];
   /** Il consulente ha fermato il turno: la risposta e' quello che era arrivato. */
   stoppedByUser?: boolean;
   /** Messaggio scritto durante un turno in corso, non ancora inviato. */

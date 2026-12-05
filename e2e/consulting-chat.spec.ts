@@ -272,3 +272,52 @@ test("si puo' scrivere mentre l'agente lavora: il messaggio si accoda", async ({
   ]);
   await expect(queue).toBeHidden();
 });
+
+test("il consulente vede il piano del compito, con i passi fatti e quelli bloccati", async ({
+  page,
+}, testInfo) => {
+  const plan = (steps: { title: string; status: string; note?: string }[]) => ({
+    type: "trace",
+    payload: { event_type: "plan", payload: { steps } },
+  });
+  await fixture(page, {
+    steps: [
+      { wait: 300 },
+      {
+        line: plan([
+          { title: "Rileggere le interviste di accettazione", status: "done" },
+          { title: "Confrontare i tempi dichiarati con il registro", status: "done" },
+          {
+            title: "Leggere il contratto con il fornitore",
+            status: "blocked",
+            note: "Il contratto non è tra le fonti del progetto: serve caricarlo.",
+          },
+          { title: "Scrivere il brief per il cliente", status: "in_progress" },
+        ]),
+      },
+      {
+        line: {
+          type: "activity",
+          message: "Scrivo la risposta",
+          payload: { phase: "drafting", label: "Scrivo la risposta", icon: "pen" },
+        },
+      },
+      { line: { type: "delta", content: "Ecco il brief, con un punto aperto sul contratto." } },
+      { line: { type: "done", message: "Ecco il brief, con un punto aperto sul contratto." } },
+    ],
+  });
+
+  await page.goto("/consultant");
+  await ask(page, "Prepara il brief per il cliente sull'accettazione");
+
+  const planRegion = page.getByRole("region", { name: "Piano del compito" });
+  await expect(planRegion).toBeVisible();
+  await expect(planRegion.getByRole("listitem")).toHaveCount(4);
+  await expect(planRegion.getByText("2 di 4 fatti")).toBeVisible();
+  await expect(planRegion.getByText("Il contratto non è tra le fonti del progetto: serve caricarlo.")).toBeVisible();
+  await expect(page.getByText("Ecco il brief, con un punto aperto sul contratto.")).toBeVisible();
+
+  // Il gate UX: con DELIR_UX_SHOTS gli screenshot finiscono dove li legge chi chiude il punto.
+  const shots = process.env.DELIR_UX_SHOTS;
+  if (shots) await page.screenshot({ path: `${shots}/plan-${testInfo.project.name}.png`, fullPage: false });
+});

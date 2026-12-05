@@ -17,6 +17,7 @@ from backend.agents.context_budget import collect_context_fingerprints, latest_c
 from backend.agents.chat_mode import bind_active_mode
 from backend.agents.primary_scope import agent_scope_state
 from backend.agents.run_context import bind_active_thread, bind_turn_writes
+from backend.graphs.agent_plan import PLAN_KEY, plan_progress
 from backend.agents.scope_guard import bind_active_scope
 from backend.llm import LlmTask, OperationKind, adopt, new_operation, record_streamed_usage
 from backend.llm_streaming import (
@@ -663,6 +664,29 @@ def detected_posture(update: Any) -> str | None:
                 return value
     return None
 
+def plan_in_update(update: Any) -> list[dict] | None:
+    """Il piano del compito, se questo aggiornamento lo porta da un nodo dei tool.
+
+    Solo il nodo dei tool che ha eseguito `plan_update` conta: l'update di un
+    sotto-grafo che ritorna porta di nuovo il suo stato intero, e rimostrarlo
+    sostituirebbe il piano dell'agente che sta lavorando adesso (per esempio
+    il Canvas dentro un turno di processo). Quando un nodo scrive piu' volte lo
+    stesso canale nello stesso passo, LangGraph consegna una lista di update
+    parziali invece di un dizionario.
+    """
+    if not isinstance(update, dict):
+        return None
+    for node, value in update.items():
+        if not (node == "tools" or str(node).endswith("_tools")):
+            continue
+        parts = value if isinstance(value, list | tuple) else [value]
+        for part in reversed(parts):
+            plan = part.get(PLAN_KEY) if isinstance(part, dict) else None
+            if isinstance(plan, list) and plan:
+                return [step for step in plan if isinstance(step, dict)]
+    return None
+
+
 def stream_agent_events(
     *,
     thread_id: str,
@@ -899,7 +923,17 @@ def stream_agent_events(
                 bind_turn_writes(_canvas_base_versions(scope)),
                 bind_progress_sink(announce_phase),
             ):
+                def trace_stream_event(kind: str, *, message: str, payload: dict) -> AgentStreamEvent:
+                    return AgentStreamEvent(
+                        type="trace",
+                        request_id=context.request_id,
+                        trace_id=context.trace_id,
+                        thread_id=thread_id,
+                        payload=trace_event(context, kind, message=message, payload=payload).model_dump(),
+                    )
+
                 announced_posture: str | None = None
+                announced_plan: list[dict] | None = None
                 events = agent.stream(
                     {
                         "messages": messages,
@@ -950,17 +984,23 @@ def stream_agent_events(
                             # la UI la mostra nel selettore ("Discover · auto").
                             announced_posture = posture_seen
                             enqueue(
-                                AgentStreamEvent(
-                                    type="trace",
-                                    request_id=context.request_id,
-                                    trace_id=context.trace_id,
-                                    thread_id=thread_id,
-                                    payload=trace_event(
-                                        context,
-                                        "posture",
-                                        message=f"Postura: {posture_seen}",
-                                        payload={"posture": posture_seen, "requested": posture},
-                                    ).model_dump(),
+                                trace_stream_event(
+                                    "posture",
+                                    message=f"Postura: {posture_seen}",
+                                    payload={"posture": posture_seen, "requested": posture},
+                                )
+                            )
+                        plan_seen = plan_in_update(payload)
+                        if plan_seen and plan_seen != announced_plan:
+                            # Il piano del compito: la UI lo mostra e lo aggiorna
+                            # a ogni passo spuntato.
+                            announced_plan = plan_seen
+                            done, total = plan_progress(plan_seen)
+                            enqueue(
+                                trace_stream_event(
+                                    "plan",
+                                    message=f"Piano: {done} passi fatti su {total}",
+                                    payload={"steps": plan_seen},
                                 )
                             )
                         # Al livello piu' esterno l'update di un sotto-grafo porta

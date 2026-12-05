@@ -16,6 +16,7 @@ from backend.graphs.canvas_edit.subgraphs.layout import build_layout_subgraph
 from backend.graphs.canvas_edit.subgraphs.patch_edit import build_patch_edit_subgraph, patch_edit_tools
 from backend.graphs.canvas_edit.subgraphs.validation import build_validation_subgraph, validation_tools
 from backend.graphs.canvas_edit.tools import CANVAS_TOOL_POLICY, canvas_macro_tools
+from backend.graphs.agent_plan import with_planning
 from backend.graphs.common import (
     build_tool_chat_subgraph,
     canonical_semantic_context,
@@ -1383,10 +1384,11 @@ def ask_canvas_clarification(state: CanvasState) -> dict:
 
 
 def build_canvas_subgraph(tools: list, llm, llm_with_tools, build_context_messages):
+    macro_tools = with_planning(canvas_macro_tools)
     canvas_macro_agent = build_tool_chat_subgraph(
         state_schema=CanvasState,
-        tools=canvas_macro_tools,
-        llm_with_tools=llm.bind_tools(canvas_macro_tools),
+        tools=macro_tools,
+        llm_with_tools=llm.bind_tools(macro_tools),
         build_context_messages=build_context_messages,
         subgraph_contract=CANVAS_SUBGRAPH_CONTRACT,
         agent_node_name="canvas_macro_agent",
