@@ -44,11 +44,13 @@ _CACHE_SECONDS = 30.0
 PAUSE_SECONDS = 30.0
 
 MESSAGE = (
-    "Il servizio ha raggiunto il tetto di spesa giornaliero dell'installazione. "
+    "Il servizio ha raggiunto il tetto giornaliero dell'installazione (spesa o token). "
     "Riprende da solo entro 24 ore; l'amministratore puo' alzarlo."
 )
 
 _cache: tuple[float, Decimal] | None = None
+# La stessa lettura per il tetto in token: due misure, due cache, un lucchetto.
+_token_cache: tuple[float, int] | None = None
 # Una sola rilettura alla volta: alla scadenza della cache i thread dell'API e
 # dei worker la vedono scaduta insieme, e rileggerebbero il registro tutti.
 _refresh = threading.Lock()
@@ -61,6 +63,11 @@ class SpendCapReached(MissingProviderKey):
 
 def _limit() -> Decimal | None:
     value = Decimal(str(settings.usage_hard_cap_daily_usd or 0))
+    return value if value > 0 else None
+
+
+def _token_limit() -> int | None:
+    value = int(settings.usage_hard_cap_daily_tokens or 0)
     return value if value > 0 else None
 
 
@@ -81,29 +88,55 @@ def spent_last_24h(now: datetime | None = None) -> Decimal:
     return usd_of(models["day"]) + audio["day"].costo_noto
 
 
-def tripped() -> bool:
-    """Se il tetto e' raggiunto. Spento (`USAGE_HARD_CAP_DAILY_USD=0`): mai."""
-    global _cache
-    limit = _limit()
-    if limit is None:
-        return False
+def tokens_last_24h(now: datetime | None = None) -> int:
+    """I token dei modelli (letti e prodotti) delle ultime 24 ore, di tutti i tenant.
+
+    Serve quando il budget dell'installazione e' in token e non in dollari: un
+    piano gratuito del fornitore concede un numero di token al giorno, e li
+    conta tutti, quelli serviti dalla cache compresi. L'audio, che si paga a
+    minuto, resta fuori.
+    """
+    from backend.llm import ledger
+
+    end = now or datetime.now(UTC)
+    start = (end - _WINDOW).isoformat()
+    models, _audio = ledger.per_finestre({"day": start}, fine=end.isoformat())
+    return int(models["day"].input) + int(models["day"].output)
+
+
+def _fresh(cache, read, empty):
+    """La lettura in cache, rinnovata se scaduta; un registro che non risponde
+    lascia l'ultima lettura invece di sollevare dentro i loop dei worker."""
     now = time.monotonic()
-    if (_cache is None or now - _cache[0] > _CACHE_SECONDS) and _refresh.acquire(blocking=_cache is None):
+    if (cache is None or now - cache[0] > _CACHE_SECONDS) and _refresh.acquire(blocking=cache is None):
         # Chi trova la rilettura gia' in corso usa l'ultima lettura invece di
         # aspettare; solo la prima volta, senza una lettura, si aspetta.
         try:
-            if _cache is None or now - _cache[0] > _CACHE_SECONDS:
+            if cache is None or now - cache[0] > _CACHE_SECONDS:
                 try:
-                    _cache = (now, spent_last_24h())
+                    cache = (now, read())
                 except Exception:  # noqa: BLE001 - il freno non deve fermare le code se il registro non risponde
-                    # Si tiene l'ultima lettura (o nessun freno, se non ce n'e' una) e si
-                    # riprova alla prossima scadenza della cache, invece di sollevare
-                    # dentro i loop dei worker o a ogni chiamata.
                     logger.warning("tetto di spesa: lettura del registro fallita", exc_info=True)
-                    _cache = (now, _cache[1] if _cache is not None else Decimal(0))
+                    cache = (now, cache[1] if cache is not None else empty)
         finally:
             _refresh.release()
-    return _cache is not None and _cache[1] >= limit
+    return cache
+
+
+def tripped() -> bool:
+    """Se un tetto e' raggiunto: dollari o token delle 24 ore. Spenti (0): mai."""
+    global _cache, _token_cache
+    limit = _limit()
+    if limit is not None:
+        _cache = _fresh(_cache, spent_last_24h, Decimal(0))
+        if _cache is not None and _cache[1] >= limit:
+            return True
+    token_limit = _token_limit()
+    if token_limit is not None:
+        _token_cache = _fresh(_token_cache, tokens_last_24h, 0)
+        if _token_cache is not None and _token_cache[1] >= token_limit:
+            return True
+    return False
 
 
 def check() -> None:
@@ -119,8 +152,9 @@ def check() -> None:
 def reset_cache() -> None:
     """Dimentica l'ultima lettura. Per i test: il tetto si rilegge dai settings a
     ogni chiamata, quindi alzarlo vale subito anche senza questa funzione."""
-    global _cache
+    global _cache, _token_cache
     _cache = None
+    _token_cache = None
 
 
 def log_pause(name: str, *, paused: bool) -> None:

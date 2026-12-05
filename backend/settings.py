@@ -192,6 +192,11 @@ class Settings(BaseSettings):
     # anche con i limiti per consulente spenti, e ferma anche il lavoro in
     # background: le code si fermano e riprendono da sole. 0 = spento.
     usage_hard_cap_daily_usd: float = 0.0
+    # Lo stesso freno, in token (letti + prodotti) delle ultime 24 ore: per un
+    # piano gratuito del fornitore, che concede token al giorno e non dollari.
+    # Il pilota lo tiene a 2.500.000 (decisione di Sohayb del 2026-12-05).
+    # 0 = spento.
+    usage_hard_cap_daily_tokens: int = 0
     # La sessione parte dal primo uso e dura queste ore (come Claude e Codex).
     usage_session_hours: float = 5.0
     usage_session_budget_usd: float = 1.5
