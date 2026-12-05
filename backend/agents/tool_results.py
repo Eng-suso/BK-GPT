@@ -33,6 +33,7 @@ import re
 from langchain_core.messages import BaseMessage, ToolMessage
 
 from backend.agents.context_budget import count_tokens, truncate_to_tokens
+from backend.graphs.common import message_text
 from backend.settings import settings
 
 ENVELOPE_TAG = "risultato_tool"
@@ -53,18 +54,19 @@ def envelope_id(tool_call_id: str) -> str:
     return hashlib.sha256(f"delir-envelope:{tool_call_id}".encode()).hexdigest()[:12]
 
 
-def _content_text(content) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for block in content:
-            if isinstance(block, str):
-                parts.append(block)
-            elif isinstance(block, dict) and block.get("type") == "text":
-                parts.append(str(block.get("text") or ""))
-        return "\n".join(parts)
-    return str(content or "")
+def result_text(message: ToolMessage) -> str:
+    """Il testo di un risultato di tool, con l'helper comune della chat."""
+    return message_text(message)
+
+
+def result_tokens(message: ToolMessage) -> int:
+    """Quanto pesa un risultato nel prompt: i suoi token, entro il tetto per risultato.
+
+    E' l'unica misura del peso di un risultato: la usano la compattazione qui e
+    il tetto del turno in `backend/agent.py`, cosi' le due non possono contare
+    lo stesso messaggio in due modi diversi.
+    """
+    return min(count_tokens(result_text(message)), settings.agent_tool_result_max_tokens)
 
 
 def capped(text: str, max_tokens: int) -> str:
@@ -88,19 +90,17 @@ def capped(text: str, max_tokens: int) -> str:
     )
 
 
-def enveloped(message: ToolMessage, *, max_tokens: int | None = None) -> ToolMessage:
+def enveloped(message: ToolMessage) -> ToolMessage:
     """La copia del messaggio come la legge il modello: involucro e tetto.
 
     Args:
         message: Il risultato del tool, cosi' com'e' nello stato.
-        max_tokens: Il tetto; di default `settings.agent_tool_result_max_tokens`.
 
     Returns:
         Un nuovo `ToolMessage` con lo stesso `tool_call_id`; l'originale non cambia.
     """
-    limit = max_tokens if max_tokens is not None else settings.agent_tool_result_max_tokens
     name = _SAFE_NAME.sub("", str(message.name or "")) or "sconosciuto"
-    body = _neutralized(capped(_content_text(message.content), max(1, int(limit))))
+    body = _neutralized(capped(result_text(message), settings.agent_tool_result_max_tokens))
     marker = envelope_id(str(message.tool_call_id or ""))
     content = f'<{ENVELOPE_TAG} nome="{name}" id="{marker}">\n{body}\n</{ENVELOPE_TAG} id="{marker}">'
     return message.model_copy(update={"content": content})
@@ -129,12 +129,7 @@ def compacted(messages: list[BaseMessage], budget_tokens: int) -> list[BaseMessa
     Returns:
         Una nuova lista; i messaggi non toccati sono gli stessi oggetti.
     """
-    limit = settings.agent_tool_result_max_tokens
-    sizes = {
-        index: min(count_tokens(_content_text(message.content)), limit)
-        for index, message in enumerate(messages)
-        if isinstance(message, ToolMessage)
-    }
+    sizes = {index: result_tokens(message) for index, message in enumerate(messages) if isinstance(message, ToolMessage)}
     total = sum(sizes.values())
     if total <= budget_tokens:
         return list(messages)

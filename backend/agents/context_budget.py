@@ -64,12 +64,17 @@ def _encoding() -> tiktoken.Encoding | None:
         return None
 
 
+@lru_cache(maxsize=1024)
 def count_tokens(text: str) -> int:
     """Token del testo per la famiglia di modelli in uso (o200k).
 
     Senza tokenizer (pacchetto o file di codifica mancanti) conta i byte UTF-8:
     un token o200k e' almeno un byte, quindi il conto non sta mai sotto quello
     vero. Il budget deve sbagliare dalla parte sicura, anche di molto.
+
+    In cache: dentro un turno gli stessi risultati di tool si misurano a ogni
+    passo, e codificarli ogni volta costerebbe tempo che cresce col quadrato
+    dei passi.
     """
     if not text:
         return 0
