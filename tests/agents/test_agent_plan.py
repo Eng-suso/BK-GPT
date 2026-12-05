@@ -38,9 +38,11 @@ class _Scripted:
     def __init__(self, *responses: AIMessage) -> None:
         self.responses = list(responses)
         self.seen: list[list] = []
+        self.tags: list[list] = []
 
-    def stream(self, messages, config=None):  # noqa: ARG002 - firma del runtime
+    def stream(self, messages, config=None):
         self.seen.append(list(messages))
+        self.tags.append(list((config or {}).get("tags") or []))
         yield self.responses.pop(0)
 
 
@@ -81,6 +83,10 @@ def test_closing_with_open_steps_gets_one_more_round():
     result = _graph(llm).invoke({"messages": [HumanMessage(content="vai")]})
 
     assert not llm.responses, "il runtime ha rimandato l'agente al lavoro"
+    # La chiusura rifiutata non arriva al consulente: niente stream, niente transcript.
+    assert "nostream" in llm.tags[1]
+    assert "Ho finito." not in [m.content for m in result["messages"]]
+    assert "nostream" not in llm.tags[3]
     feedback = [text for text in _system_texts(llm.seen[2]) if text.startswith("Verifica del runtime")]
     assert feedback and "Passo 2" in feedback[0]
     assert result[VERIFY_ROUNDS_KEY] == 1
@@ -110,7 +116,7 @@ def test_after_the_round_the_turn_says_what_is_still_open():
     result = _graph(llm).invoke({"messages": [HumanMessage(content="vai")]})
 
     last = result["messages"][-1]
-    assert last.content.startswith("Mi fermo qui, ma non tutto e' verificato")
+    assert last.content.lstrip().startswith("Mi fermo qui, ma non tutto e' verificato")
     assert "Passo 1" in last.content
 
 
@@ -174,7 +180,8 @@ def test_a_broken_verifier_does_not_pass_the_check():
     def broken(state: dict) -> list[str]:
         raise RuntimeError("giu'")
 
-    assert run_verifiers([broken], {}) == ["La verifica broken non e' riuscita (RuntimeError)."]
+    # Non superata, e detta al consulente senza nomi interni.
+    assert run_verifiers([broken], {}) == ["Un controllo automatico del lavoro non e' riuscito a girare."]
 
 
 def test_without_plan_or_verifiers_the_loop_is_unchanged():
@@ -207,7 +214,10 @@ def test_the_runtime_finds_the_plan_in_a_tool_node_update():
 
     steps = [{"title": "A", "status": "done", "note": ""}]
     assert plan_in_update({"process_macro_tools": {PLAN_KEY: steps, "messages": []}}) == steps
-    assert plan_in_update({PLAN_KEY: steps}) == steps
+    # Con piu' scritture nello stesso passo l'update e' una lista di parziali.
+    assert plan_in_update({"process_macro_tools": [{PLAN_KEY: steps}, {"messages": []}]}) == steps
+    # Un sotto-grafo che ritorna porta il suo stato intero: non e' un piano nuovo.
+    assert plan_in_update({"process_subgraph": {PLAN_KEY: steps}}) is None
     assert plan_in_update({"process_macro_tools": {"messages": []}}) is None
     assert plan_in_update(["non un dict"]) is None
 
@@ -218,3 +228,19 @@ def test_the_plan_is_a_known_trace_event():
     from backend.schemas.api import TraceEventType
 
     assert "plan" in get_args(TraceEventType)
+
+
+def test_two_plan_updates_in_one_step_keep_the_last():
+    both = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "plan_update", "args": {"steps": [{"title": "A", "status": "pending"}]}, "id": "c1"},
+            {"name": "plan_update", "args": {"steps": [{"title": "A", "status": "done"}]}, "id": "c2"},
+        ],
+    )
+    llm = _Scripted(both, AIMessage(content="Fatto."))
+
+    result = _graph(llm).invoke({"messages": [HumanMessage(content="vai")]})
+
+    assert len(result[PLAN_KEY]) == 1
+    assert result["messages"][-1].content == "Fatto."
