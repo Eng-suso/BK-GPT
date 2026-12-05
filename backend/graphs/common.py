@@ -4,10 +4,10 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import START, END, StateGraph, MessagesState
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt import tools_condition
 from pydantic import BaseModel, ValidationError
 
-from backend.graphs.tool_errors import report_tool_error
+from backend.graphs.scoped_tools import build_scoped_tool_node
 from backend.graphs.agent_budget import (
     BUDGET_EXHAUSTED_MESSAGE,
     EXHAUSTED_KEY,
@@ -392,7 +392,9 @@ def build_tool_chat_subgraph(
     workflow.add_node(agent_node_name, agent_node)
     workflow.add_node(
         tool_node_name,
-        ToolNode(tools, handle_tool_errors=report_tool_error),
+        # Lo scope delle chiamate lo controlla il runtime prima dei tool
+        # (backend/graphs/scoped_tools.py).
+        build_scoped_tool_node(tools),
     )
 
     if preload_node is None:
