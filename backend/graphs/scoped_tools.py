@@ -84,7 +84,9 @@ def _owners(kind: str, row_id: str) -> dict[str, str] | None:
                 return None
             process_id = model.process_id
         process = tenant_row(session, WorkspaceProcess, process_id)
-        return {"project_id": process.project_id, "process_id": process.id} if process else None
+        if process is None:
+            return None
+        return {"project_id": process.project_id, "process_id": process.id, "bpmn_model_id": process.bpmn_model_id}
 
 
 # Gli id che uno scope non fissa ma che devono appartenergli: chiave

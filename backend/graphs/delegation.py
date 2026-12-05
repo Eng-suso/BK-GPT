@@ -191,15 +191,13 @@ def resolve_target(
             raise ValueError(f"Il processo {process_id} non esiste in questo workspace.")
         if project_id and owner["project_id"] != project_id:
             raise ValueError(f"Il processo {process_id} non e' del progetto {project_id}.")
-        from backend.workspace_database import get_process
-
         scope = ProcessChatScope(type="process", project_id=owner["project_id"], process_id=process_id)
         return {
             "scope_type": "process",
             "project_id": scope.project_id,
             "process_id": process_id,
             # Il modello del processo: i tool della simulazione lo chiedono.
-            "bpmn_model_id": (get_process(process_id) or {}).get("bpmn_model_id"),
+            "bpmn_model_id": owner.get("bpmn_model_id"),
             "scope_key": chat_scope_key(scope),
         }
     if not project_id:
