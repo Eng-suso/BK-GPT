@@ -146,24 +146,22 @@ def response_cost_usd(response) -> float:
     """
     from backend.llm.prices import estimate_cost, price_for
     from backend.llm.tasks import chat_model
+    from backend.llm.usage import extract_tokens
 
-    usage = getattr(response, "usage_metadata", None) or {}
-    input_tokens = int(usage.get("input_tokens") or 0)
-    output_tokens = int(usage.get("output_tokens") or 0)
-    if not input_tokens and not output_tokens:
+    tokens = extract_tokens(response)
+    if not tokens.input and not tokens.output:
         return 0.0
     metadata = getattr(response, "response_metadata", None) or {}
     candidates = (metadata.get("model_name"), metadata.get("model"), chat_model(), settings.openai_model)
     model = next((str(name) for name in candidates if name and price_for(str(name)) is not None), None)
     if model is None:
         return 0.0
-    details = usage.get("input_token_details") or {}
     cost = estimate_cost(
         model,
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        cached_input_tokens=int(details.get("cache_read") or 0),
-        cache_write_input_tokens=int(details.get("cache_creation") or 0),
+        input_tokens=tokens.input,
+        output_tokens=tokens.output,
+        cached_input_tokens=tokens.cached_input,
+        cache_write_input_tokens=tokens.cache_write_input,
     )
     return float(cost or 0.0)
 
