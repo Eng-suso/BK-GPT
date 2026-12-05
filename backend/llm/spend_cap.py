@@ -48,9 +48,9 @@ MESSAGE = (
     "Riprende da solo entro 24 ore; l'amministratore puo' alzarlo."
 )
 
-_cache: tuple[float, Decimal] | None = None
-# La stessa lettura per il tetto in token: due misure, due cache, un lucchetto.
-_token_cache: tuple[float, int] | None = None
+# L'ultima lettura di ogni misura (`usd`, `tokens`): (istante, valore). Due
+# misure, due letture, un lucchetto.
+_readings: dict[str, tuple[float, object]] = {}
 # Una sola rilettura alla volta: alla scadenza della cache i thread dell'API e
 # dei worker la vedono scaduta insieme, e rileggerebbero il registro tutti.
 _refresh = threading.Lock()
@@ -104,20 +104,28 @@ def tokens_last_24h(now: datetime | None = None) -> int:
     return int(models["day"].input) + int(models["day"].output)
 
 
-def _fresh(cache, read, empty):
-    """La lettura in cache, rinnovata se scaduta; un registro che non risponde
-    lascia l'ultima lettura invece di sollevare dentro i loop dei worker."""
+def _fresh(name: str, read, empty):
+    """L'ultima lettura della misura `name`, rinnovata se scaduta.
+
+    La lettura nuova si scrive sotto il lucchetto: chi trova la rilettura gia'
+    in corso usa l'ultima lettura senza aspettare e senza riscriverla, cosi' una
+    lettura vecchia non copre mai quella appena fatta. Un registro che non
+    risponde lascia l'ultima lettura invece di sollevare dentro i loop dei worker.
+    """
+    cache = _readings.get(name)
     now = time.monotonic()
     if (cache is None or now - cache[0] > _CACHE_SECONDS) and _refresh.acquire(blocking=cache is None):
-        # Chi trova la rilettura gia' in corso usa l'ultima lettura invece di
-        # aspettare; solo la prima volta, senza una lettura, si aspetta.
         try:
+            # Riletta sotto il lucchetto: chi aspettava la prima lettura la
+            # trova gia' fatta e non rilegge il registro.
+            cache = _readings.get(name)
             if cache is None or now - cache[0] > _CACHE_SECONDS:
                 try:
                     cache = (now, read())
                 except Exception:  # noqa: BLE001 - il freno non deve fermare le code se il registro non risponde
                     logger.warning("tetto di spesa: lettura del registro fallita", exc_info=True)
                     cache = (now, cache[1] if cache is not None else empty)
+                _readings[name] = cache
         finally:
             _refresh.release()
     return cache
@@ -125,16 +133,15 @@ def _fresh(cache, read, empty):
 
 def tripped() -> bool:
     """Se un tetto e' raggiunto: dollari o token delle 24 ore. Spenti (0): mai."""
-    global _cache, _token_cache
     limit = _limit()
     if limit is not None:
-        _cache = _fresh(_cache, spent_last_24h, Decimal(0))
-        if _cache is not None and _cache[1] >= limit:
+        cache = _fresh("usd", lambda: spent_last_24h(), Decimal(0))
+        if cache is not None and Decimal(str(cache[1])) >= limit:
             return True
     token_limit = _token_limit()
     if token_limit is not None:
-        _token_cache = _fresh(_token_cache, tokens_last_24h, 0)
-        if _token_cache is not None and _token_cache[1] >= token_limit:
+        cache = _fresh("tokens", lambda: tokens_last_24h(), 0)
+        if cache is not None and int(cache[1]) >= token_limit:
             return True
     return False
 
@@ -152,9 +159,7 @@ def check() -> None:
 def reset_cache() -> None:
     """Dimentica l'ultima lettura. Per i test: il tetto si rilegge dai settings a
     ogni chiamata, quindi alzarlo vale subito anche senza questa funzione."""
-    global _cache, _token_cache
-    _cache = None
-    _token_cache = None
+    _readings.clear()
 
 
 def log_pause(name: str, *, paused: bool) -> None:
