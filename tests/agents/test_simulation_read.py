@@ -62,12 +62,12 @@ def _payload(result: str) -> dict:
 @pytest.fixture
 def stored_run(monkeypatch):
     monkeypatch.setattr(storage_module, "get_simulation_run", lambda run_id: dict(RUN) if run_id == 7 else None)
+    sensitivity = {**RUN, "id": 8, "request": {"sensitivity": {"param": "arrivi"}}}
     monkeypatch.setattr(
         storage_module,
         "list_simulation_runs",
-        lambda model_id, limit=None: [dict(RUN)] if model_id == "bpmn-1" else [],
+        lambda model_id, limit=None: [dict(sensitivity), dict(RUN)] if model_id == "bpmn-1" else [],
     )
-    monkeypatch.setattr(storage_module, "count_simulation_runs", lambda model_id: 12 if model_id == "bpmn-1" else 0)
     monkeypatch.setattr(
         advisor_module,
         "suggest_experiments",
@@ -134,7 +134,9 @@ def test_a_run_of_another_model_is_not_read(stored_run):
 def test_the_runs_view_lists_the_latest(stored_run):
     body = _payload(read_simulation.invoke({"view": "runs", "bpmn_model_id": "bpmn-1"}))
 
-    assert body["summary"] == "12 simulazioni per questo modello; le ultime 1 sotto."
+    # La variante di sensitivita' non e' un risultato del processo: non si elenca.
+    assert body["summary"] == "Le ultime 1 simulazioni di questo modello, la piu' recente prima."
+    assert [line["run_id"] for line in body["payload"]["simulazioni"]] == [7]
     assert body["payload"]["simulazioni"][0]["run_id"] == 7
     assert body["payload"]["simulazioni"][0]["tempo_medio_di_un_caso"] == "2 h 15 min"
     empty = _payload(read_simulation.invoke({"view": "runs", "bpmn_model_id": "bpmn-2"}))
@@ -273,3 +275,13 @@ def test_a_kpi_read_in_an_earlier_turn_is_a_source(stored_run):
     assert simulation_figures_have_a_source(state, "Attesa al 67% [K5]; forse il 45%.") == [
         "Queste cifre della risposta non vengono dalla simulazione letta: 45%. Prendile come non verificate."
     ]
+
+
+def test_the_tool_brings_its_figure_check_to_every_chat():
+    from backend.graphs.agent_plan import tool_answer_checks
+    from backend.graphs.consulting.tools import consultant_tools
+    from backend.graphs.process.tools import process_tools
+    from backend.toolsets.simulation_read import simulation_figures_have_a_source
+
+    assert tool_answer_checks(process_tools) == [simulation_figures_have_a_source]
+    assert tool_answer_checks(consultant_tools) == [simulation_figures_have_a_source]
