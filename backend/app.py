@@ -276,7 +276,7 @@ def size_request_threadpool() -> int:
     Settantatre rotte su settantasei sono `def` e non `async def`: Starlette le
     esegue nel threadpool di anyio, il cui default e' 40 e non lo aveva scelto
     nessuno. Un turno di chat occupa un posto per tutta la sua durata (fino a
-    `agent_run_deadline_seconds`, 90 secondi), una simulazione fino a
+    `agent_run_deadline_seconds`, 180 secondi), una simulazione fino a
     `prosimos_timeout_seconds`: con quaranta turni insieme l'intera API si
     fermava, e prima di questa versione si fermava anche `/health`.
 

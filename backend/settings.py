@@ -219,9 +219,16 @@ class Settings(BaseSettings):
     # L'agente decide cosa fare, il runtime decide per quanto. Senza questi
     # limiti il ciclo agente -> tool -> agente finisce quando il modello decide
     # di aver finito, che non e' una garanzia di terminazione.
-    agent_max_decision_steps: int = 8
-    agent_max_tool_calls: int = 12
-    agent_run_deadline_seconds: float = 90.0
+    # Da agente e non da chatbot (docs/agents/ANALISI_HARNESS_AGENTI.md, H1):
+    # prima 8 passi, 12 tool e 90 s fermavano a meta' ogni lavoro vero. Il
+    # limite che conta adesso e' la spesa del compito.
+    agent_max_decision_steps: int = 25
+    agent_max_tool_calls: int = 40
+    agent_run_deadline_seconds: float = 180.0
+    # La spesa massima di un compito (un turno, sottoagenti compresi), in
+    # dollari stimati dal listino. 0 = nessun tetto. Decisione di Sohayb del
+    # 2026-12-05: 1 $.
+    agent_max_turn_cost_usd: float = 1.0
     # Token del prompt di scope (regole + artefatti). Oltre, gli artefatti meno
     # importanti si troncano o restano fuori, dichiarato al modello
     # (backend/agents/context_budget.py).
