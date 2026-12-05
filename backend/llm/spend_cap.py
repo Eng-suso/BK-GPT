@@ -48,9 +48,9 @@ MESSAGE = (
     "Riprende da solo entro 24 ore; l'amministratore puo' alzarlo."
 )
 
-# L'ultima lettura di ogni misura (`usd`, `tokens`): (istante, valore). Due
-# misure, due letture, un lucchetto.
-_readings: dict[str, tuple[float, object]] = {}
+# L'ultima lettura del registro: (istante, spesa, token). Una lettura per
+# entrambi i tetti.
+_reading: tuple[float, Decimal, int] | None = None
 # Una sola rilettura alla volta: alla scadenza della cache i thread dell'API e
 # dei worker la vedono scaduta insieme, e rileggerebbero il registro tutti.
 _refresh = threading.Lock()
@@ -71,13 +71,18 @@ def _token_limit() -> int | None:
     return value if value > 0 else None
 
 
-def spent_last_24h(now: datetime | None = None) -> Decimal:
-    """La spesa delle ultime 24 ore, modelli e audio, di tutti i tenant.
+def usage_last_24h(now: datetime | None = None) -> tuple[Decimal, int]:
+    """Spesa e token delle ultime 24 ore, di tutti i tenant, con una sola lettura.
 
-    Le righe dei modelli senza prezzo si contano al prezzo di ripiego,
-    pessimista, come nel contatore d'uso: un costo sconosciuto fa scattare il
-    freno prima, mai dopo. L'audio senza prezzo al minuto non ha un ripiego
-    sensato a token e resta fuori: il suo tetto e' in ore, nel contatore.
+    La spesa: modelli e audio. Le righe dei modelli senza prezzo si contano al
+    prezzo di ripiego, pessimista, come nel contatore d'uso: un costo
+    sconosciuto fa scattare il freno prima, mai dopo. L'audio senza prezzo al
+    minuto non ha un ripiego sensato a token e resta fuori: il suo tetto e' in
+    ore, nel contatore.
+
+    I token: letti e prodotti dai modelli, quelli serviti dalla cache compresi,
+    perche' un piano gratuito del fornitore li conta tutti. L'audio, che si
+    paga a minuto, resta fuori.
     """
     from backend.llm import ledger
     from backend.llm.budget import usd_of
@@ -85,65 +90,56 @@ def spent_last_24h(now: datetime | None = None) -> Decimal:
     end = now or datetime.now(UTC)
     start = (end - _WINDOW).isoformat()
     models, audio = ledger.per_finestre({"day": start}, fine=end.isoformat())
-    return usd_of(models["day"]) + audio["day"].costo_noto
+    day = models["day"]
+    return usd_of(day) + audio["day"].costo_noto, int(day.input) + int(day.output)
+
+
+def spent_last_24h(now: datetime | None = None) -> Decimal:
+    """La spesa delle ultime 24 ore (vedi `usage_last_24h`)."""
+    return usage_last_24h(now)[0]
 
 
 def tokens_last_24h(now: datetime | None = None) -> int:
-    """I token dei modelli (letti e prodotti) delle ultime 24 ore, di tutti i tenant.
-
-    Serve quando il budget dell'installazione e' in token e non in dollari: un
-    piano gratuito del fornitore concede un numero di token al giorno, e li
-    conta tutti, quelli serviti dalla cache compresi. L'audio, che si paga a
-    minuto, resta fuori.
-    """
-    from backend.llm import ledger
-
-    end = now or datetime.now(UTC)
-    start = (end - _WINDOW).isoformat()
-    models, _audio = ledger.per_finestre({"day": start}, fine=end.isoformat())
-    return int(models["day"].input) + int(models["day"].output)
+    """I token delle ultime 24 ore (vedi `usage_last_24h`)."""
+    return usage_last_24h(now)[1]
 
 
-def _fresh(name: str, read, empty):
-    """L'ultima lettura della misura `name`, rinnovata se scaduta.
+def _usage() -> tuple[Decimal, int]:
+    """L'ultima lettura di spesa e token, rinnovata se scaduta.
 
     La lettura nuova si scrive sotto il lucchetto: chi trova la rilettura gia'
     in corso usa l'ultima lettura senza aspettare e senza riscriverla, cosi' una
     lettura vecchia non copre mai quella appena fatta. Un registro che non
     risponde lascia l'ultima lettura invece di sollevare dentro i loop dei worker.
     """
-    cache = _readings.get(name)
+    global _reading
+    reading = _reading
     now = time.monotonic()
-    if (cache is None or now - cache[0] > _CACHE_SECONDS) and _refresh.acquire(blocking=cache is None):
+    if (reading is None or now - reading[0] > _CACHE_SECONDS) and _refresh.acquire(blocking=reading is None):
         try:
             # Riletta sotto il lucchetto: chi aspettava la prima lettura la
             # trova gia' fatta e non rilegge il registro.
-            cache = _readings.get(name)
-            if cache is None or now - cache[0] > _CACHE_SECONDS:
+            reading = _reading
+            if reading is None or now - reading[0] > _CACHE_SECONDS:
                 try:
-                    cache = (now, read())
+                    reading = (now, *usage_last_24h())
                 except Exception:  # noqa: BLE001 - il freno non deve fermare le code se il registro non risponde
                     logger.warning("tetto di spesa: lettura del registro fallita", exc_info=True)
-                    cache = (now, cache[1] if cache is not None else empty)
-                _readings[name] = cache
+                    reading = (now, *(reading[1:] if reading is not None else (Decimal(0), 0)))
+                _reading = reading
         finally:
             _refresh.release()
-    return cache
+    assert reading is not None
+    return reading[1], reading[2]
 
 
 def tripped() -> bool:
     """Se un tetto e' raggiunto: dollari o token delle 24 ore. Spenti (0): mai."""
-    limit = _limit()
-    if limit is not None:
-        cache = _fresh("usd", lambda: spent_last_24h(), Decimal(0))
-        if cache is not None and Decimal(str(cache[1])) >= limit:
-            return True
-    token_limit = _token_limit()
-    if token_limit is not None:
-        cache = _fresh("tokens", lambda: tokens_last_24h(), 0)
-        if cache is not None and int(cache[1]) >= token_limit:
-            return True
-    return False
+    limit, token_limit = _limit(), _token_limit()
+    if limit is None and token_limit is None:
+        return False
+    spent, tokens = _usage()
+    return (limit is not None and spent >= limit) or (token_limit is not None and tokens >= token_limit)
 
 
 def check() -> None:
@@ -159,7 +155,8 @@ def check() -> None:
 def reset_cache() -> None:
     """Dimentica l'ultima lettura. Per i test: il tetto si rilegge dai settings a
     ogni chiamata, quindi alzarlo vale subito anche senza questa funzione."""
-    _readings.clear()
+    global _reading
+    _reading = None
 
 
 def log_pause(name: str, *, paused: bool) -> None:
