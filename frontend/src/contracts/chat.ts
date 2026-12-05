@@ -66,11 +66,11 @@ export type ChatTurnChoices = {
  */
 export const REASONING_EFFORTS = ["low", "medium", "high"] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
-// Il livello con cui il prodotto ha sempre risposto: finche' il selettore non
-// arrivava al backend ogni turno girava senza ragionamento extra. Resta il
-// default, cosi' accendere il controllo non alza il costo di ogni turno di
-// tutti - i livelli piu' alti si pagano quando qualcuno li sceglie.
-export const DEFAULT_REASONING_EFFORT: ReasoningEffort = "low";
+// "medium" dal 2026-12-05, come il default del backend (backend/schemas/chat.py):
+// un agente che pianifica e sceglie strumenti senza ragionare sbaglia rotte e
+// chiamate. "Rapido" resta per chi lo sceglie; il costo di un compito ha il suo
+// tetto nel runtime.
+export const DEFAULT_REASONING_EFFORT: ReasoningEffort = "medium";
 
 /**
  * Cosa il consulente mette sul tavolo insieme al messaggio.

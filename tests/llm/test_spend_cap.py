@@ -33,7 +33,7 @@ def _fresh_cap():
 @pytest.fixture
 def cap_reached(monkeypatch):
     monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 5.0)
-    monkeypatch.setattr(spend_cap, "spent_last_24h", lambda now=None: Decimal("5.01"))
+    monkeypatch.setattr(spend_cap, "usage_last_24h", lambda now=None: (Decimal("5.01"), 0))
 
 
 def _row(when: datetime, cost: str | None, tokens: int = 0) -> None:
@@ -74,13 +74,13 @@ class TestLaSpesaDelleUltime24Ore:
 class TestIlFreno:
     def test_spento_non_ferma_niente(self, monkeypatch):
         monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 0.0)
-        monkeypatch.setattr(spend_cap, "spent_last_24h", lambda now=None: Decimal("1000"))
+        monkeypatch.setattr(spend_cap, "usage_last_24h", lambda now=None: (Decimal("1000"), 0))
         assert not spend_cap.tripped()
         spend_cap.check()
 
     def test_sotto_il_tetto_passa(self, monkeypatch):
         monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 5.0)
-        monkeypatch.setattr(spend_cap, "spent_last_24h", lambda now=None: Decimal("4.99"))
+        monkeypatch.setattr(spend_cap, "usage_last_24h", lambda now=None: (Decimal("4.99"), 0))
         assert not spend_cap.tripped()
 
     def test_e_una_chiave_mancante_per_chi_sa_ripiegare(self, cap_reached):
@@ -169,19 +169,19 @@ class TestDallaReview:
         def broken(now=None):
             raise RuntimeError("database giu'")
 
-        monkeypatch.setattr(spend_cap, "spent_last_24h", broken)
+        monkeypatch.setattr(spend_cap, "usage_last_24h", broken)
         assert spend_cap.tripped() is False
 
     def test_un_registro_che_non_risponde_tiene_l_ultima_lettura(self, monkeypatch):
         monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 5.0)
-        monkeypatch.setattr(spend_cap, "spent_last_24h", lambda now=None: Decimal("9"))
+        monkeypatch.setattr(spend_cap, "usage_last_24h", lambda now=None: (Decimal("9"), 0))
         assert spend_cap.tripped()
         monkeypatch.setattr(spend_cap, "_CACHE_SECONDS", -1.0)
 
         def broken(now=None):
             raise RuntimeError("database giu'")
 
-        monkeypatch.setattr(spend_cap, "spent_last_24h", broken)
+        monkeypatch.setattr(spend_cap, "usage_last_24h", broken)
         assert spend_cap.tripped()
 
     def test_per_le_code_il_freno_e_credito_finito(self):
@@ -190,3 +190,41 @@ class TestDallaReview:
 
         failure = retry.classify(spend_cap.SpendCapReached(spend_cap.MESSAGE), attempts=4)
         assert failure.kind == "exhausted"
+
+
+def test_token_cap_trips_on_its_own(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 0.0)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 2_500_000)
+    monkeypatch.setattr(spend_cap, "usage_last_24h", lambda now=None: (Decimal(0), 2_500_001))
+
+    assert spend_cap.tripped()
+    with pytest.raises(spend_cap.SpendCapReached):
+        spend_cap.check()
+
+
+def test_token_cap_below_the_limit_lets_calls_through(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 2_500_000)
+    monkeypatch.setattr(spend_cap, "usage_last_24h", lambda now=None: (Decimal(0), 2_499_999))
+
+    assert not spend_cap.tripped()
+
+
+def test_token_cap_off_by_default_never_reads_the_ledger(monkeypatch):
+    def unexpected(now=None):
+        raise AssertionError("con il tetto spento il registro non si legge")
+
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 0.0)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 0)
+    monkeypatch.setattr(spend_cap, "usage_last_24h", unexpected)
+
+    assert not spend_cap.tripped()
+
+
+def test_tokens_last_24h_counts_input_and_output_of_the_window():
+    now = datetime.now(UTC)
+    before = spend_cap.tokens_last_24h(now)
+
+    _row(now - timedelta(hours=1), "0.10", tokens=1_000)
+    _row(now - timedelta(hours=30), "0.10", tokens=50_000)
+
+    assert spend_cap.tokens_last_24h(now) - before == 1_000

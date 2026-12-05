@@ -4,18 +4,20 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import START, END, StateGraph, MessagesState
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt import tools_condition
 from pydantic import BaseModel, ValidationError
 
-from backend.graphs.tool_errors import report_tool_error
+from backend.graphs.scoped_tools import build_scoped_tool_node
 from backend.graphs.agent_budget import (
     BUDGET_EXHAUSTED_MESSAGE,
+    COST_KEY,
     EXHAUSTED_KEY,
     STARTED_AT_KEY,
     STEPS_KEY,
     TOOL_CALLS_KEY,
     AgentBudget,
     exhausted_reason,
+    response_cost_usd,
     run_started_at,
 )
 from backend.llm_streaming import unstreamed_config
@@ -268,6 +270,7 @@ class ConversationState(MessagesState):
     agent_tool_calls: int
     agent_run_started_at: float | None
     agent_budget_exhausted: str | None
+    agent_turn_cost_usd: float
 
 
 def _findings_digest(findings: list[dict]) -> str:
@@ -350,7 +353,9 @@ def build_tool_chat_subgraph(
         messages = build_context_messages(state)
 
         if subgraph_contract:
-            messages = [*messages, SystemMessage(content=subgraph_contract)]
+            # Il contratto e' statico: sta subito dopo le regole, nel prefisso
+            # che la cache del provider riusa a ogni passo e a ogni turno.
+            messages = [messages[0], SystemMessage(content=subgraph_contract), *messages[1:]]
 
         # Le passate precedenti non sono nel transcript: senza questo, ogni
         # specialista ripartirebbe da zero e rifarebbe il lavoro appena fatto.
@@ -375,6 +380,7 @@ def build_tool_chat_subgraph(
             STEPS_KEY: int(state.get(STEPS_KEY) or 0) + 1,
             TOOL_CALLS_KEY: int(state.get(TOOL_CALLS_KEY) or 0)
             + len(getattr(response, "tool_calls", None) or []),
+            COST_KEY: float(state.get(COST_KEY) or 0.0) + response_cost_usd(response),
         }
 
         if findings_channel and not getattr(response, "tool_calls", None):
@@ -392,7 +398,9 @@ def build_tool_chat_subgraph(
     workflow.add_node(agent_node_name, agent_node)
     workflow.add_node(
         tool_node_name,
-        ToolNode(tools, handle_tool_errors=report_tool_error),
+        # Lo scope delle chiamate lo controlla il runtime prima dei tool
+        # (backend/graphs/scoped_tools.py).
+        build_scoped_tool_node(tools),
     )
 
     if preload_node is None:

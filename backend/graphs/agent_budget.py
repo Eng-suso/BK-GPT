@@ -11,12 +11,15 @@ quello dei tentativi di correzione del canvas: l'agente decide *cosa* fare, il
 runtime decide *per quanto*. Non e' una euristica di qualita' - non giudica se
 il lavoro e' fatto bene - e' una garanzia di terminazione.
 
-Tre limiti, perche' i modi di non finire sono tre:
+Quattro limiti, perche' i modi di non finire sono quattro:
 
 - `max_decision_steps`: il modello continua a ragionare senza concludere;
 - `max_tool_calls`: il modello continua a leggere senza scrivere;
 - `deadline_seconds`: tutto procede, ma troppo lentamente perche' qualcuno stia
-  ancora aspettando dall'altra parte.
+  ancora aspettando dall'altra parte;
+- `max_cost_usd`: tutto procede e in tempo, ma il compito costa piu' di quanto
+  vale. Con budget di passi da agente vero (decine, non otto) e' il limite che
+  conta: il costo cresce con i passi e con il contesto, non con il tempo.
 
 Quando un budget si esaurisce il turno **non finge di aver finito**: il
 sottografo si ferma e lascia in stato il motivo, cosi' chi scrive la risposta
@@ -38,6 +41,8 @@ class AgentBudget:
     max_decision_steps: int
     max_tool_calls: int
     deadline_seconds: float
+    # `None`: nessun tetto di spesa (i test che misurano solo passi e tool).
+    max_cost_usd: float | None = None
 
     @classmethod
     def from_settings(cls) -> "AgentBudget":
@@ -48,6 +53,8 @@ class AgentBudget:
             # invece di togliere i tool.
             max_tool_calls=max(1, int(settings.agent_max_tool_calls)),
             deadline_seconds=max(1.0, float(settings.agent_run_deadline_seconds)),
+            # 0 = nessun tetto, come gli altri tetti di spesa dei settings.
+            max_cost_usd=float(settings.agent_max_turn_cost_usd) or None,
         )
 
 
@@ -64,9 +71,10 @@ STEPS_KEY = "agent_decision_steps"
 TOOL_CALLS_KEY = "agent_tool_calls"
 STARTED_AT_KEY = "agent_run_started_at"
 EXHAUSTED_KEY = "agent_budget_exhausted"
+COST_KEY = "agent_turn_cost_usd"
 # I canali che misurano il turno: chi invoca un sottografo a mano (non come
 # nodo) deve passarli, o il sottografo riparte con un budget nuovo.
-TURN_BUDGET_KEYS = (STEPS_KEY, TOOL_CALLS_KEY, STARTED_AT_KEY, EXHAUSTED_KEY)
+TURN_BUDGET_KEYS = (STEPS_KEY, TOOL_CALLS_KEY, STARTED_AT_KEY, EXHAUSTED_KEY, COST_KEY)
 
 
 def run_started_at(state: dict) -> float:
@@ -112,11 +120,54 @@ def exhausted_reason(state: dict, budget: AgentBudget, *, now: float | None = No
             f"Tempo massimo del turno superato: {int(elapsed)}s su "
             f"{int(budget.deadline_seconds)}s."
         )
+    cost = float(state.get(COST_KEY) or 0.0)
+    if budget.max_cost_usd is not None and cost >= budget.max_cost_usd:
+        return (
+            f"Budget di spesa del compito esaurito: {cost:.2f} $ su un massimo di "
+            f"{budget.max_cost_usd:.2f} $."
+        )
     return None
 
 
+def response_cost_usd(response) -> float:
+    """Quanto e' costata una decisione dell'agente, stimata dal listino.
+
+    Legge i token dalla risposta (`usage_metadata`, che il client in streaming
+    chiede con `stream_usage`). Il prezzo e' quello del nome che riporta il
+    fornitore se il listino lo conosce, altrimenti quello del modello
+    configurato per la chat: il fornitore riporta spesso il nome di uno
+    snapshot datato (`gpt-...-2026-05-01`) che il listino non elenca, ed e' la
+    stessa scelta di `record_turn_usage`.
+
+    Senza nessun prezzo il costo e' zero: il tetto per compito non inventa una
+    spesa che non sa stimare (al ripiego pessimista del contatore fermerebbe
+    ogni compito dopo pochi passi). A quel punto il freno e' il tetto
+    giornaliero in token dell'installazione (`spend_cap`).
+    """
+    from backend.llm.prices import estimate_cost, price_for
+    from backend.llm.tasks import chat_model
+    from backend.llm.usage import extract_tokens
+
+    tokens = extract_tokens(response)
+    if not tokens.input and not tokens.output:
+        return 0.0
+    metadata = getattr(response, "response_metadata", None) or {}
+    candidates = (metadata.get("model_name"), metadata.get("model"), chat_model(), settings.openai_model)
+    model = next((str(name) for name in candidates if name and price_for(str(name)) is not None), None)
+    if model is None:
+        return 0.0
+    cost = estimate_cost(
+        model,
+        input_tokens=tokens.input,
+        output_tokens=tokens.output,
+        cached_input_tokens=tokens.cached_input,
+        cache_write_input_tokens=tokens.cache_write_input,
+    )
+    return float(cost or 0.0)
+
+
 BUDGET_EXHAUSTED_MESSAGE = (
-    "Mi sono fermato prima di finire: questo turno ha superato il tempo o il "
-    "numero di passaggi che ha a disposizione. Quello che ho salvato resta "
+    "Mi sono fermato prima di finire: questo turno ha superato il tempo, il "
+    "numero di passaggi o la spesa che ha a disposizione. Quello che ho salvato resta "
     "salvato, il resto non lo racconto come fatto."
 )

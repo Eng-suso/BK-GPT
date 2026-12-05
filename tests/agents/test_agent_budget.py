@@ -136,3 +136,74 @@ def test_budget_reads_server_policy(monkeypatch):
         9,
         42.0,
     )
+
+
+def test_the_cost_cap_stops_the_task():
+    from backend.graphs.agent_budget import COST_KEY
+
+    budget = AgentBudget(max_decision_steps=50, max_tool_calls=50, deadline_seconds=600.0, max_cost_usd=1.0)
+
+    assert exhausted_reason({COST_KEY: 0.99}, budget) is None
+    reason = exhausted_reason({COST_KEY: 1.0}, budget)
+    assert reason is not None and "spesa" in reason
+
+
+def test_without_a_cost_cap_cost_never_stops_the_task():
+    from backend.graphs.agent_budget import COST_KEY
+
+    assert exhausted_reason({COST_KEY: 1_000.0}, BUDGET) is None
+
+
+def test_the_cost_cap_reads_server_policy(monkeypatch):
+    monkeypatch.setattr(settings, "agent_max_turn_cost_usd", 1.0)
+    assert AgentBudget.from_settings().max_cost_usd == 1.0
+
+    monkeypatch.setattr(settings, "agent_max_turn_cost_usd", 0.0)
+    assert AgentBudget.from_settings().max_cost_usd is None
+
+
+def test_response_cost_uses_the_price_list(monkeypatch):
+    from backend.graphs.agent_budget import response_cost_usd
+
+    monkeypatch.setattr(settings, "llm_prices_json", '{"gpt-test": {"input": 1.0, "output": 2.0}}')
+    response = AIMessage(
+        content="ok",
+        usage_metadata={"input_tokens": 1_000_000, "output_tokens": 500_000, "total_tokens": 1_500_000},
+        response_metadata={"model_name": "gpt-test"},
+    )
+
+    assert response_cost_usd(response) == 2.0
+
+
+def test_a_dated_snapshot_is_priced_as_the_configured_model(monkeypatch):
+    from backend.graphs.agent_budget import response_cost_usd
+
+    monkeypatch.setattr(settings, "llm_prices_json", '{"gpt-test": {"input": 1.0, "output": 2.0}}')
+    monkeypatch.setattr(settings, "openai_model", "gpt-test")
+    monkeypatch.setattr("backend.llm.tasks.chat_model", lambda: None)
+    response = AIMessage(
+        content="ok",
+        usage_metadata={"input_tokens": 1_000_000, "output_tokens": 0, "total_tokens": 1_000_000},
+        response_metadata={"model_name": "gpt-test-2026-05-01"},
+    )
+
+    assert response_cost_usd(response) == 1.0
+
+
+def test_without_any_price_the_cap_does_not_invent_a_cost(monkeypatch):
+    from backend.graphs.agent_budget import response_cost_usd
+
+    monkeypatch.setattr(settings, "llm_prices_json", "")
+    response = AIMessage(
+        content="ok",
+        usage_metadata={"input_tokens": 100_000, "output_tokens": 0, "total_tokens": 100_000},
+        response_metadata={"model_name": "modello-senza-prezzo"},
+    )
+
+    assert response_cost_usd(response) == 0.0
+
+
+def test_no_usage_means_no_cost():
+    from backend.graphs.agent_budget import response_cost_usd
+
+    assert response_cost_usd(AIMessage(content="ok")) == 0.0

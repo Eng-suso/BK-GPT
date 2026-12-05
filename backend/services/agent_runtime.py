@@ -43,6 +43,7 @@ from backend.schemas.chat import (
     ReasoningEffort,
     chat_scope_key,
 )
+from backend.services.thread_lock import get_thread_lock
 from backend.services.trace_recorder import elapsed_ms, new_trace_context, trace_event
 from backend.settings import (
     effective_langsmith_model_name,
@@ -135,10 +136,6 @@ def _canvas_base_versions(scope: ChatScope | None) -> dict[str, int | None]:
     ):
         return {scope.bpmn_model_id: scope.current_bpmn_version_id}
     return {}
-
-
-_THREAD_LOCKS: dict[str, Lock] = {}
-_THREAD_LOCKS_GUARD = Lock()
 
 
 def merge_usage_metadata(
@@ -301,14 +298,6 @@ def record_turn_usage(
             reasoning_effort=reasoning_effort if task is LlmTask.CHAT_TURN else None,
             context_fingerprint=context_fingerprint if task is LlmTask.CHAT_TURN else None,
         )
-
-
-def get_thread_lock(thread_id: str) -> Lock:
-    with _THREAD_LOCKS_GUARD:
-        if thread_id not in _THREAD_LOCKS:
-            _THREAD_LOCKS[thread_id] = Lock()
-
-        return _THREAD_LOCKS[thread_id]
 
 
 def message_content_to_text(content) -> str:

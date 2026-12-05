@@ -17,7 +17,13 @@ Nota: e' una difesa in profondita', non il fix strutturale completo. Se
 LangGraph esegue un nodo in un thread separato il ContextVar non propaga e il
 guard degrada a no-op (fail-open, non falso positivo). Il fix definitivo e'
 spostare `project_id`/`process_id` su `InjectedState` (pattern gia' usato in
-`toolsets/bpmn.py`). Fuori da un agent run (worker, cutover, test) il guard e'
+`toolsets/bpmn.py`).
+
+Nelle chat il controllo strutturale e' `graphs/scoped_tools.py`: prima di ogni
+tool confronta gli id di scope degli argomenti con lo stato del thread, senza
+dipendere dal `ContextVar`, e rifiuta (fail-closed) le chiamate fuori scope.
+Questo modulo resta come seconda linea per chi chiama i chokepoint fuori dal
+`ToolNode`. Fuori da un agent run (worker, cutover, test) il guard e'
 un no-op: quei chiamanti sono fidati e il payload e' gia' stato validato in
 fase di enqueue dentro un run vincolato.
 """

@@ -192,6 +192,11 @@ class Settings(BaseSettings):
     # anche con i limiti per consulente spenti, e ferma anche il lavoro in
     # background: le code si fermano e riprendono da sole. 0 = spento.
     usage_hard_cap_daily_usd: float = 0.0
+    # Lo stesso freno, in token (letti + prodotti) delle ultime 24 ore: per un
+    # piano gratuito del fornitore, che concede token al giorno e non dollari.
+    # Il pilota lo tiene a 2.500.000 (decisione di Sohayb del 2026-12-05).
+    # 0 = spento.
+    usage_hard_cap_daily_tokens: int = 0
     # La sessione parte dal primo uso e dura queste ore (come Claude e Codex).
     usage_session_hours: float = 5.0
     usage_session_budget_usd: float = 1.5
@@ -214,13 +219,34 @@ class Settings(BaseSettings):
     # L'agente decide cosa fare, il runtime decide per quanto. Senza questi
     # limiti il ciclo agente -> tool -> agente finisce quando il modello decide
     # di aver finito, che non e' una garanzia di terminazione.
-    agent_max_decision_steps: int = 8
-    agent_max_tool_calls: int = 12
-    agent_run_deadline_seconds: float = 90.0
+    # Da agente e non da chatbot (docs/agents/ANALISI_HARNESS_AGENTI.md, H1):
+    # prima 8 passi, 12 tool e 90 s fermavano a meta' ogni lavoro vero. Il
+    # limite che conta adesso e' la spesa del compito.
+    agent_max_decision_steps: int = 25
+    agent_max_tool_calls: int = 40
+    agent_run_deadline_seconds: float = 180.0
+    # La spesa massima delle decisioni dell'agente in un compito (un turno,
+    # tutte le passate dei sottoagenti), in dollari stimati dal listino
+    # (`LLM_PRICES_JSON`). Router, riassunto e chiamate dentro i tool restano
+    # nel contatore d'uso, non qui. Senza prezzo del modello il tetto non
+    # scatta. 0 = nessun tetto. Decisione di Sohayb del 2026-12-05: 1 $.
+    agent_max_turn_cost_usd: float = 1.0
     # Token del prompt di scope (regole + artefatti). Oltre, gli artefatti meno
     # importanti si troncano o restano fuori, dichiarato al modello
     # (backend/agents/context_budget.py).
     agent_scope_context_budget_tokens: int = 48_000
+    # Token di un singolo risultato di tool come lo legge il modello. Oltre, si
+    # tronca e si dichiara (backend/agents/tool_results.py); lo stato del thread
+    # conserva l'esito intero.
+    agent_tool_result_max_tokens: int = 6_000
+    # Token di tutti i risultati di tool nel prompt. Il turno in corso entra
+    # intero; oltre questa misura i risultati piu' vecchi diventano una
+    # ricevuta (backend/agents/tool_results.py).
+    agent_turn_tool_results_budget_tokens: int = 48_000
+    # Token di tutto il turno in corso nel prompt (messaggi dell'agente con gli
+    # argomenti delle chiamate, e risultati col loro tetto). Oltre, i giri piu'
+    # vecchi del turno diventano una ricevuta (backend/agent.py).
+    agent_turn_history_max_tokens: int = 96_000
 
     tavily_max_results: int = 5
 

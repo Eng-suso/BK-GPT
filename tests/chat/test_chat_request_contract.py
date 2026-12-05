@@ -76,9 +76,12 @@ def test_reasoning_level_reaches_the_provider_vocabulary(level, provider):
     assert PROVIDER_REASONING_EFFORT[request.reasoning_effort] == provider
 
 
-def test_the_default_reasoning_costs_what_a_turn_has_always_cost():
+def test_the_default_reasoning_lets_the_agent_think():
+    # Decisione del 2026-12-05: un agente con strumenti ragiona di default;
+    # "Rapido" (nessun ragionamento) resta una scelta del consulente.
     from backend.schemas.chat import PROVIDER_REASONING_EFFORT
 
     request = SendMessageRequest(message="x")
-    assert request.reasoning_effort == "low"
-    assert PROVIDER_REASONING_EFFORT[request.reasoning_effort] == "none"
+    assert request.reasoning_effort == "medium"
+    assert PROVIDER_REASONING_EFFORT[request.reasoning_effort] == "medium"
+    assert PROVIDER_REASONING_EFFORT["low"] == "none"
