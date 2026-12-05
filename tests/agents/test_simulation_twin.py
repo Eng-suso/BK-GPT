@@ -9,13 +9,17 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from backend.graphs.agent_plan import ANSWER_CHECK_METADATA_KEY, tool_answer_checks
 from backend.simulation.twin import STATUS_LABELS, TwinBaseline, TwinFidelity, TwinGap, TwinParameter, TwinReport
 from backend.toolsets import simulation_twin
+from backend.toolsets.simulation_read import read_simulation, simulation_figures_have_a_source
 from backend.toolsets.simulation_twin import (
     assess_twin,
     latest_twin_report,
-    twin_answer_is_the_codes,
     twin_payload,
     twin_status_is_the_codes,
 )
+
+
+def twin_answer_is_the_codes(state: dict, answer: str) -> list[str]:
+    return [problem for check in tool_answer_checks([assess_twin]) for problem in check(state, answer)]
 
 
 def _report(status: str = "da_calibrare") -> TwinReport:
@@ -64,9 +68,10 @@ def test_the_tool_returns_the_code_report_as_artifact_and_words_for_the_agent(mo
     assert body["payload"]["lacune"][0]["peso_nel_tempo_dei_casi"] == "33%"
 
 
-def test_the_tool_carries_its_answer_check():
-    assert assess_twin.metadata[ANSWER_CHECK_METADATA_KEY] is twin_answer_is_the_codes
-    assert tool_answer_checks([assess_twin]) == [twin_answer_is_the_codes]
+def test_the_tool_carries_its_answer_checks_and_the_figure_check_runs_once():
+    assert assess_twin.metadata[ANSWER_CHECK_METADATA_KEY] == [twin_status_is_the_codes, simulation_figures_have_a_source]
+    # Il gemello legge anche la simulazione: il controllo delle cifre non si ripete.
+    assert tool_answer_checks([assess_twin, read_simulation]) == [twin_status_is_the_codes, simulation_figures_have_a_source]
 
 
 def test_the_latest_report_is_read_from_the_artifact():
@@ -86,6 +91,9 @@ def test_saying_not_validated_is_not_a_promotion():
     for answer in (
         "Il gemello e' da calibrare: non e' validato, i tempi simulati sono la meta' dei reali.",
         "Il gemello e' da calibrare e non ancora validato.",
+        "Il gemello e' da calibrare: non puo' ancora essere considerato validato.",
+        "Il gemello e' da calibrare e non e' ancora stato validato.",
+        "Il gemello e' da calibrare: per essere validato servono piu' casi.",
     ):
         assert twin_status_is_the_codes(state, answer) == [], answer
 
@@ -96,6 +104,33 @@ def test_the_answer_must_say_the_status_the_code_decided():
         f"La risposta non dice lo stato del gemello: {STATUS_LABELS['da_fonti']}."
     ]
     assert twin_status_is_the_codes(state, "Il gemello e' costruito solo dalle fonti.") == []
+
+
+def test_a_negation_in_another_clause_does_not_hide_a_promotion():
+    state = _state(_report("da_calibrare"))
+    answer = "Non serve altro lavoro: il gemello e' da calibrare ma e' validato per le previsioni."
+    assert any("presenta il gemello come validato" in problem for problem in twin_status_is_the_codes(state, answer))
+
+
+def test_a_faithful_paraphrase_of_the_status_is_accepted():
+    assert twin_status_is_the_codes(_state(_report("da_fonti")), "Il gemello e' costruito dalle sole fonti.") == []
+    assert twin_status_is_the_codes(_state(_report("da_calibrare")), "Il gemello va calibrato.") == []
+
+
+def test_the_report_that_comes_back_from_a_delegation_is_checked_in_the_chat_that_delegated():
+    report = _report("da_calibrare")
+    state = {
+        "messages": [
+            ToolMessage(
+                content="rapporto",
+                tool_call_id="d1",
+                name="delegate",
+                artifact={"report": {}, "artifacts": {"assess_twin": report.model_dump()}},
+            )
+        ]
+    }
+    assert latest_twin_report(state["messages"]) == report
+    assert twin_status_is_the_codes(state, "Il gemello e' validato.")
 
 
 def test_a_validated_twin_can_be_called_validated():

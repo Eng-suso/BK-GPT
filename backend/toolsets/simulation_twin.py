@@ -116,26 +116,52 @@ attuale somiglia al processo reale, e cosa manca per fidarsene.
 """.strip()
 
 
-def latest_twin_report(messages: list) -> TwinReport | None:
-    """L'ultimo `TwinReport` letto nel turno (l'artefatto di `assess_twin`)."""
-    for message in reversed(messages):
-        if (
-            isinstance(message, ToolMessage)
-            and message.name == ASSESS_TWIN_TOOL_NAME
-            and getattr(message, "status", "success") != "error"
-            and isinstance(message.artifact, dict)
-        ):
-            return TwinReport(**message.artifact)
+def _twin_artifact(message: ToolMessage) -> dict | None:
+    """Il `TwinReport` che un messaggio porta: da `assess_twin`, o dentro una delega."""
+    artifact = message.artifact if isinstance(message.artifact, dict) else None
+    if artifact is None or getattr(message, "status", "success") == "error":
+        return None
+    if message.name == ASSESS_TWIN_TOOL_NAME:
+        return artifact
+    if message.name == "delegate":
+        found = (artifact.get("artifacts") or {}).get(ASSESS_TWIN_TOOL_NAME)
+        return found if isinstance(found, dict) else None
     return None
 
 
-# "validato" detto in positivo: non "non validato", non "non e' (ancora) validato".
-_VALIDATED = re.compile(r"(?<![a-z])validat[oa](?![a-z])", re.IGNORECASE)
-_NEGATED = re.compile(r"\bnon\s+(?:e'|è|ancora|e' ancora|è ancora|risulta|puo' dirsi|si puo' dire)?\s*$", re.IGNORECASE)
+def latest_twin_report(messages: list) -> TwinReport | None:
+    """L'ultimo `TwinReport` del turno: letto con `assess_twin` o arrivato da una delega."""
+    for message in reversed(messages):
+        if isinstance(message, ToolMessage) and (artifact := _twin_artifact(message)) is not None:
+            return TwinReport(**artifact)
+    return None
+
+
+_VALIDATED = re.compile(r"(?<![a-zà])validat[oa](?![a-z])", re.IGNORECASE)
+# Nella stessa frase, prima di "validato": lo nega o lo mette come condizione
+# ("non e' ancora stato validato", "per essere validato", "prima di dirlo validato").
+_NOT_A_CLAIM = re.compile(r"\b(?:non|per|prima|senza|finche|finché|se|quando|perche|perché)\b", re.IGNORECASE)
+_CLAUSE_END = re.compile(r"[.;:!?\n]|\b(?:ma|pero|però)\b", re.IGNORECASE)
 
 
 def _claims_validated(text: str) -> bool:
-    return any(not _NEGATED.search(text[max(0, match.start() - 30) : match.start()]) for match in _VALIDATED.finditer(text))
+    """La risposta dice che il gemello e' validato (in positivo)."""
+    for match in _VALIDATED.finditer(text):
+        before = text[: match.start()]
+        ends = list(_CLAUSE_END.finditer(before))
+        clause = before[ends[-1].end() :] if ends else before
+        if not _NOT_A_CLAIM.search(clause):
+            return True
+    return False
+
+
+# Come si puo' dire ogni stato senza tradirlo: l'etichetta o il suo nucleo.
+_STATUS_WORDS = {
+    "validato": ("validato",),
+    "da_calibrare": ("calibra",),
+    "da_fonti": ("fonti",),
+    "insufficiente": ("insufficient", "non si puo' dire", "non si può dire", "non si puo' misurare", "non si può misurare"),
+}
 
 
 def twin_status_is_the_codes(state: dict, answer: str) -> list[str]:
@@ -150,14 +176,12 @@ def twin_status_is_the_codes(state: dict, answer: str) -> list[str]:
             f"La risposta presenta il gemello come validato, ma il codice dice: {label}. "
             "Correggi: un gemello non validato da' stime, non previsioni."
         )
-    if label.lower() not in answer.lower():
+    lowered = answer.lower()
+    if not any(word in lowered for word in _STATUS_WORDS[report.status]):
         problems.append(f"La risposta non dice lo stato del gemello: {label}.")
     return problems
 
 
-def twin_answer_is_the_codes(state: dict, answer: str) -> list[str]:
-    """Controllo della risposta di `assess_twin`: lo stato del codice e cifre con fonte."""
-    return [*twin_status_is_the_codes(state, answer), *simulation_figures_have_a_source(state, answer)]
-
-
-assess_twin.metadata = {ANSWER_CHECK_METADATA_KEY: twin_answer_is_the_codes}
+# Lo stato del gemello e le cifre con fonte: lo stesso controllo delle cifre di
+# `read_simulation`, che gira una volta sola anche dove ci sono tutti e due.
+assess_twin.metadata = {ANSWER_CHECK_METADATA_KEY: [twin_status_is_the_codes, simulation_figures_have_a_source]}
