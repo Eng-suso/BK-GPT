@@ -35,8 +35,9 @@ Consult Macro Agent contract.
 
 The Consult Macro Agent is the strategic orchestrator for Consulting Chat.
 It answers directly only for consultant-level strategy, memory, planning,
-cross-project synthesis and external research. It delegates operational work
-to Home, Clients, Setup, Project, Process or Canvas owners.
+cross-project synthesis and external research. Operational work goes to Home,
+Clients or Setup; reading and analysis of a project or a process goes to its
+agent with `delegate`, which returns a report to integrate in the answer.
 
 {skill_context}
 """.format(
@@ -341,48 +342,6 @@ def ask_consulting_clarification(state: ConsultingState) -> dict:
     }
 
 
-def delegate_to_project_macro(state: ConsultingState) -> dict:
-    return {
-        "messages": [
-            AIMessage(
-                content=(
-                    "Questo lavoro appartiene al Project Macro Agent. "
-                    "Apri o usa la chat progetto per gestire fase, fonti, decisioni, "
-                    "next step e deliverable del progetto."
-                )
-            )
-        ]
-    }
-
-
-def delegate_to_process_macro(state: ConsultingState) -> dict:
-    return {
-        "messages": [
-            AIMessage(
-                content=(
-                    "Questo lavoro appartiene al Process Macro Agent. "
-                    "Usa la chat processo per discovery AS-IS/TO-BE, evidence, "
-                    "readiness e preparazione del modello semantico BPMN."
-                )
-            )
-        ]
-    }
-
-
-def delegate_to_canvas_macro(state: ConsultingState) -> dict:
-    return {
-        "messages": [
-            AIMessage(
-                content=(
-                    "Questo lavoro appartiene al Canvas Macro Agent. "
-                    "Usa la chat canvas per leggere o modificare BPMN XML, validare, "
-                    "fare layout o gestire versioni."
-                )
-            )
-        ]
-    }
-
-
 def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_messages):
     consult_macro_agent = build_tool_chat_subgraph(
         state_schema=ConsultingState,
@@ -419,9 +378,6 @@ def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_me
             build_context_messages=build_context_messages,
         ),
     )
-    workflow.add_node("delegate_to_project_macro", delegate_to_project_macro)
-    workflow.add_node("delegate_to_process_macro", delegate_to_process_macro)
-    workflow.add_node("delegate_to_canvas_macro", delegate_to_canvas_macro)
     workflow.add_node("ask_consulting_clarification", ask_consulting_clarification)
 
     workflow.add_edge(START, "load_workspace_records")
@@ -434,9 +390,12 @@ def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_me
             "home": "home_subgraph",
             "clients": "clients_subgraph",
             "setup": "setup_subgraph",
-            "delegate_project": "delegate_to_project_macro",
-            "delegate_process": "delegate_to_process_macro",
-            "delegate_canvas": "delegate_to_canvas_macro",
+            # Il lavoro di un progetto o di un processo non si rimanda a un'altra
+            # chat: il macro agente lo delega e ne riceve il rapporto (H1.3).
+            # Le modifiche al BPMN restano del Canvas, che chiede la conferma.
+            "delegate_project": "consult_macro_agent",
+            "delegate_process": "consult_macro_agent",
+            "delegate_canvas": "consult_macro_agent",
             "clarification": "ask_consulting_clarification",
         },
     )
@@ -444,9 +403,6 @@ def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_me
     workflow.add_edge("home_subgraph", END)
     workflow.add_edge("clients_subgraph", END)
     workflow.add_edge("setup_subgraph", END)
-    workflow.add_edge("delegate_to_project_macro", END)
-    workflow.add_edge("delegate_to_process_macro", END)
-    workflow.add_edge("delegate_to_canvas_macro", END)
     workflow.add_edge("ask_consulting_clarification", END)
 
     return workflow.compile()
