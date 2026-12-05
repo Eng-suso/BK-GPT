@@ -192,6 +192,10 @@ squadra: un agente riparte dall'artefatto, non dalla chat.
 | **S4** | Critic | Set di 15 consegne con errori seminati (cifra inventata, IC che contiene zero, gemello non validato presentato come validato): 15/15 bloccate | S2 |
 | **S5** | Delivery Agent + Lead | E2E: dal brief al `DeliveryPack` senza toccare JSON; gate UX (screenshot desktop e mobile in `docs/vpt/ux/S5/`) | S1-S4, H1.3 |
 
+Stato S0 (2026-12-05): fatto, tool `read_simulation` e controllo delle cifre nel kernel
+(dettagli in `ANALISI_HARNESS_AGENTI.md`, sezione 8); il set L3 resta da misurare con il
+modello vero.
+
 S0 è utile da subito e non dipende dalla ricerca in corso (B3). S1 usa la discovery
 quando B3 chiude; prima lavora con parametri da fonti e template, dichiarandolo.
 
