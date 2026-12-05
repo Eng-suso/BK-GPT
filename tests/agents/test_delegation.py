@@ -194,3 +194,37 @@ def test_two_delegations_start_clean():
 
     assert (first["status"], second["status"]) == ("done", "partial")
     assert len([m for m in llm.seen[2] if isinstance(m, HumanMessage)]) == 1
+
+
+def test_the_chats_that_delegate_and_to_whom():
+    from backend.agent import chat_tools
+    from backend.graphs.consulting.tools import CONSULTANT_TOOL_BUDGET
+
+    tools = chat_tools({"project": object(), "process": object()})
+    names = {scope: {item.name for item in items} for scope, items in tools.items()}
+
+    assert "delegate" in names["consultant"] and "delegate" in names["project"]
+    # Il processo non delega: niente catene di specialisti.
+    assert "delegate" not in names["process"]
+    # La consegna che nessuno leggeva non c'e' piu'.
+    assert not {"prepare_delegation_payload", "prepare_project_delegation_payload"} & (
+        names["consultant"] | names["project"]
+    )
+    assert len(tools["consultant"]) <= CONSULTANT_TOOL_BUDGET
+
+
+def test_delegated_specialists_only_read():
+    from backend.toolsets.registry import delegated_tools_by_scope
+
+    writes = ("update", "create", "save", "manage", "delete", "remember", "extract", "prepare")
+    for scope, items in delegated_tools_by_scope.items():
+        for item in items:
+            assert not item.name.startswith(writes), f"{scope}: {item.name} scrive"
+
+
+def test_no_chat_answers_open_the_other_chat_anymore():
+    import backend.graphs.consulting.graph as consulting_graph
+    import backend.graphs.project.graph as project_graph
+
+    for module in (consulting_graph, project_graph):
+        assert not [name for name in vars(module) if name.startswith("delegate_to_")]
