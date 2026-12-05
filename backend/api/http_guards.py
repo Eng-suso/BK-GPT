@@ -20,13 +20,6 @@ from backend.api.errors import api_error_response
 
 logger = logging.getLogger(__name__)
 
-PAYLOAD_TOO_LARGE_MESSAGE = "Richiesta troppo grande."
-
-#: Le pagine della documentazione API (solo negli ambienti aperti): FastAPI le
-#: costruisce con uno script inline e i file di Swagger da un CDN, che la CSP
-#: della PWA bloccherebbe.
-API_DOCS_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc"})
-
 
 class BodySizeLimitMiddleware:
     """Rifiuta con 413 le richieste HTTP il cui corpo supera `max_bytes`.
@@ -44,7 +37,7 @@ class BodySizeLimitMiddleware:
     avvolgono in un gruppo di eccezioni.
     """
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int, message: str = PAYLOAD_TOO_LARGE_MESSAGE) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int, message: str) -> None:
         self.app = app
         self.max_bytes = max_bytes
         self.message = message
@@ -171,39 +164,36 @@ class SecurityHeadersMiddleware:
 
     Una rotta che ha gia' scelto un valore (per esempio `Referrer-Policy:
     no-referrer` del cruscotto condiviso) lo tiene: qui si aggiunge, non si
-    sovrascrive. Sui percorsi in `csp_exempt_paths` la CSP non si manda.
+    sovrascrive.
     """
 
-    def __init__(
-        self, app: ASGIApp, *, headers: dict[str, str], csp_exempt_paths: frozenset[str] = frozenset()
-    ) -> None:
+    def __init__(self, app: ASGIApp, *, headers: dict[str, str]) -> None:
         self.app = app
         self.headers = [(name.lower().encode("latin-1"), value.encode("latin-1")) for name, value in headers.items()]
-        self.csp_exempt_paths = csp_exempt_paths
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
-        headers = self.headers
-        if scope.get("path") in self.csp_exempt_paths:
-            headers = [(name, value) for name, value in headers if name != b"content-security-policy"]
-
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 present = {name.lower() for name, _ in message.get("headers", ())}
-                extra = [(name, value) for name, value in headers if name not in present]
+                extra = [(name, value) for name, value in self.headers if name not in present]
                 message = {**message, "headers": [*message.get("headers", ()), *extra]}
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
 
 
-def security_headers(*, enforce_https: bool, connect_origins: Iterable[str] = ()) -> dict[str, str]:
-    """Le intestazioni per questo ambiente. HSTS solo dove si e' davvero dietro HTTPS."""
+def security_headers(*, enforce_https: bool) -> dict[str, str]:
+    """Le intestazioni di ogni risposta. HSTS solo dove si e' davvero dietro HTTPS.
+
+    La CSP non e' qui: e' la politica delle pagine della PWA e la portano solo
+    loro (`backend/app.py::PAGE_HEADERS`). Le altre pagine HTML, come la
+    documentazione API in sviluppo, hanno bisogno di altro.
+    """
     headers = {
-        "Content-Security-Policy": content_security_policy(connect_origins),
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "strict-origin-when-cross-origin",

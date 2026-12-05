@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.http_guards import (
-    API_DOCS_PATHS,
     BodySizeLimitMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
@@ -42,7 +41,7 @@ def guarded() -> TestClient:
         return JSONResponse({"ok": "yes"}, headers={"Referrer-Policy": "no-referrer"})
 
     # Lo stesso ordine di `backend.app`: il limite dentro le intestazioni.
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=LIMIT)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=LIMIT, message="Troppo grande.")
     app.add_middleware(SecurityHeadersMiddleware, headers=security_headers(enforce_https=True))
     return TestClient(app)
 
@@ -64,7 +63,8 @@ def test_a_declared_oversized_body_is_refused_before_it_is_read(guarded: TestCli
 
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "payload_too_large"
-    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    assert response.json()["error"]["message"] == "Troppo grande."
+    assert response.headers["x-frame-options"] == "DENY"
 
 
 def test_an_undeclared_oversized_body_is_cut_while_it_arrives(guarded: TestClient):
@@ -89,7 +89,6 @@ def test_an_undeclared_oversized_upload_is_a_413_not_a_parse_error(guarded: Test
 def test_every_response_carries_the_security_headers(guarded: TestClient):
     response = guarded.post("/upload", files={"file": ("a.txt", b"x")})
 
-    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["strict-transport-security"].startswith("max-age=")
@@ -144,24 +143,6 @@ def test_the_websocket_of_a_frontend_origin():
     assert websocket_origin_of("*") is None
 
 
-def test_the_api_docs_pages_are_exempt_only_from_the_csp():
-    app = FastAPI()
-
-    @app.get("/docs")
-    async def docs() -> dict[str, str]:
-        return {"ok": "yes"}
-
-    app.add_middleware(
-        SecurityHeadersMiddleware,
-        headers=security_headers(enforce_https=False),
-        csp_exempt_paths=API_DOCS_PATHS,
-    )
-    response = TestClient(app).get("/docs")
-
-    assert "content-security-policy" not in response.headers
-    assert response.headers["x-frame-options"] == "DENY"
-
-
 def test_the_real_app_sends_the_security_headers():
     from backend.app import app
 
@@ -169,23 +150,31 @@ def test_the_real_app_sends_the_security_headers():
         response = client.get("/health")
 
     assert response.status_code == 200
-    assert "default-src 'self'" in response.headers["content-security-policy"]
     assert response.headers["x-frame-options"] == "DENY"
+    # La CSP e' delle pagine della PWA, non delle risposte JSON.
+    assert "content-security-policy" not in response.headers
+
+
+def test_the_pages_of_the_app_carry_the_csp():
+    from backend.app import PAGE_HEADERS, SHARE_PAGE_HEADERS
+
+    for headers in (PAGE_HEADERS, SHARE_PAGE_HEADERS):
+        assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+    assert SHARE_PAGE_HEADERS["Referrer-Policy"] == "no-referrer"
 
 
 def test_the_real_app_refuses_an_oversized_body():
-    from backend.app import app
-    from backend.settings import settings
+    from backend.app import app, max_request_body_bytes
 
     with TestClient(app) as client:
         response = client.post(
             "/v1/workspace/sources",
             content=b"",
-            headers={"content-length": str(settings.delir_max_request_body_bytes + 1)},
+            headers={"content-length": str(max_request_body_bytes() + 1)},
         )
 
     assert response.status_code == 413
-    assert response.json()["error"]["message"] == "Il file supera 25 MB."
+    assert response.json()["error"]["message"] == "Il file supera il limite di 25 MB."
     assert response.headers["x-frame-options"] == "DENY"
 
 

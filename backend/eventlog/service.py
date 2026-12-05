@@ -36,7 +36,7 @@ from backend.schemas.eventlog import (
 from backend.simulation.engine import get_engine
 from backend.simulation.scenario_builder import describe_scenario_template
 from backend.workspace_database import get_bpmn_model, get_process
-from backend.workspace_services.source_ingestion import MAX_FILE_BYTES
+from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
 
 SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes")
 
@@ -71,7 +71,7 @@ def upload_event_log(
         EventLogFileError: il file non si legge come event log.
     """
     if len(payload) > MAX_FILE_BYTES:
-        raise EventLogTooLarge(f"Il file supera {MAX_FILE_BYTES // (1024 * 1024)} MB.")
+        raise EventLogTooLarge(FILE_TOO_LARGE_MESSAGE)
     if not filename.lower().endswith(SUPPORTED_SUFFIXES):
         raise EventLogFileError("Formato non supportato: servono CSV o XES.")
     if delimiter is not None and filename.lower().endswith(".xes"):

@@ -251,10 +251,10 @@ class Settings(BaseSettings):
     # dichiara, ed e' proprio quella dichiarazione a chiudere la porta.
     delir_environment: str = "dev"
 
-    # Il corpo massimo di una richiesta HTTP, in byte. Gli upload piu' grandi
-    # ammessi sono 25 MB (fonti, event log, audio): qui c'e' margine per il
-    # multipart. Oltre, 413 prima che una rotta legga qualcosa.
-    delir_max_request_body_bytes: int = 27 * 1024 * 1024
+    # Il corpo massimo di una richiesta HTTP, in byte; oltre, 413 prima che una
+    # rotta legga qualcosa. Vuoto: il limite dei file caricati piu' il margine
+    # del multipart (`backend/app.py::max_request_body_bytes`).
+    delir_max_request_body_bytes: int | None = None
 
     # Chi porta lo schema a head. In sviluppo l'app, a ogni avvio: comodo. In
     # un deploy due container possono partire insieme e migrare in parallelo lo
