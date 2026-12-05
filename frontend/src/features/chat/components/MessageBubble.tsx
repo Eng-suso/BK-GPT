@@ -260,7 +260,7 @@ function TaskPlan({ plan }: { plan: AgentPlanStep[] }): React.JSX.Element {
   const { t } = useTranslation("chat");
   const done = plan.filter((step) => step.status === "done").length;
   return (
-    <section className="mb-3 rounded-md border border-border bg-muted/30 px-3 py-2" aria-label={t("status.planLabel")}>
+    <section className="chat-task-plan mb-3 rounded-md border border-border bg-muted/30 px-3 py-2" aria-label={t("status.planLabel")}>
       <div className="mb-1.5 flex items-center gap-2 text-xs">
         <span className="font-medium text-foreground">{t("status.planLabel")}</span>
         <span className="ml-auto tabular-nums text-micro text-muted-foreground">
