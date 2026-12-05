@@ -155,3 +155,21 @@ def test_the_real_app_refuses_an_oversized_body():
         )
 
     assert response.status_code == 413
+
+
+def test_a_queue_that_fails_does_not_show_its_error_text(monkeypatch):
+    from backend.api.routes import observability
+    from backend.settings import settings
+    from backend.workers import graph_worker, ingest_worker, mem0_worker
+
+    def broken() -> dict[str, int]:
+        raise RuntimeError("password authentication failed for user delir_worker@db-host")
+
+    monkeypatch.setattr(settings, "canonical_worker_url", "postgresql://set")
+    for worker in (ingest_worker, graph_worker, mem0_worker):
+        monkeypatch.setattr(worker, "queue_stats", broken)
+
+    out = observability.get_queue_health()
+
+    assert out["kg_ingest_queue"] == {"error": "Coda non raggiungibile."}
+    assert "delir_worker" not in str(out)
