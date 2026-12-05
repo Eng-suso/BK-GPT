@@ -14,6 +14,7 @@ from backend.agent_checkpoint import get_checkpointer
 
 from backend.agents.context_budget import count_tokens
 from backend.agents.primary_scope import build_scope_system_prompt, tool_scope_type
+from backend.agents.tool_results import model_view
 from backend.graphs.canvas_edit import build_canvas_subgraph
 from backend.graphs.consulting import build_consulting_subgraph
 from backend.graphs.process import build_process_subgraph
@@ -275,7 +276,9 @@ def build_context_messages(state: ConsultantState):
             )
         )
 
-    return messages + recent_context_messages(state["messages"])
+    # Ogni risultato di tool arriva al modello come dato, nel suo involucro e
+    # con un tetto (backend/agents/tool_results.py).
+    return messages + model_view(recent_context_messages(state["messages"]))
 
 
 def _message_content_text(message) -> str:
