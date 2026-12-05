@@ -94,6 +94,54 @@ def enveloped(message: ToolMessage, *, max_tokens: int | None = None) -> ToolMes
     return message.model_copy(update={"content": content})
 
 
+COMPACTED_RESULT = (
+    "[Risultato gia' letto in questo turno e tolto dal prompt per fare spazio: {tokens} token. "
+    "Le conclusioni che ne hai tratto restano valide; se ti serve di nuovo il testo, richiama lo strumento.]"
+)
+
+
+def compacted(messages: list[BaseMessage], budget_tokens: int) -> list[BaseMessage]:
+    """I messaggi con i risultati di tool piu' vecchi ridotti a una ricevuta, se servono.
+
+    Il turno in corso entra intero nel prompt; con molti giri di tool il peso
+    dei risultati cresce. Oltre `budget_tokens` (contati dopo il tetto per
+    risultato) i risultati piu' vecchi lasciano il posto a una ricevuta che
+    dice cosa c'era e come riaverlo. Le chiamate restano: il modello sa cosa ha
+    gia' letto. I risultati dell'ultimo giro non si toccano mai: sono quelli su
+    cui sta per decidere.
+
+    Args:
+        messages: I messaggi selezionati per il prompt, in ordine.
+        budget_tokens: Il tetto dei token di tutti i risultati di tool.
+
+    Returns:
+        Una nuova lista; i messaggi non toccati sono gli stessi oggetti.
+    """
+    limit = settings.agent_tool_result_max_tokens
+    sizes = {
+        index: min(count_tokens(_content_text(message.content)), limit)
+        for index, message in enumerate(messages)
+        if isinstance(message, ToolMessage)
+    }
+    total = sum(sizes.values())
+    if total <= budget_tokens:
+        return list(messages)
+
+    last_ai = max(
+        (index for index, message in enumerate(messages) if getattr(message, "tool_calls", None)),
+        default=len(messages),
+    )
+    result = list(messages)
+    for index in sorted(sizes):
+        if total <= budget_tokens or index > last_ai:
+            break
+        receipt = COMPACTED_RESULT.format(tokens=sizes[index])
+        result[index] = messages[index].model_copy(update={"content": receipt})
+        total -= sizes[index] - count_tokens(receipt)
+    return result
+
+
 def model_view(messages: list[BaseMessage]) -> list[BaseMessage]:
-    """I messaggi come li legge il modello: ogni risultato di tool nel suo involucro."""
-    return [enveloped(message) if isinstance(message, ToolMessage) else message for message in messages]
+    """I messaggi come li legge il modello: risultati compattati se serve, ognuno nel suo involucro."""
+    view = compacted(messages, settings.agent_turn_tool_results_budget_tokens)
+    return [enveloped(message) if isinstance(message, ToolMessage) else message for message in view]

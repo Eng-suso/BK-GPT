@@ -225,6 +225,10 @@ class Settings(BaseSettings):
     # tronca e si dichiara (backend/agents/tool_results.py); lo stato del thread
     # conserva l'esito intero.
     agent_tool_result_max_tokens: int = 6_000
+    # Token di tutti i risultati di tool nel prompt. Il turno in corso entra
+    # intero; oltre questa misura i risultati piu' vecchi diventano una
+    # ricevuta (backend/agents/tool_results.py).
+    agent_turn_tool_results_budget_tokens: int = 48_000
 
     tavily_max_results: int = 5
 
