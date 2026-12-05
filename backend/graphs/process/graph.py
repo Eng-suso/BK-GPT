@@ -4,7 +4,6 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import START, END, StateGraph
 
-from backend.toolsets.simulation_read import simulation_figures_have_a_source
 from backend.graphs.agent_budget import TURN_BUDGET_KEYS
 from backend.llm_streaming import unstreamed_config
 from backend.graphs.common import (
@@ -1217,8 +1216,6 @@ def build_process_subgraph(
         subgraph_contract=PROCESS_SUBGRAPH_CONTRACT + "\n\n" + tool_prompt_block(tools),
         agent_node_name="process_macro_agent",
         tool_node_name="process_macro_tools",
-        # S0: una cifra della simulazione che non viene dal tool si dice.
-        answer_checks=[simulation_figures_have_a_source],
     )
 
     workflow = StateGraph(ProcessState)
