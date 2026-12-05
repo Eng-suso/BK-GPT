@@ -10,12 +10,14 @@ from pydantic import BaseModel, ValidationError
 from backend.graphs.scoped_tools import build_scoped_tool_node
 from backend.graphs.agent_budget import (
     BUDGET_EXHAUSTED_MESSAGE,
+    COST_KEY,
     EXHAUSTED_KEY,
     STARTED_AT_KEY,
     STEPS_KEY,
     TOOL_CALLS_KEY,
     AgentBudget,
     exhausted_reason,
+    response_cost_usd,
     run_started_at,
 )
 from backend.llm_streaming import unstreamed_config
@@ -268,6 +270,7 @@ class ConversationState(MessagesState):
     agent_tool_calls: int
     agent_run_started_at: float | None
     agent_budget_exhausted: str | None
+    agent_turn_cost_usd: float
 
 
 def _findings_digest(findings: list[dict]) -> str:
@@ -377,6 +380,7 @@ def build_tool_chat_subgraph(
             STEPS_KEY: int(state.get(STEPS_KEY) or 0) + 1,
             TOOL_CALLS_KEY: int(state.get(TOOL_CALLS_KEY) or 0)
             + len(getattr(response, "tool_calls", None) or []),
+            COST_KEY: float(state.get(COST_KEY) or 0.0) + response_cost_usd(response),
         }
 
         if findings_channel and not getattr(response, "tool_calls", None):
