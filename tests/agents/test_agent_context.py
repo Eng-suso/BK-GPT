@@ -138,3 +138,44 @@ def test_earlier_turns_keep_their_own_window():
     result = recent_context_messages(messages, limit=2)
 
     assert [message.content for message in result] == ["vecchio 3", "vecchio 4", "richiesta"]
+
+
+def test_an_oversized_turn_folds_its_oldest_rounds(monkeypatch):
+    from backend.settings import settings
+
+    monkeypatch.setattr(settings, "agent_turn_history_max_tokens", 2_000)
+    messages = [HumanMessage(content="richiesta del turno")]
+    for round_index in range(6):
+        call_id = f"call_{round_index}"
+        messages.extend(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[{"id": call_id, "name": "patch_bpmn", "args": {"xml": "x " * 400}}],
+                ),
+                ToolMessage(content="ok", tool_call_id=call_id),
+            ]
+        )
+
+    result = recent_context_messages(messages)
+
+    assert result[0].content == "richiesta del turno"
+    assert "tolti dal prompt" in result[1].content and "patch_bpmn" in result[1].content
+    assert not getattr(result[1], "tool_calls", None)
+    # L'ultimo giro c'e' sempre, intero.
+    assert result[-2].tool_calls[0]["id"] == "call_5"
+    assert result[-1].tool_call_id == "call_5"
+    # Ogni chiamata rimasta ha la sua risposta.
+    kept_calls = {call["id"] for message in result for call in (getattr(message, "tool_calls", None) or [])}
+    kept_results = {message.tool_call_id for message in result if message.type == "tool"}
+    assert kept_calls == kept_results
+
+
+def test_a_turn_under_the_ceiling_is_untouched():
+    messages = [HumanMessage(content="richiesta")]
+    for round_index in range(3):
+        messages.extend(_tool_round(round_index))
+
+    result = recent_context_messages(messages)
+
+    assert result == messages

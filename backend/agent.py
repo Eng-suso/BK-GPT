@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-from langchain_core.messages import HumanMessage, RemoveMessage
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
 from langchain_core.messages import SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import START, END, StateGraph, MessagesState
@@ -263,7 +263,64 @@ def recent_context_messages(messages: list, limit: int = RECENT_MESSAGE_LIMIT) -
             break
 
     selected = [message for group in reversed(selected_groups) for message in group]
-    return selected + current
+    return selected + _within_turn_ceiling(current)
+
+
+TURN_FOLDED_STEPS = (
+    "[Passi precedenti di questo turno tolti dal prompt per spazio: {calls} chiamate a "
+    "strumenti ({names}). Le conclusioni che ne hai tratto restano valide; se ti serve "
+    "un risultato, richiama lo strumento.]"
+)
+
+
+def _group_tokens(group: list) -> int:
+    """Il peso di un gruppo nel prompt: testo, argomenti delle chiamate, risultati col loro tetto."""
+    total = 0
+    for message in group:
+        if message_role(message) == "tool":
+            total += min(count_tokens(_message_content_text(message)), settings.agent_tool_result_max_tokens)
+            continue
+        total += count_tokens(_message_content_text(message))
+        calls = getattr(message, "tool_calls", None) or []
+        if calls:
+            total += count_tokens(json.dumps([call.get("args") for call in calls], ensure_ascii=False, default=str))
+    return total
+
+
+def _within_turn_ceiling(current: list) -> list:
+    """Il turno in corso entro `agent_turn_history_max_tokens`.
+
+    I risultati dei tool hanno il loro tetto e la loro compattazione, ma anche i
+    messaggi dell'agente pesano: argomenti di chiamate con XML o operazioni
+    BPMN, bozze lunghe. Oltre la misura si tengono la richiesta e i giri piu'
+    recenti, e al posto dei giri piu' vecchi resta una ricevuta che dice quanti
+    strumenti erano e quali: il turno non sfora la finestra del modello e
+    l'agente sa cosa ha gia' fatto. Sotto la misura il turno resta intero, e il
+    prompt di un passo e' il prefisso del successivo.
+    """
+    ceiling = settings.agent_turn_history_max_tokens
+    groups = _valid_groups(current)
+    if len(groups) < 3 or sum(_group_tokens(group) for group in groups) <= ceiling:
+        return current
+
+    request, *steps = groups
+    budget = ceiling - _group_tokens(request)
+    kept: list[list[Any]] = []
+    for group in reversed(steps):
+        size = _group_tokens(group)
+        # L'ultimo giro entra sempre: e' quello su cui l'agente sta per decidere.
+        if kept and size > budget:
+            break
+        kept.append(group)
+        budget -= size
+    kept.reverse()
+    folded = steps[: len(steps) - len(kept)]
+    if not folded:
+        return current
+    names = sorted({call.get("name") or "?" for group in folded for call in (getattr(group[0], "tool_calls", None) or [])})
+    calls = sum(len(getattr(group[0], "tool_calls", None) or []) for group in folded)
+    receipt = AIMessage(content=TURN_FOLDED_STEPS.format(calls=calls, names=", ".join(names) or "nessuno"))
+    return [*request, receipt, *(message for group in kept for message in group)]
 
 
 def build_context_messages(state: ConsultantState):

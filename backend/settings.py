@@ -243,6 +243,10 @@ class Settings(BaseSettings):
     # intero; oltre questa misura i risultati piu' vecchi diventano una
     # ricevuta (backend/agents/tool_results.py).
     agent_turn_tool_results_budget_tokens: int = 48_000
+    # Token di tutto il turno in corso nel prompt (messaggi dell'agente con gli
+    # argomenti delle chiamate, e risultati col loro tetto). Oltre, i giri piu'
+    # vecchi del turno diventano una ricevuta (backend/agent.py).
+    agent_turn_history_max_tokens: int = 96_000
 
     tavily_max_results: int = 5
 
