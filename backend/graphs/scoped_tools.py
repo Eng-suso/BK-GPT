@@ -77,13 +77,13 @@ def _owners(kind: str, row_id: str) -> dict[str, str] | None:
     from backend.workspace_storage import WorkspaceBpmnModel, WorkspaceProcess, workspace_connection
 
     with workspace_connection() as session:
-        if kind == "process_id":
-            process = tenant_row(session, WorkspaceProcess, row_id)
-            return {"project_id": process.project_id, "process_id": process.id} if process else None
-        model = tenant_row(session, WorkspaceBpmnModel, row_id)
-        if model is None:
-            return None
-        process = tenant_row(session, WorkspaceProcess, model.process_id)
+        process_id = row_id
+        if kind == "bpmn_model_id":
+            model = tenant_row(session, WorkspaceBpmnModel, row_id)
+            if model is None:
+                return None
+            process_id = model.process_id
+        process = tenant_row(session, WorkspaceProcess, process_id)
         return {"project_id": process.project_id, "process_id": process.id} if process else None
 
 
@@ -125,15 +125,15 @@ def scope_refusal(state: dict, call: dict, owners=_owners) -> str | None:
     if not isinstance(args, dict):
         return None
     for key in keys:
+        bound = _text(state.get(key))
         for requested in _requested_ids(args, key):
-            bound = _text(state.get(key))
             if not bound:
                 return MISSING_SCOPE_REFUSAL.format(scope_type=scope_type, key=key)
             if requested != bound:
                 return SCOPE_REFUSAL.format(key=key, requested=requested, bound=bound)
     for key, owner_key in OWNED_KEYS.get(scope_type, {}).items():
+        bound = _text(state.get(owner_key))
         for requested in _requested_ids(args, key):
-            bound = _text(state.get(owner_key))
             if not bound:
                 return MISSING_SCOPE_REFUSAL.format(scope_type=scope_type, key=owner_key)
             try:
@@ -182,6 +182,7 @@ def build_scoped_tool_node(tools: list):
         if not allowed:
             return {"messages": refusals}
 
+        assert last is not None  # ci sono chiamate, quindi c'e' il messaggio che le porta
         narrowed = {**state, "messages": [*messages[:-1], last.model_copy(update={"tool_calls": allowed})]}
         result = tool_node.invoke(narrowed, config)
         if isinstance(result, dict):
