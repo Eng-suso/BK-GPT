@@ -34,9 +34,11 @@ from typing import Annotated, Literal
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import InjectedToolCallId, tool
+from langgraph.prebuilt import InjectedState
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
+from backend.graphs.agent_budget import TURN_BUDGET_KEYS
 from backend.graphs.agent_plan import NOTE_MESSAGE_NAME
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph
 from backend.llm_streaming import unstreamed_config
@@ -234,8 +236,10 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         expected_output: str,
         project_id: str | None = None,
         process_id: str | None = None,
+        state: Annotated[dict | None, InjectedState] = None,
+        tool_call_id: Annotated[str, InjectedToolCallId] = "",
         config: RunnableConfig | None = None,
-    ) -> str:
+    ) -> Command:
         """Affida un compito di lettura e analisi all'agente di un progetto o di un processo e ne riceve il risultato.
 
         Usalo quando la richiesta riguarda un progetto o un processo preciso (stato,
@@ -249,19 +253,33 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
             raise ValueError(f"Da qui si delega solo a: {allowed}.")
         scope = resolve_target(target, project_id, process_id)
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
+        # Il budget e' del turno, non di chi lo spende: il delegato parte dai
+        # contatori di chi delega e glieli restituisce (`agent_budget.TURN_BUDGET_KEYS`).
+        spent = {key: (state or {})[key] for key in TURN_BUDGET_KEYS if (state or {}).get(key) is not None}
         result = agents[target].invoke(
-            {**scope, "chat_mode": "conversation", "messages": [delegation_task_message(task, expected_output)]},
+            {
+                **spent,
+                **scope,
+                "chat_mode": "conversation",
+                "messages": [delegation_task_message(task, expected_output)],
+            },
             unstreamed_config(config),
         )
         raw = result.get(REPORT_KEY)
         report = DelegationReport(**raw) if raw else _fallback_report(result)
-        return enterprise_tool_result(
+        content = enterprise_tool_result(
             status=report.status,
             action="delegate",
             entity_type=target,
             entity_id=scope["process_id"] or scope["project_id"],
             summary=report.answer,
             payload={"fatti": [fact.model_dump() for fact in report.facts], "punti_aperti": report.open_points},
+        )
+        return Command(
+            update={
+                **{key: result[key] for key in TURN_BUDGET_KEYS if result.get(key) is not None},
+                "messages": [ToolMessage(content=content, tool_call_id=tool_call_id, name=DELEGATE_TOOL_NAME)],
+            }
         )
 
     return delegate

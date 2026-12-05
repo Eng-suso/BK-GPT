@@ -91,6 +91,26 @@ def _payload(result: str) -> dict:
     return json.loads(result[result.index("{") : result.rindex("}") + 1])
 
 
+def _run(delegate, *calls: dict, **state) -> dict:
+    """Esegue le chiamate a `delegate` come le esegue il nodo dei tool di una chat."""
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.prebuilt import ToolNode
+
+    from backend.graphs.common import ConversationState
+
+    graph = StateGraph(ConversationState)
+    graph.add_node("tools", ToolNode([delegate]))
+    graph.add_edge(START, "tools")
+    graph.add_edge("tools", END)
+    tool_calls = [{"name": "delegate", "args": args, "id": f"d{index}"} for index, args in enumerate(calls)]
+    return graph.compile().invoke({"messages": [AIMessage(content="", tool_calls=tool_calls)], **state})
+
+
+def _delegated(delegate, args: dict, **state) -> dict:
+    result = _run(delegate, args, **state)
+    return _payload(result["messages"][-1].content)
+
+
 def test_the_delegate_works_in_its_scope_and_returns_a_typed_report():
     llm = _Scripted(
         _call("read_process_status", {"process_id": "proc-1"}, "c1"),
@@ -98,15 +118,14 @@ def test_the_delegate_works_in_its_scope_and_returns_a_typed_report():
         AIMessage(content="Consegnato."),
     )
 
-    result = _payload(
-        _delegate(llm).invoke(
-            {
-                "target": "process",
-                "process_id": "proc-1",
-                "task": "A che punto e' la discovery del processo crediti?",
-                "expected_output": "Stato e lacune",
-            }
-        )
+    result = _delegated(
+        _delegate(llm),
+        {
+            "target": "process",
+            "process_id": "proc-1",
+            "task": "A che punto e' la discovery del processo crediti?",
+            "expected_output": "Stato e lacune",
+        },
     )
 
     assert result["status"] == "done"
@@ -131,8 +150,9 @@ def test_the_delegate_cannot_read_outside_its_scope():
         AIMessage(content="Fatto."),
     )
 
-    _delegate(llm).invoke(
-        {"target": "process", "process_id": "proc-1", "task": "Leggi l'altro processo", "expected_output": "Stato"}
+    _delegated(
+        _delegate(llm),
+        {"target": "process", "process_id": "proc-1", "task": "Leggi l'altro processo", "expected_output": "Stato"},
     )
 
     # La chiamata su un altro processo e' rifiutata dal runtime prima del tool.
@@ -169,10 +189,8 @@ def test_without_a_report_the_delegate_gets_one_round_then_the_result_is_partial
         AIMessage(content="Te l'ho detto: al 60%."),
     )
 
-    result = _payload(
-        _delegate(llm).invoke(
-            {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
-        )
+    result = _delegated(
+        _delegate(llm), {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
     )
 
     assert not llm.responses, "il delegato ha avuto il giro per consegnare"
@@ -189,8 +207,8 @@ def test_two_delegations_start_clean():
     delegate = _delegate(llm)
     args = {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
 
-    first = _payload(delegate.invoke(args))
-    second = _payload(delegate.invoke(args))
+    first = _delegated(delegate, args)
+    second = _delegated(delegate, args)
 
     assert (first["status"], second["status"]) == ("done", "partial")
     assert len([m for m in llm.seen[2] if isinstance(m, HumanMessage)]) == 1
@@ -228,3 +246,47 @@ def test_no_chat_answers_open_the_other_chat_anymore():
 
     for module in (consulting_graph, project_graph):
         assert not [name for name in vars(module) if name.startswith("delegate_to_")]
+
+
+def test_the_delegate_spends_the_turn_budget_and_gives_it_back():
+    from backend.graphs.agent_budget import COST_KEY, STEPS_KEY, TOOL_CALLS_KEY
+
+    llm = _Scripted(
+        _call("read_process_status", {"process_id": "proc-1"}, "c1"),
+        _report(),
+        AIMessage(content="Ok."),
+    )
+    args = {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
+
+    result = _run(_delegate(llm), args, **{STEPS_KEY: 7, TOOL_CALLS_KEY: 4, COST_KEY: 0.25})
+
+    # Tre decisioni e due chiamate del delegato si sommano a quelle del turno.
+    assert result[STEPS_KEY] == 10
+    assert result[TOOL_CALLS_KEY] == 6
+    assert result[COST_KEY] >= 0.25
+
+
+class _Reporting:
+    """Un modello senza stato: consegna il rapporto, poi chiude. Regge le chiamate in parallelo."""
+
+    def bind_tools(self, tools):
+        return self
+
+    def stream(self, messages, config=None):
+        from langchain_core.messages import ToolMessage
+
+        if any(isinstance(m, ToolMessage) and m.name == REPORT_TOOL_NAME for m in messages):
+            yield AIMessage(content="Ok.")
+            return
+        task = next(m.content for m in messages if isinstance(m, HumanMessage))
+        yield _report("partial" if "parziale" in task else "done")
+
+
+def test_two_delegations_in_one_step_do_not_collide():
+    delegate = _delegate(_Reporting())
+    base = {"target": "process", "process_id": "proc-1", "expected_output": "Stato"}
+
+    result = _run(delegate, {**base, "task": "Stato completo?"}, {**base, "task": "Stato parziale?"})
+
+    statuses = sorted(_payload(m.content)["status"] for m in result["messages"][1:])
+    assert statuses == ["done", "partial"]
