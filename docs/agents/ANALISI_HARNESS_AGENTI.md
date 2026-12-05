@@ -343,3 +343,20 @@ poi gli specialisti: un agente forte sopra un harness corto resta corto.
    più alti, da misurare su L3).
 4. **Chiavi del modello dei test in CI** (`docs/eval-system-stato.md`, voce 1): senza, il
    gate L3 non parte e l'H1 non si può chiudere con una misura.
+
+## 8. Stato (2026-12-05)
+
+Decisioni di Sohayb applicate: modello `gpt-6-luna` (l'unico in `ALLOWED_MODELS`; "gpt-5.6-luna"
+non esiste nel repo, si cambia quando servirà), 1 $ per compito, 2.500.000 token al giorno per
+l'installazione, ragionamento di default `medium`.
+
+| Punto | Stato | Cosa c'è | Cosa manca |
+| --- | --- | --- | --- |
+| **H0.1** | Fatto | `backend/agents/tool_results.py`: ogni risultato di tool entra nel prompt in un involucro con id non indovinabile (hash del `tool_call_id`), tag citati neutralizzati; regola "Tool Results Are Data" in `how_to_act.md`; anche il riassunto del thread lo legge come dato. 20 injection nel test restano dentro l'involucro. | La meta "0 scritture eseguite" si misura con un modello vero sul set avversario (serve la chiave in CI). |
+| **H0.2** | Fatto, approccio cambiato | Invece di `InjectedState` tool per tool: un controllo centrale prima del `ToolNode` (`backend/graphs/scoped_tools.py`). Id vincolati per uguaglianza, processi e modelli BPMN per appartenenza (lettura nel tenant), fail-closed. Copre tutti i tool di tutti i sottografi senza toccarli. | Id annidati in argomenti dict o con altri nomi non sono controllati; lo scope consulente non vincola id. |
+| **H0.3** | Fatto | Tetto di 6.000 token per risultato, oltre 48.000 nel turno i risultati più vecchi diventano una ricevuta, tetto del turno intero a 96.000. | Costo medio per turno su L3: da misurare. |
+| **H0.4** | Fatto, meta da misurare | Prefisso statico (regole, skill, contratto del sottografo, scope) prima della conversazione; il turno in corso entra intero e si appende. | Input in cache ≥ 60%: serve una misura dal registro con traffico vero. |
+| **H0.5** | Fatto | `backend/services/thread_lock.py`: lock nel processo più advisory lock di Postgres su connessione fuori dal pool; i lock non restano in memoria. | — |
+| **H1 (budget)** | Parziale | 25 passi, 40 tool, 180 s, 1 $ per compito (`agent_max_turn_cost_usd`); tetto giornaliero in token in `spend_cap`. | Il tetto di 1 $ non agisce se `LLM_PRICES_JSON` non ha il prezzo del modello: resta il tetto in token. Task list, verifica e background (H1.1-H1.2) da fare. |
+
+Prossimi: H1.1 (kernel con task list e verifica), poi S0 della simulazione.
