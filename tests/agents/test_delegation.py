@@ -112,11 +112,7 @@ def _delegated(delegate, args: dict, **state) -> dict:
 
 
 def test_the_delegate_works_in_its_scope_and_returns_a_typed_report():
-    llm = _Scripted(
-        _call("read_process_status", {"process_id": "proc-1"}, "c1"),
-        _report(),
-        AIMessage(content="Consegnato."),
-    )
+    llm = _Scripted(_call("read_process_status", {"process_id": "proc-1"}, "c1"), _report())
 
     result = _delegated(
         _delegate(llm),
@@ -144,11 +140,7 @@ def test_the_delegate_works_in_its_scope_and_returns_a_typed_report():
 
 
 def test_the_delegate_cannot_read_outside_its_scope():
-    llm = _Scripted(
-        _call("read_process_status", {"process_id": "proc-2"}, "c1"),
-        _report("blocked"),
-        AIMessage(content="Fatto."),
-    )
+    llm = _Scripted(_call("read_process_status", {"process_id": "proc-2"}, "c1"), _report("blocked"))
 
     _delegated(
         _delegate(llm),
@@ -180,7 +172,7 @@ def test_an_agent_delegates_only_to_its_targets():
     delegate = _delegate(_Scripted(), targets=("process",))
 
     with pytest.raises(ValueError, match="solo a: process"):
-        delegate.func(target="project", project_id="proj-1", task="x", expected_output="y")
+        delegate.func(target="project", project_id="proj-1", task="x", expected_output="y", config={})
 
 
 def test_without_a_report_the_delegate_gets_one_round_then_the_result_is_partial():
@@ -203,7 +195,7 @@ def test_without_a_report_the_delegate_gets_one_round_then_the_result_is_partial
 
 
 def test_two_delegations_start_clean():
-    llm = _Scripted(_report(), AIMessage(content="Ok."), _report("partial"), AIMessage(content="Ok."))
+    llm = _Scripted(_report(), _report("partial"))
     delegate = _delegate(llm)
     args = {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
 
@@ -211,7 +203,7 @@ def test_two_delegations_start_clean():
     second = _delegated(delegate, args)
 
     assert (first["status"], second["status"]) == ("done", "partial")
-    assert len([m for m in llm.seen[2] if isinstance(m, HumanMessage)]) == 1
+    assert len([m for m in llm.seen[1] if isinstance(m, HumanMessage)]) == 1
 
 
 def test_the_chats_that_delegate_and_to_whom():
@@ -249,21 +241,19 @@ def test_no_chat_answers_open_the_other_chat_anymore():
 
 
 def test_the_delegate_spends_the_turn_budget_and_gives_it_back():
-    from backend.graphs.agent_budget import COST_KEY, STEPS_KEY, TOOL_CALLS_KEY
+    from backend.graphs.agent_budget import COST_KEY, STEPS_KEY, TOOL_CALLS_KEY, turn_spent
 
-    llm = _Scripted(
-        _call("read_process_status", {"process_id": "proc-1"}, "c1"),
-        _report(),
-        AIMessage(content="Ok."),
-    )
+    llm = _Scripted(_call("read_process_status", {"process_id": "proc-1"}, "c1"), _report())
     args = {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
 
     result = _run(_delegate(llm), args, **{STEPS_KEY: 7, TOOL_CALLS_KEY: 4, COST_KEY: 0.25})
 
-    # Tre decisioni e due chiamate del delegato si sommano a quelle del turno.
-    assert result[STEPS_KEY] == 10
-    assert result[TOOL_CALLS_KEY] == 6
-    assert result[COST_KEY] >= 0.25
+    # Due decisioni e due chiamate del delegato si sommano a quelle del turno;
+    # consegnato il rapporto il delegato si ferma, senza un'altra decisione.
+    steps, tool_calls, cost = turn_spent(result)
+    assert (steps, tool_calls) == (9, 6)
+    assert cost >= 0.25
+    assert not llm.responses
 
 
 class _Reporting:
@@ -290,3 +280,53 @@ def test_two_delegations_in_one_step_do_not_collide():
 
     statuses = sorted(_payload(m.content)["status"] for m in result["messages"][1:])
     assert statuses == ["done", "partial"]
+    # La spesa di entrambe resta nel turno: una decisione e una chiamata ciascuna.
+    from backend.graphs.agent_budget import turn_spent
+
+    assert turn_spent(result)[:2] == (2, 2)
+
+
+def test_the_delegate_keeps_the_parent_config_and_reads_in_delegated_mode():
+    llm = _Scripted(_report())
+    agents = build_delegated_agents(
+        llm,
+        lambda state: [SystemMessage(content=f"mode={state.get('chat_mode')}"), *state["messages"]],
+        {"process": [read_process_status]},
+    )
+    args = {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.prebuilt import ToolNode
+
+    from backend.graphs.common import ConversationState
+
+    graph = StateGraph(ConversationState)
+    graph.add_node("tools", ToolNode([build_delegate_tool(agents, targets=("process",))]))
+    graph.add_edge(START, "tools")
+    graph.add_edge("tools", END)
+    graph.compile().invoke(
+        {"messages": [AIMessage(content="", tool_calls=[{"name": "delegate", "args": args, "id": "d1"}])]},
+        {"tags": ["turno-consulente"]},
+    )
+
+    assert "turno-consulente" in llm.tags[0] and "nostream" in llm.tags[0]
+    assert llm.seen[0][0].content == "mode=delegated"
+
+
+def test_simulation_figures_in_the_report_are_checked(monkeypatch):
+    from langchain_core.messages import ToolMessage
+
+    from backend.graphs.delegation import DelegationReport, _checked
+    from backend.toolsets.simulation_read import read_simulation
+
+    read = ToolMessage(
+        content='read_simulation_run\n{"payload": {"kpi": [{"id": "K2", "valore": "2 h 15 min"}]}}',
+        tool_call_id="c1",
+        name="read_simulation",
+    )
+    result = {"messages": [HumanMessage(content="Compito"), read]}
+    report = DelegationReport(status="done", answer="Un caso dura 2 h 15 min [K2], si taglia del 30%.")
+
+    checked = _checked(report, result, [read_simulation])
+
+    assert any("30%" in point for point in checked.open_points)
+    assert "2 h" not in " ".join(checked.open_points)

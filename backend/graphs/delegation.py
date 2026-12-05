@@ -29,7 +29,8 @@ Confini, voluti:
 from __future__ import annotations
 
 import logging
-from typing import Annotated, Literal
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
@@ -38,8 +39,17 @@ from langgraph.prebuilt import InjectedState
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from backend.graphs.agent_budget import TURN_BUDGET_KEYS
-from backend.graphs.agent_plan import NOTE_MESSAGE_NAME
+from backend.graphs.agent_budget import (
+    COST_KEY,
+    DELEGATED_COST_KEY,
+    DELEGATED_STEPS_KEY,
+    DELEGATED_TOOL_CALLS_KEY,
+    STARTED_AT_KEY,
+    STEPS_KEY,
+    TOOL_CALLS_KEY,
+    turn_spent,
+)
+from backend.graphs.agent_plan import NOTE_MESSAGE_NAME, run_verifiers, tool_answer_checks
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph
 from backend.llm_streaming import unstreamed_config
 from backend.memory.procedural.skill_loader import message_content_to_text
@@ -127,6 +137,10 @@ def submit_delegation_report(
     )
 
 
+def report_delivered_now(state: dict) -> bool:
+    return bool(state.get(REPORT_KEY))
+
+
 def report_delivered(state: dict) -> list[str]:
     """Verificatore del delegato: senza rapporto il compito non e' consegnato."""
     if state.get(REPORT_KEY):
@@ -197,6 +211,28 @@ def _fallback_report(result: dict) -> DelegationReport:
     )
 
 
+@dataclass(frozen=True)
+class DelegatedAgent:
+    graph: Any
+    read_tools: list
+
+
+def _checked(report: DelegationReport, result: dict, read_tools: list) -> DelegationReport:
+    """Il rapporto passa dai controlli della risposta dei tool letti (es. le cifre della simulazione).
+
+    Il delegato chiude consegnando il rapporto, non scrivendo: i controlli che i
+    tool portano con se' (`agent_plan.tool_answer_checks`) leggono il rapporto.
+    """
+    checks = tool_answer_checks(read_tools)
+    if not checks:
+        return report
+    text = "\n".join([report.answer, *(fact.claim for fact in report.facts)])
+    problems = run_verifiers(checks, result, text)
+    if not problems:
+        return report
+    return report.model_copy(update={"open_points": [*report.open_points, *problems][:10]})
+
+
 def build_delegated_agents(llm, build_context_messages, tools_by_target: dict[str, list]) -> dict:
     """Gli specialisti a cui si puo' delegare, uno per scope, con i loro tool di lettura.
 
@@ -208,7 +244,7 @@ def build_delegated_agents(llm, build_context_messages, tools_by_target: dict[st
     agents = {}
     for target, read_tools in tools_by_target.items():
         tools = [*read_tools, submit_delegation_report]
-        agents[target] = build_tool_chat_subgraph(
+        graph = build_tool_chat_subgraph(
             state_schema=DelegationState,
             tools=tools,
             llm_with_tools=llm.bind_tools(tools),
@@ -217,10 +253,12 @@ def build_delegated_agents(llm, build_context_messages, tools_by_target: dict[st
             agent_node_name=f"delegated_{target}_agent",
             tool_node_name=f"delegated_{target}_tools",
             verifiers=[report_delivered],
+            done_when=report_delivered_now,
             # Ogni delega e' un compito nuovo: due deleghe nello stesso passo non
             # devono ritrovarsi lo stato l'una dell'altra nel checkpoint del thread.
             checkpointer=False,
         )
+        agents[target] = DelegatedAgent(graph=graph, read_tools=read_tools)
     return agents
 
 
@@ -236,9 +274,10 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         expected_output: str,
         project_id: str | None = None,
         process_id: str | None = None,
+        *,
+        config: RunnableConfig,
         state: Annotated[dict | None, InjectedState] = None,
         tool_call_id: Annotated[str, InjectedToolCallId] = "",
-        config: RunnableConfig | None = None,
     ) -> Command:
         """Affida un compito di lettura e analisi all'agente di un progetto o di un processo e ne riceve il risultato.
 
@@ -253,20 +292,24 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
             raise ValueError(f"Da qui si delega solo a: {allowed}.")
         scope = resolve_target(target, project_id, process_id)
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
-        # Il budget e' del turno, non di chi lo spende: il delegato parte dai
-        # contatori di chi delega e glieli restituisce (`agent_budget.TURN_BUDGET_KEYS`).
-        spent = {key: (state or {})[key] for key in TURN_BUDGET_KEYS if (state or {}).get(key) is not None}
-        result = agents[target].invoke(
+        # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
+        # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
+        steps, tool_calls, cost = turn_spent(state or {})
+        result = agents[target].graph.invoke(
             {
-                **spent,
+                STEPS_KEY: steps,
+                TOOL_CALLS_KEY: tool_calls,
+                COST_KEY: cost,
+                STARTED_AT_KEY: (state or {}).get(STARTED_AT_KEY),
                 **scope,
-                "chat_mode": "conversation",
+                "chat_mode": "delegated",
                 "messages": [delegation_task_message(task, expected_output)],
             },
             unstreamed_config(config),
         )
         raw = result.get(REPORT_KEY)
         report = DelegationReport(**raw) if raw else _fallback_report(result)
+        report = _checked(report, result, agents[target].read_tools)
         content = enterprise_tool_result(
             status=report.status,
             action="delegate",
@@ -277,7 +320,9 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         )
         return Command(
             update={
-                **{key: result[key] for key in TURN_BUDGET_KEYS if result.get(key) is not None},
+                DELEGATED_STEPS_KEY: int(result.get(STEPS_KEY) or 0) - steps,
+                DELEGATED_TOOL_CALLS_KEY: int(result.get(TOOL_CALLS_KEY) or 0) - tool_calls,
+                DELEGATED_COST_KEY: float(result.get(COST_KEY) or 0.0) - cost,
                 "messages": [ToolMessage(content=content, tool_call_id=tool_call_id, name=DELEGATE_TOOL_NAME)],
             }
         )
