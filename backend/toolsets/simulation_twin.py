@@ -100,6 +100,22 @@ def assess_twin(bpmn_model_id: str) -> tuple[str, dict]:
     return content, report.model_dump()
 
 
+TWIN_AGENT_CONTRACT = f"""
+Sei l'AS-IS Twin Agent: il tuo mestiere e' dire quanto il gemello simulato del processo
+attuale somiglia al processo reale, e cosa manca per fidarsene.
+1. Chiama {ASSESS_TWIN_TOOL_NAME} con il bpmn_model_id del contesto operativo. Se serve il
+   dettaglio di una simulazione, usa read_simulation.
+2. Lo stato del gemello lo decide il codice: riportalo con le sue parole e le sue ragioni.
+   Non chiamare validato un gemello che non lo e'; un gemello non validato da' stime.
+3. Ogni parametro ha una fonte: di' quanti vengono da dati, fonti, consulente, e quanti
+   sono valori di partenza del motore.
+4. Le lacune diventano domande per il consulente, nell'ordine dato e con il suo perche'
+   (l'ordine e' un'euristica: dillo). Non inventare lacune che il rapporto non ha.
+5. Non lanci simulazioni e non cambi parametri: se serve una simulazione della baseline
+   con ripetizioni, o un event log, mettilo nei punti aperti.
+""".strip()
+
+
 def latest_twin_report(messages: list) -> TwinReport | None:
     """L'ultimo `TwinReport` letto nel turno (l'artefatto di `assess_twin`)."""
     for message in reversed(messages):

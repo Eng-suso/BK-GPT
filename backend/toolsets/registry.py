@@ -18,6 +18,7 @@ from backend.graphs.project.tools import (
 from backend.toolsets.bpmn import bpmn_review_tools
 from backend.toolsets.memory import memory_tools
 from backend.toolsets.simulation_read import read_simulation
+from backend.toolsets.simulation_twin import TWIN_AGENT_CONTRACT, assess_twin
 from backend.toolsets.web import web_research
 from backend.toolsets.workspace import workspace_project_tools
 
@@ -45,11 +46,22 @@ delegated_tools_by_scope = {
         retrieve_process_gap_context,
         read_simulation,
     ],
+    # L'AS-IS Twin Agent (S1): lo scope di un processo, il mestiere del gemello.
+    "twin": [
+        get_process_workspace_brief,
+        assess_twin,
+        read_simulation,
+    ],
 }
+DELEGATED_CONTRACTS = {"twin": TWIN_AGENT_CONTRACT}
 
 # A chi delega ogni agente di chat: il consulente a progetti e processi, il
 # progetto ai suoi processi (lo scope controlla che siano suoi).
-DELEGATION_TARGETS = {"consultant": ("project", "process"), "project": ("process",)}
+DELEGATION_TARGETS = {
+    "consultant": ("project", "process", "twin"),
+    "project": ("process", "twin"),
+    "process": ("twin",),
+}
 
 # Compatibility export for older code paths that still expect one flat tool list.
 tools = [

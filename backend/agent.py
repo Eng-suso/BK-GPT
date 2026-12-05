@@ -40,7 +40,7 @@ from backend.settings import (
     settings,
 )
 from backend.tools import tools_by_scope
-from backend.toolsets.registry import DELEGATION_TARGETS, delegated_tools_by_scope
+from backend.toolsets.registry import DELEGATED_CONTRACTS, DELEGATION_TARGETS, delegated_tools_by_scope
 from backend.memory.consultant_context_classifier import (
     classify_and_select_context,
     format_classification_context,
@@ -694,7 +694,9 @@ def build_agent(
     # gli specialisti interni no: eseguono un passo del piano di chi li chiama.
     # La delega vera (H1.3): il consulente e il progetto mandano un compito allo
     # specialista di un progetto o di un processo e ne ricevono il rapporto.
-    delegated_agents = build_delegated_agents(llm, build_context_messages, delegated_tools_by_scope)
+    delegated_agents = build_delegated_agents(
+        llm, build_context_messages, delegated_tools_by_scope, DELEGATED_CONTRACTS
+    )
     planned_tools = {scope: with_planning(tools) for scope, tools in chat_tools(delegated_agents).items()}
 
     workflow = StateGraph(ConsultantState)
