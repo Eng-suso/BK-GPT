@@ -225,9 +225,11 @@ class Settings(BaseSettings):
     agent_max_decision_steps: int = 25
     agent_max_tool_calls: int = 40
     agent_run_deadline_seconds: float = 180.0
-    # La spesa massima di un compito (un turno, sottoagenti compresi), in
-    # dollari stimati dal listino. 0 = nessun tetto. Decisione di Sohayb del
-    # 2026-12-05: 1 $.
+    # La spesa massima delle decisioni dell'agente in un compito (un turno,
+    # tutte le passate dei sottoagenti), in dollari stimati dal listino
+    # (`LLM_PRICES_JSON`). Router, riassunto e chiamate dentro i tool restano
+    # nel contatore d'uso, non qui. Senza prezzo del modello il tetto non
+    # scatta. 0 = nessun tetto. Decisione di Sohayb del 2026-12-05: 1 $.
     agent_max_turn_cost_usd: float = 1.0
     # Token del prompt di scope (regole + artefatti). Oltre, gli artefatti meno
     # importanti si troncano o restano fuori, dichiarato al modello

@@ -130,24 +130,34 @@ def exhausted_reason(state: dict, budget: AgentBudget, *, now: float | None = No
 
 
 def response_cost_usd(response) -> float:
-    """Quanto e' costata una risposta del modello, stimata dal listino.
+    """Quanto e' costata una decisione dell'agente, stimata dal listino.
 
     Legge i token dalla risposta (`usage_metadata`, che il client in streaming
-    chiede con `stream_usage`). Un modello senza prezzo si conta al prezzo di
-    ripiego dei settings, pessimista come nel contatore d'uso: un costo
-    sconosciuto ferma il compito prima, mai dopo. Senza token, zero: il tetto
-    di spesa non inventa una spesa che non vede.
+    chiede con `stream_usage`). Il prezzo e' quello del nome che riporta il
+    fornitore se il listino lo conosce, altrimenti quello del modello
+    configurato per la chat: il fornitore riporta spesso il nome di uno
+    snapshot datato (`gpt-...-2026-05-01`) che il listino non elenca, ed e' la
+    stessa scelta di `record_turn_usage`.
+
+    Senza nessun prezzo il costo e' zero: il tetto per compito non inventa una
+    spesa che non sa stimare (al ripiego pessimista del contatore fermerebbe
+    ogni compito dopo pochi passi). A quel punto il freno e' il tetto
+    giornaliero in token dell'installazione (`spend_cap`).
     """
-    from backend.llm.prices import estimate_cost
+    from backend.llm.prices import estimate_cost, price_for
+    from backend.llm.tasks import chat_model
 
     usage = getattr(response, "usage_metadata", None) or {}
     input_tokens = int(usage.get("input_tokens") or 0)
     output_tokens = int(usage.get("output_tokens") or 0)
     if not input_tokens and not output_tokens:
         return 0.0
-    details = usage.get("input_token_details") or {}
     metadata = getattr(response, "response_metadata", None) or {}
-    model = str(metadata.get("model_name") or metadata.get("model") or settings.openai_model)
+    candidates = (metadata.get("model_name"), metadata.get("model"), chat_model(), settings.openai_model)
+    model = next((str(name) for name in candidates if name and price_for(str(name)) is not None), None)
+    if model is None:
+        return 0.0
+    details = usage.get("input_token_details") or {}
     cost = estimate_cost(
         model,
         input_tokens=input_tokens,
@@ -155,9 +165,7 @@ def response_cost_usd(response) -> float:
         cached_input_tokens=int(details.get("cache_read") or 0),
         cache_write_input_tokens=int(details.get("cache_creation") or 0),
     )
-    if cost is None:
-        return (input_tokens + output_tokens) * float(settings.usage_unpriced_usd_per_million_tokens) / 1_000_000
-    return float(cost)
+    return float(cost or 0.0)
 
 
 BUDGET_EXHAUSTED_MESSAGE = (

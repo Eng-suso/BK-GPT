@@ -175,16 +175,32 @@ def test_response_cost_uses_the_price_list(monkeypatch):
     assert response_cost_usd(response) == 2.0
 
 
-def test_unpriced_model_counts_at_the_pessimistic_price():
+def test_a_dated_snapshot_is_priced_as_the_configured_model(monkeypatch):
     from backend.graphs.agent_budget import response_cost_usd
 
+    monkeypatch.setattr(settings, "llm_prices_json", '{"gpt-test": {"input": 1.0, "output": 2.0}}')
+    monkeypatch.setattr(settings, "openai_model", "gpt-test")
+    monkeypatch.setattr("backend.llm.tasks.chat_model", lambda: None)
+    response = AIMessage(
+        content="ok",
+        usage_metadata={"input_tokens": 1_000_000, "output_tokens": 0, "total_tokens": 1_000_000},
+        response_metadata={"model_name": "gpt-test-2026-05-01"},
+    )
+
+    assert response_cost_usd(response) == 1.0
+
+
+def test_without_any_price_the_cap_does_not_invent_a_cost(monkeypatch):
+    from backend.graphs.agent_budget import response_cost_usd
+
+    monkeypatch.setattr(settings, "llm_prices_json", "")
     response = AIMessage(
         content="ok",
         usage_metadata={"input_tokens": 100_000, "output_tokens": 0, "total_tokens": 100_000},
         response_metadata={"model_name": "modello-senza-prezzo"},
     )
 
-    assert response_cost_usd(response) == 0.1 * settings.usage_unpriced_usd_per_million_tokens
+    assert response_cost_usd(response) == 0.0
 
 
 def test_no_usage_means_no_cost():
