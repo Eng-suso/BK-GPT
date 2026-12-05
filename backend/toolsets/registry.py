@@ -1,10 +1,23 @@
 from backend.graphs.canvas_edit.tools import canvas_tools
 from backend.graphs.consulting.tools import consultant_tools
 from backend.graphs.main.tools import main_tools
-from backend.graphs.process.tools import process_tools
-from backend.graphs.project.tools import project_tools
+from backend.graphs.process.tools import (
+    get_process_semantic_context,
+    get_process_workspace_brief,
+    process_tools,
+    retrieve_process_gap_context,
+    retrieve_process_graph_context,
+)
+from backend.graphs.project.tools import (
+    get_project_workspace_brief,
+    project_tools,
+    retrieve_cross_process_impact_context,
+    retrieve_project_gap_context,
+    retrieve_project_graph_context,
+)
 from backend.toolsets.bpmn import bpmn_review_tools
 from backend.toolsets.memory import memory_tools
+from backend.toolsets.simulation_read import read_simulation
 from backend.toolsets.web import web_research
 from backend.toolsets.workspace import workspace_project_tools
 
@@ -15,6 +28,28 @@ tools_by_scope = {
     "process": process_tools,
     "canvas": canvas_tools,
 }
+
+# Gli specialisti a cui si delega (H1.3, `graphs/delegation.py`) leggono e basta:
+# una scrittura in un altro scope si conferma nella chat di quello scope.
+delegated_tools_by_scope = {
+    "project": [
+        get_project_workspace_brief,
+        retrieve_project_graph_context,
+        retrieve_project_gap_context,
+        retrieve_cross_process_impact_context,
+    ],
+    "process": [
+        get_process_workspace_brief,
+        get_process_semantic_context,
+        retrieve_process_graph_context,
+        retrieve_process_gap_context,
+        read_simulation,
+    ],
+}
+
+# A chi delega ogni agente di chat: il consulente a progetti e processi, il
+# progetto ai suoi processi (lo scope controlla che siano suoi).
+DELEGATION_TARGETS = {"consultant": ("project", "process"), "project": ("process",)}
 
 # Compatibility export for older code paths that still expect one flat tool list.
 tools = [
