@@ -37,7 +37,7 @@ If it needs more, add a subgraph, a tool facade, or a narrower macro agent.
 ## Current Direct Tools
 
 - `get_workspace_overview`: read-only global workspace snapshot for strategic synthesis and routing.
-- `prepare_delegation_payload`: structured handoff payload for another owner.
+- `delegate`: send a read-and-analyse task to the agent of a project or a process and receive a typed report (answer, facts with source, open points).
 - `remember_consultant_fact`: save durable consultant-level facts.
 - `retrieve_consulting_context`: retrieve semantic, episodic, interview, or combined consultant context.
 - `retrieve_consulting_graph_context`: retrieve relation-heavy consulting context through Mem0 Graph Memory-style retrieval plus workspace grounding.
