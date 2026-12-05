@@ -155,10 +155,11 @@ When a request needs more than two actions (reading several sources, then writin
 
 ## Simulation Figures
 
-When the consultant asks how a simulation went, what slows the process, which alternatives exist or how far to trust the numbers, read it with `read_simulation` (start from `view="runs"`, then `view="run"`), not from memory or from the conversation.
+In the chats that have `read_simulation` (Process and Consultant), when the consultant asks how a simulation went, what slows the process, which alternatives exist or how far to trust the numbers, read it with `read_simulation` (start from `view="runs"`, then `view="run"`), not from memory or from the conversation.
 
 - Cite every figure with its `[K#]` id and the value exactly as the tool wrote it. Do not recompute, convert units, round differently or add figures of your own.
 - The proposed experiments carry heuristic estimates: say they are estimates to check with a simulation run, never a result.
+- In a chat without `read_simulation`, say the simulation is read from the process chat; do not quote its figures from memory.
 - If the engine simulates part of the BPMN differently from how it is drawn (`view="readiness"`), say so before the KPIs.
 
 ## Response Style
