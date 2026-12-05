@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 
 from backend.graphs.agent_plan import (
     MAX_VERIFY_ROUNDS,
+    NOTE_MESSAGE_NAME,
     PLAN_TOOL_NAME,
     VERIFY_FEEDBACK_KEY,
     VERIFY_ROUNDS_KEY,
@@ -323,7 +324,7 @@ def _findings_digest(findings: list[dict]) -> str:
 
 
 def _note_messages(note: str | None) -> list:
-    return [AIMessage(content=note)] if note else []
+    return [AIMessage(content=note, name=NOTE_MESSAGE_NAME)] if note else []
 
 
 def _note_findings(note: str | None) -> list[dict]:
@@ -343,6 +344,7 @@ def build_tool_chat_subgraph(
     specialist: str | None = None,
     verifiers: list[Verifier] | None = None,
     answer_checks: list[AnswerCheck] | None = None,
+    checkpointer: bool | None = None,
 ):
     """Un agente con i suoi tool, come sottografo.
 
@@ -527,4 +529,6 @@ def build_tool_chat_subgraph(
         routes[agent_node_name] = agent_node_name
     workflow.add_conditional_edges(agent_node_name, after_agent if checks else tools_condition, routes)
     workflow.add_edge(tool_node_name, agent_node_name)
-    return workflow.compile()
+    # `None`: un sotto-grafo usa il checkpointer di chi lo esegue. `False`: un
+    # agente eseguito dentro un tool (la delega) riparte pulito a ogni chiamata.
+    return workflow.compile(checkpointer=checkpointer)
