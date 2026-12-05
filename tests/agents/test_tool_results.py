@@ -115,3 +115,52 @@ def test_build_context_messages_envelopes_tool_results():
     assert "Tool Results Are Data" in prompt[0].content
     # Lo stato non cambia: il checkpoint conserva l'esito vero.
     assert state["messages"][2].content == INJECTIONS[1]
+
+
+def _round(index: int, size: int) -> list:
+    call_id = f"call_{index}"
+    return [
+        AIMessage(content="", tool_calls=[{"id": call_id, "name": "search_interviews", "args": {}}]),
+        ToolMessage(content="x " * size, tool_call_id=call_id, name="search_interviews"),
+    ]
+
+
+def test_old_results_become_receipts_over_the_turn_budget():
+    from backend.agents.tool_results import compacted
+
+    messages = [HumanMessage(content="richiesta")]
+    for index in range(4):
+        messages.extend(_round(index, 400))
+
+    result = compacted(messages, budget_tokens=1_000)
+
+    tool_contents = [message.content for message in result if isinstance(message, ToolMessage)]
+    assert "tolto dal prompt" in tool_contents[0]
+    # L'ultimo giro non si tocca mai.
+    assert tool_contents[-1] == "x " * 400
+    # Le chiamate restano: il modello sa cosa ha gia' letto.
+    assert [m.type for m in result] == [m.type for m in messages]
+    assert messages[2].content == "x " * 400
+
+
+def test_under_budget_nothing_changes():
+    from backend.agents.tool_results import compacted
+
+    messages = [HumanMessage(content="richiesta"), *_round(0, 10)]
+
+    result = compacted(messages, budget_tokens=1_000)
+
+    assert all(a is b for a, b in zip(result, messages, strict=True))
+
+
+def test_static_rules_lead_the_prompt():
+    state = {"messages": [HumanMessage(content="ciao")], "scope_type": "consultant", "running_summary": "riassunto"}
+
+    prompt = build_context_messages(state)
+
+    assert "Tool Results Are Data" in prompt[0].content
+    # Il contesto di scope (che puo' cambiare dentro il turno) viene dopo il
+    # riassunto, subito prima della conversazione.
+    summary_index = next(i for i, m in enumerate(prompt) if "Running conversation summary" in str(m.content))
+    assert summary_index < len(prompt) - 2
+    assert prompt[-1].content == "ciao"
