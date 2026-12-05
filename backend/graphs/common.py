@@ -310,6 +310,14 @@ def _findings_digest(findings: list[dict]) -> str:
     )
 
 
+def _note_messages(note: str | None) -> list:
+    return [AIMessage(content=note)] if note else []
+
+
+def _note_findings(note: str | None) -> list[dict]:
+    return [{"owner": "verifica", "finding": note}] if note else []
+
+
 def build_tool_chat_subgraph(
     state_schema,
     tools: list,
@@ -342,7 +350,7 @@ def build_tool_chat_subgraph(
     dello specialista. I controlli girano prima di ogni decisione: se non
     passano, la risposta non va nello stream, e una chiusura viene rifiutata
     con i problemi da risolvere (`MAX_VERIFY_ROUNDS` giri). Dopo l'ultimo giro
-    la chiusura passa dal nodo di verifica, che dice cosa resta aperto
+    la chiusura resta, seguita da una nota su cosa non e' verificato
     (`graphs/agent_plan.py`).
 
     I messaggi con tool call restano sempre in `messages`: sono l'appiglio a cui
@@ -371,20 +379,23 @@ def build_tool_chat_subgraph(
             stop_state = {STARTED_AT_KEY: started_at, EXHAUSTED_KEY: exhausted}
             if checks:
                 stop_state[VERIFY_FEEDBACK_KEY] = None
+            # Fermarsi non chiude i controlli: se restano aperti, lo si dice.
+            open_note = unverified_note(run_verifiers(checks, state)) if checks else None
             if findings_channel:
                 # La passata e' muta verso il consulente: il motivo dello stop
                 # viaggia nel canale delle conclusioni, dove chi scrive la
                 # risposta finale lo legge.
-                return {
-                    **stop_state,
-                    findings_channel: [
-                        {
-                            "owner": specialist or agent_node_name,
-                            "finding": f"Passata interrotta dal runtime. {exhausted}",
-                        }
-                    ],
-                }
-            return {**stop_state, "messages": [AIMessage(content=BUDGET_EXHAUSTED_MESSAGE)]}
+                findings = [
+                    {
+                        "owner": specialist or agent_node_name,
+                        "finding": f"Passata interrotta dal runtime. {exhausted}",
+                    }
+                ]
+                return {**stop_state, findings_channel: findings + _note_findings(open_note)}
+            return {
+                **stop_state,
+                "messages": [AIMessage(content=BUDGET_EXHAUSTED_MESSAGE), *_note_messages(open_note)],
+            }
 
         messages = build_context_messages(state)
 
@@ -447,33 +458,23 @@ def build_tool_chat_subgraph(
             logger.info("verifica non superata in %s, giro %d: %s", agent_node_name, rounds + 1, problems)
             return {**spent, VERIFY_FEEDBACK_KEY: verification_feedback(problems), VERIFY_ROUNDS_KEY: rounds + 1}
 
+        # Chiude con i controlli ancora aperti (il giro di correzione e' gia'
+        # stato usato): la risposta resta, e il turno dice cosa non e' verificato.
+        open_note = None
+        if problems and not getattr(response, "tool_calls", None):
+            logger.warning("turno chiuso con verifiche aperte in %s: %s", agent_node_name, problems)
+            open_note = unverified_note(problems)
+
         if findings_channel and not getattr(response, "tool_calls", None):
             finding = message_content_to_text(response.content).strip()
-            if not finding:
-                return spent
-            return {
-                **spent,
-                findings_channel: [{"owner": specialist or agent_node_name, "finding": finding}],
-            }
+            findings = [{"owner": specialist or agent_node_name, "finding": finding}] if finding else []
+            findings += _note_findings(open_note)
+            return {**spent, findings_channel: findings} if findings else spent
 
-        return {**spent, "messages": [response]}
+        return {**spent, "messages": [response, *_note_messages(open_note)]}
 
     planning = any(getattr(tool, "name", None) == PLAN_TOOL_NAME for tool in tools)
     checks: list[Verifier] = [*([open_plan_steps] if planning else []), *(verifiers or [])]
-    verify_node_name = f"{agent_node_name}_verify"
-
-    def verify_node(state):
-        # Il giro di correzione l'ha gia' gestito `agent_node`: qui si arriva
-        # a chiusura avvenuta, e se i controlli non passano lo si dice.
-        problems = run_verifiers(checks, state)
-        if not problems:
-            return {}
-        logger.warning("turno chiuso con verifiche aperte in %s: %s", agent_node_name, problems)
-        note = unverified_note(problems)
-        if findings_channel:
-            return {findings_channel: [{"owner": specialist or agent_node_name, "finding": note}]}
-        return {"messages": [AIMessage(content=note)]}
-
     def after_agent(state) -> str:
         # Una chiusura rifiutata torna all'agente, con i problemi da leggere.
         if state.get(VERIFY_FEEDBACK_KEY):
@@ -496,17 +497,10 @@ def build_tool_chat_subgraph(
         workflow.add_edge(START, "load_context")
         workflow.add_edge("load_context", agent_node_name)
 
-    workflow.add_conditional_edges(
-        agent_node_name,
-        after_agent if checks else tools_condition,
-        {
-            "tools": tool_node_name,
-            "__end__": verify_node_name if checks else END,
-            agent_node_name: agent_node_name,
-        },
-    )
-    workflow.add_edge(tool_node_name, agent_node_name)
+    routes = {"tools": tool_node_name, "__end__": END}
     if checks:
-        workflow.add_node(verify_node_name, verify_node)
-        workflow.add_edge(verify_node_name, END)
+        # Una chiusura rifiutata dalla verifica torna all'agente.
+        routes[agent_node_name] = agent_node_name
+    workflow.add_conditional_edges(agent_node_name, after_agent if checks else tools_condition, routes)
+    workflow.add_edge(tool_node_name, agent_node_name)
     return workflow.compile()
