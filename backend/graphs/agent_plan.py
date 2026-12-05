@@ -169,8 +169,9 @@ def verification_feedback(problems: list[str]) -> str:
 
 
 def unverified_note(problems: list[str]) -> str:
+    # Comincia staccata: il consulente la legge dopo la risposta dell'agente.
     return (
-        "Mi fermo qui, ma non tutto e' verificato:\n"
+        "\n\nMi fermo qui, ma non tutto e' verificato:\n"
         + "\n".join(f"- {problem}" for problem in problems)
         + "\nQuello che e' salvato resta salvato; questi punti restano aperti."
     )
@@ -182,7 +183,9 @@ def run_verifiers(verifiers: list[Verifier], state: dict) -> list[str]:
     for verifier in verifiers:
         try:
             problems.extend(verifier(state))
-        except Exception as exc:  # noqa: BLE001 - una verifica che non gira non e' superata
+        except Exception:  # noqa: BLE001 - una verifica che non gira non e' superata
             logger.warning("verificatore %s fallito", getattr(verifier, "__name__", verifier), exc_info=True)
-            problems.append(f"La verifica {getattr(verifier, '__name__', 'del runtime')} non e' riuscita ({type(exc).__name__}).")
+            # Il nome del controllo e l'eccezione restano nel log: il consulente
+            # legge una frase sua.
+            problems.append("Un controllo automatico del lavoro non e' riuscito a girare.")
     return problems
