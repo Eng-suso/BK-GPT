@@ -50,9 +50,9 @@ from backend.graphs.agent_budget import (
     turn_spent,
 )
 from backend.graphs.agent_plan import NOTE_MESSAGE_NAME, run_verifiers, tool_answer_checks
-from backend.graphs.common import ConversationState, build_tool_chat_subgraph
+from backend.graphs.common import ConversationState, build_tool_chat_subgraph, message_text
+from backend.schemas.chat import ProcessChatScope, ProjectChatScope, chat_scope_key
 from backend.llm_streaming import unstreamed_config
-from backend.memory.procedural.skill_loader import message_content_to_text
 from backend.toolsets.workspace import enterprise_tool_result
 
 logger = logging.getLogger(__name__)
@@ -115,7 +115,6 @@ class DelegationState(ConversationState):
     project_id: str | None
     process_id: str | None
     bpmn_model_id: str | None
-    chat_mode: str
     delegation_report: dict | None
 
 
@@ -143,7 +142,7 @@ def report_delivered_now(state: dict) -> bool:
 
 def report_delivered(state: dict) -> list[str]:
     """Verificatore del delegato: senza rapporto il compito non e' consegnato."""
-    if state.get(REPORT_KEY):
+    if report_delivered_now(state):
         return []
     return [f"Il risultato non e' consegnato: chiama {REPORT_TOOL_NAME} con quello che hai trovato."]
 
@@ -178,11 +177,12 @@ def resolve_target(
             raise ValueError(f"Il processo {process_id} non esiste in questo workspace.")
         if project_id and owner["project_id"] != project_id:
             raise ValueError(f"Il processo {process_id} non e' del progetto {project_id}.")
+        scope = ProcessChatScope(type="process", project_id=owner["project_id"], process_id=process_id)
         return {
             "scope_type": "process",
-            "project_id": owner["project_id"],
+            "project_id": scope.project_id,
             "process_id": process_id,
-            "scope_key": f"process:{owner['project_id']}:{process_id}",
+            "scope_key": chat_scope_key(scope),
         }
     if not project_id:
         raise ValueError("Per delegare a un progetto serve project_id.")
@@ -190,7 +190,8 @@ def resolve_target(
 
     if get_project(project_id) is None:
         raise ValueError(f"Il progetto {project_id} non esiste in questo workspace.")
-    return {"scope_type": "project", "project_id": project_id, "process_id": None, "scope_key": f"project:{project_id}"}
+    scope_key = chat_scope_key(ProjectChatScope(type="project", project_id=project_id))
+    return {"scope_type": "project", "project_id": project_id, "process_id": None, "scope_key": scope_key}
 
 
 def _fallback_report(result: dict) -> DelegationReport:
@@ -203,7 +204,7 @@ def _fallback_report(result: dict) -> DelegationReport:
         ),
         None,
     )
-    text = message_content_to_text(last.content).strip() if last is not None else ""
+    text = message_text(last) if last is not None else ""
     return DelegationReport(
         status="partial",
         answer=text[:4_000] or "Lo specialista non ha consegnato un risultato.",
@@ -214,16 +215,16 @@ def _fallback_report(result: dict) -> DelegationReport:
 @dataclass(frozen=True)
 class DelegatedAgent:
     graph: Any
-    read_tools: list
+    # I controlli della risposta che i suoi tool portano (es. le cifre della simulazione).
+    answer_checks: list
 
 
-def _checked(report: DelegationReport, result: dict, read_tools: list) -> DelegationReport:
+def _checked(report: DelegationReport, result: dict, checks: list) -> DelegationReport:
     """Il rapporto passa dai controlli della risposta dei tool letti (es. le cifre della simulazione).
 
     Il delegato chiude consegnando il rapporto, non scrivendo: i controlli che i
     tool portano con se' (`agent_plan.tool_answer_checks`) leggono il rapporto.
     """
-    checks = tool_answer_checks(read_tools)
     if not checks:
         return report
     text = "\n".join([report.answer, *(fact.claim for fact in report.facts)])
@@ -258,7 +259,7 @@ def build_delegated_agents(llm, build_context_messages, tools_by_target: dict[st
             # devono ritrovarsi lo stato l'una dell'altra nel checkpoint del thread.
             checkpointer=False,
         )
-        agents[target] = DelegatedAgent(graph=graph, read_tools=read_tools)
+        agents[target] = DelegatedAgent(graph=graph, answer_checks=tool_answer_checks(read_tools))
     return agents
 
 
@@ -294,13 +295,14 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
         # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
-        steps, tool_calls, cost = turn_spent(state or {})
+        state = state or {}
+        steps, tool_calls, cost = turn_spent(state)
         result = agents[target].graph.invoke(
             {
                 STEPS_KEY: steps,
                 TOOL_CALLS_KEY: tool_calls,
                 COST_KEY: cost,
-                STARTED_AT_KEY: (state or {}).get(STARTED_AT_KEY),
+                STARTED_AT_KEY: state.get(STARTED_AT_KEY),
                 **scope,
                 "chat_mode": "delegated",
                 "messages": [delegation_task_message(task, expected_output)],
@@ -309,7 +311,7 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         )
         raw = result.get(REPORT_KEY)
         report = DelegationReport(**raw) if raw else _fallback_report(result)
-        report = _checked(report, result, agents[target].read_tools)
+        report = _checked(report, result, agents[target].answer_checks)
         content = enterprise_tool_result(
             status=report.status,
             action="delegate",

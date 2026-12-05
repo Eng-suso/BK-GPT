@@ -315,6 +315,7 @@ def test_the_delegate_keeps_the_parent_config_and_reads_in_delegated_mode():
 def test_simulation_figures_in_the_report_are_checked(monkeypatch):
     from langchain_core.messages import ToolMessage
 
+    from backend.graphs.agent_plan import tool_answer_checks
     from backend.graphs.delegation import DelegationReport, _checked
     from backend.toolsets.simulation_read import read_simulation
 
@@ -326,7 +327,14 @@ def test_simulation_figures_in_the_report_are_checked(monkeypatch):
     result = {"messages": [HumanMessage(content="Compito"), read]}
     report = DelegationReport(status="done", answer="Un caso dura 2 h 15 min [K2], si taglia del 30%.")
 
-    checked = _checked(report, result, [read_simulation])
+    checked = _checked(report, result, tool_answer_checks([read_simulation]))
 
     assert any("30%" in point for point in checked.open_points)
     assert "2 h" not in " ".join(checked.open_points)
+
+
+def test_the_delegated_budget_channels_are_the_ones_the_budget_reads():
+    from backend.graphs.agent_budget import DELEGATED_BUDGET_KEYS
+    from backend.graphs.common import ConversationState
+
+    assert set(DELEGATED_BUDGET_KEYS) <= set(ConversationState.__annotations__)
