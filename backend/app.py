@@ -15,10 +15,12 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.http_guards import (
+    API_DOCS_PATHS,
     BodySizeLimitMiddleware,
     SecurityHeadersMiddleware,
     origin_of,
     security_headers,
+    websocket_origin_of,
 )
 from backend.api.routes.audio import router as audio_router
 from backend.api.routes.identity import public_router as auth_config_router
@@ -33,6 +35,7 @@ from backend.api.routes.eventlog import router as eventlog_router
 from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
+from backend.workspace_services.source_ingestion import MAX_FILE_BYTES
 from backend.security import (
     SUPABASE_PROVIDER,
     requested_tenant_id,
@@ -381,23 +384,41 @@ async def tenant_context_middleware(request: Request, call_next):
 
 
 def _connect_origins() -> list[str]:
-    """Le origini, oltre la propria, con cui il browser parla: il progetto Supabase del login."""
-    if settings.delir_auth_enabled and settings.delir_auth_provider == SUPABASE_PROVIDER:
-        origin = origin_of(settings.supabase_url)
-        return [origin] if origin else []
-    return []
+    """Le origini, oltre `'self'`, con cui il browser parla.
+
+    Il progetto Supabase del login e, per ogni origine del frontend, il suo
+    WebSocket (trascrizione live): i Safari prima della 15.4 non lo contano in
+    `'self'`.
+    """
+    origins: list[str] = []
+    if settings.delir_auth_enabled:
+        frontends = [item.strip() for item in settings.delir_cors_origins.split(",") if item.strip()]
+        origins.extend(filter(None, (websocket_origin_of(origin) for origin in frontends)))
+        if settings.delir_auth_provider == SUPABASE_PROVIDER:
+            supabase = origin_of(settings.supabase_url)
+            if supabase:
+                origins.append(supabase)
+    return origins
 
 
-# Dentro CORS (aggiunti prima), cosi' anche un 413 porta le intestazioni CORS e
-# il browser lo legge per quello che e'.
+# L'ordine conta: l'ultimo aggiunto e' il piu' esterno. Il limite sul corpo
+# dentro le intestazioni di sicurezza (anche un 413 le porta), entrambi dentro
+# CORS (anche un 413 porta le intestazioni CORS e il browser lo legge per
+# quello che e').
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    max_bytes=settings.delir_max_request_body_bytes,
+    # Le uniche richieste cosi' grandi sono upload: lo stesso messaggio delle rotte.
+    message=f"Il file supera {MAX_FILE_BYTES // (1024 * 1024)} MB.",
+)
 app.add_middleware(
     SecurityHeadersMiddleware,
     headers=security_headers(
         enforce_https=current_environment() not in OPEN_ENVIRONMENTS,
         connect_origins=_connect_origins(),
     ),
+    csp_exempt_paths=API_DOCS_PATHS if api_docs_settings() == {} else frozenset(),
 )
-app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.delir_max_request_body_bytes)
 
 
 # CORS per ultimo, cioe' piu' esterno: in Starlette l'ultimo middleware aggiunto

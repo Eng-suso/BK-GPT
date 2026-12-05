@@ -10,11 +10,13 @@ from fastapi.testclient import TestClient
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.http_guards import (
+    API_DOCS_PATHS,
     BodySizeLimitMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
     origin_of,
     security_headers,
+    websocket_origin_of,
 )
 
 LIMIT = 1_000
@@ -39,8 +41,9 @@ def guarded() -> TestClient:
 
         return JSONResponse({"ok": "yes"}, headers={"Referrer-Policy": "no-referrer"})
 
-    app.add_middleware(SecurityHeadersMiddleware, headers=security_headers(enforce_https=True))
+    # Lo stesso ordine di `backend.app`: il limite dentro le intestazioni.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=LIMIT)
+    app.add_middleware(SecurityHeadersMiddleware, headers=security_headers(enforce_https=True))
     return TestClient(app)
 
 
@@ -61,6 +64,7 @@ def test_a_declared_oversized_body_is_refused_before_it_is_read(guarded: TestCli
 
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "payload_too_large"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
 
 
 def test_an_undeclared_oversized_body_is_cut_while_it_arrives(guarded: TestClient):
@@ -126,10 +130,36 @@ def test_the_login_provider_is_the_only_extra_connect_origin():
         ("http://127.0.0.1:54321/", "http://127.0.0.1:54321"),
         ("", None),
         ("javascript:alert(1)", None),
+        # Utente e password dell'URL non finiscono in un'intestazione.
+        ("https://user:secret@abc.supabase.co", "https://abc.supabase.co"),
     ],
 )
 def test_origin_of(url: str, origin: str | None):
     assert origin_of(url) == origin
+
+
+def test_the_websocket_of_a_frontend_origin():
+    assert websocket_origin_of("https://app.example.it") == "wss://app.example.it"
+    assert websocket_origin_of("http://127.0.0.1:3030") == "ws://127.0.0.1:3030"
+    assert websocket_origin_of("*") is None
+
+
+def test_the_api_docs_pages_are_exempt_only_from_the_csp():
+    app = FastAPI()
+
+    @app.get("/docs")
+    async def docs() -> dict[str, str]:
+        return {"ok": "yes"}
+
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        headers=security_headers(enforce_https=False),
+        csp_exempt_paths=API_DOCS_PATHS,
+    )
+    response = TestClient(app).get("/docs")
+
+    assert "content-security-policy" not in response.headers
+    assert response.headers["x-frame-options"] == "DENY"
 
 
 def test_the_real_app_sends_the_security_headers():
@@ -155,6 +185,8 @@ def test_the_real_app_refuses_an_oversized_body():
         )
 
     assert response.status_code == 413
+    assert response.json()["error"]["message"] == "Il file supera 25 MB."
+    assert response.headers["x-frame-options"] == "DENY"
 
 
 def test_a_queue_that_fails_does_not_show_its_error_text(monkeypatch):

@@ -8,6 +8,7 @@ intestazioni devono stare anche sulle risposte in streaming della chat.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from urllib.parse import urlsplit
 
@@ -17,7 +18,14 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from backend.api.errors import api_error_response
 
 
+logger = logging.getLogger(__name__)
+
 PAYLOAD_TOO_LARGE_MESSAGE = "Richiesta troppo grande."
+
+#: Le pagine della documentazione API (solo negli ambienti aperti): FastAPI le
+#: costruisce con uno script inline e i file di Swagger da un CDN, che la CSP
+#: della PWA bloccherebbe.
+API_DOCS_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc"})
 
 
 class BodySizeLimitMiddleware:
@@ -36,9 +44,10 @@ class BodySizeLimitMiddleware:
     avvolgono in un gruppo di eccezioni.
     """
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int, message: str = PAYLOAD_TOO_LARGE_MESSAGE) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        self.message = message
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -77,9 +86,11 @@ class BodySizeLimitMiddleware:
         try:
             await self.app(scope, counting_receive, guarded_send)
         except Exception:  # noqa: BLE001 - qualunque forma prenda la disconnessione simulata
-            # Il "client disconnesso" che l'app ha visto non e' un guasto.
+            # Il "client disconnesso" che l'app ha visto non e' un guasto: la
+            # risposta e' il 413. Resta nei log, se fosse altro.
             if not exceeded or response_started:
                 raise
+            logger.debug("richiesta oltre il limite interrotta", exc_info=True)
         if exceeded and not response_started:
             await self._reject(scope, receive, send)
 
@@ -88,7 +99,7 @@ class BodySizeLimitMiddleware:
             Request(scope, receive),
             status_code=413,
             code="payload_too_large",
-            message=PAYLOAD_TOO_LARGE_MESSAGE,
+            message=self.message,
             headers={"Connection": "close"},
         )
         await response(scope, receive, send)
@@ -141,7 +152,18 @@ def origin_of(url: str) -> str | None:
     parts = urlsplit(url.strip())
     if parts.scheme not in {"http", "https"} or not parts.hostname:
         return None
-    return f"{parts.scheme}://{parts.netloc}"
+    # Mai `netloc`: porterebbe utente e password dell'URL in ogni risposta.
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{parts.hostname}{port}"
+
+
+def websocket_origin_of(origin: str) -> str | None:
+    """`https://app.x` -> `wss://app.x`: i Safari prima della 15.4 non contano ws/wss in `'self'`."""
+    parsed = origin_of(origin)
+    if parsed is None:
+        return None
+    scheme, rest = parsed.split("://", 1)
+    return f"{'wss' if scheme == 'https' else 'ws'}://{rest}"
 
 
 class SecurityHeadersMiddleware:
@@ -149,22 +171,29 @@ class SecurityHeadersMiddleware:
 
     Una rotta che ha gia' scelto un valore (per esempio `Referrer-Policy:
     no-referrer` del cruscotto condiviso) lo tiene: qui si aggiunge, non si
-    sovrascrive.
+    sovrascrive. Sui percorsi in `csp_exempt_paths` la CSP non si manda.
     """
 
-    def __init__(self, app: ASGIApp, *, headers: dict[str, str]) -> None:
+    def __init__(
+        self, app: ASGIApp, *, headers: dict[str, str], csp_exempt_paths: frozenset[str] = frozenset()
+    ) -> None:
         self.app = app
         self.headers = [(name.lower().encode("latin-1"), value.encode("latin-1")) for name, value in headers.items()]
+        self.csp_exempt_paths = csp_exempt_paths
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
+        headers = self.headers
+        if scope.get("path") in self.csp_exempt_paths:
+            headers = [(name, value) for name, value in headers if name != b"content-security-policy"]
+
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 present = {name.lower() for name, _ in message.get("headers", ())}
-                extra = [(name, value) for name, value in self.headers if name not in present]
+                extra = [(name, value) for name, value in headers if name not in present]
                 message = {**message, "headers": [*message.get("headers", ()), *extra]}
             await send(message)
 
