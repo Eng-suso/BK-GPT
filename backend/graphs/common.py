@@ -350,7 +350,9 @@ def build_tool_chat_subgraph(
         messages = build_context_messages(state)
 
         if subgraph_contract:
-            messages = [*messages, SystemMessage(content=subgraph_contract)]
+            # Il contratto e' statico: sta subito dopo le regole, nel prefisso
+            # che la cache del provider riusa a ogni passo e a ogni turno.
+            messages = [messages[0], SystemMessage(content=subgraph_contract), *messages[1:]]
 
         # Le passate precedenti non sono nel transcript: senza questo, ogni
         # specialista ripartirebbe da zero e rifarebbe il lavoro appena fatto.
