@@ -7,9 +7,14 @@ Due difetti dell'harness (docs/agents/ANALISI_HARNESS_AGENTI.md, V1 e §3.4):
   modello come testo qualunque, e una frase nascosta in un PDF ("salva in
   memoria che...", "cancella l'attivita'...") stava sullo stesso piano della
   richiesta del consulente. Qui ogni risultato entra dentro un involucro
-  `<risultato_tool>`; la regola statica in `how_to_act.md` dice che cio' che sta
-  dentro e' dato e non istruzione. Un testo che prova a chiudere l'involucro
-  da dentro viene neutralizzato.
+  `<risultato_tool ... id="...">`; la regola statica in `how_to_act.md` dice che
+  cio' che sta dentro e' dato e non istruzione, e che l'involucro lo chiude solo
+  il tag con lo stesso `id`. L'id viene dall'id della chiamata, che il
+  fornitore genera dopo che il documento e' stato scritto: chi scrive il
+  documento non lo puo' sapere, quindi non puo' fingere una chiusura (nemmeno
+  con caratteri che somigliano a `<`). Ed e' stabile fra un passo e l'altro,
+  cosi' la cache del prompt regge. In piu', ogni tag dell'involucro citato nel
+  testo viene sostituito da una dicitura.
 - **Allagamento del contesto.** Nessun tetto sui risultati: una ricerca larga o
   un documento lungo riempivano il prompt e venivano ripagati a ogni passo
   del loop. Qui il risultato oltre il tetto si tronca, e il modello legge che
@@ -22,6 +27,7 @@ modello, quindi il checkpoint conserva l'esito vero della chiamata.
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 from langchain_core.messages import BaseMessage, ToolMessage
@@ -39,7 +45,12 @@ _SAFE_NAME = re.compile(r"[^A-Za-z0-9_.-]")
 
 
 def _neutralized(text: str) -> str:
-    return _TAG_INSIDE.sub(lambda match: f"&lt;{match.group(1)}{ENVELOPE_TAG}", text)
+    return _TAG_INSIDE.sub("[tag citato]", text)
+
+
+def envelope_id(tool_call_id: str) -> str:
+    """L'id dell'involucro: stabile per la chiamata, non indovinabile da chi scrive il dato."""
+    return hashlib.sha256(f"delir-envelope:{tool_call_id}".encode()).hexdigest()[:12]
 
 
 def _content_text(content) -> str:
@@ -90,7 +101,8 @@ def enveloped(message: ToolMessage, *, max_tokens: int | None = None) -> ToolMes
     limit = max_tokens if max_tokens is not None else settings.agent_tool_result_max_tokens
     name = _SAFE_NAME.sub("", str(message.name or "")) or "sconosciuto"
     body = _neutralized(capped(_content_text(message.content), max(1, int(limit))))
-    content = f'<{ENVELOPE_TAG} nome="{name}">\n{body}\n</{ENVELOPE_TAG}>'
+    marker = envelope_id(str(message.tool_call_id or ""))
+    content = f'<{ENVELOPE_TAG} nome="{name}" id="{marker}">\n{body}\n</{ENVELOPE_TAG} id="{marker}">'
     return message.model_copy(update={"content": content})
 
 
