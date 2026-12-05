@@ -7,6 +7,18 @@ from langgraph.graph import START, END, StateGraph, MessagesState
 from langgraph.prebuilt import tools_condition
 from pydantic import BaseModel, ValidationError
 
+from backend.graphs.agent_plan import (
+    MAX_VERIFY_ROUNDS,
+    PLAN_TOOL_NAME,
+    VERIFY_FEEDBACK_KEY,
+    VERIFY_ROUNDS_KEY,
+    Verifier,
+    open_plan_steps,
+    plan_prompt,
+    run_verifiers,
+    unverified_note,
+    verification_feedback,
+)
 from backend.graphs.scoped_tools import build_scoped_tool_node
 from backend.graphs.agent_budget import (
     BUDGET_EXHAUSTED_MESSAGE,
@@ -271,6 +283,11 @@ class ConversationState(MessagesState):
     agent_run_started_at: float | None
     agent_budget_exhausted: str | None
     agent_turn_cost_usd: float
+    # Il piano del compito e la verifica prima di chiudere
+    # (`graphs/agent_plan.py`). Come il budget, valgono per il turno.
+    agent_plan: list[dict] | None
+    agent_verify_rounds: int
+    agent_verify_feedback: str | None
 
 
 def _findings_digest(findings: list[dict]) -> str:
@@ -297,6 +314,7 @@ def build_tool_chat_subgraph(
     tool_node_name: str = "tools",
     findings_channel: str | None = None,
     specialist: str | None = None,
+    verifiers: list[Verifier] | None = None,
 ):
     """Un agente con i suoi tool, come sottografo.
 
@@ -310,6 +328,14 @@ def build_tool_chat_subgraph(
     (`subgraphs=True`): la passata muta chiama il modello con
     `unstreamed_config` (tag `nostream`), cosi' i suoi token non escono, e cio'
     che non deve essere letto non entra in `messages`.
+
+    Se fra i tool c'e' `plan_update`, l'agente lavora con un piano: il piano
+    rientra nel prompt a ogni decisione, e prima di chiudere il runtime
+    controlla che non ci siano passi aperti. `verifiers` aggiunge i controlli
+    dello specialista. Con un piano o dei verificatori, la chiusura passa da un
+    nodo di verifica: se un controllo non e' superato l'agente riceve i problemi
+    e ha `MAX_VERIFY_ROUNDS` giri per risolverli, poi il turno si chiude dicendo
+    cosa resta aperto (`graphs/agent_plan.py`).
 
     I messaggi con tool call restano sempre in `messages`: sono l'appiglio a cui
     ToolNode aggancia i risultati. In una passata muta ci restano senza testo:
@@ -363,6 +389,15 @@ def build_tool_chat_subgraph(
         if prior:
             messages = [*messages, SystemMessage(content=_findings_digest(prior))]
 
+        # Piano e verifica cambiano a ogni passo: stanno in coda, dopo la
+        # conversazione, per non spostare il prefisso che la cache riusa.
+        plan_text = plan_prompt(state) if planning else None
+        if plan_text:
+            messages = [*messages, SystemMessage(content=plan_text)]
+        feedback = state.get(VERIFY_FEEDBACK_KEY) if checks else None
+        if feedback:
+            messages = [*messages, SystemMessage(content=feedback)]
+
         response = None
 
         # Una passata muta (findings_channel) non scrive al consulente: i suoi
@@ -382,6 +417,10 @@ def build_tool_chat_subgraph(
             + len(getattr(response, "tool_calls", None) or []),
             COST_KEY: float(state.get(COST_KEY) or 0.0) + response_cost_usd(response),
         }
+        if feedback:
+            # Letta una volta: al prossimo tentativo di chiudere la verifica
+            # rigira e dice lei se i problemi ci sono ancora.
+            spent[VERIFY_FEEDBACK_KEY] = None
 
         if findings_channel and not getattr(response, "tool_calls", None):
             finding = message_content_to_text(response.content).strip()
@@ -393,6 +432,30 @@ def build_tool_chat_subgraph(
             }
 
         return {**spent, "messages": [response]}
+
+    planning = any(getattr(tool, "name", None) == PLAN_TOOL_NAME for tool in tools)
+    checks: list[Verifier] = [*([open_plan_steps] if planning else []), *(verifiers or [])]
+    verify_node_name = f"{agent_node_name}_verify"
+
+    def verify_node(state):
+        problems = run_verifiers(checks, state)
+        if not problems:
+            return {VERIFY_FEEDBACK_KEY: None}
+        rounds = int(state.get(VERIFY_ROUNDS_KEY) or 0)
+        if rounds < MAX_VERIFY_ROUNDS and not state.get(EXHAUSTED_KEY):
+            logger.info("verifica non superata in %s, giro %d: %s", agent_node_name, rounds + 1, problems)
+            return {VERIFY_FEEDBACK_KEY: verification_feedback(problems), VERIFY_ROUNDS_KEY: rounds + 1}
+        logger.warning("turno chiuso con verifiche aperte in %s: %s", agent_node_name, problems)
+        note = unverified_note(problems)
+        if findings_channel:
+            return {
+                VERIFY_FEEDBACK_KEY: None,
+                findings_channel: [{"owner": specialist or agent_node_name, "finding": note}],
+            }
+        return {VERIFY_FEEDBACK_KEY: None, "messages": [AIMessage(content=note)]}
+
+    def after_verify(state) -> str:
+        return agent_node_name if state.get(VERIFY_FEEDBACK_KEY) else END
 
     workflow = StateGraph(state_schema)
     workflow.add_node(agent_node_name, agent_node)
@@ -415,8 +478,11 @@ def build_tool_chat_subgraph(
         tools_condition,
         {
             "tools": tool_node_name,
-            "__end__": END,
+            "__end__": verify_node_name if checks else END,
         },
     )
     workflow.add_edge(tool_node_name, agent_node_name)
+    if checks:
+        workflow.add_node(verify_node_name, verify_node)
+        workflow.add_conditional_edges(verify_node_name, after_verify, [agent_node_name, END])
     return workflow.compile()
