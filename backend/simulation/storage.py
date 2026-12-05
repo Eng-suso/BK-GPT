@@ -5,7 +5,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
 from backend.schemas.simulation import CreateSimulationRunRequest
@@ -336,16 +336,6 @@ def list_simulation_runs(bpmn_model_id: str, limit: int | None = None) -> list[d
             simulation_run_to_dict(row, summary=_summary_for(session, row.id))
             for row in rows
         ]
-
-
-def count_simulation_runs(bpmn_model_id: str) -> int:
-    with workspace_connection() as session:
-        return session.execute(
-            select(func.count())
-            .select_from(WorkspaceSimulationRun)
-            .where(WorkspaceSimulationRun.tenant_id == get_current_tenant_id())
-            .where(WorkspaceSimulationRun.bpmn_model_id == bpmn_model_id)
-        ).scalar_one()
 
 
 def _update_simulation_run(

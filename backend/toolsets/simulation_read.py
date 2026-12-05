@@ -31,10 +31,11 @@ import json
 import re
 from typing import Any, Literal
 
-from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
+from backend.graphs.agent_plan import ANSWER_CHECK_METADATA_KEY
 from backend.memory.procedural.skill_loader import message_content_to_text
 from backend.toolsets.workspace import enterprise_tool_result
 
@@ -49,12 +50,14 @@ STATUS_LABELS = {
     "completed": "completata",
     "failed": "non riuscita",
 }
+# Le parole della UI (frontend/src/locales/it/process.json, provenance.source).
 ORIGIN_LABELS = {
-    "observed": "osservato nei dati",
-    "inferred": "ricavato dai dati",
-    "declared": "dichiarato nelle fonti",
+    "observed": "osservato",
+    "inferred": "dedotto dai dati",
+    "declared": "dichiarato",
     "estimated": "stimato",
-    "manual": "inserito a mano",
+    "manual": "inserito",
+    "default": "predefinito",
 }
 EXPERIMENT_LABELS = {
     "add_resource": "una risorsa in piu'",
@@ -109,45 +112,33 @@ def _percent(fraction: Any) -> str:
         return "n/d"
 
 
-class _Facts:
-    """I KPI di una lettura, ognuno con il suo id `K#`."""
-
-    def __init__(self) -> None:
-        self.items: list[dict[str, str]] = []
-
-    def add(self, label: str, value: str) -> str:
-        key = f"K{len(self.items) + 1}"
-        self.items.append({"id": key, "kpi": label, "valore": value})
-        return key
-
-
 def run_facts(summary: dict | None) -> list[dict[str, str]]:
     """I KPI di una simulazione completata, con id e valore formattato dal codice."""
     if not summary:
         return []
-    facts = _Facts()
+    facts: list[tuple[str, str]] = []
     cycle = summary.get("cycle") or {}
     waiting = summary.get("waiting") or {}
     processing = summary.get("processing") or {}
     cost = summary.get("cost") or {}
-    facts.add("Casi completati", _number(summary.get("casesCompleted"), 0))
-    facts.add("Tempo medio di un caso", duration_label(cycle.get("avg")))
-    facts.add("Tempo di un caso, 9 casi su 10 entro", duration_label(cycle.get("p90")))
-    facts.add("Attesa media per caso", duration_label(waiting.get("avg")))
-    facts.add("Quota del tempo passata in attesa", _percent(waiting.get("share")))
-    facts.add("Lavorazione media per caso", duration_label(processing.get("avg")))
-    facts.add("Costo per caso", _number(cost.get("perCase")))
-    facts.add("Casi completati all'ora", _number(summary.get("throughputPerHour")))
+    facts.append(("Casi completati", _number(summary.get("casesCompleted"), 0)))
+    facts.append(("Tempo medio di un caso", duration_label(cycle.get("avg"))))
+    facts.append(("Tempo di un caso, 9 casi su 10 entro", duration_label(cycle.get("p90"))))
+    facts.append(("Attesa media per caso", duration_label(waiting.get("avg"))))
+    facts.append(("Quota del tempo passata in attesa", _percent(waiting.get("share"))))
+    facts.append(("Lavorazione media per caso", duration_label(processing.get("avg"))))
+    facts.append(("Costo per caso", _number(cost.get("perCase"))))
+    facts.append(("Casi completati all'ora", _number(summary.get("throughputPerHour"))))
     resources = sorted(
         summary.get("byResource") or [], key=lambda row: row.get("utilizationPct") or 0, reverse=True
     )
     for row in resources[:TOP_RESOURCES]:
-        facts.add(f"Utilizzo di {row.get('name') or row.get('id')}", f"{_number(row.get('utilizationPct') or 0, 0)}%")
+        facts.append((f"Utilizzo di {row.get('name') or row.get('id')}", f"{_number(row.get('utilizationPct') or 0, 0)}%"))
     bottleneck = summary.get("bottleneck") or {}
     factors = bottleneck.get("factors") or {}
     if bottleneck.get("name") and "waitingContribution" in factors:
-        facts.add(f"Quota dell'attesa totale che si forma su {bottleneck['name']}", _percent(factors["waitingContribution"]))
-    return facts.items
+        facts.append((f"Quota dell'attesa totale che si forma su {bottleneck['name']}", _percent(factors["waitingContribution"])))
+    return [{"id": f"K{index}", "kpi": label, "valore": value} for index, (label, value) in enumerate(facts, 1)]
 
 
 def _run_line(run: dict) -> dict[str, Any]:
@@ -178,21 +169,28 @@ def _experiments(run: dict) -> list[dict[str, Any]]:
     ]
 
 
-def _read_runs(bpmn_model_id: str) -> str:
-    from backend.simulation.storage import count_simulation_runs, list_simulation_runs
+def _is_sensitivity(run: dict) -> bool:
+    # Le varianti di sensitivita' (SIM-25) spostano un'ipotesi apposta: non sono
+    # risultati del processo (come in graphs/task_review.py).
+    return bool((run.get("request") or {}).get("sensitivity"))
 
-    lines = [_run_line(run) for run in list_simulation_runs(bpmn_model_id, limit=RUNS_LIMIT)]
-    summary = (
-        f"{count_simulation_runs(bpmn_model_id)} simulazioni per questo modello; le ultime {len(lines)} sotto."
-        if lines
-        else "Nessuna simulazione per questo modello."
-    )
+
+def _read_runs(bpmn_model_id: str) -> str:
+    from backend.simulation.storage import list_simulation_runs
+
+    # Qualche run in piu' del limite: le varianti di sensitivita' si scartano dopo.
+    runs = list_simulation_runs(bpmn_model_id, limit=RUNS_LIMIT * 4)
+    lines = [_run_line(run) for run in runs if not _is_sensitivity(run)][:RUNS_LIMIT]
     return enterprise_tool_result(
         status="ok",
         action="read_simulation_runs",
         entity_type="bpmn_model",
         entity_id=bpmn_model_id,
-        summary=summary,
+        summary=(
+            f"Le ultime {len(lines)} simulazioni di questo modello, la piu' recente prima."
+            if lines
+            else "Nessuna simulazione per questo modello."
+        ),
         payload={"simulazioni": lines},
     )
 
@@ -206,13 +204,18 @@ def _read_run(bpmn_model_id: str, run_id: int | None) -> str:
     # Una simulazione di un altro modello (o di un altro tenant) non si legge da qui.
     if run is None or run.get("bpmn_model_id") != bpmn_model_id:
         raise ValueError(f"La simulazione {run_id} non e' di questo modello BPMN.")
+    line = _run_line(run)
     completed = run.get("status") == "completed"
     # I numeri di una simulazione non finita non sono un risultato: non si danno.
     summary = run.get("summary") if completed else None
     bottleneck = (summary or {}).get("bottleneck") or {}
     warnings = []
     if not completed:
-        warnings.append(f"La simulazione e' {STATUS_LABELS.get(str(run.get('status')), run.get('status'))}: niente KPI.")
+        warnings.append(f"La simulazione e' {line['stato']}: niente KPI.")
+    if _is_sensitivity(run):
+        warnings.append(
+            "E' una variante di sensibilita': sposta un'ipotesi apposta, non e' un risultato del processo."
+        )
     if run.get("error"):
         warnings.append(str(run["error"]))
     return enterprise_tool_result(
@@ -225,7 +228,7 @@ def _read_run(bpmn_model_id: str, run_id: int | None) -> str:
             "senza ricalcolarla."
         ),
         payload={
-            "simulazione": _run_line(run),
+            "simulazione": line,
             "kpi": run_facts(summary),
             "collo_di_bottiglia": bottleneck.get("name"),
             "esperimenti_proposti": _experiments(run) if summary else [],
@@ -368,14 +371,7 @@ def untraced_figures(answer: str, sources: list[str]) -> set[str]:
     risultato di tool (per i KPI il valore gia' formattato dal codice; id, seed
     e date non contano) o la domanda del consulente.
     """
-    known: set[str] = set()
-    for source in sources:
-        known |= _reported_figures(source)
-    return _figures(answer) - known
-
-
-# Contare ("3 alternative", "il passo 2") non e' citare un KPI.
-_SMALL_COUNT = re.compile(r"\d")
+    return _figures(answer) - set().union(*map(_reported_figures, sources))
 
 
 def _read_ok(message: Any) -> bool:
@@ -394,17 +390,23 @@ def simulation_figures_have_a_source(state: dict, answer: str) -> list[str]:
     simulazione dei turni prima (l'agente puo' ripetere un KPI gia' letto). Le
     cifre di una sola unita' senza % sono conteggi, non KPI.
     """
+    # Contare ("3 alternative", "il passo 2") non e' citare un KPI.
+    figures = {figure for figure in _figures(answer) if len(figure) > 1}
+    if not figures:
+        return []
+    from backend.graphs.common import is_user_message, latest_user_index
+
     messages = list(state.get("messages") or [])
-    start = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=0)
-    turn = messages[start:]
-    if not any(_read_ok(message) for message in turn):
+    start = latest_user_index(messages)
+    if not any(_read_ok(message) for message in messages[start:]):
         return []
     sources = [
         message_content_to_text(message.content)
         for index, message in enumerate(messages)
-        if _read_ok(message) or (index >= start and isinstance(message, (ToolMessage, HumanMessage)))
+        if _read_ok(message) or (index >= start and (is_user_message(message) or isinstance(message, ToolMessage)))
     ]
-    untraced = sorted(figure for figure in untraced_figures(answer, sources) if not _SMALL_COUNT.fullmatch(figure))
+    known: set[str] = set().union(*map(_reported_figures, sources))
+    untraced = sorted(figures - known)
     if not untraced:
         return []
     return [
@@ -412,3 +414,6 @@ def simulation_figures_have_a_source(state: dict, answer: str) -> list[str]:
         + ", ".join(untraced)
         + ". Prendile come non verificate."
     ]
+
+
+read_simulation.metadata = {ANSWER_CHECK_METADATA_KEY: simulation_figures_have_a_source}
