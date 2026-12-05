@@ -75,7 +75,7 @@ def bpmn_compatibility_report(bpmn_xml: str) -> BpmnCompatibilityResponse:
     return BpmnCompatibilityResponse(
         elements=elements,
         counts=counts,
-        kpi_affecting=sum(1 for e in elements if e.status != "preserved" and e.impact != "none"),
+        kpi_affecting=sum(1 for e in elements if e.affects_kpi),
         undeclared=_undeclared(root, after, elements),
     )
 
