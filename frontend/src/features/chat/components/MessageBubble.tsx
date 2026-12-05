@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Circle,
+  CircleDot,
   CircleHelp,
   Copy,
   DraftingCompass,
@@ -232,7 +233,17 @@ function ActivityTimeline({
   );
 }
 
-function PlanStepIcon({ status }: { status: AgentPlanStep["status"] }): React.JSX.Element {
+function PlanStepIcon({
+  status,
+  live,
+}: {
+  status: AgentPlanStep["status"];
+  live: boolean;
+}): React.JSX.Element {
+  // A turno finito nessun passo e' piu' "in lavorazione": resta aperto, fermo.
+  if (status === "in_progress" && !live) {
+    return <CircleDot className="size-3.5 flex-none text-muted-foreground" aria-hidden="true" />;
+  }
   switch (status) {
     case "done":
       return <CheckCircle2 className="size-3.5 flex-none text-muted-foreground" aria-hidden="true" />;
@@ -256,7 +267,7 @@ function PlanStepIcon({ status }: { status: AgentPlanStep["status"] }): React.JS
  * Sempre aperto, a differenza della traccia di lavoro: e' il contratto su cosa
  * l'agente sta facendo, e un passo bloccato dice perche' senza un clic in piu'.
  */
-function TaskPlan({ plan }: { plan: AgentPlanStep[] }): React.JSX.Element {
+function TaskPlan({ plan, live }: { plan: AgentPlanStep[]; live: boolean }): React.JSX.Element {
   const { t } = useTranslation("chat");
   const done = plan.filter((step) => step.status === "done").length;
   return (
@@ -273,11 +284,11 @@ function TaskPlan({ plan }: { plan: AgentPlanStep[] }): React.JSX.Element {
             key={`${index}-${step.title}`}
             className={cn(
               "flex items-start gap-2 text-xs",
-              step.status === "in_progress" ? "text-foreground" : "text-muted-foreground",
+              step.status === "in_progress" && live ? "text-foreground" : "text-muted-foreground",
             )}
           >
             <span className="mt-px">
-              <PlanStepIcon status={step.status} />
+              <PlanStepIcon status={step.status} live={live} />
             </span>
             <span className="min-w-0 break-words">
               <span className={cn(step.status === "done" && "line-through decoration-muted-foreground/50")}>
@@ -390,7 +401,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           ) : null}
         </div>
 
-        {message.plan && message.plan.length > 0 ? <TaskPlan plan={message.plan} /> : null}
+        {message.plan && message.plan.length > 0 ? <TaskPlan plan={message.plan} live={isStreaming} /> : null}
 
         {message.activity && message.activity.length > 0 ? (
           <ActivityDisclosure

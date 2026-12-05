@@ -229,6 +229,16 @@ describe("task plan", () => {
     expect(within(plan).getByText("status.planCount")).toBeInTheDocument();
   });
 
+  it("stops the spinner of an open step once the turn is over", () => {
+    const plan = [{ title: "Scrivi il brief", status: "in_progress" as const }];
+    const { container, rerender } = render(
+      <MessageBubble message={{ role: "assistant", content: "", plan }} isStreaming />,
+    );
+    expect(container.querySelector(".chat-task-plan .animate-spin")).not.toBeNull();
+    rerender(<MessageBubble message={{ role: "assistant", content: "Ecco", plan }} />);
+    expect(container.querySelector(".chat-task-plan .animate-spin")).toBeNull();
+  });
+
   it("is absent without a plan", () => {
     render(<MessageBubble message={{ role: "assistant", content: "Ciao" }} />);
     expect(screen.queryByRole("region", { name: "status.planLabel" })).toBeNull();
