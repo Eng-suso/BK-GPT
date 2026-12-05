@@ -3,6 +3,7 @@ from typing import Literal
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
+from backend.toolsets.simulation_read import read_simulation
 from backend import workspace_database
 from backend.bpmn import BPMNSemanticModel
 from backend.process_understanding import ProcessUnderstanding, render_process_review
@@ -376,4 +377,6 @@ process_tools = [
     retrieve_process_graph_context,
     retrieve_process_gap_context,
     prepare_canvas_handoff,
+    # S0: la simulazione letta dalla chat, quattro viste in un solo tool.
+    read_simulation,
 ]

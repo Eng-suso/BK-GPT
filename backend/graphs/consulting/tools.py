@@ -3,6 +3,7 @@ import json
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
+from backend.toolsets.simulation_read import read_simulation
 from backend.toolsets.memory import (
     manage_consultant_memory,
     manage_consultant_playbook,
@@ -83,4 +84,6 @@ consultant_tools = [
     prepare_delegation_payload,
     *consultant_memory_tools,
     web_research,
+    # S0: la simulazione letta dalla chat, quattro viste in un solo tool.
+    read_simulation,
 ]
