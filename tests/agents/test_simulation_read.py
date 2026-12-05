@@ -1,0 +1,184 @@
+"""S0: la simulazione letta dalla chat, con ogni cifra tracciata.
+
+Il contratto: il tool legge senza cambiare niente, una simulazione di un altro
+modello non si legge, ogni KPI arriva con un id [K#] e il valore formattato dal
+codice, e `untraced_figures` trova i numeri di una risposta che non vengono da
+un risultato di tool.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from backend.simulation import advisor as advisor_module
+from backend.simulation import storage as storage_module
+from backend.simulation.advisor import Experiment, ExperimentEstimate, ExperimentReport
+from backend.toolsets.simulation_read import (
+    duration_label,
+    read_simulation,
+    run_facts,
+    untraced_figures,
+)
+
+SUMMARY = {
+    "casesCompleted": 120,
+    "cycle": {"avg": 8_100, "p90": 14_400},
+    "waiting": {"avg": 5_400, "share": 0.6667},
+    "processing": {"avg": 2_700},
+    "cost": {"perCase": 42.5},
+    "throughputPerHour": 3.75,
+    "byResource": [
+        {"id": "r1", "name": "Back office", "utilizationPct": 64},
+        {"id": "r2", "name": "Credito", "utilizationPct": 97},
+    ],
+    "bottleneck": {
+        "el": "Task_1",
+        "name": "Verifica documenti",
+        "score": 0.8,
+        "factors": {"waitingContribution": 0.55, "utilization": 0.97},
+    },
+}
+
+RUN = {
+    "id": 7,
+    "bpmn_model_id": "bpmn-1",
+    "scenario_name": "AS-IS",
+    "status": "completed",
+    "created_at": "2026-12-01T10:00:00",
+    "summary": SUMMARY,
+    "scenario": {"pools": []},
+    "request": {"seed": 11},
+    "error": None,
+}
+
+
+def _payload(result: str) -> dict:
+    start = result.index("{")
+    return json.loads(result[start : result.rindex("}") + 1])
+
+
+@pytest.fixture
+def stored_run(monkeypatch):
+    monkeypatch.setattr(storage_module, "get_simulation_run", lambda run_id: dict(RUN) if run_id == 7 else None)
+    monkeypatch.setattr(storage_module, "list_simulation_runs", lambda model_id: [dict(RUN)] if model_id == "bpmn-1" else [])
+    monkeypatch.setattr(
+        advisor_module,
+        "suggest_experiments",
+        lambda summary, scenario, request=None: ExperimentReport(
+            experiments=[
+                Experiment(
+                    kind="add_resource",
+                    pool_id="p1",
+                    pool_name="Credito",
+                    from_amount=2,
+                    to_amount=3,
+                    rationale="La coda si forma sulla verifica.",
+                    estimate=ExperimentEstimate(cycle_pct=-0.42, cost_pct=0.08),
+                    target_el="Task_1",
+                    target_name="Verifica documenti",
+                )
+            ]
+        ),
+    )
+
+
+def test_durations_read_like_a_consultant_writes_them():
+    assert duration_label(35) == "35 s"
+    assert duration_label(2_400) == "40 min"
+    assert duration_label(8_100) == "2 h 15 min"
+    assert duration_label(90_000) == "1 g 1 h"
+    assert duration_label(None) == "n/d"
+
+
+def test_every_kpi_has_an_id_and_a_formatted_value():
+    facts = run_facts(SUMMARY)
+
+    assert [fact["id"] for fact in facts] == [f"K{index}" for index in range(1, len(facts) + 1)]
+    values = {fact["kpi"]: fact["valore"] for fact in facts}
+    assert values["Tempo medio di un caso"] == "2 h 15 min"
+    assert values["Quota del tempo passata in attesa"] == "67%"
+    assert values["Costo per caso"] == "42,5"
+    # Le risorse piu' cariche prima: e' li' che si guarda.
+    assert [fact["kpi"] for fact in facts if fact["kpi"].startswith("Utilizzo")][0] == "Utilizzo di Credito"
+    assert values["Quota dell'attesa totale che si forma su Verifica documenti"] == "55%"
+    assert run_facts(None) == []
+
+
+def test_the_run_view_gives_kpis_bottleneck_and_heuristic_experiments(stored_run):
+    payload = _payload(read_simulation.invoke({"view": "run", "bpmn_model_id": "bpmn-1", "run_id": 7}))
+
+    assert payload["status"] == "ok"
+    body = payload["payload"]
+    assert body["collo_di_bottiglia"] == "Verifica documenti"
+    assert body["kpi"][0] == {"id": "K1", "kpi": "Casi completati", "valore": "120"}
+    assert body["esperimenti_proposti"][0]["stima_tempo_di_un_caso"] == "-42%"
+    assert body["seed"] == 11
+
+
+def test_a_run_of_another_model_is_not_read(stored_run):
+    with pytest.raises(ValueError, match="non e' di questo modello"):
+        read_simulation.func(view="run", bpmn_model_id="bpmn-2", run_id=7)
+    with pytest.raises(ValueError, match="non e' di questo modello"):
+        read_simulation.func(view="run", bpmn_model_id="bpmn-1", run_id=99)
+    with pytest.raises(ValueError, match="serve run_id"):
+        read_simulation.func(view="run", bpmn_model_id="bpmn-1")
+
+
+def test_the_runs_view_lists_the_latest(stored_run):
+    body = _payload(read_simulation.invoke({"view": "runs", "bpmn_model_id": "bpmn-1"}))
+
+    assert body["payload"]["simulazioni"][0]["run_id"] == 7
+    assert body["payload"]["simulazioni"][0]["tempo_medio_di_un_caso"] == "2 h 15 min"
+    empty = _payload(read_simulation.invoke({"view": "runs", "bpmn_model_id": "bpmn-2"}))
+    assert empty["summary"] == "Nessuna simulazione per questo modello."
+
+
+def test_an_answer_that_cites_the_tool_has_no_untraced_figures(stored_run):
+    result = read_simulation.invoke({"view": "run", "bpmn_model_id": "bpmn-1", "run_id": 7})
+    answer = (
+        "Un caso dura in media 2 h 15 min [K2]; il 67% [K5] del tempo e' attesa, "
+        "soprattutto su Verifica documenti (55%) [K12]."
+    )
+
+    assert untraced_figures(answer, [result]) == set()
+
+
+def test_an_invented_or_recomputed_figure_is_caught(stored_run):
+    result = read_simulation.invoke({"view": "run", "bpmn_model_id": "bpmn-1", "run_id": 7})
+
+    # 2,25 h e' 2 h 15 min ricalcolato; 30% non c'e' (il 30 di "1 h 30 min" e' un'altra cosa).
+    assert untraced_figures("Un caso dura 2,25 h [K2] e si puo' tagliare del 30%.", [result]) == {"2,25", "30%"}
+
+
+def test_the_tool_only_reads():
+    assert read_simulation.name == "read_simulation"
+    assert set(read_simulation.args_schema.model_json_schema()["properties"]["view"]["enum"]) == {
+        "runs",
+        "run",
+        "scenarios",
+        "readiness",
+    }
+
+
+def test_the_scenarios_view_counts_changes_and_stale_edits(monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.simulation import scenarios as scenarios_module
+
+    def scenario(name, label, patch, conflicts):
+        return SimpleNamespace(name=name, label=label, revision=2, patch=patch, conflicts=conflicts, outcome=None)
+
+    workspace = SimpleNamespace(
+        baseline=scenario("AS-IS", "as_is", [], []),
+        alternatives=[scenario("Piu' credito", "b", [{"op": "set"}, {"op": "set"}], [{"op": "set"}])],
+    )
+    monkeypatch.setattr(scenarios_module, "get_scenario_workspace", lambda model_id: workspace)
+
+    body = _payload(read_simulation.invoke({"view": "scenarios", "bpmn_model_id": "bpmn-1"}))
+
+    assert body["summary"] == "AS-IS salvato, 1 alternative."
+    alternative = body["payload"]["alternative"][0]
+    assert alternative["modifiche_rispetto_ad_as_is"] == 2
+    assert alternative["modifiche_che_non_si_applicano_piu"] == 1
