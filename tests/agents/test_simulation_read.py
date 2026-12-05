@@ -62,7 +62,12 @@ def _payload(result: str) -> dict:
 @pytest.fixture
 def stored_run(monkeypatch):
     monkeypatch.setattr(storage_module, "get_simulation_run", lambda run_id: dict(RUN) if run_id == 7 else None)
-    monkeypatch.setattr(storage_module, "list_simulation_runs", lambda model_id: [dict(RUN)] if model_id == "bpmn-1" else [])
+    monkeypatch.setattr(
+        storage_module,
+        "list_simulation_runs",
+        lambda model_id, limit=None: [dict(RUN)] if model_id == "bpmn-1" else [],
+    )
+    monkeypatch.setattr(storage_module, "count_simulation_runs", lambda model_id: 12 if model_id == "bpmn-1" else 0)
     monkeypatch.setattr(
         advisor_module,
         "suggest_experiments",
@@ -129,6 +134,7 @@ def test_a_run_of_another_model_is_not_read(stored_run):
 def test_the_runs_view_lists_the_latest(stored_run):
     body = _payload(read_simulation.invoke({"view": "runs", "bpmn_model_id": "bpmn-1"}))
 
+    assert body["summary"] == "12 simulazioni per questo modello; le ultime 1 sotto."
     assert body["payload"]["simulazioni"][0]["run_id"] == 7
     assert body["payload"]["simulazioni"][0]["tempo_medio_di_un_caso"] == "2 h 15 min"
     empty = _payload(read_simulation.invoke({"view": "runs", "bpmn_model_id": "bpmn-2"}))
@@ -219,3 +225,51 @@ def test_without_a_simulation_read_the_check_stays_quiet():
     from backend.toolsets.simulation_read import simulation_figures_have_a_source
 
     assert simulation_figures_have_a_source({"messages": [HumanMessage(content="ciao")]}, "Fatturato 1.200.000") == []
+
+
+def test_a_run_that_did_not_finish_gives_no_kpis(monkeypatch, stored_run):
+    failed = {**RUN, "status": "failed", "error": "motore giu'"}
+    monkeypatch.setattr(storage_module, "get_simulation_run", lambda run_id: dict(failed))
+
+    body = _payload(read_simulation.invoke({"view": "run", "bpmn_model_id": "bpmn-1", "run_id": 7}))
+
+    assert body["payload"]["kpi"] == [] and body["payload"]["esperimenti_proposti"] == []
+    assert "non riuscita" in body["warnings"][0]
+
+
+def test_ids_seed_and_dates_are_not_sources(stored_run):
+    result = read_simulation.invoke({"view": "run", "bpmn_model_id": "bpmn-1", "run_id": 7})
+
+    # 2026 e 11 sono la data e il seed del run, non cifre da citare.
+    assert untraced_figures("Nel 2026 si risparmiano 11 ore.", [result]) == {"2026", "11"}
+    # Lo spazio separa le migliaia solo davanti a tre cifre.
+    assert untraced_figures("Il passo 2 3 volte, 1 200 casi.", ["1 200"]) == {"2", "3"}
+
+
+def test_a_kpi_read_in_an_earlier_turn_is_a_source(stored_run):
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    from backend.toolsets.simulation_read import simulation_figures_have_a_source
+
+    run = read_simulation.invoke({"view": "run", "bpmn_model_id": "bpmn-1", "run_id": 7})
+    scenarios_failed = "Errore: modello non trovato."
+    state = {
+        "messages": [
+            HumanMessage(content="Com'e' andata?"),
+            AIMessage(content="", tool_calls=[{"name": "read_simulation", "args": {}, "id": "c1"}]),
+            ToolMessage(content=run, tool_call_id="c1", name="read_simulation"),
+            AIMessage(content="Dura 2 h 15 min."),
+            HumanMessage(content="E le alternative?"),
+            AIMessage(content="", tool_calls=[{"name": "read_simulation", "args": {}, "id": "c2"}]),
+            ToolMessage(content=scenarios_failed, tool_call_id="c2", name="read_simulation", status="error"),
+        ]
+    }
+
+    # La sola lettura del turno e' fallita: il controllo non parte.
+    assert simulation_figures_have_a_source(state, "Non so, forse il 45%.") == []
+    ok = ToolMessage(content="AS-IS salvato, 2 alternative.", tool_call_id="c2", name="read_simulation")
+    state["messages"][-1] = ok
+    # Il 67% letto al turno prima resta una fonte; il 45% no.
+    assert simulation_figures_have_a_source(state, "Attesa al 67% [K5]; forse il 45%.") == [
+        "Queste cifre della risposta non vengono dalla simulazione letta: 45%. Prendile come non verificate."
+    ]

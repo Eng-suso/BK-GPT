@@ -17,14 +17,17 @@ formattato dal codice: l'agente li cita, non li ricalcola e non ne inventa.
 `untraced_figures` dice quali numeri di una risposta non vengono da quei fatti:
 e' il controllo di "0 cifre non tracciate".
 
-Lo scope lo controlla il runtime prima del tool (`graphs/scoped_tools.py`): nella
-chat processo un modello BPMN di un altro processo non arriva qui. Il tool
-controlla in piu' che la simulazione chiesta sia di quel modello, e le letture
-sono gia' filtrate per tenant dallo storage.
+Lo scope: nella chat processo il runtime controlla prima del tool
+(`graphs/scoped_tools.py`) che il modello BPMN sia del processo; la chat
+consulente non ha un processo, quindi li' vale solo il tenant. Il tool controlla
+in piu' che la simulazione chiesta sia di quel modello, e le letture sono
+filtrate per tenant dallo storage. La vista ``runs`` chiude, come il pannello,
+le simulazioni rimaste appese a un esecutore morto (`reap_stale_runs`).
 """
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Literal
 
@@ -139,7 +142,7 @@ def run_facts(summary: dict | None) -> list[dict[str, str]]:
         summary.get("byResource") or [], key=lambda row: row.get("utilizationPct") or 0, reverse=True
     )
     for row in resources[:TOP_RESOURCES]:
-        facts.add(f"Utilizzo di {row.get('name') or row.get('id')}", f"{row.get('utilizationPct', 0)}%")
+        facts.add(f"Utilizzo di {row.get('name') or row.get('id')}", f"{_number(row.get('utilizationPct') or 0, 0)}%")
     bottleneck = summary.get("bottleneck") or {}
     factors = bottleneck.get("factors") or {}
     if bottleneck.get("name") and "waitingContribution" in factors:
@@ -176,13 +179,12 @@ def _experiments(run: dict) -> list[dict[str, Any]]:
 
 
 def _read_runs(bpmn_model_id: str) -> str:
-    from backend.simulation.storage import list_simulation_runs
+    from backend.simulation.storage import count_simulation_runs, list_simulation_runs
 
-    runs = list_simulation_runs(bpmn_model_id)
-    lines = [_run_line(run) for run in runs[:RUNS_LIMIT]]
+    lines = [_run_line(run) for run in list_simulation_runs(bpmn_model_id, limit=RUNS_LIMIT)]
     summary = (
-        f"{len(runs)} simulazioni per questo modello; le ultime {len(lines)} sotto."
-        if runs
+        f"{count_simulation_runs(bpmn_model_id)} simulazioni per questo modello; le ultime {len(lines)} sotto."
+        if lines
         else "Nessuna simulazione per questo modello."
     )
     return enterprise_tool_result(
@@ -204,10 +206,12 @@ def _read_run(bpmn_model_id: str, run_id: int | None) -> str:
     # Una simulazione di un altro modello (o di un altro tenant) non si legge da qui.
     if run is None or run.get("bpmn_model_id") != bpmn_model_id:
         raise ValueError(f"La simulazione {run_id} non e' di questo modello BPMN.")
-    summary = run.get("summary")
+    completed = run.get("status") == "completed"
+    # I numeri di una simulazione non finita non sono un risultato: non si danno.
+    summary = run.get("summary") if completed else None
     bottleneck = (summary or {}).get("bottleneck") or {}
     warnings = []
-    if run.get("status") != "completed":
+    if not completed:
         warnings.append(f"La simulazione e' {STATUS_LABELS.get(str(run.get('status')), run.get('status'))}: niente KPI.")
     if run.get("error"):
         warnings.append(str(run["error"]))
@@ -323,27 +327,50 @@ def read_simulation(view: SimulationView, bpmn_model_id: str, run_id: int | None
     return _read_readiness(bpmn_model_id)
 
 
-# Un numero in una risposta: cifre con separatori italiani o inglesi, con il % se c'e':
-# "30%" non e' tracciato da "1 h 30 min".
-_FIGURE = re.compile(r"\d+(?:[.,  ]\d+)*%?")
+# Un numero in una risposta, con il % se c'e' ("30%" non e' tracciato da
+# "1 h 30 min"). Lo spazio separa le migliaia solo davanti a tre cifre ("1 200"):
+# "passo 2 3 volte" sono due numeri.
+_FIGURE = re.compile(r"\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d+)?%?|\d+(?:[.,]\d+)*%?")
 # I riferimenti ai fatti non sono cifre del consulente: [K12] e' un id.
 _FACT_REF = re.compile(r"\[K\d+\]")
 
 
 def _figures(text: str) -> set[str]:
-    return {re.sub(r"[  ]", " ", match) for match in _FIGURE.findall(_FACT_REF.sub(" ", text))}
+    return {match.replace("\u00a0", " ") for match in _FIGURE.findall(_FACT_REF.sub(" ", text))}
 
 
-def untraced_figures(answer: str, tool_results: list[str]) -> set[str]:
-    """I numeri della risposta che nessun risultato di tool contiene.
+# Numeri di un risultato che non sono cifre da citare: id, seed, date.
+_NOT_FIGURES = {"id", "run_id", "seed", "creata", "entity_id", "revisione"}
 
-    Un numero e' tracciato se compare, scritto uguale, in un risultato di tool
-    del turno (per i KPI: il valore gia' formattato dal codice). Le cifre che
-    il consulente ha scritto nella domanda vanno passate fra i risultati.
+
+def _values(node: Any) -> list[str]:
+    if isinstance(node, dict):
+        return [text for key, value in node.items() if key not in _NOT_FIGURES for text in _values(value)]
+    if isinstance(node, list):
+        return [text for item in node for text in _values(item)]
+    return [] if node is None or isinstance(node, bool) else [str(node)]
+
+
+def _reported_figures(text: str) -> set[str]:
+    """Le cifre che un testo riporta: in un risultato JSON, i valori senza id e date."""
+    try:
+        data = json.loads(text[text.index("{") : text.rindex("}") + 1])
+    except ValueError:
+        # Una domanda, un risultato non JSON o troncato dal runtime: tutto il testo.
+        return _figures(text)
+    return {figure for value in _values(data) for figure in _figures(value)}
+
+
+def untraced_figures(answer: str, sources: list[str]) -> set[str]:
+    """I numeri della risposta che nessuna fonte riporta.
+
+    Un numero e' tracciato se compare, scritto uguale, in una fonte: un
+    risultato di tool (per i KPI il valore gia' formattato dal codice; id, seed
+    e date non contano) o la domanda del consulente.
     """
     known: set[str] = set()
-    for result in tool_results:
-        known |= _figures(result)
+    for source in sources:
+        known |= _reported_figures(source)
     return _figures(answer) - known
 
 
@@ -351,23 +378,31 @@ def untraced_figures(answer: str, tool_results: list[str]) -> set[str]:
 _SMALL_COUNT = re.compile(r"\d")
 
 
+def _read_ok(message: Any) -> bool:
+    return (
+        isinstance(message, ToolMessage)
+        and message.name == read_simulation.name
+        and getattr(message, "status", "success") != "error"
+    )
+
+
 def simulation_figures_have_a_source(state: dict, answer: str) -> list[str]:
     """Controllo della risposta: le cifre di un turno che ha letto la simulazione.
 
-    Gira solo se nel turno c'e' un risultato di `read_simulation`. Una cifra e'
-    tracciata se compare in un risultato di tool del turno o nella domanda del
-    consulente; le cifre di una sola unita' senza % sono conteggi, non KPI.
+    Gira solo se nel turno una lettura di `read_simulation` e' riuscita. Sono
+    fonti i risultati di tool e la domanda del turno, e le letture della
+    simulazione dei turni prima (l'agente puo' ripetere un KPI gia' letto). Le
+    cifre di una sola unita' senza % sono conteggi, non KPI.
     """
     messages = list(state.get("messages") or [])
-    start = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=-1)
-    turn = messages[start:] if start >= 0 else messages
-    results = [message for message in turn if isinstance(message, ToolMessage)]
-    if not any(message.name == read_simulation.name for message in results):
+    start = max((i for i, message in enumerate(messages) if isinstance(message, HumanMessage)), default=0)
+    turn = messages[start:]
+    if not any(_read_ok(message) for message in turn):
         return []
     sources = [
         message_content_to_text(message.content)
-        for message in turn
-        if isinstance(message, (ToolMessage, HumanMessage))
+        for index, message in enumerate(messages)
+        if _read_ok(message) or (index >= start and isinstance(message, (ToolMessage, HumanMessage)))
     ]
     untraced = sorted(figure for figure in untraced_figures(answer, sources) if not _SMALL_COUNT.fullmatch(figure))
     if not untraced:
