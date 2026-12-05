@@ -27,7 +27,10 @@ class MappedLogNotFound(LookupError):
 
 
 def parse_prosimos_log(csv_text: str) -> list[LogEvent]:
-    """Il log salvato di un run, letto tramite la Simulation Engine Interface (ENG-01)."""
+    """Il log salvato di un run, letto tramite la Simulation Engine Interface (ENG-01).
+
+    Una funzione a se' perche' i test sostituiscono qui la lettura.
+    """
     return get_engine().read_log(csv_text)
 
 
@@ -88,44 +91,53 @@ def _check_same_group(runs: list[dict]) -> None:
     """Le repliche confrontate sono un gruppo solo, sulla stessa revisione."""
     if len(runs) < 2:
         return
-    keys = set()
-    for run in runs:
-        request = run.get("request") or {}
-        group = request.get("replication_group")
-        if not group:
-            raise ValueError("Le repliche devono appartenere allo stesso gruppo e alla stessa revisione.")
-        keys.add((group, repr(request.get("workspace_scenario")), request.get("bpmn_fingerprint")))
-    if len(keys) > 1:
+    requests = [run.get("request") or {} for run in runs]
+    keys = {
+        (request.get("replication_group"), repr(request.get("workspace_scenario")), request.get("bpmn_fingerprint"))
+        for request in requests
+    }
+    if len(keys) > 1 or not all(request.get("replication_group") for request in requests):
         raise ValueError("Le repliche devono appartenere allo stesso gruppo e alla stessa revisione.")
 
 
-def fidelity_against_runs(event_log_id: str, run_ids: list[int]) -> dict:
-    """KPI confrontabili e distanze del log reale contro le repliche, una osservazione per replica.
+def fidelity_for_runs(event_log_id: str, runs: list[dict]) -> dict:
+    """KPI confrontabili e distanze del log reale contro le repliche gia' lette, una per replica.
 
     Raises:
         MappedLogNotFound: il log non c'e' o non e' mappato.
         ValueError: repliche sbagliate (di un altro processo, non complete, di gruppi
             diversi) o log che non si possono confrontare.
     """
-    if not 1 <= len(run_ids) <= MAX_REPLICATIONS or len(set(run_ids)) != len(run_ids):
+    if not 1 <= len(runs) <= MAX_REPLICATIONS or len({run["id"] for run in runs}) != len(runs):
         raise ValueError(f"Seleziona da 1 a {MAX_REPLICATIONS} repliche distinte.")
     analysis, source, real = _real_log(event_log_id)
-    runs = []
-    for run_id in run_ids:
-        run = get_simulation_run(run_id)
-        if run is None or run["process_id"] != source.process_id or run["status"] != "completed":
-            raise ValueError(f"La replica #{run_id} non appartiene al processo o non è completa.")
-        runs.append(run)
+    for run in runs:
+        if run["process_id"] != source.process_id or run["status"] != "completed":
+            raise ValueError(f"La replica #{run['id']} non appartiene al processo o non è completa.")
     _check_same_group(runs)
-    simulated = [(run_id, _simulated_log(run, run_id)) for run_id, run in zip(run_ids, runs, strict=True)]
-    result = validate(real, simulated)
+    result = validate(real, [(run["id"], _simulated_log(run, run["id"])) for run in runs])
     result["quality"] = {
         "rowsExcluded": analysis.quality.rows_excluded,
         "eventsWithoutStart": analysis.quality.events_without_start,
     }
     result["initialActivities"] = sorted({events[0].activity for events in real.cases().values() if events})
-    result["provenance"] = {
-        "eventLogId": event_log_id,
-        "runs": [_provenance(run, run_id) for run_id, run in zip(run_ids, runs, strict=True)],
-    }
+    result["provenance"] = {"eventLogId": event_log_id, "runs": [_provenance(run, run["id"]) for run in runs]}
     return result
+
+
+def fidelity_against_runs(event_log_id: str, run_ids: list[int]) -> dict:
+    """Come `fidelity_for_runs`, leggendo le repliche dai loro id (la route).
+
+    Raises:
+        MappedLogNotFound: il log non c'e' o non e' mappato.
+        ValueError: una replica che non c'e', o le ragioni di `fidelity_for_runs`.
+    """
+    if not 1 <= len(run_ids) <= MAX_REPLICATIONS or len(set(run_ids)) != len(run_ids):
+        raise ValueError(f"Seleziona da 1 a {MAX_REPLICATIONS} repliche distinte.")
+    runs = []
+    for run_id in run_ids:
+        run = get_simulation_run(run_id)
+        if run is None:
+            raise ValueError(f"La replica #{run_id} non appartiene al processo o non è completa.")
+        runs.append({**run, "id": run_id})
+    return fidelity_for_runs(event_log_id, runs)
