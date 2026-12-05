@@ -15,6 +15,7 @@ from backend.graphs.agent_plan import (
     VERIFY_ROUNDS_KEY,
     AnswerCheck,
     Verifier,
+    answer_note,
     open_plan_steps,
     plan_prompt,
     run_answer_checks,
@@ -466,14 +467,18 @@ def build_tool_chat_subgraph(
         # Chiude con i controlli ancora aperti (il giro di correzione e' gia'
         # stato usato): la risposta resta, e il turno dice cosa non e' verificato.
         open_note = None
-        if answer_checks and not getattr(response, "tool_calls", None):
-            problems = [
-                *problems,
-                *run_answer_checks(answer_checks, state, message_content_to_text(response.content)),
-            ]
-        if problems and not getattr(response, "tool_calls", None):
+        closing = not getattr(response, "tool_calls", None)
+        if problems and closing:
             logger.warning("turno chiuso con verifiche aperte in %s: %s", agent_node_name, problems)
             open_note = unverified_note(problems)
+        answer_problems = (
+            run_answer_checks(answer_checks, state, message_content_to_text(response.content))
+            if answer_checks and closing
+            else []
+        )
+        if answer_problems:
+            logger.info("risposta con punti da verificare in %s: %s", agent_node_name, answer_problems)
+            open_note = (open_note or "") + answer_note(answer_problems)
 
         if findings_channel and not getattr(response, "tool_calls", None):
             finding = message_content_to_text(response.content).strip()

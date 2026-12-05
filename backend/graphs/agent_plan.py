@@ -176,6 +176,11 @@ def unverified_note(problems: list[str]) -> str:
     )
 
 
+def answer_note(problems: list[str]) -> str:
+    # La risposta e' completa: la nota non dice "mi fermo qui", dice cosa verificare.
+    return "\n\nDa verificare:\n" + "\n".join(f"- {problem}" for problem in problems)
+
+
 def run_answer_checks(checks: list[AnswerCheck], state: dict, answer: str) -> list[str]:
     """I problemi trovati nella risposta, con le stesse regole dei verificatori."""
     return run_verifiers([_with_answer(check, answer) for check in checks], state)

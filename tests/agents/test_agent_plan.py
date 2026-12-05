@@ -271,4 +271,6 @@ def test_an_answer_check_reads_the_close_and_adds_to_the_note():
     assert seen == ["Si taglia del 30%."]
     # La risposta e' gia' arrivata: resta, e la nota dice cosa non e' verificato.
     assert result["messages"][-2].content == "Si taglia del 30%."
-    assert "La cifra 30% non ha fonte." in result["messages"][-1].content
+    note = result["messages"][-1].content
+    assert note.lstrip().startswith("Da verificare:") and "La cifra 30% non ha fonte." in note
+    assert "Mi fermo qui" not in note
