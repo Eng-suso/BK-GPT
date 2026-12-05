@@ -14,6 +14,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.api.errors import setup_api_error_handlers
+from backend.api.http_guards import (
+    BodySizeLimitMiddleware,
+    SecurityHeadersMiddleware,
+    origin_of,
+    security_headers,
+)
 from backend.api.routes.audio import router as audio_router
 from backend.api.routes.identity import public_router as auth_config_router
 from backend.api.routes.identity import router as identity_router
@@ -372,6 +378,26 @@ async def tenant_context_middleware(request: Request, call_next):
         return await call_next(request)
     finally:
         reset_current_tenant_id(token)
+
+
+def _connect_origins() -> list[str]:
+    """Le origini, oltre la propria, con cui il browser parla: il progetto Supabase del login."""
+    if settings.delir_auth_enabled and settings.delir_auth_provider == SUPABASE_PROVIDER:
+        origin = origin_of(settings.supabase_url)
+        return [origin] if origin else []
+    return []
+
+
+# Dentro CORS (aggiunti prima), cosi' anche un 413 porta le intestazioni CORS e
+# il browser lo legge per quello che e'.
+app.add_middleware(
+    SecurityHeadersMiddleware,
+    headers=security_headers(
+        enforce_https=current_environment() not in OPEN_ENVIRONMENTS,
+        connect_origins=_connect_origins(),
+    ),
+)
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.delir_max_request_body_bytes)
 
 
 # CORS per ultimo, cioe' piu' esterno: in Starlette l'ultimo middleware aggiunto
