@@ -106,17 +106,19 @@ def _requested_ids(args: dict, key: str) -> list[str]:
     return [value for value in values if value]
 
 
-def scope_refusal(state: dict, call: dict, owners=_owners) -> str | None:
+def scope_refusal(state: dict, call: dict, owners=None) -> str | None:
     """Perche' questa chiamata non puo' girare nello scope del thread, se non puo'.
 
     Args:
         state: Lo stato del sottografo; `scope_type` e gli id arrivano dal runtime.
         call: La chiamata a tool proposta dal modello (`name`, `args`, `id`).
-        owners: Chi possiede un id (iniettabile per i test).
+        owners: Chi possiede un id (iniettabile per i test); di default `_owners`,
+            letto alla chiamata.
 
     Returns:
         Il testo del rifiuto per il modello, o `None` se la chiamata e' nello scope.
     """
+    owners = owners or _owners
     scope_type = _text(state.get("scope_type"))
     keys = BOUND_KEYS.get(scope_type)
     if not keys:
