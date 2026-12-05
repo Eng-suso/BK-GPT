@@ -221,6 +221,10 @@ class Settings(BaseSettings):
     # importanti si troncano o restano fuori, dichiarato al modello
     # (backend/agents/context_budget.py).
     agent_scope_context_budget_tokens: int = 48_000
+    # Token di un singolo risultato di tool come lo legge il modello. Oltre, si
+    # tronca e si dichiara (backend/agents/tool_results.py); lo stato del thread
+    # conserva l'esito intero.
+    agent_tool_result_max_tokens: int = 6_000
 
     tavily_max_results: int = 5
 

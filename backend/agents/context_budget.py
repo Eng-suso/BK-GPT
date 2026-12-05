@@ -79,7 +79,7 @@ def count_tokens(text: str) -> int:
     return len(encoding.encode(text, disallowed_special=()))
 
 
-def _truncate_to_tokens(text: str, max_tokens: int) -> str:
+def truncate_to_tokens(text: str, max_tokens: int) -> str:
     encoding = _encoding()
     if encoding is None:
         return text.encode("utf-8")[:max_tokens].decode("utf-8", errors="ignore")
@@ -243,7 +243,7 @@ def _render(
                 f"[{block.name} troncato dal budget del contesto: {allowed} token di "
                 f"{full_tokens[i]}. Il resto non e' qui: se ti serve, rileggilo con un tool.]"
             )
-            rendered.append([*block.header, _truncate_to_tokens(block.body, allowed), note])
+            rendered.append([*block.header, truncate_to_tokens(block.body, allowed), note])
             outcomes.append(
                 BlockOutcome(
                     block.name,
