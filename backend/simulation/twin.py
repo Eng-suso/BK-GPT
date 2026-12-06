@@ -333,23 +333,11 @@ def _is_baseline_run(run: dict, baseline_id: int | None) -> bool:
     return scenario is None
 
 
-# Le simulazioni lette per trovare l'ultima baseline: un gruppo ha al massimo 20
-# repliche, e fra loro possono stare varianti e alternative.
-RUNS_READ = 200
-
-
 def _baseline_group(runs: list[dict], baseline_id: int | None) -> list[dict]:
     """Le repliche completate dell'ultima simulazione della baseline (newest first in `runs`)."""
-    baseline = [run for run in runs if _is_baseline_run(run, baseline_id)]
-    if not baseline:
-        return []
-    group = (baseline[0].get("request") or {}).get("replication_group")
-    if not group:
-        return [baseline[0]]
-    return sorted(
-        (run for run in baseline if (run.get("request") or {}).get("replication_group") == group),
-        key=lambda run: run["id"],
-    )
+    from backend.simulation.storage import latest_group
+
+    return latest_group(runs, lambda run: _is_baseline_run(run, baseline_id))
 
 
 def _mapped_event_log(process_id: str) -> str | None:
@@ -445,7 +433,7 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
     from backend.schemas.workspace import BpmnModelResponse
     from backend.simulation.scenarios import bpmn_fingerprint, get_scenario_workspace
     from backend.simulation.service import compatibility_report_for_model
-    from backend.simulation.storage import list_simulation_runs
+    from backend.simulation.storage import GROUP_RUNS_READ, list_simulation_runs
     from backend.workspace_database import get_bpmn_model
 
     row = get_bpmn_model(bpmn_model_id)
@@ -459,7 +447,7 @@ def assess_twin(bpmn_model_id: str) -> TwinReport:
     compatibility = compatibility_report_for_model(bpmn_model=bpmn_model, current_bpmn_xml=None)
     workspace = get_scenario_workspace(bpmn_model_id)
     baseline_id = workspace.baseline.id if workspace.baseline else None
-    group = _baseline_group(list_simulation_runs(bpmn_model_id, limit=RUNS_READ), baseline_id)
+    group = _baseline_group(list_simulation_runs(bpmn_model_id, limit=GROUP_RUNS_READ), baseline_id)
     latest = group[-1] if group else None
     request = _baseline_request(bpmn_model, latest, workspace.baseline)
     fingerprint = ((latest or {}).get("request") or {}).get("bpmn_fingerprint")
