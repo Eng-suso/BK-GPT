@@ -217,6 +217,39 @@ Stato S1 (2026-12-05): fatto lato codice, misura con il modello vero da fare.
 - Lacune ordinate per quota del tempo dei casi nell'ultimo run: euristica dichiarata nel
   rapporto finché VPT-04 non chiude.
 
+Stato S2 (2026-12-06): fatto, meta raggiunta sul motore vero; la misura con il modello vero
+(che l'agente riporti l'esito senza promuoverlo) resta da fare come per S1.
+
+- `simulation/experiment.py`: il `ComparisonVerdict`. Le stesse regole del pannello
+  (SIM-04): differenze a coppie sugli stessi seed (Welch se le coppie non ci sono, e lo
+  dice), intervallo al 95% con la t di Student (`student_t.py`, la stessa di `studentT.ts`),
+  Bonferroni sulle alternative confrontate insieme, `migliora` / `peggiora` solo se
+  l'intervallo esclude lo zero, niente verdetto con meno di due ripetizioni per parte.
+  Precisione: intervallo del KPI principale entro il 5% della baseline; se no, le ripetizioni
+  che servono (la mezza ampiezza va con 1/√n), fino al tetto di 20 per parte, e oltre lo dice.
+- `simulation/experiment_runner.py`: l'esperimento su un'alternativa salvata nel workspace
+  degli scenari. AS-IS e alternativa in coda con il seed comune e le stesse ripetizioni (la
+  ripetizione i di tutti e due parte da seed + i); un gruppo già fatto sulle revisioni di
+  oggi si riusa. Il verdetto si legge dalle ultime ripetizioni sulla revisione di oggi dello
+  scenario, dell'AS-IS e del BPMN; mancanti o in corso, lo dice. Le ripetizioni non fanno
+  più parte della bozza salvata: sono il budget dell'esperimento.
+- `toolsets/simulation_experiment.py`: `run_experiment` e `compare_scenario`, il verdetto come
+  artefatto intatto (anche attraverso `delegate`), le cifre scritte dal codice. Il controllo
+  della risposta segna chi presenta come miglioramento un'alternativa non distinguibile, o
+  non dice l'esito.
+- L'Experiment Runner è un destinatario della delega (`target="experiment"`) da Consulente,
+  Progetto e Processo. È l'unico specialista che mette in coda simulazioni: solo di scenari
+  salvati dal consulente, senza cambiare scenari o parametri (regola 3).
+- Meta, motore vero (`tests/simulation/test_simulation_ir_engine.py`, job
+  `prosimos-runner`): collo di bottiglia sull'approvazione (un approvatore, 1100 s di media,
+  un arrivo ogni 1200 s), cinque ripetizioni per parte con gli stessi seed. Un approvatore in
+  più: `migliora`, tempo medio di un caso da 5107 s a 4458 s, differenza −650 s con intervallo
+  da −1122 a −177 s. Costo dell'approvatore cambiato: `non distinguibile` (differenza 0).
+  La stessa meta passa dal workspace con un motore finto (`tests/simulation/test_experiment.py`).
+- Limiti: il controllo sulla parola "migliora" guarda il turno intero; con più alternative
+  di esito diverso nello stesso turno non sa a quale si riferisce la frase (lo farà il
+  Critic, S4). Un agente non aspetta le simulazioni in coda: riporta che sono in corso.
+
 Soglie di `validato` (proposta, decisione 4 qui sotto): almeno 3 ripetizioni della baseline
 sulla revisione attuale del BPMN, almeno 30 casi completi nel log reale, tempo medio di un
 caso entro il 10% del reale contando il mezzo intervallo al 95%, distanza dei percorsi (NGD)
