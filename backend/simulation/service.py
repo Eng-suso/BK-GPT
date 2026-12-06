@@ -201,9 +201,11 @@ def _check_workspace_scenario(request: CreateSimulationRunRequest, bpmn_model_id
 
 
 # Cio' che la richiesta porta oltre alla bozza: il BPMN, la chiave e lo scenario
-# li aggiunge il pannello, gruppi e impronta li scrive il servizio.
+# li aggiunge il pannello, gruppi e impronta li scrive il servizio. Le
+# ripetizioni sono il budget dell'esperimento, non lo scenario: l'Experiment
+# Runner (S2) ne chiede di piu' finche' l'intervallo non e' abbastanza stretto.
 _NOT_FROM_DRAFT = {
-    "current_bpmn_xml", "idempotency_key", "seed", "workspace_scenario", "start_date",
+    "current_bpmn_xml", "idempotency_key", "seed", "workspace_scenario", "start_date", "replications",
     "replication_group", "replication_index", "sensitivity_study", "sensitivity", "bpmn_fingerprint",
 }
 
