@@ -66,10 +66,10 @@ DELEGATE_TOOL_NAME = "delegate"
 REPORT_TOOL_NAME = "submit_delegation_report"
 REPORT_KEY = "delegation_report"
 
-DelegationTarget = Literal["project", "process", "twin"]
-# Gli specialisti che lavorano sullo scope di un processo (il gemello AS-IS e'
-# l'agente di simulazione del processo, S1).
-PROCESS_TARGETS = ("process", "twin")
+DelegationTarget = Literal["project", "process", "twin", "experiment"]
+# Gli specialisti che lavorano sullo scope di un processo: il gemello AS-IS (S1)
+# e l'Experiment Runner (S2) sono agenti della simulazione del processo.
+PROCESS_TARGETS = ("process", "twin", "experiment")
 
 
 class ReportFact(BaseModel):
@@ -103,11 +103,12 @@ class DelegateInput(BaseModel):
         description=(
             "project: l'agente di un progetto; process: quello di un processo; twin: l'agente del "
             "gemello AS-IS di un processo (quanto la simulazione somiglia al processo reale, da "
-            "dove vengono i parametri, cosa manca)."
+            "dove vengono i parametri, cosa manca); experiment: l'Experiment Runner di un processo "
+            "(se un'alternativa del workspace degli scenari e' davvero meglio dell'AS-IS)."
         )
     )
     project_id: str | None = Field(default=None, description="Il progetto (per target=project; facoltativo per process).")
-    process_id: str | None = Field(default=None, description="Il processo, per target=process o twin.")
+    process_id: str | None = Field(default=None, description="Il processo, per target=process, twin o experiment.")
     task: str = Field(
         min_length=1,
         max_length=2_000,
@@ -255,6 +256,21 @@ def tool_artifacts(result: dict) -> dict[str, Any]:
     }
 
 
+def artifact_of(message: Any, tool_name: str) -> dict | None:
+    """L'artefatto del tool `tool_name` che un messaggio porta: letto da li', o arrivato con una delega."""
+    if not isinstance(message, ToolMessage) or getattr(message, "status", "success") == "error":
+        return None
+    artifact = message.artifact if isinstance(message.artifact, dict) else None
+    if artifact is None:
+        return None
+    if message.name == tool_name:
+        return artifact
+    if message.name == DELEGATE_TOOL_NAME:
+        found = (artifact.get("artifacts") or {}).get(tool_name)
+        return found if isinstance(found, dict) else None
+    return None
+
+
 def _checked(report: DelegationReport, result: dict, checks: list) -> DelegationReport:
     """Il rapporto passa dai controlli della risposta dei tool letti (es. le cifre della simulazione).
 
@@ -327,11 +343,14 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         un'altra chat. Il compito deve essere completo: lo specialista non vede questa
         conversazione. Ricevi un rapporto con risposta, fatti con fonte e punti aperti:
         usalo nella tua risposta e cita le fonti. Lo specialista non scrive: le scritture
-        si fanno nella chat dello scope, con la conferma del consulente.
+        si fanno nella chat dello scope, con la conferma del consulente (l'Experiment
+        Runner mette in coda solo simulazioni di scenari salvati dal consulente).
 
         Per sapere quanto fidarsi della simulazione di un processo (fedelta' al
         processo reale, fonti dei parametri, cosa chiedere al cliente) delega a twin:
-        lo stato del gemello lo decide il codice, riportalo com'e'.
+        lo stato del gemello lo decide il codice, riportalo com'e'. Per sapere se
+        un'alternativa del workspace degli scenari e' davvero meglio dell'AS-IS delega a
+        experiment: l'esito lo decide il codice, con il suo intervallo.
         """
         if target not in agents:
             raise ValueError(f"Da qui si delega solo a: {allowed}.")

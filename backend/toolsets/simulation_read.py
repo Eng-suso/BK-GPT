@@ -374,10 +374,31 @@ def untraced_figures(answer: str, sources: list[str]) -> set[str]:
     return _figures(answer) - set().union(*map(_reported_figures, sources))
 
 
-# Le letture della simulazione le cui cifre l'agente cita: questa e il gemello
-# AS-IS (`toolsets/simulation_twin.py`, S1).
+# Le letture della simulazione le cui cifre l'agente cita: questa, il gemello
+# AS-IS (`toolsets/simulation_twin.py`, S1) e gli esperimenti
+# (`toolsets/simulation_experiment.py`, S2).
 ASSESS_TWIN_TOOL_NAME = "assess_twin"
-FIGURE_SOURCE_TOOLS = frozenset({"read_simulation", ASSESS_TWIN_TOOL_NAME})
+RUN_EXPERIMENT_TOOL_NAME = "run_experiment"
+COMPARE_SCENARIO_TOOL_NAME = "compare_scenario"
+FIGURE_SOURCE_TOOLS = frozenset(
+    {"read_simulation", ASSESS_TWIN_TOOL_NAME, RUN_EXPERIMENT_TOOL_NAME, COMPARE_SCENARIO_TOOL_NAME}
+)
+
+# Nella stessa frase, prima della parola: la nega o la mette come condizione
+# ("non e' ancora stato validato", "per essere validato", "prima di dirlo validato").
+_NOT_A_CLAIM = re.compile(r"\b(?:non|per|prima|senza|finche|finché|se|quando|perche|perché)\b", re.IGNORECASE)
+_CLAUSE_END = re.compile(r"[.;:!?\n]|\b(?:ma|pero|però)\b", re.IGNORECASE)
+
+
+def affirms(pattern: re.Pattern[str], text: str) -> bool:
+    """Il testo afferma `pattern` in positivo in almeno una frase (non negato, non come condizione)."""
+    for match in pattern.finditer(text):
+        before = text[: match.start()]
+        ends = list(_CLAUSE_END.finditer(before))
+        clause = before[ends[-1].end() :] if ends else before
+        if not _NOT_A_CLAIM.search(clause):
+            return True
+    return False
 
 
 def _read_ok(message: Any) -> bool:
