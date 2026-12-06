@@ -16,6 +16,15 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## Simulazione multi-agente (S0-S2 fatti, 2026-12-06)
+
+Gli agenti che usano il simulatore (`docs/agents/SIMULAZIONE_MULTI_AGENTE.md`): S0 lettura,
+S1 gemello AS-IS (`TwinReport`), S2 Experiment Runner (`ComparisonVerdict` a seed
+accoppiati, meta misurata sul motore vero, voce in `LOG.md`). Da misurare con il modello vero
+che gli agenti riportino stato ed esito senza promuoverli (serve il limite di spesa OpenAI).
+Prossimi: S3 (TO-BE Design Agent), S4 (Critic). Decisione aperta per Sohayb: le soglie di
+`validato` del gemello (decisione 4 del documento).
+
 ## B3.1 (in corso dal 2026-11-26, `claude/sleepy-dijkstra-3m7c5n`)
 
 Arrivi non stazionari: il componente degli arrivi deve battere gli arrivi di SIMOD su CAR e AED,
