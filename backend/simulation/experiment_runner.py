@@ -183,6 +183,10 @@ def _request(
 def start_experiment(bpmn_model_id: str, scenario_id: int, replications: int = DEFAULT_REPLICATIONS) -> ExperimentStart:
     """Mette in coda l'AS-IS e l'alternativa con lo stesso seed comune e le stesse ripetizioni.
 
+    Un gruppo gia' fatto con le stesse ripetizioni si riusa; con un numero
+    diverso si rifa' intero (i seed partono sempre dal seed comune), quindi chi
+    chiede piu' ripetizioni le chiede una volta sola, al massimo 20 per parte.
+
     Raises:
         ExperimentNotReady: niente AS-IS, alternativa o seed comune, modifiche
             che non si applicano, bozza che non si traduce.
@@ -219,9 +223,15 @@ def start_experiment(bpmn_model_id: str, scenario_id: int, replications: int = D
         ):
             sides.append(group)
             continue
-        prepared = prepare_simulation_runs(bpmn_model=bpmn_model, request=_request(bpmn_model, workspace, scenario, replications))
+        try:
+            prepared = prepare_simulation_runs(
+                bpmn_model=bpmn_model, request=_request(bpmn_model, workspace, scenario, replications)
+            )
+        finally:
+            # Se la seconda parte non entra (coda piena), la prima e' gia' in coda:
+            # gira comunque, e un rilancio uguale la ritrova.
+            wake_simulation_worker()
         sides.append([run for run, _, _ in prepared])
-    wake_simulation_worker()
     baseline_runs, alternative_runs = sides
     pending = sum(1 for run in [*baseline_runs, *alternative_runs] if run.get("status") == "pending")
     logger.info("esperimento %s/%s: %d ripetizioni, %d in coda", bpmn_model_id, scenario_id, replications, pending)

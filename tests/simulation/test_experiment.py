@@ -100,6 +100,21 @@ def test_without_the_same_seeds_the_groups_are_compared_with_welch_and_it_is_sai
     assert verdict.notes and "seed" in verdict.notes[0]
 
 
+def test_a_failed_replication_drops_its_pair_not_the_pairs_and_is_named():
+    noise = [1.0, 1.3, 0.7, 1.2, 0.8]
+    baseline = [_run(i, i, 3600 * n) for i, n in enumerate(noise)]
+    alternative = [_run(10 + i, i, 3600 * n * 0.97) for i, n in enumerate(noise)]
+    alternative[2] = {**alternative[2], "status": "failed", "summary": None}
+
+    verdict = compare_groups(baseline, alternative)
+
+    assert verdict.method == "coppie" and verdict.replications == 4
+    assert verdict.seeds == [0, 1, 3, 4]
+    assert 2 not in verdict.baseline_run_ids
+    assert verdict.outcome == "migliora"
+    assert any("#12" in note for note in verdict.notes)
+
+
 def test_more_alternatives_together_widen_the_interval():
     a = [3600.0, 3700.0, 3500.0, 3650.0]
     b = [3400.0, 3550.0, 3380.0, 3470.0]

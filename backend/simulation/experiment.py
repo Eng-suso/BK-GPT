@@ -223,8 +223,16 @@ def compare_groups(
         )
     by_seed = {_seed(run): run for run in alternative if _seed(run) is not None}
     pairs = [(run, by_seed[seed]) for run in baseline if (seed := _seed(run)) is not None and seed in by_seed]
-    paired = len(pairs) >= 2 and len(pairs) == len(baseline) == len(alternative)
+    # Si confronta a coppie sui seed che le due parti hanno in comune: una
+    # ripetizione fallita toglie la sua coppia, non le coppie.
+    paired = len(pairs) >= 2
     notes = []
+    lost = [run for run in [*baseline_runs, *alternative_runs] if run.get("status") == "failed"]
+    if lost:
+        names = ", ".join(f"#{run['id']}" for run in lost)
+        notes.append(f"{len(lost)} ripetizioni non sono riuscite (simulazioni {names}): il confronto usa le altre.")
+    if paired and len(pairs) < max(len(baseline), len(alternative)):
+        notes.append(f"Confronto sulle {len(pairs)} ripetizioni con lo stesso seed nelle due parti.")
     if not paired:
         notes.append("Le ripetizioni non hanno gli stessi seed: confronto fra due gruppi, intervallo piu' largo.")
 
@@ -258,9 +266,9 @@ def compare_groups(
         method="coppie" if paired else "welch",
         comparisons=max(1, comparisons),
         replications=replications,
-        seeds=sorted(seed for run in baseline if (seed := _seed(run)) is not None),
-        baseline_run_ids=sorted(run["id"] for run in baseline),
-        alternative_run_ids=sorted(run["id"] for run in alternative),
+        seeds=sorted(seed for a, _ in pairs if (seed := _seed(a)) is not None) if paired else [],
+        baseline_run_ids=sorted(a["id"] for a, _ in pairs) if paired else sorted(run["id"] for run in baseline),
+        alternative_run_ids=sorted(b["id"] for _, b in pairs) if paired else sorted(run["id"] for run in alternative),
         primary_kpi=primary_kpi,
         kpis=kpis,
         replications_suggested=suggested,
