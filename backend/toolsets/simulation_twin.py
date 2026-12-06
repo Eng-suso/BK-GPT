@@ -29,7 +29,7 @@ from backend.graphs.delegation import artifact_of
 from backend.toolsets.simulation_read import (
     ASSESS_TWIN_TOOL_NAME,
     _percent,
-    affirms,
+    affirmations,
     duration_label,
     simulation_figures_have_a_source,
 )
@@ -145,7 +145,7 @@ def twin_status_is_the_codes(state: dict, answer: str) -> list[str]:
         return []
     problems = []
     label = STATUS_LABELS[report.status]
-    if report.status != "validato" and affirms(_VALIDATED, answer):
+    if report.status != "validato" and affirmations(_VALIDATED, answer):
         problems.append(
             f"La risposta presenta il gemello come validato, ma il codice dice: {label}. "
             "Correggi: un gemello non validato da' stime, non previsioni."

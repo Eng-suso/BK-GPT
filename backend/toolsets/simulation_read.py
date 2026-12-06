@@ -37,6 +37,7 @@ from pydantic import BaseModel, Field
 
 from backend.graphs.agent_plan import ANSWER_CHECK_METADATA_KEY
 from backend.memory.procedural.skill_loader import message_content_to_text
+from backend.simulation.experiment import KPI_LABELS
 from backend.toolsets.workspace import enterprise_tool_result
 
 RUNS_LIMIT = 5
@@ -122,13 +123,13 @@ def run_facts(summary: dict | None) -> list[dict[str, str]]:
     processing = summary.get("processing") or {}
     cost = summary.get("cost") or {}
     facts.append(("Casi completati", _number(summary.get("casesCompleted"), 0)))
-    facts.append(("Tempo medio di un caso", duration_label(cycle.get("avg"))))
+    facts.append((KPI_LABELS["cycle"].capitalize(), duration_label(cycle.get("avg"))))
     facts.append(("Tempo di un caso, 9 casi su 10 entro", duration_label(cycle.get("p90"))))
-    facts.append(("Attesa media per caso", duration_label(waiting.get("avg"))))
+    facts.append((KPI_LABELS["waiting"].capitalize(), duration_label(waiting.get("avg"))))
     facts.append(("Quota del tempo passata in attesa", _percent(waiting.get("share"))))
     facts.append(("Lavorazione media per caso", duration_label(processing.get("avg"))))
-    facts.append(("Costo per caso", _number(cost.get("perCase"))))
-    facts.append(("Casi completati all'ora", _number(summary.get("throughputPerHour"))))
+    facts.append((KPI_LABELS["costPerCase"].capitalize(), _number(cost.get("perCase"))))
+    facts.append((KPI_LABELS["throughput"].capitalize(), _number(summary.get("throughputPerHour"))))
     resources = sorted(
         summary.get("byResource") or [], key=lambda row: row.get("utilizationPct") or 0, reverse=True
     )
@@ -396,21 +397,15 @@ _CLAUSE_END = re.compile(r"[.,;:!?\n]|\b(?:ma|pero|però)\b", re.IGNORECASE)
 
 def affirmations(pattern: re.Pattern[str], text: str) -> list[str]:
     """Le frasi in cui il testo afferma `pattern` in positivo (non negato, non come condizione)."""
+    ends = [(m.start(), m.end()) for m in _CLAUSE_END.finditer(text)]
     found = []
     for match in pattern.finditer(text):
-        before = text[: match.start()]
-        ends = list(_CLAUSE_END.finditer(before))
-        start = ends[-1].end() if ends else 0
+        start = max((end for begin, end in ends if end <= match.start()), default=0)
         if _NOT_A_CLAIM.search(text[start : match.start()]):
             continue
-        after = _CLAUSE_END.search(text, match.end())
-        found.append(text[start : after.start() if after else len(text)])
+        stop = min((begin for begin, _ in ends if begin >= match.end()), default=len(text))
+        found.append(text[start:stop])
     return found
-
-
-def affirms(pattern: re.Pattern[str], text: str) -> bool:
-    """Il testo afferma `pattern` in positivo in almeno una frase."""
-    return bool(affirmations(pattern, text))
 
 
 def _read_ok(message: Any) -> bool:

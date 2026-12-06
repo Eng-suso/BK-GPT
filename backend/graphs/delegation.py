@@ -251,10 +251,9 @@ def tool_artifacts(result: dict) -> list[dict[str, Any]]:
     confronta tre alternative ne restituisce tre verdetti.
     """
     return [
-        {"tool": message.name, "artifact": message.artifact}
+        {"tool": name, "artifact": artifact}
         for message in result.get("messages") or []
-        if isinstance(message, ToolMessage) and message.name and isinstance(message.artifact, dict)
-        and getattr(message, "status", "success") != "error"
+        for name, artifact in artifacts_in(message)
     ]
 
 
