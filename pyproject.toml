@@ -101,6 +101,10 @@ files = [
     "backend/eventlog/conformance.py",
     # Simulation Engine Interface (ENG-01): il confine fra il prodotto e il motore.
     "backend/simulation/engine",
+    # Esperimenti a seed accoppiati (S2): il verdetto che gli agenti riportano.
+    "backend/simulation/experiment.py",
+    "backend/simulation/experiment_runner.py",
+    "backend/simulation/student_t.py",
     # Fuori copertura per ora, con gli errori contati il 2026-10-03:
     # backend/memory (25), backend/toolsets (9), backend/agents (4).
     # Entrano uno per volta, a zero errori; questa lista puo' solo accorciarsi.
