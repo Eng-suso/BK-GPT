@@ -46,7 +46,7 @@ def test_compare_scenario_gives_the_text_with_the_figures_and_the_verdict_as_art
     assert message.artifact == verdict.model_dump()
     assert "migliora" in message.content
     body = json.dumps(_payload(message.content), ensure_ascii=False)
-    assert "tempo medio di un caso" in body and "intervallo_al_95" in body
+    assert "tempo medio di un caso" in body and "livello_degli_intervalli" in body
     # Con poche ripetizioni la certezza non c'e': mai "100%", come nel pannello.
     assert "100%" not in body and "> 99%" in body
 
@@ -102,7 +102,7 @@ def _state(verdict, *, delegated: bool = False) -> dict:
             content="rapporto",
             tool_call_id="d1",
             name="delegate",
-            artifact={"report": {}, "artifacts": {"compare_scenario": verdict.model_dump()}},
+            artifact={"report": {}, "artifacts": [{"tool": "compare_scenario", "artifact": verdict.model_dump()}]},
         )
     else:
         tool = ToolMessage(content="verdetto", tool_call_id="c1", name="compare_scenario", artifact=verdict.model_dump())
@@ -164,3 +164,67 @@ def test_figures_quoted_from_the_verdict_have_a_source(monkeypatch):
 
     assert simulation_figures_have_a_source(state, answer) == []
     assert simulation_figures_have_a_source(state, "B migliora: il tempo scende a 17 ore e 3 minuti.")
+
+
+def test_counting_per_part_does_not_hide_an_unfounded_improvement():
+    state = _state(_verdict(1.0))
+
+    assert tools.verdict_is_the_codes(state, "Con 5 ripetizioni per parte l'alternativa migliora il tempo.")
+
+
+def test_an_improvement_of_a_kpi_that_the_code_found_improving_passes():
+    noise = (1.0, 1.2, 0.9, 1.1, 0.8)
+    baseline = [_run(i, 50 + i, 7200 * n) for i, n in enumerate(noise)]
+    alternative = [
+        {**_run(10 + i, 50 + i, 7200 * n), "summary": {**_run(0, 0, 7200 * n)["summary"], "cost": {"perCase": 30.0 + i}}}
+        for i, n in enumerate(noise)
+    ]
+    verdict = compare_groups(baseline, alternative, alternative_scenario="C", scenario_id=8)
+    assert verdict.outcome == "non_distinguibile"
+
+    answer = "Sul tempo C non si distingue dall'AS-IS; il costo per caso migliora."
+
+    assert tools.verdict_is_the_codes(_state(verdict), answer) == []
+    assert tools.verdict_is_the_codes(_state(verdict), "Meglio aspettare: C non si distingue dal caso.") == []
+
+
+def test_every_verdict_of_a_delegation_reaches_the_check():
+    a, b = _verdict(0.7), _verdict(1.0).model_copy(update={"scenario_id": 8, "alternative_scenario": "C"})
+    message = ToolMessage(
+        content="rapporto",
+        tool_call_id="d1",
+        name="delegate",
+        artifact={"report": {}, "artifacts": [
+            {"tool": "compare_scenario", "artifact": a.model_dump()},
+            {"tool": "compare_scenario", "artifact": b.model_dump()},
+        ]},
+    )
+
+    assert [v.scenario_id for v in tools.latest_verdicts([message])] == [7, 8]
+    assert tools.verdict_is_the_codes({"messages": [message]}, "B migliora; C non si distingue dal caso.") == []
+
+
+def test_with_several_alternatives_the_interval_level_is_said(monkeypatch):
+    verdict = _verdict(0.7).model_copy(update={"comparisons": 3})
+    monkeypatch.setattr(tools, "scenario_verdict", lambda model, scenario: verdict)
+
+    message = tools.compare_scenario.invoke(
+        {"type": "tool_call", "id": "c1", "name": "compare_scenario", "args": {"bpmn_model_id": "m-1", "scenario_id": 7}}
+    )
+
+    assert _payload(message.content)["payload"]["livello_degli_intervalli"] == "98%"
+
+
+def test_a_full_queue_is_said_not_raised(monkeypatch):
+    from backend.simulation.service import SimulationCapacityError
+
+    def full(model, scenario, n):
+        raise SimulationCapacityError("La coda delle simulazioni e' piena: riprova fra qualche minuto.")
+
+    monkeypatch.setattr(tools, "start_experiment", full)
+
+    message = tools.run_experiment.invoke(
+        {"type": "tool_call", "id": "c1", "name": "run_experiment", "args": {"bpmn_model_id": "m-1", "scenario_id": 7}}
+    )
+
+    assert message.status != "error" and "piena" in message.content

@@ -19,8 +19,9 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
 from backend.graphs.agent_plan import ANSWER_CHECK_METADATA_KEY
-from backend.graphs.delegation import artifact_of
+from backend.graphs.delegation import artifacts_in
 from backend.simulation.experiment import MAX_REPLICATIONS, OUTCOME_LABELS, ComparisonVerdict, KpiDelta
+from backend.simulation.service import SimulationCapacityError
 from backend.simulation.experiment_runner import (
     DEFAULT_REPLICATIONS,
     ExperimentNotReady,
@@ -32,7 +33,7 @@ from backend.toolsets.simulation_read import (
     RUN_EXPERIMENT_TOOL_NAME,
     _number,
     _percent,
-    affirms,
+    affirmations,
     duration_label,
     simulation_figures_have_a_source,
 )
@@ -69,7 +70,7 @@ def _kpi_line(item: KpiDelta) -> dict[str, Any]:
         "as_is": _value(item, item.baseline),
         "alternativa": _value(item, item.alternative),
         "differenza": f"{_value(item, item.delta)} in {change}" if item.delta else "nessuna",
-        "intervallo_al_95": f"da {_signed(item, item.low)} a {_signed(item, item.high)}",
+        "intervallo": f"da {_signed(item, item.low)} a {_signed(item, item.high)}",
         "probabilita_che_migliori": _probability(item.probability_better),
     }
 
@@ -96,6 +97,8 @@ def verdict_payload(verdict: ComparisonVerdict) -> dict[str, Any]:
         "esito": verdict.outcome_label,
         "kpi_principale": primary.label,
         "kpi": [_kpi_line(item) for item in verdict.kpis],
+        # Con piu' alternative insieme l'intervallo e' piu' largo del 95% (Bonferroni).
+        "livello_degli_intervalli": _percent(1 - 0.05 / verdict.comparisons) if verdict.comparisons > 1 else "95%",
         "metodo": verdict.method,
         "ripetizioni_per_parte": verdict.replications,
         "alternative_confrontate_insieme": verdict.comparisons,
@@ -162,7 +165,8 @@ def run_experiment(
         started = start_experiment(bpmn_model_id, scenario_id, replications)
         if started.pending == 0:
             return _verdict_result(RUN_EXPERIMENT_TOOL_NAME, bpmn_model_id, scenario_verdict(bpmn_model_id, scenario_id))
-    except ExperimentNotReady as exc:
+    except (ExperimentNotReady, ValueError, SimulationCapacityError) as exc:
+        # Coda piena o run rifiutato: lo si dice, e il consulente sa cosa fare.
         return _not_ready(RUN_EXPERIMENT_TOOL_NAME, bpmn_model_id, str(exc))
     content = enterprise_tool_result(
         status="ok",
@@ -191,8 +195,9 @@ scenari e' davvero meglio dell'AS-IS, o se la differenza potrebbe essere il caso
    chiama {RUN_EXPERIMENT_TOOL_NAME} (5 ripetizioni per parte, se il compito non dice altro).
    Se le simulazioni sono in coda, dillo: il verdetto arriva dopo, non lo anticipi.
 3. Se il verdetto chiede piu' ripetizioni (intervallo largo) e il compito lo consente,
-   rilancia {RUN_EXPERIMENT_TOOL_NAME} con quelle ripetizioni; oltre {MAX_REPLICATIONS} non si va,
-   e l'intervallo largo si dice.
+   rilancia {RUN_EXPERIMENT_TOOL_NAME} una volta sola, con le ripetizioni consigliate: ogni
+   rilancio con un numero diverso rifa' anche quelle gia' fatte. Oltre {MAX_REPLICATIONS} non si
+   va, e l'intervallo largo si dice.
 4. L'esito lo decide il codice: migliora o peggiora solo con un intervallo che esclude
    lo zero. Una differenza non distinguibile dal caso non e' un miglioramento: dillo cosi'.
 5. Cita le cifre come sono scritte nel verdetto, con l'intervallo.
@@ -200,17 +205,18 @@ scenari e' davvero meglio dell'AS-IS, o se la differenza potrebbe essere il caso
 
 
 def latest_verdicts(messages: list) -> list[ComparisonVerdict]:
-    """I verdetti del turno, uno per alternativa (l'ultimo vince): letti o arrivati da una delega."""
+    """I verdetti del turno, uno per alternativa: letti o arrivati da una delega, l'ultimo in ordine vince."""
     found: dict[int | None, ComparisonVerdict] = {}
     for message in messages:
-        for name in EXPERIMENT_TOOLS:
-            if (artifact := artifact_of(message, name)) is not None:
+        for name, artifact in artifacts_in(message):
+            if name in EXPERIMENT_TOOLS:
                 verdict = ComparisonVerdict(**artifact)
                 found[verdict.scenario_id] = verdict
     return list(found.values())
 
 
-_IMPROVES = re.compile(r"(?<![a-zà])(?:migliora|miglioramento|migliore|meglio)(?![a-z])", re.IGNORECASE)
+# Dire che un'alternativa migliora ("meglio aspettare" non lo dice).
+_IMPROVES = re.compile(r"(?<![a-zà])(?:migliora|migliorano|miglioramento|migliore|migliori)(?![a-z])", re.IGNORECASE)
 # Come si puo' dire ogni esito senza tradirlo.
 _OUTCOME_WORDS = {
     "migliora": ("miglior", "meglio"),
@@ -226,12 +232,20 @@ def verdict_is_the_codes(state: dict, answer: str) -> list[str]:
         return []
     problems = []
     lowered = answer.lower()
-    if all(verdict.outcome != "migliora" for verdict in verdicts) and affirms(_IMPROVES, answer):
-        names = ", ".join(f"«{v.alternative_scenario}»: {v.outcome_label}" for v in verdicts)
-        problems.append(
-            f"La risposta presenta un miglioramento, ma il codice dice: {names}. "
-            "Correggi: senza un intervallo che esclude lo zero non c'e' miglioramento."
-        )
+    # Un miglioramento si puo' dire dove il codice lo ha trovato: un'alternativa che
+    # migliora, o nella stessa frase un KPI che migliora ("il costo per caso migliora").
+    improved_kpis = {item.label for v in verdicts for item in v.kpis if item.outcome == "migliora"}
+    if all(verdict.outcome != "migliora" for verdict in verdicts):
+        unfounded = [
+            clause for clause in affirmations(_IMPROVES, answer)
+            if not any(label in clause.lower() for label in improved_kpis)
+        ]
+        if unfounded:
+            names = ", ".join(f"«{v.alternative_scenario}»: {v.outcome_label}" for v in verdicts)
+            problems.append(
+                f"La risposta presenta un miglioramento, ma il codice dice: {names}. "
+                "Correggi: senza un intervallo che esclude lo zero non c'e' miglioramento."
+            )
     for verdict in verdicts:
         if not any(word in lowered for word in _OUTCOME_WORDS[verdict.outcome]):
             problems.append(f"La risposta non dice l'esito di «{verdict.alternative_scenario}»: {verdict.outcome_label}.")

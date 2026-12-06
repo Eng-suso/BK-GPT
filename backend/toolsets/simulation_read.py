@@ -386,19 +386,31 @@ FIGURE_SOURCE_TOOLS = frozenset(
 
 # Nella stessa frase, prima della parola: la nega o la mette come condizione
 # ("non e' ancora stato validato", "per essere validato", "prima di dirlo validato").
-_NOT_A_CLAIM = re.compile(r"\b(?:non|per|prima|senza|finche|finché|se|quando|perche|perché)\b", re.IGNORECASE)
-_CLAUSE_END = re.compile(r"[.;:!?\n]|\b(?:ma|pero|però)\b", re.IGNORECASE)
+# "per" solo davanti a un infinito: "costo per caso" o "ripetizioni per parte" non
+# sono condizioni.
+_NOT_A_CLAIM = re.compile(
+    r"\b(?:non|prima|senza|finche|finché|se|quando|perche|perché|per\s+\w+(?:are|ere|ire))\b", re.IGNORECASE
+)
+_CLAUSE_END = re.compile(r"[.,;:!?\n]|\b(?:ma|pero|però)\b", re.IGNORECASE)
 
 
-def affirms(pattern: re.Pattern[str], text: str) -> bool:
-    """Il testo afferma `pattern` in positivo in almeno una frase (non negato, non come condizione)."""
+def affirmations(pattern: re.Pattern[str], text: str) -> list[str]:
+    """Le frasi in cui il testo afferma `pattern` in positivo (non negato, non come condizione)."""
+    found = []
     for match in pattern.finditer(text):
         before = text[: match.start()]
         ends = list(_CLAUSE_END.finditer(before))
-        clause = before[ends[-1].end() :] if ends else before
-        if not _NOT_A_CLAIM.search(clause):
-            return True
-    return False
+        start = ends[-1].end() if ends else 0
+        if _NOT_A_CLAIM.search(text[start : match.start()]):
+            continue
+        after = _CLAUSE_END.search(text, match.end())
+        found.append(text[start : after.start() if after else len(text)])
+    return found
+
+
+def affirms(pattern: re.Pattern[str], text: str) -> bool:
+    """Il testo afferma `pattern` in positivo in almeno una frase."""
+    return bool(affirmations(pattern, text))
 
 
 def _read_ok(message: Any) -> bool:
