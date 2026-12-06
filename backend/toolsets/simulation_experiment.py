@@ -98,8 +98,8 @@ def verdict_payload(verdict: ComparisonVerdict) -> dict[str, Any]:
         "kpi_principale": primary.label,
         "kpi": [_kpi_line(item) for item in verdict.kpis],
         # Con piu' alternative insieme l'intervallo e' piu' largo del 95% (Bonferroni).
-        "livello_degli_intervalli": _percent(1 - 0.05 / verdict.comparisons) if verdict.comparisons > 1 else "95%",
-        "metodo": verdict.method,
+        "livello_degli_intervalli": _percent(verdict.confidence_level),
+        "metodo": verdict.method_label,
         "ripetizioni_per_parte": verdict.replications,
         "alternative_confrontate_insieme": verdict.comparisons,
         "intervallo_abbastanza_stretto": verdict.precise_enough,
@@ -163,8 +163,8 @@ def run_experiment(
     """
     try:
         started = start_experiment(bpmn_model_id, scenario_id, replications)
-        if started.pending == 0:
-            return _verdict_result(RUN_EXPERIMENT_TOOL_NAME, bpmn_model_id, scenario_verdict(bpmn_model_id, scenario_id))
+        if started.verdict is not None:
+            return _verdict_result(RUN_EXPERIMENT_TOOL_NAME, bpmn_model_id, started.verdict)
     except (ExperimentNotReady, ValueError, SimulationCapacityError) as exc:
         # Coda piena o run rifiutato: lo si dice, e il consulente sa cosa fare.
         return _not_ready(RUN_EXPERIMENT_TOOL_NAME, bpmn_model_id, str(exc))

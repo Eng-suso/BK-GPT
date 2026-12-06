@@ -85,8 +85,9 @@ def test_run_experiment_queues_and_says_where_the_verdict_will_be(monkeypatch):
 
 def test_run_experiment_already_done_gives_the_verdict(monkeypatch):
     verdict = _verdict(1.0)
-    monkeypatch.setattr(tools, "start_experiment", lambda model, scenario, n: _started(0))
-    monkeypatch.setattr(tools, "scenario_verdict", lambda model, scenario: verdict)
+    monkeypatch.setattr(
+        tools, "start_experiment", lambda model, scenario, n: _started(0).model_copy(update={"verdict": verdict})
+    )
 
     message = tools.run_experiment.invoke(
         {"type": "tool_call", "id": "c1", "name": "run_experiment", "args": {"bpmn_model_id": "m-1", "scenario_id": 7}}
