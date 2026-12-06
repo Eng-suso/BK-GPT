@@ -242,33 +242,42 @@ class DelegatedAgent:
     answer_checks: list
 
 
-def tool_artifacts(result: dict) -> dict[str, Any]:
-    """Gli artefatti dei tool letti dal delegato, per nome del tool (l'ultimo vince).
+def tool_artifacts(result: dict) -> list[dict[str, Any]]:
+    """Gli artefatti dei tool letti dal delegato, nell'ordine delle chiamate: `{"tool", "artifact"}`.
 
     Un artefatto lo scrive il codice del tool (es. il `TwinReport` di
-    `assess_twin`): passa a chi ha delegato intatto, non riassunto dal modello.
+    `assess_twin`, un `ComparisonVerdict` per alternativa): passa a chi ha
+    delegato intatto, non riassunto dal modello. Tutti, non uno per tool: chi
+    confronta tre alternative ne restituisce tre verdetti.
     """
-    return {
-        message.name: message.artifact
+    return [
+        {"tool": message.name, "artifact": message.artifact}
         for message in result.get("messages") or []
         if isinstance(message, ToolMessage) and message.name and isinstance(message.artifact, dict)
         and getattr(message, "status", "success") != "error"
-    }
+    ]
+
+
+def artifacts_in(message: Any) -> list[tuple[str, dict]]:
+    """Gli artefatti di tool che un messaggio porta, in ordine: il suo, o quelli arrivati con una delega."""
+    if not isinstance(message, ToolMessage) or getattr(message, "status", "success") == "error":
+        return []
+    artifact = message.artifact if isinstance(message.artifact, dict) else None
+    if artifact is None or not message.name:
+        return []
+    if message.name != DELEGATE_TOOL_NAME:
+        return [(message.name, artifact)]
+    return [
+        (item["tool"], item["artifact"])
+        for item in artifact.get("artifacts") or []
+        if isinstance(item, dict) and isinstance(item.get("tool"), str) and isinstance(item.get("artifact"), dict)
+    ]
 
 
 def artifact_of(message: Any, tool_name: str) -> dict | None:
-    """L'artefatto del tool `tool_name` che un messaggio porta: letto da li', o arrivato con una delega."""
-    if not isinstance(message, ToolMessage) or getattr(message, "status", "success") == "error":
-        return None
-    artifact = message.artifact if isinstance(message.artifact, dict) else None
-    if artifact is None:
-        return None
-    if message.name == tool_name:
-        return artifact
-    if message.name == DELEGATE_TOOL_NAME:
-        found = (artifact.get("artifacts") or {}).get(tool_name)
-        return found if isinstance(found, dict) else None
-    return None
+    """L'ultimo artefatto del tool `tool_name` che un messaggio porta (letto da li', o con una delega)."""
+    found = [artifact for name, artifact in artifacts_in(message) if name == tool_name]
+    return found[-1] if found else None
 
 
 def _checked(report: DelegationReport, result: dict, checks: list) -> DelegationReport:

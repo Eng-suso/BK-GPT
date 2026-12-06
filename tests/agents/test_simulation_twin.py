@@ -124,7 +124,7 @@ def test_the_report_that_comes_back_from_a_delegation_is_checked_in_the_chat_tha
                 content="rapporto",
                 tool_call_id="d1",
                 name="delegate",
-                artifact={"report": {}, "artifacts": {"assess_twin": report.model_dump()}},
+                artifact={"report": {}, "artifacts": [{"tool": "assess_twin", "artifact": report.model_dump()}]},
             )
         ]
     }

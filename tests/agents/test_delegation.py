@@ -385,7 +385,7 @@ def test_the_twin_specialist_returns_the_code_report_and_cannot_promote_it(monke
     )
 
     message = result["messages"][-1]
-    assert message.artifact["artifacts"]["assess_twin"] == report.model_dump()
+    assert message.artifact["artifacts"] == [{"tool": "assess_twin", "artifact": report.model_dump()}]
     assert any("da calibrare" in point for point in _payload(message.content)["payload"]["punti_aperti"])
     # Il mestiere del gemello sta nel suo contratto; lo scope porta il modello del processo.
     assert "mestiere del gemello" in str(llm.seen[0][0].content) or any(
@@ -422,5 +422,5 @@ def test_the_experiment_specialist_returns_the_code_verdict_and_cannot_promote_i
     )
 
     message = result["messages"][-1]
-    assert message.artifact["artifacts"]["compare_scenario"] == verdict.model_dump()
+    assert message.artifact["artifacts"] == [{"tool": "compare_scenario", "artifact": verdict.model_dump()}]
     assert any("non distinguibile" in point for point in _payload(message.content)["payload"]["punti_aperti"])
