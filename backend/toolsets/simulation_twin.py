@@ -20,16 +20,16 @@ import re
 from collections import Counter
 from typing import Any
 
-from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
 from backend.graphs.agent_plan import ANSWER_CHECK_METADATA_KEY
 from backend.simulation.twin import STATUS_LABELS, TwinReport, assess_twin as assess_twin_report
-from backend.graphs.delegation import DELEGATE_TOOL_NAME
+from backend.graphs.delegation import artifact_of
 from backend.toolsets.simulation_read import (
     ASSESS_TWIN_TOOL_NAME,
     _percent,
+    affirmations,
     duration_label,
     simulation_figures_have_a_source,
 )
@@ -120,45 +120,15 @@ attuale somiglia al processo reale, e cosa manca per fidarsene.
 """.strip()
 
 
-def _twin_artifact(message: ToolMessage) -> dict | None:
-    """Il `TwinReport` che un messaggio porta: da `assess_twin`, o dentro una delega."""
-    artifact = message.artifact if isinstance(message.artifact, dict) else None
-    if artifact is None or getattr(message, "status", "success") == "error":
-        return None
-    if message.name == ASSESS_TWIN_TOOL_NAME:
-        return artifact
-    if message.name == DELEGATE_TOOL_NAME:
-        found = (artifact.get("artifacts") or {}).get(ASSESS_TWIN_TOOL_NAME)
-        return found if isinstance(found, dict) else None
-    return None
-
-
 def latest_twin_report(messages: list) -> TwinReport | None:
     """L'ultimo `TwinReport` del turno: letto con `assess_twin` o arrivato da una delega."""
     for message in reversed(messages):
-        if isinstance(message, ToolMessage) and (artifact := _twin_artifact(message)) is not None:
+        if (artifact := artifact_of(message, ASSESS_TWIN_TOOL_NAME)) is not None:
             return TwinReport(**artifact)
     return None
 
 
 _VALIDATED = re.compile(r"(?<![a-zà])validat[oa](?![a-z])", re.IGNORECASE)
-# Nella stessa frase, prima di "validato": lo nega o lo mette come condizione
-# ("non e' ancora stato validato", "per essere validato", "prima di dirlo validato").
-_NOT_A_CLAIM = re.compile(r"\b(?:non|per|prima|senza|finche|finché|se|quando|perche|perché)\b", re.IGNORECASE)
-_CLAUSE_END = re.compile(r"[.;:!?\n]|\b(?:ma|pero|però)\b", re.IGNORECASE)
-
-
-def _claims_validated(text: str) -> bool:
-    """La risposta dice che il gemello e' validato (in positivo)."""
-    for match in _VALIDATED.finditer(text):
-        before = text[: match.start()]
-        ends = list(_CLAUSE_END.finditer(before))
-        clause = before[ends[-1].end() :] if ends else before
-        if not _NOT_A_CLAIM.search(clause):
-            return True
-    return False
-
-
 # Come si puo' dire ogni stato senza tradirlo: l'etichetta o il suo nucleo.
 _STATUS_WORDS = {
     "validato": ("validato",),
@@ -175,7 +145,7 @@ def twin_status_is_the_codes(state: dict, answer: str) -> list[str]:
         return []
     problems = []
     label = STATUS_LABELS[report.status]
-    if report.status != "validato" and _claims_validated(answer):
+    if report.status != "validato" and affirmations(_VALIDATED, answer):
         problems.append(
             f"La risposta presenta il gemello come validato, ma il codice dice: {label}. "
             "Correggi: un gemello non validato da' stime, non previsioni."

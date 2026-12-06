@@ -37,7 +37,7 @@ from backend.simulation.queue import ClaimedRun, SimulationQueueFull, beat, clai
 from backend.simulation.result_parser import with_output_files
 from backend.simulation.costs import add_fixed_costs
 from backend.simulation.draft_request import expected_request_body
-from backend.simulation.scenarios import bpmn_fingerprint, get_scenario_workspace, scenario_revisions
+from backend.simulation.scenarios import bpmn_fingerprint, get_scenario_workspace, scenario_revisions, scenario_run_name
 from backend.simulation.sensitivity import perturb
 from backend.simulation.sla import sla_outcome
 from backend.simulation.horizon import horizon_cases, horizon_end, horizon_start, within_horizon
@@ -201,9 +201,11 @@ def _check_workspace_scenario(request: CreateSimulationRunRequest, bpmn_model_id
 
 
 # Cio' che la richiesta porta oltre alla bozza: il BPMN, la chiave e lo scenario
-# li aggiunge il pannello, gruppi e impronta li scrive il servizio.
+# li aggiunge il pannello, gruppi e impronta li scrive il servizio. Le
+# ripetizioni sono il budget dell'esperimento, non lo scenario: l'Experiment
+# Runner (S2) ne chiede di piu' finche' l'intervallo non e' abbastanza stretto.
 _NOT_FROM_DRAFT = {
-    "current_bpmn_xml", "idempotency_key", "seed", "workspace_scenario", "start_date",
+    "current_bpmn_xml", "idempotency_key", "seed", "workspace_scenario", "start_date", "replications",
     "replication_group", "replication_index", "sensitivity_study", "sensitivity", "bpmn_fingerprint",
 }
 
@@ -227,7 +229,7 @@ def _check_workspace_draft(request: CreateSimulationRunRequest, bpmn_model: Bpmn
         raise ValueError("Lo scenario e' cambiato nel frattempo: ricarica il workspace e avvia di nuovo.")
     if request.seed != workspace.seed:
         raise ValueError("Il run di uno scenario del workspace usa il seed comune: ricarica il workspace e avvia di nuovo.")
-    name = scenario.name if scenario.kind == "baseline" else f"{scenario.label} · {scenario.name}"
+    name = scenario_run_name(scenario)
     template = scenario_template_for_model(bpmn_model=bpmn_model, current_bpmn_xml=request.current_bpmn_xml)
     expected = CreateSimulationRunRequest.model_validate({
         **expected_request_body(scenario.draft, name, template),

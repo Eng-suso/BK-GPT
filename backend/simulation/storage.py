@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import select
@@ -317,6 +318,30 @@ def get_simulation_run(run_id: int) -> dict[str, Any] | None:
         if run is None or run.tenant_id != get_current_tenant_id():
             return None
         return simulation_run_to_dict(run, summary=_summary_for(session, run_id))
+
+
+# Le simulazioni lette per trovare l'ultimo gruppo di uno scenario: AS-IS e
+# alternative, fino a 20 ripetizioni ciascuna, piu' varianti di sensitivita'.
+GROUP_RUNS_READ = 400
+
+
+def latest_group(runs: list[dict[str, Any]], belongs: Callable[[dict[str, Any]], bool]) -> list[dict[str, Any]]:
+    """Le ripetizioni dell'ultimo gruppo fra i run per cui `belongs` vale, in ordine.
+
+    `runs`: le piu' recenti prima (`list_simulation_runs`). Un run senza gruppo e'
+    un gruppo da solo. Il gemello (la baseline) e gli esperimenti (ogni scenario)
+    scelgono cosi' le ripetizioni da leggere.
+    """
+    members = [run for run in runs if belongs(run)]
+    if not members:
+        return []
+    group = (members[0].get("request") or {}).get("replication_group")
+    if not group:
+        return [members[0]]
+    return sorted(
+        (run for run in members if (run.get("request") or {}).get("replication_group") == group),
+        key=lambda run: run["id"],
+    )
 
 
 def list_simulation_runs(bpmn_model_id: str, limit: int | None = None) -> list[dict[str, Any]]:

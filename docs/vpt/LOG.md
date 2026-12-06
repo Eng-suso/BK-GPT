@@ -1371,3 +1371,28 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify, security-review; per l'UI ui-visual-validator
   (screenshot letti) e accessibility (axe).
 - Prossimo passo: B1 (import Prosimos tollerante), poi UX-01.
+
+## 2026-12-06 — S2 Experiment Runner e `ComparisonVerdict` — fatto
+
+- Branch: `claude/enterprise-agents-analysis-9e2508`. Punto S2 di
+  `docs/agents/SIMULAZIONE_MULTI_AGENTE.md` (il sistema multi-agente usa il simulatore, non
+  cambia le mete del VPT).
+- Codice: `simulation/experiment.py` (verdetto a coppie sugli stessi seed, t di Student,
+  Bonferroni, niente verdetto senza intervallo), `simulation/experiment_runner.py`
+  (alternativa del workspace contro l'AS-IS con il seed comune), `simulation/student_t.py`
+  (la stessa t del pannello), tool `run_experiment` e `compare_scenario` per gli agenti.
+  Le ripetizioni non fanno piu' parte della bozza controllata dal servizio: sono il budget
+  dell'esperimento.
+- Misura (motore vero, Prosimos 2.1 nel venv del runner, test
+  `test_a_paired_experiment_finds_the_known_effect_and_not_a_null_one_on_the_engine`):
+  approvazione collo di bottiglia (1 approvatore, 1100 s, un arrivo ogni 1200 s), 5
+  ripetizioni per parte, seed 1000-1004. Un approvatore in piu': **migliora**, tempo medio di
+  un caso 5107 s → 4458 s, differenza −650 s, IC 95% [−1122, −177] s. Costo dell'approvatore
+  cambiato: **non distinguibile** (differenza 0). Meta raggiunta.
+- Gate UX: non applicabile, nessuna schermata cambiata.
+- Review: `code-review` (9 rilievi: 8 corretti, 1 risposto: la finestra delle ultime 400
+  simulazioni resta, filtrare in SQL chiede una colonna per lo scenario), `simplify`,
+  `security-review`.
+- Skill: code-review, simplify, security-review.
+- Prossimo passo: S3 (TO-BE Design Agent) o S4 (Critic).
+

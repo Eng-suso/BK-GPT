@@ -368,4 +368,8 @@ l'installazione, ragionamento di default `medium`.
 S1 (2026-12-05): AS-IS Twin Agent come destinatario della delega, `TwinReport` del codice
 passato come artefatto; dettagli in [`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md).
 
-Prossimi: S2 (Experiment Runner + `ComparisonVerdict`).
+S2 (2026-12-06): Experiment Runner come destinatario della delega, `ComparisonVerdict` del
+codice a seed accoppiati passato come artefatto; dettagli in
+[`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md).
+
+Prossimi: S3 (TO-BE Design Agent + `ScenarioPortfolio`) e S4 (Critic), che dipendono da S2.

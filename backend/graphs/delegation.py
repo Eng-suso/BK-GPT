@@ -66,10 +66,10 @@ DELEGATE_TOOL_NAME = "delegate"
 REPORT_TOOL_NAME = "submit_delegation_report"
 REPORT_KEY = "delegation_report"
 
-DelegationTarget = Literal["project", "process", "twin"]
-# Gli specialisti che lavorano sullo scope di un processo (il gemello AS-IS e'
-# l'agente di simulazione del processo, S1).
-PROCESS_TARGETS = ("process", "twin")
+DelegationTarget = Literal["project", "process", "twin", "experiment"]
+# Gli specialisti che lavorano sullo scope di un processo: il gemello AS-IS (S1)
+# e l'Experiment Runner (S2) sono agenti della simulazione del processo.
+PROCESS_TARGETS = ("process", "twin", "experiment")
 
 
 class ReportFact(BaseModel):
@@ -103,11 +103,12 @@ class DelegateInput(BaseModel):
         description=(
             "project: l'agente di un progetto; process: quello di un processo; twin: l'agente del "
             "gemello AS-IS di un processo (quanto la simulazione somiglia al processo reale, da "
-            "dove vengono i parametri, cosa manca)."
+            "dove vengono i parametri, cosa manca); experiment: l'Experiment Runner di un processo "
+            "(se un'alternativa del workspace degli scenari e' davvero meglio dell'AS-IS)."
         )
     )
     project_id: str | None = Field(default=None, description="Il progetto (per target=project; facoltativo per process).")
-    process_id: str | None = Field(default=None, description="Il processo, per target=process o twin.")
+    process_id: str | None = Field(default=None, description="Il processo, per target=process, twin o experiment.")
     task: str = Field(
         min_length=1,
         max_length=2_000,
@@ -241,18 +242,41 @@ class DelegatedAgent:
     answer_checks: list
 
 
-def tool_artifacts(result: dict) -> dict[str, Any]:
-    """Gli artefatti dei tool letti dal delegato, per nome del tool (l'ultimo vince).
+def tool_artifacts(result: dict) -> list[dict[str, Any]]:
+    """Gli artefatti dei tool letti dal delegato, nell'ordine delle chiamate: `{"tool", "artifact"}`.
 
     Un artefatto lo scrive il codice del tool (es. il `TwinReport` di
-    `assess_twin`): passa a chi ha delegato intatto, non riassunto dal modello.
+    `assess_twin`, un `ComparisonVerdict` per alternativa): passa a chi ha
+    delegato intatto, non riassunto dal modello. Tutti, non uno per tool: chi
+    confronta tre alternative ne restituisce tre verdetti.
     """
-    return {
-        message.name: message.artifact
+    return [
+        {"tool": name, "artifact": artifact}
         for message in result.get("messages") or []
-        if isinstance(message, ToolMessage) and message.name and isinstance(message.artifact, dict)
-        and getattr(message, "status", "success") != "error"
-    }
+        for name, artifact in artifacts_in(message)
+    ]
+
+
+def artifacts_in(message: Any) -> list[tuple[str, dict]]:
+    """Gli artefatti di tool che un messaggio porta, in ordine: il suo, o quelli arrivati con una delega."""
+    if not isinstance(message, ToolMessage) or getattr(message, "status", "success") == "error":
+        return []
+    artifact = message.artifact if isinstance(message.artifact, dict) else None
+    if artifact is None or not message.name:
+        return []
+    if message.name != DELEGATE_TOOL_NAME:
+        return [(message.name, artifact)]
+    return [
+        (item["tool"], item["artifact"])
+        for item in artifact.get("artifacts") or []
+        if isinstance(item, dict) and isinstance(item.get("tool"), str) and isinstance(item.get("artifact"), dict)
+    ]
+
+
+def artifact_of(message: Any, tool_name: str) -> dict | None:
+    """L'ultimo artefatto del tool `tool_name` che un messaggio porta (letto da li', o con una delega)."""
+    found = [artifact for name, artifact in artifacts_in(message) if name == tool_name]
+    return found[-1] if found else None
 
 
 def _checked(report: DelegationReport, result: dict, checks: list) -> DelegationReport:
@@ -327,11 +351,14 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         un'altra chat. Il compito deve essere completo: lo specialista non vede questa
         conversazione. Ricevi un rapporto con risposta, fatti con fonte e punti aperti:
         usalo nella tua risposta e cita le fonti. Lo specialista non scrive: le scritture
-        si fanno nella chat dello scope, con la conferma del consulente.
+        si fanno nella chat dello scope, con la conferma del consulente (l'Experiment
+        Runner mette in coda solo simulazioni di scenari salvati dal consulente).
 
         Per sapere quanto fidarsi della simulazione di un processo (fedelta' al
         processo reale, fonti dei parametri, cosa chiedere al cliente) delega a twin:
-        lo stato del gemello lo decide il codice, riportalo com'e'.
+        lo stato del gemello lo decide il codice, riportalo com'e'. Per sapere se
+        un'alternativa del workspace degli scenari e' davvero meglio dell'AS-IS delega a
+        experiment: l'esito lo decide il codice, con il suo intervallo.
         """
         if target not in agents:
             raise ValueError(f"Da qui si delega solo a: {allowed}.")

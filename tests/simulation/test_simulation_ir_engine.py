@@ -968,3 +968,40 @@ def test_prosimos_reads_every_fuzzy_slot_up_to_midnight():
     monday = fuzzy.availability_calendar.probability_intervals[0]
     assert monday[22] == 0.0
     assert monday[23] == 0.4
+
+
+def test_a_paired_experiment_finds_the_known_effect_and_not_a_null_one_on_the_engine():
+    # Meta di S2: una risorsa in piu' sul collo di bottiglia migliora il tempo di un
+    # caso con un intervallo che esclude lo zero; un cambio che non tocca i tempi
+    # (il costo dell'approvatore) non e' distinguibile. Cinque ripetizioni per
+    # parte, gli stessi seed: la differenza viene dall'alternativa, non dal caso.
+    from backend.schemas.simulation import CreateSimulationRunRequest
+    from backend.simulation.experiment import delta_interval
+    from backend.simulation.scenario_builder import build_prosimos_scenario
+
+    def staff(approvers: int, cost: float = 60) -> CreateSimulationRunRequest:
+        return CreateSimulationRunRequest(
+            arrival_interval_seconds=1200,
+            resources=[{"id": "ops", "name": "Operatore", "cost_per_hour": 30, "amount": 2},
+                       {"id": "appr", "name": "Approvatore", "cost_per_hour": cost, "amount": approvers}],
+            tasks=[
+                {"element_id": "T_receive", "mean_seconds": 300, "resource_id": "ops"},
+                {"element_id": "T_approve", "mean_seconds": 1100, "resource_id": "appr"},
+                {"element_id": "T_pay", "mean_seconds": 300, "resource_id": "ops"},
+            ],
+        )
+
+    bpmn = contract_spike.BPMN_PATH.read_text(encoding="utf-8")
+
+    def cycles(request: CreateSimulationRunRequest) -> list[float]:
+        payload = build_prosimos_scenario(bpmn_xml=bpmn, request=request).payload
+        return [_mean_cycle(_run(_model(), seed=seed, payload=payload)) for seed in range(1000, 1005)]
+
+    as_is = cycles(staff(1))
+    one_more = delta_interval("cycle", as_is, cycles(staff(2)), paired=True)
+    costlier = delta_interval("cycle", as_is, cycles(staff(1, cost=90)), paired=True)
+
+    assert one_more is not None and one_more.outcome == "migliora", one_more
+    assert one_more.high < 0
+    assert costlier is not None and costlier.outcome == "non_distinguibile", costlier
+    assert costlier.low <= 0 <= costlier.high

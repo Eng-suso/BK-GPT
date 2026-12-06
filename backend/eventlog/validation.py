@@ -13,6 +13,7 @@ from math import sqrt
 from statistics import mean, stdev
 
 from backend.eventlog.model import EventLog
+from backend.simulation.student_t import t_quantile
 
 
 @dataclass(frozen=True)
@@ -86,10 +87,9 @@ def _percentile(values: list[float], fraction: float) -> float:
 
 
 def _interval(values: list[float]) -> dict:
-    # t(0.975, df) for df 1..19; larger groups use the conservative df=19 value.
-    t = (12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262,
-         2.228, 2.201, 2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086)
-    return {"mean": mean(values), "ci95Half": t[min(len(values) - 2, 19)] * stdev(values) / sqrt(len(values)) if len(values) > 1 else None,
+    # La t di Student degli esperimenti (`simulation/student_t.py`): una fonte sola.
+    half = t_quantile(0.975, len(values) - 1) * stdev(values) / sqrt(len(values)) if len(values) > 1 else None
+    return {"mean": mean(values), "ci95Half": half,
             "min": min(values), "max": max(values)}
 
 

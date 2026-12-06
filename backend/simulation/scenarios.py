@@ -45,6 +45,11 @@ def bpmn_fingerprint(xml: str | None) -> str | None:
     return hashlib.sha256(clean.encode("utf-8")).hexdigest() if clean else None
 
 
+def scenario_run_name(scenario: SimulationScenarioResponse) -> str:
+    """Il nome dei run di uno scenario del workspace, come lo scrive il pannello."""
+    return scenario.name if scenario.kind == "baseline" else f"{scenario.label} · {scenario.name}"
+
+
 class ScenarioNotFound(LookupError):
     pass
 
