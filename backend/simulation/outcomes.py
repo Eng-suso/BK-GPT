@@ -17,6 +17,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from backend.eventlog import storage as eventlog_storage
+from backend.simulation.experiment import kpi_value
 from backend.eventlog.service import EventLogNotFound, PeriodSummary, period_summary
 from backend.schemas.simulation_scenarios import (
     OutcomeKpi,
@@ -29,18 +30,11 @@ from backend.schemas.simulation_scenarios import (
 
 
 def observed_value(summary: dict | None, kpi: OutcomeKpi) -> float | None:
-    """Il KPI dal riassunto di un log; ``None`` se il log non lo sa (il costo senza colonna)."""
-    if not summary:
-        return None
-    if kpi == "cycle":
-        value = (summary.get("cycle") or {}).get("avg")
-    elif kpi == "waiting":
-        value = (summary.get("waiting") or {}).get("avg")
-    elif kpi == "costPerCase":
-        value = (summary.get("cost") or {}).get("perCase")
-    else:
-        value = summary.get("throughputPerHour")
-    return float(value) if isinstance(value, int | float) else None
+    """Il KPI dal riassunto di un log; ``None`` se il log non lo sa (il costo senza colonna).
+
+    Lo stesso riassunto delle simulazioni: lo legge `experiment.kpi_value`.
+    """
+    return kpi_value(summary, kpi)
 
 
 def compare(kpi: OutcomeKpi, predicted: PredictedKpi, before: float | None, after: float | None) -> ScenarioOutcomeKpi:

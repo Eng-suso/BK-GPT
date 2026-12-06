@@ -28,19 +28,20 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from backend.schemas.simulation_scenarios import OutcomeKpi as ExperimentKpi
 from backend.simulation.student_t import t_cdf, t_quantile
 
-ExperimentKpi = Literal["cycle", "waiting", "costPerCase", "throughput"]
 Outcome = Literal["migliora", "peggiora", "non_distinguibile"]
 Method = Literal["coppie", "welch"]
 
-KPIS: tuple[ExperimentKpi, ...] = ("cycle", "waiting", "costPerCase", "throughput")
 KPI_BETTER: dict[ExperimentKpi, Literal["lower", "higher"]] = {
     "cycle": "lower",
     "waiting": "lower",
     "costPerCase": "lower",
     "throughput": "higher",
 }
+KPIS: tuple[ExperimentKpi, ...] = tuple(KPI_BETTER)
+# Le parole del consulente per i KPI: le stesse di `toolsets/simulation_read.run_facts`.
 KPI_LABELS: dict[ExperimentKpi, str] = {
     "cycle": "tempo medio di un caso",
     "waiting": "attesa media per caso",
@@ -57,6 +58,9 @@ METHOD_LABELS: dict[Method, str] = {
     "welch": "due gruppi con seed diversi (Welch), t di Student al 95%",
 }
 
+# Errore del primo tipo di tutto il confronto: con m alternative insieme ognuna
+# ha 0,05 / m (Bonferroni).
+ALPHA = 0.05
 # L'intervallo del KPI principale entro il 5% del valore della baseline; il
 # tetto delle ripetizioni e' quello di un gruppo (20, il margine del seed comune).
 TARGET_RELATIVE_HALF = 0.05
@@ -120,6 +124,15 @@ class ComparisonVerdict(BaseModel):
         return OUTCOME_LABELS[self.outcome]
 
     @property
+    def method_label(self) -> str:
+        return METHOD_LABELS[self.method]
+
+    @property
+    def confidence_level(self) -> float:
+        """Il livello degli intervalli: 95%, piu' alto con piu' alternative insieme."""
+        return 1 - ALPHA / self.comparisons
+
+    @property
     def precise_enough(self) -> bool:
         relative = self.primary.relative_half
         return relative is not None and relative <= self.target_relative_half
@@ -144,10 +157,12 @@ def delta_interval(
     paired: bool,
     comparisons: int = 1,
 ) -> KpiDelta | None:
-    """La differenza alternativa - baseline con il suo intervallo, o None con meno di due valori per parte."""
+    """La differenza alternativa - baseline con il suo intervallo, o None con meno di due valori per parte.
+
+    `comparisons`: le alternative confrontate insieme (almeno 1), per Bonferroni.
+    """
     if len(baseline) < 2 or len(alternative) < 2 or (paired and len(baseline) != len(alternative)):
         return None
-    m = max(1, comparisons)
     mean_a, mean_b = fmean(baseline), fmean(alternative)
     delta = mean_b - mean_a
     if paired:
@@ -159,9 +174,9 @@ def delta_interval(
         denominator = va**2 / (len(baseline) - 1) + vb**2 / (len(alternative) - 1)
         # Varianze nulle: i gradi di Welch non esistono, si usano quelli dei due gruppi insieme.
         df = (va + vb) ** 2 / denominator if se > 0 and denominator > 0 else float(len(baseline) + len(alternative) - 2)
-    half = t_quantile(1 - 0.025 / m, df) * se
+    half = t_quantile(1 - ALPHA / 2 / comparisons, df) * se
     gain = -delta if KPI_BETTER[kpi] == "lower" else delta
-    if delta != 0 and abs(delta) > half:
+    if abs(delta) > half:
         outcome: Outcome = "migliora" if gain > 0 else "peggiora"
     else:
         outcome = "non_distinguibile"
@@ -221,38 +236,41 @@ def compare_groups(
             "Servono almeno due ripetizioni completate della baseline e dell'alternativa: "
             "senza ripetizioni non c'e' un intervallo, e senza intervallo non c'e' verdetto."
         )
+    comparisons = max(1, comparisons)
     by_seed = {_seed(run): run for run in alternative if _seed(run) is not None}
     pairs = [(run, by_seed[seed]) for run in baseline if (seed := _seed(run)) is not None and seed in by_seed]
     # Si confronta a coppie sui seed che le due parti hanno in comune: una
     # ripetizione fallita toglie la sua coppia, non le coppie.
     paired = len(pairs) >= 2
+    if paired:
+        baseline, alternative = [a for a, _ in pairs], [b for _, b in pairs]
     notes = []
     lost = [run for run in [*baseline_runs, *alternative_runs] if run.get("status") == "failed"]
     if lost:
         names = ", ".join(f"#{run['id']}" for run in lost)
         notes.append(f"{len(lost)} ripetizioni non sono riuscite (simulazioni {names}): il confronto usa le altre.")
-    if paired and len(pairs) < max(len(baseline), len(alternative)):
+    if paired and len(pairs) < max(len(_completed(baseline_runs)), len(_completed(alternative_runs))):
         notes.append(f"Confronto sulle {len(pairs)} ripetizioni con lo stesso seed nelle due parti.")
     if not paired:
         notes.append("Le ripetizioni non hanno gli stessi seed: confronto fra due gruppi, intervallo piu' largo.")
 
     kpis = []
     for kpi in KPIS:
+        a_values = [kpi_value(run.get("summary"), kpi) for run in baseline]
+        b_values = [kpi_value(run.get("summary"), kpi) for run in alternative]
         if paired:
-            rows = [(kpi_value(a.get("summary"), kpi), kpi_value(b.get("summary"), kpi)) for a, b in pairs]
-            a_values = [x for x, y in rows if x is not None and y is not None]
-            b_values = [y for x, y in rows if x is not None and y is not None]
+            rows = [(x, y) for x, y in zip(a_values, b_values, strict=True) if x is not None and y is not None]
+            a_clean, b_clean = [x for x, _ in rows], [y for _, y in rows]
         else:
-            a_values = [v for run in baseline if (v := kpi_value(run.get("summary"), kpi)) is not None]
-            b_values = [v for run in alternative if (v := kpi_value(run.get("summary"), kpi)) is not None]
-        item = delta_interval(kpi, a_values, b_values, paired=paired, comparisons=comparisons)
+            a_clean, b_clean = [x for x in a_values if x is not None], [y for y in b_values if y is not None]
+        item = delta_interval(kpi, a_clean, b_clean, paired=paired, comparisons=comparisons)
         if item is not None:
             kpis.append(item)
-    if not any(item.kpi == primary_kpi for item in kpis):
+    primary = next((item for item in kpis if item.kpi == primary_kpi), None)
+    if primary is None:
         raise ValueError(f"Il {KPI_LABELS[primary_kpi]} non si misura su queste simulazioni: niente verdetto.")
 
     replications = len(pairs) if paired else min(len(baseline), len(alternative))
-    primary = next(item for item in kpis if item.kpi == primary_kpi)
     suggested = replications_needed(replications, primary.relative_half)
     if suggested is not None and replications >= MAX_REPLICATIONS:
         suggested = None
@@ -264,11 +282,11 @@ def compare_groups(
         alternative_scenario=alternative_scenario,
         scenario_id=scenario_id,
         method="coppie" if paired else "welch",
-        comparisons=max(1, comparisons),
+        comparisons=comparisons,
         replications=replications,
-        seeds=sorted(seed for a, _ in pairs if (seed := _seed(a)) is not None) if paired else [],
-        baseline_run_ids=sorted(a["id"] for a, _ in pairs) if paired else sorted(run["id"] for run in baseline),
-        alternative_run_ids=sorted(b["id"] for _, b in pairs) if paired else sorted(run["id"] for run in alternative),
+        seeds=sorted(seed for run in baseline if (seed := _seed(run)) is not None) if paired else [],
+        baseline_run_ids=sorted(run["id"] for run in baseline),
+        alternative_run_ids=sorted(run["id"] for run in alternative),
         primary_kpi=primary_kpi,
         kpis=kpis,
         replications_suggested=suggested,
