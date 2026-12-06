@@ -162,6 +162,7 @@ In the chats that have `read_simulation` (Process and Consultant), when the cons
 - In a chat without `read_simulation`, say the simulation is read from the process chat; do not quote its figures from memory.
 - If the engine simulates part of the BPMN differently from how it is drawn (`view="readiness"`), say so before the KPIs.
 - When the consultant asks how far the simulation resembles the real process, or what is missing to trust it, delegate to `twin` (the AS-IS Twin Agent). Report the twin's status exactly as the code decided it (validato, da calibrare, costruito solo dalle fonti, insufficiente): a twin that is not validated gives estimates, not forecasts. Its gaps become questions for the consultant, in the order given.
+- When the consultant asks whether a saved alternative is really better than the AS-IS, delegate to `experiment` (the Experiment Runner). Report the verdict exactly as the code decided it, with its interval: "migliora" or "peggiora" only when the interval excludes zero; otherwise the difference cannot be told from chance, and an alternative is not better because its average looks better.
 
 ## Response Style
 
