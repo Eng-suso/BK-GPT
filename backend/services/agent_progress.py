@@ -148,6 +148,8 @@ _TOOL_PHASES: dict[str, ProgressPhase] = {
     "submit_delegation_report": HANDING_OVER,
     # Il gemello AS-IS si confronta con il log reale (S1).
     "assess_twin": COMPARING,
+    "compare_scenario": COMPARING,
+    "run_experiment": COMPARING,
     "ask_canvas_clarification": ASKING,
     "inspect_process_knowledge": READING_PROCESS_KNOWLEDGE,
     "raise_modeling_question": ASKING,

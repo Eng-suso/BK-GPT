@@ -215,14 +215,14 @@ def test_the_chats_that_delegate_and_to_whom():
     from types import SimpleNamespace
 
     agent = SimpleNamespace(answer_checks=[])
-    tools = chat_tools({"project": agent, "process": agent, "twin": agent})
+    tools = chat_tools({"project": agent, "process": agent, "twin": agent, "experiment": agent})
     names = {scope: {item.name for item in items} for scope, items in tools.items()}
 
     assert all("delegate" in names[scope] for scope in ("consultant", "project", "process"))
-    # Il processo delega solo al gemello, e il gemello non delega: niente catene.
+    # Il processo delega solo agli specialisti della simulazione, e loro non delegano: niente catene.
     from backend.toolsets.registry import DELEGATION_TARGETS, delegated_tools_by_scope
 
-    assert DELEGATION_TARGETS["process"] == ("twin",)
+    assert DELEGATION_TARGETS["process"] == ("twin", "experiment")
     assert all(item.name != "delegate" for items in delegated_tools_by_scope.values() for item in items)
     # La consegna che nessuno leggeva non c'e' piu'.
     assert not {"prepare_delegation_payload", "prepare_project_delegation_payload"} & (
@@ -234,9 +234,13 @@ def test_the_chats_that_delegate_and_to_whom():
 def test_delegated_specialists_only_read():
     from backend.toolsets.registry import delegated_tools_by_scope
 
-    writes = ("update", "create", "save", "manage", "delete", "remember", "extract", "prepare")
+    writes = ("update", "create", "save", "manage", "delete", "remember", "extract", "prepare", "run")
     for scope, items in delegated_tools_by_scope.items():
         for item in items:
+            # L'Experiment Runner (S2) mette in coda simulazioni di scenari salvati dal
+            # consulente: e' il suo mestiere, e solo il suo.
+            if (scope, item.name) == ("experiment", "run_experiment"):
+                continue
             assert not item.name.startswith(writes), f"{scope}: {item.name} scrive"
 
 
@@ -387,3 +391,36 @@ def test_the_twin_specialist_returns_the_code_report_and_cannot_promote_it(monke
     assert "mestiere del gemello" in str(llm.seen[0][0].content) or any(
         "mestiere del gemello" in str(m.content) for m in llm.seen[0]
     )
+
+
+def test_the_experiment_specialist_returns_the_code_verdict_and_cannot_promote_it(monkeypatch):
+    """S2: l'Experiment Runner come specialista delegato.
+
+    Il `ComparisonVerdict` arriva a chi delega com'e' uscito dal codice, e un
+    rapporto che presenta come miglioramento un'alternativa non distinguibile
+    torna con il problema fra i punti aperti.
+    """
+    from backend.toolsets import simulation_experiment
+    from backend.toolsets.simulation_experiment import compare_scenario
+    from tests.agents.test_simulation_experiment import _verdict
+
+    verdict = _verdict(1.0)
+    monkeypatch.setattr(simulation_experiment, "scenario_verdict", lambda model, scenario: verdict)
+    monkeypatch.setattr("backend.workspace_database.get_process", lambda _id: {"bpmn_model_id": "m1"})
+    owners = {"proc-1": {"project_id": "proj-1", "process_id": "proc-1"}, "m1": {"project_id": "proj-1", "process_id": "proc-1"}}
+    monkeypatch.setattr(scoped_tools_module, "_owners", lambda kind, row_id: owners.get(row_id))
+    llm = _Scripted(
+        _call("compare_scenario", {"bpmn_model_id": "m1", "scenario_id": 7}, "c1"),
+        _call(REPORT_TOOL_NAME, {"status": "done", "answer": "Con B il processo migliora: conviene."}, "r1"),
+    )
+    agents = build_delegated_agents(llm, _context, {"experiment": [compare_scenario]})
+    delegate = build_delegate_tool(agents, targets=("experiment",))
+
+    result = _run(
+        delegate,
+        {"target": "experiment", "process_id": "proc-1", "task": "B e' meglio dell'AS-IS?", "expected_output": "Esito"},
+    )
+
+    message = result["messages"][-1]
+    assert message.artifact["artifacts"]["compare_scenario"] == verdict.model_dump()
+    assert any("non distinguibile" in point for point in _payload(message.content)["payload"]["punti_aperti"])

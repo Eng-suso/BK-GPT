@@ -18,6 +18,7 @@ from backend.graphs.project.tools import (
 from backend.toolsets.bpmn import bpmn_review_tools
 from backend.toolsets.memory import memory_tools
 from backend.toolsets.simulation_read import read_simulation
+from backend.toolsets.simulation_experiment import EXPERIMENT_AGENT_CONTRACT, compare_scenario, run_experiment
 from backend.toolsets.simulation_twin import TWIN_AGENT_CONTRACT, assess_twin
 from backend.toolsets.web import web_research
 from backend.toolsets.workspace import workspace_project_tools
@@ -32,6 +33,8 @@ tools_by_scope = {
 
 # Gli specialisti a cui si delega (H1.3, `graphs/delegation.py`) leggono e basta:
 # una scrittura in un altro scope si conferma nella chat di quello scope.
+# L'Experiment Runner (S2) mette in coda simulazioni, ma solo di scenari salvati
+# dal consulente, e non cambia scenari ne' parametri.
 delegated_tools_by_scope = {
     "project": [
         get_project_workspace_brief,
@@ -52,15 +55,22 @@ delegated_tools_by_scope = {
         assess_twin,
         read_simulation,
     ],
+    # L'Experiment Runner (S2): un'alternativa del workspace contro l'AS-IS, a seed accoppiati.
+    "experiment": [
+        get_process_workspace_brief,
+        read_simulation,
+        compare_scenario,
+        run_experiment,
+    ],
 }
-DELEGATED_CONTRACTS = {"twin": TWIN_AGENT_CONTRACT}
+DELEGATED_CONTRACTS = {"twin": TWIN_AGENT_CONTRACT, "experiment": EXPERIMENT_AGENT_CONTRACT}
 
 # A chi delega ogni agente di chat: il consulente a progetti e processi, il
 # progetto ai suoi processi (lo scope controlla che siano suoi).
 DELEGATION_TARGETS = {
-    "consultant": ("project", "process", "twin"),
-    "project": ("process", "twin"),
-    "process": ("twin",),
+    "consultant": ("project", "process", "twin", "experiment"),
+    "project": ("process", "twin", "experiment"),
+    "process": ("twin", "experiment"),
 }
 
 # Compatibility export for older code paths that still expect one flat tool list.
