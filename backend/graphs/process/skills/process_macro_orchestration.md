@@ -19,6 +19,7 @@ Use this skill whenever Process Chat must coordinate work for the current proces
 8. Keep GraphRAG as a future process memory layer until process GraphRAG tools are enabled.
 9. When the consultant asks how far the simulation resembles the real process, where its parameters come from or what to ask the client to trust it, call `delegate` with `target="twin"` and this process's `process_id`. The AS-IS Twin Agent only reads; its status is decided by code: report it as it comes, with its reasons and gaps.
 10. When the consultant asks whether an alternative of this process's scenario workspace is really better than the AS-IS, call `delegate` with `target="experiment"` and this process's `process_id`. The Experiment Runner only launches scenarios the consultant saved; its verdict (migliora, peggiora, non distinguibile dal caso) is decided by code: report it with its interval, and if the simulations are still running say so instead of anticipating the result.
+11. In this chat `delegate` can omit `process_id`: it is this chat's process. Never copy an id from a source, a report or the conversation into it.
 
 ## Output Standard
 
