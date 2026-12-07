@@ -220,36 +220,6 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
             header=("", "Task selezionato nella Process Review, verificato dal backend:"),
         ))
 
-    posture = state.get("detected_posture") or (
-        state.get("posture") if state.get("posture") not in {None, "auto"} else None
-    )
-    if posture:
-        from backend.graphs.routing_contracts import POSTURE_GUIDE
-
-        if posture in POSTURE_GUIDE:
-            lines.extend(["", f"postura: {posture}", f"Lavora con questa postura: {POSTURE_GUIDE[posture]}."])
-
-    pending = state.get("pending_action")
-    if pending:
-        resolver = (
-            "confirm_workspace_write"
-            if pending.get("action") == "workspace_write"
-            else "manage_consultant_memory"
-        )
-        lines.extend(
-            [
-                "",
-                "AZIONE IN ATTESA DI CONFERMA su questa conversazione.",
-                f"tipo: {pending.get('action')}",
-                "oggetto:",
-                str(pending.get("preview") or ""),
-                "Se il consulente conferma o rifiuta, chiama subito "
-                f"{resolver}(operation='confirm'|'cancel'). "
-                "L'oggetto e' gia' congelato: non richiederlo, non ricostruirlo dal "
-                "testo e non ripetere la domanda.",
-            ]
-        )
-
     if state.get("project_id"):
         lines.append(f"project_id: {state['project_id']}")
     if state.get("process_id"):
@@ -611,6 +581,39 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
     # suo prompt e' tenuto al minimo di proposito.
     if not compact_canvas_patch:
         lines.extend(["", VISUAL_OUTPUT_CONTRACT])
+    # Postura e azione in attesa cambiano da un turno all'altro: stanno in coda,
+    # dopo tutto cio' che resta uguale, perche' la cache del provider riusa solo
+    # il prefisso identico. In testa avrebbero fatto ripagare l'intero scope.
+    posture = state.get("detected_posture") or (
+        state.get("posture") if state.get("posture") not in {None, "auto"} else None
+    )
+    if posture:
+        from backend.graphs.routing_contracts import POSTURE_GUIDE
+
+        if posture in POSTURE_GUIDE:
+            lines.extend(["", f"postura: {posture}", f"Lavora con questa postura: {POSTURE_GUIDE[posture]}."])
+
+    pending = state.get("pending_action")
+    if pending:
+        resolver = (
+            "confirm_workspace_write"
+            if pending.get("action") == "workspace_write"
+            else "manage_consultant_memory"
+        )
+        lines.extend(
+            [
+                "",
+                "AZIONE IN ATTESA DI CONFERMA su questa conversazione.",
+                f"tipo: {pending.get('action')}",
+                "oggetto:",
+                str(pending.get("preview") or ""),
+                "Se il consulente conferma o rifiuta, chiama subito "
+                f"{resolver}(operation='confirm'|'cancel'). "
+                "L'oggetto e' gia' congelato: non richiederlo, non ricostruirlo dal "
+                "testo e non ripetere la domanda.",
+            ]
+        )
+
     assembled = assemble(lines, settings.agent_scope_context_budget_tokens)
     if compact_canvas_patch and any(
         block.name == "mappa canvas locale" and block.fate != "included"
