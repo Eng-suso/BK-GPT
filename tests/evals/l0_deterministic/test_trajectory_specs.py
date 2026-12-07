@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -36,9 +37,17 @@ def _agent_tools() -> dict:
     from backend.graphs.process.subgraphs.modeling.tools import modeling_tools
     from backend.graphs.process.tools import process_tools
 
+    from backend.graphs.consulting.tools import consultant_tools
+    from backend.graphs.delegation import DELEGATE_TOOL_NAME, DelegateInput
+    from backend.graphs.project.tools import project_tools
+
     lists = (process_tools, discovery_tools, evidence_tools, modeling_tools)
     canvas = (canvas_macro_tools, patch_edit_tools, construction_tools)
-    return {item.name: item for group in (*lists, *canvas) for item in group}
+    # Consulente e progetto, piu' `delegate`: il banco E1 li mette alla prova.
+    # `delegate` si costruisce con gli agenti di ogni chat; qui serve solo il suo schema.
+    delegate = [SimpleNamespace(name=DELEGATE_TOOL_NAME, args_schema=DelegateInput)]
+    groups = (*lists, *canvas, consultant_tools, project_tools, delegate)
+    return {item.name: item for group in groups for item in group}
 
 
 TOOLS = _agent_tools()
