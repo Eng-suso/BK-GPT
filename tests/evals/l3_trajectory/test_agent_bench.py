@@ -7,7 +7,8 @@ A pagamento, quindi con il doppio permesso dei test live (`tests/live_llm.py`):
     DELIR_LIVE_LLM=1 DELIR_TEST_LLM_ALLOW_OPENAI=1 \\
         pytest tests/evals/l3_trajectory/test_agent_bench.py -s
 
-`DELIR_BENCH_ONLY=id1,id2` fa girare solo quei compiti. Il rapporto finisce in
+`DELIR_BENCH_ONLY=id1,id2` fa girare solo quei compiti; `DELIR_BENCH_TENANT=<tenant>`
+riusa l'azienda di prova di un giro precedente (il tenant lo stampa il giro). Il rapporto finisce in
 `tests/evals/l3_trajectory/reports/` (fuori dal repository): numeri per
 compito, e il riassunto con successo dei compiti, percorso, risposta e costo.
 
@@ -27,6 +28,7 @@ import pytest
 
 from tests.evals.l3_trajectory.bench import (
     load_bench_tasks,
+    load_world,
     run_task,
     score_task,
     seed_world,
@@ -49,7 +51,9 @@ def test_the_agents_on_the_bench():
     tasks = [task for task in load_bench_tasks(HERE / "trajectories.json") if not only or task.expected.id in only]
     assert tasks, "nessun compito da far girare"
 
-    world = seed_world()
+    reuse = os.environ.get("DELIR_BENCH_TENANT", "").strip()
+    world = load_world(reuse) if reuse else seed_world()
+    print(f"\nazienda di prova: {world.tenant_id}")
     scores = []
     for task in tasks:
         run = run_task(task, world)

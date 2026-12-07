@@ -128,6 +128,33 @@ def seed_world(cases: list[ReferenceCase] | None = None) -> BenchWorld:
     return world
 
 
+def load_world(tenant_id: str, cases: list[ReferenceCase] | None = None) -> BenchWorld:
+    """L'azienda di prova gia' preparata da un `seed_world` precedente.
+
+    Prepararla costa: ogni fonte passa dall'estrazione e dal confronto col
+    modello vero. Si fa una volta, e i giri successivi la riusano
+    (`DELIR_BENCH_TENANT`), cosi' misurano gli agenti e non la preparazione.
+    """
+    from backend import workspace_database as wd
+
+    with tenant(tenant_id):
+        clients = [item for item in wd.list_clients() if item["name"] == "Officine Bench"]
+        if not clients:
+            raise ValueError(f"Nessuna azienda di prova nel tenant {tenant_id}")
+        world = BenchWorld(tenant_id=tenant_id, client_id=clients[0]["id"])
+        projects = {item["name"]: item for item in wd.list_projects()}
+        for case in cases or load_golden_cases(GOLDEN):
+            project = projects[case.process_name]
+            process = wd.list_project_processes(project["id"])[0]
+            world.processes[case.case_id] = BenchProcess(
+                case=case,
+                project_id=project["id"],
+                process_id=process["id"],
+                bpmn_model_id=process["bpmn_model_id"],
+            )
+    return world
+
+
 def _upload(project_id: str, process_id: str, name: str, payload: bytes) -> dict:
     """Il percorso di `POST /sources` e di `/sources/{id}/verify`, senza HTTP."""
     from backend import workspace_database as wd
