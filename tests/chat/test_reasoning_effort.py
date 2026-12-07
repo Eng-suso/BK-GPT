@@ -41,17 +41,16 @@ def test_the_request_carries_the_level_the_consultant_picked(schema, effort):
 
 
 @pytest.mark.parametrize("schema", [ChatRequest, SendMessageRequest])
-def test_a_request_without_the_field_gets_the_default_level(schema):
+def test_a_request_without_the_field_costs_what_it_has_always_cost(schema):
     payload = (
         {"messages": [], "thread_id": "contract-test"}
         if schema is ChatRequest
         else {"message": "Ciao"}
     )
 
-    # Decisione del 2026-12-05: il default ragiona ("medium"). La spesa di un
-    # compito non sale senza limite: la ferma `agent_max_turn_cost_usd`.
+    # Un client vecchio non deve far salire la spesa di ogni turno.
     assert schema(**payload).reasoning_effort == DEFAULT_REASONING_EFFORT
-    assert PROVIDER_REASONING_EFFORT[DEFAULT_REASONING_EFFORT] == "medium"
+    assert PROVIDER_REASONING_EFFORT[DEFAULT_REASONING_EFFORT] == "none"
 
 
 def test_an_unknown_level_is_refused_at_the_boundary():
