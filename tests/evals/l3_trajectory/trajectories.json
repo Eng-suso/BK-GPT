@@ -6,7 +6,7 @@
       "agent": "process",
       "request": "Da dove viene che sopra i 5.000 euro servono due offerte?",
       "success": "Dice da quali fonti viene l'affermazione sulle due offerte sopra i 5.000 euro, nominando chi lo dice nelle interviste (o il passaggio citato), invece di riformularla a memoria.",
-      "rule": "when asked where a statement comes from, answer with audit_process_evidence(operation=\"provenance\"), not with a new synthesis.",
+      "rule": "when asked where a statement comes from, answer with manage_process_evidence(operation=\"provenance\"), not with a new synthesis.",
       "rule_source": "backend/graphs/process/subgraphs/evidence/tools.py",
       "must_call": [
         {

@@ -523,7 +523,7 @@ def plan_ignores_evidence(
 
 PLAN_IGNORES_EVIDENCE_REMEDY = (
     "Rileggi il registro dell'evidenza di questo processo (e' nel tuo contesto "
-    "di scope, e audit_process_evidence lo riporta riga per riga), struttura "
+    "di scope, e manage_process_evidence con operation=ledger lo riporta riga per riga), struttura "
     "attori, partecipanti e attivita' su quello che le fonti hanno gia' detto, "
     "poi ripresenta la review. Se il registro davvero non basta per una bozza, "
     "dillo al consulente citando cosa manca invece di salvare un piano vuoto."

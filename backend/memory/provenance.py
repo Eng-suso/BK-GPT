@@ -369,6 +369,40 @@ def claim_record(value: Any) -> ClaimRecord:
     )
 
 
+def contested_by_topic(divergences: Iterable[Any], claims: Iterable[Any]) -> dict[str, list[str]]:
+    """I temi resi contesi dalle divergenze incompatibili, sui temi dei claim.
+
+    Solo `incompatible` rende conteso un claim: una differenza di ambito, un
+    diverso grado di formalizzazione o un "non lo so" restano divergenze ma non
+    tolgono nulla a cio' che ciascuna fonte ha detto. Una divergenza cita le
+    affermazioni per testo, non per tema: qui si risale dal testo al tema del
+    claim (`assertion`, o l'affermazione stessa), altrimenti la classificazione
+    resta scritta e non arriva mai al registro. Un posto solo, per il registro
+    letto dal tool e per quello del prompt.
+    """
+    contested: dict[str, list[str]] = {}
+    for item in divergences:
+        if str(item.get("divergence_type") or "") != "incompatible":
+            continue
+        for statement in item.get("conflicting_claims") or []:
+            key = topic_key(statement)
+            if key:
+                contested.setdefault(key, []).append(str(item.get("title") or ""))
+    by_statement: dict[str, str] = {}
+    for item in claims:
+        record = claim_record(item)
+        assertion = topic_key(record.assertion or record.statement)
+        for written in (record.statement, record.topic, record.assertion):
+            key = topic_key(written)
+            if key:
+                by_statement.setdefault(key, assertion)
+    for key, titles in list(contested.items()):
+        mapped = by_statement.get(key)
+        if mapped and mapped != key:
+            contested.setdefault(mapped, []).extend(titles)
+    return contested
+
+
 def normalize_qualifiers(values: Any) -> tuple[str, ...]:
     """Attributi puliti e deduplicati, nell'ordine dichiarato."""
     if isinstance(values, str):

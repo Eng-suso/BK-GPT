@@ -284,7 +284,9 @@ CAPABILITY_REGISTRY: dict[str, CapabilitySpec] = {
         target="process_macro",
         description=(
             "AS-IS/TO-BE discovery, process analysis, evidence synthesis, readiness "
-            "or BPMN semantic review."
+            "or BPMN semantic review. Also any question on the content of a process "
+            "that already exists: who does what, rules and thresholds, what an "
+            "interviewee said, whether its sources agree."
         ),
         # Raggiungibile a ogni autonomia: e' la scrittura, non la rotta, a
         # dipendere da Manuale / Chiedi approvazione / Auto.
@@ -879,42 +881,40 @@ DEFAULT_MINIMUM_READINESS_SCORE = 7
 ENGINEERING_LOOP_MAX_ITERATIONS = 6
 
 
-def _has_critical_contradiction(state: dict[str, Any]) -> bool:
-    """Is some contradiction still open at a severity that should stop modeling?
+def open_contradictions(records: list[Any]) -> list[dict[str, Any]]:
+    """Le contraddizioni ancora aperte, piegate per id: l'ultimo record vince.
 
-    Contradictions and the conclusions drawn about them are appended to the same
-    list, so they are folded by title with the last record winning: a resolution
-    clears an earlier contradiction, and re-raising the same title reopens it.
-    Whether a contradiction is settled or immaterial is the agent's call, made
-    through the contradiction tool; the runtime only reads the conclusion it
-    recorded, and treats "never concluded" as still open.
+    Contraddizioni e conclusioni stanno nella stessa lista, quindi si piegano per
+    `contradiction_id` (il titolo solo come ripiego per i record vecchi): una
+    conclusione che la chiude (`resolved`, `not_material`) la toglie, una che non
+    la chiude la lascia aperta, e rialzare lo stesso id la riapre. Una
+    contraddizione senza id ne' titolo ha una chiave sua e resta aperta: non si
+    puo' chiudere in silenzio. Se e quanto una contraddizione sia chiusa lo
+    decide l'agente con il tool delle contraddizioni; il runtime legge solo la
+    conclusione registrata. Un posto solo per il gate e per il prompt.
     """
     latest: dict[str, dict[str, Any]] = {}
-
-    for index, record in enumerate(state.get("contradictions") or []):
+    for index, record in enumerate(records or []):
         if not isinstance(record, dict):
             continue
-
-        # Fold on the stable contradiction_id the tool emits; title is only a
-        # fallback for older records. An unidentifiable contradiction gets its own
-        # key and stays open - it can never be silently cleared.
         key = (
             _normalized(record.get("contradiction_id"))
             or _normalized(record.get("title") or record.get("id"))
             or f"__unidentified__{index}"
         )
-        entry = latest.setdefault(key, {})
+        if not record.get("resolution"):
+            latest[key] = record
+        elif str(record["resolution"]).strip().casefold() in CLEARING_CONTRADICTION_RESOLUTIONS:
+            latest.pop(key, None)
+    return list(latest.values())
 
-        if record.get("resolution"):
-            entry["resolution"] = str(record["resolution"]).strip().casefold()
-        else:
-            entry["severity"] = str(record.get("severity") or record.get("impact") or "").strip().casefold()
-            entry.pop("resolution", None)
 
+def _has_critical_contradiction(state: dict[str, Any]) -> bool:
+    """Is some contradiction still open at a severity that should stop modeling?"""
     return any(
-        entry.get("resolution") not in CLEARING_CONTRADICTION_RESOLUTIONS
-        and entry.get("severity") in BLOCKING_CONTRADICTION_SEVERITIES
-        for entry in latest.values()
+        str(record.get("severity") or record.get("impact") or "").strip().casefold()
+        in BLOCKING_CONTRADICTION_SEVERITIES
+        for record in open_contradictions(state.get("contradictions") or [])
     )
 
 

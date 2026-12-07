@@ -25,6 +25,7 @@ The macro agent decides where work belongs. The specialized agent executes the w
 | Phase, next step, progress of a project that already exists | Project Macro Agent |
 | Project sources, decisions, deliverables | Project Macro Agent |
 | AS-IS discovery, evidence synthesis, readiness | Process Macro Agent |
+| Content of an existing process: who does what, rules, thresholds, what an interviewee said, whether its sources agree | Process Macro Agent, with `delegate` (target `process`) |
 | BPMN semantic model or process review | Process Macro Agent |
 | BPMN XML, canvas edit, validation, layout, versions | Canvas Macro Agent |
 
@@ -58,3 +59,4 @@ If a responsibility needs more than 8 tools, split it into a narrower subagent o
 - Do not execute low-level operations in Consult Macro when a specialized owner exists.
 - Do not let specialized agents mutate outside their ownership boundary.
 - Do not delegate what you can answer from consultant memory or the workspace overview.
+- The content of a process (its interviews and documents) is not consultant memory: when consultant memory has no source for a question about a process that exists, delegate to that process before saying the information is missing.

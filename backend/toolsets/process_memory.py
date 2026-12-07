@@ -919,6 +919,7 @@ def audit_process_evidence(
                 "claims": claims,
                 "summary": ledger.get("summary") or {},
                 "contested_topics": ledger.get("contested_topics") or [],
+                "divergences": ledger.get("divergences") or [],
             },
         )
 
