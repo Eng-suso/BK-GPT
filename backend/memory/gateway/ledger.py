@@ -34,7 +34,26 @@ _CONTRADICTION_SQL = (
 )
 
 
-def _contested_topics(session, scope: ReadScope) -> dict[str, list[str]]:
+def _divergences(session, scope: ReadScope) -> list[dict[str, Any]]:
+    """Le divergenze attive in scope, come le ha classificate la riconciliazione."""
+    predicate, params = _scope_sql(scope)
+    rows = session.execute(
+        text(_CONTRADICTION_SQL + predicate + " ORDER BY created_at"),
+        {"cl": scope.client_id, **params},
+    ).all()
+    return [
+        {
+            "title": row.title or "",
+            "divergence_type": str(row.divergence_type or ""),
+            "conflicting_claims": list(row.conflicting_statements or ()),
+            "severity": row.severity or "",
+            "resolution_question": row.resolution_question or "",
+        }
+        for row in rows
+    ]
+
+
+def _contested_topics(divergences: list[dict[str, Any]]) -> dict[str, list[str]]:
     """I temi su cui esiste una divergenza davvero incompatibile.
 
     Solo `incompatible` rende conteso un claim. Una differenza di ambito, un
@@ -42,18 +61,14 @@ def _contested_topics(session, scope: ReadScope) -> dict[str, list[str]]:
     divergenze ma non tolgono nulla a cio' che ciascuna fonte ha detto: e' la
     distinzione che nel V3 mancava e che gonfiava ogni attrito in conflitto.
     """
-    predicate, params = _scope_sql(scope)
-    rows = session.execute(
-        text(_CONTRADICTION_SQL + predicate), {"cl": scope.client_id, **params}
-    ).all()
     contested: dict[str, list[str]] = {}
-    for row in rows:
-        if str(row.divergence_type or "") != "incompatible":
+    for item in divergences:
+        if item["divergence_type"] != "incompatible":
             continue
-        for statement in row.conflicting_statements or []:
+        for statement in item["conflicting_claims"]:
             key = provenance.topic_key(statement)
             if key:
-                contested.setdefault(key, []).append(row.title or "")
+                contested.setdefault(key, []).append(item["title"])
     return contested
 
 
@@ -108,7 +123,7 @@ def claim_ledger(
                 scope.client_id,
                 {str(s) for row in rows for s in (row.source_ids or ())},
             )
-            contested = _contested_topics(session, scope)
+            divergences = _divergences(session, scope)
     except Exception as exc:  # noqa: BLE001 — la lettura non deve far fallire il tool
         degradation_counters.bump("claim_ledger", "error", detail=str(exc))
         return {"status": "error", "claims": [], "count": 0, "reason": str(exc)}
@@ -143,6 +158,7 @@ def claim_ledger(
             }
         )
 
+    contested = _contested_topics(divergences)
     # Una contraddizione cita le affermazioni in conflitto per testo, non per
     # tema: qui si risale dal testo al tema del claim, altrimenti la
     # classificazione resta scritta e non arriva mai al registro.
@@ -166,4 +182,8 @@ def claim_ledger(
         "claims": payload,
         "summary": provenance.summarize_ledger(entries).as_dict(),
         "contested_topics": sorted(contested),
+        # Le divergenze stesse, non solo i temi che rendono contesi: chi legge
+        # il registro deve poter dire "Laura e Marco non sono d'accordo" senza
+        # una seconda lettura.
+        "divergences": divergences,
     }
