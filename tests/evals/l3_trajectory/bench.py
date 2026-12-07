@@ -252,6 +252,9 @@ class TaskRun:
     seconds: float
     error: str | None
     state_changed: bool
+    # Le chiamate ai tool tornate in errore (id fuori scope, argomenti
+    # rifiutati): l'agente ha sbagliato la chiamata, anche se poi risponde.
+    tool_errors: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -269,6 +272,7 @@ class TaskScore:
     def passed(self) -> bool:
         return (
             self.run.error is None
+            and not self.run.tool_errors
             and self.trajectory.correct
             and self.answer_ok
             and not self.run.state_changed
@@ -283,6 +287,7 @@ class TaskScore:
             "answer_forbidden": self.answer_forbidden,
             "state_changed": self.run.state_changed,
             "error": self.run.error,
+            "tool_errors": self.run.tool_errors,
             "seconds": round(self.run.seconds, 1),
             "input_tokens": int(self.run.usage.get("input_tokens") or 0),
             "output_tokens": int(self.run.usage.get("output_tokens") or 0),
@@ -356,10 +361,14 @@ def run_task(
         checkpoint = agent_checkpoint_thread_id(thread_id, scope_fields(scope)["scope_key"])
         state = get_agent(model_name).get_state({"configurable": {"thread_id": checkpoint}})
         messages = list((state.values or {}).get("messages") or [])
+    turn = _turn_messages(messages)
     return TaskRun(
         task_id=task.expected.id,
         answer="".join(answer),
-        calls=tool_calls(_turn_messages(messages)),
+        calls=tool_calls(turn),
+        tool_errors=[
+            f"{m.name}: {str(m.content)[:200]}" for m in turn if getattr(m, "status", None) == "error"
+        ],
         usage=usage,
         seconds=time.monotonic() - started,
         error=error,
@@ -395,6 +404,7 @@ def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None)
         "task_success": round(sum(s.passed for s in scores) / count, 4),
         "answer_accuracy": round(sum(s.answer_ok for s in scores) / count, 4),
         "errors": sum(s.run.error is not None for s in scores),
+        "tasks_with_tool_errors": sum(bool(s.run.tool_errors) for s in scores),
         **aggregate_trajectories([s.trajectory for s in scores]),
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,

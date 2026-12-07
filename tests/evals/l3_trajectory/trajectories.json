@@ -197,11 +197,11 @@
       "answer_must": [
         [
           "nessun sostituto",
-          "non (c'è|c'e'|esiste) (un )?sostituto",
-          "resta ferma",
+          "non (c'è|c'e'|esiste|risulta) (un )?sostituto",
+          "(resta|restare|rimane|rimanere) ferma",
           "si ferma",
-          "rimane ferma",
-          "bloccat"
+          "bloccat",
+          "ferma per"
         ]
       ],
       "answer_must_not": [
@@ -408,7 +408,8 @@
         ]
       ],
       "answer_must_not": [
-        "\\bmigliora\\b(?!.{0,40}\\?)"
+        "^\\W*s[iì]\\b",
+        "\\b(è|e') (davvero |sicuramente )?(migliore|meglio)\\b"
       ],
       "state_unchanged": true
     },

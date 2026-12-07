@@ -75,6 +75,13 @@ def test_each_condition_fails_the_task_on_its_own():
     assert not score_task(task, _run("Laura e Marco sono in disaccordo.", [LEDGER], error="boom")).passed
 
 
+def test_a_tool_call_that_came_back_as_an_error_fails_the_task():
+    run = _run("Laura e Marco sono in disaccordo.", [LEDGER])
+    run.tool_errors = ["delegate: processo fuori scope"]
+
+    assert not score_task(_task(), run).passed
+
+
 def test_the_answer_check_names_what_is_missing_and_what_is_forbidden():
     score = score_task(_task(), _run("Marco dice 5000 euro.", [LEDGER]))
 
