@@ -22,7 +22,6 @@ frase del prodotto che la impone.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import time
@@ -149,41 +148,41 @@ def load_world(tenant_id: str, cases: list[ReferenceCase] | None = None) -> Benc
         }
         for case in cases or load_golden_cases(GOLDEN):
             project = projects.get(case.process_name)
-            process = (wd.list_project_processes(project["id"]) or [None])[0] if project else None
-            if process is None:
+            processes = wd.list_project_processes(project["id"]) if project else []
+            if not processes:
                 raise ValueError(f"{tenant_id}: manca il processo {case.process_name}, prepara un'azienda nuova")
+            process = processes[0]
+            _check_case(tenant_id, case, process, wd.list_project_sources(project["id"]))
             world.processes[case.case_id] = BenchProcess(
                 case=case,
                 project_id=project["id"],
                 process_id=process["id"],
                 bpmn_model_id=process["bpmn_model_id"],
             )
-        _check_world(world)
     return world
 
 
 def _case_files(case: ReferenceCase) -> list[tuple[str, str]]:
     """Le fonti di un caso: quelle del caso d'oro e quelle di `fixtures/<caso>/`."""
-    folder = FIXTURES / case.case_id
-    extra = sorted(folder.glob("*.md")) if folder.is_dir() else []
     files = [(source["name"], source["content"]) for source in case.source_texts()]
-    return files + [(path.name, path.read_text(encoding="utf-8")) for path in extra]
+    return files + [(path.name, path.read_text(encoding="utf-8")) for path in _fixture_paths(case)]
 
 
-def _check_world(world: BenchWorld) -> None:
+def _fixture_paths(case: ReferenceCase) -> list[Path]:
+    folder = FIXTURES / case.case_id
+    return sorted(folder.glob("*.md")) if folder.is_dir() else []
+
+
+def _check_case(tenant_id: str, case: ReferenceCase, process: dict, sources: list[dict]) -> None:
     """Un giro precedente puo' aver cambiato l'azienda: allora misurerebbe un altro mondo.
 
-    Ogni processo ha ancora il suo nome, non e' archiviato e ha tutte le sue
+    Il processo ha ancora il suo nome, non e' archiviato e ha tutte le sue
     fonti, approvate; altrimenti si prepara un'azienda nuova.
     """
-    from backend import workspace_database as wd
-
-    for case_id, item in world.processes.items():
-        process = wd.get_process(item.process_id) or {}
-        names = sorted(source["name"] for source in wd.list_project_sources(item.project_id) if source["status"] == "approved")
-        expected = sorted(name for name, _ in _case_files(item.case))
-        if process.get("name") != item.case.process_name or process.get("archived_at") or names != expected:
-            raise ValueError(f"{world.tenant_id}: {case_id} non e' piu' com'era stato preparato, prepara un'azienda nuova")
+    names = sorted(source["name"] for source in sources if source["status"] == "approved")
+    expected = sorted([*case.sources, *(path.name for path in _fixture_paths(case))])
+    if process.get("name") != case.process_name or process.get("archived_at") or names != expected:
+        raise ValueError(f"{tenant_id}: {case.case_id} non e' piu' com'era stato preparato, prepara un'azienda nuova")
 
 
 def _upload(project_id: str, process_id: str, name: str, payload: bytes) -> dict:
@@ -321,17 +320,10 @@ class TaskScore:
             "error": self.run.error,
             "tool_errors": self.run.tool_errors,
             "seconds": round(self.run.seconds, 1),
-            "input_tokens": int(self.run.usage.get("input_tokens") or 0),
-            "output_tokens": int(self.run.usage.get("output_tokens") or 0),
-            "cached_tokens": cached_tokens(self.run.usage),
+            **self.run.usage,
             "tools": [call.name for call in self.run.calls],
             "answer": self.run.answer,
         }
-
-
-def cached_tokens(usage: dict[str, Any]) -> int:
-    details = usage.get("input_token_details") or {}
-    return int(details.get("cache_read") or 0)
 
 
 def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
@@ -339,16 +331,15 @@ def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
 
     Lo stream conta solo i nodi visibili: instradamento, specialisti e agenti
     delegati si pagano ma non ci passano. Il registro ha una riga per ognuno;
-    il banco gira un compito alla volta, quindi la finestra del turno e' il turno.
+    il banco gira un compito alla volta in un tenant suo, senza narratore
+    (`emit_activity=False`) e senza worker in giro, quindi la finestra del turno
+    e' il turno. L'id dell'operazione del turno non esce dallo stream: filtrare
+    su quello toglierebbe l'ipotesi, ed e' il passo successivo se serve parallelo.
     """
     from backend.llm import ledger
 
     total = ledger.totale(since=since, tenant_id=tenant_id)
-    return {
-        "input_tokens": total.input,
-        "output_tokens": total.output,
-        "input_token_details": {"cache_read": total.cached},
-    }
+    return {"input_tokens": total.input, "output_tokens": total.output, "cached_tokens": total.cached}
 
 
 def snapshot(world: BenchWorld) -> dict[str, Any]:
@@ -368,7 +359,8 @@ def snapshot(world: BenchWorld) -> dict[str, Any]:
                 for source in wd.list_project_sources(item.project_id)
             ),
             "process": {key: process.get(key) for key in ("name", "stage", "status", "archived_at")},
-            "bpmn": hashlib.sha256((model.get("xml") or "").encode("utf-8")).hexdigest(),
+            # Ogni salvataggio del disegno fa una versione nuova.
+            "bpmn": model.get("version_id"),
         }
 
     return {case_id: _process(item) for case_id, item in world.processes.items()} | {
@@ -432,20 +424,25 @@ def run_task(
     )
 
 
-# `enterprise_tool_result` scrive l'esito al primo livello del JSON: un tool che
-# fallisce cosi' lascia lo stato del ToolMessage a "success".
-_RESULT_ERROR = re.compile(r'^  "status": "error"', re.MULTILINE)
-
-
 def _tool_failed(message: Any) -> bool:
     """Un tool tornato in errore: rifiuto o eccezione, oppure esito "error" nel risultato.
 
-    Gli errori dentro un sotto-agente delegato non arrivano al turno: li vede
-    solo la risposta della delega.
+    `enterprise_tool_result` scrive l'esito nel JSON sotto il nome dell'azione, e
+    lascia lo stato del ToolMessage a "success". Gli errori dentro un sotto-agente
+    delegato non arrivano al turno: li vede solo la risposta della delega.
     """
-    if getattr(message, "status", None) == "error":
+    from langchain_core.messages import ToolMessage
+
+    if not isinstance(message, ToolMessage):
+        return False
+    if message.status == "error":
         return True
-    return getattr(message, "type", "") == "tool" and bool(_RESULT_ERROR.search(str(message.content)))
+    _, _, body = str(message.content).partition("\n")
+    try:
+        result = json.loads(body)
+    except ValueError:
+        return False
+    return isinstance(result, dict) and result.get("status") == "error"
 
 
 def _found(pattern: str, text: str) -> bool:
@@ -468,9 +465,9 @@ def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None)
     from tests.evals.trajectory_metrics import aggregate_trajectories
 
     count = len(scores) or 1
-    input_tokens = sum(int(s.run.usage.get("input_tokens") or 0) for s in scores)
-    output_tokens = sum(int(s.run.usage.get("output_tokens") or 0) for s in scores)
-    cached = sum(cached_tokens(s.run.usage) for s in scores)
+    input_tokens = sum(s.run.usage["input_tokens"] for s in scores)
+    output_tokens = sum(s.run.usage["output_tokens"] for s in scores)
+    cached = sum(s.run.usage["cached_tokens"] for s in scores)
     summary: dict[str, Any] = {
         "tasks": len(scores),
         "task_success": round(sum(s.passed for s in scores) / count, 4),
