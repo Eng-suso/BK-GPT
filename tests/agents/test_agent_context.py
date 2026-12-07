@@ -1,5 +1,3 @@
-import os
-
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from backend.agent import recent_context_messages
@@ -197,29 +195,38 @@ def _turn_state(**turn) -> dict:
 
 
 def test_two_turns_on_the_same_scope_share_rules_and_scope_as_prefix():
-    # H0.4b: classificazione, postura e azione in attesa cambiano a ogni turno.
-    # Stanno dopo lo scope, cosi' la cache del provider riusa regole e scope.
+    # H0.4b: con il modello di produzione i messaggi di sistema in testa fanno
+    # un blocco solo per la cache, e una parola diversa lo fa ripagare tutto.
+    # Classificazione, postura, skill e azione in attesa cambiano a ogni turno:
+    # stanno dopo la conversazione, e la testa resta identica.
+    from langchain_core.messages import SystemMessage
+
     from backend.agent import build_context_messages
 
     first = build_context_messages(_turn_state(
         consultant_context_category="process_knowledge",
         consultant_context_reason="chiede delle fonti",
-        consultant_context_confidence=0.81,
         detected_posture="discover",
+        active_skill_context="skill alfa",
     ))
     second = build_context_messages(_turn_state(
-        consultant_context_category="process_knowledge",
+        consultant_context_category="analysis",
         consultant_context_reason="vuole sapere chi approva",
-        consultant_context_confidence=0.64,
         detected_posture="prepare",
+        active_skill_context="skill beta",
         pending_action={"action": "workspace_write", "preview": "rinomina il processo"},
+        running_summary="prima si era parlato delle fonti",
     ))
 
-    assert first[0].content == second[0].content
-    shared = len(os.path.commonprefix([first[1].content, second[1].content]))
-    assert "process_name: Ciclo passivo" in first[1].content[:shared]
-    assert "Usa gli id disponibili" in first[1].content[:shared]
-    assert first[2].content == second[2].content
+    def head(prompt):
+        return [m.content for m in prompt[: next(i for i, m in enumerate(prompt) if not isinstance(m, SystemMessage))]]
+
+    assert head(first) == head(second) and len(head(first)) == 2
+    assert "process_name: Ciclo passivo" in head(first)[1]
+    assert "postura" not in head(first)[1]
+    tail = "\n".join(m.content for m in second[3:])
+    assert "postura: prepare" in tail and "AZIONE IN ATTESA" in tail and "skill beta" in tail
+    assert "prima si era parlato delle fonti" in tail
 
 
 def test_the_classification_carries_decisions_not_the_classifier_prose():
