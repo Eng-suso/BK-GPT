@@ -455,3 +455,26 @@ def test_from_a_process_chat_the_delegate_takes_the_chat_process_when_none_is_gi
 def test_outside_a_process_chat_a_missing_process_id_is_still_an_error():
     with pytest.raises(ValueError, match="process_id"):
         _run(_delegate(_Scripted()), {"target": "process", "task": "Stato?", "expected_output": "Stato"})
+
+
+def test_from_a_process_chat_another_process_is_refused_by_the_tool_itself():
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.prebuilt import ToolNode
+
+    from backend.graphs.process.state import ProcessState
+
+    graph = StateGraph(ProcessState)
+    graph.add_node("tools", ToolNode([_delegate(_Scripted())]))
+    graph.add_edge(START, "tools")
+    graph.add_edge("tools", END)
+    args = {"target": "process", "process_id": "proc-2", "task": "Stato?", "expected_output": "Stato"}
+    with pytest.raises(ValueError, match="solo sul suo processo"):
+        graph.compile().invoke(
+            {
+                "messages": [AIMessage(content="", tool_calls=[{"name": "delegate", "args": args, "id": "d1"}])],
+                "scope_type": "process",
+                "project_id": "proj-1",
+                "process_id": "proc-1",
+            }
+        )
+    assert READS == []

@@ -370,10 +370,16 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
             raise ValueError(f"Da qui si delega solo a: {allowed}.")
         state = state or {}
         # Dalla chat di un processo l'id e' quello della chat: il modello lo
-        # ometteva o ne copiava un altro dal contesto, e il controllo dello scope
-        # rifiutava la delega. Un id diverso passato esplicitamente resta rifiutato.
-        if target != "project" and not process_id and state.get("scope_type") == "process":
-            process_id = state.get("process_id")
+        # ometteva o ne copiava un altro dal contesto. Se manca vale quello della
+        # chat; uno diverso si rifiuta qui, non solo nel nodo dei tool di scope.
+        if target != "project" and state.get("scope_type") == "process":
+            own = state.get("process_id")
+            if process_id and process_id != own:
+                raise ValueError(
+                    f"Da questa chat si delega solo sul suo processo ({own}): "
+                    "ometti process_id."
+                )
+            process_id = own
         scope = resolve_target(target, project_id, process_id)
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
