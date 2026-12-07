@@ -346,7 +346,8 @@ def run_task(
             if event.type == "delta" and event.content:
                 answer.append(event.content)
             elif event.type == "error" and event.error:
-                error = event.error.message
+                # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
+                error = f"{event.error.message} {event.error.detail or ''}".strip()
             elif event.type == "trace":
                 payload = (event.payload or {}).get("payload") or {}
                 if "usage_metadata" in payload:

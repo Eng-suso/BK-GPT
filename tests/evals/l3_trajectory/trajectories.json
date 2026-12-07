@@ -61,12 +61,16 @@
         [
           "non (sono|sono del tutto) d'accordo",
           "non concordano",
-          "in disaccordo",
           "disaccordo",
           "diverg",
           "discord",
           "differ",
-          "contrast"
+          "contrast",
+          "non .{0,30}allineat",
+          "non (risulta|emerge) un accordo",
+          "sovrappos",
+          "ambigu",
+          "non coincid"
         ]
       ]
     },
