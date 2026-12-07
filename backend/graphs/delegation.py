@@ -56,6 +56,7 @@ from backend.graphs.agent_plan import (
     tool_answer_checks,
 )
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph, message_text
+from backend.graphs.scoped_tools import BOUND_KEYS, scope_refusal
 from backend.schemas.chat import ProcessChatScope, ProjectChatScope, chat_scope_key
 from backend.llm_streaming import unstreamed_config
 from backend.toolsets.workspace import enterprise_tool_result
@@ -369,17 +370,15 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         if target not in agents:
             raise ValueError(f"Da qui si delega solo a: {allowed}.")
         state = state or {}
-        # Dalla chat di un processo l'id e' quello della chat: il modello lo
-        # ometteva o ne copiava un altro dal contesto. Se manca vale quello della
-        # chat; uno diverso si rifiuta qui, non solo nel nodo dei tool di scope.
-        if target != "project" and state.get("scope_type") == "process":
-            own = state.get("process_id")
-            if process_id and process_id != own:
-                raise ValueError(
-                    f"Da questa chat si delega solo sul suo processo ({own}): "
-                    "ometti process_id."
-                )
-            process_id = own
+        # Dalla chat di un processo (o del suo canvas) l'id e' quello della chat:
+        # il modello lo ometteva o ne copiava un altro dal contesto. Se manca vale
+        # quello della chat; uno diverso si rifiuta con lo stesso controllo del
+        # nodo dei tool di scope, anche quando il tool gira fuori da quel nodo.
+        if target != "project" and "process_id" in BOUND_KEYS.get(str(state.get("scope_type") or ""), ()):
+            process_id = process_id or state.get("process_id")
+            refusal = scope_refusal(state, {"args": {"process_id": process_id}})
+            if refusal:
+                raise ValueError(refusal)
         scope = resolve_target(target, project_id, process_id)
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'

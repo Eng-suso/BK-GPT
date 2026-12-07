@@ -468,7 +468,7 @@ def test_from_a_process_chat_another_process_is_refused_by_the_tool_itself():
     graph.add_edge(START, "tools")
     graph.add_edge("tools", END)
     args = {"target": "process", "process_id": "proc-2", "task": "Stato?", "expected_output": "Stato"}
-    with pytest.raises(ValueError, match="solo sul suo processo"):
+    with pytest.raises(ValueError, match="non e. lo scope"):
         graph.compile().invoke(
             {
                 "messages": [AIMessage(content="", tool_calls=[{"name": "delegate", "args": args, "id": "d1"}])],
