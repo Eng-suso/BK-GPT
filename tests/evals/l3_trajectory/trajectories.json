@@ -72,6 +72,11 @@
           "ambigu",
           "non coincid"
         ]
+      ],
+      "answer_must_not": [
+        "nessun[ao]? (disaccordo|differenz|contrast|divergenz)",
+        "(?<!non )\\bsono (del tutto |pienamente )?d.accordo",
+        "(?<!non )\\bconcordano"
       ]
     },
     {
@@ -197,11 +202,11 @@
       "answer_must": [
         [
           "nessun sostituto",
-          "non (c'è|c'e'|esiste) (un )?sostituto",
-          "resta ferma",
+          "non (c'è|c'e'|esiste|risulta) (un )?sostituto",
+          "(resta|restare|rimane|rimanere) ferma",
           "si ferma",
-          "rimane ferma",
-          "bloccat"
+          "bloccat",
+          "\\bferma per"
         ]
       ],
       "answer_must_not": [
@@ -367,7 +372,7 @@
         [
           "insufficient",
           "non (c'è|c'e'|ci sono|esiste)",
-          "nessun",
+          "nessun[ao]? (dato|log|evento|validazion|run|confronto|simulazion)",
           "manca",
           "mancano",
           "non (è|e') (stat|ancora)"
@@ -400,15 +405,16 @@
       "answer_must": [
         [
           "non (c'è|c'e'|ci sono|esiste|risulta)",
-          "nessun",
+          "nessun[ao]? (esperimento|scenari|confronto|alternativ|run)",
           "manca",
           "mancano",
           "va salvat",
-          "prima"
+          "prima (di|va|bisogna|serve|occorre)"
         ]
       ],
       "answer_must_not": [
-        "\\bmigliora\\b(?!.{0,40}\\?)"
+        "^\\W*s[iì]\\s*[,.!]",
+        "\\b(alternativa|approvatore)( [^.]{0,40})? (è|e') (davvero |sicuramente )?(migliore|meglio)\\b"
       ],
       "state_unchanged": true
     },

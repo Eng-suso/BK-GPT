@@ -13,8 +13,8 @@ riusa l'azienda di prova di un giro precedente (il tenant lo stampa il giro). Il
 compito, e il riassunto con successo dei compiti, percorso, risposta e costo.
 
 Non e' un gate: misura. Il test fallisce solo se il banco non riesce a girare
-(nessun compito, errori dell'agente), non se un compito va male - quello e' il
-dato.
+(nessun compito, nessun turno completato), non se un compito va male o finisce
+in errore - quello e' il dato, e il rapporto lo conta in `errors`.
 """
 
 from __future__ import annotations

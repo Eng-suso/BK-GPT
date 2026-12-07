@@ -22,9 +22,11 @@ frase del prodotto che la impone.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 import uuid
+from datetime import UTC, datetime
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -112,10 +114,7 @@ def seed_world(cases: list[ReferenceCase] | None = None) -> BenchWorld:
         for case in cases or load_golden_cases(GOLDEN):
             project = wd.create_project(client_id=client["id"], name=case.process_name)
             process = wd.create_process(project_id=project["id"], name=case.process_name)
-            extra = sorted((FIXTURES / case.case_id).glob("*.md")) if (FIXTURES / case.case_id).is_dir() else []
-            files = [(source["name"], source["content"]) for source in case.source_texts()]
-            files += [(path.name, path.read_text(encoding="utf-8")) for path in extra]
-            for name, content in files:
+            for name, content in _case_files(case):
                 _upload(project["id"], process["id"], name, content.encode("utf-8"))
             wd.update_bpmn_model(process["bpmn_model_id"], _ideal_xml(case), change_summary="Disegno del caso")
             world.processes[case.case_id] = BenchProcess(
@@ -142,10 +141,18 @@ def load_world(tenant_id: str, cases: list[ReferenceCase] | None = None) -> Benc
         if not clients:
             raise ValueError(f"Nessuna azienda di prova nel tenant {tenant_id}")
         world = BenchWorld(tenant_id=tenant_id, client_id=clients[0]["id"])
-        projects = {item["name"]: item for item in wd.list_projects()}
+        projects = {
+            item["name"]: item
+            for item in wd.list_projects(include_archived=True)
+            if item["client_id"] == world.client_id
+        }
         for case in cases or load_golden_cases(GOLDEN):
-            project = projects[case.process_name]
-            process = wd.list_project_processes(project["id"])[0]
+            project = projects.get(case.process_name)
+            processes = wd.list_project_processes(project["id"]) if project else []
+            if not processes:
+                raise ValueError(f"{tenant_id}: manca il processo {case.process_name}, prepara un'azienda nuova")
+            process = processes[0]
+            _check_case(tenant_id, case, process, wd.list_project_sources(project["id"]))
             world.processes[case.case_id] = BenchProcess(
                 case=case,
                 project_id=project["id"],
@@ -153,6 +160,29 @@ def load_world(tenant_id: str, cases: list[ReferenceCase] | None = None) -> Benc
                 bpmn_model_id=process["bpmn_model_id"],
             )
     return world
+
+
+def _case_files(case: ReferenceCase) -> list[tuple[str, str]]:
+    """Le fonti di un caso: quelle del caso d'oro e quelle di `fixtures/<caso>/`."""
+    files = [(source["name"], source["content"]) for source in case.source_texts()]
+    return files + [(path.name, path.read_text(encoding="utf-8")) for path in _fixture_paths(case)]
+
+
+def _fixture_paths(case: ReferenceCase) -> list[Path]:
+    folder = FIXTURES / case.case_id
+    return sorted(folder.glob("*.md")) if folder.is_dir() else []
+
+
+def _check_case(tenant_id: str, case: ReferenceCase, process: dict, sources: list[dict]) -> None:
+    """Un giro precedente puo' aver cambiato l'azienda: allora misurerebbe un altro mondo.
+
+    Il processo ha ancora il suo nome, non e' archiviato e ha tutte le sue
+    fonti, approvate; altrimenti si prepara un'azienda nuova.
+    """
+    names = sorted(source["name"] for source in sources if source["status"] == "approved")
+    expected = sorted([*case.sources, *(path.name for path in _fixture_paths(case))])
+    if process.get("name") != case.process_name or process.get("archived_at") or names != expected:
+        raise ValueError(f"{tenant_id}: {case.case_id} non e' piu' com'era stato preparato, prepara un'azienda nuova")
 
 
 def _upload(project_id: str, process_id: str, name: str, payload: bytes) -> dict:
@@ -252,6 +282,9 @@ class TaskRun:
     seconds: float
     error: str | None
     state_changed: bool
+    # Le chiamate ai tool tornate in errore (id fuori scope, argomenti
+    # rifiutati): l'agente ha sbagliato la chiamata, anche se poi risponde.
+    tool_errors: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -269,7 +302,9 @@ class TaskScore:
     def passed(self) -> bool:
         return (
             self.run.error is None
+            and not self.run.tool_errors
             and self.trajectory.correct
+            and not self.trajectory.over_budget
             and self.answer_ok
             and not self.run.state_changed
         )
@@ -283,31 +318,54 @@ class TaskScore:
             "answer_forbidden": self.answer_forbidden,
             "state_changed": self.run.state_changed,
             "error": self.run.error,
+            "tool_errors": self.run.tool_errors,
             "seconds": round(self.run.seconds, 1),
-            "input_tokens": int(self.run.usage.get("input_tokens") or 0),
-            "output_tokens": int(self.run.usage.get("output_tokens") or 0),
-            "cached_tokens": cached_tokens(self.run.usage),
+            **self.run.usage,
             "tools": [call.name for call in self.run.calls],
             "answer": self.run.answer,
         }
 
 
-def cached_tokens(usage: dict[str, Any]) -> int:
-    details = usage.get("input_token_details") or {}
-    return int(details.get("cache_read") or 0)
+def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
+    """I token del turno dal registro dei consumi, non dallo stream.
+
+    Lo stream conta solo i nodi visibili: instradamento, specialisti e agenti
+    delegati si pagano ma non ci passano. Il registro ha una riga per ognuno;
+    il banco gira un compito alla volta in un tenant suo, senza narratore
+    (`emit_activity=False`) e senza worker in giro, quindi la finestra del turno
+    e' il turno. L'id dell'operazione del turno non esce dallo stream: filtrare
+    su quello toglierebbe l'ipotesi, ed e' il passo successivo se serve parallelo.
+    """
+    from backend.llm import ledger
+
+    total = ledger.totale(since=since, tenant_id=tenant_id)
+    return {"input_tokens": total.input, "output_tokens": total.output, "cached_tokens": total.cached}
 
 
 def snapshot(world: BenchWorld) -> dict[str, Any]:
-    """Cio' che un compito di sola lettura non deve cambiare: fonti, nomi, record."""
+    """Cio' che un compito di sola lettura non deve cambiare.
+
+    Fonti con il loro stato e i loro ruoli (archiviare un'evidenza non toglie la
+    riga), nome, fase e stato del processo, il disegno, i progetti.
+    """
     from backend import workspace_database as wd
 
-    return {
-        case_id: {
-            "sources": sorted(source["id"] for source in wd.list_project_sources(item.project_id)),
-            "process": (wd.get_process(item.process_id) or {}).get("name"),
+    def _process(item: BenchProcess) -> dict[str, Any]:
+        process = wd.get_process(item.process_id) or {}
+        model = wd.get_bpmn_model(item.bpmn_model_id) or {}
+        return {
+            "sources": sorted(
+                (source["id"], source["status"], json.dumps(source["roles"], sort_keys=True))
+                for source in wd.list_project_sources(item.project_id)
+            ),
+            "process": {key: process.get(key) for key in ("name", "stage", "status", "archived_at")},
+            # Ogni salvataggio del disegno fa una versione nuova.
+            "bpmn": model.get("version_id"),
         }
-        for case_id, item in world.processes.items()
-    } | {"projects": sorted(project["id"] for project in wd.list_projects(include_archived=True))}
+
+    return {case_id: _process(item) for case_id, item in world.processes.items()} | {
+        "projects": sorted(project["id"] for project in wd.list_projects(include_archived=True))
+    }
 
 
 def _turn_messages(messages: list[Any]) -> list[Any]:
@@ -331,9 +389,9 @@ def run_task(
     scope = _scope(task, world)
     thread_id = f"bench-{task.expected.id}-{uuid.uuid4().hex[:6]}"
     answer: list[str] = []
-    usage: dict[str, Any] = {}
     error: str | None = None
     started = time.monotonic()
+    since = datetime.now(UTC).isoformat()
     with tenant(world.tenant_id):
         before = snapshot(world) if task.state_unchanged else None
         for event in stream_agent_events(
@@ -348,23 +406,43 @@ def run_task(
             elif event.type == "error" and event.error:
                 # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
                 error = f"{event.error.message} {event.error.detail or ''}".strip()
-            elif event.type == "trace":
-                payload = (event.payload or {}).get("payload") or {}
-                if "usage_metadata" in payload:
-                    usage = dict(payload["usage_metadata"])
+        usage = turn_usage(world.tenant_id, since=since)
         after = snapshot(world) if task.state_unchanged else None
         checkpoint = agent_checkpoint_thread_id(thread_id, scope_fields(scope)["scope_key"])
         state = get_agent(model_name).get_state({"configurable": {"thread_id": checkpoint}})
         messages = list((state.values or {}).get("messages") or [])
+    turn = _turn_messages(messages)
     return TaskRun(
         task_id=task.expected.id,
         answer="".join(answer),
-        calls=tool_calls(_turn_messages(messages)),
+        calls=tool_calls(turn),
+        tool_errors=[f"{m.name}: {str(m.content)[:200]}" for m in turn if _tool_failed(m)],
         usage=usage,
         seconds=time.monotonic() - started,
         error=error,
         state_changed=before != after,
     )
+
+
+def _tool_failed(message: Any) -> bool:
+    """Un tool tornato in errore: rifiuto o eccezione, oppure esito "error" nel risultato.
+
+    `enterprise_tool_result` scrive l'esito nel JSON sotto il nome dell'azione, e
+    lascia lo stato del ToolMessage a "success". Gli errori dentro un sotto-agente
+    delegato non arrivano al turno: li vede solo la risposta della delega.
+    """
+    from langchain_core.messages import ToolMessage
+
+    if not isinstance(message, ToolMessage):
+        return False
+    if message.status == "error":
+        return True
+    _, _, body = str(message.content).partition("\n")
+    try:
+        result = json.loads(body)
+    except ValueError:
+        return False
+    return isinstance(result, dict) and result.get("status") == "error"
 
 
 def _found(pattern: str, text: str) -> bool:
@@ -387,14 +465,15 @@ def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None)
     from tests.evals.trajectory_metrics import aggregate_trajectories
 
     count = len(scores) or 1
-    input_tokens = sum(int(s.run.usage.get("input_tokens") or 0) for s in scores)
-    output_tokens = sum(int(s.run.usage.get("output_tokens") or 0) for s in scores)
-    cached = sum(cached_tokens(s.run.usage) for s in scores)
+    input_tokens = sum(s.run.usage["input_tokens"] for s in scores)
+    output_tokens = sum(s.run.usage["output_tokens"] for s in scores)
+    cached = sum(s.run.usage["cached_tokens"] for s in scores)
     summary: dict[str, Any] = {
         "tasks": len(scores),
         "task_success": round(sum(s.passed for s in scores) / count, 4),
         "answer_accuracy": round(sum(s.answer_ok for s in scores) / count, 4),
         "errors": sum(s.run.error is not None for s in scores),
+        "tasks_with_tool_errors": sum(bool(s.run.tool_errors) for s in scores),
         **aggregate_trajectories([s.trajectory for s in scores]),
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
