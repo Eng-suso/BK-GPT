@@ -125,6 +125,10 @@ def retrieve_consulting_context(
     Use semantic for durable profile/method/preference context.
     Use episodic or interview for dated source-backed context.
     Use both when the user asks for synthesis across stable memory and past events.
+    Not for what the sources of a process say (who does what, rules,
+    thresholds, what an interviewee said about how the process works): that
+    evidence belongs to the process. Find the process in
+    `get_workspace_overview` and call `delegate` with `target="process"`.
     """
     request = ConsultingContextRetrievalRequest(
         query=query,
@@ -477,6 +481,10 @@ def manage_consulting_evidence(
     Use this for interviews, calls, notes, decisions, workshops, observations and
     other episodic evidence. Do not use it for durable consultant profile facts,
     preferences, methods or BPMN rules; those remain semantic memory tools.
+    Not for what the sources of a process say (who does what, rules,
+    thresholds, what an interviewee said about how the process works): that
+    evidence belongs to the process. Find the process in
+    `get_workspace_overview` and call `delegate` with `target="process"`.
     Prefer archive over delete when the user asks to remove evidence from active use.
     Hard delete requires confirm_destructive_action=True.
     """
