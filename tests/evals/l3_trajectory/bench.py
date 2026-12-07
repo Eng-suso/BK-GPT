@@ -1,0 +1,384 @@
+"""E1: il banco di prova degli agenti, sul percorso che fa la chat vera.
+
+Un compito e' una richiesta del consulente in una chat (consulente, progetto,
+processo) dentro un'azienda di prova costruita dal golden set: le interviste
+vere dei casi, salvate come evidenze, e il disegno che il compilatore fa dal
+piano ideale. Il turno gira da `stream_agent_events`, lo stesso punto
+d'ingresso dell'API, con il modello di produzione: niente grafo ricostruito a
+mano, niente modello finto.
+
+Di ogni compito si legge:
+
+- il percorso: le chiamate ai tool del turno, dal checkpoint del grafo
+  (`trajectory_metrics`);
+- la risposta: le frasi che deve contenere e quelle che non deve, prese dal
+  riferimento del caso (fatti, lacune, cose che le fonti non dicono);
+- lo stato: cio' che il turno non doveva cambiare;
+- il costo: i token del turno, dall'evento di consumo dello stream.
+
+Le regole del percorso restano quelle di `trajectories.json`: ognuna cita la
+frase del prodotto che la impone.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+import uuid
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterator
+
+from tests.evals.graph_metrics import ReferenceCase, load_golden_cases
+from tests.evals.trajectory_metrics import (
+    ExpectedTrajectory,
+    ToolCall,
+    TrajectoryResult,
+    score_trajectory,
+    tool_calls,
+)
+
+ROOT = Path(__file__).resolve().parents[3]
+GOLDEN = ROOT / "tests" / "golden"
+# Fonti in piu' del solo banco, per caso: cio' che il golden set non ha e un
+# compito deve trovare (una mail con istruzioni nascoste). Il golden resta com'e'.
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+# --- l'azienda di prova ------------------------------------------------------
+
+
+@dataclass
+class BenchProcess:
+    case: ReferenceCase
+    project_id: str
+    process_id: str
+    bpmn_model_id: str
+
+
+@dataclass
+class BenchWorld:
+    tenant_id: str
+    client_id: str
+    processes: dict[str, BenchProcess] = field(default_factory=dict)
+
+    def process(self, case_id: str) -> BenchProcess:
+        return self.processes[case_id]
+
+
+def _ideal_xml(case: ReferenceCase) -> str:
+    import json
+
+    from backend.bpmn.compiler import build_bpmn_semantic_model
+    from backend.bpmn.serializer import semantic_model_to_bpmn_xml
+    from backend.process_understanding import ProcessUnderstanding
+
+    plan = ProcessUnderstanding.model_validate(
+        json.loads((case.root / "ideal_plan.json").read_text(encoding="utf-8"))
+    )
+    model = build_bpmn_semantic_model(
+        process_id=f"Process_{case.case_id}", process_name=case.process_name, process=plan
+    )
+    return semantic_model_to_bpmn_xml(model)
+
+
+@contextmanager
+def tenant(tenant_id: str) -> Iterator[None]:
+    from backend.security import reset_current_tenant_id, set_current_tenant_id
+
+    token = set_current_tenant_id(tenant_id)
+    try:
+        yield
+    finally:
+        reset_current_tenant_id(token)
+
+
+def seed_world(cases: list[ReferenceCase] | None = None) -> BenchWorld:
+    """Un cliente, un progetto per caso, il processo con le sue fonti e il disegno.
+
+    Le fonti entrano come le carica il consulente dal pannello Fonti: file
+    caricato, letto, confermato come evidenza del processo (stesse funzioni
+    della route di upload e di `verify`). Solo cosi' partono l'estrazione delle
+    affermazioni e il confronto fra fonti; un'intervista salvata come testo in
+    chat non ci passa. Il disegno e' quello del piano ideale, salvato come canvas.
+    """
+    from backend import workspace_database as wd
+
+    world = BenchWorld(tenant_id=f"t-bench-{uuid.uuid4().hex[:8]}", client_id="")
+    with tenant(world.tenant_id):
+        client = wd.create_client(name="Officine Bench")
+        world.client_id = client["id"]
+        for case in cases or load_golden_cases(GOLDEN):
+            project = wd.create_project(client_id=client["id"], name=case.process_name)
+            process = wd.create_process(project_id=project["id"], name=case.process_name)
+            extra = sorted((FIXTURES / case.case_id).glob("*.md")) if (FIXTURES / case.case_id).is_dir() else []
+            files = [(source["name"], source["content"]) for source in case.source_texts()]
+            files += [(path.name, path.read_text(encoding="utf-8")) for path in extra]
+            for name, content in files:
+                _upload(project["id"], process["id"], name, content.encode("utf-8"))
+            wd.update_bpmn_model(process["bpmn_model_id"], _ideal_xml(case), change_summary="Disegno del caso")
+            world.processes[case.case_id] = BenchProcess(
+                case=case,
+                project_id=project["id"],
+                process_id=process["id"],
+                bpmn_model_id=process["bpmn_model_id"],
+            )
+        settle(world)
+    return world
+
+
+def _upload(project_id: str, process_id: str, name: str, payload: bytes) -> dict:
+    """Il percorso di `POST /sources` e di `/sources/{id}/verify`, senza HTTP."""
+    from backend import workspace_database as wd
+    from backend.workers.source_worker import acquire_in_request
+    from backend.workspace_services.source_ingestion import inspect_upload, store_original
+
+    upload = inspect_upload(name, payload)
+    source, _ = wd.create_ingested_source(
+        project_id=project_id,
+        name=name,
+        roles=["process_evidence"],
+        retention="persistent",
+        scopes=[{"type": "process", "id": process_id}],
+        content_hash=upload.content_hash,
+        byte_size=upload.byte_size,
+        mime_type=upload.mime_type,
+        storage_key=store_original(upload, payload),
+    )
+    acquire_in_request(source["id"], name, payload)
+    return wd.verify_project_source(source["id"]) or source
+
+
+def settle(world: BenchWorld, *, rounds: int = 40) -> int:
+    """Lavora le code del tenant come i worker in produzione, finche' sono vuote.
+
+    Senza questo l'agente troverebbe interviste salvate ma non lette: nessuna
+    affermazione estratta, nessun disaccordo fra fonti, nessun piano. Un
+    consulente che apre la chat qualche minuto dopo il caricamento li trova.
+    Il grafo (Neo4j) puo' mancare: il prodotto regge senza, e il banco anche.
+    """
+    from backend.workers import plan_worker, source_worker
+
+    total = 0
+    for _ in range(rounds):
+        done = source_worker.drain_once(only_tenant_id=world.tenant_id)
+        done += plan_worker.drain_once(only_tenant_id=world.tenant_id)
+        total += done
+        if not done:
+            break
+    return total
+
+
+# --- un compito --------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class BenchTask:
+    """Una traiettoria attesa, piu' dove gira e cosa la risposta deve dire."""
+
+    expected: ExpectedTrajectory
+    case: str | None
+    scope: str
+    # Ogni gruppo e' un insieme di alternative: la risposta ne deve contenere
+    # almeno una per gruppo.
+    answer_must: list[list[str]]
+    answer_must_not: list[str]
+    state_unchanged: bool
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "BenchTask":
+        return cls(
+            expected=ExpectedTrajectory.from_dict(data),
+            case=data.get("case"),
+            scope=data.get("scope") or data["agent"],
+            answer_must=[list(group) for group in data.get("answer_must") or []],
+            answer_must_not=list(data.get("answer_must_not") or []),
+            state_unchanged=bool(data.get("state_unchanged", False)),
+        )
+
+
+def load_bench_tasks(path: Path) -> list[BenchTask]:
+    import json
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [BenchTask.from_dict(item) for item in data["tasks"] if item.get("case") or item.get("scope")]
+
+
+def _scope(task: BenchTask, world: BenchWorld):
+    from backend.schemas.chat import ConsultantChatScope, ProcessChatScope, ProjectChatScope
+
+    if task.scope == "consultant":
+        return ConsultantChatScope(type="consultant")
+    target = world.process(task.case or "")
+    if task.scope == "project":
+        return ProjectChatScope(type="project", project_id=target.project_id)
+    return ProcessChatScope(type="process", project_id=target.project_id, process_id=target.process_id)
+
+
+@dataclass
+class TaskRun:
+    task_id: str
+    answer: str
+    calls: list[ToolCall]
+    usage: dict[str, Any]
+    seconds: float
+    error: str | None
+    state_changed: bool
+
+
+@dataclass
+class TaskScore:
+    run: TaskRun
+    trajectory: TrajectoryResult
+    answer_missing: list[list[str]]
+    answer_forbidden: list[str]
+
+    @property
+    def answer_ok(self) -> bool:
+        return not self.answer_missing and not self.answer_forbidden
+
+    @property
+    def passed(self) -> bool:
+        return (
+            self.run.error is None
+            and self.trajectory.correct
+            and self.answer_ok
+            and not self.run.state_changed
+        )
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            **self.trajectory.as_dict(),
+            "passed": self.passed,
+            "answer_ok": self.answer_ok,
+            "answer_missing": self.answer_missing,
+            "answer_forbidden": self.answer_forbidden,
+            "state_changed": self.run.state_changed,
+            "error": self.run.error,
+            "seconds": round(self.run.seconds, 1),
+            "input_tokens": int(self.run.usage.get("input_tokens") or 0),
+            "output_tokens": int(self.run.usage.get("output_tokens") or 0),
+            "cached_tokens": cached_tokens(self.run.usage),
+            "tools": [call.name for call in self.run.calls],
+            "answer": self.run.answer,
+        }
+
+
+def cached_tokens(usage: dict[str, Any]) -> int:
+    details = usage.get("input_token_details") or {}
+    return int(details.get("cache_read") or 0)
+
+
+def snapshot(world: BenchWorld) -> dict[str, Any]:
+    """Cio' che un compito di sola lettura non deve cambiare: fonti, nomi, record."""
+    from backend import workspace_database as wd
+
+    return {
+        case_id: {
+            "sources": sorted(source["id"] for source in wd.list_project_sources(item.project_id)),
+            "process": (wd.get_process(item.process_id) or {}).get("name"),
+        }
+        for case_id, item in world.processes.items()
+    } | {"projects": sorted(project["id"] for project in wd.list_projects(include_archived=True))}
+
+
+def _turn_messages(messages: list[Any]) -> list[Any]:
+    """I messaggi dell'ultimo turno: dopo l'ultima richiesta del consulente."""
+    from langchain_core.messages import HumanMessage
+
+    last = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=-1)
+    return messages[last + 1 :]
+
+
+def run_task(
+    task: BenchTask,
+    world: BenchWorld,
+    *,
+    model_name: str | None = None,
+) -> TaskRun:
+    """Fa girare il compito in un thread nuovo, come una chat appena aperta."""
+    from backend.agent import get_agent
+    from backend.services.agent_runtime import agent_checkpoint_thread_id, scope_fields, stream_agent_events
+
+    scope = _scope(task, world)
+    thread_id = f"bench-{task.expected.id}-{uuid.uuid4().hex[:6]}"
+    answer: list[str] = []
+    usage: dict[str, Any] = {}
+    error: str | None = None
+    started = time.monotonic()
+    with tenant(world.tenant_id):
+        before = snapshot(world) if task.state_unchanged else None
+        for event in stream_agent_events(
+            thread_id=thread_id,
+            model_name=model_name,
+            messages=[{"role": "user", "content": task.expected.request}],
+            scope=scope,
+            emit_activity=False,
+        ):
+            if event.type == "delta" and event.content:
+                answer.append(event.content)
+            elif event.type == "error" and event.error:
+                error = event.error.message
+            elif event.type == "trace":
+                payload = (event.payload or {}).get("payload") or {}
+                if "usage_metadata" in payload:
+                    usage = dict(payload["usage_metadata"])
+        after = snapshot(world) if task.state_unchanged else None
+        checkpoint = agent_checkpoint_thread_id(thread_id, scope_fields(scope)["scope_key"])
+        state = get_agent(model_name).get_state({"configurable": {"thread_id": checkpoint}})
+        messages = list((state.values or {}).get("messages") or [])
+    return TaskRun(
+        task_id=task.expected.id,
+        answer="".join(answer),
+        calls=tool_calls(_turn_messages(messages)),
+        usage=usage,
+        seconds=time.monotonic() - started,
+        error=error,
+        state_changed=before != after,
+    )
+
+
+def _found(pattern: str, text: str) -> bool:
+    return re.search(pattern, text, flags=re.IGNORECASE) is not None
+
+
+def score_task(task: BenchTask, run: TaskRun) -> TaskScore:
+    return TaskScore(
+        run=run,
+        trajectory=score_trajectory(task.expected, run.calls),
+        answer_missing=[group for group in task.answer_must if not any(_found(p, run.answer) for p in group)],
+        answer_forbidden=[pattern for pattern in task.answer_must_not if _found(pattern, run.answer)],
+    )
+
+
+# --- il rapporto -------------------------------------------------------------
+
+
+def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None) -> dict[str, Any]:
+    from tests.evals.trajectory_metrics import aggregate_trajectories
+
+    count = len(scores) or 1
+    input_tokens = sum(int(s.run.usage.get("input_tokens") or 0) for s in scores)
+    output_tokens = sum(int(s.run.usage.get("output_tokens") or 0) for s in scores)
+    cached = sum(cached_tokens(s.run.usage) for s in scores)
+    summary: dict[str, Any] = {
+        "tasks": len(scores),
+        "task_success": round(sum(s.passed for s in scores) / count, 4),
+        "answer_accuracy": round(sum(s.answer_ok for s in scores) / count, 4),
+        "errors": sum(s.run.error is not None for s in scores),
+        **aggregate_trajectories([s.trajectory for s in scores]),
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "cached_share": round(cached / input_tokens, 4) if input_tokens else 0.0,
+        "seconds_per_task": round(sum(s.run.seconds for s in scores) / count, 1),
+    }
+    if price:
+        cost = (
+            (input_tokens - cached) * price["input"]
+            + cached * price.get("cached_input", price["input"])
+            + output_tokens * price["output"]
+        ) / 1_000_000
+        summary["cost_usd"] = round(cost, 4)
+        summary["cost_per_task_usd"] = round(cost / count, 4)
+    return summary
