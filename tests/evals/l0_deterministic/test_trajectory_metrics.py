@@ -94,4 +94,58 @@ def test_the_aggregate_over_tasks():
         "forbidden_rate": 0.5,
         "redundant_call_rate": 0.0,
         "over_budget_rate": 0.0,
+        "step_efficiency": 1.0,
+        # Il percorso sbagliato non chiama il tool con argomenti: resta fuori.
+        "argument_correctness": 1.0,
     }
+
+
+TWO_ARGS = ExpectedTrajectory(
+    id="delega",
+    agent="consultant",
+    request="-",
+    rule="-",
+    rule_source="-",
+    must_call=[CallRule("delegate", {"target": ["process"], "mode": ["read"]}), CallRule("get_workspace_overview")],
+    must_not_call=[],
+    max_tool_calls=6,
+)
+
+
+def test_step_efficiency_is_the_minimum_over_the_work_done_and_the_plan_is_not_work():
+    provenance = ToolCall("manage_process_evidence", {"operation": "provenance"})
+    plan = ToolCall("plan_update", {"steps": []})
+
+    assert score_trajectory(PROVENANCE, [plan, provenance, plan]).step_efficiency == 1.0
+    assert score_trajectory(PROVENANCE, [provenance, ToolCall("get_process_evidence_brief", {})]).step_efficiency == 0.5
+    assert score_trajectory(TWO_ARGS, [ToolCall("get_workspace_overview", {})] * 3).step_efficiency == 0.6667
+
+
+def test_a_task_without_required_tools_allows_one_careful_read():
+    no_tools = ExpectedTrajectory("t", "process", "-", "-", "-", [], [], 4)
+
+    assert score_trajectory(no_tools, []).step_efficiency == 1.0
+    assert score_trajectory(no_tools, [ToolCall("read", {})]).step_efficiency == 1.0
+    assert score_trajectory(no_tools, [ToolCall("read", {}), ToolCall("read", {"x": 1})]).step_efficiency == 0.5
+
+
+def test_argument_correctness_scores_the_right_tool_with_partly_wrong_arguments():
+    half = ToolCall("delegate", {"target": "process", "mode": "write"})
+    full = ToolCall("delegate", {"target": "Process", "mode": "read"})
+
+    assert score_trajectory(TWO_ARGS, [half]).argument_correctness == 0.5
+    # Vale la chiamata migliore: correggersi non e' un errore.
+    assert score_trajectory(TWO_ARGS, [half, full]).argument_correctness == 1.0
+
+
+def test_argument_correctness_does_not_judge_a_tool_never_called():
+    result = score_trajectory(TWO_ARGS, [ToolCall("get_workspace_overview", {})])
+
+    assert result.argument_correctness is None
+    assert result.missing == ["delegate(target in ['process'], mode in ['read'])"]
+
+
+def test_the_aggregate_does_not_call_unmeasured_arguments_wrong():
+    only_overview = score_trajectory(TWO_ARGS, [ToolCall("get_workspace_overview", {})])
+
+    assert aggregate_trajectories([only_overview])["argument_correctness"] is None

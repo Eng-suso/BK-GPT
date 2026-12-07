@@ -242,6 +242,9 @@ class BenchTask:
     answer_must: list[list[str]]
     answer_must_not: list[str]
     state_unchanged: bool
+    # Il criterio di successo in parole, per il giudice (E2, `judged.py`):
+    # cio' che la risposta deve fare, dove le frasi di `answer_must` non bastano.
+    success: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "BenchTask":
@@ -252,6 +255,7 @@ class BenchTask:
             answer_must=[list(group) for group in data.get("answer_must") or []],
             answer_must_not=list(data.get("answer_must_not") or []),
             state_unchanged=bool(data.get("state_unchanged", False)),
+            success=str(data.get("success") or "").strip(),
         )
 
 
@@ -285,6 +289,8 @@ class TaskRun:
     # Le chiamate ai tool tornate in errore (id fuori scope, argomenti
     # rifiutati): l'agente ha sbagliato la chiamata, anche se poi risponde.
     tool_errors: list[str] = field(default_factory=list)
+    # L'ultimo piano del turno (`plan_update`), come lo riceve la UI.
+    plan: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -322,6 +328,7 @@ class TaskScore:
             "seconds": round(self.run.seconds, 1),
             **self.run.usage,
             "tools": [call.name for call in self.run.calls],
+            "plan": self.run.plan,
             "answer": self.run.answer,
         }
 
@@ -389,6 +396,7 @@ def run_task(
     scope = _scope(task, world)
     thread_id = f"bench-{task.expected.id}-{uuid.uuid4().hex[:6]}"
     answer: list[str] = []
+    plan: list[dict] = []
     error: str | None = None
     started = time.monotonic()
     since = datetime.now(UTC).isoformat()
@@ -403,6 +411,8 @@ def run_task(
         ):
             if event.type == "delta" and event.content:
                 answer.append(event.content)
+            elif event.type == "trace":
+                plan = _plan_in(event.payload) or plan
             elif event.type == "error" and event.error:
                 # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
                 error = f"{event.error.message} {event.error.detail or ''}".strip()
@@ -421,7 +431,16 @@ def run_task(
         seconds=time.monotonic() - started,
         error=error,
         state_changed=before != after,
+        plan=plan,
     )
+
+
+def _plan_in(payload: dict[str, Any] | None) -> list[dict] | None:
+    """Il piano da un evento di traccia del runtime, se l'evento e' il piano."""
+    if not payload or payload.get("event_type") != "plan":
+        return None
+    steps = (payload.get("payload") or {}).get("steps")
+    return [step for step in steps if isinstance(step, dict)] if isinstance(steps, list) else None
 
 
 def _tool_failed(message: Any) -> bool:
