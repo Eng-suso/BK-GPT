@@ -108,7 +108,13 @@ class DelegateInput(BaseModel):
         )
     )
     project_id: str | None = Field(default=None, description="Il progetto (per target=project; facoltativo per process).")
-    process_id: str | None = Field(default=None, description="Il processo, per target=process, twin o experiment.")
+    process_id: str | None = Field(
+        default=None,
+        description=(
+            "Il processo, per target=process, twin o experiment. Nella chat di un processo "
+            "omettilo: vale il processo della chat."
+        ),
+    )
     task: str = Field(
         min_length=1,
         max_length=2_000,
@@ -362,11 +368,16 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         """
         if target not in agents:
             raise ValueError(f"Da qui si delega solo a: {allowed}.")
+        state = state or {}
+        # Dalla chat di un processo l'id e' quello della chat: il modello lo
+        # ometteva o ne copiava un altro dal contesto, e il controllo dello scope
+        # rifiutava la delega. Un id diverso passato esplicitamente resta rifiutato.
+        if target != "project" and not process_id and state.get("scope_type") == "process":
+            process_id = state.get("process_id")
         scope = resolve_target(target, project_id, process_id)
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
         # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
-        state = state or {}
         steps, tool_calls, cost = turn_spent(state)
         result = agents[target].graph.invoke(
             {

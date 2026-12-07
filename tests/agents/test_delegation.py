@@ -424,3 +424,34 @@ def test_the_experiment_specialist_returns_the_code_verdict_and_cannot_promote_i
     message = result["messages"][-1]
     assert message.artifact["artifacts"] == [{"tool": "compare_scenario", "artifact": verdict.model_dump()}]
     assert any("non distinguibile" in point for point in _payload(message.content)["payload"]["punti_aperti"])
+
+
+def test_from_a_process_chat_the_delegate_takes_the_chat_process_when_none_is_given():
+    """Dalla chat di un processo il modello ometteva o sbagliava l'id (banco E1)."""
+    from langgraph.graph import END, START, StateGraph
+    from langgraph.prebuilt import ToolNode
+
+    from backend.graphs.process.state import ProcessState
+
+    llm = _Scripted(_call("read_process_status", {"process_id": "proc-1"}, "c1"), _report())
+    graph = StateGraph(ProcessState)
+    graph.add_node("tools", ToolNode([_delegate(llm)]))
+    graph.add_edge(START, "tools")
+    graph.add_edge("tools", END)
+    args = {"target": "process", "task": "Stato?", "expected_output": "Stato"}
+    result = graph.compile().invoke(
+        {
+            "messages": [AIMessage(content="", tool_calls=[{"name": "delegate", "args": args, "id": "d1"}])],
+            "scope_type": "process",
+            "project_id": "proj-1",
+            "process_id": "proc-1",
+        }
+    )
+
+    assert _payload(result["messages"][-1].content)["entity_id"] == "proc-1"
+    assert READS == [{"process_id": "proc-1"}]
+
+
+def test_outside_a_process_chat_a_missing_process_id_is_still_an_error():
+    with pytest.raises(ValueError, match="process_id"):
+        _run(_delegate(_Scripted()), {"target": "process", "task": "Stato?", "expected_output": "Stato"})
