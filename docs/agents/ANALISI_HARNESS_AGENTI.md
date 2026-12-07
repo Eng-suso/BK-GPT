@@ -334,6 +334,7 @@ poi gli specialisti: un agente forte sopra un harness corto resta corto.
 | **E1** | Banco di prova degli agenti sul modello vero (`tests/evals/l3_trajectory/bench.py`, 18 compiti) | Il banco gira sul modello di produzione e misura successo, percorso, risposta, token, cache e secondi per compito | H1.1 |
 | **H0.4b** | La cache sul turno di chat: classificazione dopo lo scope, senza i campi variabili | Input in cache ≥ 60% sul banco E1 (oggi 41%, 0% sul primo passo) | E1 |
 | **E1.1** | Difetti emersi dal banco: il Processo legge il registro delle evidenze; Consulente e Progetto delegano le domande sul contenuto di un processo; delega con l'id giusto | Successo sul banco E1 ≥ 80% senza abbassare i controlli | E1 |
+| **E2** | Il banco giudica anche il percorso, non solo i tool: efficienza dei passi, argomenti giusti sul tool giusto, qualità del piano e aderenza al piano (`plan_update`), compito portato a termine secondo un criterio di successo scritto per ogni compito. Idea presa dalle metriche agentiche di DeepEval, fatta col giudice di DeliR (`tests/evals/judge.py`, compito `eval_judge`), senza la dipendenza: niente telemetria né run caricati fuori da `llm/egress.py` | Metriche deterministiche verificate da L0 su percorsi scritti a mano; 18 compiti su 18 con il criterio di successo; il banco riporta le sei misure nuove; i giudizi restano misura e non gate finché l'accordo con la rilettura di Sohayb sul foglio di calibrazione del banco non arriva a kappa ≥ 0,6 | E1 |
 | **P1** | Latenza e throughput: estrazione del piano e turno di chat | Piano pronto entro 2 min dall'ultima fonte; nessuna fonte già letta riestratta; soglia del turno fissata dai numeri di E1 | E1 |
 | **S1-S4** | Sistema multi-agente di simulazione | vedi [`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md) | H1.1, H1.3 |
 
@@ -389,5 +390,5 @@ H0.4b (2026-12-07): fatto. Cache del turno di chat dal 22% al 70% con cache fred
 [`bench/2026-12-07-h04b-cache.md`](./bench/2026-12-07-h04b-cache.md).
 
 Ordine deciso con Sohayb (2026-12-07): prima il sistema agentico forte, poi i moduli
-verticali. E1 → H0.4b → E1.1 → H1.4 (instradamento unico, ragionamento con i tool via
+verticali. E1 → H0.4b → E2 → E1.1 → H1.4 (instradamento unico, ragionamento con i tool via
 Responses API) → H1.5 (approvazioni a metà compito) → H1.2 → H2 → P1 → V1. S3 e S4 in pausa.
