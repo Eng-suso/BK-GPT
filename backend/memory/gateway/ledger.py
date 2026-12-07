@@ -26,6 +26,10 @@ _LEDGER_SQL = (
     "WHERE c.client_id = :cl AND c.status = 'active'"
 )
 
+# Le divergenze lette per snapshot: stanno nello stato del turno e nel prompt
+# (che ne mostra 12), non serve portarne quanti sono i claim.
+DIVERGENCE_LIMIT = 50
+
 _CONTRADICTION_SQL = (
     "SELECT id, title, conflicting_statements, divergence_type, severity, "
     "       resolution_question "
@@ -114,7 +118,7 @@ def claim_ledger(
                 scope.client_id,
                 {str(s) for row in rows for s in (row.source_ids or ())},
             )
-            divergences = _divergences(session, scope, limit)
+            divergences = _divergences(session, scope, DIVERGENCE_LIMIT)
     except Exception as exc:  # noqa: BLE001 — la lettura non deve far fallire il tool
         degradation_counters.bump("claim_ledger", "error", detail=str(exc))
         return {"status": "error", "claims": [], "count": 0, "reason": str(exc)}
