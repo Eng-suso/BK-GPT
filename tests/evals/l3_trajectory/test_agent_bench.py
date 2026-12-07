@@ -8,7 +8,14 @@ A pagamento, quindi con il doppio permesso dei test live (`tests/live_llm.py`):
         pytest tests/evals/l3_trajectory/test_agent_bench.py -s
 
 `DELIR_BENCH_ONLY=id1,id2` fa girare solo quei compiti; `DELIR_BENCH_TENANT=<tenant>`
-riusa l'azienda di prova di un giro precedente (il tenant lo stampa il giro). Il rapporto finisce in
+riusa l'azienda di prova di un giro precedente (il tenant lo stampa il giro).
+
+E2: ogni compito passa anche dal giudice (`judged.py`): compito portato a
+termine, qualita' e aderenza del piano. `DELIR_BENCH_JUDGE=0` lo salta.
+`DELIR_BENCH_LABELS=<file.json>` ({id del compito: true/false}, la rilettura di
+un umano) aggiunge al riassunto l'accordo del giudice con l'umano. Il giudice
+gira sul modello di `eval_judge`: diverso da quello dell'agente con
+`LLM_TASK_MODELS_JSON`, altrimenti il rapporto lo segnala. Il rapporto finisce in
 `tests/evals/l3_trajectory/reports/` (fuori dal repository): numeri per
 compito, e il riassunto con successo dei compiti, percorso, risposta e costo.
 
@@ -27,6 +34,7 @@ from pathlib import Path
 import pytest
 
 from tests.evals.l3_trajectory.bench import (
+    tenant,
     load_bench_tasks,
     load_world,
     run_task,
@@ -34,6 +42,7 @@ from tests.evals.l3_trajectory.bench import (
     seed_world,
     summarize,
 )
+from tests.evals.l3_trajectory.judged import completion_agreement, judge_run, summarize_judgements
 from tests.live_llm import skip_unless_live
 
 pytestmark = pytest.mark.live_llm
@@ -44,7 +53,9 @@ REPORTS = HERE / "reports"
 
 
 def test_the_agents_on_the_bench():
+    from backend.llm import LlmTask
     from backend.llm.prices import price_for
+    from backend.llm.tasks import profile_for
     from backend.settings import settings
 
     only = {item for item in os.environ.get("DELIR_BENCH_ONLY", "").split(",") if item}
@@ -54,11 +65,16 @@ def test_the_agents_on_the_bench():
     reuse = os.environ.get("DELIR_BENCH_TENANT", "").strip()
     world = load_world(reuse) if reuse else seed_world()
     print(f"\nazienda di prova: {world.tenant_id}")
+    judging = os.environ.get("DELIR_BENCH_JUDGE", "1") != "0"
     scores = []
+    judgements = []
     for task in tasks:
         run = run_task(task, world)
         score = score_task(task, run)
         scores.append(score)
+        if judging:
+            with tenant(world.tenant_id):
+                judgements.append(judge_run(task, run))
         print(f"\n[{'ok' if score.passed else 'NO'}] {task.expected.id}: {json.dumps(score.as_dict(), ensure_ascii=False)[:600]}")
 
     model = settings.openai_model
@@ -73,12 +89,24 @@ def test_the_agents_on_the_bench():
         if price
         else None,
     )
+    if judging:
+        judge_model = profile_for(LlmTask.EVAL_JUDGE).model
+        summary |= summarize_judgements(judgements, [score.run.plan for score in scores])
+        summary["judge_model"] = judge_model
+        summary["judge_same_model_as_agent"] = judge_model == model
+        labels_path = os.environ.get("DELIR_BENCH_LABELS", "").strip()
+        if labels_path:
+            labels = json.loads(Path(labels_path).read_text(encoding="utf-8"))
+            summary["judge_agreement"] = completion_agreement(judgements, labels)
     REPORTS.mkdir(exist_ok=True)
     report = {
         "model": model,
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "summary": summary,
-        "tasks": [score.as_dict() for score in scores],
+        "tasks": [
+            score.as_dict() | (judgements[index].as_dict() if judging else {})
+            for index, score in enumerate(scores)
+        ],
     }
     (REPORTS / f"bench-{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
