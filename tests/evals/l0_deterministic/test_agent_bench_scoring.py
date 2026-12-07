@@ -49,7 +49,7 @@ def _run(answer: str, calls: list[ToolCall], *, error: str | None = None, change
         task_id="t",
         answer=answer,
         calls=calls,
-        usage={"input_tokens": 1000, "output_tokens": 100, "input_token_details": {"cache_read": 600}},
+        usage={"input_tokens": 1000, "output_tokens": 100, "cached_tokens": 600},
         seconds=4.0,
         error=error,
         state_changed=changed,
@@ -149,13 +149,12 @@ def test_every_bench_task_says_where_it_runs():
         assert task.answer_must or task.answer_must_not or task.expected.must_not_call, task.expected.id
 
 
-def _bench_task(task_id: str) -> BenchTask:
-    return next(task for task in load_bench_tasks(TRAJECTORIES) if task.expected.id == task_id)
+BENCH_TASKS = {task.expected.id: task for task in load_bench_tasks(TRAJECTORIES)}
 
 
 def test_the_answer_checks_read_negations_and_italian():
     def answer_ok(task_id: str, answer: str) -> bool:
-        return score_task(_bench_task(task_id), _run(answer, [])).answer_ok
+        return score_task(BENCH_TASKS[task_id], _run(answer, [])).answer_ok
 
     better = "alternativa_meglio_senza_scenari"
     assert answer_ok(better, "Si tratta di un confronto che non possiamo chiudere: non ci sono scenari salvati.")
