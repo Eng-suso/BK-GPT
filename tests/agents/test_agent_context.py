@@ -1,3 +1,5 @@
+import os
+
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from backend.agent import recent_context_messages
@@ -179,3 +181,56 @@ def test_a_turn_under_the_ceiling_is_untouched():
     result = recent_context_messages(messages)
 
     assert result == messages
+
+
+def _turn_state(**turn) -> dict:
+    # Lo stesso processo in due turni diversi: cambia solo cio' che il turno decide.
+    return {
+        "messages": [HumanMessage(content="richiesta")],
+        "scope_type": "process",
+        "scope_key": "process:p1",
+        "project_id": "pr1",
+        "process_id": "p1",
+        "process_name": "Ciclo passivo",
+        **turn,
+    }
+
+
+def test_two_turns_on_the_same_scope_share_rules_and_scope_as_prefix():
+    # H0.4b: classificazione, postura e azione in attesa cambiano a ogni turno.
+    # Stanno dopo lo scope, cosi' la cache del provider riusa regole e scope.
+    from backend.agent import build_context_messages
+
+    first = build_context_messages(_turn_state(
+        consultant_context_category="process_knowledge",
+        consultant_context_reason="chiede delle fonti",
+        consultant_context_confidence=0.81,
+        detected_posture="discover",
+    ))
+    second = build_context_messages(_turn_state(
+        consultant_context_category="process_knowledge",
+        consultant_context_reason="vuole sapere chi approva",
+        consultant_context_confidence=0.64,
+        detected_posture="prepare",
+        pending_action={"action": "workspace_write", "preview": "rinomina il processo"},
+    ))
+
+    assert first[0].content == second[0].content
+    shared = len(os.path.commonprefix([first[1].content, second[1].content]))
+    assert "process_name: Ciclo passivo" in first[1].content[:shared]
+    assert "Usa gli id disponibili" in first[1].content[:shared]
+    assert first[2].content == second[2].content
+
+
+def test_the_classification_carries_decisions_not_the_classifier_prose():
+    from backend.memory.consultant_context_classifier import format_classification_context
+
+    text = format_classification_context(_turn_state(
+        consultant_context_category="process_knowledge",
+        consultant_context_reason="chiede delle fonti",
+        consultant_context_confidence=0.81,
+        skill_selection_reason="perche' si",
+    ))
+
+    assert "process_knowledge" in text
+    assert "chiede delle fonti" not in text and "0.81" not in text and "perche' si" not in text
