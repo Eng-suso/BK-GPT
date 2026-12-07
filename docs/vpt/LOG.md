@@ -1420,3 +1420,27 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo passo: H0.4b (cache sul turno di chat), misurato prima e dopo con il banco.
 
+## 2026-12-07 — H0.4b cache sul turno di chat — fatto
+
+- Branch: `claude/enterprise-agents-analysis-9e2508`. Punto H0.4b di
+  `docs/agents/ANALISI_HARNESS_AGENTI.md` (agenti, non cambia le mete del VPT).
+- Causa misurata rifacendo sull'API le richieste vere del banco: con `gpt-5.6-luna` la
+  serie di messaggi di sistema in testa vale un blocco solo per la cache; una parola
+  diversa (la postura, il perche' del classificatore) azzera la cache dell'intero scope.
+- Codice: in testa solo regole, contratto e scope; skill, classificazione (senza perche' e
+  confidenza), riassunto, postura e azione in attesa subito dopo la richiesta del turno
+  (`build_context_messages`, `build_turn_context_prompt`); la scrittura in attesa
+  dell'instradamento del Consulente dopo la richiesta; la regola nel client OpenAI.
+- Misura (7 compiti, `t-bench-5ebecd6a`): cache 22% → 70% (fredda) → 90% (calda);
+  risposte giuste 0,86 in ogni giro. Rapporto in `docs/agents/bench/2026-12-07-h04b-cache.md`.
+- Gate UX: non applicabile.
+- Review: `code-review` (6 rilievi: riassunto che dice cosa precede, anteprima con tetto,
+  docstring; i messaggi di sistema in coda li gestisce gia' il client Claude; il resto
+  risolto con il contesto subito dopo la richiesta), `simplify` (4 revisori; applicati
+  contesto dopo la richiesta, sezioni, regola nel client, instradamento del Consulente;
+  rimandati il prompt in tre parti tipizzate, gli allegati e il ciclo del canvas fuori dalla
+  testa, e i campi del classificatore non piu' letti, che toccano la sua qualita'),
+  `security-review` non serve (nessun confine di accesso toccato).
+- Skill: code-review, simplify.
+- Prossimo passo: E1.1, con il giro completo dei 18 compiti.
+

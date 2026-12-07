@@ -33,9 +33,13 @@ deleghe, H1.4 Responses API, H1.5 approvazioni, H1.2, H2), poi i moduli vertical
   registro dei consumi (instradamento e deleghe compresi): un turno semplice del Processo
   pesa ~56k in ingresso, non ~45k come diceva lo stream. Ordine nel piano degli agenti
   (`docs/agents/ANALISI_HARNESS_AGENTI.md` §8).
-- Prossimo passo: H0.4b, classificazione dopo il contesto di scope e senza `reason` e
-  `confidence`; misura prima e dopo con `DELIR_BENCH_TENANT=t-bench-5ebecd6a` (meta: cache
-  ≥ 60%). Poi E1.1 (difetti trovati dal banco).
+- H0.4b fatto (PR in corso): cache del turno dal 22% al 70% (fredda) e 90% (calda) sul
+  sottoinsieme di 7 compiti, qualita' invariata. Causa trovata: con `gpt-5.6-luna` i
+  messaggi di sistema in testa sono un blocco solo per la cache. Misura in
+  `docs/agents/bench/2026-12-07-h04b-cache.md`.
+- Prossimo passo: E1.1, i difetti del banco (il Processo legge il registro delle evidenze;
+  Consulente e Progetto delegano il contenuto; id giusto nella delega), con il giro
+  completo dei 18 compiti che conferma anche la cache.
 
 ## Simulazione multi-agente (S0-S2 fatti, 2026-12-06)
 
