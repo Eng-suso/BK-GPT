@@ -252,6 +252,18 @@ def build_consulting_router(llm):
                 model=ConsultingRoutingDecision,
                 messages=[
                     SystemMessage(content=consulting_router_prompt(state.get("chat_mode"))),
+                    HumanMessage(
+                        content=(
+                            "Active scope: consultant\n\n"
+                            "Recent conversation (resolve references against this):\n"
+                            f"{recent_conversation_digest(state)}\n\n"
+                            "Latest user request:\n"
+                            f"{user_text}"
+                        )
+                    ),
+                    # Dopo la richiesta, non in testa: cambia da un turno all'altro, e
+                    # la serie di sistema iniziale vale un blocco solo per la cache
+                    # (`backend/llm/chat_client.py`).
                     *(
                         [
                             SystemMessage(
@@ -266,15 +278,6 @@ def build_consulting_router(llm):
                         ]
                         if (state.get("pending_action") or {}).get("action") == "workspace_write"
                         else []
-                    ),
-                    HumanMessage(
-                        content=(
-                            "Active scope: consultant\n\n"
-                            "Recent conversation (resolve references against this):\n"
-                            f"{recent_conversation_digest(state)}\n\n"
-                            "Latest user request:\n"
-                            f"{user_text}"
-                        )
                     ),
                 ],
                 config=config,
