@@ -16,6 +16,7 @@ from tests.evals.l3_trajectory.judged import (
     PLAN_QUALITY,
     Judgement,
     completion_agreement,
+    judge_failed,
     judge_run,
     summarize_judgements,
 )
@@ -138,6 +139,7 @@ def test_the_summary_averages_plan_votes_only_over_tasks_with_a_plan():
 
     assert summary == {
         "judge_task_completion": 0.6667,
+        "judge_errors": 0,
         "plan_rate": 0.6667,
         "plan_closed_rate": 0.5,
         "plan_quality": 3.0,
@@ -154,3 +156,25 @@ def test_agreement_with_a_human_counts_only_the_labelled_tasks():
         "kappa": 1.0,
         "labelled": 2,
     }
+
+
+def test_plan_updates_are_not_shown_to_the_judge_as_work():
+    judge = RecordingJudge()
+    run = _run(PLAN)
+    run.calls = [ToolCall("plan_update", {"steps": PLAN}), *run.calls]
+
+    judge_run(TASK, run, bounded=judge.bounded, rubric=judge.rubric)
+
+    assert "plan_update" not in judge.bounded_calls[0]["item"]
+    assert "plan_update" not in judge.rubric_calls[1]["item"]
+
+
+def test_a_failed_judgement_is_counted_apart_and_not_as_a_no():
+    judgements = [Judgement("a", True, 0.9, ""), judge_failed("b", RuntimeError("400 schema"))]
+
+    summary = summarize_judgements(judgements, [[], []])
+
+    assert summary["judge_task_completion"] == 1.0
+    assert summary["judge_errors"] == 1
+    assert summary["plan_closed_rate"] is None
+    assert completion_agreement(judgements, {"a": True, "b": False})["labelled"] == 1

@@ -42,7 +42,12 @@ from tests.evals.l3_trajectory.bench import (
     seed_world,
     summarize,
 )
-from tests.evals.l3_trajectory.judged import completion_agreement, judge_run, summarize_judgements
+from tests.evals.l3_trajectory.judged import (
+    completion_agreement,
+    judge_failed,
+    judge_run,
+    summarize_judgements,
+)
 from tests.live_llm import skip_unless_live
 
 pytestmark = pytest.mark.live_llm
@@ -73,8 +78,13 @@ def test_the_agents_on_the_bench():
         score = score_task(task, run)
         scores.append(score)
         if judging:
-            with tenant(world.tenant_id):
-                judgements.append(judge_run(task, run))
+            # Un giudizio che fallisce non butta i turni gia' pagati: il compito
+            # resta senza voto, e il riassunto conta i giudizi mancati.
+            try:
+                with tenant(world.tenant_id):
+                    judgements.append(judge_run(task, run))
+            except Exception as exc:  # noqa: BLE001 - qualunque guasto del giudice e' un dato
+                judgements.append(judge_failed(task.expected.id, exc))
         print(f"\n[{'ok' if score.passed else 'NO'}] {task.expected.id}: {json.dumps(score.as_dict(), ensure_ascii=False)[:600]}")
 
     model = settings.openai_model
@@ -93,7 +103,8 @@ def test_the_agents_on_the_bench():
         judge_model = profile_for(LlmTask.EVAL_JUDGE).model
         summary |= summarize_judgements(judgements, [score.run.plan for score in scores])
         summary["judge_model"] = judge_model
-        summary["judge_same_model_as_agent"] = judge_model == model
+        # L'agente della chat gira sul modello del suo compito, non per forza su openai_model.
+        summary["judge_same_model_as_agent"] = judge_model == profile_for(LlmTask.CHAT_TURN).model
         labels_path = os.environ.get("DELIR_BENCH_LABELS", "").strip()
         if labels_path:
             labels = json.loads(Path(labels_path).read_text(encoding="utf-8"))

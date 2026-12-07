@@ -26,7 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from backend.graphs.agent_plan import CLOSED_STATUSES
+from backend.graphs.agent_plan import CLOSED_STATUSES, PLAN_TOOL_NAME
 from tests.evals.judge import BoundedVerdict, Criterion, RubricVerdict
 
 COMPLETION_QUESTION = (
@@ -77,6 +77,8 @@ class Judgement:
     plan_quality: int | None = None
     plan_adherence: int | None = None
     plan_reason: str = ""
+    # Il giudice non ha risposto (errore del modello o del gateway).
+    error: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -86,7 +88,13 @@ class Judgement:
             "plan_quality": self.plan_quality,
             "plan_adherence": self.plan_adherence,
             "plan_reason": self.plan_reason,
+            "judge_error": self.error,
         }
+
+
+def judge_failed(task_id: str, exc: Exception) -> Judgement:
+    """Un compito che il giudice non ha giudicato: nessun voto, solo l'errore."""
+    return Judgement(task_id, completed=False, completion_confidence=0.0, completion_reason="", error=str(exc)[:300])
 
 
 def plan_text(plan: list[dict]) -> str:
@@ -98,6 +106,9 @@ def plan_text(plan: list[dict]) -> str:
 
 
 def calls_text(calls: list[Any]) -> str:
+    # Il piano arriva al giudice a parte: ripeterlo fra le chiamate lo farebbe
+    # sembrare lavoro fatto.
+    calls = [call for call in calls if call.name != PLAN_TOOL_NAME]
     if not calls:
         return "(nessuna chiamata ai tool)"
     return "\n".join(
@@ -151,12 +162,14 @@ def summarize_judgements(judgements: list[Judgement], plans: list[list[dict]]) -
     I voti di piano sono medie sui compiti che un piano l'hanno scritto; la
     quota di compiti con piano dice su quanti.
     """
-    count = len(judgements) or 1
+    judged = [j for j in judgements if j.error is None]
+    count = len(judged)
     with_plan = [plan for plan in plans if plan]
     quality = [j.plan_quality for j in judgements if j.plan_quality is not None]
     adherence = [j.plan_adherence for j in judgements if j.plan_adherence is not None]
     return {
-        "judge_task_completion": round(sum(j.completed for j in judgements) / count, 4),
+        "judge_task_completion": round(sum(j.completed for j in judged) / count, 4) if count else None,
+        "judge_errors": len(judgements) - count,
         "plan_rate": round(len(with_plan) / (len(plans) or 1), 4),
         "plan_closed_rate": round(
             sum(all(step.get("status") in CLOSED_STATUSES for step in plan) for plan in with_plan)
@@ -164,7 +177,7 @@ def summarize_judgements(judgements: list[Judgement], plans: list[list[dict]]) -
             4,
         )
         if with_plan
-        else 0.0,
+        else None,
         "plan_quality": round(sum(quality) / len(quality), 2) if quality else None,
         "plan_adherence": round(sum(adherence) / len(adherence), 2) if adherence else None,
     }
@@ -178,7 +191,7 @@ def completion_agreement(judgements: list[Judgement], labels: dict[str, bool]) -
     """
     from tests.evals.judge import agreement
 
-    pairs = [(j.completed, labels[j.task_id]) for j in judgements if j.task_id in labels]
+    pairs = [(j.completed, labels[j.task_id]) for j in judgements if j.task_id in labels and j.error is None]
     if not pairs:
         return None
     judge, human = zip(*pairs, strict=True)
