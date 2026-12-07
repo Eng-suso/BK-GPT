@@ -598,16 +598,13 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
     return assembled.text
 
 
-
 def build_turn_context_prompt(state: dict) -> str:
     """Cio' che il turno decide: postura e azione in attesa di conferma.
 
-    Non sta nel prompt di scope. Con il modello di produzione i messaggi di
-    sistema in testa al prompt fanno un blocco solo per la cache: basta che uno
-    cambi di una parola e il provider ripaga l'intero scope (banco E1, H0.4b).
-    `build_context_messages` lo mette dopo la conversazione.
+    Non sta nel prompt di scope: cambia a ogni turno, e va dopo la
+    conversazione (il perche' in `backend.agent.build_context_messages`).
     """
-    lines: list[str] = []
+    sections: list[str] = []
     posture = state.get("detected_posture") or (
         state.get("posture") if state.get("posture") not in {None, "auto"} else None
     )
@@ -615,7 +612,7 @@ def build_turn_context_prompt(state: dict) -> str:
         from backend.graphs.routing_contracts import POSTURE_GUIDE
 
         if posture in POSTURE_GUIDE:
-            lines.extend(["", f"postura: {posture}", f"Lavora con questa postura: {POSTURE_GUIDE[posture]}."])
+            sections.append(f"postura: {posture}\nLavora con questa postura: {POSTURE_GUIDE[posture]}.")
 
     pending = state.get("pending_action")
     if pending:
@@ -624,21 +621,18 @@ def build_turn_context_prompt(state: dict) -> str:
             if pending.get("action") == "workspace_write"
             else "manage_consultant_memory"
         )
-        lines.extend(
-            [
-                "",
-                "AZIONE IN ATTESA DI CONFERMA su questa conversazione.",
-                f"tipo: {pending.get('action')}",
-                "oggetto:",
-                # Fuori dal budget dello scope: il tetto lo mette qui.
-                _state_value_to_text(pending.get("preview") or "", MAX_STATE_ARTIFACT_CHARS),
-                "Se il consulente conferma o rifiuta, chiama subito "
-                f"{resolver}(operation='confirm'|'cancel'). "
-                "L'oggetto e' gia' congelato: non richiederlo, non ricostruirlo dal "
-                "testo e non ripetere la domanda.",
-            ]
-        )
-    return "\n".join(lines).strip()
+        sections.append("\n".join([
+            "AZIONE IN ATTESA DI CONFERMA su questa conversazione.",
+            f"tipo: {pending.get('action')}",
+            "oggetto:",
+            # Fuori dal budget dello scope: il tetto lo mette qui.
+            _state_value_to_text(pending.get("preview") or "", MAX_STATE_ARTIFACT_CHARS),
+            "Se il consulente conferma o rifiuta, chiama subito "
+            f"{resolver}(operation='confirm'|'cancel'). "
+            "L'oggetto e' gia' congelato: non richiederlo, non ricostruirlo dal "
+            "testo e non ripetere la domanda.",
+        ]))
+    return "\n\n".join(sections)
 
 
 def tool_scope_type(scope_type: str | None) -> AgentScopeType:
