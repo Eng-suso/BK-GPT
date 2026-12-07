@@ -22,9 +22,12 @@ frase del prodotto che la impone.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import time
 import uuid
+from datetime import UTC, datetime
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -112,10 +115,7 @@ def seed_world(cases: list[ReferenceCase] | None = None) -> BenchWorld:
         for case in cases or load_golden_cases(GOLDEN):
             project = wd.create_project(client_id=client["id"], name=case.process_name)
             process = wd.create_process(project_id=project["id"], name=case.process_name)
-            extra = sorted((FIXTURES / case.case_id).glob("*.md")) if (FIXTURES / case.case_id).is_dir() else []
-            files = [(source["name"], source["content"]) for source in case.source_texts()]
-            files += [(path.name, path.read_text(encoding="utf-8")) for path in extra]
-            for name, content in files:
+            for name, content in _case_files(case):
                 _upload(project["id"], process["id"], name, content.encode("utf-8"))
             wd.update_bpmn_model(process["bpmn_model_id"], _ideal_xml(case), change_summary="Disegno del caso")
             world.processes[case.case_id] = BenchProcess(
@@ -142,17 +142,48 @@ def load_world(tenant_id: str, cases: list[ReferenceCase] | None = None) -> Benc
         if not clients:
             raise ValueError(f"Nessuna azienda di prova nel tenant {tenant_id}")
         world = BenchWorld(tenant_id=tenant_id, client_id=clients[0]["id"])
-        projects = {item["name"]: item for item in wd.list_projects()}
+        projects = {
+            item["name"]: item
+            for item in wd.list_projects(include_archived=True)
+            if item["client_id"] == world.client_id
+        }
         for case in cases or load_golden_cases(GOLDEN):
-            project = projects[case.process_name]
-            process = wd.list_project_processes(project["id"])[0]
+            project = projects.get(case.process_name)
+            process = (wd.list_project_processes(project["id"]) or [None])[0] if project else None
+            if process is None:
+                raise ValueError(f"{tenant_id}: manca il processo {case.process_name}, prepara un'azienda nuova")
             world.processes[case.case_id] = BenchProcess(
                 case=case,
                 project_id=project["id"],
                 process_id=process["id"],
                 bpmn_model_id=process["bpmn_model_id"],
             )
+        _check_world(world)
     return world
+
+
+def _case_files(case: ReferenceCase) -> list[tuple[str, str]]:
+    """Le fonti di un caso: quelle del caso d'oro e quelle di `fixtures/<caso>/`."""
+    folder = FIXTURES / case.case_id
+    extra = sorted(folder.glob("*.md")) if folder.is_dir() else []
+    files = [(source["name"], source["content"]) for source in case.source_texts()]
+    return files + [(path.name, path.read_text(encoding="utf-8")) for path in extra]
+
+
+def _check_world(world: BenchWorld) -> None:
+    """Un giro precedente puo' aver cambiato l'azienda: allora misurerebbe un altro mondo.
+
+    Ogni processo ha ancora il suo nome, non e' archiviato e ha tutte le sue
+    fonti, approvate; altrimenti si prepara un'azienda nuova.
+    """
+    from backend import workspace_database as wd
+
+    for case_id, item in world.processes.items():
+        process = wd.get_process(item.process_id) or {}
+        names = sorted(source["name"] for source in wd.list_project_sources(item.project_id) if source["status"] == "approved")
+        expected = sorted(name for name, _ in _case_files(item.case))
+        if process.get("name") != item.case.process_name or process.get("archived_at") or names != expected:
+            raise ValueError(f"{world.tenant_id}: {case_id} non e' piu' com'era stato preparato, prepara un'azienda nuova")
 
 
 def _upload(project_id: str, process_id: str, name: str, payload: bytes) -> dict:
@@ -274,6 +305,7 @@ class TaskScore:
             self.run.error is None
             and not self.run.tool_errors
             and self.trajectory.correct
+            and not self.trajectory.over_budget
             and self.answer_ok
             and not self.run.state_changed
         )
@@ -302,17 +334,46 @@ def cached_tokens(usage: dict[str, Any]) -> int:
     return int(details.get("cache_read") or 0)
 
 
+def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
+    """I token del turno dal registro dei consumi, non dallo stream.
+
+    Lo stream conta solo i nodi visibili: instradamento, specialisti e agenti
+    delegati si pagano ma non ci passano. Il registro ha una riga per ognuno;
+    il banco gira un compito alla volta, quindi la finestra del turno e' il turno.
+    """
+    from backend.llm import ledger
+
+    total = ledger.totale(since=since, tenant_id=tenant_id)
+    return {
+        "input_tokens": total.input,
+        "output_tokens": total.output,
+        "input_token_details": {"cache_read": total.cached},
+    }
+
+
 def snapshot(world: BenchWorld) -> dict[str, Any]:
-    """Cio' che un compito di sola lettura non deve cambiare: fonti, nomi, record."""
+    """Cio' che un compito di sola lettura non deve cambiare.
+
+    Fonti con il loro stato e i loro ruoli (archiviare un'evidenza non toglie la
+    riga), nome, fase e stato del processo, il disegno, i progetti.
+    """
     from backend import workspace_database as wd
 
-    return {
-        case_id: {
-            "sources": sorted(source["id"] for source in wd.list_project_sources(item.project_id)),
-            "process": (wd.get_process(item.process_id) or {}).get("name"),
+    def _process(item: BenchProcess) -> dict[str, Any]:
+        process = wd.get_process(item.process_id) or {}
+        model = wd.get_bpmn_model(item.bpmn_model_id) or {}
+        return {
+            "sources": sorted(
+                (source["id"], source["status"], json.dumps(source["roles"], sort_keys=True))
+                for source in wd.list_project_sources(item.project_id)
+            ),
+            "process": {key: process.get(key) for key in ("name", "stage", "status", "archived_at")},
+            "bpmn": hashlib.sha256((model.get("xml") or "").encode("utf-8")).hexdigest(),
         }
-        for case_id, item in world.processes.items()
-    } | {"projects": sorted(project["id"] for project in wd.list_projects(include_archived=True))}
+
+    return {case_id: _process(item) for case_id, item in world.processes.items()} | {
+        "projects": sorted(project["id"] for project in wd.list_projects(include_archived=True))
+    }
 
 
 def _turn_messages(messages: list[Any]) -> list[Any]:
@@ -336,9 +397,9 @@ def run_task(
     scope = _scope(task, world)
     thread_id = f"bench-{task.expected.id}-{uuid.uuid4().hex[:6]}"
     answer: list[str] = []
-    usage: dict[str, Any] = {}
     error: str | None = None
     started = time.monotonic()
+    since = datetime.now(UTC).isoformat()
     with tenant(world.tenant_id):
         before = snapshot(world) if task.state_unchanged else None
         for event in stream_agent_events(
@@ -353,10 +414,7 @@ def run_task(
             elif event.type == "error" and event.error:
                 # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
                 error = f"{event.error.message} {event.error.detail or ''}".strip()
-            elif event.type == "trace":
-                payload = (event.payload or {}).get("payload") or {}
-                if "usage_metadata" in payload:
-                    usage = dict(payload["usage_metadata"])
+        usage = turn_usage(world.tenant_id, since=since)
         after = snapshot(world) if task.state_unchanged else None
         checkpoint = agent_checkpoint_thread_id(thread_id, scope_fields(scope)["scope_key"])
         state = get_agent(model_name).get_state({"configurable": {"thread_id": checkpoint}})
@@ -366,14 +424,28 @@ def run_task(
         task_id=task.expected.id,
         answer="".join(answer),
         calls=tool_calls(turn),
-        tool_errors=[
-            f"{m.name}: {str(m.content)[:200]}" for m in turn if getattr(m, "status", None) == "error"
-        ],
+        tool_errors=[f"{m.name}: {str(m.content)[:200]}" for m in turn if _tool_failed(m)],
         usage=usage,
         seconds=time.monotonic() - started,
         error=error,
         state_changed=before != after,
     )
+
+
+# `enterprise_tool_result` scrive l'esito al primo livello del JSON: un tool che
+# fallisce cosi' lascia lo stato del ToolMessage a "success".
+_RESULT_ERROR = re.compile(r'^  "status": "error"', re.MULTILINE)
+
+
+def _tool_failed(message: Any) -> bool:
+    """Un tool tornato in errore: rifiuto o eccezione, oppure esito "error" nel risultato.
+
+    Gli errori dentro un sotto-agente delegato non arrivano al turno: li vede
+    solo la risposta della delega.
+    """
+    if getattr(message, "status", None) == "error":
+        return True
+    return getattr(message, "type", "") == "tool" and bool(_RESULT_ERROR.search(str(message.content)))
 
 
 def _found(pattern: str, text: str) -> bool:
