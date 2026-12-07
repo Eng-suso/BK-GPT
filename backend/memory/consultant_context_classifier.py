@@ -235,15 +235,15 @@ def format_classification_context(state: dict) -> str:
     if not category or category == "none":
         return ""
 
+    # Solo le decisioni, non il perche' scritto dal classificatore ne' la sua
+    # confidenza: testo che cambia a ogni turno senza dire niente all'agente, e
+    # che toglie la cache a cio' che lo segue nel prompt.
     payload = {
         "category": category,
-        "confidence": state.get("consultant_context_confidence", 0.0),
         "memory_type": state.get("memory_type", "none"),
         "should_save_memory": state.get("should_save_memory", False),
         "suggested_memory_category": state.get("suggested_memory_category"),
-        "reason": state.get("consultant_context_reason", ""),
         "active_skill_names": state.get("active_skill_names", []),
-        "skill_selection_reason": state.get("skill_selection_reason", ""),
     }
 
     return (
