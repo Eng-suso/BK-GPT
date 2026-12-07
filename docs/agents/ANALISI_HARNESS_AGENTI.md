@@ -331,6 +331,10 @@ poi gli specialisti: un agente forte sopra un harness corto resta corto.
 | **H1.3** | `delegate()` con artefatti tipizzati; rimozione dei "apri l'altra chat" | Il Consulente completa i compiti cross-scope del set L3 senza cambio di chat | H1.1 |
 | **H1.4** | Un solo instradamento; reasoning `medium` per i turni con tool | Chiamate di instradamento per turno ≤ 1; errori di rotta sul set L3 ≤ 5% | H1.1 |
 | **H2** | Compattazione della memoria di lavoro | 0 risultati del turno persi (test); qualità L3 invariata con contesto dimezzato | H0.4 |
+| **E1** | Banco di prova degli agenti sul modello vero (`tests/evals/l3_trajectory/bench.py`, 18 compiti) | Il banco gira sul modello di produzione e misura successo, percorso, risposta, token, cache e secondi per compito | H1.1 |
+| **H0.4b** | La cache sul turno di chat: classificazione dopo lo scope, senza i campi variabili | Input in cache ≥ 60% sul banco E1 (oggi 41%, 0% sul primo passo) | E1 |
+| **E1.1** | Difetti emersi dal banco: il Processo legge il registro delle evidenze; Consulente e Progetto delegano le domande sul contenuto di un processo; delega con l'id giusto | Successo sul banco E1 ≥ 80% senza abbassare i controlli | E1 |
+| **P1** | Latenza e throughput: estrazione del piano e turno di chat | Piano pronto entro 2 min dall'ultima fonte; nessuna fonte già letta riestratta; soglia del turno fissata dai numeri di E1 | E1 |
 | **S1-S4** | Sistema multi-agente di simulazione | vedi [`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md) | H1.1, H1.3 |
 
 ## 7. Decisioni che servono a Sohayb
@@ -372,4 +376,14 @@ S2 (2026-12-06): Experiment Runner come destinatario della delega, `ComparisonVe
 codice a seed accoppiati passato come artefatto; dettagli in
 [`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md).
 
-Prossimi: S3 (TO-BE Design Agent + `ScenarioPortfolio`) e S4 (Critic), che dipendono da S2.
+E1 (2026-12-07): il banco di prova degli agenti. 18 compiti sulle quattro chat, ognuno con
+la regola del prodotto che lo impone citata alla lettera; l'azienda di prova passa dal
+percorso vero delle fonti (caricamento, conferma, estrazione, confronto). Prima misura su
+`gpt-5.6-luna`: 6/18 automatici, 11/18 riletti a mano; cache 41%; 14,8 s per compito.
+Rapporto in [`bench/2026-12-07-prima-misura.md`](./bench/2026-12-07-prima-misura.md). Il
+banco ha trovato anche l'errore 400 di `reasoning_effort` con i tool (PR #219: default
+tornato a "Rapido"; il ragionamento con i tool arriva con la Responses API in H1.4).
+
+Ordine deciso con Sohayb (2026-12-07): prima il sistema agentico forte, poi i moduli
+verticali. E1 → H0.4b → E1.1 → H1.4 (instradamento unico, ragionamento con i tool via
+Responses API) → H1.5 (approvazioni a metà compito) → H1.2 → H2 → P1 → V1. S3 e S4 in pausa.

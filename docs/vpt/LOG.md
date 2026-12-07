@@ -1396,3 +1396,27 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify, security-review.
 - Prossimo passo: S3 (TO-BE Design Agent) o S4 (Critic).
 
+## 2026-12-07 — E1 banco di prova degli agenti — fatto
+
+- Branch: `claude/enterprise-agents-analysis-9e2508`. Punto E1 di
+  `docs/agents/ANALISI_HARNESS_AGENTI.md` (agenti, non cambia le mete del VPT).
+- Codice: `tests/evals/l3_trajectory/bench.py` (azienda di prova dal percorso vero delle
+  fonti, turno da `stream_agent_events`, chiamate dal checkpoint, token dal registro dei
+  consumi, istantanea dello stato per i compiti di sola lettura), 18 compiti in
+  `trajectories.json`, test live `test_agent_bench.py`, punteggio provato offline in
+  `test_agent_bench_scoring.py`.
+- Misura (`gpt-5.6-luna`, tenant `t-bench-5ebecd6a`): 6/18 automatici, 11/18 riletti;
+  cache 41%; 14,8 s per compito. Difetti: il Processo non legge il registro delle evidenze,
+  Consulente e Progetto non delegano il contenuto, una delega con l'id sbagliato, cache 0%
+  sul turno di chat. Il banco ha trovato il 400 di `reasoning_effort` con i tool: PR #219.
+- Gate UX: non applicabile, nessuna schermata cambiata.
+- Review: `code-review` (10 rilievi: tutti corretti; il formato ruff non è richiesto dalla
+  CI e i file già su main non lo seguono), `simplify` (4 revisori: token piatti dal registro,
+  esito dei tool letto come JSON, controllo dell'azienda senza riletture, versione del disegno
+  invece dell'hash; rimandati perché toccano il prodotto: `status="error"` dei tool come
+  `ToolException`, id dell'operazione del turno nello stream, giudice calibrato al posto delle
+  regex sulle risposte, `operation` dei tool come `Literal`), `security-review` non serve
+  (solo codice di test e documenti).
+- Skill: code-review, simplify.
+- Prossimo passo: H0.4b (cache sul turno di chat), misurato prima e dopo con il banco.
+
