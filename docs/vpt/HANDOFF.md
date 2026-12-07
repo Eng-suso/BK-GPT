@@ -16,6 +16,22 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## Agenti: banco E1 (in corso dal 2026-12-07, `claude/enterprise-agents-analysis-9e2508`)
+
+Ordine deciso con Sohayb: prima il sistema di agenti forte (E1 misura, H0.4b cache,
+deleghe, H1.4 Responses API, H1.5 approvazioni, H1.2, H2), poi i moduli verticali
+(V1-V4, R1, O1 procure-to-pay, C1 ISO 9001, D1). S3 e S4 generici in pausa.
+
+- Banco: `tests/evals/l3_trajectory/bench.py` + `test_agent_bench.py` (live, opt-in).
+  `DELIR_LIVE_LLM=1 DELIR_TEST_LLM_ALLOW_OPENAI=1`, `DELIR_BENCH_TENANT=<tenant>` per
+  riusare l'azienda di prova (prepararla costa ~10 minuti di modello).
+- Prima misura: `docs/agents/bench/2026-12-07-prima-misura.md` (6/18 automatico, 11/18
+  risposte giuste rilette, cache del turno di chat 0%).
+- Trovato e corretto dal banco: il default `medium` del ragionamento rompeva ogni turno
+  con strumenti (400 di OpenAI). PR #219, revert a "Rapido".
+- Prossimo passo: chiudere E1 (review, PR, merge), poi H0.4b: classificazione dopo il
+  contesto di scope e senza campi che cambiano, rimisurata col banco.
+
 ## Simulazione multi-agente (S0-S2 fatti, 2026-12-06)
 
 Gli agenti che usano il simulatore (`docs/agents/SIMULAZIONE_MULTI_AGENTE.md`): S0 lettura,
