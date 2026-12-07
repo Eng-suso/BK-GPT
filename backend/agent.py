@@ -322,25 +322,32 @@ def build_context_messages(state: ConsultantState):
     """Il prompt del turno, dal piu' stabile al piu' variabile.
 
     La cache dei provider riusa solo il prefisso identico del prompt. In testa
-    sta cio' che non cambia mai (le regole), poi cio' che cambia una volta per
-    turno (skill, classificazione, riassunto), poi il contesto di scope, che
-    puo' cambiare dentro il turno quando un tool scrive, e infine la
-    conversazione, che dentro il turno si allunga soltanto. Chi aggiunge
-    contesto statico (il contratto di un sottografo) lo mette subito dopo le
-    regole: vedi `build_tool_chat_subgraph`.
-    """
-    messages = [SystemMessage(content=load_procedural_memory())]
-    classification_context = format_classification_context(state)
-    skill_context = state.get("active_skill_context")
+    stanno le regole, che non cambiano mai; poi il contesto di scope, il blocco
+    piu' grande, uguale da un turno all'altro finche' nessuno scrive nel
+    workspace; poi cio' che cambia a ogni turno (skill scelte, classificazione,
+    riassunto); infine la conversazione, che dentro il turno si allunga
+    soltanto. Chi aggiunge contesto statico (il contratto di un sottografo) lo
+    mette subito dopo le regole: vedi `build_tool_chat_subgraph`.
 
+    Prima la classificazione stava davanti allo scope, con il perche' scritto
+    dal classificatore a ogni turno: ogni turno ripagava l'intero scope (banco
+    E1, 2026-12-07).
+    """
+    messages = [
+        SystemMessage(content=load_procedural_memory()),
+        SystemMessage(content=build_scope_system_prompt(
+            state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
+        )),
+    ]
+    skill_context = state.get("active_skill_context")
     if skill_context:
         messages.append(SystemMessage(content=skill_context))
 
+    classification_context = format_classification_context(state)
     if classification_context:
         messages.append(SystemMessage(content=classification_context))
 
     running_summary = state.get("running_summary")
-
     if running_summary:
         messages.append(
             SystemMessage(
@@ -352,12 +359,6 @@ def build_context_messages(state: ConsultantState):
                 )
             )
         )
-
-    messages.append(
-        SystemMessage(content=build_scope_system_prompt(
-            state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
-        ))
-    )
 
     # Ogni risultato di tool arriva al modello come dato, nel suo involucro e
     # con un tetto (backend/agents/tool_results.py).
