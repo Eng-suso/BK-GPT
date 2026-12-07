@@ -389,6 +389,14 @@ H0.4b (2026-12-07): fatto. Cache del turno di chat dal 22% al 70% con cache fred
 90% con cache calda sul sottoinsieme del banco, qualita' invariata; misura in
 [`bench/2026-12-07-h04b-cache.md`](./bench/2026-12-07-h04b-cache.md).
 
+E2 (2026-12-07): codice fatto, meta da misurare. Il banco riporta per ogni compito efficienza dei
+passi e argomenti giusti sul tool giusto (`trajectory_metrics.py`, senza modello) e tre giudizi
+(`tests/evals/l3_trajectory/judged.py`): compito portato a termine contro il criterio di successo
+scritto per ognuno dei 18 compiti, qualità e aderenza del piano di `plan_update` letto dallo stream
+come lo riceve la UI. Un giudizio fallito non ferma il giro; il rapporto dice se giudice e agente
+girano sullo stesso modello. Manca: un giro del banco col modello vero (a pagamento) e la
+rilettura di Sohayb, `{id: true/false}` in `DELIR_BENCH_LABELS`, per l'accordo (meta kappa ≥ 0,6).
+
 Ordine deciso con Sohayb (2026-12-07): prima il sistema agentico forte, poi i moduli
 verticali. E1 → H0.4b → E2 → E1.1 → H1.4 (instradamento unico, ragionamento con i tool via
 Responses API) → H1.5 (approvazioni a metà compito) → H1.2 → H2 → P1 → V1. S3 e S4 in pausa.
