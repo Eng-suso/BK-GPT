@@ -1444,3 +1444,26 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo passo: E1.1, con il giro completo dei 18 compiti.
 
+
+## 2026-12-07 — E1.1 difetti del banco — in corso (meta non raggiunta)
+
+- Branch: `claude/enterprise-agents-analysis-9e2508`. Punto E1.1 di
+  `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: successo sul banco ≥ 80%.
+- Codice: divergenze persistite (`kg_contradiction`) nello snapshot e nel prompt del Processo,
+  piegate con il gate (`open_contradictions`); temi contesi da `provenance.contested_by_topic`;
+  Consulente che delega il contenuto di un processo; `delegate` con l'id della chat; il prompt
+  del Processo nomina `manage_process_evidence` invece di una funzione interna.
+- Misura: 18 compiti 7/18 automatici, risposte giuste 14/18, cache 73%; poi 12 compiti del
+  Processo: risposte giuste 11/12, automatici 3/12. Rapporto in
+  `docs/agents/bench/2026-12-07-e11-difetti.md`.
+- Gate UX: non applicabile.
+- Review: `code-review` (6 importanti corretti: divergenze chiuse nel turno, tema via
+  assertion, chiavi senza claim, rifiuto nel tool, tetto, registro illeggibile; rimandato il
+  prerequisito `existing_process` del router del Consulente, preesistente), `simplify` (2
+  revisori: una sola piega per gate e prompt, `scope_refusal` riusato, una piega per prompt,
+  router compatto, tetto proprio; rimandati: id dello scope iniettati in tutti i tool, il gate
+  che legge anche le divergenze persistite, `contested_topics` derivabile), `security-review`
+  (nessun rilievo: query con lo stesso scope, delega che restringe, gate equivalente).
+- Skill: code-review, simplify, security-review.
+- Aperto per Sohayb: lettura del registro obbligatoria o no; id dello scope omettibili;
+  controllo della risposta di `le_fonti_concordano`.

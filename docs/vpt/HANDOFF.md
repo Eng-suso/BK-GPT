@@ -37,20 +37,19 @@ deleghe, H1.4 Responses API, H1.5 approvazioni, H1.2, H2), poi i moduli vertical
   sottoinsieme di 7 compiti, qualita' invariata. Causa trovata: con `gpt-5.6-luna` i
   messaggi di sistema in testa sono un blocco solo per la cache. Misura in
   `docs/agents/bench/2026-12-07-h04b-cache.md`.
-- E1.1 in corso (2026-12-07), commit sul branch:
-  1. le divergenze persistite (`kg_contradiction`, via `gateway.claim_ledger`) entrano
-     nello snapshot dell'evidenza e nel prompt del Processo con le affermazioni di ciascuna
-     parte (`evidence_brief.recorded_divergences`). Live: "Laura e Marco sono d'accordo?"
-     ora risponde "non risultano d'accordo" con le due posizioni (prima: "concordano").
-  2. Consulente: i tool di memoria e il router dicono che il contenuto di un processo si
-     delega al Processo.
-  3. `delegate` dalla chat di un processo prende l'id della chat se manca.
-  - Aperto per Sohayb: il controllo di `le_fonti_concordano` boccia la risposta giusta
-    ("non risultano d’accordo", apostrofo tipografico; e chiede `manage_process_evidence`
-    anche se ora il registro con le divergenze e' nel prompt). Allargarlo e' una modifica a
-    un criterio di valutazione: l'ho lasciato com'e' in attesa di decisione.
-  - In corso: giro completo dei 18 compiti (`e11_full.log` nello scratchpad, rapporto in
-    `tests/evals/l3_trajectory/reports/`).
+- E1.1 in corso, meta (≥ 80% sul banco) non raggiunta. Fatto e misurato
+  (`docs/agents/bench/2026-12-07-e11-difetti.md`): divergenze registrate nel prompt del
+  Processo, Consulente che delega il contenuto, delega con l'id della chat, nome giusto del
+  tool del registro. Risposte giuste 14/18 (Processo 11/12), cache 73%; automatici 7/18.
+- Bloccato su tre decisioni di Sohayb, senza le quali la meta non si chiude:
+  1. il Processo deve rileggere il registro con `manage_process_evidence` prima di dire che
+     manca qualcosa anche se il registro e' nel prompt (6 compiti falliscono solo per questo)?
+  2. id dello scope omettibili nei tool, messi dal runtime (il modello scrive `...-sede` per
+     `...-sede-3`; tocca H0.2, serve security review)?
+  3. allargare il controllo di risposta di `le_fonti_concordano` (boccia "non risultano
+     d’accordo")? Il classificatore automatico ha bloccato la modifica: decide Sohayb.
+- Prossimo passo dopo le decisioni: applicarle, giro completo di 18 compiti, chiusura di E1.1;
+  poi H1.4.
 
 ## Simulazione multi-agente (S0-S2 fatti, 2026-12-06)
 
