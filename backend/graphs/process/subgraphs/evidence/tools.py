@@ -708,7 +708,7 @@ Provenance is not a writing style here, it is a data contract:
 - not every difference is a contradiction. Type it, and accept the runtime's
   reclassification;
 - when asked where a statement comes from, answer with
-  audit_process_evidence(operation="provenance"), not with a new synthesis.
+  manage_process_evidence(operation="provenance"), not with a new synthesis.
 """.strip()
 
 
