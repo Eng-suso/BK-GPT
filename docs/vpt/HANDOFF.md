@@ -33,13 +33,24 @@ deleghe, H1.4 Responses API, H1.5 approvazioni, H1.2, H2), poi i moduli vertical
   registro dei consumi (instradamento e deleghe compresi): un turno semplice del Processo
   pesa ~56k in ingresso, non ~45k come diceva lo stream. Ordine nel piano degli agenti
   (`docs/agents/ANALISI_HARNESS_AGENTI.md` §8).
-- H0.4b fatto (PR in corso): cache del turno dal 22% al 70% (fredda) e 90% (calda) sul
+- H0.4b fatto (PR #221, merged): cache del turno dal 22% al 70% (fredda) e 90% (calda) sul
   sottoinsieme di 7 compiti, qualita' invariata. Causa trovata: con `gpt-5.6-luna` i
   messaggi di sistema in testa sono un blocco solo per la cache. Misura in
   `docs/agents/bench/2026-12-07-h04b-cache.md`.
-- Prossimo passo: E1.1, i difetti del banco (il Processo legge il registro delle evidenze;
-  Consulente e Progetto delegano il contenuto; id giusto nella delega), con il giro
-  completo dei 18 compiti che conferma anche la cache.
+- E1.1 in corso (2026-12-07), commit sul branch:
+  1. le divergenze persistite (`kg_contradiction`, via `gateway.claim_ledger`) entrano
+     nello snapshot dell'evidenza e nel prompt del Processo con le affermazioni di ciascuna
+     parte (`evidence_brief.recorded_divergences`). Live: "Laura e Marco sono d'accordo?"
+     ora risponde "non risultano d'accordo" con le due posizioni (prima: "concordano").
+  2. Consulente: i tool di memoria e il router dicono che il contenuto di un processo si
+     delega al Processo.
+  3. `delegate` dalla chat di un processo prende l'id della chat se manca.
+  - Aperto per Sohayb: il controllo di `le_fonti_concordano` boccia la risposta giusta
+    ("non risultano d’accordo", apostrofo tipografico; e chiede `manage_process_evidence`
+    anche se ora il registro con le divergenze e' nel prompt). Allargarlo e' una modifica a
+    un criterio di valutazione: l'ho lasciato com'e' in attesa di decisione.
+  - In corso: giro completo dei 18 compiti (`e11_full.log` nello scratchpad, rapporto in
+    `tests/evals/l3_trajectory/reports/`).
 
 ## Simulazione multi-agente (S0-S2 fatti, 2026-12-06)
 
