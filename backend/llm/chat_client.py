@@ -46,7 +46,17 @@ if TYPE_CHECKING:
 
 
 class DeliRChatOpenAI(ChatOpenAI):
-    """`ChatOpenAI` che dice a LangSmith come si chiama davvero il modello."""
+    """`ChatOpenAI` che dice a LangSmith come si chiama davvero il modello.
+
+    La cache dei prompt di OpenAI, misurata sul modello di produzione
+    (H0.4b, `docs/agents/bench/2026-12-07-h04b-cache.md`): la serie di
+    messaggi di sistema consecutivi in testa vale come un blocco solo. Se una
+    parola cambia li' dentro, la richiesta non trova niente in cache, nemmeno
+    il prefisso uguale. Un messaggio, anche di sistema, che cambia dopo il primo
+    messaggio non di sistema lascia in cache tutto cio' che lo precede. Quindi:
+    in testa solo cio' che resta uguale da un turno all'altro, il resto dopo la
+    richiesta (vedi `backend.agent.build_context_messages`).
+    """
 
     langsmith_provider: str = "openai"
     langsmith_model_name: str | None = None
