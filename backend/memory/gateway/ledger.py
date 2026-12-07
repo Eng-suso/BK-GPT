@@ -27,22 +27,32 @@ _LEDGER_SQL = (
 )
 
 _CONTRADICTION_SQL = (
-    "SELECT title, conflicting_statements, divergence_type, severity, "
+    "SELECT id, title, conflicting_statements, divergence_type, severity, "
     "       resolution_question "
     "FROM kg_contradiction "
     "WHERE client_id = :cl AND status = 'active'"
 )
 
 
-def _divergences(session, scope: ReadScope) -> list[dict[str, Any]]:
-    """Le divergenze attive in scope, come le ha classificate la riconciliazione."""
+def _divergences(session, scope: ReadScope, limit: int) -> list[dict[str, Any]]:
+    """Le divergenze attive in scope, come le ha classificate la riconciliazione.
+
+    Le incompatibili prima, perche' il tetto non tagli quelle che cambiano la
+    risposta. `contradiction_id` e' l'id della riga: il titolo non basta, la
+    riconciliazione intitola con i nomi delle due fonti, uguali per tutte le
+    divergenze fra la stessa coppia.
+    """
     predicate, params = _scope_sql(scope)
     rows = session.execute(
-        text(_CONTRADICTION_SQL + predicate + " ORDER BY created_at"),
-        {"cl": scope.client_id, **params},
+        text(
+            _CONTRADICTION_SQL + predicate
+            + " ORDER BY (divergence_type = 'incompatible') DESC, created_at LIMIT :lim"
+        ),
+        {"cl": scope.client_id, "lim": max(1, int(limit)), **params},
     ).all()
     return [
         {
+            "contradiction_id": f"kg-{row.id}",
             "title": row.title or "",
             "divergence_type": str(row.divergence_type or ""),
             "conflicting_claims": list(row.conflicting_statements or ()),
@@ -51,25 +61,6 @@ def _divergences(session, scope: ReadScope) -> list[dict[str, Any]]:
         }
         for row in rows
     ]
-
-
-def _contested_topics(divergences: list[dict[str, Any]]) -> dict[str, list[str]]:
-    """I temi su cui esiste una divergenza davvero incompatibile.
-
-    Solo `incompatible` rende conteso un claim. Una differenza di ambito, un
-    diverso grado di formalizzazione o un "non lo so" restano registrati come
-    divergenze ma non tolgono nulla a cio' che ciascuna fonte ha detto: e' la
-    distinzione che nel V3 mancava e che gonfiava ogni attrito in conflitto.
-    """
-    contested: dict[str, list[str]] = {}
-    for item in divergences:
-        if item["divergence_type"] != "incompatible":
-            continue
-        for statement in item["conflicting_claims"]:
-            key = provenance.topic_key(statement)
-            if key:
-                contested.setdefault(key, []).append(item["title"])
-    return contested
 
 
 def claim_ledger(
@@ -123,7 +114,7 @@ def claim_ledger(
                 scope.client_id,
                 {str(s) for row in rows for s in (row.source_ids or ())},
             )
-            divergences = _divergences(session, scope)
+            divergences = _divergences(session, scope, limit)
     except Exception as exc:  # noqa: BLE001 — la lettura non deve far fallire il tool
         degradation_counters.bump("claim_ledger", "error", detail=str(exc))
         return {"status": "error", "claims": [], "count": 0, "reason": str(exc)}
@@ -158,22 +149,7 @@ def claim_ledger(
             }
         )
 
-    contested = _contested_topics(divergences)
-    # Una contraddizione cita le affermazioni in conflitto per testo, non per
-    # tema: qui si risale dal testo al tema del claim, altrimenti la
-    # classificazione resta scritta e non arriva mai al registro.
-    by_statement = {}
-    for item in claims:
-        assertion = provenance.topic_key(item["assertion"] or item["statement"])
-        for written in (item["statement"], item["topic"], item["assertion"]):
-            key = provenance.topic_key(written)
-            if key:
-                by_statement.setdefault(key, assertion)
-    for key, titles in list(contested.items()):
-        mapped = by_statement.get(key)
-        if mapped and mapped != key:
-            contested.setdefault(mapped, []).extend(titles)
-
+    contested = provenance.contested_by_topic(divergences, claims)
     entries = provenance.build_ledger(claims, contested_topics=contested)
     payload = provenance.ledger_payload(entries)
     return {
