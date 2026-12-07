@@ -29,8 +29,13 @@ deleghe, H1.4 Responses API, H1.5 approvazioni, H1.2, H2), poi i moduli vertical
   risposte giuste rilette, cache del turno di chat 0%).
 - Trovato e corretto dal banco: il default `medium` del ragionamento rompeva ogni turno
   con strumenti (400 di OpenAI). PR #219, revert a "Rapido".
-- Prossimo passo: chiudere E1 (review, PR, merge), poi H0.4b: classificazione dopo il
-  contesto di scope e senza campi che cambiano, rimisurata col banco.
+- E1 chiuso (review e simplify fatti, voce in `LOG.md`). I token del banco ora vengono dal
+  registro dei consumi (instradamento e deleghe compresi): un turno semplice del Processo
+  pesa ~56k in ingresso, non ~45k come diceva lo stream. Ordine nel piano degli agenti
+  (`docs/agents/ANALISI_HARNESS_AGENTI.md` §8).
+- Prossimo passo: H0.4b, classificazione dopo il contesto di scope e senza `reason` e
+  `confidence`; misura prima e dopo con `DELIR_BENCH_TENANT=t-bench-5ebecd6a` (meta: cache
+  ≥ 60%). Poi E1.1 (difetti trovati dal banco).
 
 ## Simulazione multi-agente (S0-S2 fatti, 2026-12-06)
 
