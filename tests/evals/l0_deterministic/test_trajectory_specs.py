@@ -68,9 +68,15 @@ def test_every_named_tool_exists_and_every_allowed_value_is_declared(expected):
         assert rule.tool in TOOLS, f"{expected.id}: nessun agente ha il tool {rule.tool}"
         schema = TOOLS[rule.tool].args_schema.model_json_schema()
         for name, allowed in rule.args.items():
-            description = schema["properties"][name].get("description", "")
+            assert name in schema["properties"], f"{expected.id}: {rule.tool} non ha l'argomento {name}"
+            field = schema["properties"][name]
+            declared = field.get("enum") or [item.get("const") for item in field.get("anyOf", []) if "const" in item]
+            description = field.get("description", "")
             for value in allowed:
-                assert value in description, f"{expected.id}: {rule.tool} non dichiara {name}={value}"
+                # Il valore dichiarato come tale, o come parola intera nella descrizione:
+                # `led` non vale perche' sta dentro `ledger`.
+                found = value in declared if declared else re.search(rf"(?<![\w-]){re.escape(value)}(?![\w-])", description)
+                assert found, f"{expected.id}: {rule.tool} non dichiara {name}={value}"
 
 
 def test_every_trajectory_has_something_to_check():
