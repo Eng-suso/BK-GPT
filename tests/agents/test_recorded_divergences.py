@@ -21,8 +21,9 @@ def _persisted(*items: dict) -> dict:
     return {"evidence_ledger": {"divergences": list(items)}}
 
 
-def _divergence(kind: str, *claims: str, question: str = "") -> dict:
+def _divergence(kind: str, *claims: str, question: str = "", ident: str = "kg-1") -> dict:
     return {
+        "contradiction_id": ident,
         "title": PAIR,
         "divergence_type": kind,
         "conflicting_claims": list(claims),
@@ -45,8 +46,8 @@ def test_a_persisted_divergence_is_in_the_prompt_with_what_each_side_says():
 
 def test_divergences_between_the_same_pair_of_sources_are_not_collapsed():
     state = _persisted(
-        _divergence("complementary", "Il tecnico registra la chiusura.", "La FM archivia."),
-        _divergence("incompatible", MARCO, LAURA),
+        _divergence("complementary", "Il tecnico registra la chiusura.", "La FM archivia.", ident="kg-1"),
+        _divergence("incompatible", MARCO, LAURA, ident="kg-2"),
     )
 
     items = recorded_divergences(state)
@@ -58,7 +59,7 @@ def test_divergences_between_the_same_pair_of_sources_are_not_collapsed():
 def test_the_turn_version_of_the_same_divergence_wins():
     state = {
         **_persisted(_divergence("tension_to_explore", MARCO, LAURA)),
-        "contradictions": [_divergence("incompatible", LAURA, MARCO)],
+        "contradictions": [_divergence("incompatible", LAURA, MARCO, ident="chi-chiude")],
     }
 
     items = recorded_divergences(state)
@@ -82,3 +83,63 @@ def test_a_persisted_incompatibility_contests_the_claims_of_the_turn():
 
 def test_no_divergence_anywhere_still_reads_none():
     assert render_divergences({}) == "nessuna"
+
+
+def test_divergences_without_claims_between_the_same_sources_stay_apart():
+    state = _persisted(
+        _divergence("incompatible", ident="kg-1"),
+        _divergence("complementary", ident="kg-2"),
+    )
+
+    assert len(recorded_divergences(state)) == 2
+
+
+def test_a_divergence_resolved_in_the_turn_is_no_longer_open():
+    state = {
+        **_persisted(_divergence("incompatible", MARCO, LAURA, ident="kg-7")),
+        "contradictions": [{"contradiction_id": "kg-7", "title": PAIR, "resolution": "resolved"}],
+    }
+
+    assert recorded_divergences(state) == []
+    assert render_divergences(state) == "nessuna"
+
+
+def test_a_conclusion_that_does_not_close_it_leaves_it_open():
+    state = {
+        **_persisted(_divergence("incompatible", MARCO, LAURA, ident="kg-7")),
+        "contradictions": [{"contradiction_id": "kg-7", "title": PAIR, "resolution": "still_blocking"}],
+    }
+
+    assert [item["contradiction_id"] for item in recorded_divergences(state)] == ["kg-7"]
+
+
+def test_a_title_that_names_several_divergences_closes_none_of_them():
+    state = {
+        **_persisted(
+            _divergence("incompatible", MARCO, LAURA, ident="kg-1"),
+            _divergence("complementary", "a", "b", ident="kg-2"),
+        ),
+        "contradictions": [{"title": PAIR, "resolution": "resolved"}],
+    }
+
+    assert len(recorded_divergences(state)) == 2
+
+
+def test_a_claim_is_contested_through_its_assertion_too():
+    state = {
+        "evidence_ledger": {
+            "claims": [
+                {"statement": MARCO, "assertion": "il tecnico chiude l'intervento", "attributed_to": "Marco"},
+                {"statement": "Il tecnico chiude.", "assertion": "il tecnico chiude l'intervento", "attributed_to": "Anna"},
+            ],
+            "divergences": [_divergence("incompatible", MARCO, LAURA)],
+        },
+    }
+
+    assert {entry.support for entry in turn_evidence_ledger(state)} == {"contradicted"}
+
+
+def test_an_unreadable_ledger_never_reads_as_no_divergence():
+    state = {"evidence_ledger": {"claim_status": "error", "claims": []}}
+
+    assert "non dire che le fonti concordano" in render_divergences(state)
