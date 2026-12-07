@@ -179,3 +179,82 @@ def test_a_turn_under_the_ceiling_is_untouched():
     result = recent_context_messages(messages)
 
     assert result == messages
+
+
+def _turn_state(**turn) -> dict:
+    # Lo stesso processo in due turni diversi: cambia solo cio' che il turno decide.
+    return {
+        "messages": [HumanMessage(content="richiesta")],
+        "scope_type": "process",
+        "scope_key": "process:p1",
+        "project_id": "pr1",
+        "process_id": "p1",
+        "process_name": "Ciclo passivo",
+        **turn,
+    }
+
+
+def test_two_turns_on_the_same_scope_share_rules_and_scope_as_prefix():
+    # H0.4b: con il modello di produzione i messaggi di sistema in testa fanno
+    # un blocco solo per la cache, e una parola diversa lo fa ripagare tutto.
+    # Classificazione, postura, skill e azione in attesa cambiano a ogni turno:
+    # stanno dopo la conversazione, e la testa resta identica.
+    from langchain_core.messages import SystemMessage
+
+    from backend.agent import build_context_messages
+
+    first = build_context_messages(_turn_state(
+        consultant_context_category="process_knowledge",
+        consultant_context_reason="chiede delle fonti",
+        detected_posture="discover",
+        active_skill_context="skill alfa",
+    ))
+    second = build_context_messages(_turn_state(
+        consultant_context_category="analysis",
+        consultant_context_reason="vuole sapere chi approva",
+        detected_posture="prepare",
+        active_skill_context="skill beta",
+        pending_action={"action": "workspace_write", "preview": "rinomina il processo"},
+        running_summary="prima si era parlato delle fonti",
+    ))
+
+    def head(prompt):
+        return [m.content for m in prompt[: next(i for i, m in enumerate(prompt) if not isinstance(m, SystemMessage))]]
+
+    assert head(first) == head(second) and len(head(first)) == 2
+    assert "process_name: Ciclo passivo" in head(first)[1]
+    assert "postura" not in head(first)[1]
+    tail = "\n".join(m.content for m in second[3:])
+    assert "postura: prepare" in tail and "AZIONE IN ATTESA" in tail and "skill beta" in tail
+    assert "prima si era parlato delle fonti" in tail
+
+
+def test_the_classification_carries_decisions_not_the_classifier_prose():
+    from backend.memory.consultant_context_classifier import format_classification_context
+
+    text = format_classification_context(_turn_state(
+        consultant_context_category="process_knowledge",
+        consultant_context_reason="chiede delle fonti",
+        consultant_context_confidence=0.81,
+        skill_selection_reason="perche' si",
+    ))
+
+    assert "process_knowledge" in text
+    assert "chiede delle fonti" not in text and "0.81" not in text and "perche' si" not in text
+
+
+def test_the_turn_context_follows_the_request_and_precedes_the_turn_steps():
+    # Si paga una volta per turno: i passi del turno lo trovano nel prefisso.
+    from langchain_core.messages import SystemMessage
+
+    from backend.agent import build_context_messages
+
+    state = _turn_state(detected_posture="discover")
+    state["messages"] = [HumanMessage(content="vecchio"), AIMessage(content="ok"), HumanMessage(content="richiesta"), *_tool_round(0)]
+
+    prompt = build_context_messages(state)
+
+    kinds = [type(m).__name__ for m in prompt]
+    request = next(i for i, m in enumerate(prompt) if getattr(m, "content", None) == "richiesta")
+    assert isinstance(prompt[request + 1], SystemMessage) and "postura: discover" in prompt[request + 1].content
+    assert kinds[request + 2 :] == ["AIMessage", "ToolMessage", "ToolMessage"]

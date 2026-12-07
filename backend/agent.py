@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from backend.agent_checkpoint import get_checkpointer
 
 from backend.agents.context_budget import count_tokens
-from backend.agents.primary_scope import build_scope_system_prompt, tool_scope_type
+from backend.agents.primary_scope import build_scope_system_prompt, build_turn_context_prompt, tool_scope_type
 from backend.agents.tool_results import enveloped, model_view, result_tokens
 from backend.graphs.agent_plan import with_planning
 from backend.graphs.delegation import build_delegate_tool, build_delegated_agents
@@ -319,49 +319,53 @@ def _within_turn_ceiling(groups: list[list[Any]]) -> list:
 
 
 def build_context_messages(state: ConsultantState):
-    """Il prompt del turno, dal piu' stabile al piu' variabile.
+    """Il prompt del turno: in testa cio' che resta uguale, in coda cio' che il turno decide.
 
-    La cache dei provider riusa solo il prefisso identico del prompt. In testa
-    sta cio' che non cambia mai (le regole), poi cio' che cambia una volta per
-    turno (skill, classificazione, riassunto), poi il contesto di scope, che
-    puo' cambiare dentro il turno quando un tool scrive, e infine la
-    conversazione, che dentro il turno si allunga soltanto. Chi aggiunge
-    contesto statico (il contratto di un sottografo) lo mette subito dopo le
-    regole: vedi `build_tool_chat_subgraph`.
+    La cache del provider riusa solo il prefisso identico. Con il modello di
+    produzione i messaggi di sistema consecutivi in testa contano come un blocco
+    solo: se una parola cambia, il turno ripaga tutto il blocco, scope compreso
+    (misurato sul banco E1, H0.4b). In testa stanno quindi solo le regole e lo
+    scope, uguale da un turno all'altro finche' nessuno scrive nel workspace;
+    chi aggiunge contesto statico (il contratto di un sottografo) lo mette
+    subito dopo le regole, vedi `build_tool_chat_subgraph`. Poi la
+    conversazione, che dentro il turno si allunga soltanto. Cio' che cambia a
+    ogni turno (skill scelte, classificazione, riassunto, postura, azione in
+    attesa) sta subito dopo la richiesta del turno: un messaggio di sistema
+    dopo la conversazione non tocca la cache di cio' che lo precede, e i passi
+    del turno lo ritrovano in cache. La regola del fornitore sta in
+    `backend/llm/chat_client.py`.
     """
-    messages = [SystemMessage(content=load_procedural_memory())]
-    classification_context = format_classification_context(state)
-    skill_context = state.get("active_skill_context")
-
-    if skill_context:
-        messages.append(SystemMessage(content=skill_context))
-
-    if classification_context:
-        messages.append(SystemMessage(content=classification_context))
-
-    running_summary = state.get("running_summary")
-
-    if running_summary:
-        messages.append(
-            SystemMessage(
-                content=(
-                    "Running conversation summary. Use this as compressed "
-                    "context from earlier in the thread, not as a substitute "
-                    "for the user's latest instructions.\n\n"
-                    f"{running_summary}"
-                )
-            )
-        )
-
-    messages.append(
+    messages = [
+        SystemMessage(content=load_procedural_memory()),
         SystemMessage(content=build_scope_system_prompt(
             state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
-        ))
-    )
-
+        )),
+    ]
     # Ogni risultato di tool arriva al modello come dato, nel suo involucro e
     # con un tetto (backend/agents/tool_results.py).
-    return messages + model_view(recent_context_messages(state["messages"]))
+    conversation = model_view(recent_context_messages(state["messages"]))
+
+    running_summary = state.get("running_summary")
+    turn = [
+        # Sta dopo la conversazione per la cache, ma parla di cio' che la
+        # precede: lo dice, e dice quale richiesta resta da servire.
+        (
+            "Running conversation summary of the thread BEFORE the messages "
+            "shown above. Use it as compressed older context, not as a request: "
+            "the request to answer is still the user's latest message above.\n\n"
+            f"{running_summary}"
+        )
+        if running_summary
+        else None,
+        state.get("active_skill_context"),
+        format_classification_context(state),
+        build_turn_context_prompt(state),
+    ]
+    # Subito dopo la richiesta del turno, prima dei suoi passi: si paga una
+    # volta per turno, e i passi successivi lo trovano in cache.
+    request = max((i for i, m in enumerate(conversation) if isinstance(m, HumanMessage)), default=len(conversation) - 1) + 1
+    turn_messages = [SystemMessage(content=text) for text in turn if text]
+    return messages + conversation[:request] + turn_messages + conversation[request:]
 
 
 def _message_content_text(message) -> str:

@@ -498,7 +498,7 @@ def test_tombstones_are_scoped_to_the_consultant(fake_mem0, thread):
 
 
 def test_pending_action_is_visible_to_the_next_turn(thread):
-    from backend.agents.primary_scope import agent_scope_state, build_scope_system_prompt
+    from backend.agents.primary_scope import agent_scope_state, build_turn_context_prompt
 
     pending_actions.propose(
         consultant_id=settings.default_consultant_id,
@@ -509,7 +509,7 @@ def test_pending_action_is_visible_to_the_next_turn(thread):
     )
 
     state = agent_scope_state(None, "agent", None, thread_id=thread)
-    prompt = build_scope_system_prompt(state)
+    prompt = build_turn_context_prompt(state)
 
     assert state["pending_action"]["action"] == "forget_memory"
     assert "AZIONE IN ATTESA DI CONFERMA" in prompt

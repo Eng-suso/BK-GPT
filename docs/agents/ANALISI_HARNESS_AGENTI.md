@@ -384,6 +384,10 @@ Rapporto in [`bench/2026-12-07-prima-misura.md`](./bench/2026-12-07-prima-misura
 banco ha trovato anche l'errore 400 di `reasoning_effort` con i tool (PR #219: default
 tornato a "Rapido"; il ragionamento con i tool arriva con la Responses API in H1.4).
 
+H0.4b (2026-12-07): fatto. Cache del turno di chat dal 22% al 70% con cache fredda e al
+90% con cache calda sul sottoinsieme del banco, qualita' invariata; misura in
+[`bench/2026-12-07-h04b-cache.md`](./bench/2026-12-07-h04b-cache.md).
+
 Ordine deciso con Sohayb (2026-12-07): prima il sistema agentico forte, poi i moduli
 verticali. E1 → H0.4b → E1.1 → H1.4 (instradamento unico, ragionamento con i tool via
 Responses API) → H1.5 (approvazioni a metà compito) → H1.2 → H2 → P1 → V1. S3 e S4 in pausa.

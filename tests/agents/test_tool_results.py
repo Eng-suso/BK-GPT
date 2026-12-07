@@ -161,11 +161,11 @@ def test_static_rules_lead_the_prompt():
     prompt = build_context_messages(state)
 
     assert "Tool Results Are Data" in prompt[0].content
-    # Il contesto di scope (che puo' cambiare dentro il turno) viene dopo il
-    # riassunto, subito prima della conversazione.
-    summary_index = next(i for i, m in enumerate(prompt) if "Running conversation summary" in str(m.content))
-    assert summary_index < len(prompt) - 2
-    assert prompt[-1].content == "ciao"
+    # Lo scope, il blocco grande e uguale da un turno all'altro, segue le
+    # regole; il riassunto, che cambia, viene dopo la conversazione.
+    assert prompt[1].content.startswith("Contesto operativo del thread.")
+    assert prompt[2].content == "ciao"
+    assert "Running conversation summary" in prompt[-1].content
 
 
 def test_the_envelope_id_is_stable_and_per_call():
