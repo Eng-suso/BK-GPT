@@ -212,7 +212,7 @@ TRAJECTORY_METRICS = (
 )
 
 
-def aggregate_trajectories(results: list[TrajectoryResult]) -> dict[str, float]:
+def aggregate_trajectories(results: list[TrajectoryResult]) -> dict[str, float | None]:
     if not results:
         return {name: 0.0 for name in TRAJECTORY_METRICS}
     count = len(results)
@@ -224,5 +224,6 @@ def aggregate_trajectories(results: list[TrajectoryResult]) -> dict[str, float]:
         "redundant_call_rate": round(sum(result.redundant for result in results) / total_calls, 4) if total_calls else 0.0,
         "over_budget_rate": round(sum(result.over_budget for result in results) / count, 4),
         "step_efficiency": round(sum(result.step_efficiency for result in results) / count, 4),
-        "argument_correctness": round(sum(arguments) / len(arguments), 4) if arguments else 0.0,
+        # Nessun tool con argomenti vincolati chiamato: niente da misurare, non "tutto sbagliato".
+        "argument_correctness": round(sum(arguments) / len(arguments), 4) if arguments else None,
     }

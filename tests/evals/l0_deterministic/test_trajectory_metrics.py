@@ -143,3 +143,9 @@ def test_argument_correctness_does_not_judge_a_tool_never_called():
 
     assert result.argument_correctness is None
     assert result.missing == ["delegate(target in ['process'], mode in ['read'])"]
+
+
+def test_the_aggregate_does_not_call_unmeasured_arguments_wrong():
+    only_overview = score_trajectory(TWO_ARGS, [ToolCall("get_workspace_overview", {})])
+
+    assert aggregate_trajectories([only_overview])["argument_correctness"] is None
