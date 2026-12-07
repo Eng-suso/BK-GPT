@@ -241,3 +241,20 @@ def test_the_classification_carries_decisions_not_the_classifier_prose():
 
     assert "process_knowledge" in text
     assert "chiede delle fonti" not in text and "0.81" not in text and "perche' si" not in text
+
+
+def test_the_turn_context_follows_the_request_and_precedes_the_turn_steps():
+    # Si paga una volta per turno: i passi del turno lo trovano nel prefisso.
+    from langchain_core.messages import SystemMessage
+
+    from backend.agent import build_context_messages
+
+    state = _turn_state(detected_posture="discover")
+    state["messages"] = [HumanMessage(content="vecchio"), AIMessage(content="ok"), HumanMessage(content="richiesta"), *_tool_round(0)]
+
+    prompt = build_context_messages(state)
+
+    kinds = [type(m).__name__ for m in prompt]
+    request = next(i for i, m in enumerate(prompt) if getattr(m, "content", None) == "richiesta")
+    assert isinstance(prompt[request + 1], SystemMessage) and "postura: discover" in prompt[request + 1].content
+    assert kinds[request + 2 :] == ["AIMessage", "ToolMessage", "ToolMessage"]

@@ -328,10 +328,12 @@ def build_context_messages(state: ConsultantState):
     scope, uguale da un turno all'altro finche' nessuno scrive nel workspace;
     chi aggiunge contesto statico (il contratto di un sottografo) lo mette
     subito dopo le regole, vedi `build_tool_chat_subgraph`. Poi la
-    conversazione, che dentro il turno si allunga soltanto. In coda cio' che
-    cambia a ogni turno: skill scelte, classificazione, riassunto, postura,
-    azione in attesa. Un messaggio di sistema dopo la conversazione non tocca
-    la cache di cio' che lo precede.
+    conversazione, che dentro il turno si allunga soltanto. Cio' che cambia a
+    ogni turno (skill scelte, classificazione, riassunto, postura, azione in
+    attesa) sta subito dopo la richiesta del turno: un messaggio di sistema
+    dopo la conversazione non tocca la cache di cio' che lo precede, e i passi
+    del turno lo ritrovano in cache. La regola del fornitore sta in
+    `backend/llm/chat_client.py`.
     """
     messages = [
         SystemMessage(content=load_procedural_memory()),
@@ -341,25 +343,29 @@ def build_context_messages(state: ConsultantState):
     ]
     # Ogni risultato di tool arriva al modello come dato, nel suo involucro e
     # con un tetto (backend/agents/tool_results.py).
-    messages += model_view(recent_context_messages(state["messages"]))
+    conversation = model_view(recent_context_messages(state["messages"]))
 
-    turn = [
-        state.get("active_skill_context"),
-        format_classification_context(state),
-        build_turn_context_prompt(state),
-    ]
     running_summary = state.get("running_summary")
-    if running_summary:
+    turn = [
         # Sta dopo la conversazione per la cache, ma parla di cio' che la
         # precede: lo dice, e dice quale richiesta resta da servire.
-        turn.insert(0, (
+        (
             "Running conversation summary of the thread BEFORE the messages "
             "shown above. Use it as compressed older context, not as a request: "
             "the request to answer is still the user's latest message above.\n\n"
             f"{running_summary}"
-        ))
-    messages += [SystemMessage(content=text) for text in turn if text]
-    return messages
+        )
+        if running_summary
+        else None,
+        state.get("active_skill_context"),
+        format_classification_context(state),
+        build_turn_context_prompt(state),
+    ]
+    # Subito dopo la richiesta del turno, prima dei suoi passi: si paga una
+    # volta per turno, e i passi successivi lo trovano in cache.
+    request = max((i for i, m in enumerate(conversation) if isinstance(m, HumanMessage)), default=len(conversation) - 1) + 1
+    turn_messages = [SystemMessage(content=text) for text in turn if text]
+    return messages + conversation[:request] + turn_messages + conversation[request:]
 
 
 def _message_content_text(message) -> str:
