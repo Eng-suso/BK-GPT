@@ -581,9 +581,32 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
     # suo prompt e' tenuto al minimo di proposito.
     if not compact_canvas_patch:
         lines.extend(["", VISUAL_OUTPUT_CONTRACT])
-    # Postura e azione in attesa cambiano da un turno all'altro: stanno in coda,
-    # dopo tutto cio' che resta uguale, perche' la cache del provider riusa solo
-    # il prefisso identico. In testa avrebbero fatto ripagare l'intero scope.
+    assembled = assemble(lines, settings.agent_scope_context_budget_tokens)
+    if compact_canvas_patch and any(
+        block.name == "mappa canvas locale" and block.fate != "included"
+        for block in assembled.report.blocks
+    ):
+        # A partial ID map can make an absent element look nonexistent. Remove
+        # it entirely and force an explicit tool read before any mutation.
+        lines = [part for part in lines
+                 if not (isinstance(part, ContextBlock) and part.name == "mappa canvas locale")]
+        lines.append("Mappa canvas non inclusa per intero nel budget: usa il tool map prima di modificare.")
+        assembled = assemble(lines, settings.agent_scope_context_budget_tokens)
+    logger.info("contesto di scope %s: %s", scope_type, assembled.report.as_log())
+    note_context_fingerprint(assembled.report.fingerprint)
+    return assembled.text
+
+
+
+def build_turn_context_prompt(state: dict) -> str:
+    """Cio' che il turno decide: postura e azione in attesa di conferma.
+
+    Non sta nel prompt di scope. Con il modello di produzione i messaggi di
+    sistema in testa al prompt fanno un blocco solo per la cache: basta che uno
+    cambi di una parola e il provider ripaga l'intero scope (banco E1, H0.4b).
+    `build_context_messages` lo mette dopo la conversazione.
+    """
+    lines: list[str] = []
     posture = state.get("detected_posture") or (
         state.get("posture") if state.get("posture") not in {None, "auto"} else None
     )
@@ -613,21 +636,7 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
                 "testo e non ripetere la domanda.",
             ]
         )
-
-    assembled = assemble(lines, settings.agent_scope_context_budget_tokens)
-    if compact_canvas_patch and any(
-        block.name == "mappa canvas locale" and block.fate != "included"
-        for block in assembled.report.blocks
-    ):
-        # A partial ID map can make an absent element look nonexistent. Remove
-        # it entirely and force an explicit tool read before any mutation.
-        lines = [part for part in lines
-                 if not (isinstance(part, ContextBlock) and part.name == "mappa canvas locale")]
-        lines.append("Mappa canvas non inclusa per intero nel budget: usa il tool map prima di modificare.")
-        assembled = assemble(lines, settings.agent_scope_context_budget_tokens)
-    logger.info("contesto di scope %s: %s", scope_type, assembled.report.as_log())
-    note_context_fingerprint(assembled.report.fingerprint)
-    return assembled.text
+    return "\n".join(lines).strip()
 
 
 def tool_scope_type(scope_type: str | None) -> AgentScopeType:

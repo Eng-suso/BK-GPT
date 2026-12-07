@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from backend.agent_checkpoint import get_checkpointer
 
 from backend.agents.context_budget import count_tokens
-from backend.agents.primary_scope import build_scope_system_prompt, tool_scope_type
+from backend.agents.primary_scope import build_scope_system_prompt, build_turn_context_prompt, tool_scope_type
 from backend.agents.tool_results import enveloped, model_view, result_tokens
 from backend.graphs.agent_plan import with_planning
 from backend.graphs.delegation import build_delegate_tool, build_delegated_agents
@@ -319,19 +319,19 @@ def _within_turn_ceiling(groups: list[list[Any]]) -> list:
 
 
 def build_context_messages(state: ConsultantState):
-    """Il prompt del turno, dal piu' stabile al piu' variabile.
+    """Il prompt del turno: in testa cio' che resta uguale, in coda cio' che il turno decide.
 
-    La cache dei provider riusa solo il prefisso identico del prompt. In testa
-    stanno le regole, che non cambiano mai; poi il contesto di scope, il blocco
-    piu' grande, uguale da un turno all'altro finche' nessuno scrive nel
-    workspace; poi cio' che cambia a ogni turno (skill scelte, classificazione,
-    riassunto); infine la conversazione, che dentro il turno si allunga
-    soltanto. Chi aggiunge contesto statico (il contratto di un sottografo) lo
-    mette subito dopo le regole: vedi `build_tool_chat_subgraph`.
-
-    Prima la classificazione stava davanti allo scope, con il perche' scritto
-    dal classificatore a ogni turno: ogni turno ripagava l'intero scope (banco
-    E1, 2026-12-07).
+    La cache del provider riusa solo il prefisso identico. Con il modello di
+    produzione i messaggi di sistema consecutivi in testa contano come un blocco
+    solo: se una parola cambia, il turno ripaga tutto il blocco, scope compreso
+    (misurato sul banco E1, H0.4b). In testa stanno quindi solo le regole e lo
+    scope, uguale da un turno all'altro finche' nessuno scrive nel workspace;
+    chi aggiunge contesto statico (il contratto di un sottografo) lo mette
+    subito dopo le regole, vedi `build_tool_chat_subgraph`. Poi la
+    conversazione, che dentro il turno si allunga soltanto. In coda cio' che
+    cambia a ogni turno: skill scelte, classificazione, riassunto, postura,
+    azione in attesa. Un messaggio di sistema dopo la conversazione non tocca
+    la cache di cio' che lo precede.
     """
     messages = [
         SystemMessage(content=load_procedural_memory()),
@@ -339,30 +339,25 @@ def build_context_messages(state: ConsultantState):
             state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
         )),
     ]
-    skill_context = state.get("active_skill_context")
-    if skill_context:
-        messages.append(SystemMessage(content=skill_context))
-
-    classification_context = format_classification_context(state)
-    if classification_context:
-        messages.append(SystemMessage(content=classification_context))
-
-    running_summary = state.get("running_summary")
-    if running_summary:
-        messages.append(
-            SystemMessage(
-                content=(
-                    "Running conversation summary. Use this as compressed "
-                    "context from earlier in the thread, not as a substitute "
-                    "for the user's latest instructions.\n\n"
-                    f"{running_summary}"
-                )
-            )
-        )
-
     # Ogni risultato di tool arriva al modello come dato, nel suo involucro e
     # con un tetto (backend/agents/tool_results.py).
-    return messages + model_view(recent_context_messages(state["messages"]))
+    messages += model_view(recent_context_messages(state["messages"]))
+
+    turn = [
+        state.get("active_skill_context"),
+        format_classification_context(state),
+        build_turn_context_prompt(state),
+    ]
+    running_summary = state.get("running_summary")
+    if running_summary:
+        turn.insert(0, (
+            "Running conversation summary. Use this as compressed "
+            "context from earlier in the thread, not as a substitute "
+            "for the user's latest instructions.\n\n"
+            f"{running_summary}"
+        ))
+    messages += [SystemMessage(content=text) for text in turn if text]
+    return messages
 
 
 def _message_content_text(message) -> str:
