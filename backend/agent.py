@@ -350,10 +350,12 @@ def build_context_messages(state: ConsultantState):
     ]
     running_summary = state.get("running_summary")
     if running_summary:
+        # Sta dopo la conversazione per la cache, ma parla di cio' che la
+        # precede: lo dice, e dice quale richiesta resta da servire.
         turn.insert(0, (
-            "Running conversation summary. Use this as compressed "
-            "context from earlier in the thread, not as a substitute "
-            "for the user's latest instructions.\n\n"
+            "Running conversation summary of the thread BEFORE the messages "
+            "shown above. Use it as compressed older context, not as a request: "
+            "the request to answer is still the user's latest message above.\n\n"
             f"{running_summary}"
         ))
     messages += [SystemMessage(content=text) for text in turn if text]

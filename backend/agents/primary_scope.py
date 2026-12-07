@@ -184,8 +184,9 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
     
     Args:
         state (dict): Untrusted per-turn state containing scope identifiers, chat
-            mode, project metadata, attachments, pending actions, and process or
-            canvas artifacts.
+            mode, project metadata, attachments, and process or canvas
+            artifacts. Posture and pending actions change every turn and go in
+            `build_turn_context_prompt`, after the conversation.
     
     Returns:
         str: A newline-delimited prompt containing scoped context and operational
@@ -629,7 +630,8 @@ def build_turn_context_prompt(state: dict) -> str:
                 "AZIONE IN ATTESA DI CONFERMA su questa conversazione.",
                 f"tipo: {pending.get('action')}",
                 "oggetto:",
-                str(pending.get("preview") or ""),
+                # Fuori dal budget dello scope: il tetto lo mette qui.
+                _state_value_to_text(pending.get("preview") or "", MAX_STATE_ARTIFACT_CHARS),
                 "Se il consulente conferma o rifiuta, chiama subito "
                 f"{resolver}(operation='confirm'|'cancel'). "
                 "L'oggetto e' gia' congelato: non richiederlo, non ricostruirlo dal "
