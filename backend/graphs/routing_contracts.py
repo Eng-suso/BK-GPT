@@ -284,7 +284,9 @@ CAPABILITY_REGISTRY: dict[str, CapabilitySpec] = {
         target="process_macro",
         description=(
             "AS-IS/TO-BE discovery, process analysis, evidence synthesis, readiness "
-            "or BPMN semantic review."
+            "or BPMN semantic review. Also any question on the content of a process "
+            "that already exists: who does what, rules and thresholds, what an "
+            "interviewee said, whether its sources agree."
         ),
         # Raggiungibile a ogni autonomia: e' la scrittura, non la rotta, a
         # dipendere da Manuale / Chiedi approvazione / Auto.
