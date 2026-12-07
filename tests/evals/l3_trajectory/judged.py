@@ -26,7 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from backend.graphs.agent_plan import CLOSED_STATUSES, PLAN_TOOL_NAME
+from backend.graphs.agent_plan import PLAN_KEY, PLAN_TOOL_NAME, open_plan_steps
 from tests.evals.judge import BoundedVerdict, Criterion, RubricVerdict
 
 COMPLETION_QUESTION = (
@@ -172,7 +172,7 @@ def summarize_judgements(judgements: list[Judgement], plans: list[list[dict]]) -
         "judge_errors": len(judgements) - count,
         "plan_rate": round(len(with_plan) / (len(plans) or 1), 4),
         "plan_closed_rate": round(
-            sum(all(step.get("status") in CLOSED_STATUSES for step in plan) for plan in with_plan)
+            sum(not open_plan_steps({PLAN_KEY: plan}) for plan in with_plan)
             / len(with_plan),
             4,
         )
