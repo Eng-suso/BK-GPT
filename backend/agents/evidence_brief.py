@@ -36,50 +36,25 @@ def recorded_divergences(state: dict) -> list[dict]:
     """Le divergenze aperte del processo: quelle persistite piu' quelle di questo turno.
 
     Le persistite arrivano con lo snapshot (`evidence_ledger["divergences"]`,
-    dalla riconciliazione delle fonti); quelle del turno le scrivono i tool di
-    evidenza in `contradictions`. Prima si leggevano solo le seconde, quindi a
-    turno appena aperto il prompt diceva "nessuna divergenza" e l'agente
-    rispondeva che le fonti concordavano anche dove il registro le dava in
-    disaccordo.
-
-    Si piegano come le piega il gate (`routing_contracts`): per
-    `contradiction_id`, l'ultimo record vince, e una conclusione che la chiude
-    (`resolved`, `not_material`) la toglie. Le persistite hanno l'id della riga,
-    non il titolo: la riconciliazione intitola con i nomi delle due fonti, uguali
-    per tutte le divergenze fra la stessa coppia. Una conclusione che cita solo
-    il titolo chiude una persistita soltanto se quel titolo ne indica una sola.
+    dalla riconciliazione delle fonti, con l'id della riga come
+    `contradiction_id`); quelle del turno le scrivono i tool di evidenza in
+    `contradictions`. Prima si leggevano solo le seconde, quindi a turno appena
+    aperto il prompt diceva "nessuna divergenza" e l'agente rispondeva che le
+    fonti concordavano anche dove il registro le dava in disaccordo. Si piegano
+    come le piega il gate (`open_contradictions`): una conclusione che cita
+    l'id di una persistita la chiude.
     """
-    from backend.graphs.process.subgraphs.evidence.tools import contradiction_key
-    from backend.graphs.routing_contracts import CLEARING_CONTRADICTION_RESOLUTIONS
+    from backend.graphs.routing_contracts import open_contradictions
 
-    def claims_of(item: dict) -> tuple:
-        return tuple(sorted(provenance.normalize(str(c)) for c in item.get("conflicting_claims") or []))
-
-    open_items: dict[str, dict] = {}
-    for item in ((state.get("evidence_ledger") or {}).get("divergences")) or []:
-        open_items[str(item.get("contradiction_id") or id(item))] = item
-    for item in state.get("contradictions") or []:
-        if not isinstance(item, dict):
-            continue
-        key = str(item.get("contradiction_id") or contradiction_key(item.get("title") or ""))
-        if item.get("resolution"):
-            if str(item["resolution"]).strip().casefold() not in CLEARING_CONTRADICTION_RESOLUTIONS:
-                continue
-            if key not in open_items:
-                by_title = [k for k, v in open_items.items() if contradiction_key(v.get("title") or "") == key]
-                key = by_title[0] if len(by_title) == 1 else key
-            open_items.pop(key, None)
-            continue
-        # La stessa divergenza riconosciuta nel turno sostituisce la persistita.
-        same = [k for k, v in open_items.items() if claims_of(item) and claims_of(v) == claims_of(item)]
-        for stale in same:
-            open_items.pop(stale)
-        open_items[key] = item
+    persisted = ((state.get("evidence_ledger") or {}).get("divergences")) or []
+    items = open_contradictions([*persisted, *(state.get("contradictions") or [])])
     # Le incompatibili prima: sono quelle che cambiano la risposta.
-    return sorted(open_items.values(), key=lambda item: item.get("divergence_type") != "incompatible")
+    return sorted(items, key=lambda item: item.get("divergence_type") != "incompatible")
 
 
-def turn_evidence_ledger(state: dict) -> list[provenance.LedgerEntry]:
+def turn_evidence_ledger(
+    state: dict, divergences: list[dict] | None = None
+) -> list[provenance.LedgerEntry]:
     """Il registro del turno: cio' che era persistito piu' cio' che si e' appena raccolto.
 
     Due sorgenti, un solo registro. Quello persistito tiene cio' che il processo
@@ -90,6 +65,8 @@ def turn_evidence_ledger(state: dict) -> list[provenance.LedgerEntry]:
 
     Args:
         state: Stato del turno di processo.
+        divergences: Le divergenze aperte gia' piegate, se chi chiama le ha;
+            altrimenti si piegano qui.
 
     Returns:
         Le righe del registro, deduplicate per (affermazione, voce).
@@ -105,7 +82,9 @@ def turn_evidence_ledger(state: dict) -> list[provenance.LedgerEntry]:
         key = (provenance.normalize(record.statement), provenance.normalize(record.voice))
         merged.setdefault(key, item)
 
-    contested = provenance.contested_by_topic(recorded_divergences(state), merged.values())
+    if divergences is None:
+        divergences = recorded_divergences(state)
+    contested = provenance.contested_by_topic(divergences, merged.values())
     return provenance.build_ledger(merged.values(), contested_topics=contested)
 
 
@@ -236,9 +215,15 @@ def render_source_evidence(
     return "\n".join(lines)
 
 
-def render_divergences(state: dict) -> str:
-    """Le divergenze registrate, con il tipo che il runtime ha riconosciuto."""
-    items = recorded_divergences(state)
+def render_divergences(
+    state: dict, divergences: list[dict] | None = None, *, include_claims: bool = True
+) -> str:
+    """Le divergenze registrate, con il tipo che il runtime ha riconosciuto.
+
+    `include_claims=False` per chi sceglie il passo e non risponde (il router):
+    titolo, tipo, voci e id, senza le affermazioni.
+    """
+    items = recorded_divergences(state) if divergences is None else divergences
     if not items:
         if (state.get("evidence_ledger") or {}).get("claim_status") in UNREADABLE_LEDGER:
             # "Nessuna" qui direbbe che le fonti concordano, e non lo sappiamo.
@@ -261,6 +246,8 @@ def render_divergences(state: dict) -> str:
         )
         # Senza le affermazioni la riga dice solo che due fonti divergono, non
         # su cosa: il modello non puo' riportarlo e torna a dire che concordano.
+        if not include_claims:
+            continue
         for claim in (item.get("conflicting_claims") or [])[:4]:
             lines.append(f"    · {_clip(str(claim), DIVERGENCE_CLAIM_CHARS)}")
         question = str(item.get("resolution_question") or "").strip()
@@ -295,7 +282,8 @@ def evidence_prompt_block(state: dict) -> list[str]:
         return []
 
     snapshot = state.get("evidence_ledger") or {}
-    entries = turn_evidence_ledger(state)
+    divergences = recorded_divergences(state)
+    entries = turn_evidence_ledger(state, divergences)
     summary = provenance.summarize_ledger(entries)
     voices = ", ".join(summary.voices) or "nessuna"
     sources = list(snapshot.get("sources") or [])
@@ -311,7 +299,7 @@ def evidence_prompt_block(state: dict) -> list[str]:
         render_ledger_lines(entries),
         "",
         f"Voci sentite finora: {voices}",
-        f"Divergenze registrate:\n{render_divergences(state)}",
+        f"Divergenze registrate:\n{render_divergences(state, divergences)}",
     ]
 
     if snapshot.get("claim_status") in UNREADABLE_LEDGER:

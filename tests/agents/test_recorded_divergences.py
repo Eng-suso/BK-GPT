@@ -59,7 +59,7 @@ def test_divergences_between_the_same_pair_of_sources_are_not_collapsed():
 def test_the_turn_version_of_the_same_divergence_wins():
     state = {
         **_persisted(_divergence("tension_to_explore", MARCO, LAURA)),
-        "contradictions": [_divergence("incompatible", LAURA, MARCO, ident="chi-chiude")],
+        "contradictions": [_divergence("incompatible", LAURA, MARCO, ident="kg-1")],
     }
 
     items = recorded_divergences(state)

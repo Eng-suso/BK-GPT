@@ -18,6 +18,7 @@ from backend.graphs.common import (
 from backend.agents.evidence_brief import (
     ledger_vocabulary,
     question_is_grounded,
+    recorded_divergences,
     render_divergences,
     render_ledger_lines,
     render_source_evidence,
@@ -514,6 +515,7 @@ def build_process_router(llm):
                 '{"route":"direct","confidence":0,"reason":"No user message available."}'
             )
 
+        divergences = recorded_divergences(state)
         try:
             decision, parse_source, parse_error = resolve_routing_decision(
                 owner="process",
@@ -560,8 +562,8 @@ def build_process_router(llm):
                             # a chi modella, non a chi sceglie il passo.
                             "Evidence ledger for this process:\n"
                             f"{render_source_evidence(state.get('evidence_ledger') or {}, include_content=False)}\n\n"
-                            f"{render_ledger_lines(turn_evidence_ledger(state))}\n\n"
-                            f"Recorded divergences:\n{render_divergences(state)}\n\n"
+                            f"{render_ledger_lines(turn_evidence_ledger(state, divergences))}\n\n"
+                            f"Recorded divergences:\n{render_divergences(state, divergences, include_claims=False)}\n\n"
                             "Recent conversation (resolve references against this):\n"
                             f"{recent_conversation_digest(state)}\n\n"
                             # Le passate degli specialisti non stanno nel
@@ -885,7 +887,8 @@ def build_process_report(llm):
             for index, item in enumerate(findings, start=1)
             if str(item.get("finding") or "").strip()
         )
-        ledger = turn_evidence_ledger(state)
+        divergences = recorded_divergences(state)
+        ledger = turn_evidence_ledger(state, divergences)
         summary = provenance.summarize_ledger(ledger)
         brief = HumanMessage(
             content=(
@@ -895,7 +898,7 @@ def build_process_report(llm):
                 "grado di sostegno):\n"
                 f"{render_ledger_lines(ledger)}\n\n"
                 f"Voci sentite finora: {', '.join(summary.voices) or 'nessuna'}\n"
-                f"Divergenze registrate:\n{render_divergences(state)}\n\n"
+                f"Divergenze registrate:\n{render_divergences(state, divergences)}\n\n"
                 f"Cosa manca ancora: {state.get('missing_information') or []}\n\n"
                 f"Conclusioni delle passate di lavoro:\n{dossier}"
             )
