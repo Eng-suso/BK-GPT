@@ -51,6 +51,15 @@ export function fitCamera(rect: CanvasRect, width: number, height: number, botto
   return { x: (width - rect.width * scale) / 2 - rect.x * scale, y: (available - rect.height * scale) / 2 - rect.y * scale, scale };
 }
 
+/** On a phone a whole process fitted into the width is too small to read: keep
+ * a readable floor and start from the left edge, the consultant pans for more. */
+export function readableCamera(rect: CanvasRect, width: number, height: number, minimumScale = 0.55): Camera {
+  const fitted = fitCamera(rect, width, height);
+  if (fitted.scale >= minimumScale) return fitted;
+  const scale = minimumScale;
+  return { x: 16 - rect.x * scale, y: Math.max(16, (height - rect.height * scale) / 2) - rect.y * scale, scale };
+}
+
 /** Convert wheel units to viewport pixels before panning or pointer-anchored
  * zoom. Shift maps vertical wheel movement to horizontal pan, as in bpmn-js;
  * Ctrl/Cmd keeps the vertical zoom delta even when Shift is also held. */

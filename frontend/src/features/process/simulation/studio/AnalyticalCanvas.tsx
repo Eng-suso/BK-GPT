@@ -5,7 +5,7 @@ import { WorkspaceDisclosure, CanvasResizeHandle } from "@/components/layout";
 import { Surface } from "@/ui/surface";
 import { Button } from "@/ui/button";
 import type { CanvasRect } from "../dashboard/dashboardModel";
-import { bounds, fitCamera, PROCESS_ID, resizeRect, zoomCamera, normalizeCanvasWheel, freeInsertionRect, insertionRect, type Camera } from "./canvasGeometry";
+import { bounds, fitCamera, readableCamera, PROCESS_ID, resizeRect, zoomCamera, normalizeCanvasWheel, freeInsertionRect, insertionRect, type Camera } from "./canvasGeometry";
 
 import { PALETTE_DRAG_TYPE, parsePaletteItem, type PaletteItem } from "./canvasPaletteModel";
 
@@ -23,7 +23,10 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
   const cameraRef = React.useRef(camera);
   React.useLayoutEffect(() => { cameraRef.current = camera; }, [camera]);
   const [activeObject, setActiveObject] = React.useState(PROCESS_ID);
-  const initialized = React.useRef(false);
+  // Until the consultant moves the view, every resize refits the scene, so
+  // widening or narrowing the window never leaves analyses cut at the edge.
+  const userCamera = React.useRef(false);
+  const steer: typeof setCamera = next => { userCamera.current = true; setCamera(next); };
   const spaceHeld = React.useRef(false);
   const hovering = React.useRef(false);
   const [panning, setPanning] = React.useState(false);
@@ -39,8 +42,7 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
   const focus = (rect: CanvasRect) => {
     const el = viewport.current;
     if (el) {
-      const fitted = fitCamera(rect, el.clientWidth, el.clientHeight);
-      setCamera(fitted);
+      steer(fitCamera(rect, el.clientWidth, el.clientHeight));
     }
   };
   const insert = (item: PaletteItem, point?: { x: number; y: number }) => {
@@ -52,7 +54,7 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
     if (id) {
       if (insertionFrame.current !== null) cancelAnimationFrame(insertionFrame.current);
       insertionFrame.current = requestAnimationFrame(() => {
-        setCamera(fitCamera(rect, el.clientWidth, el.clientHeight));
+        steer(fitCamera(rect, el.clientWidth, el.clientHeight));
         el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
         insertionFrame.current = null;
       });
@@ -64,12 +66,12 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
     const observer = new ResizeObserver(() => {
       const initialObjects = sceneRef.current;
       const initialProcess = initialObjects.find(object => object.id === PROCESS_ID);
-      if (!initialized.current && el.clientWidth && el.clientHeight && initialProcess) {
-        // Fit the whole process and principal analyses in both dimensions once.
-        // Later inspector/palette resizes must preserve the user camera.
-        const rect = el.clientWidth < 700 ? initialProcess.rect : bounds(initialObjects.slice(0, 3).map(object => object.rect));
-        setCamera(fitCamera(rect, el.clientWidth, el.clientHeight));
-        initialized.current = true;
+      if (!userCamera.current && el.clientWidth && el.clientHeight && initialProcess) {
+        // Fit the whole process and principal analyses in both dimensions. Once
+        // the user has moved the view, inspector/palette resizes preserve it.
+        const narrow = el.clientWidth < 700;
+        const rect = narrow ? initialProcess.rect : bounds(initialObjects.slice(0, 3).map(object => object.rect));
+        setCamera(narrow ? readableCamera(rect, el.clientWidth, el.clientHeight) : fitCamera(rect, el.clientWidth, el.clientHeight));
       }
     });
     observer.observe(el);
@@ -83,6 +85,7 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
       event.preventDefault();
       const box = el.getBoundingClientRect();
       const delta = normalizeCanvasWheel(event, { width: el.clientWidth, height: el.clientHeight });
+      userCamera.current = true;
       if (event.ctrlKey || event.metaKey) setCamera(current => zoomCamera(current, Math.exp(-delta.dy * 0.002), event.clientX - box.left, event.clientY - box.top));
       else setCamera(current => ({ ...current, x: current.x - delta.dx, y: current.y - delta.dy }));
     };
@@ -117,7 +120,7 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
       g.pendingRect = g.resize ? resizeRect(g.rect, dx / g.camera.scale, dy / g.camera.scale) : { ...g.rect, x: Math.max(-10000, Math.min(10000, g.rect.x + dx / g.camera.scale)), y: Math.max(-10000, Math.min(10000, g.rect.y + dy / g.camera.scale)) };
       setDraft({ id: g.id, rect: g.pendingRect });
     }
-    else setCamera({ ...g.camera, x: g.camera.x + dx, y: g.camera.y + dy });
+    else steer({ ...g.camera, x: g.camera.x + dx, y: g.camera.y + dy });
   };
   const finish = () => {
     const current = gesture.current;
@@ -150,9 +153,9 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
         {objects.map(object => <span aria-hidden key={object.id} data-map-id={object.id} className={object.id === PROCESS_ID ? "is-process" : ""} style={{ left: `${(8 + (object.rect.x - allBounds.x) * mapScale) / 156 * 100}%`, top: `${(8 + (object.rect.y - allBounds.y) * mapScale) / 84 * 100}%`, width: `${Math.max(8, object.rect.width * mapScale) / 156 * 100}%`, height: `${Math.max(8, object.rect.height * mapScale) / 84 * 100}%` }} />)}
       </Button>
       <div className="sim-scene-zoom">
-        <Button variant="ghost" size="icon" aria-label={t("simulation.diagram.zoomOut")} onClick={() => setCamera(current => zoomCamera(current, 1 / 1.2, (viewport.current?.clientWidth ?? 0) / 2, (viewport.current?.clientHeight ?? 0) / 2))}><Minus aria-hidden className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label={t("simulation.diagram.zoomOut")} onClick={() => steer(current => zoomCamera(current, 1 / 1.2, (viewport.current?.clientWidth ?? 0) / 2, (viewport.current?.clientHeight ?? 0) / 2))}><Minus aria-hidden className="size-4" /></Button>
         <output aria-label={t("simulation.scene.zoom")}>{Math.round(camera.scale * 100)}%</output>
-        <Button variant="ghost" size="icon" aria-label={t("simulation.diagram.zoomIn")} onClick={() => setCamera(current => zoomCamera(current, 1.2, (viewport.current?.clientWidth ?? 0) / 2, (viewport.current?.clientHeight ?? 0) / 2))}><Plus aria-hidden className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label={t("simulation.diagram.zoomIn")} onClick={() => steer(current => zoomCamera(current, 1.2, (viewport.current?.clientWidth ?? 0) / 2, (viewport.current?.clientHeight ?? 0) / 2))}><Plus aria-hidden className="size-4" /></Button>
         <Button variant="ghost" size="icon" aria-label={t("simulation.scene.showAll")} onClick={() => focus(allBounds)}><Maximize2 aria-hidden className="size-4" /></Button>
       </div></div></Surface>
     </div>
@@ -173,9 +176,9 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
       if (event.target !== event.currentTarget) return;
       const directions: Record<string, [number, number]> = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] };
       const direction = directions[event.key];
-      if (direction) { event.preventDefault(); setCamera(current => ({ ...current, x: current.x + direction[0], y: current.y + direction[1] })); }
+      if (direction) { event.preventDefault(); steer(current => ({ ...current, x: current.x + direction[0], y: current.y + direction[1] })); }
       if (event.key === "Home" && process) { event.preventDefault(); focus(process.rect); }
-      if (event.key === "+" || event.key === "-") { event.preventDefault(); setCamera(current => zoomCamera(current, event.key === "+" ? 1.2 : 1 / 1.2, event.currentTarget.clientWidth / 2, event.currentTarget.clientHeight / 2)); }
+      if (event.key === "+" || event.key === "-") { event.preventDefault(); steer(current => zoomCamera(current, event.key === "+" ? 1.2 : 1 / 1.2, event.currentTarget.clientWidth / 2, event.currentTarget.clientHeight / 2)); }
     }}>
       <div className="sim-scene-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`, "--scene-ui-scale": 1 / camera.scale } as React.CSSProperties}>
         {objects.map(object => {
