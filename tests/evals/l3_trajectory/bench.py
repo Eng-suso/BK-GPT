@@ -291,6 +291,9 @@ class TaskRun:
     tool_errors: list[str] = field(default_factory=list)
     # L'ultimo piano del turno (`plan_update`), come lo riceve la UI.
     plan: list[dict] = field(default_factory=list)
+    # Dalla richiesta alla prima parola della risposta: e' l'attesa che il
+    # consulente vede. `None` se il turno non ha scritto niente.
+    first_token_seconds: float | None = None
 
 
 @dataclass
@@ -326,6 +329,9 @@ class TaskScore:
             "error": self.run.error,
             "tool_errors": self.run.tool_errors,
             "seconds": round(self.run.seconds, 1),
+            "first_token_seconds": (
+                round(self.run.first_token_seconds, 1) if self.run.first_token_seconds is not None else None
+            ),
             **self.run.usage,
             "tools": [call.name for call in self.run.calls],
             "plan": self.run.plan,
@@ -343,10 +349,22 @@ def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
     e' il turno. L'id dell'operazione del turno non esce dallo stream: filtrare
     su quello toglierebbe l'ipotesi, ed e' il passo successivo se serve parallelo.
     """
-    from backend.llm import ledger
+    from backend.llm import LlmTask, ledger
 
     total = ledger.totale(since=since, tenant_id=tenant_id)
-    return {"input_tokens": total.input, "output_tokens": total.output, "cached_tokens": total.cached}
+    # H1.4: quante chiamate al modello il turno spende per decidere dove andare
+    # prima di lavorare (classificatore e router degli scope).
+    routing = sum(
+        voce.totale.chiamate
+        for voce in ledger.per("task", since=since, tenant_id=tenant_id)
+        if voce.chiave == LlmTask.CONTEXT_ROUTING.value
+    )
+    return {
+        "input_tokens": total.input,
+        "output_tokens": total.output,
+        "cached_tokens": total.cached,
+        "routing_calls": routing,
+    }
 
 
 def snapshot(world: BenchWorld) -> dict[str, Any]:
@@ -388,6 +406,7 @@ def run_task(
     world: BenchWorld,
     *,
     model_name: str | None = None,
+    reasoning_effort: str | None = None,
 ) -> TaskRun:
     """Fa girare il compito in un thread nuovo, come una chat appena aperta."""
     from backend.agent import get_agent
@@ -398,6 +417,7 @@ def run_task(
     answer: list[str] = []
     plan: list[dict] = []
     error: str | None = None
+    first_token: float | None = None
     started = time.monotonic()
     since = datetime.now(UTC).isoformat()
     with tenant(world.tenant_id):
@@ -408,8 +428,11 @@ def run_task(
             messages=[{"role": "user", "content": task.expected.request}],
             scope=scope,
             emit_activity=False,
+            **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
         ):
             if event.type == "delta" and event.content:
+                if first_token is None:
+                    first_token = time.monotonic() - started
                 answer.append(event.content)
             elif event.type == "trace":
                 plan = _plan_in(event.payload) or plan
@@ -429,6 +452,7 @@ def run_task(
         tool_errors=[f"{m.name}: {str(m.content)[:200]}" for m in turn if _tool_failed(m)],
         usage=usage,
         seconds=time.monotonic() - started,
+        first_token_seconds=first_token,
         error=error,
         state_changed=before != after,
         plan=plan,
@@ -480,6 +504,10 @@ def score_task(task: BenchTask, run: TaskRun) -> TaskScore:
 # --- il rapporto -------------------------------------------------------------
 
 
+def _mean(values: list[float]) -> float | None:
+    return round(sum(values) / len(values), 1) if values else None
+
+
 def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None) -> dict[str, Any]:
     from tests.evals.trajectory_metrics import aggregate_trajectories
 
@@ -498,6 +526,10 @@ def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None)
         "output_tokens": output_tokens,
         "cached_share": round(cached / input_tokens, 4) if input_tokens else 0.0,
         "seconds_per_task": round(sum(s.run.seconds for s in scores) / count, 1),
+        "first_token_seconds_per_task": _mean(
+            [s.run.first_token_seconds for s in scores if s.run.first_token_seconds is not None]
+        ),
+        "routing_calls_per_task": round(sum(s.run.usage.get("routing_calls", 0) for s in scores) / count, 2),
     }
     if price:
         cost = (
