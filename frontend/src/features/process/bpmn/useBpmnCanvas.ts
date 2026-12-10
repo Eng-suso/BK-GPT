@@ -582,7 +582,7 @@ export function useBpmnCanvas({
 
       try {
         const xml = await file.text();
-        assertBpmnXml(file, xml);
+        assertBpmnXml(xml);
         const importedXml = normalizeImportedBpmn(xml);
         isImportingRef.current = true;
         await modelerRef.current.importXML(importedXml);
