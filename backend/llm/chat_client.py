@@ -164,6 +164,15 @@ def chat_client(
     }
     if settings.openai_base_url:
         kwargs["base_url"] = settings.openai_base_url
+    elif effort not in (None, "none"):
+        # Sull'endpoint chat completions i modelli GPT-5.x rifiutano gli
+        # strumenti con il ragionamento acceso (400 "Function tools with
+        # reasoning_effort are not supported"): ogni turno con un tool falliva
+        # appena il consulente sceglieva un livello sopra "Rapido". L'API
+        # Responses li accetta insieme. Il testo arriva a blocchi, che
+        # `message_content_to_text` gia' legge. Senza ragionamento resta
+        # chat completions, il percorso di sempre.
+        kwargs["use_responses_api"] = True
     cache_body = prompt_cache_body(task.value)
     if cache_body:
         kwargs["extra_body"] = cache_body

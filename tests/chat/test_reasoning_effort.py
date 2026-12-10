@@ -197,5 +197,9 @@ def test_the_answering_model_thinks_as_asked_and_the_router_does_not(monkeypatch
     }
     assert built[0]["reasoning_effort"] == "high", "chi risponde pensa quanto richiesto"
     assert built[1]["reasoning_effort"] == "none", "il router resta al minimo"
+    # Con il ragionamento acceso l'endpoint chat completions rifiuta gli
+    # strumenti (400): chi risponde passa all'API Responses, il router no.
+    assert built[0].get("use_responses_api") is True
+    assert not built[1].get("use_responses_api")
     assert built[2]["reasoning_effort"] == "none", "il riassunto del thread resta al profilo"
     assert efforts  # i tag distinguono i due client nel tracing
