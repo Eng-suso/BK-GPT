@@ -21,7 +21,7 @@ _SCHEMA_LOCK = Lock()
 _LOCAL_EDIT_SOURCES = {
     "canvas_facade_update", "canvas_facade_add", "canvas_facade_delete",
     "canvas_facade_clear", "canvas_facade_connect", "canvas_facade_reconnect",
-    "canvas_facade_layout", "canvas_agent_update", "canvas_agent_add",
+    "canvas_facade_layout", "canvas_facade_edit", "canvas_agent_update", "canvas_agent_add",
     "canvas_agent_delete", "canvas_agent_connect", "canvas_agent_reconnect",
     "canvas_agent_layout",
 }

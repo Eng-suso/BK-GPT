@@ -476,9 +476,11 @@ CAPABILITY_REGISTRY: dict[str, CapabilitySpec] = {
         target="patch_edit_subgraph",
         prerequisites=["bpmn_model_id", "effective_bpmn_xml"],
         description=(
-            "Local deterministic canvas edits with semantic and memory context available: "
-            "label/documentation/owner/lane, add or remove one element, connect or "
-            "reconnect a few elements, empty the canvas."
+            "Local deterministic canvas edits with semantic and memory context available, "
+            "on any BPMN 2.0 construct while the rest stays as drawn: labels, "
+            "documentation, owners and lanes, adding, moving or removing elements of any "
+            "type (pools and message flows, sub-processes, events and timers, data "
+            "stores), connecting or reconnecting elements, emptying the canvas."
         ),
         modes=frozenset({"edit", "agent"}),
         artifact="bpmn_canvas",

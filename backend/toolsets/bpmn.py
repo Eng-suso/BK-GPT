@@ -26,6 +26,7 @@ from backend.workspace_services.bpmn_canvas_edit import (
     validate_bpmn_layout,
     validate_bpmn_xml,
 )
+from backend.workspace_services.bpmn_semantic_edit import edit_bpmn_semantics
 from backend.workspace_services.bpmn_canvas_validation import validate_canvas_against_process
 from backend.workspace_services.write_verification import (
     verify_bpmn_model_persisted,
@@ -47,6 +48,7 @@ CanvasBpmnOperation = Literal[
     "clear_canvas",
     "connect_elements",
     "reconnect_flow",
+    "edit_model",
     "layout",
     "validate_layout",
     "validate",
@@ -220,6 +222,7 @@ def manage_canvas_bpmn_model(
     flow_id: str | None = None,
     proposed_xml: str | None = None,
     version_id: int | None = None,
+    edits: list[dict] | None = None,
     *,
     tool_call_id: Annotated[str, InjectedToolCallId] = "",
 ) -> Command:
@@ -229,7 +232,27 @@ def manage_canvas_bpmn_model(
     Use this as the primary canvas operation tool instead of selecting many
     low-level BPMN edit tools directly. Patch/Edit agents should use local
     operations only: inspect, list_elements, map, update_element, add_element,
-    delete_element, connect_elements, reconnect_flow, layout and validate.
+    delete_element, connect_elements, reconnect_flow, edit_model, layout and
+    validate.
+
+    edit_model changes anything BPMN 2.0 can express, in one call, through
+    `edits`: an ordered list of objects, applied all or nothing.
+    - {"op": "add", "type": <any BPMN 2.0 element, e.g. participant, messageFlow,
+      subProcess, boundaryEvent, timerEventDefinition, dataStoreReference,
+      callActivity, sendTask, lane>, "id"?, "name"?, "parent"? (id; default: the
+      collaboration for participant/messageFlow, the lane set for lane, else the
+      process), "attributes"? {name: value}, "documentation"?, "text"?}
+    - {"op": "update", "id", "name"?, "documentation"?, "attributes"? {name:
+      value, or null to remove}, "text"?}
+    - {"op": "remove", "id"}: also removes its flows, boundary events and lane
+      references.
+    - {"op": "move", "id", "parent"}: e.g. a step into a sub-process.
+    - {"op": "set_lane", "id", "lane"}: give a step to a role.
+    BPMN rules: a pool is a participant; the first pool contains the process
+    (attributes.processRef = the process id), a partner pool has no
+    processRef; pools talk through messageFlow (sourceRef/targetRef), never
+    sequenceFlow. Never edit diagram geometry: layout is automatic. The result
+    must be valid BPMN 2.0.2: otherwise nothing is saved and the error says why.
 
     """
     if operation == "inspect":
@@ -462,6 +485,32 @@ def manage_canvas_bpmn_model(
                 "bpmn_model_id": bpmn_model_id,
                 "source": source,
                 "change": change,
+                "xml_saved": True,
+            },
+            updated_xml=model["xml"],
+        )
+
+    if operation == "edit_model":
+        if not edits:
+            raise ValueError("edits obbligatorio per edit_model.")
+        xml, source = _state_or_saved_canvas_xml(bpmn_model_id, state)
+        updated_xml, change = edit_bpmn_semantics(xml, edits)
+        model = workspace_database.update_bpmn_model(
+            bpmn_model_id,
+            updated_xml,
+            change_summary=f"Modificato il modello BPMN ({len(change['edits'])} modifiche)",
+            source="canvas_facade_edit",
+        )
+        if model is None:
+            raise ValueError(f"Modello BPMN non trovato: {bpmn_model_id}")
+        return _canvas_facade_result(
+            tool_call_id,
+            {
+                "operation": operation,
+                "bpmn_model_id": bpmn_model_id,
+                "source": source,
+                "change": change,
+                "difference": preview_bpmn_xml_change(xml, model["xml"]),
                 "xml_saved": True,
             },
             updated_xml=model["xml"],
