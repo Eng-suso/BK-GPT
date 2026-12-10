@@ -35,8 +35,23 @@ rotta sul banco ≤ 5%. Preso con Sohayb dopo E1.1 (E1.1 resta aperto sulle sue 
 - Azienda di prova: `t-bench-cc2db576` (riusabile con `DELIR_BENCH_TENANT` finche' vive lo
   stack di questa sessione). Il registro scrive una riga per compito per turno: le chiamate di
   instradamento le conta il banco, per nodo del grafo (`model_calls_by_node`).
-- In corso, in fila sullo stesso tenant: main "Rapido", main `medium`, senza classificatore
-  (branch locale `h14-router-skills`, worktree `/home/user/wt-h14`) "Rapido" e `medium`. Log in
+- Misura 2026-12-10, 18 compiti, `gpt-5.6-luna`, un giro per riga (senza classificatore =
+  branch locale `h14-router-skills`, worktree `/home/user/wt-h14`):
+
+  | giro | superati | risposte giuste | prima parola (media) | s/compito | instradamenti/turno | cache |
+  |---|---:|---:|---:|---:|---:|---:|
+  | main, Rapido | 50% | 83% | 15,3 s | 18,0 | 2,00 | 76% |
+  | main, medium | 67% | 83% | 15,4 s | 17,7 | 2,06 | 74% |
+  | senza classificatore, Rapido | 39% | 72% | 9,8 s | 12,3 | 1,00 | 83% |
+  | senza classificatore, medium | 67% | 78% | 16,2 s | 18,3 | 1,00 | 85% |
+
+  Sui compiti semplici la prima parola scende di 1,5-2 s senza classificatore (una chiamata in
+  meno); `medium` aggiunge 2-6 s. Le medie sono tirate da pochi compiti lunghi (68 s, 73 s).
+  Senza classificatore a Rapido: `progetto_delega_al_processo` non delega (regressione da
+  capire), `soglia_non_detta` risponde giusto ma il controllo non riconosce "non e' stata
+  indicata" (criterio, decide Sohayb).
+- In corso: 3 ripetizioni a Rapido dei compiti di delega e scrittura su tutti e due i branch,
+  per separare il rumore da un effetto vero. Log in
   `/tmp/claude-0/s/754078974234/scratchpad/bench/` (effimeri: i numeri vanno qui).
 - Prossimo: giro a `medium`, poi togliere la chiamata del classificatore (le skill le sceglie
   il router dello scope, che chiama gia' il modello) e misurare di nuovo.
