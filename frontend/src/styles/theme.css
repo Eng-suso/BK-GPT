@@ -181,8 +181,8 @@
 
 /*
  * Workspace type ramp. No component writes a pixel size: CSS uses the
- * primitive `--font-size-*` scale, Tailwind these four steps plus `text-xs`
- * (12) / `text-sm` (14) / `text-base` (16) / `text-lg` (18) / `text-2xl` (24).
+ * primitive `--font-size-*` scale, Tailwind these steps plus `text-xs`
+ * (13) / `text-sm` (14) / `text-base` (16) / `text-lg` (18) / `text-2xl` (24).
  */
 @theme {
   /* Workspace list screens only mount the right detail panel once there is
@@ -190,12 +190,14 @@
      the columns). `panel:` variant. */
   --breakpoint-panel: 112rem; /* 1792px: sidebar + 320px inspector + readable table */
 
-  --text-2xs: 0.625rem; /* 10px — avatar initials, counters */
-  --text-2xs--line-height: 0.875rem; /* 14px */
-  --text-micro: 0.6875rem; /* 11px — table headers, meta lines, tags */
-  --text-micro--line-height: 0.875rem; /* 14px */
-  --text-body-sm: 0.8125rem; /* 13px — table cells, panel body */
-  --text-body-sm--line-height: 1.125rem; /* 18px */
+  --text-2xs: 0.6875rem; /* 11px — avatar initials, counters */
+  --text-2xs--line-height: 1rem; /* 16px */
+  --text-micro: 0.75rem; /* 12px — table headers, meta lines, tags */
+  --text-micro--line-height: 1rem; /* 16px */
+  --text-xs: 0.8125rem; /* 13px — secondary text, hints, captions */
+  --text-xs--line-height: 1.25rem; /* 20px */
+  --text-body-sm: 0.875rem; /* 14px — table cells, panel body */
+  --text-body-sm--line-height: 1.25rem; /* 20px */
   --text-subtitle: 0.9375rem; /* 15px — panel header title */
   --text-subtitle--line-height: 1.25rem; /* 20px */
 }

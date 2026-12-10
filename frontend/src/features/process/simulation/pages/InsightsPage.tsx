@@ -103,7 +103,7 @@ export function InsightsPage({ embedded = false }: { embedded?: boolean } = {}):
                 share: formatOrMissing(summary.waiting?.share, formatPercent),
               })}
             </p>
-            <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+            <ul className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-x-3 gap-y-1.5">
               {FACTOR_ORDER.filter((k) => k in (report.factors ?? {})).map((k) => (
                 <li key={k} className="grid gap-1">
                   <span className="flex items-center justify-between gap-2 text-micro text-muted-foreground">

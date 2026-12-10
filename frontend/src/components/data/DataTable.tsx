@@ -151,8 +151,9 @@ export function DataTable<T>({
               skeletonBody
             ) : showEmpty ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={colCount} className="p-0">
-                  {emptyState}
+                <TableCell colSpan={colCount} className="p-0 whitespace-normal">
+                  {/* Stays within the visible width when the columns scroll sideways. */}
+                  <div className="sticky left-0 w-[var(--table-viewport,100%)] min-w-0">{emptyState}</div>
                 </TableCell>
               </TableRow>
             ) : (
