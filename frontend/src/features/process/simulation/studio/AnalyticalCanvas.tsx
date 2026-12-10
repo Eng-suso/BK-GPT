@@ -124,14 +124,15 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
   };
   const finish = () => {
     const current = gesture.current;
-    if (current?.id && current.pendingRect) onPlace(current.id, current.pendingRect);
+    // An arranged layout is the consultant's view: later resizes keep it.
+    if (current?.id && current.pendingRect) { userCamera.current = true; onPlace(current.id, current.pendingRect); }
     setDraft(null); gesture.current = null;
   };
   const keyboardPlace = (event: React.KeyboardEvent, object: SceneObject, resize: boolean) => {
     const directions: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
     if (!direction) return;
-    event.preventDefault(); event.stopPropagation();
+    event.preventDefault(); event.stopPropagation(); userCamera.current = true;
     const step = event.shiftKey ? 100 : 20, [dx, dy] = direction;
     onPlace(object.id, resize ? resizeRect(object.rect, dx * step, dy * step) : { ...object.rect, x: Math.max(-10000, Math.min(10000, object.rect.x + dx * step)), y: Math.max(-10000, Math.min(10000, object.rect.y + dy * step)) });
   };

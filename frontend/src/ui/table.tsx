@@ -16,7 +16,8 @@ function useScrollsHorizontally(ref: React.RefObject<HTMLDivElement | null>): { 
     const measure = () => {
       const overflow = element.scrollWidth - element.clientWidth
       // Full-width rows (empty states) size to what is visible, not to the columns.
-      element.style.setProperty("--table-viewport", `${element.clientWidth}px`)
+      const viewport = `${element.clientWidth}px`
+      if (element.style.getPropertyValue("--table-viewport") !== viewport) element.style.setProperty("--table-viewport", viewport)
       const next = { scrolls: overflow > 1, before: overflow > 1 && element.scrollLeft > 1, after: overflow > 1 && element.scrollLeft < overflow - 1 }
       setState(previous => previous.scrolls === next.scrolls && previous.before === next.before && previous.after === next.after ? previous : next)
     }

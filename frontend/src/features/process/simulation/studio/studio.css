@@ -391,7 +391,9 @@
 .sim-studio-dock .sim-comparison-bar > div > svg { display:none; }
 .sim-studio-dock .sim-scenario-matrix { max-height:none; }
 .sim-studio-dock .sim-comparison-table { max-height:none; }
-@media(min-width:900px) {
+/* 900-1199px keeps its page scroll for short windows; only the panel fills the body. */
+@media(min-width:900px) and (max-width:1199px) { .sim-studio-dock { height:100%; } }
+@media(min-width:1200px) {
  .sim-studio-shell { overflow:hidden; }
  .sim-studio-shell:has(.sim-studio-dock[data-purpose="edit"]:not([hidden])) .sim-studio-page-header { min-height:48px; padding-block:4px; }
  .sim-studio:has(.sim-studio-dock[data-purpose="edit"]:not([hidden])) .sim-studio-tools { padding-block:4px; }
