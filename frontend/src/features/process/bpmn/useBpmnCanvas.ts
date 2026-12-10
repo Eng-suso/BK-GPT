@@ -29,6 +29,16 @@ import {
 import { applyProvenanceMarkers, splitTraceability, withTraceability } from "./provenance";
 import { assertBpmnXml, downloadBpmn, loadInitialModel } from "./xml";
 import { normalizeImportedBpmn } from "./normalizeImportedBpmn";
+import { diffCanvasModels, hasCanvasChanges, type CanvasChanges } from "./canvasChanges";
+
+/** A change that reached the canvas from outside (the agent, another tab). */
+export type RecentCanvasChange = {
+  changes: CanvasChanges;
+  /** The saved version before the change: what "Annulla" restores. */
+  previousVersionId: number | null;
+};
+
+const RECENT_CHANGE_MARKER = "delir-recent-change";
 import type {
   BpmnCanvasService,
   BpmnElementRegistry,
@@ -86,6 +96,10 @@ export type UseBpmnCanvas = ReturnType<typeof useBpmnCanvasUi> & {
   /** Why the last import was refused; the diagram on the canvas is untouched. */
   importError: string | null;
   dismissImportError: () => void;
+  recentChange: RecentCanvasChange | null;
+  dismissRecentChange: () => void;
+  undoRecentChange: () => void;
+  showRecentChange: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   zoomFit: () => void;
@@ -132,6 +146,7 @@ export function useBpmnCanvas({
   // Kept apart from `error`: a refused file leaves the canvas usable, so it
   // must not hide the empty-process actions or read as a broken canvas.
   const [importError, setImportError] = useState<string | null>(null);
+  const [recentChange, setRecentChange] = useState<RecentCanvasChange | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [isEmptyModel, setIsEmptyModel] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -154,6 +169,25 @@ export function useBpmnCanvas({
   useEffect(() => {
     onBaseVersionChangeRef.current = onBaseVersionChange;
   }, [onBaseVersionChange]);
+
+  function markRecentChange(modeler: BpmnModeler, changes: CanvasChanges | null) {
+    const canvas = modeler.get("canvas") as { addMarker: (id: string, marker: string) => void };
+    const registry = modeler.get("elementRegistry") as BpmnElementRegistry;
+    for (const item of changes ? [...changes.added, ...changes.changed] : []) {
+      if (registry.get?.(item.id)) canvas.addMarker(item.id, RECENT_CHANGE_MARKER);
+    }
+  }
+
+  function clearRecentChangeMarkers() {
+    const modeler = modelerRef.current;
+    if (!modeler) return;
+    const canvas = modeler.get("canvas") as { removeMarker: (id: string, marker: string) => void };
+    const registry = modeler.get("elementRegistry") as BpmnElementRegistry;
+    for (const item of recentChange ? [...recentChange.changes.added, ...recentChange.changes.changed] : []) {
+      if (registry.get?.(item.id)) canvas.removeMarker(item.id, RECENT_CHANGE_MARKER);
+    }
+    setRecentChange(null);
+  }
 
   function setBaseVersion(versionId: number | null) {
     savedVersionIdRef.current = versionId;
@@ -427,6 +461,8 @@ export function useBpmnCanvas({
         }
 
         const owner = modelerRef.current;
+        const previousXml = lastSavedXmlRef.current;
+        const previousVersionId = savedVersionIdRef.current;
         const loaded = await loadInitialModel(bpmnModelId, processName);
         if (modelerRef.current !== owner) return;
         const { xml } = loaded;
@@ -441,6 +477,15 @@ export function useBpmnCanvas({
         scheduleCanvasOpening();
         lastSavedXmlRef.current = xml;
         markUnsaved(false);
+        // Show what the agent changed instead of swapping the drawing silently.
+        const changes = previousXml && previousXml !== xml ? diffCanvasModels(previousXml, xml) : null;
+        if (hasCanvasChanges(changes)) {
+          markRecentChange(owner, changes);
+          setRecentChange({ changes, previousVersionId });
+        } else {
+          // The re-import dropped the highlights: an old summary would point at nothing.
+          setRecentChange(null);
+        }
         setStatus("Aggiornato dal backend");
         setError(null);
         void loadVersions();
@@ -540,6 +585,7 @@ export function useBpmnCanvas({
 
       setRestoringVersionId(versionId);
       setError(null);
+      setRecentChange(null);
 
       try {
         const model = await restoreBpmnVersionRequest(bpmnModelId, versionId);
@@ -587,6 +633,7 @@ export function useBpmnCanvas({
       if (!file || !modelerRef.current) return;
 
       setImportError(null);
+      setRecentChange(null);
       try {
         const xml = await file.text();
         assertBpmnXml(xml);
@@ -796,6 +843,18 @@ export function useBpmnCanvas({
     importFile: (file: File | undefined) => void importFile(file),
     importError,
     dismissImportError: () => setImportError(null),
+    recentChange,
+    dismissRecentChange: clearRecentChangeMarkers,
+    undoRecentChange: () => {
+      const versionId = recentChange?.previousVersionId;
+      clearRecentChangeMarkers();
+      if (versionId != null) void restoreVersion(versionId);
+    },
+    showRecentChange: () => {
+      const target = recentChange && [...recentChange.changes.added, ...recentChange.changes.changed]
+        .find((item) => !item.connection);
+      if (target) selectElement(target.id);
+    },
     zoomIn,
     zoomOut,
     zoomFit,

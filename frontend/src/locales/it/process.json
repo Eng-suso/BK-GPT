@@ -2215,6 +2215,40 @@
       "noMatches": "Nessun elemento corrisponde alla ricerca.",
       "unnamed": "{{type}} senza nome"
     },
+    "recentChange": {
+        "title": "L'agente ha modificato il disegno",
+        "dismiss": "Chiudi il riepilogo",
+        "show": "Mostra sul canvas",
+        "undo": "Annulla la modifica",
+        "more_one": "e un'altra modifica",
+        "more_other": "e altre {{count}} modifiche",
+        "count": {
+          "added_one": "{{count}} aggiunto",
+          "added_other": "{{count}} aggiunti",
+          "changed_one": "{{count}} modificato",
+          "changed_other": "{{count}} modificati",
+          "removed_one": "{{count}} rimosso",
+          "removed_other": "{{count}} rimossi"
+        },
+        "action": {
+          "added": "Aggiunto",
+          "changed": "Modificato",
+          "removed": "Rimosso"
+        },
+        "kind": {
+          "pool": "Pool",
+          "role": "Ruolo",
+          "subProcess": "Sotto-processo",
+          "step": "Passaggio",
+          "decision": "Decisione",
+          "event": "Evento",
+          "message": "Messaggio",
+          "connection": "Collegamento",
+          "data": "Dato",
+          "note": "Nota",
+          "element": "Elemento"
+        }
+      },
     "importError": {
       "chooseAnother": "Scegli un altro file",
       "dismiss": "Chiudi"

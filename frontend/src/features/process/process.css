@@ -763,3 +763,50 @@
 @media (max-width: 620px) { .process-stage-badge { display: none; } }
 
 .embedded-chat-panel:has(> .chat-workspace-slot) { grid-template-rows:auto minmax(0,1fr) auto auto; }
+
+/*
+ * What the agent just changed: the shapes it touched carry an accent outline
+ * and the summary says it in words, until the consultant closes it or undoes
+ * the change. One short pulse draws the eye; no motion when it is not wanted.
+ */
+.process-bpmn-canvas .delir-recent-change .djs-visual > :is(rect, circle, polygon):first-child {
+  stroke: var(--color-action-primary) !important;
+  stroke-width: 3px !important;
+}
+.process-bpmn-canvas .delir-recent-change.djs-connection .djs-visual > path {
+  stroke: var(--color-action-primary) !important;
+  stroke-width: 2.5px !important;
+}
+.process-bpmn-canvas .delir-recent-change .djs-visual {
+  animation: delir-recent-change-pulse 1.2s ease-out 2;
+}
+@keyframes delir-recent-change-pulse {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .process-bpmn-canvas .delir-recent-change .djs-visual { animation: none; }
+}
+
+.process-bpmn-change-summary {
+  position: absolute; top: 64px; right: 16px; z-index: 8;
+  width: min(380px, calc(100% - 32px));
+  display: grid; gap: var(--space-100); padding: var(--space-200) var(--space-300);
+  font-size: var(--font-size-200);
+}
+.process-bpmn-change-summary-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-100); }
+.process-bpmn-change-summary-title { margin: 0; font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
+.process-bpmn-change-summary-counts { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-100); }
+.process-bpmn-change-summary-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.process-bpmn-change-summary-list li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.process-bpmn-change-summary-list li[data-action="added"] svg { color: var(--color-success); }
+.process-bpmn-change-summary-list li[data-action="changed"] svg { color: var(--color-action-primary); }
+.process-bpmn-change-summary-list li[data-action="removed"] svg { color: var(--color-text-secondary); }
+.process-bpmn-change-summary-list li[data-action="removed"] .process-bpmn-change-summary-name { text-decoration: line-through; color: var(--color-text-secondary); }
+.process-bpmn-change-summary-kind { color: var(--color-text-secondary); flex: none; }
+.process-bpmn-change-summary-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-primary); }
+.process-bpmn-change-summary-more { color: var(--color-text-secondary); font-size: var(--font-size-100); }
+.process-bpmn-change-summary-actions { display: flex; flex-wrap: wrap; gap: var(--space-100); }
+@container process-canvas (max-width: 820px) {
+  .process-bpmn-change-summary { top: auto; bottom: 64px; right: 12px; left: 12px; width: auto; }
+}
