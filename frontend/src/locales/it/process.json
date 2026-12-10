@@ -2215,6 +2215,10 @@
       "noMatches": "Nessun elemento corrisponde alla ricerca.",
       "unnamed": "{{type}} senza nome"
     },
+    "importError": {
+      "chooseAnother": "Scegli un altro file",
+      "dismiss": "Chiudi"
+    },
     "retryLoad": "Riprova caricamento",
     "colours": "Colori per tipo",
     "legend": {

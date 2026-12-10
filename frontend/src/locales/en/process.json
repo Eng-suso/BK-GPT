@@ -2215,6 +2215,10 @@
       "noMatches": "No matching elements.",
       "unnamed": "Unnamed {{type}}"
     },
+    "importError": {
+      "chooseAnother": "Choose another file",
+      "dismiss": "Dismiss"
+    },
     "retryLoad": "Retry loading",
     "colours": "Colours by type",
     "legend": {
