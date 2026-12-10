@@ -175,7 +175,8 @@ def measure() -> dict[str, int]:
     from backend.graphs.process.subgraphs.evidence.tools import evidence_tools
     from backend.graphs.process.subgraphs.modeling.tools import modeling_tools
     from backend.graphs.task_review import REVIEW_CONTRACT, REVIEW_TOOLS
-    from backend.memory.consultant_context_classifier import SISTEMA_CLASSIFICAZIONE
+    from backend.graphs.process.graph import PROCESS_ROUTER_PROMPT_TEMPLATE
+    from backend.graphs.routing_contracts import skill_menu_block
     from backend.memory.knowledge_graph.entity_resolution import _SISTEMA as ER_SYSTEM
     from backend.memory.procedural.extraction import ExtractedPlaybook, GeneralizedPlaybook
     from backend.process_understanding import (
@@ -215,7 +216,9 @@ def measure() -> dict[str, int]:
         **{f"tools_{name}": tool_tokens(tools) for name, (tools, _) in specialists.items()},
         **{f"contract_{name}": tokens(contract) for name, (_, contract) in specialists.items()},
         "tools_modeling_heavy": tool_tokens(heavy),
-        "routing_system": tokens(SISTEMA_CLASSIFICAZIONE),
+        # Dal 2026-12-10 (H1.4) l'instradamento e' il router dello scope, che
+        # sceglie anche le skill; il Processo e' il router piu' usato.
+        "routing_system": tokens(PROCESS_ROUTER_PROMPT_TEMPLATE) + tokens(skill_menu_block()),
         "plan_prompt": tokens(_PROCESS_UNDERSTANDING_PROMPT) + schema_tokens(ProcessUnderstanding),
         "quality_prompt": tokens(_PROCESS_UNDERSTANDING_QUALITY_PROMPT) + schema_tokens(ProcessUnderstandingQualityReport),
         "unification_prompt": schema_tokens(PlanUnificationVerdict) + 600,

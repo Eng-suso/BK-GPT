@@ -6,8 +6,8 @@ Chiedere "Profondo" e ricevere la stessa risposta rapida e' peggio di non avere
 il controllo, perche' il consulente crede di aver cambiato qualcosa.
 
 Qui si verifica la catena: la richiesta porta il livello, il runtime lo passa al
-grafo, e il grafo lo traduce nel valore del fornitore. Il router resta al minimo
-in ogni caso: scegliere una via fra quattro non migliora pensandoci di piu'.
+grafo, e il grafo lo traduce nel valore del fornitore. Il riassunto del thread
+resta al minimo in ogni caso: e' manutenzione, non la risposta.
 """
 
 from __future__ import annotations
@@ -160,7 +160,7 @@ def test_the_endpoint_passes_the_level_on_to_the_runtime(monkeypatch):
     assert seen["reasoning_effort"] == "medium"
 
 
-def test_the_answering_model_thinks_as_asked_and_the_router_does_not(monkeypatch):
+def test_the_answering_model_thinks_as_asked_and_the_summary_does_not(monkeypatch):
     from backend import agent as agent_module
 
     built: list[dict] = []
@@ -189,21 +189,22 @@ def test_the_answering_model_thinks_as_asked_and_the_router_does_not(monkeypatch
     except Exception:  # noqa: BLE001 - oltre i due LLM il finto client si ferma
         pass
 
-    assert len(built) >= 2, "il grafo costruisce chi risponde e il router"
+    # H1.4: niente piu' classificatore. I router degli scope usano il client
+    # del turno, come prima; il riassunto resta al suo profilo.
+    assert len(built) >= 2, "il grafo costruisce chi risponde e il riassunto"
 
     efforts = {
         tuple(kwargs["tags"])[-1] if kwargs.get("tags") else "": kwargs["reasoning_effort"]
         for kwargs in built
     }
     assert built[0]["reasoning_effort"] == "high", "chi risponde pensa quanto richiesto"
-    assert built[1]["reasoning_effort"] == "none", "il router resta al minimo"
     # Con il ragionamento acceso l'endpoint chat completions rifiuta gli
-    # strumenti (400): chi risponde passa all'API Responses, il router no.
+    # strumenti (400): chi risponde passa all'API Responses, il riassunto no.
     assert built[0].get("use_responses_api") is True
     assert not built[1].get("use_responses_api")
     # Responses conserva le risposte di default: i dati del cliente non restano
     # presso il fornitore, e il ragionamento torna cifrato fra un passo e l'altro.
     assert built[0].get("store") is False
     assert built[0].get("include") == ["reasoning.encrypted_content"]
-    assert built[2]["reasoning_effort"] == "none", "il riassunto del thread resta al profilo"
+    assert built[1]["reasoning_effort"] == "none", "il riassunto del thread resta al profilo"
     assert efforts  # i tag distinguono i due client nel tracing
