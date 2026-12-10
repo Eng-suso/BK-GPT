@@ -49,6 +49,14 @@ USAGE_HARD_CAP_DAILY_USD=15          # 0 = spento
 USAGE_HARD_CAP_DAILY_TOKENS=2500000  # token letti + prodotti nelle 24 ore; 0 = spento
 ```
 
+**Di default il tetto in token è acceso a 5.000.000** (circa 90 turni di chat al
+giorno), anche in locale senza `.env`: un riavvio con code arretrate non può più
+svuotare la chiave in background. Il default è in token e non in dollari perché
+in locale il listino di solito manca, e il prezzo di ripiego farebbe scattare un
+tetto in dollari dopo pochi turni. Per spegnerlo si scrive
+`USAGE_HARD_CAP_DAILY_TOKENS=0`. Produzione e staging lo fissano a 2.500.000
+(`ops/docker-compose.prod.yml`); i test lo spengono (`tests/conftest.py`).
+
 Il tetto in token serve quando il budget è un piano gratuito del fornitore, che
 concede token al giorno e non dollari (il pilota: 2.500.000, decisione del
 2026-12-05). I due tetti valgono insieme: scatta il primo che si raggiunge.

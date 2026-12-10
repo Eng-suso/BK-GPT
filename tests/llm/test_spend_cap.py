@@ -228,3 +228,10 @@ def test_tokens_last_24h_counts_input_and_output_of_the_window():
     _row(now - timedelta(hours=30), "0.10", tokens=50_000)
 
     assert spend_cap.tokens_last_24h(now) - before == 1_000
+
+
+def test_the_installation_cap_is_on_by_default():
+    """Un avvio senza `.env` non deve poter spendere senza limite in background."""
+    from backend.settings import Settings
+
+    assert Settings.model_fields["usage_hard_cap_daily_tokens"].default > 0
