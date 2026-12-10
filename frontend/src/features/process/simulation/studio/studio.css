@@ -322,11 +322,10 @@
  .sim-studio-body.has-dock .sim-dashboard-header { height:auto; min-height:36px; }
  .sim-studio-body.has-dock .sim-dashboard-actions { position:static; flex-wrap:wrap; }
 }
-/* Below 900px the panel and the stage cannot sit side by side: the panel the
-   consultant just opened comes first, the stage follows at a usable height. */
+/* Below 900px the panel and the stage cannot sit side by side: the stage keeps
+   a usable height and the panel follows it. */
 @media(max-width:899px) {
  .sim-studio-body.has-dock { flex-direction:column; overflow:auto; }
- .sim-studio-body.has-dock > .sim-studio-dock { order:-1; }
  /* UX-01: l'event log si legge prima del disegno, e la pagina non salta sul disegno quando un passo cambia altezza. */
  .sim-studio-dock.is-event-log { order:-1; }
  .sim-studio-body.has-dock:has(> .is-event-log) { overflow-anchor:none; }
