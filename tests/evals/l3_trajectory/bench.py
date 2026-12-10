@@ -339,6 +339,49 @@ class TaskScore:
         }
 
 
+# I nodi che decidono dove va la richiesta prima del lavoro: il classificatore
+# (fino a H1.4) e i router degli scope, rientri del ciclo di ingegneria compresi.
+ROUTING_NODES = frozenset({
+    "classify_and_select_context",
+    "consult_router",
+    "project_router",
+    "process_router",
+    "canvas_router",
+})
+
+
+@contextmanager
+def model_calls_by_node() -> Iterator[list[str]]:
+    """Il nodo del grafo di ogni chiamata ai client della chat, mentre il turno gira.
+
+    Il registro dei consumi scrive una riga per compito per turno, non una per
+    chiamata: non dice quante volte si e' instradato. Qui si guarda ogni
+    chiamata quando parte, dal gestore dei callback di LangChain, su qualunque
+    thread la faccia partire il grafo.
+    """
+    from threading import Lock
+
+    from langchain_core.callbacks.manager import CallbackManager
+
+    from backend.llm_streaming import TURN_METERED_TAG
+
+    nodes: list[str] = []
+    lock = Lock()
+    original = CallbackManager.on_chat_model_start
+
+    def counting(self, serialized, messages, run_id=None, **kwargs):
+        if TURN_METERED_TAG in (self.tags or []):
+            with lock:
+                nodes.append(str((self.metadata or {}).get("langgraph_node") or ""))
+        return original(self, serialized, messages, run_id=run_id, **kwargs)
+
+    CallbackManager.on_chat_model_start = counting
+    try:
+        yield nodes
+    finally:
+        CallbackManager.on_chat_model_start = original
+
+
 def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
     """I token del turno dal registro dei consumi, non dallo stream.
 
@@ -349,22 +392,10 @@ def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
     e' il turno. L'id dell'operazione del turno non esce dallo stream: filtrare
     su quello toglierebbe l'ipotesi, ed e' il passo successivo se serve parallelo.
     """
-    from backend.llm import LlmTask, ledger
+    from backend.llm import ledger
 
     total = ledger.totale(since=since, tenant_id=tenant_id)
-    # H1.4: quante chiamate al modello il turno spende per decidere dove andare
-    # prima di lavorare (classificatore e router degli scope).
-    routing = sum(
-        voce.totale.chiamate
-        for voce in ledger.per("task", since=since, tenant_id=tenant_id)
-        if voce.chiave == LlmTask.CONTEXT_ROUTING.value
-    )
-    return {
-        "input_tokens": total.input,
-        "output_tokens": total.output,
-        "cached_tokens": total.cached,
-        "routing_calls": routing,
-    }
+    return {"input_tokens": total.input, "output_tokens": total.output, "cached_tokens": total.cached}
 
 
 def snapshot(world: BenchWorld) -> dict[str, Any]:
@@ -422,24 +453,28 @@ def run_task(
     since = datetime.now(UTC).isoformat()
     with tenant(world.tenant_id):
         before = snapshot(world) if task.state_unchanged else None
-        for event in stream_agent_events(
-            thread_id=thread_id,
-            model_name=model_name,
-            messages=[{"role": "user", "content": task.expected.request}],
-            scope=scope,
-            emit_activity=False,
-            **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
-        ):
-            if event.type == "delta" and event.content:
-                if first_token is None:
-                    first_token = time.monotonic() - started
-                answer.append(event.content)
-            elif event.type == "trace":
-                plan = _plan_in(event.payload) or plan
-            elif event.type == "error" and event.error:
-                # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
-                error = f"{event.error.message} {event.error.detail or ''}".strip()
-        usage = turn_usage(world.tenant_id, since=since)
+        with model_calls_by_node() as nodes:
+            for event in stream_agent_events(
+                thread_id=thread_id,
+                model_name=model_name,
+                messages=[{"role": "user", "content": task.expected.request}],
+                scope=scope,
+                emit_activity=False,
+                **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
+            ):
+                if event.type == "delta" and event.content:
+                    if first_token is None:
+                        first_token = time.monotonic() - started
+                    answer.append(event.content)
+                elif event.type == "trace":
+                    plan = _plan_in(event.payload) or plan
+                elif event.type == "error" and event.error:
+                    # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
+                    error = f"{event.error.message} {event.error.detail or ''}".strip()
+        usage = turn_usage(world.tenant_id, since=since) | {
+            "model_calls": len(nodes),
+            "routing_calls": sum(node in ROUTING_NODES for node in nodes),
+        }
         after = snapshot(world) if task.state_unchanged else None
         checkpoint = agent_checkpoint_thread_id(thread_id, scope_fields(scope)["scope_key"])
         state = get_agent(model_name).get_state({"configurable": {"thread_id": checkpoint}})
