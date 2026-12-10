@@ -162,6 +162,13 @@ export const ChatShell: React.FC<ChatShellProps> = ({
   const locale = i18n.language || "it";
   const [isDrawerOpen, setIsDrawerOpen] = useState(() => window.innerWidth >= 1440);
   const compactHistory = useMediaQuery("(max-width: 1279px)");
+  // Narrowing the window must not turn the docked history into a modal that
+  // covers the conversation: crossing into the compact layout closes it.
+  const [wasCompactHistory, setWasCompactHistory] = useState(compactHistory);
+  if (wasCompactHistory !== compactHistory) {
+    setWasCompactHistory(compactHistory);
+    if (compactHistory) setIsDrawerOpen(false);
+  }
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
