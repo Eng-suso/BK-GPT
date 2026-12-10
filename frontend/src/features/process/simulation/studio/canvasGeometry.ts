@@ -57,7 +57,9 @@ export function readableCamera(rect: CanvasRect, width: number, height: number, 
   const fitted = fitCamera(rect, width, height);
   if (fitted.scale >= minimumScale) return fitted;
   const scale = minimumScale;
-  return { x: 16 - rect.x * scale, y: Math.max(16, (height - rect.height * scale) / 2) - rect.y * scale, scale };
+  // Top-left anchored: on a phone the canvas runs under the playback bar, so
+  // centring vertically would push the process out of the visible screen.
+  return { x: 16 - rect.x * scale, y: 16 - rect.y * scale, scale };
 }
 
 /** Convert wheel units to viewport pixels before panning or pointer-anchored

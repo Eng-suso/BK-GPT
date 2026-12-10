@@ -30,6 +30,9 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
   const steer: typeof setCamera = next => { userCamera.current = true; setCamera(next); };
   const spaceHeld = React.useRef(false);
   const hovering = React.useRef(false);
+  // Focus that a press brings must not refit: on a phone the process is wider
+  // than the screen, and refitting mid-press would move the shape being tapped.
+  const pressing = React.useRef(false);
   const [panning, setPanning] = React.useState(false);
   const sceneRef = React.useRef(objects);
   React.useLayoutEffect(() => { sceneRef.current = objects; }, [objects]);
@@ -108,8 +111,13 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
     };
     const clear = () => { spaceHeld.current = false; setPanning(false); };
     const keyup = (event: KeyboardEvent) => { if (event.code === "Space") clear(); };
+    const released = () => { pressing.current = false; };
     window.addEventListener("keydown", keydown); window.addEventListener("keyup", keyup); window.addEventListener("blur", clear);
-    return () => { window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); window.removeEventListener("blur", clear); };
+    window.addEventListener("pointerup", released, true); window.addEventListener("pointercancel", released, true);
+    return () => {
+      window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); window.removeEventListener("blur", clear);
+      window.removeEventListener("pointerup", released, true); window.removeEventListener("pointercancel", released, true);
+    };
   }, []);
   const begin = (event: React.PointerEvent<HTMLElement>, id?: string, resize = false, forcePan = false) => {
     if (gesture.current || (event.button !== 0 && !(forcePan && event.button === 1))) return;
@@ -180,6 +188,7 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
       const box = event.currentTarget.getBoundingClientRect();
       insert(item, { x: event.clientX - box.left, y: event.clientY - box.top });
     }} onPointerEnter={() => { hovering.current = true; }} onPointerLeave={() => { hovering.current = false; }} onPointerDownCapture={event => {
+      pressing.current = true;
       if (!(event.target as Element).closest("button,input,select,textarea,summary,a,[contenteditable=true]")) viewport.current?.focus({ preventScroll: true });
       if (spaceHeld.current || event.button === 1) begin(event, undefined, false, true);
     }} onPointerDown={event => begin(event)} onPointerMove={move} onPointerUp={finish} onPointerCancel={() => { gesture.current = null; setDraft(null); }} onKeyDown={event => {
@@ -199,7 +208,7 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
             if (target.closest(".sim-widget-heading,.sim-process-tile-header") && !target.closest("button,input,select,textarea,a")) begin(event, object.id);
           }} onFocusCapture={event => {
             if (editing) setActiveObject(object.id);
-            if (!(event.target as Element).matches(":focus-visible")) return;
+            if (pressing.current || !(event.target as Element).matches(":focus-visible")) return;
             const el = viewport.current;
             if (!el) return;
             const c = cameraRef.current;
