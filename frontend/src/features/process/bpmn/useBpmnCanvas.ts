@@ -482,6 +482,9 @@ export function useBpmnCanvas({
         if (hasCanvasChanges(changes)) {
           markRecentChange(owner, changes);
           setRecentChange({ changes, previousVersionId });
+        } else {
+          // The re-import dropped the highlights: an old summary would point at nothing.
+          setRecentChange(null);
         }
         setStatus("Aggiornato dal backend");
         setError(null);
