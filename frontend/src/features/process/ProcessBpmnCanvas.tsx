@@ -146,6 +146,8 @@ export const ProcessBpmnCanvas: React.FC<ProcessBpmnCanvasProps> = ({
     restoreVersion,
     exportXml,
     importFile,
+    importError,
+    dismissImportError,
     zoomIn,
     zoomOut,
     zoomFit,
@@ -304,6 +306,7 @@ export const ProcessBpmnCanvas: React.FC<ProcessBpmnCanvasProps> = ({
           />
         </DialogContent>
       </Dialog>
+      {importError && !error && <Surface variant="floating" className="process-bpmn-load-error" role="alert"><p>{importError}</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}><Upload aria-hidden className="size-4" />{t("canvas.importError.chooseAnother")}</Button><Button size="sm" variant="ghost" onClick={dismissImportError}>{t("canvas.importError.dismiss")}</Button></div></Surface>}
       {error && <Surface variant="floating" className="process-bpmn-load-error" role="alert"><p>{error}</p>{!isReady && <Button size="sm" variant="outline" onClick={retryLoad}>{t("canvas.retryLoad")}</Button>}{hasConflict && <Button size="sm" variant="outline" onClick={reloadLatest}>{t("canvas.conflict.reloadLatest")}</Button>}</Surface>}
     </section>
   );

@@ -19,6 +19,7 @@ ET.register_namespace("xsi", XSI_NS)
 
 EDITABLE_BPMN_TYPES = {
     "process",
+    "participant",
     "lane",
     "startEvent",
     "endEvent",
@@ -387,6 +388,8 @@ def connect_bpmn_elements(
 ) -> tuple[str, dict]:
     root = _parse_bpmn_xml(xml)
     process = _find_process(root)
+    if _crosses_pools(root, source_id, target_id):
+        return _connect_with_message(root, source_id, target_id, flow_id, name)
     source = _find_flow_node(root, source_id)
     target = _find_flow_node(root, target_id)
     clean_flow_id = _unique_element_id(root, flow_id or f"Flow_{source_id}_to_{target_id}")
@@ -406,6 +409,67 @@ def connect_bpmn_elements(
     return updated_xml, {
         "action": "connect",
         "id": clean_flow_id,
+        "sourceRef": source_id,
+        "targetRef": target_id,
+    }
+
+
+def _pool_of(root: ET.Element, element_id: str) -> str:
+    """The participant an element belongs to: itself, its process's pool, or ''."""
+    participants = [
+        e for e in root.iter()
+        if _namespace(e.tag) == BPMN_NS and _local_name(e.tag) == "participant"
+    ]
+    for participant in participants:
+        if participant.attrib.get("id") == element_id:
+            return element_id
+    for process in root.iter(_bpmn_tag("process")):
+        if any(child.attrib.get("id") == element_id for child in process.iter()):
+            ref = process.attrib.get("id")
+            return next(
+                (p.attrib.get("id", "") for p in participants if p.attrib.get("processRef") == ref),
+                "",
+            )
+    return ""
+
+
+def _crosses_pools(root: ET.Element, source_id: str, target_id: str) -> bool:
+    source_pool = _pool_of(root, source_id)
+    target_pool = _pool_of(root, target_id)
+    return bool(source_pool or target_pool) and source_pool != target_pool
+
+
+def _connect_with_message(
+    root: ET.Element,
+    source_id: str,
+    target_id: str,
+    flow_id: str | None,
+    name: str | None,
+) -> tuple[str, dict]:
+    """Two pools talk through a message flow, never a sequence flow (BPMN 9.3)."""
+    for element_id in (source_id, target_id):
+        element = _find_editable_element(root, element_id)
+        if _local_name(element.tag) not in FLOW_NODE_TYPES | {"participant"}:
+            raise ValueError(f"Elemento non collegabile con un messaggio: {element_id}")
+    if not _pool_of(root, source_id) or not _pool_of(root, target_id):
+        raise ValueError(
+            "Un messaggio collega due pool: entrambi gli elementi devono stare in una pool."
+        )
+    collaboration = next(root.iter(_bpmn_tag("collaboration")))
+    clean_flow_id = _unique_element_id(root, flow_id or f"Message_{source_id}_to_{target_id}")
+    flow = ET.SubElement(
+        collaboration,
+        _bpmn_tag("messageFlow"),
+        {"id": clean_flow_id, "sourceRef": source_id, "targetRef": target_id},
+    )
+    if name and name.strip():
+        flow.set("name", name.strip())
+
+    updated_xml = layout_bpmn_di(_xml_to_string(root))
+    return updated_xml, {
+        "action": "connect",
+        "id": clean_flow_id,
+        "type": "messageFlow",
         "sourceRef": source_id,
         "targetRef": target_id,
     }

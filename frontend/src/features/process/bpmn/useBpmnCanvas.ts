@@ -83,6 +83,9 @@ export type UseBpmnCanvas = ReturnType<typeof useBpmnCanvasUi> & {
   restoreVersion: (versionId: number) => void;
   exportXml: () => void;
   importFile: (file: File | undefined) => void;
+  /** Why the last import was refused; the diagram on the canvas is untouched. */
+  importError: string | null;
+  dismissImportError: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   zoomFit: () => void;
@@ -126,6 +129,9 @@ export function useBpmnCanvas({
   const [reloadKey, setReloadKey] = useState(0);
   const [status, setStatus] = useState("Caricamento canvas...");
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from `error`: a refused file leaves the canvas usable, so it
+  // must not hide the empty-process actions or read as a broken canvas.
+  const [importError, setImportError] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [isEmptyModel, setIsEmptyModel] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -580,9 +586,10 @@ export function useBpmnCanvas({
     async (file: File | undefined) => {
       if (!file || !modelerRef.current) return;
 
+      setImportError(null);
       try {
         const xml = await file.text();
-        assertBpmnXml(file, xml);
+        assertBpmnXml(xml);
         const importedXml = normalizeImportedBpmn(xml);
         isImportingRef.current = true;
         await modelerRef.current.importXML(importedXml);
@@ -596,7 +603,7 @@ export function useBpmnCanvas({
         setError(null);
       } catch (err) {
         isImportingRef.current = false;
-        setError(err instanceof Error ? err.message : "Import BPMN non riuscito");
+        setImportError(err instanceof Error ? err.message : "Import BPMN non riuscito");
         setStatus("Errore import");
       } finally {
         if (fileInputRef.current) {
@@ -787,6 +794,8 @@ export function useBpmnCanvas({
     restoreVersion: (versionId: number) => void restoreVersion(versionId),
     exportXml: () => void exportXml(),
     importFile: (file: File | undefined) => void importFile(file),
+    importError,
+    dismissImportError: () => setImportError(null),
     zoomIn,
     zoomOut,
     zoomFit,

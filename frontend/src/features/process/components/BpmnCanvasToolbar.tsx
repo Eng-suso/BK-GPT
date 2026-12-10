@@ -184,7 +184,7 @@ export function BpmnCanvasToolbar({
           ref={fileInputRef}
           className="process-bpmn-file-input"
           type="file"
-          accept=".bpmn,.xml,.bpm"
+          accept=".bpmn,.xml"
           onChange={(event) => onImportFile(event.target.files?.[0])}
         />
 

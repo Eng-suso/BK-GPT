@@ -332,8 +332,9 @@ generated or structural BPMN canvas changes. The live canvas XML is still the
 source of truth for inspection and local patching.
 
 Distinguish local patching from structural construction:
-- local patch/edit: small deterministic changes to labels, documentation,
-  element creation/removal, owners, lanes, or sequence flow connections.
+- local patch/edit: deterministic changes to any part of the drawn model -
+  labels, documentation, elements of any BPMN type, pools and message flows,
+  lanes, sub-processes, events, connections - that keep the rest as it is.
 - construction: build or rebuild a significant section of the canvas from
   ProcessUnderstanding/BPMNSemanticModel, discovery and evidence context.
 - layout: repair visual readability without changing business semantics.
