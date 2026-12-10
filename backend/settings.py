@@ -195,8 +195,13 @@ class Settings(BaseSettings):
     # Lo stesso freno, in token (letti + prodotti) delle ultime 24 ore: per un
     # piano gratuito del fornitore, che concede token al giorno e non dollari.
     # Il pilota lo tiene a 2.500.000 (decisione di Sohayb del 2026-12-05).
-    # 0 = spento.
-    usage_hard_cap_daily_tokens: int = 0
+    # Acceso anche di default: un avvio in locale con code arretrate non deve
+    # poter svuotare la chiave in background. E' in token, non in dollari,
+    # perche' in locale il listino di solito manca e il prezzo di ripiego
+    # (pessimista) farebbe scattare un tetto in dollari dopo pochi turni.
+    # 5.000.000 token sono ~90 turni di chat al giorno. 0 = spento, ma va
+    # scritto: spegnerlo e' una scelta, non un dimenticarsi.
+    usage_hard_cap_daily_tokens: int = 5_000_000
     # La sessione parte dal primo uso e dura queste ore (come Claude e Codex).
     usage_session_hours: float = 5.0
     usage_session_budget_usd: float = 1.5

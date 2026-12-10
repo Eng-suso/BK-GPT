@@ -195,6 +195,17 @@ def _no_background_queue_workers(monkeypatch):
     monkeypatch.setattr(settings, "workers_in_process", False)
 
 
+@pytest.fixture(autouse=True)
+def _no_installation_spend_cap(monkeypatch):
+    """Il tetto dell'installazione resta spento nei test, come prima del default.
+
+    Acceso, ogni chiamata a un modello finto rileggerebbe il registro dei
+    consumi del database di test. I test del tetto lo accendono da se'
+    (`tests/llm/test_spend_cap.py`).
+    """
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 0)
+
+
 @pytest.fixture()
 def wait_ingested():
     """
