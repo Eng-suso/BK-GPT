@@ -1,9 +1,14 @@
 # Dove siamo adesso
 
-Aggiornato: 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
+Aggiornato: 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
+
+UI responsive e densità chiuso il 2026-12-10 (voce in `LOG.md`, screenshot in
+`docs/vpt/ux/ui-responsive/`). Aperto: l'editor BPMN apre alla scala del disegno e non si
+riadatta restringendo la finestra (scelta esistente, coperta da e2e: decide Sohayb se
+cambiarla); i 7 e2e rossi anche su `main` vanno guardati a parte.
 
 Nessuno in corso: G3b è fatto (12 schede NO-GO, sezione `## G3b`). Liberi, con dipendenze
 chiuse: **B3.1**, **B3.2**, **B3.3**, **PERF-01**, **RAD-02** (tutti dopo G3b), **LIC-01**

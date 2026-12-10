@@ -1467,3 +1467,28 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify, security-review.
 - Aperto per Sohayb: lettura del registro obbligatoria o no; id dello scope omettibili;
   controllo della risposta di `le_fonti_concordano`.
+
+## 2026-12-10 — UI responsive e densità (simulazione, chat, tabelle) — fatto
+
+- Branch: `claude/keen-allen-9g6z9s`. Richiesta di Sohayb: schermate poco capibili quando
+  la finestra si allarga o si restringe, nella simulazione e nel resto del prodotto; tutto
+  troppo compatto; chat comprese.
+- Misura: giro di screenshot Playwright di 17 schermate a 1920/1366/1024/820/390 px, con
+  rilevatore di testo tagliato e fuori schermo (spec di audit locale, non committata).
+- Fatto: la tela analitica si riadatta al ridimensionamento finché il consulente non sposta
+  la vista; su telefono il processo parte leggibile (55%); i pannelli Insight/Risultati/
+  Heatmap/Confronto restano a lato fino a 900px (prima a 1024 se ne vedeva una striscia, a
+  820 sparivano) e sotto vengono prima della tela; intestazione su una riga tra 800 e 1200;
+  comandi su una riga che scorre su telefono; la cronologia chat non diventa più una modale
+  sopra la conversazione restringendo la finestra; tabelle con ombra sul bordo quando ci sono
+  colonne da scorrere e stato vuoto che resta nello schermo; scala tipografica alzata di un
+  pixel nel gradino basso (minimo 11px, testo secondario 12-13px).
+- Provato e tolto: mantenere il centro della vista nell'editor BPMN al ridimensionamento —
+  rompe la regola esistente che la vista resti ferma quando si apre un pannello (13 e2e).
+- Test: vitest 909/909, lint pulito, e2e chromium 277 passati; 7 rossi identici su `main`
+  (app, process-conformance, satin-materials, un test del clock di simulazione intermittente).
+- Gate UX: `docs/vpt/ux/ui-responsive/` (desktop 1440/1024, tablet 820, telefono 390), letti.
+- Review: `code-review` (4 rilievi, tutti corretti: scorrimento delle finestre basse tra 900
+  e 1199, layout sistemato che conta come vista del consulente, variabile della tabella
+  scritta solo se cambia, documentazione VPT), `simplify` (regole a icona duplicate unificate).
+- Skill: web-design-guidelines, ui-visual-validator, code-review, simplify.
