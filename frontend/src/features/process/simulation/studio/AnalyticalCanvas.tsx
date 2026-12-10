@@ -23,8 +23,9 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
   const cameraRef = React.useRef(camera);
   React.useLayoutEffect(() => { cameraRef.current = camera; }, [camera]);
   const [activeObject, setActiveObject] = React.useState(PROCESS_ID);
-  // Until the consultant moves the view, every resize refits the scene, so
-  // widening or narrowing the window never leaves analyses cut at the edge.
+  const initialized = React.useRef(false);
+  // Until the consultant moves the view, every window resize refits the scene,
+  // so widening or narrowing the window never leaves analyses cut at the edge.
   const userCamera = React.useRef(false);
   const steer: typeof setCamera = next => { userCamera.current = true; setCamera(next); };
   const spaceHeld = React.useRef(false);
@@ -63,19 +64,27 @@ export function AnalyticalCanvas({ objects, editing, onPlace, onActionsHost, lib
   React.useEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => {
+    // Fit the whole process and principal analyses in both dimensions.
+    const fit = () => {
       const initialObjects = sceneRef.current;
       const initialProcess = initialObjects.find(object => object.id === PROCESS_ID);
-      if (!userCamera.current && el.clientWidth && el.clientHeight && initialProcess) {
-        // Fit the whole process and principal analyses in both dimensions. Once
-        // the user has moved the view, inspector/palette resizes preserve it.
-        const narrow = el.clientWidth < 700;
-        const rect = narrow ? initialProcess.rect : bounds(initialObjects.slice(0, 3).map(object => object.rect));
-        setCamera(narrow ? readableCamera(rect, el.clientWidth, el.clientHeight) : fitCamera(rect, el.clientWidth, el.clientHeight));
-      }
-    });
+      if (!el.clientWidth || !el.clientHeight || !initialProcess) return false;
+      const narrow = el.clientWidth < 700;
+      const rect = narrow ? initialProcess.rect : bounds(initialObjects.slice(0, 3).map(object => object.rect));
+      setCamera(narrow ? readableCamera(rect, el.clientWidth, el.clientHeight) : fitCamera(rect, el.clientWidth, el.clientHeight));
+      return true;
+    };
+    // Once on first layout; opening or resizing a panel later never reflows the scene.
+    const observer = new ResizeObserver(() => { if (!initialized.current && fit()) initialized.current = true; });
     observer.observe(el);
-    return () => observer.disconnect();
+    // Widening or narrowing the window refits, until the consultant moves the view.
+    let frame: number | null = null;
+    const windowResized = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { frame = null; if (!userCamera.current) fit(); });
+    };
+    window.addEventListener("resize", windowResized);
+    return () => { observer.disconnect(); window.removeEventListener("resize", windowResized); if (frame !== null) cancelAnimationFrame(frame); };
   }, []);
   React.useEffect(() => {
     const el = viewport.current;
