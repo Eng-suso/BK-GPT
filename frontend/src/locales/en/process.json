@@ -2215,6 +2215,40 @@
       "noMatches": "No matching elements.",
       "unnamed": "Unnamed {{type}}"
     },
+    "recentChange": {
+        "title": "The agent changed the diagram",
+        "dismiss": "Close the summary",
+        "show": "Show on canvas",
+        "undo": "Undo the change",
+        "more_one": "and one more change",
+        "more_other": "and {{count}} more changes",
+        "count": {
+          "added_one": "{{count}} added",
+          "added_other": "{{count}} added",
+          "changed_one": "{{count}} changed",
+          "changed_other": "{{count}} changed",
+          "removed_one": "{{count}} removed",
+          "removed_other": "{{count}} removed"
+        },
+        "action": {
+          "added": "Added",
+          "changed": "Changed",
+          "removed": "Removed"
+        },
+        "kind": {
+          "pool": "Pool",
+          "role": "Role",
+          "subProcess": "Sub-process",
+          "step": "Step",
+          "decision": "Decision",
+          "event": "Event",
+          "message": "Message",
+          "connection": "Connection",
+          "data": "Data",
+          "note": "Note",
+          "element": "Element"
+        }
+      },
     "importError": {
       "chooseAnother": "Choose another file",
       "dismiss": "Dismiss"
