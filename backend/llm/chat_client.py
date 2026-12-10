@@ -173,6 +173,14 @@ def chat_client(
         # `message_content_to_text` gia' legge. Senza ragionamento resta
         # chat completions, il percorso di sempre.
         kwargs["use_responses_api"] = True
+        # L'API Responses conserva le risposte presso OpenAI se non si dice di
+        # no (`store` vale True di default), chat completions no: senza questo
+        # il contenuto del cliente resterebbe presso il fornitore solo perche'
+        # il consulente ha scelto di ragionare. Senza conservazione il
+        # ragionamento fra un passo e l'altro del ciclo tool si rimanda cifrato,
+        # altrimenti LangChain lo scarta e il modello ricomincia a pensare.
+        kwargs["store"] = False
+        kwargs["include"] = ["reasoning.encrypted_content"]
     cache_body = prompt_cache_body(task.value)
     if cache_body:
         kwargs["extra_body"] = cache_body

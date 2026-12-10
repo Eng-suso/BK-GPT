@@ -201,5 +201,9 @@ def test_the_answering_model_thinks_as_asked_and_the_router_does_not(monkeypatch
     # strumenti (400): chi risponde passa all'API Responses, il router no.
     assert built[0].get("use_responses_api") is True
     assert not built[1].get("use_responses_api")
+    # Responses conserva le risposte di default: i dati del cliente non restano
+    # presso il fornitore, e il ragionamento torna cifrato fra un passo e l'altro.
+    assert built[0].get("store") is False
+    assert built[0].get("include") == ["reasoning.encrypted_content"]
     assert built[2]["reasoning_effort"] == "none", "il riassunto del thread resta al profilo"
     assert efforts  # i tag distinguono i due client nel tracing
