@@ -39,6 +39,7 @@ from backend.agents.process_plan import (
     review_process_plan,
 )
 from backend.graphs.routing_contracts import (
+    selected_skills_state,
     ARTIFACT_TARGET_DESCRIPTION,
     ENGINEERING_LOOP_MAX_ITERATIONS,
     ProcessRoutingDecision,
@@ -415,6 +416,7 @@ def process_routing_state(
 
     return {
         "detected_posture": getattr(decision, "posture", None),
+        **selected_skills_state(decision),
         "process_route": route,
         "process_mode": process_mode,
         "process_objective": process_objective,

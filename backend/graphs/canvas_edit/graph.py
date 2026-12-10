@@ -25,6 +25,7 @@ from backend.graphs.common import (
 )
 from backend.graphs.consulting.skill_context import load_markdown_skills, tool_prompt_block
 from backend.graphs.routing_contracts import (
+    selected_skills_state,
     CanvasRoutingDecision,
     authorize_routing_decision,
     capability_menu,
@@ -484,6 +485,7 @@ def canvas_routing_state(
 
     return {
         "detected_posture": getattr(decision, "posture", None),
+        **selected_skills_state(decision),
         "canvas_route": route,
         # La route del run, che non cambia. `canvas_route` invece si riscrive
         # durante il loop di correzione, e i controlli che devono sapere *come il
