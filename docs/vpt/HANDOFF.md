@@ -32,7 +32,11 @@ rotta sul banco ≤ 5%. Preso con Sohayb dopo E1.1 (E1.1 resta aperto sulle sue 
 - Instradamento oggi: riassunto (oltre soglia) → classificatore (LLM, sceglie fra 7 skill e
   una categoria di memoria che finisce solo nel prompt) → router dello scope (LLM, decide la
   rotta; nel Processo si ripete nel ciclo di ingegneria) → lavoro.
-- In corso: giro di base del banco, 18 compiti, "Rapido". Script e log in
+- Azienda di prova: `t-bench-cc2db576` (riusabile con `DELIR_BENCH_TENANT` finche' vive lo
+  stack di questa sessione). Il registro scrive una riga per compito per turno: le chiamate di
+  instradamento le conta il banco, per nodo del grafo (`model_calls_by_node`).
+- In corso, in fila sullo stesso tenant: main "Rapido", main `medium`, senza classificatore
+  (branch locale `h14-router-skills`, worktree `/home/user/wt-h14`) "Rapido" e `medium`. Log in
   `/tmp/claude-0/s/754078974234/scratchpad/bench/` (effimeri: i numeri vanno qui).
 - Prossimo: giro a `medium`, poi togliere la chiamata del classificatore (le skill le sceglie
   il router dello scope, che chiama gia' il modello) e misurare di nuovo.
