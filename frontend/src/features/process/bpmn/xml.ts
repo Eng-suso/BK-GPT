@@ -28,7 +28,7 @@ export function assertBpmnXml(xml: string): void {
       "Questo file è un progetto compresso (per esempio Bizagi .bpm), non un BPMN. Aprilo nel programma che l'ha creato, esportalo come BPMN 2.0 (.bpmn) e importa quel file.",
     );
   }
-  if (!content.startsWith("<") || !/<([\w-]+:)?definitions[\s>]/.test(content)) {
+  if (!content.startsWith("<") || !/<([\w-]+:)?definitions[\s/>]/.test(content)) {
     throw new Error(
       "Il file non contiene un diagramma BPMN 2.0. Scegli un file .bpmn o .xml esportato da un modellatore BPMN.",
     );

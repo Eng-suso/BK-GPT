@@ -21,7 +21,7 @@ describe("checking an imported file", () => {
   const bpmn = '<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"></bpmn:definitions>';
   it("accepts BPMN XML whatever the file is called", () => {
     expect(() => assertBpmnXml(bpmn)).not.toThrow();
-    expect(() => assertBpmnXml("\n<definitions xmlns=\"x\"/>")).not.toThrow();
+    expect(() => assertBpmnXml("\n<definitions/>")).not.toThrow();
   });
   it("explains how to convert a compressed project such as Bizagi .bpm", () => {
     expect(() => assertBpmnXml("PK\u0003\u0004binary")).toThrow(/esportalo come BPMN 2.0/);
