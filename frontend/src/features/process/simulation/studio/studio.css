@@ -121,7 +121,7 @@
   .is-integrated .sim-storage-status { display:none; }
   .sim-scene-controls { overflow-x:auto; gap:4px; }
   .sim-scene-controls > * { flex-shrink:0; }
-  .sim-scene-jump select { width:110px; }
+  .sim-scene-jump select { width:auto; max-width:160px; }
   .sim-scene-process-label { display:none; }
   .sim-scene-zoom button { width:32px; height:36px; }
   .sim-scene-map { position:relative; bottom:auto; right:auto; width:72px; height:36px; flex-shrink:0; box-shadow:none; }
@@ -185,7 +185,7 @@
  .is-integrated .sim-kpi p { font-size: var(--font-size-50); }
  .sim-scene-controls { padding:4px; }
  .sim-scene-controls > button { width:32px; padding:0; }
- .sim-scene-jump select { width:100px; min-height:32px; }
+ .sim-scene-jump select { width:auto; max-width:160px; min-height:32px; }
  .sim-scene-zoom { gap:0; }
  .sim-scene-zoom output { width:32px; }
  .sim-scene-zoom button { width:28px; height:32px; }
@@ -326,8 +326,11 @@
  .sim-studio-body.has-dock .sim-dashboard-header { height:auto; min-height:36px; }
  .sim-studio-body.has-dock .sim-dashboard-actions { position:static; flex-wrap:wrap; }
 }
-@media(max-width:1199px) {
+/* Below 900px the panel and the stage cannot sit side by side: the panel the
+   consultant just opened comes first, the stage follows at a usable height. */
+@media(max-width:899px) {
  .sim-studio-body.has-dock { flex-direction:column; overflow:auto; }
+ .sim-studio-body.has-dock > .sim-studio-dock { order:-1; }
  /* UX-01: l'event log si legge prima del disegno, e la pagina non salta sul disegno quando un passo cambia altezza. */
  .sim-studio-dock.is-event-log { order:-1; }
  .sim-studio-body.has-dock:has(> .is-event-log) { overflow-anchor:none; }
@@ -388,7 +391,7 @@
 .sim-studio-dock .sim-comparison-bar > div > svg { display:none; }
 .sim-studio-dock .sim-scenario-matrix { max-height:none; }
 .sim-studio-dock .sim-comparison-table { max-height:none; }
-@media(min-width:1200px) {
+@media(min-width:900px) {
  .sim-studio-shell { overflow:hidden; }
  .sim-studio-shell:has(.sim-studio-dock[data-purpose="edit"]:not([hidden])) .sim-studio-page-header { min-height:48px; padding-block:4px; }
  .sim-studio:has(.sim-studio-dock[data-purpose="edit"]:not([hidden])) .sim-studio-tools { padding-block:4px; }
@@ -410,12 +413,23 @@
  .sim-studio-page-header { flex-wrap:wrap; }
  .sim-studio-page-header > h1 { min-width:120px; }
  .sim-studio-page-header > div { max-width:100%; }
+}
+/* Tablet widths: one header row. The way back keeps its icon and its name for
+   assistive technology, the run name shortens before anything wraps alone. */
+@media(min-width:801px) and (max-width:1199px) {
+ .sim-studio-page-header { flex-wrap:nowrap; }
+ .sim-studio-page-header > div:last-child { flex-shrink:1; }
+ .sim-studio-run-actions { flex-wrap:nowrap; }
+ .sim-studio-run-actions > [role="combobox"] { min-width:180px; flex:0 1 auto; }
+ .sim-studio-return { width:36px; padding:0; flex-shrink:0; }
+ .sim-studio-return > span { display:none; }
+}
+@media(max-width:1199px) {
  .sim-studio-dashboard-commands { margin-left:0; width:100%; }
  .sim-scene-controls { gap:4px; }
- .sim-scene-jump select { width:110px; }
+ .sim-scene-jump select { width:auto; max-width:160px; }
  .sim-scene-map { display:none; }
  .sim-scene-navigation { gap:0; }
- .sim-studio-dock.is-comparison { width:100%; }
 }
 
 /* Canvas resizing uses a shared, quiet handle with a stable pointer target. */
@@ -432,7 +446,7 @@
 .sim-analytical-canvas { container:sim-canvas / inline-size; }
 @container sim-canvas (max-width:600px) {
  .sim-scene-map { display:none; }
- .sim-scene-jump select { width:100px; }
+ .sim-scene-jump select { width:auto; max-width:160px; }
  .sim-scene-navigation { gap:0; }
 }
 @container sim-canvas (max-width:460px) {
@@ -464,6 +478,19 @@
  .sim-studio:has(.sim-studio-dock[data-purpose="edit"]:not([hidden])) .sim-studio-board,
  .sim-studio:has(.sim-studio-dock[data-purpose="edit"]:not([hidden])) .sim-studio-tools,
  .sim-studio:has(.sim-studio-dock[data-purpose="edit"]:not([hidden])) .sim-studio-transport { display:none; }
- .sim-studio .sim-studio-dock[data-purpose="edit"] { flex:1; min-height:0; height:100%; }
+ .sim-studio .sim-studio-dock[data-purpose="edit"] { flex:1; width:auto; min-height:0; height:100%; }
  .sim-studio-dock[data-purpose="edit"] .sim-studio-dock-body { max-height:none; }
+}
+
+/* Phones: commands stay on one row that scrolls sideways instead of wrapping a
+   single command onto its own line. */
+@media(max-width:800px) {
+ .sim-dashboard-commands { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
+ .sim-dashboard-commands > * { flex-shrink:0; }
+ .sim-dashboard-commands .sim-filter select { width:140px; }
+}
+/* Narrow tablets: the process name keeps its room, the perspective shows icons. */
+@media(min-width:801px) and (max-width:1023px) {
+ .sim-perspective-switch > button { min-width:36px; padding-inline:8px; }
+ .sim-perspective-switch > button > span { display:none; }
 }
