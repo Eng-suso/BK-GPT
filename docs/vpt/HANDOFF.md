@@ -50,9 +50,18 @@ rotta sul banco ≤ 5%. Preso con Sohayb dopo E1.1 (E1.1 resta aperto sulle sue 
   Senza classificatore a Rapido: `progetto_delega_al_processo` non delega (regressione da
   capire), `soglia_non_detta` risponde giusto ma il controllo non riconosce "non e' stata
   indicata" (criterio, decide Sohayb).
-- In corso: 3 ripetizioni a Rapido dei compiti di delega e scrittura su tutti e due i branch,
-  per separare il rumore da un effetto vero. Log in
-  `/tmp/claude-0/s/754078974234/scratchpad/bench/` (effimeri: i numeri vanno qui).
+- Ripetizioni a Rapido (4 prove per branch, giro intero compreso): `progetto_delega_al_processo`
+  main 3/4, senza classificatore 1/4 (quando fallisce il Progetto non chiama nessun tool e
+  risponde "soglia non determinata" in 5 s); `scrittura_chiesta_dalla_home` 2/4 e 2/4;
+  `domanda_su_un_processo_dalla_home` e `confronto_tra_processi` 4/4 su tutti e due.
+- Fermo: il tetto giornaliero dell'installazione (`usage_hard_cap_daily_tokens`, 5M) e' scattato
+  sullo stack locale dopo i giri. Alzarlo per misurare e' una decisione di Sohayb (il
+  classificatore automatico ha rifiutato di farlo da solo). Diagnosi pronta:
+  `/tmp/claude-0/s/754078974234/scratchpad/bench/route.py N` stampa rotta, skill e tool del
+  Progetto su N turni (dal worktree, `PYTHONPATH=/home/user/wt-h14`).
+- Il branch senza classificatore resta locale (`h14-router-skills`, worktree `/home/user/wt-h14`)
+  finche' la regressione della delega del Progetto non e' capita: la meta di H1.4 sull'instradamento
+  (≤ 1 per turno) e' raggiunta, ma non si chiude abbassando la qualita'.
 - Prossimo: giro a `medium`, poi togliere la chiamata del classificatore (le skill le sceglie
   il router dello scope, che chiama gia' il modello) e misurare di nuovo.
 
