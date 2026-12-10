@@ -418,7 +418,7 @@
   "autonomy": {
     "label": "Autonomia",
     "auto": {
-      "label": "Auto",
+      "label": "Autonomo",
       "hint": "DeliR scrive da solo. Archiviare ed eliminare chiedono comunque conferma."
     },
     "ask": {

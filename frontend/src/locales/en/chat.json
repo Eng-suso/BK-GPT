@@ -418,7 +418,7 @@
   "autonomy": {
     "label": "Autonomy",
     "auto": {
-      "label": "Auto",
+      "label": "Autonomous",
       "hint": "DeliR writes on its own. Archiving and deleting still ask first."
     },
     "ask": {
