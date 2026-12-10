@@ -166,10 +166,6 @@
  .sim-studio-page-header > div > div:last-child { width:100%; }
  .sim-studio-run-actions { width:100%; flex-wrap:nowrap; gap:4px; }
  .sim-studio-run-actions > [role="combobox"] { flex:1; min-width:0; width:auto; }
- .sim-studio-return { width:36px; padding:0; flex-shrink:0; }
- .sim-studio-return > span { display:none; }
- .sim-perspective-switch > button { min-width:36px; padding-inline:8px; }
- .sim-perspective-switch > button > span { display:none; }
  .sim-studio-tools { padding-bottom:4px; }
  .is-integrated .sim-dashboard-header { overflow-x:auto; min-height:38px; }
  .is-integrated .sim-dashboard-actions { flex-wrap:nowrap; gap:4px; margin-left:auto; }
@@ -423,6 +419,9 @@
  .sim-studio-page-header > div:last-child { flex-shrink:1; }
  .sim-studio-run-actions { flex-wrap:nowrap; }
  .sim-studio-run-actions > [role="combobox"] { min-width:180px; flex:0 1 auto; }
+}
+/* Below 1200px the way back is an icon (its name stays in aria-label). */
+@media(max-width:1199px) {
  .sim-studio-return { width:36px; padding:0; flex-shrink:0; }
  .sim-studio-return > span { display:none; }
 }
@@ -491,8 +490,8 @@
  .sim-dashboard-commands > * { flex-shrink:0; }
  .sim-dashboard-commands .sim-filter select { width:140px; }
 }
-/* Narrow tablets: the process name keeps its room, the perspective shows icons. */
-@media(min-width:801px) and (max-width:1023px) {
+/* Below 1024px the process name keeps its room, the perspective shows icons. */
+@media(max-width:1023px) {
  .sim-perspective-switch > button { min-width:36px; padding-inline:8px; }
  .sim-perspective-switch > button > span { display:none; }
 }
