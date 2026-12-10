@@ -16,6 +16,27 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## H1.4 (in corso dal 2026-12-10, `claude/great-sagan-tf9mz7`)
+
+Punto H1.4 di `docs/agents/ANALISI_HARNESS_AGENTI.md`: ragionamento con i tool via API
+Responses e un solo instradamento. Meta: chiamate di instradamento per turno ≤ 1, errori di
+rotta sul banco ≤ 5%. Preso con Sohayb dopo E1.1 (E1.1 resta aperto sulle sue tre decisioni).
+
+- Fatto: il branch `claude/responses-api-reasoning` (1 commit) e' in questo branch, con
+  `store=False` e il ragionamento cifrato (`include=["reasoning.encrypted_content"]`): prima
+  Responses avrebbe conservato presso OpenAI il contenuto del cliente. Provato dal vivo: due
+  passi con un tool a `medium`, e chat completions accetta una storia con blocchi di
+  ragionamento (cambiare livello a meta' thread non rompe).
+- Fatto: il banco riporta `first_token_seconds` (attesa fino alla prima parola) e
+  `routing_calls` per compito dal registro; `DELIR_BENCH_REASONING=low|medium|high`.
+- Instradamento oggi: riassunto (oltre soglia) → classificatore (LLM, sceglie fra 7 skill e
+  una categoria di memoria che finisce solo nel prompt) → router dello scope (LLM, decide la
+  rotta; nel Processo si ripete nel ciclo di ingegneria) → lavoro.
+- In corso: giro di base del banco, 18 compiti, "Rapido". Script e log in
+  `/tmp/claude-0/s/754078974234/scratchpad/bench/` (effimeri: i numeri vanno qui).
+- Prossimo: giro a `medium`, poi togliere la chiamata del classificatore (le skill le sceglie
+  il router dello scope, che chiama gia' il modello) e misurare di nuovo.
+
 ## Agenti: banco E1 (in corso dal 2026-12-07, `claude/enterprise-agents-analysis-9e2508`)
 
 Ordine deciso con Sohayb: prima il sistema di agenti forte (E1 misura, H0.4b cache,
