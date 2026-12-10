@@ -2234,8 +2234,10 @@
 .embedded-chat-panel--canvas .welcome .ui-button { border:0; background:none; box-shadow:none; border-radius:8px; }
 .embedded-chat-panel--canvas .chat-workspace-slot .ui-action-prompt { padding:4px 0; }
 @container composer-wrap (max-width:400px) {
- .composer-preferences { flex-wrap:wrap; gap:0; }
- .composer-preferences .chat-mode-trigger { flex:1 1 100%; min-height:32px; }
+ /* Una riga sola: le scelte restano leggibili e il campo di testo non perde spazio. */
+ .composer-preferences { flex-wrap:nowrap; gap:2px; min-width:0; }
+ .composer-preferences .chat-mode-trigger { flex:0 1 auto; min-width:0; min-height:32px; }
+ .composer-preferences .chat-mode-trigger-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
  .composer-bottom-bar { column-gap:4px; row-gap:4px; }
  .chat-autonomy-trigger { flex:1 1 auto; justify-content:flex-start; }
 }
