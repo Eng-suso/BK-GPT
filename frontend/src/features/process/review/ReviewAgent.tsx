@@ -10,7 +10,7 @@ import { InlineNotice } from "@/components/feedback/InlineNotice";
 import { useChatSessions } from "@/features/chat/hooks/useChatSessions";
 import { useChatStream } from "@/features/chat/hooks/useChatStream";
 import { renderMarkdown } from "@/features/chat/lib/markdown";
-import type { ChatScope } from "@/contracts/chat";
+import { DEFAULT_REASONING_EFFORT, type ChatScope } from "@/contracts/chat";
 import { ReviewMascot } from "./ReviewMascot";
 import type { ReviewNode, ReviewActionKind } from "./reviewModel";
 
@@ -99,7 +99,9 @@ function TaskReviewConversation({ node, scope, open, draft, onDraft, onPropose, 
 }) {
   const { t } = useTranslation("process");
   const sessions = useChatSessions(scope, "gpt-5.6-luna");
-  const stream = useChatStream({ scope, selectedModel: "gpt-5.6-luna", choices: { posture: "review", autonomy: "manual", reasoning: "medium" }, activeSession: sessions.activeSession, currentThreadId: sessions.currentThreadId, ensureThread: sessions.ensureThread, selectThread: sessions.selectThread, commitTranscript: sessions.commitTranscript });
+  // Lo stesso livello di default della chat principale: sull'endpoint chat
+  // completions il fornitore rifiuta gli strumenti con il ragionamento acceso.
+  const stream = useChatStream({ scope, selectedModel: "gpt-5.6-luna", choices: { posture: "review", autonomy: "manual", reasoning: DEFAULT_REASONING_EFFORT }, activeSession: sessions.activeSession, currentThreadId: sessions.currentThreadId, ensureThread: sessions.ensureThread, selectThread: sessions.selectThread, commitTranscript: sessions.commitTranscript });
   const messages = stream.liveThreadId && stream.liveThreadId === sessions.currentThreadId ? stream.liveMessages ?? [] : sessions.activeSession?.messages ?? [];
   const proposalTrigger = React.useRef<HTMLButtonElement | null>(null);
   const input = React.useRef<HTMLTextAreaElement>(null);
