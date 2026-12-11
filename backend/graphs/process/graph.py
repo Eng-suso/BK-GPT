@@ -1194,6 +1194,7 @@ def build_process_subgraph(
     llm_with_tools,
     build_context_messages,
     canvas_subgraph=None,
+    router_llm=None,
 ):
     """
     Builds and compiles the process orchestration graph.
@@ -1209,6 +1210,8 @@ def build_process_subgraph(
         build_context_messages: Callback that builds context messages for agent
             invocations.
         canvas_subgraph: Optional compiled Canvas graph used for delegation.
+        router_llm: Client of the process router (`CONTEXT_ROUTING`, no
+            reasoning); defaults to ``llm``.
     
     Returns:
         A compiled process workflow graph.
@@ -1229,7 +1232,7 @@ def build_process_subgraph(
 
     workflow = StateGraph(ProcessState)
     workflow.add_node("load_process_context", load_process_context)
-    workflow.add_node("process_router", build_process_router(llm))
+    workflow.add_node("process_router", build_process_router(router_llm or llm))
     workflow.add_node("process_macro_agent", process_macro_agent)
     workflow.add_node(
         "discovery_subgraph",

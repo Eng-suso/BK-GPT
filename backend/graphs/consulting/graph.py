@@ -347,7 +347,7 @@ def ask_consulting_clarification(state: ConsultingState) -> dict:
     }
 
 
-def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_messages):
+def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_messages, router_llm=None):
     consult_macro_agent = build_tool_chat_subgraph(
         state_schema=ConsultingState,
         tools=tools,
@@ -360,7 +360,7 @@ def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_me
 
     workflow = StateGraph(ConsultingState)
     workflow.add_node("load_workspace_records", load_workspace_records)
-    workflow.add_node("consult_router", build_consulting_router(llm))
+    workflow.add_node("consult_router", build_consulting_router(router_llm or llm))
     workflow.add_node("consult_macro_agent", consult_macro_agent)
     workflow.add_node(
         "home_subgraph",

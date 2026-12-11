@@ -339,8 +339,10 @@ class TaskScore:
         }
 
 
-# I nodi che decidono dove va la richiesta prima del lavoro: il classificatore
-# (fino a H1.4) e i router degli scope, rientri del ciclo di ingegneria compresi.
+# I nodi che decidono dove va la richiesta prima del lavoro: i router degli
+# scope, rientri del ciclo di ingegneria compresi. Il classificatore e' stato
+# tolto con H1.4: il suo nodo resta qui perche' il banco possa ancora misurare
+# un commit di prima, per confronto.
 ROUTING_NODES = frozenset({
     "classify_and_select_context",
     "consult_router",

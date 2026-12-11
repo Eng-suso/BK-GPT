@@ -726,7 +726,7 @@ class TestLaChatCostruisceDalProfilo:
             LlmTask.CONTEXT_ROUTING, model_name="gpt-x", streaming=False, tag="context-router"
         )
 
-        assert client.max_tokens == profile_for(LlmTask.CONTEXT_ROUTING).max_output_tokens == 512
+        assert client.max_tokens == profile_for(LlmTask.CONTEXT_ROUTING).max_output_tokens == 2048
 
     def test_senza_chiave_il_client_della_chat_non_si_costruisce(self, monkeypatch):
         from backend.llm import LlmTask, chat_client

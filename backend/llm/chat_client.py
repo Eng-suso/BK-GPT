@@ -164,6 +164,12 @@ def chat_client(
     }
     if settings.openai_base_url:
         kwargs["base_url"] = settings.openai_base_url
+        # Un endpoint compatibile (proxy, modello dei test) parla chat
+        # completions, dove ragionamento e tool insieme tornano 400: con il
+        # default "medium" ogni turno con un tool fallirebbe. Li' si risponde
+        # senza ragionamento, come prima di H1.4.
+        if effort not in (None, "none"):
+            kwargs["reasoning_effort"] = "none"
     elif effort not in (None, "none"):
         # Sull'endpoint chat completions i modelli GPT-5.x rifiutano gli
         # strumenti con il ragionamento acceso (400 "Function tools with

@@ -15,6 +15,7 @@ from backend.agent_checkpoint import get_checkpointer
 from backend.agents.context_budget import count_tokens
 from backend.agents.primary_scope import build_scope_system_prompt, build_turn_context_prompt, tool_scope_type
 from backend.agents.tool_results import enveloped, model_view, result_tokens
+from backend.graphs.common import message_text
 from backend.graphs.agent_plan import with_planning
 from backend.graphs.delegation import build_delegate_tool, build_delegated_agents
 from backend.graphs.canvas_edit import build_canvas_subgraph
@@ -381,17 +382,10 @@ def build_context_messages(state: ConsultantState):
 
 
 def _message_content_text(message) -> str:
-    content = getattr(message, "content", "")
-
-    if isinstance(content, list):
-        content = " ".join(
-            str(item.get("text") or item.get("content") or item)
-            if isinstance(item, dict)
-            else str(item)
-            for item in content
-        )
-
-    return str(content).strip()
+    # Solo il testo: con l'API Responses il contenuto porta anche blocchi di
+    # ragionamento cifrato e chiamate a tool, che nel riassunto sarebbero rumore
+    # che torna in ogni prompt successivo.
+    return message_text(message)
 
 
 def message_to_summary_line(message) -> str:
@@ -645,9 +639,18 @@ def build_agent(
         model_name=selected_model,
         streaming=True,
         tag="agent-runtime",
-        # Il livello scelto dal consulente vale per il turno; l'instradamento
-        # resta al suo profilo (`reasoning_effort="none"`).
+        # Il livello scelto dal consulente vale per chi risponde.
         reasoning_effort=PROVIDER_REASONING_EFFORT[reasoning_effort],
+    )
+    # I router degli scope decidono la rotta e le skill prima del lavoro: restano
+    # al profilo dell'instradamento (nessun ragionamento) qualunque livello
+    # scelga il consulente, cosi' la prima parola non aspetta il loro pensare e
+    # il registro li conta per quello che sono.
+    router_llm = chat_client(
+        LlmTask.CONTEXT_ROUTING,
+        model_name=selected_model,
+        streaming=False,
+        tag="scope-router",
     )
     # Il riassunto del thread e' manutenzione, non la risposta: resta al livello
     # del profilo anche quando il consulente chiede di ragionare a fondo.
@@ -714,6 +717,7 @@ def build_agent(
             llm=llm,
             llm_with_tools=llm.bind_tools(planned_tools["consultant"]),
             build_context_messages=build_context_messages,
+            router_llm=router_llm,
         ),
     )
     workflow.add_node(
@@ -723,6 +727,7 @@ def build_agent(
             llm=llm,
             llm_with_tools=llm.bind_tools(planned_tools["project"]),
             build_context_messages=build_context_messages,
+            router_llm=router_llm,
         ),
     )
     canvas_subgraph = build_canvas_subgraph(
@@ -730,6 +735,7 @@ def build_agent(
         llm=llm,
         llm_with_tools=llm.bind_tools(tools_by_scope["canvas"]),
         build_context_messages=build_context_messages,
+        router_llm=router_llm,
     )
     workflow.add_node(
         "process_subgraph",
@@ -741,6 +747,7 @@ def build_agent(
             # An authorized canvas handoff runs the Canvas Macro Agent for real
             # instead of telling the user to reopen the request elsewhere.
             canvas_subgraph=canvas_subgraph,
+            router_llm=router_llm,
         ),
     )
     workflow.add_node("canvas_subgraph", canvas_subgraph)

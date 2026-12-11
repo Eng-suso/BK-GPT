@@ -161,7 +161,7 @@ def test_the_endpoint_passes_the_level_on_to_the_runtime(monkeypatch):
     assert seen["reasoning_effort"] == "medium"
 
 
-def test_the_answering_model_thinks_as_asked_and_the_summary_does_not(monkeypatch):
+def test_the_answering_model_thinks_as_asked_and_routers_and_summary_do_not(monkeypatch):
     from backend import agent as agent_module
 
     built: list[dict] = []
@@ -190,9 +190,8 @@ def test_the_answering_model_thinks_as_asked_and_the_summary_does_not(monkeypatc
     except Exception:  # noqa: BLE001 - oltre i due LLM il finto client si ferma
         pass
 
-    # H1.4: niente piu' classificatore. I router degli scope usano il client
-    # del turno, come prima; il riassunto resta al suo profilo.
-    assert len(built) >= 2, "il grafo costruisce chi risponde e il riassunto"
+    # H1.4: chi risponde, i router degli scope (un client loro) e il riassunto.
+    assert len(built) >= 3, "il grafo costruisce chi risponde, i router e il riassunto"
 
     efforts = {
         tuple(kwargs["tags"])[-1] if kwargs.get("tags") else "": kwargs["reasoning_effort"]
@@ -200,12 +199,51 @@ def test_the_answering_model_thinks_as_asked_and_the_summary_does_not(monkeypatc
     }
     assert built[0]["reasoning_effort"] == "high", "chi risponde pensa quanto richiesto"
     # Con il ragionamento acceso l'endpoint chat completions rifiuta gli
-    # strumenti (400): chi risponde passa all'API Responses, il riassunto no.
+    # strumenti (400): chi risponde passa all'API Responses, router e riassunto no.
     assert built[0].get("use_responses_api") is True
-    assert not built[1].get("use_responses_api")
+    assert not built[1].get("use_responses_api") and not built[2].get("use_responses_api")
     # Responses conserva le risposte di default: i dati del cliente non restano
     # presso il fornitore, e il ragionamento torna cifrato fra un passo e l'altro.
     assert built[0].get("store") is False
     assert built[0].get("include") == ["reasoning.encrypted_content"]
-    assert built[1]["reasoning_effort"] == "none", "il riassunto del thread resta al profilo"
+    assert built[1]["reasoning_effort"] == "none", "i router non pensano prima della prima parola"
+    assert "scope-router" in built[1]["tags"]
+    assert built[2]["reasoning_effort"] == "none", "il riassunto del thread resta al profilo"
     assert efforts  # i tag distinguono i due client nel tracing
+
+
+def test_a_compatible_endpoint_answers_without_reasoning_instead_of_failing(monkeypatch):
+    # Con OPENAI_BASE_URL (proxy, modello dei test) si resta su chat completions,
+    # dove ragionamento e tool insieme tornano 400: meglio una risposta senza
+    # ragionamento che un errore a ogni turno con il default "medium".
+    import importlib
+
+    from backend.llm import LlmTask
+
+    chat_client_module = importlib.import_module("backend.llm.chat_client")
+    built: list[dict] = []
+    monkeypatch.setattr(chat_client_module, "DeliRChatOpenAI", lambda **kwargs: built.append(kwargs))
+    monkeypatch.setattr(chat_client_module.settings, "openai_api_key", "sk-test")
+    monkeypatch.setattr(chat_client_module.settings, "openai_base_url", "http://compatibile.local/v1")
+
+    chat_client_module.chat_client(
+        LlmTask.CHAT_TURN, model_name="gpt-5.6-luna", streaming=True, tag="t", reasoning_effort="medium"
+    )
+
+    assert built[0]["reasoning_effort"] == "none"
+    assert not built[0].get("use_responses_api")
+
+
+def test_the_thread_summary_reads_only_the_text_of_a_reasoning_answer():
+    from langchain_core.messages import AIMessage
+
+    from backend.agent import message_to_summary_line
+
+    answer = AIMessage(content=[
+        {"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "gAAAA-segreto"},
+        {"type": "text", "text": "La soglia e' 5.000 euro."},
+    ])
+
+    line = message_to_summary_line(answer)
+
+    assert "5.000 euro" in line and "gAAAA" not in line and "reasoning" not in line
