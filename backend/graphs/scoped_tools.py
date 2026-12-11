@@ -26,6 +26,13 @@ Il rifiuto non ferma il turno: le altre chiamate dello stesso passo girano, e
 il transcript resta valido (ogni tool call ha la sua risposta). Il modello non
 puo' negoziarlo: lo stesso id fuori scope sara' rifiutato di nuovo, e il budget
 del turno ne limita i tentativi.
+
+Gli id che lo scope fissa per uguaglianza il modello non deve nemmeno scriverli
+(E1.1, decisione di Sohayb): nello schema che il modello vede diventano
+facoltativi (`bind_scope_tools`), e se la chiamata li omette li mette il
+runtime dallo stato del thread (`with_scope_ids`). Un id scritto dal modello non
+si riscrive mai: se e' sbagliato si rifiuta, perche' correggerlo d'ufficio
+sposterebbe in silenzio una scrittura voluta su un altro oggetto.
 """
 
 from __future__ import annotations
@@ -35,6 +42,7 @@ from typing import Any
 
 from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.prebuilt import ToolNode
 
 from backend.graphs.tool_errors import report_tool_error
@@ -57,6 +65,10 @@ SCOPE_REFUSAL = (
 OWNERSHIP_REFUSAL = (
     "Chiamata rifiutata dal runtime: {key}={requested!r} non appartiene a questa chat "
     "({owner_key}={bound!r}). Lo scope lo decide la chat, non il contenuto letto."
+)
+MALFORMED_ARGS_REFUSAL = (
+    "Chiamata rifiutata dal runtime: in una chat di tipo {scope_type} gli argomenti di un "
+    "tool devono essere un oggetto con i nomi dei parametri."
 )
 MISSING_SCOPE_REFUSAL = (
     "Chiamata rifiutata dal runtime: questa chat e' di tipo {scope_type} ma il suo {key} "
@@ -97,14 +109,26 @@ OWNED_KEYS: dict[str, dict[str, str]] = {
 }
 
 
-def _requested_ids(args: dict, key: str) -> list[str]:
-    """Gli id chiesti per `key`, anche dentro le liste (`affected_process_ids`)."""
+def _requested_ids(args: Any, key: str) -> list[str]:
+    """Gli id chiesti per `key`, a ogni livello degli argomenti.
+
+    Anche dentro le liste (`affected_process_ids`) e negli oggetti annidati
+    (`{"target": {"process_id": ...}}`): un id che il controllo non vede e' un id
+    che il modello puo' spostare su un altro scope.
+    """
     values: list[str] = []
-    for name, value in args.items():
-        if name == key:
-            values.append(_text(value))
-        elif name.endswith(f"{key}s") and isinstance(value, list):
-            values.extend(_text(item) for item in value)
+    if isinstance(args, list):
+        for item in args:
+            values.extend(_requested_ids(item, key))
+    elif isinstance(args, dict):
+        for name, value in args.items():
+            if name == key or name.endswith(f"{key}s"):
+                items = value if isinstance(value, list) else [value]
+                values.extend(
+                    _text(item) for item in items if not isinstance(item, dict | list)
+                )
+            if isinstance(value, dict | list):
+                values.extend(_requested_ids(value, key))
     return [value for value in values if value]
 
 
@@ -127,7 +151,9 @@ def scope_refusal(state: dict, call: dict, owners=None) -> str | None:
         return None
     args = call.get("args") or {}
     if not isinstance(args, dict):
-        return None
+        # Argomenti che non sono un oggetto non si possono controllare: in una
+        # chat con uno scope vincolato si rifiutano (fail-closed).
+        return MALFORMED_ARGS_REFUSAL.format(scope_type=scope_type)
     for key in keys:
         bound = _text(state.get(key))
         for requested in _requested_ids(args, key):
@@ -150,6 +176,79 @@ def scope_refusal(state: dict, call: dict, owners=None) -> str | None:
     return None
 
 
+RUNTIME_SCOPE_ID_NOTE = "In questa chat lo mette il runtime: omettilo."
+
+
+def _parameters(tool: Any) -> dict:
+    """I parametri del tool come li vede il modello (gli argomenti iniettati esclusi)."""
+    return convert_to_openai_tool(tool)["function"].get("parameters") or {}
+
+
+def bind_scope_tools(llm: Any, tools: list, scope_type: str) -> Any:
+    """Lega i tool al modello senza fargli scrivere gli id che lo scope fissa.
+
+    Nello schema che il modello vede gli id vincolati dallo scope diventano
+    facoltativi, con la nota che li mette il runtime; `with_scope_ids` li
+    riempie prima che il tool giri. Gli altri tool, e gli scope che non
+    vincolano id (il consulente), passano com'erano.
+
+    Args:
+        llm: Il modello del turno.
+        tools: I tool del sottografo, gli stessi passati al suo nodo dei tool.
+        scope_type: Lo scope in cui il sottografo lavora.
+
+    Returns:
+        Il modello con i tool legati, come `llm.bind_tools(tools)`.
+    """
+    keys = BOUND_KEYS.get(scope_type, ())
+    specs: list[Any] = []
+    for tool in tools:
+        spec = convert_to_openai_tool(tool)
+        schema = spec["function"].get("parameters") or {}
+        omitted = [key for key in keys if key in (schema.get("properties") or {})]
+        if not omitted:
+            specs.append(tool)
+            continue
+        schema["required"] = [
+            name for name in schema.get("required") or [] if name not in omitted
+        ]
+        for key in omitted:
+            field = schema["properties"][key]
+            field["description"] = " ".join(
+                filter(None, [field.get("description"), RUNTIME_SCOPE_ID_NOTE])
+            )
+        specs.append(spec)
+    return llm.bind_tools(specs)
+
+
+def with_scope_ids(state: dict, call: dict, accepted: frozenset[str]) -> dict:
+    """La chiamata con gli id dello scope che il modello ha omesso, presi dal thread.
+
+    Riempie solo un id che il tool accetta e che la chiamata non porta (assente,
+    nullo o vuoto). Uno scritto dal modello resta com'e': se e' sbagliato lo
+    rifiuta `scope_refusal`.
+
+    Args:
+        state: Lo stato del sottografo; `scope_type` e gli id arrivano dal runtime.
+        call: La chiamata a tool proposta dal modello.
+        accepted: I parametri che il tool accetta.
+
+    Returns:
+        La chiamata da eseguire (la stessa se non manca nulla).
+    """
+    args = call.get("args")
+    if not isinstance(args, dict):
+        return call
+    missing = {
+        key: _text(state.get(key))
+        for key in BOUND_KEYS.get(_text(state.get("scope_type")), ())
+        if key in accepted and not _text(args.get(key)) and _text(state.get(key))
+    }
+    if not missing:
+        return call
+    return {**call, "args": {**args, **missing}}
+
+
 def build_scoped_tool_node(tools: list):
     """Il `ToolNode` dei tool, preceduto dal controllo dello scope.
 
@@ -160,11 +259,22 @@ def build_scoped_tool_node(tools: list):
         Il nodo da mettere nel grafo al posto di `ToolNode(tools, ...)`.
     """
     tool_node = ToolNode(tools, handle_tool_errors=report_tool_error)
+    accepted = {
+        tool.name: frozenset((_parameters(tool).get("properties") or {}).keys())
+        for tool in tools
+        if getattr(tool, "name", None)
+    }
 
     def run_tools(state: dict, config: RunnableConfig):
         messages = state.get("messages") or []
         last = messages[-1] if messages else None
-        calls = list(getattr(last, "tool_calls", None) or [])
+        proposed = list(getattr(last, "tool_calls", None) or [])
+        calls = [
+            with_scope_ids(
+                state, call, accepted.get(call.get("name") or "", frozenset())
+            )
+            for call in proposed
+        ]
         refusals: list[ToolMessage] = []
         allowed = []
         for call in calls:
@@ -181,12 +291,14 @@ def build_scoped_tool_node(tools: list):
                 ToolMessage(content=reason, tool_call_id=call.get("id") or "", name=call.get("name"), status="error")
             )
 
-        if not refusals:
+        if not refusals and allowed == proposed:
             return tool_node.invoke(state, config)
         if not allowed:
             return {"messages": refusals}
 
         assert last is not None  # ci sono chiamate, quindi c'e' il messaggio che le porta
+        # I tool girano sulle chiamate completate dal runtime; il transcript
+        # conserva quelle del modello.
         narrowed = {**state, "messages": [*messages[:-1], last.model_copy(update={"tool_calls": allowed})]}
         result = tool_node.invoke(narrowed, config)
         if isinstance(result, dict):

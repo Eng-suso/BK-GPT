@@ -200,3 +200,184 @@ def test_owners_reads_the_real_workspace():
     assert _owners("bpmn_model_id", process["bpmn_model_id"])["process_id"] == process["id"]
     assert _owners("process_id", "non-esiste") is None
     assert _owners("bpmn_model_id", "non-esiste") is None
+
+
+# --- Argomenti che il controllo non deve lasciar passare -------------------------
+
+
+def test_malformed_args_fail_closed_in_a_bound_scope():
+    call = {
+        "name": "read_project",
+        "args": '{"project_id": "p-2"}',
+        "id": "c1",
+        "type": "tool_call",
+    }
+
+    assert "oggetto" in scope_refusal(PROJECT_STATE, call)
+
+
+def test_malformed_args_are_not_this_guards_business_in_the_consultant_scope():
+    call = {"name": "search", "args": "testo", "id": "c1", "type": "tool_call"}
+
+    assert scope_refusal({"scope_type": "consultant"}, call) is None
+
+
+def test_nested_ids_are_checked():
+    assert (
+        scope_refusal(PROJECT_STATE, _call({"target": {"project_id": "p-2"}}))
+        is not None
+    )
+    assert (
+        scope_refusal(PROJECT_STATE, _call({"items": [{"project_id": "p-2"}]}))
+        is not None
+    )
+    assert (
+        scope_refusal(PROJECT_STATE, _call({"target": {"project_id": "p-1"}})) is None
+    )
+
+
+def test_nested_owned_ids_are_checked():
+    call = _call({"changes": [{"process_id": "pr-1"}, {"process_id": "pr-x"}]})
+
+    assert "non appartiene" in scope_refusal(PROJECT_STATE, call, owners=_owners)
+
+
+def test_plural_names_with_a_single_id_are_checked():
+    assert scope_refusal(PROJECT_STATE, _call({"project_ids": "p-2"})) is not None
+
+
+# --- Id dello scope messi dal runtime (E1.1, decisione 2) ------------------------
+
+from backend.graphs.scoped_tools import (
+    RUNTIME_SCOPE_ID_NOTE,
+    bind_scope_tools,
+    with_scope_ids,
+)  # noqa: E402
+
+ACCEPTS_PROJECT = frozenset({"project_id", "query"})
+
+
+def test_omitted_scope_id_is_filled_from_the_thread():
+    call = with_scope_ids(PROJECT_STATE, _call({"query": "x"}), ACCEPTS_PROJECT)
+
+    assert call["args"] == {"query": "x", "project_id": "p-1"}
+
+
+def test_null_or_empty_scope_id_counts_as_omitted():
+    assert (
+        with_scope_ids(PROJECT_STATE, _call({"project_id": None}), ACCEPTS_PROJECT)[
+            "args"
+        ]["project_id"]
+        == "p-1"
+    )
+    assert (
+        with_scope_ids(PROJECT_STATE, _call({"project_id": " "}), ACCEPTS_PROJECT)[
+            "args"
+        ]["project_id"]
+        == "p-1"
+    )
+
+
+def test_a_written_scope_id_is_never_rewritten():
+    call = with_scope_ids(PROJECT_STATE, _call({"project_id": "p-2"}), ACCEPTS_PROJECT)
+
+    assert call["args"]["project_id"] == "p-2"
+    assert scope_refusal(PROJECT_STATE, call) is not None
+
+
+def test_ids_the_tool_does_not_accept_are_not_added():
+    call = with_scope_ids(CANVAS_STATE, _call({"query": "x"}), ACCEPTS_PROJECT)
+
+    assert call["args"] == {"query": "x", "project_id": "p-1"}
+
+
+def test_unbound_scopes_fill_nothing():
+    consultant = {"scope_type": "consultant", "project_id": "p-1"}
+
+    assert with_scope_ids(consultant, _call({}), ACCEPTS_PROJECT)["args"] == {}
+
+
+def test_a_scope_without_its_id_fills_nothing():
+    state = {"scope_type": "project"}
+
+    assert with_scope_ids(state, _call({}), ACCEPTS_PROJECT)["args"] == {}
+
+
+class _Recorder:
+    def __init__(self):
+        self.tools = None
+
+    def bind_tools(self, tools):
+        self.tools = tools
+        return self
+
+
+def _spec(bound, name):
+    return next(
+        t for t in bound if isinstance(t, dict) and t["function"]["name"] == name
+    )
+
+
+def test_bound_scope_ids_become_optional_for_the_model():
+    @tool
+    def read_process(project_id: str, process_id: str, query: str) -> str:
+        """Legge un processo."""
+        return query
+
+    bound = bind_scope_tools(_Recorder(), [read_process], "process").tools
+    schema = _spec(bound, "read_process")["function"]["parameters"]
+
+    assert schema["required"] == ["query"]
+    assert RUNTIME_SCOPE_ID_NOTE in schema["properties"]["process_id"]["description"]
+    assert RUNTIME_SCOPE_ID_NOTE in schema["properties"]["project_id"]["description"]
+
+
+def test_owned_ids_stay_the_models_choice():
+    @tool
+    def read_process(project_id: str, process_id: str) -> str:
+        """Legge un processo del progetto."""
+        return process_id
+
+    schema = _spec(
+        bind_scope_tools(_Recorder(), [read_process], "project").tools, "read_process"
+    )
+    parameters = schema["function"]["parameters"]
+
+    assert parameters["required"] == ["process_id"]
+    assert RUNTIME_SCOPE_ID_NOTE not in parameters["properties"]["process_id"].get(
+        "description", ""
+    )
+
+
+def test_tools_without_scope_ids_and_the_consultant_scope_are_bound_as_they_are():
+    assert bind_scope_tools(_Recorder(), [read_project], "consultant").tools == [
+        read_project
+    ]
+
+    @tool
+    def search(query: str) -> str:
+        """Cerca."""
+        return query
+
+    assert bind_scope_tools(_Recorder(), [search], "canvas").tools == [search]
+
+
+def test_node_runs_an_omitted_scope_id_on_the_chats_own_scope():
+    executed.clear()
+    result = _run([_call({}, call_id="omesso")])
+
+    assert executed == ["p-1"]
+    assert result["messages"][0].content == "progetto p-1"
+    assert result["messages"][0].tool_call_id == "omesso"
+
+
+def test_node_fills_and_refuses_in_the_same_step():
+    executed.clear()
+    result = _run(
+        [_call({}, call_id="omesso"), _call({"project_id": "p-2"}, call_id="ko")]
+    )
+
+    by_id = {message.tool_call_id: message for message in result["messages"]}
+    assert executed == ["p-1"]
+    assert by_id["omesso"].content == "progetto p-1"
+    assert "rifiutata dal runtime" in by_id["ko"].content
