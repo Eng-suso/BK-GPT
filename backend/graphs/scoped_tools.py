@@ -301,6 +301,8 @@ def build_scoped_tool_node(tools: list):
         # conserva quelle del modello.
         narrowed = {**state, "messages": [*messages[:-1], last.model_copy(update={"tool_calls": allowed})]}
         result = tool_node.invoke(narrowed, config)
+        if not refusals:
+            return result
         if isinstance(result, dict):
             return {**result, "messages": [*result.get("messages", []), *refusals]}
         return [*result, {"messages": refusals}]

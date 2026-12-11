@@ -381,3 +381,28 @@ def test_node_fills_and_refuses_in_the_same_step():
     assert executed == ["p-1"]
     assert by_id["omesso"].content == "progetto p-1"
     assert "rifiutata dal runtime" in by_id["ko"].content
+
+
+def test_omitted_scope_id_reaches_a_command_tool():
+    from typing import Annotated
+
+    from langchain_core.tools import InjectedToolCallId
+    from langgraph.types import Command
+
+    saved: list[str] = []
+
+    @tool
+    def save_note(project_id: str, tool_call_id: Annotated[str, InjectedToolCallId] = "") -> Command:
+        """Salva una nota e aggiorna lo stato."""
+        saved.append(project_id)
+        return Command(update={"messages": [ToolMessage(content="salvata", tool_call_id=tool_call_id)]})
+
+    workflow = StateGraph(_State)
+    workflow.add_node("tools", build_scoped_tool_node([save_note]))
+    workflow.add_edge(START, "tools")
+    workflow.add_edge("tools", END)
+
+    result = workflow.compile().invoke(_state([_call({}, name="save_note", call_id="omesso")]))
+
+    assert saved == ["p-1"]
+    assert [message.content for message in result["messages"][2:]] == ["salvata"]
