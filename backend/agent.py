@@ -21,6 +21,7 @@ from backend.graphs.canvas_edit import build_canvas_subgraph
 from backend.graphs.consulting import build_consulting_subgraph
 from backend.graphs.process import build_process_subgraph
 from backend.graphs.project import build_project_subgraph
+from backend.graphs.scoped_tools import bind_scope_tools
 from backend.bpmn import BPMNSemanticModel
 from backend.schemas.chat import (
     DEFAULT_REASONING_EFFORT,
@@ -720,14 +721,14 @@ def build_agent(
         build_project_subgraph(
             tools=planned_tools["project"],
             llm=llm,
-            llm_with_tools=llm.bind_tools(planned_tools["project"]),
+            llm_with_tools=bind_scope_tools(llm, planned_tools["project"], "project"),
             build_context_messages=build_context_messages,
         ),
     )
     canvas_subgraph = build_canvas_subgraph(
         tools=tools_by_scope["canvas"],
         llm=llm,
-        llm_with_tools=llm.bind_tools(tools_by_scope["canvas"]),
+        llm_with_tools=bind_scope_tools(llm, tools_by_scope["canvas"], "canvas"),
         build_context_messages=build_context_messages,
     )
     workflow.add_node(
@@ -735,7 +736,7 @@ def build_agent(
         build_process_subgraph(
             tools=planned_tools["process"],
             llm=llm,
-            llm_with_tools=llm.bind_tools(planned_tools["process"]),
+            llm_with_tools=bind_scope_tools(llm, planned_tools["process"], "process"),
             build_context_messages=build_context_messages,
             # An authorized canvas handoff runs the Canvas Macro Agent for real
             # instead of telling the user to reopen the request elsewhere.

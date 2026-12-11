@@ -15,6 +15,7 @@ from backend.graphs.canvas_edit.subgraphs.construction import build_construction
 from backend.graphs.canvas_edit.subgraphs.layout import build_layout_subgraph
 from backend.graphs.canvas_edit.subgraphs.patch_edit import build_patch_edit_subgraph, patch_edit_tools
 from backend.graphs.canvas_edit.subgraphs.validation import build_validation_subgraph, validation_tools
+from backend.graphs.scoped_tools import bind_scope_tools
 from backend.graphs.canvas_edit.tools import CANVAS_TOOL_POLICY, canvas_macro_tools
 from backend.graphs.agent_plan import with_planning
 from backend.graphs.common import (
@@ -1389,7 +1390,7 @@ def build_canvas_subgraph(tools: list, llm, llm_with_tools, build_context_messag
     canvas_macro_agent = build_tool_chat_subgraph(
         state_schema=CanvasState,
         tools=macro_tools,
-        llm_with_tools=llm.bind_tools(macro_tools),
+        llm_with_tools=bind_scope_tools(llm, macro_tools, "canvas"),
         build_context_messages=build_context_messages,
         subgraph_contract=CANVAS_SUBGRAPH_CONTRACT,
         agent_node_name="canvas_macro_agent",
@@ -1407,21 +1408,21 @@ def build_canvas_subgraph(tools: list, llm, llm_with_tools, build_context_messag
     workflow.add_node(
         "patch_edit_subgraph",
         build_patch_edit_subgraph(
-            llm_with_tools=llm.bind_tools(patch_edit_tools),
+            llm_with_tools=bind_scope_tools(llm, patch_edit_tools, "canvas"),
             build_context_messages=lambda state: build_context_messages({**state, "_compact_canvas_patch": True}),
         ),
     )
     workflow.add_node(
         "construction_subgraph",
         build_construction_subgraph(
-            llm_with_tools=llm.bind_tools(construction_tools),
+            llm_with_tools=bind_scope_tools(llm, construction_tools, "canvas"),
             build_context_messages=build_context_messages,
         ),
     )
     workflow.add_node(
         "validation_subgraph",
         build_validation_subgraph(
-            llm_with_tools=llm.bind_tools(validation_tools),
+            llm_with_tools=bind_scope_tools(llm, validation_tools, "canvas"),
             build_context_messages=build_context_messages,
         ),
     )

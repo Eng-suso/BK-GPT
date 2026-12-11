@@ -56,7 +56,7 @@ from backend.graphs.agent_plan import (
     tool_answer_checks,
 )
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph, message_text
-from backend.graphs.scoped_tools import BOUND_KEYS, scope_refusal
+from backend.graphs.scoped_tools import BOUND_KEYS, bind_scope_tools, scope_refusal
 from backend.schemas.chat import ProcessChatScope, ProjectChatScope, chat_scope_key
 from backend.llm_streaming import unstreamed_config
 from backend.toolsets.workspace import enterprise_tool_result
@@ -319,7 +319,7 @@ def build_delegated_agents(
         graph = build_tool_chat_subgraph(
             state_schema=DelegationState,
             tools=tools,
-            llm_with_tools=llm.bind_tools(tools),
+            llm_with_tools=bind_scope_tools(llm, tools, "project" if target == "project" else "process"),
             build_context_messages=build_context_messages,
             subgraph_contract="\n\n".join(filter(None, [DELEGATION_CONTRACT, contracts.get(target)])),
             agent_node_name=f"delegated_{target}_agent",

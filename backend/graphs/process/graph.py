@@ -38,6 +38,7 @@ from backend.agents.process_plan import (
     PLAN_REVIEW_MAX_ATTEMPTS,
     review_process_plan,
 )
+from backend.graphs.scoped_tools import bind_scope_tools
 from backend.graphs.routing_contracts import (
     ARTIFACT_TARGET_DESCRIPTION,
     ENGINEERING_LOOP_MAX_ITERATIONS,
@@ -1232,21 +1233,21 @@ def build_process_subgraph(
     workflow.add_node(
         "discovery_subgraph",
         build_discovery_subgraph(
-            llm_with_tools=llm.bind_tools(discovery_tools),
+            llm_with_tools=bind_scope_tools(llm, discovery_tools, "process"),
             build_context_messages=build_context_messages,
         ),
     )
     workflow.add_node(
         "evidence_subgraph",
         build_evidence_subgraph(
-            llm_with_tools=llm.bind_tools(evidence_tools),
+            llm_with_tools=bind_scope_tools(llm, evidence_tools, "process"),
             build_context_messages=build_context_messages,
         ),
     )
     workflow.add_node(
         "modeling_subgraph",
         build_modeling_subgraph(
-            llm_with_tools=llm.bind_tools(modeling_tools),
+            llm_with_tools=bind_scope_tools(llm, modeling_tools, "process"),
             build_context_messages=build_context_messages,
         ),
     )

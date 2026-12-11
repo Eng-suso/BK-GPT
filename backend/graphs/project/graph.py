@@ -12,6 +12,7 @@ from backend.graphs.common import (
 from backend.graphs.consulting.skill_context import load_markdown_skills, tool_prompt_block
 from backend.graphs.project.nodes import load_project_context
 from backend.graphs.project.state import ProjectState
+from backend.graphs.scoped_tools import bind_scope_tools
 from backend.graphs.project.subgraphs.delivery import build_delivery_subgraph, delivery_tools
 from backend.graphs.project.subgraphs.process_coordination import (
     build_process_coordination_subgraph,
@@ -394,14 +395,14 @@ def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messa
     workflow.add_node(
         "delivery_subgraph",
         build_delivery_subgraph(
-            llm_with_tools=llm.bind_tools(delivery_tools),
+            llm_with_tools=bind_scope_tools(llm, delivery_tools, "project"),
             build_context_messages=build_context_messages,
         ),
     )
     workflow.add_node(
         "process_coordination_subgraph",
         build_process_coordination_subgraph(
-            llm_with_tools=llm.bind_tools(process_coordination_tools),
+            llm_with_tools=bind_scope_tools(llm, process_coordination_tools, "project"),
             build_context_messages=build_context_messages,
         ),
     )
