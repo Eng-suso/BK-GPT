@@ -339,17 +339,16 @@ class TaskScore:
         }
 
 
-# I nodi che decidono dove va la richiesta prima del lavoro: i router degli
-# scope, rientri del ciclo di ingegneria compresi. Il classificatore e' stato
-# tolto con H1.4: il suo nodo resta qui perche' il banco possa ancora misurare
-# un commit di prima, per confronto.
-ROUTING_NODES = frozenset({
-    "classify_and_select_context",
-    "consult_router",
-    "project_router",
-    "process_router",
-    "canvas_router",
-})
+def routing_nodes() -> frozenset[str]:
+    """I nodi che decidono dove va la richiesta prima del lavoro.
+
+    Gli stessi che il registro dei consumi conta come instradamento
+    (`backend.agent.NODE_TASKS`): un router nuovo si conta senza ricordarselo.
+    """
+    from backend.agent import NODE_TASKS
+    from backend.llm import LlmTask
+
+    return frozenset(node for node, task in NODE_TASKS.items() if task is LlmTask.CONTEXT_ROUTING)
 
 
 @contextmanager
@@ -475,7 +474,7 @@ def run_task(
                     error = f"{event.error.message} {event.error.detail or ''}".strip()
         usage = turn_usage(world.tenant_id, since=since) | {
             "model_calls": len(nodes),
-            "routing_calls": sum(node in ROUTING_NODES for node in nodes),
+            "routing_calls": sum(node in routing_nodes() for node in nodes),
         }
         after = snapshot(world) if task.state_unchanged else None
         checkpoint = agent_checkpoint_thread_id(thread_id, scope_fields(scope)["scope_key"])

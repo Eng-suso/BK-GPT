@@ -1386,7 +1386,7 @@ def ask_canvas_clarification(state: CanvasState) -> dict:
     }
 
 
-def build_canvas_subgraph(tools: list, llm, llm_with_tools, build_context_messages, router_llm=None):
+def build_canvas_subgraph(tools: list, llm, llm_with_tools, build_context_messages, *, router_llm):
     macro_tools = with_planning(canvas_macro_tools)
     canvas_macro_agent = build_tool_chat_subgraph(
         state_schema=CanvasState,
@@ -1400,7 +1400,7 @@ def build_canvas_subgraph(tools: list, llm, llm_with_tools, build_context_messag
 
     workflow = StateGraph(CanvasState)
     workflow.add_node("load_canvas_context", load_canvas_context)
-    workflow.add_node("canvas_router", build_canvas_router(router_llm or llm))
+    workflow.add_node("canvas_router", build_canvas_router(router_llm))
     workflow.add_node("canvas_macro_agent", canvas_macro_agent)
     workflow.add_node("refresh_canvas_context_after_work", refresh_canvas_context_after_work)
     workflow.add_node("evaluate_canvas_completion", evaluate_canvas_completion)

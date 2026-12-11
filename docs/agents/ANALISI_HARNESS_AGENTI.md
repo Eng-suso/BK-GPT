@@ -48,7 +48,7 @@ dichiarato (`llm/egress.py`), le azioni distruttive con conferma legata al threa
 ```text
 richiesta
   → summarize            (LLM solo oltre 10 messaggi o 24k token)          agent.py:413
-  → classify_and_select_context  (LLM, reasoning none, 512 token)         agent.py:556
+  → classify_and_select_context  (LLM, reasoning none, 512 token)         agent.py:556  [tolto con H1.4: le skill le sceglie il router]
   → route_scope          (deterministico: scope della chat)                agent.py:580
   → <scope>_router       (LLM, reasoning none, decisione strutturata)      routing_contracts.py
   → una sola rotta:

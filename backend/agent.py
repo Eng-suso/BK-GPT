@@ -291,7 +291,7 @@ def _group_tokens(group: list) -> int:
         if message_role(message) == "tool":
             total += result_tokens(message)
             continue
-        total += count_tokens(_message_content_text(message))
+        total += count_tokens(message_text(message))
         calls = getattr(message, "tool_calls", None) or []
         if calls:
             total += count_tokens(json.dumps([call.get("args") for call in calls], ensure_ascii=False, default=str))
@@ -381,13 +381,6 @@ def build_context_messages(state: ConsultantState):
     return messages + conversation[:request] + turn_messages + conversation[request:]
 
 
-def _message_content_text(message) -> str:
-    # Solo il testo: con l'API Responses il contenuto porta anche blocchi di
-    # ragionamento cifrato e chiamate a tool, che nel riassunto sarebbero rumore
-    # che torna in ogni prompt successivo.
-    return message_text(message)
-
-
 def message_to_summary_line(message) -> str:
     role = getattr(message, "type", None) or getattr(message, "role", "message")
     # Un risultato di tool resta dato anche nel riassunto: senza involucro il
@@ -395,7 +388,9 @@ def message_to_summary_line(message) -> str:
     # come messaggio di sistema, cioe' con piu' autorita' di prima.
     if isinstance(message, ToolMessage):
         return f"{role}: {enveloped(message).content}"
-    return f"{role}: {_message_content_text(message)}"
+    # Solo il testo: con l'API Responses il contenuto porta anche blocchi di
+    # ragionamento cifrato e chiamate a tool, rumore che tornerebbe in ogni prompt.
+    return f"{role}: {message_text(message)}"
 
 
 def build_summary_prompt(existing_summary: str, messages_to_summarize: list) -> list:
@@ -463,7 +458,7 @@ def _extract_summary(existing_summary: str, messages: list) -> str:
     """
     lines = []
     for message in messages:
-        if message_role(message) == "tool" or not _message_content_text(message):
+        if message_role(message) == "tool" or not message_text(message):
             continue
         line = message_to_summary_line(message)
         lines.append(line if len(line) <= FALLBACK_LINE_CHARS else line[:FALLBACK_LINE_CHARS] + "...")

@@ -178,7 +178,7 @@ def test_the_bench_counts_every_metered_model_call_by_graph_node():
     from langgraph.graph import END, START, MessagesState, StateGraph
 
     from backend.llm_streaming import TURN_METERED_TAG
-    from tests.evals.l3_trajectory.bench import ROUTING_NODES, model_calls_by_node
+    from tests.evals.l3_trajectory.bench import model_calls_by_node, routing_nodes
 
     chat = FakeListChatModel(responses=["rotta", "risposta", "fuori"]).with_config(tags=[TURN_METERED_TAG])
     other = FakeListChatModel(responses=["gateway"])
@@ -203,4 +203,4 @@ def test_the_bench_counts_every_metered_model_call_by_graph_node():
         list(graph.compile().stream({"messages": []}))
 
     assert nodes == ["process_router", "process_macro_agent"]
-    assert sum(node in ROUTING_NODES for node in nodes) == 1
+    assert sum(node in routing_nodes() for node in nodes) == 1

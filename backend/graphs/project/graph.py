@@ -378,7 +378,7 @@ def ask_project_clarification(state: ProjectState) -> dict:
     }
 
 
-def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messages, router_llm=None):
+def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messages, *, router_llm):
     project_macro_agent = build_tool_chat_subgraph(
         state_schema=ProjectState,
         tools=tools,
@@ -391,7 +391,7 @@ def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messa
 
     workflow = StateGraph(ProjectState)
     workflow.add_node("load_project_context", load_project_context)
-    workflow.add_node("project_router", build_project_router(router_llm or llm))
+    workflow.add_node("project_router", build_project_router(router_llm))
     workflow.add_node("project_macro_agent", project_macro_agent)
     workflow.add_node(
         "delivery_subgraph",
