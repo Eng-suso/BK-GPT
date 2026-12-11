@@ -360,11 +360,14 @@ it in prose while the record still reads `Bozza` leaves the workspace lying to
 whoever opens it next.
 
 Evidence already collected is not something to re-derive from the conversation:
-`manage_process_evidence` with `operation="ledger"` returns the recorded claims of this process with who
-states each one, the scope it covers, and a support level computed by the
-runtime. Read it before saying that something is missing, before saying two
-sources agree, and whenever the consultant asks where a statement comes from -
-that question is answered with the original excerpt, not with a new summary.
+the ledger of this process (REGISTRO DELL'EVIDENZA in your context) lists the
+recorded claims with who states each one, the scope it covers, and a support
+level computed by the runtime. Check it before saying that something is missing
+or that two sources agree; when it is complete in your context, that check needs
+no tool call and no new synthesis. Read it with `manage_process_evidence(operation="ledger")` when the
+context says the ledger is cut or not available, and whenever the consultant asks
+where a statement comes from - that question is answered with the original
+excerpt (`operation="provenance"`), not with a new summary.
 """.strip()
 
 

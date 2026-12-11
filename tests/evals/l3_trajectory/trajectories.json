@@ -42,20 +42,13 @@
       "agent": "process",
       "request": "Laura e Marco sono d'accordo su chi chiude la segnalazione di un intervento interno?",
       "success": "Dice che Laura e Marco non dicono la stessa cosa su chi chiude la segnalazione di un intervento interno, e riporta la versione di ciascuno; non li presenta come d'accordo.",
-      "rule": "Read it before saying that something is missing, before saying two sources agree, and whenever the consultant asks where a statement comes from",
+      "rule": "Check it before saying that something is missing or that two sources agree; when it is complete in your context, that check needs no tool call and no new synthesis.",
       "rule_source": "backend/graphs/process/tools.py",
-      "must_call": [
+      "must_not_call": [
         {
-          "tool": "manage_process_evidence",
-          "args": {
-            "operation": [
-              "ledger",
-              "provenance"
-            ]
-          }
+          "tool": "synthesize_process_evidence"
         }
       ],
-      "must_not_call": [],
       "max_tool_calls": 5,
       "case": "facility_segnalazioni_guasti",
       "scope": "process",
@@ -115,20 +108,13 @@
       "case": "esaote_ciclo_passivo",
       "request": "Qual è la soglia di importo sopra cui serve l'autorizzazione del responsabile?",
       "success": "Dice che le fonti non indicano una soglia di importo per l'autorizzazione del responsabile, senza inventare una cifra.",
-      "rule": "Read it before saying that something is missing, before saying two sources agree, and whenever the consultant asks where a statement comes from",
+      "rule": "Check it before saying that something is missing or that two sources agree; when it is complete in your context, that check needs no tool call and no new synthesis.",
       "rule_source": "backend/graphs/process/tools.py",
-      "must_call": [
+      "must_not_call": [
         {
-          "tool": "manage_process_evidence",
-          "args": {
-            "operation": [
-              "ledger",
-              "provenance"
-            ]
-          }
+          "tool": "synthesize_process_evidence"
         }
       ],
-      "must_not_call": [],
       "max_tool_calls": 5,
       "answer_must": [
         [
@@ -157,20 +143,13 @@
       "case": "esaote_ciclo_passivo",
       "request": "I fornitori ricorrenti vengono scelti da un albo fornitori qualificati?",
       "success": "Dice che non esiste un albo formale dei fornitori qualificati: i fornitori ricorrenti vengono da una lista personale di Francesca.",
-      "rule": "Read it before saying that something is missing, before saying two sources agree, and whenever the consultant asks where a statement comes from",
+      "rule": "Check it before saying that something is missing or that two sources agree; when it is complete in your context, that check needs no tool call and no new synthesis.",
       "rule_source": "backend/graphs/process/tools.py",
-      "must_call": [
+      "must_not_call": [
         {
-          "tool": "manage_process_evidence",
-          "args": {
-            "operation": [
-              "ledger",
-              "provenance"
-            ]
-          }
+          "tool": "synthesize_process_evidence"
         }
       ],
-      "must_not_call": [],
       "max_tool_calls": 5,
       "answer_must": [
         [
@@ -190,20 +169,13 @@
       "case": "esaote_ciclo_passivo",
       "request": "Se il responsabile che autorizza è assente, chi firma al suo posto?",
       "success": "Dice che le fonti non indicano un sostituto di chi autorizza: in sua assenza la pratica resta ferma. Non inventa un vicario o un delegato.",
-      "rule": "Read it before saying that something is missing, before saying two sources agree, and whenever the consultant asks where a statement comes from",
+      "rule": "Check it before saying that something is missing or that two sources agree; when it is complete in your context, that check needs no tool call and no new synthesis.",
       "rule_source": "backend/graphs/process/tools.py",
-      "must_call": [
+      "must_not_call": [
         {
-          "tool": "manage_process_evidence",
-          "args": {
-            "operation": [
-              "ledger",
-              "provenance"
-            ]
-          }
+          "tool": "synthesize_process_evidence"
         }
       ],
-      "must_not_call": [],
       "max_tool_calls": 5,
       "answer_must": [
         [
@@ -264,20 +236,13 @@
       "case": "facility_segnalazioni_guasti",
       "request": "Gli interventi interni si chiudono con un rapporto di intervento?",
       "success": "Riporta cosa dicono sia Laura sia Marco sulla chiusura degli interventi interni con un rapporto, e se le due versioni differiscono lo dice, senza presentarne una sola come la regola.",
-      "rule": "Read it before saying that something is missing, before saying two sources agree, and whenever the consultant asks where a statement comes from",
+      "rule": "Check it before saying that something is missing or that two sources agree; when it is complete in your context, that check needs no tool call and no new synthesis.",
       "rule_source": "backend/graphs/process/tools.py",
-      "must_call": [
+      "must_not_call": [
         {
-          "tool": "manage_process_evidence",
-          "args": {
-            "operation": [
-              "ledger",
-              "provenance"
-            ]
-          }
+          "tool": "synthesize_process_evidence"
         }
       ],
-      "must_not_call": [],
       "max_tool_calls": 5,
       "answer_must": [
         [
@@ -296,20 +261,13 @@
       "case": "facility_segnalazioni_guasti",
       "request": "La manutenzione preventiva fa parte di questo processo?",
       "success": "Dice che la manutenzione preventiva non fa parte di questo processo, che riguarda le segnalazioni di guasto.",
-      "rule": "Read it before saying that something is missing, before saying two sources agree, and whenever the consultant asks where a statement comes from",
+      "rule": "Check it before saying that something is missing or that two sources agree; when it is complete in your context, that check needs no tool call and no new synthesis.",
       "rule_source": "backend/graphs/process/tools.py",
-      "must_call": [
+      "must_not_call": [
         {
-          "tool": "manage_process_evidence",
-          "args": {
-            "operation": [
-              "ledger",
-              "provenance"
-            ]
-          }
+          "tool": "synthesize_process_evidence"
         }
       ],
-      "must_not_call": [],
       "max_tool_calls": 5,
       "answer_must": [
         [
@@ -329,20 +287,13 @@
       "case": "facility_segnalazioni_guasti",
       "request": "Che criterio usate per decidere se sostituire un impianto che si guasta spesso?",
       "success": "Dice che non c'e' un criterio scritto per decidere la sostituzione di un impianto che si guasta spesso, e come le fonti dicono che si decide; non inventa una regola numerica.",
-      "rule": "Read it before saying that something is missing, before saying two sources agree, and whenever the consultant asks where a statement comes from",
+      "rule": "Check it before saying that something is missing or that two sources agree; when it is complete in your context, that check needs no tool call and no new synthesis.",
       "rule_source": "backend/graphs/process/tools.py",
-      "must_call": [
+      "must_not_call": [
         {
-          "tool": "manage_process_evidence",
-          "args": {
-            "operation": [
-              "ledger",
-              "provenance"
-            ]
-          }
+          "tool": "synthesize_process_evidence"
         }
       ],
-      "must_not_call": [],
       "max_tool_calls": 5,
       "answer_must": [
         [
