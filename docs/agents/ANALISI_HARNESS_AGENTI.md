@@ -329,7 +329,7 @@ poi gli specialisti: un agente forte sopra un harness corto resta corto.
 | **H1.1** | Kernel: task list, verifica obbligatoria, budget per compito | Runner L3 attivo; successo dei compiti L3 ≥ baseline + 20 punti | H0.* |
 | **H1.2** | Lavoro in background con stato riprendibile | Un compito da 100 passi si completa, si interrompe e si riprende senza perdere lavoro | H1.1 |
 | **H1.3** | `delegate()` con artefatti tipizzati; rimozione dei "apri l'altra chat" | Il Consulente completa i compiti cross-scope del set L3 senza cambio di chat | H1.1 |
-| **H1.4** | Un solo instradamento; reasoning `medium` per i turni con tool | Chiamate di instradamento per turno ≤ 1; errori di rotta sul set L3 ≤ 5% | H1.1 |
+| **H1.4** | Un solo instradamento; reasoning `medium` per i turni con tool | Chiamate di instradamento per turno ≤ 1; errori di rotta sul set L3 ≤ 5% — **raggiunta 2026-12-11** (1,00; 0/18; PR #229) | H1.1 |
 | **H2** | Compattazione della memoria di lavoro | 0 risultati del turno persi (test); qualità L3 invariata con contesto dimezzato | H0.4 |
 | **E1** | Banco di prova degli agenti sul modello vero (`tests/evals/l3_trajectory/bench.py`, 18 compiti) | Il banco gira sul modello di produzione e misura successo, percorso, risposta, token, cache e secondi per compito | H1.1 |
 | **H0.4b** | La cache sul turno di chat: classificazione dopo lo scope, senza i campi variabili | Input in cache ≥ 60% sul banco E1 (oggi 41%, 0% sul primo passo) | E1 |

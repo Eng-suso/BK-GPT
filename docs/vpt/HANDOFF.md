@@ -16,7 +16,7 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## H1.4 (in corso dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
+## H1.4 (meta raggiunta il 2026-12-11, in attesa di merge; dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
 
 Punto H1.4 di `docs/agents/ANALISI_HARNESS_AGENTI.md`: ragionamento con i tool via API
 Responses e un solo instradamento. Meta: chiamate di instradamento per turno ≤ 1, errori di
@@ -34,36 +34,33 @@ Stato al 2026-12-11, tutto nella PR #229 (review e simplify fatti, voci nella PR
 - Banco: `DELIR_BENCH_REASONING`, `first_token_seconds`, `model_calls` e `routing_calls` per
   nodo del grafo (il registro scrive una riga per compito per turno, non per chiamata).
 
-Misura 2026-12-10, 18 compiti, `gpt-5.6-luna`, tenant `t-bench-cc2db576` (sopravvive nello
-stack locale, `/var/tmp/delir-vpt-stack`), un giro per riga:
+Misura 2026-12-11, 18 compiti, `gpt-5.6-luna`, tenant `t-bench-cc2db576` (stack locale,
+`/var/tmp/delir-vpt-stack`), codice della PR al commit `a16fc03`, un giro per riga; le righe
+main sono del 2026-12-10:
 
 | giro | superati | risposte giuste | prima parola (media) | s/compito | instradamenti/turno | cache |
 |---|---:|---:|---:|---:|---:|---:|
 | main, Rapido | 50% | 83% | 15,3 s | 18,0 | 2,00 | 76% |
 | main, medium | 67% | 83% | 15,4 s | 17,7 | 2,06 | 74% |
-| senza classificatore, Rapido | 39% | 72% | 9,8 s | 12,3 | 1,00 | 83% |
-| senza classificatore, medium | 67% | 78% | 16,2 s | 18,3 | 1,00 | 85% |
+| PR, Rapido | 50% | 78% | 12,0 s | 14,9 | 1,00 | 91% |
+| **PR, medium (default)** | **72%** | **83%** | **13,8 s** | **16,2** | **1,00** | **92%** |
 
-- Processo: 4/12 superati a Rapido, 9/12 a `medium` (rilegge le fonti invece di rispondere dal
-  prompt). Compiti semplici: −1,5/2 s senza classificatore, +2/6 s con `medium`.
-- I giri "senza classificatore" sono **prima** del client dedicato dei router: a `medium` i
-  router ragionavano. Da rimisurare.
-- Ripetizioni a Rapido (4 prove per parte): `progetto_delega_al_processo` main 3/4, senza
-  classificatore 1/4 (il Progetto non chiama nessun tool e risponde "soglia non determinata").
-  A `medium` delega. `soglia_non_detta`: risposta giusta, il controllo non riconosce "non e'
-  stata indicata" (criterio, decide Sohayb).
+- **Meta raggiunta.** Instradamenti per turno 1,00 (era 2,06). Errori di rotta 0/18 a
+  entrambi i livelli: ogni compito va allo scope giusto e delega quando deve; i compiti
+  falliti sbagliano lo strumento dentro lo scope (il Processo che risponde dal prompt senza
+  leggere le fonti) o il controllo della risposta, non la rotta. `progetto_delega_al_processo`
+  delega a entrambi i livelli.
+- Il primo giro del 2026-12-11 contava 2 instradamenti: il client dei router era senza
+  streaming e la chiamata con gli strumenti, letta dallo stream, tornava vuota, quindi partiva
+  sempre il ripiego JSON. Corretto in `a16fc03` (client in streaming, test che lo fissa).
+- A Rapido il Processo salta la lettura delle fonti in 6 compiti su 11 (2 a `medium`): e' il motivo del
+  default `medium`. Controlli di risposta da rivedere (decide Sohayb): `le_fonti_concordano`,
+  `fiducia_nella_simulazione`, `niente_web_per_il_contesto_interno` (parola "lista").
+- Tetto: Sohayb l'ha alzato il 2026-12-11; nel container il banco gira con
+  `USAGE_HARD_CAP_DAILY_TOKENS=20000000` nel solo comando (la variabile dell'ambiente vale al
+  prossimo avvio).
 
-Per chiudere H1.4:
-
-1. Tetto: Sohayb l'ha alzato il 2026-12-11; nel container il banco gira con
-   `USAGE_HARD_CAP_DAILY_TOKENS=20000000` nel solo comando. Rimisura in corso (log
-   `pr-medium` e `pr-rapido` nella cartella del banco dello scratchpad).
-2. Giro completo sul branch della PR a `medium` (il default) e a Rapido:
-   `DELIR_BENCH_TENANT=t-bench-cc2db576`, `DELIR_BENCH_REASONING=medium`.
-3. Errori di rotta ≤ 5%: la diagnosi del Progetto e' pronta,
-   `/tmp/claude-0/s/754078974234/scratchpad/bench/route.py N` (rotta, skill e tool su N turni;
-   effimero, lo script e' 25 righe sopra `stream_agent_events`).
-4. CI verde, merge di #229, `PLAN` e `LOG`.
+Per chiudere H1.4: CI verde su #229, merge con il si' di Sohayb, poi riga del piano.
 
 Dopo H1.4: E3 (banco sul lavoro vero, copia del processo senza modello) e P2 (latenza della
 delega), registrati nel piano degli agenti. Rimandati dalla review: protocollo unico (sempre
