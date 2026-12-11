@@ -609,3 +609,17 @@ def test_an_answered_question_is_reported_as_answered_not_as_ungrounded():
 
     assert "contiene gia'" in _answered_question_warning(plan.unknowns)
     assert "contiene gia'" not in _ungrounded_question_warning(plan.unknowns)
+
+
+def test_a_cut_ledger_says_so_in_the_prompt():
+    """E1.1: dal registro nel prompt si dice "manca" solo se e' intero, quindi il taglio si dichiara."""
+    from backend.graphs.process.graph import render_ledger_lines
+
+    entries = turn_evidence_ledger(process_state())
+    assert len(entries) > 1
+
+    cut = render_ledger_lines(entries, limit=1)
+    whole = render_ledger_lines(entries, limit=len(entries))
+
+    assert f"registro tagliato: altre {len(entries) - 1} affermazioni" in cut
+    assert "registro tagliato" not in whole

@@ -23,6 +23,7 @@ from backend.memory import provenance
 # Quante righe di registro entrano in un prompt. Oltre questa soglia il contesto
 # costa piu' di quanto renda: le righe sono ordinate per rilevanza dal ledger.
 LEDGER_PROMPT_LIMIT = 60
+LEDGER_CUT_NOTE = "- (registro tagliato: altre {count} affermazioni non sono riportate qui)"
 SOURCE_CONTENT_LIMIT = 12_000
 SOURCE_SET_CONTENT_LIMIT = 30_000
 # Le divergenze nel prompt: le incompatibili prima (vedi `recorded_divergences`).
@@ -138,6 +139,10 @@ def render_ledger_lines(
             f"| sostegno: {provenance.SUPPORT_LABEL_IT.get(entry.support, entry.support)}"
             f"{scope}{others}{shared}{only}{nearby}{quote}"
         )
+    if len(entries) > limit:
+        # Il taglio si dichiara: chi legge il registro nel prompt deve sapere
+        # se puo' dire "manca" da qui o se deve leggere il resto (E1.1).
+        lines.append(LEDGER_CUT_NOTE.format(count=len(entries) - limit))
     return "\n".join(lines)
 
 
