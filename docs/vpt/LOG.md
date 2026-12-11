@@ -1494,7 +1494,7 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: web-design-guidelines, ui-visual-validator, code-review, simplify.
 
 
-## 2026-12-11 — H1.4 instradamento unico e ragionamento con i tool — meta raggiunta
+## 2026-12-11 — H1.4 instradamento unico e ragionamento con i tool — fatto
 
 - Branch: `claude/great-sagan-tf9mz7`, PR #229. Punto H1.4 di
   `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: instradamenti per turno ≤ 1, errori di rotta
@@ -1517,5 +1517,5 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   nella PR: protocollo unico, skill nel checkpoint, playbook in parallelo, ragionamento dei
   turni passati), regole `.ast-grep-rules/` senza rilievi. `security-review` non serve.
 - Skill: code-review, simplify.
-- Aperto per Sohayb: merge di #229; i controlli di risposta di tre compiti del banco.
+- Unito su main (#229, `02bb40d`). Aperto per Sohayb: i controlli di risposta di tre compiti del banco.
 - Prossimo: E3 (banco sul lavoro vero) o P2 (latenza della delega).
