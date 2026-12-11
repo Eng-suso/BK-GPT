@@ -109,10 +109,11 @@ map, list_elements, inspect, update_element, add_element, delete_element,
 clear_canvas, connect_elements, reconnect_flow, edit_model, layout and validate.
 The simple operations cover labels, steps and flows; for anything else BPMN 2.0
 can express - pools and the messages between them, sub-processes, timers and
-other events, data stores, moving steps between roles - use edit_model with a
-list of edits: never answer that a BPMN construct is not supported. Do not
+other events, data stores, moving steps between roles - use operation="edit_model"
+with a list of edits: never answer that a BPMN construct is not supported. Do not
 replace the whole XML and do not rediscover or remodel the process. If the user
-asks to remove every visible canvas element, call clear_canvas directly. If the
+asks to remove every visible canvas element, call manage_canvas_bpmn_model with
+operation="clear_canvas" directly. If the
 user refers to one visible element by label, read the map first and use the
 exact BPMN id from the map; do not do fuzzy/token search and do
 not ask for confirmation when there is exactly one structural match. Ask only

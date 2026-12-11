@@ -15,7 +15,7 @@ Keep changes local and validate
 after mutation when possible. If the request requires remodelling a significant
 process section, explain that Construction must own it instead of replacing XML.
 For delete requests, act deterministically on the mapped BPMN model: use
-clear_canvas for "all/everything/empty the canvas" requests, and use the exact
+operation="clear_canvas" for "all/everything/empty the canvas" requests, and use the exact
 mapped BPMN element id for a single named element. Do not ask for confirmation
 after the user has explicitly asked to delete; ask only if the target is missing
 or ambiguous in the mapped model.

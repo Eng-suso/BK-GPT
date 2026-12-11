@@ -18,7 +18,7 @@ Patch/Edit handles small scoped canvas changes.
 
 - Read the compact map first when ids are uncertain; inspect details only when needed.
 - Use the exact mapped BPMN id; do not do fuzzy/token search.
-- Use `clear_canvas` when the user asks to remove all visible canvas elements.
+- Use `manage_canvas_bpmn_model` with `operation="clear_canvas"` when the user asks to remove all visible canvas elements.
 - Do not ask for confirmation after an explicit delete request unless the listed model is missing or ambiguous.
 - Keep the change local.
 - Validate after mutation when possible.
