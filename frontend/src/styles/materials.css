@@ -242,8 +242,8 @@
   .ui-workspace-splitter > span { position:absolute; width:2px; height:36px; top:calc(50% - 18px); left:3px; border-radius:var(--radius-pill); background:var(--color-border-strong); }
   .ui-workspace-splitter:hover > span { background:var(--color-icon-secondary); }
   .ui-workspace-splitter:focus-visible { outline:2px solid var(--color-focus-ring); outline-offset:-2px; }
-  @media (min-width:1200px) { .ui-workspace-inspector { width:var(--workspace-inspector-width,400px); } }
-  @media (max-width:1199px) { .ui-workspace-splitter,.ui-workspace-stage-resize { display:none; } }
+  @media (min-width:900px) { .ui-workspace-inspector { width:var(--workspace-inspector-width,400px); } }
+  @media (max-width:899px) { .ui-workspace-splitter,.ui-workspace-stage-resize { display:none; } }
 
   /* Transparent tracks keep scrolling inside the material instead of adding a rail. */
   .ui-scrollbar, .ui-scrollbar * { scrollbar-width: thin; scrollbar-color: var(--color-icon-secondary) transparent; }

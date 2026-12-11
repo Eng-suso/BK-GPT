@@ -49,6 +49,7 @@ describe("AutonomySelector e ReasoningSelector", () => {
 
   it("il ragionamento e' un controllo a parte con lo stato a vista", () => {
     render(<ReasoningSelector value="high" onChange={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /ragionamento/i })).toHaveTextContent("Ragionamento: Profondo");
+    // Il testo a vista e' solo il livello; il nome accessibile dice anche cosa regola.
+    expect(screen.getByRole("button", { name: "Ragionamento: Profondo" })).toHaveTextContent("Profondo");
   });
 });

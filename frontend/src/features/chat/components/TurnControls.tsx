@@ -145,7 +145,7 @@ export function ReasoningSelector({
     <ChoiceMenu
       icon={<Brain aria-hidden="true" />}
       menuLabel={t("effort.label")}
-      triggerLabel={`${t("effort.label")}: ${t(`effort.${value}.label`)}`}
+      triggerLabel={t(`effort.${value}.label`)}
       value={value}
       options={REASONING_EFFORTS.map((level) => ({
         value: level,

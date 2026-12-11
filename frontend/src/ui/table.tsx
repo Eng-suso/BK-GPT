@@ -8,38 +8,52 @@ import { cn } from "@/lib/utils"
  * non si raggiunge (WCAG 2.1.1, axe `scrollable-region-focusable`); quando non
  * scorre resta fuori dal giro del Tab.
  */
-function useScrollsHorizontally(ref: React.RefObject<HTMLDivElement | null>): boolean {
-  const [scrolls, setScrolls] = React.useState(false)
+function useScrollsHorizontally(ref: React.RefObject<HTMLDivElement | null>): { scrolls: boolean; before: boolean; after: boolean } {
+  const [state, setState] = React.useState({ scrolls: false, before: false, after: false })
   React.useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
-    const measure = () => setScrolls(element.scrollWidth > element.clientWidth)
+    const measure = () => {
+      const overflow = element.scrollWidth - element.clientWidth
+      // Full-width rows (empty states) size to what is visible, not to the columns.
+      const viewport = `${element.clientWidth}px`
+      if (element.style.getPropertyValue("--table-viewport") !== viewport) element.style.setProperty("--table-viewport", viewport)
+      const next = { scrolls: overflow > 1, before: overflow > 1 && element.scrollLeft > 1, after: overflow > 1 && element.scrollLeft < overflow - 1 }
+      setState(previous => previous.scrolls === next.scrolls && previous.before === next.before && previous.after === next.after ? previous : next)
+    }
     measure()
-    if (typeof ResizeObserver === "undefined") return
+    element.addEventListener("scroll", measure, { passive: true })
+    if (typeof ResizeObserver === "undefined") return () => element.removeEventListener("scroll", measure)
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     const table = element.firstElementChild
     if (table) observer.observe(table)
-    return () => observer.disconnect()
+    return () => { observer.disconnect(); element.removeEventListener("scroll", measure) }
   }, [ref])
-  return scrolls
+  return state
 }
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   const containerRef = React.useRef<HTMLDivElement>(null)
-  const scrolls = useScrollsHorizontally(containerRef)
+  const { scrolls, before, after } = useScrollsHorizontally(containerRef)
+  // Columns hidden past the edge are announced by a soft shade on that edge,
+  // so a narrow window never silently drops "Stato" or "Avanzamento".
   return (
-    <div
-      ref={containerRef}
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
-      tabIndex={scrolls ? 0 : undefined}
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+    <div data-slot="table-frame" className="relative min-w-0">
+      <div
+        ref={containerRef}
+        data-slot="table-container"
+        className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+        tabIndex={scrolls ? 0 : undefined}
+      >
+        <table
+          data-slot="table"
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+        />
+      </div>
+      <span aria-hidden data-slot="table-overflow-start" className={cn("pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-foreground/10 to-transparent transition-opacity", before ? "opacity-100" : "opacity-0")} />
+      <span aria-hidden data-slot="table-overflow-end" className={cn("pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-foreground/10 to-transparent transition-opacity", after ? "opacity-100" : "opacity-0")} />
     </div>
   )
 }
