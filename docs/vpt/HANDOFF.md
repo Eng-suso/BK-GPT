@@ -55,8 +55,9 @@ stack locale, `/var/tmp/delir-vpt-stack`), un giro per riga:
 
 Per chiudere H1.4:
 
-1. Il tetto giornaliero dello stack locale (`usage_hard_cap_daily_tokens`, 5M, finestra
-   mobile di 24 ore) si libera verso le 22:45 del 2026-12-11. Alzarlo lo decide Sohayb.
+1. Tetto: Sohayb l'ha alzato il 2026-12-11; nel container il banco gira con
+   `USAGE_HARD_CAP_DAILY_TOKENS=20000000` nel solo comando. Rimisura in corso (log
+   `pr-medium` e `pr-rapido` nella cartella del banco dello scratchpad).
 2. Giro completo sul branch della PR a `medium` (il default) e a Rapido:
    `DELIR_BENCH_TENANT=t-bench-cc2db576`, `DELIR_BENCH_REASONING=medium`.
 3. Errori di rotta ≤ 5%: la diagnosi del Progetto e' pronta,
