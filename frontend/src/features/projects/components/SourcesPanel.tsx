@@ -194,6 +194,7 @@ export function SourcesPanel({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ListToolbar
+          className="min-w-0 basis-full sm:basis-auto sm:flex-1"
           search={search}
           onSearchChange={setSearch}
           searchPlaceholder={t("detail.sources.search")}

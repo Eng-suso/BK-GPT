@@ -36,7 +36,7 @@ export function ListToolbar({
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <div className="ui-field flex h-9 w-full items-center gap-2 rounded-full px-3 text-muted-foreground sm:w-60">
+      <div className="ui-field flex h-9 min-w-0 flex-1 basis-40 items-center gap-2 rounded-full px-3 text-muted-foreground sm:w-60 sm:flex-none sm:basis-auto">
         <Search className="size-3.5" />
         <input
           value={search}

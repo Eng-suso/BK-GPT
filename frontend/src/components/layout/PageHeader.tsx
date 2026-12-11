@@ -69,8 +69,10 @@ export function PageHeader({
         </nav>
       )}
 
-      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
-        <div className="min-w-0">
+      {/* The actions sit beside the title only while the title keeps a readable
+          width; otherwise they move under it instead of folding the title. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-[1_1_22rem]">
           <div className="flex items-baseline gap-2.5">
             <h1 className={cn("font-semibold tracking-[-0.035em] text-foreground", compact ? "text-lg leading-6" : "text-2xl leading-tight sm:text-[28px]")}>
               {title}

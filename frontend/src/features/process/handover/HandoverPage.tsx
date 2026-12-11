@@ -99,7 +99,8 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
   return (
     <div className="flex h-full min-h-0 flex-col">
       <WorkspaceContextBar
-        title={`${process.name} · ${t("handover.title")}`}
+        title={process.name}
+        section={t("handover.title")}
         navigation={<div className="flex shrink-0 items-center gap-2">
           <Button variant="ghost" size="icon-sm" onClick={() => navigate(ROUTES.projects.process(projectId, process.id))} aria-label={t("handover.back")} title={t("handover.back")}><ArrowLeft aria-hidden className="size-4" /></Button>
           <Badge variant="secondary">{process.stage}</Badge>
