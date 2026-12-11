@@ -16,54 +16,58 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## H1.4 (in corso dal 2026-12-10, `claude/great-sagan-tf9mz7`)
+## H1.4 (in corso dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
 
 Punto H1.4 di `docs/agents/ANALISI_HARNESS_AGENTI.md`: ragionamento con i tool via API
 Responses e un solo instradamento. Meta: chiamate di instradamento per turno ≤ 1, errori di
 rotta sul banco ≤ 5%. Preso con Sohayb dopo E1.1 (E1.1 resta aperto sulle sue tre decisioni).
 
-- Fatto: il branch `claude/responses-api-reasoning` (1 commit) e' in questo branch, con
-  `store=False` e il ragionamento cifrato (`include=["reasoning.encrypted_content"]`): prima
-  Responses avrebbe conservato presso OpenAI il contenuto del cliente. Provato dal vivo: due
-  passi con un tool a `medium`, e chat completions accetta una storia con blocchi di
-  ragionamento (cambiare livello a meta' thread non rompe).
-- Fatto: il banco riporta `first_token_seconds` (attesa fino alla prima parola) e
-  `routing_calls` per compito dal registro; `DELIR_BENCH_REASONING=low|medium|high`.
-- Instradamento oggi: riassunto (oltre soglia) → classificatore (LLM, sceglie fra 7 skill e
-  una categoria di memoria che finisce solo nel prompt) → router dello scope (LLM, decide la
-  rotta; nel Processo si ripete nel ciclo di ingegneria) → lavoro.
-- Azienda di prova: `t-bench-cc2db576` (riusabile con `DELIR_BENCH_TENANT` finche' vive lo
-  stack di questa sessione). Il registro scrive una riga per compito per turno: le chiamate di
-  instradamento le conta il banco, per nodo del grafo (`model_calls_by_node`).
-- Misura 2026-12-10, 18 compiti, `gpt-5.6-luna`, un giro per riga (senza classificatore =
-  branch locale `h14-router-skills`, worktree `/home/user/wt-h14`):
+Stato al 2026-12-11, tutto nella PR #229 (review e simplify fatti, voci nella PR):
 
-  | giro | superati | risposte giuste | prima parola (media) | s/compito | instradamenti/turno | cache |
-  |---|---:|---:|---:|---:|---:|---:|
-  | main, Rapido | 50% | 83% | 15,3 s | 18,0 | 2,00 | 76% |
-  | main, medium | 67% | 83% | 15,4 s | 17,7 | 2,06 | 74% |
-  | senza classificatore, Rapido | 39% | 72% | 9,8 s | 12,3 | 1,00 | 83% |
-  | senza classificatore, medium | 67% | 78% | 16,2 s | 18,3 | 1,00 | 85% |
+- API Responses quando il ragionamento e' acceso, `store=False` e ragionamento cifrato fra i
+  passi. Con `OPENAI_BASE_URL` (chat completions) si risponde senza ragionamento.
+- Default `medium` (decisione di Sohayb), "Rapido" resta selezionabile.
+- Classificatore tolto: le skill le sceglie il router dello scope; il nodo
+  `load_turn_context` azzera le skill del turno prima e carica i playbook senza modello.
+- Router con un client loro (`CONTEXT_ROUTING`, nessun ragionamento, tetto 2048), obbligatorio
+  nei quattro grafi. Registro delle skill in cache per data di modifica.
+- Banco: `DELIR_BENCH_REASONING`, `first_token_seconds`, `model_calls` e `routing_calls` per
+  nodo del grafo (il registro scrive una riga per compito per turno, non per chiamata).
 
-  Sui compiti semplici la prima parola scende di 1,5-2 s senza classificatore (una chiamata in
-  meno); `medium` aggiunge 2-6 s. Le medie sono tirate da pochi compiti lunghi (68 s, 73 s).
-  Senza classificatore a Rapido: `progetto_delega_al_processo` non delega (regressione da
-  capire), `soglia_non_detta` risponde giusto ma il controllo non riconosce "non e' stata
-  indicata" (criterio, decide Sohayb).
-- Ripetizioni a Rapido (4 prove per branch, giro intero compreso): `progetto_delega_al_processo`
-  main 3/4, senza classificatore 1/4 (quando fallisce il Progetto non chiama nessun tool e
-  risponde "soglia non determinata" in 5 s); `scrittura_chiesta_dalla_home` 2/4 e 2/4;
-  `domanda_su_un_processo_dalla_home` e `confronto_tra_processi` 4/4 su tutti e due.
-- Fermo: il tetto giornaliero dell'installazione (`usage_hard_cap_daily_tokens`, 5M) e' scattato
-  sullo stack locale dopo i giri. Alzarlo per misurare e' una decisione di Sohayb (il
-  classificatore automatico ha rifiutato di farlo da solo). Diagnosi pronta:
-  `/tmp/claude-0/s/754078974234/scratchpad/bench/route.py N` stampa rotta, skill e tool del
-  Progetto su N turni (dal worktree, `PYTHONPATH=/home/user/wt-h14`).
-- Il branch senza classificatore resta locale (`h14-router-skills`, worktree `/home/user/wt-h14`)
-  finche' la regressione della delega del Progetto non e' capita: la meta di H1.4 sull'instradamento
-  (≤ 1 per turno) e' raggiunta, ma non si chiude abbassando la qualita'.
-- Prossimo: giro a `medium`, poi togliere la chiamata del classificatore (le skill le sceglie
-  il router dello scope, che chiama gia' il modello) e misurare di nuovo.
+Misura 2026-12-10, 18 compiti, `gpt-5.6-luna`, tenant `t-bench-cc2db576` (sopravvive nello
+stack locale, `/var/tmp/delir-vpt-stack`), un giro per riga:
+
+| giro | superati | risposte giuste | prima parola (media) | s/compito | instradamenti/turno | cache |
+|---|---:|---:|---:|---:|---:|---:|
+| main, Rapido | 50% | 83% | 15,3 s | 18,0 | 2,00 | 76% |
+| main, medium | 67% | 83% | 15,4 s | 17,7 | 2,06 | 74% |
+| senza classificatore, Rapido | 39% | 72% | 9,8 s | 12,3 | 1,00 | 83% |
+| senza classificatore, medium | 67% | 78% | 16,2 s | 18,3 | 1,00 | 85% |
+
+- Processo: 4/12 superati a Rapido, 9/12 a `medium` (rilegge le fonti invece di rispondere dal
+  prompt). Compiti semplici: −1,5/2 s senza classificatore, +2/6 s con `medium`.
+- I giri "senza classificatore" sono **prima** del client dedicato dei router: a `medium` i
+  router ragionavano. Da rimisurare.
+- Ripetizioni a Rapido (4 prove per parte): `progetto_delega_al_processo` main 3/4, senza
+  classificatore 1/4 (il Progetto non chiama nessun tool e risponde "soglia non determinata").
+  A `medium` delega. `soglia_non_detta`: risposta giusta, il controllo non riconosce "non e'
+  stata indicata" (criterio, decide Sohayb).
+
+Per chiudere H1.4:
+
+1. Il tetto giornaliero dello stack locale (`usage_hard_cap_daily_tokens`, 5M, finestra
+   mobile di 24 ore) si libera verso le 22:45 del 2026-12-11. Alzarlo lo decide Sohayb.
+2. Giro completo sul branch della PR a `medium` (il default) e a Rapido:
+   `DELIR_BENCH_TENANT=t-bench-cc2db576`, `DELIR_BENCH_REASONING=medium`.
+3. Errori di rotta ≤ 5%: la diagnosi del Progetto e' pronta,
+   `/tmp/claude-0/s/754078974234/scratchpad/bench/route.py N` (rotta, skill e tool su N turni;
+   effimero, lo script e' 25 righe sopra `stream_agent_events`).
+4. CI verde, merge di #229, `PLAN` e `LOG`.
+
+Dopo H1.4: E3 (banco sul lavoro vero, copia del processo senza modello) e P2 (latenza della
+delega), registrati nel piano degli agenti. Rimandati dalla review: protocollo unico (sempre
+Responses), skill non nel checkpoint, playbook in parallelo al router, ragionamento dei turni
+passati tolto dal prompt.
 
 ## Agenti: banco E1 (in corso dal 2026-12-07, `claude/enterprise-agents-analysis-9e2508`)
 
