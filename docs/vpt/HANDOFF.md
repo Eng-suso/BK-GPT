@@ -21,7 +21,7 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## H1.4 (meta raggiunta il 2026-12-11, in attesa di merge; dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
+## H1.4 (fatto: meta raggiunta e PR #229 unita il 2026-12-11; dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
 
 Punto H1.4 di `docs/agents/ANALISI_HARNESS_AGENTI.md`: ragionamento con i tool via API
 Responses e un solo instradamento. Meta: chiamate di instradamento per turno ≤ 1, errori di
@@ -65,7 +65,7 @@ main sono del 2026-12-10:
   `USAGE_HARD_CAP_DAILY_TOKENS=20000000` nel solo comando (la variabile dell'ambiente vale al
   prossimo avvio).
 
-Per chiudere H1.4: CI verde su #229, merge con il si' di Sohayb, poi riga del piano.
+H1.4 chiuso: PR #229 unita su main il 2026-12-11 (`02bb40d`).
 
 Dopo H1.4: E3 (banco sul lavoro vero, copia del processo senza modello) e P2 (latenza della
 delega), registrati nel piano degli agenti. Rimandati dalla review: protocollo unico (sempre
