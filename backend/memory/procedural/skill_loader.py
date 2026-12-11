@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -74,12 +75,24 @@ def normalize_skill_name(name: str) -> str:
 
 
 def load_skill_registry() -> list[ProceduralSkill]:
+    """Il registro delle skill, riletto solo quando un file cambia.
+
+    Lo leggono il router a ogni decisione (H1.4), il menu e il contesto delle
+    skill scelte: senza cache erano fino a una quarantina di letture per turno.
+    La chiave e' l'elenco dei file con la loro data di modifica, quindi una
+    skill aggiunta, tolta o modificata si vede subito, senza riavvio.
+    """
+    if not SKILLS_DIR.exists():
+        return []
+    paths = sorted(SKILLS_DIR.glob("*.md"))
+    return list(_read_registry(tuple((path, path.stat().st_mtime_ns) for path in paths)))
+
+
+@lru_cache(maxsize=8)
+def _read_registry(files: tuple[tuple[Path, int], ...]) -> tuple[ProceduralSkill, ...]:
     skills: list[ProceduralSkill] = []
 
-    if not SKILLS_DIR.exists():
-        return skills
-
-    for path in sorted(SKILLS_DIR.glob("*.md")):
+    for path, _mtime in files:
         markdown = path.read_text(encoding="utf-8").strip()
         metadata, _ = parse_frontmatter(markdown)
         name = normalize_skill_name(metadata.get("name") or path.stem)
@@ -96,7 +109,7 @@ def load_skill_registry() -> list[ProceduralSkill]:
             )
         )
 
-    return skills
+    return tuple(skills)
 
 
 def normalize_selected_skill_names(raw_skills, valid_names: set[str]) -> list[str]:

@@ -9,6 +9,8 @@ A pagamento, quindi con il doppio permesso dei test live (`tests/live_llm.py`):
 
 `DELIR_BENCH_ONLY=id1,id2` fa girare solo quei compiti; `DELIR_BENCH_TENANT=<tenant>`
 riusa l'azienda di prova di un giro precedente (il tenant lo stampa il giro).
+`DELIR_BENCH_REASONING=low|medium|high` sceglie il livello di ragionamento del
+turno, come il selettore della chat (default: quello della chat).
 
 E2: ogni compito passa anche dal giudice (`judged.py`): compito portato a
 termine, qualita' e aderenza del piano. `DELIR_BENCH_JUDGE=0` lo salta.
@@ -71,10 +73,12 @@ def test_the_agents_on_the_bench():
     world = load_world(reuse) if reuse else seed_world()
     print(f"\nazienda di prova: {world.tenant_id}")
     judging = os.environ.get("DELIR_BENCH_JUDGE", "1") != "0"
+    reasoning = os.environ.get("DELIR_BENCH_REASONING", "").strip() or None
+    print(f"ragionamento: {reasoning or 'default della chat'}")
     scores = []
     judgements = []
     for task in tasks:
-        run = run_task(task, world)
+        run = run_task(task, world, reasoning_effort=reasoning)
         score = score_task(task, run)
         scores.append(score)
         if judging:

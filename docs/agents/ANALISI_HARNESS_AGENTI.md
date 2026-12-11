@@ -48,7 +48,7 @@ dichiarato (`llm/egress.py`), le azioni distruttive con conferma legata al threa
 ```text
 richiesta
   → summarize            (LLM solo oltre 10 messaggi o 24k token)          agent.py:413
-  → classify_and_select_context  (LLM, reasoning none, 512 token)         agent.py:556
+  → classify_and_select_context  (LLM, reasoning none, 512 token)         agent.py:556  [tolto con H1.4: le skill le sceglie il router]
   → route_scope          (deterministico: scope della chat)                agent.py:580
   → <scope>_router       (LLM, reasoning none, decisione strutturata)      routing_contracts.py
   → una sola rotta:
@@ -329,13 +329,15 @@ poi gli specialisti: un agente forte sopra un harness corto resta corto.
 | **H1.1** | Kernel: task list, verifica obbligatoria, budget per compito | Runner L3 attivo; successo dei compiti L3 ≥ baseline + 20 punti | H0.* |
 | **H1.2** | Lavoro in background con stato riprendibile | Un compito da 100 passi si completa, si interrompe e si riprende senza perdere lavoro | H1.1 |
 | **H1.3** | `delegate()` con artefatti tipizzati; rimozione dei "apri l'altra chat" | Il Consulente completa i compiti cross-scope del set L3 senza cambio di chat | H1.1 |
-| **H1.4** | Un solo instradamento; reasoning `medium` per i turni con tool | Chiamate di instradamento per turno ≤ 1; errori di rotta sul set L3 ≤ 5% | H1.1 |
+| **H1.4** | Un solo instradamento; reasoning `medium` per i turni con tool | Chiamate di instradamento per turno ≤ 1; errori di rotta sul set L3 ≤ 5% — **raggiunta 2026-12-11** (1,00; 0/18; PR #229) | H1.1 |
 | **H2** | Compattazione della memoria di lavoro | 0 risultati del turno persi (test); qualità L3 invariata con contesto dimezzato | H0.4 |
 | **E1** | Banco di prova degli agenti sul modello vero (`tests/evals/l3_trajectory/bench.py`, 18 compiti) | Il banco gira sul modello di produzione e misura successo, percorso, risposta, token, cache e secondi per compito | H1.1 |
 | **H0.4b** | La cache sul turno di chat: classificazione dopo lo scope, senza i campi variabili | Input in cache ≥ 60% sul banco E1 (oggi 41%, 0% sul primo passo) | E1 |
 | **E1.1** | Difetti emersi dal banco: il Processo legge il registro delle evidenze; Consulente e Progetto delegano le domande sul contenuto di un processo; delega con l'id giusto | Successo sul banco E1 ≥ 80% senza abbassare i controlli | E1 |
 | **E2** | Il banco giudica anche il percorso, non solo i tool: efficienza dei passi, argomenti giusti sul tool giusto, qualità del piano e aderenza al piano (`plan_update`), compito portato a termine secondo un criterio di successo scritto per ogni compito. Idea presa dalle metriche agentiche di DeepEval, fatta col giudice di DeliR (`tests/evals/judge.py`, compito `eval_judge`), senza la dipendenza: niente telemetria né run caricati fuori da `llm/egress.py` | Metriche deterministiche verificate da L0 su percorsi scritti a mano; 18 compiti su 18 con il criterio di successo; il banco riporta le sei misure nuove; i giudizi restano misura e non gate finché l'accordo con la rilettura di Sohayb sul foglio di calibrazione del banco non arriva a kappa ≥ 0,6 | E1 |
 | **P1** | Latenza e throughput: estrazione del piano e turno di chat | Piano pronto entro 2 min dall'ultima fonte; nessuna fonte già letta riestratta; soglia del turno fissata dai numeri di E1 | E1 |
+| **E3** | Il banco misura il lavoro, non solo le domande: costruire il piano dalle fonti, generare il BPMN, lanciare un esperimento su un'alternativa salvata e leggerne il verdetto. Ogni compito che scrive gira su una copia del processo fatta senza modello (fonti, evidenze, piano, disegno, scenari), cosi' l'azienda di prova resta quella e un giro non sporca il successivo | 4 compiti di lavoro con criterio di successo scritto e controllo deterministico dell'artefatto (piano valido, BPMN che passa la validazione, verdetto del codice riportato senza promuoverlo); copia del processo provata in L0; prima misura sul modello vero | E1 |
+| **P2** | Latenza della delega verso gli specialisti (gemello AS-IS, Experiment Runner, Processo dal Consulente): oggi 18-76 s, 5-7 chiamate e ~120.000 token in ingresso per compito, perche' lo specialista riparte con il suo contesto di scope intero | Sul banco i compiti con delega dimezzano i secondi e i token in ingresso senza perdere compiti superati | H1.4 |
 | **S1-S4** | Sistema multi-agente di simulazione | vedi [`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md) | H1.1, H1.3 |
 
 ## 7. Decisioni che servono a Sohayb

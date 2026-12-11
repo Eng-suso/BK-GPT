@@ -76,9 +76,12 @@ def test_reasoning_level_reaches_the_provider_vocabulary(level, provider):
     assert PROVIDER_REASONING_EFFORT[request.reasoning_effort] == provider
 
 
-def test_the_default_reasoning_costs_what_a_turn_has_always_cost():
+def test_the_default_reasoning_is_the_one_sohayb_chose():
+    # Decisione di Sohayb (2026-12-05), applicata il 2026-12-10 con l'API
+    # Responses (H1.4): cambiare il default cambia il costo di ogni turno, quindi
+    # non deve succedere senza che questo test lo dica.
     from backend.schemas.chat import PROVIDER_REASONING_EFFORT
 
     request = SendMessageRequest(message="x")
-    assert request.reasoning_effort == "low"
-    assert PROVIDER_REASONING_EFFORT[request.reasoning_effort] == "none"
+    assert request.reasoning_effort == "medium"
+    assert PROVIDER_REASONING_EFFORT[request.reasoning_effort] == "medium"

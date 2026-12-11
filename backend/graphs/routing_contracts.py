@@ -74,6 +74,11 @@ class RoutingDecisionBase(BaseModel):
     # Quando il consulente ne ha forzata una, e' quella; quando ha lasciato
     # "auto", e' quella che il messaggio esprime. Torna alla UI.
     posture: str | None = None
+    # Le skill procedurali che servono a questa richiesta (H1.4): le sceglie il
+    # router, che chiama gia' il modello, invece di una chiamata in piu' prima
+    # di lui. Il runtime tiene solo i nomi del registro, al massimo
+    # `MAX_SKILLS_PER_TURN`.
+    skills: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def normalize_clarification(self):
@@ -1419,6 +1424,44 @@ def posture_prompt_block(owner: Owner, posture: str | None) -> str:
     )
 
 
+def skill_menu_block() -> str:
+    """Il blocco del prompt del router che offre le skill procedurali.
+
+    Statico finche' il registro non cambia: sta in coda accanto alla postura,
+    dopo la richiesta, quindi non tocca la cache della testa del prompt.
+    """
+    from backend.memory.procedural.skill_loader import MAX_SKILLS_PER_TURN, load_skill_registry
+
+    registry = "\n".join(f"- {skill.name}: {skill.description}" for skill in load_skill_registry())
+    if not registry:
+        return ""
+    return (
+        "Skill procedurali: metodi di lavoro scritti che l'agente legge prima di "
+        f"rispondere. Metti nel campo skills quelle che servono a questa richiesta, al "
+        f"massimo {MAX_SKILLS_PER_TURN}, solo fra queste; nessuna per una conversazione "
+        f"normale o una domanda semplice.\n{registry}"
+    )
+
+
+def selected_skills_state(decision: RoutingDecisionBase) -> dict[str, Any]:
+    """Le skill scelte dal router, come le legge il prompt dell'agente.
+
+    Un nome che non e' nel registro si scarta: il modello sceglie, il runtime
+    decide che cosa esiste.
+    """
+    from backend.memory.procedural.skill_loader import (
+        build_skill_context_from_names,
+        load_skill_registry,
+        normalize_selected_skill_names,
+    )
+
+    names = normalize_selected_skill_names(
+        list(getattr(decision, "skills", None) or []),
+        {skill.name for skill in load_skill_registry()},
+    )
+    return {"active_skill_names": names, "active_skill_context": build_skill_context_from_names(names)}
+
+
 def _settle_posture(decision: RoutingDecisionBase, owner: Owner, posture: str | None) -> None:
     """La postura forzata vince; quella rilevata vale solo se e' di questa chat."""
     from backend.schemas.chat import POSTURES_BY_SCOPE
@@ -1463,7 +1506,8 @@ def resolve_routing_decision(
     """
     chat_mode = (state or {}).get("chat_mode")
     posture = (state or {}).get("posture")
-    messages = [*messages, SystemMessage(content=posture_prompt_block(owner, posture))]
+    tail = "\n\n".join(block for block in (posture_prompt_block(owner, posture), skill_menu_block()) if block)
+    messages = [*messages, SystemMessage(content=tail)]
     decision, parse_source, parse_error = invoke_structured_router(
         llm,
         model,

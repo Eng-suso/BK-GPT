@@ -12,7 +12,7 @@ from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
 
-from backend.agent import CONTEXT_ROUTER_NODE, NODE_TASKS, SUMMARY_NODE, get_agent, normalize_model_name
+from backend.agent import NODE_TASKS, SUMMARY_NODE, TURN_CONTEXT_NODE, get_agent, normalize_model_name
 from backend.agents.context_budget import collect_context_fingerprints, latest_context_fingerprint
 from backend.agents.chat_mode import bind_active_mode
 from backend.agents.primary_scope import agent_scope_state
@@ -75,7 +75,7 @@ KEEPALIVE_SECONDS = 15.0
 # loop evaluators. They emit nothing.
 INTERNAL_AGENT_NODES = {
     SUMMARY_NODE,
-    CONTEXT_ROUTER_NODE,
+    TURN_CONTEXT_NODE,
     "load_process_context",
     "load_canvas_context",
     "ensure_current_plan",
@@ -191,9 +191,9 @@ def prompt_version_for(task: LlmTask) -> str | None:
 
     try:
         if task is LlmTask.CONTEXT_ROUTING:
-            from backend.memory.consultant_context_classifier import SISTEMA_CLASSIFICAZIONE
+            from backend.agent import routing_prompt_text
 
-            return prompt_version(task.value, SISTEMA_CLASSIFICAZIONE)
+            return prompt_version(task.value, routing_prompt_text())
         if task is LlmTask.THREAD_SUMMARY:
             # Il riassunto non legge la memoria procedurale: dargli la sua
             # versione direbbe che un prompt mai mandato ha cambiato la spesa.

@@ -204,16 +204,14 @@ def test_two_turns_on_the_same_scope_share_rules_and_scope_as_prefix():
     from backend.agent import build_context_messages
 
     first = build_context_messages(_turn_state(
-        consultant_context_category="process_knowledge",
-        consultant_context_reason="chiede delle fonti",
         detected_posture="discover",
         active_skill_context="skill alfa",
+        playbook_context="playbook alfa",
     ))
     second = build_context_messages(_turn_state(
-        consultant_context_category="analysis",
-        consultant_context_reason="vuole sapere chi approva",
         detected_posture="prepare",
         active_skill_context="skill beta",
+        playbook_context="playbook beta",
         pending_action={"action": "workspace_write", "preview": "rinomina il processo"},
         running_summary="prima si era parlato delle fonti",
     ))
@@ -225,22 +223,8 @@ def test_two_turns_on_the_same_scope_share_rules_and_scope_as_prefix():
     assert "process_name: Ciclo passivo" in head(first)[1]
     assert "postura" not in head(first)[1]
     tail = "\n".join(m.content for m in second[3:])
-    assert "postura: prepare" in tail and "AZIONE IN ATTESA" in tail and "skill beta" in tail
+    assert "postura: prepare" in tail and "AZIONE IN ATTESA" in tail and "skill beta" in tail and "playbook beta" in tail
     assert "prima si era parlato delle fonti" in tail
-
-
-def test_the_classification_carries_decisions_not_the_classifier_prose():
-    from backend.memory.consultant_context_classifier import format_classification_context
-
-    text = format_classification_context(_turn_state(
-        consultant_context_category="process_knowledge",
-        consultant_context_reason="chiede delle fonti",
-        consultant_context_confidence=0.81,
-        skill_selection_reason="perche' si",
-    ))
-
-    assert "process_knowledge" in text
-    assert "chiede delle fonti" not in text and "0.81" not in text and "perche' si" not in text
 
 
 def test_the_turn_context_follows_the_request_and_precedes_the_turn_steps():

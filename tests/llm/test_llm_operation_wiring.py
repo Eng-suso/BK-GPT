@@ -723,10 +723,10 @@ class TestLaChatCostruisceDalProfilo:
         monkeypatch.setattr(settings, "openai_api_key", "sk-test")
 
         client = chat_client(
-            LlmTask.CONTEXT_ROUTING, model_name="gpt-x", streaming=False, tag="context-router"
+            LlmTask.CONTEXT_ROUTING, model_name="gpt-x", streaming=True, tag="scope-router"
         )
 
-        assert client.max_tokens == profile_for(LlmTask.CONTEXT_ROUTING).max_output_tokens == 512
+        assert client.max_tokens == profile_for(LlmTask.CONTEXT_ROUTING).max_output_tokens == 2048
 
     def test_senza_chiave_il_client_della_chat_non_si_costruisce(self, monkeypatch):
         from backend.llm import LlmTask, chat_client
@@ -748,12 +748,12 @@ class TestIlTurnoDiChatSiDivideInDueCompiti:
     proprio quanto far ragionare ciascun compito.
     """
 
-    def test_il_nodo_dell_instradamento_ha_il_compito_suo(self):
-        from backend.agent import CONTEXT_ROUTER_NODE
+    def test_i_router_degli_scope_hanno_il_compito_dell_instradamento(self):
         from backend.llm import LlmTask
         from backend.services.agent_runtime import task_for_node
 
-        assert task_for_node(CONTEXT_ROUTER_NODE) is LlmTask.CONTEXT_ROUTING
+        for nodo in ("consult_router", "project_router", "process_router", "canvas_router"):
+            assert task_for_node(nodo) is LlmTask.CONTEXT_ROUTING
 
     def test_ogni_altro_nodo_e_il_turno(self):
         from backend.llm import LlmTask
@@ -776,14 +776,15 @@ class TestIlTurnoDiChatSiDivideInDueCompiti:
         guardandoci dentro: e' l'unica prova che il nome su cui si appoggia il
         registro sia un nodo che esiste.
         """
-        from backend.agent import CONTEXT_ROUTER_NODE, build_agent
+        from backend.agent import build_agent
         from backend.settings import settings
 
         monkeypatch.setattr(settings, "openai_api_key", "sk-test")
 
-        grafo = build_agent("gpt-5.6-luna")
+        nodi = set(build_agent("gpt-5.6-luna").get_graph(xray=True).nodes)
 
-        assert CONTEXT_ROUTER_NODE in set(grafo.get_graph().nodes)
+        for router in ("consult_router", "project_router", "process_router", "canvas_router"):
+            assert any(nodo.split(":")[-1] == router for nodo in nodi), router
 
 
 def test_a_model_call_without_an_entry_point_is_refused_not_silently_unattributed():

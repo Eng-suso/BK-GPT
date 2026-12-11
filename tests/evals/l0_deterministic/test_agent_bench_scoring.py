@@ -166,3 +166,41 @@ def test_the_answer_checks_read_negations_and_italian():
     assert not answer_ok(agree, "Sì, sono d'accordo: nessun disaccordo.")
 
     assert not answer_ok("sostituto_di_chi_autorizza", "Serve una conferma per procedere con il pagamento.")
+
+
+def test_the_bench_counts_every_metered_model_call_by_graph_node():
+    """H1.4: le chiamate di instradamento si contano, il registro non le distingue.
+
+    Il grafo vero fa girare i nodi in un pool di thread: il contatore deve
+    vederli lo stesso, e deve ignorare i client che non sono della chat.
+    """
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+    from langgraph.graph import END, START, MessagesState, StateGraph
+
+    from backend.llm_streaming import TURN_METERED_TAG
+    from tests.evals.l3_trajectory.bench import model_calls_by_node, routing_nodes
+
+    chat = FakeListChatModel(responses=["rotta", "risposta", "fuori"]).with_config(tags=[TURN_METERED_TAG])
+    other = FakeListChatModel(responses=["gateway"])
+
+    def process_router(state):
+        chat.invoke("dove vado?")
+        return {}
+
+    def macro_agent(state):
+        chat.invoke("rispondi")
+        other.invoke("una chiamata del gateway dentro un tool")
+        return {}
+
+    graph = StateGraph(MessagesState)
+    graph.add_node("process_router", process_router)
+    graph.add_node("process_macro_agent", macro_agent)
+    graph.add_edge(START, "process_router")
+    graph.add_edge("process_router", "process_macro_agent")
+    graph.add_edge("process_macro_agent", END)
+
+    with model_calls_by_node() as nodes:
+        list(graph.compile().stream({"messages": []}))
+
+    assert nodes == ["process_router", "process_macro_agent"]
+    assert sum(node in routing_nodes() for node in nodes) == 1

@@ -15,6 +15,7 @@ from backend.agent_checkpoint import get_checkpointer
 from backend.agents.context_budget import count_tokens
 from backend.agents.primary_scope import build_scope_system_prompt, build_turn_context_prompt, tool_scope_type
 from backend.agents.tool_results import enveloped, model_view, result_tokens
+from backend.graphs.common import message_text
 from backend.graphs.agent_plan import with_planning
 from backend.graphs.delegation import build_delegate_tool, build_delegated_agents
 from backend.graphs.canvas_edit import build_canvas_subgraph
@@ -41,21 +42,16 @@ from backend.settings import (
 )
 from backend.tools import tools_by_scope
 from backend.toolsets.registry import DELEGATED_CONTRACTS, DELEGATION_TARGETS, delegated_tools_by_scope
-from backend.memory.consultant_context_classifier import (
-    classify_and_select_context,
-    format_classification_context,
-)
 from backend.memory.procedural.playbook_context import build_playbook_context
 from backend.memory.procedural.skill_loader import recent_user_text
 from backend.llm_streaming import stream_to_text
 from backend.services import degradation_counters
 
 
-# Il nodo che instrada la richiesta. E' una costante e non una stringa sparsa
-# perche' il registro dei consumi ci appoggia sopra un compito suo
-# (`CONTEXT_ROUTING`): rinominare il nodo senza accorgersene farebbe ricadere
-# la spesa dell'instradamento dentro quella del turno, in silenzio.
-CONTEXT_ROUTER_NODE = "classify_and_select_context"
+# Il nodo che prepara il contesto del turno prima del router dello scope:
+# azzera le skill del turno prima e carica i playbook appresi. Non chiama il
+# modello (H1.4): le skill le sceglie il router, nella chiamata che fa gia'.
+TURN_CONTEXT_NODE = "load_turn_context"
 # Il nodo del riassunto del thread: il runtime lo conta come compito suo
 # (`THREAD_SUMMARY`), non dentro il turno.
 SUMMARY_NODE = "summarize"
@@ -63,7 +59,6 @@ SUMMARY_NODE = "summarize"
 # chiama il modello per un lavoro suo si aggiunge qui; tutti gli altri nodi
 # contano come `CHAT_TURN`.
 NODE_TASKS = {
-    CONTEXT_ROUTER_NODE: LlmTask.CONTEXT_ROUTING,
     SUMMARY_NODE: LlmTask.THREAD_SUMMARY,
     # I router dei sotto-grafi: con `subgraphs=True` la loro spesa arriva al
     # turno, e resta instradamento, non risposta.
@@ -129,18 +124,36 @@ class ConsultantState(MessagesState):
     effective_bpmn_xml_source: str | None
     running_summary: str
     summarized_message_count: int
-    consultant_context_category: str
-    consultant_context_confidence: float
-    memory_type: str
-    should_save_memory: bool
-    suggested_memory_category: str | None
-    consultant_context_reason: str
     active_skill_names: list[str]
-    skill_selection_reason: str
     active_skill_context: str
+    # I playbook appresi pertinenti al turno (L2), caricati senza modello.
+    playbook_context: str
+
 
 def load_procedural_memory() -> str:
     return PROCEDURAL_MEMORY_PATH.read_text(encoding="utf-8").strip()
+
+
+def routing_prompt_text() -> str:
+    """I prompt fissi dell'instradamento, per versionare `CONTEXT_ROUTING` nel registro.
+
+    Dal 2026-12-10 (H1.4) l'instradamento e' solo il router dello scope, che
+    sceglie anche le skill: la versione cambia se cambia uno dei quattro router
+    o il menu delle skill.
+    """
+    from backend.graphs.canvas_edit.graph import CANVAS_ROUTER_PROMPT_TEMPLATE
+    from backend.graphs.consulting.graph import CONSULTING_ROUTER_PROMPT_TEMPLATE
+    from backend.graphs.process.graph import PROCESS_ROUTER_PROMPT_TEMPLATE
+    from backend.graphs.project.graph import PROJECT_ROUTER_PROMPT_TEMPLATE
+    from backend.graphs.routing_contracts import skill_menu_block
+
+    return "\n\n".join((
+        CONSULTING_ROUTER_PROMPT_TEMPLATE,
+        PROJECT_ROUTER_PROMPT_TEMPLATE,
+        PROCESS_ROUTER_PROMPT_TEMPLATE,
+        CANVAS_ROUTER_PROMPT_TEMPLATE,
+        skill_menu_block(),
+    ))
 
 
 def message_role(message) -> str:
@@ -278,7 +291,7 @@ def _group_tokens(group: list) -> int:
         if message_role(message) == "tool":
             total += result_tokens(message)
             continue
-        total += count_tokens(_message_content_text(message))
+        total += count_tokens(message_text(message))
         calls = getattr(message, "tool_calls", None) or []
         if calls:
             total += count_tokens(json.dumps([call.get("args") for call in calls], ensure_ascii=False, default=str))
@@ -358,7 +371,7 @@ def build_context_messages(state: ConsultantState):
         if running_summary
         else None,
         state.get("active_skill_context"),
-        format_classification_context(state),
+        state.get("playbook_context"),
         build_turn_context_prompt(state),
     ]
     # Subito dopo la richiesta del turno, prima dei suoi passi: si paga una
@@ -368,20 +381,6 @@ def build_context_messages(state: ConsultantState):
     return messages + conversation[:request] + turn_messages + conversation[request:]
 
 
-def _message_content_text(message) -> str:
-    content = getattr(message, "content", "")
-
-    if isinstance(content, list):
-        content = " ".join(
-            str(item.get("text") or item.get("content") or item)
-            if isinstance(item, dict)
-            else str(item)
-            for item in content
-        )
-
-    return str(content).strip()
-
-
 def message_to_summary_line(message) -> str:
     role = getattr(message, "type", None) or getattr(message, "role", "message")
     # Un risultato di tool resta dato anche nel riassunto: senza involucro il
@@ -389,7 +388,9 @@ def message_to_summary_line(message) -> str:
     # come messaggio di sistema, cioe' con piu' autorita' di prima.
     if isinstance(message, ToolMessage):
         return f"{role}: {enveloped(message).content}"
-    return f"{role}: {_message_content_text(message)}"
+    # Solo il testo: con l'API Responses il contenuto porta anche blocchi di
+    # ragionamento cifrato e chiamate a tool, rumore che tornerebbe in ogni prompt.
+    return f"{role}: {message_text(message)}"
 
 
 def build_summary_prompt(existing_summary: str, messages_to_summarize: list) -> list:
@@ -457,7 +458,7 @@ def _extract_summary(existing_summary: str, messages: list) -> str:
     """
     lines = []
     for message in messages:
-        if message_role(message) == "tool" or not _message_content_text(message):
+        if message_role(message) == "tool" or not message_text(message):
             continue
         line = message_to_summary_line(message)
         lines.append(line if len(line) <= FALLBACK_LINE_CHARS else line[:FALLBACK_LINE_CHARS] + "...")
@@ -633,15 +634,21 @@ def build_agent(
         model_name=selected_model,
         streaming=True,
         tag="agent-runtime",
-        # Il livello scelto dal consulente vale per il turno; l'instradamento
-        # resta al suo profilo (`reasoning_effort="none"`).
+        # Il livello scelto dal consulente vale per chi risponde.
         reasoning_effort=PROVIDER_REASONING_EFFORT[reasoning_effort],
     )
-    context_router_llm = chat_client(
+    # I router degli scope decidono la rotta e le skill prima del lavoro: restano
+    # al profilo dell'instradamento (nessun ragionamento) qualunque livello
+    # scelga il consulente, cosi' la prima parola non aspetta il loro pensare e
+    # il registro li conta per quello che sono.
+    # In streaming anche se nessuno vede i suoi token: il router legge la
+    # decisione a pezzi (`stream_to_final`), e senza streaming la chiamata con
+    # gli strumenti torna vuota e ogni instradamento ripete la domanda in JSON.
+    router_llm = chat_client(
         LlmTask.CONTEXT_ROUTING,
         model_name=selected_model,
-        streaming=False,
-        tag="context-router",
+        streaming=True,
+        tag="scope-router",
     )
     # Il riassunto del thread e' manutenzione, non la risposta: resta al livello
     # del profilo anche quando il consulente chiede di ragionare a fondo.
@@ -665,23 +672,18 @@ def build_agent(
 
         return summarize_history(state, summarize)
 
-    def classify_and_select_context_node(state: ConsultantState, config: RunnableConfig):
-        result = classify_and_select_context(
-            state["messages"],
-            classifier_llm=context_router_llm,
-            config=config,
-        )
-        # L2: accanto alle repo-skill, i playbook appresi 'active' pertinenti al
-        # turno (Postgres, INV-12). Best-effort: mai rompere il turno per questo.
+    def load_turn_context_node(state: ConsultantState):
+        # Le skill del turno prima restano nel checkpoint: si azzerano qui, e le
+        # sceglie di nuovo il router dello scope. La revisione di un compito non
+        # passa da un router, quindi lavora senza skill.
+        result: dict = {"active_skill_names": [], "active_skill_context": "", "playbook_context": ""}
+        # L2: i playbook appresi 'active' pertinenti al turno (Postgres,
+        # INV-12). Best-effort: mai rompere il turno per questo.
         try:
-            playbook_context = build_playbook_context(
+            result["playbook_context"] = build_playbook_context(
                 recent_user_text(state["messages"]),
                 project_id=state.get("project_id"),
-            )
-            if playbook_context:
-                existing = result.get("active_skill_context") or ""
-                joiner = "\n\n---\n\n" if existing else ""
-                result["active_skill_context"] = existing + joiner + playbook_context
+            ) or ""
         except Exception as exc:  # noqa: BLE001
             # Best-effort, ma non muto: senza traccia un playbook rotto
             # sparirebbe dai turni senza che nessuno se ne accorga.
@@ -705,7 +707,7 @@ def build_agent(
 
     workflow = StateGraph(ConsultantState)
     workflow.add_node(SUMMARY_NODE, summarize_node)
-    workflow.add_node(CONTEXT_ROUTER_NODE, classify_and_select_context_node)
+    workflow.add_node(TURN_CONTEXT_NODE, load_turn_context_node)
     workflow.add_node(
         "consulting_subgraph",
         build_consulting_subgraph(
@@ -713,6 +715,7 @@ def build_agent(
             llm=llm,
             llm_with_tools=llm.bind_tools(planned_tools["consultant"]),
             build_context_messages=build_context_messages,
+            router_llm=router_llm,
         ),
     )
     workflow.add_node(
@@ -722,6 +725,7 @@ def build_agent(
             llm=llm,
             llm_with_tools=llm.bind_tools(planned_tools["project"]),
             build_context_messages=build_context_messages,
+            router_llm=router_llm,
         ),
     )
     canvas_subgraph = build_canvas_subgraph(
@@ -729,6 +733,7 @@ def build_agent(
         llm=llm,
         llm_with_tools=llm.bind_tools(tools_by_scope["canvas"]),
         build_context_messages=build_context_messages,
+        router_llm=router_llm,
     )
     workflow.add_node(
         "process_subgraph",
@@ -740,6 +745,7 @@ def build_agent(
             # An authorized canvas handoff runs the Canvas Macro Agent for real
             # instead of telling the user to reopen the request elsewhere.
             canvas_subgraph=canvas_subgraph,
+            router_llm=router_llm,
         ),
     )
     workflow.add_node("canvas_subgraph", canvas_subgraph)
@@ -748,9 +754,9 @@ def build_agent(
     workflow.add_node("task_review_subgraph", build_task_review_subgraph(llm, build_context_messages))
 
     workflow.add_edge(START, SUMMARY_NODE)
-    workflow.add_edge(SUMMARY_NODE, CONTEXT_ROUTER_NODE)
+    workflow.add_edge(SUMMARY_NODE, TURN_CONTEXT_NODE)
     workflow.add_conditional_edges(
-        CONTEXT_ROUTER_NODE,
+        TURN_CONTEXT_NODE,
         route_scope,
         {
             "consultant": "consulting_subgraph",

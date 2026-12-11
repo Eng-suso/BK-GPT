@@ -291,6 +291,9 @@ class TaskRun:
     tool_errors: list[str] = field(default_factory=list)
     # L'ultimo piano del turno (`plan_update`), come lo riceve la UI.
     plan: list[dict] = field(default_factory=list)
+    # Dalla richiesta alla prima parola della risposta: e' l'attesa che il
+    # consulente vede. `None` se il turno non ha scritto niente.
+    first_token_seconds: float | None = None
 
 
 @dataclass
@@ -326,11 +329,58 @@ class TaskScore:
             "error": self.run.error,
             "tool_errors": self.run.tool_errors,
             "seconds": round(self.run.seconds, 1),
+            "first_token_seconds": (
+                round(self.run.first_token_seconds, 1) if self.run.first_token_seconds is not None else None
+            ),
             **self.run.usage,
             "tools": [call.name for call in self.run.calls],
             "plan": self.run.plan,
             "answer": self.run.answer,
         }
+
+
+def routing_nodes() -> frozenset[str]:
+    """I nodi che decidono dove va la richiesta prima del lavoro.
+
+    Gli stessi che il registro dei consumi conta come instradamento
+    (`backend.agent.NODE_TASKS`): un router nuovo si conta senza ricordarselo.
+    """
+    from backend.agent import NODE_TASKS
+    from backend.llm import LlmTask
+
+    return frozenset(node for node, task in NODE_TASKS.items() if task is LlmTask.CONTEXT_ROUTING)
+
+
+@contextmanager
+def model_calls_by_node() -> Iterator[list[str]]:
+    """Il nodo del grafo di ogni chiamata ai client della chat, mentre il turno gira.
+
+    Il registro dei consumi scrive una riga per compito per turno, non una per
+    chiamata: non dice quante volte si e' instradato. Qui si guarda ogni
+    chiamata quando parte, dal gestore dei callback di LangChain, su qualunque
+    thread la faccia partire il grafo.
+    """
+    from threading import Lock
+
+    from langchain_core.callbacks.manager import CallbackManager
+
+    from backend.llm_streaming import TURN_METERED_TAG
+
+    nodes: list[str] = []
+    lock = Lock()
+    original = CallbackManager.on_chat_model_start
+
+    def counting(self, serialized, messages, run_id=None, **kwargs):
+        if TURN_METERED_TAG in (self.tags or []):
+            with lock:
+                nodes.append(str((self.metadata or {}).get("langgraph_node") or ""))
+        return original(self, serialized, messages, run_id=run_id, **kwargs)
+
+    CallbackManager.on_chat_model_start = counting
+    try:
+        yield nodes
+    finally:
+        CallbackManager.on_chat_model_start = original
 
 
 def turn_usage(tenant_id: str, *, since: str) -> dict[str, Any]:
@@ -388,6 +438,7 @@ def run_task(
     world: BenchWorld,
     *,
     model_name: str | None = None,
+    reasoning_effort: str | None = None,
 ) -> TaskRun:
     """Fa girare il compito in un thread nuovo, come una chat appena aperta."""
     from backend.agent import get_agent
@@ -398,25 +449,33 @@ def run_task(
     answer: list[str] = []
     plan: list[dict] = []
     error: str | None = None
+    first_token: float | None = None
     started = time.monotonic()
     since = datetime.now(UTC).isoformat()
     with tenant(world.tenant_id):
         before = snapshot(world) if task.state_unchanged else None
-        for event in stream_agent_events(
-            thread_id=thread_id,
-            model_name=model_name,
-            messages=[{"role": "user", "content": task.expected.request}],
-            scope=scope,
-            emit_activity=False,
-        ):
-            if event.type == "delta" and event.content:
-                answer.append(event.content)
-            elif event.type == "trace":
-                plan = _plan_in(event.payload) or plan
-            elif event.type == "error" and event.error:
-                # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
-                error = f"{event.error.message} {event.error.detail or ''}".strip()
-        usage = turn_usage(world.tenant_id, since=since)
+        with model_calls_by_node() as nodes:
+            for event in stream_agent_events(
+                thread_id=thread_id,
+                model_name=model_name,
+                messages=[{"role": "user", "content": task.expected.request}],
+                scope=scope,
+                emit_activity=False,
+                **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
+            ):
+                if event.type == "delta" and event.content:
+                    if first_token is None:
+                        first_token = time.monotonic() - started
+                    answer.append(event.content)
+                elif event.type == "trace":
+                    plan = _plan_in(event.payload) or plan
+                elif event.type == "error" and event.error:
+                    # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
+                    error = f"{event.error.message} {event.error.detail or ''}".strip()
+        usage = turn_usage(world.tenant_id, since=since) | {
+            "model_calls": len(nodes),
+            "routing_calls": sum(node in routing_nodes() for node in nodes),
+        }
         after = snapshot(world) if task.state_unchanged else None
         checkpoint = agent_checkpoint_thread_id(thread_id, scope_fields(scope)["scope_key"])
         state = get_agent(model_name).get_state({"configurable": {"thread_id": checkpoint}})
@@ -429,6 +488,7 @@ def run_task(
         tool_errors=[f"{m.name}: {str(m.content)[:200]}" for m in turn if _tool_failed(m)],
         usage=usage,
         seconds=time.monotonic() - started,
+        first_token_seconds=first_token,
         error=error,
         state_changed=before != after,
         plan=plan,
@@ -480,6 +540,10 @@ def score_task(task: BenchTask, run: TaskRun) -> TaskScore:
 # --- il rapporto -------------------------------------------------------------
 
 
+def _mean(values: list[float]) -> float | None:
+    return round(sum(values) / len(values), 1) if values else None
+
+
 def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None) -> dict[str, Any]:
     from tests.evals.trajectory_metrics import aggregate_trajectories
 
@@ -498,6 +562,10 @@ def summarize(scores: list[TaskScore], *, price: dict[str, float] | None = None)
         "output_tokens": output_tokens,
         "cached_share": round(cached / input_tokens, 4) if input_tokens else 0.0,
         "seconds_per_task": round(sum(s.run.seconds for s in scores) / count, 1),
+        "first_token_seconds_per_task": _mean(
+            [s.run.first_token_seconds for s in scores if s.run.first_token_seconds is not None]
+        ),
+        "routing_calls_per_task": round(sum(s.run.usage.get("routing_calls", 0) for s in scores) / count, 2),
     }
     if price:
         cost = (
