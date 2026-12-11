@@ -208,6 +208,9 @@ def test_the_answering_model_thinks_as_asked_and_routers_and_summary_do_not(monk
     assert built[0].get("include") == ["reasoning.encrypted_content"]
     assert built[1]["reasoning_effort"] == "none", "i router non pensano prima della prima parola"
     assert "scope-router" in built[1]["tags"]
+    # Il router legge la decisione dallo stream: senza streaming la chiamata con
+    # gli strumenti torna vuota e parte il ripiego JSON, due chiamate per turno.
+    assert built[1]["streaming"] is True
     assert built[2]["reasoning_effort"] == "none", "il riassunto del thread resta al profilo"
     assert efforts  # i tag distinguono i due client nel tracing
 

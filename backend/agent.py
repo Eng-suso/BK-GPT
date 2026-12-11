@@ -641,10 +641,13 @@ def build_agent(
     # al profilo dell'instradamento (nessun ragionamento) qualunque livello
     # scelga il consulente, cosi' la prima parola non aspetta il loro pensare e
     # il registro li conta per quello che sono.
+    # In streaming anche se nessuno vede i suoi token: il router legge la
+    # decisione a pezzi (`stream_to_final`), e senza streaming la chiamata con
+    # gli strumenti torna vuota e ogni instradamento ripete la domanda in JSON.
     router_llm = chat_client(
         LlmTask.CONTEXT_ROUTING,
         model_name=selected_model,
-        streaming=False,
+        streaming=True,
         tag="scope-router",
     )
     # Il riassunto del thread e' manutenzione, non la risposta: resta al livello

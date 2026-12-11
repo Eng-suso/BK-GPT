@@ -723,7 +723,7 @@ class TestLaChatCostruisceDalProfilo:
         monkeypatch.setattr(settings, "openai_api_key", "sk-test")
 
         client = chat_client(
-            LlmTask.CONTEXT_ROUTING, model_name="gpt-x", streaming=False, tag="scope-router"
+            LlmTask.CONTEXT_ROUTING, model_name="gpt-x", streaming=True, tag="scope-router"
         )
 
         assert client.max_tokens == profile_for(LlmTask.CONTEXT_ROUTING).max_output_tokens == 2048
