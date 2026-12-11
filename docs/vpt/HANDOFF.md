@@ -46,15 +46,18 @@ deleghe, H1.4 Responses API, H1.5 approvazioni, H1.2, H2), poi i moduli vertical
   (`docs/agents/bench/2026-12-07-e11-difetti.md`): divergenze registrate nel prompt del
   Processo, Consulente che delega il contenuto, delega con l'id della chat, nome giusto del
   tool del registro. Risposte giuste 14/18 (Processo 11/12), cache 73%; automatici 7/18.
-- Bloccato su tre decisioni di Sohayb, senza le quali la meta non si chiude:
-  1. il Processo deve rileggere il registro con `manage_process_evidence` prima di dire che
-     manca qualcosa anche se il registro e' nel prompt (6 compiti falliscono solo per questo)?
-  2. id dello scope omettibili nei tool, messi dal runtime (il modello scrive `...-sede` per
-     `...-sede-3`; tocca H0.2, serve security review)?
-  3. allargare il controllo di risposta di `le_fonti_concordano` (boccia "non risultano
-     d’accordo")? Il classificatore automatico ha bloccato la modifica: decide Sohayb.
-- Prossimo passo dopo le decisioni: applicarle, giro completo di 18 compiti, chiusura di E1.1;
-  poi H1.4.
+- 2026-12-11, `claude/agent-harness-hardening`: applicate le decisioni 1 e 2 (Sohayb).
+  1. Il registro intero nel prompt basta per dire che manca qualcosa o che le fonti
+     concordano; il tool serve se il registro e' tagliato (ora il taglio oltre 60 righe si
+     dichiara) o non disponibile, e per la provenienza. Le 7 traiettorie seguono la regola.
+  2. Gli id vincolati dallo scope sono facoltativi nello schema del modello e li mette il
+     runtime (`bind_scope_tools`, `with_scope_ids`); un id scritto non si riscrive mai.
+  Piu': controllo dello scope fail-closed su argomenti malformati e id annidati, test che
+  ogni tool nominato in un prompt esista, `DELIR_BENCH_REPEATS` (giri ripetuti, IC 95%).
+- Aperto: decisione 3 (`le_fonti_concordano`, decide Sohayb). Misura non fatta: serve un
+  giro del banco a pagamento, almeno 3 giri, meta sul limite basso dell'IC:
+  `DELIR_LIVE_LLM=1 DELIR_TEST_LLM_ALLOW_OPENAI=1 DELIR_BENCH_REPEATS=3 uv run pytest
+  tests/evals/l3_trajectory/test_agent_bench.py -s`. Poi chiusura di E1.1 e H1.4.
 
 ## Simulazione multi-agente (S0-S2 fatti, 2026-12-06)
 

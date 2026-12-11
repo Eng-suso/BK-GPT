@@ -18,6 +18,31 @@ Modello:
 
 ---
 
+## 2026-12-11 — E1.1 decisioni 1 e 2, scope e prompt — in corso (meta da misurare)
+
+- Branch: `claude/agent-harness-hardening`. Punto E1.1 di
+  `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: successo sul banco ≥ 80% (non cambiata).
+- Decisioni di Sohayb applicate: 1) il registro intero nel prompt basta per dire "manca" o
+  "concordano" (tool se tagliato, non disponibile, o per la provenienza); 2) id dello scope
+  omettibili, messi dal runtime, mai riscritti se scritti.
+- Codice: `scoped_tools` rifiuta argomenti non-oggetto in uno scope vincolato (prima
+  passavano senza controllo) e controlla gli id annidati; `bind_scope_tools` nei sottografi
+  di progetto, processo, canvas e delega; il taglio del registro nel prompt si dichiara;
+  prompt del canvas con il tool vero per `clear_canvas`/`edit_model`.
+- Test: `test_prompt_tool_names.py` (ogni tool nominato in un prompt esiste: avrebbe preso
+  `audit_process_evidence`), scope e delega dalla chat progetto, giri ripetuti del banco.
+  Suite intera sullo stack VPT: 4058 passati; 2 rossi anche su `main` (tokenizer non
+  scaricabile dalla rete della sessione, `test_context_budget.py`).
+- Misura: non fatta (banco a pagamento). `DELIR_BENCH_REPEATS=3`, meta sul limite basso
+  dell'IC 95%.
+- Gate UX: non applicabile.
+- Review: code review del diff contro `main` (1 rilievo corretto: aggiornamento vuoto
+  aggiunto ai risultati `Command` quando gli id venivano completati senza rifiuti), revisione
+  di sicurezza dello scope (l'iniezione riempie solo id vincolati per uguaglianza, mai id
+  scelti dal modello; argomenti malformati fail-closed; delega dalla chat progetto ora vincolata
+  al progetto della chat), ast-grep pulito sui file toccati.
+- Aperto per Sohayb: decisione 3 (`le_fonti_concordano`).
+
 ## 2026-11-26 — B3.1 arrivi non stazionari — in corso
 
 - Branch: `claude/sleepy-dijkstra-3m7c5n` (il branch assegnato alla sessione cloud, al posto di
