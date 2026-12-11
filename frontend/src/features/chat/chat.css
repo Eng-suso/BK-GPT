@@ -2757,3 +2757,10 @@
   font-size: var(--font-size-100);
   opacity: 0.85;
 }
+/* Su telefono la decisione aperta resta un richiamo breve: senza la versione del
+   piano e con la domanda su due righe al massimo, la conversazione sopra resta
+   leggibile; "Decidi" apre la domanda intera. */
+@container action-prompt (max-width:540px) {
+ .chat-workspace-slot .ui-action-prompt-meta { display:none; }
+ .chat-workspace-slot .ui-action-prompt-copy > div { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+}
