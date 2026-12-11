@@ -19,6 +19,7 @@ from backend.graphs.project.subgraphs.process_coordination import (
 )
 from backend.graphs.project.tools import PROJECT_TOOL_POLICY
 from backend.graphs.routing_contracts import (
+    selected_skills_state,
     ProjectRoutingDecision,
     authorize_routing_decision,
     capability_menu,
@@ -198,6 +199,7 @@ def project_routing_state(
 
     return {
         "detected_posture": getattr(decision, "posture", None),
+        **selected_skills_state(decision),
         "project_route": route,
         "project_mode": project_mode,
         "project_objective": project_objective,

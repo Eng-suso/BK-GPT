@@ -17,6 +17,7 @@ from backend.graphs.consulting.tools import CONSULTING_TOOL_POLICY
 from backend.graphs.consulting.state import ConsultingState
 from backend import workspace_database
 from backend.graphs.routing_contracts import (
+    selected_skills_state,
     ConsultingRoutingDecision,
     authorize_routing_decision,
     capability_menu,
@@ -153,6 +154,7 @@ def consulting_routing_state(
 
     return {
         "detected_posture": getattr(decision, "posture", None),
+        **selected_skills_state(decision),
         "consulting_route": route,
         "consulting_mode": consulting_mode,
         "consulting_objective": consulting_objective,

@@ -285,15 +285,9 @@ class ConversationState(MessagesState):
     # dell'utente, invece di dover indovinare a cosa si riferisse.
     pending_action: dict | None
     running_summary: str
-    consultant_context_category: str
-    consultant_context_confidence: float
-    memory_type: str
-    should_save_memory: bool
-    suggested_memory_category: str | None
-    consultant_context_reason: str
     active_skill_names: list[str]
-    skill_selection_reason: str
     active_skill_context: str
+    playbook_context: str
     # Il budget del runtime agentico (vedi `graphs/agent_budget.py`). Vive qui e
     # non nei singoli stati perche' il tetto vale sul turno: tre subagenti che
     # contano ognuno i propri passi non sono un limite, sono tre limiti.
