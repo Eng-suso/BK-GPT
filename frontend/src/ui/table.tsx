@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { useHorizontalOverflow } from "@/lib/hooks/useHorizontalOverflow"
 
 /**
  * Il contenitore scorre in orizzontale sui viewport stretti. Quando scorre
@@ -8,34 +9,9 @@ import { cn } from "@/lib/utils"
  * non si raggiunge (WCAG 2.1.1, axe `scrollable-region-focusable`); quando non
  * scorre resta fuori dal giro del Tab.
  */
-function useScrollsHorizontally(ref: React.RefObject<HTMLDivElement | null>): { scrolls: boolean; before: boolean; after: boolean } {
-  const [state, setState] = React.useState({ scrolls: false, before: false, after: false })
-  React.useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const measure = () => {
-      const overflow = element.scrollWidth - element.clientWidth
-      // Full-width rows (empty states) size to what is visible, not to the columns.
-      const viewport = `${element.clientWidth}px`
-      if (element.style.getPropertyValue("--table-viewport") !== viewport) element.style.setProperty("--table-viewport", viewport)
-      const next = { scrolls: overflow > 1, before: overflow > 1 && element.scrollLeft > 1, after: overflow > 1 && element.scrollLeft < overflow - 1 }
-      setState(previous => previous.scrolls === next.scrolls && previous.before === next.before && previous.after === next.after ? previous : next)
-    }
-    measure()
-    element.addEventListener("scroll", measure, { passive: true })
-    if (typeof ResizeObserver === "undefined") return () => element.removeEventListener("scroll", measure)
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    const table = element.firstElementChild
-    if (table) observer.observe(table)
-    return () => { observer.disconnect(); element.removeEventListener("scroll", measure) }
-  }, [ref])
-  return state
-}
-
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   const containerRef = React.useRef<HTMLDivElement>(null)
-  const { scrolls, before, after } = useScrollsHorizontally(containerRef)
+  const { scrolls, before, after } = useHorizontalOverflow(containerRef, "--table-viewport")
   // Columns hidden past the edge are announced by a soft shade on that edge,
   // so a narrow window never silently drops "Stato" or "Avanzamento".
   return (

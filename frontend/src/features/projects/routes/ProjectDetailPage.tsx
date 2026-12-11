@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -38,6 +38,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { ROUTES } from "@/app/routes";
 import { cn } from "@/lib/utils";
+import { useHorizontalOverflow } from "@/lib/hooks/useHorizontalOverflow";
 import { formatDateRange } from "@/lib/date";
 import { ChatExperience } from "@/features/chat/ChatExperience";
 import {
@@ -229,7 +230,7 @@ export function ProjectDetailPage(): React.JSX.Element {
           onValueChange={setTab}
           className={cn("flex min-w-0 flex-col gap-4", tab === "chat" && "min-h-0 flex-1")}
         >
-          <div className={cn("min-w-0 shrink-0 overflow-x-auto pb-1", tab !== "chat" && "-mx-7 px-7")}>
+          <ProjectTabStrip tab={tab} flush={tab !== "chat"}>
             <TabsList variant="line" className="min-w-max">
               {PROJECT_TABS.map((tabDef) => (
                 <TabsTrigger key={tabDef.id} value={tabDef.id}>
@@ -237,7 +238,7 @@ export function ProjectDetailPage(): React.JSX.Element {
                 </TabsTrigger>
               ))}
             </TabsList>
-          </div>
+          </ProjectTabStrip>
 
           <TabsContent value="overview">
             <OverviewTab
@@ -815,5 +816,29 @@ function Block({
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * On a phone the project tabs scroll: a fade on the hidden edge says so, and
+ * the open tab is brought into view instead of sitting past the edge.
+ */
+function ProjectTabStrip({ tab, flush, children }: { tab: string; flush: boolean; children: ReactNode }): React.JSX.Element {
+  const strip = useRef<HTMLDivElement>(null);
+  const overflow = useHorizontalOverflow(strip);
+  // Also when the strip starts to scroll: a window narrowed after opening.
+  useEffect(() => {
+    const element = strip.current;
+    const active = element?.querySelector<HTMLElement>('[data-state="active"]');
+    if (!element || !active || element.scrollWidth <= element.clientWidth) return;
+    const box = element.getBoundingClientRect(), target = active.getBoundingClientRect();
+    element.scrollTo({ left: element.scrollLeft + target.left - box.left - (box.width - target.width) / 2 });
+  }, [tab, overflow.scrolls]);
+  return (
+    <div className={cn("relative min-w-0 shrink-0", flush && "-mx-7")}>
+      <div ref={strip} className={cn("overflow-x-auto pb-1", flush && "px-7")}>{children}</div>
+      <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-background to-transparent transition-opacity", overflow.before ? "opacity-100" : "opacity-0")} />
+      <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent transition-opacity", overflow.after ? "opacity-100" : "opacity-0")} />
+    </div>
   );
 }

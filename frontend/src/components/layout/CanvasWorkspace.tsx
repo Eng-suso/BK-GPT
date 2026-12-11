@@ -7,10 +7,12 @@ import { WorkspaceGlobalTools } from "@/components/shell/WorkspaceChrome";
 
 type Slot = React.ReactNode;
 
-/** Context identifies the document; commands and analytical content belong below it. */
-export function WorkspaceContextBar({ title, navigation, primaryActions, actions, className }: { title: string; navigation?: Slot; primaryActions?: Slot; actions?: Slot; className?: string }): React.JSX.Element {
+/** Context identifies the document; commands and analytical content belong below it.
+ * `section` names where the user is inside `title` ("Consegna"): it never
+ * truncates, the title gives way first. */
+export function WorkspaceContextBar({ title, section, navigation, primaryActions, actions, className }: { title: string; section?: string; navigation?: Slot; primaryActions?: Slot; actions?: Slot; className?: string }): React.JSX.Element {
   return <header data-workspace-layer="context" className={cn("ui-workspace-context flex min-w-0 shrink-0 items-center gap-3 border-b border-border", className)}>
-    {navigation}<h1 title={title} className={cn("min-w-0 truncate text-base font-semibold tracking-tight", primaryActions ? "max-w-[min(24vw,320px)]" : "flex-1")}>{title}</h1>
+    {navigation}<h1 title={section ? `${title} · ${section}` : title} className={cn("flex min-w-0 text-base font-semibold tracking-tight whitespace-nowrap", primaryActions ? "max-w-[min(24vw,320px)]" : "flex-1")}><span className="min-w-0 truncate">{title}</span>{section && <span className="shrink-0">&nbsp;· {section}</span>}</h1>
     {primaryActions && <div data-workspace-layer="primary-navigation" className="min-w-0">{primaryActions}</div>}
     <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">{actions}<WorkspaceGlobalTools /></div>
   </header>;
