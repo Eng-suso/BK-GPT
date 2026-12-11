@@ -478,3 +478,44 @@ def test_from_a_process_chat_another_process_is_refused_by_the_tool_itself():
             }
         )
     assert READS == []
+
+
+def _from_project_chat(delegate, args: dict) -> list:
+    """La delega come la esegue il nodo dei tool di una chat progetto, con il controllo dello scope."""
+    from langgraph.graph import END, START, StateGraph
+
+    from backend.graphs.project.state import ProjectState
+    from backend.graphs.scoped_tools import build_scoped_tool_node
+
+    graph = StateGraph(ProjectState)
+    graph.add_node("tools", build_scoped_tool_node([delegate]))
+    graph.add_edge(START, "tools")
+    graph.add_edge("tools", END)
+    result = graph.compile().invoke(
+        {
+            "messages": [AIMessage(content="", tool_calls=[{"name": "delegate", "args": args, "id": "d1"}])],
+            "scope_type": "project",
+            "project_id": "proj-1",
+        }
+    )
+    return result["messages"][1:]
+
+
+def test_from_a_project_chat_the_runtime_puts_the_chat_project_in_the_delegation():
+    llm = _Scripted(_call("read_process_status", {"process_id": "proc-1"}, "c1"), _report())
+    args = {"target": "process", "process_id": "proc-1", "task": "Stato?", "expected_output": "Stato"}
+
+    messages = _from_project_chat(_delegate(llm), args)
+
+    assert _payload(messages[-1].content)["entity_id"] == "proc-1"
+    assert READS == [{"process_id": "proc-1"}]
+
+
+def test_from_a_project_chat_a_process_of_another_project_is_not_delegated():
+    args = {"target": "process", "process_id": "proc-altrove", "task": "Stato?", "expected_output": "Stato"}
+
+    messages = _from_project_chat(_delegate(_Scripted()), args)
+
+    assert READS == []
+    assert messages[-1].status == "error"
+    assert "non appartiene" in messages[-1].content
