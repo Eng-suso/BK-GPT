@@ -361,7 +361,6 @@ def test_un_turno_stremato_lascia_due_righe_turno_e_instradamento(monkeypatch, w
     gira anche l'instradamento, che ha un profilo suo. Sommarli darebbe un
     totale giusto e due medie sbagliate.
     """
-    from backend.agent import CONTEXT_ROUTER_NODE
     from backend.llm import LlmTask
     from backend.schemas.chat import ProcessChatScope
     from backend.services import agent_runtime
@@ -380,7 +379,7 @@ def test_un_turno_stremato_lascia_due_righe_turno_e_instradamento(monkeypatch, w
     class _AgenteFinto:
         def stream(self, *_args, **_kwargs):
             # Prima instrada, poi risponde: due nodi, due compiti.
-            yield (_Pezzo("", 40, 5), {"langgraph_node": CONTEXT_ROUTER_NODE, "tags": [TURN_METERED_TAG]})
+            yield (_Pezzo("", 40, 5), {"langgraph_node": "process_router", "tags": [TURN_METERED_TAG]})
             yield (_Pezzo("ecco", 300, 120), {"langgraph_node": "consulting_subgraph", "tags": [TURN_METERED_TAG]})
 
     monkeypatch.setattr(agent_runtime, "get_agent", lambda *_a, **_k: _AgenteFinto())

@@ -46,10 +46,12 @@ ChatScopeType: TypeAlias = Literal["consultant", "project", "process", "canvas"]
 # modalita'), ma quanto tempo e quanti token valgono questa domanda.
 ReasoningEffort: TypeAlias = Literal["low", "medium", "high"]
 
-# Il livello piu' basso e' quello con cui il prodotto ha sempre risposto finora:
-# resta il default, cosi' un turno costa quanto costava e i livelli piu' alti si
-# pagano solo quando qualcuno li chiede.
-DEFAULT_REASONING_EFFORT: ReasoningEffort = "low"
+# Default "medium", decisione di Sohayb (2026-12-05), applicata quando l'API
+# Responses ha reso possibili ragionamento e tool insieme (H1.4). Sul banco degli
+# agenti (2026-12-10) i compiti del Processo superati passano da 4/12 a 9/12:
+# a "Rapido" risponde dal prompt senza rileggere le fonti. Costa 2-6 s in piu'
+# prima della prima parola sulle domande semplici; "Rapido" resta a un clic.
+DEFAULT_REASONING_EFFORT: ReasoningEffort = "medium"
 
 # Cio' che l'interfaccia chiama "Rapido" per il fornitore e' "nessun
 # ragionamento": e' il valore con cui l'agente ha sempre girato, ed e' anche cio'

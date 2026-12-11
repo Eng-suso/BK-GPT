@@ -197,7 +197,10 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     LlmTask.CONTEXT_ROUTING: TaskProfile(
         LlmTask.CONTEXT_ROUTING,
         reasoning_effort="none",
-        max_output_tokens=512,
+        # Dal 2026-12-10 (H1.4) l'instradamento sono i router degli scope, che
+        # scrivono una decisione strutturata con skill e postura: fino a ~1.200
+        # token per turno sul banco. 512 bastava al vecchio classificatore.
+        max_output_tokens=2048,
         retry=True,
         scales_with_input=False,
     ),

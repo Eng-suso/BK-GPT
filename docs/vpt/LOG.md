@@ -1517,3 +1517,30 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   e 1199, layout sistemato che conta come vista del consulente, variabile della tabella
   scritta solo se cambia, documentazione VPT), `simplify` (regole a icona duplicate unificate).
 - Skill: web-design-guidelines, ui-visual-validator, code-review, simplify.
+
+
+## 2026-12-11 — H1.4 instradamento unico e ragionamento con i tool — fatto
+
+- Branch: `claude/great-sagan-tf9mz7`, PR #229. Punto H1.4 di
+  `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: instradamenti per turno ≤ 1, errori di rotta
+  ≤ 5%.
+- Codice: API Responses quando il ragionamento e' acceso (`store=False`, ragionamento
+  cifrato fra i passi); default `medium` (decisione di Sohayb); classificatore di contesto
+  tolto, le skill le sceglie il router dello scope; router con un client loro, senza
+  ragionamento e in streaming; registro delle skill in cache; banco con prima parola e
+  chiamate per nodo del grafo.
+- Misura (18 compiti, PR a `a16fc03`): `medium` 72% superati, 83% risposte giuste, prima
+  parola 13,8 s, 1,00 instradamenti, cache 92%; Rapido 50%, 78%, 12,0 s, 1,00. Main: 67%/50%
+  superati, 2,06/2,00 instradamenti. Errori di rotta 0/18.
+- Trovato e corretto durante la misura: il client dei router senza streaming faceva partire
+  ogni volta il ripiego JSON (due chiamate per instradamento).
+- Gate UX: non applicabile (nessuna schermata cambiata; il selettore ha solo un default
+  diverso).
+- Review: `code-review` (router che ragionavano al livello del turno, 400 con un endpoint
+  compatibile, blocchi di ragionamento nel riassunto: corretti), `simplify` (router
+  obbligatorio, nodi di instradamento dal registro dei compiti, cache delle skill; rimandati
+  nella PR: protocollo unico, skill nel checkpoint, playbook in parallelo, ragionamento dei
+  turni passati), regole `.ast-grep-rules/` senza rilievi. `security-review` non serve.
+- Skill: code-review, simplify.
+- Unito su main (#229, `02bb40d`). Aperto per Sohayb: i controlli di risposta di tre compiti del banco.
+- Prossimo: E3 (banco sul lavoro vero) o P2 (latenza della delega).

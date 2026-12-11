@@ -86,7 +86,7 @@ def test_the_turn_ledger_row_carries_the_last_context_fingerprint(monkeypatch):
             yield _Chunk(usage), {"langgraph_node": "consult_macro_agent", "tags": [TURN_METERED_TAG]}
             note_context_fingerprint("2" * 64)
             yield _Chunk(usage), {"langgraph_node": "consult_macro_agent", "tags": [TURN_METERED_TAG]}
-            yield _Chunk(usage), {"langgraph_node": "classify_and_select_context", "tags": [TURN_METERED_TAG]}
+            yield _Chunk(usage), {"langgraph_node": "process_router", "tags": [TURN_METERED_TAG]}
 
     recorded: dict = {}
 

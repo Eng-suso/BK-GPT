@@ -17,6 +17,7 @@ from backend.graphs.consulting.tools import CONSULTING_TOOL_POLICY
 from backend.graphs.consulting.state import ConsultingState
 from backend import workspace_database
 from backend.graphs.routing_contracts import (
+    selected_skills_state,
     ConsultingRoutingDecision,
     authorize_routing_decision,
     capability_menu,
@@ -153,6 +154,7 @@ def consulting_routing_state(
 
     return {
         "detected_posture": getattr(decision, "posture", None),
+        **selected_skills_state(decision),
         "consulting_route": route,
         "consulting_mode": consulting_mode,
         "consulting_objective": consulting_objective,
@@ -345,7 +347,7 @@ def ask_consulting_clarification(state: ConsultingState) -> dict:
     }
 
 
-def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_messages):
+def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_messages, *, router_llm):
     consult_macro_agent = build_tool_chat_subgraph(
         state_schema=ConsultingState,
         tools=tools,
@@ -358,7 +360,7 @@ def build_consulting_subgraph(tools: list, llm, llm_with_tools, build_context_me
 
     workflow = StateGraph(ConsultingState)
     workflow.add_node("load_workspace_records", load_workspace_records)
-    workflow.add_node("consult_router", build_consulting_router(llm))
+    workflow.add_node("consult_router", build_consulting_router(router_llm))
     workflow.add_node("consult_macro_agent", consult_macro_agent)
     workflow.add_node(
         "home_subgraph",

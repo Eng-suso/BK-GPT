@@ -20,6 +20,7 @@ from backend.graphs.project.subgraphs.process_coordination import (
 )
 from backend.graphs.project.tools import PROJECT_TOOL_POLICY
 from backend.graphs.routing_contracts import (
+    selected_skills_state,
     ProjectRoutingDecision,
     authorize_routing_decision,
     capability_menu,
@@ -199,6 +200,7 @@ def project_routing_state(
 
     return {
         "detected_posture": getattr(decision, "posture", None),
+        **selected_skills_state(decision),
         "project_route": route,
         "project_mode": project_mode,
         "project_objective": project_objective,
@@ -377,7 +379,7 @@ def ask_project_clarification(state: ProjectState) -> dict:
     }
 
 
-def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messages):
+def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messages, *, router_llm):
     project_macro_agent = build_tool_chat_subgraph(
         state_schema=ProjectState,
         tools=tools,
@@ -390,7 +392,7 @@ def build_project_subgraph(tools: list, llm, llm_with_tools, build_context_messa
 
     workflow = StateGraph(ProjectState)
     workflow.add_node("load_project_context", load_project_context)
-    workflow.add_node("project_router", build_project_router(llm))
+    workflow.add_node("project_router", build_project_router(router_llm))
     workflow.add_node("project_macro_agent", project_macro_agent)
     workflow.add_node(
         "delivery_subgraph",

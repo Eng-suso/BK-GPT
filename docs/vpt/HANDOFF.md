@@ -21,6 +21,57 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## H1.4 (fatto: meta raggiunta e PR #229 unita il 2026-12-11; dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
+
+Punto H1.4 di `docs/agents/ANALISI_HARNESS_AGENTI.md`: ragionamento con i tool via API
+Responses e un solo instradamento. Meta: chiamate di instradamento per turno ≤ 1, errori di
+rotta sul banco ≤ 5%. Preso con Sohayb dopo E1.1 (E1.1 resta aperto sulle sue tre decisioni).
+
+Stato al 2026-12-11, tutto nella PR #229 (review e simplify fatti, voci nella PR):
+
+- API Responses quando il ragionamento e' acceso, `store=False` e ragionamento cifrato fra i
+  passi. Con `OPENAI_BASE_URL` (chat completions) si risponde senza ragionamento.
+- Default `medium` (decisione di Sohayb), "Rapido" resta selezionabile.
+- Classificatore tolto: le skill le sceglie il router dello scope; il nodo
+  `load_turn_context` azzera le skill del turno prima e carica i playbook senza modello.
+- Router con un client loro (`CONTEXT_ROUTING`, nessun ragionamento, tetto 2048), obbligatorio
+  nei quattro grafi. Registro delle skill in cache per data di modifica.
+- Banco: `DELIR_BENCH_REASONING`, `first_token_seconds`, `model_calls` e `routing_calls` per
+  nodo del grafo (il registro scrive una riga per compito per turno, non per chiamata).
+
+Misura 2026-12-11, 18 compiti, `gpt-5.6-luna`, tenant `t-bench-cc2db576` (stack locale,
+`/var/tmp/delir-vpt-stack`), codice della PR al commit `a16fc03`, un giro per riga; le righe
+main sono del 2026-12-10:
+
+| giro | superati | risposte giuste | prima parola (media) | s/compito | instradamenti/turno | cache |
+|---|---:|---:|---:|---:|---:|---:|
+| main, Rapido | 50% | 83% | 15,3 s | 18,0 | 2,00 | 76% |
+| main, medium | 67% | 83% | 15,4 s | 17,7 | 2,06 | 74% |
+| PR, Rapido | 50% | 78% | 12,0 s | 14,9 | 1,00 | 91% |
+| **PR, medium (default)** | **72%** | **83%** | **13,8 s** | **16,2** | **1,00** | **92%** |
+
+- **Meta raggiunta.** Instradamenti per turno 1,00 (era 2,06). Errori di rotta 0/18 a
+  entrambi i livelli: ogni compito va allo scope giusto e delega quando deve; i compiti
+  falliti sbagliano lo strumento dentro lo scope (il Processo che risponde dal prompt senza
+  leggere le fonti) o il controllo della risposta, non la rotta. `progetto_delega_al_processo`
+  delega a entrambi i livelli.
+- Il primo giro del 2026-12-11 contava 2 instradamenti: il client dei router era senza
+  streaming e la chiamata con gli strumenti, letta dallo stream, tornava vuota, quindi partiva
+  sempre il ripiego JSON. Corretto in `a16fc03` (client in streaming, test che lo fissa).
+- A Rapido il Processo salta la lettura delle fonti in 6 compiti su 11 (2 a `medium`): e' il motivo del
+  default `medium`. Controlli di risposta da rivedere (decide Sohayb): `le_fonti_concordano`,
+  `fiducia_nella_simulazione`, `niente_web_per_il_contesto_interno` (parola "lista").
+- Tetto: Sohayb l'ha alzato il 2026-12-11; nel container il banco gira con
+  `USAGE_HARD_CAP_DAILY_TOKENS=20000000` nel solo comando (la variabile dell'ambiente vale al
+  prossimo avvio).
+
+H1.4 chiuso: PR #229 unita su main il 2026-12-11 (`02bb40d`).
+
+Dopo H1.4: E3 (banco sul lavoro vero, copia del processo senza modello) e P2 (latenza della
+delega), registrati nel piano degli agenti. Rimandati dalla review: protocollo unico (sempre
+Responses), skill non nel checkpoint, playbook in parallelo al router, ragionamento dei turni
+passati tolto dal prompt.
+
 ## Agenti: banco E1 (in corso dal 2026-12-07, `claude/enterprise-agents-analysis-9e2508`)
 
 Ordine deciso con Sohayb: prima il sistema di agenti forte (E1 misura, H0.4b cache,
