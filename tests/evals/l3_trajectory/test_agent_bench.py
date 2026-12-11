@@ -9,6 +9,9 @@ A pagamento, quindi con il doppio permesso dei test live (`tests/live_llm.py`):
 
 `DELIR_BENCH_ONLY=id1,id2` fa girare solo quei compiti; `DELIR_BENCH_TENANT=<tenant>`
 riusa l'azienda di prova di un giro precedente (il tenant lo stampa il giro).
+`DELIR_BENCH_REPEATS=N` (default 1) fa girare ogni compito N volte: il rapporto
+aggiunge successo per giro, intervallo al 95% e compiti instabili
+(`repeats.py`). Per dire raggiunta una meta servono almeno 3 giri.
 
 E2: ogni compito passa anche dal giudice (`judged.py`): compito portato a
 termine, qualita' e aderenza del piano. `DELIR_BENCH_JUDGE=0` lo salta.
@@ -42,6 +45,7 @@ from tests.evals.l3_trajectory.bench import (
     seed_world,
     summarize,
 )
+from tests.evals.l3_trajectory.repeats import summarize_repeats
 from tests.evals.l3_trajectory.judged import (
     completion_agreement,
     judge_failed,
@@ -71,21 +75,32 @@ def test_the_agents_on_the_bench():
     world = load_world(reuse) if reuse else seed_world()
     print(f"\nazienda di prova: {world.tenant_id}")
     judging = os.environ.get("DELIR_BENCH_JUDGE", "1") != "0"
-    scores = []
+    repeats = max(1, int(os.environ.get("DELIR_BENCH_REPEATS", "1") or 1))
+    rounds: list[list] = []
     judgements = []
-    for task in tasks:
-        run = run_task(task, world)
-        score = score_task(task, run)
-        scores.append(score)
-        if judging:
-            # Un giudizio che fallisce non butta i turni gia' pagati: il compito
-            # resta senza voto, e il riassunto conta i giudizi mancati.
-            try:
-                with tenant(world.tenant_id):
-                    judgements.append(judge_run(task, run))
-            except Exception as exc:  # noqa: BLE001 - qualunque guasto del giudice e' un dato
-                judgements.append(judge_failed(task.expected.id, exc))
-        print(f"\n[{'ok' if score.passed else 'NO'}] {task.expected.id}: {json.dumps(score.as_dict(), ensure_ascii=False)[:600]}")
+    for round_index in range(repeats):
+        round_scores = []
+        for task in tasks:
+            run = run_task(task, world)
+            score = score_task(task, run)
+            round_scores.append(score)
+            # Il giudice legge solo il primo giro: i giri dopo misurano la
+            # varianza del percorso e della risposta, e giudicarli tutti
+            # moltiplicherebbe il costo senza cambiare l'accordo con l'umano.
+            if judging and round_index == 0:
+                # Un giudizio che fallisce non butta i turni gia' pagati: il compito
+                # resta senza voto, e il riassunto conta i giudizi mancati.
+                try:
+                    with tenant(world.tenant_id):
+                        judgements.append(judge_run(task, run))
+                except Exception as exc:  # noqa: BLE001 - qualunque guasto del giudice e' un dato
+                    judgements.append(judge_failed(task.expected.id, exc))
+            print(
+                f"\n[{'ok' if score.passed else 'NO'}] giro {round_index + 1}/{repeats} {task.expected.id}: "
+                f"{json.dumps(score.as_dict(), ensure_ascii=False)[:600]}"
+            )
+        rounds.append(round_scores)
+    scores = [score for round_scores in rounds for score in round_scores]
 
     model = settings.openai_model
     price = price_for(model)
@@ -99,9 +114,11 @@ def test_the_agents_on_the_bench():
         if price
         else None,
     )
+    # `summarize` conta i turni di tutti i giri; i compiti restano quelli del banco.
+    summary |= {"tasks": len(tasks), "runs": len(scores)} | summarize_repeats(rounds)
     if judging:
         judge_model = profile_for(LlmTask.EVAL_JUDGE).model
-        summary |= summarize_judgements(judgements, [score.run.plan for score in scores])
+        summary |= summarize_judgements(judgements, [score.run.plan for score in rounds[0]])
         summary["judge_model"] = judge_model
         # L'agente della chat gira sul modello del suo compito, non per forza su openai_model.
         summary["judge_same_model_as_agent"] = judge_model == profile_for(LlmTask.CHAT_TURN).model
@@ -115,7 +132,9 @@ def test_the_agents_on_the_bench():
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "summary": summary,
         "tasks": [
-            score.as_dict() | (judgements[index].as_dict() if judging else {})
+            score.as_dict()
+            | {"round": index // len(tasks) + 1}
+            | (judgements[index].as_dict() if judging and index < len(judgements) else {})
             for index, score in enumerate(scores)
         ],
     }
