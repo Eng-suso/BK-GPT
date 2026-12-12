@@ -64,6 +64,30 @@ def _with_port(url: str, port: int, dbname: str | None = None) -> str:
     return urlunsplit(parts._replace(netloc=netloc, path=path))
 
 
+def _ops_env_urls() -> dict[str, str]:
+    """I DSN di sviluppo ricavati da `ops/.env`, come fa `scripts/dev.mjs`.
+
+    Chi avvia con `npm run dev` non ha un `.env` alla radice: i DSN li ricava lo
+    script dalle password di `ops/.env`, le stesse dello stack di test.
+    """
+    ops = dotenv_values(Path(__file__).resolve().parent.parent / "ops" / ".env")
+    if not ops.get("DELIR_WORKSPACE_PASSWORD"):
+        return {}
+    port = ops.get("POSTGRES_PORT") or "5432"
+
+    def url(role: str, password_key: str, db: str, driver: str = "postgresql+psycopg") -> str:
+        return f"{driver}://{role}:{ops.get(password_key)}@127.0.0.1:{port}/{db}"
+
+    return {
+        "WORKSPACE_DATABASE_URL": url("delir_workspace", "DELIR_WORKSPACE_PASSWORD", "workspace"),
+        "CANONICAL_DATABASE_URL": url("delir_app", "DELIR_APP_PASSWORD", "delir"),
+        "CANONICAL_MIGRATOR_URL": url("delir_migrator", "DELIR_MIGRATOR_PASSWORD", "delir"),
+        "CANONICAL_WORKER_URL": url("delir_worker", "DELIR_WORKER_PASSWORD", "delir"),
+        "MEM0_DATABASE_URL": url("delir_mem0", "DELIR_MEM0_PASSWORD", "mem0", "postgresql"),
+        "NEO4J_PASSWORD": ops.get("NEO4J_PASSWORD") or "",
+    }
+
+
 def _development_env() -> dict[str, str | None]:
     """Il `.env` di sviluppo: quello della cartella corrente o, in un worktree
     che non ne ha uno, quello del checkout principale.
@@ -74,6 +98,11 @@ def _development_env() -> dict[str, str | None]:
     sviluppo, tenant `local`, senza nessun avviso.
     """
     here = dotenv_values(".env")
+    if any(here.get(key) for key in _DB_URL_KEYS):
+        return here
+    from_ops = _ops_env_urls()
+    if from_ops:
+        return {**here, **from_ops}
     if here:
         return here
     try:
@@ -106,6 +135,8 @@ def _point_at_test_stack() -> bool:
             moved = True
     if moved and not os.environ.get("NEO4J_URL"):
         os.environ["NEO4J_URL"] = f"bolt://127.0.0.1:{_TEST_NEO4J_PORT}"
+    if moved and not os.environ.get("NEO4J_PASSWORD") and dev.get("NEO4J_PASSWORD"):
+        os.environ["NEO4J_PASSWORD"] = dev["NEO4J_PASSWORD"]
     return moved
 
 
