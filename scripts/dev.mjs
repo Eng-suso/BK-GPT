@@ -116,12 +116,15 @@ function backendEnv(ops, rootEnv, frontendPort) {
     DOCLING_SERVE_URL: `http://127.0.0.1:${ops.DOCLING_PORT || "5001"}`,
     // In sviluppo i worker delle code restano spenti: mem0 spende token per riga.
     WORKERS_IN_PROCESS: "false",
-    DELIR_CORS_ORIGINS: `http://127.0.0.1:${frontendPort},http://localhost:${frontendPort}`,
   };
   const env = { ...process.env };
   for (const [key, value] of Object.entries(derived)) {
     if (value && !(key in process.env) && !(key in rootEnv)) env[key] = value;
   }
+  // L'origine vera del frontend va sempre ammessa: la porta la sceglie lo script.
+  const origins = `http://127.0.0.1:${frontendPort},http://localhost:${frontendPort}`;
+  const configured = process.env.DELIR_CORS_ORIGINS ?? rootEnv.DELIR_CORS_ORIGINS;
+  env.DELIR_CORS_ORIGINS = configured ? `${configured},${origins}` : origins;
   return env;
 }
 
@@ -138,14 +141,21 @@ async function main() {
 
   ensureOpsEnv();
   const ops = parseEnvFile(OPS_ENV);
+  const missing = [
+    "DELIR_WORKSPACE_PASSWORD", "DELIR_APP_PASSWORD", "DELIR_MIGRATOR_PASSWORD",
+    "DELIR_WORKER_PASSWORD", "DELIR_MEM0_PASSWORD", "NEO4J_PASSWORD",
+  ].filter((key) => !ops[key]);
+  if (missing.length) fail(`in ops/.env mancano: ${missing.join(", ")} (vedi ops/.env.example)`);
   const rootEnv = parseEnvFile(ROOT_ENV);
 
   if (!args.has("--no-stack")) {
     requireTool("docker", ["compose", "version"], "installa Docker Desktop o Docker Engine con Compose");
     log("accendo lo stack dati DEV (Postgres, Neo4j, Docling)");
     run("docker", [
-      "compose", "-p", "ops", "--env-file", OPS_ENV,
-      "-f", path.join(ROOT, "ops", "docker-compose.yml"),
+      // Percorsi relativi (cwd = ROOT): con shell:true su Windows un percorso
+      // assoluto con spazi verrebbe spezzato.
+      "compose", "-p", "ops", "--env-file", "ops/.env",
+      "-f", "ops/docker-compose.yml",
       "up", "-d", "--wait", "--wait-timeout", "300",
     ]);
   }
@@ -201,7 +211,13 @@ async function main() {
   };
   process.on("SIGINT", () => stop(0));
   process.on("SIGTERM", () => stop(0));
+  // I figli hanno il loro gruppo: chiudere il terminale non li raggiunge piu'.
+  if (!IS_WINDOWS) process.on("SIGHUP", () => stop(0));
   for (const child of children) {
+    child.on("error", (error) => {
+      log(`processo non avviato: ${error.message}`);
+      stop(1);
+    });
     child.on("exit", (code) => {
       if (!stopping) log("un processo si e' fermato: fermo anche l'altro");
       stop(code ?? 1);
