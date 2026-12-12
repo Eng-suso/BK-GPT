@@ -163,7 +163,7 @@ async function main() {
     spawn("uv", [
       "run", "uvicorn", "backend.app:app",
       "--host", "127.0.0.1", "--port", String(backendPort), "--reload",
-    ], { cwd: ROOT, env, stdio: "inherit", shell: IS_WINDOWS }),
+    ], { cwd: ROOT, env, stdio: "inherit", shell: IS_WINDOWS, detached: !IS_WINDOWS }),
     spawn("npm", [
       "--prefix", "frontend", "run", "dev", "--",
       "--host", "127.0.0.1", "--port", String(frontendPort), "--strictPort",
@@ -172,6 +172,7 @@ async function main() {
       env: { ...process.env, VITE_API_BASE_URL: `http://127.0.0.1:${backendPort}` },
       stdio: "inherit",
       shell: IS_WINDOWS,
+      detached: !IS_WINDOWS,
     }),
   ];
 
@@ -186,7 +187,15 @@ async function main() {
       if (child.exitCode !== null) continue;
       // Su Windows il figlio e' la shell: kill() lascerebbe vivi uvicorn e Vite.
       if (IS_WINDOWS) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-      else child.kill();
+      // Altrove ogni figlio ha il suo gruppo: si ferma il gruppo, non solo npm
+      // (che lascerebbe Vite vivo sulla porta).
+      else {
+        try {
+          process.kill(-child.pid, "SIGTERM");
+        } catch {
+          child.kill();
+        }
+      }
     }
     process.exitCode = code;
   };
