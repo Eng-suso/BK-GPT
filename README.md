@@ -2,18 +2,58 @@
 
 The active frontend entrypoint is `frontend/src`.
 
-Run the local full app from the repository root:
+## Prerequisites
+
+- Docker with Compose (Docker Desktop on Windows/macOS)
+- [uv](https://docs.astral.sh/uv/) (Python 3.14 is installed by uv from `.python-version`)
+- Node.js 22 and npm
+
+## First start (Windows, macOS, Linux)
+
+From the repository root:
+
+```bash
+npm ci
+```
 
 ```bash
 npm run dev
 ```
 
-This starts:
+`npm run dev` (`scripts/dev.mjs`) does everything in order:
 
-- FastAPI backend on `http://127.0.0.1:8000/`
-- Vite frontend on `http://127.0.0.1:3030/`
+1. installs the frontend dependencies if missing and syncs Python to `uv.lock`;
+2. creates the ignored `ops/.env` with random passwords on first run;
+3. starts the DEV data stack (Postgres, Neo4j, Docling) and waits until healthy;
+4. migrates both databases to head (`scripts/migrate.py`);
+5. starts the FastAPI backend (live reload) on `http://127.0.0.1:8000/` and the
+   Vite frontend on `http://127.0.0.1:3030/`.
 
-If a port is already busy, the script uses the next available port.
+If a port is already busy, the script uses the next available port and prints it.
+Ctrl+C stops backend and frontend; the data stack keeps running with its data
+(`docker compose -p ops -f ops/docker-compose.yml stop` to stop it).
+Use `npm run dev -- --no-stack` when the data stack is already running.
+
+Database URLs, Neo4j and CORS are derived from `ops/.env`. A key already set in
+the shell or in an optional root `.env` wins. LLM features need
+`OPENAI_API_KEY` (and optionally `ANTHROPIC_API_KEY`) in the root `.env`; the
+app starts without them.
+
+## Checks
+
+The same commands CI runs:
+
+```bash
+cd frontend && npm run typecheck && npm run lint && npx vitest run
+```
+
+```bash
+docker compose -f ops/docker-compose.test.yml up -d --wait && uv run pytest tests/
+```
+
+```bash
+npx playwright test --project=chromium
+```
 
 To start an isolated environment with one command, use:
 
