@@ -845,12 +845,12 @@ test(`generate ${language} pitch-ready end-to-end screenshots`, async ({ page })
         assistant: /Ho ricostruito il flusso end-to-end/,
         modelingRegion: "Workspace di modellazione BPMN",
         modelingAction: /^(Decidi|Apri review)$/,
-        decisionTab: /Da decidere/,
+        decisionTab: /^Decisioni/,
         urgent: /acquisti urgenti/,
         evidence: /Revisione delle evidenze del disegno/,
         evidencePanel: "Evidenze del disegno",
         canvasChat: "Chat canvas",
-        fit: "Centra",
+        fit: "Centra e adatta diagramma",
         run: "Avvia simulazione",
         firstTask: "Compila richiesta",
         bottleneck: /Emetti ordine/,
@@ -861,12 +861,12 @@ test(`generate ${language} pitch-ready end-to-end screenshots`, async ({ page })
         assistant: /I reconstructed the end-to-end flow/,
         modelingRegion: "BPMN modelling workspace",
         modelingAction: /^(Decide|Open review)$/,
-        decisionTab: /To decide/,
+        decisionTab: /^Decisions/,
         urgent: /urgent purchases/,
         evidence: /Review the drawing against the evidence/,
         evidencePanel: "Drawing evidence",
         canvasChat: "Canvas chat",
-        fit: "Fit",
+        fit: "Centre and fit the diagram",
         run: "Run simulation",
         firstTask: "Complete request",
         bottleneck: /Issue purchase order/,
@@ -890,8 +890,8 @@ test(`generate ${language} pitch-ready end-to-end screenshots`, async ({ page })
   await modelingBar.getByRole("button", { name: labels.modelingAction }).click();
   const reviewDialog = page.getByRole("dialog");
   await expect(reviewDialog).toBeVisible();
-  await reviewDialog.getByRole("button", { name: labels.decisionTab }).click();
-  await expect(reviewDialog.getByText(labels.urgent).first()).toBeVisible();
+  await reviewDialog.getByRole("tab", { name: labels.decisionTab }).click();
+  await expect(reviewDialog.getByText(labels.urgent).filter({ visible: true }).first()).toBeVisible();
   await shot(page, language, "04-human-in-the-loop-review.png");
   await page.keyboard.press("Escape");
 
@@ -911,7 +911,7 @@ test(`generate ${language} pitch-ready end-to-end screenshots`, async ({ page })
   await shot(page, language, "06-canvas-with-ai-chat.png");
 
   await page.goto(`/projects/${PROJECT}/processes/${PROCESS}/simulation/heatmap/${RUN}`);
-  await expect(page.getByText(labels.bottleneck).first()).toBeVisible();
+  await expect(page.getByText(labels.bottleneck).filter({ visible: true }).first()).toBeVisible();
   await shot(page, language, "07-process-intelligence-heatmap.png");
   if (language === "it") await coreShot(page, "03-process-intelligence.png");
 
@@ -925,11 +925,11 @@ test(`generate ${language} pitch-ready end-to-end screenshots`, async ({ page })
 
   await page.goto(`/projects/${PROJECT}/processes/${PROCESS}/simulation/scenario`);
   await expect(page.getByRole("button", { name: labels.run, exact: true })).toBeVisible();
-  await expect(page.getByText(labels.firstTask).first()).toBeVisible();
+  await expect(page.getByText(labels.firstTask).filter({ visible: true }).first()).toBeVisible();
   await shot(page, language, "09-scenario-builder.png");
 
   await page.goto(`/projects/${PROJECT}/processes/${PROCESS}/simulation/dashboard/${RUN}`);
-  await expect(page.getByText(labels.bottleneck).first()).toBeVisible();
+  await expect(page.getByText(labels.bottleneck).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/87[,.]50/)).toBeVisible();
   await shot(page, language, "10-simulation-business-case.png");
   if (language === "it") await coreShot(page, "05-simulation-business-case.png");
@@ -975,7 +975,7 @@ test("record Italian pitch demo", async ({ browser }) => {
   await pause(2600);
 
   await page.goto(`/projects/${PROJECT}/processes/${PROCESS}/simulation/heatmap/${RUN}`);
-  await expect(page.getByText(/Emetti ordine/).first()).toBeVisible();
+  await expect(page.getByText(/Emetti ordine/).filter({ visible: true }).first()).toBeVisible();
   await pause(2400);
 
   await page.goto(`/projects/${PROJECT}/processes/${PROCESS}/simulation/replay/${RUN}`);
@@ -1154,7 +1154,7 @@ test("record pitch clip C bottleneck to recommendation", async ({ browser }) => 
   test.setTimeout(120_000);
   await recordPitchClip(browser, "Clip-C-bottleneck-to-recommendation.webm", async (page) => {
     await page.goto(`/projects/${PROJECT}/processes/${PROCESS}/simulation/heatmap/${RUN}`);
-    await expect(page.getByText("Emetti ordine", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Emetti ordine", { exact: true }).filter({ visible: true }).first()).toBeVisible();
     await page.waitForTimeout(4500);
 
     await spaNavigate(page, `/projects/${PROJECT}/processes/${PROCESS}/simulation/insights/${RUN}`);
