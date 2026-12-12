@@ -71,7 +71,9 @@ def _ops_env_urls() -> dict[str, str]:
     script dalle password di `ops/.env`, le stesse dello stack di test.
     """
     ops = dotenv_values(Path(__file__).resolve().parent.parent / "ops" / ".env")
-    if not ops.get("DELIR_WORKSPACE_PASSWORD"):
+    needed = ("DELIR_WORKSPACE_PASSWORD", "DELIR_APP_PASSWORD", "DELIR_MIGRATOR_PASSWORD",
+              "DELIR_WORKER_PASSWORD", "DELIR_MEM0_PASSWORD")
+    if not all(ops.get(key) for key in needed):
         return {}
     port = ops.get("POSTGRES_PORT") or "5432"
 
@@ -100,7 +102,9 @@ def _development_env() -> dict[str, str | None]:
     here = dotenv_values(".env")
     if any(here.get(key) for key in _DB_URL_KEYS):
         return here
-    from_ops = _ops_env_urls()
+    # Solo se chi lancia non ha gia' scelto i DSN: in CI ops/.env ha le stesse
+    # password dei DSN esportati, e il confronto li scambierebbe per sviluppo.
+    from_ops = {} if any(os.environ.get(key) for key in _DB_URL_KEYS) else _ops_env_urls()
     if from_ops:
         return {**here, **from_ops}
     if here:
