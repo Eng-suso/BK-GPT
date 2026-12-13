@@ -18,6 +18,14 @@ Modello:
 
 ---
 
+## 2026-12-13 — UX-SIM — review e merge — fatto
+
+- Review della PR #234: isolamento per cliente e processo, link del cliente in sola segnalazione, revisione del piano e migrazioni 0042/0043 a posto. Nessun rilievo bloccante.
+- Corretti prima del merge: la simulazione scelta per la consegna si toglie con «Usa l’ultima simulazione» (DELETE sulla stessa risorsa, test pytest ed e2e); il rifiuto dei turni di rinforzo nomina l’agente AI invece del sistema.
+- Rimandati: tetto di 100 risposte del cliente senza avviso al consulente; chiave delle risposte basata sull’ora di arrivo.
+- pytest test_owner_dashboard e test_simulation_system_resources 16/16 su Postgres locale; Playwright chromium 3/3. [Schermate](ux/UX-SIM/desktop-use-latest.png) desktop e mobile lette.
+- Skill: code-review (review manuale sul diff), ui-visual-validator.
+
 ## 2026-12-13 — UX-SIM — in corso
 
 - Branch codex/simulation-consultant-flow su 21db80fb. Percorso progetto, specialisti, risorse AI, scelta della simulazione in consegna e piano privato per processo. Su richiesta del consulente il piano comprende discovery, confronto economico, riscontro cliente facoltativo e attività di implementazione.
