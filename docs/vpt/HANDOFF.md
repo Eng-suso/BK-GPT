@@ -23,6 +23,24 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## P2 latenza della delega (in corso dal 2026-12-13, `claude/p2-delega-diretta`)
+
+Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: sul banco i compiti con delega
+dimezzano i secondi e i token in ingresso senza perdere compiti superati.
+
+- Diagnosi misurata (profilo per chiamata): lo specialista **non** riparte con un contesto
+  grande (5-15k token). I costi sono chi delega che rilegge il suo contesto (nel Processo
+  48k token) per riscrivere il rapporto, il rapporto scritto due volte, il router (3-5 s per
+  turno, ~300 token di testo libero) e, nel Processo, una prima chiamata da 48k solo per
+  decidere di delegare.
+- Fatto: `answer_directly` nella delega (lo specialista risponde lui, in streaming; chi
+  delega chiude il giro), skill aggiornate. Prova singola: -31% secondi, -40% token sui
+  quattro compiti con una delega.
+- In corso: banco completo a `medium`, main contro branch (tenant `t-bench-cc2db576`).
+- Leve rimaste: domande sulla simulazione dalla chat Processo dritte allo specialista;
+  il Consulente che trova l'id del processo senza `get_workspace_overview`; risposte
+  piu' asciutte. Il testo libero del router e' un punto a se' (tocca ogni turno).
+
 ## H1.4 (fatto: meta raggiunta e PR #229 unita il 2026-12-11; dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
 
 Punto H1.4 di `docs/agents/ANALISI_HARNESS_AGENTI.md`: ragionamento con i tool via API
