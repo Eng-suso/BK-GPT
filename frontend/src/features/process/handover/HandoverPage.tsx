@@ -21,7 +21,7 @@ import { formatCurrency, formatDuration } from "../simulation/simulationResults"
 import { STATUS_FOR_STAGE, type ReadinessCheck } from "./handoverModel";
 import { formatDay, useHandoverData } from "./useHandoverData";
 import { HandoverStepper } from "./HandoverStepper";
-import { useOwnerLink } from "./ownerDashboardApi";
+import { useDeliveryRun, useOwnerLink } from "./ownerDashboardApi";
 import { OwnerLinkPanel } from "./OwnerLinkPanel";
 import { SendToClient } from "./SendToClient";
 import { RequestChangesDialog } from "./RequestChangesDialog";
@@ -80,6 +80,7 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
   } = useHandoverData(process);
   const updateProcess = useUpdateProcessMutation();
   const linkQuery = useOwnerLink(process.id);
+  const delivery = useDeliveryRun(process.id);
   const link = linkQuery.data;
   const selectedId = link?.delivery_run_id;
   const latestRun = selectedId == null ? latestCompleted : runs.find((run) => run.id === selectedId);
@@ -230,6 +231,17 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
                   <Surface variant="inset" className="handover-empty">{t("handover.simulation.empty")}</Surface>
                 )}
                 <div><Button variant="link" size="sm" className="px-0" onClick={() => navigate(ROUTES.projects.simulation(projectId, process.id, latestRun ? `workspace/${latestRun.id}?view=final` : "scenario"))}><FlaskConical aria-hidden />{t("handover.actions.openSimulation")}</Button></div>
+                {selectedId != null && (
+                  <div className="grid gap-1">
+                    <p className="max-w-prose text-xs text-muted-foreground">{t("simulation.flow.useLatestHint")}</p>
+                    <div>
+                      <Button variant="outline" size="sm" disabled={delivery.isPending}
+                        onClick={() => delivery.mutate(null, { onError: () => toast.error(t("simulation.flow.unavailable")) })}>
+                        {t("simulation.flow.useLatest")}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </section>
 
               <section className="handover-section" aria-labelledby="handover-open">

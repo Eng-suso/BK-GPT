@@ -99,6 +99,8 @@
       "choose": "Use these results",
       "open": "Open handover without changes",
       "incomplete": "Select a completed simulation with results to include its estimates in the handover.",
+      "useLatest": "Use the latest simulation",
+      "useLatestHint": "The handover and any client link will show the latest completed simulation again.",
       "selected": "Simulation selected for the client · {{scenario}}",
       "unavailable": "Unable to verify the handover results. Try again."
     },

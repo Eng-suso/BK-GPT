@@ -393,6 +393,29 @@ test("the selected simulation goes to handover and the return trip keeps it", as
   await page.getByRole("button", { name: "Consegna", exact: true }).click();
   await page.getByRole("button", { name: "Usa questi risultati" }).click();
   await expect(page.getByText(/Simulazione scelta per il cliente/)).toContainText(RUN.scenario_name);
-  await page.locator("#handover-simulation").locator("..").locator("..").getByRole("button").click();
+  await page.locator("#handover-simulation").locator("..").locator("..").getByRole("button", { name: "Apri la simulazione" }).click();
   await expect(page).toHaveURL(/workspace\/42.*view=final/);
 });
+
+for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: "mobile", width: 390, height: 844 }]) {
+  test(`the consultant returns the handover to the latest simulation on ${viewport.name}`, async ({ page }, info) => {
+    await page.setViewportSize(viewport);
+    await fixture(page, { simulated: true });
+    let selected: number | null = 42;
+    await page.route("**/owner-dashboard/simulation", (route) => {
+      expect(route.request().method()).toBe("DELETE");
+      selected = null;
+      return route.fulfill({ status: 204 });
+    });
+    await page.route("**/owner-link", (route) => route.fulfill({ json: { active: true, delivery_run_id: selected } }));
+    await page.goto(URL_HANDOVER);
+    await expect(page.getByText(/Simulazione scelta per il cliente/)).toContainText(RUN.scenario_name);
+    const useLatest = page.getByRole("button", { name: "Usa l’ultima simulazione" });
+    await useLatest.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`use-latest-${viewport.name}.png`), fullPage: false });
+    await useLatest.click();
+    await expect(useLatest).toHaveCount(0);
+    await expect(page.getByText(/Simulazione scelta per il cliente/)).toHaveCount(0);
+    expect(selected).toBeNull();
+  });
+}

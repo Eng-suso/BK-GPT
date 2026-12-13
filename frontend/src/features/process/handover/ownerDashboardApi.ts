@@ -45,8 +45,10 @@ export function useOwnerLink(processId: string) {
 export function useDeliveryRun(processId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (runId: number) => {
-      await http<unknown>(`/v1/workspace/processes/${processId}/owner-dashboard/simulation/${runId}`, { method: "PUT" });
+    // null clears the choice: the handover follows the latest completed result again.
+    mutationFn: async (runId: number | null) => {
+      const url = `/v1/workspace/processes/${processId}/owner-dashboard/simulation`;
+      await http<unknown>(runId == null ? url : `${url}/${runId}`, { method: runId == null ? "DELETE" : "PUT" });
     },
     onSuccess: async () => {
       await Promise.all([keys.link(processId), keys.preview(processId)].map(

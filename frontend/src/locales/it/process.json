@@ -99,6 +99,8 @@
       "choose": "Usa questi risultati",
       "open": "Apri consegna senza modifiche",
       "incomplete": "Per scegliere i risultati da consegnare, seleziona una simulazione conclusa con le relative misure.",
+      "useLatest": "Usa l’ultima simulazione",
+      "useLatestHint": "La consegna e l’eventuale link del cliente torneranno a mostrare l’ultima simulazione conclusa.",
       "selected": "Simulazione scelta per il cliente · {{scenario}}",
       "unavailable": "Non è stato possibile verificare i risultati della consegna. Riprova."
     },
