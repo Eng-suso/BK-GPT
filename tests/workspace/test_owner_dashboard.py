@@ -98,6 +98,47 @@ def process():
         reset_current_tenant_id(context)
 
 
+def test_feedback_is_opt_in_private_and_does_not_approve_the_process(process):
+    from backend.schemas.consulting_plan import ConsultingPlan, Feedback
+    from backend.workspace_services.owner_dashboard import PlanConflict, consulting_record, record_feedback
+
+    link = create_owner_link(process, "test")
+    reply = Feedback(topic="cost")
+    with pytest.raises(DashboardNotFound):
+        record_feedback(link.token, reply)
+    draft = ConsultingPlan.model_validate({"discovery": [{"title": "Domanda interna"}], "feedback_enabled": True})
+    saved = consulting_record(process, draft)
+    assert saved.plan.revision == 1
+    with pytest.raises(PlanConflict):
+        consulting_record(process, draft)
+    record_feedback(link.token, reply)
+    record_feedback(link.token, reply)
+    assert [r.topic for r in consulting_record(process).replies] == ["cost"]
+    public = open_shared_dashboard(link.token)
+    assert public.feedback_enabled and public.process.status == "Da validare"
+    assert "Domanda interna" not in public.model_dump_json()
+    revoke_owner_link(process)
+    with pytest.raises(DashboardNotFound):
+        record_feedback(link.token, reply)
+
+
+def test_delivery_selection_is_shared_and_invalid_choices_do_not_replace_it(process):
+    from backend.workspace_services.owner_dashboard import select_delivery_run
+
+    with workspace_connection() as session:
+        first = session.scalar(select(WorkspaceSimulationRun.id).where(
+            WorkspaceSimulationRun.process_id == process,
+            WorkspaceSimulationRun.scenario_name == "Scenario 90",
+        ))
+    select_delivery_run(process, first)
+    assert owner_link_status(process).delivery_run_id == first
+    with pytest.raises(DashboardNotFound):
+        select_delivery_run(process, -1)
+    assert build_owner_dashboard(process).results.cost_per_case == 90
+    link = create_owner_link(process, "test")
+    assert open_shared_dashboard(link.token).results.cost_per_case == 90
+
+
 def test_the_dashboard_carries_only_what_the_owner_should_read(process):
     dashboard = build_owner_dashboard(process)
 
@@ -201,6 +242,11 @@ def test_http_link_is_created_by_the_studio_and_read_without_studio_credentials(
     assert api.get(f"/v1/workspace/processes/{process}/owner-link", headers=studio).json()["active"] is True
     preview = api.get(f"/v1/workspace/processes/{process}/owner-dashboard", headers=studio).json()
 
+    plan_url = f"/v1/workspace/processes/{process}/consulting-plan"
+    posted = api.put(plan_url, headers=studio, json={"feedback_enabled": True, "actions": [{"title": "Solo studio"}]})
+    assert posted.status_code == 200
+    assert api.get(plan_url, headers=studio).json()["plan"]["actions"][0]["title"] == "Solo studio"
+
     # Con l'autenticazione dello studio accesa, il link si legge senza le sue credenziali.
     monkeypatch.setattr(settings, "delir_auth_enabled", True)
     monkeypatch.setattr(settings, "delir_api_token", "studio-secret")
@@ -212,6 +258,10 @@ def test_http_link_is_created_by_the_studio_and_read_without_studio_credentials(
     assert shared.headers["cache-control"] == "no-store"
     assert shared.headers["referrer-policy"] == "no-referrer"
     assert "noindex" in shared.headers["x-robots-tag"]
+    assert api.get(plan_url).status_code in (401, 403)
+    assert api.post("/v1/shared/process-dashboard/feedback", headers={"X-DeliR-Share-Token": token},
+                    json={"topic": "meeting"}).status_code == 204
+    assert "Solo studio" not in shared.text
     body = shared.json()
     assert body["process"] == preview["process"] and body["changes"] == preview["changes"] and body["xml"] == preview["xml"]
 

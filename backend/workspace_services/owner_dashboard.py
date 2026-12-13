@@ -23,12 +23,15 @@ import re
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
-from xml.etree.ElementTree import Element, tostring
+from xml.etree.ElementTree import Element, ParseError, tostring
+
+from defusedxml.common import DefusedXmlException
 
 from defusedxml.ElementTree import fromstring
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from backend.schemas.consulting_plan import ClientReply, ConsultingPlan, ConsultingRecord, Feedback
 from backend.schemas.owner_dashboard import (
     DashboardChange, DashboardOpenPoint, DashboardProcess, DashboardResults, DashboardVersion,
     OwnerDashboard, OwnerLinkCreated, OwnerLinkStatus,
@@ -69,10 +72,11 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _active_process(session: Session, process_id: str, tenant: str) -> WorkspaceProcess:
-    process = session.scalar(select(WorkspaceProcess).where(
+def _active_process(session: Session, process_id: str, tenant: str, *, lock: bool = False) -> WorkspaceProcess:
+    query = select(WorkspaceProcess).where(
         WorkspaceProcess.id == process_id, WorkspaceProcess.tenant_id == tenant,
-    ))
+    )
+    process = session.scalar(query.with_for_update() if lock else query)
     if process is None or process.archived_at:
         raise DashboardNotFound("Processo non trovato.")
     project = session.get(WorkspaceProject, process.project_id)
@@ -87,7 +91,7 @@ def public_process_xml(xml: str | None) -> str | None:
         return None
     try:
         root = fromstring(xml)
-    except Exception:
+    except (ParseError, DefusedXmlException, ValueError):
         return None
     _strip(root)
     return tostring(root, encoding="unicode")
@@ -105,17 +109,22 @@ def _strip(element: Element) -> None:
 
 
 def _results(session: Session, process: WorkspaceProcess, tenant: str) -> DashboardResults | None:
-    runs = session.scalars(
+    query = (
         select(WorkspaceSimulationRun)
+        .where(WorkspaceSimulationRun.process_id == process.id)
         .where(WorkspaceSimulationRun.tenant_id == tenant)
         .where(WorkspaceSimulationRun.bpmn_model_id == process.bpmn_model_id)
         .where(WorkspaceSimulationRun.status == "completed")
         .order_by(WorkspaceSimulationRun.completed_at.desc().nulls_last(), WorkspaceSimulationRun.id.desc())
-    ).all()
-    for run in runs:
+    )
+    if process.delivery_run_id is not None:
+        query = query.where(WorkspaceSimulationRun.id == process.delivery_run_id)
+    for run in session.scalars(query):
         artifact = session.get(WorkspaceSimulationRunArtifact, run.id)
-        summary = json.loads(artifact.summary_json or "{}") if artifact else {}
+        if not artifact or artifact.tenant_id != tenant:
+            continue
         try:
+            summary = json.loads(artifact.summary_json or "{}")
             return DashboardResults(
                 scenario_name=run.scenario_name,
                 completed_at=run.completed_at,
@@ -160,7 +169,18 @@ def _build(session: Session, process: WorkspaceProcess, tenant: str) -> OwnerDas
         versions=[DashboardVersion(id=row.id, change_summary=row.change_summary, created_at=row.created_at) for row in versions],
         results=_results(session, process, tenant),
         generated_at=_iso(_now()),
+        feedback_enabled=bool(process.consulting_plan_json and json.loads(process.consulting_plan_json).get("feedback_enabled")),
     )
+
+
+def select_delivery_run(process_id: str, run_id: int) -> None:
+    """Only publish a completed result belonging to this process and tenant."""
+    tenant = get_current_tenant_id()
+    with workspace_connection() as session:
+        process = _active_process(session, process_id, tenant)
+        process.delivery_run_id = run_id
+        if _results(session, process, tenant) is None:
+            raise DashboardNotFound("Risultati non disponibili per questo processo.")
 
 
 def build_owner_dashboard(process_id: str) -> OwnerDashboard:
@@ -185,11 +205,12 @@ def _active_link(session: Session, process_id: str, tenant: str) -> WorkspaceOwn
 def owner_link_status(process_id: str) -> OwnerLinkStatus:
     tenant = get_current_tenant_id()
     with workspace_connection() as session:
-        _active_process(session, process_id, tenant)
+        process = _active_process(session, process_id, tenant)
         link = _active_link(session, process_id, tenant)
         if link is None:
-            return OwnerLinkStatus(active=False)
+            return OwnerLinkStatus(active=False, delivery_run_id=process.delivery_run_id)
         return OwnerLinkStatus(
+            delivery_run_id=process.delivery_run_id,
             active=True, created_at=link.created_at, expires_at=link.expires_at,
             last_viewed_at=link.last_viewed_at, view_count=link.view_count,
         )
@@ -228,6 +249,67 @@ def revoke_owner_link(process_id: str) -> None:
     with workspace_connection() as session:
         _active_process(session, process_id, tenant)
         _revoke_all(session, process_id, tenant, _iso(_now()))
+
+
+class PlanConflict(ValueError):
+    """The editor must reload the plan before saving again."""
+
+
+def consulting_record(process_id: str, plan: ConsultingPlan | None = None) -> ConsultingRecord:
+    tenant = get_current_tenant_id()
+    with workspace_connection() as session:
+        process = _active_process(session, process_id, tenant, lock=plan is not None)
+        current = ConsultingPlan.model_validate_json(process.consulting_plan_json or "{}")
+        if plan is not None:
+            if current.revision != plan.revision:
+                raise PlanConflict("Il piano è stato aggiornato. Riaprilo prima di salvare.")
+            ids = [value for value in (plan.baseline, plan.alternative) if value is not None]
+            if ids:
+                valid = session.scalars(select(WorkspaceSimulationRun.id).where(
+                    WorkspaceSimulationRun.tenant_id == tenant,
+                    WorkspaceSimulationRun.process_id == process_id,
+                    WorkspaceSimulationRun.bpmn_model_id == process.bpmn_model_id,
+                    WorkspaceSimulationRun.status == "completed",
+                    WorkspaceSimulationRun.id.in_(ids),
+                )).all()
+                if len(valid) != len(ids):
+                    raise PlanConflict("Scegli simulazioni distinte e concluse di questo processo.")
+            current = plan.model_copy(update={"revision": current.revision + 1})
+            process.consulting_plan_json = current.model_dump_json()
+        return ConsultingRecord(plan=current, replies=json.loads(process.client_replies_json or "[]"))
+
+
+def record_feedback(token: str, feedback: Feedback) -> None:
+    """The link can only register a signal. It cannot change a plan or approve a process."""
+    if not _TOKEN_PATTERN.fullmatch(token or ""):
+        raise DashboardNotFound("Link non valido.")
+    with workspace_connection() as session:
+        link = session.scalar(select(WorkspaceOwnerDashboardLink).where(
+            WorkspaceOwnerDashboardLink.token_hash == _hash(token),
+        ))
+        if link is None:
+            raise DashboardNotFound("Link non valido.")
+        context = set_current_tenant_id(link.tenant_id)
+        try:
+            process = _active_process(session, link.process_id, link.tenant_id, lock=True)
+            session.refresh(link, with_for_update=True)
+            plan = ConsultingPlan.model_validate_json(process.consulting_plan_json or "{}")
+            if link.revoked_at or link.expires_at <= _iso(_now()) or not plan.feedback_enabled:
+                raise DashboardNotFound("Link non valido.")
+            dashboard = _build(session, process, link.tenant_id)
+            reply = ClientReply(
+                topic=feedback.topic, received=_iso(_now()),
+                version=dashboard.versions[0].id if dashboard.versions else None,
+                scenario=dashboard.results.scenario_name if dashboard.results else None,
+            )
+            replies = json.loads(process.client_replies_json or "[]")
+            if replies and all(replies[-1][k] == getattr(reply, k) for k in ("topic", "version", "scenario")):
+                return
+            if len(replies) >= 100:
+                raise DashboardNotFound("Risposte non disponibili.")
+            process.client_replies_json = json.dumps([*replies, reply.model_dump()])
+        finally:
+            reset_current_tenant_id(context)
 
 
 def open_shared_dashboard(token: str) -> OwnerDashboard:
