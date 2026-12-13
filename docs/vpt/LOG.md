@@ -1567,3 +1567,35 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Unito su main (#229, `02bb40d`). Aperto per Sohayb: i controlli di risposta di tre compiti del banco.
 - Prossimo: E3 (banco sul lavoro vero) o P2 (latenza della delega).
+
+
+## 2026-12-13 — P2 latenza della delega, prima parte — unita, punto aperto
+
+- Branch: `claude/p2-delega-diretta`. Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`.
+  Meta: sul banco i compiti con delega dimezzano secondi e token in ingresso senza perdere
+  compiti superati. Router incluso in P2 (decisione di Sohayb).
+- Diagnosi: lo specialista costava poco (5-15k token); costava chi delegava, che rileggeva il
+  suo contesto (fino a 48k) per riscrivere il rapporto, piu' il router che scriveva ~500 token
+  di prosa che nessuno leggeva, piu' il Consulente che leggeva il workspace solo per trovare
+  gli id.
+- Codice: `delegate(answer_directly=true)` fa rispondere lo specialista direttamente al
+  consulente, in streaming, e il giro di chi delega finisce li'; mappa di progetti e processi
+  con i loro id nel contesto del Consulente (tetto 60 righe, nomi fra virgolette); schema del
+  router con i soli campi letti (motivo in una frase e capability); specialista che legge in
+  un giro.
+- Misura (banco medium, un giro per lato): compiti con delega confrontabili 124,7→84,0 s
+  (-33%), 461k→275k token (-40%); superati 13/18→16/18, nessuno perso. Router: Processo
+  5,0→2,6 s, Consulente 3,2→1,9 s. Meta non ancora raggiunta.
+- Fermato da: limite di spesa del progetto OpenAI raggiunto durante la misura ripetuta.
+- Gate UX: non applicabile (nessuna schermata cambiata).
+- Review: `code-review` (mappa del workspace senza tetto unico e nomi non quotati: corretti;
+  fallback degli obiettivi: restano, li usano le decisioni costruite dal runtime), `simplify`
+  (grafi dello specialista da un costruttore solo, un'invocazione e un Command per i due
+  percorsi, spesa delegata in `agent_budget`, contratto di modalita' non duplicato; rimandati:
+  grafo di risposta costruito pigro, mappa fuori dal blocco in cache, fine del giro con un
+  segnale esplicito invece della forma del messaggio, verifiche di chi delega sul percorso
+  diretto), regole `.ast-grep-rules/` della CI senza rilievi. `security-review` non serve.
+- Skill: code-review, simplify.
+- Prossimo: misura ripetuta (3 giri, 6 compiti, main e branch) quando la spesa e' rialzata;
+  se la meta resta lontana, domande in sola lettura dal router dritte allo specialista.
+

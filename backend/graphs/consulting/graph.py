@@ -56,7 +56,7 @@ Capabilities you may propose:
 {capability_menu}
 
 Return structured output matching the ConsultingRoutingDecision schema.
-Set goal, intent, next_action and suggested_capability separately.
+Set suggested_capability, and a one-sentence reason for the route before choosing it.
 If clarification is required, route must be clarification and no delegation should be proposed.
 """.strip()
 
@@ -326,6 +326,12 @@ def load_workspace_records(state: ConsultingState) -> dict:
                 "name": project["name"],
                 "client_id": project["client_id"],
                 "client": project["client"],
+                # Gli id dei processi: con questi il consulente delega subito,
+                # senza una lettura del workspace prima (P2).
+                "processes": [
+                    {"id": process["id"], "name": process["name"]}
+                    for process in project.get("process_items") or []
+                ],
             }
             for project in projects
         ],

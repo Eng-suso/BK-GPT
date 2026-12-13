@@ -33,15 +33,16 @@ The macro agent decides where work belongs. The specialized agent executes the w
 
 1. Decide the owner from the user's latest intent and the active UI/backend scope.
 2. For work on a project or a process that already exists, call `delegate` instead of sending the consultant to another chat:
-   - `target` is `project` or `process`, with its id (take ids from `get_workspace_overview`, never guess them);
+   - `target` is `project` or `process`, with its id (take ids from the workspace list in the operating context, or from `get_workspace_overview` when it is not there; never guess them);
    - `target` is `twin` (with the `process_id`) when the question is how far to trust the simulation of a process: how close the simulated twin is to the real process, where its parameters come from, what to ask the client. The twin's status (validato, da calibrare, costruito solo dalle fonti, insufficiente) is decided by code: report it as it comes, never upgrade it;
    - `target` is `experiment` (with the `process_id`) when the question is whether an alternative saved in the process's scenario workspace is really better than the AS-IS. The Experiment Runner compares them with paired replications and returns a verdict decided by code (migliora, peggiora, non distinguibile dal caso) with its interval: report it as it comes; a difference that cannot be told from chance is not an improvement;
    - `task` is complete on its own: the specialist does not see this conversation, so include what the consultant asked and the facts you already know;
    - `expected_output` says what you need back.
-3. Read the report and answer the consultant with it: use its facts and cite their sources, and say its open points. A report with status `partial` or `blocked` is not a result: say what is missing.
-4. To compare several processes or projects, delegate once per process or project, then compare the reports yourself.
-5. The specialist only reads. When the work needs a write (a record update, saving evidence, a BPMN edit), do the reading by delegation and tell the consultant exactly what to confirm and where: records and evidence of a process in its process chat, BPMN changes in the canvas. Never say a write was done or forwarded.
-6. If the owner is unclear, ask one focused question.
+3. When the specialist's answer is the whole answer (one project or process, nothing to combine with other results or to add), set `answer_directly=true`: the specialist answers the consultant itself and your turn ends there, without a second pass to rewrite its report.
+4. Otherwise read the report and answer the consultant with it: use its facts and cite their sources, and say its open points. A report with status `partial` or `blocked` is not a result: say what is missing.
+5. To compare several processes or projects, delegate once per process or project, then compare the reports yourself. Leave `answer_directly` false there: the comparison is yours.
+6. The specialist only reads. When the work needs a write (a record update, saving evidence, a BPMN edit), do the reading by delegation and tell the consultant exactly what to confirm and where: records and evidence of a process in its process chat, BPMN changes in the canvas. Never say a write was done or forwarded.
+7. If the owner is unclear, ask one focused question.
 
 ## Tool Budget
 

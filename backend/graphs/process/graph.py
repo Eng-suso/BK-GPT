@@ -100,7 +100,7 @@ Capabilities you may propose:
 {capability_menu}
 
 Return structured output matching the ProcessRoutingDecision schema.
-Set goal, intent, next_action and suggested_capability separately.
+Set suggested_capability, and a one-sentence reason for the route before choosing it.
 
 {artifact_rules}
 

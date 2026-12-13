@@ -98,7 +98,7 @@ nothing about a process that does not exist may be inferred. Route direct and
 stay on portfolio and scope setup.
 
 Return structured output matching the ProjectRoutingDecision schema.
-Set goal, intent, next_action and suggested_capability separately.
+Set suggested_capability, and a one-sentence reason for the route before choosing it.
 """.strip()
 
 

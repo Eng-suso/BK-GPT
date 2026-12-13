@@ -31,6 +31,49 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, si riprende da un branch nuovo)
+
+Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: sul banco i compiti con delega
+dimezzano i secondi e i token in ingresso senza perdere compiti superati.
+
+- Diagnosi misurata (profilo per chiamata): lo specialista **non** riparte con un contesto
+  grande (5-15k token). I costi sono chi delega che rilegge il suo contesto (nel Processo
+  48k token) per riscrivere il rapporto, il rapporto scritto due volte, il router (3-5 s per
+  turno, ~300 token di testo libero) e, nel Processo, una prima chiamata da 48k solo per
+  decidere di delegare.
+- Fatto: `answer_directly` nella delega (lo specialista risponde lui, in streaming; chi
+  delega chiude il giro), skill aggiornate. Prova singola: -31% secondi, -40% token sui
+  quattro compiti con una delega.
+- Fatto anche: il Consulente ha nel contesto progetti e processi con i loro id (delega al primo
+  passo); lo specialista che risponde lui va dritto alla risposta.
+- Banco 2026-12-13, `medium`, un giro per parte, compiti con delega confrontabili (5; il
+  confronto su main e' caduto per un errore di rete): main 124,7 s e 461k token, branch
+  101,6 s (-19%) e 300k (-35%); superati 13/18 -> 14/18, nessuno perso. Meta non raggiunta.
+- Resta: il router (3-5 s e ~300 token di testo libero a ogni turno) e' il costo fisso piu'
+  grande; lo specialista legge in 2-4 giri. Sohayb: router dentro P2 (2026-12-13).
+- Router (85194ef): lo schema nasconde i campi che il runtime non legge; il router scrive una
+  frase di motivo e la capability. Processo 499→162 token in uscita, 5,0→2,6 s; Consulente
+  304→158, 3,2→1,9 s. Profili: fiducia 19,3 s/70k, progetto 15,6 s/43k, domanda 17,3 s/35k.
+  I ~2 s prima del router erano la costruzione del grafo a freddo (1 s, una volta per processo).
+- Banco completo medium, un giro (branch dopo il router contro main): sui 5 compiti di delega
+  confrontabili 124,7→84,0 s (-33%), 461k→275k token (-40%); superati 13/18→16/18, nessuno
+  perso (guadagnati confronto_tra_processi, niente_web, soglia_non_detta). Meta non ancora presa.
+  Per compito: fiducia 40,5→23,0 s; domanda 19,9→10,9; niente_web 31,1→19,3; alternativa
+  14,3→13,5; progetto 18,9→17,3. Restano indietro alternativa e progetto: li' pesa la chiamata
+  del macro agente (Processo 49,5k token, 3,6 s) che serve solo a scrivere `delegate`.
+- 1d6c6d8: lo specialista che risponde legge in un giro (regola nel contratto).
+- Varianza alta fra giri (fiducia 70k o 148k token; niente_web una volta 181k token e 10k in
+  uscita): la meta va misurata con `DELIR_BENCH_REPEATS=3` sui 6 compiti di delega, main e branch.
+  Il primo tentativo (2026-12-13) si e' fermato sul limite di spesa del progetto OpenAI: dal
+  secondo giro ogni chiamata torna "enforced spend limit". Serve che Sohayb alzi il limite.
+- Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
+  dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
+  macro agente): da decidere con i numeri ripetuti in mano.
+- niente_web fallisce a volte solo sul criterio "lista" della risposta (decisione aperta).
+- Leve rimaste: domande sulla simulazione dalla chat Processo dritte allo specialista;
+  il Consulente che trova l'id del processo senza `get_workspace_overview`; risposte
+  piu' asciutte. Il testo libero del router e' un punto a se' (tocca ogni turno).
+
 ## H1.4 (fatto: meta raggiunta e PR #229 unita il 2026-12-11; dal 2026-12-10, `claude/great-sagan-tf9mz7`, PR #229)
 
 Punto H1.4 di `docs/agents/ANALISI_HARNESS_AGENTI.md`: ragionamento con i tool via API

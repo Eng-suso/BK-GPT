@@ -59,6 +59,11 @@ CHAT_MODE_CONTRACTS: dict[str, str] = {
         "Non scrivi niente; se servirebbe una scrittura, dilla nei punti aperti del rapporto "
         "(cosa e in quale chat il consulente la conferma)."
     ),
+    # La stessa delega quando lo specialista risponde lui al consulente (P2).
+    "delegated_answer": (
+        "Richiesta passata da un altro agente: rispondi tu al consulente, in sola lettura "
+        "(le regole sono nel contratto del compito)."
+    ),
     "agent": (
         "Autonomia Auto: il consulente ti affida il lavoro. Pianifica, applica e "
         "verifica fino a chiudere la richiesta. Le azioni distruttive chiedono "
@@ -178,6 +183,44 @@ def agent_scope_state(
     }
 
 
+# Il Consulente vede i progetti e i processi con i loro id, per delegare senza
+# leggere prima il workspace (P2). Un tetto sulle righe, perche' la lista entra
+# in ogni turno: oltre, la lettura resta `get_workspace_overview`.
+MAX_WORKSPACE_MAP_LINES = 60
+MAX_WORKSPACE_MAP_NAME = 80
+
+
+def _map_name(value) -> str:
+    """Un nome di record fra virgolette e corto: e' un dato, non un'istruzione."""
+    text = " ".join(str(value or "").split())[:MAX_WORKSPACE_MAP_NAME]
+    return '"' + text.replace('"', "'") + '"'
+
+
+def workspace_map_lines(projects: list | None) -> list[str]:
+    """Progetti e processi del workspace con i loro id, per il contesto del Consulente."""
+    projects = [project for project in projects or [] if isinstance(project, dict) and project.get("id")]
+    if not projects:
+        return []
+    entries: list[str] = []
+    for project in projects:
+        entries.append(
+            f"- progetto {_map_name(project.get('name'))} cliente {_map_name(project.get('client'))} "
+            f"project_id={project['id']}"
+        )
+        for process in project.get("processes") or []:
+            if isinstance(process, dict) and process.get("id"):
+                entries.append(f"  - processo {_map_name(process.get('name'))} process_id={process['id']}")
+    lines = [
+        "",
+        "Progetti e processi del workspace (id da usare con delegate; stato, priorita' e "
+        "prossimi passi si leggono con get_workspace_overview):",
+        *entries[:MAX_WORKSPACE_MAP_LINES],
+    ]
+    if len(entries) > MAX_WORKSPACE_MAP_LINES:
+        lines.append(f"- altre {len(entries) - MAX_WORKSPACE_MAP_LINES} voci: get_workspace_overview")
+    return lines
+
+
 def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False) -> str:
     """
     Build the localized system prompt for the active conversation scope.
@@ -231,6 +274,8 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
         lines.append(f"project_name: {state['project_name']}")
     if state.get("client_name"):
         lines.append(f"client_name: {state['client_name']}")
+    if scope_type == "consultant":
+        lines.extend(workspace_map_lines(state.get("workspace_projects")))
     # L'obiettivo dell'incarico prima dei campi di stato: e' il perche' del
     # progetto, e senza di lui la chat conosce il contenitore ma non il mandato.
     if state.get("engagement_objective"):

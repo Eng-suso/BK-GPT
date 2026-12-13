@@ -109,6 +109,20 @@ def turn_spent(state: dict) -> tuple[int, int, float]:
     )
 
 
+def delegated_spend(result: dict, spent: tuple[int, int, float]) -> dict:
+    """Cio' che una delega aggiunge al turno: lo stato finale del delegato meno `spent`.
+
+    Il delegato parte da `turn_spent` di chi delega; la differenza va nei canali
+    `DELEGATED_*`, che si sommano, cosi' la spesa si conta una volta sola.
+    """
+    steps, tool_calls, cost = spent
+    return {
+        DELEGATED_STEPS_KEY: int(result.get(STEPS_KEY) or 0) - steps,
+        DELEGATED_TOOL_CALLS_KEY: int(result.get(TOOL_CALLS_KEY) or 0) - tool_calls,
+        DELEGATED_COST_KEY: float(result.get(COST_KEY) or 0.0) - cost,
+    }
+
+
 def exhausted_reason(state: dict, budget: AgentBudget, *, now: float | None = None) -> str | None:
     """Perche' questo run deve fermarsi adesso, se deve.
 
