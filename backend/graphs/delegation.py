@@ -192,6 +192,7 @@ Lavori su un compito delegato da un altro agente di DeliR, non in una chat con i
 DIRECT_ANSWER_CONTRACT = """
 Un altro agente di DeliR ti passa la richiesta del consulente: rispondi tu, direttamente a lui.
 - La richiesta e' nel messaggio; lo scope (progetto o processo) e' nel contesto operativo.
+- Leggi in un giro: chiama insieme tutte le letture che servono alla domanda, non una alla volta.
 - Usa solo i tuoi tool di lettura: non puoi scrivere. Se servirebbe una scrittura, di' al
   consulente cosa scrivere e in quale chat confermarla; non fingere di averla fatta.
 - La tua risposta e' quella che il consulente legge: nelle sue parole, con le fonti di cio' che
