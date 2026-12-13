@@ -331,6 +331,16 @@ def _note_findings(note: str | None) -> list[dict]:
     return [{"owner": "verifica", "finding": note}] if note else []
 
 
+def answered_by_tool(state: dict) -> bool:
+    """Un tool ha gia' dato la risposta al consulente: la delega con `answer_directly` (P2).
+
+    Dopo un giro di tool l'ultimo messaggio e' un risultato di tool; se e' una
+    risposta dell'agente, l'ha messa li' il tool e il giro e' finito.
+    """
+    messages = state.get("messages") or []
+    return bool(messages) and isinstance(messages[-1], AIMessage) and not messages[-1].tool_calls
+
+
 def build_tool_chat_subgraph(
     state_schema,
     tools: list,
@@ -529,16 +539,14 @@ def build_tool_chat_subgraph(
         # Una chiusura rifiutata dalla verifica torna all'agente.
         routes[agent_node_name] = agent_node_name
     workflow.add_conditional_edges(agent_node_name, after_agent if checks else tools_condition, routes)
-    if done_when is None:
-        workflow.add_edge(tool_node_name, agent_node_name)
-    else:
-        # Il compito finisce con un tool (la delega consegna il rapporto): dopo,
-        # un'altra decisione del modello costerebbe e basta.
-        workflow.add_conditional_edges(
-            tool_node_name,
-            lambda state: END if done_when(state) else agent_node_name,
-            {END: END, agent_node_name: agent_node_name},
-        )
+    # Il compito finisce con un tool (la delega consegna il rapporto, o lo
+    # specialista ha risposto lui al consulente): dopo, un'altra decisione del
+    # modello costerebbe e basta.
+    workflow.add_conditional_edges(
+        tool_node_name,
+        lambda state: END if answered_by_tool(state) or (done_when and done_when(state)) else agent_node_name,
+        {END: END, agent_node_name: agent_node_name},
+    )
     # `None`: un sotto-grafo usa il checkpointer di chi lo esegue. `False`: un
     # agente eseguito dentro un tool (la delega) riparte pulito a ogni chiamata.
     return workflow.compile(checkpointer=checkpointer)
