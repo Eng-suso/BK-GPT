@@ -361,7 +361,7 @@ test("the work plan carries discovery, economics, implementation and private cli
   await client.route("**/shared/process-dashboard/feedback", async (route) => {
     expect(route.request().headers()["x-delir-share-token"]).toBe(api.link.token);
     expect(route.request().headers().authorization).toBeUndefined();
-    replies.push({ ...route.request().postDataJSON(), received: "2026-12-13T10:00:00Z", version: 7, scenario: RUN.scenario_name });
+    replies.push({ ...route.request().postDataJSON(), id: `r${replies.length}`, received: "2026-12-13T10:00:00Z", version: 7, scenario: RUN.scenario_name });
     await route.fulfill({ status: 204 });
   });
   await client.goto(url.replace(/^https?:\/\/[^/]+/, ""));
@@ -417,5 +417,24 @@ for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: 
     await expect(useLatest).toHaveCount(0);
     await expect(page.getByText(/Simulazione scelta per il cliente/)).toHaveCount(0);
     expect(selected).toBeNull();
+  });
+}
+
+for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: "mobile", width: 390, height: 844 }]) {
+  test(`the plan says when only the latest client replies are kept on ${viewport.name}`, async ({ page }, info) => {
+    await page.setViewportSize(viewport);
+    await fixture(page, { status: "Da validare", simulated: true });
+    const plan = { revision: 1, discovery: [], actions: [], feedback_enabled: true, baseline: null, alternative: null, volume: null, investment: null, recurring: null };
+    const topics = ["aligned", "steps", "time", "cost", "meeting"];
+    const replies = Array.from({ length: 100 }, (_, n) => ({
+      id: `r${n}`, topic: topics[n % 5], received: "2026-12-13T10:00:00Z", version: n, scenario: RUN.scenario_name,
+    }));
+    await page.route("**/consulting-plan", (route) => route.fulfill({ json: { plan, replies } }));
+    await page.goto(URL_HANDOVER);
+    await page.getByRole("button", { name: "Piano di lavoro" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Riscontri" }).click();
+    await expect(dialog.getByText("Sono conservate le ultime 100 risposte")).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`latest-replies-${viewport.name}.png`), scale: "css" });
   });
 }

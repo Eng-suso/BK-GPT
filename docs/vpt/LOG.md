@@ -18,6 +18,13 @@ Modello:
 
 ---
 
+## 2026-12-13 — UX-SIM — risposte del cliente — fatto
+
+- Chiusi i due rilievi rimandati dalla review di #234. Un segnale ripetuto sulla stessa versione e simulazione sostituisce il precedente: il link non può più riempire l’elenco e il consulente vede l’ultima posizione del cliente. Oltre le 100 risposte si tengono le più recenti, senza errori per il cliente, e il piano lo dice.
+- Ogni risposta ha un `id`; quelle salvate prima ne ricevono uno stabile dalla posizione. L’elenco del piano usa l’id come chiave.
+- pytest test_owner_dashboard 11/11 su Postgres locale; Ruff, mypy, regole `.ast-grep-rules/` puliti; Playwright chromium process-handover 16/16. [Schermate](ux/UX-SIM/desktop-latest-replies.png) desktop e mobile lette.
+- Skill: code-review (review manuale sul diff), ui-visual-validator.
+
 ## 2026-12-13 — UX-SIM — review e merge — fatto
 
 - Review della PR #234: isolamento per cliente e processo, link del cliente in sola segnalazione, revisione del piano e migrazioni 0042/0043 a posto. Nessun rilievo bloccante.
