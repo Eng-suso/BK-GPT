@@ -185,10 +185,16 @@ def agent_scope_state(
 
 
 # Il Consulente vede i progetti e i processi con i loro id, per delegare senza
-# leggere prima il workspace (P2). Un tetto per i workspace grandi: oltre, la
-# lettura resta `get_workspace_overview`.
-MAX_WORKSPACE_MAP_PROJECTS = 30
-MAX_WORKSPACE_MAP_PROCESSES = 15
+# leggere prima il workspace (P2). Un tetto sulle righe, perche' la lista entra
+# in ogni turno: oltre, la lettura resta `get_workspace_overview`.
+MAX_WORKSPACE_MAP_LINES = 60
+MAX_WORKSPACE_MAP_NAME = 80
+
+
+def _map_name(value) -> str:
+    """Un nome di record fra virgolette e corto: e' un dato, non un'istruzione."""
+    text = " ".join(str(value or "").split())[:MAX_WORKSPACE_MAP_NAME]
+    return '"' + text.replace('"', "'") + '"'
 
 
 def workspace_map_lines(projects: list | None) -> list[str]:
@@ -196,20 +202,23 @@ def workspace_map_lines(projects: list | None) -> list[str]:
     projects = [project for project in projects or [] if isinstance(project, dict) and project.get("id")]
     if not projects:
         return []
+    entries: list[str] = []
+    for project in projects:
+        entries.append(
+            f"- progetto {_map_name(project.get('name'))} cliente {_map_name(project.get('client'))} "
+            f"project_id={project['id']}"
+        )
+        for process in project.get("processes") or []:
+            if isinstance(process, dict) and process.get("id"):
+                entries.append(f"  - processo {_map_name(process.get('name'))} process_id={process['id']}")
     lines = [
         "",
         "Progetti e processi del workspace (id da usare con delegate; stato, priorita' e "
         "prossimi passi si leggono con get_workspace_overview):",
+        *entries[:MAX_WORKSPACE_MAP_LINES],
     ]
-    for project in projects[:MAX_WORKSPACE_MAP_PROJECTS]:
-        lines.append(f"- {project.get('name')} ({project.get('client')}) project_id={project['id']}")
-        processes = [p for p in project.get("processes") or [] if isinstance(p, dict) and p.get("id")]
-        for process in processes[:MAX_WORKSPACE_MAP_PROCESSES]:
-            lines.append(f"  - processo {process.get('name')} process_id={process['id']}")
-        if len(processes) > MAX_WORKSPACE_MAP_PROCESSES:
-            lines.append(f"  - altri {len(processes) - MAX_WORKSPACE_MAP_PROCESSES} processi: get_workspace_overview")
-    if len(projects) > MAX_WORKSPACE_MAP_PROJECTS:
-        lines.append(f"- altri {len(projects) - MAX_WORKSPACE_MAP_PROJECTS} progetti: get_workspace_overview")
+    if len(entries) > MAX_WORKSPACE_MAP_LINES:
+        lines.append(f"- altre {len(entries) - MAX_WORKSPACE_MAP_LINES} voci: get_workspace_overview")
     return lines
 
 
