@@ -47,7 +47,21 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   frase di motivo e la capability. Processo 499→162 token in uscita, 5,0→2,6 s; Consulente
   304→158, 3,2→1,9 s. Profili: fiducia 19,3 s/70k, progetto 15,6 s/43k, domanda 17,3 s/35k.
   I ~2 s prima del router erano la costruzione del grafo a freddo (1 s, una volta per processo).
-- In corso: banco completo medium del branch (`p2c-branch-medium`) contro `p2-main-medium`.
+- Banco completo medium, un giro (branch dopo il router contro main): sui 5 compiti di delega
+  confrontabili 124,7→84,0 s (-33%), 461k→275k token (-40%); superati 13/18→16/18, nessuno
+  perso (guadagnati confronto_tra_processi, niente_web, soglia_non_detta). Meta non ancora presa.
+  Per compito: fiducia 40,5→23,0 s; domanda 19,9→10,9; niente_web 31,1→19,3; alternativa
+  14,3→13,5; progetto 18,9→17,3. Restano indietro alternativa e progetto: li' pesa la chiamata
+  del macro agente (Processo 49,5k token, 3,6 s) che serve solo a scrivere `delegate`.
+- 1d6c6d8: lo specialista che risponde legge in un giro (regola nel contratto).
+- Varianza alta fra giri (fiducia 70k o 148k token; niente_web una volta 181k token e 10k in
+  uscita): la meta va misurata con `DELIR_BENCH_REPEATS=3` sui 6 compiti di delega, main e branch.
+  Il primo tentativo (2026-12-13) si e' fermato sul limite di spesa del progetto OpenAI: dal
+  secondo giro ogni chiamata torna "enforced spend limit". Serve che Sohayb alzi il limite.
+- Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
+  dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
+  macro agente): da decidere con i numeri ripetuti in mano.
+- niente_web fallisce a volte solo sul criterio "lista" della risposta (decisione aperta).
 - Leve rimaste: domande sulla simulazione dalla chat Processo dritte allo specialista;
   il Consulente che trova l'id del processo senza `get_workspace_overview`; risposte
   piu' asciutte. Il testo libero del router e' un punto a se' (tocca ogni turno).
