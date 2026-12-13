@@ -5,7 +5,15 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-UX-SIM (2026-12-13), branch codex/simulation-consultant-flow su 21db80fb. Verificati 13 test backend, 26 frontend mirati e 6 percorsi Playwright, schermate lette in ux/UX-SIM. Applicare 0042 e 0043 prima del rilascio. PR #234. Corretta la gestione dei tipi sconosciuti nelle bozze, 33 test frontend e 11 backend superati. Restano nuova CI e revisione formale prima del merge. Dettagli nel LOG.
+UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
+mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
+nelle bozze, 33 test frontend e 11 backend superati. Dettagli nel LOG.
+
+Migrazioni del workspace: il database di sviluppo (`127.0.0.1:55300`) e' stato portato a
+`0043_consulting_plan` il 2026-12-13, dopo un dump di sicurezza; `workspace_processes` ha
+`delivery_run_id`, `consulting_plan_json` e `client_replies_json`. Le immagini di staging
+(`delir:delir-staging`) e di prod-sim (`delir:delir-prod-sim`) contengono ancora solo fino a `0041`:
+vanno ricostruite dal `main` aggiornato perche' all'avvio applichino 0042 e 0043.
 
 UI responsive e densità chiuso il 2026-12-10 (voce in `LOG.md`, screenshot in
 `docs/vpt/ux/ui-responsive/`). Aperto: l'editor BPMN apre alla scala del disegno e non si
