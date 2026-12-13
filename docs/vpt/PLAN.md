@@ -26,6 +26,10 @@ Binari: **Prod** = serve per vendere in sicurezza; **Ric** = ricerca, vantaggio
 tecnologico; **PV** = validazione con i clienti. Un risultato di ricerca non
 diventa automaticamente una funzione di prodotto.
 
+## UX-SIM — continuità del lavoro (2026-12-13, in corso)
+
+Sul branch `codex/simulation-consultant-flow` verificare su desktop e mobile la richiesta agli specialisti, l’alternativa con risorsa AI, il passaggio di una simulazione completata alla consegna e la ripresa della misura. Verificare anche la scelta sul cruscotto cliente e l’isolamento dei processi. Questa integrazione non chiude VPT-09 né le misure scientifiche S1–S5.
+
 ## Blocchi
 
 Stato: `da fare` · `in corso` · `bloccato` · `fatto`.

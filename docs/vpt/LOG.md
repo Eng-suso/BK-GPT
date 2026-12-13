@@ -18,6 +18,14 @@ Modello:
 
 ---
 
+## 2026-12-13 — UX-SIM — in corso
+
+- Branch codex/simulation-consultant-flow su 21db80fb. Percorso progetto, specialisti, risorse AI, scelta della simulazione in consegna e piano privato per processo. Su richiesta del consulente il piano comprende discovery, confronto economico, riscontro cliente facoltativo e attività di implementazione.
+- Playwright desktop e telefono con API simulate, 6/6 casi superati dopo aver corretto la sovrapposizione sul salvataggio. [Schermate verificate](ux/UX-SIM/). Controllato separatamente l'invio della richiesta allo specialista del processo senza chiamare il modello. Capacità e costi delle risorse AI seguono il motore esistente. VPT-09 resta aperto.
+- pytest test_owner_dashboard e test_simulation_system_resources 13/13 su stack di test. Vitest risorse, isolamento, parametri e consegna 26/26. Typecheck, Ruff, mypy e ast-grep mirati. Rivisti isolamento per processo, link revocabili e protezione da aggiornamenti concorrenti del piano. Ridotte le eccezioni XML intercettate.
+- Skill delir-enterprise-delivery, pwa-enterprise-delivery, ui-ux-designer, ui-visual-validator, accessibility-compliance-accessibility-audit, web-design-guidelines, react-ui-patterns, frontend-dev-guidelines, tailwind-patterns, code-reviewer, cc-skill-security-review. Revisione manuale e alternative locali. Mancano le skill esatte code-review, simplify e security-review del workflow.
+- Prossimo passo PR, CI e revisione formale. Migrazioni workspace 0042 e 0043 provate solo in ambiente di test.
+
 ## 2026-12-11 — E1.1 decisioni 1 e 2, scope e prompt — in corso (meta da misurare)
 
 - Branch: `claude/agent-harness-hardening`. Punto E1.1 di
