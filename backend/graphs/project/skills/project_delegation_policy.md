@@ -30,7 +30,7 @@ No Project macro agent or project subagent should expose more than 10 direct too
 
 ## Delegation
 
-`delegate` sends a complete, self-contained task to the agent of one process of this project and returns a report: an answer, facts with their source, open points. Use its facts and sources in your answer; a `partial` or `blocked` report is not a result. The delegated agent only reads: a write on the process is confirmed by the consultant in its Process Chat, and you say exactly what to confirm there. For several processes, delegate once per process and compare the reports.
+`delegate` sends a complete, self-contained task to the agent of one process of this project and returns a report: an answer, facts with their source, open points. Use its facts and sources in your answer; a `partial` or `blocked` report is not a result. The delegated agent only reads: a write on the process is confirmed by the consultant in its Process Chat, and you say exactly what to confirm there. For several processes, delegate once per process and compare the reports. When the answer of one process's agent is the whole answer to the consultant, set `answer_directly=true`: that agent answers the consultant itself and your turn ends there, without rewriting its report.
 
 ## Guardrails
 
