@@ -139,6 +139,22 @@ def test_delivery_selection_is_shared_and_invalid_choices_do_not_replace_it(proc
     assert open_shared_dashboard(link.token).results.cost_per_case == 90
 
 
+def test_clearing_the_delivery_choice_shows_the_latest_result_again(process):
+    from backend.workspace_services.owner_dashboard import clear_delivery_run, select_delivery_run
+
+    latest = build_owner_dashboard(process).results.cost_per_case
+    with workspace_connection() as session:
+        first = session.scalar(select(WorkspaceSimulationRun.id).where(
+            WorkspaceSimulationRun.process_id == process,
+            WorkspaceSimulationRun.scenario_name == "Scenario 90",
+        ))
+    select_delivery_run(process, first)
+    assert build_owner_dashboard(process).results.cost_per_case == 90 != latest
+    clear_delivery_run(process)
+    assert owner_link_status(process).delivery_run_id is None
+    assert build_owner_dashboard(process).results.cost_per_case == latest
+
+
 def test_the_dashboard_carries_only_what_the_owner_should_read(process):
     dashboard = build_owner_dashboard(process)
 
@@ -246,6 +262,8 @@ def test_http_link_is_created_by_the_studio_and_read_without_studio_credentials(
     posted = api.put(plan_url, headers=studio, json={"feedback_enabled": True, "actions": [{"title": "Solo studio"}]})
     assert posted.status_code == 200
     assert api.get(plan_url, headers=studio).json()["plan"]["actions"][0]["title"] == "Solo studio"
+    cleared = api.delete(f"/v1/workspace/processes/{process}/owner-dashboard/simulation", headers=studio)
+    assert cleared.status_code == 204
 
     # Con l'autenticazione dello studio accesa, il link si legge senza le sue credenziali.
     monkeypatch.setattr(settings, "delir_auth_enabled", True)

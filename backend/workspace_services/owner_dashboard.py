@@ -183,6 +183,13 @@ def select_delivery_run(process_id: str, run_id: int) -> None:
             raise DashboardNotFound("Risultati non disponibili per questo processo.")
 
 
+def clear_delivery_run(process_id: str) -> None:
+    """Back to the latest completed result, as before any choice."""
+    tenant = get_current_tenant_id()
+    with workspace_connection() as session:
+        _active_process(session, process_id, tenant).delivery_run_id = None
+
+
 def build_owner_dashboard(process_id: str) -> OwnerDashboard:
     """L'anteprima del consulente: lo stesso cruscotto che riceve il cliente."""
     tenant = get_current_tenant_id()

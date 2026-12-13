@@ -167,6 +167,18 @@ def put_delivery_run(process_id: str, run_id: int) -> Response:
     return Response(status_code=204)
 
 
+@router.delete("/processes/{process_id}/owner-dashboard/simulation", status_code=204)
+def delete_delivery_run(process_id: str) -> Response:
+    """Torna a mostrare l'ultima simulazione conclusa."""
+    from backend.workspace_services.owner_dashboard import DashboardNotFound, clear_delivery_run
+
+    try:
+        clear_delivery_run(process_id)
+    except DashboardNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(status_code=204)
+
+
 @router.get("/processes/{process_id}/owner-link")
 def get_owner_link(process_id: str) -> OwnerLinkStatus:
     """Se il cliente ha un link attivo, da quando, fino a quando, e se l'ha aperto."""
