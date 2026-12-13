@@ -1,3 +1,4 @@
+import { ConsultingPlan } from "../consulting/ConsultingPlan";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -75,10 +76,13 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
   const navigate = useNavigate();
   const {
     stage, owner, review, reviewLoading, hasConformanceReport, runs, runsLoading, checksLoading,
-    readiness, changes, points, nodes, latestRun, latestVersion, findings,
+    readiness, changes, points, nodes, latestRun: latestCompleted, latestVersion, findings,
   } = useHandoverData(process);
   const updateProcess = useUpdateProcessMutation();
-  const link = useOwnerLink(process.id).data;
+  const linkQuery = useOwnerLink(process.id);
+  const link = linkQuery.data;
+  const selectedId = link?.delivery_run_id;
+  const latestRun = selectedId == null ? latestCompleted : runs.find((run) => run.id === selectedId);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [requesting, setRequesting] = useState(false);
   const date = (value: string | null | undefined) => formatDay(value, i18n.language);
@@ -105,7 +109,7 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
           <Button variant="ghost" size="icon-sm" onClick={() => navigate(ROUTES.projects.process(projectId, process.id))} aria-label={t("handover.back")} title={t("handover.back")}><ArrowLeft aria-hidden className="size-4" /></Button>
           <Badge variant="secondary">{process.stage}</Badge>
         </div>}
-        actions={<Button variant="outline" size="sm" onClick={() => navigate(ROUTES.projects.handoverDashboard(projectId, process.id))} aria-label={t("handover.actions.preview")} title={t("handover.actions.preview")}><Eye aria-hidden /><span className="handover-preview-label">{t("handover.actions.preview")}</span></Button>}
+        actions={<><ConsultingPlan key={process.id} process={process} start={stage === "approved" ? "actions" : "feedback"} compact /><Button variant="outline" size="sm" onClick={() => navigate(ROUTES.projects.handoverDashboard(projectId, process.id))} aria-label={t("handover.actions.preview")} title={t("handover.actions.preview")}><Eye aria-hidden /><span className="handover-preview-label">{t("handover.actions.preview")}</span></Button></>}
       />
       <div className="handover ui-scrollbar">
         <div className="handover-body">
@@ -211,9 +215,11 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
               <section className="handover-section" aria-labelledby="handover-simulation">
                 <header className="handover-section-heading">
                   <h2 id="handover-simulation">{t("handover.simulation.title")}</h2>
-                  {latestRun && <p>{t("handover.simulation.description", { scenario: latestRun.scenario_name })}</p>}
+                  {latestRun && !linkQuery.isError && !linkQuery.isLoading && <p>{t(selectedId == null ? "handover.simulation.description" : "simulation.flow.selected", { scenario: latestRun.scenario_name })}</p>}
                 </header>
-                {runsLoading ? <Skeleton className="h-20 w-full" /> : latestRun?.summary ? (
+                {runsLoading || linkQuery.isLoading ? <Skeleton className="h-20 w-full" /> : linkQuery.isError || (selectedId != null && !latestRun?.summary) ? (
+                  <Surface variant="inset" role="alert">{t("simulation.flow.unavailable")}</Surface>
+                ) : latestRun?.summary ? (
                   <div className="handover-stats">
                     <StatTile label={t("handover.simulation.cycle")} value={formatDuration(latestRun.summary.cycle.avg, lang)} />
                     <StatTile label={t("handover.simulation.waiting")} value={formatDuration(latestRun.summary.waiting.avg, lang)} />
@@ -223,7 +229,7 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
                 ) : (
                   <Surface variant="inset" className="handover-empty">{t("handover.simulation.empty")}</Surface>
                 )}
-                <div><Button variant="link" size="sm" className="px-0" onClick={() => navigate(ROUTES.projects.simulation(projectId, process.id))}><FlaskConical aria-hidden />{t("handover.actions.openSimulation")}</Button></div>
+                <div><Button variant="link" size="sm" className="px-0" onClick={() => navigate(ROUTES.projects.simulation(projectId, process.id, latestRun ? `workspace/${latestRun.id}?view=final` : "scenario"))}><FlaskConical aria-hidden />{t("handover.actions.openSimulation")}</Button></div>
               </section>
 
               <section className="handover-section" aria-labelledby="handover-open">

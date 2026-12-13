@@ -126,3 +126,18 @@ test("the activity inspector says the work was done by a system that always work
   await expect(params).toContainText("Ufficio acquisti (sistema) · 2 esecuzioni contemporanee");
   await expect(params).toContainText("sempre, 24 ore su 24");
 });
+
+test("an AI alternative preserves its capacity and reaches the simulation request", async ({ page }, info) => {
+  await fixture(page);
+  await page.goto(`${studio}/scenario`);
+  await page.getByRole("combobox", { name: "Sezioni dello scenario" }).click();
+  await page.getByRole("option", { name: "Risorse", exact: true }).click();
+  const card = page.locator('[data-resource-id="r1"]');
+  await card.getByRole("button", { name: "Agente AI" }).click();
+  await expect(card.getByText("Esecuzioni contemporanee")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("agent-resource.png"), scale: "css" });
+  await card.getByRole("button", { name: "Conferma capacità e costo" }).click();
+  const request = page.waitForRequest((req) => req.method() === "POST" && req.url().endsWith("/simulation-runs"));
+  await page.getByRole("button", { name: "Avvia simulazione", exact: true }).click();
+  expect((await request).postDataJSON().resources[0]).toMatchObject({ kind: "agent", amount: 2 });
+});

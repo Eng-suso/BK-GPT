@@ -31,7 +31,7 @@ function formatDay(value: string | null | undefined, language: string): string {
  * la pagina del link mostrano esattamente la stessa cosa. Non importa nulla
  * che parli con il server.
  */
-export function OwnerDashboardView({ data, toolbar }: { data: OwnerDashboardData; toolbar: ReactNode }): React.JSX.Element {
+export function OwnerDashboardView({ data, toolbar, feedback }: { feedback?: ReactNode; data: OwnerDashboardData; toolbar: ReactNode }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
   const lang = i18n.language?.startsWith("it") ? "it" : "en";
   const day = (value: string | null | undefined) => formatDay(value, i18n.language);
@@ -64,6 +64,7 @@ export function OwnerDashboardView({ data, toolbar }: { data: OwnerDashboardData
           {data.consultantName && <p className="owner-dashboard-consultant"><UserRound aria-hidden className="size-3.5" />{t("handover.dashboard.consultant", { name: data.consultantName })}</p>}
         </Surface>
 
+        {feedback}
         <section className="handover-section" aria-labelledby="owner-glance">
           <h2 id="owner-glance" className="sr-only">{t("handover.dashboard.glance.title")}</h2>
           <div className="owner-dashboard-glance">

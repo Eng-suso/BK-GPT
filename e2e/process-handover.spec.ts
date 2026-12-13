@@ -118,7 +118,7 @@ async function fixture(page: Page, options: Options = {}) {
     if (path.endsWith("/versions")) return route.fulfill({ json: [{ id: 7, bpmn_model_id: "handover-model", process_id: "handover-process", change_summary: "To-Be", source: "canvas", created_at: "2026-10-06T09:00:00Z" }] });
     return route.fulfill({ json: [] });
   });
-  return { patches, actions, link, sharedRequests };
+  return { patches, actions, link, sharedRequests, dashboard };
 }
 
 /** Quanto il contenuto supera la larghezza visibile, nel documento o in un contenitore che scorre. */
@@ -312,4 +312,87 @@ test("a share page without a code or with a wrong code says the link does not wo
   await page.goto("/share.html#codice-sbagliato-0123456789012345678901234567890");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Questo link non funziona" })).toBeVisible();
+});
+
+test("the work plan carries discovery, economics, implementation and private client feedback across visits", async ({ page, context }, info) => {
+  const api = await fixture(page, { status: "Da validare", simulated: true });
+  let plan = { revision: 0, discovery: [], actions: [], feedback_enabled: false, baseline: null, alternative: null, volume: null, investment: null, recurring: null };
+  const replies: unknown[] = [];
+  await page.route("**/consulting-plan", (route) => {
+    if (route.request().method() === "PUT") plan = { ...route.request().postDataJSON(), revision: plan.revision + 1 };
+    return route.fulfill({ json: { plan, replies } });
+  });
+  await page.route("**/simulation-runs", (route) => route.fulfill({ json: [
+    RUN, { ...RUN, id: 41, scenario_name: "AS-IS", summary: { ...RUN.summary, cost: { total: 24000, perCase: 50 } } },
+  ] }));
+  await page.goto(URL_HANDOVER);
+  const open = page.getByRole("button", { name: "Piano di lavoro" });
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Discovery" }).click();
+  await dialog.getByText("Aggiungi domanda").click();
+  await dialog.getByPlaceholder("Chi autorizza gli acquisti urgenti?").fill("Chi controlla la richiesta?");
+  await dialog.getByLabel("Risposta e fonte").fill("Ufficio acquisti, procedura 14");
+  await dialog.getByRole("tab", { name: "Business case" }).click();
+  await dialog.getByLabel("Processo attuale").selectOption("41");
+  await dialog.getByLabel("Alternativa").selectOption("42");
+  await dialog.getByLabel("Pratiche").fill("1000");
+  await dialog.getByLabel("Investimento (€)").fill("2000");
+  await dialog.getByLabel("Costi ricorrenti").fill("1000");
+  await expect(dialog.getByText("100%")).toBeVisible();
+  await dialog.getByText("100%").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("business.png"), scale: "css" });
+  await dialog.getByRole("tab", { name: "Implementazione" }).click();
+  await dialog.getByText("Aggiungi attività").click();
+  await dialog.getByPlaceholder("Aggiornare la regola di approvazione").fill("Modificare la soglia");
+  await dialog.getByLabel("Ruolo responsabile").fill("Acquisti");
+  await dialog.getByLabel("Scadenza").fill("2027-01-14");
+  await dialog.getByRole("tab", { name: "Riscontri" }).click();
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByText("Salva piano").click();
+  await expect(dialog.getByText("Piano salvato")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Crea solo il link" }).click();
+  const url = await page.getByLabel("Link del cruscotto").inputValue();
+  const client = await context.newPage();
+  await client.route("**/shared/process-dashboard", async (route) => {
+    await route.fulfill({ json: { ...api.dashboard(), feedback_enabled: plan.feedback_enabled } });
+  });
+  await client.route("**/shared/process-dashboard/feedback", async (route) => {
+    expect(route.request().headers()["x-delir-share-token"]).toBe(api.link.token);
+    expect(route.request().headers().authorization).toBeUndefined();
+    replies.push({ ...route.request().postDataJSON(), received: "2026-12-13T10:00:00Z", version: 7, scenario: RUN.scenario_name });
+    await route.fulfill({ status: 204 });
+  });
+  await client.goto(url.replace(/^https?:\/\/[^/]+/, ""));
+  await client.getByRole("combobox").selectOption("cost");
+  await client.getByText("Invia riscontro").click();
+  await expect(client.getByText("Riscontro inviato al consulente.")).toBeVisible();
+  await expect(client.getByText("Chi controlla la richiesta?")).toHaveCount(0);
+  await client.screenshot({ path: info.outputPath("feedback.png"), scale: "css" });
+  await page.reload();
+  await open.click();
+  await expect(dialog.getByText("Rivediamo i costi")).toBeVisible();
+  await dialog.getByRole("tab", { name: "Implementazione" }).click();
+  await expect(dialog.getByLabel("Ruolo responsabile")).toHaveValue("Acquisti");
+  await page.screenshot({ path: info.outputPath("actions.png"), scale: "css" });
+  await dialog.getByRole("tab", { name: "Discovery" }).click();
+  await expect(dialog.getByLabel("Risposta e fonte")).toHaveValue("Ufficio acquisti, procedura 14");
+});
+
+test("the selected simulation goes to handover and the return trip keeps it", async ({ page }) => {
+  await fixture(page, { simulated: true });
+  let selected: number | null = null;
+  await page.route("**/owner-dashboard/simulation/42", (route) => {
+    expect(route.request().method()).toBe("PUT");
+    selected = 42;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/owner-link", (route) => route.fulfill({ json: { active: false, delivery_run_id: selected } }));
+  await page.goto(URL_HANDOVER.replace(/handover$/, "simulation/workspace/42"));
+  await page.getByRole("button", { name: "Consegna", exact: true }).click();
+  await page.getByRole("button", { name: "Usa questi risultati" }).click();
+  await expect(page.getByText(/Simulazione scelta per il cliente/)).toContainText(RUN.scenario_name);
+  await page.locator("#handover-simulation").locator("..").locator("..").getByRole("button").click();
+  await expect(page).toHaveURL(/workspace\/42.*view=final/);
 });

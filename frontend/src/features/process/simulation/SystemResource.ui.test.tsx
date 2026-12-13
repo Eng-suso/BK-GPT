@@ -55,6 +55,17 @@ describe("sistemi e macchine come risorse (SIM-09b)", () => {
     expect(resource?.calendarId).toBeUndefined();
   });
 
+  it("conserva il tipo agente e la capacità senza i turni della persona", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={READY} />);
+    await user.click(screen.getByRole("button", { name: "Agente AI" }));
+    const agent = scenarioToInput(current(), null).resources?.[0];
+    expect(agent).toMatchObject({ kind: "agent", amount: 5 });
+    expect(agent).not.toHaveProperty("shifts");
+    await user.click(screen.getByRole("button", { name: "Persone" }));
+    expect(scenarioToInput(current(), null).resources?.[0]).not.toHaveProperty("kind");
+  });
+
   it("torna persona e la richiesta non porta più il tipo", async () => {
     const user = userEvent.setup();
     render(<Harness initial={{ ...READY, resources: [{ ...READY.resources[0]!, kind: "system", shifts: undefined }] }} />);

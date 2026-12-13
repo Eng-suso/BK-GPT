@@ -27,6 +27,8 @@ type ChatExperienceProps = {
   chrome?: "full" | "panel";
   layout?: "standalone" | "embedded";
   scope?: ChatScope;
+  taskBar?: (send: (prompt: string) => void, busy: boolean) => React.ReactNode;
+  simulationContext?: string;
 };
 
 const DEFAULT_SCOPE: ChatScope = { type: "consultant" };
@@ -46,6 +48,8 @@ export const ChatExperience: React.FC<ChatExperienceProps> = ({
   chrome = "full",
   layout = "standalone",
   scope = DEFAULT_SCOPE,
+  taskBar,
+  simulationContext,
 }) => {
   const { t, i18n } = useTranslation("chat");
   // Un solo modello disponibile: il nome si legge nel dialogo di stato.
@@ -142,7 +146,7 @@ export const ChatExperience: React.FC<ChatExperienceProps> = ({
   const setIsModelingSurfaceDismissed = (dismissed: boolean) =>
     setDismissedReview(dismissed ? reviewIdentity : null);
   const showModelingSurface =
-    canModel && !turnError && !historyUnavailable && dismissedReview !== reviewIdentity;
+    !taskBar && canModel && !turnError && !historyUnavailable && dismissedReview !== reviewIdentity;
 
   const startModelingReview = () => {
     // Attivazione esplicita: il runtime di modellazione parte da un gesto del
@@ -160,6 +164,10 @@ export const ChatExperience: React.FC<ChatExperienceProps> = ({
 
   return (
     <>
+      {taskBar?.(
+        (prompt) => void stream.sendMessage([simulationContext, prompt].filter(Boolean).join("\n"), [], { autonomy: "ask" }),
+        stream.isBusy || Boolean(historyUnavailable),
+      )}
       <ChatShell
         chrome={chrome}
         layout={layout}
@@ -196,7 +204,9 @@ export const ChatExperience: React.FC<ChatExperienceProps> = ({
           showToast(t("toast.copied"));
         }}
         onSelectPrompt={stream.sendMessage}
-        onSendMessage={stream.sendMessage}
+        onSendMessage={simulationContext
+          ? (content, attachments) => stream.sendMessage(simulationContext + "\n" + content, attachments)
+          : stream.sendMessage}
         onTranscribeAudio={transcribeAudio}
         onRetry={() => {
           if (stream.lastUserPrompt)

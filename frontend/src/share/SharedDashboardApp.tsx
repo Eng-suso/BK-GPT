@@ -7,7 +7,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { Surface } from "@/ui/surface";
 import type { OwnerDashboardData } from "@/features/process/handover/dashboardContract";
 import { OwnerDashboardView } from "@/features/process/handover/OwnerDashboardView";
-import { InvalidShareLink, fetchSharedDashboard, tokenFromHash } from "./fetchSharedDashboard";
+import { sendFeedback, InvalidShareLink, fetchSharedDashboard, tokenFromHash } from "./fetchSharedDashboard";
 
 // Una richiesta per codice e tentativo: se React ripete l'effetto (in sviluppo
 // lo fa apposta) riusa quella partita, e il server conta una visita sola.
@@ -45,6 +45,7 @@ export function SharedDashboardApp(): React.JSX.Element {
     return (
       <OwnerDashboardView
         data={state.data}
+        feedback={state.data.feedbackEnabled && <FeedbackForm token={token} />}
         toolbar={(
           <div className="owner-dashboard-toolbar" role="region" aria-label={t("handover.dashboard.share.personal")}>
             <p className="owner-dashboard-preview">{t("handover.dashboard.share.personal")}</p>
@@ -72,5 +73,36 @@ export function SharedDashboardApp(): React.JSX.Element {
         </Surface>
       </main>
     </div>
+  );
+}
+
+
+function FeedbackForm({ token }: { token: string }) {
+  const { t } = useTranslation("process");
+  const [topic, setTopic] = useState("");
+  const [state, setState] = useState<"idle" | "saving" | "sent" | "failed">("idle");
+  return (
+    <form className="ui-surface ui-surface-panel grid gap-3 p-4 text-sm print:hidden" onSubmit={async (event) => {
+      event.preventDefault();
+      setState("saving");
+      try {
+        await sendFeedback(token, topic);
+        setState("sent");
+      } catch {
+        setState("failed");
+      }
+    }}>
+      <label className="grid gap-2">{t("plan.replyHint")}
+        <select required disabled={state === "saving"} className="ui-field h-9 rounded-lg px-2" value={topic}
+          onChange={(e) => { setTopic(e.target.value); setState("idle"); }}>
+          <option value="">—</option>
+          {["aligned", "steps", "time", "cost", "meeting"].map((key) => (
+            <option key={key} value={key}>{t(`plan.${key}`)}</option>
+          ))}
+        </select>
+      </label>
+      <Button type="submit" disabled={!topic || state === "saving" || state === "sent"}>{t("plan.reply")}</Button>
+      <p role="status">{state === "sent" ? t("plan.sent") : state === "failed" ? t("plan.error") : ""}</p>
+    </form>
   );
 }

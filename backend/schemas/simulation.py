@@ -45,7 +45,7 @@ class SimResourceConfig(BaseModel):
     # SIM-30: unita' in piu' presenti solo in un altro calendario (un turno di rinforzo).
     shifts: list[SimResourceShiftConfig] = Field(default_factory=list, max_length=10)
     # SIM-09b: un sistema o una macchina; senza calendario lavora sempre.
-    kind: Literal["person", "system"] = "person"
+    kind: Literal["person", "system", "agent"] = "person"
 
 
 def _positive_unless_fixed(config):

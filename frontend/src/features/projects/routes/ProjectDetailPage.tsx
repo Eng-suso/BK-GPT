@@ -891,8 +891,8 @@ function ProjectTabStrip({ tab, flush, children }: { tab: string; flush: boolean
     element.scrollTo({ left: element.scrollLeft + target.left - box.left - (box.width - target.width) / 2 });
   }, [tab, overflow.scrolls]);
   return (
-    <div className={cn("relative min-w-0 shrink-0", flush && "-mx-7")}>
-      <div ref={strip} className={cn("overflow-x-auto pb-1", flush && "px-7")}>{children}</div>
+    <div className={cn("relative min-w-0 shrink-0", flush && "-mx-4 sm:-mx-7")}>
+      <div ref={strip} className={cn("overflow-x-auto pb-1", flush && "px-4 sm:px-7")}>{children}</div>
       <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-background to-transparent transition-opacity", overflow.before ? "opacity-100" : "opacity-0")} />
       <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent transition-opacity", overflow.after ? "opacity-100" : "opacity-0")} />
     </div>

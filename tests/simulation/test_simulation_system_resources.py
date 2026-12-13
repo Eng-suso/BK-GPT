@@ -39,6 +39,16 @@ def test_a_system_without_calendar_works_always_and_keeps_its_kind():
     assert always["time_periods"] == [{"from": "MONDAY", "to": "SUNDAY", "beginTime": "00:00:00.000", "endTime": "23:59:59.999"}]
 
 
+def test_agent_retains_its_capacity_and_does_not_change_the_human_calendar():
+    scenario = build_prosimos_scenario(bpmn_xml=BPMN, request=_request(
+        {"id": "erp", "name": "Agente AI", "amount": 3, "cost_per_hour": 4, "kind": "agent"}))
+    resources = _resources(scenario)
+    assert resources["erp"]["kind"] == "agent"
+    assert resources["erp"]["amount"] == 3
+    assert resources["erp"]["calendar_id"] == ALWAYS_CALENDAR_ID
+    assert resources["ops"]["calendar_id"] == STANDARD_CALENDAR_ID
+
+
 def test_a_system_with_its_own_calendar_keeps_it():
     scenario = build_prosimos_scenario(bpmn_xml=BPMN, request=_request(
         {"id": "erp", "name": "Batch notturno", "amount": 1, "cost_per_hour": 0, "kind": "system", "calendar_id": "night"},
