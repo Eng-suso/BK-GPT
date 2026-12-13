@@ -96,7 +96,7 @@ def model_from_request(
         raise ValueError("Il BPMN non contiene task simulabili.")
     task_overrides = {cfg.element_id: cfg for cfg in (request.tasks or [])}
     calendars = _calendars(request.calendars or [])
-    if any(cfg.kind == "system" and not cfg.calendar_id for cfg in request.resources or []):
+    if any(cfg.kind in ("system", "agent") and not cfg.calendar_id for cfg in request.resources or []):
         calendars = (*calendars, always_calendar())
     pool = _pool(request, tasks, task_overrides, {calendar.id for calendar in calendars})
     resource_ids = [resource.id for resource in pool.resources]
@@ -259,9 +259,10 @@ def _pool(
             raise ValueError("Le risorse devono avere identificativi distinti.")
         if any(not cfg.name.strip() for cfg in request.resources):
             raise ValueError("Assegna un nome alle risorse.")
-        systems = [cfg.name for cfg in request.resources if cfg.kind == "system" and cfg.shifts]
-        if systems:
-            raise ValueError(f"Un sistema non ha turni di rinforzo: {', '.join(systems)}.")
+        for kind, label in (("system", "Un sistema"), ("agent", "Un agente AI")):
+            names = [cfg.name for cfg in request.resources if cfg.kind == kind and cfg.shifts]
+            if names:
+                raise ValueError(f"{label} non ha turni di rinforzo: {', '.join(names)}.")
         if any(not task_overrides.get(t.id) or task_overrides[t.id].resource_id not in ids for t in tasks):
             raise ValueError("Assegna una risorsa valida a ogni attività prima di simulare.")
         used = {cfg.calendar_id for cfg in request.resources if cfg.calendar_id}
@@ -278,7 +279,7 @@ def _pool(
                     name=cfg.name,
                     cost_per_hour=float(cfg.cost_per_hour),
                     amount=int(cfg.amount),
-                    calendar_id=cfg.calendar_id or (ALWAYS_CALENDAR_ID if cfg.kind == "system" else STANDARD_CALENDAR_ID),
+                    calendar_id=cfg.calendar_id or (ALWAYS_CALENDAR_ID if cfg.kind in ("system", "agent") else STANDARD_CALENDAR_ID),
                     provenance=_MANUAL,
                     kind=cfg.kind,
                     shifts=tuple(

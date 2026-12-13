@@ -8,8 +8,9 @@ from fastapi import APIRouter, Header, Request, Response
 from fastapi.responses import JSONResponse
 
 from backend.api.errors import api_error_response
+from backend.schemas.consulting_plan import Feedback
 from backend.schemas.owner_dashboard import OwnerDashboard
-from backend.workspace_services.owner_dashboard import DashboardNotFound, open_shared_dashboard
+from backend.workspace_services.owner_dashboard import DashboardNotFound, open_shared_dashboard, record_feedback
 
 router = APIRouter(prefix="/v1/shared", tags=["shared"])
 
@@ -36,3 +37,12 @@ def get_shared_process_dashboard(
         return error
     response.headers.update(PRIVATE_HEADERS)
     return dashboard
+
+
+@router.post("/process-dashboard/feedback", status_code=204)
+def send_feedback(feedback: Feedback, x_delir_share_token: str = Header(default="")) -> Response:
+    try:
+        record_feedback(x_delir_share_token, feedback)
+    except DashboardNotFound:
+        return Response(status_code=404, headers=PRIVATE_HEADERS)
+    return Response(status_code=204, headers=PRIVATE_HEADERS)

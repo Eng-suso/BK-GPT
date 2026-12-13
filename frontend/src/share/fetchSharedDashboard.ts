@@ -25,3 +25,16 @@ export async function fetchSharedDashboard(token: string): Promise<OwnerDashboar
 export function tokenFromHash(hash: string): string {
   return decodeURIComponent(hash.replace(/^#/, "")).trim();
 }
+
+
+export async function sendFeedback(token: string, topic: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/v1/shared/process-dashboard/feedback`, {
+    method: "POST",
+    headers: { "X-DeliR-Share-Token": token, "Content-Type": "application/json" },
+    body: JSON.stringify({ topic }),
+    credentials: "omit",
+    cache: "no-store",
+    referrerPolicy: "no-referrer",
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+}

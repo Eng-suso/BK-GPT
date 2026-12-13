@@ -1,3 +1,4 @@
+import { ConsultingPlan } from "../consulting/ConsultingPlan";
 import { useCallback } from "react";
 import {
   Link,
@@ -157,6 +158,7 @@ export function ProcessStudioPage(): React.JSX.Element {
             <Badge variant="outline" className="tabular-nums">{t("side.summary.readiness")} {process.readiness}%</Badge>
           </div>
         </WorkspaceDisclosure>
+        <ConsultingPlan key={process.id} process={process} compact />
         {/* Simulazione e consegna sono sezioni a parte. Su schermi stretti
             stanno in un menu: due pulsanti in piu' spingevano fuori i comandi. */}
         <Button variant="outline" size="sm" className="process-section-link" onClick={() => navigate(ROUTES.projects.simulation(project.id, process.id))} aria-label={t("simulation.section.title")} title={t("simulation.section.title")}><FlaskConical aria-hidden className="size-4" /><span className="process-view-label">{t("simulation.section.title")}</span></Button>

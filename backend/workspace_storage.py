@@ -86,6 +86,10 @@ class WorkspaceProject(WorkspaceBase):
 class WorkspaceProcess(WorkspaceBase):
     __tablename__ = "workspace_processes"
 
+    delivery_run_id: Mapped[int | None] = mapped_column(Integer)
+    consulting_plan_json: Mapped[str | None] = mapped_column(Text)
+    client_replies_json: Mapped[str | None] = mapped_column(Text)
+
     id: Mapped[str] = mapped_column(String, primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, default="local", index=True)
     project_id: Mapped[str] = mapped_column(ForeignKey("workspace_projects.id"), nullable=False, index=True)

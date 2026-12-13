@@ -5,6 +5,8 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+UX-SIM (2026-12-13), branch codex/simulation-consultant-flow su 21db80fb. Verificati 13 test backend, 26 frontend mirati e 6 percorsi Playwright, schermate lette in ux/UX-SIM. Applicare 0042 e 0043 prima del rilascio. PR #234. Corretta la gestione dei tipi sconosciuti nelle bozze, 33 test frontend e 11 backend superati. Restano nuova CI e revisione formale prima del merge. Dettagli nel LOG.
+
 UI responsive e densità chiuso il 2026-12-10 (voce in `LOG.md`, screenshot in
 `docs/vpt/ux/ui-responsive/`). Aperto: l'editor BPMN apre alla scala del disegno e non si
 riadatta restringendo la finestra (scelta esistente, coperta da e2e: decide Sohayb se

@@ -48,10 +48,16 @@
     "phaseLabel": "Phase",
     "actions": {
       "openChat": "Open chat",
+      "choose": "Choose process",
+      "discuss": "Open discussion",
+      "setNext": "Set the next step",
+      "coverage": "Process completeness for {{name}}",
+      "estimate": "Estimated progress",
       "openProcess": "Open process",
       "edit": "Edit project"
     },
     "tabs": {
+      "shortChat": "Chat",
       "overview": "Overview",
       "chat": "Project chat",
       "processes": "Processes",
@@ -62,7 +68,7 @@
       "processes": "Processes in scope",
       "decisions": "Decisions",
       "objective": "Engagement objective",
-      "milestones": "Engagement progress",
+      "milestones": "Engagement milestones",
       "sources": "Sources",
       "deliverables": "Deliverables"
     },
@@ -179,6 +185,7 @@
       "wholeClient": "The whole client “{{name}}”"
     },
     "decisions": {
+      "all": "View all",
       "empty": "No decisions recorded"
     },
     "deliverables": {

@@ -48,7 +48,7 @@ class DashboardVersion(_Closed):
 
 
 class DashboardResults(_Closed):
-    """I numeri attesi dall'ultima simulazione conclusa."""
+    """I numeri attesi dalla simulazione scelta per la consegna."""
 
     scenario_name: str
     completed_at: str | None
@@ -70,12 +70,14 @@ class OwnerDashboard(_Closed):
     versions: list[DashboardVersion]
     results: DashboardResults | None
     generated_at: str
+    feedback_enabled: bool = False
 
 
 class OwnerLinkStatus(_Closed):
     """Lo stato del link per il consulente. Il codice non c'e': esiste solo alla creazione."""
 
     active: bool
+    delivery_run_id: int | None = None
     created_at: str | None = None
     expires_at: str | None = None
     last_viewed_at: str | None = None

@@ -53,7 +53,7 @@ export type ResourceDraft = {
   /** SIM-30: unità in più presenti solo nel calendario del turno. */
   shifts?: ShiftDraft[];
   /** SIM-09b: un sistema o una macchina; senza calendario lavora sempre, niente turni. */
-  kind?: "system";
+  kind?: "system" | "agent";
 };
 
 /** Un turno di rinforzo: `amount` unità in più nel calendario `calendarId`. */
@@ -524,7 +524,7 @@ export function scenarioToInput(
       amount: r.amount,
       calendarId: calendarIds.has(r.calendarId ?? "") ? r.calendarId : undefined,
       ...(r.shifts?.length ? { shifts: r.shifts.map(({ amount, calendarId }) => ({ amount, calendarId })) } : {}),
-      ...(r.kind === "system" ? { kind: "system" as const } : {}),
+      ...(r.kind === "system" || r.kind === "agent" ? { kind: r.kind } : {}),
     })),
     tasks: Object.entries(draft.tasks).map(([elementId, task]) => {
       const others = task.otherAssignments ?? [];
@@ -661,6 +661,7 @@ export function parseScenarioDraft(value: unknown): ScenarioDraft {
     resource.parametersConfirmed === undefined && !resource.source;
   const migratedResources = resources.filter((r) => !legacyDefault(r)).map((r) => ({
     ...r, parametersConfirmed: r.parametersConfirmed ?? false,
+    kind: r.kind === "system" || r.kind === "agent" ? r.kind : undefined,
   }));
   return {
     ...structuredClone(DEFAULT_SCENARIO),

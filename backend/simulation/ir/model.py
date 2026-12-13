@@ -238,12 +238,13 @@ class Resource(_Strict):
     calendar_id: str
     provenance: Provenance | None = None
     shifts: tuple[ResourceShift, ...] = Field(default=(), max_length=10)
-    kind: Literal["person", "system"] = "person"
+    kind: Literal["person", "system", "agent"] = "person"
 
     @model_validator(mode="after")
     def _system_without_shifts(self):
-        if self.kind == "system" and self.shifts:
-            raise ValueError(f"risorsa {self.id}: un sistema non ha turni di rinforzo, ha esecuzioni contemporanee")
+        if self.kind in ("system", "agent") and self.shifts:
+            what = "un agente AI" if self.kind == "agent" else "un sistema"
+            raise ValueError(f"risorsa {self.id}: {what} non ha turni di rinforzo, ha esecuzioni contemporanee")
         return self
 
 

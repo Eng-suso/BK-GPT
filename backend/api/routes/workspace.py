@@ -1,5 +1,6 @@
 import json
 
+from backend.schemas.consulting_plan import ConsultingPlan, ConsultingRecord
 from backend.schemas.impact_review import CreateImpactReviewAction, ImpactReviewAction, ImpactReviewState
 from backend.schemas.owner_dashboard import OwnerDashboard, OwnerLinkCreated, OwnerLinkStatus
 
@@ -122,6 +123,28 @@ def get_workspace_impact_review(process_id: str) -> ImpactReviewState:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.get("/processes/{process_id}/consulting-plan")
+def get_consulting_plan(process_id: str) -> ConsultingRecord:
+    from backend.workspace_services.owner_dashboard import DashboardNotFound, consulting_record
+
+    try:
+        return consulting_record(process_id)
+    except DashboardNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/processes/{process_id}/consulting-plan")
+def save_consulting_plan(process_id: str, plan: ConsultingPlan) -> ConsultingRecord:
+    from backend.workspace_services.owner_dashboard import DashboardNotFound, PlanConflict, consulting_record
+
+    try:
+        return consulting_record(process_id, plan)
+    except DashboardNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PlanConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @router.get("/processes/{process_id}/owner-dashboard")
 def get_owner_dashboard_preview(process_id: str) -> OwnerDashboard:
     """L'anteprima del cruscotto: esattamente cio' che vede il cliente dal link."""
@@ -130,6 +153,30 @@ def get_owner_dashboard_preview(process_id: str) -> OwnerDashboard:
         return build_owner_dashboard(process_id)
     except DashboardNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/processes/{process_id}/owner-dashboard/simulation/{run_id}", status_code=204)
+def put_delivery_run(process_id: str, run_id: int) -> Response:
+    """Sceglie la simulazione mostrata in anteprima e nel link cliente."""
+    from backend.workspace_services.owner_dashboard import DashboardNotFound, select_delivery_run
+
+    try:
+        select_delivery_run(process_id, run_id)
+    except DashboardNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(status_code=204)
+
+
+@router.delete("/processes/{process_id}/owner-dashboard/simulation", status_code=204)
+def delete_delivery_run(process_id: str) -> Response:
+    """Torna a mostrare l'ultima simulazione conclusa."""
+    from backend.workspace_services.owner_dashboard import DashboardNotFound, clear_delivery_run
+
+    try:
+        clear_delivery_run(process_id)
+    except DashboardNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(status_code=204)
 
 
 @router.get("/processes/{process_id}/owner-link")

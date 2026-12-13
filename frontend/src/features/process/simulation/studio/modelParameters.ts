@@ -41,7 +41,7 @@ export type CalendarView =
   | { standard: false; name: string; periods: { fromDay: string; toDay: string; begin: string; end: string }[] };
 
 export type AssignmentView = {
-  resource: { name: string; amount: number; costPerHour: number; calendar: CalendarView; shifts: { amount: number; calendar: CalendarView }[]; system: boolean } | null;
+  resource: { name: string; amount: number; costPerHour: number; calendar: CalendarView; shifts: { amount: number; calendar: CalendarView }[]; system: boolean; agent: boolean } | null;
   duration: DurationView;
   provenance: FieldProvenance;
 };
@@ -205,7 +205,7 @@ export function elementFromModel(
             ? {
               name: resource.name, amount: resource.amount, costPerHour: resource.cost_per_hour, calendar: calendarView(model, resource.calendar_id),
               shifts: (resource.shifts ?? []).map((shift) => ({ amount: shift.amount, calendar: calendarView(model, shift.calendar_id) })),
-              system: resource.kind === "system",
+              system: resource.kind === "system", agent: resource.kind === "agent",
             }
             : null,
           duration: durationView(assignment.duration),

@@ -58,7 +58,9 @@
     "invalidTenant": "Accesso riuscito, ma questo ambiente non accetta il tuo account. Scrivi a chi ti ha invitato."
   },
   "home": {
-    "description": "Panoramica operativa di clienti, progetti e processi nel workspace.",
+    "description": "Prima i progetti a rischio e i clienti da seguire.",
+    "nextSteps": "Prossimi passi",
+    "contacts": "Attività con i clienti",
     "seeAll": "Vedi tutti",
     "emptyProjects": "Nessun progetto presente",
     "emptyClients": "Nessun cliente presente",
@@ -68,7 +70,7 @@
       "projects": "Progetti",
       "projectsNote": "Collegati al workspace",
       "processes": "Processi",
-      "processesNote": "Da modellare nel canvas"
+      "processesNote": "Nei progetti selezionati"
     }
   },
   "models": {

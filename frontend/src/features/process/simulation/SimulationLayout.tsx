@@ -23,6 +23,7 @@ import { useProjectQuery } from "@/features/projects/api";
 import "./dashboard/dashboard.css";
 import { useBpmnModelQuery } from "../api";
 import { SimulationStudio } from "./SimulationStudio";
+import { SimulationActions } from "./SimulationActions";
 import { ReplaySession } from "./replay/ReplaySession";
 import { listProsimosSimulationRuns } from "./simulationApi";
 import { formatRunOption, SimulationSectionContext, type SimulationPanel, type AnalysisView } from "./useSimulationSection";
@@ -186,6 +187,7 @@ export function SimulationLayout(): React.JSX.Element {
                     </SelectContent>
                   </Select>
                 )}
+                <SimulationActions />
                 <Button
                   variant="ghost"
                   size="sm"

@@ -28,11 +28,13 @@ export const ownerDashboardSchema = z.object({
     cycle_avg_seconds: z.number(), waiting_avg_seconds: z.number(), cost_per_case: z.number(),
   }).nullable(),
   generated_at: z.string(),
+  feedback_enabled: z.boolean().default(false),
 });
 
 export type OwnerDashboardPayload = z.infer<typeof ownerDashboardSchema>;
 
 export type OwnerDashboardData = {
+  feedbackEnabled?: boolean;
   processName: string;
   owner: string;
   stage: HandoverStage;
@@ -54,6 +56,7 @@ export function toOwnerDashboard(raw: unknown): OwnerDashboardData {
   const versions = payload.versions.map((version) => ({ id: version.id, changeSummary: version.change_summary, createdAt: version.created_at }));
   const latest = versions.reduce<(typeof versions)[number] | null>((a, b) => (!a || b.id > a.id ? b : a), null);
   return {
+    feedbackEnabled: payload.feedback_enabled,
     processName: payload.process.name,
     owner: payload.process.owner.trim(),
     // Lo stato arriva dal vocabolario del backend; uno sconosciuto vale "in preparazione".

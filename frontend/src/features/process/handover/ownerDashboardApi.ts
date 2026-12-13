@@ -16,6 +16,7 @@ const keys = {
 
 const linkStatusSchema = z.object({
   active: z.boolean(),
+  delivery_run_id: z.number().nullable().optional(),
   created_at: z.string().nullable().optional(),
   expires_at: z.string().nullable().optional(),
   last_viewed_at: z.string().nullable().optional(),
@@ -38,6 +39,22 @@ export function useOwnerLink(processId: string) {
   return useQuery({
     queryKey: keys.link(processId),
     queryFn: async () => linkStatusSchema.parse(await http<unknown>(`/v1/workspace/processes/${processId}/owner-link`, { cache: "no-store" })),
+  });
+}
+
+export function useDeliveryRun(processId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    // null clears the choice: the handover follows the latest completed result again.
+    mutationFn: async (runId: number | null) => {
+      const url = `/v1/workspace/processes/${processId}/owner-dashboard/simulation`;
+      await http<unknown>(runId == null ? url : `${url}/${runId}`, { method: runId == null ? "DELETE" : "PUT" });
+    },
+    onSuccess: async () => {
+      await Promise.all([keys.link(processId), keys.preview(processId)].map(
+        (queryKey) => client.invalidateQueries({ queryKey }),
+      ));
+    },
   });
 }
 
