@@ -13,9 +13,11 @@ export const recordSchema = z.object({
     feedback_enabled: z.boolean(),
   }),
   replies: z.array(z.object({
-    topic: z.string(), received: z.string(), scenario: z.string().nullable(), version: z.number().nullable(),
+    id: z.string(), topic: z.string(), received: z.string(), scenario: z.string().nullable(), version: z.number().nullable(),
   })),
 });
+// Same limit as the server: past it the oldest replies are no longer kept.
+export const MAX_REPLIES = 100;
 export type ConsultingRecord = z.infer<typeof recordSchema>;
 export type Plan = ConsultingRecord["plan"];
 export type PlanItem = z.infer<typeof item>;

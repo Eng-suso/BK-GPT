@@ -45,6 +45,8 @@ from backend.workspace_storage import (
 
 LINK_LIFETIME = timedelta(days=180)
 MAX_VERSIONS = 20
+# Client replies kept per process: beyond this the oldest go, the client never gets an error.
+MAX_REPLIES = 100
 _TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
 # Cio' che nel disegno e' per il consulente o per il motore, non per il cliente.
 _PRIVATE_ELEMENTS = {
@@ -283,7 +285,23 @@ def consulting_record(process_id: str, plan: ConsultingPlan | None = None) -> Co
                     raise PlanConflict("Scegli simulazioni distinte e concluse di questo processo.")
             current = plan.model_copy(update={"revision": current.revision + 1})
             process.consulting_plan_json = current.model_dump_json()
-        return ConsultingRecord(plan=current, replies=json.loads(process.client_replies_json or "[]"))
+        return ConsultingRecord(plan=current, replies=_replies(process))
+
+
+def _replies(process: WorkspaceProcess) -> list[ClientReply]:
+    """Replies saved before they carried an id get a stable one from their position."""
+    rows = json.loads(process.client_replies_json or "[]")
+    return [ClientReply.model_validate({"id": f"r{index}", **row}) for index, row in enumerate(rows)]
+
+
+def _same_signal(a: ClientReply, b: ClientReply) -> bool:
+    return (a.topic, a.version, a.scenario) == (b.topic, b.version, b.scenario)
+
+
+def _keep(replies: list[ClientReply], reply: ClientReply) -> list[ClientReply]:
+    """A signal repeated on the same version and result replaces the earlier one, so
+    the list holds the client's latest stance and cannot be filled by repeating it."""
+    return [*(row for row in replies if not _same_signal(row, reply)), reply][-MAX_REPLIES:]
 
 
 def record_feedback(token: str, feedback: Feedback) -> None:
@@ -305,16 +323,14 @@ def record_feedback(token: str, feedback: Feedback) -> None:
                 raise DashboardNotFound("Link non valido.")
             dashboard = _build(session, process, link.tenant_id)
             reply = ClientReply(
-                topic=feedback.topic, received=_iso(_now()),
+                id=uuid.uuid4().hex, topic=feedback.topic, received=_iso(_now()),
                 version=dashboard.versions[0].id if dashboard.versions else None,
                 scenario=dashboard.results.scenario_name if dashboard.results else None,
             )
-            replies = json.loads(process.client_replies_json or "[]")
-            if replies and all(replies[-1][k] == getattr(reply, k) for k in ("topic", "version", "scenario")):
+            replies = _replies(process)
+            if replies and _same_signal(replies[-1], reply):
                 return
-            if len(replies) >= 100:
-                raise DashboardNotFound("Risposte non disponibili.")
-            process.client_replies_json = json.dumps([*replies, reply.model_dump()])
+            process.client_replies_json = json.dumps([row.model_dump() for row in _keep(replies, reply)])
         finally:
             reset_current_tenant_id(context)
 

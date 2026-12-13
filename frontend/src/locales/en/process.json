@@ -63,6 +63,7 @@
     "enable": "Allow anyone with the client link to send feedback",
     "feedbackHint": "The client can flag an issue for review. Feedback does not formally approve the process. Create or revoke the link in Handover.",
     "refresh": "Refresh feedback",
+    "latestOnly": "Only the latest {{count}} replies are kept: older ones are no longer available.",
     "empty": "No feedback received.",
     "aligned": "The proposal is clear",
     "steps": "Review the steps",
