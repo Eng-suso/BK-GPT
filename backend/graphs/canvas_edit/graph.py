@@ -372,7 +372,7 @@ Capabilities you may propose:
 {capability_menu}
 
 Return structured output matching the CanvasRoutingDecision schema.
-Set goal, intent, next_action and suggested_capability separately.
+Set suggested_capability, and a one-sentence reason for the route before choosing it.
 Set expected_canvas_outcome to empty_canvas when the request is satisfied only by
 a canvas with no remaining elements or connections, and to updated_model in every
 other case. The runtime verifies that outcome deterministically once the work is

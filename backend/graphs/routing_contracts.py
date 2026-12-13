@@ -10,6 +10,7 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from backend.llm.gateway import TRANSIENT_PROVIDER_ERRORS
 from backend.llm_streaming import stream_to_final
@@ -56,20 +57,28 @@ e' una risposta sbagliata.
 class RoutingDecisionBase(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
+    # In testa, prima della rotta: e' il ragionamento breve con cui il router
+    # sceglie. Una frase, non un tema (P2: ogni token qui e' attesa prima della
+    # prima parola, a ogni turno).
+    reason: str = Field(default="", description="Una frase: perche' questa rotta e questa capability.")
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     needs_clarification: bool = False
     clarification_question: str | None = None
     entity_hints: dict[str, Any] = Field(default_factory=dict)
-    goal: str | None = None
-    intent: str | None = None
-    next_action: str | None = None
     suggested_capability: str | None = None
-    blocking_conditions: list[str] = Field(default_factory=list)
-    required_context: list[str] = Field(default_factory=list)
-    expected_next_state: str | None = None
-    expected_result: str = ""
-    reasoning_summary: str | None = None
-    reason: str = ""
+    # Campi che il router scriveva in prosa a ogni turno (~300 token, 3-5 s) e
+    # che solo la traccia dell'instradamento legge: fuori dallo schema che il
+    # modello vede (P2). Restano nel modello, con i loro default, per chi li
+    # legge e per le decisioni che il runtime costruisce da se'.
+    # Le condizioni che bloccano le aggiunge il runtime nell'autorizzazione.
+    blocking_conditions: SkipJsonSchema[list[str]] = Field(default_factory=list)
+    goal: SkipJsonSchema[str | None] = None
+    intent: SkipJsonSchema[str | None] = None
+    next_action: SkipJsonSchema[str | None] = None
+    required_context: SkipJsonSchema[list[str]] = Field(default_factory=list)
+    expected_next_state: SkipJsonSchema[str | None] = None
+    expected_result: SkipJsonSchema[str] = ""
+    reasoning_summary: SkipJsonSchema[str | None] = None
     # La postura con cui il router ha letto la richiesta (desk, discover, map...).
     # Quando il consulente ne ha forzata una, e' quella; quando ha lasciato
     # "auto", e' quella che il messaggio esprime. Torna alla UI.
@@ -104,7 +113,7 @@ class ConsultingRoutingDecision(RoutingDecisionBase):
         "clarification",
     ] = "direct"
     consulting_mode: Literal["strategy", "triage", "memory", "setup", "delegation", "clarification"] | None = None
-    consulting_objective: str | None = None
+    consulting_objective: SkipJsonSchema[str | None] = None
 
     @model_validator(mode="after")
     def normalize_route_clarification(self):
@@ -120,7 +129,7 @@ class ProjectRoutingDecision(RoutingDecisionBase):
         "direct"
     )
     project_mode: Literal["discussion", "delivery", "coordination", "delegation", "clarification"] | None = None
-    project_objective: str | None = None
+    project_objective: SkipJsonSchema[str | None] = None
 
     @model_validator(mode="after")
     def normalize_route_clarification(self):
@@ -134,7 +143,7 @@ class ProcessRoutingDecision(RoutingDecisionBase):
     owner: Literal["process"] = "process"
     route: Literal["direct", "discovery", "evidence", "modeling", "delegate_canvas", "clarification"] = "direct"
     process_mode: Literal["discussion", "discovery", "evidence", "modeling", "delegation", "clarification"] | None = None
-    process_objective: str | None = None
+    process_objective: SkipJsonSchema[str | None] = None
     workflow_scope: WorkflowScope = "single_step"
     # Il piano e il disegno sono due artefatti, e l'intento dell'utente decide
     # quale si tocca. Vedi ARTIFACT_TARGET_DESCRIPTION.

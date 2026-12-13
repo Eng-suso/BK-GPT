@@ -56,7 +56,7 @@ Capabilities you may propose:
 {capability_menu}
 
 Return structured output matching the ConsultingRoutingDecision schema.
-Set goal, intent, next_action and suggested_capability separately.
+Set suggested_capability, and a one-sentence reason for the route before choosing it.
 If clarification is required, route must be clarification and no delegation should be proposed.
 """.strip()
 
