@@ -52,6 +52,7 @@ from backend.graphs.agent_budget import (
 from backend.graphs.agent_plan import (
     ANSWER_CHECK_METADATA_KEY,
     NOTE_MESSAGE_NAME,
+    open_plan_steps,
     run_verifiers,
     tool_answer_checks,
 )
@@ -129,6 +130,14 @@ class DelegateInput(BaseModel):
         max_length=500,
         description="Cosa ti serve indietro (es. 'stato della discovery e le tre lacune principali').",
     )
+    answer_directly: bool = Field(
+        default=False,
+        description=(
+            "true quando la risposta dello specialista e' tutta la risposta al consulente: "
+            "lo specialista risponde lui, direttamente, e il turno finisce li'. false quando "
+            "devi combinare piu' risultati, aggiungere altro o continuare a lavorare dopo."
+        ),
+    )
 
 
 class DelegationState(ConversationState):
@@ -177,6 +186,16 @@ Lavori su un compito delegato da un altro agente di DeliR, non in una chat con i
 - Chiudi chiamando {REPORT_TOOL_NAME}: la risposta, i fatti con la loro fonte (il tool o il
   record; per una cifra della simulazione il suo [K#] e il valore com'e' scritto), i punti aperti.
 - Se non riesci, consegna lo stesso con status blocked e il motivo.
+""".strip()
+
+
+DIRECT_ANSWER_CONTRACT = """
+Un altro agente di DeliR ti passa la richiesta del consulente: rispondi tu, direttamente a lui.
+- La richiesta e' nel messaggio; lo scope (progetto o processo) e' nel contesto operativo.
+- Usa solo i tuoi tool di lettura: non puoi scrivere. Se servirebbe una scrittura, di' al
+  consulente cosa scrivere e in quale chat confermarla; non fingere di averla fatta.
+- La tua risposta e' quella che il consulente legge: nelle sue parole, con le fonti di cio' che
+  affermi (per una cifra della simulazione il suo [K#] e il valore com'e' scritto).
 """.strip()
 
 
@@ -245,6 +264,9 @@ def _fallback_report(result: dict) -> DelegationReport:
 @dataclass(frozen=True)
 class DelegatedAgent:
     graph: Any
+    # Lo stesso specialista quando risponde lui al consulente (`answer_directly`):
+    # i suoi token vanno nello stream, chi ha delegato non riscrive.
+    answer_graph: Any
     # I controlli della risposta che i suoi tool portano (es. le cifre della simulazione).
     answer_checks: list
 
@@ -330,8 +352,108 @@ def build_delegated_agents(
             # devono ritrovarsi lo stato l'una dell'altra nel checkpoint del thread.
             checkpointer=False,
         )
-        agents[target] = DelegatedAgent(graph=graph, answer_checks=tool_answer_checks(read_tools))
+        answer_graph = build_tool_chat_subgraph(
+            state_schema=DelegationState,
+            tools=list(read_tools),
+            llm_with_tools=bind_scope_tools(llm, read_tools, "project" if target == "project" else "process"),
+            build_context_messages=build_context_messages,
+            subgraph_contract="\n\n".join(filter(None, [DIRECT_ANSWER_CONTRACT, contracts.get(target)])),
+            agent_node_name=f"delegated_{target}_answer",
+            tool_node_name=f"delegated_{target}_answer_tools",
+            checkpointer=False,
+        )
+        agents[target] = DelegatedAgent(
+            graph=graph, answer_graph=answer_graph, answer_checks=tool_answer_checks(read_tools)
+        )
     return agents
+
+
+def _delegated_spend(result: dict, steps: int, tool_calls: int, cost: float) -> dict:
+    """Cio' che il delegato aggiunge al budget del turno (`agent_budget`)."""
+    return {
+        DELEGATED_STEPS_KEY: int(result.get(STEPS_KEY) or 0) - steps,
+        DELEGATED_TOOL_CALLS_KEY: int(result.get(TOOL_CALLS_KEY) or 0) - tool_calls,
+        DELEGATED_COST_KEY: float(result.get(COST_KEY) or 0.0) - cost,
+    }
+
+
+def _only_call_of_its_step(state: dict) -> bool:
+    """La delega e' l'unica chiamata di tool che l'agente ha fatto in questo passo."""
+    last = next((m for m in reversed(state.get("messages") or []) if isinstance(m, AIMessage)), None)
+    return last is not None and len(last.tool_calls) == 1
+
+
+def final_answer(messages: list) -> list:
+    """La chiusura di un agente: i messaggi senza tool call dopo l'ultimo risultato di tool."""
+    tail: list = []
+    for message in reversed(messages):
+        if not isinstance(message, AIMessage) or message.tool_calls:
+            break
+        tail.append(message)
+    tail.reverse()
+    return tail if any(message_text(message).strip() for message in tail) else []
+
+
+def _answer_directly(
+    agent: DelegatedAgent,
+    target: str,
+    scope: dict,
+    task: str,
+    expected_output: str,
+    *,
+    spent: tuple[int, int, float],
+    state: dict,
+    config: RunnableConfig,
+    tool_call_id: str,
+) -> Command:
+    """Lo specialista risponde lui al consulente: i suoi token vanno nello stream.
+
+    Chi ha delegato non rilegge il suo contesto per riscrivere un rapporto
+    (P2): la chiusura dello specialista entra nei suoi messaggi dopo il
+    risultato del tool, e il suo giro finisce li' (`answered_by_tool`). Se lo
+    specialista non chiude con una risposta, chi ha delegato riceve l'esito e
+    continua lui.
+    """
+    steps, tool_calls, cost = spent
+    result = agent.answer_graph.invoke(
+        {
+            STEPS_KEY: steps,
+            TOOL_CALLS_KEY: tool_calls,
+            COST_KEY: cost,
+            STARTED_AT_KEY: state.get(STARTED_AT_KEY),
+            **scope,
+            "chat_mode": "delegated_answer",
+            "messages": [delegation_task_message(task, expected_output)],
+        },
+        config,
+    )
+    answer = final_answer(result.get("messages") or [])
+    content = enterprise_tool_result(
+        status="done" if answer else "blocked",
+        action="delegate",
+        entity_type=target,
+        entity_id=scope["process_id"] or scope["project_id"],
+        summary=(
+            "Lo specialista ha risposto direttamente al consulente."
+            if answer
+            else "Lo specialista non ha chiuso con una risposta: rispondi tu con cio' che sai."
+        ),
+        payload={},
+    )
+    return Command(
+        update={
+            **_delegated_spend(result, steps, tool_calls, cost),
+            "messages": [
+                ToolMessage(
+                    content=content,
+                    tool_call_id=tool_call_id,
+                    name=DELEGATE_TOOL_NAME,
+                    artifact={"report": None, "artifacts": tool_artifacts(result)},
+                ),
+                *answer,
+            ],
+        }
+    )
 
 
 def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
@@ -346,6 +468,7 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         expected_output: str,
         project_id: str | None = None,
         process_id: str | None = None,
+        answer_directly: bool = False,
         *,
         config: RunnableConfig,
         state: Annotated[dict | None, InjectedState] = None,
@@ -384,6 +507,14 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
         # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
         steps, tool_calls, cost = turn_spent(state)
+        # Un piano con passi aperti si chiude da chi l'ha scritto: la risposta
+        # diretta finirebbe il turno saltando la sua verifica. E con altre
+        # chiamate nello stesso passo il consulente leggerebbe due risposte.
+        if answer_directly and not open_plan_steps(state) and _only_call_of_its_step(state):
+            return _answer_directly(
+                agents[target], target, scope, task, expected_output,
+                spent=(steps, tool_calls, cost), state=state, config=config, tool_call_id=tool_call_id,
+            )
         result = agents[target].graph.invoke(
             {
                 STEPS_KEY: steps,
@@ -407,18 +538,15 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
             summary=report.answer,
             payload={"fatti": [fact.model_dump() for fact in report.facts], "punti_aperti": report.open_points},
         )
-        artifacts = tool_artifacts(result)
         return Command(
             update={
-                DELEGATED_STEPS_KEY: int(result.get(STEPS_KEY) or 0) - steps,
-                DELEGATED_TOOL_CALLS_KEY: int(result.get(TOOL_CALLS_KEY) or 0) - tool_calls,
-                DELEGATED_COST_KEY: float(result.get(COST_KEY) or 0.0) - cost,
+                **_delegated_spend(result, steps, tool_calls, cost),
                 "messages": [
                     ToolMessage(
                         content=content,
                         tool_call_id=tool_call_id,
                         name=DELEGATE_TOOL_NAME,
-                        artifact={"report": report.model_dump(), "artifacts": artifacts},
+                        artifact={"report": report.model_dump(), "artifacts": tool_artifacts(result)},
                     )
                 ],
             }

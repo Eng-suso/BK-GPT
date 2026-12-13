@@ -59,6 +59,12 @@ CHAT_MODE_CONTRACTS: dict[str, str] = {
         "Non scrivi niente; se servirebbe una scrittura, dilla nei punti aperti del rapporto "
         "(cosa e in quale chat il consulente la conferma)."
     ),
+    # La stessa delega quando lo specialista risponde lui al consulente (P2).
+    "delegated_answer": (
+        "Richiesta passata da un altro agente, in sola lettura: leggi, analizza e rispondi tu "
+        "direttamente al consulente. Non scrivi niente; se servirebbe una scrittura, di' cosa "
+        "e in quale chat il consulente la conferma."
+    ),
     "agent": (
         "Autonomia Auto: il consulente ti affida il lavoro. Pianifica, applica e "
         "verifica fino a chiudere la richiesta. Le azioni distruttive chiedono "
