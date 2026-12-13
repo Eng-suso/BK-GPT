@@ -326,6 +326,12 @@ def load_workspace_records(state: ConsultingState) -> dict:
                 "name": project["name"],
                 "client_id": project["client_id"],
                 "client": project["client"],
+                # Gli id dei processi: con questi il consulente delega subito,
+                # senza una lettura del workspace prima (P2).
+                "processes": [
+                    {"id": process["id"], "name": process["name"]}
+                    for process in project.get("process_items") or []
+                ],
             }
             for project in projects
         ],

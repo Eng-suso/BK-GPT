@@ -184,6 +184,35 @@ def agent_scope_state(
     }
 
 
+# Il Consulente vede i progetti e i processi con i loro id, per delegare senza
+# leggere prima il workspace (P2). Un tetto per i workspace grandi: oltre, la
+# lettura resta `get_workspace_overview`.
+MAX_WORKSPACE_MAP_PROJECTS = 30
+MAX_WORKSPACE_MAP_PROCESSES = 15
+
+
+def workspace_map_lines(projects: list | None) -> list[str]:
+    """Progetti e processi del workspace con i loro id, per il contesto del Consulente."""
+    projects = [project for project in projects or [] if isinstance(project, dict) and project.get("id")]
+    if not projects:
+        return []
+    lines = [
+        "",
+        "Progetti e processi del workspace (id da usare con delegate; stato, priorita' e "
+        "prossimi passi si leggono con get_workspace_overview):",
+    ]
+    for project in projects[:MAX_WORKSPACE_MAP_PROJECTS]:
+        lines.append(f"- {project.get('name')} ({project.get('client')}) project_id={project['id']}")
+        processes = [p for p in project.get("processes") or [] if isinstance(p, dict) and p.get("id")]
+        for process in processes[:MAX_WORKSPACE_MAP_PROCESSES]:
+            lines.append(f"  - processo {process.get('name')} process_id={process['id']}")
+        if len(processes) > MAX_WORKSPACE_MAP_PROCESSES:
+            lines.append(f"  - altri {len(processes) - MAX_WORKSPACE_MAP_PROCESSES} processi: get_workspace_overview")
+    if len(projects) > MAX_WORKSPACE_MAP_PROJECTS:
+        lines.append(f"- altri {len(projects) - MAX_WORKSPACE_MAP_PROJECTS} progetti: get_workspace_overview")
+    return lines
+
+
 def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False) -> str:
     """
     Build the localized system prompt for the active conversation scope.
@@ -237,6 +266,8 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
         lines.append(f"project_name: {state['project_name']}")
     if state.get("client_name"):
         lines.append(f"client_name: {state['client_name']}")
+    if scope_type == "consultant":
+        lines.extend(workspace_map_lines(state.get("workspace_projects")))
     # L'obiettivo dell'incarico prima dei campi di stato: e' il perche' del
     # progetto, e senza di lui la chat conosce il contenitore ma non il mandato.
     if state.get("engagement_objective"):

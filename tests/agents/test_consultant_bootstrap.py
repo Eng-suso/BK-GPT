@@ -149,6 +149,7 @@ def test_workspace_records_load_without_a_model_and_survive_a_dead_database(monk
                 "client_id": "esaote",
                 "client": "Esaote",
                 "objective": "irrilevante per il routing",
+                "process_items": [{"id": "proc-ordini", "name": "Ordini", "stage": "irrilevante"}],
             }
         ],
     )
@@ -162,6 +163,8 @@ def test_workspace_records_load_without_a_model_and_survive_a_dead_database(monk
             "name": "Ciclo ordini",
             "client_id": "esaote",
             "client": "Esaote",
+            # Gli id dei processi: il Consulente delega senza leggere prima il workspace (P2).
+            "processes": [{"id": "proc-ordini", "name": "Ordini"}],
         }
     ]
 
@@ -171,3 +174,30 @@ def test_workspace_records_load_without_a_model_and_survive_a_dead_database(monk
     monkeypatch.setattr(consulting_graph.workspace_database, "list_clients", explode)
 
     assert load_workspace_records({}) == {"workspace_clients": [], "workspace_projects": []}
+
+
+def test_the_consultant_context_lists_projects_and_processes_with_their_ids():
+    from backend.agents.primary_scope import MAX_WORKSPACE_MAP_PROCESSES, build_scope_system_prompt
+
+    projects = [
+        {
+            "id": "esaote-ordini",
+            "name": "Ciclo ordini",
+            "client": "Esaote",
+            "processes": [{"id": f"proc-{n}", "name": f"Processo {n}"} for n in range(MAX_WORKSPACE_MAP_PROCESSES + 2)],
+        }
+    ]
+
+    consultant = build_scope_system_prompt({"scope_type": "consultant", "workspace_projects": projects})
+    project_chat = build_scope_system_prompt(
+        {"scope_type": "project", "project_id": "esaote-ordini", "workspace_projects": projects}
+    )
+
+    # Con gli id in contesto il Consulente delega al primo passo (P2).
+    assert "Ciclo ordini (Esaote) project_id=esaote-ordini" in consultant
+    assert "processo Processo 0 process_id=proc-0" in consultant
+    # Un tetto per i workspace grandi: il resto si legge con il tool.
+    assert f"processo Processo {MAX_WORKSPACE_MAP_PROCESSES} " not in consultant
+    assert "altri 2 processi: get_workspace_overview" in consultant
+    # Le altre chat hanno il loro scope, non la mappa del workspace.
+    assert "process_id=proc-0" not in project_chat

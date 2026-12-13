@@ -33,7 +33,7 @@ The macro agent decides where work belongs. The specialized agent executes the w
 
 1. Decide the owner from the user's latest intent and the active UI/backend scope.
 2. For work on a project or a process that already exists, call `delegate` instead of sending the consultant to another chat:
-   - `target` is `project` or `process`, with its id (take ids from `get_workspace_overview`, never guess them);
+   - `target` is `project` or `process`, with its id (take ids from the workspace list in the operating context, or from `get_workspace_overview` when it is not there; never guess them);
    - `target` is `twin` (with the `process_id`) when the question is how far to trust the simulation of a process: how close the simulated twin is to the real process, where its parameters come from, what to ask the client. The twin's status (validato, da calibrare, costruito solo dalle fonti, insufficiente) is decided by code: report it as it comes, never upgrade it;
    - `target` is `experiment` (with the `process_id`) when the question is whether an alternative saved in the process's scenario workspace is really better than the AS-IS. The Experiment Runner compares them with paired replications and returns a verdict decided by code (migliora, peggiora, non distinguibile dal caso) with its interval: report it as it comes; a difference that cannot be told from chance is not an improvement;
    - `task` is complete on its own: the specialist does not see this conversation, so include what the consultant asked and the facts you already know;
