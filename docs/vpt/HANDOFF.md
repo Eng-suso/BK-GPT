@@ -36,7 +36,13 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
 - Fatto: `answer_directly` nella delega (lo specialista risponde lui, in streaming; chi
   delega chiude il giro), skill aggiornate. Prova singola: -31% secondi, -40% token sui
   quattro compiti con una delega.
-- In corso: banco completo a `medium`, main contro branch (tenant `t-bench-cc2db576`).
+- Fatto anche: il Consulente ha nel contesto progetti e processi con i loro id (delega al primo
+  passo); lo specialista che risponde lui va dritto alla risposta.
+- Banco 2026-12-13, `medium`, un giro per parte, compiti con delega confrontabili (5; il
+  confronto su main e' caduto per un errore di rete): main 124,7 s e 461k token, branch
+  101,6 s (-19%) e 300k (-35%); superati 13/18 -> 14/18, nessuno perso. Meta non raggiunta.
+- Resta: il router (3-5 s e ~300 token di testo libero a ogni turno) e' il costo fisso piu'
+  grande; lo specialista legge in 2-4 giri. Decisione chiesta a Sohayb: router dentro P2 o no.
 - Leve rimaste: domande sulla simulazione dalla chat Processo dritte allo specialista;
   il Consulente che trova l'id del processo senza `get_workspace_overview`; risposte
   piu' asciutte. Il testo libero del router e' un punto a se' (tocca ogni turno).
