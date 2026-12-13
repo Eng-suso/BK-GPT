@@ -10,7 +10,9 @@ nuovo e nessuna modifica alla produzione reale.
 Dal root del repository, i comandi quotidiani sono `npm run env:dev`,
 `npm run env:staging` e `npm run env:prod-sim`. Per fermare gli ultimi due senza
 perdere dati: `npm run env:staging:stop` e `npm run env:prod-sim:stop`.
-`npm run dev` rimane disponibile quando i dati DEV sono già avviati.
+`npm run dev` e `npm run env:dev` sono lo stesso comando (`scripts/dev.mjs`):
+crea `ops/.env` al primo avvio, accende lo stack DEV, migra e avvia l'app.
+Con lo stack già acceso: `npm run dev -- --no-stack`.
 In PowerShell su Windows, usare `npm.cmd run ...` se la policy blocca `npm.ps1`.
 
 ## Accesso al browser nei tre ambienti
