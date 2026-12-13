@@ -42,7 +42,12 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   confronto su main e' caduto per un errore di rete): main 124,7 s e 461k token, branch
   101,6 s (-19%) e 300k (-35%); superati 13/18 -> 14/18, nessuno perso. Meta non raggiunta.
 - Resta: il router (3-5 s e ~300 token di testo libero a ogni turno) e' il costo fisso piu'
-  grande; lo specialista legge in 2-4 giri. Decisione chiesta a Sohayb: router dentro P2 o no.
+  grande; lo specialista legge in 2-4 giri. Sohayb: router dentro P2 (2026-12-13).
+- Router (85194ef): lo schema nasconde i campi che il runtime non legge; il router scrive una
+  frase di motivo e la capability. Processo 499→162 token in uscita, 5,0→2,6 s; Consulente
+  304→158, 3,2→1,9 s. Profili: fiducia 19,3 s/70k, progetto 15,6 s/43k, domanda 17,3 s/35k.
+  I ~2 s prima del router erano la costruzione del grafo a freddo (1 s, una volta per processo).
+- In corso: banco completo medium del branch (`p2c-branch-medium`) contro `p2-main-medium`.
 - Leve rimaste: domande sulla simulazione dalla chat Processo dritte allo specialista;
   il Consulente che trova l'id del processo senza `get_workspace_overview`; risposte
   piu' asciutte. Il testo libero del router e' un punto a se' (tocca ogni turno).
