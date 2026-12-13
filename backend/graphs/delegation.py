@@ -196,6 +196,8 @@ Un altro agente di DeliR ti passa la richiesta del consulente: rispondi tu, dire
   consulente cosa scrivere e in quale chat confermarla; non fingere di averla fatta.
 - La tua risposta e' quella che il consulente legge: nelle sue parole, con le fonti di cio' che
   affermi (per una cifra della simulazione il suo [K#] e il valore com'e' scritto).
+- Misura: la risposta alla domanda in testa, poi solo i fatti che la reggono e cio' che manca.
+  Niente titoli o schemi per una domanda puntuale; il consulente chiede il dettaglio se gli serve.
 """.strip()
 
 
