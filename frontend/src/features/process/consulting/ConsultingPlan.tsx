@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { BusinessCase } from "./BusinessCase";
 import { PlanItems } from "./PlanItems";
-import { recordSchema, type Plan } from "./plan";
+import { MAX_REPLIES, recordSchema, type Plan } from "./plan";
 
 const sections = ["discovery", "business", "feedback", "actions"] as const;
 type Section = typeof sections[number];
@@ -88,8 +88,9 @@ export function ConsultingPlan({ process, start = "discovery", compact = false }
                   <p className="text-muted-foreground">{t("plan.feedbackHint")}</p>
                   <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>{t("plan.refresh")}</Button>
                   {!query.data?.replies.length && <p>{t("plan.empty")}</p>}
+                  {(query.data?.replies.length ?? 0) >= MAX_REPLIES && <p className="text-xs text-muted-foreground">{t("plan.latestOnly", { count: MAX_REPLIES })}</p>}
                   {query.data?.replies.slice().reverse().map((reply) => (
-                    <div key={reply.received} className="border-t border-border py-2">
+                    <div key={reply.id} className="border-t border-border py-2">
                       <p className="font-medium">{t(`plan.${reply.topic}`)}</p>
                       <p className="text-xs text-muted-foreground">
                         {[new Date(reply.received).toLocaleString(i18n.language), reply.scenario, reply.version && t("handover.version", { id: reply.version })].filter(Boolean).join(" · ")}

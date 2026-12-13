@@ -63,6 +63,7 @@
     "enable": "Consenti a chi ha il link cliente di inviare un riscontro",
     "feedbackHint": "Il cliente può indicare un punto da rivedere. La risposta non costituisce un’approvazione formale. Puoi creare o revocare il link in Consegna.",
     "refresh": "Aggiorna riscontri",
+    "latestOnly": "Sono conservate le ultime {{count}} risposte: le più vecchie non sono più disponibili.",
     "empty": "Nessun riscontro ricevuto.",
     "aligned": "La proposta è chiara",
     "steps": "Rivediamo i passaggi",
