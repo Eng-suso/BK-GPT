@@ -243,7 +243,8 @@ class Resource(_Strict):
     @model_validator(mode="after")
     def _system_without_shifts(self):
         if self.kind in ("system", "agent") and self.shifts:
-            raise ValueError(f"risorsa {self.id}: un sistema non ha turni di rinforzo, ha esecuzioni contemporanee")
+            what = "un agente AI" if self.kind == "agent" else "un sistema"
+            raise ValueError(f"risorsa {self.id}: {what} non ha turni di rinforzo, ha esecuzioni contemporanee")
         return self
 
 

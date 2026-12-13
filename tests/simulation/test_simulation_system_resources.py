@@ -73,6 +73,16 @@ def test_a_system_with_shifts_is_refused_with_the_reason():
                  shifts=(ResourceShift(amount=1, calendar_id="c"),))
 
 
+def test_an_agent_with_shifts_is_refused_as_an_agent():
+    with pytest.raises(ValueError, match="Un agente AI non ha turni di rinforzo: Agente AI"):
+        build_prosimos_scenario(bpmn_xml=BPMN, request=_request(
+            {"id": "erp", "name": "Agente AI", "amount": 1, "cost_per_hour": 4, "kind": "agent",
+             "shifts": [{"amount": 1, "calendar_id": "night"}]}, calendars=[NIGHT]))
+    with pytest.raises(ValidationError, match="un agente AI non ha turni"):
+        Resource(id="bot", name="Bot", cost_per_hour=0, amount=1, calendar_id="c", kind="agent",
+                 shifts=(ResourceShift(amount=1, calendar_id="c"),))
+
+
 def test_the_always_calendar_id_is_reserved():
     taken = {"id": ALWAYS_CALENDAR_ID, "name": "Mio", "periods": NIGHT["periods"]}
     with pytest.raises(ValueError, match="distinti"):

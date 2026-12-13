@@ -259,9 +259,10 @@ def _pool(
             raise ValueError("Le risorse devono avere identificativi distinti.")
         if any(not cfg.name.strip() for cfg in request.resources):
             raise ValueError("Assegna un nome alle risorse.")
-        systems = [cfg.name for cfg in request.resources if cfg.kind in ("system", "agent") and cfg.shifts]
-        if systems:
-            raise ValueError(f"Un sistema non ha turni di rinforzo: {', '.join(systems)}.")
+        for kind, label in (("system", "Un sistema"), ("agent", "Un agente AI")):
+            names = [cfg.name for cfg in request.resources if cfg.kind == kind and cfg.shifts]
+            if names:
+                raise ValueError(f"{label} non ha turni di rinforzo: {', '.join(names)}.")
         if any(not task_overrides.get(t.id) or task_overrides[t.id].resource_id not in ids for t in tasks):
             raise ValueError("Assegna una risorsa valida a ogni attività prima di simulare.")
         used = {cfg.calendar_id for cfg in request.resources if cfg.calendar_id}
