@@ -48,10 +48,16 @@
     "phaseLabel": "Fase",
     "actions": {
       "openChat": "Apri chat",
+      "choose": "Scegli processo",
+      "discuss": "Apri discussione",
+      "setNext": "Definisci il prossimo passo",
+      "coverage": "Completezza del processo {{name}}",
+      "estimate": "Avanzamento stimato",
       "openProcess": "Apri processo",
       "edit": "Modifica progetto"
     },
     "tabs": {
+      "shortChat": "Chat",
       "overview": "Panoramica",
       "chat": "Chat progetto",
       "processes": "Processi",
@@ -59,10 +65,10 @@
       "decisions": "Decisioni"
     },
     "overview": {
-      "processes": "Processi in scope",
+      "processes": "Processi del progetto",
       "decisions": "Decisioni",
       "objective": "Obiettivo dell'incarico",
-      "milestones": "Avanzamento dell'incarico",
+      "milestones": "Tappe dell’incarico",
       "sources": "Fonti",
       "deliverables": "Deliverable"
     },
@@ -179,6 +185,7 @@
       "wholeClient": "Tutto il cliente «{{name}}»"
     },
     "decisions": {
+      "all": "Vedi tutte",
       "empty": "Nessuna decisione registrata"
     },
     "deliverables": {

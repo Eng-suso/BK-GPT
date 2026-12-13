@@ -12,7 +12,7 @@ import { ROUTES } from "@/app/routes";
 // Home is an aggregation dashboard; importing the projects/clients query hooks
 // is a deliberate exception to the no-cross-feature-import rule.
 import { useProjectsQuery } from "@/features/projects/api";
-import { projectStatusTone } from "@/features/projects/types";
+import { projectStatusRank, projectStatusTone } from "@/features/projects/types";
 import { useClientsQuery } from "@/features/clients/api";
 import { usePeriod } from "@/features/period/usePeriod";
 import { overlapsPeriod } from "@/features/period/periods";
@@ -49,6 +49,13 @@ export function HomePage(): React.JSX.Element {
     [projects],
   );
 
+  const priorities = [...projects]
+    .sort((a, b) => projectStatusRank(a.status) - projectStatusRank(b.status))
+    .slice(0, 6);
+  const contacts = [...clients]
+    .sort((a, b) => Number(b.status === "Da seguire") - Number(a.status === "Da seguire"))
+    .slice(0, 6);
+
   const metrics = [
     { key: "clients", value: clients.length, icon: Building2 },
     { key: "projects", value: projects.length, icon: FolderKanban },
@@ -74,6 +81,38 @@ export function HomePage(): React.JSX.Element {
         </div>
       ) : (
         <>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <HomeList
+              title={t("home.nextSteps")}
+              seeAllTo={ROUTES.projects.list}
+              seeAllLabel={t("home.seeAll")}
+              loading={isLoading}
+              emptyLabel={t("home.emptyProjects")}
+              items={priorities.map((p) => ({
+                id: p.id,
+                to: ROUTES.projects.detail(p.id),
+                title: p.nextStep || p.name,
+                meta: p.nextStep ? `${p.client} · ${p.name}` : `${p.client} · ${p.phase}`,
+                tone: projectStatusTone(p.status),
+                status: p.status,
+              }))}
+            />
+            <HomeList
+              title={t("home.contacts")}
+              seeAllTo={ROUTES.clients.list}
+              seeAllLabel={t("home.seeAll")}
+              loading={isLoading}
+              emptyLabel={t("home.emptyClients")}
+              items={contacts.map((c) => ({
+                id: c.id,
+                to: ROUTES.clients.detail(c.id),
+                title: c.name,
+                meta: c.nextActivity,
+                tone: clientStatusTone(c.status),
+                status: c.status,
+              }))}
+            />
+          </div>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {metrics.map((m) => (
               <div
@@ -100,38 +139,6 @@ export function HomePage(): React.JSX.Element {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <HomeList
-              title={t("nav.projects")}
-              seeAllTo={ROUTES.projects.list}
-              seeAllLabel={t("home.seeAll")}
-              loading={isLoading}
-              emptyLabel={t("home.emptyProjects")}
-              items={projects.slice(0, 6).map((p) => ({
-                id: p.id,
-                to: ROUTES.projects.detail(p.id),
-                title: p.name,
-                meta: p.nextStep ? `${p.client} · ${p.nextStep}` : `${p.client} · ${p.phase}`,
-                tone: projectStatusTone(p.status),
-                status: p.status,
-              }))}
-            />
-            <HomeList
-              title={t("nav.clients")}
-              seeAllTo={ROUTES.clients.list}
-              seeAllLabel={t("home.seeAll")}
-              loading={isLoading}
-              emptyLabel={t("home.emptyClients")}
-              items={clients.slice(0, 6).map((c) => ({
-                id: c.id,
-                to: ROUTES.clients.list,
-                title: c.name,
-                meta: c.nextActivity,
-                tone: clientStatusTone(c.status),
-                status: c.status,
-              }))}
-            />
-          </div>
         </>
       )}
       </div>
@@ -189,6 +196,7 @@ function HomeList({
               <NavRow
                 to={item.to}
                 title={item.title}
+                titleClassName="whitespace-normal [overflow-wrap:anywhere]"
                 meta={item.meta}
                 trailing={
                   <StatusIndicator tone={item.tone} label={item.status} />

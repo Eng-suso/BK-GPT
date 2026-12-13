@@ -2682,11 +2682,13 @@
       "viewed_other": "{{owner}} opened the dashboard {{count}} times, last on {{date}}",
       "notViewed": "{{owner}} has not opened the dashboard yet"
     },
+    "measureGuide": "Simulate the current process and the approved change. Once the client puts it into use, record the date and actual data under “After implementation” to check the results.",
     "notReadyDetail_one": "{{count}} important check is not met.",
     "notReadyDetail_other": "{{count}} important checks are not met.",
     "actions": {
       "approve": "Client approved",
       "requestChanges": "Client requests changes",
+      "measure": "Open scenarios and results",
       "reopen": "Move back to in progress",
       "openModel": "Open the diagram",
       "openSimulation": "Open the simulation",

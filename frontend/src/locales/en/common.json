@@ -58,7 +58,9 @@
     "invalidTenant": "Signed in, but this environment does not accept your account. Contact whoever invited you."
   },
   "home": {
-    "description": "Operational overview of clients, projects and processes in the workspace.",
+    "description": "At-risk projects and clients needing follow-up come first.",
+    "nextSteps": "Next steps",
+    "contacts": "Client activities",
     "seeAll": "See all",
     "emptyProjects": "No projects yet",
     "emptyClients": "No clients yet",
@@ -68,7 +70,7 @@
       "projects": "Projects",
       "projectsNote": "Linked to the workspace",
       "processes": "Processes",
-      "processesNote": "To model on the canvas"
+      "processesNote": "Across selected projects"
     }
   },
   "models": {

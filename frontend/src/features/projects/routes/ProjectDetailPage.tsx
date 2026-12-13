@@ -174,11 +174,24 @@ export function ProjectDetailPage(): React.JSX.Element {
   }
 
   const project = projectQ.data;
-  const firstProcess = project.processItems[0];
+  const [onlyProcess] = project.processItems;
+  const decisions = decisionsQ.isError ? (
+    <ErrorState onRetry={() => void decisionsQ.refetch()} />
+  ) : decisionsQ.isLoading ? (
+    <Skeleton className="h-16 w-full" />
+  ) : (
+    <DecisionList
+      items={decisionsQ.data ?? []}
+      processes={project.processItems}
+      onProcess={openProcess}
+      onChat={() => setTab("chat")}
+      preview={tab === "overview"}
+    />
+  );
 
   return (
     <div className={cn("grid h-full min-h-0 grid-cols-1", tab !== "chat" && "panel:grid-cols-[minmax(0,1fr)_var(--workspace-detail-panel)]")}>
-      <div className={cn("flex min-h-0 min-w-0 flex-col bg-card", tab === "chat" ? "gap-2 overflow-hidden px-4 py-3" : "gap-4 overflow-auto px-7 py-6")}>
+      <div className={cn("flex min-h-0 min-w-0 flex-col bg-card", tab === "chat" ? "gap-2 overflow-hidden px-4 py-3" : "gap-4 overflow-auto px-4 py-4 sm:px-7 sm:py-6")}>
         <PageHeader
           compact={tab === "chat"}
           breadcrumbs={[
@@ -216,9 +229,26 @@ export function ProjectDetailPage(): React.JSX.Element {
               >
                 <MessageSquare /> {t("detail.actions.openChat")}
               </Button>}
-              {firstProcess && (
-                <Button size="sm" onClick={() => openProcess(firstProcess)}>
+              {project.processItems.length > 1 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm"><ArrowRight /> {t("detail.actions.choose")}</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="max-w-[85vw]">
+                    {project.processItems.map((process) => (
+                      <DropdownMenuItem key={process.id} onSelect={() => openProcess(process)}>
+                        {process.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : onlyProcess ? (
+                <Button size="sm" onClick={() => openProcess(onlyProcess)}>
                   <ArrowRight /> {t("detail.actions.openProcess")}
+                </Button>
+              ) : tab !== "processes" && (
+                <Button size="sm" onClick={() => openProcessForm(null)}>
+                  <Plus /> {t("process.actions.new")}
                 </Button>
               )}
             </>
@@ -231,10 +261,15 @@ export function ProjectDetailPage(): React.JSX.Element {
           className={cn("flex min-w-0 flex-col gap-4", tab === "chat" && "min-h-0 flex-1")}
         >
           <ProjectTabStrip tab={tab} flush={tab !== "chat"}>
-            <TabsList variant="line" className="min-w-max">
+            <TabsList variant="line" className="group-data-[orientation=horizontal]/tabs:h-auto w-full flex-wrap justify-start gap-y-2 sm:w-fit">
               {PROJECT_TABS.map((tabDef) => (
-                <TabsTrigger key={tabDef.id} value={tabDef.id}>
-                  {t(tabDef.labelKey)}
+                <TabsTrigger key={tabDef.id} value={tabDef.id} className="h-8 max-sm:px-1 max-sm:text-xs">
+                  {tabDef.id === "chat" ? (
+                    <>
+                      <span className="sm:hidden">{t("detail.tabs.shortChat")}</span>
+                      <span className="hidden sm:inline">{t(tabDef.labelKey)}</span>
+                    </>
+                  ) : t(tabDef.labelKey)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -243,7 +278,8 @@ export function ProjectDetailPage(): React.JSX.Element {
           <TabsContent value="overview">
             <OverviewTab
               project={project}
-              decisions={decisionsQ.data ?? []}
+              decisions={decisions}
+              onDecisions={() => setTab("decisions")}
               sources={sourcesQ.data ?? []}
               onOpenProcess={openProcess}
               onOpenSources={() => setTab("sources")}
@@ -273,12 +309,7 @@ export function ProjectDetailPage(): React.JSX.Element {
             />
           </TabsContent>
           <TabsContent value="decisions">
-            <SimpleList
-              items={(decisionsQ.data ?? []).map(
-                (d) => `${d.title} · ${d.status}`,
-              )}
-              emptyTitle={t("detail.decisions.empty")}
-            />
+            {decisions}
           </TabsContent>
         </Tabs>
       </div>
@@ -319,8 +350,8 @@ export function ProjectDetailPage(): React.JSX.Element {
                 ),
               },
               {
-                label: t("list.columns.progress"),
-                value: <ProgressBar value={project.progress} label={t("list.columns.progress")} width={72} />,
+                label: t("detail.actions.estimate"),
+                value: <ProgressBar value={project.progress} label={t("detail.actions.estimate")} width={72} />,
               },
               {
                 label: t("detail.panel.milestones"),
@@ -348,13 +379,13 @@ export function ProjectDetailPage(): React.JSX.Element {
           />
         </DetailPanelSection>
 
-        <DetailPanelSection title={t("detail.panel.nextStep")}>
-          <p className="text-xs leading-relaxed text-foreground">
-            {project.nextStep}
-          </p>
-        </DetailPanelSection>
+        {tab !== "overview" && project.nextStep && (
+          <DetailPanelSection title={t("detail.panel.nextStep")}>
+            <p className="text-xs leading-relaxed text-foreground">{project.nextStep}</p>
+          </DetailPanelSection>
+        )}
 
-        {project.openIssues.length > 0 && (
+        {tab !== "overview" && project.openIssues.length > 0 && (
           <DetailPanelSection title={t("detail.panel.openIssues")}>
             <BulletList
               items={project.openIssues}
@@ -364,7 +395,7 @@ export function ProjectDetailPage(): React.JSX.Element {
           </DetailPanelSection>
         )}
 
-        {project.deliverables.length > 0 && (
+        {tab !== "overview" && project.deliverables.length > 0 && (
           <DetailPanelSection title={t("detail.panel.deliverables")}>
             <BulletList items={project.deliverables} icon={Package} />
           </DetailPanelSection>
@@ -409,13 +440,15 @@ export function ProjectDetailPage(): React.JSX.Element {
 function OverviewTab({
   project,
   decisions,
+  onDecisions,
   sources,
   onOpenProcess,
   onOpenSources,
   onEdit,
 }: {
   project: Project;
-  decisions: ProjectDecision[];
+  decisions: React.ReactNode;
+  onDecisions: () => void;
   sources: ProjectSource[];
   onOpenProcess: (p: ProjectProcess) => void;
   onOpenSources: () => void;
@@ -424,18 +457,30 @@ function OverviewTab({
   const { t } = useTranslation("projects");
   return (
     <div className="flex flex-col gap-6">
-      <ObjectiveBlock objective={project.objective} onEdit={onEdit} />
-
-      {/* Le milestone stanno in alto e a tutta larghezza: sono la risposta a
-          "a che punto siamo", e da qui si segna quando una viene raggiunta. */}
-      <Block title={t("detail.overview.milestones")}>
-        <MilestoneTracker
-          projectId={project.id}
-          milestones={project.milestones}
-        />
-      </Block>
-
+      <section className="ui-surface ui-surface-panel flex flex-col gap-3 p-4 [overflow-wrap:anywhere]">
+        <div>
+          <h2 className="eyebrow">{t("detail.panel.nextStep")}</h2>
+          {project.nextStep.trim() ? (
+            <p className="mt-1 text-base font-semibold">{project.nextStep}</p>
+          ) : (
+            <Button variant="outline" size="sm" onClick={onEdit}>{t("detail.actions.setNext")}</Button>
+          )}
+        </div>
+        {project.openIssues.length > 0 && (
+          <div>
+            <h3 className="eyebrow">{t("detail.panel.openIssues")}</h3>
+            <BulletList items={project.openIssues} icon={AlertTriangle} />
+          </div>
+        )}
+      </section>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Block title={t("detail.overview.decisions")} action={
+          <Button variant="ghost" size="sm" onClick={onDecisions}>
+            {t("detail.decisions.all")} <ArrowRight />
+          </Button>
+        }>
+          {decisions}
+        </Block>
         <Block title={t("detail.overview.processes")}>
           {project.processItems.length === 0 ? (
             <EmptyState variant="inline" title={t("detail.processes.empty")} />
@@ -450,6 +495,7 @@ function OverviewTab({
                 trailing={
                   <>
                     <Meter
+                      label={t("detail.actions.coverage", { name: p.name })}
                       value={p.readiness}
                       showValue={false}
                       height={4}
@@ -465,24 +511,18 @@ function OverviewTab({
           )}
         </Block>
 
-        <Block title={t("detail.overview.decisions")}>
-          {decisions.length === 0 ? (
-            <EmptyState variant="inline" title={t("detail.decisions.empty")} />
-          ) : (
-            decisions.slice(0, 5).map((d) => (
-              <div
-                key={d.id}
-                className="flex items-center gap-2 border-b border-border/60 py-2 text-xs text-foreground last:border-b-0"
-              >
-                {d.title}
-                <span className="ml-auto text-micro text-muted-foreground">
-                  {d.status}
-                </span>
-              </div>
-            ))
-          )}
-        </Block>
+      </div>
 
+      <ObjectiveBlock objective={project.objective} onEdit={onEdit} />
+
+      <Block title={t("detail.overview.milestones")}>
+        <MilestoneTracker
+          projectId={project.id}
+          milestones={project.milestones}
+        />
+      </Block>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Le fonti si vedevano solo nella loro scheda. Su cosa poggia il
             lavoro e' contesto di panoramica, non un archivio separato. */}
         <Block
@@ -722,6 +762,7 @@ function ProcessesTab({
               </span>
             </button>
             <Meter
+              label={t("detail.actions.coverage", { name: p.name })}
               value={p.readiness}
               showValue={false}
               height={4}
@@ -774,27 +815,42 @@ function ProcessesTab({
   );
 }
 
-function SimpleList({
-  items,
-  emptyTitle,
+function isOpenDecision(decision: ProjectDecision) {
+  return /^(aperta|da decidere|open|pending|to decide)$/i.test(decision.status.trim());
+}
+
+function DecisionList({
+  items, processes, onProcess, onChat, preview,
 }: {
-  items: string[];
-  emptyTitle: string;
-}): React.JSX.Element {
-  if (items.length === 0) {
-    return <EmptyState variant="inline" title={emptyTitle} />;
-  }
+  items: ProjectDecision[];
+  processes: ProjectProcess[];
+  onProcess: (process: ProjectProcess) => void;
+  onChat: () => void;
+  preview: boolean;
+}) {
+  const { t } = useTranslation("projects");
+  if (!items.length) return <EmptyState variant="inline" title={t("detail.decisions.empty")} />;
+  const ordered = [...items].sort((a, b) => Number(isOpenDecision(b)) - Number(isOpenDecision(a)));
   return (
-    <ul className="flex flex-col ui-surface ui-surface-panel">
-      {items.map((item) => (
-        <li
-          key={item}
-          className="flex items-center gap-2 border-b border-border/60 px-4 py-2 text-xs text-muted-foreground last:border-b-0"
-        >
-          <FileText className="size-3.5 flex-none" />
-          {item}
-        </li>
-      ))}
+    <ul className="divide-y divide-border">
+      {(preview ? ordered.slice(0, 3) : ordered).map((item) => {
+        const process = processes.find((p) => p.id === item.processId);
+        return (
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <div className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">
+              <p className="text-sm font-medium">{item.title}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {[item.status, item.owner, process?.name].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            {(!preview || isOpenDecision(item)) && (
+              <Button size="sm" variant="outline" onClick={() => process ? onProcess(process) : onChat()}>
+                {process ? t("detail.actions.discuss") : t("detail.actions.openChat")}
+              </Button>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

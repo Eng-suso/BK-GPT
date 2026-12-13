@@ -2682,11 +2682,13 @@
       "viewed_other": "{{owner}} ha aperto il cruscotto {{count}} volte, l'ultima il {{date}}",
       "notViewed": "{{owner}} non ha ancora aperto il cruscotto"
     },
+    "measureGuide": "Simula il processo attuale e la modifica approvata. Quando il cliente la mette in uso, registra la data e i dati reali in «Dopo l’implementazione» per verificare i risultati.",
     "notReadyDetail_one": "{{count}} controllo importante non è superato.",
     "notReadyDetail_other": "{{count}} controlli importanti non sono superati.",
     "actions": {
       "approve": "Il cliente ha approvato",
       "requestChanges": "Il cliente chiede modifiche",
+      "measure": "Apri scenari e risultati",
       "reopen": "Riporta in lavorazione",
       "openModel": "Apri il disegno",
       "openSimulation": "Apri la simulazione",

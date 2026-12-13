@@ -122,6 +122,11 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
                   ? t("handover.headline.viewed", { owner: owner || t("handover.noOwner"), count: link.view_count, date: date(link.last_viewed_at) })
                   : t("handover.headline.notViewed", { owner: owner || t("handover.noOwner") })}</p>
               )}
+              {stage === "approved" && process.bpmnModelId && (
+                <p className="mt-2 max-w-prose text-sm text-muted-foreground">
+                  {t("handover.measureGuide")}
+                </p>
+              )}
               {stage === "design" && !checksLoading && !readiness.ready && (
                 <p className="mt-1 text-xs text-[var(--domain-validation-fail-text)]">{t("handover.notReadyDetail", { count: readiness.blocking })}</p>
               )}
@@ -140,6 +145,11 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
                 <Button variant="outline" onClick={() => setRequesting(true)} disabled={updateProcess.isPending}><GitPullRequest aria-hidden />{t("handover.actions.requestChanges")}</Button>
                 <Button onClick={() => setConfirm("approve")} disabled={updateProcess.isPending}><CircleCheck aria-hidden />{t("handover.actions.approve")}</Button>
               </>}
+              {stage === "approved" && process.bpmnModelId && (
+                <Button onClick={() => navigate(ROUTES.projects.simulation(projectId, process.id, "workspace?panel=scenarios"))}>
+                  <FlaskConical aria-hidden />{t("handover.actions.measure")}
+                </Button>
+              )}
               {stage === "approved" && (
                 <Button variant="outline" onClick={() => setConfirm("reopen")} disabled={updateProcess.isPending}><Undo2 aria-hidden />{t("handover.actions.reopen")}</Button>
               )}
