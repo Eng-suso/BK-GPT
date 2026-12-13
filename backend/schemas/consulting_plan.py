@@ -36,6 +36,7 @@ class Feedback(BaseModel):
 
 
 class ClientReply(Feedback):
+    id: str
     received: str
     scenario: str | None
     version: int | None

@@ -122,6 +122,42 @@ def test_feedback_is_opt_in_private_and_does_not_approve_the_process(process):
         record_feedback(link.token, reply)
 
 
+def test_a_repeated_signal_replaces_the_earlier_one_and_every_reply_has_its_own_id(process):
+    from backend.schemas.consulting_plan import ConsultingPlan, Feedback
+    from backend.workspace_services.owner_dashboard import consulting_record, record_feedback
+
+    link = create_owner_link(process, "test")
+    consulting_record(process, ConsultingPlan(feedback_enabled=True))
+    for topic in ("aligned", "cost", "aligned", "cost", "aligned"):
+        record_feedback(link.token, Feedback(topic=topic))
+    replies = consulting_record(process).replies
+    assert [r.topic for r in replies] == ["cost", "aligned"]
+    assert len({r.id for r in replies}) == 2
+
+
+def test_replies_saved_without_an_id_get_a_stable_one(process):
+    from backend.workspace_services.owner_dashboard import consulting_record
+
+    legacy = [{"topic": "cost", "received": "2026-12-01T10:00:00+00:00", "scenario": None, "version": None}] * 2
+    with workspace_connection() as session:
+        session.get(WorkspaceProcess, process).client_replies_json = json.dumps(legacy)
+    assert [r.id for r in consulting_record(process).replies] == ["r0", "r1"]
+    assert [r.id for r in consulting_record(process).replies] == ["r0", "r1"]
+
+
+def test_past_the_limit_the_oldest_replies_go_and_the_client_gets_no_error():
+    from backend.schemas.consulting_plan import ClientReply
+    from backend.workspace_services.owner_dashboard import MAX_REPLIES, _keep
+
+    def reply(n: int) -> ClientReply:
+        return ClientReply(id=str(n), topic="cost", received="t", scenario=None, version=n)
+
+    replies = [reply(n) for n in range(MAX_REPLIES)]
+    kept = _keep(replies, reply(MAX_REPLIES))
+    assert len(kept) == MAX_REPLIES
+    assert kept[0].id == "1" and kept[-1].id == str(MAX_REPLIES)
+
+
 def test_delivery_selection_is_shared_and_invalid_choices_do_not_replace_it(process):
     from backend.workspace_services.owner_dashboard import select_delivery_run
 
