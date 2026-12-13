@@ -23,7 +23,7 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## P2 latenza della delega (in corso dal 2026-12-13, `claude/p2-delega-diretta`)
+## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, si riprende da un branch nuovo)
 
 Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: sul banco i compiti con delega
 dimezzano i secondi e i token in ingresso senza perdere compiti superati.
