@@ -68,8 +68,20 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   secondo giro ogni chiamata torna "enforced spend limit". Serve che Sohayb alzi il limite.
 - 2026-12-14: limite alzato. In corso il banco ripetuto (3 giri, 6 compiti di delega, `medium`),
   in sequenza: base = main prima di P2 (e391240) poi main con P2 (7407227).
-  Esito: ancora fermo, ogni chiamata torna `project_spend_limit_exceeded` (verificato con una
-  chiamata diretta all API): il limite del progetto OpenAI non risulta ancora alzato.
+  Primo tentativo del 14 fermo sul limite; rilanciato dopo l'aumento.
+- Banco ripetuto 2026-12-14 (3 giri, 6 compiti di delega, medium), base e391240 contro main 7407227,
+  medie per compito: secondi 199,5 -> 142,6 (-29%), token in ingresso 664k -> 412k (-38%).
+  Superati 13/18 -> 14/18. Per compito: alternativa -36% s/-39% tok; confronto -21/-19 (1/3->2/3);
+  domanda -45/-60; fiducia -45/-45 (2/3->3/3); niente_web -20/-45 (1/3->0/3); progetto -14/-39.
+  **Meta non presa** (serve -50% su secondi e token, nessun compito perso).
+- niente_web: fallisce sul criterio "lista", che e' giusto (sezione D di
+  a3_francesca_neri_acquisti.md: "ho una lista di nomi"). Causa misurata: nel banco il grafo
+  canonico non e' configurato, `retrieve_process_*` tornano vuoti, e `get_process_semantic_context`
+  restituisce 660k caratteri troncati dal tetto per risultato: la sezione D (carattere 31k) a volte
+  non c'e'. Instabile anche sulla base (1/3): problema di lettura delle fonti, non della delega.
+- Dove vanno i secondi ora (profilo niente_web, 25 s): router 2,0; consulente 3,3; specialista
+  lettura 3,8; specialista risposta 12,9 s con 1139 token in uscita. Il grosso e' la risposta
+  finale: saltare il macro agente da sola non dimezza i secondi.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
