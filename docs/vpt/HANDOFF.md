@@ -82,6 +82,14 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
 - Dove vanno i secondi ora (profilo niente_web, 25 s): router 2,0; consulente 3,3; specialista
   lettura 3,8; specialista risposta 12,9 s con 1139 token in uscita. Il grosso e' la risposta
   finale: saltare il macro agente da sola non dimezza i secondi.
+- Sohayb (2026-12-14): avanti con (1) ricerca nel testo delle fonti e (2) risposte piu' asciutte.
+  (1) 459d089: `search_process_sources` allo specialista del processo (non alla chat Processo,
+  che ha un tetto di 9 strumenti): paragrafi delle fonti con la loro domanda, ordinati per parole
+  in comune; sul banco trova la sezione D di Francesca ("lista di nomi"). (2) Contratto della
+  risposta diretta: al massimo 150 parole per una domanda puntuale.
+  Da misurare: il profilo si e' fermato di nuovo sul limite di spesa OpenAI (2026-12-14, dopo
+  i due banchi da 3 giri). Poi: banco ripetuto su questo branch contro 7407227; se i secondi
+  restano sopra la meta, ragionamento un livello piu' basso per lo specialista che risponde.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
