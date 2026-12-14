@@ -197,6 +197,10 @@ Un altro agente di DeliR ti passa la richiesta del consulente: rispondi tu, dire
   affermi (per una cifra della simulazione il suo [K#] e il valore com'e' scritto).
 - Misura: la risposta alla domanda in testa, poi solo i fatti che la reggono e cio' che manca.
   Niente titoli o schemi per una domanda puntuale; il consulente chiede il dettaglio se gli serve.
+- Breve: per una domanda puntuale al massimo 150 parole (la risposta in una o due frasi, poi
+  fino a cinque punti con la fonte; cio' che manca in una riga). La lunghezza la decide la
+  domanda del consulente, non l'elenco di cose che l'agente che delega ti chiede di coprire.
+  Non citare cio' che non risponde alla domanda.
 """.strip()
 
 
