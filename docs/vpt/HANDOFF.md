@@ -90,6 +90,11 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   Da misurare: il profilo si e' fermato di nuovo sul limite di spesa OpenAI (2026-12-14, dopo
   i due banchi da 3 giri). Poi: banco ripetuto su questo branch contro 7407227; se i secondi
   restano sopra la meta, ragionamento un livello piu' basso per lo specialista che risponde.
+- 2026-12-14, sessione successiva (`claude/festive-bell-8ni1xo`, = `claude/p2-delega-ripresa`):
+  prima del banco una chiamata di prova a OpenAI torna ancora `project_spend_limit_exceeded`.
+  Banco non lanciato. Da fare appena il limite e' alzato: stack con `scripts/vpt_stack.sh start`,
+  poi `DELIR_LIVE_LLM=1 DELIR_TEST_LLM_ALLOW_OPENAI=1 DELIR_BENCH_REPEATS=3 DELIR_BENCH_REASONING=medium`
+  con `DELIR_BENCH_ONLY` sui 6 compiti di delega, su questo branch e su 7407227.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
