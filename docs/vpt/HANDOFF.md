@@ -31,7 +31,7 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, si riprende da un branch nuovo)
+## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, ripreso 2026-12-14 su `claude/p2-delega-ripresa`)
 
 Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: sul banco i compiti con delega
 dimezzano i secondi e i token in ingresso senza perdere compiti superati.
@@ -66,6 +66,8 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   uscita): la meta va misurata con `DELIR_BENCH_REPEATS=3` sui 6 compiti di delega, main e branch.
   Il primo tentativo (2026-12-13) si e' fermato sul limite di spesa del progetto OpenAI: dal
   secondo giro ogni chiamata torna "enforced spend limit". Serve che Sohayb alzi il limite.
+- 2026-12-14: limite alzato. In corso il banco ripetuto (3 giri, 6 compiti di delega, `medium`),
+  in sequenza: base = main prima di P2 (e391240) poi main con P2 (7407227).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
