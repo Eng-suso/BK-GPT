@@ -68,6 +68,8 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   secondo giro ogni chiamata torna "enforced spend limit". Serve che Sohayb alzi il limite.
 - 2026-12-14: limite alzato. In corso il banco ripetuto (3 giri, 6 compiti di delega, `medium`),
   in sequenza: base = main prima di P2 (e391240) poi main con P2 (7407227).
+  Esito: ancora fermo, ogni chiamata torna `project_spend_limit_exceeded` (verificato con una
+  chiamata diretta all API): il limite del progetto OpenAI non risulta ancora alzato.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
