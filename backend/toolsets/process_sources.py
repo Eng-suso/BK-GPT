@@ -22,16 +22,13 @@ import re
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
-from backend.agents.evidence_brief import content_tokens
+from backend.agents.plan_provenance import content_stems
 from backend.memory import provenance
 from backend.toolsets.workspace import enterprise_tool_result
 from backend.workspace_database import get_process
 
 MAX_PASSAGES = 8
 PASSAGE_CHARS = 1200
-# Le parole si confrontano per radice: "sceglie" e "scelta", "fornitori" e
-# "fornitore" sono la stessa domanda.
-STEM_CHARS = 5
 
 _PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
 _HEADING = re.compile(r"^\s*(#+\s|\*\*[^*]+\*\*\s*$)")
@@ -46,8 +43,12 @@ class SearchProcessSourcesInput(BaseModel):
 
 
 def stems(text: str) -> set[str]:
-    """Le radici delle parole che contano in un testo."""
-    return {token[:STEM_CHARS] for token in content_tokens(text)}
+    """Le radici delle parole che contano: "sceglie" e "scelta" sono la stessa domanda.
+
+    La stessa misura della provenienza del piano, perche' fonti e piano devono
+    dare la stessa risposta sullo stesso testo.
+    """
+    return content_stems(text)
 
 
 def _windows(block: str, budget: int) -> list[str]:
@@ -123,14 +124,12 @@ def ranked_passages(sources: list[dict], query: str, limit: int) -> list[dict]:
     scored: list[tuple[int, int, str, int, str]] = []
     for source in sources:
         name = str(source.get("name") or "")
-        about = stems(" ".join([provenance.normalize(name).replace("_", " "), *source.get("participants", [])]))
-        for index, passage in enumerate(passages(str(source.get("content") or ""))):
+        named = wanted & stems(" ".join([provenance.normalize(name).replace("_", " "), *source.get("participants", [])]))
+        for index, passage in enumerate(passages(source.get("content") or "")):
             own = wanted & stems(passage)
-            if not own:
-                continue
-            score = len(own | (wanted & about))
-            scored.append((-score, -len(own), name, index, passage))
-    scored.sort()
+            if own:
+                scored.append((len(own | named), len(own), name, index, passage))
+    scored.sort(key=lambda hit: (-hit[0], -hit[1], hit[2], hit[3]))
     return [
         {"fonte": name, "passaggio": index + 1, "testo": passage[:PASSAGE_CHARS]}
         for _, _, name, index, passage in scored[:limit]
@@ -145,12 +144,12 @@ def search_process_sources(process_id: str, query: str, limit: int = 5) -> str:
     parole: torna i passaggi con il nome della fonte, da citare. Funziona anche
     quando il grafo della conoscenza non ha risultati.
     """
-    from backend.graphs.process.nodes import _authoritative_process_sources
+    from backend.graphs.process.nodes import authoritative_process_sources
 
     process = get_process(process_id)
     if process is None:
         raise ValueError(f"Il processo {process_id} non esiste in questo workspace.")
-    sources = _authoritative_process_sources(process["project_id"], process_id)
+    sources = authoritative_process_sources(process["project_id"], process_id)
     found = ranked_passages(sources, query, limit)
     return enterprise_tool_result(
         status="ok" if found else "empty",

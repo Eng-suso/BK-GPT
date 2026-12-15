@@ -72,7 +72,7 @@ PROJECTED_CLAIMS = [
 def workspace(monkeypatch):
     """Il registro operativo risponde; le proiezioni le decide il test."""
     monkeypatch.setattr(
-        nodes, "_authoritative_process_sources", lambda project_id, process_id: list(INTERVIEWS)
+        nodes, "authoritative_process_sources", lambda project_id, process_id: list(INTERVIEWS)
     )
     return monkeypatch
 
