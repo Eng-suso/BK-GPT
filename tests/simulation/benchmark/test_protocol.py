@@ -257,6 +257,35 @@ def test_a_split_never_cuts_a_case_and_rejects_bad_fractions():
     assert {e.case_id for e in first}.isdisjoint({e.case_id for e in last})
 
 
+def _cut_at(events: list[Event], end: datetime) -> list[Event]:
+    """Il train come lo pubblica la fonte: ogni evento finito dopo ``end`` non c'e'."""
+    return [e for e in events if e.end <= end]
+
+
+def test_complete_validation_drops_the_cases_started_within_one_duration_of_the_end():
+    # Casi ogni 6 ore lunghi 50 ore (Ricevi, poi Chiudi dopo 50 h): il train finisce dopo l'inizio del caso 99.
+    train = _cut_at(_log(100, activities=("Ricevi",) + ("Attendi",) * 49 + ("Chiudi",)), T0 + timedelta(hours=6 * 99 + 1))
+    fit, validation = protocol.train_validation_complete(train)
+    fit_cases, validation_cases = {e.case_id for e in fit}, {e.case_id for e in validation}
+    assert not fit_cases & validation_cases
+    assert max(fit_cases) < min(validation_cases)
+    # L = 50,5 h: restano i casi iniziati entro la fine meno L, cioe' i primi 91, tutti chiusi.
+    kept = fit_cases | validation_cases
+    assert len(kept) == 91 and len(validation_cases) == round(91 * protocol.VALIDATION_FRACTION)
+    by_case = {c: [e.activity for e in validation if e.case_id == c] for c in validation_cases}
+    assert all(acts[-1] == "Chiudi" for acts in by_case.values())  # nessun caso tagliato in validazione
+    # La regola dell'ultimo 20% invece mette in validazione casi aperti.
+    _, tail = protocol.train_validation(train)
+    open_cases = {e.case_id for e in tail} - {e.case_id for e in tail if e.activity == "Chiudi"}
+    assert open_cases
+
+
+def test_complete_validation_on_short_cases_keeps_almost_everything():
+    fit, validation = protocol.train_validation_complete(_log(100))
+    kept = {e.case_id for e in fit} | {e.case_id for e in validation}
+    assert len(kept) == 100  # casi di 2,5 ore ogni 6: nessuno inizia nell'ultima durata
+
+
 # --------------------------------------------------------------------------- identificabilita'
 
 
