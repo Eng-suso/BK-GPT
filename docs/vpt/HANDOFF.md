@@ -95,9 +95,14 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   Banco non lanciato. Da fare appena il limite e' alzato: stack con `scripts/vpt_stack.sh start`,
   poi `DELIR_LIVE_LLM=1 DELIR_TEST_LLM_ALLOW_OPENAI=1 DELIR_BENCH_REPEATS=3 DELIR_BENCH_REASONING=medium`
   con `DELIR_BENCH_ONLY` sui 6 compiti di delega, su questo branch e su 7407227.
-- 2026-12-15: limite OpenAI alzato. In corso il banco ripetuto (3 giri, 6 compiti di delega, medium,
-  giudice spento) in sequenza: branch (dce652a + docs), base e391240, main 7407227. Meta contro
-  e391240: secondi e token in ingresso dimezzati, nessun compito perso.
+- 2026-12-15: banco ripetuto fatto, tre versioni lo stesso giorno (3 giri, 6 compiti, medium,
+  giudice spento), rapporto in `docs/agents/bench/2026-12-15-p2-ripetuto.md`. Per giro: base
+  e391240 203,4 s/598k, 17/18; main 7407227 133,5 s/395k, 14/18; branch dce652a 116,4 s/450k,
+  16/18. Branch contro base -43% secondi, -25% token: **meta non presa**. Senza il confronto
+  -60%/-47%. Resta `confronto_tra_processi` (60 s, 203k, 2/3): due deleghe in fila, rapporti
+  lunghi riletti dal Consulente, `get_workspace_overview` superfluo, un giro con quattro deleghe.
+  Prossima leva da decidere con Sohayb: deleghe del confronto in parallelo e rapporto corto
+  (fatti, non prosa) quando il Consulente deve ancora comporre la risposta.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
