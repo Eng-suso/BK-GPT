@@ -103,6 +103,13 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   lunghi riletti dal Consulente, `get_workspace_overview` superfluo, un giro con quattro deleghe.
   Prossima leva da decidere con Sohayb: deleghe del confronto in parallelo e rapporto corto
   (fatti, non prosa) quando il Consulente deve ancora comporre la risposta.
+- 2026-12-15, fine sessione: unita su main solo la parte misurata (ricerca nelle fonti e
+  risposta in 150 parole), dopo code-review, simplify e security-review. Il fix del confronto
+  (deleghe in parallelo nello stesso passo, id dalla mappa senza `get_workspace_overview`,
+  rapporto corto: risposta <=120 parole, <=6 fatti) e' scritto e testato ma non misurato:
+  sta in quattro commit da riapplicare sul branch ripartito da main. Per misurarlo: un
+  profilo di `confronto_tra_processi` (~0,2M token), poi solo il branch 3 giri (~1,1-1,4M)
+  contro i numeri di e391240 qui sopra. Stimare la spesa e chiedere a Sohayb prima.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.

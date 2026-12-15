@@ -56,3 +56,27 @@ def test_an_empty_question_finds_nothing():
 
 def test_the_process_specialist_can_search_the_sources():
     assert "search_process_sources" in {tool.name for tool in delegated_tools_by_scope["process"]}
+
+
+def test_a_transcript_without_blank_lines_reaches_the_answer_far_into_the_source():
+    # Una trascrizione va a capo senza righe vuote: la risposta a 30k caratteri
+    # deve arrivare intera allo specialista, non restare oltre il taglio.
+    chatter = "\n".join(f"Laura: riga di contesto numero {n} senza argomento." for n in range(700))
+    transcript = f"{chatter}\nFrancesca: per i fornitori ricorrenti ho una lista di nomi.\n{chatter}"
+
+    found = ranked_passages([{"name": "call.txt", "participants": [], "content": transcript}], "Francesca fornitori", 1)
+
+    assert "lista di nomi" in found[0]["testo"]
+    assert all(len(block) <= 1200 for block in passages(transcript))
+
+
+def test_consecutive_headings_are_kept_together():
+    blocks = passages(INTERVISTA)
+
+    assert blocks[0].startswith("# Intervista a Francesca Neri, ufficio acquisti\n**D. Di cosa ti occupi?**")
+
+
+def test_a_bold_one_line_answer_closes_its_question():
+    blocks = passages("**D. Chi approva?**\n\n**Nessuno.**\n\n**D. Tempi?**\n\nDue giorni.")
+
+    assert blocks == ["**D. Chi approva?**\n**Nessuno.**", "**D. Tempi?**\nDue giorni."]
