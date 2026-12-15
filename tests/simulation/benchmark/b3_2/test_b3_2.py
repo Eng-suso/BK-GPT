@@ -160,6 +160,32 @@ def test_report_cards_use_the_written_primaries():
     assert {("3", "simod_attr_extr", "cycle_time_w1"), ("3", "simod_attr_extr", "relative_event")} <= primaries
 
 
+def _measured(w1: float, red: float, *, red_ok: bool = True) -> dict:
+    return {"status": "measured", "metrics": {"cycle_time_w1": {"mean": w1, "ci95": 1.0}, "relative_event": {"mean": red, "ci95": 1.0}},
+            "identifiability": {"cycle_time_w1": "identificabile", "relative_event": "identificabile" if red_ok else "NOT VALIDATED"}}
+
+
+def test_scheda4_chooses_the_lowest_sum_of_ratios_on_identifiable_metrics():
+    phase = report.SCHEDA4_PHASE
+    results = {("A", phase, "simod_extr"): _measured(100, 10), ("B", phase, "simod_extr"): _measured(50, 20, red_ok=False),
+               ("A", phase, "simod_attr_extr"): _measured(90, 10), ("B", phase, "simod_attr_extr"): _measured(50, 1),
+               ("A", phase, "simod_attr_idle"): _measured(80, 12), ("B", phase, "simod_attr_idle"): _measured(50, 1),
+               ("A", phase, "simod_attr_shift"): _measured(10, 1)}  # manca su B: non conta
+    chosen, scores = report.choose(results)
+    # RED di B e' NOT VALIDATED: non entra. v1: 0,9 + 1 + 1 = 2,9; v2: 0,8 + 1,2 + 1 = 3,0.
+    assert chosen == "simod_attr_extr" and set(scores) == {"simod_attr_extr", "simod_attr_idle"}
+    assert scores["simod_attr_extr"] == pytest.approx(2.9)
+
+
+def test_scheda4_ties_go_to_the_simpler_version_and_old_phases_stay_apart():
+    phase = report.SCHEDA4_PHASE
+    results = {("A", phase, "simod_extr"): _measured(100, 10), ("A", phase, "simod_attr_closest"): _measured(50, 5),
+               ("A", phase, "simod_attr_shift"): _measured(50, 5)}
+    assert report.choose(results)[0] == "simod_attr_shift"
+    assert report.choose({})[0] is None
+    assert phase not in report.OLD_PHASES and run.PHASES[phase][1] is not run.PHASES["validation"][1]
+
+
 def test_truth_calendars_read_the_model_json():
     calendars = attribution_eval.true_calendars("Loan_Application_5_timers_after")
     assert calendars  # le varianti _after usano il JSON di _5_timers
