@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -133,13 +134,19 @@ class Prepared:
         return self.work / "input.csv"
 
 
-def prepare(log: protocol.DevelopmentLog, phase: str, loaded: tuple[list[Row], list[Row], ZoneInfo]) -> Prepared:
-    """Una fase di un log: ``loaded`` e' ``periods(log)``, letto una volta per entrambe le fasi."""
+def prepare(log: protocol.DevelopmentLog, phase: str, loaded: tuple[list[Row], list[Row], ZoneInfo], *,
+            split: Callable[[list[Event]], tuple[list[Event], list[Event]]] = protocol.train_validation,
+            name: str | None = None) -> Prepared:
+    """Una fase di un log: ``loaded`` e' ``periods(log)``, letto una volta per entrambe le fasi.
+
+    ``split`` divide il train in fit e validazione (default: l'ultimo 20% dei casi); ``name`` e' la
+    cartella di lavoro della fase, perche' divisioni diverse non condividano la cache delle discovery.
+    """
     train, test, zone = loaded
     train_events = [r.event() for r in train]
     if phase == "validation":
         # Proprieta' del §4 con A = fit e B = validazione.
-        fit, target = protocol.train_validation(train_events)
+        fit, target = split(train_events)
         fit_cases = {e.case_id for e in fit}
         source, source_events, flagged = [r for r in train if r.case_id in fit_cases], fit, train
     else:
@@ -148,7 +155,7 @@ def prepare(log: protocol.DevelopmentLog, phase: str, loaded: tuple[list[Row], l
         source_events, target, has_start=[r.start is not None for r in flagged], has_resource=[bool(r.resource) for r in flagged]
     )
     verdicts = protocol.identifiability(props, synthetic=log.category == protocol.SYNTHETIC)
-    work = WORK / log.key / phase
+    work = WORK / log.key / (name or phase)
     work.mkdir(parents=True, exist_ok=True)
     prepared = Prepared(
         log, phase, source, source_events, target, len({e.case_id for e in target}), min(e.start for e in target), zone, work,
