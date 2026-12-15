@@ -95,6 +95,9 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   Banco non lanciato. Da fare appena il limite e' alzato: stack con `scripts/vpt_stack.sh start`,
   poi `DELIR_LIVE_LLM=1 DELIR_TEST_LLM_ALLOW_OPENAI=1 DELIR_BENCH_REPEATS=3 DELIR_BENCH_REASONING=medium`
   con `DELIR_BENCH_ONLY` sui 6 compiti di delega, su questo branch e su 7407227.
+- 2026-12-15: limite OpenAI alzato. In corso il banco ripetuto (3 giri, 6 compiti di delega, medium,
+  giudice spento) in sequenza: branch (dce652a + docs), base e391240, main 7407227. Meta contro
+  e391240: secondi e token in ingresso dimezzati, nessun compito perso.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
