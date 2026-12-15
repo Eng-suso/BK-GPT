@@ -17,6 +17,7 @@ from backend.graphs.project.tools import (
 )
 from backend.toolsets.bpmn import bpmn_review_tools
 from backend.toolsets.memory import memory_tools
+from backend.toolsets.process_sources import search_process_sources
 from backend.toolsets.simulation_read import read_simulation
 from backend.toolsets.simulation_experiment import EXPERIMENT_AGENT_CONTRACT, compare_scenario, run_experiment
 from backend.toolsets.simulation_twin import TWIN_AGENT_CONTRACT, assess_twin
@@ -47,6 +48,8 @@ delegated_tools_by_scope = {
         get_process_semantic_context,
         retrieve_process_graph_context,
         retrieve_process_gap_context,
+        # Le parole delle fonti, anche senza grafo della conoscenza (P2).
+        search_process_sources,
         read_simulation,
     ],
     # L'AS-IS Twin Agent (S1): lo scope di un processo, il mestiere del gemello.

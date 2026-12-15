@@ -76,7 +76,7 @@ def _empty_evidence_snapshot() -> dict:
     }
 
 
-def _authoritative_process_sources(project_id: str, process_id: str) -> list[dict]:
+def authoritative_process_sources(project_id: str, process_id: str) -> list[dict]:
     """Le fonti del processo, con il loro testo, dal registro operativo.
 
     Il confine e' lo stesso del gateway: le fonti del processo piu' quelle di
@@ -158,7 +158,7 @@ def load_evidence_ledger(
 
     source_status = "ok"
     try:
-        sources = _authoritative_process_sources(project_id, process_id)
+        sources = authoritative_process_sources(project_id, process_id)
     except Exception:  # noqa: BLE001 — non leggibile e vuoto non sono lo stesso stato
         logger.warning(
             "registro fonti non caricato per il processo %s", process_id, exc_info=True
