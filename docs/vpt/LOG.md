@@ -1599,3 +1599,30 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Prossimo: misura ripetuta (3 giri, 6 compiti, main e branch) quando la spesa e' rialzata;
   se la meta resta lontana, domande in sola lettura dal router dritte allo specialista.
 
+
+## 2026-12-15 — P2 latenza della delega, seconda parte — unita, punto aperto
+
+- Branch: `claude/festive-bell-8ni1xo` (= `claude/p2-delega-ripresa`). Unita solo la parte
+  misurata: `search_process_sources` per lo specialista del processo (testo integrale delle
+  fonti, paragrafi con la loro domanda, ordinati per radici in comune) e risposta diretta in
+  150 parole per una domanda puntuale.
+- Misura (banco ripetuto, 3 giri, 6 compiti, medium, giudice spento, stesso giorno): base
+  e391240 203,4 s/598k, 17/18; main 7407227 133,5 s/395k, 14/18; branch 116,4 s/450k, 16/18.
+  Branch contro base -43% secondi, -25% token. Meta non presa; senza `confronto_tra_processi`
+  -60%/-47%. Rapporto: `docs/agents/bench/2026-12-15-p2-ripetuto.md`.
+- Non unito: deleghe del confronto in parallelo e rapporto corto (non misurato, limite di spesa
+  OpenAI esaurito); resta come lavoro aperto da riapplicare sul branch ripartito da main.
+- Gate UX: non applicabile (nessuna schermata cambiata).
+- Review: `code-review` (trascrizioni senza righe vuote diventavano un passaggio solo
+  troncato; titoli consecutivi sovrascritti e risposta in grassetto presa per titolo:
+  corretti con finestre di righe e titoli accumulati), `simplify` (radici da
+  `content_stems` della provenienza invece di una copia; confine delle fonti pubblico come
+  `authoritative_process_sources`; punteggio del nome una volta per fonte; rimandati: ricerca
+  lessicale nel gateway senza grafo, `get_process_semantic_context` a sezioni, cache del testo
+  delle fonti per turno, togliere il numero 150 quando la lettura funziona), `security-review`
+  (nessun rilievo: `process_id` legato allo scope da `scope_refusal`, `get_process` e
+  `list_project_sources` filtrati per tenant), regole `.ast-grep-rules/` senza rilievi.
+  Suite: 4094 passati, 44 saltati, 1 xfailed; ruff e mypy puliti.
+- Skill: code-review, simplify, security-review.
+- Prossimo: misurare il fix del confronto (un profilo, poi solo il branch 3 giri contro i
+  numeri di e391240 del 15), stimando la spesa e chiedendo a Sohayb prima di lanciare.
