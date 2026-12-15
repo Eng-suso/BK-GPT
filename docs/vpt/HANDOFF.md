@@ -31,6 +31,25 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## B3.2 ripreso (dal 2026-12-15, `ccr-9d2a9271-ssadgn`): validazione su casi completi
+
+Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (§5 di `PROTOCOL.md`,
+`protocol.train_validation_complete`). Scheda 4 scritta prima della misura nella voce del 2026-12-15 di `LOG.md`.
+
+- Fatto: regola nel §5 e in codice, con test; fase `validation_complete` in `b3_2/run.py` (cartella di lavoro
+  e risultati suoi); v6 `simod_attr_calibrated_complete` (β calibrato sui casi completi dell'input).
+- In corso: misura in validazione su casi completi, un processo per log (log in
+  `/tmp/claude-0/s/227316417619/scratchpad/val_<log>.log`, cache in `/var/tmp/delir-g3b/work/<log>/validation_complete`):
+
+  ```bash
+  uv run python tests/simulation/benchmark/b3_2/run.py --logs <log> --phases validation_complete \
+    --configs simod_extr simod_attr_extr simod_attr_idle simod_attr_shift simod_attr_closest simod_attr_calibrated_complete simod_fixed_extr
+  ```
+- Poi: scelta con la regola della scheda 4 (somma di W1 e RED rispetto a `simod_extr`), test una volta sul
+  solo candidato scelto e su `simod_extr` (`--phases test`), report, review, PR.
+- Ambiente: `setup_envs.sh` si ferma su ProSiT (non in cache); il venv `simod` basta ed e' pronto.
+- Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub.
+
 ## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, si riprende da un branch nuovo)
 
 Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: sul banco i compiti con delega
