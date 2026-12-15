@@ -18,6 +18,56 @@ Modello:
 
 ---
 
+## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — in corso
+
+- Branch: `ccr-9d2a9271-ssadgn` (sessione cloud). Decisione di Sohayb (2026-12-15): strada (a) della voce
+  B3.2 del 2026-11-27, validazione di W1 e RED fatta di casi completi, cambio del §5 di `PROTOCOL.md`.
+- Branch aperti rispetto a `main`: `claude/sleepy-dijkstra-3m7c5n` (B3.1, PR #207) e
+  `claude/discovery-attese-b3-2-goeah3` (B3.2, PR #199) sono uniti e cancellati. **Il branch del prodotto
+  `claude/b3-2-perche-si-aspetta-prodotto` non c'è più su GitHub e non ha una PR:** il porting di
+  «Perché si aspetta» va rifatto da `b3_2/waiting.py` quando servirà.
+- **Misura del taglio prima di scrivere la regola** (durata dei casi in ore: mediana, p90):
+
+  | Log | fit attuale | validazione attuale | test | validazione su casi completi |
+  | --- | --- | --- | --- | --- |
+  | AcademicCredentials | 87 / 530 | 53 / 324 | 51 / 559 | 91 / 617 |
+  | BPIC 2012 W | 51 / 475 | **0,4** / 235 | 90 / 473 | 2,6 / 454 |
+  | BPIC 2017 W | 239 / 622 | 170 / 373 | 205 / 521 | 213 / 621 |
+
+  Con la regola sotto si tolgono dal fit e dalla validazione 131 casi su 398 (AcademicCredentials), 969 su 3030
+  (BPIC 2012 W), 2003 su 7402 (BPIC 2017 W). BPIC 2012 W ha durate basse anche in settimane intere del test
+  (mediana 1,2-2,8 giorni contro 7-8): non tutto è taglio. Su AcademicCredentials la nuova validazione cade sulle
+  settimane in cui molti casi finiscono con «Evaluacion curso» e non con le attività finali del fit (cambio del
+  processo, non casi aperti: finiscono settimane prima della fine del train): il §4 la segna tagliata a destra
+  (48%), quindi lì W1 e RED saranno NOT VALIDATED in validazione. Dichiarato prima della misura.
+- **Regola (§5, casi completi).** L = 95° percentile della durata dei casi maturi del train (la prima metà
+  per inizio, come nel §4). Entrano nella divisione solo i casi iniziati entro la fine del train meno L; la
+  validazione è l'ultimo 20% di questi per inizio, seguita fino alla fine dei casi; il fit è il resto. I casi
+  iniziati dopo restano fuori da entrambi. Vale per ogni scheda nuova; le schede già chiuse restano sulla
+  divisione di prima. In codice: `protocol.train_validation_complete`.
+- **Scheda 4 — attese dell'attribuzione, scelte su casi completi** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | sulla validazione di casi completi si sceglie la variante delle attese che sul test avvicina durata dei casi e posizione degli eventi più dei ritardi estranei di SIMOD |
+  | Candidati | v1 `simod_attr_extr`, v2 `simod_attr_idle`, v3 `simod_attr_shift`, v4 `simod_attr_closest` (invariati) e v6 `simod_attr_calibrated_complete` (v5 con β calibrato sui casi completi dell'input, stessa regola del §5, invece dell'ultimo 20%) |
+  | Base | `simod_extr`, rifatto sulla nuova divisione |
+  | Riferimento (non candidato) | `simod_fixed_extr`, i ritardi di SIMOD a scenario fissato |
+  | Metriche primarie | W1 e RED, entrambe |
+  | Guardie | NGD, AED, CED, CAR; tempo e memoria |
+  | Log | AcademicCredentials, BPIC 2012 W, BPIC 2017 W; conta solo dove la metrica è identificabile in quella fase |
+  | Fasi | validazione su casi completi (scoperta sul fit), poi test (scoperta sull'intero train) una volta, sul solo candidato scelto |
+
+  - **Scelta in validazione:** vince il candidato con la somma più bassa, sui log identificabili, di W1 e RED
+    divisi per quelli di `simod_extr`. A parità vince la versione più semplice (v1 < v2 < v3 < v4 < v6).
+    Una valutazione per candidato e log: 5 su 20 del budget.
+  - **GO** se il candidato scelto, prima in validazione e poi in test: W1 e RED vincono (IC 95% separati)
+    sulla maggioranza dei log dove sono identificabili e non perdono su nessuno; nessuna guardia perde su più
+    di un log; costo entro il budget del §6 e al massimo il doppio di `simod_extr`; lo scenario supera VAL-01.
+    **NO-GO** altrimenti. **NOT VALIDATED** se W1 o RED sono identificabili in meno di 2 log in una fase.
+  - Il test di v5 del 2026-11-27 (NO-GO) resta scritto; il test di questa scheda si rifà su una discovery
+    nuova (SIMOD non ha seed e la cache non c'è più).
+
 ## 2026-12-13 — UX-SIM — risposte del cliente — fatto
 
 - Chiusi i due rilievi rimandati dalla review di #234. Un segnale ripetuto sulla stessa versione e simulazione sostituisce il precedente: il link non può più riempire l’elenco e il consulente vede l’ultima posizione del cliente. Oltre le 100 risposte si tengono le più recenti, senza errori per il cliente, e il piano lo dice.

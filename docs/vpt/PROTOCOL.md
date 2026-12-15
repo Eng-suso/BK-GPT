@@ -268,6 +268,13 @@ osservata.
   componenti, soglie.
 - **Fit:** il resto del train. La configurazione scelta si riaddestra sull'intero train e
   si misura sul test una volta.
+- **Validazione su casi completi** (dal 2026-12-15, B3.2, decisione di Sohayb; per ogni scheda
+  nuova, le chiuse restano sulla regola di sopra): l'ultimo 20% dei casi taglia i casi lunghi alla
+  fine del train (BPIC 2012 W: durata mediana 0,4 h in validazione contro 90 h nel test) e premia
+  modelli che chiudono i casi presto. L = 95° percentile della durata dei casi maturi del train
+  (prima metà per inizio, come nel §4); entrano solo i casi iniziati entro la fine del train meno L;
+  la validazione è l'ultimo 20% di questi, seguiti fino alla loro fine, il fit il resto; i casi
+  iniziati dopo restano fuori (`protocol.train_validation_complete`).
 - Il test dei log di sviluppo è già stato guardato (B2, SIM-36b, G3): per questo esistono gli
   holdout. Una vittoria che vale solo sui log di sviluppo non è una generalizzazione.
 
