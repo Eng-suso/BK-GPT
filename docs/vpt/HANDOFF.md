@@ -101,8 +101,15 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   16/18. Branch contro base -43% secondi, -25% token: **meta non presa**. Senza il confronto
   -60%/-47%. Resta `confronto_tra_processi` (60 s, 203k, 2/3): due deleghe in fila, rapporti
   lunghi riletti dal Consulente, `get_workspace_overview` superfluo, un giro con quattro deleghe.
-  Prossima leva da decidere con Sohayb: deleghe del confronto in parallelo e rapporto corto
-  (fatti, non prosa) quando il Consulente deve ancora comporre la risposta.
+  Sohayb (2026-12-15): avanti con deleghe in parallelo e rapporto corto.
+- 2026-12-15, fatto (eaf2b8a, 5c0507f, test): il runtime eseguiva gia' in parallelo le deleghe
+  dello stesso passo (ToolNode, test nuovo che lo fissa); la policy del Consulente ora le chiede
+  insieme, una per processo, ids dalla mappa senza `get_workspace_overview`, niente seconda
+  delega allo stesso processo. Il rapporto della delega (non la risposta diretta): risposta in
+  120 parole, al massimo sei fatti, letture in un giro. Da misurare: il profilo si e' fermato
+  sul limite di spesa OpenAI esaurito dai tre banchi del 15. Poi banco 3 giri contro e391240.
+  Fuori da pytest il tetto giornaliero dell'installazione (2,5M) scatta dopo un banco:
+  `USAGE_HARD_CAP_DAILY_TOKENS=0` per il profilo (`tests/conftest.py` lo spegne nei test).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
