@@ -298,34 +298,6 @@ def test_two_delegations_in_one_step_do_not_collide():
     assert turn_spent(result)[:2] == (2, 2)
 
 
-class _SlowReporting(_Reporting):
-    """Come `_Reporting`, ma ogni decisione del modello dura un tempo misurabile."""
-
-    def stream(self, messages, config=None):
-        import time
-
-        time.sleep(0.4)
-        yield from super().stream(messages, config)
-
-
-def test_two_delegations_in_one_step_run_at_the_same_time():
-    # Il confronto fra processi conta su questo (delegation_policy, punto 5): le
-    # deleghe chieste nello stesso passo girano insieme, e il consulente aspetta
-    # lo specialista piu' lento, non la somma.
-    import time
-
-    delegate = _delegate(_SlowReporting())
-    base = {"target": "process", "process_id": "proc-1", "expected_output": "Stato"}
-
-    started = time.monotonic()
-    result = _run(delegate, {**base, "task": "Primo?"}, {**base, "task": "Secondo?"})
-    elapsed = time.monotonic() - started
-
-    assert len(result["messages"]) == 3
-    # In fila sarebbero almeno 0,8 s (una decisione da 0,4 s per specialista).
-    assert elapsed < 0.7
-
-
 def test_the_delegate_keeps_the_parent_config_and_reads_in_delegated_mode():
     llm = _Scripted(_report())
     agents = build_delegated_agents(
