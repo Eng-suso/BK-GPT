@@ -88,7 +88,7 @@ class DelegationReport(BaseModel):
     answer: str = Field(
         min_length=1,
         max_length=4_000,
-        description="Il risultato per chi ha delegato, nelle parole del consulente: al massimo 120 parole.",
+        description="Il risultato per chi ha delegato, nelle parole del consulente.",
     )
     facts: list[ReportFact] = Field(default_factory=list, max_length=20)
     open_points: list[str] = Field(
@@ -179,15 +179,10 @@ def report_delivered(state: dict) -> list[str]:
 DELEGATION_CONTRACT = f"""
 Lavori su un compito delegato da un altro agente di DeliR, non in una chat con il consulente.
 - Il compito e' nel messaggio; lo scope (progetto o processo) e' nel contesto operativo.
-- Leggi in un giro: chiama insieme tutte le letture che servono al compito, non una alla volta.
 - Usa solo i tuoi tool di lettura: non puoi scrivere. Se il compito chiede una scrittura,
   dillo nei punti aperti (cosa scrivere e dove), non fingere di averla fatta.
 - Chiudi chiamando {REPORT_TOOL_NAME}: la risposta, i fatti con la loro fonte (il tool o il
   record; per una cifra della simulazione il suo [K#] e il valore com'e' scritto), i punti aperti.
-- Il rapporto e' materiale per chi ha delegato, non la risposta al consulente: breve.
-  La risposta in al massimo 120 parole, senza titoli ne' tabelle; al massimo sei fatti, una
-  frase ciascuno; i punti aperti in una riga ciascuno. Solo cio' che chiede "Cosa serve
-  indietro": chi delega rilegge tutto il rapporto, e ogni parola in piu' la paga lui.
 - Se non riesci, consegna lo stesso con status blocked e il motivo.
 """.strip()
 
