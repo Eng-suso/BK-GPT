@@ -50,21 +50,59 @@ def stems(text: str) -> set[str]:
     return {token[:STEM_CHARS] for token in content_tokens(text)}
 
 
+def _windows(block: str, budget: int) -> list[str]:
+    """Un blocco in finestre di righe intere entro `budget` caratteri.
+
+    Una trascrizione o un PDF estratto vanno a capo senza righe vuote: tutta la
+    fonte sarebbe un paragrafo solo, e il taglio a `PASSAGE_CHARS` lascerebbe
+    fuori proprio la risposta. Una riga piu' lunga del budget si spezza.
+    """
+    out: list[str] = []
+    current = ""
+    for line in block.splitlines():
+        while len(line) > budget:
+            if current:
+                out.append(current)
+                current = ""
+            out.append(line[:budget])
+            line = line[budget:]
+        if current and len(current) + 1 + len(line) > budget:
+            out.append(current)
+            current = ""
+        current = f"{current}\n{line}" if current else line
+    if current.strip():
+        out.append(current)
+    return out
+
+
+def _is_heading(block: str) -> bool:
+    return "\n" not in block and bool(_HEADING.match(block))
+
+
 def passages(text: str) -> list[str]:
-    """I paragrafi di una fonte, ognuno con il titolo che lo precede.
+    """I paragrafi di una fonte, ognuno con i titoli che lo precedono.
 
     Un titolo da solo ("**D. Come scegli il fornitore?**") e' la domanda di
     un'intervista: la risposta sta nel paragrafo dopo, e i due vanno insieme.
+    Titoli di seguito (il titolo del documento, poi la domanda) si tengono tutti.
+    Una riga in grassetto dopo una domanda ("**Nessuno.**") e' la risposta, non
+    un titolo: chiude la domanda. Un paragrafo lungo si divide in finestre, e
+    ognuna porta i suoi titoli.
     """
     out: list[str] = []
     heading = ""
     for block in (part.strip() for part in _PARAGRAPH_BREAK.split(text or "")):
         if not block:
             continue
-        if _HEADING.match(block) and "\n" not in block:
-            heading = block
+        if _is_heading(block):
+            if heading.endswith(("?", "?**")) and not block.startswith("#"):
+                out.append(f"{heading}\n{block}")
+                heading = ""
+            else:
+                heading = f"{heading}\n{block}" if heading else block
             continue
-        out.append(f"{heading}\n{block}" if heading else block)
+        budget = max(PASSAGE_CHARS - len(heading) - 1, PASSAGE_CHARS // 3)
+        out.extend(f"{heading}\n{window}" if heading else window for window in _windows(block, budget))
         heading = ""
     if heading:
         out.append(heading)
