@@ -52,22 +52,25 @@ OLD_PHASES = ("validation", "test")  # le schede 1-3e, chiuse sulla divisione di
 SCHEDA4 = ("simod_attr_extr", "simod_attr_idle", "simod_attr_shift", "simod_attr_closest", "simod_attr_calibrated_complete")
 SCHEDA4_PRIMARY = ("cycle_time_w1", "relative_event")
 SCHEDA4_PHASE = "validation_complete"
+SCHEDA4_TEST = "test_complete"
 
 
 def choose(results: dict) -> tuple[str | None, dict[str, float]]:
-    """La scelta della scheda 4: somma, sui log identificabili, di W1 e RED divisi per quelli di ``simod_extr``.
+    """La scelta della scheda 4: somma, sui log reali, di W1 e RED divisi per quelli di ``simod_extr``.
 
-    Conta un candidato solo se e' misurato su ogni log dove la base lo e'; nessuno = ``None``.
+    Contano solo le metriche identificabili con la base sopra zero; un candidato conta solo se e'
+    misurato su ogni log dove la base lo e'; nessuno = ``None``.
     """
     bases = {log: r for (log, phase, c), r in results.items()
-             if phase == SCHEDA4_PHASE and c == "simod_extr" and g3b_report.measured(r)}
+             if log in REAL and phase == SCHEDA4_PHASE and c == "simod_extr" and g3b_report.measured(r)}
     scores = {}
     for candidate in SCHEDA4:
         rows = {log: results.get((log, SCHEDA4_PHASE, candidate)) for log in bases}
         if not bases or not all(g3b_report.measured(r) for r in rows.values()):
             continue
         scores[candidate] = sum(rows[log]["metrics"][m]["mean"] / bases[log]["metrics"][m]["mean"]
-                                for log in bases for m in SCHEDA4_PRIMARY if identifiable(bases[log], m))
+                                for log in bases for m in SCHEDA4_PRIMARY
+                                if identifiable(bases[log], m) and bases[log]["metrics"][m]["mean"] > 0)
     if not scores:
         return None, scores
     return min(scores, key=lambda c: (scores[c], SCHEDA4.index(c))), scores
@@ -119,7 +122,7 @@ def report(results: dict) -> tuple[str, dict]:
     cards = [(number, card, logs, OLD_PHASES) for number, card, logs in CARDS]
     if chosen:
         cards += [("4", Card(f"Attese su casi completi ({chosen}): {LABELS[m]}", chosen, ("simod_extr",), m, "scenario"), REAL,
-                   (SCHEDA4_PHASE, "test")) for m in SCHEDA4_PRIMARY]
+                   (SCHEDA4_PHASE, SCHEDA4_TEST)) for m in SCHEDA4_PRIMARY]
     for number, card, logs, phases in cards:
         logs = [log for log in (logs or all_logs) if any(k[0] == log for k in results)]
         for phase in phases:

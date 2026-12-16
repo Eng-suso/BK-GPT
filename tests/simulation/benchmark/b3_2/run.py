@@ -206,11 +206,13 @@ def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas
     return [out / f"sim_{r}.csv" for r in range(replicas)], cost
 
 
-# fase di B3.2 -> (fase di G3b, divisione del train). ``validation_complete`` e' la validazione su casi
-# completi del §5 (scheda 4): stessa scoperta sul fit, cartella di lavoro e risultati suoi.
+# fase di B3.2 -> (fase di G3b, divisione del train). ``validation_complete`` e ``test_complete`` sono
+# le fasi della scheda 4 (validazione su casi completi del §5): cartelle di lavoro e risultati loro,
+# cosi' una discovery nuova e i risultati delle schede chiuse non si mescolano.
 PHASES = {"validation": ("validation", protocol.train_validation),
           "validation_complete": ("validation", protocol.train_validation_complete),
-          "test": ("test", protocol.train_validation)}
+          "test": ("test", protocol.train_validation),
+          "test_complete": ("test", protocol.train_validation_complete)}
 
 
 def main(argv: list[str] | None = None) -> int:
