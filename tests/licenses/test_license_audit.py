@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -329,3 +330,101 @@ def test_lookup_reads_a_wheel_installed_from_url(tmp_path):
         audit.Package("model", "3.8.0", "backend", True, "url", url)
     )
     assert (found.spdx, found.category) == ("MIT", "permissiva")
+
+
+# --- casi della code review -------------------------------------------------- #
+
+
+@pytest.mark.parametrize(
+    ("expression", "category"),
+    [
+        ("GPL-3.0-only AND (MIT OR Apache-2.0)", "copyleft forte"),
+        ("(MIT OR Apache-2.0) AND (BSD-3-Clause OR GPL-2.0)", "permissiva"),
+        ("MIT OR GPL-3.0 AND LGPL-2.1", "permissiva"),
+        ("GPL-3.0 AND LGPL-2.1 OR AGPL-3.0", "copyleft forte"),
+        ("Apache-2.0 WITH LLVM-exception", "permissiva"),
+    ],
+)
+def test_expression_precedence_and_parentheses(expression, category):
+    assert audit.classify_expression(expression)[1] == category
+
+
+@pytest.mark.parametrize("expression", ["(MIT", "MIT)", "MIT AND", "OR MIT"])
+def test_malformed_expression_is_unknown(expression):
+    assert audit.classify_expression(expression) is None
+
+
+def test_gpl2_preamble_citing_lgpl_is_gpl():
+    gpl2 = (
+        "GNU GENERAL PUBLIC LICENSE\nVersion 2, June 1991\n\n"
+        "Copyright (C) 1989, 1991 Free Software Foundation, Inc.\n\nPreamble\n\n"
+        + "words " * 100
+        + "(Some other Free Software Foundation software is covered by the GNU Lesser General Public License instead.)"
+    )
+    assert "Lesser" in gpl2[:800]
+    assert audit.family(gpl2) == ("GPL", "copyleft forte")
+
+
+def test_dev_optional_npm_package_counts_as_product():
+    lock = {
+        "packages": {
+            "node_modules/fsevents": {
+                "version": "2.3.3",
+                "license": "MIT",
+                "devOptional": True,
+            }
+        }
+    }
+    (package,) = audit.npm_packages(lock, "frontend")
+    assert package.product and package.env == "frontend"
+
+
+def test_url_dependency_that_is_not_a_wheel_does_not_crash(tmp_path):
+    url = "https://example.org/broken-1.0-py3-none-any.whl"
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / "broken-1.0-py3-none-any.whl").write_bytes(
+        b"<html>error</html>"
+    )
+    found = audit.Lookup(tmp_path, offline=True).python(
+        audit.Package("broken", "1.0", "backend", True, "url", url)
+    )
+    assert found.category == "da verificare"
+
+
+def _git(path, *args):
+    subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True)
+
+
+def test_repo_license_checks_the_pinned_commit(tmp_path):
+    repo = tmp_path / "tool"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "LICENSE").write_text(MIT_TEXT)
+    _git(repo, "add", ".")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+    head = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert audit.repo_license(repo, head).spdx == "MIT"
+    other = audit.repo_license(repo, "0" * 40)
+    assert other.category == "da verificare" and "il manifest fissa" in other.source
+    # Clone interrotto: solo .git, nessun albero. Non e' "nessuna licenza".
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    _git(broken, "init", "-q")
+    assert audit.repo_license(broken, head).category == "da verificare"
+
+
+def test_main_fails_when_licenses_were_not_read(tmp_path, monkeypatch):
+    unread = audit.Package("x", "1.0", "backend", True)
+    unread.license = audit.License(
+        "sconosciuta", "da verificare", "PyPI non raggiungibile o versione assente"
+    )
+    audit.decide(unread)
+    monkeypatch.setattr(audit, "collect", lambda args: ([unread], []))
+    monkeypatch.setattr(audit, "compose_images", lambda root: [])
+    assert audit.main(["--out", str(tmp_path), "--offline"]) == 1
+    assert (tmp_path / "REPORT.md").exists()

@@ -32,6 +32,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import http.client
 import io
 import json
 import os
@@ -200,41 +201,93 @@ UNKNOWN = License(
 )
 
 
-# Di un testo di licenza si legge solo l'inizio: la GPL-3.0 cita la AGPL nella
-# sezione 13, e molti file citano altre licenze piu' avanti.
-TITLE_CHARS = 800
+# Di un testo di licenza decide l'intestazione: la GPL-2.0 cita la LGPL nel
+# preambolo, la GPL-3.0 cita la AGPL nella sezione 13. Si guarda prima il
+# titolo, poi, se non dice nulla, un tratto piu' lungo dell'inizio.
+TITLE_CHARS = 200
+HEAD_CHARS = 800
 
 
 def family(text: str) -> tuple[str, str] | None:
     """La famiglia di licenza (id, categoria) di un nome breve o dell'inizio del testo di un file LICENSE."""
-    head = text[:TITLE_CHARS]
-    for pattern, spdx, category in _PATTERNS:
-        if re.search(pattern, head, flags=re.IGNORECASE):
-            return spdx, category
+    collapsed = " ".join(text[: HEAD_CHARS * 2].split())
+    for head in (collapsed[:TITLE_CHARS], collapsed[:HEAD_CHARS]):
+        for pattern, spdx, category in _PATTERNS:
+            if re.search(pattern, head, flags=re.IGNORECASE):
+                return spdx, category
     return None
 
 
-def _strip(expression: str) -> str:
-    expression = expression.strip()
-    while expression.startswith("(") and expression.endswith(")"):
-        expression = expression[1:-1].strip()
-    return expression
+_TOKEN = re.compile(r"\(|\)|\bAND\b|\bOR\b|\bWITH\b|[^()\s]+", flags=re.IGNORECASE)
 
 
 def classify_expression(expression: str) -> tuple[str, str] | None:
-    """Un'espressione SPDX (``A OR B``, ``A AND B``): con OR vale la piu' permissiva, con AND la piu' restrittiva."""
-    expression = _strip(expression)
-    for operator, pick in ((" OR ", min), (" AND ", max)):
-        parts = re.split(operator, expression, flags=re.IGNORECASE)
-        if len(parts) > 1:
-            found = [classify_expression(part) for part in parts]
-            if any(item is None for item in found):
-                return None
-            items = [item for item in found if item is not None]
-            chosen = pick(items, key=lambda item: _RANK[item[1]])
-            return expression, chosen[1]
-    hit = family(expression)
-    return (expression, hit[1]) if hit else None
+    """Un'espressione SPDX con parentesi, AND che lega piu' di OR.
+
+    Con OR vale la piu' permissiva, con AND la piu' restrittiva; ``X WITH
+    eccezione`` vale come X. Un termine che non si riconosce rende sconosciuta
+    l'espressione: None.
+    """
+    tokens = [
+        t.upper() if t.upper() in {"AND", "OR", "WITH"} else t
+        for t in _TOKEN.findall(expression)
+    ]
+    position = 0
+
+    def peek() -> str | None:
+        return tokens[position] if position < len(tokens) else None
+
+    def take() -> str:
+        nonlocal position
+        position += 1
+        return tokens[position - 1]
+
+    def term() -> str | None:
+        if peek() == "(":
+            take()
+            value = either()
+            if peek() != ")":
+                raise ValueError("parentesi non chiusa")
+            take()
+            return value
+        words = []
+        while peek() not in (None, "(", ")", "AND", "OR"):
+            if take() == "WITH":  # l'eccezione non cambia la famiglia
+                while peek() not in (None, "(", ")", "AND", "OR"):
+                    take()
+                break
+            words.append(tokens[position - 1])
+        if not words:
+            raise ValueError("termine vuoto")
+        hit = family(" ".join(words))
+        return hit[1] if hit else None
+
+    def combine(parts: list[str | None], pick) -> str | None:
+        if any(part is None for part in parts):
+            return None
+        return pick(parts, key=_RANK.__getitem__)
+
+    def both() -> str | None:
+        parts = [term()]
+        while peek() == "AND":
+            take()
+            parts.append(term())
+        return combine(parts, max)
+
+    def either() -> str | None:
+        parts = [both()]
+        while peek() == "OR":
+            take()
+            parts.append(both())
+        return combine(parts, min)
+
+    try:
+        category = either()
+    except ValueError:
+        return None
+    if category is None or position != len(tokens):
+        return None
+    return expression.strip(), category
 
 
 def license_from_metadata(info: dict) -> License | None:
@@ -388,7 +441,8 @@ class Lookup:
         try:
             with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - URL di PyPI
                 data = response.read()
-        except OSError:
+        except OSError, ValueError, http.client.HTTPException:
+            # Rete o risposta rotta: None, e chi chiama lo dice ("da verificare"), non "nessuna licenza".
             return None
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -422,7 +476,15 @@ class Lookup:
             return License(
                 "sconosciuta", "da verificare", f"installata da URL, non letta: {url}"
             )
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(data))
+        except zipfile.BadZipFile:
+            return License(
+                "sconosciuta",
+                "da verificare",
+                f"installata da URL, non e' una wheel leggibile: {url}",
+            )
+        with archive:
             names = [n for n in archive.namelist() if n.endswith(".dist-info/METADATA")]
             metadata = (
                 archive.read(names[0]).decode("utf-8", "replace") if names else ""
@@ -512,13 +574,28 @@ def _license_texts(data: bytes, url: str) -> dict[str, str]:
     return texts
 
 
-def repo_license(path: Path) -> License:
+def _checkout(path: Path) -> str | None:
+    """Il commit del checkout in cache, None se il clone non ha un albero (fetch o checkout falliti)."""
+    try:
+        head = subprocess.run(
+            ["git", "-C", str(path), "rev-parse", "--verify", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    except OSError, subprocess.CalledProcessError:
+        return None
+    return head if any(p.name != ".git" for p in path.iterdir()) else None
+
+
+def repo_license(path: Path, commit: str | None = None) -> License:
     """La licenza di un repository in cache.
 
     In ordine: un file di licenza nella radice o in una cartella di primo livello
     (salabim la tiene nel pacchetto), il ``license`` o le classifier del
     ``pyproject.toml``, la sezione "License" del README (dichiarazione piu' debole:
-    la fonte lo dice).
+    la fonte lo dice). Con ``commit``, il checkout deve essere quello: un altro
+    commit, o un clone senza albero, e' "non verificata", mai "nessuna licenza".
     """
     if not path.exists():
         return License(
@@ -526,6 +603,20 @@ def repo_license(path: Path) -> License:
             "da verificare",
             f"repository non in cache ({path.name}): scripts/fetch_datasets.py fetch {path.name}",
         )
+    if commit is not None:
+        head = _checkout(path)
+        if head is None:
+            return License(
+                "non verificata",
+                "da verificare",
+                f"clone in cache senza checkout ({path.name}): rifare il fetch",
+            )
+        if head != commit:
+            return License(
+                "non verificata",
+                "da verificare",
+                f"cache su {head[:10]}, il manifest fissa {commit[:10]}: rifare il fetch",
+            )
     candidates = [p for p in path.iterdir() if p.is_file()]
     candidates += [
         p
@@ -589,7 +680,8 @@ def npm_packages(lock: dict, base: str) -> list[Package]:
         if not key or entry.get("link"):
             continue
         name = entry.get("name") or key.split("node_modules/")[-1]
-        dev = bool(entry.get("dev") or entry.get("devOptional"))
+        # Solo ``dev``: ``devOptional`` e' anche dipendenza opzionale di un pacchetto del prodotto.
+        dev = bool(entry.get("dev"))
         raw = entry.get("license")
         raw = raw.get("type") if isinstance(raw, dict) else raw
         package = Package(
@@ -665,7 +757,7 @@ def components(manifest: dict, runner: list[Package], cache: Path) -> list[Compo
             entry.get("kind") not in (None, "code", "code+dataset")
         ):
             continue
-        repo = repo_license(cache / entry["id"])
+        repo = repo_license(cache / entry["id"], entry["git_commit"])
         out.append(
             Component(
                 entry["id"],
@@ -872,6 +964,14 @@ def collect(args: argparse.Namespace) -> tuple[list[Package], list[Component]]:
     return packages, components(manifest, runner, cache)
 
 
+# Le fonti che dicono "non letta": servono al controllo di fine giro.
+UNREAD_MARKS = (
+    "PyPI non raggiungibile",
+    "distribuzione non scaricata",
+    "installata da URL, non letta",
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=str(OUT_DIR))
@@ -928,6 +1028,14 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"{len(packages)} pacchetti, {len(blocking)} nel prodotto da decidere o non compatibili: {out / 'REPORT.md'}"
     )
+    unread = [p for p in packages if any(m in p.license.source for m in UNREAD_MARKS)]
+    if unread:
+        # Un giro senza rete non e' un report: lo si dice e si esce con errore.
+        names = ", ".join(sorted({f"{p.name} {p.version}" for p in unread})[:10])
+        print(
+            f"{len(unread)} licenze non lette (rete o cache): {names}", file=sys.stderr
+        )
+        return 1
     return 0
 
 
