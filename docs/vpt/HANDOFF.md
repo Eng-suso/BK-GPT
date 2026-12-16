@@ -31,6 +31,15 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## LIC-01 audit delle licenze (in corso dal 2026-12-16, `ccr-f1117eef-2iqafa`)
+
+Meta: report generato da uno script ripetibile, rivisto da Sohayb. Script `scripts/license_audit.py`,
+uscite in `docs/vpt/lic-01/`.
+
+- Prima scoperta (a mano, da confermare con lo script): il pacchetto `prosimos==2.1.0` non dichiara una
+  licenza su PyPI, la wheel non contiene un file di licenza e il repository al commit `7663688` non ne ha.
+  Senza licenza non c'e' permesso d'uso: e' il motore del prodotto.
+
 ## B3.2 ripreso e di nuovo bloccato (2026-12-15/16, `ccr-9d2a9271-ssadgn`): validazione su casi completi
 
 Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (§5 di `PROTOCOL.md`,
