@@ -1,0 +1,175 @@
+{
+  "g3b": "tests/simulation/benchmark/g3b/run.py",
+  "log": "AcademicCredentials",
+  "category": "osservabilita completa",
+  "phase": "validation_complete",
+  "config": "simod_attr_idle",
+  "label": "SIMOD senza ritardi + ritardi esterni con la risorsa libera e in orario (B3.2 v2)",
+  "seed": 20261124,
+  "replicas": 10,
+  "cases": {
+    "source": 214,
+    "target": 53
+  },
+  "identifiability": {
+    "cycle_time_w1": "NOT VALIDATED",
+    "ngram": "NOT VALIDATED",
+    "relative_event": "NOT VALIDATED",
+    "absolute_event": "identificabile",
+    "circadian_event": "identificabile",
+    "case_arrival": "identificabile",
+    "processing_time": "identificabile",
+    "resources": "identificabile",
+    "waiting_causes": "NOT VALIDATED",
+    "true_parameters": "NOT VALIDATED",
+    "counterfactual": "NOT VALIDATED"
+  },
+  "status": "measured",
+  "simulated_cases": [
+    53,
+    53,
+    53,
+    53,
+    53,
+    53,
+    53,
+    53,
+    53,
+    53
+  ],
+  "metrics": {
+    "cycle_time_w1": {
+      "mean": 145.89056603773585,
+      "ci95": 6.402839965194794,
+      "replicas": [
+        161.0,
+        137.49056603773585,
+        143.33962264150944,
+        158.28301886792454,
+        137.8490566037736,
+        152.32075471698113,
+        135.24528301886792,
+        140.0,
+        148.52830188679246,
+        144.8490566037736
+      ]
+    },
+    "ngram": {
+      "mean": 0.3134459173459111,
+      "ci95": 0.006127156691102002,
+      "replicas": [
+        0.31382978723404253,
+        0.31225296442687744,
+        0.3236842105263158,
+        0.33063427800269907,
+        0.3050397877984085,
+        0.3026315789473684,
+        0.31585845347313235,
+        0.3147410358565737,
+        0.3088042049934297,
+        0.3069828722002635
+      ]
+    },
+    "relative_event": {
+      "mean": 83.81147143396214,
+      "ci95": 3.871254227194721,
+      "replicas": [
+        91.69166666666666,
+        80.79011470985155,
+        81.36604838709677,
+        91.33453420669578,
+        83.58312672176308,
+        88.9036559139785,
+        74.67885126162018,
+        83.49412863070539,
+        79.40873493975904,
+        82.86385290148448
+      ]
+    },
+    "absolute_event": {
+      "mean": 80.40711440917258,
+      "ci95": 6.067295951303231,
+      "replicas": [
+        73.39083333333333,
+        70.94800269905534,
+        79.73870967741935,
+        87.13027656477438,
+        78.06743801652893,
+        78.67494623655914,
+        75.33428950863214,
+        85.65656984785616,
+        99.78867469879518,
+        75.34140350877193
+      ]
+    },
+    "circadian_event": {
+      "mean": 5.019748437735851,
+      "ci95": 0.23768479283922828,
+      "replicas": [
+        4.910150841643445,
+        4.975256615106014,
+        5.358199180999919,
+        5.4291289665774665,
+        4.873932188563217,
+        5.573775736925613,
+        4.962798484599957,
+        4.499255799679545,
+        4.857350307639273,
+        4.757636255624054
+      ]
+    },
+    "case_arrival": {
+      "mean": 27.633962264150945,
+      "ci95": 4.614669687960836,
+      "replicas": [
+        39.075471698113205,
+        20.264150943396228,
+        25.528301886792452,
+        19.566037735849058,
+        30.132075471698112,
+        34.943396226415096,
+        22.30188679245283,
+        32.679245283018865,
+        25.49056603773585,
+        26.358490566037737
+      ]
+    }
+  },
+  "cost": {
+    "discovery_seconds": 151.9,
+    "discovery_peak_mb": 1134.9,
+    "delays_seconds": 0.0,
+    "delays": {
+      "Traer informacion estudiante - banner": 4469.8,
+      "Visto Bueno Cierre Proceso": 4318.824,
+      "Recepcion de documentos": 96741.5,
+      "Notificacion estudiante cancelacion soli": 179111.859,
+      "Cancelar Solicitud": 14156.181,
+      "Transferir Creditos": 17738.571,
+      "Avanzar recepcion documentos": 193881.0,
+      "Radicar Solicitud Homologacion": 2835.153,
+      "Cancelar curso": 115396.167,
+      "Validar solicitud": 16190.357,
+      "Revisar curso": 124744.605,
+      "Evaluacion curso": 9450.2,
+      "Validacion final": 81731.667,
+      "Homologacion por grupo de cursos": 83139.255,
+      "Validar solicitud / pre-homologacion": 958949.286
+    },
+    "simulation_seconds": [
+      0.17,
+      0.103,
+      0.109,
+      0.096,
+      0.097,
+      0.111,
+      0.054,
+      0.136,
+      0.164,
+      0.147
+    ],
+    "simulation_peak_mb": 165.0,
+    "val01": "supera"
+  },
+  "b3_2": "tests/simulation/benchmark/b3_2/run.py"
+}

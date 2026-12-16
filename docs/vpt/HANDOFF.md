@@ -31,6 +31,24 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## B3.2 ripreso e di nuovo bloccato (2026-12-15/16, `ccr-9d2a9271-ssadgn`): validazione su casi completi
+
+Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (§5 di `PROTOCOL.md`,
+`protocol.train_validation_complete`). Scheda 4 ed esito nella voce del 2026-12-15 di `LOG.md`.
+
+- **Esito: NO-GO in validazione**, test non lanciato. Scelta v6 (β calibrato sui casi completi): W1 pari sui due
+  BPIC, RED pari su BPIC 2012 W e perde su BPIC 2017 W, CED perde su 2 log; AcademicCredentials NOT VALIDATED su
+  W1 e RED (cambio del processo nella finestra, dichiarato prima).
+- **La correzione funziona:** la validazione non premia piu' i ritardi corti (v2-v4 perdono di molto) e β va al
+  bordo alto della griglia, la direzione del test. Il limite ora e' la meta: l'attribuzione arriva alla pari con
+  SIMOD, non lo batte.
+- **Per Sohayb:** (b) ritardi di SIMOD a scenario fissato come base delle attese di B3 sui reali, oppure una
+  scheda nuova con β oltre 1 (budget rimasto: 15 valutazioni).
+- Comandi: `uv run python tests/simulation/benchmark/b3_2/run.py --logs <log> --phases validation_complete --configs ...`,
+  poi `b3_2/report.py`; il test della scheda 4 ha la sua fase `test_complete` (risultati suoi, cache delle discovery di `test`, vuota in un container nuovo). Il venv `simod` basta (`setup_envs.sh` si ferma su ProSiT, non in cache).
+- Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub: «Perché si aspetta»
+  va rifatto da `b3_2/waiting.py`.
+
 ## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, ripreso 2026-12-14 su `claude/p2-delega-ripresa`)
 
 Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: sul banco i compiti con delega

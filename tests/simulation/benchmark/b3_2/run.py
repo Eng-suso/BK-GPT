@@ -60,6 +60,7 @@ CONFIGS = {
     "simod_attr_shift": "SIMOD senza ritardi + ritardi esterni senza il fuori orario della risorsa (B3.2 v3)",
     "simod_attr_closest": "come v3, distribuzione piu' vicina al campione (B3.2 v4)",
     "simod_attr_calibrated": "come v3 piu' beta volte il fuori orario, beta scelto sull'input della discovery (B3.2 v5)",
+    "simod_attr_calibrated_complete": "come v5, beta scelto sui casi completi dell'input (B3.2 v6, scheda 4)",
     "simod_extr": g3b.CONFIGS["simod_extr"],
 }
 
@@ -109,13 +110,18 @@ def _scenario_with(diff_folder: Path, delays: dict[str, dict], folder: Path) -> 
     return events
 
 
-def calibrated_delays(prepared: g3b.Prepared, seed: int) -> tuple[Path, dict]:
-    """v5: beta scelto simulando l'ultimo 20% dell'input della discovery (mai la validazione ne' il test).
+# configurazione calibrata -> divisione dell'input su cui si sceglie beta: v5 la coda, v6 i casi completi (§5).
+CALIBRATED = {"simod_attr_calibrated": protocol.train_validation,
+              "simod_attr_calibrated_complete": protocol.train_validation_complete}
 
-    Per ogni beta lo scenario con i timer simula i casi della coda dell'input (``protocol.train_validation``
-    sull'input) dal loro primo inizio, ``CALIBRATION_REPLICAS`` repliche; vince la somma piu' bassa di
-    W1, RED e AED, ognuna divisa per il suo valore con beta = 0. Come la fase dei ritardi di SIMOD,
-    lo scenario e' scoperto sull'input intero.
+
+def calibrated_delays(prepared: g3b.Prepared, seed: int, config: str) -> tuple[Path, dict]:
+    """v5 e v6: beta scelto simulando una parte dell'input della discovery (mai la validazione ne' il test).
+
+    Per ogni beta lo scenario con i timer simula i casi di validazione dell'input (``CALIBRATED[config]``
+    sull'input: v5 l'ultimo 20%, v6 i casi completi) dal loro primo inizio, ``CALIBRATION_REPLICAS``
+    repliche; vince la somma piu' bassa di W1, RED e AED, ognuna divisa per il suo valore con beta = 0.
+    Come la fase dei ritardi di SIMOD, lo scenario e' scoperto sull'input intero.
     """
     diff_folder, diff = g3b.simod_diff(prepared)
 
@@ -124,7 +130,7 @@ def calibrated_delays(prepared: g3b.Prepared, seed: int) -> tuple[Path, dict]:
         executions = [Execution(r.case_id, r.activity, (r.start or r.end).timestamp(), r.end.timestamp(), r.resource or "missing")
                       for r in prepared.source]
         waitings = attribute(executions, simulator_shares=True)
-        _, holdout = protocol.train_validation(prepared.source_events)
+        _, holdout = CALIBRATED[config](prepared.source_events)
         cases, start = len({e.case_id for e in holdout}), min(e.start for e in holdout)
         scores, peak = {}, 0.0
         for beta in BETAS:
@@ -147,7 +153,7 @@ def calibrated_delays(prepared: g3b.Prepared, seed: int) -> tuple[Path, dict]:
         return {"seconds": round(time.perf_counter() - began, 1),
                 "peak_mb": max(peak, round(psutil.Process().memory_info().rss / 2**20, 1)), "beta": beta}
 
-    folder, attr = g3b._cached(prepared, f"simod_attr_calibrated_{seed}", build)
+    folder, attr = g3b._cached(prepared, f"{config}_{seed}", build)
     return folder, {"seconds": diff["seconds"] + attr["seconds"], "peak_mb": max(diff["peak_mb"], attr["peak_mb"]),
                     "delays_seconds": attr["seconds"], "beta": attr["beta"]}
 
@@ -183,8 +189,8 @@ def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas
     if config == "simod":
         folder, meta = g3b.simod_diff(prepared)
         cost = {"discovery_seconds": meta["seconds"], "discovery_peak_mb": meta["peak_mb"]}
-    elif config == "simod_attr_calibrated":
-        folder, meta = calibrated_delays(prepared, seed)
+    elif config in CALIBRATED:
+        folder, meta = calibrated_delays(prepared, seed, config)
         cost = {"discovery_seconds": meta["seconds"], "discovery_peak_mb": meta["peak_mb"], "delays_seconds": meta["delays_seconds"],
                 "beta": meta["beta"], "delays": json.loads((folder / "delays.json").read_text(encoding="utf-8"))}
     elif config == "simod_fixed_extr" or config in ATTRIBUTED:
@@ -200,11 +206,22 @@ def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas
     return [out / f"sim_{r}.csv" for r in range(replicas)], cost
 
 
+# fase di B3.2 -> (fase di G3b, divisione del train in fit e validazione). ``validation_complete`` e
+# ``test_complete`` sono le fasi della scheda 4 (validazione su casi completi del §5), con risultati loro,
+# separati da quelli delle schede chiuse. La divisione conta solo in validazione: ``validation_complete``
+# ha anche la sua cartella di lavoro, ``test_complete`` scopre sull'intero train come ``test`` e ne
+# condivide la cache.
+PHASES = {"validation": ("validation", protocol.train_validation),
+          "validation_complete": ("validation", protocol.train_validation_complete),
+          "test": ("test", protocol.train_validation),
+          "test_complete": ("test", protocol.train_validation)}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--logs", nargs="*", help="chiavi dei log di sviluppo (default: tutti)")
     parser.add_argument("--configs", nargs="*", default=["simod", "simod_fixed_extr"], choices=list(CONFIGS))
-    parser.add_argument("--phases", nargs="*", default=list(g3b.PHASES), choices=g3b.PHASES)
+    parser.add_argument("--phases", nargs="*", default=list(g3b.PHASES), choices=list(PHASES))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--replicas", type=int, default=PAPER_REPLICAS)
     parser.add_argument("--force", action="store_true", help="rifa' anche le misure gia' scritte")
@@ -227,12 +244,13 @@ def main(argv: list[str] | None = None) -> int:
             for phase in args.phases:
                 if not todo[phase]:
                     continue
-                prepared = g3b.prepare(log, phase, loaded)
+                g3b_phase, split = PHASES[phase]
+                prepared = g3b.prepare(log, g3b_phase, loaded, split=split, name=phase if g3b_phase == "validation" else None)
                 for config in todo[phase]:
                     began = time.time()
                     result = g3b.evaluate(config, prepared, seed=args.seed, replicas=args.replicas, simulate_fn=simulate,
                                           label=CONFIGS[config])
-                    result["b3_2"] = "tests/simulation/benchmark/b3_2/run.py"
+                    result |= {"phase": phase, "b3_2": "tests/simulation/benchmark/b3_2/run.py"}
                     target = RESULTS / log.key / phase / f"{config}.json"
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -383,6 +383,24 @@ def train_validation(train: Sequence[Event]) -> tuple[list[Event], list[Event]]:
     return split_by_start(train, VALIDATION_FRACTION)
 
 
+COMPLETE_QUANTILE = 0.95  # L del §5: la durata che copre il 95% dei casi maturi
+
+
+def train_validation_complete(train: Sequence[Event]) -> tuple[list[Event], list[Event]]:
+    """Validazione su casi completi (§5, dal 2026-12-15): fit e validazione senza i casi tagliati alla fine.
+
+    L e' il 95° percentile della durata dei casi maturi (la prima meta' per inizio, come nel §4).
+    Entrano solo i casi iniziati entro la fine del train meno L: l'ultimo 20% di questi per inizio e'
+    la validazione, seguita fino alla fine dei casi, il resto e' il fit. I casi iniziati dopo restano fuori.
+    """
+    mature, _ = split_by_start(train, 0.5)  # i casi maturi del §4
+    durations = sorted(max(e.end for e in evs) - min(e.start for e in evs) for evs in cases(mature).values())
+    horizon = durations[int(COMPLETE_QUANTILE * (len(durations) - 1))]
+    last = max(e.end for e in train) - horizon
+    eligible = {case for case, evs in cases(list(train)).items() if min(e.start for e in evs) <= last}
+    return split_by_start([e for e in train if e.case_id in eligible], VALIDATION_FRACTION)
+
+
 # --------------------------------------------------------------------------- identificabilita'
 
 # Soglie dichiarate prima di qualsiasi misura (proposta, da confermare: PROTOCOL.md §4).

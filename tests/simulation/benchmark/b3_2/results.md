@@ -21,6 +21,10 @@ semiampiezza IC 95% su 10 repliche; (NV) = NOT VALIDATED. Più basso è meglio. 
 | 3e | Attese attribuite v5: W1 | test | **NO-GO** | 1 / 0 / 2 | contro simod_extr: W1 vince su 1/3 log; contro simod_extr: W1 perde su BPIC_2012_W, BPIC_2017_W; contro simod_extr: guardia RED perde su 2 log; contro simod_extr: guardia AED perde su 2 log; VAL-01 non superato su AcademicCredentials |
 | 3e | Attese attribuite v5: RED | validation | **GO** | 2 / 0 / 0 | — |
 | 3e | Attese attribuite v5: RED | test | **NO-GO** | 1 / 0 / 2 | contro simod_extr: RED vince su 1/3 log; contro simod_extr: RED perde su BPIC_2012_W, BPIC_2017_W; contro simod_extr: guardia W1 perde su 2 log; contro simod_extr: guardia AED perde su 2 log; VAL-01 non superato su AcademicCredentials |
+| 4 | Attese su casi completi (simod_attr_calibrated_complete): W1 | validation_complete | **NO-GO** | 0 / 2 / 0 | contro simod_extr: W1 vince su 0/2 log; contro simod_extr: guardia CED perde su 2 log |
+| 4 | Attese su casi completi (simod_attr_calibrated_complete): RED | validation_complete | **NO-GO** | 0 / 1 / 1 | contro simod_extr: RED vince su 0/2 log; contro simod_extr: RED perde su BPIC_2017_W; contro simod_extr: guardia CED perde su 2 log |
+
+Scelta della scheda 4 (validation_complete, somma di W1 e RED rispetto a `simod_extr`, più basso è meglio): simod_attr_calibrated_complete 4.370, simod_attr_extr 4.623, simod_attr_shift 11.995, simod_attr_closest 11.995, simod_attr_idle 13.159. Scelto: **simod_attr_calibrated_complete**.
 
 ## Metriche, fase validation
 
@@ -202,6 +206,45 @@ semiampiezza IC 95% su 10 repliche; (NV) = NOT VALIDATED. Più basso è meglio. 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | simod | 92.7 ± 4.6 | 0.275 ± 0.0026 | 36.9 ± 3.6 | 35 ± 3.7 | 0.2 ± 0.033 | 1.81 ± 0.57 | 150 s, 1092 MB, 0.4 s/replica | — |
 | simod_fixed_extr | 92.7 ± 4.6 | 0.275 ± 0.0026 | 36.9 ± 3.6 | 35 ± 3.7 | 0.2 ± 0.033 | 1.81 ± 0.57 | 213 s, 1092 MB, 0.2 s/replica | — |
+
+
+## Metriche, fase validation_complete
+
+### AcademicCredentials
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo | Ritardi (s, media) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| simod_fixed_extr | 70.3 ± 9.6 (NV) | 0.319 ± 0.016 (NV) | 36.6 ± 11 (NV) | 47.6 ± 7.3 | 5.14 ± 0.17 | 26.9 ± 4.4 | 172 s, 1135 MB, 0.2 s/replica | Avanzar recepcion documentos: 2365744, Cancelar Solicitud: 49464, Cancelar curso: 937922, Evaluacion curso: 30585 … |
+| simod_attr_extr | 87.1 ± 23 (NV) | 0.318 ± 0.014 (NV) | 46.8 ± 18 (NV) | 60.1 ± 16 | 5.06 ± 0.16 | 27.7 ± 4.7 | 153 s, 1135 MB, 0.1 s/replica | Traer informacion estudiante - banner: 4866, Visto Bueno Cierre Proceso: 22334, Recepcion de documentos: 562963, Notificacion estudiante cancelacion soli: 687006 … |
+| simod_attr_idle | 146 ± 6.4 (NV) | 0.313 ± 0.0061 (NV) | 83.8 ± 3.9 (NV) | 80.4 ± 6.1 | 5.02 ± 0.24 | 27.6 ± 4.6 | 153 s, 1135 MB, 0.2 s/replica | Traer informacion estudiante - banner: 4470, Visto Bueno Cierre Proceso: 4319, Recepcion de documentos: 96742, Notificacion estudiante cancelacion soli: 179112 … |
+| simod_attr_shift | 144 ± 5.7 (NV) | 0.314 ± 0.014 (NV) | 84 ± 2.9 (NV) | 80.1 ± 6.2 | 5 ± 0.24 | 27.6 ± 4.6 | 153 s, 1135 MB, 0.1 s/replica | Traer informacion estudiante - banner: 4471, Visto Bueno Cierre Proceso: 4319, Recepcion de documentos: 97238, Notificacion estudiante cancelacion soli: 183156 … |
+| simod_attr_closest | 147 ± 6.6 (NV) | 0.315 ± 0.016 (NV) | 85 ± 3.9 (NV) | 82.3 ± 8.9 | 4.92 ± 0.25 | 28 ± 4.6 | 153 s, 1135 MB, 0.1 s/replica | Traer informacion estudiante - banner: 0, Visto Bueno Cierre Proceso: 4319, Recepcion de documentos: 97238, Notificacion estudiante cancelacion soli: 183156 … |
+| simod_attr_calibrated_complete | 87.1 ± 23 (NV) | 0.318 ± 0.014 (NV) | 46.8 ± 18 (NV) | 60.1 ± 16 | 5.06 ± 0.16 | 27.7 ± 4.7 | 161 s, 1135 MB, 0.2 s/replica | Traer informacion estudiante - banner: 4866, Visto Bueno Cierre Proceso: 22334, Recepcion de documentos: 562963, Notificacion estudiante cancelacion soli: 687006 … |
+| simod_extr | 65.7 ± 10 (NV) | 0.302 ± 0.012 (NV) | 35.2 ± 8.1 (NV) | 47.6 ± 6.8 | 5.2 ± 0.19 | 27.5 ± 4.5 | 243 s, 1135 MB, 0.2 s/replica | — |
+
+### BPIC_2012_W
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo | Ritardi (s, media) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| simod_fixed_extr | 59.3 ± 4.8 | 0.489 ± 0.0086 | 60.1 ± 3.5 | 67.5 ± 4.5 | 5 ± 0.045 | 14.7 ± 2.2 | 618 s, 1246 MB, 1.3 s/replica | W_Afhandelen leads: 583, W_Beoordelen fraude: 39727, W_Completeren aanvraag: 27573, W_Nabellen incomplete dossiers: 38395 … |
+| simod_attr_extr | 63.3 ± 5 | 0.494 ± 0.013 | 56.9 ± 4.1 | 62.7 ± 4.9 | 5.08 ± 0.024 | 13.7 ± 2.2 | 427 s, 1246 MB, 1.1 s/replica | W_Nabellen offertes: 261015, W_Valideren aanvraag: 122475, W_Beoordelen fraude: 49986, W_Completeren aanvraag: 37574 … |
+| simod_attr_idle | 72.1 ± 1.7 | 0.493 ± 0.005 | 112 ± 2.6 | 124 ± 3.2 | 4.72 ± 0.05 | 15.6 ± 2.3 | 427 s, 1246 MB, 1.2 s/replica | W_Nabellen offertes: 105830, W_Valideren aanvraag: 51348, W_Beoordelen fraude: 8247, W_Completeren aanvraag: 16624 … |
+| simod_attr_shift | 60.6 ± 3.3 | 0.497 ± 0.0078 | 101 ± 4.9 | 112 ± 4.4 | 4.74 ± 0.034 | 15.4 ± 2.3 | 428 s, 1246 MB, 1.2 s/replica | W_Nabellen offertes: 124368, W_Valideren aanvraag: 62280, W_Beoordelen fraude: 8335, W_Completeren aanvraag: 20123 … |
+| simod_attr_closest | 60.6 ± 3.3 | 0.497 ± 0.0078 | 101 ± 4.9 | 112 ± 4.4 | 4.74 ± 0.034 | 15.4 ± 2.3 | 428 s, 1246 MB, 1.2 s/replica | W_Nabellen offertes: 124368, W_Valideren aanvraag: 62280, W_Beoordelen fraude: 8335, W_Completeren aanvraag: 20123 … |
+| simod_attr_calibrated_complete | 45.9 ± 4.9 | 0.498 ± 0.012 | 61.5 ± 2.5 | 68.4 ± 2.9 | 5.05 ± 0.031 | 14.1 ± 2.2 | 449 s, 1246 MB, 1.5 s/replica | W_Nabellen offertes: 226853, W_Valideren aanvraag: 107426, W_Beoordelen fraude: 39573, W_Completeren aanvraag: 33211 … |
+| simod_extr | 53.2 ± 5.7 | 0.492 ± 0.011 | 63.8 ± 3 | 59.6 ± 3.8 | 4.95 ± 0.041 | 5.74 ± 0.9 | 758 s, 1246 MB, 1.3 s/replica | — |
+
+### BPIC_2017_W
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo | Ritardi (s, media) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| simod_fixed_extr | 33.2 ± 4.8 | 0.345 ± 0.0055 | 20.8 ± 4 | 27.6 ± 3.2 | 2.08 ± 0.028 | 24.4 ± 3 | 2276 s, 6694 MB, 2.1 s/replica | W_Assess potential fraud: 66749, W_Call after offers: 187985, W_Call incomplete files: 97187, W_Complete application: 36537 … |
+| simod_attr_extr | 37.5 ± 5 | 0.345 ± 0.0044 | 27.2 ± 3.9 | 23.7 ± 3 | 2.18 ± 0.02 | 19.5 ± 2.6 | 1742 s, 6694 MB, 2.2 s/replica | W_Assess potential fraud: 64237, W_Handle leads: 2672, W_Shortened completion: 29003, W_Call incomplete files: 96904 … |
+| simod_attr_idle | 158 ± 3 | 0.345 ± 0.0047 | 101 ± 2 | 124 ± 3.6 | 1.88 ± 0.024 | 26 ± 3 | 1740 s, 6694 MB, 2.1 s/replica | W_Assess potential fraud: 16657, W_Handle leads: 1252, W_Shortened completion: 15043, W_Call incomplete files: 38593 … |
+| simod_attr_shift | 147 ± 2 | 0.343 ± 0.0037 | 93 ± 1.9 | 115 ± 3.4 | 1.92 ± 0.026 | 25.3 ± 2.9 | 1741 s, 6694 MB, 2.3 s/replica | W_Assess potential fraud: 17458, W_Handle leads: 1424, W_Shortened completion: 16470, W_Call incomplete files: 42147 … |
+| simod_attr_closest | 147 ± 2 | 0.343 ± 0.0037 | 93 ± 1.9 | 115 ± 3.4 | 1.92 ± 0.026 | 25.3 ± 2.9 | 1739 s, 6694 MB, 2.0 s/replica | W_Assess potential fraud: 17458, W_Handle leads: 1424, W_Shortened completion: 16470, W_Call incomplete files: 42147 … |
+| simod_attr_calibrated_complete | 37.5 ± 5 | 0.345 ± 0.0044 | 27.2 ± 3.9 | 23.7 ± 3 | 2.18 ± 0.02 | 19.5 ± 2.6 | 1770 s, 6694 MB, 2.4 s/replica | W_Assess potential fraud: 64237, W_Handle leads: 2672, W_Shortened completion: 29003, W_Call incomplete files: 96904 … |
+| simod_extr | 31.7 ± 3.8 | 0.346 ± 0.0041 | 20 ± 2.5 | 26.2 ± 3.2 | 1.9 ± 0.019 | 25.8 ± 2.8 | 2547 s, 6694 MB, 2.1 s/replica | — |
 
 
 ## Metriche, fase test

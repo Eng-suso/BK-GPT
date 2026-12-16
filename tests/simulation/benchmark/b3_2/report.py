@@ -1,28 +1,28 @@
-"""B3.2: verdetti delle schede 1 e 3 (LOG.md) dai risultati di ``run.py``, con le regole di G3b.
+"""B3.2: verdetti delle schede 1, 3 e 4 (LOG.md) dai risultati di ``run.py``, con le regole di G3b.
 
     uv run python tests/simulation/benchmark/b3_2/report.py
 
 Scrive ``results.md`` e ``verdicts.json``. La scheda 2 (attribuzione sui sintetici) ha il suo
 comando: ``attribution_eval.py``. Le regole sono quelle di ``g3b/report.py::verdict``
-(PROTOCOL.md §7); la scheda 3 ha due primarie, W1 e RED: e' GO se lo sono entrambe.
+(PROTOCOL.md §7); le schede 3 e 4 hanno due primarie, W1 e RED: e' GO se lo sono entrambe.
+La scheda 4 sceglie il candidato sulla validazione su casi completi (``choose``) e lo giudica
+in quella fase e nel test.
 """
 
 from __future__ import annotations
 
 import json
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from tests.simulation.benchmark import protocol
-from tests.simulation.benchmark.b3_2.run import CONFIGS, RESULTS
-from contextlib import contextmanager
-
+from tests.simulation.benchmark.b3_2.run import CONFIGS, PHASES, RESULTS
 from tests.simulation.benchmark.g3b import report as g3b_report
-from tests.simulation.benchmark.g3b.report import LABELS, Card, _cell, _cost_cell
-from tests.simulation.benchmark.g3b.run import PHASES
+from tests.simulation.benchmark.g3b.report import LABELS, Card, _cell, _cost_cell, identifiable
 from tests.simulation.benchmark.log_distance import METRICS
 
 HERE = Path(__file__).resolve().parent
@@ -43,6 +43,36 @@ CARDS = (
     ("3e", Card("Attese attribuite v5: W1", "simod_attr_calibrated", ("simod_extr",), "cycle_time_w1", "scenario"), REAL),
     ("3e", Card("Attese attribuite v5: RED", "simod_attr_calibrated", ("simod_extr",), "relative_event", "scenario"), REAL),
 )
+
+OLD_PHASES = ("validation", "test")  # le schede 1-3e, chiuse sulla divisione di prima: fisse, non seguono PHASES
+
+# Scheda 4: candidati in ordine di semplicita' (a parita' vince il primo), primarie, fase della scelta.
+SCHEDA4 = ("simod_attr_extr", "simod_attr_idle", "simod_attr_shift", "simod_attr_closest", "simod_attr_calibrated_complete")
+SCHEDA4_PRIMARY = ("cycle_time_w1", "relative_event")
+SCHEDA4_PHASE = "validation_complete"
+SCHEDA4_TEST = "test_complete"
+
+
+def choose(results: dict) -> tuple[str | None, dict[str, float]]:
+    """La scelta della scheda 4: somma, sui log reali, di W1 e RED divisi per quelli di ``simod_extr``.
+
+    Contano solo le metriche identificabili con la base sopra zero; un candidato conta solo se e'
+    misurato su ogni log dove la base lo e'; nessuno = ``None``.
+    """
+    bases = {log: r for (log, phase, c), r in results.items()
+             if log in REAL and phase == SCHEDA4_PHASE and c == "simod_extr" and g3b_report.measured(r)}
+    if not bases:
+        return None, {}
+    base_means = {(log, m): r["metrics"][m]["mean"] for log, r in bases.items() for m in SCHEDA4_PRIMARY
+                  if identifiable(r, m) and r["metrics"][m]["mean"] > 0}
+    scores = {}
+    for candidate in SCHEDA4:
+        rows = {log: results.get((log, SCHEDA4_PHASE, candidate)) for log in bases}
+        if all(g3b_report.measured(r) for r in rows.values()):
+            scores[candidate] = sum(rows[log]["metrics"][m]["mean"] / mean for (log, m), mean in base_means.items())
+    if not scores:
+        return None, scores
+    return min(scores, key=lambda c: (scores[c], SCHEDA4.index(c))), scores
 
 
 def compare(candidate: dict | None, base: dict | None, metric: str) -> str:
@@ -87,9 +117,14 @@ def report(results: dict) -> tuple[str, dict]:
              "semiampiezza IC 95% su 10 repliche; (NV) = NOT VALIDATED. Più basso è meglio. Regole di `g3b/report.py`.", "",
              "## Verdetti", "", "| Scheda | Componente | Fase | Verdetto | V / P / P | Motivi |", "| --- | --- | --- | --- | --- | --- |"]
     verdicts = {}
-    for number, card, logs in CARDS:
+    chosen, scores = choose(results)
+    cards = [(number, card, logs, OLD_PHASES) for number, card, logs in CARDS]
+    if chosen:
+        cards += [("4", Card(f"Attese su casi completi ({chosen}): {LABELS[m]}", chosen, ("simod_extr",), m, "scenario"), REAL,
+                   (SCHEDA4_PHASE, SCHEDA4_TEST)) for m in SCHEDA4_PRIMARY]
+    for number, card, logs, phases in cards:
         logs = [log for log in (logs or all_logs) if any(k[0] == log for k in results)]
-        for phase in PHASES:
+        for phase in phases:
             if not any(k[1] == phase and k[2] == card.candidate for k in results):
                 continue
             v = verdict(card, phase, results, logs)
@@ -97,8 +132,14 @@ def report(results: dict) -> tuple[str, dict]:
             b = v["bases"].get(card.bases[0])
             score = f"{b['wins']} / {b['ties']} / {len(b['losses'])}" if b else "—"
             lines.append(f"| {number} | {card.component} | {phase} | **{v['verdict']}** | {score} | {'; '.join(v['reasons']) or '—'} |")
+    if scores:
+        lines += ["", f"Scelta della scheda 4 ({SCHEDA4_PHASE}, somma di W1 e RED rispetto a `simod_extr`, più basso è meglio): "
+                  + ", ".join(f"{c} {v:.3f}" for c, v in sorted(scores.items(), key=lambda kv: kv[1])) + f". Scelto: **{chosen}**."]
+        verdicts["4 scelta"] = {"chosen": chosen, "scores": scores}
     configs = [c for c in CONFIGS if any(k[2] == c for k in results)]
     for phase in PHASES:
+        if not any(k[1] == phase for k in results):
+            continue
         lines += ["", f"## Metriche, fase {phase}", ""]
         for log in all_logs:
             rows = [results[(log, phase, c)] for c in configs if (log, phase, c) in results]
