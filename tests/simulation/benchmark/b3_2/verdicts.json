@@ -491,6 +491,74 @@
       }
     }
   },
+  "5 Attese, beta oltre 1 (v7): W1 / validation_complete": {
+    "verdict": "NO-GO",
+    "reasons": [
+      "contro simod_extr: W1 vince su 0/2 log",
+      "contro simod_extr: guardia CED perde su 2 log"
+    ],
+    "bases": {
+      "simod_extr": {
+        "paired": {
+          "vince": 0,
+          "pari": 0,
+          "perde": 2
+        },
+        "wins": 0,
+        "ties": 2,
+        "logs": 2,
+        "losses": [],
+        "missing": [],
+        "guard_losses": {
+          "RED": [
+            "BPIC_2017_W"
+          ],
+          "CED": [
+            "BPIC_2012_W",
+            "BPIC_2017_W"
+          ],
+          "CAR": [
+            "BPIC_2012_W"
+          ]
+        },
+        "costlier_than_double": []
+      }
+    }
+  },
+  "5 Attese, beta oltre 1 (v7): RED / validation_complete": {
+    "verdict": "NO-GO",
+    "reasons": [
+      "contro simod_extr: RED vince su 0/2 log",
+      "contro simod_extr: RED perde su BPIC_2017_W",
+      "contro simod_extr: guardia CED perde su 2 log"
+    ],
+    "bases": {
+      "simod_extr": {
+        "paired": {
+          "vince": 1,
+          "pari": 0,
+          "perde": 1
+        },
+        "wins": 0,
+        "ties": 1,
+        "logs": 2,
+        "losses": [
+          "BPIC_2017_W"
+        ],
+        "missing": [],
+        "guard_losses": {
+          "CED": [
+            "BPIC_2012_W",
+            "BPIC_2017_W"
+          ],
+          "CAR": [
+            "BPIC_2012_W"
+          ]
+        },
+        "costlier_than_double": []
+      }
+    }
+  },
   "4 Attese su casi completi (simod_attr_calibrated_complete): W1 / validation_complete": {
     "verdict": "NO-GO",
     "reasons": [
