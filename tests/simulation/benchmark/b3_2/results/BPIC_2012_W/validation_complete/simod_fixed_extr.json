@@ -1,0 +1,166 @@
+{
+  "g3b": "tests/simulation/benchmark/g3b/run.py",
+  "log": "BPIC_2012_W",
+  "category": "osservabilita completa",
+  "phase": "validation_complete",
+  "config": "simod_fixed_extr",
+  "label": "SIMOD senza ritardi + solo i ritardi estranei di SIMOD (risorse e calendari fissati)",
+  "seed": 20261124,
+  "replicas": 10,
+  "cases": {
+    "source": 1649,
+    "target": 412
+  },
+  "identifiability": {
+    "cycle_time_w1": "identificabile",
+    "ngram": "identificabile",
+    "relative_event": "identificabile",
+    "absolute_event": "identificabile",
+    "circadian_event": "identificabile",
+    "case_arrival": "identificabile",
+    "processing_time": "identificabile",
+    "resources": "identificabile",
+    "waiting_causes": "NOT VALIDATED",
+    "true_parameters": "NOT VALIDATED",
+    "counterfactual": "NOT VALIDATED"
+  },
+  "status": "measured",
+  "simulated_cases": [
+    412,
+    412,
+    412,
+    412,
+    412,
+    412,
+    412,
+    412,
+    412,
+    412
+  ],
+  "metrics": {
+    "cycle_time_w1": {
+      "mean": 59.279854368932035,
+      "ci95": 4.754530245652912,
+      "replicas": [
+        59.70631067961165,
+        50.34708737864078,
+        71.17233009708738,
+        66.9878640776699,
+        57.12621359223301,
+        56.657766990291265,
+        64.72815533980582,
+        51.713592233009706,
+        55.00242718446602,
+        59.35679611650485
+      ]
+    },
+    "ngram": {
+      "mean": 0.4886777244582617,
+      "ci95": 0.008570904838301792,
+      "replicas": [
+        0.4905105586741513,
+        0.4629374483328741,
+        0.48747182818507223,
+        0.5075285565939771,
+        0.48906850404134095,
+        0.5010087424344317,
+        0.49130205587770165,
+        0.4789961079049792,
+        0.4861281946152795,
+        0.4918252479228089
+      ]
+    },
+    "relative_event": {
+      "mean": 60.09804009359012,
+      "ci95": 3.459089328708065,
+      "replicas": [
+        54.464259126588686,
+        63.42040462430116,
+        56.653364632237874,
+        54.757267484404025,
+        67.00447458558773,
+        64.52731660209035,
+        57.46807971711973,
+        66.61578418886702,
+        59.04453948097441,
+        57.0249104937302
+      ]
+    },
+    "absolute_event": {
+      "mean": 67.50100441931674,
+      "ci95": 4.462037800163466,
+      "replicas": [
+        61.408804713590385,
+        68.00306480739803,
+        59.47928611617953,
+        60.807415747122036,
+        76.11454184374999,
+        73.68027222843374,
+        68.85649072207194,
+        75.83023975326564,
+        67.79671233046193,
+        63.03321593089429
+      ]
+    },
+    "circadian_event": {
+      "mean": 5.001676081494011,
+      "ci95": 0.045050485563674726,
+      "replicas": [
+        4.854472787195041,
+        5.059487924660978,
+        5.070627735225896,
+        5.001785692339032,
+        4.98614819534672,
+        4.9930756516953005,
+        4.989803333705272,
+        5.03906633223546,
+        4.967014738590155,
+        5.055278423946256
+      ]
+    },
+    "case_arrival": {
+      "mean": 14.69247572815534,
+      "ci95": 2.2262787867728275,
+      "replicas": [
+        15.466019417475728,
+        11.00242718446602,
+        10.470873786407767,
+        13.572815533980583,
+        16.08252427184466,
+        15.689320388349515,
+        19.95873786407767,
+        15.449029126213592,
+        17.980582524271846,
+        11.25242718446602
+      ]
+    }
+  },
+  "cost": {
+    "discovery_seconds": 607.4,
+    "discovery_peak_mb": 1245.5,
+    "delays_seconds": 190.6,
+    "delays": {
+      "W_Afhandelen leads": 582.8,
+      "W_Beoordelen fraude": 39726.8,
+      "W_Completeren aanvraag": 27573.4,
+      "W_Nabellen incomplete dossiers": 38394.9,
+      "W_Nabellen offertes": 257923.6,
+      "W_Valideren aanvraag": 122218.2
+    },
+    "simulation_seconds": [
+      1.125,
+      1.065,
+      1.107,
+      1.257,
+      1.03,
+      1.098,
+      1.168,
+      1.04,
+      1.091,
+      1.028
+    ],
+    "simulation_peak_mb": 177.9,
+    "val01": "supera"
+  },
+  "b3_2": "tests/simulation/benchmark/b3_2/run.py"
+}

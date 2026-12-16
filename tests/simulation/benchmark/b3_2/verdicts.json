@@ -490,5 +490,89 @@
         "costlier_than_double": []
       }
     }
+  },
+  "4 Attese su casi completi (simod_attr_calibrated_complete): W1 / validation_complete": {
+    "verdict": "NO-GO",
+    "reasons": [
+      "contro simod_extr: W1 vince su 0/2 log",
+      "contro simod_extr: guardia CED perde su 2 log"
+    ],
+    "bases": {
+      "simod_extr": {
+        "paired": {
+          "vince": 1,
+          "pari": 0,
+          "perde": 1
+        },
+        "wins": 0,
+        "ties": 2,
+        "logs": 2,
+        "losses": [],
+        "missing": [],
+        "guard_losses": {
+          "RED": [
+            "BPIC_2017_W"
+          ],
+          "AED": [
+            "BPIC_2012_W"
+          ],
+          "CED": [
+            "BPIC_2012_W",
+            "BPIC_2017_W"
+          ],
+          "CAR": [
+            "BPIC_2012_W"
+          ]
+        },
+        "costlier_than_double": []
+      }
+    }
+  },
+  "4 Attese su casi completi (simod_attr_calibrated_complete): RED / validation_complete": {
+    "verdict": "NO-GO",
+    "reasons": [
+      "contro simod_extr: RED vince su 0/2 log",
+      "contro simod_extr: RED perde su BPIC_2017_W",
+      "contro simod_extr: guardia CED perde su 2 log"
+    ],
+    "bases": {
+      "simod_extr": {
+        "paired": {
+          "vince": 0,
+          "pari": 1,
+          "perde": 1
+        },
+        "wins": 0,
+        "ties": 1,
+        "logs": 2,
+        "losses": [
+          "BPIC_2017_W"
+        ],
+        "missing": [],
+        "guard_losses": {
+          "AED": [
+            "BPIC_2012_W"
+          ],
+          "CED": [
+            "BPIC_2012_W",
+            "BPIC_2017_W"
+          ],
+          "CAR": [
+            "BPIC_2012_W"
+          ]
+        },
+        "costlier_than_double": []
+      }
+    }
+  },
+  "4 scelta": {
+    "chosen": "simod_attr_calibrated_complete",
+    "scores": {
+      "simod_attr_extr": 4.623223044904786,
+      "simod_attr_idle": 13.159314732937409,
+      "simod_attr_shift": 11.994575745734245,
+      "simod_attr_closest": 11.994575745734245,
+      "simod_attr_calibrated_complete": 4.369610659220222
+    }
   }
 }
