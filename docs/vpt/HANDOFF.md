@@ -31,24 +31,23 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## B3.2 ripreso (dal 2026-12-15, `ccr-9d2a9271-ssadgn`): validazione su casi completi
+## B3.2 ripreso e di nuovo bloccato (2026-12-15/16, `ccr-9d2a9271-ssadgn`): validazione su casi completi
 
 Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (§5 di `PROTOCOL.md`,
-`protocol.train_validation_complete`). Scheda 4 scritta prima della misura nella voce del 2026-12-15 di `LOG.md`.
+`protocol.train_validation_complete`). Scheda 4 ed esito nella voce del 2026-12-15 di `LOG.md`.
 
-- Fatto: regola nel §5 e in codice, con test; fase `validation_complete` in `b3_2/run.py` (cartella di lavoro
-  e risultati suoi); v6 `simod_attr_calibrated_complete` (β calibrato sui casi completi dell'input).
-- In corso: misura in validazione su casi completi, un processo per log (log in
-  `/tmp/claude-0/s/227316417619/scratchpad/val_<log>.log`, cache in `/var/tmp/delir-g3b/work/<log>/validation_complete`):
-
-  ```bash
-  uv run python tests/simulation/benchmark/b3_2/run.py --logs <log> --phases validation_complete \
-    --configs simod_extr simod_attr_extr simod_attr_idle simod_attr_shift simod_attr_closest simod_attr_calibrated_complete simod_fixed_extr
-  ```
-- Poi: scelta con la regola della scheda 4 (somma di W1 e RED rispetto a `simod_extr`), test una volta sul
-  solo candidato scelto e su `simod_extr` (`--phases test`), report, review, PR.
-- Ambiente: `setup_envs.sh` si ferma su ProSiT (non in cache); il venv `simod` basta ed e' pronto.
-- Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub.
+- **Esito: NO-GO in validazione**, test non lanciato. Scelta v6 (β calibrato sui casi completi): W1 pari sui due
+  BPIC, RED pari su BPIC 2012 W e perde su BPIC 2017 W, CED perde su 2 log; AcademicCredentials NOT VALIDATED su
+  W1 e RED (cambio del processo nella finestra, dichiarato prima).
+- **La correzione funziona:** la validazione non premia piu' i ritardi corti (v2-v4 perdono di molto) e β va al
+  bordo alto della griglia, la direzione del test. Il limite ora e' la meta: l'attribuzione arriva alla pari con
+  SIMOD, non lo batte.
+- **Per Sohayb:** (b) ritardi di SIMOD a scenario fissato come base delle attese di B3 sui reali, oppure una
+  scheda nuova con β oltre 1 (budget rimasto: 15 valutazioni).
+- Comandi: `uv run python tests/simulation/benchmark/b3_2/run.py --logs <log> --phases validation_complete --configs ...`,
+  poi `b3_2/report.py`. Il venv `simod` basta (`setup_envs.sh` si ferma su ProSiT, non in cache).
+- Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub: «Perché si aspetta»
+  va rifatto da `b3_2/waiting.py`.
 
 ## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, si riprende da un branch nuovo)
 

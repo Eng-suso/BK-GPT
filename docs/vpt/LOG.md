@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — in corso
+## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — bloccato
 
 - Branch: `ccr-9d2a9271-ssadgn` (sessione cloud). Decisione di Sohayb (2026-12-15): strada (a) della voce
   B3.2 del 2026-11-27, validazione di W1 e RED fatta di casi completi, cambio del §5 di `PROTOCOL.md`.
@@ -67,6 +67,22 @@ Modello:
     **NO-GO** altrimenti. **NOT VALIDATED** se W1 o RED sono identificabili in meno di 2 log in una fase.
   - Il test di v5 del 2026-11-27 (NO-GO) resta scritto; il test di questa scheda si rifà su una discovery
     nuova (SIMOD non ha seed e la cache non c'è più).
+- **Esito scheda 4, validazione su casi completi: NO-GO** (2026-12-16; 7 configurazioni × 3 log, 5 valutazioni
+  su 20). Scelta: v6 `simod_attr_calibrated_complete` (somma 4,37; v1 4,62; v3 e v4 12,0; v2 13,2). Contro
+  `simod_extr`: W1 pari su BPIC 2012 W (45,9 ± 4,9 contro 53,2 ± 5,7) e BPIC 2017 W (37,5 ± 5,0 contro 31,7 ± 3,8);
+  RED pari su BPIC 2012 W (61,5 contro 63,8), perde su BPIC 2017 W (27,2 ± 3,9 contro 20,0 ± 2,5); la guardia CED
+  perde su 2 log. AcademicCredentials: W1, NGD, RED NOT VALIDATED (come dichiarato). VAL-01 superato ovunque. Il
+  test non si lancia: la scheda chiede il GO prima in validazione.
+- **Cosa dice la nuova validazione.** Non premia più i ritardi corti: v2-v4 (ritardi corti, che vincevano nella
+  validazione tagliata) qui perdono di molto (BPIC 2017 W W1 147-158 contro 31,7), e la calibrazione di v6 sceglie
+  β = 1 su AcademicCredentials e BPIC 2017 W e 0,75 su BPIC 2012 W (prima 0-0,5): β al massimo della griglia, cioè
+  i ritardi lunghi della v1. È la direzione che il test aveva mostrato il 2026-11-27: la validazione ora concorda
+  con il test. Ma i ritardi dell'attribuzione arrivano solo alla pari con quelli di SIMOD, non li battono; anche
+  il riferimento `simod_fixed_extr` (ritardi di SIMOD a scenario fissato) è pari a `simod_extr` su W1 e RED.
+- **Decisione: B3.2 resta bloccato**, ora per la meta e non per la validazione. Per Sohayb: (b) i ritardi di SIMOD
+  a scenario fissato come base delle attese di B3 sui reali (da questa misura nessuna variante nostra li batte);
+  oppure una scheda nuova con β oltre 1 o con i ritardi stimati sul solo tempo con la risorsa libera e in orario
+  sommato al fuori orario (β al bordo della griglia dice che la griglia era stretta).
 
 ## 2026-12-13 — UX-SIM — risposte del cliente — fatto
 
