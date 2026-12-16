@@ -1,6 +1,6 @@
 # LIC-01 — audit delle licenze
 
-Generato da `scripts/license_audit.py` il 2026-12-16 su `81f4a92`. Il dettaglio completo (ogni pacchetto con la fonte della licenza) e' in `inventory.json`.
+Generato da `scripts/license_audit.py` il 2026-12-16 su `0f90f4d`. Il dettaglio completo (ogni pacchetto con la fonte della licenza) e' in `inventory.json`.
 Non e' un parere legale: e' l'inventario su cui decidere. Rilettura: Sohayb.
 
 ## Sintesi per ambiente
