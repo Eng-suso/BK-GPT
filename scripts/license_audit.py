@@ -544,9 +544,18 @@ def repo_license(path: Path) -> License:
     pyproject = path / "pyproject.toml"
     if pyproject.exists():
         text = pyproject.read_text("utf-8")
-        declared = re.findall(r'^license\s*=\s*"([^"]+)"', text, flags=re.MULTILINE)
-        declared += re.findall(r'"License :: ([^"]+)"', text)
-        found_all = [hit for item in declared if (hit := classify_expression(item))]
+        found_all = [
+            hit
+            for item in re.findall(
+                r'^license\s*=\s*"([^"]+)"', text, flags=re.MULTILINE
+            )
+            if (hit := classify_expression(item))
+        ]
+        found_all += [
+            hit
+            for item in re.findall(r'"License :: ([^"]+)"', text)
+            if (hit := family(item))
+        ]
         if found_all:
             spdx, category = min(found_all, key=lambda item: _RANK[item[1]])
             return License(spdx, category, "repository: pyproject.toml")

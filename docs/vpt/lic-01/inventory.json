@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-16",
- "commit": "4ff8f44",
+ "commit": "87ca546",
  "runner_note": ": le dipendenze transitive non hanno un lock, quindi un giro in un altro giorno puo' trovare versioni diverse",
  "categories": [
   "permissiva",
