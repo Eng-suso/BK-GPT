@@ -128,6 +128,14 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   sta in quattro commit da riapplicare sul branch ripartito da main. Per misurarlo: un
   profilo di `confronto_tra_processi` (~0,2M token), poi solo il branch 3 giri (~1,1-1,4M)
   contro i numeri di e391240 qui sopra. Stimare la spesa e chiedere a Sohayb prima.
+- 2026-12-16: Sohayb ha dato il via alla misura. Fix del confronto riapplicato su
+  `claude/festive-bell-8ni1xo` sopra main a91693e (tre commit: politica di delega, contratto
+  del rapporto corto, test delle deleghe insieme); `tests/agents` 621 passati. Misura non
+  partita: una chiamata di prova a `gpt-5.6-luna` torna ancora `project_spend_limit_exceeded`.
+  Appena il limite e' alzato: `scripts/vpt_stack.sh start` (il comando resta appeso dopo
+  l'avvio del runner: controllare con `status`), profilo con
+  `scratchpad/prof/profile_confronto.py` (~0,2M token, `USAGE_HARD_CAP_DAILY_TOKENS=0`), poi
+  banco sul solo branch, 3 giri, 6 compiti di delega, medium, giudice spento (~1,1-1,4M).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
