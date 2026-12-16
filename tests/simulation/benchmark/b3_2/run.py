@@ -61,6 +61,7 @@ CONFIGS = {
     "simod_attr_closest": "come v3, distribuzione piu' vicina al campione (B3.2 v4)",
     "simod_attr_calibrated": "come v3 piu' beta volte il fuori orario, beta scelto sull'input della discovery (B3.2 v5)",
     "simod_attr_calibrated_complete": "come v5, beta scelto sui casi completi dell'input (B3.2 v6, scheda 4)",
+    "simod_attr_calibrated_wide": "come v6, beta fino a 3 (B3.2 v7, scheda 5)",
     "simod_extr": g3b.CONFIGS["simod_extr"],
 }
 
@@ -95,6 +96,7 @@ def attributed_delays(prepared: g3b.Prepared, config: str) -> tuple[Path, dict]:
 
 
 BETAS = (0.0, 0.25, 0.5, 0.75, 1.0)
+BETAS_WIDE = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0)  # v7: v6 si e' fermata al bordo (beta = 1)
 CALIBRATION_REPLICAS = 3
 CALIBRATION_METRICS = ("cycle_time_w1", "relative_event", "absolute_event")
 
@@ -110,9 +112,11 @@ def _scenario_with(diff_folder: Path, delays: dict[str, dict], folder: Path) -> 
     return events
 
 
-# configurazione calibrata -> divisione dell'input su cui si sceglie beta: v5 la coda, v6 i casi completi (§5).
-CALIBRATED = {"simod_attr_calibrated": protocol.train_validation,
-              "simod_attr_calibrated_complete": protocol.train_validation_complete}
+# configurazione calibrata -> (divisione dell'input su cui si sceglie beta, griglia): v5 la coda, v6 e v7
+# i casi completi (§5); v7 con beta oltre 1.
+CALIBRATED = {"simod_attr_calibrated": (protocol.train_validation, BETAS),
+              "simod_attr_calibrated_complete": (protocol.train_validation_complete, BETAS),
+              "simod_attr_calibrated_wide": (protocol.train_validation_complete, BETAS_WIDE)}
 
 
 def calibrated_delays(prepared: g3b.Prepared, seed: int, config: str) -> tuple[Path, dict]:
@@ -130,10 +134,11 @@ def calibrated_delays(prepared: g3b.Prepared, seed: int, config: str) -> tuple[P
         executions = [Execution(r.case_id, r.activity, (r.start or r.end).timestamp(), r.end.timestamp(), r.resource or "missing")
                       for r in prepared.source]
         waitings = attribute(executions, simulator_shares=True)
-        _, holdout = CALIBRATED[config](prepared.source_events)
+        split, betas = CALIBRATED[config]
+        _, holdout = split(prepared.source_events)
         cases, start = len({e.case_id for e in holdout}), min(e.start for e in holdout)
         scores, peak = {}, 0.0
-        for beta in BETAS:
+        for beta in betas:
             trial = folder / f"beta_{beta}"
             _scenario_with(diff_folder, extraneous_delays(executions, waitings, measure=on_shift_plus(beta)), trial)
             run = g3b.prosimos(trial / "model.bpmn", trial / "scenario.json",
@@ -143,9 +148,9 @@ def calibrated_delays(prepared: g3b.Prepared, seed: int, config: str) -> tuple[P
             scores[beta] = {m: sum(d[m] for d in measured_) / len(measured_) for m in CALIBRATION_METRICS}
         zero = scores[0.0]
         total = {b: sum(v[m] / zero[m] if zero[m] else v[m] for m in CALIBRATION_METRICS) for b, v in scores.items()}
-        beta = min(BETAS, key=lambda b: (total[b], b))
+        beta = min(betas, key=lambda b: (total[b], b))
         events = _scenario_with(diff_folder, extraneous_delays(executions, waitings, measure=on_shift_plus(beta)), folder)
-        for b in BETAS:
+        for b in betas:
             shutil.rmtree(folder / f"beta_{b}", ignore_errors=True)
         (folder / "delays.json").write_text(json.dumps({e["activity"]: e["distribution_params"][0]["value"] for e in events}, indent=2),
                                             encoding="utf-8")

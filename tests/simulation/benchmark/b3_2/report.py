@@ -119,6 +119,9 @@ def report(results: dict) -> tuple[str, dict]:
     verdicts = {}
     chosen, scores = choose(results)
     cards = [(number, card, logs, OLD_PHASES) for number, card, logs in CARDS]
+    if all(g3b_report.measured(results.get((log, SCHEDA4_PHASE, "simod_attr_calibrated_wide"))) for log in REAL):
+        cards += [("5", Card(f"Attese, beta oltre 1 (v7): {LABELS[m]}", "simod_attr_calibrated_wide", ("simod_extr",), m, "scenario"), REAL,
+                   (SCHEDA4_PHASE, SCHEDA4_TEST)) for m in SCHEDA4_PRIMARY]
     if chosen:
         cards += [("4", Card(f"Attese su casi completi ({chosen}): {LABELS[m]}", chosen, ("simod_extr",), m, "scenario"), REAL,
                    (SCHEDA4_PHASE, SCHEDA4_TEST)) for m in SCHEDA4_PRIMARY]
