@@ -18,6 +18,23 @@ Modello:
 
 ---
 
+## 2026-12-16 — LIC-01 audit delle licenze — in revisione (Sohayb)
+
+- Branch: `ccr-f1117eef-2iqafa` (sessione cloud). Nessun branch aperto avanti rispetto a `main` all'inizio.
+- Meta: report generato da uno script ripetibile, rivisto da Sohayb → script e report pronti, due esecuzioni
+  identiche (in rete e `--offline`); manca la rilettura (comando: `uv run --frozen python scripts/license_audit.py`).
+- Iterazioni: 1) metadata PyPI soli → cvxopt letto come AGPL (il testo GPLv3 cita Affero), text-unidecode solo
+  GPL; 2) classificazione sul titolo del testo e prima parte, pattern Artistic → corretti; 3) prosit, en-core-web-sm,
+  salabim, simoc, kronos senza licenza → wheel da URL, ricerca annidata, pyproject e sezione License del README;
+  4) code review: precedenza delle espressioni SPDX, preambolo GPL-2.0, `devOptional`, errori di rete, checkout
+  a meta' e commit della cache diverso da quello del manifest → corretti con test.
+- Cosa e' cambiato: `scripts/license_audit.py`, `tests/licenses/`, `docs/vpt/lic-01/`, licenze verificate in
+  `datasets/manifest.json` e `RESEARCH_RADAR.md`.
+- Decisioni (da prendere, Sohayb): Prosimos senza licenza (solo MVP, poi ENG-02); togliere pylint/astroid dal
+  runner; Neo4j on-prem con offerta del sorgente; lock del runner. Dettaglio in `HANDOFF.md`.
+- Skill: `code-review`, `simplify` (regole `backend/CODE_QUALITY.md` e `.ast-grep-rules/` applicate).
+- Prossimo passo: rilettura di Sohayb; poi PERF-01 e la formula ricorsiva di Erlang C in `advisor.py`.
+
 ## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — bloccato
 
 - Branch: `ccr-9d2a9271-ssadgn` (sessione cloud). Decisione di Sohayb (2026-12-15): strada (a) della voce

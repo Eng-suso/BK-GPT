@@ -31,14 +31,32 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## LIC-01 audit delle licenze (in corso dal 2026-12-16, `ccr-f1117eef-2iqafa`)
+## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
 
-Meta: report generato da uno script ripetibile, rivisto da Sohayb. Script `scripts/license_audit.py`,
-uscite in `docs/vpt/lic-01/`.
+Meta: report generato da uno script ripetibile, rivisto da Sohayb. **La prima meta' e' raggiunta, manca la
+rilettura di Sohayb.** Script `scripts/license_audit.py` (test in `tests/licenses/`), uscite in
+`docs/vpt/lic-01/REPORT.md` e `inventory.json`. Rigenerare: `uv run --frozen python scripts/license_audit.py`
+(scarica metadata e distribuzioni da PyPI in `~/.cache/delir-license-audit`; `--offline` rilegge solo la cache;
+esce con 1 se una licenza non e' stata letta). Due esecuzioni (in rete e `--offline`) danno lo stesso inventario.
 
-- Prima scoperta (a mano, da confermare con lo script): il pacchetto `prosimos==2.1.0` non dichiara una
-  licenza su PyPI, la wheel non contiene un file di licenza e il repository al commit `7663688` non ne ha.
-  Senza licenza non c'e' permesso d'uso: e' il motore del prodotto.
+Misura: 1339 pacchetti in 10 ambienti (backend, runner, frontend nel prodotto; dev e quattro ambienti di
+ricerca fuori), piu' 19 componenti di simulazione e discovery verificati al commit fissato e 3 immagini dei compose.
+
+Decisioni che servono a Sohayb:
+
+1. **Prosimos 2.1.0, il motore del runner, non ha licenza** (PyPI, wheel e repository al commit `7663688`):
+   senza licenza non c'e' permesso d'uso. Proposta: resta solo per l'MVP e i test con le aziende, senza
+   consegnare l'immagine del runner a terzi; ENG-02 lo sostituisce (SimPy e salabim sono MIT, verificati).
+2. **pylint (GPL-2.0) e astroid (LGPL)** entrano nel runner solo perche' Prosimos li dichiara; il runner non
+   li usa. Si possono togliere subito installando Prosimos senza dipendenze.
+3. **Neo4j community (GPL-3.0)** va bene come servizio separato non modificato; in una consegna on-prem va
+   offerto il sorgente.
+4. Il runner non ha un lock: le sue dipendenze transitive cambiano nel tempo (`--exclude-newer` per fissarle
+   nell'audit). Backend e frontend sono permissivi salvo copyleft debole da tenere senza modifiche
+   (psycopg LGPL, certifi/tqdm/orjson MPL).
+
+Fuori dal prodotto: pm4py (GPL/AGPL), cvxopt (GPL), POWL (AGPL), declare-log-generator (GPL);
+das-rp, cdrift-evaluation e simbank senza licenza nel repository, solo studio. Manifest e radar aggiornati.
 
 ## B3.2 ripreso e di nuovo bloccato (2026-12-15/16, `ccr-9d2a9271-ssadgn`): validazione su casi completi
 
