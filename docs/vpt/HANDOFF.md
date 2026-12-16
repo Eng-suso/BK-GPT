@@ -49,7 +49,7 @@ Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (
 - Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub: «Perché si aspetta»
   va rifatto da `b3_2/waiting.py`.
 
-## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, si riprende da un branch nuovo)
+## P2 latenza della delega (in corso dal 2026-12-13; prima parte unita su main, ripreso 2026-12-14 su `claude/p2-delega-ripresa`)
 
 Punto P2 di `docs/agents/ANALISI_HARNESS_AGENTI.md`. Meta: sul banco i compiti con delega
 dimezzano i secondi e i token in ingresso senza perdere compiti superati.
@@ -84,6 +84,50 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   uscita): la meta va misurata con `DELIR_BENCH_REPEATS=3` sui 6 compiti di delega, main e branch.
   Il primo tentativo (2026-12-13) si e' fermato sul limite di spesa del progetto OpenAI: dal
   secondo giro ogni chiamata torna "enforced spend limit". Serve che Sohayb alzi il limite.
+- 2026-12-14: limite alzato. In corso il banco ripetuto (3 giri, 6 compiti di delega, `medium`),
+  in sequenza: base = main prima di P2 (e391240) poi main con P2 (7407227).
+  Primo tentativo del 14 fermo sul limite; rilanciato dopo l'aumento.
+- Banco ripetuto 2026-12-14 (3 giri, 6 compiti di delega, medium), base e391240 contro main 7407227,
+  medie per compito: secondi 199,5 -> 142,6 (-29%), token in ingresso 664k -> 412k (-38%).
+  Superati 13/18 -> 14/18. Per compito: alternativa -36% s/-39% tok; confronto -21/-19 (1/3->2/3);
+  domanda -45/-60; fiducia -45/-45 (2/3->3/3); niente_web -20/-45 (1/3->0/3); progetto -14/-39.
+  **Meta non presa** (serve -50% su secondi e token, nessun compito perso).
+- niente_web: fallisce sul criterio "lista", che e' giusto (sezione D di
+  a3_francesca_neri_acquisti.md: "ho una lista di nomi"). Causa misurata: nel banco il grafo
+  canonico non e' configurato, `retrieve_process_*` tornano vuoti, e `get_process_semantic_context`
+  restituisce 660k caratteri troncati dal tetto per risultato: la sezione D (carattere 31k) a volte
+  non c'e'. Instabile anche sulla base (1/3): problema di lettura delle fonti, non della delega.
+- Dove vanno i secondi ora (profilo niente_web, 25 s): router 2,0; consulente 3,3; specialista
+  lettura 3,8; specialista risposta 12,9 s con 1139 token in uscita. Il grosso e' la risposta
+  finale: saltare il macro agente da sola non dimezza i secondi.
+- Sohayb (2026-12-14): avanti con (1) ricerca nel testo delle fonti e (2) risposte piu' asciutte.
+  (1) 459d089: `search_process_sources` allo specialista del processo (non alla chat Processo,
+  che ha un tetto di 9 strumenti): paragrafi delle fonti con la loro domanda, ordinati per parole
+  in comune; sul banco trova la sezione D di Francesca ("lista di nomi"). (2) Contratto della
+  risposta diretta: al massimo 150 parole per una domanda puntuale.
+  Da misurare: il profilo si e' fermato di nuovo sul limite di spesa OpenAI (2026-12-14, dopo
+  i due banchi da 3 giri). Poi: banco ripetuto su questo branch contro 7407227; se i secondi
+  restano sopra la meta, ragionamento un livello piu' basso per lo specialista che risponde.
+- 2026-12-14, sessione successiva (`claude/festive-bell-8ni1xo`, = `claude/p2-delega-ripresa`):
+  prima del banco una chiamata di prova a OpenAI torna ancora `project_spend_limit_exceeded`.
+  Banco non lanciato. Da fare appena il limite e' alzato: stack con `scripts/vpt_stack.sh start`,
+  poi `DELIR_LIVE_LLM=1 DELIR_TEST_LLM_ALLOW_OPENAI=1 DELIR_BENCH_REPEATS=3 DELIR_BENCH_REASONING=medium`
+  con `DELIR_BENCH_ONLY` sui 6 compiti di delega, su questo branch e su 7407227.
+- 2026-12-15: banco ripetuto fatto, tre versioni lo stesso giorno (3 giri, 6 compiti, medium,
+  giudice spento), rapporto in `docs/agents/bench/2026-12-15-p2-ripetuto.md`. Per giro: base
+  e391240 203,4 s/598k, 17/18; main 7407227 133,5 s/395k, 14/18; branch dce652a 116,4 s/450k,
+  16/18. Branch contro base -43% secondi, -25% token: **meta non presa**. Senza il confronto
+  -60%/-47%. Resta `confronto_tra_processi` (60 s, 203k, 2/3): due deleghe in fila, rapporti
+  lunghi riletti dal Consulente, `get_workspace_overview` superfluo, un giro con quattro deleghe.
+  Prossima leva da decidere con Sohayb: deleghe del confronto in parallelo e rapporto corto
+  (fatti, non prosa) quando il Consulente deve ancora comporre la risposta.
+- 2026-12-15, fine sessione: unita su main solo la parte misurata (ricerca nelle fonti e
+  risposta in 150 parole), dopo code-review, simplify e security-review. Il fix del confronto
+  (deleghe in parallelo nello stesso passo, id dalla mappa senza `get_workspace_overview`,
+  rapporto corto: risposta <=120 parole, <=6 fatti) e' scritto e testato ma non misurato:
+  sta in quattro commit da riapplicare sul branch ripartito da main. Per misurarlo: un
+  profilo di `confronto_tra_processi` (~0,2M token), poi solo il branch 3 giri (~1,1-1,4M)
+  contro i numeri di e391240 qui sopra. Stimare la spesa e chiedere a Sohayb prima.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
