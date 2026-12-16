@@ -1,13 +1,13 @@
 # LIC-01 — audit delle licenze
 
-Generato da `scripts/license_audit.py` il 2026-12-16 su `87ca546`. Il dettaglio completo (ogni pacchetto con la fonte della licenza) e' in `inventory.json`.
+Generato da `scripts/license_audit.py` il 2026-12-16 su `81f4a92`. Il dettaglio completo (ogni pacchetto con la fonte della licenza) e' in `inventory.json`.
 Non e' un parere legale: e' l'inventario su cui decidere. Rilettura: Sohayb.
 
 ## Sintesi per ambiente
 
 | Ambiente | Prodotto | Pacchetti | permissiva | copyleft debole | da verificare | copyleft forte | copyleft di rete | nessuna licenza |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `backend` | si | 178 | 173 | 5 | 0 | 0 | 0 | 0 |
+| `backend` | si | 178 | 172 | 6 | 0 | 0 | 0 | 0 |
 | `frontend` | si | 259 | 259 | 0 | 0 | 0 | 0 | 0 |
 | `runner` | si | 49 | 45 | 2 | 0 | 1 | 0 | 1 |
 | `backend-dev` | no | 12 | 11 | 1 | 0 | 0 | 0 | 0 |
@@ -25,6 +25,7 @@ Non e' un parere legale: e' l'inventario su cui decidere. Rilettura: Sohayb.
 | `prosimos` | 2.1.0 | `runner` | nessuna (nessuna licenza) | nessuna licenza nella metadata di PyPI ne' file di licenza nella distribuzione | no | sostituzione: ENG-02, motore sull'IR dietro ENG-01 (candidati con licenza MIT nel manifest: SimPy, salabim) o implementazione indipendente; finche' non c'e', Prosimos resta solo per l'MVP e i test con le aziende, senza consegnare l'immagine del runner a terzi |
 | `pylint` | 4.2.0 | `runner` | GPL-2.0-or-later (copyleft forte) | PyPI License-Expression | no nel prodotto distribuito | rimozione: la tira dentro Prosimos (dipendenza dichiarata, non usata dal runner a runtime); sparisce con la sostituzione di Prosimos, oppure si installa Prosimos senza dipendenze e con le sole necessarie |
 | `certifi` | 2026.11.20 | `backend` | MPL-2.0 (copyleft debole) | PyPI classifier | si', a condizioni | tenere senza modifiche |
+| `orjson` | 3.11.9 | `backend` | MPL-2.0 AND (Apache-2.0 OR MIT) (copyleft debole) | PyPI License-Expression | si', a condizioni | tenere senza modifiche |
 | `psycopg` | 3.3.5 | `backend` | LGPL-3.0-only (copyleft debole) | PyPI License-Expression | si', a condizioni | tenere senza modifiche: driver Postgres usato come libreria (LGPL-3.0) |
 | `psycopg-binary` | 3.3.5 | `backend` | LGPL-3.0-only (copyleft debole) | PyPI License-Expression | si', a condizioni | tenere senza modifiche: binari del driver Postgres (LGPL-3.0) |
 | `psycopg-pool` | 3.3.1 | `backend` | LGPL-3.0-only (copyleft debole) | PyPI License-Expression | si', a condizioni | tenere senza modifiche: pool del driver Postgres (LGPL-3.0) |
@@ -44,16 +45,16 @@ Non e' un parere legale: e' l'inventario su cui decidere. Rilettura: Sohayb.
 | `simbank` | - | fd8358bb8e | ricerca (cache dei dataset) | CC-BY-4.0 (release Zenodo 15574272) | nessuna (repository senza file di licenza, campo license o sezione License nel README) | CF-01 interventi con verità nota e confondenti; B7 valutazione delle politiche di intervento; GT-01 generatore indipendente di riferimento |
 | `procause` | - | 120dde6292 | ricerca (cache dei dataset) | MIT | MIT (repository: LICENSE) | CF-01 metriche controfattuali: copertura, ampiezza, errore puntuale, direzione dell'effetto; B7 |
 | `at-kde` | - | a6191ef910 | ricerca (cache dei dataset) | Apache-2.0 | Apache-2.0 (repository: LICENSE) | G3b; B3.1 arrivi non stazionari |
-| `kronos-waiting-time` | - | bf7996d350 | ricerca (cache dei dataset) | nessuna licenza rilevata da GitHub: da verificare (LIC-01) | Apache-2.0 (repository: pyproject.toml) | B3.2 attribuzione delle attese; GT-01 confronto sulla causa vera |
+| `kronos-waiting-time` | - | bf7996d350 | ricerca (cache dei dataset) | Apache-2.0 (campo license del pyproject.toml al commit fissato; nessun file LICENSE; LIC-01) | Apache-2.0 (repository: pyproject.toml) | B3.2 attribuzione delle attese; GT-01 confronto sulla causa vera |
 | `agentsimulator` | - | 665a692687 | ricerca (cache dei dataset) | MIT | MIT (repository: LICENSE) | G3b; B3.4 risorse |
 | `prosit` | - | 76d5567d1d | ricerca (cache dei dataset) | MIT | MIT (repository: LICENSE) | G3b; B3.4; B8 ricalibrazione incrementale |
 | `das-rp` | - | 1eb3a35466 | ricerca (cache dei dataset) | nessuna licenza rilevata da GitHub: da verificare; supplemento CC BY 4.0 su Zenodo 13341463 | nessuna (repository senza file di licenza, campo license o sezione License nel README) | B3.3 gateway che dipendono dal caso; B3.4 |
 | `powl` | - | fe13863cce | ricerca (cache dei dataset) | AGPL-3.0 | AGPL-3.0 (repository: LICENSE.txt) | B3.3 control flow sound; VAL-01 |
 | `cdrift-evaluation` | - | 1ca37fa79e | ricerca (cache dei dataset) | nessuna licenza rilevata da GitHub: da verificare | nessuna (repository senza file di licenza, campo license o sezione License nel README) | B8; DRIFT-01 |
-| `simoc` | - | 7b0ec215b2 | ricerca (cache dei dataset) | nessuna licenza rilevata da GitHub: da verificare | MIT (repository: sezione License di README.md, senza file di licenza) | VPT-07; OC-01 |
+| `simoc` | - | 7b0ec215b2 | ricerca (cache dei dataset) | MIT (dichiarata solo nella sezione License del README, nessun file di licenza; LIC-01) | MIT (repository: sezione License di README.md, senza file di licenza) | VPT-07; OC-01 |
 | `declare-log-generator` | - | 040f1a89b3 | ricerca (cache dei dataset) | GPL-3.0 | GPL (repository: DeclareDesigner/LICENSE) | CONF-03; GT-01 processi flessibili |
 | `simpy` | - | f43816490c | ricerca (cache dei dataset) | MIT | MIT (repository: LICENSE.rst) | ENG-02 base di un motore proprio; ANA-01 |
-| `salabim` | - | 99bc8b2213 | ricerca (cache dei dataset) | MIT (nel file LICENSE; GitHub non la riconosce) | MIT (repository: salabim/LICENSE.txt) | ENG-02 |
+| `salabim` | - | 99bc8b2213 | ricerca (cache dei dataset) | MIT (salabim/LICENSE.txt e classifier del pyproject.toml; LIC-01) | MIT (repository: salabim/LICENSE.txt) | ENG-02 |
 | `queuesim` | - | a0577e45de | ricerca (cache dei dataset) | Apache-2.0 | Apache-2.0 (repository: LICENSE) | ANA-01 verità matematica (M/M/1, M/M/c) |
 
 ## Servizi nei compose (immagini di terzi)

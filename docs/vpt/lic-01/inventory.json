@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-16",
- "commit": "87ca546",
+ "commit": "81f4a92",
  "runner_note": ": le dipendenze transitive non hanno un lock, quindi un giro in un altro giorno puo' trovare versioni diverse",
  "categories": [
   "permissiva",
@@ -1505,11 +1505,11 @@
    "location": "",
    "license": {
     "spdx": "MPL-2.0 AND (Apache-2.0 OR MIT)",
-    "category": "permissiva",
+    "category": "copyleft debole",
     "source": "PyPI License-Expression"
    },
-   "compatibility": "si'",
-   "path": "tenere"
+   "compatibility": "si', a condizioni",
+   "path": "tenere senza modifiche"
   },
   {
    "name": "ormsgpack",
@@ -19894,7 +19894,7 @@
    "origin": "npm",
    "location": "",
    "license": {
-    "spdx": "MIT OR CC0-1.0",
+    "spdx": "(MIT OR CC0-1.0)",
     "category": "permissiva",
     "source": "package-lock.json"
    },
@@ -20191,7 +20191,7 @@
    "version": "",
    "commit": "bf7996d3502cba6d87dfdf76d51de14b623577e0",
    "where": "ricerca (cache dei dataset)",
-   "declared": "nessuna licenza rilevata da GitHub: da verificare (LIC-01)",
+   "declared": "Apache-2.0 (campo license del pyproject.toml al commit fissato; nessun file LICENSE; LIC-01)",
    "verified": "Apache-2.0 (repository: pyproject.toml)",
    "uses": [
     "B3.2 attribuzione delle attese",
@@ -20264,7 +20264,7 @@
    "version": "",
    "commit": "7b0ec215b2eb4df3cb908eeda1396da3c08aa618",
    "where": "ricerca (cache dei dataset)",
-   "declared": "nessuna licenza rilevata da GitHub: da verificare",
+   "declared": "MIT (dichiarata solo nella sezione License del README, nessun file di licenza; LIC-01)",
    "verified": "MIT (repository: sezione License di README.md, senza file di licenza)",
    "uses": [
     "VPT-07",
@@ -20300,7 +20300,7 @@
    "version": "",
    "commit": "99bc8b2213d66a7287f04952cabc1fb9aa6c369d",
    "where": "ricerca (cache dei dataset)",
-   "declared": "MIT (nel file LICENSE; GitHub non la riconosce)",
+   "declared": "MIT (salabim/LICENSE.txt e classifier del pyproject.toml; LIC-01)",
    "verified": "MIT (repository: salabim/LICENSE.txt)",
    "uses": [
     "ENG-02"
