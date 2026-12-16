@@ -7,23 +7,17 @@ lettura da PyPI si prova sulla cache, come la usa ``--offline``.
 
 from __future__ import annotations
 
-import importlib.util
 import io
 import json
 import subprocess
-import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
+from scripts import license_audit as audit
+
 ROOT = Path(__file__).resolve().parents[2]
-_SPEC = importlib.util.spec_from_file_location(
-    "license_audit", ROOT / "scripts" / "license_audit.py"
-)
-audit = importlib.util.module_from_spec(_SPEC)
-sys.modules["license_audit"] = audit
-_SPEC.loader.exec_module(audit)
 
 GPL3_HEAD = """                    GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
@@ -392,7 +386,9 @@ def test_url_dependency_that_is_not_a_wheel_does_not_crash(tmp_path):
 
 
 def _git(path, *args):
-    subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True)
+    return subprocess.run(
+        ["git", "-C", str(path), *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def test_repo_license_checks_the_pinned_commit(tmp_path):
@@ -402,12 +398,7 @@ def test_repo_license_checks_the_pinned_commit(tmp_path):
     (repo / "LICENSE").write_text(MIT_TEXT)
     _git(repo, "add", ".")
     _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
-    head = subprocess.run(
-        ["git", "-C", str(repo), "rev-parse", "HEAD"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+    head = _git(repo, "rev-parse", "HEAD")
     assert audit.repo_license(repo, head).spdx == "MIT"
     other = audit.repo_license(repo, "0" * 40)
     assert other.category == "da verificare" and "il manifest fissa" in other.source
@@ -421,7 +412,7 @@ def test_repo_license_checks_the_pinned_commit(tmp_path):
 def test_main_fails_when_licenses_were_not_read(tmp_path, monkeypatch):
     unread = audit.Package("x", "1.0", "backend", True)
     unread.license = audit.License(
-        "sconosciuta", "da verificare", "PyPI non raggiungibile o versione assente"
+        "sconosciuta", "da verificare", "PyPI non raggiungibile", read=False
     )
     audit.decide(unread)
     monkeypatch.setattr(audit, "collect", lambda args: ([unread], []))

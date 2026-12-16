@@ -43,14 +43,18 @@ import tarfile
 import tempfile
 import urllib.request
 import zipfile
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from datetime import date
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts import fetch_datasets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "docs" / "vpt" / "lic-01"
 RUNNER_REQUIREMENTS = ROOT / "ops" / "prosimos" / "runner" / "requirements.txt"
 RESEARCH_SETUP = ROOT / "tests" / "simulation" / "benchmark" / "g3b" / "setup_envs.sh"
-MANIFEST = ROOT / "datasets" / "manifest.json"
 NPM_LOCKS = {
     "frontend": ROOT / "frontend" / "package-lock.json",
     "e2e": ROOT / "package-lock.json",
@@ -104,6 +108,9 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
     (r"Public Domain", "Public-Domain", "permissiva"),
     (r"\bWTFPL", "WTFPL", "permissiva"),
 )
+_COMPILED = tuple(
+    (re.compile(p, re.IGNORECASE), spdx, cat) for p, spdx, cat in _PATTERNS
+)
 
 # Nomi delle classifier di PyPI che non contengono il nome breve.
 _CLASSIFIER_PREFIX = "License :: "
@@ -143,9 +150,6 @@ PATHS: dict[str, str] = {
     "psycopg-binary": "tenere senza modifiche: binari del driver Postgres (LGPL-3.0)",
     "psycopg-pool": "tenere senza modifiche: pool del driver Postgres (LGPL-3.0)",
 }
-
-# Licenze lette a mano quando metadata e file non bastano. Ogni voce dice dove.
-MANUAL: dict[str, tuple[str, str]] = {}
 
 
 # Le immagini dei servizi nei compose: la licenza del software che contengono,
@@ -192,6 +196,7 @@ class License:
     spdx: str
     category: str
     source: str
+    read: bool = True  # False: la licenza non e' stata letta (rete, download)
 
 
 UNKNOWN = License(
@@ -212,8 +217,8 @@ def family(text: str) -> tuple[str, str] | None:
     """La famiglia di licenza (id, categoria) di un nome breve o dell'inizio del testo di un file LICENSE."""
     collapsed = " ".join(text[: HEAD_CHARS * 2].split())
     for head in (collapsed[:TITLE_CHARS], collapsed[:HEAD_CHARS]):
-        for pattern, spdx, category in _PATTERNS:
-            if re.search(pattern, head, flags=re.IGNORECASE):
+        for pattern, spdx, category in _COMPILED:
+            if pattern.search(head):
                 return spdx, category
     return None
 
@@ -474,7 +479,10 @@ class Lookup:
         )
         if not data:
             return License(
-                "sconosciuta", "da verificare", f"installata da URL, non letta: {url}"
+                "sconosciuta",
+                "da verificare",
+                f"installata da URL, non letta: {url}",
+                read=False,
             )
         try:
             archive = zipfile.ZipFile(io.BytesIO(data))
@@ -496,7 +504,9 @@ class Lookup:
                 info["classifiers"].append(value)
             elif key in ("License", "License-Expression"):
                 info[
-                    "license_expression" if key == "License-Expression" else "license"
+                    {"License": "license", "License-Expression": "license_expression"}[
+                        key
+                    ]
                 ] = value
         found = license_from_metadata(info) or license_from_files(
             _license_texts(data, url), "file nella wheel"
@@ -510,12 +520,6 @@ class Lookup:
         )
 
     def python(self, package: Package) -> License:
-        if package.name in MANUAL:
-            spdx, where = MANUAL[package.name]
-            hit = classify_expression(spdx)
-            return License(
-                spdx, hit[1] if hit else "da verificare", f"letta a mano: {where}"
-            )
         if package.origin == "file":
             return repo_license(Path(package.location.removeprefix("file://")))
         if package.origin == "url":
@@ -526,6 +530,7 @@ class Lookup:
                 "sconosciuta",
                 "da verificare",
                 "PyPI non raggiungibile o versione assente",
+                read=False,
             )
         found = license_from_metadata(meta.get("info") or {})
         if found:
@@ -536,6 +541,7 @@ class Lookup:
                 "sconosciuta",
                 "da verificare",
                 "nessuna licenza nella metadata di PyPI, distribuzione non scaricata",
+                read=False,
             )
         if found := license_from_files(files, "file nella distribuzione"):
             return found
@@ -734,7 +740,7 @@ class Component:
     uses: list[str] = field(default_factory=list)
 
 
-def components(manifest: dict, runner: list[Package], cache: Path) -> list[Component]:
+def components(entries: Iterable[dict], runner: list[Package]) -> list[Component]:
     """I componenti di simulazione e discovery: quelli del runner e i repository di codice del manifest."""
     out = []
     pins = {p.name: p for p in runner}
@@ -752,12 +758,12 @@ def components(manifest: dict, runner: list[Package], cache: Path) -> list[Compo
                     [],
                 )
             )
-    for entry in manifest.get("datasets", []):
+    for entry in entries:
         if "git" not in entry or (
             entry.get("kind") not in (None, "code", "code+dataset")
         ):
             continue
-        repo = repo_license(cache / entry["id"], entry["git_commit"])
+        repo = repo_license(fetch_datasets.dataset_path(entry), entry["git_commit"])
         out.append(
             Component(
                 entry["id"],
@@ -802,9 +808,7 @@ def report(
             + " | ".join(str(c) for c in counts)
             + " |"
         )
-    blocking = [
-        p for p in packages if p.product and p.license.category not in ("permissiva",)
-    ]
+    blocking = [p for p in packages if p.product and _RANK[p.license.category] > 0]
     lines += ["", "## Nel prodotto: tutto cio' che non e' permissivo", ""]
     if blocking:
         lines += [
@@ -847,7 +851,9 @@ def report(
             f"| `{name}` | {tag} | {spdx} ({category}) | {compatible} | {path} | {', '.join(files)} |"
         )
     research = [
-        p for p in packages if not p.product and p.license.category in CATEGORIES[3:]
+        p
+        for p in packages
+        if not p.product and _RANK[p.license.category] >= _RANK["copyleft forte"]
     ]
     lines += [
         "",
@@ -905,11 +911,7 @@ def report(
 
 def collect(args: argparse.Namespace) -> tuple[list[Package], list[Component]]:
     lookup = Lookup(Path(args.cache), offline=args.offline)
-    cache = Path(
-        os.environ.get(
-            "DELIR_DATASETS_CACHE", Path.home() / ".cache" / "delir-datasets"
-        )
-    )
+    cache = fetch_datasets.cache_dir()
     packages: list[Package] = []
 
     def add(env: str, product: bool, text: str) -> list[Package]:
@@ -951,25 +953,20 @@ def collect(args: argparse.Namespace) -> tuple[list[Package], list[Component]]:
                     License("non risolto", "da verificare", exc.stderr.strip()[-300:]),
                 )
             )
+    seen: dict[tuple[str, str, str, str], License] = {}
     for index, package in enumerate(packages, 1):
         if package.license is UNKNOWN:
-            package.license = lookup.python(package)
+            key = (package.origin, package.name, package.version, package.location)
+            if key not in seen:
+                seen[key] = lookup.python(package)
+            package.license = seen[key]
         if index % 50 == 0:
             print(f"  {index}/{len(packages)} pacchetti Python", file=sys.stderr)
     for base, lock in NPM_LOCKS.items():
         packages.extend(npm_packages(json.loads(lock.read_text()), base))
     for package in packages:
         decide(package)
-    manifest = json.loads(MANIFEST.read_text())
-    return packages, components(manifest, runner, cache)
-
-
-# Le fonti che dicono "non letta": servono al controllo di fine giro.
-UNREAD_MARKS = (
-    "PyPI non raggiungibile",
-    "distribuzione non scaricata",
-    "installata da URL, non letta",
-)
+    return packages, components(fetch_datasets.load_manifest().values(), runner)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -992,8 +989,6 @@ def main(argv: list[str] | None = None) -> int:
 
     packages, comps = collect(args)
     commit = _run(["git", "rev-parse", "--short", "HEAD"]).strip()
-    from datetime import date
-
     meta = {
         "generated": date.today().isoformat(),
         "commit": commit,
@@ -1023,12 +1018,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     (out / "REPORT.md").write_text(report(packages, comps, meta, images))
     blocking = [
-        p for p in packages if p.product and p.license.category in CATEGORIES[2:]
+        p
+        for p in packages
+        if p.product and _RANK[p.license.category] >= _RANK["da verificare"]
     ]
     print(
         f"{len(packages)} pacchetti, {len(blocking)} nel prodotto da decidere o non compatibili: {out / 'REPORT.md'}"
     )
-    unread = [p for p in packages if any(m in p.license.source for m in UNREAD_MARKS)]
+    unread = [p for p in packages if not p.license.read]
     if unread:
         # Un giro senza rete non e' un report: lo si dice e si esce con errore.
         names = ", ".join(sorted({f"{p.name} {p.version}" for p in unread})[:10])
