@@ -83,15 +83,15 @@ copiano nel prodotto.
 | Id | Cosa fa | Licenza | Ipotesi da verificare | Si adotta se |
 | --- | --- | --- | --- | --- |
 | `at-kde` | arrivi su tre scale (trend, settimana, giorno) | Apache-2.0 | batte gli arrivi di SIMOD su CAR e AED | vince B3.1 sulla validazione e poi sul test |
-| `kronos-waiting-time` | attese in 5 cause | da verificare | la causa si identifica dal log | ≥ 90% di cause giuste su GT-01 |
+| `kronos-waiting-time` | attese in 5 cause | Apache-2.0 (solo nel pyproject, LIC-01) | la causa si identifica dal log | ≥ 90% di cause giuste su GT-01 |
 | `agentsimulator` | risorse come agenti | MIT | le risorse individuali riducono W1 e RED | vince B3.4 dove G3b mostra che le risorse contano |
 | `prosit` | parametri dal contesto, alberi adattivi | MIT | il contesto spiega la varianza delle durate | vince B3.4; per B8 la ricalibrazione incrementale |
-| `das-rp` | simulazione data-aware | da verificare | i gateway dipendono dagli attributi del caso | NGD migliore dei gateway probabilistici |
+| `das-rp` | simulazione data-aware | nessuna nel repository (LIC-01): solo studio | i gateway dipendono dagli attributi del caso | NGD migliore dei gateway probabilistici |
 | `powl` | discovery sound per costruzione | AGPL-3.0 | sound senza riparazione a valle | 100% dei modelli supera VAL-01 con NGD ≥ SIMOD |
-| `cdrift-evaluation` | valutazione del rilevamento di drift | da verificare | — | è il metro di DRIFT-01 |
-| `simoc` | simulazione agent-based da OCEL 2.0 | da verificare | la simulazione object-centric perde meno dell'appiattimento | decisione di VPT-07 |
+| `cdrift-evaluation` | valutazione del rilevamento di drift | nessuna nel repository (LIC-01): solo studio | — | è il metro di DRIFT-01 |
+| `simoc` | simulazione agent-based da OCEL 2.0 | MIT (solo nel README, LIC-01) | la simulazione object-centric perde meno dell'appiattimento | decisione di VPT-07 |
 | `declare-log-generator` | log conformi a modelli Declare | GPL-3.0 | — | fonte di processi flessibili per GT-01 e CONF-03 |
-| `simpy`, `salabim` | DES di base | MIT | — | candidati di ENG-02, dopo LIC-01 |
+| `simpy`, `salabim` | DES di base | MIT (verificata in LIC-01) | — | candidati di ENG-02 |
 | `queuesim` | code e formule analitiche | Apache-2.0 | — | comparatore indipendente di ANA-01 |
 
 **Non acquisiti dalla sessione cloud** (host non raggiungibile o sorgente non identificata):
