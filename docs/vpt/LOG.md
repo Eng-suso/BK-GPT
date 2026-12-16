@@ -53,7 +53,7 @@ Modello:
   sui reali: vuol dire cambiare la meta di B3.2 sui reali (da "batte SIMOD" a "attribuzione per causa sui
   sintetici, ritardi di SIMOD sui reali"), quindi solo lui. In alternativa, chiudere B3.2 come NO-GO sui reali e
   passare a B3.3. Valutazioni in validazione: 6 su 20.
-- Gate UX: non applicabile. Skill: code-review, simplify.
+- Gate UX: non applicabile. Review: `code-review` (nessun rilievo); `simplify` a mano sul diff di ~20 righe (carta della scheda 5 accanto a quella della 4: lasciata, due schede chiuse). Skill: code-review, simplify. Test: 182 superati, 2 saltati.
 
 ## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — bloccato
 
