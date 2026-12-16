@@ -83,6 +83,15 @@ Modello:
   a scenario fissato come base delle attese di B3 sui reali (da questa misura nessuna variante nostra li batte);
   oppure una scheda nuova con β oltre 1 o con i ritardi stimati sul solo tempo con la risorsa libera e in orario
   sommato al fuori orario (β al bordo della griglia dice che la griglia era stretta).
+- Gate UX: non applicabile (nessuna schermata cambiata).
+- Review: `code-review` (test della scheda 4 che avrebbe letto i risultati di test del 2026-11-27: fase
+  `test_complete` con risultati suoi; scelta estesa ai log fuori dalla scheda e base nulla: solo i 3 reali, base
+  sopra zero; corretti con test). `simplify` (casi maturi presi da `split_by_start` come nel §4, scelta più corta,
+  `test_complete` con la cache delle discovery di `test`, import in ordine; rimandati: divisione portata su
+  `Prepared` invece della tabella `CALIBRATED`, conteggi di `protocol.properties` sulla divisione usata, schede
+  del report con le loro fasi). Regole `.ast-grep-rules/` e ruff senza rilievi. `security-review` non serve.
+- Skill: code-review, simplify (nessuna skill di frontend: lavoro di ricerca senza UI).
+- Test: `test_protocol.py`, `b3_2`, `g3b`: 182 superati, 2 saltati.
 
 ## 2026-12-13 — UX-SIM — risposte del cliente — fatto
 
