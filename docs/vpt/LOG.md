@@ -18,6 +18,28 @@ Modello:
 
 ---
 
+## 2026-12-16 — B3.2 scheda 5, β oltre 1 — in corso
+
+- Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #239. Sohayb: «procedi» sulle due strade della voce
+  precedente; presa la scheda nuova, perché la (b) cambierebbe la meta di B3.2 e la decide solo lui.
+- **Prima della scheda, dai risultati della scheda 4** (ritardi medi in secondi, validazione su casi completi):
+  sulle attività che pesano, v6 e i ritardi di SIMOD a scenario fissato sono quasi uguali (BPIC 2017 W
+  «W_Validate application» 242.293 contro 242.478, «W_Call after offers» 195.903 contro 187.985); v6 è più lungo su
+  «W_Complete application» (76.415 contro 36.537) e «W_Shortened completion» (29.003 contro 10.008). **Attesa
+  dichiarata:** allungare tutti i ritardi con β > 1 difficilmente batte SIMOD su BPIC 2017 W; la scheda si misura
+  lo stesso perché la griglia di v6 si è fermata al bordo.
+- **Scheda 5 — v7, β oltre 1** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | con β oltre 1 (il fuori orario della risorsa dentro il ritardo esterno contato più di una volta: il simulatore non riproduce tutta l'attesa fuori orario) l'attribuzione avvicina W1 e RED più dei ritardi di SIMOD |
+  | Candidato | v7 `simod_attr_calibrated_wide`: v6 con β in {0; 0,5; 1; 1,5; 2; 3}, scelto sui casi completi dell'input come v6 |
+  | Base | `simod_extr` della scheda 4 (stessa discovery in cache, `validation_complete`) |
+  | Metriche, guardie, log, regola GO | quelle della scheda 4 |
+  | Fasi | `validation_complete`, poi `test_complete` una volta se GO |
+
+  Valutazioni in validazione: 6 su 20.
+
 ## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — bloccato
 
 - Branch: `ccr-9d2a9271-ssadgn` (sessione cloud). Decisione di Sohayb (2026-12-15): strada (a) della voce
