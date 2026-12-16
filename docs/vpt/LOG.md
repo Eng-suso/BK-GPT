@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-16 — B3.2 scheda 5, β oltre 1 — in corso
+## 2026-12-16 — B3.2 scheda 5, β oltre 1 — bloccato
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #239. Sohayb: «procedi» sulle due strade della voce
   precedente; presa la scheda nuova, perché la (b) cambierebbe la meta di B3.2 e la decide solo lui.
@@ -39,6 +39,21 @@ Modello:
   | Fasi | `validation_complete`, poi `test_complete` una volta se GO |
 
   Valutazioni in validazione: 6 su 20.
+- **Esito scheda 5, validazione su casi completi: NO-GO** (2026-12-16). La calibrazione sceglie β = 1 su tutti e
+  tre i log: oltre 1 il punteggio sale (somma di W1, RED e AED rispetto a β = 0; BPIC 2017 W: 1,46 con 0,5, **0,50
+  con 1**, 1,69 con 1,5, 3,49 con 2, 6,56 con 3; BPIC 2012 W: 1,86, **1,81**, 2,91, 3,80, 7,03). v7 coincide quindi
+  con v6 e con v1: W1 pari sui due BPIC, RED pari su BPIC 2012 W e perde su BPIC 2017 W (27,2 ± 3,9 contro
+  20,0 ± 2,5), CED perde su 2 log. Test non lanciato. L'attesa scritta prima si conferma: il bordo della griglia
+  non era il limite, β = 1 è il minimo vero.
+- **Cosa resta.** Con la validazione corretta i ritardi dell'attribuzione sono, nella media, quelli di SIMOD; la
+  differenza su BPIC 2017 W sta in poche attività («W_Complete application», «W_Shortened completion»: i nostri
+  ritardi sono 2-3 volte quelli di SIMOD) e nella forma delle distribuzioni. Nessuna leva semplice rimasta che
+  non sia un'altra ricerca di iperparametri sulla stessa validazione.
+- **Decisione: B3.2 bloccato, per Sohayb.** (b) i ritardi di SIMOD a scenario fissato come base delle attese di B3
+  sui reali: vuol dire cambiare la meta di B3.2 sui reali (da "batte SIMOD" a "attribuzione per causa sui
+  sintetici, ritardi di SIMOD sui reali"), quindi solo lui. In alternativa, chiudere B3.2 come NO-GO sui reali e
+  passare a B3.3. Valutazioni in validazione: 6 su 20.
+- Gate UX: non applicabile. Skill: code-review, simplify.
 
 ## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — bloccato
 
