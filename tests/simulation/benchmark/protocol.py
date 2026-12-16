@@ -393,18 +393,12 @@ def train_validation_complete(train: Sequence[Event]) -> tuple[list[Event], list
     Entrano solo i casi iniziati entro la fine del train meno L: l'ultimo 20% di questi per inizio e'
     la validazione, seguita fino alla fine dei casi, il resto e' il fit. I casi iniziati dopo restano fuori.
     """
-    by_case = cases(list(train))
-    start = {case: min(e.start for e in evs) for case, evs in by_case.items()}
-    order = sorted(by_case, key=lambda case: (start[case], case))
-    mature = order[: len(order) // 2]
-    if not mature:
-        raise ValueError("servono almeno due casi")
-    durations = sorted(max(e.end for e in by_case[c]) - start[c] for c in mature)
+    mature, _ = split_by_start(train, 0.5)  # i casi maturi del §4
+    durations = sorted(max(e.end for e in evs) - min(e.start for e in evs) for evs in cases(mature).values())
     horizon = durations[int(COMPLETE_QUANTILE * (len(durations) - 1))]
     last = max(e.end for e in train) - horizon
-    eligible = {case for case in order if start[case] <= last}
-    fit, validation = split_by_start([e for e in train if e.case_id in eligible], VALIDATION_FRACTION)
-    return fit, validation
+    eligible = {case for case, evs in cases(list(train)).items() if min(e.start for e in evs) <= last}
+    return split_by_start([e for e in train if e.case_id in eligible], VALIDATION_FRACTION)
 
 
 # --------------------------------------------------------------------------- identificabilita'

@@ -13,16 +13,14 @@ from __future__ import annotations
 
 import json
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from tests.simulation.benchmark import protocol
-from contextlib import contextmanager
-
 from tests.simulation.benchmark.b3_2.run import CONFIGS, PHASES, RESULTS
-
 from tests.simulation.benchmark.g3b import report as g3b_report
 from tests.simulation.benchmark.g3b.report import LABELS, Card, _cell, _cost_cell, identifiable
 from tests.simulation.benchmark.log_distance import METRICS
@@ -46,7 +44,7 @@ CARDS = (
     ("3e", Card("Attese attribuite v5: RED", "simod_attr_calibrated", ("simod_extr",), "relative_event", "scenario"), REAL),
 )
 
-OLD_PHASES = ("validation", "test")  # le schede 1-3e, chiuse sulla divisione di prima
+OLD_PHASES = ("validation", "test")  # le schede 1-3e, chiuse sulla divisione di prima: fisse, non seguono PHASES
 
 # Scheda 4: candidati in ordine di semplicita' (a parita' vince il primo), primarie, fase della scelta.
 SCHEDA4 = ("simod_attr_extr", "simod_attr_idle", "simod_attr_shift", "simod_attr_closest", "simod_attr_calibrated_complete")
@@ -63,14 +61,15 @@ def choose(results: dict) -> tuple[str | None, dict[str, float]]:
     """
     bases = {log: r for (log, phase, c), r in results.items()
              if log in REAL and phase == SCHEDA4_PHASE and c == "simod_extr" and g3b_report.measured(r)}
+    if not bases:
+        return None, {}
+    base_means = {(log, m): r["metrics"][m]["mean"] for log, r in bases.items() for m in SCHEDA4_PRIMARY
+                  if identifiable(r, m) and r["metrics"][m]["mean"] > 0}
     scores = {}
     for candidate in SCHEDA4:
         rows = {log: results.get((log, SCHEDA4_PHASE, candidate)) for log in bases}
-        if not bases or not all(g3b_report.measured(r) for r in rows.values()):
-            continue
-        scores[candidate] = sum(rows[log]["metrics"][m]["mean"] / bases[log]["metrics"][m]["mean"]
-                                for log in bases for m in SCHEDA4_PRIMARY
-                                if identifiable(bases[log], m) and bases[log]["metrics"][m]["mean"] > 0)
+        if all(g3b_report.measured(r) for r in rows.values()):
+            scores[candidate] = sum(rows[log]["metrics"][m]["mean"] / mean for (log, m), mean in base_means.items())
     if not scores:
         return None, scores
     return min(scores, key=lambda c: (scores[c], SCHEDA4.index(c))), scores

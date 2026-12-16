@@ -115,7 +115,7 @@ CALIBRATED = {"simod_attr_calibrated": protocol.train_validation,
               "simod_attr_calibrated_complete": protocol.train_validation_complete}
 
 
-def calibrated_delays(prepared: g3b.Prepared, seed: int, config: str = "simod_attr_calibrated") -> tuple[Path, dict]:
+def calibrated_delays(prepared: g3b.Prepared, seed: int, config: str) -> tuple[Path, dict]:
     """v5 e v6: beta scelto simulando una parte dell'input della discovery (mai la validazione ne' il test).
 
     Per ogni beta lo scenario con i timer simula i casi di validazione dell'input (``CALIBRATED[config]``
@@ -206,13 +206,15 @@ def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas
     return [out / f"sim_{r}.csv" for r in range(replicas)], cost
 
 
-# fase di B3.2 -> (fase di G3b, divisione del train). ``validation_complete`` e ``test_complete`` sono
-# le fasi della scheda 4 (validazione su casi completi del §5): cartelle di lavoro e risultati loro,
-# cosi' una discovery nuova e i risultati delle schede chiuse non si mescolano.
+# fase di B3.2 -> (fase di G3b, divisione del train in fit e validazione). ``validation_complete`` e
+# ``test_complete`` sono le fasi della scheda 4 (validazione su casi completi del §5), con risultati loro,
+# separati da quelli delle schede chiuse. La divisione conta solo in validazione: ``validation_complete``
+# ha anche la sua cartella di lavoro, ``test_complete`` scopre sull'intero train come ``test`` e ne
+# condivide la cache.
 PHASES = {"validation": ("validation", protocol.train_validation),
           "validation_complete": ("validation", protocol.train_validation_complete),
           "test": ("test", protocol.train_validation),
-          "test_complete": ("test", protocol.train_validation_complete)}
+          "test_complete": ("test", protocol.train_validation)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -243,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not todo[phase]:
                     continue
                 g3b_phase, split = PHASES[phase]
-                prepared = g3b.prepare(log, g3b_phase, loaded, split=split, name=phase)
+                prepared = g3b.prepare(log, g3b_phase, loaded, split=split, name=phase if g3b_phase == "validation" else None)
                 for config in todo[phase]:
                     began = time.time()
                     result = g3b.evaluate(config, prepared, seed=args.seed, replicas=args.replicas, simulate_fn=simulate,

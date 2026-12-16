@@ -45,7 +45,7 @@ Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (
 - **Per Sohayb:** (b) ritardi di SIMOD a scenario fissato come base delle attese di B3 sui reali, oppure una
   scheda nuova con β oltre 1 (budget rimasto: 15 valutazioni).
 - Comandi: `uv run python tests/simulation/benchmark/b3_2/run.py --logs <log> --phases validation_complete --configs ...`,
-  poi `b3_2/report.py`; il test della scheda 4 ha la sua fase `test_complete` (discovery e risultati nuovi). Il venv `simod` basta (`setup_envs.sh` si ferma su ProSiT, non in cache).
+  poi `b3_2/report.py`; il test della scheda 4 ha la sua fase `test_complete` (risultati suoi, cache delle discovery di `test`, vuota in un container nuovo). Il venv `simod` basta (`setup_envs.sh` si ferma su ProSiT, non in cache).
 - Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub: «Perché si aspetta»
   va rifatto da `b3_2/waiting.py`.
 
