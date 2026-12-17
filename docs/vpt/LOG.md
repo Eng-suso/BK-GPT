@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-17 — B3.3 control flow sound — scheda 1 NO-GO in validazione
+## 2026-12-17 — B3.3 control flow sound — scheda 1 NO-GO, scheda 2 in misura
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
   VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
@@ -85,6 +85,35 @@ Modello:
     paralleli l'ordine degli eventi (inizio, fine) lo decidono le durate simulate, e la NGD a 3-grammi lo conta.
   - Nessuna scheda 2 scritta: nessuna variante prova di battere la base su tutti i Loan, e misurarne una a caso
     consumerebbe budget di validazione. Domande aperte in `HANDOFF.md`.
+- **Prova in-sample della scheda 2** (solo sull'input della discovery, 3 repliche, parametri della base
+  trapiantati; nessuna valutazione spesa). Variante «ordini come scelta»: un blocco diventa una scelta esclusiva fra
+  gli ordini osservati delle sue attività, con le loro frequenze (`to_bpmn(model, sequences=True)`), rami per
+  partizione. NGD base → variante: Loan_Application 0,122 → 0,036, _1_timer 0,185 → 0,041, _3_timers 0,240 → 0,034,
+  _5_timers 0,243 → 0,037, **_5_timers_after 0,164 → 0,038**; Insurance 0,19-0,21 → 0,006-0,016; Procure_to_Pay
+  0,21-0,25 → 0,016-0,027; Pharmacy 0,015-0,037 → 0,012-0,016; BPIC 2017 W 0,289 → 0,154; BPIC 2012 W 0,493 → 0,053;
+  bpic2013 0,693 → 0,190. Batte la base su NGD su tutti i 23 log provati (AcademicCredentials no, NGD lì NOT
+  VALIDATED). **Rischio sulle guardie**: W1 peggiora in media su Loan_Application (4,3 → 9,6), _3_timers
+  (12,8 → 17,8), _5_timers, i Pharmacy 3/5/5_after e soprattutto BPIC 2017 W (16,9 → 49,3); RED su Loan_Application
+  e BPIC 2017 W. Diagnosi: non sono i ritardi (i timer della base su Loan hanno medie di minuti) né le
+  sovrapposizioni (la variante «ondate», che tiene in parallelo chi si sovrapponeva, ha lo stesso W1 su
+  Loan_Application e perde NGD su _5_timers_after, 0,191): i parametri temporali di SIMOD sono stimati per la sua
+  struttura, e con la nostra la coda dei tempi di ciclo si allunga (BPIC 2017 W: 90° percentile 640 h reale, 621
+  base, 737 variante). Si misura lo stesso: l'ipotesi è sul control flow e la meta di `PLAN.md` è NGD; le guardie
+  con 10 repliche e gli IC decidono.
+- **Scheda B3.3-2 — ordini osservati come scelta** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | il control flow della scheda 1 perde sui Loan per l'ordine degli eventi dentro i paralleli (lo decidono le durate simulate) e per i rami fusi; un blocco come scelta fra gli ordini osservati delle sue attività, con i rami per partizione, dato con tutto il resto dello scenario della base (calendari, risorse, durate, arrivi, ritardi e i loro timer), riproduce i percorsi meglio di Split Miner su ogni log e non sposta le altre distanze oltre una guardia |
+  | Candidato | `b33_seq` di `b3_3/run.py`: `discover(..., partition=True)` e `to_bpmn(..., sequences=True)` di `b3_3/discovery.py`, trapiantato con `transplant` nello scenario di `simod_extr` (timer e risorse su ogni copia di un task). Parametri fissati qui, gli stessi della scheda 1, senza ricerca: soglia di sovrapposizione 0,3, quota di ciascun ordine 0,1, supporto 1% dei casi; partizione fino a 10 attività per blocco. Costo: discovery del flusso più quella della base |
+  | Base | `simod_extr`, gli stessi risultati della scheda 1 (stessa cache delle discovery) |
+  | Metrica primaria | NGD |
+  | Guardie | W1, RED, AED, CED, CAR; tempo e memoria |
+  | Log | i 25 di sviluppo, come la scheda 1; bpic2012 si lancia solo se il verdetto sugli altri 24 è GO |
+  | Fasi | `validation_complete`, poi `test` una volta se GO |
+  | Regola GO | la stessa della scheda 1 (`b3_3/report.py::meta`) |
+
+  Valutazioni in validazione: 2 su 20 per log.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 
