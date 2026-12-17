@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-17 — B3.3 control flow sound — schede 1, 2 e 3 NO-GO
+## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
   VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
@@ -221,6 +221,24 @@ Modello:
     BPIC_2012_W né su AED di BPIC_2017_W (25,6 contro 22,5) nell'hold-out.
   - Previsione per una scheda 4 con `min_recent=100`: AED perde su 2 (BPIC_2017_W, Insurance_Claims_5_timers),
     CED su 2 (BPIC_2012_W, Insurance_Claims_5_timers): NO-GO. Non lanciata; decisione chiesta a Sohayb.
+- **Decisione di Sohayb (2026-12-17): «Pause B3.3 until B3.1».** B3.3 si sospende NO-GO; la meta di `PLAN.md`
+  non cambia. Quando B3.1 chiude GO si scrive la scheda 4 con `b33_m2n` (memoria 2, cambio di regime solo con
+  almeno 100 casi dopo) sugli arrivi di B3.1. Valutazioni di validazione usate: 3 su 20.
+- **Review prima del merge** (`code-review`, `simplify`, `backend/CODE_QUALITY.md`, regole `.ast-grep-rules/`
+  senza risultati su `b3_3`):
+  - G-test: l'ordine dentro un blocco e il passo dopo il blocco erano la stessa scelta (righe sommate, gradi di
+    libertà sbagliati). Corretto con un test; i tagli trovati sui log sono identici a quelli della scheda 3,
+    quindi il suo esito resta.
+  - Cache: i nomi fissi riusavano discovery vecchie dopo un cambio di codice; ora portano l'impronta di
+    `discovery.py` e delle opzioni (e del trapianto). `b33_m2n` è fuori dalle configurazioni di default.
+  - `simplify`: tolti il codice delle ondate e il ritorno alla memoria 1 (nessuna scheda li usa), costo
+    combinato in un helper, `copy.deepcopy`. Lasciati: il driver comune con `b3_2` e `g3b` (fuori da questo
+    diff), l'accelerazione di `change_point` (secondi), la tabella delle schede in `report.py`.
+  - Controllo: i BPMN rigenerati di `b33_m2` sono identici byte per byte a quelli misurati; quelli di `b33_flow`
+    e `b33_seq` hanno gli stessi nodi e archi e le stesse probabilità, con id diversi (dal lavoro sulla memoria 2
+    prima della scheda 3).
+- Skill: `code-review`, `simplify` (le skill di frontend di CLAUDE.md non servono: nessuna UI, nessun gate UX).
+- Prossimo passo: B3.1 (arrivi); poi la scheda 4 di B3.3.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 

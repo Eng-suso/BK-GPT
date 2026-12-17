@@ -5,6 +5,7 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+B3.3 sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1 (decisione di Sohayb): sezione `## B3.3` qui sotto.
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
 
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
@@ -95,7 +96,7 @@ Decisioni che servono a Sohayb:
 Fuori dal prodotto: pm4py (GPL/AGPL), cvxopt (GPL), POWL (AGPL), declare-log-generator (GPL);
 das-rp, cdrift-evaluation e simbank senza licenza nel repository, solo studio. Manifest e radar aggiornati.
 
-## B3.3 control flow sound (in corso dal 2026-12-17, `ccr-9d2a9271-ssadgn`)
+## B3.3 control flow sound (sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1, `ccr-9d2a9271-ssadgn`)
 
 Scheda B3.3-1 nella voce del 2026-12-17 di `LOG.md`. Candidato `b33_flow`: il BPMN di `b3_3/discovery.py`
 (catena di Markov sui passi del caso con paralleli dal tempo, sound per costruzione) dato a SIMOD con ritardi
@@ -122,15 +123,20 @@ estranei come modello; base `simod_extr` sulla stessa cache.
   (AcademicCredentials, BPIC_2017_W, Insurance_Claims_5_timers), CED su 2 (BPIC_2012_W, Insurance_Claims_5_timers),
   RED su 1. bpic2012 non lanciato. Valutazioni: 3 su 20. Numeri e ipotesi per la scheda 4 nella voce del
   2026-12-17 di `LOG.md`.
-- **Scheda 4 non lanciata** (2026-12-17): Sohayb ha detto «procedi» sulla scheda 4; l'hold-out (voce del
-  2026-12-17 in `LOG.md`) la prevede NO-GO: `min_recent=100` sistema AcademicCredentials, ma nessuna variante del
-  control flow batte la base su CED di BPIC_2012_W e AED di BPIC_2017_W, e Insurance_Claims_5_timers usa già la
-  sconfitta ammessa su entrambe. Codice pronto e testato in `discover` (`min_recent`, `backoff`, recency come
-  ripiego). **Prossimo passo: decisione di Sohayb** fra misurare comunque, fermare B3.3 fino agli arrivi e ai
-  tempi (B3.1), o altra strada.
+- **Scheda 4 non lanciata** (2026-12-17): l'hold-out (voce del 2026-12-17 in `LOG.md`) la prevede NO-GO:
+  `min_recent=100` sistema AcademicCredentials, ma nessuna variante del control flow batte la base su CED di
+  BPIC_2012_W e AED di BPIC_2017_W, e Insurance_Claims_5_timers usa già la sconfitta ammessa su entrambe (lì
+  perdono i timer della base, non i percorsi).
+- **Decisione di Sohayb (2026-12-17): B3.3 sospeso fino a B3.1.** Le sconfitte rimaste sono di tempi (timer e
+  calendari della base), non di control flow. Quando B3.1 chiude GO: scrivere la scheda 4 in LOG con
+  `b33_m2n` (configurazione pronta in `run.py`, fuori dalle configurazioni di default con `WAITING`) sugli arrivi
+  di B3.1, poi `run.py --configs b33_m2n` sui 24 log. Valutazioni usate: 3 su 20.
+- Dopo la code review del 2026-12-17: le scelte del G-test separano l'ordine nel blocco dal passo dopo (i tagli
+  sui log restano gli stessi della scheda 3); le cartelle in cache portano l'impronta di `discovery.py` e delle
+  opzioni, quindi le cache vecchie (`b33_model`, `b33_seq_model`, `b33_m2_model`, ...) non si riusano più.
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
-  poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
-  (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).
+  poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`,
+  con l'impronta del codice nel nome.
 
 ## B3.2 chiuso NO-GO sui reali (2026-12-17, decisione di Sohayb; schede 4 e 5 del 2026-12-15/16, `ccr-9d2a9271-ssadgn`)
 
