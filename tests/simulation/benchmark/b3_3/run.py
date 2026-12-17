@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+import hashlib
 import json
 import shutil
 import sys
@@ -65,6 +66,14 @@ FLOWS = {
     "b33_m2": ("b33_m2_model", {"partition": True, "memory": 2, "drift": True, "old": 0.01}, True),
     "b33_m2n": ("b33_m2n_model", {"partition": True, "memory": 2, "drift": True, "old": 0.01, "min_recent": 100}, True),
 }
+WAITING = {"b33_m2n"}  # pronte ma non da misurare finche' non chiude B3.1 (decisione di Sohayb, 2026-12-17)
+
+
+def fingerprint(config: str) -> str:
+    """L'impronta del codice di ``discovery.py`` e di questo file e delle opzioni di ``config``: le cartelle in cache
+    la portano nel nome, cosi' un cambio di codice o di opzioni non riusa una discovery vecchia."""
+    sources = b"".join((Path(__file__).parent / name).read_bytes() for name in ("discovery.py", "run.py"))
+    return hashlib.sha256(sources + repr(FLOWS[config]).encode()).hexdigest()[:10]
 
 
 def flow(prepared: g3b.Prepared, config: str = "b33_flow") -> tuple[Path, dict]:
@@ -84,7 +93,7 @@ def flow(prepared: g3b.Prepared, config: str = "b33_flow") -> tuple[Path, dict]:
         (folder / "probabilities.json").write_text(json.dumps(probabilities, indent=2), encoding="utf-8")
         return {"seconds": round(time.perf_counter() - began, 1), "peak_mb": round(peak / 2**20, 1)}
 
-    return g3b._cached(prepared, cache, build)
+    return g3b._cached(prepared, f"{cache}_{fingerprint(config)}", build)
 
 
 def with_probabilities(scenario: dict, probabilities: list[dict]) -> dict:
@@ -105,7 +114,8 @@ def with_probabilities(scenario: dict, probabilities: list[dict]) -> dict:
 
 def b33_flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
     model_folder, model = flow(prepared)
-    simod_folder, simod = g3b._simod(prepared, "extr", model_folder / "model.bpmn", name="b33_simod_extr")
+    simod_folder, simod = g3b._simod(prepared, "extr", model_folder / "model.bpmn",
+                                     name=f"b33_simod_extr_{fingerprint('b33_flow')}")
 
     def build(folder: Path) -> dict:
         scenario = json.loads((simod_folder / "scenario.json").read_text(encoding="utf-8"))
@@ -114,7 +124,7 @@ def b33_flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
         (folder / "scenario.json").write_text(json.dumps(with_probabilities(scenario, probabilities)), encoding="utf-8")
         return {"seconds": 0.0, "peak_mb": 0.0}
 
-    folder, _ = g3b._cached(prepared, "b33_flow", build)
+    folder, _ = g3b._cached(prepared, f"b33_flow_{fingerprint('b33_flow')}", build)
     return folder, {"seconds": round(model["seconds"] + simod["seconds"], 1), "peak_mb": max(model["peak_mb"], simod["peak_mb"]),
                     "flow_seconds": model["seconds"]}
 
@@ -191,7 +201,7 @@ def transplanted(prepared: g3b.Prepared, config: str) -> tuple[Path, dict]:
         (folder / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
         return {"seconds": 0.0, "peak_mb": 0.0}
 
-    folder, _ = g3b._cached(prepared, config, build)
+    folder, _ = g3b._cached(prepared, f"{config}_{fingerprint(config)}", build)
     # Il resto dello scenario e' quello della base: il suo costo conta tutto.
     return folder, {"seconds": round(model["seconds"] + base["seconds"], 1), "peak_mb": max(model["peak_mb"], base["peak_mb"]),
                     "flow_seconds": model["seconds"]}
@@ -214,7 +224,7 @@ def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--logs", nargs="*", help="chiavi dei log di sviluppo (default: tutti)")
-    parser.add_argument("--configs", nargs="*", default=list(CONFIGS), choices=list(CONFIGS))
+    parser.add_argument("--configs", nargs="*", default=[c for c in CONFIGS if c not in WAITING], choices=list(CONFIGS))
     parser.add_argument("--phases", nargs="*", default=["validation_complete"], choices=list(PHASES))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--replicas", type=int, default=PAPER_REPLICAS)

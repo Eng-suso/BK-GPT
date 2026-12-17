@@ -12,6 +12,7 @@ from backend.simulation.ir.model import Branch, Gateway
 from backend.simulation.ir.soundness import check_soundness
 from tests.simulation.benchmark.b3_3.discovery import (
     BPMN_NS,
+    _choices,
     change_point,
     END,
     Block,
@@ -24,7 +25,7 @@ from tests.simulation.benchmark.b3_3.discovery import (
     waves,
 )
 from tests.simulation.benchmark.b3_3.report import meta
-from tests.simulation.benchmark.b3_3.run import transplant, with_probabilities
+from tests.simulation.benchmark.b3_3.run import FLOWS, WAITING, fingerprint, transplant, with_probabilities
 from tests.simulation.benchmark.log_distance import Event, cases
 
 T0 = datetime(2026, 1, 5, 9, tzinfo=UTC)
@@ -322,6 +323,15 @@ def test_the_change_point_is_where_the_choices_change_and_absent_without_a_chang
     assert change_point([steps(t, []) for t in traces]) is None
 
 
+
+def test_the_order_in_a_block_and_the_step_after_it_are_separate_choices():
+    log = _case("x", ("A", 0, 1), ("B", 1, 3), ("C", 1.5, 2.5), ("D", 3, 4))
+    trace = ordered(log)
+    found = blocks(concurrency([trace]), 1, 0.3, 0.1, 0.01, partition=True)
+    choices = _choices([steps(trace, [b.activities for b in found])])
+    block = next(iter(found)).activities
+    assert choices[block, "D"] == 1 and choices[("ordine", block), ("B", "C")] == 1
+
 def test_drift_and_recency_weigh_the_old_cases_without_dropping_their_paths():
     model = discover(_regime_log(), drift=True, old=0.01)
     after_a = model.successors("A")
@@ -364,3 +374,9 @@ def test_from_card_3_ced_counts_only_where_the_base_arrivals_hold():
     v = meta(results, phase, logs, "b33_m2")
     assert v["verdict"] == "GO" and v["guard_losses"] == {"CED": ["near"]}
     assert meta(results, phase, logs, "b33_seq")["guard_losses"] == {"CED": logs}  # le schede 1 e 2 restano com'erano
+
+
+def test_cache_names_follow_the_code_and_the_options_and_waiting_cards_are_named():
+    prints = {config: fingerprint(config) for config in FLOWS}
+    assert len(set(prints.values())) == len(FLOWS) and prints["b33_m2"] == fingerprint("b33_m2")
+    assert WAITING <= set(FLOWS)
