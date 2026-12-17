@@ -99,8 +99,11 @@ export const AttachmentPicker: React.FC<AttachmentPickerProps> = ({
     kind === "simulation_run" && !!selection.projectId && !selection.bpmnModelId;
 
   const projects = useProjectsQuery();
-  const project = useProjectQuery(selection.projectId ?? "");
-  const sources = useProjectSourcesQuery(selection.projectId ?? "");
+  // Senza progetto scelto non c'e' niente da leggere: un id vuoto diventava
+  // `GET /projects/` e `GET /projects//sources` a ogni apertura della chat.
+  const projectChosen = Boolean(kind && selection.projectId);
+  const project = useProjectQuery(selection.projectId ?? "", { enabled: projectChosen });
+  const sources = useProjectSourcesQuery(selection.projectId ?? "", { enabled: projectChosen });
   const runs = useQuery({
     queryKey: ["simulation-runs", selection.bpmnModelId ?? ""],
     queryFn: () => listProsimosSimulationRuns(selection.bpmnModelId ?? ""),

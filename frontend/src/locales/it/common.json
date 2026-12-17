@@ -312,6 +312,7 @@
     "label": "Avvisi",
     "title": "Avvisi",
     "markAllRead": "Segna tutti come letti",
+    "markReadFailed": "Non sono riuscito a segnarli come letti. Riprova.",
     "unread": "Non letto",
     "loading": "Carico gli avvisi...",
     "failed": "Impossibile caricare gli avvisi.",

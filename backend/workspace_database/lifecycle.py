@@ -467,6 +467,8 @@ def _purge_process(session, process: WorkspaceProcess) -> list[str]:
             session.delete(log)
         session.flush()
 
+    # Come in `_purge_project`: il progetto non deve piu' vederlo.
+    process.project.processes.remove(process)
     session.delete(process)
     return storage_keys
 
@@ -486,6 +488,9 @@ def _purge_project(session, project: WorkspaceProject) -> list[str]:
                 storage_keys.append(row.storage_key)
             session.delete(row)
 
+    # Fuori anche dalla collezione del padre: altrimenti, dopo un flush, la
+    # cascata del cliente cancellerebbe il progetto una seconda volta.
+    project.client.projects.remove(project)
     session.delete(project)
     return storage_keys
 

@@ -32,7 +32,7 @@ type SimulationBpmnViewProps = {
 /**
  * Aggregate (post-run) view of the model: heat tint + bottleneck badges from a
  * finished run's statistics. The live Prosimos-log replay lives on the dedicated
- * Replay screen (`ReplayPage`), not here.
+ * replay panel, not here.
  */
 export function SimulationBpmnView({
   bpmnXml,

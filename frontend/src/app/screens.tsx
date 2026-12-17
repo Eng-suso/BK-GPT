@@ -95,30 +95,3 @@ export const SimulationLayout = lazy(() =>
   simulation().then((m) => ({ default: m.SimulationLayout })),
 );
 
-export const SimulationOverviewPage = lazy(() =>
-  simulation().then((m) => ({ default: m.SimulationOverviewPage })),
-);
-
-export const ScenarioBuilderPage = lazy(() =>
-  simulation().then((m) => ({ default: m.ScenarioBuilderPage })),
-);
-
-export const ReplayPage = lazy(() =>
-  simulation().then((m) => ({ default: m.ReplayPage })),
-);
-
-export const SimulationDashboardPage = lazy(() =>
-  simulation().then((m) => ({ default: m.SimulationDashboardPage })),
-);
-
-export const HeatmapPage = lazy(() =>
-  simulation().then((m) => ({ default: m.HeatmapPage })),
-);
-
-export const ComparePage = lazy(() =>
-  simulation().then((m) => ({ default: m.ComparePage })),
-);
-
-export const InsightsPage = lazy(() =>
-  simulation().then((m) => ({ default: m.InsightsPage })),
-);

@@ -50,6 +50,7 @@ import { SourceCardMenu } from "./SourceCardMenu";
 import { UploadDestinationDialog } from "./UploadDestinationDialog";
 import { AttachmentPicker } from "./AttachmentPicker";
 import { AutonomySelector, PostureSelector, ReasoningSelector } from "./TurnControls";
+import { micErrorKey } from "../lib/micError";
 
 interface ChatComposerProps {
   scope: ChatScope;
@@ -635,7 +636,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       closeLiveSocket();
       stopMediaStream();
       setIsRecording(false);
-      setAudioStatus(t("composer.audio.micDenied"));
+      setAudioStatus(t(`composer.audio.${micErrorKey(err)}`));
     }
   };
 

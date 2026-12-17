@@ -23,9 +23,12 @@ import pytest
 from backend.settings import settings
 
 
-pytestmark = pytest.mark.skipif(
-    not settings.workspace_database_url, reason="serve WORKSPACE_DATABASE_URL"
-)
+pytestmark = [
+    pytest.mark.skipif(not settings.workspace_database_url, reason="serve WORKSPACE_DATABASE_URL"),
+    # Una cancellazione che emette DELETE su righe gia' tolte e' un ordine
+    # sbagliato nell'unita' di lavoro: qui diventa un errore, non un avviso.
+    pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning"),
+]
 
 
 @pytest.fixture()

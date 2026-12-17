@@ -14,6 +14,14 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:process id="Process_layout" isExecutable="false">${tasks.map((task) => `<bpmn:userTask id="${task.element_id}" name="${task.name}" />`).join("")}${tasks.slice(1).map((task, i) => `<bpmn:sequenceFlow id="Flow_${i}" sourceRef="${tasks[i].element_id}" targetRef="${task.element_id}" />`).join("")}</bpmn:process>
 <bpmndi:BPMNDiagram id="Diagram_layout"><bpmndi:BPMNPlane id="Plane_layout" bpmnElement="Process_layout">${tasks.map((task, i) => `<bpmndi:BPMNShape id="${task.element_id}_di" bpmnElement="${task.element_id}"><dc:Bounds x="${80 + (i % 6) * 210}" y="${80 + Math.floor(i / 6) * 180}" width="160" height="90" /></bpmndi:BPMNShape>`).join("")}${tasks.slice(1).map((task, i) => `<bpmndi:BPMNEdge id="Flow_${i}_di" bpmnElement="Flow_${i}"><di:waypoint x="${240 + (i % 6) * 210}" y="${125 + Math.floor(i / 6) * 180}" /><di:waypoint x="${80 + ((i + 1) % 6) * 210}" y="${125 + Math.floor((i + 1) / 6) * 180}" /></bpmndi:BPMNEdge>`).join("")}</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>`;
 
+// Il PUT del modello parte dopo il click: si legge `saved` solo quando la
+// risposta e' tornata, altrimenti il test confronta l'XML di prima.
+async function saveModel(page: Page) {
+  const put = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/bpmn-models/layout-model"));
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await put;
+}
+
 async function fixture(page: Page) {
   await page.addInitScript(() => Object.assign(window, { DELIR_API_BASE: "http://127.0.0.1:8000" }));
   await page.route("http://127.0.0.1:8000/**", async (route) => {
@@ -244,10 +252,10 @@ test("selected subgraph drops into a pool and releases after valid and rejected 
   await page.mouse.move(a.x-24,a.y-30);await page.mouse.down();await page.mouse.move(b.x+b.width+24,b.y+b.height+35,{steps:20});await page.mouse.up();await expect(canvas.locator(".djs-shape.selected")).toHaveCount(3);
   await dragIntoPool();await expect(canvas.locator(".djs-dragger")).toHaveCount(0);await expect(node("Work")).not.toHaveAttribute("transform",workBefore!);
   const after=await node("Work").getAttribute("transform");await page.mouse.move(900,250,{steps:10});await expect(node("Work")).toHaveAttribute("transform",after!);
-  await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await saveModel(page);
   expect(await page.evaluate(s=>{const d=new DOMParser().parseFromString(s,"application/xml");return ["Start","Work","End","First","Last"].map(id=>d.querySelector('[id="'+id+'"]')!.parentElement!.id);},saved)).toEqual(Array(5).fill("Inside"));
   await info.attach("adopted-pool.xml",{body:Buffer.from(saved),contentType:"application/xml"});await page.screenshot({path:info.outputPath("adopted-pool.png")});
-  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(node("Work")).toHaveAttribute("transform",workBefore!);await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);
+  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(node("Work")).toHaveAttribute("transform",workBefore!);await saveModel(page);expect(saved).toBe(source);
   await page.mouse.click(1400,200);
   for(const [index,id] of ["Start","Work","End"].entries()) {
     const bounds=(await node(id).boundingBox())!;
@@ -256,7 +264,7 @@ test("selected subgraph drops into a pool and releases after valid and rejected 
     if(index)await page.keyboard.up("Shift");
   }
   await expect(canvas.locator(".djs-shape.selected")).toHaveCount(3);await expect(canvas.locator(".djs-connection.selected")).toHaveCount(0);
-  await dragIntoPool();await expect(canvas.locator(".djs-dragger")).toHaveCount(0);await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await dragIntoPool();await expect(canvas.locator(".djs-dragger")).toHaveCount(0);await saveModel(page);
   expect(await page.evaluate(s=>{const d=new DOMParser().parseFromString(s,"application/xml");return ["Start","Work","End","First","Last"].map(id=>d.querySelector('[id="'+id+'"]')!.parentElement!.id);},saved)).toEqual(Array(5).fill("Inside"));
   await page.reload();await expect(node("Work")).not.toHaveAttribute("transform",workBefore!);await expect(node("Work")).toBeVisible();
   expect(errors).toEqual([]);
@@ -1076,8 +1084,8 @@ test("clipboard keeps copied tasks independent with new IDs and valid BPMN refer
  await expect(canvas.locator(".delir-type-task")).toHaveCount(20);await expect(canvas.locator(".djs-connection")).toHaveCount(18);
  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(canvas.locator(".delir-type-task")).toHaveCount(18);
  await page.getByRole("button",{name:"Ripeti modifica",exact:true}).click();await expect(canvas.locator(".delir-type-task")).toHaveCount(20);
- await page.getByRole("button",{name:"Salva",exact:true}).click();
- await expect.poll(()=>savedXml!==xml).toBe(true);
+ await saveModel(page);
+ expect(savedXml).not.toBe(xml);
  const result=await page.evaluate(source=>{const doc=new DOMParser().parseFromString(source,"application/xml"),nodes=Array.from(doc.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL","userTask")),flows=Array.from(doc.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL","sequenceFlow"));return{error:!!doc.querySelector("parsererror"),ids:nodes.map(n=>n.id),flows:flows.map(f=>({id:f.id,source:f.getAttribute("sourceRef"),target:f.getAttribute("targetRef")})),original:doc.getElementById("Task_1")!.getAttribute("name")};},savedXml);
  expect(result.error).toBe(false);expect(result.ids).toHaveLength(20);expect(new Set(result.ids).size).toBe(20);expect(result.original).toBe(tasks[0].name);
  for(const flow of result.flows){expect(result.ids).toContain(flow.source);expect(result.ids).toContain(flow.target);}
@@ -1153,7 +1161,7 @@ test("connections follow BPMN pool and lane boundaries and lane removal preserve
   await page.mouse.click(laneBox.x+8,laneBox.y+40);await expect(canvas.locator(".djs-connection")).toHaveCount(0);
   await connect("TaskA","TaskB");await expect(canvas.locator(".djs-connection")).toHaveCount(1);
   await connect("TaskB","TaskC");await expect(canvas.locator(".djs-connection")).toHaveCount(2);
-  await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await saveModel(page);
   const graph=await page.evaluate(source=>{
     const doc=new DOMParser().parseFromString(source,"application/xml");
     return Array.from(doc.getElementsByTagNameNS("*","sequenceFlow")).map(n=>({type:n.localName,parent:n.parentElement?.id,source:n.getAttribute("sourceRef"),target:n.getAttribute("targetRef")})).concat(Array.from(doc.getElementsByTagNameNS("*","messageFlow")).map(n=>({type:n.localName,parent:n.parentElement?.id,source:n.getAttribute("sourceRef"),target:n.getAttribute("targetRef")})));
@@ -1166,7 +1174,7 @@ test("connections follow BPMN pool and lane boundaries and lane removal preserve
   await page.getByRole("menuitem",{name:"Rimuovi lane, mantieni le attività",exact:true}).click();
   await expect(node("LaneB")).toHaveCount(0);await expect(node("TaskB")).toBeVisible();await expect(canvas.locator(".djs-connection")).toHaveCount(2);
   await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(node("LaneB")).toBeVisible();await expect(canvas.locator(".djs-connection")).toHaveCount(2);
-  await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await saveModel(page);
   await info.attach("collaboration.xml",{body:Buffer.from(saved),contentType:"application/xml"});
   expect(errors).toEqual([]);
 });
@@ -1229,11 +1237,11 @@ test("editing an endpoint keeps the arrow on the target boundary and undo restor
   await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const start=await point(1),task=canvas.locator('.djs-shape[data-element-id="Task_3"]').first(),box=(await task.boundingBox())!;
   await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:15});await page.mouse.up();
-  await expect(page.getByRole("button",{name:"Salva",exact:true})).toBeEnabled({timeout:5000});await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Salva",exact:true})).toBeEnabled({timeout:5000});await saveModel(page);
   expect(await page.evaluate(s=>new DOMParser().parseFromString(s,"application/xml").querySelector('[id="Flow_0"]')!.getAttribute("targetRef"),saved)).toBe("Task_3");
   const end=await point(1),bounds=(await task.locator(".djs-visual > rect").first().boundingBox())!;
   expect(Math.min(Math.abs(end.x-bounds.x),Math.abs(end.x-bounds.x-bounds.width),Math.abs(end.y-bounds.y),Math.abs(end.y-bounds.y-bounds.height))).toBeLessThan(2);
-  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await saveModel(page);
   expect(await page.evaluate(s=>new DOMParser().parseFromString(s,"application/xml").querySelector('[id="Flow_0"]')!.getAttribute("targetRef"),saved)).toBe("Task_2");
   await expect(path).toHaveAttribute("d",originalPath!);
   expect(errors).toEqual([]);
@@ -1248,11 +1256,11 @@ test("reconnecting across pools converts sequence flow to message flow and undo 
   const point=await path.evaluate(node=>{const p=node as SVGPathElement,v=p.getPointAtLength(p.getTotalLength()),m=p.getScreenCTM()!;return{x:v.x*m.a+v.y*m.c+m.e,y:v.x*m.b+v.y*m.d+m.f};});
   await page.mouse.click(point.x-15,point.y);const box=(await target.boundingBox())!;
   await page.mouse.move(point.x,point.y);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:18});await page.mouse.up();
-  await expect(path).toHaveClass(/delir-dashed-flow/);await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await expect(path).toHaveClass(/delir-dashed-flow/);await saveModel(page);
   const graph=await page.evaluate(xml=>{const doc=new DOMParser().parseFromString(xml,"application/xml"),edge=doc.querySelector('[id="SequenceFlow_b36598caf0fd"]')!;return{type:edge.localName,parent:edge.parentElement?.id,target:edge.getAttribute("targetRef"),refs:Array.from(doc.getElementsByTagNameNS("*","incoming")).filter(el=>el.textContent===edge.id).length};},saved);
   expect(graph).toEqual({type:"messageFlow",parent:"Collaboration",target:"TaskC",refs:0});
   await page.getByRole("button",{name:"Annulla modifica",exact:true}).focus();await page.keyboard.press("Control+z");await expect(path).not.toHaveClass(/delir-dashed-flow/);
-  await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);
+  await saveModel(page);expect(saved).toBe(source);
   await page.getByRole("button",{name:"Ripeti modifica",exact:true}).focus();await page.keyboard.press("Control+y");await expect(path).toHaveClass(/delir-dashed-flow/);
   const messageEnd=await path.evaluate(node=>{const p=node as SVGPathElement,v=p.getPointAtLength(p.getTotalLength()),m=p.getScreenCTM()!;return{x:v.x*m.a+v.y*m.c+m.e,y:v.x*m.b+v.y*m.d+m.f};});
   const midpoint=await path.evaluate(node=>{const p=node as SVGPathElement,v=p.getPointAtLength(p.getTotalLength()*.5),m=p.getScreenCTM()!;return{x:v.x*m.a+v.y*m.c+m.e,y:v.x*m.b+v.y*m.d+m.f};});
@@ -1268,7 +1276,7 @@ test("pool boundaries connect with BPMN message flow",async({page})=>{
   await page.goto(canvasView);const canvas=page.locator(".process-bpmn-canvas"),poolA=canvas.locator('.djs-shape[data-element-id="PoolA"]').first(),poolB=canvas.locator('.djs-shape[data-element-id="PoolB"]').first();
   await poolA.click({position:{x:15,y:60}});await page.getByRole("button",{name:"Collega elemento",exact:true}).click();
   const box=(await poolB.boundingBox())!;await page.mouse.move(box.x+15,box.y+box.height/2,{steps:15});await expect(poolB).toHaveClass(/connect-ok/);await page.mouse.click(box.x+15,box.y+box.height/2);
-  await expect(canvas.locator('.djs-connection')).toHaveCount(3);await page.getByRole("button",{name:"Salva",exact:true}).click();
+  await expect(canvas.locator('.djs-connection')).toHaveCount(3);await saveModel(page);
   const graph=await page.evaluate(xml=>{const doc=new DOMParser().parseFromString(xml,"application/xml");return Array.from(doc.getElementsByTagNameNS("*","messageFlow")).map(el=>({parent:el.parentElement?.id,source:el.getAttribute("sourceRef"),target:el.getAttribute("targetRef")}));},saved);
   expect(graph).toEqual(expect.arrayContaining([{parent:"Collaboration",source:"PoolA",target:"PoolB"}]));
 });
@@ -1330,14 +1338,14 @@ test("lanes without a participant support direct insertion, removal and exact un
   await page.screenshot({path:info.outputPath("unpooled-lane-selected.png")});
   for(const label of ["Aggiungi lane sotto","Aggiungi lane sopra"]) {
     if(label === "Aggiungi lane sotto"){await lane.click({button:"right",position:{x:8,y:40}});await page.getByRole("menu",{name:"Azioni della selezione"}).getByRole("menuitem",{name:label,exact:true}).click();}else await page.getByRole("button",{name:label,exact:true}).click();await expect(canvas.locator('.djs-shape[data-delir-type="bpmn:Lane"]')).toHaveCount(2);
-    await page.getByRole("button",{name:"Salva",exact:true}).click();
+    await saveModel(page);
     const graph=await page.evaluate(xml=>{const doc=new DOMParser().parseFromString(xml,"application/xml");return{lanes:doc.getElementsByTagNameNS("*","lane").length,pools:doc.getElementsByTagNameNS("*","participant").length,reference:doc.getElementsByTagNameNS("*","flowNodeRef")[0]?.textContent};},saved);expect(graph).toEqual({lanes:2,pools:0,reference:"Work"});if(label === "Aggiungi lane sotto")await info.attach("unpooled-lanes.xml",{body:Buffer.from(saved),contentType:"application/xml"});
-    await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);
+    await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await saveModel(page);expect(saved).toBe(source);
   }
   for(const [label,count] of [["Dividi in due lane",2],["Dividi in tre lane",3]] as const) {
     await lane.click({position:{x:8,y:40}});await page.getByRole("button",{name:"Altre azioni",exact:true}).click();await page.getByRole("menuitem",{name:label,exact:true}).click();await expect(canvas.locator('.djs-shape[data-delir-type="bpmn:Lane"]')).toHaveCount(count);
     const placement=await canvas.locator('.djs-shape[data-element-id="Work"]').evaluate(el=>{const parent=el.closest('.djs-children')!.parentElement!.querySelector(':scope > .djs-element > .djs-visual > rect')!,child=el.querySelector('.djs-visual > rect')!;const a=child.getBoundingClientRect(),b=parent.getBoundingClientRect();return{top:a.top,bottom:a.bottom,parentTop:b.top,parentBottom:b.bottom};});expect(placement.top).toBeGreaterThan(placement.parentTop);expect(placement.bottom).toBeLessThan(placement.parentBottom);
-    await page.getByRole("button",{name:"Salva",exact:true}).click();await info.attach("split-"+count+".xml",{body:Buffer.from(saved),contentType:"application/xml"});await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);
+    await saveModel(page);await info.attach("split-"+count+".xml",{body:Buffer.from(saved),contentType:"application/xml"});await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await saveModel(page);expect(saved).toBe(source);
   }
   await lane.click({position:{x:8,y:40}});await page.getByRole("button",{name:"Altre azioni",exact:true}).click();await page.getByRole("menuitem",{name:"Rimuovi lane, mantieni le attività",exact:true}).click();await expect(lane).toHaveCount(0);await expect(canvas.locator('.djs-shape[data-element-id="Work"]')).toBeVisible();await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(lane).toBeVisible();await expect(page.getByRole("button",{name:"Salva",exact:true})).toBeDisabled();expect(errors).toEqual([]);
 });
@@ -1355,7 +1363,7 @@ test("palette lanes partition their pool even when dropped over an existing lane
     await library.getByRole("button",{name:/^Lane(?: \/ corsia)?$/}).first().click();const target=count===1?pool:canvas.locator('.djs-shape[data-delir-type="bpmn:Lane"]').last(),box=(await target.locator('.djs-visual > rect').first().boundingBox())!;await page.mouse.click(box.x+box.width*.6,box.y+box.height*.5);await expect(canvas.locator('.djs-shape[data-delir-type="bpmn:Lane"]')).toHaveCount(count);
     const g=await canvas.evaluate(host=>{const geometry=(el:Element)=>{const rect=el.querySelector('.djs-visual > rect')!,m=(el as SVGGraphicsElement).transform.baseVal.consolidate()!.matrix;return{x:m.e,y:m.f,width:Number(rect.getAttribute('width')),height:Number(rect.getAttribute('height'))};};return{pool:geometry(host.querySelector('.djs-shape[data-delir-type="bpmn:Participant"]')!),lanes:Array.from(host.querySelectorAll('.djs-shape[data-delir-type="bpmn:Lane"]')).map(geometry).sort((a,b)=>a.y-b.y)};});expect(g.lanes[0].y).toBe(g.pool.y);expect(g.lanes.at(-1)!.y+g.lanes.at(-1)!.height).toBe(g.pool.y+g.pool.height);for(let i=0;i<count;i++){expect(g.lanes[i].x).toBe(g.pool.x+30);expect(g.lanes[i].width).toBe(g.pool.width-30);if(i)expect(g.lanes[i].y).toBe(g.lanes[i-1].y+g.lanes[i-1].height);}
   }
-  await page.getByRole("button",{name:"Centra e adatta diagramma",exact:true}).click();await page.screenshot({path:info.outputPath("palette-pool-partitions.png")});await page.getByRole("button",{name:"Salva",exact:true}).click();await info.attach("palette-pool-partitions.xml",{body:Buffer.from(saved),contentType:"application/xml"});
+  await page.getByRole("button",{name:"Centra e adatta diagramma",exact:true}).click();await page.screenshot({path:info.outputPath("palette-pool-partitions.png")});await saveModel(page);await info.attach("palette-pool-partitions.xml",{body:Buffer.from(saved),contentType:"application/xml"});
   const semantics=await page.evaluate(xml=>{const doc=new DOMParser().parseFromString(xml,"application/xml"),pool=doc.getElementsByTagNameNS("*","participant")[0],process=doc.getElementById(pool.getAttribute("processRef")!);return{poolCount:doc.getElementsByTagNameNS("*","participant").length,laneCount:process?.getElementsByTagNameNS("*","lane").length};},saved);expect(semantics).toEqual({poolCount:1,laneCount:3});expect(errors).toEqual([]);
 });
 
@@ -1376,8 +1384,8 @@ test("pool edges and lane dividers remain one continuous partition during resize
   await expect(node("PoolA")).toBeVisible();await fit();const initial=await geometry();
   for(const [direction,dx,dy] of [["se",70,45],["nw",-35,-25]] as const){
     await dragHandle("PoolA",direction,dx,dy);await continuous();const g=await geometry();expect(g.PoolA.width).toBeGreaterThan(initial.PoolA.width+20);expect(g.PoolA.height).toBeGreaterThan(initial.PoolA.height+15);
-    await page.screenshot({path:info.outputPath("pool-resize-"+direction+".png")});await page.getByRole("button",{name:"Salva",exact:true}).click();await info.attach("pool-resize-"+direction+".xml",{body:Buffer.from(saved),contentType:"application/xml"});
-    await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);await fit();
+    await page.screenshot({path:info.outputPath("pool-resize-"+direction+".png")});await saveModel(page);await info.attach("pool-resize-"+direction+".xml",{body:Buffer.from(saved),contentType:"application/xml"});
+    await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await saveModel(page);expect(saved).toBe(source);await fit();
   }
   await dragHandle("LaneA","s",0,20);await continuous();const divided=await geometry();expect(divided.PoolA).toEqual(initial.PoolA);expect(divided.LaneA.height).toBeGreaterThan(initial.LaneA.height);expect(divided.LaneB.y).toBeGreaterThan(initial.LaneB.y);expect(divided.LaneB.y+divided.LaneB.height).toBe(initial.LaneB.y+initial.LaneB.height);
   await page.screenshot({path:info.outputPath("lane-divider.png")});await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();
@@ -1397,8 +1405,8 @@ test("bulk deletion handles lanes and explicitly selected work in one undoable c
   await node("LaneA").click({position:{x:8,y:40}});await node("LaneB").click({position:{x:8,y:120},modifiers:["Shift"]});await node("TaskA").click({modifiers:["Shift"]});
   await expect(page.getByRole("button",{name:"3 elementi selezionati",exact:true})).toBeVisible();await page.getByRole("button",{name:"Elimina selezione",exact:true}).click();
   await expect(node("LaneA")).toHaveCount(0);await expect(node("LaneB")).toHaveCount(0);await expect(node("TaskA")).toHaveCount(0);await expect(node("TaskB")).toBeVisible();await expect(node("TaskC")).toBeVisible();await expect(canvas.locator(".djs-connection")).toHaveCount(1);
-  await page.getByRole("button",{name:"Salva",exact:true}).click();await info.attach("bulk-delete.xml",{body:Buffer.from(saved),contentType:"application/xml"});expect(saved).not.toContain('id="TaskA"');expect(saved).not.toContain('>TaskA<');expect(saved).not.toContain('sourceRef="TaskA"');
-  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(node("LaneA")).toBeVisible();await expect(node("LaneB")).toBeVisible();await expect(node("TaskA")).toBeVisible();await expect(canvas.locator(".djs-connection")).toHaveCount(2);await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);expect(errors).toEqual([]);
+  await saveModel(page);await info.attach("bulk-delete.xml",{body:Buffer.from(saved),contentType:"application/xml"});expect(saved).not.toContain('id="TaskA"');expect(saved).not.toContain('>TaskA<');expect(saved).not.toContain('sourceRef="TaskA"');
+  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(node("LaneA")).toBeVisible();await expect(node("LaneB")).toBeVisible();await expect(node("TaskA")).toBeVisible();await expect(canvas.locator(".djs-connection")).toHaveCount(2);await saveModel(page);expect(saved).toBe(source);expect(errors).toEqual([]);
 });
 
 for(const method of ["toolbar","Delete","Backspace","context"] as const)test("bulk delete all via "+method+" removes nested pools, nodes and labels with exact undo",async({page},info)=>{
@@ -1410,9 +1418,9 @@ for(const method of ["toolbar","Delete","Backspace","context"] as const)test("bu
   if(method==="toolbar")await page.getByRole("button",{name:"Elimina selezione",exact:true}).click();
   else if(method==="context"){await canvas.locator('.djs-shape[data-element-id="TaskA"]').first().click({button:"right"});await page.getByRole("menu",{name:"Azioni della selezione"}).getByRole("menuitem",{name:"Elimina selezione",exact:true}).click();}
   else{await page.getByRole("button",{name:/elementi selezionati/}).focus();await page.keyboard.press(method);}
-  await expect(canvas.locator(".djs-shape")).toHaveCount(0);await expect(canvas.locator(".djs-connection")).toHaveCount(0);await page.screenshot({path:info.outputPath("bulk-empty-"+method+".png")});await page.getByRole("button",{name:"Salva",exact:true}).click();await info.attach("bulk-empty-"+method+".xml",{body:Buffer.from(saved),contentType:"application/xml"});
+  await expect(canvas.locator(".djs-shape")).toHaveCount(0);await expect(canvas.locator(".djs-connection")).toHaveCount(0);await page.screenshot({path:info.outputPath("bulk-empty-"+method+".png")});await saveModel(page);await info.attach("bulk-empty-"+method+".xml",{body:Buffer.from(saved),contentType:"application/xml"});
   const remaining=await page.evaluate(xml=>{const doc=new DOMParser().parseFromString(xml,"application/xml");return["participant","lane","task","sequenceFlow","messageFlow","startEvent"].map(tag=>doc.getElementsByTagNameNS("*",tag).length);},saved);expect(remaining).toEqual([0,0,0,0,0,0]);
-  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(canvas.locator(".djs-shape")).toHaveCount(shapes);await expect(canvas.locator(".djs-connection")).toHaveCount(connections);await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);expect(errors).toEqual([]);
+  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(canvas.locator(".djs-shape")).toHaveCount(shapes);await expect(canvas.locator(".djs-connection")).toHaveCount(connections);await saveModel(page);expect(saved).toBe(source);expect(errors).toEqual([]);
 });
 
 test("Delete in a property field edits text without deleting the canvas selection",async({page})=>{
@@ -1430,7 +1438,7 @@ for(const mobile of [false,true])test("BPMN types show their own symbols directl
   await task.click({button:"right"});await menu.getByRole("menuitemradio",{name:"Attività di servizio",exact:true}).click();await expect(task).toHaveAttribute("data-delir-type","bpmn:ServiceTask");
   const change=page.getByRole("button",{name:"Cambia tipo",exact:true});await expect(change.locator('[data-bpmn-symbol="bpmn-icon-service-task"]')).toBeVisible();await change.click();await page.getByRole("menuitemradio",{name:"Attività richiamata",exact:true}).click();await expect(task).toHaveAttribute("data-delir-type","bpmn:CallActivity");await expect(task.locator('.djs-visual > rect')).toHaveCount(2);await expect(task.locator('.djs-visual > rect').first()).toHaveAttribute("stroke-width","3");
   await change.click();await page.getByRole("menuitemradio",{name:"Sottoprocesso compresso",exact:true}).click();await expect(task.locator('.djs-visual > rect')).toHaveCount(2);await expect(task.locator('.djs-visual > rect').first()).toHaveAttribute("stroke-width","1.5");
-  await page.getByRole("button",{name:"Salva",exact:true}).click();await info.attach("bpmn-types-"+mobile+".xml",{body:Buffer.from(saved),contentType:"application/xml"});for(let i=0;i<3;i++)await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(xml);
+  await saveModel(page);await info.attach("bpmn-types-"+mobile+".xml",{body:Buffer.from(saved),contentType:"application/xml"});for(let i=0;i<3;i++)await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await saveModel(page);expect(saved).toBe(xml);
 });
 
 test("event type selection keeps distinct BPMN symbols and the original XML on undo",async({page},info)=>{
@@ -1439,7 +1447,7 @@ test("event type selection keeps distinct BPMN symbols and the original XML on u
   await page.goto(canvasView);const canvas=page.locator(".process-bpmn-canvas"),event=canvas.locator('.djs-shape[data-element-id="Task_1"]').first();
   // Su un iPhone la barra degli strumenti copre quasi tutto l'evento: si tocca l'arco in basso, l'unica parte che l'utente vede.
   await event.click({button:"right",position:{x:18,y:33}});const menu=page.getByRole("menu",{name:"Azioni della selezione"});await expect(menu.getByRole("menuitemradio",{name:"Evento di inizio",exact:true})).toHaveAttribute("aria-checked","true");await expect(menu.locator('[data-bpmn-symbol="bpmn-icon-start-event-timer"]')).toBeVisible();await expect(menu.locator('[data-bpmn-symbol="bpmn-icon-start-event-message"]')).toBeVisible();await menu.getByRole("menuitemradio",{name:"Evento iniziale · timer",exact:true}).click();
-  const change=page.getByRole("button",{name:"Cambia tipo",exact:true});await expect(change.locator('[data-bpmn-symbol="bpmn-icon-start-event-timer"]')).toBeVisible();await change.click();await page.getByRole("menuitemradio",{name:"Evento iniziale · messaggio",exact:true}).click();await expect(canvas.locator('.djs-container > svg')).toBeFocused();await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toContain("messageEventDefinition");await info.attach("event-type.xml",{body:Buffer.from(saved),contentType:"application/xml"});for(let i=0;i<2;i++)await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);
+  const change=page.getByRole("button",{name:"Cambia tipo",exact:true});await expect(change.locator('[data-bpmn-symbol="bpmn-icon-start-event-timer"]')).toBeVisible();await change.click();await page.getByRole("menuitemradio",{name:"Evento iniziale · messaggio",exact:true}).click();await expect(canvas.locator('.djs-container > svg')).toBeFocused();await saveModel(page);expect(saved).toContain("messageEventDefinition");await info.attach("event-type.xml",{body:Buffer.from(saved),contentType:"application/xml"});for(let i=0;i<2;i++)await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await saveModel(page);expect(saved).toBe(source);
 });
 
 test("annotation associations stay visible inside a pool after movement and undo",async({page},info)=>{
@@ -1448,7 +1456,7 @@ test("annotation associations stay visible inside a pool after movement and undo
   await page.route("**/v1/workspace/bpmn-models/layout-model",async route=>{if(route.request().method()==="PUT")saved=route.request().postDataJSON().xml;await route.fulfill({json:{id:"layout-model",process_id:"layout-process",name:"Annotation layering",xml:saved,version_id:1}});});
   await page.goto(canvasView);const canvas=page.locator(".process-bpmn-canvas"),task=canvas.locator('.djs-shape[data-element-id="TaskA"]').first(),link=canvas.locator('.djs-connection[data-element-id="Note_link"]');await expect(link).toHaveCount(1);
   const hit=()=>link.locator('.djs-visual > path').first().evaluate(el=>{const path=el as SVGPathElement,point=path.getPointAtLength(path.getTotalLength()/2),screen=new DOMPoint(point.x,point.y).matrixTransform(path.getScreenCTM()!);return document.elementFromPoint(screen.x,screen.y)?.closest('[data-element-id]')?.getAttribute('data-element-id');});
-  expect(await hit()).toBe("Note_link");await expect(page.getByRole("button",{name:"Salva",exact:true})).toBeDisabled();await page.screenshot({path:info.outputPath("annotation-visible.png")});const before=await task.getAttribute("transform"),box=(await task.boundingBox())!;await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+50,box.y+box.height/2+20,{steps:12});await page.mouse.up();await expect(task).not.toHaveAttribute("transform",before!);await page.getByRole("button",{name:"Chiudi ispettore",exact:true}).click();await expect.poll(hit).toBe("Note_link");await page.screenshot({path:info.outputPath("annotation-after-move.png")});await page.getByRole("button",{name:"Salva",exact:true}).click();await info.attach("annotation-moved.xml",{body:Buffer.from(saved),contentType:"application/xml"});await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(task).toHaveAttribute("transform",before!);await expect.poll(hit).toBe("Note_link");await page.getByRole("button",{name:"Salva",exact:true}).click();expect(saved).toBe(source);
+  expect(await hit()).toBe("Note_link");await expect(page.getByRole("button",{name:"Salva",exact:true})).toBeDisabled();await page.screenshot({path:info.outputPath("annotation-visible.png")});const before=await task.getAttribute("transform"),box=(await task.boundingBox())!;await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+50,box.y+box.height/2+20,{steps:12});await page.mouse.up();await expect(task).not.toHaveAttribute("transform",before!);await page.getByRole("button",{name:"Chiudi ispettore",exact:true}).click();await expect.poll(hit).toBe("Note_link");await page.screenshot({path:info.outputPath("annotation-after-move.png")});await saveModel(page);await info.attach("annotation-moved.xml",{body:Buffer.from(saved),contentType:"application/xml"});await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(task).toHaveAttribute("transform",before!);await expect.poll(hit).toBe("Note_link");await saveModel(page);expect(saved).toBe(source);
 });
 
 test("right click opens working object actions while right drag only pans",async({page},info)=>{

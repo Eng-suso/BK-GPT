@@ -137,6 +137,22 @@ describe("NotificationsMenu", () => {
     expect(screen.getByRole("button", { name: /Riprova/ })).toBeInTheDocument();
   });
 
+  it("says so when marking as read fails, instead of leaving the badge unexplained", async () => {
+    const user = setupUser();
+    backendReturns([notification()]);
+    const list = http.getMockImplementation()!;
+    http.mockImplementation(async (path, init) => {
+      if (path.includes("/read")) throw new Error("backend giu'");
+      return list(path, init);
+    });
+    renderMenu();
+
+    await user.click(await screen.findByRole("button", { name: /Avvisi/ }, { timeout: 5000 }));
+    await user.click(await screen.findByRole("button", { name: "Segna tutti come letti" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Non sono riuscito a segnarli come letti/);
+  });
+
   it("says the workspace is quiet when there is nothing", async () => {
     const user = setupUser();
     backendReturns([]);

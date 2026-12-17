@@ -87,11 +87,17 @@ export function useProjectsPageQuery(): UseQueryResult<ProjectsPage> {
  * Fetches a project by ID.
  *
  * @param id - The project identifier
+ * @param options - `enabled: false` keeps the query idle until an id exists
  * @returns The project query result
  */
-export function useProjectQuery(id: string): UseQueryResult<Project> {
+export function useProjectQuery(
+  id: string,
+  options: { enabled?: boolean } = {},
+): UseQueryResult<Project> {
   return useQuery({
     queryKey: projectKeys.detail(id),
+    // Un id vuoto diventerebbe `GET /projects/`: nessun chiamante lo vuole.
+    enabled: Boolean(id) && (options.enabled ?? true),
     queryFn: async () => {
       const raw = await http<unknown>(`/v1/workspace/projects/${id}`);
       return toProject(apiProjectSchema.parse(raw));
@@ -247,7 +253,8 @@ export function useProjectSourcesQuery(
 ): UseQueryResult<ProjectSource[]> {
   return useQuery({
     queryKey: projectKeys.sources(id),
-    enabled: options.enabled ?? true,
+    // Un id vuoto diventerebbe `GET /projects/`: nessun chiamante lo vuole.
+    enabled: Boolean(id) && (options.enabled ?? true),
     queryFn: async () => {
       const raw = await http<unknown>(`/v1/workspace/projects/${id}/sources`);
       return apiProjectSourcesSchema.parse(raw).map(toProjectSource);
