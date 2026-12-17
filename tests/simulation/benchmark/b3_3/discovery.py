@@ -1,0 +1,308 @@
+"""B3.3: control flow sound per costruzione, dal log.
+
+Il modello e' una catena di Markov del primo ordine sui passi dei casi, con i blocchi paralleli:
+
+1. due attivita' sono concorrenti se, nei casi dove compaiono entrambe, si sovrappongono nel tempo
+   in almeno ``THETA`` di quei casi, oppure, nei casi dove compaiono una volta ciascuna con una durata
+   (i cicli e gli eventi istantanei non contano: l'ordine di due istanti non dice nulla sul tempo),
+   ognuna viene prima dell'altra in almeno ``ORDER`` di quei casi; in entrambi i modi in almeno
+   ``SUPPORT`` di tutti i casi;
+2. un blocco e' un gruppo connesso di attivita' concorrenti; i suoi rami sono i gruppi connessi delle
+   coppie non concorrenti, ognuno in sequenza nell'ordine osservato. Un gruppo che resta con un solo
+   ramo (le relazioni a coppie non bastano a separarlo) non diventa un blocco: le sue attivita'
+   restano passi in sequenza;
+3. ogni caso, ordinato per (inizio, fine) come la NGD, diventa una sequenza di passi: un'attivita'
+   fuori dai blocchi, oppure un blocco con le sue attivita' consecutive (ognuna al massimo una volta);
+4. il BPMN ha un task per attivita', una scelta esclusiva dopo ogni passo con le frequenze osservate
+   (fine compresa) e, per ogni blocco, un parallelo con un ramo per gruppo: i task del ramo in fila,
+   ognuno saltato con la frequenza osservata se non c'e' sempre.
+
+E' sound per costruzione: ogni passo osservato porta alla fine (ogni caso finisce), ogni ciclo ha
+un'uscita con probabilita' > 0, ogni parallelo si chiude perche' ogni ramo finisce. VAL-01 lo
+verifica comunque.
+"""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from itertools import combinations
+
+from tests.simulation.benchmark.log_distance import Event, cases
+
+BPMN_NS = "http://www.omg.org/spec/BPMN/20100524/MODEL"
+START, END = "__start__", "__end__"
+
+Step = str | frozenset[str]  # un'attivita' o un blocco parallelo
+
+
+def ordered(events: Iterable[Event]) -> list[Event]:
+    """Gli eventi di un caso nell'ordine della NGD: (inizio, fine), stabile."""
+    return sorted(events, key=lambda e: (e.start, e.end))
+
+
+@dataclass(frozen=True)
+class Pair:
+    """Quanto due attivita' si comportano da concorrenti nel log."""
+
+    together: int = 0  # casi con entrambe
+    overlap: int = 0  # ... dove si sovrappongono nel tempo
+    once: int = 0  # casi con una sola esecuzione di ciascuna, entrambe con una durata
+    first: int = 0  # ... dove la prima della coppia (in ordine alfabetico) inizia prima
+
+    def concurrent(self, cases: int, theta: float, order: float, support: float) -> bool:
+        by_time = self.overlap >= theta * self.together and self.overlap >= support * cases
+        late = self.once - self.first
+        by_order = self.once > 0 and min(self.first, late) >= order * self.once and min(self.first, late) >= support * cases
+        return by_time or by_order
+
+
+def concurrency(traces: Sequence[Sequence[Event]]) -> dict[tuple[str, str], Pair]:
+    """Le coppie di attivita' che compaiono insieme in almeno un caso, con i loro conteggi."""
+    counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
+    for trace in traces:
+        runs = Counter(e.activity for e in trace)
+        first_start, lasting = {}, set()
+        for e in trace:
+            first_start.setdefault(e.activity, e.start)
+            if e.end > e.start:
+                lasting.add(e.activity)
+        hit: set[tuple[str, str]] = set()
+        for i, a in enumerate(trace):
+            for b in trace[i + 1 :]:
+                if b.start >= a.end:
+                    break
+                if a.activity != b.activity and min(a.end, b.end) > max(a.start, b.start):
+                    hit.add(tuple(sorted((a.activity, b.activity))))
+        for pair in combinations(sorted(runs), 2):
+            c = counts[pair]
+            c[0] += 1
+            c[1] += pair in hit
+            if runs[pair[0]] == runs[pair[1]] == 1 and set(pair) <= lasting:
+                c[2] += 1
+                c[3] += first_start[pair[0]] < first_start[pair[1]]
+    return {pair: Pair(*c) for pair, c in counts.items()}
+
+
+def _groups(nodes: set[str], linked) -> list[set[str]]:
+    """I gruppi connessi di ``nodes`` secondo ``linked(a, b)``."""
+    left, out = set(nodes), []
+    while left:
+        stack, group = [min(left)], set()
+        while stack:
+            x = stack.pop()
+            if x in group:
+                continue
+            group.add(x)
+            stack += [y for y in left - group if linked(x, y)]
+        left -= group
+        out.append(group)
+    return out
+
+
+@dataclass(frozen=True)
+class Block:
+    """Un parallelo: rami in sequenza, ognuno una tupla di attivita' nell'ordine osservato."""
+
+    branches: tuple[tuple[str, ...], ...]
+
+    @property
+    def activities(self) -> frozenset[str]:
+        return frozenset(a for branch in self.branches for a in branch)
+
+
+def blocks(pairs: dict[tuple[str, str], Pair], cases: int, theta: float, order: float, support: float) -> list[Block]:
+    """I blocchi paralleli: gruppi connessi di coppie concorrenti, rami dalle coppie non concorrenti."""
+    conc = {pair for pair, c in pairs.items() if c.concurrent(cases, theta, order, support)}
+    linked = lambda a, b: tuple(sorted((a, b))) in conc  # noqa: E731
+    found = []
+    for group in _groups({a for pair in conc for a in pair}, linked):
+        branches = []
+        for branch in _groups(group, lambda a, b: not linked(a, b)):
+            # In fila: prima chi precede piu' spesso gli altri del ramo (casi con una esecuzione ciascuna).
+            def ahead(a: str, branch=branch) -> int:
+                score = 0
+                for b in branch - {a}:
+                    c = pairs.get(tuple(sorted((a, b))), Pair())
+                    score += c.first if a < b else c.once - c.first
+                return score
+            branches.append(tuple(sorted(branch, key=lambda a: (-ahead(a), a))))
+        if len(branches) > 1:
+            found.append(Block(tuple(sorted(branches))))
+    return found
+
+
+def steps(trace: Sequence[Event], groups: Sequence[frozenset[str]]) -> list[tuple[Step, frozenset[str]]]:
+    """Il caso come passi: (passo, attivita' eseguite nel passo); ``groups`` sono le attivita' dei blocchi."""
+    owner = {a: g for g in groups for a in g}
+    out: list[tuple[Step, frozenset[str]]] = []
+    i = 0
+    while i < len(trace):
+        act = trace[i].activity
+        group = owner.get(act)
+        if group is None:
+            out.append((act, frozenset({act})))
+            i += 1
+            continue
+        seen = {act}
+        i += 1
+        while i < len(trace) and trace[i].activity in group and trace[i].activity not in seen:
+            seen.add(trace[i].activity)
+            i += 1
+        out.append((group, frozenset(seen)))
+    return out
+
+
+@dataclass
+class Model:
+    """Il control flow scoperto: frequenze delle transizioni fra passi e presenza dei rami nei blocchi."""
+
+    transitions: dict[Step, Counter] = field(default_factory=lambda: defaultdict(Counter))
+    visits: Counter = field(default_factory=Counter)  # passi blocco -> visite
+    present: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))
+    branches: dict[frozenset[str], tuple[tuple[str, ...], ...]] = field(default_factory=dict)
+
+    def successors(self, step: Step) -> dict[Step, float]:
+        counts = self.transitions[step]
+        total = sum(counts.values())
+        return {nxt: n / total for nxt, n in sorted(counts.items(), key=lambda kv: _key(kv[0]))}
+
+    def presence(self, group: frozenset[str], activity: str) -> float:
+        return self.present[group][activity] / self.visits[group]
+
+    @property
+    def steps(self) -> list[Step]:
+        return sorted({s for s in self.transitions if s != START} | {n for c in self.transitions.values() for n in c} - {END}, key=_key)
+
+
+def _key(step: Step) -> tuple[int, str]:
+    return (1, "|".join(sorted(step))) if isinstance(step, frozenset) else (0, step)
+
+
+THETA, ORDER, SUPPORT = 0.3, 0.1, 0.01  # fissati prima della misura (scheda di B3.3 in LOG.md)
+
+
+def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, support: float = SUPPORT) -> Model:
+    traces = [ordered(evs) for _, evs in sorted(cases(log).items())]
+    found = blocks(concurrency(traces), len(traces), theta, order, support)
+    groups = [b.activities for b in found]
+    model = Model(branches={b.activities: b.branches for b in found})
+    for trace in traces:
+        previous: Step = START
+        for step, done in steps(trace, groups):
+            model.transitions[previous][step] += 1
+            if isinstance(step, frozenset):
+                model.visits[step] += 1
+                model.present[step].update(done)
+            previous = step
+        model.transitions[previous][END] += 1
+    return model
+
+
+class _Writer:
+    """Un processo BPMN con gli id deterministici, come lo legge Prosimos."""
+
+    def __init__(self) -> None:
+        ET.register_namespace("", BPMN_NS)
+        self.root = ET.Element(self.q("definitions"), {"id": "b33", "targetNamespace": "http://delir/b3_3"})
+        self.process = ET.SubElement(self.root, self.q("process"), {"id": "b33_process", "isExecutable": "true"})
+        self.flows: dict[str, tuple[list[str], list[str]]] = {}
+        self.nodes: dict[str, ET.Element] = {}
+        self.counter = 0
+
+    @staticmethod
+    def q(tag: str) -> str:
+        return f"{{{BPMN_NS}}}{tag}"
+
+    def node(self, tag: str, prefix: str, **attrs: str) -> str:
+        self.counter += 1
+        node_id = f"{prefix}_{self.counter}"
+        self.nodes[node_id] = ET.SubElement(self.process, self.q(tag), {"id": node_id, **attrs})
+        return node_id
+
+    def flow(self, source: str, target: str) -> str:
+        self.counter += 1
+        flow_id = f"flow_{self.counter}"
+        ET.SubElement(self.process, self.q("sequenceFlow"), {"id": flow_id, "sourceRef": source, "targetRef": target})
+        ET.SubElement(self.nodes[source], self.q("outgoing")).text = flow_id
+        ET.SubElement(self.nodes[target], self.q("incoming")).text = flow_id
+        return flow_id
+
+    def xml(self) -> str:
+        # Prosimos e la verifica vogliono incoming prima di outgoing.
+        for element in self.nodes.values():
+            children = sorted(element, key=lambda c: {"incoming": 0, "outgoing": 1}.get(c.tag.split("}")[1], 2))
+            element[:] = children
+        return ET.tostring(self.root, encoding="unicode", xml_declaration=True)
+
+
+def to_bpmn(model: Model) -> tuple[str, list[dict]]:
+    """Il BPMN e le ``gateway_branching_probabilities`` di Prosimos."""
+    w = _Writer()
+    probabilities: list[dict] = []
+    tasks: dict[str, str] = {}
+
+    def task(activity: str) -> str:
+        if activity not in tasks:
+            tasks[activity] = w.node("task", "task", name=activity)
+        return tasks[activity]
+
+    def xor(prefix: str, direction: str) -> str:
+        return w.node("exclusiveGateway", prefix, gatewayDirection=direction)
+
+    # Ingresso e uscita di ogni passo; un'attivita' sta in un solo passo (fuori o dentro un blocco).
+    entry: dict[Step, str] = {}
+    exit_: dict[Step, str] = {}
+    for step in model.steps:
+        if isinstance(step, str):
+            entry[step] = exit_[step] = task(step)
+            continue
+        split = w.node("parallelGateway", "and_split", gatewayDirection="Diverging")
+        join = w.node("parallelGateway", "and_join", gatewayDirection="Converging")
+        for branch in model.branches[step]:
+            last = split
+            for activity in branch:
+                t = task(activity)
+                share = model.presence(step, activity)
+                if share >= 1.0:
+                    w.flow(last, t)
+                    last = t
+                    continue
+                choose, merge = xor("skip_split", "Diverging"), xor("skip_join", "Converging")
+                w.flow(last, choose)
+                to_task, to_skip = w.flow(choose, t), w.flow(choose, merge)
+                w.flow(t, merge)
+                last = merge
+                probabilities.append({"gateway_id": choose, "probabilities": [
+                    {"path_id": to_task, "value": share}, {"path_id": to_skip, "value": 1.0 - share}]})
+            w.flow(last, join)
+        entry[step], exit_[step] = split, join
+
+    start = w.node("startEvent", "start")
+    end = w.node("endEvent", "end")
+    entry[END] = end
+
+    # Un punto di unione davanti a ogni passo con piu' ingressi (la fine compresa).
+    incoming: Counter = Counter(nxt for counts in model.transitions.values() for nxt in counts)
+    target: dict[Step, str] = {}
+    for step, n in incoming.items():
+        if n > 1:
+            merge = xor("merge", "Converging")
+            w.flow(merge, entry[step])
+            target[step] = merge
+        else:
+            target[step] = entry[step]
+
+    exit_[START] = start
+    for step in [START, *model.steps]:
+        nexts = model.successors(step)
+        if len(nexts) == 1:
+            w.flow(exit_[step], target[next(iter(nexts))])
+            continue
+        choose = xor("choice", "Diverging")
+        w.flow(exit_[step], choose)
+        probabilities.append({"gateway_id": choose, "probabilities": [
+            {"path_id": w.flow(choose, target[nxt]), "value": p} for nxt, p in nexts.items()]})
+    return w.xml(), probabilities
