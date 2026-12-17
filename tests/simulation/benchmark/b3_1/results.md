@@ -8,10 +8,12 @@ su 10 repliche; (NV) = NOT VALIDATED (PROTOCOL.md §4). Più basso è meglio.
 
 | Scheda | Fase | Regola | Verdetto | Motivi |
 | --- | --- | --- | --- | --- |
-| B3.1-C1 arrivi di A rigiocati | validation | regola delle schede | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/22 log; contro simod_extr: CAR perde su 10 log (BPIC_2017_W, Insurance_Claims_5_timers, Loan_Application, ...); contro simod_extr: guardia W1 perde su 9 log; contro simod_extr: guardia NGD perde su 4 log; contro simod_extr: guardia RED perde su 9 log; contro simod_extr: guardia AED perde su 6 log; contro simod_extr: guardia CED perde su 2 log; contro naive: CAR perde su bpic2012, Procure_to_Pay_5_timers; contro naive: guardia W1 perde su 15 log; contro naive: guardia NGD perde su 17 log; contro naive: guardia RED perde su 15 log; contro naive: guardia AED perde su 13 log; contro naive: guardia CED perde su 7 log; candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; contro simod_extr: AED vince su 11/24 log; contro simod_extr: AED perde su 6 log (BPIC_2012_W, BPIC_2017_W, Loan_Application, ...); contro simod_extr: guardia CAR perde su 10 log; contro naive: AED vince su 11/24 log; contro naive: AED perde su 13 log (bpic2012, bpic2013_incidents, Insurance_Claims, ...); contro naive: guardia CAR perde su 2 log |
-| B3.1-C1 arrivi di A rigiocati | validation | meta del 2026-11-27 | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/21 log; contro simod_extr: CAR perde su 10 log (BPIC_2017_W, Insurance_Claims_5_timers, Loan_Application, ...); contro simod_extr: guardia W1 perde su 9 log; contro simod_extr: guardia NGD perde su 4 log; contro simod_extr: guardia RED perde su 9 log; contro simod_extr: guardia AED perde su 6 log; contro simod_extr: guardia CED perde su 2 log; candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; esclusi, base non misurata: bpic2012 |
-| B3.1-C2 giorni dell'input ricampionati | validation | regola delle schede | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/22 log; contro simod_extr: CAR perde su Insurance_Claims_5_timers; contro simod_extr: guardia W1 perde su 4 log; contro simod_extr: guardia NGD perde su 4 log; contro simod_extr: guardia RED perde su 4 log; contro simod_extr: guardia AED perde su 2 log; contro naive: CAR perde su 7 log (bpic2012, Pharmacy, Pharmacy_1_timer, ...); contro naive: guardia W1 perde su 15 log; contro naive: guardia NGD perde su 17 log; contro naive: guardia RED perde su 15 log; contro naive: guardia AED perde su 14 log; contro naive: guardia CED perde su 7 log; candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; contro simod_extr: AED vince su 4/24 log; contro simod_extr: AED perde su BPIC_2017_W, bpic2013_incidents; contro naive: AED vince su 10/24 log; contro naive: AED perde su 14 log (AcademicCredentials, bpic2012, bpic2013_incidents, ...); contro naive: guardia CAR perde su 7 log |
-| B3.1-C2 giorni dell'input ricampionati | validation | meta del 2026-11-27 | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/21 log; contro simod_extr: CAR perde su Insurance_Claims_5_timers; contro simod_extr: guardia W1 perde su 4 log; contro simod_extr: guardia NGD perde su 4 log; contro simod_extr: guardia RED perde su 4 log; contro simod_extr: guardia AED perde su 2 log; candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; esclusi, base non misurata: bpic2012 |
+| B3.1-C1 arrivi di A rigiocati | validation | regola delle schede | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/22 log; contro simod_extr: CAR perde su 9 log (BPIC_2017_W, Loan_Application, Loan_Application_1_timer, ...); contro simod_extr: guardia W1 perde su 9 log; contro simod_extr: guardia RED perde su 9 log; contro simod_extr: guardia AED perde su 6 log; contro naive: CAR perde su bpic2012, Procure_to_Pay_5_timers; contro naive: guardia W1 perde su 15 log; contro naive: guardia NGD perde su 17 log; contro naive: guardia RED perde su 15 log; contro naive: guardia AED perde su 13 log; contro naive: guardia CED perde su 7 log; candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; contro simod_extr: AED vince su 11/24 log; contro simod_extr: AED perde su 6 log (BPIC_2012_W, BPIC_2017_W, Loan_Application, ...); contro simod_extr: guardia CAR perde su 9 log; contro naive: AED vince su 11/24 log; contro naive: AED perde su 13 log (bpic2012, bpic2013_incidents, Insurance_Claims, ...); contro naive: guardia CAR perde su 2 log |
+| B3.1-C1 arrivi di A rigiocati | validation | meta del 2026-11-27 | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/21 log; contro simod_extr: CAR perde su 9 log (BPIC_2017_W, Loan_Application, Loan_Application_1_timer, ...); contro simod_extr: guardia W1 perde su 9 log; contro simod_extr: guardia RED perde su 9 log; contro simod_extr: guardia AED perde su 6 log; candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; esclusi, base non misurata: bpic2012 |
+| B3.1-C2 giorni dell'input ricampionati | validation | regola delle schede | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/22 log; contro simod_extr: guardia W1 perde su 4 log; contro simod_extr: guardia RED perde su 4 log; contro simod_extr: guardia AED perde su 2 log; contro naive: CAR perde su 7 log (bpic2012, Pharmacy, Pharmacy_1_timer, ...); contro naive: guardia W1 perde su 15 log; contro naive: guardia NGD perde su 17 log; contro naive: guardia RED perde su 15 log; contro naive: guardia AED perde su 14 log; contro naive: guardia CED perde su 7 log; candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; contro simod_extr: AED vince su 4/24 log; contro simod_extr: AED perde su BPIC_2017_W, bpic2013_incidents; contro naive: AED vince su 10/24 log; contro naive: AED perde su 14 log (AcademicCredentials, bpic2012, bpic2013_incidents, ...); contro naive: guardia CAR perde su 7 log |
+| B3.1-C2 giorni dell'input ricampionati | validation | meta del 2026-11-27 | **INCOMPLETO** | contro simod_extr: base mancante su Procure_to_Pay_5_timers; contro simod_extr: CAR vince su 9/21 log; contro simod_extr: guardia W1 perde su 4 log; contro simod_extr: guardia RED perde su 4 log; contro simod_extr: guardia AED perde su 2 log; candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after; esclusi, base non misurata: bpic2012 |
+| B3.1-C4 giorni delle ultime 4 settimane | validation_complete | regola delle schede | **NO-GO** | contro simod_extr: CAR vince su 10/23 log; contro simod_extr: CAR perde su BPIC_2012_W; contro simod_extr: guardia W1 perde su 4 log; contro simod_extr: guardia RED perde su 4 log; contro naive: CAR perde su 5 log (Pharmacy, Pharmacy_1_timer, Pharmacy_3_timers, ...); contro naive: guardia W1 perde su 15 log; contro naive: guardia NGD perde su 17 log; contro naive: guardia RED perde su 16 log; contro naive: guardia AED perde su 10 log; contro naive: guardia CED perde su 7 log; candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012; contro simod_extr: AED vince su 5/23 log; contro naive: AED perde su 10 log (Insurance_Claims, Insurance_Claims_1_timer, Insurance_Claims_3_timers, ...); contro naive: guardia CAR perde su 5 log |
+| B3.1-C4 giorni delle ultime 4 settimane | validation_complete | meta del 2026-11-27 | **NO-GO** | contro simod_extr: CAR vince su 10/23 log; contro simod_extr: CAR perde su BPIC_2012_W; contro simod_extr: guardia W1 perde su 4 log; contro simod_extr: guardia RED perde su 4 log; candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012 |
 
 ## Primarie contro ogni base
 
@@ -19,14 +21,18 @@ Vince / pari / perde sui log dove la primaria è identificabile.
 
 | Scheda | Fase | Primaria | Base | Vince / pari / perde | Perde su |
 | --- | --- | --- | --- | --- | --- |
-| B3.1-C1 arrivi di A rigiocati | validation | CAR | simod_extr | 9 / 2 / 10 | BPIC_2017_W, Insurance_Claims_5_timers, Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers, Loan_Application_5_timers_after, Procure_to_Pay, Procure_to_Pay_1_timer, Procure_to_Pay_3_timers |
+| B3.1-C1 arrivi di A rigiocati | validation | CAR | simod_extr | 9 / 3 / 9 | BPIC_2017_W, Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers, Loan_Application_5_timers_after, Procure_to_Pay, Procure_to_Pay_1_timer, Procure_to_Pay_3_timers |
 | B3.1-C1 arrivi di A rigiocati | validation | CAR | naive | 20 / 0 / 2 | bpic2012, Procure_to_Pay_5_timers |
 | B3.1-C1 arrivi di A rigiocati | validation | AED | simod_extr | 11 / 6 / 6 | BPIC_2012_W, BPIC_2017_W, Loan_Application, Procure_to_Pay, Procure_to_Pay_1_timer, Procure_to_Pay_3_timers |
 | B3.1-C1 arrivi di A rigiocati | validation | AED | naive | 11 / 0 / 13 | bpic2012, bpic2013_incidents, Insurance_Claims, Insurance_Claims_1_timer, Insurance_Claims_3_timers, Insurance_Claims_5_timers, Insurance_Claims_5_timers_after, Pharmacy, Pharmacy_1_timer, Pharmacy_3_timers, Pharmacy_5_timers, Pharmacy_5_timers_after, Procure_to_Pay_5_timers |
-| B3.1-C2 giorni dell'input ricampionati | validation | CAR | simod_extr | 9 / 11 / 1 | Insurance_Claims_5_timers |
+| B3.1-C2 giorni dell'input ricampionati | validation | CAR | simod_extr | 9 / 12 / 0 | — |
 | B3.1-C2 giorni dell'input ricampionati | validation | CAR | naive | 14 / 1 / 7 | bpic2012, Pharmacy, Pharmacy_1_timer, Pharmacy_3_timers, Pharmacy_5_timers, Pharmacy_5_timers_after, Procure_to_Pay_5_timers |
 | B3.1-C2 giorni dell'input ricampionati | validation | AED | simod_extr | 4 / 17 / 2 | BPIC_2017_W, bpic2013_incidents |
 | B3.1-C2 giorni dell'input ricampionati | validation | AED | naive | 10 / 0 / 14 | AcademicCredentials, bpic2012, bpic2013_incidents, Insurance_Claims, Insurance_Claims_1_timer, Insurance_Claims_3_timers, Insurance_Claims_5_timers, Insurance_Claims_5_timers_after, Pharmacy, Pharmacy_1_timer, Pharmacy_3_timers, Pharmacy_5_timers, Pharmacy_5_timers_after, Procure_to_Pay_5_timers |
+| B3.1-C4 giorni delle ultime 4 settimane | validation_complete | CAR | simod_extr | 10 / 12 / 1 | BPIC_2012_W |
+| B3.1-C4 giorni delle ultime 4 settimane | validation_complete | CAR | naive | 17 / 1 / 5 | Pharmacy, Pharmacy_1_timer, Pharmacy_3_timers, Pharmacy_5_timers, Pharmacy_5_timers_after |
+| B3.1-C4 giorni delle ultime 4 settimane | validation_complete | AED | simod_extr | 5 / 18 / 0 | — |
+| B3.1-C4 giorni delle ultime 4 settimane | validation_complete | AED | naive | 13 / 0 / 10 | Insurance_Claims, Insurance_Claims_1_timer, Insurance_Claims_3_timers, Insurance_Claims_5_timers, Insurance_Claims_5_timers_after, Pharmacy, Pharmacy_1_timer, Pharmacy_3_timers, Pharmacy_5_timers, Pharmacy_5_timers_after |
 
 ## Metriche, fase validation
 
@@ -242,6 +248,201 @@ Vince / pari / perde sui log dove la primaria è identificabile.
 | Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | "B = A" (gemello ingenuo di SIM-36) | 7.7 ± 2.3 | 0.0727 ± 0.013 | 3.11 ± 0.92 | 155 ± 6.6 | 0.227 ± 0.025 | 165 ± 5.5 | 0 s, 0 MB, 0.0 s/replica |
+
+
+## Metriche, fase validation_complete
+
+### AcademicCredentials
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 55.3 ± 11 (NV) | 0.287 ± 0.017 (NV) | 34.9 ± 11 (NV) | 124 ± 12 | 4.01 ± 0.49 | 129 ± 10 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 65.7 ± 10 (NV) | 0.302 ± 0.012 (NV) | 35.2 ± 8.1 (NV) | 47.6 ± 6.8 | 5.2 ± 0.19 | 27.5 ± 4.5 | 242 s, 1135 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 70 ± 9.3 (NV) | 0.302 ± 0.013 (NV) | 34.9 ± 5.1 (NV) | 46.2 ± 4 | 5.03 ± 0.16 | 18.1 ± 3.5 | 242 s, 1135 MB, 0.1 s/replica |
+
+### BPIC_2012_W
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 59.9 ± 7.2 | 0.151 ± 0.013 | 22.9 ± 6.3 | 83.7 ± 5.4 | 3.73 ± 0.04 | 156 ± 3.7 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 53.2 ± 5.7 | 0.492 ± 0.011 | 63.8 ± 3 | 59.6 ± 3.8 | 4.95 ± 0.041 | 5.74 ± 0.9 | 757 s, 1246 MB, 1.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 57.3 ± 6.2 | 0.489 ± 0.007 | 60.1 ± 2.8 | 46.6 ± 3 | 4.98 ± 0.042 | 21.6 ± 3.2 | 756 s, 1246 MB, 1.1 s/replica |
+
+### BPIC_2017_W
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 32.2 ± 5.9 | 0.0732 ± 0.0057 | 28.7 ± 3.8 | 142 ± 4.7 | 0.638 ± 0.022 | 196 ± 4.1 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 31.7 ± 3.8 | 0.346 ± 0.0041 | 20 ± 2.5 | 26.2 ± 3.2 | 1.9 ± 0.019 | 25.8 ± 2.8 | 2552 s, 6694 MB, 2.8 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 31.2 ± 2.1 | 0.347 ± 0.0031 | 18.5 ± 1.8 | 28.9 ± 5.7 | 1.84 ± 0.012 | 14.6 ± 4.1 | 2550 s, 6694 MB, 2.6 s/replica |
+
+### bpic2013_incidents
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 2.72e+03 ± 4.6e+02 (NV) | 0.347 ± 0.019 (NV) | 765 ± 1.5e+02 (NV) | 2e+03 ± 3.8e+02 (NV) | 7.91 ± 0.76 (NV) | 2.14e+03 ± 3.5e+02 (NV) | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 3.8e+03 ± 3.3e+02 (NV) | 0.693 ± 0.01 (NV) | 3.45e+03 ± 7.6e+02 (NV) | 4.6e+03 ± 7.7e+02 (NV) | 8.3 ± 0.1 (NV) | 1.16e+03 ± 1.3e+02 (NV) | 241 s, 1057 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 3.8e+03 ± 6.1e+02 (NV) | 0.689 ± 0.018 (NV) | 3.47e+03 ± 9.8e+02 (NV) | 3.58e+03 ± 9.9e+02 (NV) | 8.21 ± 0.097 (NV) | 105 ± 42 (NV) | 240 s, 1057 MB, 0.1 s/replica |
+
+### Insurance_Claims
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0 ± 0 | 0.0534 ± 0.017 | 0 ± 0 | 1.32 ± 0.027 | 0.189 ± 0.0038 | 1.44 ± 0.028 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 0 ± 0 | 0.162 ± 0 | 0 ± 0 | 163 ± 1.1 | 0.281 ± 0.0013 | 163 ± 1.1 | 169 s, 1041 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 66 ± 1.5 | 0.162 ± 0 | 24 ± 0.96 | 24.9 ± 1.3 | 0.0621 ± 0.0022 | 0.856 ± 0.63 | 169 s, 1041 MB, 0.1 s/replica |
+
+### Insurance_Claims_1_timer
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0 ± 0 | 0.0644 ± 0.015 | 0 ± 0 | 1.33 ± 0.032 | 0.19 ± 0.0046 | 1.44 ± 0.028 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 1.14 ± 0.86 | 0.127 ± 0 | 0.206 ± 0.18 | 148 ± 3.1 | 0.25 ± 0.0045 | 148 ± 3 | 191 s, 1041 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 120 ± 3.1 | 0.127 ± 0 | 50.9 ± 2 | 50.9 ± 2 | 0.128 ± 0.0031 | 0.065 ± 0.025 | 191 s, 1041 MB, 0.2 s/replica |
+
+### Insurance_Claims_3_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.158 ± 0.0056 | 0.0387 ± 0.012 | 0.0404 ± 0.0009 | 1.36 ± 0.024 | 0.194 ± 0.0034 | 1.45 ± 0.028 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 0.17 ± 0 | 0.177 ± 0 | 0.0472 ± 0 | 161 ± 1 | 0.282 ± 0.0014 | 161 ± 1 | 195 s, 1040 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 115 ± 3 | 0.177 ± 0 | 44 ± 1.3 | 44.1 ± 1.2 | 0.12 ± 0.0022 | 0.009 ± 0.0053 | 195 s, 1040 MB, 0.1 s/replica |
+
+### Insurance_Claims_5_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.045 ± 0.026 | 0.0387 ± 0.012 | 0.0944 ± 0.0071 | 1.36 ± 0.04 | 0.195 ± 0.0057 | 1.48 ± 0.03 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 69.3 ± 0.04 | 0.185 ± 0 | 28.5 ± 0.66 | 28.6 ± 0.67 | 0.0719 ± 0.0015 | 0 ± 0 | 199 s, 1039 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 69.3 ± 0.044 | 0.185 ± 0 | 28.4 ± 0.85 | 28.5 ± 0.86 | 0.0713 ± 0.0022 | 0 ± 0 | 199 s, 1039 MB, 0.1 s/replica |
+
+### Insurance_Claims_5_timers_after
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.038 ± 0.024 | 0.062 ± 0.014 | 0.0049 ± 0.0015 | 1.33 ± 0.028 | 0.19 ± 0.004 | 1.51 ± 0.036 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 0.58 ± 0 | 0.213 ± 2.1e-17 | 0.113 ± 0 | 166 ± 0.0042 | 0.312 ± 0.00061 | 166 ± 0 | 171 s, 1038 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 52.9 ± 2.7 | 0.213 ± 2.1e-17 | 16.3 ± 1.3 | 16.5 ± 1.3 | 0.0693 ± 0.0025 | 0 ± 0 | 171 s, 1038 MB, 0.1 s/replica |
+
+### Loan_Application
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 31.2 ± 1.9 | 0.108 ± 0.023 | 22.4 ± 2.2 | 110 ± 7.1 | 0.501 ± 0.065 | 96.6 ± 4.8 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 32.2 ± 3.1 | 0.163 ± 0.0094 | 20.8 ± 2.8 | 15.1 ± 3.2 | 0.631 ± 0.047 | 4.83 ± 1.8 | 217 s, 1070 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 32.1 ± 2.6 | 0.166 ± 0.016 | 22 ± 1.6 | 16.7 ± 1.8 | 0.639 ± 0.044 | 3.99 ± 1 | 217 s, 1070 MB, 0.2 s/replica |
+
+### Loan_Application_1_timer
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 32.1 ± 1.3 | 0.213 ± 0.014 | 20.6 ± 1.7 | 105 ± 6.1 | 0.555 ± 0.074 | 97.1 ± 4.8 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 20.7 ± 2.5 | 0.116 ± 0.025 | 12.8 ± 2.8 | 9.61 ± 3.3 | 0.442 ± 0.073 | 3.96 ± 1.6 | 1024 s, 1944 MB, 0.3 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 22.5 ± 3.2 | 0.102 ± 0.024 | 14.7 ± 2.2 | 11.1 ± 2.5 | 0.498 ± 0.077 | 1.36 ± 0.77 | 1024 s, 1944 MB, 0.2 s/replica |
+
+### Loan_Application_3_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 34.3 ± 3.3 | 0.131 ± 0.015 | 22.7 ± 2.4 | 99.4 ± 6.8 | 0.658 ± 0.089 | 96.5 ± 5.5 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 30.7 ± 4 | 0.165 ± 0.02 | 20.1 ± 2.4 | 18.8 ± 3.7 | 0.664 ± 0.047 | 3.15 ± 1.3 | 206 s, 1072 MB, 0.3 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 34.1 ± 2.5 | 0.163 ± 0.013 | 21.1 ± 2.5 | 20 ± 2.9 | 0.69 ± 0.058 | 1.27 ± 0.59 | 206 s, 1072 MB, 0.2 s/replica |
+
+### Loan_Application_5_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 35.6 ± 2.1 | 0.0851 ± 0.013 | 21.1 ± 2.3 | 98.1 ± 8.8 | 0.734 ± 0.096 | 96.4 ± 5.6 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 18.6 ± 2.7 | 0.228 ± 0.013 | 19 ± 1.7 | 18.5 ± 2.1 | 3.28 ± 0.84 | 3.11 ± 1.5 | 208 s, 1079 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 19.4 ± 3.7 | 0.231 ± 0.015 | 19 ± 2 | 20.5 ± 2.2 | 3.06 ± 0.99 | 0.389 ± 0.18 | 208 s, 1079 MB, 0.2 s/replica |
+
+### Loan_Application_5_timers_after
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 33.7 ± 2.2 | 0.102 ± 0.013 | 25 ± 3.6 | 106 ± 5.7 | 0.559 ± 0.058 | 97.7 ± 4.8 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 23.1 ± 4.2 | 0.16 ± 0.0068 | 13.9 ± 3.7 | 10 ± 2.6 | 0.735 ± 0.046 | 8.25 ± 1.7 | 210 s, 1071 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 15.6 ± 2.1 | 0.167 ± 0.014 | 7.4 ± 1.6 | 7.83 ± 2 | 0.721 ± 0.033 | 1.83 ± 0.41 | 209 s, 1071 MB, 0.2 s/replica |
+
+### Pharmacy
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.24 ± 0.11 | 0.0365 ± 0.0095 | 0.117 ± 0.062 | 18.1 ± 0.34 | 3.68 ± 0.017 | 18.3 ± 0.33 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 10.2 ± 2.6 | 0.0353 ± 0.0041 | 5.13 ± 0.77 | 118 ± 0.6 | 3.51 ± 3.3e-16 | 113 ± 0.43 | 137 s, 1035 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 10.6 ± 1.7 | 0.0388 ± 0.005 | 4.51 ± 0.53 | 117 ± 1.1 | 3.51 ± 3.3e-16 | 113 ± 1.3 | 137 s, 1035 MB, 0.1 s/replica |
+
+### Pharmacy_1_timer
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.22 ± 0.09 | 0.0393 ± 0.011 | 0.0441 ± 0.022 | 18 ± 0.42 | 3.67 ± 0.014 | 18 ± 0.42 | 0 s, 0 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei | 10.9 ± 1.7 | 0.0519 ± 0.0079 | 5.26 ± 0.89 | 109 ± 0.87 | 3.48 ± 0 | 104 ± 0.44 | 152 s, 1034 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 9.75 ± 2.9 | 0.0508 ± 0.0075 | 4.58 ± 1.8 | 109 ± 2.4 | 3.48 ± 0 | 105 ± 3.2 | 152 s, 1034 MB, 0.1 s/replica |
+
+### Pharmacy_3_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.412 ± 0.13 | 0.0385 ± 0.0064 | 0.199 ± 0.069 | 17.9 ± 0.49 | 3.69 ± 0.011 | 18.1 ± 0.49 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 10.9 ± 1.9 | 0.0416 ± 0.0056 | 4.51 ± 1 | 110 ± 0.84 | 3.5 ± 0 | 106 ± 1.1e-14 | 171 s, 1034 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 11 ± 3.3 | 0.0424 ± 0.0051 | 5.79 ± 1.6 | 111 ± 1.9 | 3.5 ± 0.00014 | 106 ± 2.9 | 171 s, 1034 MB, 0.1 s/replica |
+
+### Pharmacy_5_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.499 ± 0.16 | 0.028 ± 0.0083 | 0.159 ± 0.065 | 17.9 ± 0.44 | 3.68 ± 0.012 | 18 ± 0.42 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 9.85 ± 1.6 | 0.0383 ± 0.003 | 4.46 ± 0.57 | 108 ± 0.57 | 3.5 ± 0 | 104 ± 0.54 | 168 s, 1034 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 11.8 ± 3 | 0.0427 ± 0.0035 | 5.39 ± 1.7 | 109 ± 2.4 | 3.5 ± 0 | 104 ± 3.3 | 168 s, 1034 MB, 0.1 s/replica |
+
+### Pharmacy_5_timers_after
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 0.4 ± 0.15 | 0.0391 ± 0.0075 | 0.157 ± 0.071 | 18.2 ± 0.36 | 3.68 ± 0.018 | 18.3 ± 0.32 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 9.9 ± 1.2 | 0.0449 ± 0.0086 | 4.44 ± 0.83 | 113 ± 0.69 | 3.51 ± 0 | 109 ± 0.0023 | 170 s, 1033 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 10.1 ± 2.2 | 0.0406 ± 0.0089 | 4.77 ± 1.3 | 113 ± 1.2 | 3.51 ± 9.8e-05 | 108 ± 2.2 | 170 s, 1033 MB, 0.1 s/replica |
+
+### Procure_to_Pay
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 6.04 ± 0.81 | 0.0946 ± 0.016 | 6.75 ± 1 | 162 ± 9.8 | 0.239 ± 0.03 | 159 ± 5.8 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 95.8 ± 13 | 0.253 ± 0.0042 | 30.9 ± 5.1 | 34.3 ± 4.6 | 0.224 ± 0.031 | 1.35 ± 0.65 | 245 s, 1078 MB, 0.3 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 92 ± 6.9 | 0.251 ± 0.0029 | 30.5 ± 4.2 | 36.4 ± 4.1 | 0.219 ± 0.032 | 1.91 ± 0.86 | 245 s, 1078 MB, 0.2 s/replica |
+
+### Procure_to_Pay_1_timer
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 11.1 ± 2.3 | 0.0624 ± 0.01 | 6.83 ± 1.2 | 151 ± 8 | 0.26 ± 0.027 | 159 ± 5.8 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 82.4 ± 9.5 | 0.219 ± 0.0057 | 33.6 ± 6.3 | 38.9 ± 5.9 | 0.33 ± 0.04 | 0.904 ± 0.58 | 217 s, 1087 MB, 0.3 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 82.7 ± 15 | 0.219 ± 0.0038 | 32.4 ± 6.2 | 38.6 ± 6.1 | 0.331 ± 0.043 | 0.656 ± 0.48 | 217 s, 1087 MB, 0.2 s/replica |
+
+### Procure_to_Pay_3_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 5.73 ± 1.2 | 0.0582 ± 0.017 | 3.86 ± 0.79 | 162 ± 7.9 | 0.209 ± 0.037 | 159 ± 5.8 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 94.3 ± 11 | 0.243 ± 0.0035 | 34.3 ± 5.4 | 30.3 ± 5.3 | 0.21 ± 0.035 | 1.37 ± 0.8 | 228 s, 1076 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 82.8 ± 6.4 | 0.245 ± 0.0035 | 30.2 ± 4 | 28.1 ± 3.9 | 0.188 ± 0.019 | 0.611 ± 0.36 | 228 s, 1076 MB, 0.2 s/replica |
+
+### Procure_to_Pay_5_timers
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 7.7 ± 2.3 | 0.0727 ± 0.013 | 3.11 ± 0.92 | 155 ± 6.6 | 0.227 ± 0.025 | 165 ± 5.5 | 0 s, 0 MB, 0.1 s/replica |
+| SIMOD con ritardi estranei | 102 ± 12 | 0.245 ± 0.0044 | 29.9 ± 6.2 | 30.1 ± 5.8 | 0.231 ± 0.019 | 1.84 ± 1.1 | 298 s, 1076 MB, 0.3 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 100 ± 5.4 | 0.25 ± 0.0056 | 28 ± 3.4 | 30.8 ± 3.1 | 0.238 ± 0.0077 | 1.42 ± 0.88 | 298 s, 1076 MB, 0.2 s/replica |
+
+### Procure_to_Pay_5_timers_after
+
+| Configurazione | W1 | NGD | RED | AED | CED | CAR | Costo (tempo, picco, replica più lenta) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| "B = A" (gemello ingenuo di SIM-36) | 7.24 ± 2 | 0.0604 ± 0.018 | 4.63 ± 0.65 | 155 ± 7.4 | 0.202 ± 0.036 | 159 ± 5.8 | 0 s, 0 MB, 0.0 s/replica |
+| SIMOD con ritardi estranei | 90 ± 8.1 | 0.277 ± 0.0033 | 34.2 ± 5.5 | 38.8 ± 5.2 | 0.214 ± 0.031 | 1.57 ± 0.68 | 265 s, 1076 MB, 0.2 s/replica |
+| SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4) | 76.1 ± 12 | 0.278 ± 0.0038 | 28.4 ± 6.8 | 36.2 ± 6.9 | 0.208 ± 0.038 | 1.99 ± 0.91 | 265 s, 1076 MB, 0.3 s/replica |
 
 
 ## Metriche, fase test
