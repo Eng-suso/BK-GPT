@@ -52,7 +52,9 @@ Misure (2026-12-17), in `perf01/results.md`:
 - 10.000 casi: tutte le configurazioni di ricerca **fuori budget di memoria** (SIMOD 13,7 GB a 2.017 s,
   ProSiT 12,3 GB, AgentSim 15,4 GB); "B = A" in 2 s. Il fuori budget e' misurato sull'albero dei processi
   della sola configurazione, quindi non dipende dall'altra dimensione che girava insieme.
-- 100.000 casi: in corso.
+- 100.000 casi: come a 10.000, tutte fuori budget di memoria (SIMOD a 1.951 s, ProSiT a 2.165-2.251 s,
+  AgentSim a 1.022 s); "B = A" in 25 s.
+- intero (251.463 casi): in corso, da solo.
 
 ## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
 
