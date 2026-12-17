@@ -1,0 +1,149 @@
+"""B3.3: discovery del control flow sound e verdetto della scheda B3.3-1."""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from backend.simulation.ir.model import Branch, Gateway
+from backend.simulation.ir.soundness import check_soundness
+from tests.simulation.benchmark.b3_3.discovery import BPMN_NS, END, Block, blocks, concurrency, discover, ordered, steps, to_bpmn
+from tests.simulation.benchmark.b3_3.report import meta
+from tests.simulation.benchmark.b3_3.run import with_probabilities
+from tests.simulation.benchmark.log_distance import Event, cases
+
+T0 = datetime(2026, 1, 5, 9, tzinfo=UTC)
+
+
+def _case(case: str, *spans: tuple[str, float, float]) -> list[Event]:
+    """Un caso da (attivita', inizio, fine) in ore dal suo inizio."""
+    return [Event(case, a, T0 + timedelta(hours=s), T0 + timedelta(hours=e)) for a, s, e in spans]
+
+
+def _log() -> list[Event]:
+    """A, poi B e C in parallelo (sovrapposti), poi D; un caso su quattro finisce dopo A."""
+    log = []
+    for n in range(30):
+        if n % 4 == 3:
+            log += _case(f"c{n}", ("A", 0, 1))
+        elif n % 2:
+            log += _case(f"c{n}", ("A", 0, 1), ("B", 1, 3), ("C", 1.5, 2), ("D", 3, 4))
+        else:
+            log += _case(f"c{n}", ("A", 0, 1), ("C", 1, 2), ("B", 1.2, 3), ("D", 3, 4))
+    return log
+
+
+def _sound(bpmn: str, probabilities: list[dict]) -> list:
+    """I problemi di VAL-01 del modello con quelle probabilita'."""
+    gateways = [Gateway(element_id=g["gateway_id"], branches=tuple(Branch(flow_id=p["path_id"], probability=p["value"])
+                                                                    for p in g["probabilities"])) for g in probabilities]
+    return list(check_soundness(SimpleNamespace(gateways=gateways), bpmn).problems)
+
+
+def test_overlapping_activities_form_a_parallel_block_and_early_ends_stay():
+    model = discover(_log())
+    assert model.branches == {frozenset({"B", "C"}): (("B",), ("C",))}
+    after_a = model.successors("A")
+    assert after_a[END] == pytest.approx(7 / 30)
+    assert after_a[frozenset({"B", "C"})] == pytest.approx(23 / 30)
+
+
+def test_the_bpmn_is_sound_with_one_task_per_activity_and_probabilities_summing_to_one():
+    bpmn, probabilities = to_bpmn(discover(_log()))
+    root = ET.fromstring(bpmn)
+    names = [t.get("name") for t in root.iter(f"{{{BPMN_NS}}}task")]
+    assert sorted(names) == ["A", "B", "C", "D"]
+    assert len(list(root.iter(f"{{{BPMN_NS}}}parallelGateway"))) == 2
+    for gateway in probabilities:
+        assert sum(p["value"] for p in gateway["probabilities"]) == pytest.approx(1.0)
+    assert _sound(bpmn, probabilities) == []
+
+
+def test_loops_and_optional_branches_stay_sound():
+    log = []
+    for n in range(20):
+        repeats = 1 + n % 3
+        spans = [("A", 0, 1)] + [("R", 1 + k, 1.5 + k) for k in range(repeats)]
+        spans += [("B", 5, 7), ("C", 5.5, 6)] if n % 5 else [("B", 5, 7)]  # C manca in un caso su cinque
+        log += _case(f"c{n}", *spans)
+    model = discover(log)
+    assert model.successors("R")["R"] > 0  # il ciclo resta, con l'uscita
+    assert model.presence(frozenset({"B", "C"}), "C") == pytest.approx(16 / 20)
+    bpmn, probabilities = to_bpmn(model)
+    assert _sound(bpmn, probabilities) == []
+
+
+def test_order_counts_only_single_executions_with_a_duration():
+    # X e Y in entrambi gli ordini senza sovrapporsi: concorrenti per l'ordine...
+    swapped = [e for n in range(20) for e in _case(f"c{n}", *(
+        [("X", 0, 1), ("Y", 1, 2)] if n % 2 else [("Y", 0, 1), ("X", 1, 2)]))]
+    pairs = concurrency([ordered(evs) for evs in cases(swapped).values()])
+    assert pairs[("X", "Y")].once == 20 and pairs[("X", "Y")].first == 10
+    assert blocks(pairs, 20, theta=0.3, order=0.1, support=0.01) == [Block((("X",), ("Y",)))]
+    # ...ma non se sono istanti, ne' dentro un ciclo.
+    instants = [e for n in range(20) for e in _case(f"c{n}", *(
+        [("X", 0, 0), ("Y", 1, 1)] if n % 2 else [("Y", 0, 0), ("X", 1, 1)]))]
+    looped = [e for n in range(20) for e in _case(f"c{n}", ("X", 0, 1), ("Y", 1, 2), ("X", 2, 3))]
+    for log in (instants, looped):
+        pairs = concurrency([ordered(evs) for evs in cases(log).values()])
+        assert blocks(pairs, 20, theta=0.3, order=0.1, support=0.01) == []
+
+
+def test_a_branch_can_be_a_sequence_and_steps_collapse_the_block():
+    # P1 -> P2 in fila, Q in parallelo a entrambe, in ordini diversi.
+    log = []
+    for n in range(20):
+        q = (0.5, 1.5) if n % 2 else (2.5, 3.5)
+        log += _case(f"c{n}", ("P1", 0, 1), ("P2", 2, 3), ("Q", *q))
+    pairs = concurrency([ordered(evs) for evs in cases(log).values()])
+    found = blocks(pairs, 20, theta=0.3, order=0.1, support=0.01)
+    assert found == [Block((("P1", "P2"), ("Q",)))]
+    trace = ordered(_case("x", ("P1", 0, 1), ("Q", 0.5, 1.5), ("P2", 2, 3)))
+    assert steps(trace, [found[0].activities]) == [(found[0].activities, frozenset({"P1", "P2", "Q"}))]
+    bpmn, probabilities = to_bpmn(discover(log))
+    assert _sound(bpmn, probabilities) == []
+
+
+def test_probabilities_replace_simod_only_on_the_same_gateways():
+    scenario = {"gateway_branching_probabilities": [{"gateway_id": "g", "probabilities": [
+        {"path_id": "f1", "value": 0.9}, {"path_id": "f2", "value": 0.1}]}], "other": 1}
+    ours = [{"gateway_id": "g", "probabilities": [{"path_id": "f1", "value": 0.5}, {"path_id": "f2", "value": 0.5}]}]
+    assert with_probabilities(scenario, ours) == {"gateway_branching_probabilities": ours, "other": 1}
+    with pytest.raises(RuntimeError):
+        with_probabilities(scenario, [{"gateway_id": "g", "probabilities": [{"path_id": "f3", "value": 1.0}]}])
+
+
+def _result(ngd: float, *, status: str = "measured", val01: str = "supera", ci: float = 0.01, seconds: float = 10.0) -> dict:
+    metrics = {m: {"mean": 1.0, "ci95": 0.1, "replicas": [1.0] * 10} for m in
+               ("cycle_time_w1", "relative_event", "absolute_event", "circadian_event", "case_arrival")}
+    metrics["ngram"] = {"mean": ngd, "ci95": ci, "replicas": [ngd] * 10}
+    ident = {m: "identificabile" for m in metrics}
+    return {"status": status, "metrics": metrics if status == "measured" else {}, "identifiability": ident,
+            "cost": {"discovery_seconds": seconds, "simulation_seconds": [1.0], "val01": val01, "discovery_peak_mb": 100.0}}
+
+
+def test_meta_needs_no_ngd_loss_and_val01_everywhere():
+    phase = "validation_complete"
+    results = {("L1", phase, "b33_flow"): _result(0.10), ("L1", phase, "simod_extr"): _result(0.30),
+               ("L2", phase, "b33_flow"): _result(0.20), ("L2", phase, "simod_extr"): _result(0.205)}
+    v = meta(results, phase, ["L1", "L2"])
+    assert v["verdict"] == "GO" and v["score"] == {"vince": 1, "pari": 1, "perde": 0}
+    results[("L2", phase, "b33_flow")] = _result(0.30)
+    assert meta(results, phase, ["L1", "L2"])["verdict"] == "NO-GO"
+    results[("L2", phase, "b33_flow")] = _result(0.20, val01="non supera: ...")
+    assert meta(results, phase, ["L1", "L2"])["reasons"] == ["VAL-01 non superato su L2"]
+
+
+def test_meta_excludes_a_log_where_neither_runs_and_counts_a_base_out_of_budget_as_a_loss():
+    phase = "validation_complete"
+    over = _result(0.0, status="out_of_budget")
+    results = {("L1", phase, "b33_flow"): _result(0.10), ("L1", phase, "simod_extr"): _result(0.30),
+               ("big", phase, "b33_flow"): over, ("big", phase, "simod_extr"): over}
+    v = meta(results, phase, ["L1", "big"])
+    assert v["verdict"] == "GO" and v["excluded"] == ["big"]
+    results[("big", phase, "b33_flow")] = _result(0.10)
+    assert meta(results, phase, ["L1", "big"])["ngd"]["big"] == "vince"
+    assert meta(results, phase, ["L1", "big", "L3"])["verdict"] == "INCOMPLETO"
