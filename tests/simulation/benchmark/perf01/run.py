@@ -42,7 +42,6 @@ from scripts import fetch_datasets
 from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.eval_harness import DEFAULT_SEED, PAPER_REPLICAS
 from tests.simulation.benchmark.g3b import run as g3b
-from tests.simulation.benchmark.log_distance import parse_instant
 from tests.simulation.benchmark.perf01.xes_stream import xes_events
 from tests.simulation.benchmark.run_baseline import replicas_error
 
@@ -58,13 +57,9 @@ ZONE = ZoneInfo(
 )  # la multinazionale e' olandese; i timestamp del file sono in UTC
 
 
-def rows_cache() -> Path:
-    return STATE / "bpic2019.csv.gz"
-
-
 def load_rows(xes: Path | None = None) -> list[g3b.Row]:
     """I casi di BPIC 2019 dentro la finestra, letti una volta e tenuti in cache come CSV."""
-    cache = rows_cache()
+    cache = STATE / "bpic2019.csv.gz"
     if not cache.is_file():
         if xes is None:
             entry = fetch_datasets.load_manifest()["bpic2019"]
@@ -80,20 +75,10 @@ def load_rows(xes: Path | None = None) -> list[g3b.Row]:
             writer = csv.writer(handle)
             writer.writerow(["case_id", "activity", "resource", "end_time"])
             writer.writerows(
-                [r.case_id, r.activity, r.resource, r.end.isoformat()] for r in rows
+                (r.case_id, r.activity, r.resource, r.end.isoformat()) for r in rows
             )
         return rows
-    with gzip.open(cache, "rt", newline="", encoding="utf-8") as handle:
-        return [
-            g3b.Row(
-                r["case_id"],
-                r["activity"],
-                r["resource"],
-                None,
-                parse_instant(r["end_time"]),
-            )
-            for r in csv.DictReader(handle)
-        ]
+    return g3b._csv_rows(cache)
 
 
 def clean(rows: list[g3b.Row]) -> list[g3b.Row]:
@@ -171,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             prepare_seconds = round(time.perf_counter() - began, 1)
             for config in todo:
-                began = time.time()
+                began = time.perf_counter()
                 result = g3b.evaluate(
                     config, prepared, seed=args.seed, replicas=args.replicas
                 )
@@ -183,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
                         "target": len(prepared.target),
                     },
                     "prepare_seconds": prepare_seconds,
-                    "wall_seconds": round(time.time() - began, 1),
+                    "wall_seconds": round(time.perf_counter() - began, 1),
                 }
                 target = result_path(size, config)
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -200,6 +185,10 @@ def main(argv: list[str] | None = None) -> int:
                     ),
                     flush=True,
                 )
+            del (
+                sample,
+                prepared,
+            )  # la memoria del driver toglie spazio ai sottoprocessi misurati
     return 0
 
 
