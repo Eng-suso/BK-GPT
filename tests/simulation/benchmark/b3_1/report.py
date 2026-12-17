@@ -59,14 +59,19 @@ def load_results() -> dict[tuple[str, str, str], dict]:
     }
 
 
+def _g3b_verdict(card: g3b.Card, phase: str, results: dict, logs: list[str]) -> dict:
+    """La scheda di G3b con risultati identici pari (G3b resta com'e')."""
+    with ties_for_identical():
+        return g3b.verdict(card, phase, results, logs)
+
+
 def verdict(card: Card, phase: str, results: dict, logs: list[str]) -> dict:
     """GO se valgono le schede di G3b con primaria CAR e con primaria AED, e VAL-01 e' quello della base."""
     reasons: list[str] = []
     per_primary = {}
     for primary in PRIMARIES:
         # VAL-01 si controlla sotto, contro la base: qui "per costruzione" lo salta.
-        with ties_for_identical():
-            one = g3b.verdict(g3b.Card(card.name, card.candidate, BASES, primary, "per costruzione"), phase, results, logs)
+        one = _g3b_verdict(g3b.Card(card.name, card.candidate, BASES, primary, "per costruzione"), phase, results, logs)
         per_primary[g3b.LABELS[primary]] = one
         reasons += [r for r in one["reasons"] if r not in reasons]
     found = {one["verdict"] for one in per_primary.values()}
@@ -83,8 +88,7 @@ def verdict_meta(card: Card, phase: str, results: dict, logs: list[str]) -> dict
     base = BASES[0]
     unmeasured = [log for log in logs if (b := results.get((log, phase, base))) and not g3b.measured(b)]
     compared = [log for log in logs if log not in unmeasured]
-    with ties_for_identical():
-        one = g3b.verdict(g3b.Card(card.name, card.candidate, (base,), "case_arrival", "per costruzione"), phase, results, compared)
+    one = _g3b_verdict(g3b.Card(card.name, card.candidate, (base,), "case_arrival", "per costruzione"), phase, results, compared)
     reasons = list(one["reasons"])
     aed = one.get("bases", {}).get(base, {}).get("guard_losses", {}).get(g3b.LABELS["absolute_event"], [])
     if len(aed) == 1:  # la guardia ne tollera uno, la meta nessuno

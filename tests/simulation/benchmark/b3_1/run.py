@@ -49,7 +49,7 @@ PHASES = {
 }
 # Le discovery SIMOD della cache di G3b: SIMOD non ha seed, quindi lo scenario della base si
 # prende da li' (lo stesso misurato da B3.3) invece di rifarlo, se l'input e' lo stesso.
-G3B_WORK = g3b.WORK
+G3B_WORK = g3b.WORK  # preso prima che ``main`` punti ``g3b.WORK`` alla cache di B3.1
 SIMOD_FOLDERS = ("simod_diff", "simod_extr")
 
 # Le configurazioni di G3b che servono a B3.1: il candidato C1 e le sue due basi.
@@ -108,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--logs", nargs="*", help="chiavi dei log di sviluppo, nell'ordine in cui misurarli (default: tutti)")
     parser.add_argument("--configs", nargs="*", default=list(G3B_CONFIGS), choices=list(CONFIGS))
-    parser.add_argument("--phases", nargs="*", default=list(g3b.PHASES), choices=list(PHASES))
+    parser.add_argument("--phases", nargs="*", default=["validation_complete"], choices=list(PHASES))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--replicas", type=int, default=PAPER_REPLICAS)
     parser.add_argument("--force", action="store_true", help="rifa' anche le misure gia' scritte")
