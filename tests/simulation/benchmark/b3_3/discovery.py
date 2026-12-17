@@ -172,24 +172,24 @@ def blocks(pairs: dict[tuple[str, str], Pair], cases: int, theta: float, order: 
     return found
 
 
-def steps(trace: Sequence[Event], groups: Sequence[frozenset[str]]) -> list[tuple[Step, frozenset[str]]]:
-    """Il caso come passi: (passo, attivita' eseguite nel passo); ``groups`` sono le attivita' dei blocchi."""
+def steps(trace: Sequence[Event], groups: Sequence[frozenset[str]]) -> list[tuple[Step, tuple[str, ...]]]:
+    """Il caso come passi: (passo, attivita' eseguite nel passo, in ordine); ``groups`` sono le attivita' dei blocchi."""
     owner = {a: g for g in groups for a in g}
-    out: list[tuple[Step, frozenset[str]]] = []
+    out: list[tuple[Step, tuple[str, ...]]] = []
     i = 0
     while i < len(trace):
         act = trace[i].activity
         group = owner.get(act)
         if group is None:
-            out.append((act, frozenset({act})))
+            out.append((act, (act,)))
             i += 1
             continue
-        seen = {act}
+        seen = [act]
         i += 1
         while i < len(trace) and trace[i].activity in group and trace[i].activity not in seen:
-            seen.add(trace[i].activity)
+            seen.append(trace[i].activity)
             i += 1
-        out.append((group, frozenset(seen)))
+        out.append((group, tuple(seen)))
     return out
 
 
@@ -201,6 +201,7 @@ class Model:
     visits: Counter = field(default_factory=Counter)  # passi blocco -> visite
     present: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))
     branches: dict[frozenset[str], tuple[tuple[str, ...], ...]] = field(default_factory=dict)
+    orders: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))  # blocco -> ordini osservati
 
     def successors(self, step: Step) -> dict[Step, float]:
         counts = self.transitions[step]
@@ -236,6 +237,7 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
             if isinstance(step, frozenset):
                 model.visits[step] += 1
                 model.present[step].update(done)
+                model.orders[step][done] += 1
             previous = step
         model.transitions[previous][END] += 1
     return model
@@ -278,8 +280,35 @@ class _Writer:
         return ET.tostring(self.root, encoding="unicode", xml_declaration=True)
 
 
-def to_bpmn(model: Model) -> tuple[str, list[dict]]:
-    """Il BPMN e le ``gateway_branching_probabilities`` di Prosimos."""
+def _choice_of_orders(w: _Writer, model: Model, step: frozenset[str], probabilities: list[dict]) -> tuple[str, str]:
+    """Il blocco come scelta esclusiva fra gli ordini osservati: (ingresso, uscita)."""
+    orders = sorted(model.orders[step].items(), key=lambda kv: (-kv[1], kv[0]))
+    split, join = w.node("exclusiveGateway", "order_split", gatewayDirection="Diverging"), w.node(
+        "exclusiveGateway", "order_join", gatewayDirection="Converging")
+    paths = []
+    for sequence, count in orders:
+        first = last = None
+        for activity in sequence:
+            t = w.node("task", "task", name=activity)
+            if last is None:
+                first = t
+            else:
+                w.flow(last, t)
+            last = t
+        paths.append({"path_id": w.flow(split, first), "value": count / model.visits[step]})
+        w.flow(last, join)
+    probabilities.append({"gateway_id": split, "probabilities": paths})
+    return split, join
+
+
+def to_bpmn(model: Model, *, sequences: bool = False) -> tuple[str, list[dict]]:
+    """Il BPMN e le ``gateway_branching_probabilities`` di Prosimos.
+
+    Con ``sequences`` (scheda B3.3-2) un blocco non e' un parallelo ma una scelta fra gli ordini osservati delle
+    sue attivita', con le loro frequenze: un task per attivita' e ordine, con lo stesso nome. Gli ordini dentro il
+    blocco sono quelli del log invece di quelli che le durate simulate darebbero a un parallelo; le attivita' del
+    blocco non si sovrappongono piu'.
+    """
     w = _Writer()
     probabilities: list[dict] = []
     tasks: dict[str, str] = {}
@@ -298,6 +327,9 @@ def to_bpmn(model: Model) -> tuple[str, list[dict]]:
     for step in model.steps:
         if isinstance(step, str):
             entry[step] = exit_[step] = task(step)
+            continue
+        if sequences:
+            entry[step], exit_[step] = _choice_of_orders(w, model, step, probabilities)
             continue
         split = w.node("parallelGateway", "and_split", gatewayDirection="Diverging")
         join = w.node("parallelGateway", "and_join", gatewayDirection="Converging")
