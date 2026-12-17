@@ -7,6 +7,8 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
 
+**ANA-01 in corso** (2026-12-17, `ccr-f1117eef-2iqafa`): sezione `## ANA-01` qui sotto.
+
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
 mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
 nelle bozze, 33 test frontend e 11 backend superati. Dettagli nel LOG.
@@ -32,6 +34,20 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
+
+## ANA-01 verità analitica del motore (in corso dal 2026-12-17, `ccr-f1117eef-2iqafa`)
+
+Meta: su M/M/1, M/M/c e una rete di Jackson il simulatore riproduce Wq, W e utilizzo della formula
+entro 3 errori standard Monte Carlo, su Prosimos (ENG-02 non c'e' ancora) e con QueueSim come
+comparatore indipendente.
+
+- Ambiente: venv Python 3.12 con `ops/prosimos/runner/requirements-test.txt` in
+  `/var/tmp/delir-ana/venv` (Prosimos 2.1); QueueSim dalla cache dei dataset
+  (`~/.cache/delir-datasets/queuesim`, Apache-2.0, `scripts/fetch_datasets.py`).
+- Disegno: una specifica di rete (stazioni con c serventi e servizio esponenziale, instradamento,
+  arrivi di Poisson) produce le formule (equazioni di traffico + Erlang C di `advisor._mmc_wait`), il
+  modello Prosimos (BPMN + IR) e il modello QueueSim. Repliche indipendenti, warm-up scartato.
+- Stato: in scrittura, nessuna misura ancora.
 
 ## PERF-01 benchmark computazionale (fatto il 2026-12-17, `ccr-f1117eef-2iqafa`)
 
