@@ -80,6 +80,16 @@ Uguale a C3 (candidato, basi, primarie, guardie, letture dichiarate, misura). Ca
     identico a C2. Gli arrivi del fit crescono (389, 344, 382, 488 casi a settimana). I 412
     casi della validazione arrivano in 4,4 giorni; i giorni donatori, a circa 78 al giorno,
     li spargono fino al lunedì dopo.
+- **Review del codice di B3.1** (skill `code-review`, `simplify`; `backend/CODE_QUALITY.md`,
+  `.ast-grep-rules/` senza segnalazioni):
+  - `adopt` prende la coppia SIMOD diff/extr intera e solo se non c'è nessuna discovery locale;
+    copia in una cartella temporanea e la rinomina, così `meta.json` non resta senza il resto.
+  - Un solo wrapper per le schede di G3b con i pari; fase di default `validation_complete`.
+  - Non applicati:
+    - mappa delle fasi e aiuto dei pari in un modulo comune con B3.3/B3.2: tocca codice
+      fuori dal diff;
+    - `adopt` con `prepared.input_csv`: minore.
+  - Falso positivo: "la cache di G3b non ha `validation_complete`". Ce l'ha: l'ha scritta B3.3.
 
 ## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
