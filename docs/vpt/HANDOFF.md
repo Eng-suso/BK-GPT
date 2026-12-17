@@ -239,7 +239,14 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   letto il modello alla cieca. 7f65d57: il piano entra in prosa (`render_process_review`, ~3k
   token), la diagnostica resta, contratto riscritto, un piano non rendibile resta in JSON.
   Costo stimato +~3k per chiamata dell'agente di processo: ~306k per giro, **non misurato**.
-- Da fare quando OpenAI riparte: banco sul branch a 7f65d57 (3 giri, ~0,9M token); se resta
+- Dopo 7f65d57, senza OpenAI: misura offline del prompt di scope dell'agente di processo,
+  Esaote 39,0k -> 17,9k e Facility 37,7k -> 16,4k token (+2,9k sulla versione del banco).
+  Simplify (4 angoli): `understanding_or_none` unico in `process_understanding.py` (tolta la
+  copia della validazione del canvas), flag del prompt senza riassegnazioni, router senza
+  citazioni in un `if`. Saltati: memo della resa in prosa (solo CPU), un unico parametro
+  `artifact_detail` per canvas e processo (tocca il canvas, fuori dal diff). 1216 test passati.
+  OpenAI ancora `project_spend_limit_exceeded` dopo il "procedi" di Sohayb.
+- Da fare quando OpenAI riparte: banco sul branch a dfe4bed (3 giri, ~0,9M token); se resta
   sopra 299k, la leva successiva e' il router che manda le domande sulla simulazione dritte
   allo specialista (salta la chiamata dell'agente di processo, ~27k). Poi simplify, PR, CI,
   unione. `tests/agents` e `tests/evidence`: 811 passati.
