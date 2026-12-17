@@ -323,13 +323,15 @@ def change_point(cases_steps: Sequence[list[tuple[Step, tuple[Event, ...]]]], p_
 
 def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, support: float = SUPPORT, *,
              partition: bool = False, memory: int = 1, recent: float = 1.0, old: float = 1.0,
-             drift: bool = False) -> Model:
+             drift: bool = False, min_recent: int = 0, backoff: float = 0.0) -> Model:
     """Il control flow del log; ``partition`` sceglie i rami della scheda B3.3-2 (``blocks``), ``memory`` 2 fa
     dipendere il prossimo passo dagli ultimi due (scheda B3.3-3): i cicli ripetuti e i percorsi lunghi seguono il log
     invece della coda geometrica di una catena del primo ordine. Le frequenze pesano ``old`` i casi fuori dalla quota
     ``recent`` piu' recente (per inizio) e 1 gli altri: il periodo dopo assomiglia piu' alla fine del log che
     all'inizio (scheda B3.3-3); i blocchi si cercano su tutti i casi, e nessun percorso osservato sparisce. Con
-    ``drift`` la quota recente e' quella dopo il cambio di regime (``change_point``), se c'e'."""
+    ``drift`` la quota recente e' quella dopo il cambio di regime (``change_point``), se c'e' e se dopo restano
+    almeno ``min_recent`` casi. Con memoria 2, uno stato visitato meno di ``backoff`` volte (in casi pesati) prende i
+    successori del suo ultimo passo, come con memoria 1 (scheda B3.3-4)."""
     if memory not in (1, 2):
         raise ValueError("memory e' 1 o 2")
     if not 0 < recent <= 1 or not 0 < old <= 1:
@@ -341,7 +343,8 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
     by_start = [steps(t, groups) for t in sorted(traces, key=lambda t: (t[0].start, t[0].case_id))]
     first_recent = len(by_start) - max(1, round(recent * len(by_start)))
     if drift:
-        first_recent = change_point(by_start) or 0
+        cut = change_point(by_start) or 0
+        first_recent = cut if len(by_start) - cut >= min_recent else 0
     for rank, case in enumerate(by_start):
         weight = 1.0 if rank >= first_recent else old
         previous: State = START
@@ -356,7 +359,22 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
                 model.shapes[step][waves(done)] += weight
             previous = model.target(previous, step)
         model.transitions[previous][END] += weight
+    if memory == 2 and backoff > 0:
+        _back_off(model, backoff)
     return model
+
+
+def _back_off(model: Model, visits: float) -> None:
+    """Gli stati con meno di ``visits`` visite prendono i successori del loro ultimo passo (memoria 1); anche gli
+    stati che diventano raggiungibili cosi', finche' non ce ne sono di nuovi."""
+    first: dict[Step, Counter] = defaultdict(Counter)
+    for state, counts in model.transitions.items():
+        first[START if state == START else model.step(state)].update(counts)
+    replaced: set[State] = set()
+    while sparse := [s for s in model.states if s not in replaced and sum(model.transitions[s].values()) < visits]:
+        for state in sparse:
+            model.transitions[state] = Counter(first[model.step(state)])
+            replaced.add(state)
 
 
 class _Writer:

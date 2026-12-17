@@ -332,6 +332,26 @@ def test_drift_and_recency_weigh_the_old_cases_without_dropping_their_paths():
         discover(_regime_log(), recent=0)
 
 
+
+def test_the_regime_change_needs_enough_cases_after_it():
+    assert discover(_regime_log(), drift=True, old=0.01, min_recent=121).successors("A") == {"B": 0.5, "C": 0.5}
+    assert discover(_regime_log(), drift=True, old=0.01, min_recent=100).successors("A")["C"] > 0.95
+
+
+def test_backoff_gives_a_rare_state_the_successors_of_its_last_step():
+    log = []
+    for n in range(20):
+        log += _case(f"c{n}", ("A", 0, 1), ("B", 1, 2), ("C", 2, 3))
+    for n in range(2):
+        log += _case(f"r{n}", ("X", 0, 1), ("B", 1, 2), ("D", 2, 3))
+    model = discover(log, memory=2)
+    assert model.successors(("X", "B")) == {"D": 1.0}
+    backed = discover(log, memory=2, backoff=5)
+    assert backed.successors(("X", "B")) == pytest.approx({"C": 20 / 22, "D": 2 / 22})
+    assert backed.successors(("A", "B")) == {"C": 1.0}  # visitato abbastanza: resta com'e'
+    bpmn, probabilities = to_bpmn(backed)
+    assert _sound(bpmn, probabilities) == []
+
 def test_from_card_3_ced_counts_only_where_the_base_arrivals_hold():
     phase = "validation_complete"
     results = {}
