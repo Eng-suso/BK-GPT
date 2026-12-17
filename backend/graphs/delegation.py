@@ -44,7 +44,9 @@ from backend.graphs.agent_budget import (
     STARTED_AT_KEY,
     STEPS_KEY,
     TOOL_CALLS_KEY,
+    AgentBudget,
     delegated_spend,
+    shared_start,
     turn_spent,
 )
 from backend.graphs.agent_plan import (
@@ -384,10 +386,19 @@ def build_delegated_agents(
     return agents
 
 
+def _last_tool_calls(state: dict) -> list[dict]:
+    last = next((m for m in reversed(state.get("messages") or []) if isinstance(m, AIMessage)), None)
+    return list(last.tool_calls) if last is not None else []
+
+
 def _only_call_of_its_step(state: dict) -> bool:
     """La delega e' l'unica chiamata di tool che l'agente ha fatto in questo passo."""
-    last = next((m for m in reversed(state.get("messages") or []) if isinstance(m, AIMessage)), None)
-    return last is not None and len(last.tool_calls) == 1
+    return len(_last_tool_calls(state)) == 1
+
+
+def _delegations_in_its_step(state: dict) -> int:
+    """Quante deleghe l'agente ha chiesto nello stesso passo di questa."""
+    return sum(1 for call in _last_tool_calls(state) if call.get("name") == DELEGATE_TOOL_NAME)
 
 
 def final_answer(messages: list) -> list:
@@ -474,7 +485,9 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
         # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
-        spent = turn_spent(state)
+        # Con altre deleghe nello stesso passo (un confronto) il resto del turno
+        # si divide: partono insieme dagli stessi contatori.
+        spent = shared_start(turn_spent(state), AgentBudget.from_settings(), _delegations_in_its_step(state))
         steps, tool_calls, cost = spent
         # Lo specialista risponde lui al consulente, con i suoi token nello
         # stream, quando la sua risposta e' tutta la risposta (P2). Non con un

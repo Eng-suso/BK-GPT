@@ -123,6 +123,33 @@ def delegated_spend(result: dict, spent: tuple[int, int, float]) -> dict:
     }
 
 
+def shared_start(spent: tuple[int, int, float], budget: AgentBudget, parties: int) -> tuple[int, int, float]:
+    """Da dove parte una delega che divide il resto del turno con le altre dello stesso passo.
+
+    Le deleghe chieste insieme partono dallo stesso `turn_spent`: senza dividere,
+    ognuna potrebbe spendere tutto il resto e il turno sforerebbe il tetto per il
+    numero delle deleghe. Ognuna parte invece come se le altre avessero gia' preso
+    la loro parte; `delegated_spend` dal punto di partenza conta solo cio' che spende
+    davvero. Almeno un passo e una chiamata a testa, perche' una delega che nasce
+    scaduta non legge niente.
+    """
+    if parties <= 1:
+        return spent
+    steps, tool_calls, cost = spent
+
+    def start(used: int, cap: int) -> int:
+        return max(used, cap - max((cap - used) // parties, 1))
+
+    shared_cost = cost
+    if budget.max_cost_usd is not None:
+        shared_cost = max(cost, budget.max_cost_usd - (budget.max_cost_usd - cost) / parties)
+    return (
+        start(steps, budget.max_decision_steps),
+        start(tool_calls, budget.max_tool_calls),
+        shared_cost,
+    )
+
+
 def exhausted_reason(state: dict, budget: AgentBudget, *, now: float | None = None) -> str | None:
     """Perche' questo run deve fermarsi adesso, se deve.
 

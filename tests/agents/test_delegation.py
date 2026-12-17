@@ -298,6 +298,33 @@ def test_two_delegations_in_one_step_do_not_collide():
     assert turn_spent(result)[:2] == (2, 2)
 
 
+class _AlwaysReading:
+    """Un modello che non consegna mai: legge finche' il budget lo ferma."""
+
+    def bind_tools(self, tools):
+        return self
+
+    def stream(self, messages, config=None):
+        import uuid
+
+        yield _call("read_process_status", {"process_id": "proc-1"}, f"c-{uuid.uuid4().hex[:8]}")
+
+
+def test_delegations_of_one_step_share_what_is_left_of_the_turn(monkeypatch):
+    # Partono dagli stessi contatori: senza dividere il resto, ognuna lo
+    # spenderebbe tutto e il turno sforerebbe il tetto per il numero delle deleghe.
+    from backend.graphs.agent_budget import turn_spent
+    from backend.settings import settings
+
+    monkeypatch.setattr(settings, "agent_max_decision_steps", 8)
+    monkeypatch.setattr(settings, "agent_max_tool_calls", 50)
+    base = {"target": "process", "process_id": "proc-1", "expected_output": "Stato"}
+
+    result = _run(_delegate(_AlwaysReading()), {**base, "task": "Primo?"}, {**base, "task": "Secondo?"})
+
+    assert turn_spent(result)[0] <= 8
+
+
 class _SlowReporting(_Reporting):
     """Come `_Reporting`, ma ogni decisione del modello dura un tempo misurabile."""
 
