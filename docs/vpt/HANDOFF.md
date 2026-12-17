@@ -7,6 +7,8 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
 
+ANA-01 chiuso il 2026-12-17 (PR #246): sezione `## ANA-01` qui sotto.
+
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
 mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
 nelle bozze, 33 test frontend e 11 backend superati. Dettagli nel LOG.
@@ -32,6 +34,39 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
+
+## ANA-01 verità analitica del motore (fatto il 2026-12-17, `ccr-f1117eef-2iqafa`, PR #246)
+
+Meta: su M/M/1, M/M/c e una rete di Jackson il simulatore riproduce Wq, W e utilizzo della formula
+entro 3 errori standard Monte Carlo, su Prosimos (ENG-02 non c'e' ancora) e con QueueSim come
+comparatore indipendente.
+
+- Ambiente: venv Python 3.12 con `ops/prosimos/runner/requirements-test.txt` in
+  `/var/tmp/delir-ana/venv` (Prosimos 2.1); QueueSim dalla cache dei dataset
+  (`~/.cache/delir-datasets/queuesim`, Apache-2.0, `scripts/fetch_datasets.py`).
+- Disegno: una specifica di rete (stazioni con c serventi e servizio esponenziale, instradamento,
+  arrivi di Poisson) produce le formule (equazioni di traffico + Erlang C di `advisor._mmc_wait`), il
+  modello Prosimos (BPMN + IR) e il modello QueueSim. Repliche indipendenti, warm-up scartato.
+- Codice: `tests/simulation/benchmark/analytic/` (`queueing.py` formule e misure, `scenarios.py` le tre
+  reti, `prosimos_engine.py`, `queuesim_engine.py`, `run.py`, `report.py`).
+- Prove esplorative (non il protocollo): Prosimos 10 × 20.000 casi, 21 misure su 21 entro 3 SE
+  (|z| <= 1,4); QueueSim 10 × 20.000 senza warm-up: attesa in Istruttoria a -3,2 SE, a 10 × 200.000
+  tutto entro (|z| <= 2,5). Trovati in QueueSim: `build_network_model` non manda un'uscita unica
+  al Dispose, `statistic_station_residence` resta 0 (aggirati nell'adattatore).
+- Protocollo fissato prima della misura finale: semi 1..30; Prosimos 50.000 casi per replica con
+  10% + 10% scartati; QueueSim 200.000 arrivi.
+- **Misura finale (2026-12-17): meta raggiunta**, 34 misure su 34 entro 3 SE (`results.md`).
+  Prosimos: |z| massimo 2,00 (tempo in sistema del caso, Jackson), 12 minuti. QueueSim: |z| massimo
+  2,83 (attesa M/M/3), 4,5 minuti; i suoi scarti sono quasi tutti negativi, coerenti con la partenza a
+  vuoto senza warm-up.
+- CI: il job `prosimos-runner` esegue `tests/simulation/benchmark/analytic` (semi fissi, 10 repliche, soglia
+  5 SE, ~20 s): guardia di regressione, coglie un servizio sbagliato del 5%; la meta resta il protocollo.
+- Per ENG-02: un motore nuovo e' una funzione `run(network, cases, seed)` che restituisce le visite (o le
+  medie) e un ramo in `run.replica`; poi `run.py --engines <nuovo>` e `report.py`.
+- Aperti, fuori dal punto: i due difetti di QueueSim (`build_network_model` con un'uscita unica al Dispose,
+  `statistic_station_residence` mai riempita) si possono segnalare a monte; il rimedio al pacchetto
+  `tests` di wittgenstein nel venv del runner e' ora in due forme (`run.py` e
+  `test_simulation_ir_engine.py`): una sola, o togliere `site-packages/tests` nel job, e' una pulizia.
 
 ## PERF-01 benchmark computazionale (fatto il 2026-12-17, `ccr-f1117eef-2iqafa`)
 

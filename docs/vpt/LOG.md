@@ -18,6 +18,25 @@ Modello:
 
 ---
 
+## 2026-12-17 — ANA-01 verità analitica del motore — fatto
+
+- Branch: `ccr-f1117eef-2iqafa` (sessione cloud). All'inizio avanti su `main` solo `ccr-9d2a9271-ssadgn` (B3.3)
+  e `claude/festive-bell-8ni1xo` (P2), lavoro aperto di altre sessioni: non uniti.
+- Meta: M/M/1, M/M/c e rete di Jackson entro 3 SE dalla formula su Prosimos e QueueSim → raggiunta, 34 misure
+  su 34 (Prosimos |z| <= 2,00, QueueSim |z| <= 2,83). Comando: nel venv del runner
+  `python tests/simulation/benchmark/analytic/run.py`, poi `report.py`. ENG-02 non esiste ancora.
+- Iterazioni: 1) Prosimos 10 × 20.000 casi, tutto entro; 2) QueueSim 10 × 20.000 senza warm-up, attesa in
+  Istruttoria a -3,2 SE; a 10 × 200.000 entro: rumore piu' partenza a vuoto; 3) protocollo fissato prima della
+  misura finale (semi 1..30, Prosimos 50.000 casi con 10% + 10% scartati, QueueSim 200.000), misura: 34/34;
+  4) code review: guardia della CI a 5 repliche fragile → 10 repliche e 5 SE, verificata con un servizio
+  sbagliato del 5%; 5) simplify: numeri identici bit per bit dopo le pulizie.
+- Cosa e' cambiato: `tests/simulation/benchmark/analytic/` (formule, scenari, adattatori Prosimos e QueueSim,
+  driver, rapporto, test, risultati), passo nel job `prosimos-runner` di `.github/workflows/ci.yml`.
+- Skill: `code-review`, `simplify` (nessuna UI: le skill di frontend di CLAUDE.md non servono).
+- Decisioni: nessuna da prendere. Prossimo passo: GT-01 o RAD-02 fra i liberi; ENG-02 dopo LIC-01.
+
+---
+
 ## 2026-12-17 — PERF-01 benchmark computazionale — fatto
 
 - Branch: `ccr-f1117eef-2iqafa` (sessione cloud). All'inizio solo `claude/festive-bell-8ni1xo` (P2, altra

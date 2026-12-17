@@ -503,6 +503,10 @@ jobs:
       - name: Dataset catalogue
         run: python -m pytest --noconftest tests/simulation/test_dataset_manifest.py -q
 
+      # ANA-01: Prosimos contro Erlang C e Jackson, semi fissi (deterministico, ~20 s).
+      - name: Analytic truth on Prosimos 2.1
+        run: python -m pytest --noconftest tests/simulation/benchmark/analytic -q
+
   ci-success:
     name: All CI checks passed
     runs-on: ubuntu-latest
