@@ -312,6 +312,7 @@
     "label": "Notifications",
     "title": "Notifications",
     "markAllRead": "Mark all as read",
+    "markReadFailed": "Could not mark them as read. Try again.",
     "unread": "Unread",
     "loading": "Loading notifications...",
     "failed": "Notifications could not be loaded.",

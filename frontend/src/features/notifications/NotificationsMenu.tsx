@@ -101,6 +101,13 @@ export function NotificationsMenu({ onNavigate }: NotificationsMenuProps): React
             </Button>
           ) : null}
         </div>
+        {markRead.isError ? (
+          // Senza questa riga il click su "Segna come letti" falliva in silenzio
+          // e il badge restava li' senza spiegazione.
+          <p role="alert" className="border-b border-border px-3 py-2 text-body-sm text-[var(--color-status-danger)]">
+            {t("notifications.markReadFailed")}
+          </p>
+        ) : null}
 
         <div className="max-h-[60dvh] overflow-y-auto">
           {feed.isPending ? (
