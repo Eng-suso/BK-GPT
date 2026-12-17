@@ -35,7 +35,7 @@ def _table(network: dict) -> list[str]:
         metric = row["metric"]
         lines.append(
             f"| {row['station'] or 'caso'} | {LABELS[metric]} | {_num(row['formula'], metric)} | "
-            f"{_num(row['mean'], metric)} ± {_num(row['standard_error'], metric)} | {_thousands(f"{row['z']:+.2f}")} | "
+            f"{_num(row['mean'], metric)} ± {_num(row['standard_error'], metric)} | {_thousands(f"{round(row['z'], 2) + 0.0:+.2f}")} | "
             f"{'sì' if row['within'] else '**no**'} |"
         )
     return lines

@@ -16,6 +16,7 @@ poco. Un risultato per file in ``results/<motore>.json``.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import sys
 import time
@@ -26,10 +27,11 @@ ROOT = Path(__file__).resolve().parents[4]
 if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(ROOT))
 # Il venv del runner installa un pacchetto ``tests`` (da wittgenstein) che nasconde il nostro.
-if "tests" not in sys.modules:
-    _tests = types.ModuleType("tests")
-    _tests.__path__ = [str(ROOT / "tests")]
-    sys.modules["tests"] = _tests
+_loaded = sys.modules.get("tests")
+_origin = getattr(_loaded, "__file__", None) if _loaded else getattr(importlib.util.find_spec("tests"), "origin", None)
+if _origin and not Path(_origin).is_relative_to(ROOT):
+    sys.modules["tests"] = types.ModuleType("tests")
+    sys.modules["tests"].__path__ = [str(ROOT / "tests")]
 
 from tests.simulation.benchmark.analytic import queueing  # noqa: E402
 from tests.simulation.benchmark.analytic.scenarios import NETWORKS  # noqa: E402
