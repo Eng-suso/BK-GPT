@@ -95,6 +95,11 @@ def test_mmc_wait_stays_finite_on_large_pools():
     assert _mmc_wait(1.0, 1.0, 0) == math.inf
 
 
+def test_no_mmc_estimate_for_an_absurd_pool_size():
+    report = suggest_experiments(_summary(), _scenario(amount=10**10))
+    assert report.bottleneck_name and not report.experiments
+
+
 def test_suggests_adding_a_server_to_the_bottleneck_pool():
     report = suggest_experiments(_summary(), _scenario(amount=1))
     assert report.bottleneck_el == "Task_Review"
