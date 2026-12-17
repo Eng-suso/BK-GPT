@@ -1,0 +1,194 @@
+{
+ "engine": "prosimos",
+ "protocol": {
+  "replicas": 30,
+  "cases": 50000,
+  "warmup": 0.1,
+  "cooldown": 0.1
+ },
+ "networks": [
+  {
+   "network": "mm1",
+   "title": "M/M/1",
+   "replicas": 30,
+   "cases": 50000,
+   "seconds": 154.2,
+   "within": true,
+   "measures": [
+    {
+     "metric": "wait",
+     "station": "Sportello",
+     "formula": 1350.0000000000002,
+     "mean": 1352.2580435721452,
+     "standard_error": 12.785322469930241,
+     "z": 0.17661217207901136,
+     "within": true
+    },
+    {
+     "metric": "sojourn",
+     "station": "Sportello",
+     "formula": 1800.0000000000002,
+     "mean": 1802.611872090882,
+     "standard_error": 13.077556021054107,
+     "z": 0.19972172833186097,
+     "within": true
+    },
+    {
+     "metric": "utilization",
+     "station": "Sportello",
+     "formula": 0.75,
+     "mean": 0.7505780871096001,
+     "standard_error": 0.0009484892734865468,
+     "z": 0.6094819685994642,
+     "within": true
+    }
+   ]
+  },
+  {
+   "network": "mmc",
+   "title": "M/M/3",
+   "replicas": 30,
+   "cases": 50000,
+   "seconds": 161.9,
+   "within": true,
+   "measures": [
+    {
+     "metric": "wait",
+     "station": "Istruttoria",
+     "formula": 2106.7415730337084,
+     "mean": 2114.416394042576,
+     "standard_error": 29.179095468620172,
+     "z": 0.2630246375224793,
+     "within": true
+    },
+    {
+     "metric": "sojourn",
+     "station": "Istruttoria",
+     "formula": 3606.7415730337084,
+     "mean": 3615.5958222920044,
+     "standard_error": 30.050945876699707,
+     "z": 0.29464128332683365,
+     "within": true
+    },
+    {
+     "metric": "utilization",
+     "station": "Istruttoria",
+     "formula": 0.8333333333333334,
+     "mean": 0.8339991072185194,
+     "standard_error": 0.0010542553739908214,
+     "z": 0.6315110186878384,
+     "within": true
+    }
+   ]
+  },
+  {
+   "network": "jackson",
+   "title": "Rete di Jackson (3 stazioni, ritorno)",
+   "replicas": 30,
+   "cases": 50000,
+   "seconds": 415.1,
+   "within": true,
+   "measures": [
+    {
+     "metric": "wait",
+     "station": "Istruttoria",
+     "formula": 1204.6378557446171,
+     "mean": 1209.0447422917357,
+     "standard_error": 9.932872454550354,
+     "z": 0.44366688158768547,
+     "within": true
+    },
+    {
+     "metric": "sojourn",
+     "station": "Istruttoria",
+     "formula": 2004.6378557446171,
+     "mean": 2008.7714806898805,
+     "standard_error": 10.21959427963616,
+     "z": 0.4044803376881738,
+     "within": true
+    },
+    {
+     "metric": "utilization",
+     "station": "Istruttoria",
+     "formula": 0.7751937984496124,
+     "mean": 0.7752421771343138,
+     "standard_error": 0.0008159138232799004,
+     "z": 0.059293865750225015,
+     "within": true
+    },
+    {
+     "metric": "wait",
+     "station": "Verifica",
+     "formula": 1616.412213740459,
+     "mean": 1636.3041369048765,
+     "standard_error": 15.254420486832622,
+     "z": 1.304010413347911,
+     "within": true
+    },
+    {
+     "metric": "sojourn",
+     "station": "Verifica",
+     "formula": 2166.4122137404593,
+     "mean": 2187.196803368459,
+     "standard_error": 15.599701966317966,
+     "z": 1.332370943552419,
+     "within": true
+    },
+    {
+     "metric": "utilization",
+     "station": "Verifica",
+     "formula": 0.746124031007752,
+     "mean": 0.7473427461071405,
+     "standard_error": 0.0010738800332366664,
+     "z": 1.134870806485921,
+     "within": true
+    },
+    {
+     "metric": "wait",
+     "station": "Archivio",
+     "formula": 2769.230769230768,
+     "mean": 2808.5338440688274,
+     "standard_error": 25.932919153210495,
+     "z": 1.5155669365974,
+     "within": true
+    },
+    {
+     "metric": "sojourn",
+     "station": "Archivio",
+     "formula": 3969.230769230768,
+     "mean": 4008.5822359579865,
+     "standard_error": 26.57895993411645,
+     "z": 1.480549533343752,
+     "within": true
+    },
+    {
+     "metric": "utilization",
+     "station": "Archivio",
+     "formula": 0.6976744186046511,
+     "mean": 0.6985471319504399,
+     "standard_error": 0.0012684050006658697,
+     "z": 0.6880399756629167,
+     "within": true
+    },
+    {
+     "metric": "case_wait",
+     "station": null,
+     "formula": 3682.4367862001964,
+     "mean": 3719.515012502084,
+     "standard_error": 18.742055041781995,
+     "z": 1.9783436885244765,
+     "within": true
+    },
+    {
+     "metric": "case_sojourn",
+     "station": null,
+     "formula": 5478.948414107173,
+     "mean": 5517.360280762593,
+     "standard_error": 19.198695407833025,
+     "z": 2.0007540012196654,
+     "within": true
+    }
+   ]
+  }
+ ]
+}

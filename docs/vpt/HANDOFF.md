@@ -54,8 +54,11 @@ comparatore indipendente.
   tutto entro (|z| <= 2,5). Trovati in QueueSim: `build_network_model` non manda un'uscita unica
   al Dispose, `statistic_station_residence` resta 0 (aggirati nell'adattatore).
 - Protocollo fissato prima della misura finale: semi 1..30; Prosimos 50.000 casi per replica con
-  10% + 10% scartati; QueueSim 200.000 arrivi. Stato: misura finale lanciata
-  (`/var/tmp/delir-ana/venv/bin/python tests/simulation/benchmark/analytic/run.py`, ~20 minuti).
+  10% + 10% scartati; QueueSim 200.000 arrivi.
+- **Misura finale (2026-12-17): meta raggiunta**, 34 misure su 34 entro 3 SE (`results.md`).
+  Prosimos: |z| massimo 2,00 (tempo in sistema del caso, Jackson), 12 minuti. QueueSim: |z| massimo
+  2,83 (attesa M/M/3), 4,5 minuti; i suoi scarti sono quasi tutti negativi, coerenti con la partenza a
+  vuoto senza warm-up. Restano: pulizie di simplify, PR, CI, merge, chiusura.
 
 ## PERF-01 benchmark computazionale (fatto il 2026-12-17, `ccr-f1117eef-2iqafa`)
 
