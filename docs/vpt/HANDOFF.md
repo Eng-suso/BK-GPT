@@ -170,6 +170,11 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   ingresso (104k in cache), 12 chiamate; due `delegate` nello stesso passo, niente
   `get_workspace_overview`, rapporti da ~770 token. Contro il 15: branch 59,8 s/203k, base
   61,3 s/137k. In corso il banco sul solo branch (3 giri, 6 compiti, medium, giudice spento).
+- Banco 2026-12-17 col fix (rapporto `docs/agents/bench/2026-12-17-p2-confronto.md`): 93,6 s
+  e 394k per giro, 18/18. Contro la base e391240: -54% secondi (meta presa), -34% token
+  (meta non presa), nessun compito perso. Il confronto scende a 36,5 s/159k, 3/3, ma resta
+  l'unico sopra la base nei token; senza il confronto -49% token. Prossima leva: i due
+  `plan_update` di fila dopo le deleghe (ogni chiamata rilegge il contesto del Consulente).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
