@@ -206,6 +206,21 @@ Modello:
   140 su 214 nell'input intero) e la memoria 2 li divide fra molti stati; su Insurance_Claims_5_timers la memoria 2
   e il cambio di regime non cambiano nulla rispetto alla scheda 2 (risultati identici), quindi le perdite lì
   vengono dai percorsi più corti già visti nella scheda 2.
+- **Diagnosi dopo la scheda 3 e hold-out per la scheda 4** (2026-12-17, nessuna valutazione di validazione usata):
+  - Insurance_Claims_5_timers: le lunghezze dei casi del candidato sono quelle reali (1/3/4/7 passi: 10/19/16/55
+    casi contro 9/18/10/63; la base fa 100 casi da 7). Perde AED e CED solo perché i timer della base spostano il
+    15-17% degli eventi oltre le 2 h (reale 0%): con meno eventi presto, la quota tardi cresce. Non è control flow;
+    con una sconfitta ammessa per guardia questo log da solo non blocca.
+  - AcademicCredentials: la causa è il cambio di regime con pochi casi dopo (hold-out: W1 112,7 senza, 179 con,
+    base 106,5). Con `min_recent=100` (cambio di regime solo se dopo restano almeno 100 casi) torna a 60,2 di AED
+    contro 57,1, gli altri log non cambiano (in validazione Loan_Application_1_timer ha 140 casi dopo il taglio).
+  - Ritorno alla memoria 1 per gli stati rari (`backoff` 5 o 10): peggiora BPIC_2017_W (AED 32-33 contro 25,6),
+    scartato.
+  - Pesi di recency dove non c'è cambio di regime (metà o un quarto recente, peso vecchio 0,1 o 0,01): BPIC_2012_W
+    CED 4,887-4,964 contro 4,746 della base, AcademicCredentials peggiora. Nessuna variante batte la base su CED di
+    BPIC_2012_W né su AED di BPIC_2017_W (25,6 contro 22,5) nell'hold-out.
+  - Previsione per una scheda 4 con `min_recent=100`: AED perde su 2 (BPIC_2017_W, Insurance_Claims_5_timers),
+    CED su 2 (BPIC_2012_W, Insurance_Claims_5_timers): NO-GO. Non lanciata; decisione chiesta a Sohayb.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 

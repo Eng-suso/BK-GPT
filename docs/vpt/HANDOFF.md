@@ -85,8 +85,12 @@ estranei come modello; base `simod_extr` sulla stessa cache.
   (AcademicCredentials, BPIC_2017_W, Insurance_Claims_5_timers), CED su 2 (BPIC_2012_W, Insurance_Claims_5_timers),
   RED su 1. bpic2012 non lanciato. Valutazioni: 3 su 20. Numeri e ipotesi per la scheda 4 nella voce del
   2026-12-17 di `LOG.md`.
-- **Prossimo passo: decisione di Sohayb** se scrivere la scheda 4 (stesso candidato con meno memoria dove i casi
-  dopo il cambio di regime sono pochi) o aspettare gli arrivi di B3.1.
+- **Scheda 4 non lanciata** (2026-12-17): Sohayb ha detto «procedi» sulla scheda 4; l'hold-out (voce del
+  2026-12-17 in `LOG.md`) la prevede NO-GO: `min_recent=100` sistema AcademicCredentials, ma nessuna variante del
+  control flow batte la base su CED di BPIC_2012_W e AED di BPIC_2017_W, e Insurance_Claims_5_timers usa già la
+  sconfitta ammessa su entrambe. Codice pronto e testato in `discover` (`min_recent`, `backoff`, recency come
+  ripiego). **Prossimo passo: decisione di Sohayb** fra misurare comunque, fermare B3.3 fino agli arrivi e ai
+  tempi (B3.1), o altra strada.
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
   poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
   (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).
