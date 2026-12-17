@@ -4,7 +4,8 @@
 
 Scrive ``results.md`` e ``verdicts.json``. Due verdetti per fase: la meta di ``PLAN.md`` (``meta``:
 VAL-01 su ogni log, NGD mai peggio di SIMOD, guardie e costo del §7) e, per informazione, la regola
-standard del §7 (``g3b/report.py::verdict``: NGD vince sulla maggioranza).
+standard del §7 (``g3b/report.py::verdict``: NGD vince sulla maggioranza). Due risultati identici sono
+pari (``b3_2/report.py::compare``: in G3b una metrica deterministica con la stessa media perde).
 """
 
 from __future__ import annotations
@@ -18,9 +19,9 @@ if __package__ in (None, ""):  # lanciato come script
 
 from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.b3_3.run import CONFIGS, PHASES, RESULTS
-from tests.simulation.benchmark.g3b import report as g3b_report
+from tests.simulation.benchmark.b3_2.report import compare, verdict
 from tests.simulation.benchmark.g3b import run as g3b_run
-from tests.simulation.benchmark.g3b.report import LABELS, Card, _cell, _cost_cell, compare, cost, first_result, identifiable, measured
+from tests.simulation.benchmark.g3b.report import LABELS, Card, _cell, _cost_cell, cost, first_result, identifiable, measured
 from tests.simulation.benchmark.log_distance import METRICS
 
 HERE = Path(__file__).resolve().parent
@@ -98,7 +99,7 @@ def report(results: dict) -> tuple[str, dict]:
         lines.append(f"| meta di PLAN.md | {phase} | **{m['verdict']}** | {s['vince']} / {s['pari']} / {s['perde']} | "
                      f"{'; '.join(m['reasons'] + [f'escluso: {log}' for log in m['excluded']]) or '—'} |")
         present = [log for log in logs if (log, phase, CANDIDATE) in results]
-        v = g3b_report.verdict(CARD, phase, results, present)
+        v = verdict(CARD, phase, results, present)
         verdicts[f"§7 / {phase}"] = v
         b = v["bases"].get(BASE)
         score = f"{b['wins']} / {b['ties']} / {len(b['losses'])}" if b else "—"

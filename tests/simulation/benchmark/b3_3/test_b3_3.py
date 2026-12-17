@@ -158,3 +158,11 @@ def test_meta_excludes_a_log_where_neither_runs_and_counts_a_base_out_of_budget_
     results[("big", phase, "b33_flow")] = _result(0.10)
     assert meta(results, phase, ["L1", "big"])["ngd"]["big"] == "vince"
     assert meta(results, phase, ["L1", "big", "L3"])["verdict"] == "INCOMPLETO"
+
+
+def test_meta_counts_identical_deterministic_results_as_a_tie():
+    phase = "validation_complete"
+    same = _result(0.10, ci=0.0)
+    results = {("L1", phase, "b33_flow"): same, ("L1", phase, "simod_extr"): same}
+    v = meta(results, phase, ["L1"])
+    assert v["verdict"] == "GO" and v["score"]["pari"] == 1 and v["guard_losses"] == {}
