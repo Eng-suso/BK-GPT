@@ -5,12 +5,11 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`).** Scheda C4 in `LOG.md` (C3 sui casi completi:
-`simod_extr_recent` contro `simod_extr`, fase `validation_complete`, 24 log senza bpic2012).
-Misura lanciata con `B3_1` (`naive`, `simod_extr`, `simod_extr_recent`); risultati in
-`b3_1/results/<log>/validation_complete/`, log del processo in `/var/tmp/delir-b3_1/c4.out`.
-Per riprendere: rilanciare lo stesso comando (salta i risultati già scritti), poi
-`b3_1/report.py`. Se GO: fase `test`, poi B3.3 scheda 4 (`b33_m2n`) sugli arrivi di C4.
+**B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 misurata in `validation_complete`, NO-GO.**
+AED, NGD, CED senza sconfitte; CAR vince 10/23 e perde su BPIC_2012_W; W1 e RED perdono su 4 log
+Insurance per i calendari delle risorse di SIMOD (lunedì 09-12), che la base evita solo con arrivi
+sbagliati di una settimana. Diagnosi in `LOG.md`. Valutazioni usate: 5 di 20. Aspetta la decisione di
+Sohayb su come trattare i 4 log Insurance (gli arrivi non possono correggerli: è B3.4) e sulla scheda C5.
 
 B3.3 sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1 (decisione di Sohayb): sezione `## B3.3` qui sotto.
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.

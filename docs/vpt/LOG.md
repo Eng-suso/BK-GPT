@@ -50,6 +50,37 @@ Uguale a C3 (candidato, basi, primarie, guardie, letture dichiarate, misura). Ca
 - **Valutazione sulla validazione n. 4 di 20** (la stessa riservata a C3, mai usata). Se GO,
   test con la stessa regola; poi B3.3 scheda 4 (`b33_m2n`) sugli arrivi di C4.
 
+### Esito di C4 in validazione: NO-GO (2026-12-17)
+
+- Comando: `b3_1/run.py --phases validation_complete --configs naive simod_extr simod_extr_recent`,
+  due processi, 6 minuti in tutto. La base `simod_extr` rimisurata coincide con quella di B3.3
+  su tutti i 24 log e tutte le metriche (stesso scenario, stesso seed).
+- **Correzione del confronto.** In G3b due risultati identici con IC nulli (0 contro 0) contano
+  come sconfitta (`within_intervals` usa `<`). B3.2 lo aveva già aggirato senza toccare G3b. Ora
+  B3.1 usa lo stesso aiuto (`b3_2/report.py::ties_for_identical`). Toglie sconfitte finte: CAR su
+  Insurance_Claims_5_timers (0 contro 0), NGD su 4 log Insurance, CED su 2 log Pharmacy. I
+  verdetti di C1 e C2 non cambiano.
+- **Meta del 2026-11-27 contro `simod_extr`, 23 log** (bpic2012 escluso):
+  - CAR vince su 10, pari su 12, **perde su BPIC_2012_W** (21,6 h contro 5,74).
+  - **AED non perde su nessun log** (vince su 5): era il punto debole di C2.
+  - NGD e CED: nessuna sconfitta.
+  - **W1 e RED perdono su 4 log**: Insurance_Claims, _1_timer, _3_timers, _5_timers_after.
+  - Costo e VAL-01 nella regola.
+- **Valutazione n. 5 di 20 (diagnosi, sui dati di validazione).**
+  - **Insurance_Claims (W1, RED).** Il log è un solo lunedì; la validazione sono i casi arrivati
+    dalle 11:00 alle 11:31, finiti entro le 12:12. SIMOD ha imparato dal fit calendari delle
+    risorse lunedì 09-12 (l'ultimo evento del fit finisce alle 11:39). Con gli arrivi giusti
+    (CAR ~0) 41 casi su 100 escono dalle 12:00 e aspettano una settimana: W1 da 0 a 66 h.
+    La base evita il problema solo perché il suo calendario degli arrivi (lunedì 09-11) manda
+    tutti i casi al lunedì dopo alle 9 (CAR 163 h): giusta per la ragione sbagliata.
+    Gli arrivi non possono correggerlo. Il difetto è nei calendari delle risorse (B3.4), e su
+    questi 4 log blocca la meta per qualunque componente degli arrivi che metta i casi al
+    momento giusto.
+  - **BPIC_2012_W (CAR).** Il fit ha meno di 28 giorni interi (W42-W46 del 2011), quindi C4 è
+    identico a C2. Gli arrivi del fit crescono (389, 344, 382, 488 casi a settimana). I 412
+    casi della validazione arrivano in 4,4 giorni; i giorni donatori, a circa 78 al giorno,
+    li spargono fino al lunedì dopo.
+
 ## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
