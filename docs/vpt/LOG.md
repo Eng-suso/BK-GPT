@@ -18,6 +18,60 @@ Modello:
 
 ---
 
+## 2026-12-16 — LIC-01 audit delle licenze — in revisione (Sohayb)
+
+- Branch: `ccr-f1117eef-2iqafa` (sessione cloud). Nessun branch aperto avanti rispetto a `main` all'inizio.
+- Meta: report generato da uno script ripetibile, rivisto da Sohayb → script e report pronti, due esecuzioni
+  identiche (in rete e `--offline`); manca la rilettura (comando: `uv run --frozen python scripts/license_audit.py`).
+- Iterazioni: 1) metadata PyPI soli → cvxopt letto come AGPL (il testo GPLv3 cita Affero), text-unidecode solo
+  GPL; 2) classificazione sul titolo del testo e prima parte, pattern Artistic → corretti; 3) prosit, en-core-web-sm,
+  salabim, simoc, kronos senza licenza → wheel da URL, ricerca annidata, pyproject e sezione License del README;
+  4) code review: precedenza delle espressioni SPDX, preambolo GPL-2.0, `devOptional`, errori di rete, checkout
+  a meta' e commit della cache diverso da quello del manifest → corretti con test.
+- Cosa e' cambiato: `scripts/license_audit.py`, `tests/licenses/`, `docs/vpt/lic-01/`, licenze verificate in
+  `datasets/manifest.json` e `RESEARCH_RADAR.md`.
+- Decisioni (da prendere, Sohayb): Prosimos senza licenza (solo MVP, poi ENG-02); togliere pylint/astroid dal
+  runner; Neo4j on-prem con offerta del sorgente; lock del runner. Dettaglio in `HANDOFF.md`.
+- Skill: `code-review`, `simplify` (regole `backend/CODE_QUALITY.md` e `.ast-grep-rules/` applicate).
+- Prossimo passo: rilettura di Sohayb; poi PERF-01 e la formula ricorsiva di Erlang C in `advisor.py`.
+
+## 2026-12-16 — B3.2 scheda 5, β oltre 1 — bloccato
+
+- Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #239. Sohayb: «procedi» sulle due strade della voce
+  precedente; presa la scheda nuova, perché la (b) cambierebbe la meta di B3.2 e la decide solo lui.
+- **Prima della scheda, dai risultati della scheda 4** (ritardi medi in secondi, validazione su casi completi):
+  sulle attività che pesano, v6 e i ritardi di SIMOD a scenario fissato sono quasi uguali (BPIC 2017 W
+  «W_Validate application» 242.293 contro 242.478, «W_Call after offers» 195.903 contro 187.985); v6 è più lungo su
+  «W_Complete application» (76.415 contro 36.537) e «W_Shortened completion» (29.003 contro 10.008). **Attesa
+  dichiarata:** allungare tutti i ritardi con β > 1 difficilmente batte SIMOD su BPIC 2017 W; la scheda si misura
+  lo stesso perché la griglia di v6 si è fermata al bordo.
+- **Scheda 5 — v7, β oltre 1** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | con β oltre 1 (il fuori orario della risorsa dentro il ritardo esterno contato più di una volta: il simulatore non riproduce tutta l'attesa fuori orario) l'attribuzione avvicina W1 e RED più dei ritardi di SIMOD |
+  | Candidato | v7 `simod_attr_calibrated_wide`: v6 con β in {0; 0,5; 1; 1,5; 2; 3}, scelto sui casi completi dell'input come v6 |
+  | Base | `simod_extr` della scheda 4 (stessa discovery in cache, `validation_complete`) |
+  | Metriche, guardie, log, regola GO | quelle della scheda 4 |
+  | Fasi | `validation_complete`, poi `test_complete` una volta se GO |
+
+  Valutazioni in validazione: 6 su 20.
+- **Esito scheda 5, validazione su casi completi: NO-GO** (2026-12-16). La calibrazione sceglie β = 1 su tutti e
+  tre i log: oltre 1 il punteggio sale (somma di W1, RED e AED rispetto a β = 0; BPIC 2017 W: 1,46 con 0,5, **0,50
+  con 1**, 1,69 con 1,5, 3,49 con 2, 6,56 con 3; BPIC 2012 W: 1,86, **1,81**, 2,91, 3,80, 7,03). v7 coincide quindi
+  con v6 e con v1: W1 pari sui due BPIC, RED pari su BPIC 2012 W e perde su BPIC 2017 W (27,2 ± 3,9 contro
+  20,0 ± 2,5), CED perde su 2 log. Test non lanciato. L'attesa scritta prima si conferma: il bordo della griglia
+  non era il limite, β = 1 è il minimo vero.
+- **Cosa resta.** Con la validazione corretta i ritardi dell'attribuzione sono, nella media, quelli di SIMOD; la
+  differenza su BPIC 2017 W sta in poche attività («W_Complete application», «W_Shortened completion»: i nostri
+  ritardi sono 2-3 volte quelli di SIMOD) e nella forma delle distribuzioni. Nessuna leva semplice rimasta che
+  non sia un'altra ricerca di iperparametri sulla stessa validazione.
+- **Decisione: B3.2 bloccato, per Sohayb.** (b) i ritardi di SIMOD a scenario fissato come base delle attese di B3
+  sui reali: vuol dire cambiare la meta di B3.2 sui reali (da "batte SIMOD" a "attribuzione per causa sui
+  sintetici, ritardi di SIMOD sui reali"), quindi solo lui. In alternativa, chiudere B3.2 come NO-GO sui reali e
+  passare a B3.3. Valutazioni in validazione: 6 su 20.
+- Gate UX: non applicabile. Review: `code-review` (nessun rilievo); `simplify` a mano sul diff di ~20 righe (carta della scheda 5 accanto a quella della 4: lasciata, due schede chiuse). Skill: code-review, simplify. Test: 182 superati, 2 saltati.
+
 ## 2026-12-15 — B3.2 discovery delle attese, validazione su casi completi — bloccato
 
 - Branch: `ccr-9d2a9271-ssadgn` (sessione cloud). Decisione di Sohayb (2026-12-15): strada (a) della voce

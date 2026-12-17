@@ -31,7 +31,34 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
-## B3.2 ripreso e di nuovo bloccato (2026-12-15/16, `ccr-9d2a9271-ssadgn`): validazione su casi completi
+## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
+
+Meta: report generato da uno script ripetibile, rivisto da Sohayb. **La prima meta' e' raggiunta, manca la
+rilettura di Sohayb.** Script `scripts/license_audit.py` (test in `tests/licenses/`), uscite in
+`docs/vpt/lic-01/REPORT.md` e `inventory.json`. Rigenerare: `uv run --frozen python scripts/license_audit.py`
+(scarica metadata e distribuzioni da PyPI in `~/.cache/delir-license-audit`; `--offline` rilegge solo la cache;
+esce con 1 se una licenza non e' stata letta). Due esecuzioni (in rete e `--offline`) danno lo stesso inventario.
+
+Misura: 1339 pacchetti in 10 ambienti (backend, runner, frontend nel prodotto; dev e quattro ambienti di
+ricerca fuori), piu' 19 componenti di simulazione e discovery verificati al commit fissato e 3 immagini dei compose.
+
+Decisioni che servono a Sohayb:
+
+1. **Prosimos 2.1.0, il motore del runner, non ha licenza** (PyPI, wheel e repository al commit `7663688`):
+   senza licenza non c'e' permesso d'uso. Proposta: resta solo per l'MVP e i test con le aziende, senza
+   consegnare l'immagine del runner a terzi; ENG-02 lo sostituisce (SimPy e salabim sono MIT, verificati).
+2. **pylint (GPL-2.0) e astroid (LGPL)** entrano nel runner solo perche' Prosimos li dichiara; il runner non
+   li usa. Si possono togliere subito installando Prosimos senza dipendenze.
+3. **Neo4j community (GPL-3.0)** va bene come servizio separato non modificato; in una consegna on-prem va
+   offerto il sorgente.
+4. Il runner non ha un lock: le sue dipendenze transitive cambiano nel tempo (`--exclude-newer` per fissarle
+   nell'audit). Backend e frontend sono permissivi salvo copyleft debole da tenere senza modifiche
+   (psycopg LGPL, certifi/tqdm/orjson MPL).
+
+Fuori dal prodotto: pm4py (GPL/AGPL), cvxopt (GPL), POWL (AGPL), declare-log-generator (GPL);
+das-rp, cdrift-evaluation e simbank senza licenza nel repository, solo studio. Manifest e radar aggiornati.
+
+## B3.2 ripreso e di nuovo bloccato (2026-12-15/16, schede 4 e 5, `ccr-9d2a9271-ssadgn`): validazione su casi completi
 
 Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (§5 di `PROTOCOL.md`,
 `protocol.train_validation_complete`). Scheda 4 ed esito nella voce del 2026-12-15 di `LOG.md`.
@@ -42,8 +69,10 @@ Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (
 - **La correzione funziona:** la validazione non premia piu' i ritardi corti (v2-v4 perdono di molto) e β va al
   bordo alto della griglia, la direzione del test. Il limite ora e' la meta: l'attribuzione arriva alla pari con
   SIMOD, non lo batte.
-- **Per Sohayb:** (b) ritardi di SIMOD a scenario fissato come base delle attese di B3 sui reali, oppure una
-  scheda nuova con β oltre 1 (budget rimasto: 15 valutazioni).
+- **Scheda 5 (2026-12-16), β fino a 3: NO-GO.** La calibrazione sceglie β = 1 su tutti i log (oltre sale): il
+  bordo non era il limite, v7 = v6.
+- **Per Sohayb:** (b) ritardi di SIMOD a scenario fissato come base delle attese di B3 sui reali (cambia la meta di
+  B3.2: decide lui), oppure chiudere B3.2 come NO-GO sui reali e passare a B3.3. Budget rimasto: 14 valutazioni.
 - Comandi: `uv run python tests/simulation/benchmark/b3_2/run.py --logs <log> --phases validation_complete --configs ...`,
   poi `b3_2/report.py`; il test della scheda 4 ha la sua fase `test_complete` (risultati suoi, cache delle discovery di `test`, vuota in un container nuovo). Il venv `simod` basta (`setup_envs.sh` si ferma su ProSiT, non in cache).
 - Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub: «Perché si aspetta»
