@@ -5,7 +5,8 @@
 Le schede sono in ``docs/vpt/LOG.md``, scritte prima della misura; le regole quelle di
 PROTOCOL.md §7 applicate da ``g3b/report.py``, con CAR e AED co-primarie: ognuna vince sulla
 maggioranza dei log dove e' identificabile e non perde su nessuno, le guardie (W1, NGD, RED,
-CED) non perdono su piu' di un log, il costo e' al massimo il doppio di ``simod_extr``.
+CED) non perdono su piu' di un log, il costo e' al massimo il doppio di ``simod_extr``. Due
+risultati identici sono pari (``b3_2/report.py::ties_for_identical``; G3b resta com'e').
 VAL-01, lettura dichiarata nella scheda: lo scenario simulato e' quello della base, quindi
 la condizione e' "VAL-01 uguale a quello di ``simod_extr``" (lo stesso scenario in cache).
 Scrive ``results.md`` e ``verdicts.json``.
@@ -27,9 +28,9 @@ if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from tests.simulation.benchmark import protocol
-from tests.simulation.benchmark.b3_1.run import CONFIGS, RESULTS
+from tests.simulation.benchmark.b3_1.run import CONFIGS, PHASES, RESULTS
+from tests.simulation.benchmark.b3_2.report import ties_for_identical
 from tests.simulation.benchmark.g3b import report as g3b
-from tests.simulation.benchmark.g3b.run import PHASES
 from tests.simulation.benchmark.log_distance import METRICS
 
 HERE = Path(__file__).resolve().parent
@@ -46,7 +47,8 @@ class Card:
 CARDS = (
     Card("B3.1-C1 arrivi di A rigiocati", "simod_extr_replay"),
     Card("B3.1-C2 giorni dell'input ricampionati", "simod_extr_days"),
-    Card("B3.1-C3 giorni delle ultime 4 settimane", "simod_extr_recent"),
+    # C3 (stesso candidato) non e' mai stata misurata: la sostituisce C4, sui casi completi del §5.
+    Card("B3.1-C4 giorni delle ultime 4 settimane", "simod_extr_recent"),
 )
 
 
@@ -57,13 +59,19 @@ def load_results() -> dict[tuple[str, str, str], dict]:
     }
 
 
+def _g3b_verdict(card: g3b.Card, phase: str, results: dict, logs: list[str]) -> dict:
+    """La scheda di G3b con risultati identici pari (G3b resta com'e')."""
+    with ties_for_identical():
+        return g3b.verdict(card, phase, results, logs)
+
+
 def verdict(card: Card, phase: str, results: dict, logs: list[str]) -> dict:
     """GO se valgono le schede di G3b con primaria CAR e con primaria AED, e VAL-01 e' quello della base."""
     reasons: list[str] = []
     per_primary = {}
     for primary in PRIMARIES:
         # VAL-01 si controlla sotto, contro la base: qui "per costruzione" lo salta.
-        one = g3b.verdict(g3b.Card(card.name, card.candidate, BASES, primary, "per costruzione"), phase, results, logs)
+        one = _g3b_verdict(g3b.Card(card.name, card.candidate, BASES, primary, "per costruzione"), phase, results, logs)
         per_primary[g3b.LABELS[primary]] = one
         reasons += [r for r in one["reasons"] if r not in reasons]
     found = {one["verdict"] for one in per_primary.values()}
@@ -80,7 +88,7 @@ def verdict_meta(card: Card, phase: str, results: dict, logs: list[str]) -> dict
     base = BASES[0]
     unmeasured = [log for log in logs if (b := results.get((log, phase, base))) and not g3b.measured(b)]
     compared = [log for log in logs if log not in unmeasured]
-    one = g3b.verdict(g3b.Card(card.name, card.candidate, (base,), "case_arrival", "per costruzione"), phase, results, compared)
+    one = _g3b_verdict(g3b.Card(card.name, card.candidate, (base,), "case_arrival", "per costruzione"), phase, results, compared)
     reasons = list(one["reasons"])
     aed = one.get("bases", {}).get(base, {}).get("guard_losses", {}).get(g3b.LABELS["absolute_event"], [])
     if len(aed) == 1:  # la guardia ne tollera uno, la meta nessuno

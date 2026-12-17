@@ -92,7 +92,7 @@ _g3b_compare = g3b_report.compare
 
 
 @contextmanager
-def _ties_for_identical():
+def ties_for_identical():
     """``g3b_report.verdict`` con il ``compare`` di qui, solo dentro questo blocco."""
     g3b_report.compare = compare
     try:
@@ -102,7 +102,7 @@ def _ties_for_identical():
 
 
 def verdict(card: Card, phase: str, results: dict, logs: list[str]) -> dict:
-    with _ties_for_identical():
+    with ties_for_identical():
         return g3b_report.verdict(card, phase, results, logs)
 
 

@@ -5,6 +5,13 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+**B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 misurata in `validation_complete`, NO-GO.**
+AED, NGD, CED senza sconfitte; CAR vince 10/23 e perde su BPIC_2012_W; W1 e RED perdono su 4 log
+Insurance per i calendari delle risorse di SIMOD (lunedì 09-12), che la base evita solo con arrivi
+sbagliati di una settimana. Diagnosi in `LOG.md`. Valutazioni usate: 5 di 20. Aspetta la decisione di
+Sohayb su come trattare i 4 log Insurance (gli arrivi non possono correggerli: è B3.4) e sulla scheda C5.
+
+B3.3 sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1 (decisione di Sohayb): sezione `## B3.3` qui sotto.
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
 
 ANA-01 chiuso il 2026-12-17 (PR #246): sezione `## ANA-01` qui sotto.
@@ -130,7 +137,53 @@ Decisioni che servono a Sohayb:
 Fuori dal prodotto: pm4py (GPL/AGPL), cvxopt (GPL), POWL (AGPL), declare-log-generator (GPL);
 das-rp, cdrift-evaluation e simbank senza licenza nel repository, solo studio. Manifest e radar aggiornati.
 
-## B3.2 ripreso e di nuovo bloccato (2026-12-15/16, schede 4 e 5, `ccr-9d2a9271-ssadgn`): validazione su casi completi
+## B3.3 control flow sound (sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1, `ccr-9d2a9271-ssadgn`)
+
+Scheda B3.3-1 nella voce del 2026-12-17 di `LOG.md`. Candidato `b33_flow`: il BPMN di `b3_3/discovery.py`
+(catena di Markov sui passi del caso con paralleli dal tempo, sound per costruzione) dato a SIMOD con ritardi
+estranei come modello; base `simod_extr` sulla stessa cache.
+
+- **Scheda 1: NO-GO in validazione** (24 log; bpic2012 non lanciato, il verdetto non cambia). VAL-01 ovunque;
+  NGD 13 vince / 5 pari / 4 perde (i Loan_Application); guardia CED perde su 6 log, W1 e AED su 3, RED su 2.
+  Budget di validazione: 1 su 20.
+- **Diagnosi fatta** (voce del 2026-12-17 in `LOG.md`): CED peggiora perché il secondo SIMOD rifà calendari e
+  ritardi (non il control flow); i Loan perdono per l'ordine dentro i paralleli. Pronti nel codice, testati, non
+  misurati: `b33_flow2` (nostro BPMN + resto dello scenario della base, `transplant`) e i rami per partizione
+  (`discover(..., partition=True)`).
+- **Scheda 2: NO-GO in validazione** (`b33_seq`, voce del 2026-12-17 in `LOG.md`). NGD 17 vince / 4 pari / 1
+  perde (Loan_Application_1_timer, deriva degli ordini fra train e validazione); guardie: CED perde su 7 (i
+  cinque Insurance con scarti piccoli e IC stretti, i due BPIC W), W1/RED/AED su 2. Valutazioni: 2 su 20.
+- **Decisione di Sohayb sul blocco CED (2026-12-17): «tutte e 3».** (1) Si rimisura B3.3 sugli arrivi di B3.1
+  quando B3.1 chiude GO (oggi non ha un componente GO); (2) regola nuova per le schede da qui: la guardia CED conta
+  su un log solo se gli arrivi della base reggono, CAR della base in validazione <= 48 h (fra i 24 log la base sta
+  a <= 27,5 h o >= 104 h: la soglia cade nel vuoto e non dipende dal candidato; con questa regola le schede 1 e 2
+  restano NO-GO); (3) scheda 3 sul control flow.
+- **Scheda 3: NO-GO in validazione** (`b33_m2`: memoria 2, cambio di regime con G-test, blocchi come scelta fra
+  gli ordini, scenario della base trapiantato; cache `b33_m2_model` e `b33_m2`; guardia CED solo dove la CAR della
+  base è <= 48 h, `report.py`, `CED_WHERE_ARRIVALS_HOLD`). NGD 16 vince / 6 pari / 0 perde; guardie: AED perde su 3
+  (AcademicCredentials, BPIC_2017_W, Insurance_Claims_5_timers), CED su 2 (BPIC_2012_W, Insurance_Claims_5_timers),
+  RED su 1. bpic2012 non lanciato. Valutazioni: 3 su 20. Numeri e ipotesi per la scheda 4 nella voce del
+  2026-12-17 di `LOG.md`.
+- **Scheda 4 non lanciata** (2026-12-17): l'hold-out (voce del 2026-12-17 in `LOG.md`) la prevede NO-GO:
+  `min_recent=100` sistema AcademicCredentials, ma nessuna variante del control flow batte la base su CED di
+  BPIC_2012_W e AED di BPIC_2017_W, e Insurance_Claims_5_timers usa già la sconfitta ammessa su entrambe (lì
+  perdono i timer della base, non i percorsi).
+- **Decisione di Sohayb (2026-12-17): B3.3 sospeso fino a B3.1.** Le sconfitte rimaste sono di tempi (timer e
+  calendari della base), non di control flow. Quando B3.1 chiude GO: scrivere la scheda 4 in LOG con
+  `b33_m2n` (configurazione pronta in `run.py`, fuori dalle configurazioni di default con `WAITING`) sugli arrivi
+  di B3.1, poi `run.py --configs b33_m2n` sui 24 log. Valutazioni usate: 3 su 20.
+- Dopo la code review del 2026-12-17: le scelte del G-test separano l'ordine nel blocco dal passo dopo (i tagli
+  sui log restano gli stessi della scheda 3); le cartelle in cache portano l'impronta di `discovery.py` e delle
+  opzioni, quindi le cache vecchie (`b33_model`, `b33_seq_model`, `b33_m2_model`, ...) non si riusano più.
+- Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
+  poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`,
+  con l'impronta del codice nel nome.
+
+## B3.2 chiuso NO-GO sui reali (2026-12-17, decisione di Sohayb; schede 4 e 5 del 2026-12-15/16, `ccr-9d2a9271-ssadgn`)
+
+**Chiuso il 2026-12-17:** Sohayb ha scelto di chiudere B3.2 come NO-GO sui reali e passare a B3.3. La meta resta
+quella scritta (non abbassata); la strada (b) non è presa. Sui sintetici l'attribuzione per causa è GO. Quello che
+segue è lo stato alla chiusura.
 
 Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (§5 di `PROTOCOL.md`,
 `protocol.train_validation_complete`). Scheda 4 ed esito nella voce del 2026-12-15 di `LOG.md`.
@@ -143,8 +196,7 @@ Sohayb ha scelto la strada (a): validazione di W1 e RED fatta di casi completi (
   SIMOD, non lo batte.
 - **Scheda 5 (2026-12-16), β fino a 3: NO-GO.** La calibrazione sceglie β = 1 su tutti i log (oltre sale): il
   bordo non era il limite, v7 = v6.
-- **Per Sohayb:** (b) ritardi di SIMOD a scenario fissato come base delle attese di B3 sui reali (cambia la meta di
-  B3.2: decide lui), oppure chiudere B3.2 come NO-GO sui reali e passare a B3.3. Budget rimasto: 14 valutazioni.
+- **Deciso da Sohayb (2026-12-17):** chiuso NO-GO sui reali, si passa a B3.3. Budget non usato: 14 valutazioni.
 - Comandi: `uv run python tests/simulation/benchmark/b3_2/run.py --logs <log> --phases validation_complete --configs ...`,
   poi `b3_2/report.py`; il test della scheda 4 ha la sua fase `test_complete` (risultati suoi, cache delle discovery di `test`, vuota in un container nuovo). Il venv `simod` basta (`setup_envs.sh` si ferma su ProSiT, non in cache).
 - Il branch del prodotto `claude/b3-2-perche-si-aspetta-prodotto` non c'e' piu' su GitHub: «Perché si aspetta»

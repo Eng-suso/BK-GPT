@@ -18,6 +18,313 @@ Modello:
 
 ---
 
+## 2026-12-17 — B3.1 arrivi non stazionari — in corso
+
+- Branch: `ccr-9d2a9271-ssadgn` (lo stesso di B3.3, PR #247 in CI). Ripresa per decisione di
+  Sohayb ("procedi con B3.1"), dopo la sospensione di B3.3 in attesa degli arrivi.
+- Branch aperti rispetto a `main`: solo `claude/festive-bell-8ni1xo` (P2, lavoro aperto di
+  un'altra sessione, 8 avanti / 24 indietro) ha commit non su `main`: non toccato. Il branch di
+  B3.1 (`claude/sleepy-dijkstra-3m7c5n`) non esiste più; il suo lavoro è su `main`.
+- **C3 non si misura com'è scritta.** La cache degli scenari SIMOD di B3.1
+  (`/var/tmp/delir-b3_1`) è persa e SIMOD non ha seed: rifare la discovery darebbe una base
+  diversa da quella di C1 e C2. Dal 2026-12-15 il §5 vuole poi `train_validation_complete` per
+  ogni scheda nuova. C3 resta scritta e non misurata; la sostituisce C4, stesso candidato.
+- **Driver.** `b3_1/run.py` ha la fase `validation_complete`. Gli scenari `simod_diff` e
+  `simod_extr` si copiano dalla cache di G3b solo se l'input della discovery è identico byte per
+  byte (vero su tutti i 24 log, controllato prima della misura). Sono gli stessi che B3.3 ha
+  misurato come base.
+
+### Scheda B3.1-C4 (scritta il 2026-12-17, prima della misura di C4)
+
+Uguale a C3 (candidato, basi, primarie, guardie, letture dichiarate, misura). Cambiano tre cose.
+
+| Campo | Contenuto |
+| --- | --- |
+| Ipotesi | quella di C3: estraendo i giorni donatori solo dalle ultime settimane dell'input, gli arrivi seguono l'andamento e non pescano giorni vuoti di un passato lontano |
+| Candidato | `simod_extr_recent` (`recent_day_blocks`, 28 giorni interi), invariato da C3 |
+| Divisione | `validation_complete` (§5 dal 2026-12-15): casi iniziati prima di fine − L, L = 95° percentile delle durate dei casi maturi; l'ultimo 20% è la validazione |
+| Basi | `simod_extr` (scenario della cache di G3b), rimisurata in questa fase; `naive` per informazione |
+| Regola | la meta del 2026-11-27: contro `simod_extr` CAR vince sulla maggioranza dei log dove è identificabile e non perde su nessuno; AED non perde su nessun log; W1, NGD, RED, CED non perdono su più di un log; costo al massimo il doppio; VAL-01 uguale. CED conta su tutti i log: l'esenzione di B3.3 (CAR della base > 48 h) non vale qui, perché gli arrivi sono proprio il componente sotto misura |
+| Log | i 24 log di sviluppo senza bpic2012 (SIMOD oltre 12 GB, escluso dalla meta) |
+
+- **Valutazione sulla validazione n. 4 di 20** (la stessa riservata a C3, mai usata). Se GO,
+  test con la stessa regola; poi B3.3 scheda 4 (`b33_m2n`) sugli arrivi di C4.
+
+### Esito di C4 in validazione: NO-GO (2026-12-17)
+
+- Comando: `b3_1/run.py --phases validation_complete --configs naive simod_extr simod_extr_recent`,
+  due processi, 6 minuti in tutto. La base `simod_extr` rimisurata coincide con quella di B3.3
+  su tutti i 24 log e tutte le metriche (stesso scenario, stesso seed).
+- **Correzione del confronto.** In G3b due risultati identici con IC nulli (0 contro 0) contano
+  come sconfitta (`within_intervals` usa `<`). B3.2 lo aveva già aggirato senza toccare G3b. Ora
+  B3.1 usa lo stesso aiuto (`b3_2/report.py::ties_for_identical`). Toglie sconfitte finte: CAR su
+  Insurance_Claims_5_timers (0 contro 0), NGD su 4 log Insurance, CED su 2 log Pharmacy. I
+  verdetti di C1 e C2 non cambiano.
+- **Meta del 2026-11-27 contro `simod_extr`, 23 log** (bpic2012 escluso):
+  - CAR vince su 10, pari su 12, **perde su BPIC_2012_W** (21,6 h contro 5,74).
+  - **AED non perde su nessun log** (vince su 5): era il punto debole di C2.
+  - NGD e CED: nessuna sconfitta.
+  - **W1 e RED perdono su 4 log**: Insurance_Claims, _1_timer, _3_timers, _5_timers_after.
+  - Costo e VAL-01 nella regola.
+- **Valutazione n. 5 di 20 (diagnosi, sui dati di validazione).**
+  - **Insurance_Claims (W1, RED).** Il log è un solo lunedì; la validazione sono i casi arrivati
+    dalle 11:00 alle 11:31, finiti entro le 12:12. SIMOD ha imparato dal fit calendari delle
+    risorse lunedì 09-12 (l'ultimo evento del fit finisce alle 11:39). Con gli arrivi giusti
+    (CAR ~0) 41 casi su 100 escono dalle 12:00 e aspettano una settimana: W1 da 0 a 66 h.
+    La base evita il problema solo perché il suo calendario degli arrivi (lunedì 09-11) manda
+    tutti i casi al lunedì dopo alle 9 (CAR 163 h): giusta per la ragione sbagliata.
+    Gli arrivi non possono correggerlo. Il difetto è nei calendari delle risorse (B3.4), e su
+    questi 4 log blocca la meta per qualunque componente degli arrivi che metta i casi al
+    momento giusto.
+  - **BPIC_2012_W (CAR).** Il fit ha meno di 28 giorni interi (W42-W46 del 2011), quindi C4 è
+    identico a C2. Gli arrivi del fit crescono (389, 344, 382, 488 casi a settimana). I 412
+    casi della validazione arrivano in 4,4 giorni; i giorni donatori, a circa 78 al giorno,
+    li spargono fino al lunedì dopo.
+- **Review del codice di B3.1** (skill `code-review`, `simplify`; `backend/CODE_QUALITY.md`,
+  `.ast-grep-rules/` senza segnalazioni):
+  - `adopt` prende la coppia SIMOD diff/extr intera e solo se non c'è nessuna discovery locale;
+    copia in una cartella temporanea e la rinomina, così `meta.json` non resta senza il resto.
+  - Un solo wrapper per le schede di G3b con i pari; fase di default `validation_complete`.
+  - Non applicati:
+    - mappa delle fasi e aiuto dei pari in un modulo comune con B3.3/B3.2: tocca codice
+      fuori dal diff;
+    - `adopt` con `prepared.input_csv`: minore.
+  - Falso positivo: "la cache di G3b non ha `validation_complete`". Ce l'ha: l'ha scritta B3.3.
+
+## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
+
+- Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
+  VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
+- **Diagnosi prima della scheda** (solo sull'input della discovery di Insurance_Claims, nessun dato di
+  validazione): il modello di SIMOD (Split Miner 1, 40 iterazioni sulla 2-gram distance) è una sequenza dritta
+  di 7 attività, senza gateway; nel log il 40% dei casi finisce prima (C, CRD, CRDA). Tutti i casi simulati
+  fanno il percorso intero: NGD 0,198 sull'input contro 0,012 del candidato qui sotto, W1 uguale (0,415). In G3b
+  SIMOD non supera VAL-01 su bpic2013_incidents e su AcademicCredentials test.
+- **Sovrapposizioni nel tempo** (train): 9 log hanno attività in parallelo nello stesso caso (Insurance_Claims
+  tranne 3 e 5 timer, tutti i Loan_Application, bpic2012 32-71%, AcademicCredentials 32%); un modello di sole
+  scelte allungherebbe lì i casi.
+- **Scheda B3.3-1 — control flow sound per costruzione** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | un control flow che tiene i percorsi osservati (catena di Markov del primo ordine sui passi del caso, con le frequenze osservate, fine compresa) e i paralleli trovati dal tempo (sovrapposizione, oppure i due ordini nei casi con una esecuzione ciascuna con durata) è sound per costruzione e riproduce i percorsi meglio di Split Miner, che perde rami e a volte non chiude |
+  | Candidato | `b33_flow` di `b3_3/run.py`: il BPMN di `b3_3/discovery.py` dato a SIMOD con ritardi estranei come modello (come G3b fa con il modello della variante senza ritardi), probabilità delle scelte quelle osservate. Parametri fissati qui, senza ricerca: soglia di sovrapposizione 0,3, quota di ciascun ordine 0,1, supporto 1% dei casi |
+  | Base | `simod_extr` (la migliore di G3), misurata qui sulla stessa cache delle discovery. "B = A" riportato per informazione, non è una base della meta (come B3.1) |
+  | Metrica primaria | NGD |
+  | Guardie | W1, RED, AED, CED, CAR; tempo e memoria |
+  | Log | i 25 di sviluppo; NGD conta dove è identificabile (§4). bpic2012: la base è fuori budget in G3b (oltre 12 GB, oltre 2 h): se il candidato gira, la base perde per il §6; se nemmeno il candidato gira, il log si esclude e si scrive (come B3.1) |
+  | Fasi | `validation_complete` (validazione su casi completi del §5, regola per le schede nuove), poi `test` una volta se GO |
+  | Regola GO | la meta di `PLAN.md` con le condizioni del §7: in validazione e poi in test (1) il modello del candidato supera VAL-01 su ogni log dove è misurato; (2) NGD non perde (IC 95% separati) su nessun log dove è identificabile; (3) nessuna guardia perde su più di un log; (4) tempo e memoria nel budget e al massimo il doppio della base. Un candidato fallito o fuori budget perde su tutte le metriche di quel log (§6). Accanto, per informazione, la regola standard del §7 (NGD vince sulla maggioranza) |
+
+  Valutazioni in validazione: 1 su 20 per log.
+
+- **Esito scheda B3.3-1, `validation_complete`: NO-GO** (`b3_3/results.md`, `b3_3/verdicts.json`). VAL-01 supera
+  su tutti i 24 log misurati; NGD vince su 13, pari su 5, **perde su 4** (Loan_Application, _1_timer, _3_timers,
+  _5_timers_after); guardie che perdono su più di un log: CED 6 (Insurance_Claims, _1, _3, _5_after,
+  Procure_to_Pay, _5_after), W1 3, AED 3, RED 2; CAR mai. Costo: discovery da 2,5 a 10 volte più veloce della base
+  (il modello di SIMOD differenziale non serve), picco uguale o minore. Le vittorie su NGD sono larghe: BPIC 2017 W
+  0,206 contro 0,346, BPIC 2012 W 0,152 contro 0,492, Procure_to_Pay 0,05-0,08 contro 0,22-0,28, Insurance 0,03-0,08
+  contro 0,13-0,21.
+- **bpic2012 non lanciato**: il verdetto non può cambiare (un log in più non toglie le sconfitte), e la base
+  costa oltre 2 h e 12 GB. Si lancia con la scheda che arriva a GO sugli altri 24.
+- **Correzioni dopo la code review, prima del verdetto** (nessuna cambia le distanze): lo scenario di SIMOD e il
+  nostro devono avere le stesse scelte; il picco della discovery del flusso si misura con `tracemalloc` (prima
+  era la memoria residente del driver: rimisurato `b33_flow` sui 24 log con `--force`, solo la simulazione rifatta,
+  stesse distanze); la meta controlla anche il budget del §6 sulla discovery del candidato. Il report usa la
+  regola di B3.2 per i pari (due risultati identici sono pari: con quella di G3b una metrica deterministica con la
+  stessa media, IC largo zero, conta come sconfitta; era così su W1 di Insurance_Claims e su CED di 4 Pharmacy).
+  G3b non si tocca.
+- Skill usate: `code-review`, `simplify` (alla chiusura). Nessuna superficie per il cliente: niente gate UX.
+- **Diagnosi dopo la scheda 1** (dai risultati misurati e dall'input della discovery; nessuna valutazione nuova):
+  - *CED non è il control flow.* SIMOD non ha seed: rilanciato sul nostro modello rifà anche calendari, risorse
+    e ritardi (Procure_to_Pay: la base ha calendari 9-17, il candidato calendari spezzati; i timer dei ritardi
+    cambiano su 6 log). La scheda 1 non cambiava "solo il control flow" come diceva l'ipotesi. Rimedio pronto,
+    `b33_flow2`: il nostro BPMN con tutto il resto dello scenario della base (calendari, risorse, durate, arrivi,
+    ritardi e i loro timer, legati per nome di attività), senza un secondo SIMOD. In-sample sull'input CED torna
+    pari o migliore (Insurance_Claims 0,007 contro 0,016; Procure_to_Pay 0,116 contro 0,141).
+  - *I Loan.* Due cause, dalle repliche misurate di Loan_Application_1_timer: (1) «AML Check ∥ Check credit
+    history» è parallelo solo per la regola dell'ordine (12,5% dei casi nell'ordine minore, sovrapposizione 25%):
+    simulato, l'ordine si inverte in metà dei casi, nei dati quasi mai; (2) il secondo parallelo (Prepare
+    acceptance pack → Approve and send acceptance pack ∥ Prepare home insurance quote → Approve and post home
+    insurance quote) resta una catena di Markov del primo ordine e produce percorsi che saltano «Prepare home
+    insurance quote». La scheda 1 lo scartava perché «Prepare acceptance pack» viene sempre prima di «Approve and
+    post»: le coppie non concorrenti uniscono i quattro in un ramo solo. Rimedio pronto: rami per partizione
+    (`blocks(..., partition=True)`), la partizione che più concorda con la concorrenza.
+  - *Prova in-sample sull'input* (3 repliche, parametri della base trapiantati; NGD): Loan_Application base
+    0,122, scheda 1 0,142, senza regola dell'ordine e con partizione 0,110; Loan_Application_1_timer base 0,185,
+    con partizione 0,128; **Loan_Application_5_timers_after base 0,164, tutte le varianti 0,27-0,30**;
+    AcademicCredentials base 0,187, tutte 0,326 (NGD lì è NOT VALIDATED). Sullo stesso log la scheda 1 era migliore
+    in-sample (0,145) e peggiore in validazione (0,267): l'in-sample non predice la validazione sui Loan. Nei
+    paralleli l'ordine degli eventi (inizio, fine) lo decidono le durate simulate, e la NGD a 3-grammi lo conta.
+  - Nessuna scheda 2 scritta: nessuna variante prova di battere la base su tutti i Loan, e misurarne una a caso
+    consumerebbe budget di validazione. Domande aperte in `HANDOFF.md`.
+- **Prova in-sample della scheda 2** (solo sull'input della discovery, 3 repliche, parametri della base
+  trapiantati; nessuna valutazione spesa). Variante «ordini come scelta»: un blocco diventa una scelta esclusiva fra
+  gli ordini osservati delle sue attività, con le loro frequenze (`to_bpmn(model, sequences=True)`), rami per
+  partizione. NGD base → variante: Loan_Application 0,122 → 0,036, _1_timer 0,185 → 0,041, _3_timers 0,240 → 0,034,
+  _5_timers 0,243 → 0,037, **_5_timers_after 0,164 → 0,038**; Insurance 0,19-0,21 → 0,006-0,016; Procure_to_Pay
+  0,21-0,25 → 0,016-0,027; Pharmacy 0,015-0,037 → 0,012-0,016; BPIC 2017 W 0,289 → 0,154; BPIC 2012 W 0,493 → 0,053;
+  bpic2013 0,693 → 0,190. Batte la base su NGD su tutti i 23 log provati (AcademicCredentials no, NGD lì NOT
+  VALIDATED). **Rischio sulle guardie**: W1 peggiora in media su Loan_Application (4,3 → 9,6), _3_timers
+  (12,8 → 17,8), _5_timers, i Pharmacy 3/5/5_after e soprattutto BPIC 2017 W (16,9 → 49,3); RED su Loan_Application
+  e BPIC 2017 W. Diagnosi: non sono i ritardi (i timer della base su Loan hanno medie di minuti) né le
+  sovrapposizioni (la variante «ondate», che tiene in parallelo chi si sovrapponeva, ha lo stesso W1 su
+  Loan_Application e perde NGD su _5_timers_after, 0,191): i parametri temporali di SIMOD sono stimati per la sua
+  struttura, e con la nostra la coda dei tempi di ciclo si allunga (BPIC 2017 W: 90° percentile 640 h reale, 621
+  base, 737 variante). Si misura lo stesso: l'ipotesi è sul control flow e la meta di `PLAN.md` è NGD; le guardie
+  con 10 repliche e gli IC decidono.
+- **Scheda B3.3-2 — ordini osservati come scelta** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | il control flow della scheda 1 perde sui Loan per l'ordine degli eventi dentro i paralleli (lo decidono le durate simulate) e per i rami fusi; un blocco come scelta fra gli ordini osservati delle sue attività, con i rami per partizione, dato con tutto il resto dello scenario della base (calendari, risorse, durate, arrivi, ritardi e i loro timer), riproduce i percorsi meglio di Split Miner su ogni log e non sposta le altre distanze oltre una guardia |
+  | Candidato | `b33_seq` di `b3_3/run.py`: `discover(..., partition=True)` e `to_bpmn(..., sequences=True)` di `b3_3/discovery.py`, trapiantato con `transplant` nello scenario di `simod_extr` (timer e risorse su ogni copia di un task). Parametri fissati qui, gli stessi della scheda 1, senza ricerca: soglia di sovrapposizione 0,3, quota di ciascun ordine 0,1, supporto 1% dei casi; partizione fino a 10 attività per blocco. Costo: discovery del flusso più quella della base |
+  | Base | `simod_extr`, gli stessi risultati della scheda 1 (stessa cache delle discovery) |
+  | Metrica primaria | NGD |
+  | Guardie | W1, RED, AED, CED, CAR; tempo e memoria |
+  | Log | i 25 di sviluppo, come la scheda 1; bpic2012 si lancia solo se il verdetto sugli altri 24 è GO |
+  | Fasi | `validation_complete`, poi `test` una volta se GO |
+  | Regola GO | la stessa della scheda 1 (`b3_3/report.py::meta`) |
+
+  Valutazioni in validazione: 2 su 20 per log.
+
+- **Esito scheda B3.3-2, `validation_complete`: NO-GO** (`b3_3/results.md`, `b3_3/verdicts.json`, chiavi
+  `b33_seq / ...`; 24 log, bpic2012 non lanciato perché il verdetto non può cambiare). VAL-01 supera ovunque. NGD
+  **vince su 17, pari su 4 (Pharmacy, _3, _5, _5_after), perde su 1: Loan_Application_1_timer** (0,217 ± 0,015
+  contro 0,116 ± 0,025; scheda 1 0,346). Gli altri quattro Loan ora vincono (scheda 1: perdevano in tre). Guardie che
+  perdono su più di un log: **CED 7** (i cinque Insurance, BPIC 2012 W, BPIC 2017 W), W1 2 (BPIC 2012 W, BPIC 2017
+  W), RED 2 e AED 2 (BPIC 2017 W, Insurance_Claims_5_timers); CAR mai. Costo: quello della base (il flusso costa
+  secondi).
+- **Perché** (dai risultati e dall'input; nessuna valutazione nuova):
+  - *Loan_Application_1_timer: deriva fra i periodi.* Sul train il blocco dei quattro «Prepare/Approve» compare in
+    tre ordini (28%, 28%, 20% dei casi); sui 100 casi della validazione quasi sempre in uno solo (64%, l'altro 2%).
+    Le frequenze osservate nel train non sono quelle della validazione; la sequenza dritta di Split Miner ci
+    prende per caso.
+  - *CED sugli Insurance:* differenze piccole con IC strettissimi (Insurance_Claims 0,286 ± 0,002 contro 0,281 ±
+    0,001; _5_timers 0,092 contro 0,072). Lo scenario è lo stesso della base: cambia il mix dei percorsi (la base
+    non ha le fini anticipate), quindi l'ora degli eventi. Anche la scheda 1, con un secondo SIMOD, perdeva CED su
+    quattro Insurance.
+  - *BPIC 2017 W:* W1 61,6 contro 31,7 (scheda 1 88,6): i parametri temporali di SIMOD sono stimati per la sua
+    struttura (diagnosi in-sample qui sopra). Su Insurance_Claims_5_timers invece la scheda 1, con SIMOD rifatto
+    sulla nostra struttura, aveva W1 26,5 contro 68,8 di questa: trapiantare i tempi non è sempre meglio.
+- **Diagnosi di CED sugli Insurance** (dalle repliche già misurate, `work/<log>/validation_complete/runs/`;
+  nessuna valutazione nuova). I log Insurance coprono circa tre ore di un solo giorno (Insurance_Claims: train
+  9:00-11:38, validazione 10:59-12:11 UTC). Gli arrivi della base, che entrambe le schede usano, mettono gli eventi
+  simulati alle 9 (87%), quelli reali sono alle 11 (89%): CED vale 0,28 per entrambe le configurazioni e lo
+  scarto viene dagli arrivi (B3.1). Dentro quello scarto conta il numero di eventi per caso: la base fa sempre il
+  percorso intero (7 eventi, nei dati 60-65% dei casi), noi le fini anticipate come i dati (Insurance_Claims 1/3/4/7
+  eventi: dati 4/14/17/65%, candidato 8/13/16/63%, base 0/0/0/100%). Meno eventi tardi spostano la massa
+  oraria verso le 9, cioè lontano dalle 11 vere: un control flow più fedele peggiora CED finché gli arrivi sono
+  spostati di ore. Stesso schema su _3_timers (0,293 contro 0,284) e _5_timers (0,092 contro 0,073). Con questi
+  arrivi la guardia CED sui cinque Insurance non si può superare cambiando solo il control flow: decisione chiesta a
+  Sohayb.
+- Valutazioni in validazione: 2 su 20. Prossimo: `HANDOFF.md`.
+- **Decisione di Sohayb (2026-12-17) sul blocco CED: «tutte e 3».** (1) B3.3 si rimisura sugli arrivi di B3.1
+  quando B3.1 chiude GO (oggi non c'è un componente degli arrivi GO). (2) **Regola nuova per le schede da qui in
+  poi:** la guardia CED conta su un log solo se gli arrivi della base reggono: CAR di `simod_extr` in validazione
+  al massimo 48 h. Fra i 24 log la base sta a ≤ 27,5 h (Procure_to_Pay, Loan, BPIC W, AcademicCredentials,
+  Insurance_Claims_5_timers) o a ≥ 104 h (gli altri Insurance, Pharmacy, bpic2013): la soglia cade nel vuoto e
+  non dipende dal candidato. Con questa regola le schede 1 e 2 restano NO-GO (scheda 2: CED su BPIC 2012 W,
+  BPIC 2017 W, Insurance_Claims_5_timers). (3) Scheda 3 sul control flow.
+- **Hold-out dentro l'input della discovery** (per scegliere la scheda 3 senza toccare la validazione): fit sul
+  primo 80% dei casi per inizio, misura sull'ultimo 20%, parametri della base trapiantati, 3 repliche
+  (`scratchpad` della sessione, `holdout.py`). Riproduce la sconfitta della scheda 2 su
+  Loan_Application_1_timer (0,259 contro 0,110 della base; in validazione 0,217 contro 0,116). Cause trovate:
+  - *cambio di regime*: sui Loan sintetici l'ordine dentro il blocco «Prepare/Approve» cambia dopo i primi giorni
+    (Loan_Application_1_timer: tre ordini fino all'11 gennaio, poi uno solo nel 95% dei casi; la validazione è tutta
+    dopo). Rimedio: `discover(..., drift=True)`, un G-test sulle scelte dei casi (passo dopo passo e ordine dentro
+    i blocchi) prima e dopo ogni taglio, su una griglia di 40 tagli con almeno il 10% dei casi (e 30) per parte;
+    vince il p più piccolo se sotto 10⁻⁶; i casi prima del taglio pesano 0,01 (nessun percorso sparisce). Cambi
+    trovati su Loan (tutti), BPIC 2017 W (4 luglio 2016) e AcademicCredentials; nessuno su Insurance, Pharmacy,
+    Procure_to_Pay, BPIC 2012 W, bpic2013;
+  - *code geometriche*: con una catena del primo ordine i cicli si ripetono troppo (BPIC 2017 W in validazione,
+    casi con 18+ eventi: reali 2%, base 3%, scheda 2 8%). Rimedio: `memory=2`, il prossimo passo dipende dagli
+    ultimi due (un task per attività e stato).
+  - Hold-out, NGD (base → scheda 2 → memoria 2 con cambio di regime): Loan_Application 0,144 → 0,098 → 0,077;
+    _1_timer 0,110 → 0,259 → 0,241; _3_timers 0,176 → 0,202 → 0,098; _5_timers 0,214 → 0,127 → 0,148;
+    _5_timers_after 0,194 → 0,158 → 0,132; BPIC 2017 W 0,351 → 0,234 → 0,102 (W1 27,4 → 54,1 → 31,1; RED 18,7 →
+    52,2 → 22,7); BPIC 2012 W 0,513 → 0,171 → 0,187 (W1 50,9 → 79,6 → 86,0); Insurance e Procure_to_Pay come la
+    scheda 2 o meglio; Pharmacy 0,045-0,062 → 0,027-0,065 → 0,039-0,065; AcademicCredentials (NGD NOT VALIDATED) W1
+    106,5 → 110,7 → 179,1.
+  - *Effetto di selezione* su BPIC 2012 W: l'ultima parte dell'input (e la validazione) contiene solo casi già
+    finiti: durata mediana 179 h nel primo quinto, 17 h nell'ultimo, 3 h in validazione. Vale per tutte le
+    configurazioni (è il §5); non si cambia qui.
+- **Scheda B3.3-3 — memoria 2 e cambio di regime** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | le sconfitte della scheda 2 vengono da un cambio di regime nel train (Loan) e dalle code geometriche di una catena del primo ordine (BPIC 2017 W): stimare le frequenze dopo l'ultimo cambio di regime e far dipendere il prossimo passo dagli ultimi due riproduce i percorsi meglio di Split Miner su ogni log, senza allungare i cicli |
+  | Candidato | `b33_m2` di `b3_3/run.py`: come `b33_seq` (rami per partizione, blocchi come scelta fra gli ordini osservati, scenario della base trapiantato) con `discover(..., memory=2, drift=True, old=0.01)`. Parametri fissati qui: soglia di sovrapposizione 0,3, quota di ciascun ordine 0,1, supporto 1%, partizione fino a 10 attività, cambio di regime con p < 10⁻⁶ e almeno il 10% dei casi (e 30) per parte, peso dei casi prima 0,01 |
+  | Base | `simod_extr`, gli stessi risultati delle schede 1 e 2 |
+  | Metrica primaria | NGD |
+  | Guardie | W1, RED, AED, CAR; CED solo sui log dove la CAR di `simod_extr` in validazione è al massimo 48 h (regola nuova qui sopra); tempo e memoria |
+  | Log | i 25 di sviluppo; bpic2012 solo se il verdetto sugli altri 24 è GO |
+  | Fasi | `validation_complete`, poi `test` una volta se GO |
+  | Regola GO | quella delle schede 1 e 2 con la guardia CED ristretta come sopra |
+
+  Rischi visti nell'hold-out, scritti prima: NGD su Loan_Application_1_timer (0,241 contro 0,110; in validazione il
+  regime nuovo ha 140 casi nel train invece dei ~20 dell'hold-out), W1 su BPIC 2012 W e AcademicCredentials.
+  Valutazioni in validazione: 3 su 20 per log.
+- **Esito scheda B3.3-3: NO-GO in validazione** (24 log; bpic2012 non lanciato: con due guardie che perdono su
+  più di un log il verdetto non può diventare GO). VAL-01 ovunque. NGD 16 vince / 6 pari / **0 perde** (prima
+  scheda senza sconfitte su NGD; Loan_Application_1_timer passa da 0,217 della scheda 2 a 0,094 ± 0,022 contro
+  0,116 ± 0,025 della base, pari; BPIC_2017_W 0,055 contro 0,346). Guardie:
+  - AED perde su 3 log: AcademicCredentials 73,6 ± 19 contro 47,6 ± 6,8 (anche W1 110 contro 66, non contata per
+    il §4), BPIC_2017_W 33,2 ± 3,6 contro 26,2 ± 3,2, Insurance_Claims_5_timers 31,4 ± 1,6 contro 28,6 ± 0,7;
+  - CED perde su 2 dei log dove conta: BPIC_2012_W 5,07 ± 0,07 contro 4,95 ± 0,04, Insurance_Claims_5_timers
+    0,092 contro 0,072 (la CAR della base lì è 0, quindi sotto i 48 h: la regola scritta prima lo conta);
+  - RED perde su 1 (Insurance_Claims_5_timers), ammesso; W1 non perde dove è identificabile.
+  Con la regola §7 standard (CED ovunque) CED perde su 6. Costo e budget nei limiti. Valutazioni: 3 su 20.
+  Ipotesi per la prossima scheda (non misurate): AcademicCredentials ha pochi casi dopo il cambio di regime (taglio a
+  140 su 214 nell'input intero) e la memoria 2 li divide fra molti stati; su Insurance_Claims_5_timers la memoria 2
+  e il cambio di regime non cambiano nulla rispetto alla scheda 2 (risultati identici), quindi le perdite lì
+  vengono dai percorsi più corti già visti nella scheda 2.
+- **Diagnosi dopo la scheda 3 e hold-out per la scheda 4** (2026-12-17, nessuna valutazione di validazione usata):
+  - Insurance_Claims_5_timers: le lunghezze dei casi del candidato sono quelle reali (1/3/4/7 passi: 10/19/16/55
+    casi contro 9/18/10/63; la base fa 100 casi da 7). Perde AED e CED solo perché i timer della base spostano il
+    15-17% degli eventi oltre le 2 h (reale 0%): con meno eventi presto, la quota tardi cresce. Non è control flow;
+    con una sconfitta ammessa per guardia questo log da solo non blocca.
+  - AcademicCredentials: la causa è il cambio di regime con pochi casi dopo (hold-out: W1 112,7 senza, 179 con,
+    base 106,5). Con `min_recent=100` (cambio di regime solo se dopo restano almeno 100 casi) torna a 60,2 di AED
+    contro 57,1, gli altri log non cambiano (in validazione Loan_Application_1_timer ha 140 casi dopo il taglio).
+  - Ritorno alla memoria 1 per gli stati rari (`backoff` 5 o 10): peggiora BPIC_2017_W (AED 32-33 contro 25,6),
+    scartato.
+  - Pesi di recency dove non c'è cambio di regime (metà o un quarto recente, peso vecchio 0,1 o 0,01): BPIC_2012_W
+    CED 4,887-4,964 contro 4,746 della base, AcademicCredentials peggiora. Nessuna variante batte la base su CED di
+    BPIC_2012_W né su AED di BPIC_2017_W (25,6 contro 22,5) nell'hold-out.
+  - Previsione per una scheda 4 con `min_recent=100`: AED perde su 2 (BPIC_2017_W, Insurance_Claims_5_timers),
+    CED su 2 (BPIC_2012_W, Insurance_Claims_5_timers): NO-GO. Non lanciata; decisione chiesta a Sohayb.
+- **Decisione di Sohayb (2026-12-17): «Pause B3.3 until B3.1».** B3.3 si sospende NO-GO; la meta di `PLAN.md`
+  non cambia. Quando B3.1 chiude GO si scrive la scheda 4 con `b33_m2n` (memoria 2, cambio di regime solo con
+  almeno 100 casi dopo) sugli arrivi di B3.1. Valutazioni di validazione usate: 3 su 20.
+- **Review prima del merge** (`code-review`, `simplify`, `backend/CODE_QUALITY.md`, regole `.ast-grep-rules/`
+  senza risultati su `b3_3`):
+  - G-test: l'ordine dentro un blocco e il passo dopo il blocco erano la stessa scelta (righe sommate, gradi di
+    libertà sbagliati). Corretto con un test; i tagli trovati sui log sono identici a quelli della scheda 3,
+    quindi il suo esito resta.
+  - Cache: i nomi fissi riusavano discovery vecchie dopo un cambio di codice; ora portano l'impronta di
+    `discovery.py` e delle opzioni (e del trapianto). `b33_m2n` è fuori dalle configurazioni di default.
+  - `simplify`: tolti il codice delle ondate e il ritorno alla memoria 1 (nessuna scheda li usa), costo
+    combinato in un helper, `copy.deepcopy`. Lasciati: il driver comune con `b3_2` e `g3b` (fuori da questo
+    diff), l'accelerazione di `change_point` (secondi), la tabella delle schede in `report.py`.
+  - Controllo: i BPMN rigenerati di `b33_m2` sono identici byte per byte a quelli misurati; quelli di `b33_flow`
+    e `b33_seq` hanno gli stessi nodi e archi e le stesse probabilità, con id diversi (dal lavoro sulla memoria 2
+    prima della scheda 3).
+- Skill: `code-review`, `simplify` (le skill di frontend di CLAUDE.md non servono: nessuna UI, nessun gate UX).
+- Prossimo passo: B3.1 (arrivi); poi la scheda 4 di B3.3.
+
+## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
+
+- Branch: `ccr-9d2a9271-ssadgn`, dal `main` con le PR #239 e #240.
+- Decisione di Sohayb (2026-12-17): «chiudi B3.2 come NO-GO e passa a B3.3». La meta resta quella scritta in
+  `PLAN.md` (non abbassata) e non è raggiunta sui reali; la strada (b) delle voci precedenti non è presa.
+- Esito finale: sintetici GO (causa giusta nel 95,0% delle attese in validazione, 95,65% in test); reali NO-GO
+  (schede 1-5, l'ultima validazione su casi completi porta l'attribuzione alla pari con SIMOD su W1, non oltre).
+  Budget di validazione usato: 6 su 20.
+- Cosa resta utilizzabile: `b3_2/waiting.py` (attribuzione per causa) e la divisione `train_validation_complete`
+  del §5 per i prossimi punti.
+- Prossimo passo: B3.3 control flow.
+
 ## 2026-12-17 — ANA-01 verità analitica del motore — fatto
 
 - Branch: `ccr-f1117eef-2iqafa` (sessione cloud). All'inizio avanti su `main` solo `ccr-9d2a9271-ssadgn` (B3.3)

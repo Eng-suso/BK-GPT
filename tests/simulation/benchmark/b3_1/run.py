@@ -1,7 +1,7 @@
 """B3.1: arrivi non stazionari, misurati sul banco di G3b senza cambiarlo.
 
     tests/simulation/benchmark/g3b/setup_envs.sh        # venv di ricerca, una volta
-    uv run python tests/simulation/benchmark/b3_1/run.py --phases validation [--logs K ...] [--configs C ...]
+    uv run python tests/simulation/benchmark/b3_1/run.py --phases validation_complete [--logs K ...] [--configs C ...]
     uv run python tests/simulation/benchmark/b3_1/report.py
 
 Riusa ``g3b/run.py`` per tutto (fasi, discovery SIMOD in cache, Prosimos della ricerca,
@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import sys
 import time
 from contextlib import ExitStack
@@ -38,6 +39,18 @@ from tests.simulation.benchmark.run_baseline import replicas_error
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
 STATE = Path(os.environ.get("B3_1_DIR", "/var/tmp/delir-b3_1"))
+
+# Le fasi: (fase di G3b, divisione del train). ``validation_complete`` e' la validazione del §5 per
+# ogni scheda nuova (dal 2026-12-15): solo casi completi.
+PHASES = {
+    "validation": ("validation", protocol.train_validation),
+    "validation_complete": ("validation", protocol.train_validation_complete),
+    "test": ("test", protocol.train_validation),
+}
+# Le discovery SIMOD della cache di G3b: SIMOD non ha seed, quindi lo scenario della base si
+# prende da li' (lo stesso misurato da B3.3) invece di rifarlo, se l'input e' lo stesso.
+G3B_WORK = g3b.WORK  # preso prima che ``main`` punti ``g3b.WORK`` alla cache di B3.1
+SIMOD_FOLDERS = ("simod_diff", "simod_extr")
 
 # Le configurazioni di G3b che servono a B3.1: il candidato C1 e le sue due basi.
 G3B_CONFIGS = ("naive", "simod_extr", "simod_extr_replay")
@@ -72,11 +85,30 @@ def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas
 g3b_simulate = g3b.simulate
 
 
+def adopt(work: Path, source: Path) -> list[str]:
+    """Copia in ``work`` le discovery SIMOD di ``source`` se l'input e' identico e non ce n'e' nessuna.
+
+    La coppia diff/extr si prende intera (extr parte dal BPMN di diff, SIMOD non ha seed), in una
+    cartella temporanea rinominata a copia finita: ``meta.json`` non resta mai senza il resto.
+    """
+    same = (source / "input.csv").is_file() and (source / "input.csv").read_bytes() == (work / "input.csv").read_bytes()
+    local = any((work / name / marker).is_file() for name in SIMOD_FOLDERS for marker in ("meta.json", "out_of_budget.json"))
+    if not same or local or not all((source / name / "meta.json").is_file() for name in SIMOD_FOLDERS):
+        return []
+    for name in SIMOD_FOLDERS:
+        partial = work / f".{name}.adopting"
+        shutil.rmtree(partial, ignore_errors=True)
+        shutil.copytree(source / name, partial)
+        shutil.rmtree(work / name, ignore_errors=True)
+        partial.rename(work / name)
+    return list(SIMOD_FOLDERS)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--logs", nargs="*", help="chiavi dei log di sviluppo, nell'ordine in cui misurarli (default: tutti)")
     parser.add_argument("--configs", nargs="*", default=list(G3B_CONFIGS), choices=list(CONFIGS))
-    parser.add_argument("--phases", nargs="*", default=list(g3b.PHASES), choices=g3b.PHASES)
+    parser.add_argument("--phases", nargs="*", default=["validation_complete"], choices=list(PHASES))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--replicas", type=int, default=PAPER_REPLICAS)
     parser.add_argument("--force", action="store_true", help="rifa' anche le misure gia' scritte")
@@ -107,11 +139,14 @@ def main(argv: list[str] | None = None) -> int:
             for phase in args.phases:
                 if not todo[phase]:
                     continue
-                prepared = g3b.prepare(log, phase, loaded)
+                g3b_phase, split = PHASES[phase]
+                prepared = g3b.prepare(log, g3b_phase, loaded, split=split, name=phase)
+                if adopted := adopt(prepared.work, G3B_WORK / log.key / phase):
+                    print(f"{log.key} {phase}: discovery dalla cache di G3b: {', '.join(adopted)}", flush=True)
                 for config in todo[phase]:
                     began = time.time()
                     result = g3b.evaluate(config, prepared, seed=args.seed, replicas=args.replicas)
-                    result["b3_1"] = "tests/simulation/benchmark/b3_1/run.py"
+                    result |= {"phase": phase, "b3_1": "tests/simulation/benchmark/b3_1/run.py"}
                     target = RESULTS / log.key / phase / f"{config}.json"
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
