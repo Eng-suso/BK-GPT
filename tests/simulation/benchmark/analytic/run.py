@@ -27,8 +27,7 @@ ROOT = Path(__file__).resolve().parents[4]
 if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(ROOT))
 # Il venv del runner installa un pacchetto ``tests`` (da wittgenstein) che nasconde il nostro.
-_loaded = sys.modules.get("tests")
-_origin = getattr(_loaded, "__file__", None) if _loaded else getattr(importlib.util.find_spec("tests"), "origin", None)
+_origin = getattr(importlib.util.find_spec("tests"), "origin", None)
 if _origin and not Path(_origin).is_relative_to(ROOT):
     sys.modules["tests"] = types.ModuleType("tests")
     sys.modules["tests"].__path__ = [str(ROOT / "tests")]
@@ -37,9 +36,8 @@ from tests.simulation.benchmark.analytic import queueing  # noqa: E402
 from tests.simulation.benchmark.analytic.scenarios import NETWORKS  # noqa: E402
 
 RESULTS = Path(__file__).resolve().parent / "results"
-WARMUP = COOLDOWN = 0.10
 PROTOCOL = {
-    "prosimos": {"replicas": 30, "cases": 50_000, "warmup": WARMUP, "cooldown": COOLDOWN},
+    "prosimos": {"replicas": 30, "cases": 50_000, "warmup": 0.10, "cooldown": 0.10},
     "queuesim": {"replicas": 30, "cases": 200_000, "warmup": 0.0, "cooldown": 0.0},
 }
 
@@ -48,8 +46,8 @@ def replica(engine: str, network: queueing.Network, cases: int, seed: int) -> qu
     if engine == "prosimos":
         from tests.simulation.benchmark.analytic import prosimos_engine
 
-        visits = prosimos_engine.run(network, cases, seed)
-        return queueing.replica_from_visits(network, visits, warmup=WARMUP, cooldown=COOLDOWN)
+        cuts = {key: PROTOCOL[engine][key] for key in ("warmup", "cooldown")}
+        return queueing.replica_from_visits(network, prosimos_engine.run(network, cases, seed), **cuts)
     from tests.simulation.benchmark.analytic import queuesim_engine
 
     return queuesim_engine.run(network, cases, seed)
@@ -60,7 +58,7 @@ def compare(network: queueing.Network, replicas: list[queueing.Replica], k: floa
     truth = queueing.truth(network)
     rows = []
     for metric, station in queueing.measures(network):
-        est = queueing.estimate([r.values[(metric, station)] for r in replicas])
+        est = queueing.estimate([r[(metric, station)] for r in replicas])
         expected = truth.value(metric, station)
         rows.append({
             "metric": metric,
@@ -79,7 +77,6 @@ def evaluate(engine: str, network: queueing.Network, *, replicas: int, cases: in
     runs = [replica(engine, network, cases, seed) for seed in range(1, replicas + 1)]
     rows = compare(network, runs)
     return {
-        "network": network.name,
         "title": network.title,
         "replicas": replicas,
         "cases": cases,
@@ -100,9 +97,10 @@ def main(argv: list[str] | None = None) -> int:
     RESULTS.mkdir(parents=True, exist_ok=True)
     ok = True
     for engine in args.engines:
-        protocol = {**PROTOCOL[engine]}
-        protocol["replicas"] = args.replicas or protocol["replicas"]
-        protocol["cases"] = args.cases or protocol["cases"]
+        protocol = PROTOCOL[engine] | {
+            "replicas": args.replicas or PROTOCOL[engine]["replicas"],
+            "cases": args.cases or PROTOCOL[engine]["cases"],
+        }
         results = []
         for name in args.networks:
             result = evaluate(engine, NETWORKS[name], replicas=protocol["replicas"], cases=protocol["cases"])

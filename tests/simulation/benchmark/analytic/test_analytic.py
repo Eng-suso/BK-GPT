@@ -8,26 +8,22 @@ from __future__ import annotations
 
 import importlib.util
 import math
-import sys
-import types
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[4]
-# Il venv del runner installa un pacchetto ``tests`` (da wittgenstein) che nasconde il nostro.
-_loaded = sys.modules.get("tests")
-_origin = getattr(_loaded, "__file__", None) if _loaded else getattr(importlib.util.find_spec("tests"), "origin", None)
-if _origin and not Path(_origin).is_relative_to(ROOT):
-    sys.modules["tests"] = types.ModuleType("tests")
-    sys.modules["tests"].__path__ = [str(ROOT / "tests")]
+# ``run.py`` per primo: rimette a posto ``tests`` dove il venv del runner lo nasconde (wittgenstein).
+_spec = importlib.util.spec_from_file_location("ana01_run", Path(__file__).with_name("run.py"))
+run = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(run)
 
 from backend.simulation.ir import compile_for_prosimos  # noqa: E402
-from tests.simulation.benchmark.analytic import prosimos_engine, queuesim_engine, report, run  # noqa: E402
+from tests.simulation.benchmark.analytic import prosimos_engine, queuesim_engine, report  # noqa: E402
 from tests.simulation.benchmark.analytic.queueing import (  # noqa: E402
     Estimate,
     Network,
+    Replica,
     Station,
     Visit,
     arrival_rates,
@@ -99,7 +95,7 @@ def test_an_unstable_station_is_refused():
 def test_matches_the_queuesim_analytic_formulas():
     if not queuesim_engine.available():
         pytest.skip("QueueSim non e' nella cache dei dataset")
-    sys.path.insert(0, str(queuesim_engine.QUEUESIM_DIR))
+    queuesim_engine.ensure_importable()
     erlang_c = pytest.importorskip("queuesim.analytic").erlang_c
     for network in (MM1, MMC):
         station = network.stations[0]
@@ -119,19 +115,19 @@ def test_replica_measures_from_visits_drop_warmup_and_cooldown():
         Visit("c3", "S", 30.0, 30.0, 40.0),  # cool-down: scartato
     ]
     r = replica_from_visits(net, visits, warmup=0.25, cooldown=0.25)
-    assert r.values[("wait", "S")] == pytest.approx((5 + 5) / 2)
-    assert r.values[("sojourn", "S")] == pytest.approx((15 + 10) / 2)
+    assert r[("wait", "S")] == pytest.approx((5 + 5) / 2)
+    assert r[("sojourn", "S")] == pytest.approx((15 + 10) / 2)
     # Finestra fra gli arrivi tenuti, 5..15: occupato da c0 (5..10) e c1 (10..15), tutta.
-    assert r.values[("utilization", "S")] == pytest.approx(1.0)
-    assert r.values[("case_sojourn", None)] == pytest.approx(12.5)
+    assert r[("utilization", "S")] == pytest.approx(1.0)
+    assert r[("case_sojourn", None)] == pytest.approx(12.5)
 
 
 def test_replica_case_measures_add_up_the_visits_of_a_case():
     net = Network("x", "x", 600.0, (Station("A", 1, 1.0), Station("B", 1, 1.0)), (1.0, 0.0), ((0.0, 1.0), (0.0, 0.0)))
     visits = [Visit("c", "A", 0.0, 2.0, 3.0), Visit("c", "B", 3.0, 7.0, 8.0), Visit("d", "A", 1.0, 3.0, 4.0)]
     r = replica_from_visits(net, visits, warmup=0.0, cooldown=0.0)
-    assert r.values[("case_wait", None)] == pytest.approx(((2 + 4) + 2) / 2)
-    assert r.values[("case_sojourn", None)] == pytest.approx((8 + 3) / 2)
+    assert r[("case_wait", None)] == pytest.approx(((2 + 4) + 2) / 2)
+    assert r[("case_sojourn", None)] == pytest.approx((8 + 3) / 2)
 
 
 def test_a_replica_needs_cases_left_after_the_cuts():
@@ -141,7 +137,7 @@ def test_a_replica_needs_cases_left_after_the_cuts():
 
 def test_three_standard_errors_is_the_target():
     est = estimate([1.0, 3.0])
-    assert est == Estimate(2.0, 1.0, 2)
+    assert est == Estimate(2.0, 1.0)
     assert within(est, 5.0) and not within(est, 5.01)
     with pytest.raises(ValueError):
         estimate([1.0])
@@ -186,11 +182,8 @@ def test_the_report_shows_every_measure_and_the_verdict():
     assert "| Sportello | attesa in coda per visita (s) | 1.350,0 | 1.350,0 ± 50,0 | +0,00 | sì |" in text
 
 
-def _replica(wait: float, utilization: float):
-    from tests.simulation.benchmark.analytic.queueing import Replica
-
-    return Replica({("wait", "Sportello"): wait, ("sojourn", "Sportello"): wait + 450.0,
-                    ("utilization", "Sportello"): utilization})
+def _replica(wait: float, utilization: float) -> Replica:
+    return {("wait", "Sportello"): wait, ("sojourn", "Sportello"): wait + 450.0, ("utilization", "Sportello"): utilization}
 
 
 @pytest.mark.parametrize("network", [MM1, JACKSON], ids=lambda n: n.name)
