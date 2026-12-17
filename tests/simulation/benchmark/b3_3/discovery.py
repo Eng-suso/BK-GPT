@@ -113,14 +113,52 @@ class Block:
         return frozenset(a for branch in self.branches for a in branch)
 
 
-def blocks(pairs: dict[tuple[str, str], Pair], cases: int, theta: float, order: float, support: float) -> list[Block]:
-    """I blocchi paralleli: gruppi connessi di coppie concorrenti, rami dalle coppie non concorrenti."""
+def _partitions(items: list[str]):
+    """Le partizioni di ``items`` in gruppi, in ordine deterministico."""
+    if not items:
+        yield []
+        return
+    first, rest = items[0], items[1:]
+    for smaller in _partitions(rest):
+        for i in range(len(smaller)):
+            yield smaller[:i] + [[first, *smaller[i]]] + smaller[i + 1 :]
+        yield [[first], *smaller]
+
+
+PARTITION_LIMIT = 10  # attivita' di un gruppo oltre le quali non si cercano le partizioni (Bell(10) = 115.975)
+
+
+def _best_partition(group: set[str], linked) -> list[set[str]]:
+    """I rami che piu' concordano con la concorrenza: concorrenti fra rami diversi, non concorrenti nello stesso ramo."""
+    items = sorted(group)
+    pairs = list(combinations(items, 2))
+    best, best_score = [set(items)], -1
+    for partition in _partitions(items):
+        if len(partition) < 2:
+            continue
+        where = {a: i for i, part in enumerate(partition) for a in part}
+        score = sum(linked(a, b) == (where[a] != where[b]) for a, b in pairs)
+        if score > best_score:
+            best, best_score = [set(part) for part in partition], score
+    return best
+
+
+def blocks(pairs: dict[tuple[str, str], Pair], cases: int, theta: float, order: float, support: float, *,
+           partition: bool = False) -> list[Block]:
+    """I blocchi paralleli: gruppi connessi di coppie concorrenti, rami dalle coppie non concorrenti.
+
+    Con ``partition`` (scheda B3.3-2) i rami sono la partizione del gruppo che piu' concorda con la
+    concorrenza (fino a ``PARTITION_LIMIT`` attivita'): due rami in fila (A1 -> A2 accanto a B1 -> B2) non si
+    fondono in uno solo perche' A1 viene sempre prima di B2.
+    """
     conc = {pair for pair, c in pairs.items() if c.concurrent(cases, theta, order, support)}
     linked = lambda a, b: tuple(sorted((a, b))) in conc  # noqa: E731
     found = []
     for group in _groups({a for pair in conc for a in pair}, linked):
         branches = []
-        for branch in _groups(group, lambda a, b: not linked(a, b)):
+        split = (_best_partition(group, linked) if partition and len(group) <= PARTITION_LIMIT
+                 else _groups(group, lambda a, b: not linked(a, b)))
+        for branch in split:
             # In fila: prima chi precede piu' spesso gli altri del ramo (casi con una esecuzione ciascuna).
             def ahead(a: str, branch=branch) -> int:
                 score = 0
@@ -184,9 +222,11 @@ def _key(step: Step) -> tuple[int, str]:
 THETA, ORDER, SUPPORT = 0.3, 0.1, 0.01  # fissati prima della misura (scheda di B3.3 in LOG.md)
 
 
-def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, support: float = SUPPORT) -> Model:
+def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, support: float = SUPPORT, *,
+             partition: bool = False) -> Model:
+    """Il control flow del log; ``partition`` sceglie i rami della scheda B3.3-2 (``blocks``)."""
     traces = [ordered(evs) for _, evs in sorted(cases(log).items())]
-    found = blocks(concurrency(traces), len(traces), theta, order, support)
+    found = blocks(concurrency(traces), len(traces), theta, order, support, partition=partition)
     groups = [b.activities for b in found]
     model = Model(branches={b.activities: b.branches for b in found})
     for trace in traces:
