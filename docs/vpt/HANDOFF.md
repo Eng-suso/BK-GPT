@@ -36,7 +36,14 @@ Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto par
 Meta: script di misura. Driver `tests/simulation/benchmark/perf01/` sul banco di G3b, invariato:
 le 9 configurazioni su BPIC 2019 a 1.000, 10.000, 100.000 casi e intero, con tempo di discovery,
 tempo di simulazione, picco di memoria e le distanze di B2 accanto; piu' il costo di G3b sui 25 log
-accanto alla fedelta'. Venv di ricerca creati in `/var/tmp/delir-g3b/envs`; BPIC 2019 in download.
+accanto alla fedelta'. Venv di ricerca in `/var/tmp/delir-g3b/envs`, BPIC 2019 nella cache dei dataset
+(letto in streaming in 21 s; 251.463 casi su 251.734 nella finestra 2018-01 / 2019-01).
+
+Stato (2026-12-17): driver, report e test scritti e committati. Misure in corso, in ordine:
+1.000 e 10.000 insieme, poi 100.000, poi intero da sole (catena in `scratchpad/perf/chain.sh`,
+log `run_<casi>.log`). Il driver riprende da cio' che e' scritto in `perf01/results/`: se la
+sessione cade, rilanciare `uv run python tests/simulation/benchmark/perf01/run.py --sizes <casi>`
+per le dimensioni mancanti, una grande alla volta, poi `perf01/report.py`.
 
 ## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
 
