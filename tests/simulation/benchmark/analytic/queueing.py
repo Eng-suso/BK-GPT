@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import statistics
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from backend.simulation.advisor import _mmc_wait
 
@@ -54,10 +54,15 @@ class Network:
     def exit_probability(self, i: int) -> float:
         return max(0.0, 1.0 - sum(self.routing[i]))
 
+    def successors(self, i: int) -> list[tuple[int | None, float]]:
+        """Dove va chi esce dalla stazione ``i``: ``(indice, probabilita')``, ``None`` e' l'uscita."""
+        out: list[tuple[int | None, float]] = [(j, p) for j, p in enumerate(self.routing[i]) if p > 0]
+        leave = self.exit_probability(i)
+        return out + [(None, leave)] if leave > 1e-12 else out
+
 
 @dataclass(frozen=True)
 class StationTruth:
-    arrival_rate: float
     visits: float
     utilization: float
     wait: float
@@ -110,7 +115,6 @@ def truth(network: Network) -> Truth:
         if math.isinf(wait):
             raise ValueError(f"{network.name}: la stazione {station.id} non e' stabile")
         stations[station.id] = StationTruth(
-            arrival_rate=lam,
             visits=lam / lam0,
             utilization=lam / (station.servers * mu),
             wait=wait,
@@ -137,11 +141,8 @@ class Visit:
     end: float
 
 
-@dataclass
-class Replica:
-    """Le medie di una replica, per misura: ``(metrica, stazione | None) -> valore``."""
-
-    values: dict[tuple[str, str | None], float] = field(default_factory=dict)
+# Le medie di una replica, per misura: ``(metrica, stazione | None) -> valore``.
+type Replica = dict[tuple[str, str | None], float]
 
 
 def _overlap(start: float, end: float, low: float, high: float) -> float:
@@ -167,7 +168,7 @@ def replica_from_visits(network: Network, visits: Iterable[Visit], *, warmup: fl
         raise ValueError("troppi pochi casi dopo warm-up e cool-down")
     low, high = arrival[kept[0]], arrival[kept[-1]]
 
-    out = Replica()
+    out: Replica = {}
     case_waits, case_sojourns = [], []
     per_station: dict[str, tuple[list[float], list[float]]] = {s.id: ([], []) for s in network.stations}
     for case in kept:
@@ -178,8 +179,8 @@ def replica_from_visits(network: Network, visits: Iterable[Visit], *, warmup: fl
             waits, sojourns = per_station[v.station]
             waits.append(v.start - v.enable)
             sojourns.append(v.end - v.enable)
-    out.values[("case_wait", None)] = statistics.fmean(case_waits)
-    out.values[("case_sojourn", None)] = statistics.fmean(case_sojourns)
+    out[("case_wait", None)] = statistics.fmean(case_waits)
+    out[("case_sojourn", None)] = statistics.fmean(case_sojourns)
 
     busy: dict[str, float] = dict.fromkeys(per_station, 0.0)
     for vs in by_case.values():
@@ -187,9 +188,9 @@ def replica_from_visits(network: Network, visits: Iterable[Visit], *, warmup: fl
             busy[v.station] += _overlap(v.start, v.end, low, high)
     for station in network.stations:
         waits, sojourns = per_station[station.id]
-        out.values[("wait", station.id)] = statistics.fmean(waits)
-        out.values[("sojourn", station.id)] = statistics.fmean(sojourns)
-        out.values[("utilization", station.id)] = busy[station.id] / (station.servers * (high - low))
+        out[("wait", station.id)] = statistics.fmean(waits)
+        out[("sojourn", station.id)] = statistics.fmean(sojourns)
+        out[("utilization", station.id)] = busy[station.id] / (station.servers * (high - low))
     return out
 
 
@@ -197,14 +198,13 @@ def replica_from_visits(network: Network, visits: Iterable[Visit], *, warmup: fl
 class Estimate:
     mean: float
     standard_error: float
-    replicas: int
 
 
 def estimate(values: Sequence[float]) -> Estimate:
     """Media delle repliche indipendenti e suo errore standard Monte Carlo (s / sqrt(R))."""
     if len(values) < 2:
         raise ValueError("servono almeno due repliche per l'errore standard")
-    return Estimate(statistics.fmean(values), statistics.stdev(values) / math.sqrt(len(values)), len(values))
+    return Estimate(statistics.fmean(values), statistics.stdev(values) / math.sqrt(len(values)))
 
 
 def within(estimate_: Estimate, expected: float, k: float = 3.0) -> bool:
