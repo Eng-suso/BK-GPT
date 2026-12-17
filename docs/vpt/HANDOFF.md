@@ -56,8 +56,8 @@ Cosa dicono le misure:
 - Il lettore del prodotto `backend.eventlog.readers.read_xes` costruisce tutto l'albero XML: non regge
   un file da 728 MB come BPIC 2019 (`perf01/xes_stream.py` legge in streaming in 21 s).
 
-Da decidere con Sohayb: la pulizia di BPIC 2019 (via i 271 casi con eventi fuori 2018-01 / 2019-01,
-date come 1948 o 2020).
+Decisione di Sohayb (2026-12-17): la pulizia di BPIC 2019 resta, via i 271 casi con eventi fuori
+2018-01 / 2019-01 (date come 1948 o 2020); `perf01/run.py` `clean()` la applica.
 
 Lasciati dalla revisione, perche' toccano il banco condiviso di G3b: uno schema unico per `cost`
 (anche nei fallimenti `discovery_seconds`, clamp di -0 alla fonte), `prepare(..., work=)` al posto di
