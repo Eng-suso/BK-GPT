@@ -388,7 +388,7 @@ def build_delegated_agents(
 
 def _last_tool_calls(state: dict) -> list[dict]:
     last = next((m for m in reversed(state.get("messages") or []) if isinstance(m, AIMessage)), None)
-    return list(last.tool_calls) if last is not None else []
+    return last.tool_calls if last is not None else []
 
 
 def _only_call_of_its_step(state: dict) -> bool:

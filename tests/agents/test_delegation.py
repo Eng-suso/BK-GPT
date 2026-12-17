@@ -12,7 +12,9 @@ Il contratto:
 
 from __future__ import annotations
 
+import itertools
 import json
+import threading
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -304,10 +306,10 @@ class _AlwaysReading:
     def bind_tools(self, tools):
         return self
 
-    def stream(self, messages, config=None):
-        import uuid
+    ids = itertools.count()
 
-        yield _call("read_process_status", {"process_id": "proc-1"}, f"c-{uuid.uuid4().hex[:8]}")
+    def stream(self, messages, config=None):
+        yield _call("read_process_status", {"process_id": "proc-1"}, f"c-{next(self.ids)}")
 
 
 def test_delegations_of_one_step_share_what_is_left_of_the_turn(monkeypatch):
@@ -325,13 +327,18 @@ def test_delegations_of_one_step_share_what_is_left_of_the_turn(monkeypatch):
     assert turn_spent(result)[0] <= 8
 
 
-class _SlowReporting(_Reporting):
-    """Come `_Reporting`, ma ogni decisione del modello dura un tempo misurabile."""
+class _MeetingReporting(_Reporting):
+    """Come `_Reporting`, ma ogni specialista aspetta l'altro prima di decidere.
+
+    In fila il primo aspetterebbe un secondo che non parte mai: la barriera scade
+    e la delega fallisce. Insieme si incontrano e consegnano.
+    """
+
+    def __init__(self):
+        self.meeting = threading.Barrier(2, timeout=5)
 
     def stream(self, messages, config=None):
-        import time
-
-        time.sleep(0.4)
+        self.meeting.wait()
         yield from super().stream(messages, config)
 
 
@@ -339,18 +346,12 @@ def test_two_delegations_in_one_step_run_at_the_same_time():
     # Il confronto fra processi conta su questo (delegation_policy, punto 5): le
     # deleghe chieste nello stesso passo girano insieme, e il consulente aspetta
     # lo specialista piu' lento, non la somma.
-    import time
-
-    delegate = _delegate(_SlowReporting())
+    delegate = _delegate(_MeetingReporting())
     base = {"target": "process", "process_id": "proc-1", "expected_output": "Stato"}
 
-    started = time.monotonic()
     result = _run(delegate, {**base, "task": "Primo?"}, {**base, "task": "Secondo?"})
-    elapsed = time.monotonic() - started
 
-    assert len(result["messages"]) == 3
-    # In fila sarebbero almeno 0,8 s (una decisione da 0,4 s per specialista).
-    assert elapsed < 0.7
+    assert sorted(_payload(m.content)["status"] for m in result["messages"][1:]) == ["done", "done"]
 
 
 def test_the_delegate_keeps_the_parent_config_and_reads_in_delegated_mode():
