@@ -98,6 +98,23 @@ Modello:
   del §5 per i prossimi punti.
 - Prossimo passo: B3.3 control flow.
 
+## 2026-12-16 — LIC-01 audit delle licenze — in revisione (Sohayb)
+
+- Branch: `ccr-f1117eef-2iqafa` (sessione cloud). Nessun branch aperto avanti rispetto a `main` all'inizio.
+- Meta: report generato da uno script ripetibile, rivisto da Sohayb → script e report pronti, due esecuzioni
+  identiche (in rete e `--offline`); manca la rilettura (comando: `uv run --frozen python scripts/license_audit.py`).
+- Iterazioni: 1) metadata PyPI soli → cvxopt letto come AGPL (il testo GPLv3 cita Affero), text-unidecode solo
+  GPL; 2) classificazione sul titolo del testo e prima parte, pattern Artistic → corretti; 3) prosit, en-core-web-sm,
+  salabim, simoc, kronos senza licenza → wheel da URL, ricerca annidata, pyproject e sezione License del README;
+  4) code review: precedenza delle espressioni SPDX, preambolo GPL-2.0, `devOptional`, errori di rete, checkout
+  a meta' e commit della cache diverso da quello del manifest → corretti con test.
+- Cosa e' cambiato: `scripts/license_audit.py`, `tests/licenses/`, `docs/vpt/lic-01/`, licenze verificate in
+  `datasets/manifest.json` e `RESEARCH_RADAR.md`.
+- Decisioni (da prendere, Sohayb): Prosimos senza licenza (solo MVP, poi ENG-02); togliere pylint/astroid dal
+  runner; Neo4j on-prem con offerta del sorgente; lock del runner. Dettaglio in `HANDOFF.md`.
+- Skill: `code-review`, `simplify` (regole `backend/CODE_QUALITY.md` e `.ast-grep-rules/` applicate).
+- Prossimo passo: rilettura di Sohayb; poi PERF-01 e la formula ricorsiva di Erlang C in `advisor.py`.
+
 ## 2026-12-16 — B3.2 scheda 5, β oltre 1 — bloccato
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #239. Sohayb: «procedi» sulle due strade della voce
@@ -1818,3 +1835,24 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify, security-review.
 - Prossimo: misurare il fix del confronto (un profilo, poi solo il branch 3 giri contro i
   numeri di e391240 del 15), stimando la spesa e chiedendo a Sohayb prima di lanciare.
+
+## 2026-12-17 — P2 latenza della delega, fix del confronto — unito, punto aperto
+
+- Branch: `claude/festive-bell-8ni1xo`. Deleghe di un confronto nello stesso passo (una per
+  processo, id dalla mappa senza `get_workspace_overview`), rapporto corto quando chi delega
+  compone la risposta (al massimo 120 parole, sei fatti), lettura in un giro.
+- Misura (banco sul solo branch, 3 giri, 6 compiti, medium, giudice spento; azienda di prova
+  nuova `t-bench-d4bc634c`): 93,6 s e 394k token per giro, 18/18. Contro la base e391240 del
+  15: -54% secondi (meta presa), -34% token (meta non presa), nessun compito perso. Rapporto:
+  `docs/agents/bench/2026-12-17-p2-confronto.md`.
+- Gate UX: non applicabile (nessuna schermata cambiata).
+- Review: `code-review` (deleghe dello stesso passo partivano dallo stesso residuo di budget e
+  ognuna poteva spenderlo tutto: 16 passi su 8 nel test; corretto con `shared_start`, una
+  parte del resto a testa), `simplify` (test del parallelo con una barriera invece dei secondi,
+  id del modello finto da un contatore; rimandato: una "quota" di budget nel nodo dei tool per
+  ogni tool parallelo che lancia un sottografo, quando ce ne sara' un secondo),
+  regole `.ast-grep-rules/` senza rilievi. `security-review` non serve (nessun cambio di
+  accesso ai dati).
+- Skill: code-review, simplify.
+- Prossimo: token del confronto (159k contro 137k della base): due `plan_update` di fila
+  dopo le deleghe, ogni chiamata rilegge il contesto del Consulente.

@@ -31,6 +31,33 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
+
+Meta: report generato da uno script ripetibile, rivisto da Sohayb. **La prima meta' e' raggiunta, manca la
+rilettura di Sohayb.** Script `scripts/license_audit.py` (test in `tests/licenses/`), uscite in
+`docs/vpt/lic-01/REPORT.md` e `inventory.json`. Rigenerare: `uv run --frozen python scripts/license_audit.py`
+(scarica metadata e distribuzioni da PyPI in `~/.cache/delir-license-audit`; `--offline` rilegge solo la cache;
+esce con 1 se una licenza non e' stata letta). Due esecuzioni (in rete e `--offline`) danno lo stesso inventario.
+
+Misura: 1339 pacchetti in 10 ambienti (backend, runner, frontend nel prodotto; dev e quattro ambienti di
+ricerca fuori), piu' 19 componenti di simulazione e discovery verificati al commit fissato e 3 immagini dei compose.
+
+Decisioni che servono a Sohayb:
+
+1. **Prosimos 2.1.0, il motore del runner, non ha licenza** (PyPI, wheel e repository al commit `7663688`):
+   senza licenza non c'e' permesso d'uso. Proposta: resta solo per l'MVP e i test con le aziende, senza
+   consegnare l'immagine del runner a terzi; ENG-02 lo sostituisce (SimPy e salabim sono MIT, verificati).
+2. **pylint (GPL-2.0) e astroid (LGPL)** entrano nel runner solo perche' Prosimos li dichiara; il runner non
+   li usa. Si possono togliere subito installando Prosimos senza dipendenze.
+3. **Neo4j community (GPL-3.0)** va bene come servizio separato non modificato; in una consegna on-prem va
+   offerto il sorgente.
+4. Il runner non ha un lock: le sue dipendenze transitive cambiano nel tempo (`--exclude-newer` per fissarle
+   nell'audit). Backend e frontend sono permissivi salvo copyleft debole da tenere senza modifiche
+   (psycopg LGPL, certifi/tqdm/orjson MPL).
+
+Fuori dal prodotto: pm4py (GPL/AGPL), cvxopt (GPL), POWL (AGPL), declare-log-generator (GPL);
+das-rp, cdrift-evaluation e simbank senza licenza nel repository, solo studio. Manifest e radar aggiornati.
+
 ## B3.3 control flow sound (in corso dal 2026-12-17, `ccr-9d2a9271-ssadgn`)
 
 Scheda B3.3-1 nella voce del 2026-12-17 di `LOG.md`. Candidato `b33_flow`: il BPMN di `b3_3/discovery.py`
@@ -155,6 +182,24 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   sta in quattro commit da riapplicare sul branch ripartito da main. Per misurarlo: un
   profilo di `confronto_tra_processi` (~0,2M token), poi solo il branch 3 giri (~1,1-1,4M)
   contro i numeri di e391240 qui sopra. Stimare la spesa e chiedere a Sohayb prima.
+- 2026-12-16: Sohayb ha dato il via alla misura. Fix del confronto riapplicato su
+  `claude/festive-bell-8ni1xo` sopra main a91693e (tre commit: politica di delega, contratto
+  del rapporto corto, test delle deleghe insieme); `tests/agents` 621 passati. Misura non
+  partita: una chiamata di prova a `gpt-5.6-luna` torna ancora `project_spend_limit_exceeded`.
+  Appena il limite e' alzato: `scripts/vpt_stack.sh start` (il comando resta appeso dopo
+  l'avvio del runner: controllare con `status`), profilo con
+  `scratchpad/prof/profile_confronto.py` (~0,2M token, `USAGE_HARD_CAP_DAILY_TOKENS=0`), poi
+  banco sul solo branch, 3 giri, 6 compiti di delega, medium, giudice spento (~1,1-1,4M).
+- 2026-12-17: limite alzato. Stack ricreato (container nuovo), azienda di prova nuova
+  `t-bench-d4bc634c`. Profilo di `confronto_tra_processi` sul fix: 38,7 s, 165k token in
+  ingresso (104k in cache), 12 chiamate; due `delegate` nello stesso passo, niente
+  `get_workspace_overview`, rapporti da ~770 token. Contro il 15: branch 59,8 s/203k, base
+  61,3 s/137k. In corso il banco sul solo branch (3 giri, 6 compiti, medium, giudice spento).
+- Banco 2026-12-17 col fix (rapporto `docs/agents/bench/2026-12-17-p2-confronto.md`): 93,6 s
+  e 394k per giro, 18/18. Contro la base e391240: -54% secondi (meta presa), -34% token
+  (meta non presa), nessun compito perso. Il confronto scende a 36,5 s/159k, 3/3, ma resta
+  l'unico sopra la base nei token; senza il confronto -49% token. Prossima leva: i due
+  `plan_update` di fila dopo le deleghe (ogni chiamata rilegge il contesto del Consulente).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
