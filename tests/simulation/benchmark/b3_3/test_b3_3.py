@@ -12,7 +12,7 @@ from backend.simulation.ir.model import Branch, Gateway
 from backend.simulation.ir.soundness import check_soundness
 from tests.simulation.benchmark.b3_3.discovery import BPMN_NS, END, Block, blocks, concurrency, discover, ordered, steps, to_bpmn
 from tests.simulation.benchmark.b3_3.report import meta
-from tests.simulation.benchmark.b3_3.run import with_probabilities
+from tests.simulation.benchmark.b3_3.run import transplant, with_probabilities
 from tests.simulation.benchmark.log_distance import Event, cases
 
 T0 = datetime(2026, 1, 5, 9, tzinfo=UTC)
@@ -166,3 +166,59 @@ def test_meta_counts_identical_deterministic_results_as_a_tie():
     results = {("L1", phase, "b33_flow"): same, ("L1", phase, "simod_extr"): same}
     v = meta(results, phase, ["L1"])
     assert v["verdict"] == "GO" and v["score"]["pari"] == 1 and v["guard_losses"] == {}
+
+
+def _two_sequences() -> list[Event]:
+    """A1 -> A2 in parallelo a B1 -> B2, con A1 sempre prima di B2: nella scheda 1 un ramo solo."""
+    log = []
+    for n in range(20):
+        b = (0.5, 1.5, 1.6, 2.6) if n % 2 else (1.2, 2.0, 2.1, 3.5)
+        log += _case(f"c{n}", ("S", -1, 0), ("A1", 0, 1), ("A2", 1.1, 2.4), ("B1", *b[:2]), ("B2", *b[2:]), ("E", 4, 5))
+    return log
+
+
+def test_partition_splits_two_sequences_running_side_by_side():
+    log = _two_sequences()
+    traces = [ordered(evs) for evs in cases(log).values()]
+    pairs = concurrency(traces)
+    assert ("A1", "B2") in pairs and not pairs[("A1", "B2")].concurrent(20, 0.3, 0.1, 0.01)
+    assert blocks(pairs, 20, 0.3, 0.1, 0.01) == []  # scheda 1: il gruppo resta con un ramo e si scarta
+    assert blocks(pairs, 20, 0.3, 0.1, 0.01, partition=True) == [Block((("A1", "A2"), ("B1", "B2")))]
+    bpmn, probabilities = to_bpmn(discover(log, partition=True))
+    assert _sound(bpmn, probabilities) == []
+
+
+def test_transplant_keeps_the_base_scenario_and_timers_and_changes_only_the_paths():
+    log = _log()
+    base_bpmn, base_probs = to_bpmn(discover(log, theta=1.1, order=1.0))  # la base: tutto in sequenza, nessun parallelo
+    root = ET.fromstring(base_bpmn)
+    q = lambda tag: f"{{{BPMN_NS}}}{tag}"  # noqa: E731
+    process = next(root.iter(q("process")))
+    ids = {t.get("name"): t.get("id") for t in root.iter(q("task"))}
+    entering = next(f for f in process.iter(q("sequenceFlow")) if f.get("targetRef") == ids["D"])
+    timer = ET.SubElement(process, q("intermediateCatchEvent"), {"id": "Event_1"})
+    ET.SubElement(timer, q("outgoing")).text = "Flow_t"
+    ET.SubElement(timer, q("timerEventDefinition"))
+    ET.SubElement(process, q("sequenceFlow"), {"id": "Flow_t", "sourceRef": "Event_1", "targetRef": ids["D"]})
+    entering.set("targetRef", "Event_1")
+    base_scenario = {
+        "task_resource_distribution": [{"task_id": i, "resources": [{"resource_id": "r"}]} for i in ids.values()],
+        "resource_profiles": [{"id": "p", "resource_list": [{"id": "r", "assignedTasks": list(ids.values())}]}],
+        "event_distribution": [{"event_id": "Event_1", "distribution_name": "fix"}],
+        "gateway_branching_probabilities": base_probs,
+        "resource_calendars": ["base"],
+    }
+    ours, probabilities = to_bpmn(discover(log))
+    bpmn, scenario = transplant(ET.tostring(root, encoding="unicode"), base_scenario, ours, probabilities)
+    new = ET.fromstring(bpmn)
+    our_ids = {t.get("name"): t.get("id") for t in new.iter(q("task"))}
+    flows = {f.get("id"): f for f in new.iter(q("sequenceFlow"))}
+    event = next(new.iter(q("intermediateCatchEvent")))
+    assert event.get("id") == "Event_1" and flows[event.find(q("outgoing")).text].get("targetRef") == our_ids["D"]
+    assert sorted(t["task_id"] for t in scenario["task_resource_distribution"]) == sorted(our_ids.values())
+    assert scenario["resource_profiles"][0]["resource_list"][0]["assignedTasks"] == [our_ids[n] for n in ids]
+    assert scenario["resource_calendars"] == ["base"] and scenario["event_distribution"] == base_scenario["event_distribution"]
+    assert scenario["gateway_branching_probabilities"] == probabilities
+    assert _sound(bpmn, probabilities) == []
+    with pytest.raises(RuntimeError):
+        transplant(ET.tostring(root, encoding="unicode"), base_scenario, to_bpmn(discover([e for e in log if e.activity != "C"]))[0], [])
