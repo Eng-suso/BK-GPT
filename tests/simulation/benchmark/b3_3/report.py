@@ -19,6 +19,7 @@ if __package__ in (None, ""):  # lanciato come script
 from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.b3_3.run import CONFIGS, PHASES, RESULTS
 from tests.simulation.benchmark.g3b import report as g3b_report
+from tests.simulation.benchmark.g3b import run as g3b_run
 from tests.simulation.benchmark.g3b.report import LABELS, Card, _cell, _cost_cell, compare, cost, first_result, identifiable, measured
 from tests.simulation.benchmark.log_distance import METRICS
 
@@ -50,13 +51,19 @@ def meta(results: dict, phase: str, logs: list[str]) -> dict:
             guards[LABELS[metric]] = lost
         if len(lost) > 1:
             reasons.append(f"guardia {LABELS[metric]} perde su {len(lost)} log ({', '.join(lost)})")
-    costly = []
+    costly, over_budget = [], []
     for log in kept:
         c, b = rows[log]
+        # §6: 2 h e 12 GB per discovery; quella del candidato e' flusso + SIMOD, conta il totale.
+        if measured(c) and (c["cost"]["discovery_seconds"] > g3b_run.DISCOVERY_SECONDS
+                            or c["cost"]["discovery_peak_mb"] > g3b_run.PEAK_MB):
+            over_budget.append(log)
         if measured(c) and measured(b):
             mine, theirs = cost(c), cost(b)
             if mine[0] > 2 * theirs[0] or mine[1] > 2 * theirs[1]:
                 costly.append(log)
+    if over_budget:
+        reasons.append(f"tempo o memoria del candidato oltre il budget del §6 su {', '.join(over_budget)}")
     if costly:
         reasons.append(f"tempo o memoria oltre il doppio su {', '.join(costly)}")
     if unmeasured := [log for log in kept if not measured(rows[log][0])]:
@@ -68,7 +75,7 @@ def meta(results: dict, phase: str, logs: list[str]) -> dict:
         reasons.insert(0, f"mancano risultati su {', '.join(missing)}")
     score = {k: sum(v == k for v in outcome.values()) for k in ("vince", "pari", "perde")}
     return {"verdict": verdict, "reasons": reasons, "ngd": outcome, "score": score, "guard_losses": guards,
-            "excluded": excluded, "costlier_than_double": costly}
+            "excluded": excluded, "costlier_than_double": costly, "over_budget": over_budget}
 
 
 def load_results() -> dict[tuple[str, str, str], dict]:

@@ -114,6 +114,10 @@ def test_probabilities_replace_simod_only_on_the_same_gateways():
     assert with_probabilities(scenario, ours) == {"gateway_branching_probabilities": ours, "other": 1}
     with pytest.raises(RuntimeError):
         with_probabilities(scenario, [{"gateway_id": "g", "probabilities": [{"path_id": "f3", "value": 1.0}]}])
+    extra = scenario | {"gateway_branching_probabilities": [*scenario["gateway_branching_probabilities"],
+                                                            {"gateway_id": "h", "probabilities": [{"path_id": "f9", "value": 1.0}]}]}
+    with pytest.raises(RuntimeError, match="h"):
+        with_probabilities(extra, ours)  # una scelta di SIMOD senza probabilita' nostre
 
 
 def _result(ngd: float, *, status: str = "measured", val01: str = "supera", ci: float = 0.01, seconds: float = 10.0) -> dict:
@@ -135,6 +139,13 @@ def test_meta_needs_no_ngd_loss_and_val01_everywhere():
     assert meta(results, phase, ["L1", "L2"])["verdict"] == "NO-GO"
     results[("L2", phase, "b33_flow")] = _result(0.20, val01="non supera: ...")
     assert meta(results, phase, ["L1", "L2"])["reasons"] == ["VAL-01 non superato su L2"]
+
+
+def test_meta_needs_the_candidate_within_the_budget_even_under_twice_the_base():
+    phase = "validation_complete"
+    results = {("L1", phase, "b33_flow"): _result(0.10, seconds=7500.0), ("L1", phase, "simod_extr"): _result(0.30, seconds=7000.0)}
+    v = meta(results, phase, ["L1"])
+    assert v["verdict"] == "NO-GO" and v["over_budget"] == ["L1"] and v["costlier_than_double"] == []
 
 
 def test_meta_excludes_a_log_where_neither_runs_and_counts_a_base_out_of_budget_as_a_loss():
