@@ -9,7 +9,9 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 AED, NGD, CED senza sconfitte; CAR vince 10/23 e perde su BPIC_2012_W; W1 e RED perdono su 4 log
 Insurance per i calendari delle risorse di SIMOD (lunedì 09-12), che la base evita solo con arrivi
 sbagliati di una settimana. Diagnosi in `LOG.md`. Valutazioni usate: 5 di 20. Aspetta la decisione di
-Sohayb su come trattare i 4 log Insurance (gli arrivi non possono correggerli: è B3.4) e sulla scheda C5.
+Sohayb su come trattare i 4 log Insurance (gli arrivi non possono correggerli: è B3.4). C5 (`simod_extr_week`,
+ultima settimana come donatrice) scritta in LOG e in misura: `b3_1/run.py --configs simod_extr_week`, log in
+`/var/tmp/delir-b3_1/c5_*.out`; rilanciare lo stesso comando riprende.
 
 B3.3 sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1 (decisione di Sohayb): sezione `## B3.3` qui sotto.
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
