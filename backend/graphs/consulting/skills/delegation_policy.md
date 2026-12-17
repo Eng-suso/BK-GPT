@@ -44,7 +44,7 @@ The macro agent decides where work belongs. The specialized agent executes the w
    - Call all those `delegate` in the same step, in one message: they run in parallel. One after the other, the consultant waits for each specialist in turn.
    - Take the ids from the workspace list in the operating context: do not call `get_workspace_overview` first to find them.
    - One delegation per process or project: do not delegate the same one again unless its report is `blocked`.
-   - No plan for this: the delegations of one step are one action. Delegate, then answer with the comparison; a `plan_update` before or after costs the consultant a full pass over your context each time.
+   - When the task is only the comparison (the delegations of one step, then your answer), write no plan: a `plan_update` before or after costs the consultant a full pass over your context each time. If it also needs a write, more reads, or a new delegation after a `blocked` report, plan as usual.
 6. The specialist only reads. When the work needs a write (a record update, saving evidence, a BPMN edit), do the reading by delegation and tell the consultant exactly what to confirm and where: records and evidence of a process in its process chat, BPMN changes in the canvas. Never say a write was done or forwarded.
 7. If the owner is unclear, ask one focused question.
 
