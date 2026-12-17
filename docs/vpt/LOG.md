@@ -1776,3 +1776,22 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo: token del confronto (159k contro 137k della base): due `plan_update` di fila
   dopo le deleghe, ogni chiamata rilegge il contesto del Consulente.
+
+## 2026-12-17 — P2 latenza della delega, confronto senza piano — unito, punto aperto
+
+- Branch: `claude/festive-bell-8ni1xo`. Le deleghe chieste insieme contano come un'azione: un
+  confronto che delega in un passo e risponde non scrive piu' un piano (`how_to_act.md`,
+  `delegation_policy.md` punto 5). Con scritture, altre letture o una nuova delega dopo un
+  rapporto `blocked` il piano resta.
+- Misura (banco sul branch, 3 giri, 6 compiti, medium, giudice spento, `t-bench-d4bc634c`):
+  87,6 s e 353k per giro, 18/18. Contro la base e391240: -57% secondi, -41% token (meta dei
+  token non presa: serve 299k). Confronto 31 s/112k, sotto la base. Rapporto:
+  `docs/agents/bench/2026-12-17-p2-confronto.md`. Profilo dopo la review (regola ristretta):
+  confronto senza piano, 10 chiamate, 127k.
+- Gate UX: non applicabile.
+- Review: `code-review` (esenzione troppo larga: valeva anche con una scrittura o una nuova
+  delega dopo `blocked`; ristretta), `simplify` fatto a mano perche' gli agenti si sono
+  fermati sul limite d'uso (nessuna modifica; rimandato: piano chiuso dal runtime invece che
+  dal prompt). `security-review` non serve.
+- Skill: code-review, simplify.
+- Prossimo: token di `alternativa` e `fiducia` (75-76k ciascuno, deleghe a experiment e twin).
