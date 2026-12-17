@@ -140,18 +140,18 @@
     "discovery_peak_mb": 1140.9,
     "flow_seconds": 0.0,
     "simulation_seconds": [
-      0.623,
-      0.698,
-      0.661,
-      0.59,
-      0.667,
-      0.531,
-      0.572,
-      0.775,
-      0.673,
-      0.505
+      0.643,
+      0.816,
+      0.773,
+      0.828,
+      0.708,
+      0.71,
+      0.96,
+      0.742,
+      0.748,
+      0.609
     ],
-    "simulation_peak_mb": 168.6,
+    "simulation_peak_mb": 169.6,
     "val01": "supera"
   },
   "b3_3": "tests/simulation/benchmark/b3_3/run.py"

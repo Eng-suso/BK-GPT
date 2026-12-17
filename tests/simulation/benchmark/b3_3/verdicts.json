@@ -1,0 +1,123 @@
+{
+  "meta / validation_complete": {
+    "verdict": "INCOMPLETO",
+    "reasons": [
+      "mancano risultati su bpic2012",
+      "NGD perde su Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers_after",
+      "guardia W1 perde su 3 log (BPIC_2017_W, Loan_Application_3_timers, Loan_Application_5_timers_after)",
+      "guardia RED perde su 2 log (BPIC_2017_W, Loan_Application_5_timers_after)",
+      "guardia AED perde su 3 log (AcademicCredentials, BPIC_2017_W, Loan_Application_5_timers_after)",
+      "guardia CED perde su 6 log (Insurance_Claims, Insurance_Claims_1_timer, Insurance_Claims_3_timers, Insurance_Claims_5_timers_after, Procure_to_Pay, Procure_to_Pay_5_timers_after)"
+    ],
+    "ngd": {
+      "BPIC_2012_W": "vince",
+      "BPIC_2017_W": "vince",
+      "Insurance_Claims": "vince",
+      "Insurance_Claims_1_timer": "vince",
+      "Insurance_Claims_3_timers": "vince",
+      "Insurance_Claims_5_timers": "vince",
+      "Insurance_Claims_5_timers_after": "vince",
+      "Loan_Application": "perde",
+      "Loan_Application_1_timer": "perde",
+      "Loan_Application_3_timers": "perde",
+      "Loan_Application_5_timers": "pari",
+      "Loan_Application_5_timers_after": "perde",
+      "Pharmacy": "pari",
+      "Pharmacy_1_timer": "pari",
+      "Pharmacy_3_timers": "pari",
+      "Pharmacy_5_timers": "vince",
+      "Pharmacy_5_timers_after": "pari",
+      "Procure_to_Pay": "vince",
+      "Procure_to_Pay_1_timer": "vince",
+      "Procure_to_Pay_3_timers": "vince",
+      "Procure_to_Pay_5_timers": "vince",
+      "Procure_to_Pay_5_timers_after": "vince"
+    },
+    "score": {
+      "vince": 13,
+      "pari": 5,
+      "perde": 4
+    },
+    "guard_losses": {
+      "W1": [
+        "BPIC_2017_W",
+        "Loan_Application_3_timers",
+        "Loan_Application_5_timers_after"
+      ],
+      "RED": [
+        "BPIC_2017_W",
+        "Loan_Application_5_timers_after"
+      ],
+      "AED": [
+        "AcademicCredentials",
+        "BPIC_2017_W",
+        "Loan_Application_5_timers_after"
+      ],
+      "CED": [
+        "Insurance_Claims",
+        "Insurance_Claims_1_timer",
+        "Insurance_Claims_3_timers",
+        "Insurance_Claims_5_timers_after",
+        "Procure_to_Pay",
+        "Procure_to_Pay_5_timers_after"
+      ]
+    },
+    "excluded": [],
+    "costlier_than_double": [],
+    "over_budget": []
+  },
+  "§7 / validation_complete": {
+    "verdict": "NO-GO",
+    "reasons": [
+      "contro simod_extr: NGD perde su Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers_after",
+      "contro simod_extr: guardia W1 perde su 3 log",
+      "contro simod_extr: guardia RED perde su 2 log",
+      "contro simod_extr: guardia AED perde su 3 log",
+      "contro simod_extr: guardia CED perde su 6 log"
+    ],
+    "bases": {
+      "simod_extr": {
+        "paired": {
+          "vince": 16,
+          "pari": 2,
+          "perde": 4
+        },
+        "wins": 13,
+        "ties": 5,
+        "logs": 22,
+        "losses": [
+          "Loan_Application",
+          "Loan_Application_1_timer",
+          "Loan_Application_3_timers",
+          "Loan_Application_5_timers_after"
+        ],
+        "missing": [],
+        "guard_losses": {
+          "W1": [
+            "BPIC_2017_W",
+            "Loan_Application_3_timers",
+            "Loan_Application_5_timers_after"
+          ],
+          "RED": [
+            "BPIC_2017_W",
+            "Loan_Application_5_timers_after"
+          ],
+          "AED": [
+            "AcademicCredentials",
+            "BPIC_2017_W",
+            "Loan_Application_5_timers_after"
+          ],
+          "CED": [
+            "Insurance_Claims",
+            "Insurance_Claims_1_timer",
+            "Insurance_Claims_3_timers",
+            "Insurance_Claims_5_timers_after",
+            "Procure_to_Pay",
+            "Procure_to_Pay_5_timers_after"
+          ]
+        },
+        "costlier_than_double": []
+      }
+    }
+  }
+}
