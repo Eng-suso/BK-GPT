@@ -172,25 +172,41 @@ def blocks(pairs: dict[tuple[str, str], Pair], cases: int, theta: float, order: 
     return found
 
 
-def steps(trace: Sequence[Event], groups: Sequence[frozenset[str]]) -> list[tuple[Step, tuple[str, ...]]]:
-    """Il caso come passi: (passo, attivita' eseguite nel passo, in ordine); ``groups`` sono le attivita' dei blocchi."""
+def steps(trace: Sequence[Event], groups: Sequence[frozenset[str]]) -> list[tuple[Step, tuple[Event, ...]]]:
+    """Il caso come passi: (passo, eventi del passo, in ordine); ``groups`` sono le attivita' dei blocchi."""
     owner = {a: g for g in groups for a in g}
-    out: list[tuple[Step, tuple[str, ...]]] = []
+    out: list[tuple[Step, tuple[Event, ...]]] = []
     i = 0
     while i < len(trace):
         act = trace[i].activity
         group = owner.get(act)
         if group is None:
-            out.append((act, (act,)))
+            out.append((act, (trace[i],)))
             i += 1
             continue
-        seen = [act]
+        seen = [trace[i]]
         i += 1
-        while i < len(trace) and trace[i].activity in group and trace[i].activity not in seen:
-            seen.append(trace[i].activity)
+        while i < len(trace) and trace[i].activity in group and trace[i].activity not in {e.activity for e in seen}:
+            seen.append(trace[i])
             i += 1
         out.append((group, tuple(seen)))
     return out
+
+
+Shape = tuple[tuple[str, ...], ...]  # le ondate di un blocco: attivita' sovrapposte nel tempo, un'ondata dopo l'altra
+
+
+def waves(events: Sequence[Event]) -> Shape:
+    """Le ondate di eventi in ordine (inizio, fine): un'ondata finisce quando un evento inizia dopo la fine di tutti i suoi."""
+    out: list[list[str]] = []
+    until = None
+    for e in events:
+        if until is None or e.start >= until:
+            out.append([])
+            until = e.end
+        out[-1].append(e.activity)
+        until = max(until, e.end)
+    return tuple(tuple(w) for w in out)
 
 
 @dataclass
@@ -202,6 +218,7 @@ class Model:
     present: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))
     branches: dict[frozenset[str], tuple[tuple[str, ...], ...]] = field(default_factory=dict)
     orders: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))  # blocco -> ordini osservati
+    shapes: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))  # blocco -> ondate osservate
 
     def successors(self, step: Step) -> dict[Step, float]:
         counts = self.transitions[step]
@@ -236,8 +253,10 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
             model.transitions[previous][step] += 1
             if isinstance(step, frozenset):
                 model.visits[step] += 1
-                model.present[step].update(done)
-                model.orders[step][done] += 1
+                names = tuple(e.activity for e in done)
+                model.present[step].update(names)
+                model.orders[step][names] += 1
+                model.shapes[step][waves(done)] += 1
             previous = step
         model.transitions[previous][END] += 1
     return model
@@ -280,34 +299,47 @@ class _Writer:
         return ET.tostring(self.root, encoding="unicode", xml_declaration=True)
 
 
-def _choice_of_orders(w: _Writer, model: Model, step: frozenset[str], probabilities: list[dict]) -> tuple[str, str]:
-    """Il blocco come scelta esclusiva fra gli ordini osservati: (ingresso, uscita)."""
-    orders = sorted(model.orders[step].items(), key=lambda kv: (-kv[1], kv[0]))
+def _choice_of_orders(w: _Writer, model: Model, step: frozenset[str], probabilities: list[dict], *,
+                      overlap: bool = False) -> tuple[str, str]:
+    """Il blocco come scelta esclusiva fra gli ordini osservati: (ingresso, uscita).
+
+    Con ``overlap`` la scelta e' fra le ondate osservate: le attivita' di un'ondata in parallelo, le ondate in fila.
+    """
+    observed = model.shapes[step] if overlap else Counter({tuple((a,) for a in o): n for o, n in model.orders[step].items()})
     split, join = w.node("exclusiveGateway", "order_split", gatewayDirection="Diverging"), w.node(
         "exclusiveGateway", "order_join", gatewayDirection="Converging")
     paths = []
-    for sequence, count in orders:
+    for shape, count in sorted(observed.items(), key=lambda kv: (-kv[1], kv[0])):
         first = last = None
-        for activity in sequence:
-            t = w.node("task", "task", name=activity)
-            if last is None:
-                first = t
+        for wave in shape:
+            if len(wave) == 1:
+                head = tail = w.node("task", "task", name=wave[0])
             else:
-                w.flow(last, t)
-            last = t
+                head = w.node("parallelGateway", "and_split", gatewayDirection="Diverging")
+                tail = w.node("parallelGateway", "and_join", gatewayDirection="Converging")
+                for activity in wave:
+                    t = w.node("task", "task", name=activity)
+                    w.flow(head, t)
+                    w.flow(t, tail)
+            if last is None:
+                first = head
+            else:
+                w.flow(last, head)
+            last = tail
         paths.append({"path_id": w.flow(split, first), "value": count / model.visits[step]})
         w.flow(last, join)
     probabilities.append({"gateway_id": split, "probabilities": paths})
     return split, join
 
 
-def to_bpmn(model: Model, *, sequences: bool = False) -> tuple[str, list[dict]]:
+def to_bpmn(model: Model, *, sequences: bool = False, overlap: bool = False) -> tuple[str, list[dict]]:
     """Il BPMN e le ``gateway_branching_probabilities`` di Prosimos.
 
     Con ``sequences`` (scheda B3.3-2) un blocco non e' un parallelo ma una scelta fra gli ordini osservati delle
     sue attivita', con le loro frequenze: un task per attivita' e ordine, con lo stesso nome. Gli ordini dentro il
     blocco sono quelli del log invece di quelli che le durate simulate darebbero a un parallelo; le attivita' del
-    blocco non si sovrappongono piu'.
+    blocco non si sovrappongono piu'. Con anche ``overlap`` la scelta e' fra le ondate osservate (``waves``): chi si
+    sovrapponeva nel log resta in parallelo, e il tempo di ciclo non si allunga.
     """
     w = _Writer()
     probabilities: list[dict] = []
@@ -329,7 +361,7 @@ def to_bpmn(model: Model, *, sequences: bool = False) -> tuple[str, list[dict]]:
             entry[step] = exit_[step] = task(step)
             continue
         if sequences:
-            entry[step], exit_[step] = _choice_of_orders(w, model, step, probabilities)
+            entry[step], exit_[step] = _choice_of_orders(w, model, step, probabilities, overlap=overlap)
             continue
         split = w.node("parallelGateway", "and_split", gatewayDirection="Diverging")
         join = w.node("parallelGateway", "and_join", gatewayDirection="Converging")
