@@ -86,16 +86,22 @@ g3b_simulate = g3b.simulate
 
 
 def adopt(work: Path, source: Path) -> list[str]:
-    """Copia in ``work`` le discovery SIMOD di ``source`` che mancano, se l'input e' identico."""
+    """Copia in ``work`` le discovery SIMOD di ``source`` se l'input e' identico e non ce n'e' nessuna.
+
+    La coppia diff/extr si prende intera (extr parte dal BPMN di diff, SIMOD non ha seed), in una
+    cartella temporanea rinominata a copia finita: ``meta.json`` non resta mai senza il resto.
+    """
     same = (source / "input.csv").is_file() and (source / "input.csv").read_bytes() == (work / "input.csv").read_bytes()
-    if not same:
+    local = any((work / name / marker).is_file() for name in SIMOD_FOLDERS for marker in ("meta.json", "out_of_budget.json"))
+    if not same or local or not all((source / name / "meta.json").is_file() for name in SIMOD_FOLDERS):
         return []
-    adopted = [name for name in SIMOD_FOLDERS
-               if not (work / name / "meta.json").is_file() and (source / name / "meta.json").is_file()]
-    for name in adopted:
+    for name in SIMOD_FOLDERS:
+        partial = work / f".{name}.adopting"
+        shutil.rmtree(partial, ignore_errors=True)
+        shutil.copytree(source / name, partial)
         shutil.rmtree(work / name, ignore_errors=True)
-        shutil.copytree(source / name, work / name)
-    return adopted
+        partial.rename(work / name)
+    return list(SIMOD_FOLDERS)
 
 
 def main(argv: list[str] | None = None) -> int:

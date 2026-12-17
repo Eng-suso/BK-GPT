@@ -131,6 +131,12 @@ def test_adopt_copies_simod_only_for_the_same_input(tmp_path):
     assert run.adopt(work, source) == list(run.SIMOD_FOLDERS)
     assert (work / "simod_extr" / "meta.json").is_file()
     assert run.adopt(work, source) == []  # gia' in cache
+    half = tmp_path / "half"
+    half.mkdir()
+    (half / "input.csv").write_text("case,activity\n1,a\n", encoding="utf-8")
+    (half / "simod_diff").mkdir()
+    (half / "simod_diff" / "meta.json").write_text("{}", encoding="utf-8")
+    assert run.adopt(half, source) == []  # una discovery locale: la coppia non si mescola
     other = tmp_path / "other"
     other.mkdir()
     (other / "input.csv").write_text("case,activity\n2,b\n", encoding="utf-8")
