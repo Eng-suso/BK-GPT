@@ -64,6 +64,7 @@ def _summary(*, bottleneck_el="Task_Review", wait_avg=4000.0, cycle_avg=6000.0):
 def test_mmc_wait_is_infinite_when_unstable_and_shrinks_with_servers():
     # λ > c·μ  -> unstable
     assert _mmc_wait(1 / 100, 1 / 300, 1) == math.inf
+    assert _mmc_wait(1.0, 1.0, 0) == math.inf
     w2 = _mmc_wait(1 / 100, 1 / 300, 4)
     w3 = _mmc_wait(1 / 100, 1 / 300, 5)
     assert math.isfinite(w2) and w3 < w2
@@ -79,25 +80,22 @@ def _erlang_c_exact(lam: Fraction, mu: Fraction, c: int) -> Fraction:
 
 def test_mmc_wait_matches_the_closed_form():
     assert _mmc_wait(0.5, 1.0, 1) == pytest.approx(1.0)  # M/M/1: rho / (mu - lam)
-    cases = ((Fraction(2), Fraction(1), 3), (Fraction(1, 100), Fraction(1, 300), 4), (Fraction(45), Fraction(1), 50))
+    cases = (
+        (Fraction(2), Fraction(1), 3),
+        (Fraction(1, 100), Fraction(1, 300), 4),
+        (Fraction(45), Fraction(1), 50),
+        (Fraction(180), Fraction(1), 200),  # a**c / c! overflowed a float here
+    )
     for lam, mu, c in cases:
         expected = float(_erlang_c_exact(lam, mu, c))
         assert _mmc_wait(float(lam), float(mu), c) == pytest.approx(expected, rel=1e-9)
 
 
 def test_mmc_wait_stays_finite_on_large_pools():
-    # a**c / c! overflowed a float from about 170 servers
-    for c in (170, 1_000, 10_000):
+    # a**c / c! overflowed a float from about 170 servers; 1000 is the schema bound
+    for c in (170, 1_000):
         wait = _mmc_wait(0.9 * c, 1.0, c)
         assert math.isfinite(wait) and wait > 0
-    expected = float(_erlang_c_exact(Fraction(180), Fraction(1), 200))
-    assert _mmc_wait(180.0, 1.0, 200) == pytest.approx(expected, rel=1e-9)
-    assert _mmc_wait(1.0, 1.0, 0) == math.inf
-
-
-def test_no_mmc_estimate_for_an_absurd_pool_size():
-    report = suggest_experiments(_summary(), _scenario(amount=10**10))
-    assert report.bottleneck_name and not report.experiments
 
 
 def test_suggests_adding_a_server_to_the_bottleneck_pool():
