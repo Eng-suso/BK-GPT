@@ -43,3 +43,31 @@ Per giro: 95,3 s/406k, 95,5 s/391k, 89,9 s/384k.
   stesso passo (rapporti da ~770 token), poi due `plan_update` di fila e la risposta (856
   token). I token stanno nel contesto del Consulente riletto a ogni chiamata, non nei
   rapporti: la prossima leva e' togliere i giri di `plan_update` dopo le deleghe.
+
+## Dopo: un confronto per delega senza piano (stesso giorno, stessa azienda di prova)
+
+Le deleghe chieste insieme contano come un'azione: il confronto non scrive piu' un piano
+(`how_to_act.md`, `delegation_policy.md` punto 5). Profilo del confronto: 9 chiamate invece di
+12, 116k token invece di 165k, nessun `plan_update`.
+
+| | base e391240 (15) | fix del confronto | senza piano | senza piano contro base |
+|---|---:|---:|---:|---:|
+| Secondi | 203,4 | 93,6 | 87,6 | -57% |
+| Token in ingresso | 598k | 394k | 353k | -41% |
+| Superati (su 18) | 17 | 18 | 18 | +1 |
+
+Per giro: 93,9 s/358k, 81,4 s/339k, 87,6 s/361k.
+
+| Compito | senza piano |
+|---|---|
+| alternativa_meglio_senza_scenari | 11,3 s, 76k, 3/3 |
+| confronto_tra_processi | 31,0 s, 112k, 3/3 |
+| domanda_su_un_processo_dalla_home | 10,1 s, 29k, 3/3 |
+| fiducia_nella_simulazione | 13,7 s, 75k, 3/3 |
+| niente_web_per_il_contesto_interno | 10,8 s, 32k, 3/3 |
+| progetto_delega_al_processo | 10,7 s, 30k, 3/3 |
+
+- Il confronto ora sta sotto la base anche nei token (112k contro 137k).
+- Meta dei token ancora mancata: serve 299k per giro, siamo a 353k. I due compiti piu'
+  cari dopo il confronto sono `alternativa` e `fiducia` (75-76k ciascuno, deleghe a
+  experiment e twin): sono la prossima leva.
