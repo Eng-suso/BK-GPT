@@ -18,6 +18,18 @@ Modello:
 
 ---
 
+## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
+
+- Branch: `ccr-9d2a9271-ssadgn`, dal `main` con le PR #239 e #240.
+- Decisione di Sohayb (2026-12-17): «chiudi B3.2 come NO-GO e passa a B3.3». La meta resta quella scritta in
+  `PLAN.md` (non abbassata) e non è raggiunta sui reali; la strada (b) delle voci precedenti non è presa.
+- Esito finale: sintetici GO (causa giusta nel 95,0% delle attese in validazione, 95,65% in test); reali NO-GO
+  (schede 1-5, l'ultima validazione su casi completi porta l'attribuzione alla pari con SIMOD su W1, non oltre).
+  Budget di validazione usato: 6 su 20.
+- Cosa resta utilizzabile: `b3_2/waiting.py` (attribuzione per causa) e la divisione `train_validation_complete`
+  del §5 per i prossimi punti.
+- Prossimo passo: B3.3 control flow.
+
 ## 2026-12-16 — B3.2 scheda 5, β oltre 1 — bloccato
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #239. Sohayb: «procedi» sulle due strade della voce
