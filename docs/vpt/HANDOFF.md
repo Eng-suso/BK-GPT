@@ -40,9 +40,15 @@ estranei come modello; base `simod_extr` sulla stessa cache.
 - **Scheda 1: NO-GO in validazione** (24 log; bpic2012 non lanciato, il verdetto non cambia). VAL-01 ovunque;
   NGD 13 vince / 5 pari / 4 perde (i Loan_Application); guardia CED perde su 6 log, W1 e AED su 3, RED su 2.
   Budget di validazione: 1 su 20.
-- **Prossimo:** scheda 2 dopo una diagnosi sull'input della discovery (solo train): perché i Loan perdono su NGD
-  (il secondo parallelo dei Loan è un gruppo con un ramo solo e resta in fila: approssimazione accettata nella
-  scheda 1) e perché CED peggiora su Insurance e Procure_to_Pay. Scheda in LOG prima della misura.
+- **Diagnosi fatta** (voce del 2026-12-17 in `LOG.md`): CED peggiora perché il secondo SIMOD rifà calendari e
+  ritardi (non il control flow); i Loan perdono per l'ordine dentro i paralleli. Pronti nel codice, testati, non
+  misurati: `b33_flow2` (nostro BPMN + resto dello scenario della base, `transplant`) e i rami per partizione
+  (`discover(..., partition=True)`).
+- **Prossimo:** scrivere la scheda 2 in LOG prima della misura. Nodo aperto: su Loan_Application_5_timers_after
+  ogni variante perde in-sample (0,27-0,30 contro 0,16 della base); servono idee sull'ordine degli eventi nei
+  paralleli (per esempio un parallelo che riproduce gli ordini osservati come scelta fra sequenze, a costo di W1)
+  prima di spendere valutazioni. Script di prova in-sample: `scratchpad` della sessione, da rifare
+  (`b3_3/run.py::transplant` + `g3b.prosimos` sull'input della discovery).
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
   poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
   (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).

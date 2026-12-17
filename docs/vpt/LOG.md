@@ -62,6 +62,29 @@ Modello:
   stessa media, IC largo zero, conta come sconfitta; era così su W1 di Insurance_Claims e su CED di 4 Pharmacy).
   G3b non si tocca.
 - Skill usate: `code-review`, `simplify` (alla chiusura). Nessuna superficie per il cliente: niente gate UX.
+- **Diagnosi dopo la scheda 1** (dai risultati misurati e dall'input della discovery; nessuna valutazione nuova):
+  - *CED non è il control flow.* SIMOD non ha seed: rilanciato sul nostro modello rifà anche calendari, risorse
+    e ritardi (Procure_to_Pay: la base ha calendari 9-17, il candidato calendari spezzati; i timer dei ritardi
+    cambiano su 6 log). La scheda 1 non cambiava "solo il control flow" come diceva l'ipotesi. Rimedio pronto,
+    `b33_flow2`: il nostro BPMN con tutto il resto dello scenario della base (calendari, risorse, durate, arrivi,
+    ritardi e i loro timer, legati per nome di attività), senza un secondo SIMOD. In-sample sull'input CED torna
+    pari o migliore (Insurance_Claims 0,007 contro 0,016; Procure_to_Pay 0,116 contro 0,141).
+  - *I Loan.* Due cause, dalle repliche misurate di Loan_Application_1_timer: (1) «AML Check ∥ Check credit
+    history» è parallelo solo per la regola dell'ordine (12,5% dei casi nell'ordine minore, sovrapposizione 25%):
+    simulato, l'ordine si inverte in metà dei casi, nei dati quasi mai; (2) il secondo parallelo (Prepare
+    acceptance pack → Approve and send acceptance pack ∥ Prepare home insurance quote → Approve and post home
+    insurance quote) resta una catena di Markov del primo ordine e produce percorsi che saltano «Prepare home
+    insurance quote». La scheda 1 lo scartava perché «Prepare acceptance pack» viene sempre prima di «Approve and
+    post»: le coppie non concorrenti uniscono i quattro in un ramo solo. Rimedio pronto: rami per partizione
+    (`blocks(..., partition=True)`), la partizione che più concorda con la concorrenza.
+  - *Prova in-sample sull'input* (3 repliche, parametri della base trapiantati; NGD): Loan_Application base
+    0,122, scheda 1 0,142, senza regola dell'ordine e con partizione 0,110; Loan_Application_1_timer base 0,185,
+    con partizione 0,128; **Loan_Application_5_timers_after base 0,164, tutte le varianti 0,27-0,30**;
+    AcademicCredentials base 0,187, tutte 0,326 (NGD lì è NOT VALIDATED). Sullo stesso log la scheda 1 era migliore
+    in-sample (0,145) e peggiore in validazione (0,267): l'in-sample non predice la validazione sui Loan. Nei
+    paralleli l'ordine degli eventi (inizio, fine) lo decidono le durate simulate, e la NGD a 3-grammi lo conta.
+  - Nessuna scheda 2 scritta: nessuna variante prova di battere la base su tutti i Loan, e misurarne una a caso
+    consumerebbe budget di validazione. Domande aperte in `HANDOFF.md`.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 
