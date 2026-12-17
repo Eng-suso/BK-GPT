@@ -32,8 +32,11 @@ Modello:
   risultati e `results.md`).
 - Skill: `code-review`, `simplify` (le skill di frontend di CLAUDE.md non servono: nessuna UI).
 - Decisioni: pulizia di BPIC 2019 (via i 271 casi fuori 2018-01 / 2019-01), confermata da Sohayb il 2026-12-17.
-- Prossimo passo: la scalabilita' della discovery e' il collo di bottiglia; il fix di Erlang C in
-  `backend/simulation/advisor.py` resta aperto.
+- Prossimo passo: la scalabilita' della discovery e' il collo di bottiglia.
+- Dopo la chiusura (stesso giorno, PR #245, fuori piano): `_mmc_wait` in `backend/simulation/advisor.py`
+  andava in `OverflowError` da circa 170 risorse (`a**c / c!`); ora usa la ricorsione di Erlang B, uguale
+  alla forma chiusa esatta entro 1e-9 e finita fino al limite degli schemi (1000). Code review e `simplify`
+  fatti: tolto un tetto proprio a 100.000, il limite resta quello degli schemi.
 
 ---
 
