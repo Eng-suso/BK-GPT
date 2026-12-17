@@ -135,3 +135,11 @@ def test_adopt_copies_simod_only_for_the_same_input(tmp_path):
     other.mkdir()
     (other / "input.csv").write_text("case,activity\n2,b\n", encoding="utf-8")
     assert run.adopt(other, source) == []  # input diverso: la discovery non vale
+
+
+def test_identical_results_are_a_tie():
+    found = _results({"case_arrival": 0.5})
+    for key in [k for k in found if k[0] == "c"]:
+        found[key]["metrics"]["case_arrival"] = {"mean": 0.0, "ci95": 0.0, "replicas": [0.0] * 3}
+    meta = report.verdict_meta(CARD, "validation", found, ["a", "b", "c"])
+    assert meta["verdict"] == "GO", meta["reasons"]
