@@ -10,9 +10,14 @@ Serve Prosimos nell'interprete (Python 3.11-3.12, ``ops/prosimos/runner/requirem
 
 from __future__ import annotations
 
+import csv
+import functools
+import io
 import json
 import random
 import tempfile
+from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
@@ -49,25 +54,13 @@ def _exponential(mean: float) -> Exponential:
     return Exponential(mean=mean, minimum=0, maximum=mean * _TAIL)
 
 
-def _targets(network: Network) -> tuple[list[list[tuple[str, float]]], list[tuple[str, float]]]:
-    """Per ogni stazione, le uscite ``(id destinazione, probabilita')``; e gli ingressi dallo start."""
-    ids = [s.id for s in network.stations]
-    out = []
-    for i, row in enumerate(network.routing):
-        targets = [(ids[j], p) for j, p in enumerate(row) if p > 0]
-        if network.exit_probability(i) > 1e-12:
-            targets.append(("Fine", network.exit_probability(i)))
-        out.append(targets)
-    entries = [(ids[j], p) for j, p in enumerate(network.entry) if p > 0]
-    return out, entries
-
-
+@functools.cache
 def build(network: Network) -> tuple[str, SimulationModel]:
-    """Il BPMN e il modello IR della rete."""
-    outs, entries = _targets(network)
-    incoming: dict[str, int] = {}
-    for target, _ in [*entries, *(t for targets in outs for t in targets)]:
-        incoming[target] = incoming.get(target, 0) + 1
+    """Il BPMN e il modello IR della rete (uno per rete: le repliche lo riusano)."""
+    ids = [s.id for s in network.stations]
+    outs = [[(ids[j] if j is not None else "Fine", p) for j, p in network.successors(i)] for i in range(len(ids))]
+    entries = [(ids[j], p) for j, p in enumerate(network.entry) if p > 0]
+    incoming = Counter(target for target, _ in [*entries, *(t for targets in outs for t in targets)])
 
     nodes = ['<startEvent id="Inizio"/>', '<endEvent id="Fine"/>']
     flows: list[tuple[str, str, str]] = []
@@ -151,10 +144,6 @@ def run(network: Network, cases: int, seed: int) -> list[Visit]:
 
 
 def parse_log(text: str) -> list[Visit]:
-    import csv
-    import io
-    from datetime import datetime
-
     def ts(raw: str) -> float:
         return datetime.fromisoformat(raw.replace(" ", "T")).timestamp()
 

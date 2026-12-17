@@ -26,10 +26,15 @@ def available() -> bool:
     return (QUEUESIM_DIR / "queuesim" / "__init__.py").is_file()
 
 
-def run(network: Network, cases: int, seed: int) -> Replica:
-    """Una replica di ``cases`` arrivi: le medie che QueueSim registra."""
+def ensure_importable() -> None:
+    """Rende importabile ``queuesim`` dalla cache."""
     if str(QUEUESIM_DIR) not in sys.path:
         sys.path.insert(0, str(QUEUESIM_DIR))
+
+
+def run(network: Network, cases: int, seed: int) -> Replica:
+    """Una replica di ``cases`` arrivi: le medie che QueueSim registra."""
+    ensure_importable()
     from queuesim import Simulator
     from queuesim.random_dist import exp
     from queuesim.stations import Decide, Dispose, Process, Source
@@ -41,7 +46,6 @@ def run(network: Network, cases: int, seed: int) -> Replica:
     dispose = Dispose(simulator)
 
     def route(station, targets: list[tuple[object, float]]) -> None:
-        targets = [(t, p) for t, p in targets if p > 0]
         if len(targets) == 1:
             station.set_next(targets[0][0])
             return
@@ -50,19 +54,19 @@ def run(network: Network, cases: int, seed: int) -> Replica:
         for target, p in targets:
             decide.add_next(target, p)
 
-    route(source, list(zip(processes, network.entry, strict=True)))
+    route(source, [(processes[j], p) for j, p in enumerate(network.entry) if p > 0])
     for i, process in enumerate(processes):
-        route(process, [*zip(processes, network.routing[i], strict=True), (dispose, network.exit_probability(i))])
+        route(process, [(dispose if j is None else processes[j], p) for j, p in network.successors(i)])
     simulator.run()
 
-    out = Replica()
+    out: Replica = {}
     for station, process in zip(network.stations, processes, strict=True):
-        out.values[("wait", station.id)] = process.statistic_station_waiting.mean
+        out[("wait", station.id)] = process.statistic_station_waiting.mean
         # ``statistic_station_residence`` resta vuota (vale 0): attesa piu' servizio, sugli stessi clienti.
-        out.values[("sojourn", station.id)] = (
+        out[("sojourn", station.id)] = (
             process.statistic_station_waiting.mean + process.statistic_station_service.mean
         )
-        out.values[("utilization", station.id)] = process.statistic_workload.mean / station.servers
-    out.values[("case_wait", None)] = dispose.statistic_client_waiting.mean
-    out.values[("case_sojourn", None)] = dispose.statistic_client_residence.mean
+        out[("utilization", station.id)] = process.statistic_workload.mean / station.servers
+    out[("case_wait", None)] = dispose.statistic_client_waiting.mean
+    out[("case_sojourn", None)] = dispose.statistic_client_residence.mean
     return out
