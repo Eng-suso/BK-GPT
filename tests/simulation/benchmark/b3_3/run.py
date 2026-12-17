@@ -23,13 +23,14 @@ import shutil
 import sys
 import time
 import tracemalloc
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from tests.simulation.benchmark import protocol
-from tests.simulation.benchmark.b3_3.discovery import discover, to_bpmn
+from tests.simulation.benchmark.b3_3.discovery import BPMN_NS, discover, to_bpmn
 from tests.simulation.benchmark.eval_harness import DEFAULT_SEED, PAPER_REPLICAS
 from tests.simulation.benchmark.g3b import run as g3b
 from tests.simulation.benchmark.run_baseline import replicas_error
@@ -40,21 +41,22 @@ RESULTS = HERE / "results"
 CONFIGS = {
     "simod_extr": g3b.CONFIGS["simod_extr"],
     "b33_flow": "SIMOD con ritardi estranei sul control flow sound di B3.3",
+    "b33_flow2": "Control flow sound di B3.3 (rami per partizione) con il resto dello scenario di SIMOD con ritardi estranei",
 }
 
 # fase di B3.3 -> (fase di G3b, divisione del train): validazione su casi completi del §5 (ogni scheda nuova).
 PHASES = {"validation_complete": ("validation", protocol.train_validation_complete), "test": ("test", protocol.train_validation)}
 
 
-def flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
-    """Il BPMN di ``discovery.py`` e le sue probabilita', dall'input della discovery."""
+def flow(prepared: g3b.Prepared, *, partition: bool = False) -> tuple[Path, dict]:
+    """Il BPMN di ``discovery.py`` e le sue probabilita', dall'input della discovery (``partition``: scheda B3.3-2)."""
 
     def build(folder: Path) -> dict:
         began = time.perf_counter()
         # Gira nel processo del driver: il picco e' quello allocato dalla discovery, non il log gia' in memoria.
         tracemalloc.start()
         try:
-            bpmn, probabilities = to_bpmn(discover(prepared.source_events))
+            bpmn, probabilities = to_bpmn(discover(prepared.source_events, partition=partition))
             _, peak = tracemalloc.get_traced_memory()
         finally:
             tracemalloc.stop()
@@ -62,7 +64,7 @@ def flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
         (folder / "probabilities.json").write_text(json.dumps(probabilities, indent=2), encoding="utf-8")
         return {"seconds": round(time.perf_counter() - began, 1), "peak_mb": round(peak / 2**20, 1)}
 
-    return g3b._cached(prepared, "b33_model", build)
+    return g3b._cached(prepared, "b33_model2" if partition else "b33_model", build)
 
 
 def with_probabilities(scenario: dict, probabilities: list[dict]) -> dict:
@@ -97,12 +99,81 @@ def b33_flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
                     "flow_seconds": model["seconds"]}
 
 
+def _tasks(root: ET.Element) -> dict[str, str]:
+    return {t.get("id"): t.get("name") for t in root.iter(f"{{{BPMN_NS}}}task")}
+
+
+def transplant(base_bpmn: str, base_scenario: dict, bpmn: str, probabilities: list[dict]) -> tuple[str, dict]:
+    """Il nostro control flow con tutto il resto dello scenario della base (scheda B3.3-2).
+
+    Dalla base restano calendari, risorse, durate, arrivi e ritardi estranei, legati alle attivita' per nome;
+    i timer dei ritardi si rimettono dove SIMOD li mette (sulla freccia che entra nell'attivita'), con gli
+    stessi id. Cambiano solo i percorsi: il BPMN e le probabilita' delle scelte.
+    """
+    ET.register_namespace("", BPMN_NS)
+    base_root, root = ET.fromstring(base_bpmn), ET.fromstring(bpmn)
+    base_names, names = _tasks(base_root), _tasks(root)
+    by_name = {name: task_id for task_id, name in names.items()}
+    if sorted(base_names.values()) != sorted(names.values()):
+        raise RuntimeError("attivita' diverse fra il modello della base e il nostro")
+    q = lambda tag: f"{{{BPMN_NS}}}{tag}"  # noqa: E731
+    base_flows = {f.get("id"): f for f in base_root.iter(q("sequenceFlow"))}
+    process = next(root.iter(q("process")))
+    flows = {f.get("targetRef"): f for f in process.iter(q("sequenceFlow"))}
+    nodes = {n.get("id"): n for n in process}
+    for timer in base_root.iter(q("intermediateCatchEvent")):
+        if timer.find(q("timerEventDefinition")) is None:
+            continue
+        target = base_flows[timer.find(q("outgoing")).text].get("targetRef")
+        if target not in base_names:
+            raise RuntimeError(f"timer {timer.get('id')} non davanti a un'attivita'")
+        task = by_name[base_names[target]]
+        entering = flows[task]  # nel nostro BPMN ogni attivita' ha una sola freccia in ingresso
+        event = ET.SubElement(process, q("intermediateCatchEvent"), {"id": timer.get("id")})
+        ET.SubElement(event, q("incoming")).text = entering.get("id")
+        out_id = f"{timer.get('id')}_out"
+        ET.SubElement(event, q("outgoing")).text = out_id
+        ET.SubElement(event, q("timerEventDefinition"), {"id": f"{timer.get('id')}_def"})
+        entering.set("targetRef", event.get("id"))
+        incoming = next(i for i in nodes[task].findall(q("incoming")) if i.text == entering.get("id"))
+        incoming.text = out_id
+        ET.SubElement(process, q("sequenceFlow"), {"id": out_id, "sourceRef": event.get("id"), "targetRef": task})
+    ours = {base_id: by_name[name] for base_id, name in base_names.items()}
+    scenario = json.loads(json.dumps(base_scenario))
+    for item in scenario["task_resource_distribution"]:
+        item["task_id"] = ours[item["task_id"]]
+    for profile in scenario["resource_profiles"]:
+        for resource in profile["resource_list"]:
+            resource["assignedTasks"] = [ours[t] for t in resource["assignedTasks"]]
+    scenario["gateway_branching_probabilities"] = probabilities
+    return ET.tostring(root, encoding="unicode", xml_declaration=True), scenario
+
+
+def b33_flow2(prepared: g3b.Prepared) -> tuple[Path, dict]:
+    model_folder, model = flow(prepared, partition=True)
+    base_folder, base = g3b.simod_extr(prepared)
+
+    def build(folder: Path) -> dict:
+        bpmn, scenario = transplant((base_folder / "model.bpmn").read_text(encoding="utf-8"),
+                                    json.loads((base_folder / "scenario.json").read_text(encoding="utf-8")),
+                                    (model_folder / "model.bpmn").read_text(encoding="utf-8"),
+                                    json.loads((model_folder / "probabilities.json").read_text(encoding="utf-8")))
+        (folder / "model.bpmn").write_text(bpmn, encoding="utf-8")
+        (folder / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
+        return {"seconds": 0.0, "peak_mb": 0.0}
+
+    folder, _ = g3b._cached(prepared, "b33_flow2", build)
+    # Il resto dello scenario e' quello della base: il suo costo conta tutto.
+    return folder, {"seconds": round(model["seconds"] + base["seconds"], 1), "peak_mb": max(model["peak_mb"], base["peak_mb"]),
+                    "flow_seconds": model["seconds"]}
+
+
 def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas: int) -> tuple[list, dict]:
     if config == "simod_extr":
         return g3b.simulate(config, prepared, out, seed, replicas)
-    if config != "b33_flow":
+    if config not in ("b33_flow", "b33_flow2"):
         raise ValueError(f"configurazione sconosciuta: {config}")
-    folder, meta = b33_flow(prepared)
+    folder, meta = (b33_flow if config == "b33_flow" else b33_flow2)(prepared)
     run = g3b.prosimos(folder / "model.bpmn", folder / "scenario.json",
                        g3b.tool_args(prepared.cases, prepared.start, seed, replicas, out), out, replicas)
     timings = json.loads((out / "timings.json").read_text(encoding="utf-8"))
