@@ -22,8 +22,10 @@ stesso formato di G3b.
 from __future__ import annotations
 
 import argparse
+import copy
 from collections import defaultdict
 import hashlib
+import inspect
 import json
 import shutil
 import sys
@@ -70,10 +72,16 @@ WAITING = {"b33_m2n"}  # pronte ma non da misurare finche' non chiude B3.1 (deci
 
 
 def fingerprint(config: str) -> str:
-    """L'impronta del codice di ``discovery.py`` e di questo file e delle opzioni di ``config``: le cartelle in cache
-    la portano nel nome, cosi' un cambio di codice o di opzioni non riusa una discovery vecchia."""
-    sources = b"".join((Path(__file__).parent / name).read_bytes() for name in ("discovery.py", "run.py"))
-    return hashlib.sha256(sources + repr(FLOWS[config]).encode()).hexdigest()[:10]
+    """L'impronta del codice di ``discovery.py`` e delle opzioni di ``config``: le cartelle in cache la portano nel
+    nome, cosi' un cambio di discovery o di opzioni non riusa un modello vecchio (gli altri cambi di questo file no)."""
+    source = (Path(__file__).parent / "discovery.py").read_bytes()
+    return hashlib.sha256(source + repr(FLOWS[config]).encode()).hexdigest()[:10]
+
+
+def _combined(model: dict, other: dict) -> dict:
+    """Il costo del candidato: il flusso piu' la discovery da cui prende il resto (tempo sommato, picco massimo)."""
+    return {"seconds": round(model["seconds"] + other["seconds"], 1), "peak_mb": max(model["peak_mb"], other["peak_mb"]),
+            "flow_seconds": model["seconds"]}
 
 
 def flow(prepared: g3b.Prepared, config: str = "b33_flow") -> tuple[Path, dict]:
@@ -125,8 +133,7 @@ def b33_flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
         return {"seconds": 0.0, "peak_mb": 0.0}
 
     folder, _ = g3b._cached(prepared, f"b33_flow_{fingerprint('b33_flow')}", build)
-    return folder, {"seconds": round(model["seconds"] + simod["seconds"], 1), "peak_mb": max(model["peak_mb"], simod["peak_mb"]),
-                    "flow_seconds": model["seconds"]}
+    return folder, _combined(model, simod)
 
 
 def _tasks(root: ET.Element) -> dict[str, str]:
@@ -175,7 +182,7 @@ def transplant(base_bpmn: str, base_scenario: dict, bpmn: str, probabilities: li
             incoming.text = out_id
             ET.SubElement(process, q("sequenceFlow"), {"id": out_id, "sourceRef": event_id, "targetRef": task})
     ours = {base_id: copies[name] for base_id, name in base_names.items()}
-    scenario = json.loads(json.dumps(base_scenario))
+    scenario = copy.deepcopy(base_scenario)
     scenario["task_resource_distribution"] = [item | {"task_id": task} for item in scenario["task_resource_distribution"]
                                               for task in ours[item["task_id"]]]
     for profile in scenario["resource_profiles"]:
@@ -201,10 +208,10 @@ def transplanted(prepared: g3b.Prepared, config: str) -> tuple[Path, dict]:
         (folder / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
         return {"seconds": 0.0, "peak_mb": 0.0}
 
-    folder, _ = g3b._cached(prepared, f"{config}_{fingerprint(config)}", build)
+    transplant_code = hashlib.sha256(inspect.getsource(transplant).encode()).hexdigest()[:6]
+    folder, _ = g3b._cached(prepared, f"{config}_{fingerprint(config)}_{transplant_code}", build)
     # Il resto dello scenario e' quello della base: il suo costo conta tutto.
-    return folder, {"seconds": round(model["seconds"] + base["seconds"], 1), "peak_mb": max(model["peak_mb"], base["peak_mb"]),
-                    "flow_seconds": model["seconds"]}
+    return folder, _combined(model, base)
 
 
 def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas: int) -> tuple[list, dict]:
