@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Bell, CheckCircle2, FileCheck2, Loader2, PlayCircle } from "lucide-react";
 
+import { InlineNotice } from "@/components/feedback";
 import { Button } from "@/ui/button";
 import {
   Popover,
@@ -104,9 +105,9 @@ export function NotificationsMenu({ onNavigate }: NotificationsMenuProps): React
         {markRead.isError ? (
           // Senza questa riga il click su "Segna come letti" falliva in silenzio
           // e il badge restava li' senza spiegazione.
-          <p role="alert" className="border-b border-border px-3 py-2 text-body-sm text-[var(--color-status-danger)]">
-            {t("notifications.markReadFailed")}
-          </p>
+          <div className="border-b border-border px-3 py-2">
+            <InlineNotice tone="error" title={t("notifications.markReadFailed")} />
+          </div>
         ) : null}
 
         <div className="max-h-[60dvh] overflow-y-auto">
