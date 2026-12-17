@@ -498,10 +498,9 @@ def build_scope_system_prompt(
                 else:
                     lines.append("Mappa canvas troppo grande per il prompt: usa il tool map.")
 
-    full_artifacts = not compact_canvas_patch
     process_review = (
         _process_review_text(state.get("process_understanding"))
-        if full_artifacts and process_artifacts_on_demand
+        if process_artifacts_on_demand and not compact_canvas_patch
         else None
     )
     if process_review:
@@ -521,7 +520,7 @@ def build_scope_system_prompt(
                 ),
             )
         )
-    full_artifacts = full_artifacts and not process_review
+    full_artifacts = not compact_canvas_patch and not process_review
     if state.get("process_understanding") and full_artifacts:
         lines.append(
             ContextBlock(
@@ -724,20 +723,10 @@ def _process_review_text(value) -> str | None:
     Con None chi chiama mette il JSON intero: un piano che non si rende non
     sparisce dal prompt.
     """
-    if not value:
-        return None
-    from pydantic import ValidationError
+    from backend.process_understanding import render_process_review, understanding_or_none
 
-    from backend.process_understanding import ProcessUnderstanding, render_process_review
-
-    try:
-        understanding = (
-            value if isinstance(value, ProcessUnderstanding) else ProcessUnderstanding.model_validate(value)
-        )
-    except ValidationError:
-        logger.warning("piano del processo non rendibile in prosa: resta il JSON")
-        return None
-    return render_process_review(understanding) or None
+    understanding = understanding_or_none(value, reader="prompt dell'agente di processo")
+    return (render_process_review(understanding) or None) if understanding else None
 
 
 def _state_value_to_text(value, max_chars: int) -> str:

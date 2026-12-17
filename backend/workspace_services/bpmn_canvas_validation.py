@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from backend.bpmn import BPMNSemanticModel
 from backend.bpmn.soundness import analyze_control_flow
 from backend.bpmn.xml_behavior import analyze_canvas_xml_behavior
-from backend.process_understanding import ProcessUnderstanding
+from backend.process_understanding import ProcessUnderstanding, understanding_or_none
 from backend.workspace_services.bpmn_canvas_edit import (
     BPMN_NS,
     list_bpmn_elements,
@@ -107,9 +107,11 @@ def validate_canvas_against_process(
     else:
         warnings.append("BPMNSemanticModel non disponibile: validazione semantica limitata.")
 
-    understanding = _coerce_understanding(process_understanding)
+    understanding = understanding_or_none(process_understanding, reader="bpmn canvas validation")
     if understanding is None and semantic_model is not None and semantic_model.sourceProcessUnderstanding:
-        understanding = _coerce_understanding(semantic_model.sourceProcessUnderstanding)
+        understanding = understanding_or_none(
+            semantic_model.sourceProcessUnderstanding, reader="bpmn canvas validation"
+        )
     if understanding is not None:
         coverage["process_understanding_available"] = True
         _validate_lossless_semantic_payload(
@@ -393,18 +395,6 @@ def _coerce_semantic_model(value: dict | BPMNSemanticModel | None) -> BPMNSemant
         return BPMNSemanticModel.model_validate(value)
     except ValidationError as exc:
         logger.warning("bpmn canvas validation: semantic model payload rejected: %s", exc)
-        return None
-
-
-def _coerce_understanding(value: dict | ProcessUnderstanding | None) -> ProcessUnderstanding | None:
-    if value is None:
-        return None
-    if isinstance(value, ProcessUnderstanding):
-        return value
-    try:
-        return ProcessUnderstanding.model_validate(value)
-    except ValidationError as exc:
-        logger.warning("bpmn canvas validation: process understanding payload rejected: %s", exc)
         return None
 
 

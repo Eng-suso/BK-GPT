@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Literal
 
@@ -674,6 +675,21 @@ def build_process_understanding(
         if failure is None:
             raise
         return ProcessUnderstandingResult(status="failed", failure=failure)
+
+
+def understanding_or_none(value: Any, *, reader: str) -> ProcessUnderstanding | None:
+    """Il piano da uno stato o da un payload, o None se manca o non regge lo schema.
+
+    Il rifiuto si scrive nel log con il nome di chi leggeva (`reader`): un piano
+    che non valida non deve sembrare un piano assente.
+    """
+    if not value:
+        return None
+    try:
+        return _coerce_process_understanding(value)
+    except ValidationError as exc:
+        logging.getLogger(__name__).warning("%s: piano del processo rifiutato: %s", reader, exc)
+        return None
 
 
 def _coerce_process_understanding(value: Any) -> ProcessUnderstanding:
