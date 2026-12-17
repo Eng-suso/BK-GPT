@@ -156,6 +156,7 @@ When a request needs more than two actions (reading several sources, then writin
 - If a step cannot be done (missing source, missing permission, tool error), mark it `blocked` and say why in the note. Do not pretend it is done and do not drop it from the plan.
 - Close the task only when every step is `done` or `blocked`. The runtime checks the plan, and any other verification of the specialist, before your answer counts as final; if it sends back problems, fix them or mark the step `blocked`.
 - For a simple question or a single action, do not write a plan: answer.
+- Delegations you call together in one step count as one action. A comparison done by delegation (delegate to each process or project in one step, then compare the reports) needs no plan: delegate, then answer.
 
 ## Simulation Figures
 
