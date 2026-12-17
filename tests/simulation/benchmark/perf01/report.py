@@ -79,6 +79,10 @@ def _num(value: float | None, unit: str = "") -> str:
     return f"{value:.3g}{unit}" if value < 100 else f"{value:.0f}{unit}"
 
 
+def _unidentified(result: dict, metric: str) -> str:
+    return "" if g3b_report.identifiable(result, metric) else " n.i."
+
+
 def _ordered(configs) -> list[str]:
     order = {c: n for n, c in enumerate(CONFIGS)}
     return sorted(configs, key=lambda c: order.get(c, len(order)))
@@ -91,8 +95,8 @@ def g3b_section(results: dict) -> list[str]:
     lines = [
         f"## Costo e fedeltà di G3b (fase test, {len(logs)} log di sviluppo)",
         "",
-        "Discovery e simulazione in secondi, picco in MB (mediana e massimo sui log); fedeltà = vince / pari /",
-        'perde contro "B = A" sommando log × metriche identificabili (sei distanze di B2).',
+        "Discovery e simulazione in secondi, picco in MB (mediana e massimo sui log misurati); fedeltà = vince /",
+        'pari / perde contro "B = A" sommando log × metriche identificabili (sei distanze di B2).',
         "",
         '| Configurazione | Misurati | Fuori budget | Altro | Discovery med / max | Replica med / max | Picco med / max | Contro "B = A" |',
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -102,11 +106,12 @@ def g3b_section(results: dict) -> list[str]:
             test[(log, "test", config)] for log in logs if (log, "test", config) in test
         ]
         statuses = [r["status"] for r in rows]
-        disc = [d for r in rows if (d := discovery_seconds(r)) is not None]
-        reps = [
-            s for r in rows for s in (r.get("cost") or {}).get("simulation_seconds", [])
-        ]
-        peaks = [p for r in rows if (p := peak_mb(r)) is not None]
+        done = [
+            r for r in rows if r["status"] == "measured"
+        ]  # un fuori budget e' il tempo al kill
+        disc = [d for r in done if (d := discovery_seconds(r)) is not None]
+        reps = [s for r in done for s in r["cost"].get("simulation_seconds", [])]
+        peaks = [p for r in done if (p := peak_mb(r)) is not None]
         wins = ties = losses = 0
         if config != BASE:
             for log in logs:
@@ -177,16 +182,22 @@ def scale_section(scale: dict) -> list[str]:
                     f"{_num(discovery_seconds(r))} · {_num(replica_seconds(r))} · {_num(peak_mb(r))}"
                 )
             else:
-                c = r.get("cost") or {}
+                spent = g3b_report.cost(r)  # anche una replica oltre i 10 minuti
                 cells.append(
-                    f"{STATUS.get(r['status'], r['status'])} ({_num(c.get('seconds'))} s, {_num(c.get('peak_mb'))} MB)"
+                    STATUS.get(r["status"], r["status"])
+                    + (
+                        ""
+                        if spent is None
+                        else f" ({_num(spent[0])} s, {_num(peak_mb(r))} MB)"
+                    )
                 )
         lines.append(f"| {CONFIGS.get(config, config)} | " + " | ".join(cells) + " |")
     lines += [
         "",
         "### Fedeltà",
         "",
-        'W1 (ore) · NGD, media su 10 repliche; fra parentesi vince / pari / perde contro "B = A".',
+        'W1 (ore) · NGD, media su 10 repliche; "n.i." = non identificabile su quel campione (§4), da non leggere',
+        'come fedeltà. Fra parentesi vince / pari / perde contro "B = A" sulle sole metriche identificabili.',
         "",
         head,
         rule,
@@ -199,7 +210,12 @@ def scale_section(scale: dict) -> list[str]:
                 cells.append("—" if r is None else STATUS.get(r["status"], r["status"]))
                 continue
             m = r["metrics"]
-            text = f"{_num(m['cycle_time_w1']['mean'])} · {m['ngram']['mean']:.2f}"
+            text = (
+                _num(m["cycle_time_w1"]["mean"])
+                + _unidentified(r, "cycle_time_w1")
+                + f" · {m['ngram']['mean']:.2f}"
+                + _unidentified(r, "ngram")
+            )
             if config != BASE:
                 text += " ({} / {} / {})".format(*against_base(r, scale.get((s, BASE))))
             cells.append(text)
