@@ -22,12 +22,11 @@ import json
 import shutil
 import sys
 import time
+import tracemalloc
 from pathlib import Path
 
 if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-
-import psutil
 
 from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.b3_3.discovery import discover, to_bpmn
@@ -52,11 +51,16 @@ def flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
 
     def build(folder: Path) -> dict:
         began = time.perf_counter()
-        bpmn, probabilities = to_bpmn(discover(prepared.source_events))
+        # Gira nel processo del driver: il picco e' quello allocato dalla discovery, non il log gia' in memoria.
+        tracemalloc.start()
+        try:
+            bpmn, probabilities = to_bpmn(discover(prepared.source_events))
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
         (folder / "model.bpmn").write_text(bpmn, encoding="utf-8")
         (folder / "probabilities.json").write_text(json.dumps(probabilities, indent=2), encoding="utf-8")
-        # Gira nel processo del driver: il picco e' la memoria residente del driver a fine calcolo.
-        return {"seconds": round(time.perf_counter() - began, 1), "peak_mb": round(psutil.Process().memory_info().rss / 2**20, 1)}
+        return {"seconds": round(time.perf_counter() - began, 1), "peak_mb": round(peak / 2**20, 1)}
 
     return g3b._cached(prepared, "b33_model", build)
 
@@ -64,14 +68,16 @@ def flow(prepared: g3b.Prepared) -> tuple[Path, dict]:
 def with_probabilities(scenario: dict, probabilities: list[dict]) -> dict:
     """Lo scenario di SIMOD con le probabilita' osservate al posto delle sue, scelta per scelta.
 
-    SIMOD riscrive il BPMN con i suoi timer ma tiene gli id dei gateway e delle frecce: una scelta che
-    non ritrova e' un errore, non una scelta lasciata a SIMOD.
+    SIMOD riscrive il BPMN con i suoi timer ma tiene gli id dei gateway e delle frecce: le scelte devono
+    essere le stesse nei due elenchi; una che manca da una parte e' un errore, non una scelta lasciata a SIMOD.
     """
-    known = {g["gateway_id"]: {p["path_id"] for p in g["probabilities"]} for g in scenario["gateway_branching_probabilities"]}
-    for gateway in probabilities:
-        paths = {p["path_id"] for p in gateway["probabilities"]}
-        if known.get(gateway["gateway_id"]) != paths:
-            raise RuntimeError(f"scelta {gateway['gateway_id']} diversa nello scenario di SIMOD")
+    def paths(gateways: list[dict]) -> dict[str, set[str]]:
+        return {g["gateway_id"]: {p["path_id"] for p in g["probabilities"]} for g in gateways}
+
+    theirs, ours = paths(scenario["gateway_branching_probabilities"]), paths(probabilities)
+    if theirs != ours:
+        different = sorted(g for g in theirs.keys() | ours.keys() if theirs.get(g) != ours.get(g))
+        raise RuntimeError(f"scelte diverse nello scenario di SIMOD: {', '.join(different)}")
     return scenario | {"gateway_branching_probabilities": probabilities}
 
 
