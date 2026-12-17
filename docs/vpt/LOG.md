@@ -110,6 +110,26 @@ lo stesso perché il componente degli arrivi sia pronto (Sohayb: "procedi con B3
   provato.
 - Rischio dichiarato: un'ultima settimana anomala (festività) viene ripetuta per tutto il periodo.
 
+### Esito di C5 in validazione: NO-GO (2026-12-17)
+
+- Comando: `b3_1/run.py --phases validation_complete --configs simod_extr_week`, due processi, 3
+  minuti in tutto.
+- **Meta del 2026-11-27 contro `simod_extr`, 23 log** (bpic2012 escluso):
+  - CAR vince su 11 e **perde su 3**: AcademicCredentials (60,3 h contro 27,5),
+    Procure_to_Pay (2,93 contro 1,35) e Procure_to_Pay_5_timers_after (2,87 contro 1,57).
+  - **AED perde su AcademicCredentials** (71,8 contro 47,6).
+  - W1 e RED perdono sui 4 log Insurance, come C4: stessi arrivi, perché l'input è un solo
+    giorno.
+- **Dove funziona.** Sui log in crescita: BPIC_2012_W CAR 1,69 h (C4 21,6, base 5,74);
+  bpic2013_incidents 34,2 (C4 105, base 1160); BPIC_2017_W 10,2 (C4 14,6, base 25,8).
+- **Dove no.** AcademicCredentials scendeva nelle ultime 4 settimane del fit (71, 53, 42, 30
+  casi), ma la discesa non è continuata. Procure_to_Pay è stazionario (80 a settimana): un solo
+  donatore per giorno della settimana dà meno varietà dentro il giorno, e CAR peggiora di poco.
+- **Nessuna scheda C6 sulla finestra.** Guardando solo il fit, le ultime 4 settimane non
+  distinguono una tendenza che continua (BPIC_2012_W) da una che si inverte (AcademicCredentials).
+  Una regola che sceglie la finestra dalla tendenza sarebbe tarata su due casi della validazione.
+  Valutazioni usate: 6 di 20.
+
 ## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera

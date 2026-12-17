@@ -5,13 +5,14 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 misurata in `validation_complete`, NO-GO.**
-AED, NGD, CED senza sconfitte; CAR vince 10/23 e perde su BPIC_2012_W; W1 e RED perdono su 4 log
-Insurance per i calendari delle risorse di SIMOD (lunedì 09-12), che la base evita solo con arrivi
-sbagliati di una settimana. Diagnosi in `LOG.md`. Valutazioni usate: 5 di 20. Aspetta la decisione di
-Sohayb su come trattare i 4 log Insurance (gli arrivi non possono correggerli: è B3.4). C5 (`simod_extr_week`,
-ultima settimana come donatrice) scritta in LOG e in misura: `b3_1/run.py --configs simod_extr_week`, log in
-`/var/tmp/delir-b3_1/c5_*.out`; rilanciare lo stesso comando riprende.
+**B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 e C5 misurate in `validation_complete`, entrambe NO-GO.**
+C4 (ultime 4 settimane): AED, NGD, CED senza sconfitte; CAR perde su BPIC_2012_W. C5 (ultima settimana):
+corregge i log in crescita (BPIC_2012_W, bpic2013_incidents) ma perde CAR e AED su AcademicCredentials.
+In tutte e due W1 e RED perdono su 4 log Insurance: i calendari delle risorse di SIMOD finiscono alle 12 e la
+base li evita solo con arrivi in ritardo di una settimana. Gli arrivi non possono correggerlo (è B3.4).
+Diagnosi in `LOG.md`. Valutazioni usate: 6 di 20. **Aspetta Sohayb**: come contare i 4 log Insurance
+(esenzione come in B3.3, CAR della base ≤ 48 h, oppure B3.1 sospeso fino a B3.4). Nessuna scheda C6
+sulla finestra senza un segnale dal solo input (vedi LOG).
 
 B3.3 sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1 (decisione di Sohayb): sezione `## B3.3` qui sotto.
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
