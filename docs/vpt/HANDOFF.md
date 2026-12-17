@@ -225,7 +225,24 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   citazioni. d4536d8: l'agente di processo legge il modello con `get_process_semantic_context`
   (gli specialisti di discovery, evidenza e modellazione lo tengono inline). 3cbeb08: il router
   legge il registro senza citazioni. Profilo: alternativa 73,6k -> 49,5k, fiducia 73,0k -> 49,0k.
-  Stima ~306k per giro, al limite della meta (299k). In corso il banco sul branch (3 giri).
+  Stima ~306k per giro, al limite della meta (299k).
+- Banco sul branch a 3cbeb08 (`bench-20261217-162518.json`): giri 1 e 2 completi, 97,0 s/303k
+  e 89,9 s/298k; media ~93,5 s/300k contro la base 203,4 s/598k (-54% secondi, -49,8% token):
+  la meta dei token e' sul filo, non presa. alternativa 48k, fiducia 47k (erano 76k e 75k).
+  Superati 11/12 nei due giri: fiducia giro 1 risponde giusto ("non ha un event log", "non
+  risultano simulazioni") ma senza le parole del criterio; la frase e' dello specialista del
+  gemello, che non legge il prompt cambiato. Il giro 3 e' caduto sul limite di spesa OpenAI
+  ("enforced spend limit") dopo due compiti: **OpenAI di nuovo bloccato**.
+- Code review (medium) dopo il banco, tre rilievi: (1) `get_process_semantic_context` non porta
+  la diagnostica; (2) il contratto del sottografo diceva il modello "precaricato"; (3) il
+  payload del tool e' ~149k token, tagliati a 6k dal tetto dei risultati: l'agente avrebbe
+  letto il modello alla cieca. 7f65d57: il piano entra in prosa (`render_process_review`, ~3k
+  token), la diagnostica resta, contratto riscritto, un piano non rendibile resta in JSON.
+  Costo stimato +~3k per chiamata dell'agente di processo: ~306k per giro, **non misurato**.
+- Da fare quando OpenAI riparte: banco sul branch a 7f65d57 (3 giri, ~0,9M token); se resta
+  sopra 299k, la leva successiva e' il router che manda le domande sulla simulazione dritte
+  allo specialista (salta la chiamata dell'agente di processo, ~27k). Poi simplify, PR, CI,
+  unione. `tests/agents` e `tests/evidence`: 811 passati.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
