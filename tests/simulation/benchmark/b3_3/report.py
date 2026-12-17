@@ -1,4 +1,4 @@
-"""B3.3: verdetto della scheda B3.3-1 (LOG.md) dai risultati di ``run.py``.
+"""B3.3: verdetti delle schede B3.3-1 e B3.3-2 (LOG.md) dai risultati di ``run.py``.
 
     uv run python tests/simulation/benchmark/b3_3/report.py
 
@@ -26,15 +26,16 @@ from tests.simulation.benchmark.log_distance import METRICS
 
 HERE = Path(__file__).resolve().parent
 CANDIDATE, BASE, PRIMARY = "b33_flow", "simod_extr", "ngram"
-CARD = Card("Control flow sound (B3.3-1)", CANDIDATE, (BASE,), PRIMARY, "scenario")
+CARDS = {"b33_flow": Card("Control flow sound (B3.3-1)", "b33_flow", (BASE,), PRIMARY, "scenario"),
+         "b33_seq": Card("Ordini osservati come scelta (B3.3-2)", "b33_seq", (BASE,), PRIMARY, "scenario")}
 
 
-def meta(results: dict, phase: str, logs: list[str]) -> dict:
+def meta(results: dict, phase: str, logs: list[str], candidate: str = CANDIDATE) -> dict:
     """La meta di B3.3 in una fase: GO, NO-GO o INCOMPLETO, con i motivi.
 
     Un log dove ne' il candidato ne' la base sono misurati si esclude e si scrive (scheda B3.3-1).
     """
-    rows = {log: (results.get((log, phase, CANDIDATE)), results.get((log, phase, BASE))) for log in logs}
+    rows = {log: (results.get((log, phase, candidate)), results.get((log, phase, BASE))) for log in logs}
     missing = [log for log, (c, b) in rows.items() if c is None or b is None]
     excluded = [log for log, (c, b) in rows.items() if c and b and not measured(c) and not measured(b)]
     kept = [log for log in logs if log not in missing and log not in excluded]
@@ -88,22 +89,28 @@ def report(results: dict) -> tuple[str, dict]:
     lines = ["# B3.3: control flow sound", "",
              "Generato da `tests/simulation/benchmark/b3_3/report.py`. Distanze di B2 (ore, NGD in [0, 1]), media ±",
              "semiampiezza IC 95% su 10 repliche; (NV) = NOT VALIDATED. Più basso è meglio.", "",
-             "## Verdetti", "", "| Regola | Fase | Verdetto | NGD V / P / P | Motivi |", "| --- | --- | --- | --- | --- |"]
+             "## Verdetti", "", "| Scheda | Regola | Fase | Verdetto | NGD V / P / P | Motivi |",
+             "| --- | --- | --- | --- | --- | --- |"]
     verdicts = {}
-    for phase in PHASES:
-        if not any(k[1] == phase and k[2] == CANDIDATE for k in results):
-            continue
-        m = meta(results, phase, logs)
-        verdicts[f"meta / {phase}"] = m
-        s = m["score"]
-        lines.append(f"| meta di PLAN.md | {phase} | **{m['verdict']}** | {s['vince']} / {s['pari']} / {s['perde']} | "
-                     f"{'; '.join(m['reasons'] + [f'escluso: {log}' for log in m['excluded']]) or '—'} |")
-        present = [log for log in logs if (log, phase, CANDIDATE) in results]
-        v = verdict(CARD, phase, results, present)
-        verdicts[f"§7 / {phase}"] = v
-        b = v["bases"].get(BASE)
-        score = f"{b['wins']} / {b['ties']} / {len(b['losses'])}" if b else "—"
-        lines.append(f"| §7 standard (informazione) | {phase} | {v['verdict']} | {score} | {'; '.join(v['reasons']) or '—'} |")
+    for candidate, card in CARDS.items():
+        for phase in PHASES:
+            if not any(k[1] == phase and k[2] == candidate for k in results):
+                continue
+            # Le chiavi della scheda 1 restano quelle di prima.
+            prefix = "" if candidate == CANDIDATE else f"{candidate} / "
+            m = meta(results, phase, logs, candidate)
+            verdicts[f"{prefix}meta / {phase}"] = m
+            s = m["score"]
+            lines.append(f"| {card.component} | meta di PLAN.md | {phase} | **{m['verdict']}** | "
+                         f"{s['vince']} / {s['pari']} / {s['perde']} | "
+                         f"{'; '.join(m['reasons'] + [f'escluso: {log}' for log in m['excluded']]) or '—'} |")
+            present = [log for log in logs if (log, phase, candidate) in results]
+            v = verdict(card, phase, results, present)
+            verdicts[f"{prefix}§7 / {phase}"] = v
+            b = v["bases"].get(BASE)
+            score = f"{b['wins']} / {b['ties']} / {len(b['losses'])}" if b else "—"
+            lines.append(f"| {card.component} | §7 standard (informazione) | {phase} | {v['verdict']} | {score} | "
+                         f"{'; '.join(v['reasons']) or '—'} |")
     for phase in PHASES:
         if not any(k[1] == phase for k in results):
             continue

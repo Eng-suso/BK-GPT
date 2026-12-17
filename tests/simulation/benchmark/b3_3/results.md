@@ -5,10 +5,10 @@ semiampiezza IC 95% su 10 repliche; (NV) = NOT VALIDATED. Più basso è meglio.
 
 ## Verdetti
 
-| Regola | Fase | Verdetto | NGD V / P / P | Motivi |
-| --- | --- | --- | --- | --- |
-| meta di PLAN.md | validation_complete | **INCOMPLETO** | 13 / 5 / 4 | mancano risultati su bpic2012; NGD perde su Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers_after; guardia W1 perde su 3 log (BPIC_2017_W, Loan_Application_3_timers, Loan_Application_5_timers_after); guardia RED perde su 2 log (BPIC_2017_W, Loan_Application_5_timers_after); guardia AED perde su 3 log (AcademicCredentials, BPIC_2017_W, Loan_Application_5_timers_after); guardia CED perde su 6 log (Insurance_Claims, Insurance_Claims_1_timer, Insurance_Claims_3_timers, Insurance_Claims_5_timers_after, Procure_to_Pay, Procure_to_Pay_5_timers_after) |
-| §7 standard (informazione) | validation_complete | NO-GO | 13 / 5 / 4 | contro simod_extr: NGD perde su Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers_after; contro simod_extr: guardia W1 perde su 3 log; contro simod_extr: guardia RED perde su 2 log; contro simod_extr: guardia AED perde su 3 log; contro simod_extr: guardia CED perde su 6 log |
+| Scheda | Regola | Fase | Verdetto | NGD V / P / P | Motivi |
+| --- | --- | --- | --- | --- | --- |
+| Control flow sound (B3.3-1) | meta di PLAN.md | validation_complete | **INCOMPLETO** | 13 / 5 / 4 | mancano risultati su bpic2012; NGD perde su Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers_after; guardia W1 perde su 3 log (BPIC_2017_W, Loan_Application_3_timers, Loan_Application_5_timers_after); guardia RED perde su 2 log (BPIC_2017_W, Loan_Application_5_timers_after); guardia AED perde su 3 log (AcademicCredentials, BPIC_2017_W, Loan_Application_5_timers_after); guardia CED perde su 6 log (Insurance_Claims, Insurance_Claims_1_timer, Insurance_Claims_3_timers, Insurance_Claims_5_timers_after, Procure_to_Pay, Procure_to_Pay_5_timers_after) |
+| Control flow sound (B3.3-1) | §7 standard (informazione) | validation_complete | NO-GO | 13 / 5 / 4 | contro simod_extr: NGD perde su Loan_Application, Loan_Application_1_timer, Loan_Application_3_timers, Loan_Application_5_timers_after; contro simod_extr: guardia W1 perde su 3 log; contro simod_extr: guardia RED perde su 2 log; contro simod_extr: guardia AED perde su 3 log; contro simod_extr: guardia CED perde su 6 log |
 
 ## Metriche, fase validation_complete
 
