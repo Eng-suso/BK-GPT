@@ -24,6 +24,7 @@ verifica comunque.
 
 from __future__ import annotations
 
+import math
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
@@ -257,31 +258,104 @@ def _key(state: State) -> tuple:
 
 
 THETA, ORDER, SUPPORT = 0.3, 0.1, 0.01  # fissati prima della misura (scheda di B3.3 in LOG.md)
+DRIFT_P, DRIFT_MIN = 1e-6, 0.1  # cambio di regime: p massimo e quota minima di casi per parte (scheda B3.3-3)
+
+
+def _choices(cases_steps: Sequence[list[tuple[Step, tuple[Event, ...]]]]) -> Counter:
+    """Le scelte dei casi: (passo prima, passo dopo) e (blocco, ordine delle sue attivita')."""
+    out: Counter = Counter()
+    for case in cases_steps:
+        previous: Step = START
+        for step, done in case:
+            out[previous, step] += 1
+            if isinstance(step, frozenset):
+                out[step, tuple(e.activity for e in done)] += 1
+            previous = step
+        out[previous, END] += 1
+    return out
+
+
+def _chi2_tail(g: float, df: int) -> float:
+    """P(chi2_df >= g), approssimazione di Wilson-Hilferty."""
+    if df <= 0:
+        return 1.0
+    z = ((g / df) ** (1 / 3) - (1 - 2 / (9 * df))) / math.sqrt(2 / (9 * df))
+    return 0.5 * math.erfc(z / math.sqrt(2))
+
+
+def _g_test(before: Counter, after: Counter) -> float:
+    """Il p del G-test che le scelte dopo ogni punto (passo o blocco) abbiano le stesse frequenze nei due periodi."""
+    g, df = 0.0, 0
+    for point in {k[0] for k in before} | {k[0] for k in after}:
+        nexts = sorted({k[1] for k in before if k[0] == point} | {k[1] for k in after if k[0] == point}, key=repr)
+        rows = [[side[point, n] for n in nexts] for side in (before, after)]
+        totals = [sum(r) for r in rows]
+        if len(nexts) < 2 or 0 in totals:
+            continue
+        cols = [a + b for a, b in zip(*rows, strict=True)]
+        n = sum(totals)
+        for r, row in enumerate(rows):
+            for c, observed in enumerate(row):
+                if observed:
+                    g += 2 * observed * math.log(observed * n / (totals[r] * cols[c]))
+        df += len(nexts) - 1
+    return _chi2_tail(g, df)
+
+
+def change_point(cases_steps: Sequence[list[tuple[Step, tuple[Event, ...]]]], p_max: float = DRIFT_P,
+                 share: float = DRIFT_MIN) -> int | None:
+    """Il caso (in ordine di inizio) da cui le scelte cambiano di piu', se il G-test lo rende significativo.
+
+    Si provano i tagli con almeno ``share`` dei casi (e almeno 30) da ogni parte, su una griglia di 40 punti; vince
+    il p piu' piccolo, se sotto ``p_max``.
+    """
+    n = len(cases_steps)
+    least = max(30, math.ceil(share * n))
+    if n < 2 * least:
+        return None
+    best, best_p = None, p_max
+    for k in sorted({*range(least, n - least + 1, max(1, n // 40))}):
+        p = _g_test(_choices(cases_steps[:k]), _choices(cases_steps[k:]))
+        if p < best_p:
+            best, best_p = k, p
+    return best
 
 
 def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, support: float = SUPPORT, *,
-             partition: bool = False, memory: int = 1) -> Model:
+             partition: bool = False, memory: int = 1, recent: float = 1.0, old: float = 1.0,
+             drift: bool = False) -> Model:
     """Il control flow del log; ``partition`` sceglie i rami della scheda B3.3-2 (``blocks``), ``memory`` 2 fa
     dipendere il prossimo passo dagli ultimi due (scheda B3.3-3): i cicli ripetuti e i percorsi lunghi seguono il log
-    invece della coda geometrica di una catena del primo ordine."""
+    invece della coda geometrica di una catena del primo ordine. Le frequenze pesano ``old`` i casi fuori dalla quota
+    ``recent`` piu' recente (per inizio) e 1 gli altri: il periodo dopo assomiglia piu' alla fine del log che
+    all'inizio (scheda B3.3-3); i blocchi si cercano su tutti i casi, e nessun percorso osservato sparisce. Con
+    ``drift`` la quota recente e' quella dopo il cambio di regime (``change_point``), se c'e'."""
     if memory not in (1, 2):
         raise ValueError("memory e' 1 o 2")
+    if not 0 < recent <= 1 or not 0 < old <= 1:
+        raise ValueError("recent e old sono in (0, 1]")
     traces = [ordered(evs) for _, evs in sorted(cases(log).items())]
     found = blocks(concurrency(traces), len(traces), theta, order, support, partition=partition)
     groups = [b.activities for b in found]
     model = Model(branches={b.activities: b.branches for b in found}, memory=memory)
-    for trace in traces:
+    by_start = [steps(t, groups) for t in sorted(traces, key=lambda t: (t[0].start, t[0].case_id))]
+    first_recent = len(by_start) - max(1, round(recent * len(by_start)))
+    if drift:
+        first_recent = change_point(by_start) or 0
+    for rank, case in enumerate(by_start):
+        weight = 1.0 if rank >= first_recent else old
         previous: State = START
-        for step, done in steps(trace, groups):
-            model.transitions[previous][step] += 1
+        for step, done in case:
+            model.transitions[previous][step] += weight
             if isinstance(step, frozenset):
-                model.visits[step] += 1
+                model.visits[step] += weight
                 names = tuple(e.activity for e in done)
-                model.present[step].update(names)
-                model.orders[step][names] += 1
-                model.shapes[step][waves(done)] += 1
+                for name in names:
+                    model.present[step][name] += weight
+                model.orders[step][names] += weight
+                model.shapes[step][waves(done)] += weight
             previous = model.target(previous, step)
-        model.transitions[previous][END] += 1
+        model.transitions[previous][END] += weight
     return model
 
 
