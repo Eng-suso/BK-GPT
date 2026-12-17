@@ -47,7 +47,15 @@ comparatore indipendente.
 - Disegno: una specifica di rete (stazioni con c serventi e servizio esponenziale, instradamento,
   arrivi di Poisson) produce le formule (equazioni di traffico + Erlang C di `advisor._mmc_wait`), il
   modello Prosimos (BPMN + IR) e il modello QueueSim. Repliche indipendenti, warm-up scartato.
-- Stato: in scrittura, nessuna misura ancora.
+- Codice: `tests/simulation/benchmark/analytic/` (`queueing.py` formule e misure, `scenarios.py` le tre
+  reti, `prosimos_engine.py`, `queuesim_engine.py`, `run.py`, `report.py`).
+- Prove esplorative (non il protocollo): Prosimos 10 × 20.000 casi, 21 misure su 21 entro 3 SE
+  (|z| <= 1,4); QueueSim 10 × 20.000 senza warm-up: attesa in Istruttoria a -3,2 SE, a 10 × 200.000
+  tutto entro (|z| <= 2,5). Trovati in QueueSim: `build_network_model` non manda un'uscita unica
+  al Dispose, `statistic_station_residence` resta 0 (aggirati nell'adattatore).
+- Protocollo fissato prima della misura finale: semi 1..30; Prosimos 50.000 casi per replica con
+  10% + 10% scartati; QueueSim 200.000 arrivi. Stato: misura finale lanciata
+  (`/var/tmp/delir-ana/venv/bin/python tests/simulation/benchmark/analytic/run.py`, ~20 minuti).
 
 ## PERF-01 benchmark computazionale (fatto il 2026-12-17, `ccr-f1117eef-2iqafa`)
 
