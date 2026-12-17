@@ -79,12 +79,14 @@ estranei come modello; base `simod_extr` sulla stessa cache.
   su un log solo se gli arrivi della base reggono, CAR della base in validazione <= 48 h (fra i 24 log la base sta
   a <= 27,5 h o >= 104 h: la soglia cade nel vuoto e non dipende dal candidato; con questa regola le schede 1 e 2
   restano NO-GO); (3) scheda 3 sul control flow.
-- **Scheda 3 scritta in LOG (prima della misura), misura in corso** (2026-12-17): candidato `b33_m2` (memoria 2,
-  cambio di regime con G-test, blocchi come scelta fra gli ordini, scenario della base trapiantato; cache
-  `b33_m2_model` e `b33_m2`), guardia CED solo dove la CAR della base è <= 48 h (`report.py`,
-  `CED_WHERE_ARRIVALS_HOLD`). Scelta con l'hold-out interno all'input (`scratchpad/holdout.py`, numeri in LOG).
-  Lanciata `validation_complete` sui 24 log senza bpic2012. Valutazioni: 3 su 20. Rischi scritti prima:
-  Loan_Application_1_timer, W1 su BPIC 2012 W e AcademicCredentials.
+- **Scheda 3: NO-GO in validazione** (`b33_m2`: memoria 2, cambio di regime con G-test, blocchi come scelta fra
+  gli ordini, scenario della base trapiantato; cache `b33_m2_model` e `b33_m2`; guardia CED solo dove la CAR della
+  base è <= 48 h, `report.py`, `CED_WHERE_ARRIVALS_HOLD`). NGD 16 vince / 6 pari / 0 perde; guardie: AED perde su 3
+  (AcademicCredentials, BPIC_2017_W, Insurance_Claims_5_timers), CED su 2 (BPIC_2012_W, Insurance_Claims_5_timers),
+  RED su 1. bpic2012 non lanciato. Valutazioni: 3 su 20. Numeri e ipotesi per la scheda 4 nella voce del
+  2026-12-17 di `LOG.md`.
+- **Prossimo passo: decisione di Sohayb** se scrivere la scheda 4 (stesso candidato con meno memoria dove i casi
+  dopo il cambio di regime sono pochi) o aspettare gli arrivi di B3.1.
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
   poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
   (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).

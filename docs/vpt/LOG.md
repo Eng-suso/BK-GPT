@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-17 — B3.3 control flow sound — schede 1 e 2 NO-GO, scheda 3 in misura
+## 2026-12-17 — B3.3 control flow sound — schede 1, 2 e 3 NO-GO
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
   VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
@@ -192,6 +192,20 @@ Modello:
   Rischi visti nell'hold-out, scritti prima: NGD su Loan_Application_1_timer (0,241 contro 0,110; in validazione il
   regime nuovo ha 140 casi nel train invece dei ~20 dell'hold-out), W1 su BPIC 2012 W e AcademicCredentials.
   Valutazioni in validazione: 3 su 20 per log.
+- **Esito scheda B3.3-3: NO-GO in validazione** (24 log; bpic2012 non lanciato: con due guardie che perdono su
+  più di un log il verdetto non può diventare GO). VAL-01 ovunque. NGD 16 vince / 6 pari / **0 perde** (prima
+  scheda senza sconfitte su NGD; Loan_Application_1_timer passa da 0,217 della scheda 2 a 0,094 ± 0,022 contro
+  0,116 ± 0,025 della base, pari; BPIC_2017_W 0,055 contro 0,346). Guardie:
+  - AED perde su 3 log: AcademicCredentials 73,6 ± 19 contro 47,6 ± 6,8 (anche W1 110 contro 66, non contata per
+    il §4), BPIC_2017_W 33,2 ± 3,6 contro 26,2 ± 3,2, Insurance_Claims_5_timers 31,4 ± 1,6 contro 28,6 ± 0,7;
+  - CED perde su 2 dei log dove conta: BPIC_2012_W 5,07 ± 0,07 contro 4,95 ± 0,04, Insurance_Claims_5_timers
+    0,092 contro 0,072 (la CAR della base lì è 0, quindi sotto i 48 h: la regola scritta prima lo conta);
+  - RED perde su 1 (Insurance_Claims_5_timers), ammesso; W1 non perde dove è identificabile.
+  Con la regola §7 standard (CED ovunque) CED perde su 6. Costo e budget nei limiti. Valutazioni: 3 su 20.
+  Ipotesi per la prossima scheda (non misurate): AcademicCredentials ha pochi casi dopo il cambio di regime (taglio a
+  140 su 214 nell'input intero) e la memoria 2 li divide fra molti stati; su Insurance_Claims_5_timers la memoria 2
+  e il cambio di regime non cambiano nulla rispetto alla scheda 2 (risultati identici), quindi le perdite lì
+  vengono dai percorsi più corti già visti nella scheda 2.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 
