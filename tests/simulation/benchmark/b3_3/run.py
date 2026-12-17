@@ -11,6 +11,8 @@ Riusa il driver di G3b (``g3b/run.py``: log, fasi, repliche, budget, misura) con
 - ``b33_seq``: il control flow della scheda B3.3-2 (rami per partizione, blocchi come scelta fra gli
   ordini osservati) con tutto il resto dello scenario della base, senza un secondo SIMOD (``transplant``);
 - ``b33_m2``: come ``b33_seq`` con memoria 2 e frequenze dopo il cambio di regime (scheda B3.3-3).
+- ``b33_m2n``: come ``b33_m2``, cambio di regime solo con almeno 100 casi dopo; pronto per la misura sugli arrivi
+  di B3.1 (decisione di Sohayb del 2026-12-17), non misurato.
 
 La discovery di SIMOD non ha seed: base e candidato si misurano qui sulla stessa cache
 (``/var/tmp/delir-g3b/work/<log>/<fase>``). Risultati in ``b3_3/results/<log>/<fase>/<configurazione>.json``,
@@ -48,6 +50,8 @@ CONFIGS = {
                "dello scenario di SIMOD con ritardi estranei",
     "b33_m2": "Control flow sound di B3.3 con memoria 2 e cambio di regime (scheda B3.3-3), con il resto dello scenario "
               "di SIMOD con ritardi estranei",
+    "b33_m2n": "Control flow sound di B3.3 con memoria 2 e cambio di regime con almeno 100 casi dopo, con il resto dello "
+               "scenario di SIMOD con ritardi estranei",
 }
 
 # fase di B3.3 -> (fase di G3b, divisione del train): validazione su casi completi del §5 (ogni scheda nuova).
@@ -59,6 +63,7 @@ FLOWS = {
     "b33_flow": ("b33_model", {}, False),
     "b33_seq": ("b33_seq_model", {"partition": True}, True),
     "b33_m2": ("b33_m2_model", {"partition": True, "memory": 2, "drift": True, "old": 0.01}, True),
+    "b33_m2n": ("b33_m2n_model", {"partition": True, "memory": 2, "drift": True, "old": 0.01, "min_recent": 100}, True),
 }
 
 
