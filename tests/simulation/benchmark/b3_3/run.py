@@ -9,7 +9,8 @@ Riusa il driver di G3b (``g3b/run.py``: log, fasi, repliche, budget, misura) con
   (dato a SIMOD come modello, come G3b fa con il modello della variante senza ritardi); le
   probabilita' delle scelte sono quelle osservate da ``discovery.py`` (scheda B3.3-1);
 - ``b33_seq``: il control flow della scheda B3.3-2 (rami per partizione, blocchi come scelta fra gli
-  ordini osservati) con tutto il resto dello scenario della base, senza un secondo SIMOD (``transplant``).
+  ordini osservati) con tutto il resto dello scenario della base, senza un secondo SIMOD (``transplant``);
+- ``b33_m2``: come ``b33_seq`` con memoria 2 e frequenze dopo il cambio di regime (scheda B3.3-3).
 
 La discovery di SIMOD non ha seed: base e candidato si misurano qui sulla stessa cache
 (``/var/tmp/delir-g3b/work/<log>/<fase>``). Risultati in ``b3_3/results/<log>/<fase>/<configurazione>.json``,
@@ -45,21 +46,32 @@ CONFIGS = {
     "b33_flow": "SIMOD con ritardi estranei sul control flow sound di B3.3",
     "b33_seq": "Control flow sound di B3.3, blocchi come scelta fra gli ordini osservati (scheda B3.3-2), con il resto "
                "dello scenario di SIMOD con ritardi estranei",
+    "b33_m2": "Control flow sound di B3.3 con memoria 2 e cambio di regime (scheda B3.3-3), con il resto dello scenario "
+              "di SIMOD con ritardi estranei",
 }
 
 # fase di B3.3 -> (fase di G3b, divisione del train): validazione su casi completi del §5 (ogni scheda nuova).
 PHASES = {"validation_complete": ("validation", protocol.train_validation_complete), "test": ("test", protocol.train_validation)}
 
 
-def flow(prepared: g3b.Prepared, *, card2: bool = False) -> tuple[Path, dict]:
-    """Il BPMN di ``discovery.py`` e le sue probabilita', dall'input della discovery (``card2``: scheda B3.3-2)."""
+# Per configurazione: cache del modello, argomenti di ``discover``, blocchi come scelta fra gli ordini (schede in LOG.md).
+FLOWS = {
+    "b33_flow": ("b33_model", {}, False),
+    "b33_seq": ("b33_seq_model", {"partition": True}, True),
+    "b33_m2": ("b33_m2_model", {"partition": True, "memory": 2, "drift": True, "old": 0.01}, True),
+}
+
+
+def flow(prepared: g3b.Prepared, config: str = "b33_flow") -> tuple[Path, dict]:
+    """Il BPMN di ``discovery.py`` e le sue probabilita', dall'input della discovery, per ``config`` (``FLOWS``)."""
+    cache, options, sequences = FLOWS[config]
 
     def build(folder: Path) -> dict:
         began = time.perf_counter()
         # Gira nel processo del driver: il picco e' quello allocato dalla discovery, non il log gia' in memoria.
         tracemalloc.start()
         try:
-            bpmn, probabilities = to_bpmn(discover(prepared.source_events, partition=card2), sequences=card2)
+            bpmn, probabilities = to_bpmn(discover(prepared.source_events, **options), sequences=sequences)
             _, peak = tracemalloc.get_traced_memory()
         finally:
             tracemalloc.stop()
@@ -67,7 +79,7 @@ def flow(prepared: g3b.Prepared, *, card2: bool = False) -> tuple[Path, dict]:
         (folder / "probabilities.json").write_text(json.dumps(probabilities, indent=2), encoding="utf-8")
         return {"seconds": round(time.perf_counter() - began, 1), "peak_mb": round(peak / 2**20, 1)}
 
-    return g3b._cached(prepared, "b33_seq_model" if card2 else "b33_model", build)
+    return g3b._cached(prepared, cache, build)
 
 
 def with_probabilities(scenario: dict, probabilities: list[dict]) -> dict:
@@ -160,8 +172,9 @@ def transplant(base_bpmn: str, base_scenario: dict, bpmn: str, probabilities: li
     return ET.tostring(root, encoding="unicode", xml_declaration=True), scenario
 
 
-def b33_seq(prepared: g3b.Prepared) -> tuple[Path, dict]:
-    model_folder, model = flow(prepared, card2=True)
+def transplanted(prepared: g3b.Prepared, config: str) -> tuple[Path, dict]:
+    """Il control flow di ``config`` con il resto dello scenario della base (schede B3.3-2 e successive)."""
+    model_folder, model = flow(prepared, config)
     base_folder, base = g3b.simod_extr(prepared)
 
     def build(folder: Path) -> dict:
@@ -173,7 +186,7 @@ def b33_seq(prepared: g3b.Prepared) -> tuple[Path, dict]:
         (folder / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
         return {"seconds": 0.0, "peak_mb": 0.0}
 
-    folder, _ = g3b._cached(prepared, "b33_seq", build)
+    folder, _ = g3b._cached(prepared, config, build)
     # Il resto dello scenario e' quello della base: il suo costo conta tutto.
     return folder, {"seconds": round(model["seconds"] + base["seconds"], 1), "peak_mb": max(model["peak_mb"], base["peak_mb"]),
                     "flow_seconds": model["seconds"]}
@@ -182,9 +195,9 @@ def b33_seq(prepared: g3b.Prepared) -> tuple[Path, dict]:
 def simulate(config: str, prepared: g3b.Prepared, out: Path, seed: int, replicas: int) -> tuple[list, dict]:
     if config == "simod_extr":
         return g3b.simulate(config, prepared, out, seed, replicas)
-    if config not in ("b33_flow", "b33_seq"):
+    if config not in FLOWS:
         raise ValueError(f"configurazione sconosciuta: {config}")
-    folder, meta = (b33_flow if config == "b33_flow" else b33_seq)(prepared)
+    folder, meta = b33_flow(prepared) if config == "b33_flow" else transplanted(prepared, config)
     run = g3b.prosimos(folder / "model.bpmn", folder / "scenario.json",
                        g3b.tool_args(prepared.cases, prepared.start, seed, replicas, out), out, replicas)
     timings = json.loads((out / "timings.json").read_text(encoding="utf-8"))
