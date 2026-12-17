@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-17 — B3.3 control flow sound — schede 1 e 2 NO-GO in validazione
+## 2026-12-17 — B3.3 control flow sound — schede 1 e 2 NO-GO, scheda 3 in misura
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
   VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
@@ -146,6 +146,52 @@ Modello:
   arrivi la guardia CED sui cinque Insurance non si può superare cambiando solo il control flow: decisione chiesta a
   Sohayb.
 - Valutazioni in validazione: 2 su 20. Prossimo: `HANDOFF.md`.
+- **Decisione di Sohayb (2026-12-17) sul blocco CED: «tutte e 3».** (1) B3.3 si rimisura sugli arrivi di B3.1
+  quando B3.1 chiude GO (oggi non c'è un componente degli arrivi GO). (2) **Regola nuova per le schede da qui in
+  poi:** la guardia CED conta su un log solo se gli arrivi della base reggono: CAR di `simod_extr` in validazione
+  al massimo 48 h. Fra i 24 log la base sta a ≤ 27,5 h (Procure_to_Pay, Loan, BPIC W, AcademicCredentials,
+  Insurance_Claims_5_timers) o a ≥ 104 h (gli altri Insurance, Pharmacy, bpic2013): la soglia cade nel vuoto e
+  non dipende dal candidato. Con questa regola le schede 1 e 2 restano NO-GO (scheda 2: CED su BPIC 2012 W,
+  BPIC 2017 W, Insurance_Claims_5_timers). (3) Scheda 3 sul control flow.
+- **Hold-out dentro l'input della discovery** (per scegliere la scheda 3 senza toccare la validazione): fit sul
+  primo 80% dei casi per inizio, misura sull'ultimo 20%, parametri della base trapiantati, 3 repliche
+  (`scratchpad` della sessione, `holdout.py`). Riproduce la sconfitta della scheda 2 su
+  Loan_Application_1_timer (0,259 contro 0,110 della base; in validazione 0,217 contro 0,116). Cause trovate:
+  - *cambio di regime*: sui Loan sintetici l'ordine dentro il blocco «Prepare/Approve» cambia dopo i primi giorni
+    (Loan_Application_1_timer: tre ordini fino all'11 gennaio, poi uno solo nel 95% dei casi; la validazione è tutta
+    dopo). Rimedio: `discover(..., drift=True)`, un G-test sulle scelte dei casi (passo dopo passo e ordine dentro
+    i blocchi) prima e dopo ogni taglio, su una griglia di 40 tagli con almeno il 10% dei casi (e 30) per parte;
+    vince il p più piccolo se sotto 10⁻⁶; i casi prima del taglio pesano 0,01 (nessun percorso sparisce). Cambi
+    trovati su Loan (tutti), BPIC 2017 W (4 luglio 2016) e AcademicCredentials; nessuno su Insurance, Pharmacy,
+    Procure_to_Pay, BPIC 2012 W, bpic2013;
+  - *code geometriche*: con una catena del primo ordine i cicli si ripetono troppo (BPIC 2017 W in validazione,
+    casi con 18+ eventi: reali 2%, base 3%, scheda 2 8%). Rimedio: `memory=2`, il prossimo passo dipende dagli
+    ultimi due (un task per attività e stato).
+  - Hold-out, NGD (base → scheda 2 → memoria 2 con cambio di regime): Loan_Application 0,144 → 0,098 → 0,077;
+    _1_timer 0,110 → 0,259 → 0,241; _3_timers 0,176 → 0,202 → 0,098; _5_timers 0,214 → 0,127 → 0,148;
+    _5_timers_after 0,194 → 0,158 → 0,132; BPIC 2017 W 0,351 → 0,234 → 0,102 (W1 27,4 → 54,1 → 31,1; RED 18,7 →
+    52,2 → 22,7); BPIC 2012 W 0,513 → 0,171 → 0,187 (W1 50,9 → 79,6 → 86,0); Insurance e Procure_to_Pay come la
+    scheda 2 o meglio; Pharmacy 0,045-0,062 → 0,027-0,065 → 0,039-0,065; AcademicCredentials (NGD NOT VALIDATED) W1
+    106,5 → 110,7 → 179,1.
+  - *Effetto di selezione* su BPIC 2012 W: l'ultima parte dell'input (e la validazione) contiene solo casi già
+    finiti: durata mediana 179 h nel primo quinto, 17 h nell'ultimo, 3 h in validazione. Vale per tutte le
+    configurazioni (è il §5); non si cambia qui.
+- **Scheda B3.3-3 — memoria 2 e cambio di regime** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | le sconfitte della scheda 2 vengono da un cambio di regime nel train (Loan) e dalle code geometriche di una catena del primo ordine (BPIC 2017 W): stimare le frequenze dopo l'ultimo cambio di regime e far dipendere il prossimo passo dagli ultimi due riproduce i percorsi meglio di Split Miner su ogni log, senza allungare i cicli |
+  | Candidato | `b33_m2` di `b3_3/run.py`: come `b33_seq` (rami per partizione, blocchi come scelta fra gli ordini osservati, scenario della base trapiantato) con `discover(..., memory=2, drift=True, old=0.01)`. Parametri fissati qui: soglia di sovrapposizione 0,3, quota di ciascun ordine 0,1, supporto 1%, partizione fino a 10 attività, cambio di regime con p < 10⁻⁶ e almeno il 10% dei casi (e 30) per parte, peso dei casi prima 0,01 |
+  | Base | `simod_extr`, gli stessi risultati delle schede 1 e 2 |
+  | Metrica primaria | NGD |
+  | Guardie | W1, RED, AED, CAR; CED solo sui log dove la CAR di `simod_extr` in validazione è al massimo 48 h (regola nuova qui sopra); tempo e memoria |
+  | Log | i 25 di sviluppo; bpic2012 solo se il verdetto sugli altri 24 è GO |
+  | Fasi | `validation_complete`, poi `test` una volta se GO |
+  | Regola GO | quella delle schede 1 e 2 con la guardia CED ristretta come sopra |
+
+  Rischi visti nell'hold-out, scritti prima: NGD su Loan_Application_1_timer (0,241 contro 0,110; in validazione il
+  regime nuovo ha 140 casi nel train invece dei ~20 dell'hold-out), W1 su BPIC 2012 W e AcademicCredentials.
+  Valutazioni in validazione: 3 su 20 per log.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 
