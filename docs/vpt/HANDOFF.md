@@ -218,6 +218,14 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   contro la base -57% secondi, -41% token. Il confronto scende a 31 s/112k, sotto la base.
   Meta dei token ancora mancata (serve 299k). Prossima leva: `alternativa` e `fiducia`
   (75-76k ciascuno, deleghe a experiment e twin).
+- 2026-12-17, sessione successiva: profilo per chiamata di `alternativa` e `fiducia` (dal
+  registro dei consumi e dal callback del modello). L'agente di processo pagava ~51k token per
+  scrivere solo `delegate`: 44k di prompt di sistema, di cui 24k di JSON (ProcessUnderstanding,
+  diagnostica, quality report, BPMNSemanticModel). Il router di processo 11k, di cui ~2k di
+  citazioni. d4536d8: l'agente di processo legge il modello con `get_process_semantic_context`
+  (gli specialisti di discovery, evidenza e modellazione lo tengono inline). 3cbeb08: il router
+  legge il registro senza citazioni. Profilo: alternativa 73,6k -> 49,5k, fiducia 73,0k -> 49,0k.
+  Stima ~306k per giro, al limite della meta (299k). In corso il banco sul branch (3 giri).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
