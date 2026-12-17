@@ -1755,3 +1755,24 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify, security-review.
 - Prossimo: misurare il fix del confronto (un profilo, poi solo il branch 3 giri contro i
   numeri di e391240 del 15), stimando la spesa e chiedendo a Sohayb prima di lanciare.
+
+## 2026-12-17 — P2 latenza della delega, fix del confronto — unito, punto aperto
+
+- Branch: `claude/festive-bell-8ni1xo`. Deleghe di un confronto nello stesso passo (una per
+  processo, id dalla mappa senza `get_workspace_overview`), rapporto corto quando chi delega
+  compone la risposta (al massimo 120 parole, sei fatti), lettura in un giro.
+- Misura (banco sul solo branch, 3 giri, 6 compiti, medium, giudice spento; azienda di prova
+  nuova `t-bench-d4bc634c`): 93,6 s e 394k token per giro, 18/18. Contro la base e391240 del
+  15: -54% secondi (meta presa), -34% token (meta non presa), nessun compito perso. Rapporto:
+  `docs/agents/bench/2026-12-17-p2-confronto.md`.
+- Gate UX: non applicabile (nessuna schermata cambiata).
+- Review: `code-review` (deleghe dello stesso passo partivano dallo stesso residuo di budget e
+  ognuna poteva spenderlo tutto: 16 passi su 8 nel test; corretto con `shared_start`, una
+  parte del resto a testa), `simplify` (test del parallelo con una barriera invece dei secondi,
+  id del modello finto da un contatore; rimandato: una "quota" di budget nel nodo dei tool per
+  ogni tool parallelo che lancia un sottografo, quando ce ne sara' un secondo),
+  regole `.ast-grep-rules/` senza rilievi. `security-review` non serve (nessun cambio di
+  accesso ai dati).
+- Skill: code-review, simplify.
+- Prossimo: token del confronto (159k contro 137k della base): due `plan_update` di fila
+  dopo le deleghe, ogni chiamata rilegge il contesto del Consulente.

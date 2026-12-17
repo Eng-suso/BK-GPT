@@ -207,3 +207,17 @@ def test_no_usage_means_no_cost():
     from backend.graphs.agent_budget import response_cost_usd
 
     assert response_cost_usd(AIMessage(content="ok")) == 0.0
+
+
+def test_delegations_of_one_step_split_what_is_left():
+    from backend.graphs.agent_budget import AgentBudget, shared_start
+
+    budget = AgentBudget(max_decision_steps=10, max_tool_calls=20, deadline_seconds=60.0, max_cost_usd=1.0)
+
+    assert shared_start((2, 4, 0.2), budget, 1) == (2, 4, 0.2)
+    steps, tool_calls, cost = shared_start((2, 4, 0.2), budget, 2)
+    # Ognuna ha meta' del resto: 4 passi, 8 chiamate, 0,40 dollari.
+    assert (steps, tool_calls) == (6, 12)
+    assert abs(cost - 0.6) < 1e-9
+    # Un resto piu' piccolo delle deleghe lascia comunque un passo a testa.
+    assert shared_start((9, 4, 0.2), budget, 3)[0] == 9
