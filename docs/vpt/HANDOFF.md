@@ -74,11 +74,20 @@ estranei come modello; base `simod_extr` sulla stessa cache.
 - **Scheda 2: NO-GO in validazione** (`b33_seq`, voce del 2026-12-17 in `LOG.md`). NGD 17 vince / 4 pari / 1
   perde (Loan_Application_1_timer, deriva degli ordini fra train e validazione); guardie: CED perde su 7 (i
   cinque Insurance con scarti piccoli e IC stretti, i due BPIC W), W1/RED/AED su 2. Valutazioni: 2 su 20.
-- **Bloccato su una decisione di Sohayb** (2026-12-17). Sui cinque Insurance gli arrivi della base sono spostati
-  di ore (eventi simulati alle 9, reali alle 11): CED peggiora quando il control flow riproduce meglio le fini
-  anticipate. Con questi arrivi la guardia CED non si supera cambiando solo il control flow (diagnosi in `LOG.md`).
-  Altri nodi per la scheda 3, da progettare in-sample: i tempi trapiantati allungano i cicli su BPIC 2017 W;
-  la deriva degli ordini su Loan_Application_1_timer. La meta non si abbassa senza la sua decisione.
+- **Decisione di Sohayb sul blocco CED (2026-12-17): «tutte e 3».** (1) Si rimisura B3.3 sugli arrivi di B3.1
+  quando B3.1 chiude GO (oggi non ha un componente GO); (2) regola nuova per le schede da qui: la guardia CED conta
+  su un log solo se gli arrivi della base reggono, CAR della base in validazione <= 48 h (fra i 24 log la base sta
+  a <= 27,5 h o >= 104 h: la soglia cade nel vuoto e non dipende dal candidato; con questa regola le schede 1 e 2
+  restano NO-GO); (3) scheda 3 sul control flow.
+- **Scheda 3 in preparazione, solo sull'input della discovery** con un hold-out interno (fit sul primo 80% dei
+  casi per inizio, misura sull'ultimo 20%; `scratchpad/holdout.py`): l'hold-out riproduce la sconfitta di
+  validazione su Loan_Application_1_timer (seq 0,26 contro base 0,11). Cause trovate: (a) cambio di regime
+  (sui Loan sintetici l'ordine dentro il blocco cambia dopo i primi giorni; validazione tutta dopo); (b) code dei
+  percorsi geometriche (BPIC 2017 W: casi con 18+ eventi reali 2%, base 3%, nostri 7-8%). Pronto e testato:
+  `discover(..., memory=2)` (prossimo passo dagli ultimi due), `drift=True` (G-test sulle scelte, taglio col p
+  minimo sotto 1e-6, i casi prima pesano `old`). Cambi trovati solo su Loan, BPIC 2017 W (2016-07-04) e
+  AcademicCredentials. In corso: hold-out su tutti i log con seq m1/m2, con e senza drift
+  (`scratchpad/holdout_all.out`).
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
   poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
   (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).
