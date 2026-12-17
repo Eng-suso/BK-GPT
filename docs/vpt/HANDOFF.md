@@ -175,6 +175,9 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   (meta non presa), nessun compito perso. Il confronto scende a 36,5 s/159k, 3/3, ma resta
   l'unico sopra la base nei token; senza il confronto -49% token. Prossima leva: i due
   `plan_update` di fila dopo le deleghe (ogni chiamata rilegge il contesto del Consulente).
+- 2026-12-17, dopo l'unione del fix (PR 242): un confronto per delega non scrive piano
+  (`how_to_act.md`, `delegation_policy.md` punto 5). Profilo: 37,6 s, 116k token (era 165k),
+  9 chiamate (erano 12), nessun `plan_update`. In corso il banco sul branch, 3 giri.
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
