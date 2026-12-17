@@ -10,7 +10,18 @@ import pytest
 
 from backend.simulation.ir.model import Branch, Gateway
 from backend.simulation.ir.soundness import check_soundness
-from tests.simulation.benchmark.b3_3.discovery import BPMN_NS, END, Block, blocks, concurrency, discover, ordered, steps, to_bpmn
+from tests.simulation.benchmark.b3_3.discovery import (
+    BPMN_NS,
+    END,
+    Block,
+    blocks,
+    concurrency,
+    discover,
+    ordered,
+    steps,
+    to_bpmn,
+    waves,
+)
 from tests.simulation.benchmark.b3_3.report import meta
 from tests.simulation.benchmark.b3_3.run import transplant, with_probabilities
 from tests.simulation.benchmark.log_distance import Event, cases
@@ -102,7 +113,8 @@ def test_a_branch_can_be_a_sequence_and_steps_collapse_the_block():
     found = blocks(pairs, 20, theta=0.3, order=0.1, support=0.01)
     assert found == [Block((("P1", "P2"), ("Q",)))]
     trace = ordered(_case("x", ("P1", 0, 1), ("Q", 0.5, 1.5), ("P2", 2, 3)))
-    assert steps(trace, [found[0].activities]) == [(found[0].activities, ("P1", "Q", "P2"))]
+    [(step, done)] = steps(trace, [found[0].activities])
+    assert step == found[0].activities and [e.activity for e in done] == ["P1", "Q", "P2"]
     bpmn, probabilities = to_bpmn(discover(log))
     assert _sound(bpmn, probabilities) == []
 
@@ -258,4 +270,16 @@ def test_transplant_puts_the_timer_and_the_resources_on_every_copy_of_a_task():
     tasks = [t.get("id") for t in new.iter(q("task"))]
     assert sorted(t["task_id"] for t in scenario["task_resource_distribution"]) == sorted(tasks)
     assert sorted(scenario["resource_profiles"][0]["resource_list"][0]["assignedTasks"]) == sorted(tasks)
+    assert _sound(bpmn, probabilities) == []
+
+
+def test_waves_keep_in_parallel_what_overlapped_and_in_line_what_did_not():
+    one = _case("x", ("A", 0, 2), ("B", 1, 3), ("C", 3, 4), ("D", 5, 5))
+    assert waves(ordered(one)) == (("A", "B"), ("C",), ("D",))
+    model = discover(_log())
+    assert model.shapes[frozenset({"B", "C"})] == {(("C", "B"),): 15, (("B", "C"),): 8}
+    bpmn, probabilities = to_bpmn(model, sequences=True, overlap=True)
+    root = ET.fromstring(bpmn)
+    assert sorted(t.get("name") for t in root.iter(f"{{{BPMN_NS}}}task")) == ["A", "B", "B", "C", "C", "D"]
+    assert len(list(root.iter(f"{{{BPMN_NS}}}parallelGateway"))) == 4
     assert _sound(bpmn, probabilities) == []
