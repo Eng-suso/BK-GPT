@@ -330,3 +330,17 @@ def test_drift_and_recency_weigh_the_old_cases_without_dropping_their_paths():
     assert discover(_regime_log()).successors("A") == {"B": 0.5, "C": 0.5}
     with pytest.raises(ValueError):
         discover(_regime_log(), recent=0)
+
+
+def test_from_card_3_ced_counts_only_where_the_base_arrivals_hold():
+    phase = "validation_complete"
+    results = {}
+    for log, car in (("far1", 150.0), ("far2", 104.0), ("near", 27.5)):
+        base, ours = _result(0.30), _result(0.10)
+        base["metrics"]["case_arrival"]["mean"] = car
+        ours["metrics"]["circadian_event"] = {"mean": 2.0, "ci95": 0.1, "replicas": [2.0] * 10}  # CED perde
+        results |= {(log, phase, "simod_extr"): base, (log, phase, "b33_m2"): ours, (log, phase, "b33_seq"): ours}
+    logs = ["far1", "far2", "near"]
+    v = meta(results, phase, logs, "b33_m2")
+    assert v["verdict"] == "GO" and v["guard_losses"] == {"CED": ["near"]}
+    assert meta(results, phase, logs, "b33_seq")["guard_losses"] == {"CED": logs}  # le schede 1 e 2 restano com'erano

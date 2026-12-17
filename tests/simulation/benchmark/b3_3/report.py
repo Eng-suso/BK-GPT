@@ -27,7 +27,16 @@ from tests.simulation.benchmark.log_distance import METRICS
 HERE = Path(__file__).resolve().parent
 CANDIDATE, BASE, PRIMARY = "b33_flow", "simod_extr", "ngram"
 CARDS = {"b33_flow": Card("Control flow sound (B3.3-1)", "b33_flow", (BASE,), PRIMARY, "scenario"),
-         "b33_seq": Card("Ordini osservati come scelta (B3.3-2)", "b33_seq", (BASE,), PRIMARY, "scenario")}
+         "b33_seq": Card("Ordini osservati come scelta (B3.3-2)", "b33_seq", (BASE,), PRIMARY, "scenario"),
+         "b33_m2": Card("Memoria 2 e cambio di regime (B3.3-3)", "b33_m2", (BASE,), PRIMARY, "scenario")}
+# Dalla scheda B3.3-3 (decisione di Sohayb, 2026-12-17): la guardia CED conta solo dove gli arrivi della base reggono.
+CED_WHERE_ARRIVALS_HOLD = {"b33_m2"}
+ARRIVALS_HOLD_HOURS = 48.0  # CAR massima della base: fra i 24 log la base sta a <= 27,5 h o >= 104 h
+
+
+def arrivals_hold(base: dict | None) -> bool:
+    """Gli arrivi della base reggono: CAR di ``simod_extr`` misurata e al massimo ``ARRIVALS_HOLD_HOURS``."""
+    return bool(base) and measured(base) and base["metrics"]["case_arrival"]["mean"] <= ARRIVALS_HOLD_HOURS
 
 
 def meta(results: dict, phase: str, logs: list[str], candidate: str = CANDIDATE) -> dict:
@@ -48,7 +57,9 @@ def meta(results: dict, phase: str, logs: list[str], candidate: str = CANDIDATE)
     for metric in METRICS:
         if metric == PRIMARY:
             continue
-        lost = [log for log in kept if identifiable(reference[log], metric) and compare(*rows[log], metric) == "perde"]
+        counted = [log for log in kept if identifiable(reference[log], metric)
+                   and (metric != "circadian_event" or candidate not in CED_WHERE_ARRIVALS_HOLD or arrivals_hold(rows[log][1]))]
+        lost = [log for log in counted if compare(*rows[log], metric) == "perde"]
         if lost:
             guards[LABELS[metric]] = lost
         if len(lost) > 1:
