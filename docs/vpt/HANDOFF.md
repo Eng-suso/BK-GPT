@@ -165,6 +165,11 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   l'avvio del runner: controllare con `status`), profilo con
   `scratchpad/prof/profile_confronto.py` (~0,2M token, `USAGE_HARD_CAP_DAILY_TOKENS=0`), poi
   banco sul solo branch, 3 giri, 6 compiti di delega, medium, giudice spento (~1,1-1,4M).
+- 2026-12-17: limite alzato. Stack ricreato (container nuovo), azienda di prova nuova
+  `t-bench-d4bc634c`. Profilo di `confronto_tra_processi` sul fix: 38,7 s, 165k token in
+  ingresso (104k in cache), 12 chiamate; due `delegate` nello stesso passo, niente
+  `get_workspace_overview`, rapporti da ~770 token. Contro il 15: branch 59,8 s/203k, base
+  61,3 s/137k. In corso il banco sul solo branch (3 giri, 6 compiti, medium, giudice spento).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.
