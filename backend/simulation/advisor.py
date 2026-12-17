@@ -128,7 +128,7 @@ def _bottleneck_report(summary: dict, scenario: dict | None) -> ExperimentReport
     c = max(1, int(pool["amount"]))
     lam = _arrival_rate(scenario)
     mu = _service_rate(scenario, b_el)
-    if lam <= 0 or mu <= 0:
+    if lam <= 0 or mu <= 0 or c > MAX_SERVERS:
         return report
 
     wq_c = _mmc_wait(lam, mu, c)
@@ -280,6 +280,10 @@ def _activity_cost_share(summary: dict, el: str) -> float:
 
 # --- M/M/c ---------------------------------------------------------------
 
+# Erlang C costs one step per server: a pool above this is not a business process, and the
+# payload is user-provided, so no estimate is made rather than looping on it.
+MAX_SERVERS = 100_000
+
 
 def _mmc_wait(lam: float, mu: float, c: int) -> float:
     """Erlang-C mean waiting time in queue. inf when the system is unstable.
@@ -296,6 +300,8 @@ def _mmc_wait(lam: float, mu: float, c: int) -> float:
     blocking = 1.0
     for k in range(1, c + 1):
         blocking = a * blocking / (k + a * blocking)
+        if blocking == 0.0:  # underflow: every later term stays 0
+            break
     p_wait = blocking / (1.0 - rho * (1.0 - blocking))
     return p_wait / (c * mu - lam)
 
