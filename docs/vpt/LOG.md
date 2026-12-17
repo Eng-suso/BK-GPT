@@ -91,6 +91,25 @@ Uguale a C3 (candidato, basi, primarie, guardie, letture dichiarate, misura). Ca
     - `adopt` con `prepared.input_csv`: minore.
   - Falso positivo: "la cache di G3b non ha `validation_complete`". Ce l'ha: l'ha scritta B3.3.
 
+### Scheda B3.1-C5 (scritta il 2026-12-17, prima della misura di C5)
+
+Uguale a C4 (divisione, basi, regola, log, letture dichiarate) tranne il candidato. La meta non
+cambia: i 4 log Insurance su W1 e RED restano una sconfitta. Come contarli è una decisione di
+Sohayb, chiesta e non ancora presa. Quindi C5 non può dare GO se la decisione non arriva. Si misura
+lo stesso perché il componente degli arrivi sia pronto (Sohayb: "procedi con B3.1").
+
+| Campo | Contenuto |
+| --- | --- |
+| Ipotesi | dove gli arrivi crescono (BPIC_2012_W: 389, 344, 382, 488 a settimana), la settimana più recente prevede il ritmo meglio della media di quattro |
+| Candidato | `simod_extr_week` (`b3_1/arrivals.py`, `last_week_blocks`): C2 con i giorni donatori ristretti agli ultimi 7 giorni interi dell'input, uno per giorno della settimana; con meno di 7 giorni interi è identico a C2 |
+| Basi | `simod_extr`; `naive` per informazione |
+
+- **Valutazione sulla validazione n. 6 di 20.**
+- Limite di selezione: la finestra di 7 giorni nasce dalla diagnosi di BPIC_2012_W in validazione
+  (valutazione n. 5), come la finestra di C3 nasceva da bpic2013_incidents. Nessun altro valore
+  provato.
+- Rischio dichiarato: un'ultima settimana anomala (festività) viene ripetuta per tutto il periodo.
+
 ## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
