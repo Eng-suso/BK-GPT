@@ -57,6 +57,16 @@ Misure (2026-12-17), in `perf01/results.md`:
   AgentSim a 1.022 s); "B = A" in 25 s.
 - intero (251.463 casi): in corso, da solo.
 
+Revisione (2026-12-17): `code-review` sul diff contro `origin/main` (tre rilievi sul report, corretti:
+metriche non identificabili segnate "n.i.", tempi al kill fuori dal costo di G3b, costo di una replica
+oltre budget), ast-grep pulito, `simplify` applicato al solo perf01 (report identico prima e dopo).
+Lasciati, perche' toccano il banco condiviso di G3b e non PERF-01: uno schema unico per `cost`
+(anche nei fallimenti `discovery_seconds`, clamp di -0 alla fonte), `prepare(..., work=)` al posto di
+`mock.patch.object(g3b, "WORK")` (anche in B3.1), `_done` e `_split` pubblici, `prepare` che libera
+`flagged`. La revisione con base `main` locale (assente, quindi vecchia) aveva trovato sei rilievi su
+codice gia' su `main` (`process_sources.py`, `b3_2/report.py`, `protocol.py`, `license_audit.py`):
+non sono di PERF-01, restano da guardare in un punto loro.
+
 ## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
 
 Meta: report generato da uno script ripetibile, rivisto da Sohayb. **La prima meta' e' raggiunta, manca la
