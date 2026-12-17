@@ -33,18 +33,19 @@ Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto par
 
 ## B3.3 control flow sound (in corso dal 2026-12-17, `ccr-9d2a9271-ssadgn`)
 
-Scheda B3.3-1 nella voce del 2026-12-17 di `LOG.md`, scritta prima della misura. Candidato `b33_flow`: il
-BPMN di `b3_3/discovery.py` (catena di Markov sui passi del caso con paralleli dal tempo, sound per
-costruzione) dato a SIMOD con ritardi estranei come modello; base `simod_extr` sulla stessa cache.
+Scheda B3.3-1 nella voce del 2026-12-17 di `LOG.md`. Candidato `b33_flow`: il BPMN di `b3_3/discovery.py`
+(catena di Markov sui passi del caso con paralleli dal tempo, sound per costruzione) dato a SIMOD con ritardi
+estranei come modello; base `simod_extr` sulla stessa cache.
 
-- Diagnosi: su Insurance_Claims Split Miner dà una sequenza senza gateway (40% dei casi finisce prima nel log).
-- Misura in corso: `validation_complete` sui 25 log, due processi (`b3_3/run.py --logs ... --phases
-  validation_complete`), risultati in `b3_3/results/`. bpic2012 non ancora lanciato: da solo alla fine (la
-  base va oltre 12 GB in G3b).
-- Dopo la code review (picco della discovery del flusso ora con `tracemalloc`, non l'RSS del driver): a misura
-  finita cancellare `/var/tmp/delir-g3b/work/*/validation_complete/b33_model/meta.json` e rilanciare
-  `b3_3/run.py --configs b33_flow --force` (modello deterministico, SIMOD in cache: si rifà solo la simulazione).
-- Poi: `b3_3/report.py`, verdetto; `test` solo se GO.
+- **Scheda 1: NO-GO in validazione** (24 log; bpic2012 non lanciato, il verdetto non cambia). VAL-01 ovunque;
+  NGD 13 vince / 5 pari / 4 perde (i Loan_Application); guardia CED perde su 6 log, W1 e AED su 3, RED su 2.
+  Budget di validazione: 1 su 20.
+- **Prossimo:** scheda 2 dopo una diagnosi sull'input della discovery (solo train): perché i Loan perdono su NGD
+  (il secondo parallelo dei Loan è un gruppo con un ramo solo e resta in fila: approssimazione accettata nella
+  scheda 1) e perché CED peggiora su Insurance e Procure_to_Pay. Scheda in LOG prima della misura.
+- Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
+  poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
+  (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).
 
 ## B3.2 chiuso NO-GO sui reali (2026-12-17, decisione di Sohayb; schede 4 e 5 del 2026-12-15/16, `ccr-9d2a9271-ssadgn`)
 

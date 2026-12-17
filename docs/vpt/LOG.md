@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-17 — B3.3 control flow sound — in corso
+## 2026-12-17 — B3.3 control flow sound — scheda 1 NO-GO in validazione
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
   VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
@@ -44,6 +44,24 @@ Modello:
   | Regola GO | la meta di `PLAN.md` con le condizioni del §7: in validazione e poi in test (1) il modello del candidato supera VAL-01 su ogni log dove è misurato; (2) NGD non perde (IC 95% separati) su nessun log dove è identificabile; (3) nessuna guardia perde su più di un log; (4) tempo e memoria nel budget e al massimo il doppio della base. Un candidato fallito o fuori budget perde su tutte le metriche di quel log (§6). Accanto, per informazione, la regola standard del §7 (NGD vince sulla maggioranza) |
 
   Valutazioni in validazione: 1 su 20 per log.
+
+- **Esito scheda B3.3-1, `validation_complete`: NO-GO** (`b3_3/results.md`, `b3_3/verdicts.json`). VAL-01 supera
+  su tutti i 24 log misurati; NGD vince su 13, pari su 5, **perde su 4** (Loan_Application, _1_timer, _3_timers,
+  _5_timers_after); guardie che perdono su più di un log: CED 6 (Insurance_Claims, _1, _3, _5_after,
+  Procure_to_Pay, _5_after), W1 3, AED 3, RED 2; CAR mai. Costo: discovery da 2,5 a 10 volte più veloce della base
+  (il modello di SIMOD differenziale non serve), picco uguale o minore. Le vittorie su NGD sono larghe: BPIC 2017 W
+  0,206 contro 0,346, BPIC 2012 W 0,152 contro 0,492, Procure_to_Pay 0,05-0,08 contro 0,22-0,28, Insurance 0,03-0,08
+  contro 0,13-0,21.
+- **bpic2012 non lanciato**: il verdetto non può cambiare (un log in più non toglie le sconfitte), e la base
+  costa oltre 2 h e 12 GB. Si lancia con la scheda che arriva a GO sugli altri 24.
+- **Correzioni dopo la code review, prima del verdetto** (nessuna cambia le distanze): lo scenario di SIMOD e il
+  nostro devono avere le stesse scelte; il picco della discovery del flusso si misura con `tracemalloc` (prima
+  era la memoria residente del driver: rimisurato `b33_flow` sui 24 log con `--force`, solo la simulazione rifatta,
+  stesse distanze); la meta controlla anche il budget del §6 sulla discovery del candidato. Il report usa la
+  regola di B3.2 per i pari (due risultati identici sono pari: con quella di G3b una metrica deterministica con la
+  stessa media, IC largo zero, conta come sconfitta; era così su W1 di Insurance_Claims e su CED di 4 Pharmacy).
+  G3b non si tocca.
+- Skill usate: `code-review`, `simplify` (alla chiusura). Nessuna superficie per il cliente: niente gate UX.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 
