@@ -31,6 +31,13 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## PERF-01 benchmark computazionale (in corso dal 2026-12-17, `ccr-f1117eef-2iqafa`)
+
+Meta: script di misura. Driver `tests/simulation/benchmark/perf01/` sul banco di G3b, invariato:
+le 9 configurazioni su BPIC 2019 a 1.000, 10.000, 100.000 casi e intero, con tempo di discovery,
+tempo di simulazione, picco di memoria e le distanze di B2 accanto; piu' il costo di G3b sui 25 log
+accanto alla fedelta'. Venv di ricerca creati in `/var/tmp/delir-g3b/envs`; BPIC 2019 in download.
+
 ## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
 
 Meta: report generato da uno script ripetibile, rivisto da Sohayb. **La prima meta' e' raggiunta, manca la
