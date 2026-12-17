@@ -20,7 +20,7 @@ from tests.simulation.benchmark.log_distance import Event, cases
 # Sotto questi giorni interi nell'input non si ricampiona per giorno della settimana (C2).
 WEEKDAY_MIN_FULL_DAYS = 7
 DAY_MIN_FULL_DAYS = 2
-# C3: i giorni donatori sono solo gli ultimi giorni interi dell'input, quattro per giorno della settimana.
+# C3 e C4: i giorni donatori sono solo gli ultimi giorni interi dell'input, quattro per giorno della settimana.
 RECENT_FULL_DAYS = 28
 
 
@@ -100,5 +100,5 @@ def _midnight(day: date, zone: ZoneInfo) -> datetime:
 VARIANTS: dict[str, Variant] = {
     "simod_extr_days": Variant("SIMOD con ritardi estranei + giorni dell'input ricampionati (B3.1-C2)", day_blocks),
     "simod_extr_recent": Variant(
-        "SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C3)", recent_day_blocks),
+        "SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4)", recent_day_blocks),
 }

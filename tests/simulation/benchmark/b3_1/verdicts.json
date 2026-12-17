@@ -1,0 +1,935 @@
+{
+  "B3.1-C1 arrivi di A rigiocati / validation / regola delle schede": {
+    "verdict": "INCOMPLETO",
+    "reasons": [
+      "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+      "contro simod_extr: CAR vince su 9/22 log",
+      "contro simod_extr: CAR perde su 10 log (BPIC_2017_W, Insurance_Claims_5_timers, Loan_Application, ...)",
+      "contro simod_extr: guardia W1 perde su 9 log",
+      "contro simod_extr: guardia NGD perde su 4 log",
+      "contro simod_extr: guardia RED perde su 9 log",
+      "contro simod_extr: guardia AED perde su 6 log",
+      "contro simod_extr: guardia CED perde su 2 log",
+      "contro naive: CAR perde su bpic2012, Procure_to_Pay_5_timers",
+      "contro naive: guardia W1 perde su 15 log",
+      "contro naive: guardia NGD perde su 17 log",
+      "contro naive: guardia RED perde su 15 log",
+      "contro naive: guardia AED perde su 13 log",
+      "contro naive: guardia CED perde su 7 log",
+      "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after",
+      "contro simod_extr: AED vince su 11/24 log",
+      "contro simod_extr: AED perde su 6 log (BPIC_2012_W, BPIC_2017_W, Loan_Application, ...)",
+      "contro simod_extr: guardia CAR perde su 10 log",
+      "contro naive: AED vince su 11/24 log",
+      "contro naive: AED perde su 13 log (bpic2012, bpic2013_incidents, Insurance_Claims, ...)",
+      "contro naive: guardia CAR perde su 2 log"
+    ],
+    "primaries": {
+      "CAR": {
+        "verdict": "INCOMPLETO",
+        "reasons": [
+          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+          "contro simod_extr: CAR vince su 9/22 log",
+          "contro simod_extr: CAR perde su 10 log (BPIC_2017_W, Insurance_Claims_5_timers, Loan_Application, ...)",
+          "contro simod_extr: guardia W1 perde su 9 log",
+          "contro simod_extr: guardia NGD perde su 4 log",
+          "contro simod_extr: guardia RED perde su 9 log",
+          "contro simod_extr: guardia AED perde su 6 log",
+          "contro simod_extr: guardia CED perde su 2 log",
+          "contro naive: CAR perde su bpic2012, Procure_to_Pay_5_timers",
+          "contro naive: guardia W1 perde su 15 log",
+          "contro naive: guardia NGD perde su 17 log",
+          "contro naive: guardia RED perde su 15 log",
+          "contro naive: guardia AED perde su 13 log",
+          "contro naive: guardia CED perde su 7 log",
+          "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+        ],
+        "bases": {
+          "simod_extr": {
+            "paired": {
+              "vince": 9,
+              "pari": 2,
+              "perde": 9
+            },
+            "wins": 9,
+            "ties": 2,
+            "logs": 22,
+            "losses": [
+              "BPIC_2017_W",
+              "Insurance_Claims_5_timers",
+              "Loan_Application",
+              "Loan_Application_1_timer",
+              "Loan_Application_3_timers",
+              "Loan_Application_5_timers",
+              "Loan_Application_5_timers_after",
+              "Procure_to_Pay",
+              "Procure_to_Pay_1_timer",
+              "Procure_to_Pay_3_timers"
+            ],
+            "missing": [
+              "Procure_to_Pay_5_timers"
+            ],
+            "guard_losses": {
+              "W1": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after"
+              ],
+              "NGD": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers"
+              ],
+              "RED": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after"
+              ],
+              "AED": [
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "Loan_Application",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers"
+              ],
+              "CED": [
+                "Pharmacy_1_timer",
+                "Pharmacy_5_timers_after"
+              ]
+            },
+            "costlier_than_double": []
+          },
+          "naive": {
+            "paired": {
+              "vince": 20,
+              "pari": 0,
+              "perde": 0
+            },
+            "wins": 20,
+            "ties": 0,
+            "logs": 22,
+            "losses": [
+              "bpic2012",
+              "Procure_to_Pay_5_timers"
+            ],
+            "missing": [],
+            "guard_losses": {
+              "W1": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "NGD": [
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Loan_Application",
+                "Loan_Application_5_timers",
+                "Loan_Application_5_timers_after",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "RED": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "AED": [
+                "bpic2012",
+                "bpic2013_incidents",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay_5_timers"
+              ],
+              "CED": [
+                "AcademicCredentials",
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "bpic2013_incidents",
+                "Loan_Application_5_timers_after",
+                "Procure_to_Pay_5_timers"
+              ]
+            },
+            "costlier_than_double": []
+          }
+        }
+      },
+      "AED": {
+        "verdict": "INCOMPLETO",
+        "reasons": [
+          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+          "contro simod_extr: AED vince su 11/24 log",
+          "contro simod_extr: AED perde su 6 log (BPIC_2012_W, BPIC_2017_W, Loan_Application, ...)",
+          "contro simod_extr: guardia W1 perde su 9 log",
+          "contro simod_extr: guardia NGD perde su 4 log",
+          "contro simod_extr: guardia RED perde su 9 log",
+          "contro simod_extr: guardia CED perde su 2 log",
+          "contro simod_extr: guardia CAR perde su 10 log",
+          "contro naive: AED vince su 11/24 log",
+          "contro naive: AED perde su 13 log (bpic2012, bpic2013_incidents, Insurance_Claims, ...)",
+          "contro naive: guardia W1 perde su 15 log",
+          "contro naive: guardia NGD perde su 17 log",
+          "contro naive: guardia RED perde su 15 log",
+          "contro naive: guardia CED perde su 7 log",
+          "contro naive: guardia CAR perde su 2 log",
+          "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+        ],
+        "bases": {
+          "simod_extr": {
+            "paired": {
+              "vince": 11,
+              "pari": 3,
+              "perde": 8
+            },
+            "wins": 11,
+            "ties": 6,
+            "logs": 24,
+            "losses": [
+              "BPIC_2012_W",
+              "BPIC_2017_W",
+              "Loan_Application",
+              "Procure_to_Pay",
+              "Procure_to_Pay_1_timer",
+              "Procure_to_Pay_3_timers"
+            ],
+            "missing": [
+              "Procure_to_Pay_5_timers"
+            ],
+            "guard_losses": {
+              "W1": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after"
+              ],
+              "NGD": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers"
+              ],
+              "RED": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after"
+              ],
+              "CED": [
+                "Pharmacy_1_timer",
+                "Pharmacy_5_timers_after"
+              ],
+              "CAR": [
+                "BPIC_2017_W",
+                "Insurance_Claims_5_timers",
+                "Loan_Application",
+                "Loan_Application_1_timer",
+                "Loan_Application_3_timers",
+                "Loan_Application_5_timers",
+                "Loan_Application_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers"
+              ]
+            },
+            "costlier_than_double": []
+          },
+          "naive": {
+            "paired": {
+              "vince": 11,
+              "pari": 0,
+              "perde": 11
+            },
+            "wins": 11,
+            "ties": 0,
+            "logs": 24,
+            "losses": [
+              "bpic2012",
+              "bpic2013_incidents",
+              "Insurance_Claims",
+              "Insurance_Claims_1_timer",
+              "Insurance_Claims_3_timers",
+              "Insurance_Claims_5_timers",
+              "Insurance_Claims_5_timers_after",
+              "Pharmacy",
+              "Pharmacy_1_timer",
+              "Pharmacy_3_timers",
+              "Pharmacy_5_timers",
+              "Pharmacy_5_timers_after",
+              "Procure_to_Pay_5_timers"
+            ],
+            "missing": [],
+            "guard_losses": {
+              "W1": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "NGD": [
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Loan_Application",
+                "Loan_Application_5_timers",
+                "Loan_Application_5_timers_after",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "RED": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "CED": [
+                "AcademicCredentials",
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "bpic2013_incidents",
+                "Loan_Application_5_timers_after",
+                "Procure_to_Pay_5_timers"
+              ],
+              "CAR": [
+                "bpic2012",
+                "Procure_to_Pay_5_timers"
+              ]
+            },
+            "costlier_than_double": []
+          }
+        }
+      }
+    }
+  },
+  "B3.1-C1 arrivi di A rigiocati / validation / meta del 2026-11-27": {
+    "verdict": "INCOMPLETO",
+    "reasons": [
+      "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+      "contro simod_extr: CAR vince su 9/21 log",
+      "contro simod_extr: CAR perde su 10 log (BPIC_2017_W, Insurance_Claims_5_timers, Loan_Application, ...)",
+      "contro simod_extr: guardia W1 perde su 9 log",
+      "contro simod_extr: guardia NGD perde su 4 log",
+      "contro simod_extr: guardia RED perde su 9 log",
+      "contro simod_extr: guardia AED perde su 6 log",
+      "contro simod_extr: guardia CED perde su 2 log",
+      "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after",
+      "esclusi, base non misurata: bpic2012"
+    ],
+    "primaries": {
+      "CAR": {
+        "verdict": "INCOMPLETO",
+        "reasons": [
+          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+          "contro simod_extr: CAR vince su 9/21 log",
+          "contro simod_extr: CAR perde su 10 log (BPIC_2017_W, Insurance_Claims_5_timers, Loan_Application, ...)",
+          "contro simod_extr: guardia W1 perde su 9 log",
+          "contro simod_extr: guardia NGD perde su 4 log",
+          "contro simod_extr: guardia RED perde su 9 log",
+          "contro simod_extr: guardia AED perde su 6 log",
+          "contro simod_extr: guardia CED perde su 2 log",
+          "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+        ],
+        "bases": {
+          "simod_extr": {
+            "paired": {
+              "vince": 9,
+              "pari": 2,
+              "perde": 9
+            },
+            "wins": 9,
+            "ties": 1,
+            "logs": 21,
+            "losses": [
+              "BPIC_2017_W",
+              "Insurance_Claims_5_timers",
+              "Loan_Application",
+              "Loan_Application_1_timer",
+              "Loan_Application_3_timers",
+              "Loan_Application_5_timers",
+              "Loan_Application_5_timers_after",
+              "Procure_to_Pay",
+              "Procure_to_Pay_1_timer",
+              "Procure_to_Pay_3_timers"
+            ],
+            "missing": [
+              "Procure_to_Pay_5_timers"
+            ],
+            "guard_losses": {
+              "W1": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after"
+              ],
+              "NGD": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers"
+              ],
+              "RED": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after"
+              ],
+              "AED": [
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "Loan_Application",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers"
+              ],
+              "CED": [
+                "Pharmacy_1_timer",
+                "Pharmacy_5_timers_after"
+              ]
+            },
+            "costlier_than_double": []
+          }
+        }
+      }
+    }
+  },
+  "B3.1-C2 giorni dell'input ricampionati / validation / regola delle schede": {
+    "verdict": "INCOMPLETO",
+    "reasons": [
+      "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+      "contro simod_extr: CAR vince su 9/22 log",
+      "contro simod_extr: CAR perde su Insurance_Claims_5_timers",
+      "contro simod_extr: guardia W1 perde su 4 log",
+      "contro simod_extr: guardia NGD perde su 4 log",
+      "contro simod_extr: guardia RED perde su 4 log",
+      "contro simod_extr: guardia AED perde su 2 log",
+      "contro naive: CAR perde su 7 log (bpic2012, Pharmacy, Pharmacy_1_timer, ...)",
+      "contro naive: guardia W1 perde su 15 log",
+      "contro naive: guardia NGD perde su 17 log",
+      "contro naive: guardia RED perde su 15 log",
+      "contro naive: guardia AED perde su 14 log",
+      "contro naive: guardia CED perde su 7 log",
+      "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after",
+      "contro simod_extr: AED vince su 4/24 log",
+      "contro simod_extr: AED perde su BPIC_2017_W, bpic2013_incidents",
+      "contro naive: AED vince su 10/24 log",
+      "contro naive: AED perde su 14 log (AcademicCredentials, bpic2012, bpic2013_incidents, ...)",
+      "contro naive: guardia CAR perde su 7 log"
+    ],
+    "primaries": {
+      "CAR": {
+        "verdict": "INCOMPLETO",
+        "reasons": [
+          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+          "contro simod_extr: CAR vince su 9/22 log",
+          "contro simod_extr: CAR perde su Insurance_Claims_5_timers",
+          "contro simod_extr: guardia W1 perde su 4 log",
+          "contro simod_extr: guardia NGD perde su 4 log",
+          "contro simod_extr: guardia RED perde su 4 log",
+          "contro simod_extr: guardia AED perde su 2 log",
+          "contro naive: CAR perde su 7 log (bpic2012, Pharmacy, Pharmacy_1_timer, ...)",
+          "contro naive: guardia W1 perde su 15 log",
+          "contro naive: guardia NGD perde su 17 log",
+          "contro naive: guardia RED perde su 15 log",
+          "contro naive: guardia AED perde su 14 log",
+          "contro naive: guardia CED perde su 7 log",
+          "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+        ],
+        "bases": {
+          "simod_extr": {
+            "paired": {
+              "vince": 10,
+              "pari": 9,
+              "perde": 1
+            },
+            "wins": 9,
+            "ties": 11,
+            "logs": 22,
+            "losses": [
+              "Insurance_Claims_5_timers"
+            ],
+            "missing": [
+              "Procure_to_Pay_5_timers"
+            ],
+            "guard_losses": {
+              "W1": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after"
+              ],
+              "NGD": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers"
+              ],
+              "RED": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after"
+              ],
+              "AED": [
+                "BPIC_2017_W",
+                "bpic2013_incidents"
+              ],
+              "CED": [
+                "Pharmacy_1_timer"
+              ]
+            },
+            "costlier_than_double": []
+          },
+          "naive": {
+            "paired": {
+              "vince": 15,
+              "pari": 0,
+              "perde": 5
+            },
+            "wins": 14,
+            "ties": 1,
+            "logs": 22,
+            "losses": [
+              "bpic2012",
+              "Pharmacy",
+              "Pharmacy_1_timer",
+              "Pharmacy_3_timers",
+              "Pharmacy_5_timers",
+              "Pharmacy_5_timers_after",
+              "Procure_to_Pay_5_timers"
+            ],
+            "missing": [],
+            "guard_losses": {
+              "W1": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "NGD": [
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Loan_Application",
+                "Loan_Application_5_timers",
+                "Loan_Application_5_timers_after",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "RED": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "AED": [
+                "AcademicCredentials",
+                "bpic2012",
+                "bpic2013_incidents",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay_5_timers"
+              ],
+              "CED": [
+                "AcademicCredentials",
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "bpic2013_incidents",
+                "Loan_Application",
+                "Procure_to_Pay_5_timers"
+              ]
+            },
+            "costlier_than_double": []
+          }
+        }
+      },
+      "AED": {
+        "verdict": "INCOMPLETO",
+        "reasons": [
+          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+          "contro simod_extr: AED vince su 4/24 log",
+          "contro simod_extr: AED perde su BPIC_2017_W, bpic2013_incidents",
+          "contro simod_extr: guardia W1 perde su 4 log",
+          "contro simod_extr: guardia NGD perde su 4 log",
+          "contro simod_extr: guardia RED perde su 4 log",
+          "contro naive: AED vince su 10/24 log",
+          "contro naive: AED perde su 14 log (AcademicCredentials, bpic2012, bpic2013_incidents, ...)",
+          "contro naive: guardia W1 perde su 15 log",
+          "contro naive: guardia NGD perde su 17 log",
+          "contro naive: guardia RED perde su 15 log",
+          "contro naive: guardia CED perde su 7 log",
+          "contro naive: guardia CAR perde su 7 log",
+          "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+        ],
+        "bases": {
+          "simod_extr": {
+            "paired": {
+              "vince": 7,
+              "pari": 13,
+              "perde": 2
+            },
+            "wins": 4,
+            "ties": 17,
+            "logs": 24,
+            "losses": [
+              "BPIC_2017_W",
+              "bpic2013_incidents"
+            ],
+            "missing": [
+              "Procure_to_Pay_5_timers"
+            ],
+            "guard_losses": {
+              "W1": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after"
+              ],
+              "NGD": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers"
+              ],
+              "RED": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after"
+              ],
+              "CED": [
+                "Pharmacy_1_timer"
+              ],
+              "CAR": [
+                "Insurance_Claims_5_timers"
+              ]
+            },
+            "costlier_than_double": []
+          },
+          "naive": {
+            "paired": {
+              "vince": 10,
+              "pari": 0,
+              "perde": 12
+            },
+            "wins": 10,
+            "ties": 0,
+            "logs": 24,
+            "losses": [
+              "AcademicCredentials",
+              "bpic2012",
+              "bpic2013_incidents",
+              "Insurance_Claims",
+              "Insurance_Claims_1_timer",
+              "Insurance_Claims_3_timers",
+              "Insurance_Claims_5_timers",
+              "Insurance_Claims_5_timers_after",
+              "Pharmacy",
+              "Pharmacy_1_timer",
+              "Pharmacy_3_timers",
+              "Pharmacy_5_timers",
+              "Pharmacy_5_timers_after",
+              "Procure_to_Pay_5_timers"
+            ],
+            "missing": [],
+            "guard_losses": {
+              "W1": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "NGD": [
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Loan_Application",
+                "Loan_Application_5_timers",
+                "Loan_Application_5_timers_after",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "RED": [
+                "bpic2012",
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers",
+                "Insurance_Claims_5_timers_after",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay",
+                "Procure_to_Pay_1_timer",
+                "Procure_to_Pay_3_timers",
+                "Procure_to_Pay_5_timers"
+              ],
+              "CED": [
+                "AcademicCredentials",
+                "BPIC_2012_W",
+                "BPIC_2017_W",
+                "bpic2012",
+                "bpic2013_incidents",
+                "Loan_Application",
+                "Procure_to_Pay_5_timers"
+              ],
+              "CAR": [
+                "bpic2012",
+                "Pharmacy",
+                "Pharmacy_1_timer",
+                "Pharmacy_3_timers",
+                "Pharmacy_5_timers",
+                "Pharmacy_5_timers_after",
+                "Procure_to_Pay_5_timers"
+              ]
+            },
+            "costlier_than_double": []
+          }
+        }
+      }
+    }
+  },
+  "B3.1-C2 giorni dell'input ricampionati / validation / meta del 2026-11-27": {
+    "verdict": "INCOMPLETO",
+    "reasons": [
+      "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+      "contro simod_extr: CAR vince su 9/21 log",
+      "contro simod_extr: CAR perde su Insurance_Claims_5_timers",
+      "contro simod_extr: guardia W1 perde su 4 log",
+      "contro simod_extr: guardia NGD perde su 4 log",
+      "contro simod_extr: guardia RED perde su 4 log",
+      "contro simod_extr: guardia AED perde su 2 log",
+      "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after",
+      "esclusi, base non misurata: bpic2012"
+    ],
+    "primaries": {
+      "CAR": {
+        "verdict": "INCOMPLETO",
+        "reasons": [
+          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
+          "contro simod_extr: CAR vince su 9/21 log",
+          "contro simod_extr: CAR perde su Insurance_Claims_5_timers",
+          "contro simod_extr: guardia W1 perde su 4 log",
+          "contro simod_extr: guardia NGD perde su 4 log",
+          "contro simod_extr: guardia RED perde su 4 log",
+          "contro simod_extr: guardia AED perde su 2 log",
+          "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+        ],
+        "bases": {
+          "simod_extr": {
+            "paired": {
+              "vince": 10,
+              "pari": 9,
+              "perde": 1
+            },
+            "wins": 9,
+            "ties": 10,
+            "logs": 21,
+            "losses": [
+              "Insurance_Claims_5_timers"
+            ],
+            "missing": [
+              "Procure_to_Pay_5_timers"
+            ],
+            "guard_losses": {
+              "W1": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after"
+              ],
+              "NGD": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers"
+              ],
+              "RED": [
+                "Insurance_Claims",
+                "Insurance_Claims_1_timer",
+                "Insurance_Claims_3_timers",
+                "Insurance_Claims_5_timers_after"
+              ],
+              "AED": [
+                "BPIC_2017_W",
+                "bpic2013_incidents"
+              ],
+              "CED": [
+                "Pharmacy_1_timer"
+              ]
+            },
+            "costlier_than_double": []
+          }
+        }
+      }
+    }
+  }
+}

@@ -27,9 +27,8 @@ if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from tests.simulation.benchmark import protocol
-from tests.simulation.benchmark.b3_1.run import CONFIGS, RESULTS
+from tests.simulation.benchmark.b3_1.run import CONFIGS, PHASES, RESULTS
 from tests.simulation.benchmark.g3b import report as g3b
-from tests.simulation.benchmark.g3b.run import PHASES
 from tests.simulation.benchmark.log_distance import METRICS
 
 HERE = Path(__file__).resolve().parent
@@ -46,7 +45,8 @@ class Card:
 CARDS = (
     Card("B3.1-C1 arrivi di A rigiocati", "simod_extr_replay"),
     Card("B3.1-C2 giorni dell'input ricampionati", "simod_extr_days"),
-    Card("B3.1-C3 giorni delle ultime 4 settimane", "simod_extr_recent"),
+    # C3 (stesso candidato) non e' mai stata misurata: la sostituisce C4, sui casi completi del §5.
+    Card("B3.1-C4 giorni delle ultime 4 settimane", "simod_extr_recent"),
 )
 
 
