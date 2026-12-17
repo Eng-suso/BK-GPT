@@ -18,6 +18,38 @@ Modello:
 
 ---
 
+## 2026-12-17 — B3.1 arrivi non stazionari — in corso
+
+- Branch: `ccr-9d2a9271-ssadgn` (lo stesso di B3.3, PR #247 in CI). Ripresa per decisione di
+  Sohayb ("procedi con B3.1"), dopo la sospensione di B3.3 in attesa degli arrivi.
+- Branch aperti rispetto a `main`: solo `claude/festive-bell-8ni1xo` (P2, lavoro aperto di
+  un'altra sessione, 8 avanti / 24 indietro) ha commit non su `main`: non toccato. Il branch di
+  B3.1 (`claude/sleepy-dijkstra-3m7c5n`) non esiste più; il suo lavoro è su `main`.
+- **C3 non si misura com'è scritta.** La cache degli scenari SIMOD di B3.1
+  (`/var/tmp/delir-b3_1`) è persa e SIMOD non ha seed: rifare la discovery darebbe una base
+  diversa da quella di C1 e C2. Dal 2026-12-15 il §5 vuole poi `train_validation_complete` per
+  ogni scheda nuova. C3 resta scritta e non misurata; la sostituisce C4, stesso candidato.
+- **Driver.** `b3_1/run.py` ha la fase `validation_complete`. Gli scenari `simod_diff` e
+  `simod_extr` si copiano dalla cache di G3b solo se l'input della discovery è identico byte per
+  byte (vero su tutti i 24 log, controllato prima della misura). Sono gli stessi che B3.3 ha
+  misurato come base.
+
+### Scheda B3.1-C4 (scritta il 2026-12-17, prima della misura di C4)
+
+Uguale a C3 (candidato, basi, primarie, guardie, letture dichiarate, misura). Cambiano tre cose.
+
+| Campo | Contenuto |
+| --- | --- |
+| Ipotesi | quella di C3: estraendo i giorni donatori solo dalle ultime settimane dell'input, gli arrivi seguono l'andamento e non pescano giorni vuoti di un passato lontano |
+| Candidato | `simod_extr_recent` (`recent_day_blocks`, 28 giorni interi), invariato da C3 |
+| Divisione | `validation_complete` (§5 dal 2026-12-15): casi iniziati prima di fine − L, L = 95° percentile delle durate dei casi maturi; l'ultimo 20% è la validazione |
+| Basi | `simod_extr` (scenario della cache di G3b), rimisurata in questa fase; `naive` per informazione |
+| Regola | la meta del 2026-11-27: contro `simod_extr` CAR vince sulla maggioranza dei log dove è identificabile e non perde su nessuno; AED non perde su nessun log; W1, NGD, RED, CED non perdono su più di un log; costo al massimo il doppio; VAL-01 uguale. CED conta su tutti i log: l'esenzione di B3.3 (CAR della base > 48 h) non vale qui, perché gli arrivi sono proprio il componente sotto misura |
+| Log | i 24 log di sviluppo senza bpic2012 (SIMOD oltre 12 GB, escluso dalla meta) |
+
+- **Valutazione sulla validazione n. 4 di 20** (la stessa riservata a C3, mai usata). Se GO,
+  test con la stessa regola; poi B3.3 scheda 4 (`b33_m2n`) sugli arrivi di C4.
+
 ## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
