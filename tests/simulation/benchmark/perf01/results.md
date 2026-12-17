@@ -19,6 +19,14 @@ Discovery in secondi · replica (mediana) in secondi · picco in MB.
 | Configurazione | 1000 | 10000 |
 | --- | --- | --- |
 | "B = A" (gemello ingenuo di SIM-36) | 0 · 0.002 · — | 0.014 · 0.033 · — |
+| SIMOD, calendari fissi | 168 · 0.489 · 1112 | fuori budget (2017 s, 13738 MB) |
+| SIMOD con ritardi estranei | 296 · 0.526 · 1112 | fuori budget (2017 s, 13738 MB) |
+| SIMOD con ritardi estranei + arrivi AT-KDE | non applicabile (4.3 s, 201 MB) | fuori budget (2017 s, 13738 MB) |
+| SIMOD con ritardi estranei + arrivi di A rigiocati (diagnosi) | 296 · 0.472 · 1112 | fuori budget (2017 s, 13738 MB) |
+| SIMOD con ritardi estranei, calendari 24/7 (ablazione) | 296 · 0.429 · 1112 | fuori budget (2017 s, 13738 MB) |
+| ProSiT con regole (profondita' 3) | fallito (13.7 s, 1047 MB) | fuori budget (890 s, 12291 MB) |
+| ProSiT senza regole (profondita' 0) | 5.97 · 0.212 · 1002 | fuori budget (810 s, 12292 MB) |
+| AgentSimulator (scelta automatica) | 21.6 · 1.54 · 752 | fuori budget (146 s, 15391 MB) |
 
 ### Fedeltà
 
@@ -27,6 +35,14 @@ W1 (ore) · NGD, media su 10 repliche; fra parentesi vince / pari / perde contro
 | Configurazione | 1000 | 10000 |
 | --- | --- | --- |
 | "B = A" (gemello ingenuo di SIM-36) | 241 · 0.40 | 311 · 0.18 |
+| SIMOD, calendari fissi | 5782 · 0.48 (0 / 1 / 1) | fuori budget |
+| SIMOD con ritardi estranei | 5791 · 0.48 (0 / 1 / 1) | fuori budget |
+| SIMOD con ritardi estranei + arrivi AT-KDE | non applicabile | fuori budget |
+| SIMOD con ritardi estranei + arrivi di A rigiocati (diagnosi) | 5791 · 0.48 (0 / 1 / 1) | fuori budget |
+| SIMOD con ritardi estranei, calendari 24/7 (ablazione) | 1742 · 0.48 (0 / 1 / 1) | fuori budget |
+| ProSiT con regole (profondita' 3) | fallito | fuori budget |
+| ProSiT senza regole (profondita' 0) | 1206 · 0.65 (1 / 1 / 0) | fuori budget |
+| AgentSimulator (scelta automatica) | 846 · 0.55 (1 / 1 / 0) | fuori budget |
 
 ### Crescita
 
@@ -36,6 +52,14 @@ Esponente k di tempo ∝ casi^k fra la dimensione più piccola e la più grande 
 | Configurazione | k | Dimensioni misurate |
 | --- | --- | --- |
 | "B = A" (gemello ingenuo di SIM-36) | 1.51 | 2 |
+| SIMOD, calendari fissi | — | 1 |
+| SIMOD con ritardi estranei | — | 1 |
+| SIMOD con ritardi estranei + arrivi AT-KDE | — | 0 |
+| SIMOD con ritardi estranei + arrivi di A rigiocati (diagnosi) | — | 1 |
+| SIMOD con ritardi estranei, calendari 24/7 (ablazione) | — | 1 |
+| ProSiT con regole (profondita' 3) | — | 0 |
+| ProSiT senza regole (profondita' 0) | — | 1 |
+| AgentSimulator (scelta automatica) | — | 1 |
 
 ## Costo e fedeltà di G3b (fase test, 25 log di sviluppo)
 

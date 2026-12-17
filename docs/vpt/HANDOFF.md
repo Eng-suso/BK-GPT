@@ -45,6 +45,15 @@ log `run_<casi>.log`). Il driver riprende da cio' che e' scritto in `perf01/resu
 sessione cade, rilanciare `uv run python tests/simulation/benchmark/perf01/run.py --sizes <casi>`
 per le dimensioni mancanti, una grande alla volta, poi `perf01/report.py`.
 
+Misure (2026-12-17), in `perf01/results.md`:
+- 1.000 casi: tutte misurate tranne AT-KDE (non applicabile: 2 giorni di arrivi, ne servono 14) e ProSiT
+  con regole (fallito: nessuna variabile per l'albero di decisione). SIMOD discovery 135-176 s e 1,1 GB,
+  ma W1 5.782 h contro 241 h di "B = A"; ProSiT senza regole e AgentSim vincono su una metrica.
+- 10.000 casi: tutte le configurazioni di ricerca **fuori budget di memoria** (SIMOD 13,7 GB a 2.017 s,
+  ProSiT 12,3 GB, AgentSim 15,4 GB); "B = A" in 2 s. Il fuori budget e' misurato sull'albero dei processi
+  della sola configurazione, quindi non dipende dall'altra dimensione che girava insieme.
+- 100.000 casi: in corso.
+
 ## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
 
 Meta: report generato da uno script ripetibile, rivisto da Sohayb. **La prima meta' e' raggiunta, manca la
