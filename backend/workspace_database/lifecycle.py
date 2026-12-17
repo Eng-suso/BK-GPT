@@ -331,9 +331,6 @@ def delete_client(client_id: str) -> dict:
                 storage_keys.append(source.storage_key)
             session.delete(source)
         session.flush()
-        # I progetti sono gia' cancellati, ma la collezione li ricorda: senza
-        # ricaricarla la cascata li cancellerebbe una seconda volta (SAWarning).
-        session.expire(client, ["projects"])
         session.delete(client)
         session.flush()
     _remove_unreferenced_originals(storage_keys)
@@ -470,6 +467,8 @@ def _purge_process(session, process: WorkspaceProcess) -> list[str]:
             session.delete(log)
         session.flush()
 
+    # Come in `_purge_project`: il progetto non deve piu' vederlo.
+    process.project.processes.remove(process)
     session.delete(process)
     return storage_keys
 
@@ -489,6 +488,9 @@ def _purge_project(session, project: WorkspaceProject) -> list[str]:
                 storage_keys.append(row.storage_key)
             session.delete(row)
 
+    # Fuori anche dalla collezione del padre: altrimenti, dopo un flush, la
+    # cascata del cliente cancellerebbe il progetto una seconda volta.
+    project.client.projects.remove(project)
     session.delete(project)
     return storage_keys
 
