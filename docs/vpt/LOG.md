@@ -18,6 +18,25 @@ Modello:
 
 ---
 
+## 2026-12-17 — PERF-01 benchmark computazionale — fatto
+
+- Branch: `ccr-f1117eef-2iqafa` (sessione cloud). All'inizio solo `claude/festive-bell-8ni1xo` (P2, altra
+  sessione) era avanti su `main`: non unito, e' lavoro aperto di un altro punto.
+- Meta: script di misura → raggiunta: 9 configurazioni × 4 dimensioni di BPIC 2019 misurate, con costo e
+  fedelta' accanto (comando: `uv run python tests/simulation/benchmark/perf01/run.py`, poi `report.py`).
+- Iterazioni: 1) lettore del prodotto su 728 MB → albero intero in memoria; lettura in streaming con
+  defusedxml in 21 s; 2) 1.000 casi: 7 configurazioni misurate; 3) 10.000, 100.000, intero: tutte le
+  configurazioni esterne oltre 12 GB, "B = A" con k = 1,18; 4) code review: metriche non identificabili
+  segnate, tempi al kill fuori dal costo, costo delle repliche oltre budget → corretti con test.
+- Cosa e' cambiato: `tests/simulation/benchmark/perf01/` (driver, lettore XES in streaming, report, test,
+  risultati e `results.md`).
+- Skill: `code-review`, `simplify` (le skill di frontend di CLAUDE.md non servono: nessuna UI).
+- Decisioni: pulizia di BPIC 2019 (271 casi fuori finestra) da confermare con Sohayb.
+- Prossimo passo: la scalabilita' della discovery e' il collo di bottiglia; il fix di Erlang C in
+  `backend/simulation/advisor.py` resta aperto.
+
+---
+
 ## 2026-12-16 — LIC-01 audit delle licenze — in revisione (Sohayb)
 
 - Branch: `ccr-f1117eef-2iqafa` (sessione cloud). Nessun branch aperto avanti rispetto a `main` all'inizio.
