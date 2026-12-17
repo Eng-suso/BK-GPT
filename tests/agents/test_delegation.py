@@ -12,7 +12,9 @@ Il contratto:
 
 from __future__ import annotations
 
+import itertools
 import json
+import threading
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -296,6 +298,60 @@ def test_two_delegations_in_one_step_do_not_collide():
     from backend.graphs.agent_budget import turn_spent
 
     assert turn_spent(result)[:2] == (2, 2)
+
+
+class _AlwaysReading:
+    """Un modello che non consegna mai: legge finche' il budget lo ferma."""
+
+    def bind_tools(self, tools):
+        return self
+
+    ids = itertools.count()
+
+    def stream(self, messages, config=None):
+        yield _call("read_process_status", {"process_id": "proc-1"}, f"c-{next(self.ids)}")
+
+
+def test_delegations_of_one_step_share_what_is_left_of_the_turn(monkeypatch):
+    # Partono dagli stessi contatori: senza dividere il resto, ognuna lo
+    # spenderebbe tutto e il turno sforerebbe il tetto per il numero delle deleghe.
+    from backend.graphs.agent_budget import turn_spent
+    from backend.settings import settings
+
+    monkeypatch.setattr(settings, "agent_max_decision_steps", 8)
+    monkeypatch.setattr(settings, "agent_max_tool_calls", 50)
+    base = {"target": "process", "process_id": "proc-1", "expected_output": "Stato"}
+
+    result = _run(_delegate(_AlwaysReading()), {**base, "task": "Primo?"}, {**base, "task": "Secondo?"})
+
+    assert turn_spent(result)[0] <= 8
+
+
+class _MeetingReporting(_Reporting):
+    """Come `_Reporting`, ma ogni specialista aspetta l'altro prima di decidere.
+
+    In fila il primo aspetterebbe un secondo che non parte mai: la barriera scade
+    e la delega fallisce. Insieme si incontrano e consegnano.
+    """
+
+    def __init__(self):
+        self.meeting = threading.Barrier(2, timeout=5)
+
+    def stream(self, messages, config=None):
+        self.meeting.wait()
+        yield from super().stream(messages, config)
+
+
+def test_two_delegations_in_one_step_run_at_the_same_time():
+    # Il confronto fra processi conta su questo (delegation_policy, punto 5): le
+    # deleghe chieste nello stesso passo girano insieme, e il consulente aspetta
+    # lo specialista piu' lento, non la somma.
+    delegate = _delegate(_MeetingReporting())
+    base = {"target": "process", "process_id": "proc-1", "expected_output": "Stato"}
+
+    result = _run(delegate, {**base, "task": "Primo?"}, {**base, "task": "Secondo?"})
+
+    assert sorted(_payload(m.content)["status"] for m in result["messages"][1:]) == ["done", "done"]
 
 
 def test_the_delegate_keeps_the_parent_config_and_reads_in_delegated_mode():

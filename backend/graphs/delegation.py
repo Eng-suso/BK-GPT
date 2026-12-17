@@ -44,7 +44,9 @@ from backend.graphs.agent_budget import (
     STARTED_AT_KEY,
     STEPS_KEY,
     TOOL_CALLS_KEY,
+    AgentBudget,
     delegated_spend,
+    shared_start,
     turn_spent,
 )
 from backend.graphs.agent_plan import (
@@ -88,7 +90,7 @@ class DelegationReport(BaseModel):
     answer: str = Field(
         min_length=1,
         max_length=4_000,
-        description="Il risultato per chi ha delegato, nelle parole del consulente.",
+        description="Il risultato per chi ha delegato, nelle parole del consulente: al massimo 120 parole.",
     )
     facts: list[ReportFact] = Field(default_factory=list, max_length=20)
     open_points: list[str] = Field(
@@ -179,10 +181,15 @@ def report_delivered(state: dict) -> list[str]:
 DELEGATION_CONTRACT = f"""
 Lavori su un compito delegato da un altro agente di DeliR, non in una chat con il consulente.
 - Il compito e' nel messaggio; lo scope (progetto o processo) e' nel contesto operativo.
+- Leggi in un giro: chiama insieme tutte le letture che servono al compito, non una alla volta.
 - Usa solo i tuoi tool di lettura: non puoi scrivere. Se il compito chiede una scrittura,
   dillo nei punti aperti (cosa scrivere e dove), non fingere di averla fatta.
 - Chiudi chiamando {REPORT_TOOL_NAME}: la risposta, i fatti con la loro fonte (il tool o il
   record; per una cifra della simulazione il suo [K#] e il valore com'e' scritto), i punti aperti.
+- Il rapporto e' materiale per chi ha delegato, non la risposta al consulente: breve.
+  La risposta in al massimo 120 parole, senza titoli ne' tabelle; al massimo sei fatti, una
+  frase ciascuno; i punti aperti in una riga ciascuno. Solo cio' che chiede "Cosa serve
+  indietro": chi delega rilegge tutto il rapporto, e ogni parola in piu' la paga lui.
 - Se non riesci, consegna lo stesso con status blocked e il motivo.
 """.strip()
 
@@ -379,10 +386,19 @@ def build_delegated_agents(
     return agents
 
 
+def _last_tool_calls(state: dict) -> list[dict]:
+    last = next((m for m in reversed(state.get("messages") or []) if isinstance(m, AIMessage)), None)
+    return last.tool_calls if last is not None else []
+
+
 def _only_call_of_its_step(state: dict) -> bool:
     """La delega e' l'unica chiamata di tool che l'agente ha fatto in questo passo."""
-    last = next((m for m in reversed(state.get("messages") or []) if isinstance(m, AIMessage)), None)
-    return last is not None and len(last.tool_calls) == 1
+    return len(_last_tool_calls(state)) == 1
+
+
+def _delegations_in_its_step(state: dict) -> int:
+    """Quante deleghe l'agente ha chiesto nello stesso passo di questa."""
+    return sum(1 for call in _last_tool_calls(state) if call.get("name") == DELEGATE_TOOL_NAME)
 
 
 def final_answer(messages: list) -> list:
@@ -469,7 +485,9 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
         # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
-        spent = turn_spent(state)
+        # Con altre deleghe nello stesso passo (un confronto) il resto del turno
+        # si divide: partono insieme dagli stessi contatori.
+        spent = shared_start(turn_spent(state), AgentBudget.from_settings(), _delegations_in_its_step(state))
         steps, tool_calls, cost = spent
         # Lo specialista risponde lui al consulente, con i suoi token nello
         # stream, quando la sua risposta e' tutta la risposta (P2). Non con un
