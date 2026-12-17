@@ -41,6 +41,9 @@ costruzione) dato a SIMOD con ritardi estranei come modello; base `simod_extr` s
 - Misura in corso: `validation_complete` sui 25 log, due processi (`b3_3/run.py --logs ... --phases
   validation_complete`), risultati in `b3_3/results/`. bpic2012 non ancora lanciato: da solo alla fine (la
   base va oltre 12 GB in G3b).
+- Dopo la code review (picco della discovery del flusso ora con `tracemalloc`, non l'RSS del driver): a misura
+  finita cancellare `/var/tmp/delir-g3b/work/*/validation_complete/b33_model/meta.json` e rilanciare
+  `b3_3/run.py --configs b33_flow --force` (modello deterministico, SIMOD in cache: si rifà solo la simulazione).
 - Poi: `b3_3/report.py`, verdetto; `test` solo se GO.
 
 ## B3.2 chiuso NO-GO sui reali (2026-12-17, decisione di Sohayb; schede 4 e 5 del 2026-12-15/16, `ccr-9d2a9271-ssadgn`)
