@@ -157,3 +157,30 @@ def test_report_shows_cost_fidelity_growth_and_budget_outcomes():
         in text
     )
     assert report.report({}, {}).count("Nessuna misura ancora") == 1
+
+
+def test_report_marks_unidentified_metrics_and_keeps_kills_out_of_g3b_cost():
+    unidentified = _result("simod", mean=5.0) | {
+        "identifiability": {m: "NOT VALIDATED" for m in METRICS}
+    }
+    slow_replica = _result("prosit", discovery=4.0) | {"status": "out_of_budget"}
+    crashed = {**_result("agentsim"), "status": "failed"}
+    del crashed["cost"]
+    scale = {
+        ("1000", "naive"): _result("naive"),
+        ("1000", "simod"): unidentified,
+        ("1000", "prosit"): slow_replica,
+        ("1000", "agentsim"): crashed,
+    }
+    g3b_results = {
+        ("log", "test", "naive"): _result("naive"),
+        ("log", "test", "simod"): _result("simod", discovery=20.0),
+        ("other", "test", "simod"): _result("simod", status="out_of_budget"),
+    }
+    text = report.report(g3b_results, scale)
+    assert "5 n.i. · 5.00 n.i." in text
+    # una replica oltre budget mostra discovery + repliche, un crash solo lo stato
+    assert "fuori budget (10 s, 500 MB)" in text
+    assert "| fallito |" in text
+    # il tempo al kill (7200 s) non entra nel costo di G3b
+    assert "7200" not in text.split("## Costo e fedeltà di G3b")[1]
