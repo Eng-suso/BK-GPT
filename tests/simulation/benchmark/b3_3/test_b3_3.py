@@ -102,7 +102,7 @@ def test_a_branch_can_be_a_sequence_and_steps_collapse_the_block():
     found = blocks(pairs, 20, theta=0.3, order=0.1, support=0.01)
     assert found == [Block((("P1", "P2"), ("Q",)))]
     trace = ordered(_case("x", ("P1", 0, 1), ("Q", 0.5, 1.5), ("P2", 2, 3)))
-    assert steps(trace, [found[0].activities]) == [(found[0].activities, frozenset({"P1", "P2", "Q"}))]
+    assert steps(trace, [found[0].activities]) == [(found[0].activities, ("P1", "Q", "P2"))]
     bpmn, probabilities = to_bpmn(discover(log))
     assert _sound(bpmn, probabilities) == []
 
@@ -188,18 +188,18 @@ def test_partition_splits_two_sequences_running_side_by_side():
     assert _sound(bpmn, probabilities) == []
 
 
-def test_transplant_keeps_the_base_scenario_and_timers_and_changes_only_the_paths():
-    log = _log()
-    base_bpmn, base_probs = to_bpmn(discover(log, theta=1.1, order=1.0))  # la base: tutto in sequenza, nessun parallelo
+def _base_with_timer(log: list[Event], activity: str) -> tuple[str, dict, dict[str, str]]:
+    """Il modello della base (tutto in sequenza) con un timer davanti ad ``activity``: (BPMN, scenario, nome -> id)."""
+    base_bpmn, base_probs = to_bpmn(discover(log, theta=1.1, order=1.0))
     root = ET.fromstring(base_bpmn)
     q = lambda tag: f"{{{BPMN_NS}}}{tag}"  # noqa: E731
     process = next(root.iter(q("process")))
     ids = {t.get("name"): t.get("id") for t in root.iter(q("task"))}
-    entering = next(f for f in process.iter(q("sequenceFlow")) if f.get("targetRef") == ids["D"])
+    entering = next(f for f in process.iter(q("sequenceFlow")) if f.get("targetRef") == ids[activity])
     timer = ET.SubElement(process, q("intermediateCatchEvent"), {"id": "Event_1"})
     ET.SubElement(timer, q("outgoing")).text = "Flow_t"
     ET.SubElement(timer, q("timerEventDefinition"))
-    ET.SubElement(process, q("sequenceFlow"), {"id": "Flow_t", "sourceRef": "Event_1", "targetRef": ids["D"]})
+    ET.SubElement(process, q("sequenceFlow"), {"id": "Flow_t", "sourceRef": "Event_1", "targetRef": ids[activity]})
     entering.set("targetRef", "Event_1")
     base_scenario = {
         "task_resource_distribution": [{"task_id": i, "resources": [{"resource_id": "r"}]} for i in ids.values()],
@@ -208,8 +208,15 @@ def test_transplant_keeps_the_base_scenario_and_timers_and_changes_only_the_path
         "gateway_branching_probabilities": base_probs,
         "resource_calendars": ["base"],
     }
+    return ET.tostring(root, encoding="unicode"), base_scenario, ids
+
+
+def test_transplant_keeps_the_base_scenario_and_timers_and_changes_only_the_paths():
+    log = _log()
+    base, base_scenario, ids = _base_with_timer(log, "D")
+    q = lambda tag: f"{{{BPMN_NS}}}{tag}"  # noqa: E731
     ours, probabilities = to_bpmn(discover(log))
-    bpmn, scenario = transplant(ET.tostring(root, encoding="unicode"), base_scenario, ours, probabilities)
+    bpmn, scenario = transplant(base, base_scenario, ours, probabilities)
     new = ET.fromstring(bpmn)
     our_ids = {t.get("name"): t.get("id") for t in new.iter(q("task"))}
     flows = {f.get("id"): f for f in new.iter(q("sequenceFlow"))}
@@ -221,4 +228,34 @@ def test_transplant_keeps_the_base_scenario_and_timers_and_changes_only_the_path
     assert scenario["gateway_branching_probabilities"] == probabilities
     assert _sound(bpmn, probabilities) == []
     with pytest.raises(RuntimeError):
-        transplant(ET.tostring(root, encoding="unicode"), base_scenario, to_bpmn(discover([e for e in log if e.activity != "C"]))[0], [])
+        transplant(base, base_scenario, to_bpmn(discover([e for e in log if e.activity != "C"]))[0], [])
+
+
+def test_sequences_make_the_block_a_choice_among_the_observed_orders():
+    model = discover(_log())
+    assert model.orders[frozenset({"B", "C"})] == {("C", "B"): 15, ("B", "C"): 8}
+    bpmn, probabilities = to_bpmn(model, sequences=True)
+    root = ET.fromstring(bpmn)
+    assert sorted(t.get("name") for t in root.iter(f"{{{BPMN_NS}}}task")) == ["A", "B", "B", "C", "C", "D"]
+    assert not list(root.iter(f"{{{BPMN_NS}}}parallelGateway"))
+    split = next(g for g in probabilities if g["gateway_id"].startswith("order_split"))
+    assert [p["value"] for p in split["probabilities"]] == pytest.approx([15 / 23, 8 / 23])
+    assert _sound(bpmn, probabilities) == []
+
+
+def test_transplant_puts_the_timer_and_the_resources_on_every_copy_of_a_task():
+    log = _log()
+    base, base_scenario, _ = _base_with_timer(log, "B")
+    ours, probabilities = to_bpmn(discover(log), sequences=True)
+    bpmn, scenario = transplant(base, base_scenario, ours, probabilities)
+    q = lambda tag: f"{{{BPMN_NS}}}{tag}"  # noqa: E731
+    new = ET.fromstring(bpmn)
+    copies = sorted(t.get("id") for t in new.iter(q("task")) if t.get("name") == "B")
+    flows = {f.get("id"): f for f in new.iter(q("sequenceFlow"))}
+    events = {e.get("id"): flows[e.find(q("outgoing")).text].get("targetRef") for e in new.iter(q("intermediateCatchEvent"))}
+    assert sorted(events) == ["Event_1", "Event_1_1"] and sorted(events.values()) == copies
+    assert [e["event_id"] for e in scenario["event_distribution"]] == ["Event_1", "Event_1_1"]
+    tasks = [t.get("id") for t in new.iter(q("task"))]
+    assert sorted(t["task_id"] for t in scenario["task_resource_distribution"]) == sorted(tasks)
+    assert sorted(scenario["resource_profiles"][0]["resource_list"][0]["assignedTasks"]) == sorted(tasks)
+    assert _sound(bpmn, probabilities) == []
