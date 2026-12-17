@@ -116,3 +116,36 @@ def test_meta_skips_logs_where_the_base_is_not_measured():
     meta = report.verdict_meta(CARD, "validation", found, ["a", "b", "c"])
     assert meta["verdict"] == "GO", meta["reasons"]
     assert any("esclusi, base non misurata: c" in r for r in meta["reasons"])
+
+
+def test_adopt_copies_simod_only_for_the_same_input(tmp_path):
+    from tests.simulation.benchmark.b3_1 import run
+
+    source, work = tmp_path / "g3b", tmp_path / "b3_1"
+    for folder in (source, work):
+        folder.mkdir()
+        (folder / "input.csv").write_text("case,activity\n1,a\n", encoding="utf-8")
+    for name in run.SIMOD_FOLDERS:
+        (source / name).mkdir()
+        (source / name / "meta.json").write_text("{}", encoding="utf-8")
+    assert run.adopt(work, source) == list(run.SIMOD_FOLDERS)
+    assert (work / "simod_extr" / "meta.json").is_file()
+    assert run.adopt(work, source) == []  # gia' in cache
+    half = tmp_path / "half"
+    half.mkdir()
+    (half / "input.csv").write_text("case,activity\n1,a\n", encoding="utf-8")
+    (half / "simod_diff").mkdir()
+    (half / "simod_diff" / "meta.json").write_text("{}", encoding="utf-8")
+    assert run.adopt(half, source) == []  # una discovery locale: la coppia non si mescola
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "input.csv").write_text("case,activity\n2,b\n", encoding="utf-8")
+    assert run.adopt(other, source) == []  # input diverso: la discovery non vale
+
+
+def test_identical_results_are_a_tie():
+    found = _results({"case_arrival": 0.5})
+    for key in [k for k in found if k[0] == "c"]:
+        found[key]["metrics"]["case_arrival"] = {"mean": 0.0, "ci95": 0.0, "replicas": [0.0] * 3}
+    meta = report.verdict_meta(CARD, "validation", found, ["a", "b", "c"])
+    assert meta["verdict"] == "GO", meta["reasons"]

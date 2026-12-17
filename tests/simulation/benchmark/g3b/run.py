@@ -309,7 +309,9 @@ def _cached(prepared: Prepared, name: str, build) -> tuple[Path, dict]:
     return folder, result
 
 
-def _simod(prepared: Prepared, variant: str, model: Path | None = None) -> tuple[Path, dict]:
+def _simod(prepared: Prepared, variant: str, model: Path | None = None, *, name: str | None = None) -> tuple[Path, dict]:
+    """SIMOD con la configurazione ``variant``; ``name`` e' la cartella in cache se il modello dato non e' quello di G3b."""
+
     def build(folder: Path) -> dict:
         template = (HERE / "configs" / f"simod_{variant}.yml").read_text(encoding="utf-8")
         config = folder / "config.yml"
@@ -330,7 +332,7 @@ def _simod(prepared: Prepared, variant: str, model: Path | None = None) -> tuple
         shutil.copy(scenario, folder / "scenario.json")
         return {"seconds": run.seconds, "peak_mb": run.peak_mb}
 
-    return _cached(prepared, f"simod_{variant}", build)
+    return _cached(prepared, name or f"simod_{variant}", build)
 
 
 def simod_diff(prepared: Prepared) -> tuple[Path, dict]:

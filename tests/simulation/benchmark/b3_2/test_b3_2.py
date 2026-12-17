@@ -208,7 +208,7 @@ def test_identical_results_are_a_tie_and_g3b_is_left_alone():
     same = {"status": "measured", "metrics": {"relative_event": {"mean": 0.0, "ci95": 0.0}}}
     assert report.compare(same, same, "relative_event") == "pari"
     assert g3b_report.compare(same, same, "relative_event") == "perde"  # comportamento di G3b, invariato
-    with report._ties_for_identical():
+    with report.ties_for_identical():
         assert g3b_report.compare is report.compare
     assert g3b_report.compare is report._g3b_compare
 
