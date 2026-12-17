@@ -36,6 +36,7 @@ BPMN_NS = "http://www.omg.org/spec/BPMN/20100524/MODEL"
 START, END = "__start__", "__end__"
 
 Step = str | frozenset[str]  # un'attivita' o un blocco parallelo
+State = Step | tuple[Step, Step]  # memoria 1: il passo; memoria 2: (passo prima, passo)
 
 
 def ordered(events: Iterable[Event]) -> list[Event]:
@@ -218,37 +219,59 @@ class Model:
     present: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))
     branches: dict[frozenset[str], tuple[tuple[str, ...], ...]] = field(default_factory=dict)
     orders: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))  # blocco -> ordini osservati
+    memory: int = 1  # passi da cui dipende il prossimo (scheda B3.3-3: 2)
     shapes: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))  # blocco -> ondate osservate
 
-    def successors(self, step: Step) -> dict[Step, float]:
-        counts = self.transitions[step]
+    def successors(self, state: State) -> dict[Step, float]:
+        counts = self.transitions[state]
         total = sum(counts.values())
         return {nxt: n / total for nxt, n in sorted(counts.items(), key=lambda kv: _key(kv[0]))}
 
     def presence(self, group: frozenset[str], activity: str) -> float:
         return self.present[group][activity] / self.visits[group]
 
+    def target(self, state: State, step: Step) -> State:
+        """Lo stato dopo ``step``: il passo stesso, o (ultimo passo di ``state``, passo) con memoria 2."""
+        if self.memory == 1 or step == END:
+            return step
+        return (state if state == START else state[-1], step)
+
+    @staticmethod
+    def step(state: State) -> Step:
+        return state[-1] if isinstance(state, tuple) else state
+
+    @property
+    def states(self) -> list[State]:
+        reached = {self.target(k, n) for k, c in self.transitions.items() for n in c}
+        return sorted(({s for s in self.transitions if s != START} | reached) - {END}, key=_key)
+
     @property
     def steps(self) -> list[Step]:
-        return sorted({s for s in self.transitions if s != START} | {n for c in self.transitions.values() for n in c} - {END}, key=_key)
+        return sorted({self.step(s) for s in self.states}, key=_key)
 
 
-def _key(step: Step) -> tuple[int, str]:
-    return (1, "|".join(sorted(step))) if isinstance(step, frozenset) else (0, step)
+def _key(state: State) -> tuple:
+    if isinstance(state, tuple):
+        return (2, *(_key(s) for s in state))
+    return (1, "|".join(sorted(state))) if isinstance(state, frozenset) else (0, state)
 
 
 THETA, ORDER, SUPPORT = 0.3, 0.1, 0.01  # fissati prima della misura (scheda di B3.3 in LOG.md)
 
 
 def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, support: float = SUPPORT, *,
-             partition: bool = False) -> Model:
-    """Il control flow del log; ``partition`` sceglie i rami della scheda B3.3-2 (``blocks``)."""
+             partition: bool = False, memory: int = 1) -> Model:
+    """Il control flow del log; ``partition`` sceglie i rami della scheda B3.3-2 (``blocks``), ``memory`` 2 fa
+    dipendere il prossimo passo dagli ultimi due (scheda B3.3-3): i cicli ripetuti e i percorsi lunghi seguono il log
+    invece della coda geometrica di una catena del primo ordine."""
+    if memory not in (1, 2):
+        raise ValueError("memory e' 1 o 2")
     traces = [ordered(evs) for _, evs in sorted(cases(log).items())]
     found = blocks(concurrency(traces), len(traces), theta, order, support, partition=partition)
     groups = [b.activities for b in found]
-    model = Model(branches={b.activities: b.branches for b in found})
+    model = Model(branches={b.activities: b.branches for b in found}, memory=memory)
     for trace in traces:
-        previous: Step = START
+        previous: State = START
         for step, done in steps(trace, groups):
             model.transitions[previous][step] += 1
             if isinstance(step, frozenset):
@@ -257,7 +280,7 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
                 model.present[step].update(names)
                 model.orders[step][names] += 1
                 model.shapes[step][waves(done)] += 1
-            previous = step
+            previous = model.target(previous, step)
         model.transitions[previous][END] += 1
     return model
 
@@ -343,32 +366,34 @@ def to_bpmn(model: Model, *, sequences: bool = False, overlap: bool = False) -> 
     """
     w = _Writer()
     probabilities: list[dict] = []
-    tasks: dict[str, str] = {}
+    tasks: dict[tuple[State, str], str] = {}
 
-    def task(activity: str) -> str:
-        if activity not in tasks:
-            tasks[activity] = w.node("task", "task", name=activity)
-        return tasks[activity]
+    def task(state: State, activity: str) -> str:
+        # Un task per attivita' e stato: con memoria 1 uno stato per passo, quindi un task per attivita'.
+        if (state, activity) not in tasks:
+            tasks[state, activity] = w.node("task", "task", name=activity)
+        return tasks[state, activity]
 
     def xor(prefix: str, direction: str) -> str:
         return w.node("exclusiveGateway", prefix, gatewayDirection=direction)
 
-    # Ingresso e uscita di ogni passo; un'attivita' sta in un solo passo (fuori o dentro un blocco).
-    entry: dict[Step, str] = {}
-    exit_: dict[Step, str] = {}
-    for step in model.steps:
+    # Ingresso e uscita di ogni stato; un'attivita' sta in un solo passo (fuori o dentro un blocco).
+    entry: dict[State, str] = {}
+    exit_: dict[State, str] = {}
+    for state in model.states:
+        step = model.step(state)
         if isinstance(step, str):
-            entry[step] = exit_[step] = task(step)
+            entry[state] = exit_[state] = task(state, step)
             continue
         if sequences:
-            entry[step], exit_[step] = _choice_of_orders(w, model, step, probabilities, overlap=overlap)
+            entry[state], exit_[state] = _choice_of_orders(w, model, step, probabilities, overlap=overlap)
             continue
         split = w.node("parallelGateway", "and_split", gatewayDirection="Diverging")
         join = w.node("parallelGateway", "and_join", gatewayDirection="Converging")
         for branch in model.branches[step]:
             last = split
             for activity in branch:
-                t = task(activity)
+                t = task(state, activity)
                 share = model.presence(step, activity)
                 if share >= 1.0:
                     w.flow(last, t)
@@ -382,31 +407,31 @@ def to_bpmn(model: Model, *, sequences: bool = False, overlap: bool = False) -> 
                 probabilities.append({"gateway_id": choose, "probabilities": [
                     {"path_id": to_task, "value": share}, {"path_id": to_skip, "value": 1.0 - share}]})
             w.flow(last, join)
-        entry[step], exit_[step] = split, join
+        entry[state], exit_[state] = split, join
 
     start = w.node("startEvent", "start")
     end = w.node("endEvent", "end")
     entry[END] = end
 
-    # Un punto di unione davanti a ogni passo con piu' ingressi (la fine compresa).
-    incoming: Counter = Counter(nxt for counts in model.transitions.values() for nxt in counts)
-    target: dict[Step, str] = {}
-    for step, n in incoming.items():
-        if n > 1:
+    # Un punto di unione davanti a ogni stato con piu' ingressi (la fine compresa).
+    incoming: Counter = Counter(model.target(k, nxt) for k, counts in model.transitions.items() for nxt in counts)
+    target: dict[State, str] = {}
+    for state in sorted(incoming, key=_key):
+        if incoming[state] > 1:
             merge = xor("merge", "Converging")
-            w.flow(merge, entry[step])
-            target[step] = merge
+            w.flow(merge, entry[state])
+            target[state] = merge
         else:
-            target[step] = entry[step]
+            target[state] = entry[state]
 
     exit_[START] = start
-    for step in [START, *model.steps]:
-        nexts = model.successors(step)
+    for state in [START, *model.states]:
+        nexts = model.successors(state)
         if len(nexts) == 1:
-            w.flow(exit_[step], target[next(iter(nexts))])
+            w.flow(exit_[state], target[model.target(state, next(iter(nexts)))])
             continue
         choose = xor("choice", "Diverging")
-        w.flow(exit_[step], choose)
+        w.flow(exit_[state], choose)
         probabilities.append({"gateway_id": choose, "probabilities": [
-            {"path_id": w.flow(choose, target[nxt]), "value": p} for nxt, p in nexts.items()]})
+            {"path_id": w.flow(choose, target[model.target(state, nxt)]), "value": p} for nxt, p in nexts.items()]})
     return w.xml(), probabilities
