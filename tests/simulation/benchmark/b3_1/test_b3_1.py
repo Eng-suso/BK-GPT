@@ -57,6 +57,18 @@ def test_recent_day_blocks_skip_the_quiet_past():
     assert {g.astimezone(ROME).hour for g in got} <= {9, 10, 11}
 
 
+def test_last_week_blocks_follow_the_latest_rate():
+    old = _weekday_log(weeks=4)  # tre casi al giorno feriale
+    monday = datetime(2026, 3, 30, tzinfo=ROME)  # la quinta settimana: sei casi al giorno feriale
+    grown = [(monday + timedelta(days=d)).replace(hour=9, minute=10 * m).astimezone(UTC) for d in range(5) for m in range(6)]
+    start = (monday + timedelta(days=7, hours=8)).astimezone(UTC)  # il lunedi' dopo, prima delle 9
+    tail = [(monday + timedelta(days=7, hours=7)).astimezone(UTC)]  # l'input finisce lunedi' (giorno parziale)
+    phase = FakePhase(_events(old + grown + tail), cases=30, start=start)
+    got = arrivals.last_week_blocks(phase, seed=5)
+    assert len(got) == 30 and got[-1] - got[0] < timedelta(days=5)  # sei al giorno: una settimana feriale
+    assert arrivals.recent_day_blocks(phase, seed=5)[-1] - got[0] > timedelta(days=5)  # quattro settimane: piu' lento
+
+
 def test_day_blocks_fall_back_to_gaps_for_logs_of_a_few_hours():
     begin = datetime(2026, 3, 2, 9, tzinfo=UTC)
     phase = FakePhase(_events([begin + timedelta(minutes=2 * n) for n in range(50)]), cases=10,

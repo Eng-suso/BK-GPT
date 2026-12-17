@@ -49,6 +49,7 @@ CARDS = (
     Card("B3.1-C2 giorni dell'input ricampionati", "simod_extr_days"),
     # C3 (stesso candidato) non e' mai stata misurata: la sostituisce C4, sui casi completi del §5.
     Card("B3.1-C4 giorni delle ultime 4 settimane", "simod_extr_recent"),
+    Card("B3.1-C5 giorni dell'ultima settimana", "simod_extr_week"),
 )
 
 

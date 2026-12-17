@@ -22,6 +22,8 @@ WEEKDAY_MIN_FULL_DAYS = 7
 DAY_MIN_FULL_DAYS = 2
 # C3 e C4: i giorni donatori sono solo gli ultimi giorni interi dell'input, quattro per giorno della settimana.
 RECENT_FULL_DAYS = 28
+# C5: i giorni donatori sono solo l'ultima settimana intera dell'input, uno per giorno della settimana.
+LAST_WEEK_FULL_DAYS = 7
 
 
 class Phase(Protocol):
@@ -82,6 +84,11 @@ def recent_day_blocks(phase: Phase, seed: int) -> list[datetime]:
     return day_blocks(phase, seed, recent=RECENT_FULL_DAYS)
 
 
+def last_week_blocks(phase: Phase, seed: int) -> list[datetime]:
+    """C5: come C2, con i giorni donatori presi solo dall'ultima settimana intera: segue la tendenza recente."""
+    return day_blocks(phase, seed, recent=LAST_WEEK_FULL_DAYS)
+
+
 def gap_bootstrap(starts: list[datetime], phase: Phase, seed: int) -> list[datetime]:
     """Tempi fra arrivi dell'input estratti con reinserimento, dal primo inizio."""
     gaps = [b - a for a, b in zip(starts, starts[1:], strict=False)] or [timedelta(0)]
@@ -101,4 +108,6 @@ VARIANTS: dict[str, Variant] = {
     "simod_extr_days": Variant("SIMOD con ritardi estranei + giorni dell'input ricampionati (B3.1-C2)", day_blocks),
     "simod_extr_recent": Variant(
         "SIMOD con ritardi estranei + giorni delle ultime 4 settimane dell'input ricampionati (B3.1-C4)", recent_day_blocks),
+    "simod_extr_week": Variant(
+        "SIMOD con ritardi estranei + giorni dell'ultima settimana dell'input ripetuti (B3.1-C5)", last_week_blocks),
 }
