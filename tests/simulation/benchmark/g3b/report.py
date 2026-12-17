@@ -86,8 +86,7 @@ def compare(candidate: dict | None, base: dict | None, metric: str) -> str:
     if not (base_ok and candidate_ok):
         return "pari" if base_ok == candidate_ok else ("perde" if base_ok else "vince")
     c, b = candidate["metrics"][metric], base["metrics"][metric]
-    # La regola "pari" di B2; medie uguali sono pari anche con intervalli larghi zero (metrica deterministica).
-    if c["mean"] == b["mean"] or within_intervals(c, b):
+    if within_intervals(c, b):  # la regola "pari" di B2
         return "pari"
     return "vince" if c["mean"] < b["mean"] else "perde"
 

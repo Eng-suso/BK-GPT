@@ -153,12 +153,3 @@ def test_the_cards_cover_every_configuration_the_plan_names() -> None:
     named = {c.candidate for c in report.CARDS} | {b for c in report.CARDS for b in c.bases}
     assert {"naive", "simod", "simod_extr", "simod_extr_atkde", "prosit", "agentsim"} <= named <= set(run.CONFIGS)
     assert json.dumps(run.CONFIGS)  # etichette serializzabili nei risultati
-
-
-def test_equal_means_with_zero_width_intervals_are_a_tie():
-    """Una metrica deterministica (IC 95% largo zero) con la stessa media non e' una sconfitta."""
-    same = {"status": "measured", "metrics": {"circadian_event": {"mean": 3.4995, "ci95": 0.0}}}
-    assert report.compare(same, same, "circadian_event") == "pari"
-    better = {"status": "measured", "metrics": {"circadian_event": {"mean": 3.0, "ci95": 0.0}}}
-    assert report.compare(better, same, "circadian_event") == "vince"
-    assert report.compare(same, better, "circadian_event") == "perde"
