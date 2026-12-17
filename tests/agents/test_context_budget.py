@@ -121,32 +121,56 @@ def test_patch_prompt_reads_bpmn_details_through_tools():
     assert "mappa" in prompt
 
 
-def test_the_process_agent_reads_the_model_through_its_tool():
+def _small_plan() -> dict:
+    from backend.process_understanding import ProcessActor, ProcessStep, ProcessUnderstanding
+
+    return ProcessUnderstanding(
+        title="Ciclo passivo",
+        actors=[ProcessActor(id="Acquisti", label="Ufficio Acquisti", kind="role")],
+        steps=[ProcessStep(id="Task_Order", label="Emissione ordine", actor_ids=["Acquisti"])],
+        sequence=["Task_Order"],
+    ).model_dump(mode="json")
+
+
+def test_the_process_agent_reads_the_plan_in_prose_and_the_model_through_its_tool():
     from backend.agents.primary_scope import build_scope_system_prompt
 
     state = {
         "scope_type": "process",
-        "process_understanding": {"marker": "full_process_plan"},
+        "process_understanding": _small_plan(),
+        "process_understanding_diagnostics": {"marker": "diagnostics_marker"},
         "process_quality_report": {"marker": "full_quality_report"},
         "bpmn_semantic_model": {"marker": "full_semantic_model"},
     }
 
-    on_demand = build_scope_system_prompt(state, process_artifacts_on_demand=True)
+    prose = build_scope_system_prompt(state, process_artifacts_on_demand=True)
     inline = build_scope_system_prompt(state)
 
-    for marker in ("full_process_plan", "full_quality_report", "full_semantic_model"):
-        assert marker not in on_demand
+    assert "Emissione ordine" in prose
+    assert '"sequence"' not in prose
+    assert "full_quality_report" not in prose
+    assert "full_semantic_model" not in prose
+    assert "get_process_semantic_context" in prose
+    # La diagnostica e' piccola e il tool non la restituisce: resta.
+    assert "diagnostics_marker" in prose
+    for marker in ('"sequence"', "full_quality_report", "full_semantic_model", "diagnostics_marker"):
         assert marker in inline
-    assert "get_process_semantic_context" in on_demand
-    assert "get_process_semantic_context" not in inline
 
 
-def test_without_a_model_there_is_nothing_to_point_to():
+def test_a_plan_that_does_not_render_stays_whole_in_the_prompt():
     from backend.agents.primary_scope import build_scope_system_prompt
 
-    prompt = build_scope_system_prompt({"scope_type": "process"}, process_artifacts_on_demand=True)
+    prompt = build_scope_system_prompt(
+        {
+            "scope_type": "process",
+            "process_understanding": {"marker": "not_a_plan"},
+            "bpmn_semantic_model": {"marker": "full_semantic_model"},
+        },
+        process_artifacts_on_demand=True,
+    )
 
-    assert "get_process_semantic_context" not in prompt
+    assert "not_a_plan" in prompt
+    assert "full_semantic_model" in prompt
 
 
 def test_patch_prompt_inlines_current_canvas_map_without_raw_xml():

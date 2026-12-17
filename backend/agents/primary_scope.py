@@ -232,11 +232,11 @@ def build_scope_system_prompt(
             mode, project metadata, attachments, and process or canvas
             artifacts. Posture and pending actions change every turn and go in
             `build_turn_context_prompt`, after the conversation.
-        process_artifacts_on_demand (bool): Leave the ProcessUnderstanding, its
-            diagnostics, the quality report and the BPMNSemanticModel out and
-            point to `get_process_semantic_context`. For the process agent that
-            answers and delegates: the artifacts weigh about 24k tokens on each
-            of its calls, and most of its turns never read them.
+        process_artifacts_on_demand (bool): Give the ProcessUnderstanding as its
+            prose review and leave the quality report and the BPMNSemanticModel
+            JSON to `get_process_semantic_context`. For the process agent that
+            answers and delegates: the JSON weighs about 24k tokens on each of
+            its calls, the prose about 3k.
     
     Returns:
         str: A newline-delimited prompt containing scoped context and operational
@@ -498,29 +498,31 @@ def build_scope_system_prompt(
                 else:
                     lines.append("Mappa canvas troppo grande per il prompt: usa il tool map.")
 
-    process_artifacts = [
-        key
-        for key in (
-            "process_understanding",
-            "process_understanding_diagnostics",
-            "process_quality_report",
-            "bpmn_semantic_model",
+    full_artifacts = not compact_canvas_patch
+    process_review = (
+        _process_review_text(state.get("process_understanding"))
+        if full_artifacts and process_artifacts_on_demand
+        else None
+    )
+    if process_review:
+        # Il piano in prosa, come lo legge il consulente: ~3k token invece dei
+        # ~24k dei JSON (ProcessUnderstanding, quality report, BPMNSemanticModel)
+        # che l'agente di processo pagava a ogni chiamata.
+        lines.append(
+            ContextBlock(
+                "piano del processo",
+                process_review,
+                priority=75,
+                header=(
+                    "",
+                    "Piano del processo (il ProcessUnderstanding reso in prosa). Il dettaglio "
+                    "strutturato - JSON del piano, quality report, BPMNSemanticModel - sta "
+                    "nel tool `get_process_semantic_context` e negli specialisti di modellazione.",
+                ),
+            )
         )
-        if state.get(key)
-    ]
-    if process_artifacts and process_artifacts_on_demand and not compact_canvas_patch:
-        lines.extend(
-            [
-                "",
-                "ProcessUnderstanding, quality report e BPMNSemanticModel di questo "
-                "processo esistono ma non sono in questo prompt: leggili con "
-                "`get_process_semantic_context` quando la risposta dipende dal modello "
-                "(struttura, gateway, lacune del modello, qualita'). Per cio' che "
-                "dicono le fonti bastano il registro e le fonti qui sopra.",
-            ]
-        )
-    process_artifacts_inline = not compact_canvas_patch and not process_artifacts_on_demand
-    if state.get("process_understanding") and process_artifacts_inline:
+    full_artifacts = full_artifacts and not process_review
+    if state.get("process_understanding") and full_artifacts:
         lines.append(
             ContextBlock(
                 "ProcessUnderstanding",
@@ -529,7 +531,8 @@ def build_scope_system_prompt(
                 header=("", "ProcessUnderstanding corrente nello state:"),
             )
         )
-    if state.get("process_understanding_diagnostics") and process_artifacts_inline:
+    # La diagnostica resta sempre: e' piccola, e il tool non la restituisce.
+    if state.get("process_understanding_diagnostics") and not compact_canvas_patch:
         lines.append(
             ContextBlock(
                 "diagnostica del ProcessUnderstanding",
@@ -538,7 +541,7 @@ def build_scope_system_prompt(
                 header=("", "Diagnostica ProcessUnderstanding corrente:"),
             )
         )
-    if state.get("process_quality_report") and process_artifacts_inline:
+    if state.get("process_quality_report") and full_artifacts:
         lines.append(
             ContextBlock(
                 "quality report",
@@ -548,7 +551,7 @@ def build_scope_system_prompt(
             )
         )
 
-    if state.get("bpmn_semantic_model") and process_artifacts_inline:
+    if state.get("bpmn_semantic_model") and full_artifacts:
         lines.append(
             ContextBlock(
                 "BPMNSemanticModel",
@@ -713,6 +716,28 @@ def tool_scope_type(scope_type: str | None) -> AgentScopeType:
     if scope_type in VALID_AGENT_SCOPE_TYPES:
         return scope_type
     return "consultant"
+
+
+def _process_review_text(value) -> str | None:
+    """Il ProcessUnderstanding reso in prosa, o None se lo stato non lo regge.
+
+    Con None chi chiama mette il JSON intero: un piano che non si rende non
+    sparisce dal prompt.
+    """
+    if not value:
+        return None
+    from pydantic import ValidationError
+
+    from backend.process_understanding import ProcessUnderstanding, render_process_review
+
+    try:
+        understanding = (
+            value if isinstance(value, ProcessUnderstanding) else ProcessUnderstanding.model_validate(value)
+        )
+    except ValidationError:
+        logger.warning("piano del processo non rendibile in prosa: resta il JSON")
+        return None
+    return render_process_review(understanding) or None
 
 
 def _state_value_to_text(value, max_chars: int) -> str:

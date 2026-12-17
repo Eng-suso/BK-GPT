@@ -74,9 +74,11 @@ These artifact names are your internal vocabulary, not the consultant's. Reason
 with them, never answer with them: the product-language rule in the scope
 prompt governs what the consultant actually reads.
 
-Use the preloaded process record, pending review, ProcessUnderstanding,
-BPMNSemanticModel, missing information and saved BPMN XML before asking the
-user to repeat context.
+Use the preloaded process record, pending review, the plan in prose, missing
+information and saved BPMN XML before asking the user to repeat context. The
+structured ProcessUnderstanding, quality report and BPMNSemanticModel are not
+preloaded here: read them with get_process_semantic_context when the answer
+depends on the model's structure.
 
 Enterprise Knowledge Graph retrieval is available through process KG tools.
 Treat it as relation-heavy retrieval context and keep workspace DB records as
@@ -1227,8 +1229,8 @@ def build_process_subgraph(
         state_schema=ProcessState,
         tools=tools,
         llm_with_tools=llm_with_tools,
-        # Il modello del processo si legge con `get_process_semantic_context`
-        # quando serve: inline costava ~24k token a ogni chiamata dell'agente.
+        # Il piano arriva in prosa (~3k token); i JSON del modello (~24k a ogni
+        # chiamata) si leggono con `get_process_semantic_context` quando servono.
         build_context_messages=lambda state: build_context_messages(
             {**state, "_process_artifacts_on_demand": True}
         ),
