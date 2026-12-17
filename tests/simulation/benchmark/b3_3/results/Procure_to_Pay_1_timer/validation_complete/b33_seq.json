@@ -1,0 +1,158 @@
+{
+  "g3b": "tests/simulation/benchmark/g3b/run.py",
+  "log": "Procure_to_Pay_1_timer",
+  "category": "sintetico con verita nota",
+  "phase": "validation_complete",
+  "config": "b33_seq",
+  "label": "Control flow sound di B3.3, blocchi come scelta fra gli ordini osservati (scheda B3.3-2), con il resto dello scenario di SIMOD con ritardi estranei",
+  "seed": 20261124,
+  "replicas": 10,
+  "cases": {
+    "source": 383,
+    "target": 96
+  },
+  "identifiability": {
+    "cycle_time_w1": "identificabile",
+    "ngram": "identificabile",
+    "relative_event": "identificabile",
+    "absolute_event": "identificabile",
+    "circadian_event": "identificabile",
+    "case_arrival": "identificabile",
+    "processing_time": "identificabile",
+    "resources": "identificabile",
+    "waiting_causes": "identificabile",
+    "true_parameters": "identificabile",
+    "counterfactual": "identificabile"
+  },
+  "status": "measured",
+  "simulated_cases": [
+    96,
+    96,
+    96,
+    96,
+    96,
+    96,
+    96,
+    96,
+    96,
+    96
+  ],
+  "metrics": {
+    "cycle_time_w1": {
+      "mean": 12.458333333333332,
+      "ci95": 1.7845761304379342,
+      "replicas": [
+        10.15625,
+        12.0625,
+        14.770833333333334,
+        11.40625,
+        11.9375,
+        18.520833333333332,
+        12.1875,
+        12.354166666666666,
+        10.729166666666666,
+        10.458333333333334
+      ]
+    },
+    "ngram": {
+      "mean": 0.08118445456455856,
+      "ci95": 0.02367415104902705,
+      "replicas": [
+        0.04018912529550828,
+        0.10578279266572638,
+        0.1358203549438609,
+        0.09545296771954183,
+        0.06030664395229983,
+        0.12235378543236455,
+        0.08718304967002431,
+        0.06463878326996197,
+        0.04856361149110807,
+        0.05155343120518949
+      ]
+    },
+    "relative_event": {
+      "mean": 4.782228769330134,
+      "ci95": 1.3761378659618457,
+      "replicas": [
+        4.234501334715251,
+        4.804103587922323,
+        4.428911659613471,
+        4.47604691410447,
+        4.02045541240602,
+        10.116019906061284,
+        4.735733389186054,
+        3.807845947099248,
+        3.659019166602002,
+        3.5396503755912083
+      ]
+    },
+    "absolute_event": {
+      "mean": 7.4791532173518105,
+      "ci95": 1.758626730229292,
+      "replicas": [
+        4.749487806788669,
+        6.358903926348773,
+        12.500507686909698,
+        10.34257557918846,
+        7.166098170228998,
+        8.003575123014986,
+        4.889553393052781,
+        6.509270051142914,
+        5.718316132536665,
+        8.55324430430616
+      ]
+    },
+    "circadian_event": {
+      "mean": 0.3030584839770382,
+      "ci95": 0.035571837336465545,
+      "replicas": [
+        0.2996367498594572,
+        0.35958397117656116,
+        0.30072784638511457,
+        0.352702480023159,
+        0.2778466889894729,
+        0.30528740706172197,
+        0.27032477489151985,
+        0.3723963362213835,
+        0.2038784947642273,
+        0.28820009039776456
+      ]
+    },
+    "case_arrival": {
+      "mean": 1.1145833333333333,
+      "ci95": 0.7839774212564815,
+      "replicas": [
+        0.020833333333333332,
+        1.8958333333333333,
+        0.71875,
+        0.34375,
+        0.08333333333333333,
+        1.3645833333333333,
+        1.9270833333333333,
+        0.84375,
+        3.5416666666666665,
+        0.40625
+      ]
+    }
+  },
+  "cost": {
+    "discovery_seconds": 215.3,
+    "discovery_peak_mb": 1087.4,
+    "flow_seconds": 0.1,
+    "simulation_seconds": [
+      0.168,
+      0.12,
+      0.12,
+      0.138,
+      0.122,
+      0.111,
+      0.118,
+      0.167,
+      0.131,
+      0.133
+    ],
+    "simulation_peak_mb": 161.3,
+    "val01": "supera"
+  },
+  "b3_3": "tests/simulation/benchmark/b3_3/run.py"
+}
