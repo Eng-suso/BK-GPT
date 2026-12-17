@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-17 — B3.3 control flow sound — scheda 1 NO-GO, scheda 2 in misura
+## 2026-12-17 — B3.3 control flow sound — schede 1 e 2 NO-GO in validazione
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
   VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
@@ -114,6 +114,27 @@ Modello:
   | Regola GO | la stessa della scheda 1 (`b3_3/report.py::meta`) |
 
   Valutazioni in validazione: 2 su 20 per log.
+
+- **Esito scheda B3.3-2, `validation_complete`: NO-GO** (`b3_3/results.md`, `b3_3/verdicts.json`, chiavi
+  `b33_seq / ...`; 24 log, bpic2012 non lanciato perché il verdetto non può cambiare). VAL-01 supera ovunque. NGD
+  **vince su 17, pari su 4 (Pharmacy, _3, _5, _5_after), perde su 1: Loan_Application_1_timer** (0,217 ± 0,015
+  contro 0,116 ± 0,025; scheda 1 0,346). Gli altri quattro Loan ora vincono (scheda 1: perdevano in tre). Guardie che
+  perdono su più di un log: **CED 7** (i cinque Insurance, BPIC 2012 W, BPIC 2017 W), W1 2 (BPIC 2012 W, BPIC 2017
+  W), RED 2 e AED 2 (BPIC 2017 W, Insurance_Claims_5_timers); CAR mai. Costo: quello della base (il flusso costa
+  secondi).
+- **Perché** (dai risultati e dall'input; nessuna valutazione nuova):
+  - *Loan_Application_1_timer: deriva fra i periodi.* Sul train il blocco dei quattro «Prepare/Approve» compare in
+    tre ordini (28%, 28%, 20% dei casi); sui 100 casi della validazione quasi sempre in uno solo (64%, l'altro 2%).
+    Le frequenze osservate nel train non sono quelle della validazione; la sequenza dritta di Split Miner ci
+    prende per caso.
+  - *CED sugli Insurance:* differenze piccole con IC strettissimi (Insurance_Claims 0,286 ± 0,002 contro 0,281 ±
+    0,001; _5_timers 0,092 contro 0,072). Lo scenario è lo stesso della base: cambia il mix dei percorsi (la base
+    non ha le fini anticipate), quindi l'ora degli eventi. Anche la scheda 1, con un secondo SIMOD, perdeva CED su
+    quattro Insurance.
+  - *BPIC 2017 W:* W1 61,6 contro 31,7 (scheda 1 88,6): i parametri temporali di SIMOD sono stimati per la sua
+    struttura (diagnosi in-sample qui sopra). Su Insurance_Claims_5_timers invece la scheda 1, con SIMOD rifatto
+    sulla nostra struttura, aveva W1 26,5 contro 68,8 di questa: trapiantare i tempi non è sempre meglio.
+- Valutazioni in validazione: 2 su 20. Prossimo: `HANDOFF.md`.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 

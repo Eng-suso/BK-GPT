@@ -71,12 +71,16 @@ estranei come modello; base `simod_extr` sulla stessa cache.
   ritardi (non il control flow); i Loan perdono per l'ordine dentro i paralleli. Pronti nel codice, testati, non
   misurati: `b33_flow2` (nostro BPMN + resto dello scenario della base, `transplant`) e i rami per partizione
   (`discover(..., partition=True)`).
-- **Scheda 2 scritta in LOG (prima della misura), misura in corso** (2026-12-17): candidato `b33_seq` (rami per
-  partizione, blocchi come scelta fra gli ordini osservati, scenario della base trapiantato; cache `b33_seq_model`
-  e `b33_seq`), base `simod_extr` dei risultati della scheda 1. Lanciata `validation_complete` sui 24 log senza
-  bpic2012 (`run.py --configs b33_seq --logs <24>`); bpic2012 solo se GO. Poi `report.py`. In-sample batte la
-  base su NGD su tutti i 23 log provati; rischio sulle guardie W1/RED (Loan_Application, BPIC 2017 W), scritto
-  nella voce di LOG. Valutazioni: 2 su 20.
+- **Scheda 2: NO-GO in validazione** (`b33_seq`, voce del 2026-12-17 in `LOG.md`). NGD 17 vince / 4 pari / 1
+  perde (Loan_Application_1_timer, deriva degli ordini fra train e validazione); guardie: CED perde su 7 (i
+  cinque Insurance con scarti piccoli e IC stretti, i due BPIC W), W1/RED/AED su 2. Valutazioni: 2 su 20.
+- **Prossimo: scheda 3, da progettare in-sample.** Nodi: (1) i tempi: trapiantare quelli della base allunga i
+  cicli su BPIC 2017 W, rifarli con SIMOD sulla nostra struttura (scheda 1) cambia calendari e CED; serve un modo
+  di stimare i soli tempi per attività sulla nostra struttura con i calendari della base; (2) CED sugli Insurance
+  cambia col mix dei percorsi anche a scenario identico: verificare in-sample se è il control flow migliore che
+  sposta CED (allora la guardia lo punisce comunque) o un effetto delle copie dei task; (3) la deriva degli
+  ordini su Loan_Application_1_timer: un modello che non dipende dalle frequenze degli ordini (parallelo vero)
+  perdeva per l'ordine simulato. La meta non si abbassa.
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
   poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
   (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).
