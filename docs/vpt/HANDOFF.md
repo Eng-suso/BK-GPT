@@ -5,6 +5,13 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+**B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`).** Scheda C4 in `LOG.md` (C3 sui casi completi:
+`simod_extr_recent` contro `simod_extr`, fase `validation_complete`, 24 log senza bpic2012).
+Misura lanciata con `B3_1` (`naive`, `simod_extr`, `simod_extr_recent`); risultati in
+`b3_1/results/<log>/validation_complete/`, log del processo in `/var/tmp/delir-b3_1/c4.out`.
+Per riprendere: rilanciare lo stesso comando (salta i risultati già scritti), poi
+`b3_1/report.py`. Se GO: fase `test`, poi B3.3 scheda 4 (`b33_m2n`) sugli arrivi di C4.
+
 B3.3 sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1 (decisione di Sohayb): sezione `## B3.3` qui sotto.
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
 
