@@ -195,8 +195,11 @@ def _replica(wait: float, utilization: float):
 
 @pytest.mark.parametrize("network", [MM1, JACKSON], ids=lambda n: n.name)
 def test_prosimos_reproduces_the_formula(network):
-    # Semi fissi: Prosimos e' riproducibile, la prova non balla. 5 repliche da 5.000 casi.
+    # Guardia della CI, non la meta (quella e' run.py: 30 repliche, 3 SE). 10 repliche da 5.000 casi:
+    # l'SE viene da 9 gradi di liberta', e con t_9 P(|t| > 5) ~ 0,0007 per misura, ~1% sulle 14 di
+    # M/M/1 e Jackson. Basta a non diventare rossa per un cambio innocuo dei semi o di Prosimos, e
+    # coglie ancora un servizio letto male del 5% (sull'utilizzo l'SE e' ~0,006).
     pytest.importorskip("prosimos")
-    replicas = [run.replica("prosimos", network, 5000, seed) for seed in range(1, 6)]
-    outside = [r for r in run.compare(network, replicas) if not r["within"]]
+    replicas = [run.replica("prosimos", network, 5000, seed) for seed in range(1, 11)]
+    outside = [r for r in run.compare(network, replicas, k=5.0) if not r["within"]]
     assert outside == []

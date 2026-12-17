@@ -55,8 +55,8 @@ def replica(engine: str, network: queueing.Network, cases: int, seed: int) -> qu
     return queuesim_engine.run(network, cases, seed)
 
 
-def compare(network: queueing.Network, replicas: list[queueing.Replica]) -> list[dict]:
-    """Per misura: formula, media simulata, errore standard, scarto in SE e se sta nella meta."""
+def compare(network: queueing.Network, replicas: list[queueing.Replica], k: float = 3.0) -> list[dict]:
+    """Per misura: formula, media simulata, errore standard, scarto in SE e se sta entro ``k`` SE."""
     truth = queueing.truth(network)
     rows = []
     for metric, station in queueing.measures(network):
@@ -69,7 +69,7 @@ def compare(network: queueing.Network, replicas: list[queueing.Replica]) -> list
             "mean": est.mean,
             "standard_error": est.standard_error,
             "z": (est.mean - expected) / est.standard_error if est.standard_error > 0 else 0.0,
-            "within": queueing.within(est, expected),
+            "within": queueing.within(est, expected, k),
         })
     return rows
 
