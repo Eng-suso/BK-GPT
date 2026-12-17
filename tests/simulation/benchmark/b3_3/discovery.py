@@ -330,7 +330,7 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
     ``recent`` piu' recente (per inizio) e 1 gli altri: il periodo dopo assomiglia piu' alla fine del log che
     all'inizio (scheda B3.3-3); i blocchi si cercano su tutti i casi, e nessun percorso osservato sparisce. Con
     ``drift`` la quota recente e' quella dopo il cambio di regime (``change_point``), se c'e' e se dopo restano
-    almeno ``min_recent`` casi. Con memoria 2, uno stato visitato meno di ``backoff`` volte (in casi pesati) prende i
+    almeno ``min_recent`` casi; altrimenti resta ``recent``. Con memoria 2, uno stato visitato meno di ``backoff`` volte (in casi pesati) prende i
     successori del suo ultimo passo, come con memoria 1 (scheda B3.3-4)."""
     if memory not in (1, 2):
         raise ValueError("memory e' 1 o 2")
@@ -342,9 +342,8 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
     model = Model(branches={b.activities: b.branches for b in found}, memory=memory)
     by_start = [steps(t, groups) for t in sorted(traces, key=lambda t: (t[0].start, t[0].case_id))]
     first_recent = len(by_start) - max(1, round(recent * len(by_start)))
-    if drift:
-        cut = change_point(by_start) or 0
-        first_recent = cut if len(by_start) - cut >= min_recent else 0
+    if drift and (cut := change_point(by_start)) is not None and len(by_start) - cut >= min_recent:
+        first_recent = cut
     for rank, case in enumerate(by_start):
         weight = 1.0 if rank >= first_recent else old
         previous: State = START
