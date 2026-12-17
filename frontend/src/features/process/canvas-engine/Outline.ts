@@ -15,6 +15,12 @@ export class DeliROutline {
   updateOutline(element: CanvasElement, outline: SVGElement) {
     if (outline.tagName.toLowerCase() !== "path") return false;
     const w = element.width, h = element.height, offset = 2;
+    // Un elemento senza misure (la radice, o uno ancora in creazione) dava
+    // `d="M1,-2HNaN..."` e un errore in console: niente contorno finche' non le ha.
+    if (!Number.isFinite(w) || !Number.isFinite(h)) {
+      outline.removeAttribute("d");
+      return true;
+    }
     let d: string;
     if (/Event$/.test(element.type)) {
       const r = Math.min(w, h) / 2 + offset;
