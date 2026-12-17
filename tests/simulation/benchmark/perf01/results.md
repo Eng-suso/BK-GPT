@@ -21,14 +21,14 @@ Discovery in secondi · replica (mediana) in secondi · picco in MB.
 | Configurazione | 1000 | 10000 | 100000 | intero |
 | --- | --- | --- | --- | --- |
 | "B = A" (gemello ingenuo di SIM-36) | 0 · 0.002 · — | 0.014 · 0.033 · — | 0.2 · 0.383 · — | 0.586 · 1.53 · — |
-| SIMOD, calendari fissi | 168 · 0.489 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | — |
-| SIMOD con ritardi estranei | 296 · 0.526 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | — |
-| SIMOD con ritardi estranei + arrivi AT-KDE | non applicabile (4.3 s, 201 MB) | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | — |
-| SIMOD con ritardi estranei + arrivi di A rigiocati (diagnosi) | 296 · 0.472 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | — |
-| SIMOD con ritardi estranei, calendari 24/7 (ablazione) | 296 · 0.429 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | — |
-| ProSiT con regole (profondita' 3) | fallito (13.7 s, 1047 MB) | fuori budget (890 s, 12291 MB) | fuori budget (2251 s, 12289 MB) | — |
-| ProSiT senza regole (profondita' 0) | 5.97 · 0.212 · 1002 | fuori budget (810 s, 12292 MB) | fuori budget (2165 s, 12289 MB) | — |
-| AgentSimulator (scelta automatica) | 21.6 · 1.54 · 752 | fuori budget (146 s, 15391 MB) | fuori budget (1022 s, 21890 MB) | — |
+| SIMOD, calendari fissi | 168 · 0.489 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | fuori budget (1086 s, 12289 MB) |
+| SIMOD con ritardi estranei | 296 · 0.526 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | fuori budget (1086 s, 12289 MB) |
+| SIMOD con ritardi estranei + arrivi AT-KDE | non applicabile (4.3 s, 201 MB) | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | fuori budget (1086 s, 12289 MB) |
+| SIMOD con ritardi estranei + arrivi di A rigiocati (diagnosi) | 296 · 0.472 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | fuori budget (1086 s, 12289 MB) |
+| SIMOD con ritardi estranei, calendari 24/7 (ablazione) | 296 · 0.429 · 1112 | fuori budget (2017 s, 13738 MB) | fuori budget (1950 s, 12290 MB) | fuori budget (1086 s, 12289 MB) |
+| ProSiT con regole (profondita' 3) | fallito (13.7 s, 1047 MB) | fuori budget (890 s, 12291 MB) | fuori budget (2251 s, 12289 MB) | fuori budget (1191 s, 12289 MB) |
+| ProSiT senza regole (profondita' 0) | 5.97 · 0.212 · 1002 | fuori budget (810 s, 12292 MB) | fuori budget (2165 s, 12289 MB) | fuori budget (1159 s, 12289 MB) |
+| AgentSimulator (scelta automatica) | 21.6 · 1.54 · 752 | fuori budget (146 s, 15391 MB) | fuori budget (1022 s, 21890 MB) | fuori budget (916 s, 12309 MB) |
 
 ### Fedeltà
 
@@ -38,14 +38,14 @@ come fedeltà. Fra parentesi vince / pari / perde contro "B = A" sulle sole metr
 | Configurazione | 1000 | 10000 | 100000 | intero |
 | --- | --- | --- | --- | --- |
 | "B = A" (gemello ingenuo di SIM-36) | 241 n.i. · 0.40 n.i. | 311 · 0.18 | 103 · 0.08 | 626 n.i. · 0.25 n.i. |
-| SIMOD, calendari fissi | 5782 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | — |
-| SIMOD con ritardi estranei | 5791 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | — |
-| SIMOD con ritardi estranei + arrivi AT-KDE | non applicabile | fuori budget | fuori budget | — |
-| SIMOD con ritardi estranei + arrivi di A rigiocati (diagnosi) | 5791 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | — |
-| SIMOD con ritardi estranei, calendari 24/7 (ablazione) | 1742 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | — |
-| ProSiT con regole (profondita' 3) | fallito | fuori budget | fuori budget | — |
-| ProSiT senza regole (profondita' 0) | 1206 n.i. · 0.65 n.i. (1 / 1 / 0) | fuori budget | fuori budget | — |
-| AgentSimulator (scelta automatica) | 846 n.i. · 0.55 n.i. (1 / 1 / 0) | fuori budget | fuori budget | — |
+| SIMOD, calendari fissi | 5782 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | fuori budget |
+| SIMOD con ritardi estranei | 5791 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | fuori budget |
+| SIMOD con ritardi estranei + arrivi AT-KDE | non applicabile | fuori budget | fuori budget | fuori budget |
+| SIMOD con ritardi estranei + arrivi di A rigiocati (diagnosi) | 5791 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | fuori budget |
+| SIMOD con ritardi estranei, calendari 24/7 (ablazione) | 1742 n.i. · 0.48 n.i. (0 / 1 / 1) | fuori budget | fuori budget | fuori budget |
+| ProSiT con regole (profondita' 3) | fallito | fuori budget | fuori budget | fuori budget |
+| ProSiT senza regole (profondita' 0) | 1206 n.i. · 0.65 n.i. (1 / 1 / 0) | fuori budget | fuori budget | fuori budget |
+| AgentSimulator (scelta automatica) | 846 n.i. · 0.55 n.i. (1 / 1 / 0) | fuori budget | fuori budget | fuori budget |
 
 ### Crescita
 
