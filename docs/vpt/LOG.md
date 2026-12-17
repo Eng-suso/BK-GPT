@@ -18,6 +18,33 @@ Modello:
 
 ---
 
+## 2026-12-17 — B3.3 control flow sound — in corso
+
+- Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
+  VAL-01; NGD pari o migliore di SIMOD sui log del protocollo.
+- **Diagnosi prima della scheda** (solo sull'input della discovery di Insurance_Claims, nessun dato di
+  validazione): il modello di SIMOD (Split Miner 1, 40 iterazioni sulla 2-gram distance) è una sequenza dritta
+  di 7 attività, senza gateway; nel log il 40% dei casi finisce prima (C, CRD, CRDA). Tutti i casi simulati
+  fanno il percorso intero: NGD 0,198 sull'input contro 0,012 del candidato qui sotto, W1 uguale (0,415). In G3b
+  SIMOD non supera VAL-01 su bpic2013_incidents e su AcademicCredentials test.
+- **Sovrapposizioni nel tempo** (train): 9 log hanno attività in parallelo nello stesso caso (Insurance_Claims
+  tranne 3 e 5 timer, tutti i Loan_Application, bpic2012 32-71%, AcademicCredentials 32%); un modello di sole
+  scelte allungherebbe lì i casi.
+- **Scheda B3.3-1 — control flow sound per costruzione** (scritta prima della misura):
+
+  | Campo | Contenuto |
+  | --- | --- |
+  | Ipotesi | un control flow che tiene i percorsi osservati (catena di Markov del primo ordine sui passi del caso, con le frequenze osservate, fine compresa) e i paralleli trovati dal tempo (sovrapposizione, oppure i due ordini nei casi con una esecuzione ciascuna con durata) è sound per costruzione e riproduce i percorsi meglio di Split Miner, che perde rami e a volte non chiude |
+  | Candidato | `b33_flow` di `b3_3/run.py`: il BPMN di `b3_3/discovery.py` dato a SIMOD con ritardi estranei come modello (come G3b fa con il modello della variante senza ritardi), probabilità delle scelte quelle osservate. Parametri fissati qui, senza ricerca: soglia di sovrapposizione 0,3, quota di ciascun ordine 0,1, supporto 1% dei casi |
+  | Base | `simod_extr` (la migliore di G3), misurata qui sulla stessa cache delle discovery. "B = A" riportato per informazione, non è una base della meta (come B3.1) |
+  | Metrica primaria | NGD |
+  | Guardie | W1, RED, AED, CED, CAR; tempo e memoria |
+  | Log | i 25 di sviluppo; NGD conta dove è identificabile (§4). bpic2012: la base è fuori budget in G3b (oltre 12 GB, oltre 2 h): se il candidato gira, la base perde per il §6; se nemmeno il candidato gira, il log si esclude e si scrive (come B3.1) |
+  | Fasi | `validation_complete` (validazione su casi completi del §5, regola per le schede nuove), poi `test` una volta se GO |
+  | Regola GO | la meta di `PLAN.md` con le condizioni del §7: in validazione e poi in test (1) il modello del candidato supera VAL-01 su ogni log dove è misurato; (2) NGD non perde (IC 95% separati) su nessun log dove è identificabile; (3) nessuna guardia perde su più di un log; (4) tempo e memoria nel budget e al massimo il doppio della base. Un candidato fallito o fuori budget perde su tutte le metriche di quel log (§6). Accanto, per informazione, la regola standard del §7 (NGD vince sulla maggioranza) |
+
+  Valutazioni in validazione: 1 su 20 per log.
+
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con le PR #239 e #240.
