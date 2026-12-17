@@ -121,6 +121,34 @@ def test_patch_prompt_reads_bpmn_details_through_tools():
     assert "mappa" in prompt
 
 
+def test_the_process_agent_reads_the_model_through_its_tool():
+    from backend.agents.primary_scope import build_scope_system_prompt
+
+    state = {
+        "scope_type": "process",
+        "process_understanding": {"marker": "full_process_plan"},
+        "process_quality_report": {"marker": "full_quality_report"},
+        "bpmn_semantic_model": {"marker": "full_semantic_model"},
+    }
+
+    on_demand = build_scope_system_prompt(state, process_artifacts_on_demand=True)
+    inline = build_scope_system_prompt(state)
+
+    for marker in ("full_process_plan", "full_quality_report", "full_semantic_model"):
+        assert marker not in on_demand
+        assert marker in inline
+    assert "get_process_semantic_context" in on_demand
+    assert "get_process_semantic_context" not in inline
+
+
+def test_without_a_model_there_is_nothing_to_point_to():
+    from backend.agents.primary_scope import build_scope_system_prompt
+
+    prompt = build_scope_system_prompt({"scope_type": "process"}, process_artifacts_on_demand=True)
+
+    assert "get_process_semantic_context" not in prompt
+
+
 def test_patch_prompt_inlines_current_canvas_map_without_raw_xml():
     from pathlib import Path
 

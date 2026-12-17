@@ -565,7 +565,7 @@ def build_process_router(llm):
                             # a chi modella, non a chi sceglie il passo.
                             "Evidence ledger for this process:\n"
                             f"{render_source_evidence(state.get('evidence_ledger') or {}, include_content=False)}\n\n"
-                            f"{render_ledger_lines(turn_evidence_ledger(state, divergences))}\n\n"
+                            f"{render_ledger_lines(turn_evidence_ledger(state, divergences), include_quotes=False)}\n\n"
                             f"Recorded divergences:\n{render_divergences(state, divergences, include_claims=False)}\n\n"
                             "Recent conversation (resolve references against this):\n"
                             f"{recent_conversation_digest(state)}\n\n"
@@ -1227,7 +1227,11 @@ def build_process_subgraph(
         state_schema=ProcessState,
         tools=tools,
         llm_with_tools=llm_with_tools,
-        build_context_messages=build_context_messages,
+        # Il modello del processo si legge con `get_process_semantic_context`
+        # quando serve: inline costava ~24k token a ogni chiamata dell'agente.
+        build_context_messages=lambda state: build_context_messages(
+            {**state, "_process_artifacts_on_demand": True}
+        ),
         subgraph_contract=PROCESS_SUBGRAPH_CONTRACT + "\n\n" + tool_prompt_block(tools),
         agent_node_name="process_macro_agent",
         tool_node_name="process_macro_tools",

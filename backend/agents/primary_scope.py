@@ -221,7 +221,9 @@ def workspace_map_lines(projects: list | None) -> list[str]:
     return lines
 
 
-def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False) -> str:
+def build_scope_system_prompt(
+    state: dict, *, compact_canvas_patch: bool = False, process_artifacts_on_demand: bool = False
+) -> str:
     """
     Build the localized system prompt for the active conversation scope.
     
@@ -230,6 +232,11 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
             mode, project metadata, attachments, and process or canvas
             artifacts. Posture and pending actions change every turn and go in
             `build_turn_context_prompt`, after the conversation.
+        process_artifacts_on_demand (bool): Leave the ProcessUnderstanding, its
+            diagnostics, the quality report and the BPMNSemanticModel out and
+            point to `get_process_semantic_context`. For the process agent that
+            answers and delegates: the artifacts weigh about 24k tokens on each
+            of its calls, and most of its turns never read them.
     
     Returns:
         str: A newline-delimited prompt containing scoped context and operational
@@ -491,7 +498,29 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
                 else:
                     lines.append("Mappa canvas troppo grande per il prompt: usa il tool map.")
 
-    if state.get("process_understanding") and not compact_canvas_patch:
+    process_artifacts = [
+        key
+        for key in (
+            "process_understanding",
+            "process_understanding_diagnostics",
+            "process_quality_report",
+            "bpmn_semantic_model",
+        )
+        if state.get(key)
+    ]
+    if process_artifacts and process_artifacts_on_demand and not compact_canvas_patch:
+        lines.extend(
+            [
+                "",
+                "ProcessUnderstanding, quality report e BPMNSemanticModel di questo "
+                "processo esistono ma non sono in questo prompt: leggili con "
+                "`get_process_semantic_context` quando la risposta dipende dal modello "
+                "(struttura, gateway, lacune del modello, qualita'). Per cio' che "
+                "dicono le fonti bastano il registro e le fonti qui sopra.",
+            ]
+        )
+    process_artifacts_inline = not compact_canvas_patch and not process_artifacts_on_demand
+    if state.get("process_understanding") and process_artifacts_inline:
         lines.append(
             ContextBlock(
                 "ProcessUnderstanding",
@@ -500,7 +529,7 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
                 header=("", "ProcessUnderstanding corrente nello state:"),
             )
         )
-    if state.get("process_understanding_diagnostics") and not compact_canvas_patch:
+    if state.get("process_understanding_diagnostics") and process_artifacts_inline:
         lines.append(
             ContextBlock(
                 "diagnostica del ProcessUnderstanding",
@@ -509,7 +538,7 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
                 header=("", "Diagnostica ProcessUnderstanding corrente:"),
             )
         )
-    if state.get("process_quality_report") and not compact_canvas_patch:
+    if state.get("process_quality_report") and process_artifacts_inline:
         lines.append(
             ContextBlock(
                 "quality report",
@@ -519,7 +548,7 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
             )
         )
 
-    if state.get("bpmn_semantic_model") and not compact_canvas_patch:
+    if state.get("bpmn_semantic_model") and process_artifacts_inline:
         lines.append(
             ContextBlock(
                 "BPMNSemanticModel",

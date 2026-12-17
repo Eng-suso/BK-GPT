@@ -352,7 +352,9 @@ def build_context_messages(state: ConsultantState):
     messages = [
         SystemMessage(content=load_procedural_memory()),
         SystemMessage(content=build_scope_system_prompt(
-            state, compact_canvas_patch=bool(state.get("_compact_canvas_patch"))
+            state,
+            compact_canvas_patch=bool(state.get("_compact_canvas_patch")),
+            process_artifacts_on_demand=bool(state.get("_process_artifacts_on_demand")),
         )),
     ]
     # Ogni risultato di tool arriva al modello come dato, nel suo involucro e
