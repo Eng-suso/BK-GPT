@@ -283,3 +283,21 @@ def test_waves_keep_in_parallel_what_overlapped_and_in_line_what_did_not():
     assert sorted(t.get("name") for t in root.iter(f"{{{BPMN_NS}}}task")) == ["A", "B", "B", "C", "C", "D"]
     assert len(list(root.iter(f"{{{BPMN_NS}}}parallelGateway"))) == 4
     assert _sound(bpmn, probabilities) == []
+
+
+def test_memory_two_bounds_a_loop_to_the_repetitions_seen_in_the_log():
+    log = []
+    for n in range(20):
+        repeat = ("B", 2, 3) if n % 2 else ("C", 2, 3)
+        log += _case(f"c{n}", ("A", 0, 1), ("B", 1, 2), repeat, *([("C", 3, 4)] if n % 2 else []))
+    first = discover(log)
+    assert first.successors("B") == pytest.approx({"B": 1 / 3, "C": 2 / 3})  # primo ordine: B ripetuto senza limite
+    model = discover(log, memory=2)
+    assert model.successors(("B", "B")) == {"C": 1.0}
+    assert model.successors(("A", "B")) == pytest.approx({"B": 0.5, "C": 0.5})
+    bpmn, probabilities = to_bpmn(model)
+    names = sorted(t.get("name") for t in ET.fromstring(bpmn).iter(f"{{{BPMN_NS}}}task"))
+    assert names == ["A", "B", "B", "C"]  # stati (inizio, A), (A, B), (B, B), (B, C)
+    assert _sound(bpmn, probabilities) == []
+    with pytest.raises(ValueError):
+        discover(log, memory=3)
