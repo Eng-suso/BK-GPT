@@ -12,6 +12,7 @@ from backend.simulation.ir.model import Branch, Gateway
 from backend.simulation.ir.soundness import check_soundness
 from tests.simulation.benchmark.b3_3.discovery import (
     BPMN_NS,
+    change_point,
     END,
     Block,
     blocks,
@@ -301,3 +302,31 @@ def test_memory_two_bounds_a_loop_to_the_repetitions_seen_in_the_log():
     assert _sound(bpmn, probabilities) == []
     with pytest.raises(ValueError):
         discover(log, memory=3)
+
+
+def _regime_log() -> list[Event]:
+    """120 casi A -> B, poi 120 casi A -> C: le scelte cambiano a meta' log."""
+    log = []
+    for n in range(240):
+        start = n * 2.0
+        log += _case(f"c{n:03}", ("A", start, start + 1), ("B" if n < 120 else "C", start + 1, start + 2))
+    return log
+
+
+def test_the_change_point_is_where_the_choices_change_and_absent_without_a_change():
+    traces = sorted((ordered(v) for v in cases(_regime_log()).values()), key=lambda t: t[0].start)
+    k = change_point([steps(t, []) for t in traces])
+    assert k is not None and abs(k - 120) <= 6
+    steady = [e for e in _regime_log() if e.case_id < "c120"]
+    traces = sorted((ordered(v) for v in cases(steady).values()), key=lambda t: t[0].start)
+    assert change_point([steps(t, []) for t in traces]) is None
+
+
+def test_drift_and_recency_weigh_the_old_cases_without_dropping_their_paths():
+    model = discover(_regime_log(), drift=True, old=0.01)
+    after_a = model.successors("A")
+    assert after_a["C"] > 0.95 and after_a["B"] > 0  # il percorso vecchio resta, con poco peso
+    assert discover(_regime_log(), recent=0.5, old=0.01).successors("A") == pytest.approx(after_a, abs=0.02)
+    assert discover(_regime_log()).successors("A") == {"B": 0.5, "C": 0.5}
+    with pytest.raises(ValueError):
+        discover(_regime_log(), recent=0)
