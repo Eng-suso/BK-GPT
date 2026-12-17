@@ -79,15 +79,12 @@ estranei come modello; base `simod_extr` sulla stessa cache.
   su un log solo se gli arrivi della base reggono, CAR della base in validazione <= 48 h (fra i 24 log la base sta
   a <= 27,5 h o >= 104 h: la soglia cade nel vuoto e non dipende dal candidato; con questa regola le schede 1 e 2
   restano NO-GO); (3) scheda 3 sul control flow.
-- **Scheda 3 in preparazione, solo sull'input della discovery** con un hold-out interno (fit sul primo 80% dei
-  casi per inizio, misura sull'ultimo 20%; `scratchpad/holdout.py`): l'hold-out riproduce la sconfitta di
-  validazione su Loan_Application_1_timer (seq 0,26 contro base 0,11). Cause trovate: (a) cambio di regime
-  (sui Loan sintetici l'ordine dentro il blocco cambia dopo i primi giorni; validazione tutta dopo); (b) code dei
-  percorsi geometriche (BPIC 2017 W: casi con 18+ eventi reali 2%, base 3%, nostri 7-8%). Pronto e testato:
-  `discover(..., memory=2)` (prossimo passo dagli ultimi due), `drift=True` (G-test sulle scelte, taglio col p
-  minimo sotto 1e-6, i casi prima pesano `old`). Cambi trovati solo su Loan, BPIC 2017 W (2016-07-04) e
-  AcademicCredentials. In corso: hold-out su tutti i log con seq m1/m2, con e senza drift
-  (`scratchpad/holdout_all.out`).
+- **Scheda 3 scritta in LOG (prima della misura), misura in corso** (2026-12-17): candidato `b33_m2` (memoria 2,
+  cambio di regime con G-test, blocchi come scelta fra gli ordini, scenario della base trapiantato; cache
+  `b33_m2_model` e `b33_m2`), guardia CED solo dove la CAR della base è <= 48 h (`report.py`,
+  `CED_WHERE_ARRIVALS_HOLD`). Scelta con l'hold-out interno all'input (`scratchpad/holdout.py`, numeri in LOG).
+  Lanciata `validation_complete` sui 24 log senza bpic2012. Valutazioni: 3 su 20. Rischi scritti prima:
+  Loan_Application_1_timer, W1 su BPIC 2012 W e AcademicCredentials.
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
   poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
   (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).
