@@ -331,6 +331,9 @@ def delete_client(client_id: str) -> dict:
                 storage_keys.append(source.storage_key)
             session.delete(source)
         session.flush()
+        # I progetti sono gia' cancellati, ma la collezione li ricorda: senza
+        # ricaricarla la cascata li cancellerebbe una seconda volta (SAWarning).
+        session.expire(client, ["projects"])
         session.delete(client)
         session.flush()
     _remove_unreferenced_originals(storage_keys)
