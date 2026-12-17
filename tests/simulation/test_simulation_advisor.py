@@ -1,6 +1,9 @@
 """Phase 9 — experiment advisor (M/M/c heuristic, no LLM)."""
 
 import math
+from fractions import Fraction
+
+import pytest
 
 from backend.simulation.advisor import _mmc_wait, suggest_experiments
 
@@ -64,6 +67,32 @@ def test_mmc_wait_is_infinite_when_unstable_and_shrinks_with_servers():
     w2 = _mmc_wait(1 / 100, 1 / 300, 4)
     w3 = _mmc_wait(1 / 100, 1 / 300, 5)
     assert math.isfinite(w2) and w3 < w2
+
+
+def _erlang_c_exact(lam: Fraction, mu: Fraction, c: int) -> Fraction:
+    """Closed form with exact fractions, the reference for the recursion."""
+    a, rho = lam / mu, lam / (c * mu)
+    last = a**c / math.factorial(c) / (1 - rho)
+    p_wait = last / (sum(a**k / math.factorial(k) for k in range(c)) + last)
+    return p_wait / (c * mu - lam)
+
+
+def test_mmc_wait_matches_the_closed_form():
+    assert _mmc_wait(0.5, 1.0, 1) == pytest.approx(1.0)  # M/M/1: rho / (mu - lam)
+    cases = ((Fraction(2), Fraction(1), 3), (Fraction(1, 100), Fraction(1, 300), 4), (Fraction(45), Fraction(1), 50))
+    for lam, mu, c in cases:
+        expected = float(_erlang_c_exact(lam, mu, c))
+        assert _mmc_wait(float(lam), float(mu), c) == pytest.approx(expected, rel=1e-9)
+
+
+def test_mmc_wait_stays_finite_on_large_pools():
+    # a**c / c! overflowed a float from about 170 servers
+    for c in (170, 1_000, 10_000):
+        wait = _mmc_wait(0.9 * c, 1.0, c)
+        assert math.isfinite(wait) and wait > 0
+    expected = float(_erlang_c_exact(Fraction(180), Fraction(1), 200))
+    assert _mmc_wait(180.0, 1.0, 200) == pytest.approx(expected, rel=1e-9)
+    assert _mmc_wait(1.0, 1.0, 0) == math.inf
 
 
 def test_suggests_adding_a_server_to_the_bottleneck_pool():
