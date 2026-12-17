@@ -22,7 +22,6 @@ from tests.simulation.benchmark.b3_3.discovery import (
     ordered,
     steps,
     to_bpmn,
-    waves,
 )
 from tests.simulation.benchmark.b3_3.report import meta
 from tests.simulation.benchmark.b3_3.run import FLOWS, WAITING, fingerprint, transplant, with_probabilities
@@ -275,17 +274,6 @@ def test_transplant_puts_the_timer_and_the_resources_on_every_copy_of_a_task():
     assert _sound(bpmn, probabilities) == []
 
 
-def test_waves_keep_in_parallel_what_overlapped_and_in_line_what_did_not():
-    one = _case("x", ("A", 0, 2), ("B", 1, 3), ("C", 3, 4), ("D", 5, 5))
-    assert waves(ordered(one)) == (("A", "B"), ("C",), ("D",))
-    model = discover(_log())
-    assert model.shapes[frozenset({"B", "C"})] == {(("C", "B"),): 15, (("B", "C"),): 8}
-    bpmn, probabilities = to_bpmn(model, sequences=True, overlap=True)
-    root = ET.fromstring(bpmn)
-    assert sorted(t.get("name") for t in root.iter(f"{{{BPMN_NS}}}task")) == ["A", "B", "B", "C", "C", "D"]
-    assert len(list(root.iter(f"{{{BPMN_NS}}}parallelGateway"))) == 4
-    assert _sound(bpmn, probabilities) == []
-
 
 def test_memory_two_bounds_a_loop_to_the_repetitions_seen_in_the_log():
     log = []
@@ -347,20 +335,6 @@ def test_the_regime_change_needs_enough_cases_after_it():
     assert discover(_regime_log(), drift=True, old=0.01, min_recent=121).successors("A") == {"B": 0.5, "C": 0.5}
     assert discover(_regime_log(), drift=True, old=0.01, min_recent=100).successors("A")["C"] > 0.95
 
-
-def test_backoff_gives_a_rare_state_the_successors_of_its_last_step():
-    log = []
-    for n in range(20):
-        log += _case(f"c{n}", ("A", 0, 1), ("B", 1, 2), ("C", 2, 3))
-    for n in range(2):
-        log += _case(f"r{n}", ("X", 0, 1), ("B", 1, 2), ("D", 2, 3))
-    model = discover(log, memory=2)
-    assert model.successors(("X", "B")) == {"D": 1.0}
-    backed = discover(log, memory=2, backoff=5)
-    assert backed.successors(("X", "B")) == pytest.approx({"C": 20 / 22, "D": 2 / 22})
-    assert backed.successors(("A", "B")) == {"C": 1.0}  # visitato abbastanza: resta com'e'
-    bpmn, probabilities = to_bpmn(backed)
-    assert _sound(bpmn, probabilities) == []
 
 def test_from_card_3_ced_counts_only_where_the_base_arrivals_hold():
     phase = "validation_complete"

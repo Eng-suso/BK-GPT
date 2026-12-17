@@ -195,20 +195,6 @@ def steps(trace: Sequence[Event], groups: Sequence[frozenset[str]]) -> list[tupl
     return out
 
 
-Shape = tuple[tuple[str, ...], ...]  # le ondate di un blocco: attivita' sovrapposte nel tempo, un'ondata dopo l'altra
-
-
-def waves(events: Sequence[Event]) -> Shape:
-    """Le ondate di eventi in ordine (inizio, fine): un'ondata finisce quando un evento inizia dopo la fine di tutti i suoi."""
-    out: list[list[str]] = []
-    until = None
-    for e in events:
-        if until is None or e.start >= until:
-            out.append([])
-            until = e.end
-        out[-1].append(e.activity)
-        until = max(until, e.end)
-    return tuple(tuple(w) for w in out)
 
 
 @dataclass
@@ -221,7 +207,6 @@ class Model:
     branches: dict[frozenset[str], tuple[tuple[str, ...], ...]] = field(default_factory=dict)
     orders: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))  # blocco -> ordini osservati
     memory: int = 1  # passi da cui dipende il prossimo (scheda B3.3-3: 2)
-    shapes: dict[frozenset[str], Counter] = field(default_factory=lambda: defaultdict(Counter))  # blocco -> ondate osservate
 
     def successors(self, state: State) -> dict[Step, float]:
         counts = self.transitions[state]
@@ -324,15 +309,14 @@ def change_point(cases_steps: Sequence[list[tuple[Step, tuple[Event, ...]]]], p_
 
 def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, support: float = SUPPORT, *,
              partition: bool = False, memory: int = 1, recent: float = 1.0, old: float = 1.0,
-             drift: bool = False, min_recent: int = 0, backoff: float = 0.0) -> Model:
+             drift: bool = False, min_recent: int = 0) -> Model:
     """Il control flow del log; ``partition`` sceglie i rami della scheda B3.3-2 (``blocks``), ``memory`` 2 fa
     dipendere il prossimo passo dagli ultimi due (scheda B3.3-3): i cicli ripetuti e i percorsi lunghi seguono il log
     invece della coda geometrica di una catena del primo ordine. Le frequenze pesano ``old`` i casi fuori dalla quota
     ``recent`` piu' recente (per inizio) e 1 gli altri: il periodo dopo assomiglia piu' alla fine del log che
     all'inizio (scheda B3.3-3); i blocchi si cercano su tutti i casi, e nessun percorso osservato sparisce. Con
     ``drift`` la quota recente e' quella dopo il cambio di regime (``change_point``), se c'e' e se dopo restano
-    almeno ``min_recent`` casi; altrimenti resta ``recent``. Con memoria 2, uno stato visitato meno di ``backoff`` volte (in casi pesati) prende i
-    successori del suo ultimo passo, come con memoria 1 (scheda B3.3-4)."""
+    almeno ``min_recent`` casi; altrimenti resta ``recent``."""
     if memory not in (1, 2):
         raise ValueError("memory e' 1 o 2")
     if not 0 < recent <= 1 or not 0 < old <= 1:
@@ -356,25 +340,9 @@ def discover(log: Iterable[Event], theta: float = THETA, order: float = ORDER, s
                 for name in names:
                     model.present[step][name] += weight
                 model.orders[step][names] += weight
-                model.shapes[step][waves(done)] += weight
             previous = model.target(previous, step)
         model.transitions[previous][END] += weight
-    if memory == 2 and backoff > 0:
-        _back_off(model, backoff)
     return model
-
-
-def _back_off(model: Model, visits: float) -> None:
-    """Gli stati con meno di ``visits`` visite prendono i successori del loro ultimo passo (memoria 1); anche gli
-    stati che diventano raggiungibili cosi', finche' non ce ne sono di nuovi."""
-    first: dict[Step, Counter] = defaultdict(Counter)
-    for state, counts in model.transitions.items():
-        first[START if state == START else model.step(state)].update(counts)
-    replaced: set[State] = set()
-    while sparse := [s for s in model.states if s not in replaced and sum(model.transitions[s].values()) < visits]:
-        for state in sparse:
-            model.transitions[state] = Counter(first[model.step(state)])
-            replaced.add(state)
 
 
 class _Writer:
@@ -414,47 +382,33 @@ class _Writer:
         return ET.tostring(self.root, encoding="unicode", xml_declaration=True)
 
 
-def _choice_of_orders(w: _Writer, model: Model, step: frozenset[str], probabilities: list[dict], *,
-                      overlap: bool = False) -> tuple[str, str]:
-    """Il blocco come scelta esclusiva fra gli ordini osservati: (ingresso, uscita).
-
-    Con ``overlap`` la scelta e' fra le ondate osservate: le attivita' di un'ondata in parallelo, le ondate in fila.
-    """
-    observed = model.shapes[step] if overlap else Counter({tuple((a,) for a in o): n for o, n in model.orders[step].items()})
+def _choice_of_orders(w: _Writer, model: Model, step: frozenset[str], probabilities: list[dict]) -> tuple[str, str]:
+    """Il blocco come scelta esclusiva fra gli ordini osservati, un task per attivita' in fila: (ingresso, uscita)."""
     split, join = w.node("exclusiveGateway", "order_split", gatewayDirection="Diverging"), w.node(
         "exclusiveGateway", "order_join", gatewayDirection="Converging")
     paths = []
-    for shape, count in sorted(observed.items(), key=lambda kv: (-kv[1], kv[0])):
+    for order, count in sorted(model.orders[step].items(), key=lambda kv: (-kv[1], kv[0])):
         first = last = None
-        for wave in shape:
-            if len(wave) == 1:
-                head = tail = w.node("task", "task", name=wave[0])
-            else:
-                head = w.node("parallelGateway", "and_split", gatewayDirection="Diverging")
-                tail = w.node("parallelGateway", "and_join", gatewayDirection="Converging")
-                for activity in wave:
-                    t = w.node("task", "task", name=activity)
-                    w.flow(head, t)
-                    w.flow(t, tail)
+        for activity in order:
+            task = w.node("task", "task", name=activity)
             if last is None:
-                first = head
+                first = task
             else:
-                w.flow(last, head)
-            last = tail
+                w.flow(last, task)
+            last = task
         paths.append({"path_id": w.flow(split, first), "value": count / model.visits[step]})
         w.flow(last, join)
     probabilities.append({"gateway_id": split, "probabilities": paths})
     return split, join
 
 
-def to_bpmn(model: Model, *, sequences: bool = False, overlap: bool = False) -> tuple[str, list[dict]]:
+def to_bpmn(model: Model, *, sequences: bool = False) -> tuple[str, list[dict]]:
     """Il BPMN e le ``gateway_branching_probabilities`` di Prosimos.
 
     Con ``sequences`` (scheda B3.3-2) un blocco non e' un parallelo ma una scelta fra gli ordini osservati delle
     sue attivita', con le loro frequenze: un task per attivita' e ordine, con lo stesso nome. Gli ordini dentro il
     blocco sono quelli del log invece di quelli che le durate simulate darebbero a un parallelo; le attivita' del
-    blocco non si sovrappongono piu'. Con anche ``overlap`` la scelta e' fra le ondate osservate (``waves``): chi si
-    sovrapponeva nel log resta in parallelo, e il tempo di ciclo non si allunga.
+    blocco non si sovrappongono piu'.
     """
     w = _Writer()
     probabilities: list[dict] = []
@@ -478,7 +432,7 @@ def to_bpmn(model: Model, *, sequences: bool = False, overlap: bool = False) -> 
             entry[state] = exit_[state] = task(state, step)
             continue
         if sequences:
-            entry[state], exit_[state] = _choice_of_orders(w, model, step, probabilities, overlap=overlap)
+            entry[state], exit_[state] = _choice_of_orders(w, model, step, probabilities)
             continue
         split = w.node("parallelGateway", "and_split", gatewayDirection="Diverging")
         join = w.node("parallelGateway", "and_join", gatewayDirection="Converging")
