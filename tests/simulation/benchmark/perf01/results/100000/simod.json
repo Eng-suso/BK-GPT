@@ -1,0 +1,41 @@
+{
+  "g3b": "tests/simulation/benchmark/g3b/run.py",
+  "log": "bpic2019_100000",
+  "category": "osservabilita parziale",
+  "phase": "test",
+  "config": "simod",
+  "label": "SIMOD, calendari fissi",
+  "seed": 20261124,
+  "replicas": 10,
+  "cases": {
+    "source": 49999,
+    "target": 50001
+  },
+  "identifiability": {
+    "cycle_time_w1": "identificabile",
+    "ngram": "identificabile",
+    "relative_event": "identificabile",
+    "absolute_event": "identificabile",
+    "circadian_event": "identificabile",
+    "case_arrival": "identificabile",
+    "processing_time": "NOT VALIDATED",
+    "resources": "identificabile",
+    "waiting_causes": "NOT VALIDATED",
+    "true_parameters": "NOT VALIDATED",
+    "counterfactual": "NOT VALIDATED"
+  },
+  "status": "out_of_budget",
+  "reason": "SIMOD diff: oltre 12288 MB",
+  "cost": {
+    "seconds": 1950.4,
+    "peak_mb": 12290.3
+  },
+  "perf01": "tests/simulation/benchmark/perf01/run.py",
+  "size": "100000",
+  "events": {
+    "source": 333181,
+    "target": 324727
+  },
+  "prepare_seconds": 4.0,
+  "wall_seconds": 1951.0
+}
