@@ -134,6 +134,17 @@ Modello:
   - *BPIC 2017 W:* W1 61,6 contro 31,7 (scheda 1 88,6): i parametri temporali di SIMOD sono stimati per la sua
     struttura (diagnosi in-sample qui sopra). Su Insurance_Claims_5_timers invece la scheda 1, con SIMOD rifatto
     sulla nostra struttura, aveva W1 26,5 contro 68,8 di questa: trapiantare i tempi non è sempre meglio.
+- **Diagnosi di CED sugli Insurance** (dalle repliche già misurate, `work/<log>/validation_complete/runs/`;
+  nessuna valutazione nuova). I log Insurance coprono circa tre ore di un solo giorno (Insurance_Claims: train
+  9:00-11:38, validazione 10:59-12:11 UTC). Gli arrivi della base, che entrambe le schede usano, mettono gli eventi
+  simulati alle 9 (87%), quelli reali sono alle 11 (89%): CED vale 0,28 per entrambe le configurazioni e lo
+  scarto viene dagli arrivi (B3.1). Dentro quello scarto conta il numero di eventi per caso: la base fa sempre il
+  percorso intero (7 eventi, nei dati 60-65% dei casi), noi le fini anticipate come i dati (Insurance_Claims 1/3/4/7
+  eventi: dati 4/14/17/65%, candidato 8/13/16/63%, base 0/0/0/100%). Meno eventi tardi spostano la massa
+  oraria verso le 9, cioè lontano dalle 11 vere: un control flow più fedele peggiora CED finché gli arrivi sono
+  spostati di ore. Stesso schema su _3_timers (0,293 contro 0,284) e _5_timers (0,092 contro 0,073). Con questi
+  arrivi la guardia CED sui cinque Insurance non si può superare cambiando solo il control flow: decisione chiesta a
+  Sohayb.
 - Valutazioni in validazione: 2 su 20. Prossimo: `HANDOFF.md`.
 
 ## 2026-12-17 — B3.2 discovery delle attese — chiuso NO-GO sui reali

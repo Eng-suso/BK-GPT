@@ -74,13 +74,11 @@ estranei come modello; base `simod_extr` sulla stessa cache.
 - **Scheda 2: NO-GO in validazione** (`b33_seq`, voce del 2026-12-17 in `LOG.md`). NGD 17 vince / 4 pari / 1
   perde (Loan_Application_1_timer, deriva degli ordini fra train e validazione); guardie: CED perde su 7 (i
   cinque Insurance con scarti piccoli e IC stretti, i due BPIC W), W1/RED/AED su 2. Valutazioni: 2 su 20.
-- **Prossimo: scheda 3, da progettare in-sample.** Nodi: (1) i tempi: trapiantare quelli della base allunga i
-  cicli su BPIC 2017 W, rifarli con SIMOD sulla nostra struttura (scheda 1) cambia calendari e CED; serve un modo
-  di stimare i soli tempi per attività sulla nostra struttura con i calendari della base; (2) CED sugli Insurance
-  cambia col mix dei percorsi anche a scenario identico: verificare in-sample se è il control flow migliore che
-  sposta CED (allora la guardia lo punisce comunque) o un effetto delle copie dei task; (3) la deriva degli
-  ordini su Loan_Application_1_timer: un modello che non dipende dalle frequenze degli ordini (parallelo vero)
-  perdeva per l'ordine simulato. La meta non si abbassa.
+- **Bloccato su una decisione di Sohayb** (2026-12-17). Sui cinque Insurance gli arrivi della base sono spostati
+  di ore (eventi simulati alle 9, reali alle 11): CED peggiora quando il control flow riproduce meglio le fini
+  anticipate. Con questi arrivi la guardia CED non si supera cambiando solo il control flow (diagnosi in `LOG.md`).
+  Altri nodi per la scheda 3, da progettare in-sample: i tempi trapiantati allungano i cicli su BPIC 2017 W;
+  la deriva degli ordini su Loan_Application_1_timer. La meta non si abbassa senza la sua decisione.
 - Comandi: `uv run python tests/simulation/benchmark/b3_3/run.py --logs <log> --phases validation_complete`,
   poi `b3_3/report.py`. Le cache delle discovery sono in `/var/tmp/delir-g3b/work/<log>/validation_complete/`
   (`b33_model`, `b33_simod_extr`, `b33_flow`: una scheda nuova usa nomi nuovi o le cancella).
