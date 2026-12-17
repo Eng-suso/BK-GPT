@@ -110,14 +110,15 @@ def render_ledger_lines(
         # modello come "parole originali". Passargli una riformulazione con
         # quell'etichetta e' invitarlo a metterla fra virgolette.
         quote = (
-            ""
-            if not include_quotes
-            else f' | parole originali: "{claim.quote.strip()}"'
+            f' | parole originali: "{claim.quote.strip()}"'
             if claim.quote.strip() and claim.quote_verified
             else " | nessuna citazione riscontrata: non virgolettare"
             if claim.quote.strip()
             else ""
         )
+        if not include_quotes:
+            # Anche l'avviso "non virgolettare": chi non risponde non cita.
+            quote = ""
         others = (
             " | anche: " + ", ".join(dict.fromkeys(entry.corroborating_sources))
             if entry.corroborating_sources
