@@ -48,7 +48,7 @@ per le dimensioni mancanti, una grande alla volta, poi `perf01/report.py`.
 Misure (2026-12-17), in `perf01/results.md`:
 - 1.000 casi: tutte misurate tranne AT-KDE (non applicabile: 2 giorni di arrivi, ne servono 14) e ProSiT
   con regole (fallito: nessuna variabile per l'albero di decisione). SIMOD discovery 135-176 s e 1,1 GB,
-  ma su 1.000 casi W1 e NGD non sono identificabili (§4): conta il confronto su AED, CED e risorse, dove
+  ma su 1.000 casi W1 e NGD non sono identificabili (§4): conta il confronto su AED e CED, dove
   SIMOD perde su una metrica e ProSiT senza regole e AgentSim ne vincono una.
 - 10.000 casi: tutte le configurazioni di ricerca **fuori budget di memoria** (SIMOD 13,7 GB a 2.017 s,
   ProSiT 12,3 GB, AgentSim 15,4 GB); "B = A" in 2 s. Il fuori budget e' misurato sull'albero dei processi
