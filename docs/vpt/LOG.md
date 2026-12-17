@@ -31,7 +31,7 @@ Modello:
 - Cosa e' cambiato: `tests/simulation/benchmark/perf01/` (driver, lettore XES in streaming, report, test,
   risultati e `results.md`).
 - Skill: `code-review`, `simplify` (le skill di frontend di CLAUDE.md non servono: nessuna UI).
-- Decisioni: pulizia di BPIC 2019 (271 casi fuori finestra) da confermare con Sohayb.
+- Decisioni: pulizia di BPIC 2019 (via i 271 casi fuori 2018-01 / 2019-01), confermata da Sohayb il 2026-12-17.
 - Prossimo passo: la scalabilita' della discovery e' il collo di bottiglia; il fix di Erlang C in
   `backend/simulation/advisor.py` resta aperto.
 
