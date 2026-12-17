@@ -262,14 +262,15 @@ DRIFT_P, DRIFT_MIN = 1e-6, 0.1  # cambio di regime: p massimo e quota minima di 
 
 
 def _choices(cases_steps: Sequence[list[tuple[Step, tuple[Event, ...]]]]) -> Counter:
-    """Le scelte dei casi: (passo prima, passo dopo) e (blocco, ordine delle sue attivita')."""
+    """Le scelte dei casi: (passo prima, passo dopo) e (("ordine", blocco), ordine delle sue attivita'): l'ordine
+    dentro un blocco e il passo dopo il blocco sono due scelte distinte del G-test."""
     out: Counter = Counter()
     for case in cases_steps:
         previous: Step = START
         for step, done in case:
             out[previous, step] += 1
             if isinstance(step, frozenset):
-                out[step, tuple(e.activity for e in done)] += 1
+                out[("ordine", step), tuple(e.activity for e in done)] += 1
             previous = step
         out[previous, END] += 1
     return out
