@@ -90,9 +90,16 @@ def turn_evidence_ledger(
 
 
 def render_ledger_lines(
-    entries: list[provenance.LedgerEntry], limit: int = LEDGER_PROMPT_LIMIT
+    entries: list[provenance.LedgerEntry],
+    limit: int = LEDGER_PROMPT_LIMIT,
+    *,
+    include_quotes: bool = True,
 ) -> str:
-    """Il registro come lo legge un modello: una riga per affermazione."""
+    """Il registro come lo legge un modello: una riga per affermazione.
+
+    `include_quotes=False` per chi sceglie il passo e non risponde (il router):
+    le parole originali servono a chi cita, e sono circa un terzo del registro.
+    """
     if not entries:
         return "nessuna affermazione registrata per questo processo"
     lines = []
@@ -103,7 +110,9 @@ def render_ledger_lines(
         # modello come "parole originali". Passargli una riformulazione con
         # quell'etichetta e' invitarlo a metterla fra virgolette.
         quote = (
-            f' | parole originali: "{claim.quote.strip()}"'
+            ""
+            if not include_quotes
+            else f' | parole originali: "{claim.quote.strip()}"'
             if claim.quote.strip() and claim.quote_verified
             else " | nessuna citazione riscontrata: non virgolettare"
             if claim.quote.strip()

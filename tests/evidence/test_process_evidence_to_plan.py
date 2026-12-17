@@ -157,6 +157,29 @@ def test_the_same_ledger_reaches_the_prompt_and_the_router():
     assert rendered in build_scope_system_prompt(state)
 
 
+def test_the_router_reads_the_same_claims_without_the_quotes():
+    """Chi sceglie il passo non cita: le parole originali restano a chi risponde."""
+    from backend.graphs.process.graph import render_ledger_lines
+
+    entries = turn_evidence_ledger(
+        {
+            "process_claims": [
+                claim("Acquisti crea l'ordine", "Francesca Neri", quote="L'ordine lo apro io"),
+                claim("Il reparto chiama il fornitore", "Marco Villa", quote="chiamo io"),
+            ]
+        }
+    )
+    quoted = render_ledger_lines(entries)
+    bare = render_ledger_lines(entries, include_quotes=False)
+
+    assert "parole originali" in quoted
+    assert "parole originali" not in bare
+    assert "non virgolettare" not in bare
+    assert [line.split(" | ")[0] for line in bare.splitlines()] == [
+        line.split(" | ")[0] for line in quoted.splitlines()
+    ]
+
+
 # --- PROCESS-V2-12/15: una domanda deve citare la lacuna che la genera -----
 
 
