@@ -1,10 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import type React from "react";
+import { setupUser } from "@/test/user";
 import { describe, expect, it, vi } from "vitest";
-
-import "@/lib/i18n";
 
 const projectOptions: Array<{ id: string; enabled?: boolean }> = [];
 const sourceOptions: Array<{ id: string; enabled?: boolean }> = [];
@@ -42,7 +40,7 @@ describe("AttachmentPicker", () => {
     expect(projectOptions.every((call) => call.id !== "" || call.enabled === false)).toBe(true);
     expect(sourceOptions.every((call) => call.id !== "" || call.enabled === false)).toBe(true);
 
-    await userEvent.click(screen.getByText("Riorganizzazione acquisti"));
+    await setupUser().click(screen.getByText("Riorganizzazione acquisti"));
 
     await waitFor(() => expect(sourceOptions.at(-1)).toEqual({ id: "p-acquisti", enabled: true }));
   });
