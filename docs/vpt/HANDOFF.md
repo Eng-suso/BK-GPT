@@ -31,6 +31,18 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
 
+## B3.3 control flow sound (in corso dal 2026-12-17, `ccr-9d2a9271-ssadgn`)
+
+Scheda B3.3-1 nella voce del 2026-12-17 di `LOG.md`, scritta prima della misura. Candidato `b33_flow`: il
+BPMN di `b3_3/discovery.py` (catena di Markov sui passi del caso con paralleli dal tempo, sound per
+costruzione) dato a SIMOD con ritardi estranei come modello; base `simod_extr` sulla stessa cache.
+
+- Diagnosi: su Insurance_Claims Split Miner dà una sequenza senza gateway (40% dei casi finisce prima nel log).
+- Misura in corso: `validation_complete` sui 25 log, due processi (`b3_3/run.py --logs ... --phases
+  validation_complete`), risultati in `b3_3/results/`. bpic2012 non ancora lanciato: da solo alla fine (la
+  base va oltre 12 GB in G3b).
+- Poi: `b3_3/report.py`, verdetto; `test` solo se GO.
+
 ## B3.2 chiuso NO-GO sui reali (2026-12-17, decisione di Sohayb; schede 4 e 5 del 2026-12-15/16, `ccr-9d2a9271-ssadgn`)
 
 **Chiuso il 2026-12-17:** Sohayb ha scelto di chiudere B3.2 come NO-GO sui reali e passare a B3.3. La meta resta
