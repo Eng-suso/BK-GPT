@@ -5,6 +5,8 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
+
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
 mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
 nelle bozze, 33 test frontend e 11 backend superati. Dettagli nel LOG.
@@ -21,7 +23,7 @@ riadatta restringendo la finestra (scelta esistente, coperta da e2e: decide Soha
 cambiarla); i 7 e2e rossi anche su `main` vanno guardati a parte.
 
 Nessuno in corso: G3b è fatto (12 schede NO-GO, sezione `## G3b`). Liberi, con dipendenze
-chiuse: **B3.1**, **B3.2**, **B3.3**, **PERF-01**, **RAD-02** (tutti dopo G3b), **LIC-01**
+chiuse: **B3.1**, **B3.2**, **B3.3**, **RAD-02** (tutti dopo G3b), **LIC-01**
 (P0), **ANA-01**, **GT-01**. ENG-02 dopo LIC-01.
 
 ## Prompt per i prossimi agenti
@@ -30,6 +32,41 @@ Ognuno in una sessione nuova sul repository `eng-suso/bk-gpt`, dal `main` aggior
 
 Nessun prompt aperto: G3b e RAD-01 + PROTO-02 sono chiusi. Il prossimo punto parte da
 `PLAN.md` e dalla sezione `## G3b` qui sotto.
+
+## PERF-01 benchmark computazionale (fatto il 2026-12-17, `ccr-f1117eef-2iqafa`)
+
+Meta: script di misura → **raggiunta**. Driver `tests/simulation/benchmark/perf01/run.py` sul banco di
+G3b, invariato: le 9 configurazioni su BPIC 2019 a 1.000, 10.000, 100.000 casi e intero (251.463 casi su
+251.734, quelli con ogni evento fra 2018-01 e 2019-01), con tempo di discovery, tempo di simulazione,
+picco di memoria e le distanze di B2 accanto; `perf01/report.py` scrive `perf01/results.md`, che ha anche
+il costo di G3b sui 25 log di sviluppo accanto alla fedelta'. Rilanciare: `uv run python
+tests/simulation/benchmark/perf01/run.py --sizes <casi>` (una dimensione grande alla volta: 15 GB di
+macchina, 12 GB di budget), poi `report.py`. Venv di ricerca in `/var/tmp/delir-g3b/envs`.
+
+Cosa dicono le misure:
+- **Nessuno strumento esterno scala oltre qualche migliaio di casi su BPIC 2019**: da 10.000 casi in su
+  SIMOD, ProSiT e AgentSimulator superano tutti i 12 GB del §6 (SIMOD in 18-34 minuti, ProSiT in
+  14-38, AgentSim in 2-17). Fuori budget e' misurato sull'albero dei processi della sola configurazione.
+- A 1.000 casi misurano tutti tranne AT-KDE (2 giorni di arrivi, ne servono 14) e ProSiT con regole
+  (nessuna variabile per l'albero); W1 e NGD li' non sono identificabili, su AED e CED SIMOD perde su una
+  metrica e ProSiT senza regole e AgentSim ne vincono una contro "B = A".
+- "B = A" scala con k = 1,18 (70 s sul log intero): il motore del gemello non e' il collo di bottiglia,
+  lo e' la discovery.
+- Su G3b (25 log, fase test) la discovery di SIMOD ha mediana 152 s e picco fino a 11,5 GB.
+- Il lettore del prodotto `backend.eventlog.readers.read_xes` costruisce tutto l'albero XML: non regge
+  un file da 728 MB come BPIC 2019 (`perf01/xes_stream.py` legge in streaming in 21 s).
+
+Decisione di Sohayb (2026-12-17): la pulizia di BPIC 2019 resta, via i 271 casi con eventi fuori
+2018-01 / 2019-01 (date come 1948 o 2020); `perf01/run.py` `clean()` la applica.
+
+Lasciati dalla revisione, perche' toccano il banco condiviso di G3b: uno schema unico per `cost`
+(anche nei fallimenti `discovery_seconds`, clamp di -0 alla fonte), `prepare(..., work=)` al posto di
+`mock.patch.object(g3b, "WORK")` (anche in B3.1), `_done` e `_split` pubblici, `prepare` che libera
+`flagged`. Una revisione con base sbagliata ha trovato sei rilievi su codice gia' su `main`, non di
+PERF-01, da guardare in un punto loro: in `process_sources.py` (domanda senza risposta presa come
+risposta; titoli accumulati oltre `PASSAGE_CHARS`), `b3_2/report.py` (scheda 5 sparisce se non misurata
+su tutti i log), `protocol.py` (`train_validation_complete` con meno di due casi ferma il driver),
+`license_audit.py` (scrive il report prima di uscire con 1; licenza in tabella pyproject non letta).
 
 ## LIC-01 audit delle licenze (in revisione da Sohayb dal 2026-12-16, `ccr-f1117eef-2iqafa`)
 
@@ -215,6 +252,12 @@ dimezzano i secondi e i token in ingresso senza perdere compiti superati.
   (meta non presa), nessun compito perso. Il confronto scende a 36,5 s/159k, 3/3, ma resta
   l'unico sopra la base nei token; senza il confronto -49% token. Prossima leva: i due
   `plan_update` di fila dopo le deleghe (ogni chiamata rilegge il contesto del Consulente).
+- 2026-12-17, dopo l'unione del fix (PR 242): un confronto per delega non scrive piano
+  (`how_to_act.md`, `delegation_policy.md` punto 5). Profilo: 37,6 s, 116k token (era 165k),
+  9 chiamate (erano 12), nessun `plan_update`. Banco (3 giri): 87,6 s e 353k per giro, 18/18;
+  contro la base -57% secondi, -41% token. Il confronto scende a 31 s/112k, sotto la base.
+  Meta dei token ancora mancata (serve 299k). Prossima leva: `alternativa` e `fiducia`
+  (75-76k ciascuno, deleghe a experiment e twin).
 - Prossima leva se la meta resta lontana: per una domanda in sola lettura il router manda
   dritto allo specialista (salta la chiamata del macro agente). Tocca H1.3 (la delega e' del
   macro agente): da decidere con i numeri ripetuti in mano.

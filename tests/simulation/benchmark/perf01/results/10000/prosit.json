@@ -1,0 +1,41 @@
+{
+  "g3b": "tests/simulation/benchmark/g3b/run.py",
+  "log": "bpic2019_10000",
+  "category": "osservabilita parziale",
+  "phase": "test",
+  "config": "prosit",
+  "label": "ProSiT con regole (profondita' 3)",
+  "seed": 20261124,
+  "replicas": 10,
+  "cases": {
+    "source": 4921,
+    "target": 5079
+  },
+  "identifiability": {
+    "cycle_time_w1": "identificabile",
+    "ngram": "identificabile",
+    "relative_event": "identificabile",
+    "absolute_event": "identificabile",
+    "circadian_event": "identificabile",
+    "case_arrival": "identificabile",
+    "processing_time": "NOT VALIDATED",
+    "resources": "identificabile",
+    "waiting_causes": "NOT VALIDATED",
+    "true_parameters": "NOT VALIDATED",
+    "counterfactual": "NOT VALIDATED"
+  },
+  "status": "out_of_budget",
+  "reason": "prosit_run.py: oltre 12288 MB",
+  "cost": {
+    "seconds": 890.2,
+    "peak_mb": 12290.6
+  },
+  "perf01": "tests/simulation/benchmark/perf01/run.py",
+  "size": "10000",
+  "events": {
+    "source": 38788,
+    "target": 32995
+  },
+  "prepare_seconds": 0.2,
+  "wall_seconds": 890.2
+}

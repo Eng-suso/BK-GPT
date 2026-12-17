@@ -234,6 +234,28 @@ Modello:
   del §5 per i prossimi punti.
 - Prossimo passo: B3.3 control flow.
 
+## 2026-12-17 — PERF-01 benchmark computazionale — fatto
+
+- Branch: `ccr-f1117eef-2iqafa` (sessione cloud). All'inizio solo `claude/festive-bell-8ni1xo` (P2, altra
+  sessione) era avanti su `main`: non unito, e' lavoro aperto di un altro punto.
+- Meta: script di misura → raggiunta: 9 configurazioni × 4 dimensioni di BPIC 2019 misurate, con costo e
+  fedelta' accanto (comando: `uv run python tests/simulation/benchmark/perf01/run.py`, poi `report.py`).
+- Iterazioni: 1) lettore del prodotto su 728 MB → albero intero in memoria; lettura in streaming con
+  defusedxml in 21 s; 2) 1.000 casi: 7 configurazioni misurate; 3) 10.000, 100.000, intero: tutte le
+  configurazioni esterne oltre 12 GB, "B = A" con k = 1,18; 4) code review: metriche non identificabili
+  segnate, tempi al kill fuori dal costo, costo delle repliche oltre budget → corretti con test.
+- Cosa e' cambiato: `tests/simulation/benchmark/perf01/` (driver, lettore XES in streaming, report, test,
+  risultati e `results.md`).
+- Skill: `code-review`, `simplify` (le skill di frontend di CLAUDE.md non servono: nessuna UI).
+- Decisioni: pulizia di BPIC 2019 (via i 271 casi fuori 2018-01 / 2019-01), confermata da Sohayb il 2026-12-17.
+- Prossimo passo: la scalabilita' della discovery e' il collo di bottiglia.
+- Dopo la chiusura (stesso giorno, PR #245, fuori piano): `_mmc_wait` in `backend/simulation/advisor.py`
+  andava in `OverflowError` da circa 170 risorse (`a**c / c!`); ora usa la ricorsione di Erlang B, uguale
+  alla forma chiusa esatta entro 1e-9 e finita fino al limite degli schemi (1000). Code review e `simplify`
+  fatti: tolto un tetto proprio a 100.000, il limite resta quello degli schemi.
+
+---
+
 ## 2026-12-16 — LIC-01 audit delle licenze — in revisione (Sohayb)
 
 - Branch: `ccr-f1117eef-2iqafa` (sessione cloud). Nessun branch aperto avanti rispetto a `main` all'inizio.
@@ -1992,3 +2014,22 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo: token del confronto (159k contro 137k della base): due `plan_update` di fila
   dopo le deleghe, ogni chiamata rilegge il contesto del Consulente.
+
+## 2026-12-17 — P2 latenza della delega, confronto senza piano — unito, punto aperto
+
+- Branch: `claude/festive-bell-8ni1xo`. Le deleghe chieste insieme contano come un'azione: un
+  confronto che delega in un passo e risponde non scrive piu' un piano (`how_to_act.md`,
+  `delegation_policy.md` punto 5). Con scritture, altre letture o una nuova delega dopo un
+  rapporto `blocked` il piano resta.
+- Misura (banco sul branch, 3 giri, 6 compiti, medium, giudice spento, `t-bench-d4bc634c`):
+  87,6 s e 353k per giro, 18/18. Contro la base e391240: -57% secondi, -41% token (meta dei
+  token non presa: serve 299k). Confronto 31 s/112k, sotto la base. Rapporto:
+  `docs/agents/bench/2026-12-17-p2-confronto.md`. Profilo dopo la review (regola ristretta):
+  confronto senza piano, 10 chiamate, 127k.
+- Gate UX: non applicabile.
+- Review: `code-review` (esenzione troppo larga: valeva anche con una scrittura o una nuova
+  delega dopo `blocked`; ristretta), `simplify` fatto a mano perche' gli agenti si sono
+  fermati sul limite d'uso (nessuna modifica; rimandato: piano chiuso dal runtime invece che
+  dal prompt). `security-review` non serve.
+- Skill: code-review, simplify.
+- Prossimo: token di `alternativa` e `fiducia` (75-76k ciascuno, deleghe a experiment e twin).

@@ -282,16 +282,22 @@ def _activity_cost_share(summary: dict, el: str) -> float:
 
 
 def _mmc_wait(lam: float, mu: float, c: int) -> float:
-    """Erlang-C mean waiting time in queue. inf when the system is unstable."""
+    """Erlang-C mean waiting time in queue. inf when the system is unstable.
+
+    Erlang B by recursion, B(k) = a B(k-1) / (k + a B(k-1)), then C = B / (1 - rho (1 - B)):
+    every term stays in [0, 1], so large pools do not overflow as a**c / c! does. One step per
+    server: c is a resource ``amount``, bounded to 1000 by the scenario schemas.
+    """
+    if c < 1 or mu <= 0:
+        return math.inf
     rho = lam / (c * mu)
     if rho >= 1.0:
         return math.inf
     a = lam / mu  # offered load
-    # P0
-    sum_terms = sum(a**k / math.factorial(k) for k in range(c))
-    last = (a**c / math.factorial(c)) * (1.0 / (1.0 - rho))
-    p0 = 1.0 / (sum_terms + last)
-    p_wait = last * p0
+    blocking = 1.0
+    for k in range(1, c + 1):
+        blocking = a * blocking / (k + a * blocking)
+    p_wait = blocking / (1.0 - rho * (1.0 - blocking))
     return p_wait / (c * mu - lam)
 
 
