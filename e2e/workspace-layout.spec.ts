@@ -1085,7 +1085,7 @@ test("clipboard keeps copied tasks independent with new IDs and valid BPMN refer
  await page.getByRole("button",{name:"Annulla modifica",exact:true}).click();await expect(canvas.locator(".delir-type-task")).toHaveCount(18);
  await page.getByRole("button",{name:"Ripeti modifica",exact:true}).click();await expect(canvas.locator(".delir-type-task")).toHaveCount(20);
  await saveModel(page);
- await expect.poll(()=>savedXml!==xml).toBe(true);
+ expect(savedXml).not.toBe(xml);
  const result=await page.evaluate(source=>{const doc=new DOMParser().parseFromString(source,"application/xml"),nodes=Array.from(doc.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL","userTask")),flows=Array.from(doc.getElementsByTagNameNS("http://www.omg.org/spec/BPMN/20100524/MODEL","sequenceFlow"));return{error:!!doc.querySelector("parsererror"),ids:nodes.map(n=>n.id),flows:flows.map(f=>({id:f.id,source:f.getAttribute("sourceRef"),target:f.getAttribute("targetRef")})),original:doc.getElementById("Task_1")!.getAttribute("name")};},savedXml);
  expect(result.error).toBe(false);expect(result.ids).toHaveLength(20);expect(new Set(result.ids).size).toBe(20);expect(result.original).toBe(tasks[0].name);
  for(const flow of result.flows){expect(result.ids).toContain(flow.source);expect(result.ids).toContain(flow.target);}
