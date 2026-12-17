@@ -8,23 +8,16 @@ import {
   ArchivePage,
   ClientDetailPage,
   ClientsListPage,
-  ComparePage,
   ConsultantPage,
   HandoverPage,
-  HeatmapPage,
   HomePage,
-  InsightsPage,
   ModelsPage,
   OwnerDashboardPage,
   ProcessStudioPage,
   ProjectDetailPage,
   ProjectsListPage,
-  ReplayPage,
-  ScenarioBuilderPage,
   SettingsPage,
-  SimulationDashboardPage,
   SimulationLayout,
-  SimulationOverviewPage,
 } from "@/app/screens";
 
 /**
@@ -61,21 +54,17 @@ export const router = createBrowserRouter([
       {
         path: "projects/:projectId/processes/:processId/simulation",
         element: <SimulationLayout />,
+        // Il layout non ha <Outlet/>: legge la sezione e il run dall'URL e
+        // disegna sempre lo stesso spazio di lavoro. Le sotto-rotte esistono
+        // solo perche' gli indirizzi profondi (anche quelli vecchi) non
+        // finiscano su "pagina inesistente".
         children: [
           { index: true, element: null },
-          { path: "workspace", element: null },
-          { path: "workspace/:runId", element: null },
-          { path: "overview", element: <SimulationOverviewPage /> },
-          { path: "scenario", element: <ScenarioBuilderPage /> },
-          { path: "replay", element: <ReplayPage /> },
-          { path: "replay/:runId", element: <ReplayPage /> },
-          { path: "dashboard", element: <SimulationDashboardPage /> },
-          { path: "dashboard/:runId", element: <SimulationDashboardPage /> },
-          { path: "heatmap", element: <HeatmapPage /> },
-          { path: "heatmap/:runId", element: <HeatmapPage /> },
-          { path: "compare", element: <ComparePage /> },
-          { path: "insights", element: <InsightsPage /> },
-          { path: "insights/:runId", element: <InsightsPage /> },
+          ...[
+            "workspace", "workspace/:runId", "overview", "scenario",
+            "replay", "replay/:runId", "dashboard", "dashboard/:runId",
+            "heatmap", "heatmap/:runId", "compare", "insights", "insights/:runId",
+          ].map((path) => ({ path, element: null })),
         ],
       },
       {
