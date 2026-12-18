@@ -208,14 +208,8 @@ def test_written_logs_are_byte_for_byte_reproducible(run, tmp_path: Path):
 # --------------------------------------------------------------------------- aziende estratte
 
 
-@pytest.mark.parametrize("split", build.SPLITS)
-def test_every_split_covers_every_variant_of_every_dimension(split: str):
-    seen: dict[str, set[str]] = {d: set() for d in DIMENSIONS}
-    for generator, count in build.COUNTS[split].items():
-        for _, variants in sample.plan(split, count, build.MASTER_SEED, generator=generator):
-            for dimension, variant in variants.items():
-                seen[dimension].add(variant)
-    assert seen == {d: set(v) for d, v in DIMENSIONS.items()}
+def test_development_companies_cover_every_variant_of_every_dimension():
+    assert build.uncovered("dev") == {}
 
 
 def test_the_benchmark_reaches_the_size_of_the_goal():
@@ -227,10 +221,17 @@ def test_the_benchmark_reaches_the_size_of_the_goal():
     assert all(len(p) - 1 == 3 for p in simbank_adapter.POLICIES.values())
 
 
-def test_development_and_final_companies_are_different():
-    dev = {i for g, n in build.COUNTS["dev"].items() for i, _ in sample.plan("dev", n, build.MASTER_SEED, generator=g)}
-    final = {i for g, n in build.COUNTS["final"].items() for i, _ in sample.plan("final", n, build.MASTER_SEED, generator=g)}
-    assert dev and final and not dev & final
+def test_final_companies_cannot_be_regenerated_outside_the_freeze(monkeypatch: pytest.MonkeyPatch):
+    """Il seme e il codice sono pubblici: rigenerarle in memoria scavalcherebbe la guardia sui file."""
+    with pytest.raises(protocol.HoldoutAccessError):
+        sample.plan("final", 3, build.MASTER_SEED)
+    with pytest.raises(protocol.HoldoutAccessError):
+        simbank_adapter.companies("final", build.MASTER_SEED, 10)
+    with protocol.selection_phase(), pytest.raises(protocol.HoldoutAccessError):
+        sample.companies("final", 1, build.MASTER_SEED)
+    monkeypatch.setattr(protocol, "_freezing", protocol.LOCK_GT_PATH)  # build.py final
+    final = {i for i, _ in sample.plan("final", 3, build.MASTER_SEED)}
+    assert final and not final & {i for i, _ in sample.plan("dev", 3, build.MASTER_SEED)}
 
 
 @pytest.mark.parametrize("index", [0, 7, 19])
@@ -329,21 +330,22 @@ def test_the_development_manifest_lists_every_development_company():
 
 
 def test_the_final_companies_are_frozen_closed_and_their_digest_is_in_the_protocol():
-    assert protocol.LOCK_GT_PATH in protocol.lock_paths(), "aziende finali non congelate"
+    if not protocol.LOCK_GT_PATH.is_file():
+        pytest.fail("aziende finali non congelate: build.py final")
     lock = protocol.load_lock(protocol.LOCK_GT_PATH)
-    planned = {i for g, n in build.COUNTS["final"].items() for i, _ in sample.plan("final", n, build.MASTER_SEED, generator=g)}
-    planned |= {c.id for c in simbank_adapter.companies("final", build.MASTER_SEED, build.BANK_CASES)}
-    assert {h["id"] for h in lock["holdouts"]} == planned
+    manifest = json.loads(build.MANIFEST_PATH.read_text(encoding="utf-8"))
+    ids = [h["id"] for h in lock["holdouts"]]
+    assert len(set(ids)) == len(ids) == sum(build.COUNTS["final"].values()) + len(simbank_adapter.POLICIES)
+    assert not set(ids) & {e["id"] for e in manifest["dev"]}
     assert all(len(h["files"]) == 4 and all(len(f["sha256"]) == 64 for f in h["files"]) for h in lock["holdouts"])
-    assert lock["frozen_on"] <= build.FROZEN_ON
+    assert lock["frozen_on"] <= build.FROZEN_ON and lock["covers_every_variant"] is True
     assert protocol.lock_digest(protocol.LOCK_GT_PATH) in protocol.PROTOCOL_DOC.read_text(encoding="utf-8")
     some = lock["holdouts"][0]
-    assert protocol.is_holdout(f"cache/gt01-final/{some['files'][0]['path']}")
+    assert protocol.is_holdout(f"cache/{some['dataset']}/{some['files'][0]['path']}")
     assert not protocol.is_holdout("cache/gt01-dev/gt01-dev-000/gt01-dev-000.truth.json")
 
 
 def test_frozen_final_companies_in_the_cache_match_the_lock():
-    root = build.split_dir("final").parent
-    if not build.split_dir("final").is_dir():
-        pytest.skip("aziende finali non costruite: build.py final")
-    assert protocol.verify_frozen(root, protocol.LOCK_GT_PATH) == []
+    if not protocol.LOCK_GT_PATH.is_file() or not build.split_dir(build.SPLITS[1]).is_dir():
+        pytest.skip("aziende finali non costruite qui: build.py final")
+    assert protocol.verify_frozen(build.split_dir(build.SPLITS[1]).parent, protocol.LOCK_GT_PATH) == []

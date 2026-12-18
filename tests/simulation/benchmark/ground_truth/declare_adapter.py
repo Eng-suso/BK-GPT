@@ -13,6 +13,7 @@ dal modello Declare viene solo l'ordine delle attivita' di ogni caso.
 
 from __future__ import annotations
 
+import os
 import random
 import re
 import shutil
@@ -145,8 +146,11 @@ def available() -> bool:
 
 
 @cache
-def _classpath() -> str:
-    """MINERful e le sue librerie, piu' la ``Xeger`` di DeliR compilata una volta nella cache."""
+def classpath() -> str:
+    """MINERful e le sue librerie, piu' la ``Xeger`` di DeliR compilata una volta nella cache.
+
+    ``build.py`` la chiama prima di avviare i processi: due ``javac`` sulla stessa cartella si pestano.
+    """
     lib = minerful_dir()
     out = fetch_datasets.cache_dir() / "delir-ground-truth" / "java"
     compiled = out / "nl" / "flotsam" / "xeger" / "Xeger.class"
@@ -156,7 +160,7 @@ def _classpath() -> str:
             ["javac", "-d", str(out), "-cp", str(lib / "automaton.jar"), str(XEGER_SOURCE)],
             check=True, capture_output=True, text=True,
         )
-    return f"{out}:{lib}/*"
+    return os.pathsep.join((str(out), f"{lib}/*"))
 
 
 def traces(constraints: tuple[Constraint, ...], activities: list[str], seed: int, count: int = POOL_SIZE) -> tuple[tuple[str, ...], ...]:
@@ -166,7 +170,7 @@ def traces(constraints: tuple[Constraint, ...], activities: list[str], seed: int
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "traces.txt"
         command = [
-            "java", f"-Dgt01.seed={seed}", "-cp", _classpath(), "minerful.MinerFulTracesMakerStarter",
+            "java", f"-Dgt01.seed={seed}", "-cp", classpath(), "minerful.MinerFulTracesMakerStarter",
             "-a", ":".join(char.values()), "-m", str(MIN_LENGTH), "-M", str(MAX_LENGTH), "-L", str(count),
             "-d", "none", "-oE", "string", "-oLF", str(out),
             "-r", *(c.regex(char) for c in constraints),

@@ -286,6 +286,25 @@ def final_evaluation(digest: str) -> Iterator[None]:
         _local.open_lock = previous
 
 
+def generated_split_open(lock: Path) -> bool:
+    """Un insieme generato dal codice (GT-01) si puo' ricostruire: solo congelandolo o a lucchetto aperto.
+
+    Le aziende finali di GT-01 si rigenerano dal seme senza aprire file: chi le estrae chiede questo
+    permesso, che vale nella valutazione finale di ``lock`` o nel processo che lo congela.
+    """
+    opened = getattr(_local, "phase", "closed") == "final" and getattr(_local, "open_lock", None) == lock
+    return opened or _freezing == lock
+
+
+_freezing: Path | None = None  # il lucchetto che questo processo sta congelando (build.py final)
+
+
+def freezing(lock: Path) -> None:
+    """Il processo congela ``lock``: puo' generarne il contenuto. Lo chiama solo chi scrive il lucchetto."""
+    global _freezing
+    _freezing = lock
+
+
 def fingerprint(open_binary: Callable[[], BinaryIO]) -> str:
     """SHA-256 di un file che potrebbe essere un holdout, letto solo per l'impronta (RAD-01).
 

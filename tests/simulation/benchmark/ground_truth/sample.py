@@ -16,6 +16,7 @@ import random
 import re
 from dataclasses import replace
 
+from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.ground_truth.company import (
     DAY,
     DIMENSIONS,
@@ -434,8 +435,19 @@ def _declared(rng: random.Random, company: Company) -> tuple[Source, ...]:
             raise ValueError(variant)
 
 
+def closed_unless_open(split: str) -> None:
+    if split == "final" and not protocol.generated_split_open(protocol.LOCK_GT_PATH):
+        raise protocol.HoldoutAccessError(
+            "le aziende finali di GT-01 si generano solo in build.py final o in protocol.final_evaluation(<impronta>)"
+        )
+
+
 def plan(split: str, count: int, seed: int, *, generator: str = "simpy") -> list[tuple[str, dict[str, str]]]:
-    """Id e varianti delle ``count`` aziende dello split (``dev`` o ``final``), stratificate sulle dimensioni."""
+    """Id e varianti delle ``count`` aziende dello split (``dev`` o ``final``), stratificate sulle dimensioni.
+
+    Le aziende ``final`` si ricostruiscono solo congelandole o a lucchetto aperto (PROTOCOL.md §13).
+    """
+    closed_unless_open(split)
     dimensions = {"simpy": SIMPY_DIMENSIONS, "declare": DECLARE_DIMENSIONS}[generator]
     rng = stream(seed, "stratify", split, generator)
     prefix = {"simpy": "gt01", "declare": "gt01decl"}[generator]

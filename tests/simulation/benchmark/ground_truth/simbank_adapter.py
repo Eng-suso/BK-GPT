@@ -28,6 +28,7 @@ from types import ModuleType
 from typing import Literal
 
 from scripts import fetch_datasets
+from tests.simulation.benchmark.ground_truth.sample import closed_unless_open
 from tests.simulation.benchmark.ground_truth.simpy_generator import stream
 
 type Decision = Literal["choose_procedure", "set_ir_3_levels", "time_contact_HQ"]
@@ -231,6 +232,7 @@ POLICIES: dict[Decision, tuple[Policy, ...]] = {
 
 def companies(split: str, seed: int, cases: int) -> tuple[BankCompany, ...]:
     """Un'azienda per punto di decisione, con soglie e semi propri dello split."""
+    closed_unless_open(split)
     rng = stream(seed, "simbank", split)
     made = []
     for index, decision in enumerate(POLICIES):

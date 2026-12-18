@@ -37,7 +37,7 @@ if __package__ in (None, ""):  # lanciato come script
 from scripts import fetch_datasets
 from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.ground_truth import declare_adapter, observe, sample, simbank_adapter
-from tests.simulation.benchmark.ground_truth.company import START, WEEK, Company
+from tests.simulation.benchmark.ground_truth.company import DIMENSIONS, START, WEEK, Company
 from tests.simulation.benchmark.ground_truth.truth import truth
 
 HERE = Path(__file__).resolve().parent
@@ -160,11 +160,25 @@ def jobs(split: str) -> list[tuple[str, str, int]]:
     return planned + [(split, "simbank", i) for i in range(len(simbank_adapter.POLICIES))]
 
 
+def uncovered(split: str) -> dict[str, list[str]]:
+    """Le varianti delle 8 dimensioni che nessuna azienda dello split copre; vuoto se le copre tutte."""
+    seen: dict[str, set[str]] = {d: set() for d in DIMENSIONS}
+    for generator, count in COUNTS[split].items():
+        for _, variants in sample.plan(split, count, MASTER_SEED, generator=generator):
+            for dimension, variant in variants.items():
+                seen[dimension].add(variant)
+    return {d: sorted(set(v) - seen[d]) for d, v in DIMENSIONS.items() if set(v) - seen[d]}
+
+
 def build(split: str, workers: int) -> list[dict[str, object]]:
     if not declare_adapter.available() or not simbank_adapter.available():
         raise SystemExit("servono MINERful e SimBank: scripts/fetch_datasets.py fetch declare-log-generator simbank")
+    if missing := uncovered(split):
+        raise SystemExit(f"lo split {split} non copre le varianti {missing}")
+    declare_adapter.classpath()  # una compilazione sola, prima dei processi
     planned = jobs(split)
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    initializer = (protocol.freezing, (LOCK_PATH,)) if split == SPLITS[1] else (None, ())
+    with ProcessPoolExecutor(max_workers=workers, initializer=initializer[0], initargs=initializer[1]) as pool:
         entries = list(pool.map(_job, *zip(*planned, strict=True)))
     return sorted(entries, key=lambda e: str(e["id"]))
 
@@ -229,6 +243,7 @@ def lock(entries: list[dict[str, object]]) -> dict[str, object]:
             "Si aprono una volta, in protocol.final_evaluation(), a selezione congelata."
         ),
         "generators": generators(),
+        "covers_every_variant": not uncovered(SPLITS[1]),
         "holdouts": holdouts,
         "containers": [],
     }
@@ -246,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.split == "final" and LOCK_PATH.is_file() and not args.refreeze:
         raise SystemExit(f"{LOCK_PATH.name} esiste: le aziende finali sono congelate (--refreeze per cambiarle)")
+    if args.split == SPLITS[1]:
+        protocol.freezing(LOCK_PATH)
     entries = build(args.split, args.workers)
     if args.split == "dev":
         _dump(MANIFEST_PATH, manifest(entries))
