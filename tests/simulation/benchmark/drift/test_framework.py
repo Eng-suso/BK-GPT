@@ -30,6 +30,12 @@ def test_score_counts_one_detection_per_change_within_the_lag():
     assert got.f1 == pytest.approx(2 * 0.25 * 0.5 / 0.75)
 
 
+def test_score_is_zero_not_nan_without_detections():
+    _framework_or_skip()
+    got = framework.score([framework.Run("a", (1000,), (), 3000)])
+    assert got.f1 == 0.0 and got.recall == 0.0 and got.false_alarms_per_1000 == 0.0
+
+
 def test_published_table_is_reproduced_from_the_published_detections():
     _framework_or_skip()
     from tests.simulation.benchmark.drift import reproduce

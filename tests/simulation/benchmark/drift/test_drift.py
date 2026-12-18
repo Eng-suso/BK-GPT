@@ -91,8 +91,8 @@ def test_existential_truth_takes_start_and_end(tmp_path: Path, monkeypatch: pyte
         "l.xes;drift_1;change_info_1;change_end;2027-12-01 16:23:12.744568 [3000]\n"
         "m.xes;drift_1;change_info_1;change_start;2024-05-01 00:00:00.000000 [2500]\n"
         "m.xes;drift_1;change_info_1;change_end;\n", encoding="utf-8")
-    for name in ("l.xes", "m.xes"):
+    for name in ("l.xes", "m.xes", "n.xes"):  # n.xes non e' in drift_info: log senza drift
         (family / name).write_text(XES, encoding="utf-8")
     monkeypatch.setenv("DELIR_DATASETS_CACHE", str(tmp_path))
     got = {lg.name: lg.actual for lg in sets.logs("existential")}
-    assert got == {"gradual/l.xes": (2000, 3000), "gradual/m.xes": (2500,)}
+    assert got == {"gradual/l.xes": (2000, 3000), "gradual/m.xes": (2500,), "gradual/n.xes": ()}

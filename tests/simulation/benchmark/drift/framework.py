@@ -74,7 +74,7 @@ def score(runs: Iterable[Run], lag: int = LAG) -> Score:
         lags += [abs(d - a) for d, a in ev.assign_changepoints(list(run.detected), list(run.actual), lag)]
     precision = tps / detected if detected else float("nan")
     recall = tps / actual if actual else float("nan")
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    f1 = 2 * tps / (detected + actual) if tps else 0.0  # = 2PR/(P+R); 0 anche senza rilevamenti
     return Score(precision, recall, f1, sum(lags) / len(lags) if lags else float("nan"),
                  1000 * fps / cases if cases else float("nan"), tps, detected, actual)
 
