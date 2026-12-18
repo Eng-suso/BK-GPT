@@ -1170,7 +1170,7 @@ def audit_process_conformance(
     )
 
     stored = ((review or {}).get("conformance") or {}).get("report")
-    if not force and conformance_is_current(snapshot, stored, (model or {}).get("xml")):
+    if stored is not None and not force and conformance_is_current(snapshot, stored, (model or {}).get("xml")):
         logger.info(
             "confronto gia' attuale per il processo %s: nessuna nuova lettura delle fonti",
             process_id,

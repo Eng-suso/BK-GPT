@@ -265,10 +265,10 @@ def apply_mapping(
 
         transition: str | None = None
         if mapping.lifecycle:
-            value = cell(row, mapping.lifecycle).lower()
-            if value in _START_WORDS:
+            lifecycle = cell(row, mapping.lifecycle).lower()
+            if lifecycle in _START_WORDS:
                 transition = "start"
-            elif value in _COMPLETE_WORDS or value == "":
+            elif lifecycle in _COMPLETE_WORDS or lifecycle == "":
                 transition = "complete"
             else:
                 issues.add("unknown_lifecycle", line)

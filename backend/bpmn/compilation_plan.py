@@ -4,6 +4,8 @@ compiled BPMN model.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from backend.bpmn._helpers import (
     json_documentation,
     source_ref,
@@ -285,7 +287,7 @@ def _process_source_items(process: ProcessUnderstanding) -> list[ProcessUndersta
         if value:
             items.append(ProcessUnderstandingRef(field=field, label=field))
 
-    collection_fields = {
+    collection_fields: dict[str, Sequence[object]] = {
         "actors": process.actors,
         "events": process.events,
         "steps": process.steps,

@@ -27,11 +27,11 @@ def describe_bpmn_resources(xml: str, task_ids: set[str]) -> list[ScenarioTempla
         lanes = list(process.iter(NS + "lane"))
 
         def ancestry(lane: ET.Element, parents: dict[ET.Element, ET.Element] = parent) -> list[str]:
-            names = []
+            names: list[str] = []
             node = parents.get(lane)
             while node is not None:
                 if node.tag == NS + "lane":
-                    names.append(node.get("name") or node.get("id", ""))
+                    names.append(node.get("name") or node.get("id") or "")
                 node = parents.get(node)
             return list(reversed(names))
 
@@ -64,23 +64,23 @@ def describe_bpmn_resources(xml: str, task_ids: set[str]) -> list[ScenarioTempla
             if len(leaves) == 1:
                 owners[task_id] = leaves[0]
         for lane in lanes:
-            members = [task_id for task_id, owner in owners.items() if owner is lane]
+            lane_tasks = [task_id for task_id, owner in owners.items() if owner is lane]
             lane_id = lane.get("id")
-            if not lane_id or not members:
+            if not lane_id or not lane_tasks:
                 continue
             result.append(ScenarioTemplateResource(
                 id="bpmn-lane-" + sha256(lane_id.encode()).hexdigest()[:16],
                 bpmn_id=lane_id, name=lane.get("name") or lane_id, kind="lane",
                 pool_name=pool_name, parent_name=" / ".join(ancestry(lane)) or None,
-                task_ids=members,
+                task_ids=lane_tasks,
             ))
         if pool is not None and not lanes:
-            members = [node.get("id") for node in process.iter() if node.get("id") in task_ids]
-            if members:
+            pool_tasks = [node.get("id", "") for node in process.iter() if node.get("id") in task_ids]
+            if pool_tasks:
                 pool_id = pool.get("id", "")
                 result.append(ScenarioTemplateResource(
                     id="bpmn-pool-" + sha256(pool_id.encode()).hexdigest()[:16],
                     bpmn_id=pool_id, name=pool_name or pool_id, kind="pool", pool_name=pool_name,
-                    task_ids=members,
+                    task_ids=pool_tasks,
                 ))
     return result

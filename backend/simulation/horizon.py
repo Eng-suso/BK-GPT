@@ -135,7 +135,7 @@ def _mean(distribution) -> float:
 
 def _weekly(periods) -> list[tuple[float, float]]:
     """I periodi come intervalli della settimana, in secondi da lunedi' 00:00."""
-    intervals = []
+    intervals: list[tuple[float, float]] = []
     for period in periods:
         first, last = _DAYS.index(period.from_day), _DAYS.index(period.to_day)
         days = range(first, last + 1) if first <= last else [*range(first, 7), *range(0, last + 1)]

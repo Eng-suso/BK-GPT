@@ -17,7 +17,11 @@ from dataclasses import dataclass, field
 
 from backend.bpmn._helpers import json_documentation, source_ref_id, xml_id
 from backend.bpmn.models import BPMNAssociation, BPMNDataObject, BPMNDataStore
-from backend.process_understanding import ProcessUnderstanding
+from backend.process_understanding import (
+    ProcessDataObject,
+    ProcessDocumentRequirement,
+    ProcessUnderstanding,
+)
 
 # ProcessDataObject.kind values that model a persistent system of record rather
 # than a transient artifact.
@@ -165,7 +169,9 @@ def _artifact_usage(
     usage: dict[str, dict[str, set[str]]] = defaultdict(lambda: {"in": set(), "out": set()})
     # A step may name a document by its id ("data_modulo_segnalazione"): that is
     # the document itself, not a new one called after its id.
-    documents = [*process.data_objects, *process.document_requirements]
+    documents: list[ProcessDataObject | ProcessDocumentRequirement] = [
+        *process.data_objects, *process.document_requirements
+    ]
     labels = {_norm(item.label) for item in documents if item.label}
     by_id = {_norm(item.id): _norm(item.label) for item in documents if item.id and item.label}
 

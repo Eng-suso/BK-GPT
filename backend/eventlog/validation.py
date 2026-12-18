@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 from math import sqrt
 from statistics import mean, stdev
 
@@ -32,26 +33,29 @@ def _measure(log: EventLog) -> _Measures:
     processing: list[float] = []
     first_wait: list[float] = []
     grams: Counter[tuple[str, str]] = Counter()
-    first_starts = []
-    last_ends = []
+    first_starts: list[datetime] = []
+    last_ends: list[datetime] = []
     for events in log.cases().values():
-        if not events or any(event.start is None for event in events):
+        timed = sorted(
+            ((event.start, event) for event in events if event.start is not None),
+            key=lambda pair: (pair[0], pair[1].end),
+        )
+        if not events or len(timed) != len(events):
             raise ValueError("Ogni evento deve avere un timestamp di inizio per la validazione temporale.")
-        ordered = sorted(events, key=lambda event: (event.start, event.end))
-        first = ordered[0]
-        first_starts.append(first.start)
-        last_ends.append(max(event.end for event in ordered))
-        cycles.append((last_ends[-1] - first.start).total_seconds())
-        processing.append(sum(max(0.0, (event.end - event.start).total_seconds()) for event in ordered))
+        first_start, first = timed[0]
+        first_starts.append(first_start)
+        last_ends.append(max(event.end for _, event in timed))
+        cycles.append((last_ends[-1] - first_start).total_seconds())
+        processing.append(sum(max(0.0, (event.end - start).total_seconds()) for start, event in timed))
         previous_end = first.end
         gap = 0.0
-        for event in ordered[1:]:
-            gap += max(0.0, (event.start - previous_end).total_seconds())
+        for start, event in timed[1:]:
+            gap += max(0.0, (start - previous_end).total_seconds())
             previous_end = max(previous_end, event.end)
         between.append(gap)
         if first.enabled is not None:
-            first_wait.append(max(0.0, (first.start - first.enabled).total_seconds()))
-        trace = ["<START>", *(event.activity for event in ordered), "<END>"]
+            first_wait.append(max(0.0, (first_start - first.enabled).total_seconds()))
+        trace = ["<START>", *(event.activity for _, event in timed), "<END>"]
         grams.update(zip(trace, trace[1:], strict=False))
     span = (max(last_ends) - min(first_starts)).total_seconds() if cycles else 0.0
     return _Measures(cycles, between, processing, len(cycles) * 3600 / span if span > 0 else 0.0,

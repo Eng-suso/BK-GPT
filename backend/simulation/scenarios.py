@@ -79,6 +79,7 @@ def _baseline(rows: list[WorkspaceSimulationScenario]) -> WorkspaceSimulationSce
 
 
 def _to_response(row: WorkspaceSimulationScenario, baseline_draft: dict[str, Any]) -> SimulationScenarioResponse:
+    conflicts: list[int]
     if row.kind == "baseline":
         draft, patch, conflicts = baseline_draft, [], []
     else:

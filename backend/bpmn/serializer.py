@@ -47,7 +47,8 @@ def _serialized_semantic_ids(model: BPMNSemanticModel) -> set[str]:
         *(node.id for node in model.flowNodes),
         *(node.eventSubProcessStart.id for node in model.flowNodes if node.eventSubProcessStart),
         *(flow.id for flow in model.sequenceFlows),
-        *(artifact.id for artifact in (*model.dataObjects, *model.dataStores)),
+        *(data_object.id for data_object in model.dataObjects),
+        *(data_store.id for data_store in model.dataStores),
         *(annotation.id for annotation in model.textAnnotations),
         *(association.id for association in model.associations),
     }

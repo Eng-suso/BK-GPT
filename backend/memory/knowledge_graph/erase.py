@@ -38,6 +38,7 @@ altri processi: le fonti cancellate si tolgono, la riga resta.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -197,7 +198,7 @@ def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason:
     mem0 = _mem0_ids([str(r.id) for r in rows])
     targets: list[dict[str, Any]] = []
     for row in rows:
-        ids = mem0.get(str(row.id)) or [None]
+        ids: Sequence[str | None] = mem0.get(str(row.id)) or [None]
         targets.extend({"memory_id": mid, "statement": row.text or ""} for mid in ids)
     outcome = forget.execute_forget(
         consultant_id=_consultant(),
@@ -318,7 +319,8 @@ def _erase_process_kg(process_id: str, client_id: str) -> tuple[dict[str, int], 
         owned = session.execute(
             text("SELECT id, source_ids FROM kg_entity WHERE process_id = CAST(:p AS uuid)"), p
         ).all()
-        drop, keep = [], []
+        drop: list[tuple[str, list[str]]] = []
+        keep: list[tuple[str, list[str]]] = []
         for r in owned:
             others = [str(s) for s in (r.source_ids or ()) if str(s) not in set(sources)]
             (keep if others else drop).append((str(r.id), others))

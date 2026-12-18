@@ -224,15 +224,18 @@ def save_episode_memory(
 
     episode_id = str(uuid4())
     now = utc_now()
+    kind = episode_type.strip() or "note"
+    heading = title.strip() or "Episodio senza titolo"
+    gist = summary.strip()
     episode = {
         "episode_id": episode_id,
-        "episode_type": episode_type.strip() or "note",
-        "title": title.strip() or "Episodio senza titolo",
+        "episode_type": kind,
+        "title": heading,
         "occurred_at": occurred_at.strip() if occurred_at else None,
         "participants": json.dumps(normalize_list(participants), ensure_ascii=False),
         "project": project.strip() if project else None,
         "process_id": process_id.strip() if process_id else None,
-        "summary": summary.strip(),
+        "summary": gist,
         "insights": json.dumps(normalize_list(insights), ensure_ascii=False),
         "tags": json.dumps(normalize_list(tags), ensure_ascii=False),
         "status": "active",
@@ -243,8 +246,8 @@ def save_episode_memory(
     }
     source = save_raw_source(
         episode_id=episode_id,
-        episode_type=episode["episode_type"],
-        title=episode["title"],
+        episode_type=kind,
+        title=heading,
         raw_content=normalized_raw_content,
         occurred_at=episode["occurred_at"],
     )
@@ -304,9 +307,9 @@ def save_episode_memory(
         process_id=episode["process_id"],
     )
     mirror_episodic_to_canonical(
-        episode_type=episode["episode_type"],
-        title=episode["title"],
-        summary=episode["summary"] or episode["title"],
+        episode_type=kind,
+        title=heading,
+        summary=gist or heading,
         mem0_id=mem0_id,
         client_id=client_id,
         project_id=canonical_project_id,

@@ -33,6 +33,7 @@ from backend.llm.budget import require_usage_available
 from backend.security import AuthPrincipal, require_admin_principal, require_principal
 from backend.services import degradation_counters
 from backend.services.agent_runtime import (
+    ChatScopeFields,
     build_trace_context,
     scope_fields,
     stream_agent_events,
@@ -432,7 +433,7 @@ def chat_turn_events(
     *,
     thread_id: str,
     request: SendMessageRequest,
-    fields: dict[str, str | None],
+    fields: ChatScopeFields,
 ) -> Iterator[str]:
     """Gli eventi di un turno, dall'inizio alla fine o a dove arriva.
 

@@ -104,7 +104,8 @@ def build_collaboration_layer(
 
     if authoritative:
         # Exactly the declared lanes, each in its own pool's process.
-        lanes, actor_lane_map = [], {}
+        lanes = []
+        actor_lane_map: dict[str, str] = {}
         for lane in resolved.lanes:
             lane_id = xml_id(lane.key or lane.label, "Lane", used_ids)
             lanes.append(
@@ -376,7 +377,8 @@ def finalize_message_flows(
     def pool_of(ref: str) -> str | None:
         if ref in participant_ids:
             return ref
-        return participant_by_process.get(process_of_node.get(ref), primary_id)
+        owner = participant_by_process.get(process_of_node.get(ref, ""))
+        return owner if owner is not None else primary_id
 
     for spec in collaboration.message_flow_specs:
         source_ref = _message_endpoint(

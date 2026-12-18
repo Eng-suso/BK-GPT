@@ -596,7 +596,7 @@ def _validate_group(
         ):
             return None, "attori incompatibili"
 
-    voices = [origins.get(f"{group.kind}:{item}") for item in members]
+    voices = [origins.get(f"{group.kind}:{item}", []) for item in members]
     if not appositive and all(voices) and len({voice for sources in voices for voice in sources}) < 2:
         return None, "tutti gli elementi vengono dalla stessa voce"
     return members, ""

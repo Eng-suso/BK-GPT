@@ -19,7 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from backend.llm import GATEWAY, LlmTask, OperationNotOpen
+from backend.llm import LlmTask, OperationNotOpen
 from backend.llm import run as llm_run
 from backend.llm.prompts import prompt_version, schema_part
 from backend.llm_streaming import stream_to_final
@@ -108,13 +108,13 @@ def extract_playbook_from_episodes(
     if len(episodes) < _MIN_EPISODES:
         return None
 
-    model = llm if llm is not None else (GATEWAY if settings.openai_api_key else None)
-    if model is None:
+    # Senza un modello passato si passa dal gateway, che vuole la chiave.
+    if llm is None and not settings.openai_api_key:
         return None
 
     prompt = _build_prompt(episodes)
     try:
-        if model is GATEWAY:
+        if llm is None:
             result: Any = llm_run(
                 task=LlmTask.PLAYBOOK_EXTRACTION,
                 messages=prompt,
@@ -126,7 +126,7 @@ def extract_playbook_from_episodes(
                 ),
             )
         else:
-            result = stream_to_final(model, prompt)
+            result = stream_to_final(llm, prompt)
     except OperationNotOpen:
         # Non si degrada: e' un punto d'ingresso che non ha dichiarato il lavoro,
         # e inghiottirlo qui spegnerebbe l'apprendimento in silenzio.
@@ -188,13 +188,13 @@ def generalize_playbook_body(
     `None` se l'LLM non e' disponibile o non resta un metodo. Il verdetto finale
     su "abbastanza generico" resta al guardrail in fase di promote.
     """
-    model = llm if llm is not None else (GATEWAY if settings.openai_api_key else None)
-    if model is None:
+    # Senza un modello passato si passa dal gateway, che vuole la chiave.
+    if llm is None and not settings.openai_api_key:
         return None
 
     prompt = _build_generalize_prompt(playbook, client_names)
     try:
-        if model is GATEWAY:
+        if llm is None:
             result: Any = llm_run(
                 task=LlmTask.PLAYBOOK_GENERALIZATION,
                 messages=prompt,
@@ -206,7 +206,7 @@ def generalize_playbook_body(
                 ),
             )
         else:
-            result = stream_to_final(model, prompt)
+            result = stream_to_final(llm, prompt)
     except OperationNotOpen:
         raise
     except Exception:  # noqa: BLE001

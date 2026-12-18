@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 
 from backend.workspace_services.bpmn_canvas_edit import BPMN_NS
 
@@ -50,7 +51,7 @@ def _source_refs(element: ET.Element) -> list[str]:
     return [str(ref) for ref in refs if ref]
 
 
-def mark_provenance(xml: str, statuses: dict[str, str]) -> tuple[str, dict[str, int]]:
+def mark_provenance(xml: str, statuses: Mapping[str, str]) -> tuple[str, dict[str, int]]:
     """Scrive su ogni nodo tracciato l'esito della verifica sulle fonti.
 
     Args:

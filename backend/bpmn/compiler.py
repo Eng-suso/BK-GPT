@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import deque
+from collections.abc import Mapping
 from typing import Literal
 
 from backend.bpmn._helpers import (
@@ -182,9 +183,11 @@ def build_bpmn_semantic_model(
         warnings.extend(unsynchronized_parallel_meetings(nodes, registry.flows))
         for decision in process.decisions:
             gateway = gateway_by_decision_id.get(decision.id)
+            if gateway is None:
+                continue
             default = next((item for item in decision.outcome_details if item.is_default and item.target_ref), None)
-            target = registry.compiled_for(default.target_ref) if gateway is not None and default else None
-            flow = next((item for item in registry.flows if gateway is not None and item.sourceRef == gateway.id and item.targetRef == target), None)
+            target = registry.compiled_for(default.target_ref) if default and default.target_ref else None
+            flow = next((item for item in registry.flows if item.sourceRef == gateway.id and item.targetRef == target), None)
             if flow is not None:
                 flow.conditionExpression = None
                 gateway.defaultFlowId = flow.id
@@ -506,7 +509,7 @@ def _assemble_model(
     if not preserve_notation:
         # A step dropped from the drawing (an unreached end) takes its data links with it.
         drawn = {node.id for node in nodes}
-        data_ids = {item.id for item in [*data_flow.data_objects, *data_flow.data_stores]}
+        data_ids = {item.id for item in data_flow.data_objects} | {item.id for item in data_flow.data_stores}
         data_flow.associations = [
             association for association in data_flow.associations
             if {association.sourceRef, association.targetRef} <= drawn | data_ids
@@ -1451,7 +1454,6 @@ def _add_boundary_events(
     """
     node_type_by_id = {node.id: node.type for node in nodes}
     node_lane_by_id = {node.id: node.laneId for node in nodes}
-    node_type_by_id = {node.id: node.type for node in nodes}
 
     for index, exception in enumerate(process.exceptions, start=1):
         exception_id = exception.id or f"Exception_{index}"
@@ -1556,7 +1558,7 @@ def _exception_attached_node(
     process: ProcessUnderstanding,
     registry: FlowRegistry,
     step_node_by_original_id: dict[str, str],
-    node_type_by_id: dict[str, str],
+    node_type_by_id: Mapping[str, str],
 ) -> str | None:
     """Find the activity node to which a boundary event should be attached.
 

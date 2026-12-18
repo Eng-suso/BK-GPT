@@ -38,7 +38,7 @@ class InvalidGraphPayload(ValueError):
     """Il payload non e' applicabile a Neo4j, e non lo sara' mai."""
 
 
-def _ident(value: str, what: str) -> str:
+def _ident(value: object, what: str) -> str:
     if not isinstance(value, str) or not _IDENT.match(value):
         raise InvalidGraphPayload(f"{what} non sicura per Cypher: {value!r}")
     return value
