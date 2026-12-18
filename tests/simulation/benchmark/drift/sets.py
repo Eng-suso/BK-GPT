@@ -117,8 +117,8 @@ def _existential() -> Iterator[Log]:
                 if len(row) >= 5 and row[3] in ("change_start", "change_end") and (m := _INDEX.search(row[4])):
                     truth.setdefault(row[0], set()).add(int(m.group(1)))
         for path in sorted(family.glob("*.xes")):
-            yield Log("existential", f"{family.name}/{path.name}", path, tuple(sorted(truth.get(path.name, ())))  # assente: nessun drift,
-                      family.name, False)
+            actual = tuple(sorted(truth.get(path.name, ())))  # assente da drift_info: nessun drift
+            yield Log("existential", f"{family.name}/{path.name}", path, actual, family.name, False)
 
 
 def logs(name: str) -> list[Log]:
