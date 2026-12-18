@@ -85,15 +85,14 @@ files = [
     # Il gateway e' il punto da cui passa ogni chiamata al modello: se i tipi
     # cedono qui, cede la misura della spesa.
     "backend/llm",
-    "backend/graphs/routing_contracts.py",
-    "backend/graphs/consulting/graph.py",
-    "backend/graphs/project/graph.py",
-    "backend/graphs/process/graph.py",
-    "backend/graphs/canvas_edit/graph.py",
+    # I grafi degli agenti e i loro strumenti.
+    "backend/graphs",
     "backend/schemas",
     # Confine d'ingresso e orchestrazione: autenticazione, rotte, runtime
     # dell'agente, code di lavoro.
-    "backend/security.py",
+    "backend/*.py",
+    "backend/auth",
+    "backend/db",
     "backend/api",
     "backend/services",
     "backend/workers",

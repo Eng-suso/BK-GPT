@@ -1,3 +1,5 @@
+from langchain_core.tools import BaseTool
+
 MAIN_TOOL_POLICY = """
 Main agent tools.
 
@@ -7,4 +9,4 @@ All mutations and external actions must happen inside the scoped subgraph tools.
 """.strip()
 
 
-main_tools = []
+main_tools: list[BaseTool] = []
