@@ -56,10 +56,20 @@ Progetto (in `tests/simulation/benchmark/ground_truth/`, solo ricerca, mai nel p
 - `observe.py`: il log che DeliR vede (eventi mancanti, rumore, censura) separato dalla verità.
 - adattatori `simbank_adapter.py` (politiche di intervento, esiti controfattuali) e
   `declare_adapter.py` (tracce da MINERful, Java, GPL-3.0: solo eseguito, mai copiato).
-- `manifest.py` + `protocol/gt01.lock.json`: semi, impronte, divisione; gli scenari finali si
-  chiudono nella guardia di `protocol.py` come gli holdout.
+- `build.py dev|final`: costruisce le aziende nella cache (`<cache>/gt01-<split>/<id>/`: log As-Is
+  osservato, brief del consulente, verità, eventi veri con le cause). `dev` scrive
+  `ground_truth/manifest.json`; `final` congela le aziende finali in `protocol/gt01.lock.json`
+  (chiuse dalla guardia di `protocol.py` come gli holdout, impronta in PROTOCOL.md §13).
+  Dimensioni: SimPy 30 sviluppo / 20 finali, Declare 5 / 3, SimBank 3 / 3 (5.000 casi), semi 1-5.
 
-Ambiente: `/var/tmp/delir-gt01/venv` (Python 3.12, simpy 4.1.1, pandas, pm4py 2.7.8.1 per SimBank).
+Fatto (2026-12-18): tutti i moduli, `test_ground_truth.py` (26 test, ~10 s), §13 di PROTOCOL.md.
+Il primo build ha trovato un modello Declare insoddisfacibile (end su un'attività che chiede una
+risposta): ora `declare_adapter._consistent` lo scarta e un modello senza tracce si ri-estrae.
+Prossimo: build `dev` (~4 min con 4 processi), build `final` e impronta in PROTOCOL.md, CI
+(simpy nel job Prosimos), code review, PR.
+
+Ambiente: `/var/tmp/delir-gt01/venv` (Python 3.12, simpy 4.1.1, pandas, pm4py 2.7.8.1 per SimBank);
+servono Java 21 e i dataset `declare-log-generator` e `simbank` nella cache.
 
 ## Prompt per i prossimi agenti
 
