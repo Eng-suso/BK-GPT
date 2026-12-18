@@ -371,28 +371,22 @@
     }
   },
   "B3.1-C1 arrivi di A rigiocati / validation / meta del 2026-11-27": {
-    "verdict": "INCOMPLETO",
+    "verdict": "NO-GO",
     "reasons": [
-      "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
-      "contro simod_extr: CAR vince su 9/21 log",
+      "contro simod_extr: CAR vince su 9/20 log",
       "contro simod_extr: CAR perde su 9 log (BPIC_2017_W, Loan_Application, Loan_Application_1_timer, ...)",
-      "contro simod_extr: guardia W1 perde su 9 log",
-      "contro simod_extr: guardia RED perde su 9 log",
       "contro simod_extr: guardia AED perde su 6 log",
-      "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after",
-      "esclusi, base non misurata: bpic2012"
+      "esclusi, base non misurata: bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
     ],
     "primaries": {
       "CAR": {
-        "verdict": "INCOMPLETO",
+        "verdict": "NO-GO",
         "reasons": [
-          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
-          "contro simod_extr: CAR vince su 9/21 log",
+          "contro simod_extr: CAR vince su 9/20 log",
           "contro simod_extr: CAR perde su 9 log (BPIC_2017_W, Loan_Application, Loan_Application_1_timer, ...)",
           "contro simod_extr: guardia W1 perde su 9 log",
           "contro simod_extr: guardia RED perde su 9 log",
-          "contro simod_extr: guardia AED perde su 6 log",
-          "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+          "contro simod_extr: guardia AED perde su 6 log"
         ],
         "bases": {
           "simod_extr": {
@@ -403,7 +397,7 @@
             },
             "wins": 9,
             "ties": 2,
-            "logs": 21,
+            "logs": 20,
             "losses": [
               "BPIC_2017_W",
               "Loan_Application",
@@ -415,9 +409,7 @@
               "Procure_to_Pay_1_timer",
               "Procure_to_Pay_3_timers"
             ],
-            "missing": [
-              "Procure_to_Pay_5_timers"
-            ],
+            "missing": [],
             "guard_losses": {
               "W1": [
                 "Insurance_Claims",
@@ -787,26 +779,20 @@
     }
   },
   "B3.1-C2 giorni dell'input ricampionati / validation / meta del 2026-11-27": {
-    "verdict": "INCOMPLETO",
+    "verdict": "NO-GO",
     "reasons": [
-      "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
-      "contro simod_extr: CAR vince su 9/21 log",
-      "contro simod_extr: guardia W1 perde su 4 log",
-      "contro simod_extr: guardia RED perde su 4 log",
+      "contro simod_extr: CAR vince su 9/20 log",
       "contro simod_extr: guardia AED perde su 2 log",
-      "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after",
-      "esclusi, base non misurata: bpic2012"
+      "esclusi, base non misurata: bpic2012, Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
     ],
     "primaries": {
       "CAR": {
-        "verdict": "INCOMPLETO",
+        "verdict": "NO-GO",
         "reasons": [
-          "contro simod_extr: base mancante su Procure_to_Pay_5_timers",
-          "contro simod_extr: CAR vince su 9/21 log",
+          "contro simod_extr: CAR vince su 9/20 log",
           "contro simod_extr: guardia W1 perde su 4 log",
           "contro simod_extr: guardia RED perde su 4 log",
-          "contro simod_extr: guardia AED perde su 2 log",
-          "candidato non misurato (fallito, fuori budget o non applicabile) su Procure_to_Pay_5_timers, Procure_to_Pay_5_timers_after"
+          "contro simod_extr: guardia AED perde su 2 log"
         ],
         "bases": {
           "simod_extr": {
@@ -817,11 +803,9 @@
             },
             "wins": 9,
             "ties": 11,
-            "logs": 21,
+            "logs": 20,
             "losses": [],
-            "missing": [
-              "Procure_to_Pay_5_timers"
-            ],
+            "missing": [],
             "guard_losses": {
               "W1": [
                 "Insurance_Claims",
@@ -1158,9 +1142,7 @@
     "reasons": [
       "contro simod_extr: CAR vince su 10/23 log",
       "contro simod_extr: CAR perde su BPIC_2012_W",
-      "contro simod_extr: guardia W1 perde su 4 log",
-      "contro simod_extr: guardia RED perde su 4 log",
-      "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012"
+      "esclusi, base non misurata: bpic2012"
     ],
     "primaries": {
       "CAR": {
@@ -1169,8 +1151,7 @@
           "contro simod_extr: CAR vince su 10/23 log",
           "contro simod_extr: CAR perde su BPIC_2012_W",
           "contro simod_extr: guardia W1 perde su 4 log",
-          "contro simod_extr: guardia RED perde su 4 log",
-          "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012"
+          "contro simod_extr: guardia RED perde su 4 log"
         ],
         "bases": {
           "simod_extr": {
@@ -1531,10 +1512,8 @@
     "reasons": [
       "contro simod_extr: CAR vince su 11/23 log",
       "contro simod_extr: CAR perde su AcademicCredentials, Procure_to_Pay, Procure_to_Pay_5_timers_after",
-      "contro simod_extr: guardia W1 perde su 4 log",
-      "contro simod_extr: guardia RED perde su 4 log",
-      "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012",
-      "contro simod_extr: AED perde su AcademicCredentials"
+      "contro simod_extr: AED perde su AcademicCredentials",
+      "esclusi, base non misurata: bpic2012"
     ],
     "primaries": {
       "CAR": {
@@ -1543,8 +1522,7 @@
           "contro simod_extr: CAR vince su 11/23 log",
           "contro simod_extr: CAR perde su AcademicCredentials, Procure_to_Pay, Procure_to_Pay_5_timers_after",
           "contro simod_extr: guardia W1 perde su 4 log",
-          "contro simod_extr: guardia RED perde su 4 log",
-          "candidato non misurato (fallito, fuori budget o non applicabile) su bpic2012"
+          "contro simod_extr: guardia RED perde su 4 log"
         ],
         "bases": {
           "simod_extr": {

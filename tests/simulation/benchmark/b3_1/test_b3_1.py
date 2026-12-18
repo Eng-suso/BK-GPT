@@ -161,3 +161,15 @@ def test_identical_results_are_a_tie():
         found[key]["metrics"]["case_arrival"] = {"mean": 0.0, "ci95": 0.0, "replicas": [0.0] * 3}
     meta = report.verdict_meta(CARD, "validation", found, ["a", "b", "c"])
     assert meta["verdict"] == "GO", meta["reasons"]
+
+
+def test_meta_counts_w1_and_red_only_where_base_arrivals_hold():
+    found = _results({"case_arrival": 0.5, "cycle_time_w1": 9.0, "relative_event": 9.0})
+    for log in ("b", "c"):  # W1 e RED perdono su due log
+        found[(log, "validation", "simod_extr_days")]["metrics"]["cycle_time_w1"]["mean"] = 9.0
+    held = report.verdict_meta(CARD, "validation", found, ["a", "b", "c"])
+    assert held["verdict"] == "NO-GO" and any("guardia W1 perde su 3 log dove" in r for r in held["reasons"])
+    for log in ("a", "b"):  # arrivi della base sbagliati di giorni: W1 e RED non contano qui
+        found[(log, "validation", "simod_extr")]["metrics"]["case_arrival"]["mean"] = 100.0
+    exempt = report.verdict_meta(CARD, "validation", found, ["a", "b", "c"])
+    assert exempt["verdict"] == "GO", exempt["reasons"]

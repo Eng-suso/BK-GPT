@@ -30,12 +30,15 @@ if __package__ in (None, ""):  # lanciato come script
 from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.b3_1.run import CONFIGS, PHASES, RESULTS
 from tests.simulation.benchmark.b3_2.report import ties_for_identical
+from tests.simulation.benchmark.b3_3.report import arrivals_hold
 from tests.simulation.benchmark.g3b import report as g3b
 from tests.simulation.benchmark.log_distance import METRICS
 
 HERE = Path(__file__).resolve().parent
 PRIMARIES = ("case_arrival", "absolute_event")
 BASES = ("simod_extr", "naive")
+# Guardie della meta che contano solo dove la CAR della base e' <= 48 h (decisione di Sohayb, 2026-12-18).
+WHERE_ARRIVALS_HOLD = ("cycle_time_w1", "relative_event")
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,14 +90,24 @@ def verdict(card: Card, phase: str, results: dict, logs: list[str]) -> dict:
 def verdict_meta(card: Card, phase: str, results: dict, logs: list[str]) -> dict:
     """La meta del 2026-11-27: contro ``simod_extr``, CAR vince e AED non perde su nessun log."""
     base = BASES[0]
-    unmeasured = [log for log in logs if (b := results.get((log, phase, base))) and not g3b.measured(b)]
+    # Esclusi: base lanciata e non misurata, oppure nessuno dei due lanciato in questa fase (bpic2012 nei casi completi).
+    unmeasured = [log for log in logs if ((b := results.get((log, phase, base))) and not g3b.measured(b))
+                  or (b is None and (log, phase, card.candidate) not in results)]
     compared = [log for log in logs if log not in unmeasured]
     one = _g3b_verdict(g3b.Card(card.name, card.candidate, (base,), "case_arrival", "per costruzione"), phase, results, compared)
-    reasons = list(one["reasons"])
-    aed = one.get("bases", {}).get(base, {}).get("guard_losses", {}).get(g3b.LABELS["absolute_event"], [])
+    guard_losses = one.get("bases", {}).get(base, {}).get("guard_losses", {})
+    # Decisione di Sohayb (2026-12-18): W1 e RED contano solo dove gli arrivi della base reggono.
+    exempt = {g3b.LABELS[m] for m in WHERE_ARRIVALS_HOLD}
+    held = {log for log in compared if arrivals_hold(results.get((log, phase, base)))}
+    reasons = [r for r in one["reasons"] if not any(r.startswith(f"contro {base}: guardia {label} ") for label in exempt)]
+    for label in sorted(exempt):
+        lost = [log for log in guard_losses.get(label, []) if log in held]
+        if len(lost) > 1:
+            reasons.append(f"contro {base}: guardia {label} perde su {len(lost)} log dove gli arrivi della base reggono")
+    aed = guard_losses.get(g3b.LABELS["absolute_event"], [])
     if len(aed) == 1:  # la guardia ne tollera uno, la meta nessuno
         reasons.append(f"contro {base}: AED perde su {aed[0]}")
-    outcome = one["verdict"] if one["verdict"] != "GO" or not aed else "NO-GO"
+    outcome = one["verdict"] if one["verdict"] in ("INCOMPLETO", "NOT VALIDATED") else ("NO-GO" if reasons else "GO")
     differs = _val01_differs(card, phase, results, compared)
     if differs:
         reasons.append(f"VAL-01 diverso da quello della base su {', '.join(differs)}")
