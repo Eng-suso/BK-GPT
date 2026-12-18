@@ -94,12 +94,12 @@
           "bytes": 83730
         },
         "gt01-dev-001.brief.json": {
-          "sha256": "767ebcd76ea0b95c1225be4a8c214c411deb653f9d5d335d3a946c94e7fc77f9",
-          "bytes": 1528
+          "sha256": "8177977dee76e9e8fb2255b1e3f4d8077d2f86f7e24e2ccd5ed4362f7e021cb1",
+          "bytes": 1532
         },
         "gt01-dev-001.truth.json": {
-          "sha256": "13709b829c56dcd1d201b8acfc533cf129c4980e8ab20b143bc521154290b05c",
-          "bytes": 16221
+          "sha256": "614ce9fe2ad3eb6e8234a660e41693e59a78a3a7198d342e6b3d5214589b85ae",
+          "bytes": 16225
         },
         "gt01-dev-001.truth_events.csv.gz": {
           "sha256": "e1efb9b7b11dd554609665e89f04cf01b63569dac163f2c1e1b9f182615ed12a",
@@ -360,12 +360,12 @@
           "bytes": 165566
         },
         "gt01-dev-008.brief.json": {
-          "sha256": "613339b7973db8902204d61d4a453c7f369cd99b3b5c2732fb3fdc578f9cc133",
-          "bytes": 1131
+          "sha256": "7082299d08c995cb2e398b0d32f70f81c9c2c8d592e48dcfc0bfc7618f758261",
+          "bytes": 1135
         },
         "gt01-dev-008.truth.json": {
-          "sha256": "5a2308872590a753d62109b5733848463b4645376a39c10dc1b83393bed0de03",
-          "bytes": 19786
+          "sha256": "f2aa235959405b36a5221f2f14a06cb02dd2cb0c731f373ccea69432e7625585",
+          "bytes": 19790
         },
         "gt01-dev-008.truth_events.csv.gz": {
           "sha256": "2f91f18263f0e8910af0039db651feea55dd1bcdfeed55a73841ac047026f055",
@@ -398,12 +398,12 @@
           "bytes": 61583
         },
         "gt01-dev-009.brief.json": {
-          "sha256": "ff5256cd49fe2f91262df6347fe31127688dcd7da0854052c72151f6b084b8d5",
-          "bytes": 1753
+          "sha256": "5738199685751fcd9a5e641a921b472336ba79564ce9180ed8865c2f9cad155b",
+          "bytes": 1735
         },
         "gt01-dev-009.truth.json": {
-          "sha256": "93900b67aff0350286ba01c48f848dd192780fee35fbb5b946a6362859ff0df3",
-          "bytes": 19402
+          "sha256": "5ea8a434c0edb9b284e0ccb2e2603da65efbb041426cff4cdd7c499536f79686",
+          "bytes": 19378
         },
         "gt01-dev-009.truth_events.csv.gz": {
           "sha256": "6ddfacc3f40cee7a0213e00ea2eed387febe6df8942f5851a57c89d17cdb7d9c",
@@ -436,12 +436,12 @@
           "bytes": 178618
         },
         "gt01-dev-010.brief.json": {
-          "sha256": "0d3428a678f949aa1e98dd6d84e3429a83e98af884caf144f74d427dfce7633c",
-          "bytes": 1008
+          "sha256": "40db6c17589a6ab9571026d1e70832fbab7344700b76c57983ab70985388506a",
+          "bytes": 1012
         },
         "gt01-dev-010.truth.json": {
-          "sha256": "74cf7b9dc4cd8cb01235db07def906f56edcc264b768fe213e9028d8de602f1f",
-          "bytes": 18502
+          "sha256": "25b852dc1784b2309d4e13185b40ddb9a045594e96e916e335e8d1a6953b16a5",
+          "bytes": 18506
         },
         "gt01-dev-010.truth_events.csv.gz": {
           "sha256": "aaa9fc81a77dc4ecb6c5e1f3350030c04a57e7aaf279c074b0c1419f4dc9cf28",
@@ -588,12 +588,12 @@
           "bytes": 127766
         },
         "gt01-dev-014.brief.json": {
-          "sha256": "582b63b58aac6acffda87c3ff08ef46f3b1ea0308f5c5a1c2e0030a5e4afa89b",
-          "bytes": 901
+          "sha256": "704295ac646b5b0c275598c149ca55b39b81f06cca9b5c25e43ee5016c3dcdb1",
+          "bytes": 905
         },
         "gt01-dev-014.truth.json": {
-          "sha256": "682b67b032c00281342e3bde53100ca85aafe68e253a44cab1f08b9037e60c00",
-          "bytes": 18034
+          "sha256": "97d26a4fd4beb7789d514a2fedaab149474e3900e5e5ad875bd3a077379cee34",
+          "bytes": 18038
         },
         "gt01-dev-014.truth_events.csv.gz": {
           "sha256": "af7a178aa1dda0d9e366a710aafa9fbed5ccd15ad07616c84bee14e231276090",
@@ -626,12 +626,12 @@
           "bytes": 154099
         },
         "gt01-dev-015.brief.json": {
-          "sha256": "20081e6e0a1e71ae468786e8bc53e8059b8ab9c407e05a322960d0d345de0b6d",
-          "bytes": 959
+          "sha256": "10b2ff59dd5df94fe6c049bb15497c214798aa5c704e095dfc79d782c9183bd9",
+          "bytes": 963
         },
         "gt01-dev-015.truth.json": {
-          "sha256": "cecbb3336ecf7b6efebab3d0f6d42ddf9c3da71d3fd120e28ed3beb8cf3eaeb8",
-          "bytes": 18936
+          "sha256": "0c5e29d60225fde54283c1e709563a709389921dfcad865b21324200d3d1b1c1",
+          "bytes": 18940
         },
         "gt01-dev-015.truth_events.csv.gz": {
           "sha256": "a515d48009331d064a14644bd238c3d6e6a9651868703851a667e8bd833628cf",
@@ -664,12 +664,12 @@
           "bytes": 84010
         },
         "gt01-dev-016.brief.json": {
-          "sha256": "4f0e94a60ad79fdafd1dd8e9e280a70ba448269a30417b20cb6dabce4a7e122a",
-          "bytes": 1791
+          "sha256": "179b60b17922d61e5d85579f5a0c33bb5fb2fa8243d0fe57394339be3d1fd616",
+          "bytes": 1773
         },
         "gt01-dev-016.truth.json": {
-          "sha256": "52e572f9ff3f8362296138a075653e837b11328811adc8b3445ffc159db4a016",
-          "bytes": 19118
+          "sha256": "914135f6859936b9a90c4bf337e589e7734211fef5c1374768cd6e247a0c82d7",
+          "bytes": 19106
         },
         "gt01-dev-016.truth_events.csv.gz": {
           "sha256": "ae793c424a3fe4950a8c100186d87719b97eda7044f5a21d51806e5e8d288444",
@@ -778,12 +778,12 @@
           "bytes": 125656
         },
         "gt01-dev-019.brief.json": {
-          "sha256": "56a77140db8c4a248ac25a51bc350f0a3c6894d74bba777ebb873e5fb7655453",
-          "bytes": 940
+          "sha256": "81be90ef1cef0568752c751fd1c26bc559c2d4d1cb20332edc1c0d6443a2cc17",
+          "bytes": 944
         },
         "gt01-dev-019.truth.json": {
-          "sha256": "331e19801320f3e701a1d841dd38a61f65e6085c59e787d164418746bea3a4e7",
-          "bytes": 18258
+          "sha256": "54597bd262d436ad07aa5a14502e32b8d66fc0fd75515fae075cefe62203e022",
+          "bytes": 18262
         },
         "gt01-dev-019.truth_events.csv.gz": {
           "sha256": "b9b9e06dbb1e6f6739d8561c3a4028ea3105b9003cafef2eb832341d7b5ac087",
@@ -816,12 +816,12 @@
           "bytes": 163049
         },
         "gt01-dev-020.brief.json": {
-          "sha256": "218c20c5196f9d7574171298cef595ed47d34fc170422fb4fd3eb3ed430af179",
-          "bytes": 872
+          "sha256": "d15b9bfa7e9de7132810ea8f2c9ab9fbc31ec1f4f03a6f5d8e9563b7d46aa697",
+          "bytes": 876
         },
         "gt01-dev-020.truth.json": {
-          "sha256": "6e5f47f18adf352612781afebe442c5328b59e36f610cb90df26e3ae4765e664",
-          "bytes": 19489
+          "sha256": "2957a0b7901af02f435fca55de061e9d268184c55fcf92695a5f7eb63ab0a87b",
+          "bytes": 19493
         },
         "gt01-dev-020.truth_events.csv.gz": {
           "sha256": "c97e2b531135638e8e09a160d9ab8e9e84c5019dd1c9702364423c2d9dd2bc23",
@@ -968,12 +968,12 @@
           "bytes": 210072
         },
         "gt01-dev-024.brief.json": {
-          "sha256": "dd49f4606024f3ef072b7f10dd7d113a76537d0cf208b136c0c9eb28f0ed3df4",
-          "bytes": 963
+          "sha256": "fbfc896fd1e8ee94a3c5e90b74b864ef85c864f1a3f63ad8218708940a636b3d",
+          "bytes": 967
         },
         "gt01-dev-024.truth.json": {
-          "sha256": "3559746f5823f829bcbb7e4a072ab20d66a730f9a393853a00517ba3a0848d0b",
-          "bytes": 23109
+          "sha256": "79a0f8dcef9c8fd4939fa40e5e15af9787effbdf478fc366487e61a02e8fd775",
+          "bytes": 23113
         },
         "gt01-dev-024.truth_events.csv.gz": {
           "sha256": "1ddc9e515f869f75310776d4d633718991e7ede639aed6a79598738d5df8968e",
@@ -1006,12 +1006,12 @@
           "bytes": 176436
         },
         "gt01-dev-025.brief.json": {
-          "sha256": "58744f9a27bbba5447fb79d5131f65d2065fe42a2967757fa53328b5d702b8d6",
-          "bytes": 873
+          "sha256": "e93e6b842710f9aabef33b1707089762643400421baa9a1fdc42bf76004ced01",
+          "bytes": 877
         },
         "gt01-dev-025.truth.json": {
-          "sha256": "ac8777a561939c18f54c9b000a1d33fea56b3f0bdd134ba8810b348ba07afc66",
-          "bytes": 18641
+          "sha256": "dc7271f06cd3bde90584db803af8e924bf154b5ac7b861c212745a83ca0cbd01",
+          "bytes": 18645
         },
         "gt01-dev-025.truth_events.csv.gz": {
           "sha256": "6c4fd8c841fe0d8867d9063c7299abd74fd88429751965643c67bd9ba005b2d9",
@@ -1082,12 +1082,12 @@
           "bytes": 81588
         },
         "gt01-dev-027.brief.json": {
-          "sha256": "8120b0d83edf2567c8ae337606cd583cbffbec76a95cfad4ad76e38c22c6011e",
-          "bytes": 923
+          "sha256": "0672be595a5f007f767c5ad17ecddb9004f41dc02ceb8d2950863eaa4d50a8ff",
+          "bytes": 927
         },
         "gt01-dev-027.truth.json": {
-          "sha256": "a9d7f680f3bdc496b3ee75d1ba7676b9f9ba527859afbb01357ed7d3ff46fa99",
-          "bytes": 17852
+          "sha256": "400453084f9e2c35f721538567c7093975edfcfc40a71edbde13f4d87c728b0c",
+          "bytes": 17856
         },
         "gt01-dev-027.truth_events.csv.gz": {
           "sha256": "cca7d8f4bfb3cfc0759f81ef2fa8237efa75750478295525b03dd18de2f6c33b",
@@ -1158,12 +1158,12 @@
           "bytes": 158996
         },
         "gt01-dev-029.brief.json": {
-          "sha256": "d2ab3886f7185698af87370f15c750557ea3f681ae17217b4bec61a49a0e5e7b",
-          "bytes": 1674
+          "sha256": "f0927acd38b5b39639da022972ed8b53b8995b4c1262fb80d0a5f876b1c03210",
+          "bytes": 1656
         },
         "gt01-dev-029.truth.json": {
-          "sha256": "b8db7e14fe5da0c9e8314d9e3f27630dbea99b6b960333497f9146ff553857af",
-          "bytes": 17188
+          "sha256": "30083119e1adc921268421540d0d1350b5189088d281b23d8472600c357af50c",
+          "bytes": 17154
         },
         "gt01-dev-029.truth_events.csv.gz": {
           "sha256": "ba3343e6638c1eaf06b10182e96badb0334ff5efabded936200161ca269bd03c",
