@@ -30,11 +30,13 @@ LOCKS = [protocol.load_lock(path) for path in protocol.lock_paths()]  # PROTO-01
 
 # Il codice che sviluppa e sceglie: benchmark, simulazione, event log e script.
 SELECTION_ROOTS = ("tests/simulation", "backend/simulation", "backend/eventlog", "scripts")
-# Gli unici file che possono nominare gli holdout: chi li congela, il lucchetto, questo test.
+# Gli unici file che possono nominare gli holdout: chi li congela, i lucchetti, questo test.
 ALLOWED = {
     "tests/simulation/benchmark/protocol_freeze.py",
     "tests/simulation/benchmark/protocol/holdout.lock.json",
     "tests/simulation/benchmark/protocol/holdout2.lock.json",
+    "tests/simulation/benchmark/ground_truth/build.py",  # GT-01: costruisce e congela le aziende finali
+    "tests/simulation/benchmark/protocol/gt01.lock.json",
     "tests/simulation/benchmark/test_protocol.py",
 }
 SCANNED_SUFFIXES = (".py", ".sh", ".yml", ".yaml", ".toml", ".json", ".md", ".txt", ".cfg", ".ini")

@@ -507,3 +507,33 @@ l'identificazione dichiarata (pilot PV, `RESEARCH_RADAR.md`).
 | P. Glasserman, D. D. Yao, *Some guidelines and guarantees for common random numbers*, Management Science, 1992 | confronti appaiati (§1) |
 | *Doubly robust impact evaluation of interventions* (process mining), 2023: indicato da Sohayb, autori e sede da verificare prima di citarlo | validazione causale da event log (§11, estensione) |
 | J. De Moor et al., *ProCause: generating counterfactual outcomes to evaluate prescriptive process monitoring methods*, 2025, [arXiv:2509.00797](https://arxiv.org/abs/2509.00797) | verità controfattuale (§11, radar di GT-01) |
+
+## 13. Benchmark con verità nota (GT-01)
+
+Aziende sintetiche generate da DeliR, con la verità nascosta: il modello completo, gli effetti
+veri di tre interventi per azienda (To-Be appaiato all'As-Is con gli stessi numeri casuali, cinque
+semi) e la causa vera di ogni attesa (Kronos: contesa, indisponibilità, priorità, lotto, esterna).
+Il codice è in `tests/simulation/benchmark/ground_truth/` e non usa il motore di DeliR.
+
+| Generatore | Cosa copre | Sviluppo | Validazione finale |
+| --- | --- | --- | --- |
+| SimPy (motore proprio, dispatcher con turni, assenze, priorità, lotti) | arrivi, risorse, flusso imperativo, attese, interventi, qualità dei dati, drift, fonti dichiarate | 30 | 20 |
+| Declare (MINERful, tracce da un modello LTLf nascosto) | flusso dichiarativo, con le stesse code e risorse di SimPy | 5 | 3 |
+| SimBank (De Moor et al. 2025) | politiche di decisione con un confondente nascosto | 3 | 3 |
+
+Le aziende si estraggono dal seme maestro `20261218`, stratificate in ogni split sulle 8 dimensioni
+del radar: ogni variante di ogni dimensione compare sia nello sviluppo sia nella validazione
+finale. Ogni azienda dà a DeliR solo il log As-Is osservato (eventi persi, rumore sui tempi,
+finestra d'estrazione) e il brief del consulente (settore, fonti dichiarate, interventi a parole).
+
+**Separazione.** Le aziende di sviluppo sono elencate con le loro varianti in
+`ground_truth/manifest.json` e si guardano liberamente. Le aziende di validazione finale sono state
+generate e congelate per hash il 2026-12-18, prima di qualsiasi misura, in
+`protocol/gt01.lock.json`: la guardia del §3 chiude la loro cartella nella cache finché non si
+entra in `protocol.final_evaluation()` con questa impronta, una volta, a selezione congelata.
+Il manifest non le descrive: le loro varianti stanno nei file della loro cartella, chiusa.
+
+Impronta SHA-256 del lucchetto di GT-01: `15036301370a692f7d7f1414d8fcc982bedb8cdc9d39dda563abaac0971d10c9`
+
+**Limiti.** La verità vale sotto le ipotesi del generatore (§11, validità causale): un errore
+piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li segue.

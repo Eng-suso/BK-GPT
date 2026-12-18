@@ -48,6 +48,8 @@ ROOT = BENCHMARK.parents[2]
 LOCK_PATH = BENCHMARK / "protocol" / "holdout.lock.json"
 # Il secondo set di holdout (PROTO-02), indipendente dal primo: il primo lucchetto resta com'e'.
 LOCK2_PATH = BENCHMARK / "protocol" / "holdout2.lock.json"
+# Le aziende sintetiche di validazione finale di GT-01, congelate da ground_truth/build.py.
+LOCK_GT_PATH = BENCHMARK / "protocol" / "gt01.lock.json"
 PROTOCOL_DOC = ROOT / "docs" / "vpt" / "PROTOCOL.md"
 
 # Estensioni con cui un log (o una sua copia convertita) puo' comparire su disco. Non
@@ -89,8 +91,8 @@ def load_lock(path: Path = LOCK_PATH) -> dict:
 
 @cache
 def lock_paths() -> tuple[Path, ...]:
-    """I lucchetti congelati: quello di PROTO-01 e, se c'e', il secondo set di PROTO-02."""
-    return tuple(path for path in (LOCK_PATH, LOCK2_PATH) if path.is_file())
+    """I lucchetti congelati: PROTO-01 e, se ci sono, il secondo set di PROTO-02 e le aziende finali di GT-01."""
+    return tuple(path for path in (LOCK_PATH, LOCK2_PATH, LOCK_GT_PATH) if path.is_file())
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,6 +279,27 @@ def final_evaluation(digest: str) -> Iterator[None]:
         raise HoldoutAccessError("impronta del lucchetto diversa: gli holdout restano chiusi")
     previous = getattr(_local, "open_lock", None)
     _local.open_lock = opened
+    try:
+        with _phase("final"):
+            yield
+    finally:
+        _local.open_lock = previous
+
+
+def generated_split_open(lock: Path) -> bool:
+    """Un insieme generato dal codice (GT-01) si ricostruisce solo a lucchetto aperto.
+
+    Le aziende finali di GT-01 si rigenerano dal seme senza aprire file: chi le estrae chiede questo
+    permesso, che vale in ``final_evaluation`` di ``lock`` o in ``freezing(lock)``.
+    """
+    return getattr(_local, "phase", "closed") == "final" and getattr(_local, "open_lock", None) == lock
+
+
+@contextmanager
+def freezing(lock: Path) -> Iterator[None]:
+    """Il thread congela ``lock`` (``build.py final``): ne genera il contenuto, come a lucchetto aperto."""
+    previous = getattr(_local, "open_lock", None)
+    _local.open_lock = lock
     try:
         with _phase("final"):
             yield

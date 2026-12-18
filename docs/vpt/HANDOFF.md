@@ -16,6 +16,8 @@ PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la 
 
 ANA-01 chiuso il 2026-12-17 (PR #246): sezione `## ANA-01` qui sotto.
 
+GT-01 chiuso il 2026-12-18: sezione `## GT-01` qui sotto. Sblocca CF-01.
+
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
 mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
 nelle bozze, 33 test frontend e 11 backend superati. Dettagli nel LOG.
@@ -34,6 +36,42 @@ cambiarla); i 7 e2e rossi anche su `main` vanno guardati a parte.
 Nessuno in corso: G3b è fatto (12 schede NO-GO, sezione `## G3b`). Liberi, con dipendenze
 chiuse: **B3.1**, **B3.2**, **B3.3**, **RAD-02** (tutti dopo G3b), **LIC-01**
 (P0), **ANA-01**, **GT-01**. ENG-02 dopo LIC-01.
+
+## GT-01
+
+Meta (PLAN): generatore SimPy indipendente dal motore di DeliR con le 8 dimensioni del radar;
+almeno 50 aziende sintetiche × 3 interventi con To-Be nascosto; almeno 2 generatori non
+derivati da Prosimos (SimBank, Declare); cause delle attese e parametri veri salvati; scenari di
+sviluppo separati da quelli della validazione finale, congelati per hash prima dell'uso.
+
+Progetto (in `tests/simulation/benchmark/ground_truth/`, solo ricerca, mai nel prodotto):
+- `company.py`: l'azienda come dati (arrivi, risorse, control flow ad albero, attese, drift,
+  qualità dei dati, fonti dichiarate); `sample.py` la estrae da un seme, stratificata perché ogni
+  variante di ogni dimensione cada sia nello sviluppo sia nella validazione finale.
+- `simpy_generator.py`: simulazione SimPy con dispatcher proprio (calendari, assenze, competenze,
+  multitasking, priorità, batching, timer esterni); ogni attesa si divide nelle 5 cause di Kronos
+  (contesa, indisponibilità, priorità, batching, estranea) e si salva.
+- `interventions.py`: 3 interventi per azienda (organico, automazione, capacità, routing); il
+  To-Be si simula con gli stessi semi (CRN) e se ne salvano i KPI veri e l'effetto, mai dati a DeliR.
+- `observe.py`: il log che DeliR vede (eventi mancanti, rumore, censura) separato dalla verità.
+- adattatori `simbank_adapter.py` (politiche di intervento, esiti controfattuali) e
+  `declare_adapter.py` (tracce da MINERful, Java, GPL-3.0: solo eseguito, mai copiato).
+- `build.py dev|final`: costruisce le aziende nella cache (`<cache>/gt01-<split>/<id>/`: log As-Is
+  osservato, brief del consulente, verità, eventi veri con le cause). `dev` scrive
+  `ground_truth/manifest.json`; `final` congela le aziende finali in `protocol/gt01.lock.json`
+  (chiuse dalla guardia di `protocol.py` come gli holdout, impronta in PROTOCOL.md §13).
+  Dimensioni: SimPy 30 sviluppo / 20 finali, Declare 5 / 3, SimBank 3 / 3 (5.000 casi), semi 1-5.
+
+Fatto (2026-12-18), meta raggiunta: 64 aziende (38 sviluppo, 26 finali) x 3 interventi, generatori
+SimPy, Declare e SimBank, tutte le varianti in entrambi gli split, 26 test verdi. Le aziende finali
+sono congelate in `protocol/gt01.lock.json` (impronta in PROTOCOL.md §13): non si aprono e non si
+rigenerano (`sample.plan("final")` rifiuta) fino alla valutazione finale di CF-01, una volta.
+Per usarle in sviluppo: `build.py dev` (2,5 min con 4 processi) ricrea la cache; il manifest dice
+le impronte attese. Cambiare il generatore cambia le impronte di sviluppo (si rigenera il manifest)
+ma non tocca le finali: rifarle è `--refreeze`, decisione di Sohayb.
+
+Ambiente: `/var/tmp/delir-gt01/venv` (Python 3.12, simpy 4.1.1, pandas, pm4py 2.7.8.1 per SimBank);
+servono Java 21 e i dataset `declare-log-generator` e `simbank` nella cache.
 
 ## Prompt per i prossimi agenti
 

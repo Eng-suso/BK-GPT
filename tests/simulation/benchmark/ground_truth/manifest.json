@@ -1,0 +1,1452 @@
+{
+  "point": "GT-01, docs/vpt/PLAN.md",
+  "master_seed": 20261218,
+  "truth_seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "bank_cases": 5000,
+  "counts": {
+    "dev": {
+      "simpy": 30,
+      "declare": 5,
+      "simbank": 3
+    },
+    "final": {
+      "simpy": 20,
+      "declare": 3,
+      "simbank": 3
+    }
+  },
+  "generators": {
+    "python": "3.12.3",
+    "simpy": "4.1.1",
+    "minerful_jar_sha256": "afc22a1dcab6dc75fd35213cbd168571fb175c342884d5e737616e68de4a6efd",
+    "xeger_java_sha256": "ae29c6adc4b529433b9102c494ab433fbbce3cfdf1d09c0cdc08f69a347ef544",
+    "simbank_simulation_sha256": "a1dac193547f7d0f48124c68a8b2cbf86e8edd45b43eb4ae9bd063ba512635e8"
+  },
+  "cache": "<cache dei dataset>/gt01-dev/<id>/",
+  "final": "congelate in tests/simulation/benchmark/protocol/gt01.lock.json, mai lette in sviluppo",
+  "dev": [
+    {
+      "id": "gt01-dev-000",
+      "generator": "simpy",
+      "sector": "banca",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "calendars",
+        "control_flow": "loop",
+        "waits": "batching",
+        "interventions": "no_capacity",
+        "data_quality": "noise",
+        "dynamics": "sudden",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-000.as_is.csv.gz": {
+          "sha256": "17e2a6e562bafc5a13b73fd0dbbd11b9c360d05569915a569a8048aa4b7fa40c",
+          "bytes": 163525
+        },
+        "gt01-dev-000.brief.json": {
+          "sha256": "44e8db87a3ad1f6b50aa51d4d8d3c457aee7c9d4c4073269f174fa915eb8d592",
+          "bytes": 1546
+        },
+        "gt01-dev-000.truth.json": {
+          "sha256": "ab11dd350e979badcc7777dc46dbea68a3b0f2210541d1d897aaaa959efa9620",
+          "bytes": 19780
+        },
+        "gt01-dev-000.truth_events.csv.gz": {
+          "sha256": "0d5bf1d1ed6de1718577dd25fbe7e3bd35c7be5063f40307c3dddc641a8bfe0b",
+          "bytes": 198880
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-001",
+      "generator": "simpy",
+      "sector": "logistica",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "multitasking",
+        "control_flow": "xor",
+        "waits": "congestion",
+        "interventions": "no_staffing",
+        "data_quality": "censoring",
+        "dynamics": "recurring",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-001.as_is.csv.gz": {
+          "sha256": "8b4c8f32cd0cb90dec9ac6266ba0b06ea6b75200855dc923872130245c73706a",
+          "bytes": 83730
+        },
+        "gt01-dev-001.brief.json": {
+          "sha256": "8177977dee76e9e8fb2255b1e3f4d8077d2f86f7e24e2ccd5ed4362f7e021cb1",
+          "bytes": 1532
+        },
+        "gt01-dev-001.truth.json": {
+          "sha256": "614ce9fe2ad3eb6e8234a660e41693e59a78a3a7198d342e6b3d5214589b85ae",
+          "bytes": 16225
+        },
+        "gt01-dev-001.truth_events.csv.gz": {
+          "sha256": "e1efb9b7b11dd554609665e89f04cf01b63569dac163f2c1e1b9f182615ed12a",
+          "bytes": 139576
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-002",
+      "generator": "simpy",
+      "sector": "procurement",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "multitasking",
+        "control_flow": "exceptions",
+        "waits": "batching",
+        "interventions": "no_routing",
+        "data_quality": "noise",
+        "dynamics": "recurring",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01-dev-002.as_is.csv.gz": {
+          "sha256": "c2c26b76de4d4829c443bab5738d1f6e996d02e3c5c6424074a32d52334130f0",
+          "bytes": 110628
+        },
+        "gt01-dev-002.brief.json": {
+          "sha256": "3f5c0e335d4295cac5a9857472fa57109a37f63facd276c3518f82b61e4a91ea",
+          "bytes": 1044
+        },
+        "gt01-dev-002.truth.json": {
+          "sha256": "a8cd68782f23536bd26c6048da2fda4c5f0adee07b200249fd1dbd306045b5c1",
+          "bytes": 16780
+        },
+        "gt01-dev-002.truth_events.csv.gz": {
+          "sha256": "04c73a0415d2378e2cec3cd5e006453eb8b9006b2d7c319178096e62beb55cd1",
+          "bytes": 144037
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-003",
+      "generator": "simpy",
+      "sector": "pubblica_amministrazione",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "absences",
+        "control_flow": "rework",
+        "waits": "congestion",
+        "interventions": "no_routing",
+        "data_quality": "censoring",
+        "dynamics": "gradual",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01-dev-003.as_is.csv.gz": {
+          "sha256": "c7ccd076c82acd81ceb503d7acae426452f3e80b10331cf74669fad7c5ac454a",
+          "bytes": 104860
+        },
+        "gt01-dev-003.brief.json": {
+          "sha256": "45e436341f0adc88a9b859ee3e0a551874c514a4678f8458e717c1e3ed5b0d1d",
+          "bytes": 871
+        },
+        "gt01-dev-003.truth.json": {
+          "sha256": "5d6634d3e3e782937810f0af5ebd401eb1de2a7fa4df3a85b883ae33d2bd77e3",
+          "bytes": 18737
+        },
+        "gt01-dev-003.truth_events.csv.gz": {
+          "sha256": "889cfd5d523a0867cd86e8e43c446b80d860d42daa713bd0a3d0e7914fcb8355",
+          "bytes": 167756
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-004",
+      "generator": "simpy",
+      "sector": "logistica",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "absences",
+        "control_flow": "loop",
+        "waits": "priority",
+        "interventions": "no_staffing",
+        "data_quality": "missing_events",
+        "dynamics": "gradual",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-004.as_is.csv.gz": {
+          "sha256": "bc5b2a3fec0591113c3efa530363cd1db88466fba6831a2d3b12f44153b976d8",
+          "bytes": 129718
+        },
+        "gt01-dev-004.brief.json": {
+          "sha256": "819000113f08d697e796644243b08a006cc32f2ba6389d021788980a253eef4b",
+          "bytes": 1005
+        },
+        "gt01-dev-004.truth.json": {
+          "sha256": "cea53c6001fd21b67769d76167f4b9f56f55afc40964d053301352b2de29896d",
+          "bytes": 16993
+        },
+        "gt01-dev-004.truth_events.csv.gz": {
+          "sha256": "cc9cfdc80acc8e082f941de2fe8f7c006afb368821d4c5d8f612d99a27d0b75d",
+          "bytes": 200935
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-005",
+      "generator": "simpy",
+      "sector": "logistica",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "skills",
+        "control_flow": "rework",
+        "waits": "priority",
+        "interventions": "no_capacity",
+        "data_quality": "missing_events",
+        "dynamics": "gradual",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-005.as_is.csv.gz": {
+          "sha256": "018c2421ee446872196f931d8ac8d8c3463a315d6a3ac42adea34b6459db946a",
+          "bytes": 156508
+        },
+        "gt01-dev-005.brief.json": {
+          "sha256": "0afccd21e47bb293eba8ca6e6d1cc9ee28d56e94036eac88f2ccf53ccc7df2e0",
+          "bytes": 1090
+        },
+        "gt01-dev-005.truth.json": {
+          "sha256": "dde1ceba62adcae68bb566b1db11cf057b069ed9f50ecb97a7161c67450706b6",
+          "bytes": 18550
+        },
+        "gt01-dev-005.truth_events.csv.gz": {
+          "sha256": "7515dff260554188a679036a1abdcabb03cd458d15ddbe86f6f2d4a14c4a4d25",
+          "bytes": 226797
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-006",
+      "generator": "simpy",
+      "sector": "sanita",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "multitasking",
+        "control_flow": "loop",
+        "waits": "congestion",
+        "interventions": "no_automation",
+        "data_quality": "censoring",
+        "dynamics": "sudden",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-006.as_is.csv.gz": {
+          "sha256": "08d04958fe7b579554d89160f36a9c773eb4f13562f0bea4b8f355357b2893b9",
+          "bytes": 132332
+        },
+        "gt01-dev-006.brief.json": {
+          "sha256": "621e48dde21b21414145721e13408c189cf3df37aac0f7ed5348f1cbfee71628",
+          "bytes": 1007
+        },
+        "gt01-dev-006.truth.json": {
+          "sha256": "79b4a41d5facd024c51eec775ab89f95fe4ead20c5ddb31673f7b86e595980e9",
+          "bytes": 15954
+        },
+        "gt01-dev-006.truth_events.csv.gz": {
+          "sha256": "9e0d59c80bc1d0f47ef5583eb00eb86e0c5b5ae04a3440006a783d00cbef1308",
+          "bytes": 214611
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-007",
+      "generator": "simpy",
+      "sector": "assistenza",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "absences",
+        "control_flow": "rework",
+        "waits": "external_timers",
+        "interventions": "no_capacity",
+        "data_quality": "missing_events",
+        "dynamics": "gradual",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-007.as_is.csv.gz": {
+          "sha256": "0dd5edcff56ee55dd0bc5b5e741d052f6a70e70f1ab5a2718305118f152706bd",
+          "bytes": 194406
+        },
+        "gt01-dev-007.brief.json": {
+          "sha256": "1721d027e204bff14caf072d598d461898485ecdd6889a5bed628728879d0a61",
+          "bytes": 1109
+        },
+        "gt01-dev-007.truth.json": {
+          "sha256": "cdbeba21d30ad85794551c5f85667c98f50101016e85056faf3b78b30b88026a",
+          "bytes": 27227
+        },
+        "gt01-dev-007.truth_events.csv.gz": {
+          "sha256": "f82ff6986cc68ba8645ae6b9cca4829bdca9816a13969b0260ce6937e1a20350",
+          "bytes": 286366
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-008",
+      "generator": "simpy",
+      "sector": "assistenza",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "calendars",
+        "control_flow": "and",
+        "waits": "batching",
+        "interventions": "no_staffing",
+        "data_quality": "noise",
+        "dynamics": "recurring",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-008.as_is.csv.gz": {
+          "sha256": "d8cdc78f3c7f9140d665d2eb2f47cab08904c7eaac6450e91091c8acc12a341a",
+          "bytes": 165566
+        },
+        "gt01-dev-008.brief.json": {
+          "sha256": "7082299d08c995cb2e398b0d32f70f81c9c2c8d592e48dcfc0bfc7618f758261",
+          "bytes": 1135
+        },
+        "gt01-dev-008.truth.json": {
+          "sha256": "f2aa235959405b36a5221f2f14a06cb02dd2cb0c731f373ccea69432e7625585",
+          "bytes": 19790
+        },
+        "gt01-dev-008.truth_events.csv.gz": {
+          "sha256": "2f91f18263f0e8910af0039db651feea55dd1bcdfeed55a73841ac047026f055",
+          "bytes": 208151
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-009",
+      "generator": "simpy",
+      "sector": "pubblica_amministrazione",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "absences",
+        "control_flow": "exceptions",
+        "waits": "external_timers",
+        "interventions": "no_staffing",
+        "data_quality": "censoring",
+        "dynamics": "gradual",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-009.as_is.csv.gz": {
+          "sha256": "154f1ec8623bfbe450c5f39ae9528db46b07f5c772a95a61c8a0961d6d326554",
+          "bytes": 61583
+        },
+        "gt01-dev-009.brief.json": {
+          "sha256": "5738199685751fcd9a5e641a921b472336ba79564ce9180ed8865c2f9cad155b",
+          "bytes": 1735
+        },
+        "gt01-dev-009.truth.json": {
+          "sha256": "5ea8a434c0edb9b284e0ccb2e2603da65efbb041426cff4cdd7c499536f79686",
+          "bytes": 19378
+        },
+        "gt01-dev-009.truth_events.csv.gz": {
+          "sha256": "6ddfacc3f40cee7a0213e00ea2eed387febe6df8942f5851a57c89d17cdb7d9c",
+          "bytes": 116924
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-010",
+      "generator": "simpy",
+      "sector": "logistica",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "calendars",
+        "control_flow": "and",
+        "waits": "congestion",
+        "interventions": "no_automation",
+        "data_quality": "censoring",
+        "dynamics": "sudden",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-010.as_is.csv.gz": {
+          "sha256": "ccc635ba1db9f09a0cb0581674c2e4d5b788342c8e58691e064a34c0157a1f64",
+          "bytes": 178618
+        },
+        "gt01-dev-010.brief.json": {
+          "sha256": "40db6c17589a6ab9571026d1e70832fbab7344700b76c57983ab70985388506a",
+          "bytes": 1012
+        },
+        "gt01-dev-010.truth.json": {
+          "sha256": "25b852dc1784b2309d4e13185b40ddb9a045594e96e916e335e8d1a6953b16a5",
+          "bytes": 18506
+        },
+        "gt01-dev-010.truth_events.csv.gz": {
+          "sha256": "aaa9fc81a77dc4ecb6c5e1f3350030c04a57e7aaf279c074b0c1419f4dc9cf28",
+          "bytes": 291816
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-011",
+      "generator": "simpy",
+      "sector": "sanita",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "absences",
+        "control_flow": "loop",
+        "waits": "external_timers",
+        "interventions": "no_capacity",
+        "data_quality": "censoring",
+        "dynamics": "recurring",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-011.as_is.csv.gz": {
+          "sha256": "5851cae081b41023e0c2f82e9e247555e653276af3ee8f2d007cf0cee004b50b",
+          "bytes": 103347
+        },
+        "gt01-dev-011.brief.json": {
+          "sha256": "9f6ab14708c5b7772f1a13ebb09b9634119c869df6c11e007e1e2cd2763bb97f",
+          "bytes": 1427
+        },
+        "gt01-dev-011.truth.json": {
+          "sha256": "adbff1899625daf2abf70f77a96fd32e88c68337da5be39fb8401fbcc4d92bd0",
+          "bytes": 22396
+        },
+        "gt01-dev-011.truth_events.csv.gz": {
+          "sha256": "e42cc84499df3f596f8b856a732cccbbc12488857d066e50167b3374a226c594",
+          "bytes": 217320
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-012",
+      "generator": "simpy",
+      "sector": "procurement",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "multitasking",
+        "control_flow": "rework",
+        "waits": "congestion",
+        "interventions": "no_automation",
+        "data_quality": "noise",
+        "dynamics": "sudden",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-012.as_is.csv.gz": {
+          "sha256": "2e09f4d72f5f27c5d0c6b26e8ef65ad3c259e5ccc49ffba4a59b193e53ff31e6",
+          "bytes": 217586
+        },
+        "gt01-dev-012.brief.json": {
+          "sha256": "3818a6f1b478500135208ec9e4f80795ea97541509689b3afbeb49377c04334d",
+          "bytes": 1706
+        },
+        "gt01-dev-012.truth.json": {
+          "sha256": "30def16589a649fc4d9ec153426df4b83500c2e855fb9d281596a54977af6017",
+          "bytes": 18101
+        },
+        "gt01-dev-012.truth_events.csv.gz": {
+          "sha256": "3877b2949b8d547dba2715d907db57a47505856766430e0e79470d9468ecc240",
+          "bytes": 265032
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-013",
+      "generator": "simpy",
+      "sector": "banca",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "calendars",
+        "control_flow": "loop",
+        "waits": "external_timers",
+        "interventions": "no_automation",
+        "data_quality": "censoring",
+        "dynamics": "recurring",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-013.as_is.csv.gz": {
+          "sha256": "58cbe5ece7a97ceebc253776ada4ee9d6c66609c330ea880e4442297eba6976f",
+          "bytes": 88473
+        },
+        "gt01-dev-013.brief.json": {
+          "sha256": "61086612f963e6ca7a84f8903c9b579893f7a699625b24fb4e90a37322ea6012",
+          "bytes": 1521
+        },
+        "gt01-dev-013.truth.json": {
+          "sha256": "84d082ac73497ea814e55032281d49646252e2507a3dd91c0345be17a57d085a",
+          "bytes": 19940
+        },
+        "gt01-dev-013.truth_events.csv.gz": {
+          "sha256": "2d197b08337bed0268cf612cbf15dfcd91a158404a55f835440b6fa4a3386d27",
+          "bytes": 186003
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-014",
+      "generator": "simpy",
+      "sector": "sanita",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "calendars",
+        "control_flow": "xor",
+        "waits": "external_timers",
+        "interventions": "no_staffing",
+        "data_quality": "noise",
+        "dynamics": "recurring",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-014.as_is.csv.gz": {
+          "sha256": "c9e581aeba5aef5879060e5fd4f5537821a81338d3cf172b38e75aa396ebd2a7",
+          "bytes": 127766
+        },
+        "gt01-dev-014.brief.json": {
+          "sha256": "704295ac646b5b0c275598c149ca55b39b81f06cca9b5c25e43ee5016c3dcdb1",
+          "bytes": 905
+        },
+        "gt01-dev-014.truth.json": {
+          "sha256": "97d26a4fd4beb7789d514a2fedaab149474e3900e5e5ad875bd3a077379cee34",
+          "bytes": 18038
+        },
+        "gt01-dev-014.truth_events.csv.gz": {
+          "sha256": "af7a178aa1dda0d9e366a710aafa9fbed5ccd15ad07616c84bee14e231276090",
+          "bytes": 161043
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-015",
+      "generator": "simpy",
+      "sector": "assistenza",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "skills",
+        "control_flow": "xor",
+        "waits": "congestion",
+        "interventions": "no_automation",
+        "data_quality": "noise",
+        "dynamics": "gradual",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-015.as_is.csv.gz": {
+          "sha256": "12161396bf7ca3086113b285aa55f210f8fc58202ccd1ca5ed1c8022287b0a9e",
+          "bytes": 154099
+        },
+        "gt01-dev-015.brief.json": {
+          "sha256": "10b2ff59dd5df94fe6c049bb15497c214798aa5c704e095dfc79d782c9183bd9",
+          "bytes": 963
+        },
+        "gt01-dev-015.truth.json": {
+          "sha256": "0c5e29d60225fde54283c1e709563a709389921dfcad865b21324200d3d1b1c1",
+          "bytes": 18940
+        },
+        "gt01-dev-015.truth_events.csv.gz": {
+          "sha256": "a515d48009331d064a14644bd238c3d6e6a9651868703851a667e8bd833628cf",
+          "bytes": 175872
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-016",
+      "generator": "simpy",
+      "sector": "assistenza",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "skills",
+        "control_flow": "exceptions",
+        "waits": "batching",
+        "interventions": "no_staffing",
+        "data_quality": "censoring",
+        "dynamics": "sudden",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-016.as_is.csv.gz": {
+          "sha256": "0369d783399239198f012c3cf3638c845a4f04c2dd0083d6813743ba596ddc25",
+          "bytes": 84010
+        },
+        "gt01-dev-016.brief.json": {
+          "sha256": "179b60b17922d61e5d85579f5a0c33bb5fb2fa8243d0fe57394339be3d1fd616",
+          "bytes": 1773
+        },
+        "gt01-dev-016.truth.json": {
+          "sha256": "914135f6859936b9a90c4bf337e589e7734211fef5c1374768cd6e247a0c82d7",
+          "bytes": 19106
+        },
+        "gt01-dev-016.truth_events.csv.gz": {
+          "sha256": "ae793c424a3fe4950a8c100186d87719b97eda7044f5a21d51806e5e8d288444",
+          "bytes": 149117
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-017",
+      "generator": "simpy",
+      "sector": "banca",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "multitasking",
+        "control_flow": "exceptions",
+        "waits": "batching",
+        "interventions": "no_routing",
+        "data_quality": "missing_events",
+        "dynamics": "gradual",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01-dev-017.as_is.csv.gz": {
+          "sha256": "51deeb8e841990591d8676f20ecec16948bfc1c131fdb51fd556a6d6bfd26ab7",
+          "bytes": 99758
+        },
+        "gt01-dev-017.brief.json": {
+          "sha256": "c66e2257727e738a412c7a3c062b749218c51e6b017d34adc43a757176718924",
+          "bytes": 904
+        },
+        "gt01-dev-017.truth.json": {
+          "sha256": "5a9a277354e0b45f26491d728ac5f3d88cf2f791ae07f95d3d0014b184f497f0",
+          "bytes": 16992
+        },
+        "gt01-dev-017.truth_events.csv.gz": {
+          "sha256": "f812762fab97f371278196609c910d5bc165591196f8385706c94e4b682c93fe",
+          "bytes": 180712
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-018",
+      "generator": "simpy",
+      "sector": "banca",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "calendars",
+        "control_flow": "and",
+        "waits": "batching",
+        "interventions": "no_routing",
+        "data_quality": "missing_events",
+        "dynamics": "recurring",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01-dev-018.as_is.csv.gz": {
+          "sha256": "941d3eb20409643728cb46cce2485786bafbf3091aa1a9f9cc6ad11d2957d533",
+          "bytes": 187001
+        },
+        "gt01-dev-018.brief.json": {
+          "sha256": "2281a28208f48c7d0b12bdaab1b2cde913835ac8b586d3bc48cdf9e526073d48",
+          "bytes": 1701
+        },
+        "gt01-dev-018.truth.json": {
+          "sha256": "bf53a6f3e91a3f6a24a88f1c17194433790bc92891fedf78ad88aa7dc1092a0a",
+          "bytes": 24730
+        },
+        "gt01-dev-018.truth_events.csv.gz": {
+          "sha256": "2e668f9eaa9f8c791250546631744e996e4a3d28ce0506b049845512ef843e1b",
+          "bytes": 267355
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-019",
+      "generator": "simpy",
+      "sector": "pubblica_amministrazione",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "skills",
+        "control_flow": "xor",
+        "waits": "batching",
+        "interventions": "no_automation",
+        "data_quality": "noise",
+        "dynamics": "sudden",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-019.as_is.csv.gz": {
+          "sha256": "aa24fb2714f363eb4d1659220d47651fddba204707a168d6c4394e9cdeb6fd2b",
+          "bytes": 125656
+        },
+        "gt01-dev-019.brief.json": {
+          "sha256": "81be90ef1cef0568752c751fd1c26bc559c2d4d1cb20332edc1c0d6443a2cc17",
+          "bytes": 944
+        },
+        "gt01-dev-019.truth.json": {
+          "sha256": "54597bd262d436ad07aa5a14502e32b8d66fc0fd75515fae075cefe62203e022",
+          "bytes": 18262
+        },
+        "gt01-dev-019.truth_events.csv.gz": {
+          "sha256": "b9b9e06dbb1e6f6739d8561c3a4028ea3105b9003cafef2eb832341d7b5ac087",
+          "bytes": 153850
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-020",
+      "generator": "simpy",
+      "sector": "sanita",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "skills",
+        "control_flow": "xor",
+        "waits": "external_timers",
+        "interventions": "no_automation",
+        "data_quality": "noise",
+        "dynamics": "sudden",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-020.as_is.csv.gz": {
+          "sha256": "687a3c0ce75f3746eddfb3ae654720d2870e17b1e475db669936d91d7f4f9282",
+          "bytes": 163049
+        },
+        "gt01-dev-020.brief.json": {
+          "sha256": "d15b9bfa7e9de7132810ea8f2c9ab9fbc31ec1f4f03a6f5d8e9563b7d46aa697",
+          "bytes": 876
+        },
+        "gt01-dev-020.truth.json": {
+          "sha256": "2957a0b7901af02f435fca55de061e9d268184c55fcf92695a5f7eb63ab0a87b",
+          "bytes": 19493
+        },
+        "gt01-dev-020.truth_events.csv.gz": {
+          "sha256": "c97e2b531135638e8e09a160d9ab8e9e84c5019dd1c9702364423c2d9dd2bc23",
+          "bytes": 219465
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-021",
+      "generator": "simpy",
+      "sector": "assistenza",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "calendars",
+        "control_flow": "exceptions",
+        "waits": "priority",
+        "interventions": "no_routing",
+        "data_quality": "missing_events",
+        "dynamics": "sudden",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01-dev-021.as_is.csv.gz": {
+          "sha256": "b0015e544040064fd0c52071dcb3fe8717875314e5d61f61315fabb23c8c2fc5",
+          "bytes": 87203
+        },
+        "gt01-dev-021.brief.json": {
+          "sha256": "4b7ca5f48cd03d05bb0706d360e101f2ee04894d90ca038d18ae13e03cde4729",
+          "bytes": 1030
+        },
+        "gt01-dev-021.truth.json": {
+          "sha256": "d3b4049ce1e1ec2f056a85f8b7da3768e0d088cbcdde42bfce7a57748806646e",
+          "bytes": 17573
+        },
+        "gt01-dev-021.truth_events.csv.gz": {
+          "sha256": "364f376f1b6fabec2653bd448a19f633ecc0b10407e9e5b41ac3cb5ab8236dac",
+          "bytes": 123149
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-022",
+      "generator": "simpy",
+      "sector": "pubblica_amministrazione",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "calendars",
+        "control_flow": "rework",
+        "waits": "congestion",
+        "interventions": "no_capacity",
+        "data_quality": "censoring",
+        "dynamics": "gradual",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-022.as_is.csv.gz": {
+          "sha256": "9323102af701e0fc3247b7462a74c695c1638226d779d26598755c807a6c694e",
+          "bytes": 168264
+        },
+        "gt01-dev-022.brief.json": {
+          "sha256": "b936d4a7b0c80d5096599b5f0a8d0e8cc45746412d4436c7b8a7d359c1713bdb",
+          "bytes": 881
+        },
+        "gt01-dev-022.truth.json": {
+          "sha256": "df8b5229ed628084e7d2ad8db07cf9df638b7f74570d9c7e5daa5144855575db",
+          "bytes": 20019
+        },
+        "gt01-dev-022.truth_events.csv.gz": {
+          "sha256": "acd9ab4a26ff6f833382df793fbf736274cf41b33bb5ec80b6a5121405cbb289",
+          "bytes": 284700
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-023",
+      "generator": "simpy",
+      "sector": "sanita",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "skills",
+        "control_flow": "loop",
+        "waits": "priority",
+        "interventions": "no_capacity",
+        "data_quality": "missing_events",
+        "dynamics": "gradual",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-023.as_is.csv.gz": {
+          "sha256": "02326dee4ea89304b3ad4ebd7f197ec45061ef9cca289479dfddf7560ec18b28",
+          "bytes": 98229
+        },
+        "gt01-dev-023.brief.json": {
+          "sha256": "f049186572f57dbec6a0313b1ff496056a74d814405394c12264734b2192b053",
+          "bytes": 978
+        },
+        "gt01-dev-023.truth.json": {
+          "sha256": "b37a9245c7a833464779c3c64f0fb3265ccb81fa5bdfe80f5dbc7ba54047c97a",
+          "bytes": 17682
+        },
+        "gt01-dev-023.truth_events.csv.gz": {
+          "sha256": "b8714b28ad2fd6973f4715f6a02ec0297b0bcb25adfb65571ff9410e3e260f37",
+          "bytes": 125394
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-024",
+      "generator": "simpy",
+      "sector": "procurement",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "absences",
+        "control_flow": "and",
+        "waits": "external_timers",
+        "interventions": "no_staffing",
+        "data_quality": "missing_events",
+        "dynamics": "recurring",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-024.as_is.csv.gz": {
+          "sha256": "19210ad47433c5fc7f1cfd9b3eb476a6dadc7325855f38444894a581d846b571",
+          "bytes": 210072
+        },
+        "gt01-dev-024.brief.json": {
+          "sha256": "fbfc896fd1e8ee94a3c5e90b74b864ef85c864f1a3f63ad8218708940a636b3d",
+          "bytes": 967
+        },
+        "gt01-dev-024.truth.json": {
+          "sha256": "79a0f8dcef9c8fd4939fa40e5e15af9787effbdf478fc366487e61a02e8fd775",
+          "bytes": 23113
+        },
+        "gt01-dev-024.truth_events.csv.gz": {
+          "sha256": "1ddc9e515f869f75310776d4d633718991e7ede639aed6a79598738d5df8968e",
+          "bytes": 351663
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-025",
+      "generator": "simpy",
+      "sector": "sanita",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "multitasking",
+        "control_flow": "and",
+        "waits": "priority",
+        "interventions": "no_capacity",
+        "data_quality": "noise",
+        "dynamics": "recurring",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-025.as_is.csv.gz": {
+          "sha256": "240e2c76ce8dd819040054b0fff78e58e2be5c27221a329efddc6c2ff88dd7de",
+          "bytes": 176436
+        },
+        "gt01-dev-025.brief.json": {
+          "sha256": "e93e6b842710f9aabef33b1707089762643400421baa9a1fdc42bf76004ced01",
+          "bytes": 877
+        },
+        "gt01-dev-025.truth.json": {
+          "sha256": "dc7271f06cd3bde90584db803af8e924bf154b5ac7b861c212745a83ca0cbd01",
+          "bytes": 18645
+        },
+        "gt01-dev-025.truth_events.csv.gz": {
+          "sha256": "6c4fd8c841fe0d8867d9063c7299abd74fd88429751965643c67bd9ba005b2d9",
+          "bytes": 183313
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-026",
+      "generator": "simpy",
+      "sector": "banca",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "absences",
+        "control_flow": "rework",
+        "waits": "batching",
+        "interventions": "no_routing",
+        "data_quality": "missing_events",
+        "dynamics": "gradual",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01-dev-026.as_is.csv.gz": {
+          "sha256": "fc8cd957f76a1204079eae99fddc603ffaf0e6f4308b78642c188a41a033389f",
+          "bytes": 129358
+        },
+        "gt01-dev-026.brief.json": {
+          "sha256": "8e233e78a1fca93d027ee81229968eb33b02c6497d09425dd98557308962360a",
+          "bytes": 1067
+        },
+        "gt01-dev-026.truth.json": {
+          "sha256": "9bfb06866367c8ea7a6c0d88a7b67e65501f03360c9eba5e4bba043b4ac7e2a3",
+          "bytes": 19245
+        },
+        "gt01-dev-026.truth_events.csv.gz": {
+          "sha256": "153ba2c07aa6d86eba39a63ae9baeb571a79bfc951d83db0c71cd6770dd6cf8c",
+          "bytes": 199529
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-027",
+      "generator": "simpy",
+      "sector": "banca",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "absences",
+        "control_flow": "xor",
+        "waits": "priority",
+        "interventions": "no_staffing",
+        "data_quality": "missing_events",
+        "dynamics": "recurring",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "automation",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-027.as_is.csv.gz": {
+          "sha256": "d26a33420cf09241a7b34a92c423da6ce7595c84ce430711b9f7d60f57f1d431",
+          "bytes": 81588
+        },
+        "gt01-dev-027.brief.json": {
+          "sha256": "0672be595a5f007f767c5ad17ecddb9004f41dc02ceb8d2950863eaa4d50a8ff",
+          "bytes": 927
+        },
+        "gt01-dev-027.truth.json": {
+          "sha256": "400453084f9e2c35f721538567c7093975edfcfc40a71edbde13f4d87c728b0c",
+          "bytes": 17856
+        },
+        "gt01-dev-027.truth_events.csv.gz": {
+          "sha256": "cca7d8f4bfb3cfc0759f81ef2fa8237efa75750478295525b03dd18de2f6c33b",
+          "bytes": 125696
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-028",
+      "generator": "simpy",
+      "sector": "procurement",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "multitasking",
+        "control_flow": "and",
+        "waits": "priority",
+        "interventions": "no_routing",
+        "data_quality": "censoring",
+        "dynamics": "sudden",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01-dev-028.as_is.csv.gz": {
+          "sha256": "1f6521013cd87869dc416836c4ef6c4443dd33cf9d3e3cfcbdbf8a797f6c6086",
+          "bytes": 154888
+        },
+        "gt01-dev-028.brief.json": {
+          "sha256": "76a5873431209f6febc8b86ae804c4bfce25a846c893a4ce4ea2cc075bb2f567",
+          "bytes": 1662
+        },
+        "gt01-dev-028.truth.json": {
+          "sha256": "fb32d0adadef97fdc10a517c444e5ccc73739a813fc2cabb7299d270235b5e78",
+          "bytes": 20047
+        },
+        "gt01-dev-028.truth_events.csv.gz": {
+          "sha256": "29757ef68e13dc39653156a53ddd93a5c37595392c93ad523526c8d7da90a38e",
+          "bytes": 205691
+        }
+      }
+    },
+    {
+      "id": "gt01-dev-029",
+      "generator": "simpy",
+      "sector": "procurement",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "skills",
+        "control_flow": "exceptions",
+        "waits": "congestion",
+        "interventions": "no_automation",
+        "data_quality": "noise",
+        "dynamics": "sudden",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "capacity",
+        "routing"
+      ],
+      "files": {
+        "gt01-dev-029.as_is.csv.gz": {
+          "sha256": "c82a6eef619bf647a83a7c9a0154a1a5f3a95575599cd3357f9970a12cf8568b",
+          "bytes": 158996
+        },
+        "gt01-dev-029.brief.json": {
+          "sha256": "f0927acd38b5b39639da022972ed8b53b8995b4c1262fb80d0a5f876b1c03210",
+          "bytes": 1656
+        },
+        "gt01-dev-029.truth.json": {
+          "sha256": "30083119e1adc921268421540d0d1350b5189088d281b23d8472600c357af50c",
+          "bytes": 17154
+        },
+        "gt01-dev-029.truth_events.csv.gz": {
+          "sha256": "ba3343e6638c1eaf06b10182e96badb0334ff5efabded936200161ca269bd03c",
+          "bytes": 200216
+        }
+      }
+    },
+    {
+      "id": "gt01bank-dev-000",
+      "generator": "simbank",
+      "sector": "banca",
+      "decision": "choose_procedure",
+      "interventions": [
+        "policy",
+        "policy",
+        "policy"
+      ],
+      "files": {
+        "gt01bank-dev-000.as_is.csv.gz": {
+          "sha256": "82fd688e77a5ba1657afeb06819107886058adcfcbfa5f980b68b7e0e0b325f5",
+          "bytes": 562590
+        },
+        "gt01bank-dev-000.brief.json": {
+          "sha256": "78b444e6d4bdb212e8f064a83f0ad0a79e242026062569d20c53309527f8f46a",
+          "bytes": 861
+        },
+        "gt01bank-dev-000.truth.json": {
+          "sha256": "f9d0f01181e1683e768a348e0c7f71e6ad178d772020717cf7b1de5f6082333e",
+          "bytes": 2519
+        },
+        "gt01bank-dev-000.truth_events.csv.gz": {
+          "sha256": "6a2b0432557c418a5cc6b14dc26a7ca9174b5af55759d966359fe44ee9528383",
+          "bytes": 517899
+        }
+      }
+    },
+    {
+      "id": "gt01bank-dev-001",
+      "generator": "simbank",
+      "sector": "banca",
+      "decision": "set_ir_3_levels",
+      "interventions": [
+        "policy",
+        "policy",
+        "policy"
+      ],
+      "files": {
+        "gt01bank-dev-001.as_is.csv.gz": {
+          "sha256": "40c094f167bc7381b43a54e416490811c3e5b8f38092333604060ef18fa2af01",
+          "bytes": 606931
+        },
+        "gt01bank-dev-001.brief.json": {
+          "sha256": "7f644e83041d9641e2e3edb4b3daf29c362248787ef14e6e290358acbcaef20e",
+          "bytes": 805
+        },
+        "gt01bank-dev-001.truth.json": {
+          "sha256": "fa7cbb74e09b61e7864b195c28d541c3d9b83b458a20f3b9ba160f2f57afe28b",
+          "bytes": 2470
+        },
+        "gt01bank-dev-001.truth_events.csv.gz": {
+          "sha256": "711ba5f9816a23911bf220ea92a39fd0a563994d292dc00ccd266c37d68e09cc",
+          "bytes": 558769
+        }
+      }
+    },
+    {
+      "id": "gt01bank-dev-002",
+      "generator": "simbank",
+      "sector": "banca",
+      "decision": "time_contact_HQ",
+      "interventions": [
+        "policy",
+        "policy",
+        "policy"
+      ],
+      "files": {
+        "gt01bank-dev-002.as_is.csv.gz": {
+          "sha256": "1c03e4db46c11910a0fc50ddc88d1a96d245e617586a2453f53107eb3c839010",
+          "bytes": 590787
+        },
+        "gt01bank-dev-002.brief.json": {
+          "sha256": "5002a6afd45a43e0d8cb94b415a0ef17c6b8721efb91d5a9f009b6f6997a0362",
+          "bytes": 825
+        },
+        "gt01bank-dev-002.truth.json": {
+          "sha256": "ec79c0e78baacab06fdd223b99a247bcc6e610818b443fca118594cf4fd1c5fa",
+          "bytes": 2483
+        },
+        "gt01bank-dev-002.truth_events.csv.gz": {
+          "sha256": "2d1af0dacfca4a953eeef6fbad34359a512ae798fc0fdac9b4adfc52ceede108",
+          "bytes": 548945
+        }
+      }
+    },
+    {
+      "id": "gt01decl-dev-000",
+      "generator": "declare",
+      "sector": "logistica",
+      "variants": {
+        "arrivals": "trend",
+        "resources": "calendars",
+        "control_flow": "declarative",
+        "waits": "priority",
+        "interventions": "no_routing",
+        "data_quality": "missing_events",
+        "dynamics": "gradual",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01decl-dev-000.as_is.csv.gz": {
+          "sha256": "2dceff65190570a605dc023cb4a387ddc0e4d467e36b873c0b131673670e2096",
+          "bytes": 316405
+        },
+        "gt01decl-dev-000.brief.json": {
+          "sha256": "d0b1b37744d4a8b8e80d30a35d3eed18de29321cf0d4daab427c6483764ec2e8",
+          "bytes": 949
+        },
+        "gt01decl-dev-000.truth.json": {
+          "sha256": "677a73c89e3767348c8cc4d7e21168b39571dc2d1ef453b4a17d42530e207553",
+          "bytes": 196160
+        },
+        "gt01decl-dev-000.truth_events.csv.gz": {
+          "sha256": "142b1b5d4d53e00fd27b4b6b11daf2e13b1d255849b3e6e2ec6540ea8e1acda4",
+          "bytes": 440026
+        }
+      }
+    },
+    {
+      "id": "gt01decl-dev-001",
+      "generator": "declare",
+      "sector": "pubblica_amministrazione",
+      "variants": {
+        "arrivals": "seasonal",
+        "resources": "absences",
+        "control_flow": "declarative",
+        "waits": "congestion",
+        "interventions": "no_routing",
+        "data_quality": "noise",
+        "dynamics": "recurring",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01decl-dev-001.as_is.csv.gz": {
+          "sha256": "f13d02d146c529d0f26cbc44e6defb46f2a9283ce0404b353eea0bf41298f3b8",
+          "bytes": 282465
+        },
+        "gt01decl-dev-001.brief.json": {
+          "sha256": "2901db9ea256f41940ffa55652ec8524facad591cfd15bd4015d30ea91efe102",
+          "bytes": 1077
+        },
+        "gt01decl-dev-001.truth.json": {
+          "sha256": "ed1e1a7c63035a83ee193a88db1d2ab4a13825d60896dddd346d8fd9f7deb08e",
+          "bytes": 154933
+        },
+        "gt01decl-dev-001.truth_events.csv.gz": {
+          "sha256": "d9685dd24d9a78a17985434cc481dd36831f70418f15f7a2fab4140587bd0912",
+          "bytes": 298391
+        }
+      }
+    },
+    {
+      "id": "gt01decl-dev-002",
+      "generator": "declare",
+      "sector": "procurement",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "multitasking",
+        "control_flow": "declarative",
+        "waits": "batching",
+        "interventions": "no_routing",
+        "data_quality": "missing_events",
+        "dynamics": "sudden",
+        "uncertainty": "incomplete_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01decl-dev-002.as_is.csv.gz": {
+          "sha256": "160b02cd0610b768238e8096d73b885e60eb21a04de881e54be8ed0c0062026a",
+          "bytes": 225189
+        },
+        "gt01decl-dev-002.brief.json": {
+          "sha256": "3fb95fbd48ba43cefb7867415143545780f01b2b6893c284adb76f665071c05c",
+          "bytes": 1078
+        },
+        "gt01decl-dev-002.truth.json": {
+          "sha256": "a2d7472435ae2f9a3f3306f74dabd3f5f50b1534527bf7706446b53cd286df6b",
+          "bytes": 148674
+        },
+        "gt01decl-dev-002.truth_events.csv.gz": {
+          "sha256": "dd2861ea814dfdd78e06fa84c6ad585b513e2fd796c88ee403927fdacd53f409",
+          "bytes": 323670
+        }
+      }
+    },
+    {
+      "id": "gt01decl-dev-003",
+      "generator": "declare",
+      "sector": "sanita",
+      "variants": {
+        "arrivals": "spikes",
+        "resources": "calendars",
+        "control_flow": "declarative",
+        "waits": "congestion",
+        "interventions": "no_routing",
+        "data_quality": "censoring",
+        "dynamics": "sudden",
+        "uncertainty": "hidden_parameters"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01decl-dev-003.as_is.csv.gz": {
+          "sha256": "ee64ed326dc8998c22ee486100a9f020df920acd8114ea0000386a2c87bb8a45",
+          "bytes": 113043
+        },
+        "gt01decl-dev-003.brief.json": {
+          "sha256": "aedd3f0c59d0c8f614221cf73ea4e038e784986c55fba32780d55427c84476ef",
+          "bytes": 855
+        },
+        "gt01decl-dev-003.truth.json": {
+          "sha256": "3779e38c1386971a5018cdde4162aa9288b304f48716b9f30a3edfaa5c1e371c",
+          "bytes": 109415
+        },
+        "gt01decl-dev-003.truth_events.csv.gz": {
+          "sha256": "17b33cab194eecc59d2a980859574570d4fe718b9c9bbe5959c054c4c5e20548",
+          "bytes": 198063
+        }
+      }
+    },
+    {
+      "id": "gt01decl-dev-004",
+      "generator": "declare",
+      "sector": "assistenza",
+      "variants": {
+        "arrivals": "stationary",
+        "resources": "skills",
+        "control_flow": "declarative",
+        "waits": "external_timers",
+        "interventions": "no_routing",
+        "data_quality": "noise",
+        "dynamics": "gradual",
+        "uncertainty": "contradictory_sources"
+      },
+      "interventions": [
+        "staffing",
+        "automation",
+        "capacity"
+      ],
+      "files": {
+        "gt01decl-dev-004.as_is.csv.gz": {
+          "sha256": "973d2775427f34fe8f3c5a5cb10e7cbac9056a91edfa3dfdc16aa309692648d0",
+          "bytes": 406698
+        },
+        "gt01decl-dev-004.brief.json": {
+          "sha256": "d38ea1b98509badd877ff6fcb1618913cf20e0f6e431864828b61f581f988414",
+          "bytes": 1653
+        },
+        "gt01decl-dev-004.truth.json": {
+          "sha256": "e8f49d634afa91672dc3bf409f9f369a9db9553032ec25020033ed524dbdb0ac",
+          "bytes": 161389
+        },
+        "gt01decl-dev-004.truth_events.csv.gz": {
+          "sha256": "8b38c0271679c42e4efe3ec314d887bae18ccff5444eb48ac0074d2585532ba7",
+          "bytes": 541452
+        }
+      }
+    }
+  ]
+}

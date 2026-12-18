@@ -507,6 +507,14 @@ jobs:
       - name: Analytic truth on Prosimos 2.1
         run: python -m pytest --noconftest tests/simulation/benchmark/analytic -q
 
+      # GT-01: il generatore con verita' nota (SimPy, senza dati; MINERful e SimBank si saltano).
+      # Venv proprio: `wittgenstein`, dipendenza della catena Prosimos, installa un pacchetto `tests` che copre il nostro.
+      - name: Ground-truth generator
+        run: |
+          python -m venv /tmp/gt01
+          /tmp/gt01/bin/pip install simpy==4.1.1 pytest==9.1.1
+          /tmp/gt01/bin/python -m pytest --noconftest tests/simulation/benchmark/ground_truth -q
+
   ci-success:
     name: All CI checks passed
     runs-on: ubuntu-latest
