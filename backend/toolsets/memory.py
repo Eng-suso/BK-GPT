@@ -965,13 +965,20 @@ def manage_consultant_playbook(
         )
 
     if normalized_operation == "generalize":
-        # `client_id` c'e' sempre: generalize passa dalla risoluzione del progetto.
-        if not playbook_id or client_id is None:
+        if not playbook_id:
             return enterprise_tool_result(
                 status="blocked",
                 action="manage_consultant_playbook",
                 entity_type="consultant_playbook",
                 summary="generalize richiede playbook_id (il playbook client-scoped sorgente).",
+                payload={"operation": normalized_operation},
+            )
+        if client_id is None:
+            return enterprise_tool_result(
+                status="blocked",
+                action="manage_consultant_playbook",
+                entity_type="consultant_playbook",
+                summary="generalize richiede un cliente risolto dal progetto.",
                 payload={"operation": normalized_operation},
             )
         result = canonical_memory.generalize_procedural(
