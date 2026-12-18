@@ -61,7 +61,7 @@ from backend.simulation.storage import (
 )
 
 
-RunRequest = CreateSimulationRunRequest | CreateSimulationModelRunRequest
+type RunRequest = CreateSimulationRunRequest | CreateSimulationModelRunRequest
 
 logger = logging.getLogger(__name__)
 
@@ -444,7 +444,8 @@ def prepare_sensitivity_runs(
 
     variants: list[tuple[CreateSimulationRunRequest, str]] = [(base.model_copy(update={"sensitivity_study": study}), name)]
     for factor in request.factors:
-        for direction, sign in (("low", "-"), ("high", "+")):
+        directions: tuple[tuple[Literal["low", "high"], str], ...] = (("low", "-"), ("high", "+"))
+        for direction, sign in directions:
             variant = perturb(base, factor, direction, request.delta)
             variant = _with_horizon(bpmn_model, variant).model_copy(update={
                 "sensitivity_study": study,

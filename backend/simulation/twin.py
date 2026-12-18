@@ -391,7 +391,7 @@ def _baseline_model(bpmn_xml: str, latest: dict | None, request: CreateSimulatio
     from backend.simulation.storage import get_simulation_run_model
 
     tasks, gateways = parse_bpmn_for_simulation(get_engine().prepare_bpmn(bpmn_xml))
-    names = {item.id: item.name for item in [*tasks, *gateways] if item.name}
+    names = {task.id: task.name for task in tasks if task.name} | {gate.id: gate.name for gate in gateways if gate.name}
     if latest is not None:
         _, stored = get_simulation_run_model(latest["id"])
         if stored:
