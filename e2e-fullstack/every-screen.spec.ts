@@ -24,10 +24,14 @@ import { expect, test, type Page } from '@playwright/test';
 const PROJECT = '/projects/riorganizzazione-ciclo-passivo';
 const PROCESS = `${PROJECT}/processes/ciclo-passivo`;
 
-// Il titolo che compare solo se il record e' arrivato dal backend.
-const SCREENS: Array<[path: string, heading: string]> = [
+// Cosa compare solo se la pagina e' arrivata davvero: di norma il titolo del
+// record seminato.
+type Anchor = [path: string, name: string, role?: 'heading' | 'textbox'];
+const SCREENS: Anchor[] = [
   ['/home', 'Home'],
-  ['/consultant', 'Assistente consulente'],
+  // Il titolo e' quello dell'ultima conversazione aperta (la spec della chat
+  // ne crea una prima di questa): la chat si riconosce dal compositore.
+  ['/consultant', 'Scrivi un messaggio…', 'textbox'],
   ['/clients', 'Clienti'],
   ['/clients/esaote-s-p-a', 'Esaote S.p.A.'],
   ['/projects', 'Progetti'],
@@ -113,12 +117,12 @@ async function nextTab(page: Page, visited: Set<string>) {
   return index < 0 ? null : { tab: tabs.nth(index), label: labels[index] };
 }
 
-for (const [path, heading] of SCREENS) {
+for (const [path, name, role = 'heading'] of SCREENS) {
   test(`${path} si apre e le sue schede funzionano`, async ({ page }) => {
     const problems = watch(page);
 
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
+    await expect(page.getByRole(role, { name, exact: true }).first()).toBeVisible();
     await check(page, problems, `all'apertura di ${path}`);
 
     // Per nome e non per posizione: una scheda puo' farne comparire altre
