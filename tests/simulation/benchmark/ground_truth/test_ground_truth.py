@@ -265,6 +265,18 @@ def test_declare_constraints_follow_ltlf():
             assert not declare_adapter.satisfies(trace, (constraint,), acts), (constraint, trace)
 
 
+def test_declare_models_that_cannot_run_are_drawn_again():
+    C = declare_adapter.Constraint  # noqa: N806
+    base = (C("init", "s"), C("existence", "a"))
+    # L'ultima attivita' chiede una risposta dopo di se' (il caso trovato nel build).
+    assert not declare_adapter._consistent((*base, C("response", "a", "b"), C("end", "a")))
+    # Due attivita' obbligate che si escludono.
+    assert not declare_adapter._consistent((*base, C("precedence", "x", "a"), C("not_coexistence", "x", "a")))
+    assert declare_adapter._consistent((*base, C("response", "a", "b"), C("not_coexistence", "c", "d")))
+    rng = random.Random(1)
+    assert all(declare_adapter._consistent(declare_adapter.model(rng, list("sabcdefg"))) for _ in range(200))
+
+
 @pytest.mark.skipif(not declare_adapter.available(), reason="MINERful non scaricato o Java assente")
 def test_minerful_traces_satisfy_the_hidden_model_and_are_reproducible():
     rng = random.Random(5)

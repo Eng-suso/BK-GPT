@@ -36,6 +36,10 @@ type Template = Literal[
 ]
 
 
+class UnsatisfiableModel(ValueError):
+    """MINERful non trova nessuna traccia: il modello non ha esecuzioni."""
+
+
 @dataclass(frozen=True)
 class Constraint:
     template: Template
@@ -69,7 +73,17 @@ class Constraint:
 
 
 def model(rng: random.Random, activities: list[str]) -> tuple[Constraint, ...]:
-    """Un modello Declare a caso ma soddisfacibile: inizio fisso, relazioni, scelte esclusive."""
+    """Un modello Declare a caso ma soddisfacibile: inizio fisso, relazioni, scelte esclusive.
+
+    Si estrae di nuovo finche' il modello non e' coerente (``_consistent``): il seme resta lo stesso.
+    """
+    while True:
+        constraints = _draw(rng, activities)
+        if _consistent(constraints):
+            return constraints
+
+
+def _draw(rng: random.Random, activities: list[str]) -> tuple[Constraint, ...]:
     first, *rest = activities
     pick = rng.sample
     constraints = [Constraint("init", first), Constraint("at_most_one", first)]
@@ -86,6 +100,28 @@ def model(rng: random.Random, activities: list[str]) -> tuple[Constraint, ...]:
     if rng.random() < 0.5:
         constraints.append(Constraint("end", rng.choice(core)))
     return tuple(constraints)
+
+
+def _consistent(constraints: tuple[Constraint, ...]) -> bool:
+    """Le attivita' obbligate non si escludono e l'ultima non chiede nulla dopo di se'.
+
+    Con i modelli di ``_draw`` (un solo inizio, relazioni fra attivita' diverse, tracce fino a
+    ``MAX_LENGTH``) sono i due modi di essere insoddisfacibile; MINERful resta il controllo finale.
+    """
+    forced = {c.a for c in constraints if c.template in ("init", "existence")}
+    grown = True
+    while grown:
+        before = len(forced)
+        for c in constraints:
+            if c.template in ("response", "responded_existence", "chain_response") and c.a in forced:
+                forced.add(c.b)
+            elif c.template == "precedence" and c.b in forced:
+                forced.add(c.a)
+        grown = len(forced) > before
+    if any(c.template == "not_coexistence" and {c.a, c.b} <= forced for c in constraints):
+        return False
+    last = {c.a for c in constraints if c.template == "end"}
+    return not any(c.template in ("response", "chain_response") and c.a in last for c in constraints)
 
 
 def _alphabet(activities: list[str]) -> dict[str, str]:
@@ -137,6 +173,8 @@ def traces(constraints: tuple[Constraint, ...], activities: list[str], seed: int
         ]
         subprocess.run(command, check=True, capture_output=True, text=True)
         words = [line.strip() for line in out.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not words:
+        raise UnsatisfiableModel(", ".join(f"{c.template}({c.a},{c.b})" for c in constraints))
     if len(words) != count:
         raise RuntimeError(f"MINERful ha prodotto {len(words)} tracce invece di {count}: modello insoddisfacibile?")
     pool = tuple(tuple(back[c] for c in word) for word in words)
@@ -148,5 +186,9 @@ def traces(constraints: tuple[Constraint, ...], activities: list[str], seed: int
 def process(rng: random.Random, activities: list[str], seed: int) -> tuple[Traces, tuple[Constraint, ...]]:
     """Il nodo ``Traces`` di un'azienda dichiarativa e il modello Declare vero da cui viene."""
     chosen = activities[: rng.randint(6, 8)]
-    constraints = model(rng, chosen)
-    return Traces("declare", traces(constraints, chosen, seed)), constraints
+    while True:  # un intreccio di vincoli che _consistent non vede: si estrae un altro modello
+        constraints = model(rng, chosen)
+        try:
+            return Traces("declare", traces(constraints, chosen, seed)), constraints
+        except UnsatisfiableModel:
+            continue

@@ -222,7 +222,7 @@ def lock(entries: list[dict[str, object]]) -> dict[str, object]:
         "files": [{"path": f"{entry['id']}/{name}", **record} for name, record in entry["files"].items()],  # type: ignore[union-attr]
     } for entry in entries]
     return {
-        "protocol": "GT-01, docs/vpt/PROTOCOL.md §11",
+        "protocol": "GT-01, docs/vpt/PROTOCOL.md §13",
         "frozen_on": FROZEN_ON,
         "rule": (
             "Queste aziende non si leggono per sviluppare, scegliere modelli, iperparametri o componenti. "
@@ -253,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     _dump(LOCK_PATH, lock(entries))
     print(f"{len(entries)} aziende finali congelate; impronta del lucchetto: {protocol.lock_digest(LOCK_PATH)}")
-    print("scrivila in docs/vpt/PROTOCOL.md §11")
+    print("scrivila in docs/vpt/PROTOCOL.md §13")
     return 0
 
 
