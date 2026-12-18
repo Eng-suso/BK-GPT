@@ -47,12 +47,15 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             containers[participant.get("id")] = boundary
         top = bottom + p.padding * 2
     width = max((box.right for box in [*boxes.values(), *containers.values()]), default=500) - p.origin_x
-    for participant in sorted(participants, key=lambda e: e.get("id")):
+    for participant in sorted(participants, key=lambda e: e.get("id", "")):
         if participant.get("id") not in containers:
             containers[participant.get("id")] = Box(p.origin_x, top, width, 64)
             top += 64 + p.padding * 2
     collaboration = root.find(tag("collaboration"))
-    plane_ref = collaboration.get("id") if collaboration is not None else root.find(tag("process")).get("id")
+    plane_owner = collaboration if collaboration is not None else root.find(tag("process"))
+    if plane_owner is None:
+        raise ValueError("CanvasLayoutPolicy: documento senza processo ne' collaborazione.")
+    plane_ref = plane_owner.get("id", "")
     taken = {e.get("id") for e in root.iter() if e.get("id")}
 
     def allocate(seed):
@@ -64,7 +67,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
 
     diagram = ET.SubElement(root, f"{{{BPMNDI}}}BPMNDiagram", {"id": allocate("DeliR_Diagram")})
     plane = ET.SubElement(diagram, f"{{{BPMNDI}}}BPMNPlane", {"id": allocate("DeliR_Plane"), "bpmnElement": plane_ref})
-    elements = {e.get("id"): e for e in root.iter() if e.get("id")}
+    elements = {e.get("id", ""): e for e in root.iter() if e.get("id")}
     pools = {key: box for key, box in containers.items() if local_name(elements[key]) == "participant"}
     routable = [(c.get("id"), local_name(c), source, target) for c, source, target in connections
                 if {source, target} <= boxes.keys() | pools.keys()]
@@ -79,7 +82,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
         # never handed out. Its flow still takes a port on the target, so it
         # cannot land on the point where another flow enters.
         reserved={
-            **{elements[key].get("attachedToRef"): {"bottom"} for key in boundary_events},
+            **{elements[key].get("attachedToRef", ""): {"bottom"} for key in boundary_events},
             **{key: {"left", "right", "top"} for key in boundary_events},
         },
         pools=pools,
@@ -99,7 +102,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     clearance = 2 * p.route_clearance
     stubs = [[port.point, (port.point[0] + port.normal[0] * clearance, port.point[1] + port.normal[1] * clearance)]
              for pair in ports.values() for port in pair]
-    labels = {}
+    labels: dict[str | None, Box] = {}
     # Boundary-event labels have a fixed place under their host: they go first,
     # so every label placed after them can step around them.
     for element_id, box in sorted({**containers, **boxes}.items(), key=lambda item: (
@@ -132,7 +135,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             _bounds(ET.SubElement(shape, f"{{{BPMNDI}}}BPMNLabel"), label)
     # Feedback routes come last; they may use outer channels without changing
     # the forward happy-path rank assignment.
-    previous = []
+    previous: list[list[tuple[float, float]]] = []
     for connection, source, target in sorted(connections, key=lambda item: (item[0].get("id") in feedback, local_name(item[0]) != "sequenceFlow", item[0].get("id"))):
         positions = {**boxes, **pools}
         if source not in positions or target not in positions:
@@ -154,16 +157,18 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
             container = None if local_name(connection) == "messageFlow" or source not in boxes else next((box for key, box in containers.items() if local_name(elements[key]) == "participant" and box.x <= boxes[source].x and box.y <= boxes[source].y and box.right >= boxes[source].right and box.bottom >= boxes[source].bottom), None)
             lane_boundaries = [box for key, box in containers.items() if local_name(elements[key]) == "lane"]
             try:
-                label = branch_label(points, connection.get("name"), boxes, labels, previous, container, lane_boundaries, stubs)
+                edge_label: Box | None = branch_label(
+                    points, connection.get("name"), boxes, labels, previous, container, lane_boundaries, stubs
+                )
             except ValueError:
                 if local_name(connection) != "messageFlow":
                     raise
                 # A message keeps its name in the model; with no free spot its
                 # label is left to the viewer rather than failing the drawing.
-                label = None
-            if label is not None:
-                labels[connection.get("id")] = label
-                _bounds(ET.SubElement(edge, f"{{{BPMNDI}}}BPMNLabel"), label)
+                edge_label = None
+            if edge_label is not None:
+                labels[connection.get("id")] = edge_label
+                _bounds(ET.SubElement(edge, f"{{{BPMNDI}}}BPMNLabel"), edge_label)
         previous.append(points)
     report = lint_visual_model(root)
     if not report["valid"]:
