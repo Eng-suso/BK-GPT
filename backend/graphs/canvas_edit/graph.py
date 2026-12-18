@@ -225,16 +225,16 @@ def ensure_current_plan(state: CanvasState) -> dict:
     if snapshot is None or not snapshot.evidence_count or snapshot.plan_is_current:
         return {}
 
-    from backend.agents.process_synthesis import ensure_process_plan
+    from backend.agents.process_synthesis import PlanSynthesis, ensure_process_plan
 
-    synthesis = None
+    synthesis: PlanSynthesis | None
     try:
-        planned = ensure_process_plan(process_id)
+        synthesis = ensure_process_plan(process_id)
     except Exception as exc:  # noqa: BLE001 - il turno prosegue, con il guasto dichiarato
+        synthesis = None
         outcome = {"action": "synthesis_failed", "reason": f"{type(exc).__name__}: {exc}"}
     else:
-        synthesis = planned
-        outcome = {"action": planned.action, "reason": planned.reason}
+        outcome = {"action": synthesis.action, "reason": synthesis.reason}
     return {
         "plan_refresh": outcome,
         "canvas_task_log": [
