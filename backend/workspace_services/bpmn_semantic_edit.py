@@ -178,12 +178,12 @@ def _insert(parent: ET.Element, child: ET.Element) -> None:
     parent.insert(position, child)
 
 
-def _apply_attributes(element: ET.Element, attributes: Any) -> dict:
+def _apply_attributes(element: ET.Element, attributes: Any) -> dict[str, str | None]:
     if attributes is None:
         return {}
     if not isinstance(attributes, dict):
         raise ValueError("'attributes' deve essere un oggetto.")
-    changed = {}
+    changed: dict[str, str | None] = {}
     for key, value in attributes.items():
         if key == "id" or not isinstance(key, str) or not _ATTRIBUTE_NAME.match(key):
             raise ValueError(f"attributo non modificabile: {key!r}.")
