@@ -101,6 +101,8 @@ files = [
     "backend/workspace_database",
     "backend/workspace_services",
     "backend/memory",
+    # Compilatore, import e layout del BPMN: il cuore del disegno.
+    "backend/bpmn",
     # Lettura dei log eventi e loro confronto con il BPMN.
     "backend/eventlog",
     # Simulation Engine Interface (ENG-01): il confine fra il prodotto e il motore.
