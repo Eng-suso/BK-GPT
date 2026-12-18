@@ -7,7 +7,7 @@ from queue import Empty, Queue
 from threading import Event
 from threading import Lock
 from threading import Thread
-from typing import Any, Iterator
+from typing import Any, Iterator, TypedDict
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -500,7 +500,17 @@ def agent_checkpoint_thread_id(thread_id: str, scope_key: str | None) -> str:
     return f"{tenant_id}:{key}" if is_account_tenant(tenant_id) else key
 
 
-def scope_fields(scope: ChatScope | None) -> dict[str, str | None]:
+class ChatScopeFields(TypedDict):
+    """Colonne di ambito di una sessione di chat, in `create_chat_session`."""
+
+    scope_type: str
+    project_id: str | None
+    process_id: str | None
+    bpmn_model_id: str | None
+    scope_key: str
+
+
+def scope_fields(scope: ChatScope | None) -> ChatScopeFields:
     if isinstance(scope, CanvasChatScope) and (scope.review_node_id or scope.review_base_revision):
         from backend.workspace_services.task_review_context import read_task_review_context
 

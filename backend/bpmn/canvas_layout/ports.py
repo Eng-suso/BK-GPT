@@ -8,6 +8,7 @@ gateway diamond, the edge midpoints of a task or event) one flow at a time:
 outgoing flows first, the straightest one taking the right side, then incoming
 flows, the straightest taking the left side.
 """
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .geometry import Box
@@ -35,7 +36,7 @@ def side_point(box: Box, side: str, offset: float = 0.0) -> tuple[float, float]:
 def assign_ports(
     flows: list[tuple[str, str, str]],
     boxes: dict[str, Box],
-    attachments: list[tuple[str, str, str]] = (),
+    attachments: Sequence[tuple[str, str, str]] = (),
     reserved: dict[str, set[str]] | None = None,
     pools: dict[str, Box] | None = None,
 ) -> dict[str, tuple[Port, Port]]:

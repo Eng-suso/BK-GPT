@@ -687,7 +687,8 @@ def test_il_segnaposto_del_gateway_e_uno_solo():
     from backend.memory.procedural import extraction
 
     assert er.GATEWAY is GATEWAY
-    assert extraction.GATEWAY is GATEWAY
+    # L'estrazione non lo nomina piu': passa dal gateway quando non riceve un modello.
+    assert not hasattr(extraction, "GATEWAY")
 
 
 class TestLaChatCostruisceDalProfilo:

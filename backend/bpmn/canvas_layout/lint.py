@@ -16,8 +16,9 @@ def lint_visual_model(root, *, manual: bool = False) -> dict:
         return node_id in elements and local_name(elements[node_id]).endswith("Gateway")
 
     shapes, labels = {}, {}
-    issues, warnings = [], []
-    counts = {}
+    issues: list[str] = []
+    warnings: list[str] = []
+    counts: dict[str | None, int] = {}
     for shape in root.iter(f"{{{BPMNDI}}}BPMNShape"):
         ref = shape.get("bpmnElement")
         if ref not in elements:
@@ -90,18 +91,20 @@ def lint_visual_model(root, *, manual: bool = False) -> dict:
                 if label and not _contains(container, label):
                     (warnings if manual else issues).append(f"Etichetta {node.get('id')} fuori dalla pool.")
     for lane in root.iter(tag("lane")):
-        box = shapes.get(lane.get("id"))
-        if box:
+        lane_box = shapes.get(lane.get("id"))
+        if lane_box:
             for label_id, label in labels.items():
-                if _crosses_lane_border(label, box, margin=1):
+                if _crosses_lane_border(label, lane_box, margin=1):
                     (warnings if manual else issues).append(f"Etichetta {label_id} sul separatore della lane {lane.get('id')}.")
         for ref in lane.findall(tag("flowNodeRef")):
             child = shapes.get(ref.text)
-            if box and child and not _contains(box, child):
+            if lane_box and child and not _contains(lane_box, child):
                 issues.append(f"Il nodo {ref.text} è fuori dalla lane del suo owner.")
     connections = {element.get("id"): (source, target) for element, source, target in semantic_connections(root, expanded_subprocesses=expanded)}
-    routes, edge_counts, edge_crossings = [], {}, 0
-    docks: dict[tuple[str, tuple[float, float]], list[str]] = {}
+    routes: list[tuple[str | None, str | None, str | None, list[tuple[float, float]]]] = []
+    edge_counts: dict[str | None, int] = {}
+    edge_crossings = 0
+    docks: dict[tuple[str | None, tuple[float, float]], list[tuple[str | None, str]]] = {}
     for edge in root.iter(f"{{{BPMNDI}}}BPMNEdge"):
         ref = edge.get("bpmnElement")
         edge_counts[ref] = edge_counts.get(ref, 0) + 1
@@ -159,7 +162,7 @@ def lint_visual_model(root, *, manual: bool = False) -> dict:
         if len({direction for _, direction in entries}) == 1:
             continue  # fan-out or fan-in: a gateway's, or an implicit merge or split on a node
         (warnings if manual else issues).append(
-            f"Flussi {', '.join(sorted(ref for ref, _ in entries))} condividono lo stesso punto di aggancio su {node_id}."
+            f"Flussi {', '.join(sorted(str(ref) for ref, _ in entries))} condividono lo stesso punto di aggancio su {node_id}."
         )
     if edge_crossings:
         warnings.append(f"Incroci residui tra flussi: {edge_crossings}.")

@@ -12,6 +12,7 @@ Nessun codice di proiezione qui: solo la mappa dichiarativa + un lint.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 # --- INV-5: campi che non devono MAI raggiungere Neo4j -------------------
@@ -218,7 +219,7 @@ OUTBOX_AGGREGATE_TYPES: tuple[str, ...] = (
 )
 
 
-def assert_projectable(props: dict[str, object], *, context: str = "") -> None:
+def assert_projectable(props: Mapping[str, object], *, context: str = "") -> None:
     """Lint per il projector: solleva se una prop vietata sta per finire in Neo4j,
     o se manca lo scope cliente.
 

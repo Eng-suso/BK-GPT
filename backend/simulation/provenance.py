@@ -22,6 +22,8 @@ default?" on top of the structural signal here to produce the readiness roll-up.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from backend.schemas.simulation import (
     ParameterProvenance,
     ProvenanceRef,
@@ -222,7 +224,7 @@ def _norm(value: object) -> str:
     return " ".join(str(value or "").split()).casefold()
 
 
-def _by_id(items: object) -> dict[str, dict]:
+def _by_id(items: Iterable[object] | None) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for item in items or []:
         if isinstance(item, dict) and item.get("id"):
@@ -230,10 +232,12 @@ def _by_id(items: object) -> dict[str, dict]:
     return out
 
 
-def _by_label(items: object) -> dict[str, dict]:
+def _by_label(items: Iterable[object] | None) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for item in items or []:
-        key = _norm(item.get("label")) if isinstance(item, dict) else ""
+        if not isinstance(item, dict):
+            continue
+        key = _norm(item.get("label"))
         if key and key not in out:
             out[key] = item
     return out
@@ -259,7 +263,7 @@ def _gateway_confidence(certainties: list[str]) -> Confidence:
     return "medium"
 
 
-def _clip(values: object, *, limit: int = 3) -> list[str]:
+def _clip(values: Iterable[object] | None, *, limit: int = 3) -> list[str]:
     out: list[str] = []
     for value in values or []:
         clean = " ".join(str(value or "").split())

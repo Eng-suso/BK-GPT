@@ -462,7 +462,7 @@ def manage_project_evidence(
     normalized_status = status if status in {"active", "archived", "any"} else "active"
 
     if normalized_operation in {"list", "search"}:
-        evidence = episodic_store.list_episode_memory(
+        records = episodic_store.list_episode_memory(
             project=project_id,
             episode_type=episode_type,
             query=query,
@@ -474,14 +474,14 @@ def manage_project_evidence(
             action="manage_project_evidence",
             entity_type="project_evidence_collection",
             entity_id=project_id,
-            summary=f"Project evidence {normalized_operation} for {project['name']}: {len(evidence)} record.",
+            summary=f"Project evidence {normalized_operation} for {project['name']}: {len(records)} record.",
             payload={
                 "operation": normalized_operation,
                 "project_id": project_id,
                 "query": query,
                 "episode_type": episode_type,
                 "status": normalized_status,
-                "evidence": evidence,
+                "evidence": records,
             },
         )
 

@@ -148,6 +148,8 @@ def _serialize_with_declarations(root: ET.Element) -> str:
     if not extra:
         return output
     head = re.match(r"<[^\s/>]+", output)
+    if head is None:
+        raise ValueError("DeliR DSL: il documento ricostruito non comincia con un elemento.")
     return output[:head.end()] + "".join(extra) + output[head.end():]
 
 

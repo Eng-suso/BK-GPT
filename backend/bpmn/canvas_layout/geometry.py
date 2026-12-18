@@ -300,7 +300,7 @@ def _shelve(documents: list[tuple[int, str]], centers: dict) -> dict[str, tuple[
 def _column_widths(ordinary: dict, ranks: dict) -> dict:
     """The width of every column: its widest node, and room for an event or gateway label."""
     p = ENTERPRISE_POLICY
-    widths = defaultdict(lambda: p.event_size)
+    widths: defaultdict[int, float] = defaultdict(lambda: p.event_size)
     for node_id, node in ordinary.items():
         labelled = node.get("name") and (local_name(node).endswith("Event") or local_name(node).endswith("Gateway"))
         widths[ranks[node_id]] = max(widths[ranks[node_id]], _size(node)[0], 160 if labelled else 0)

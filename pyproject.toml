@@ -82,32 +82,9 @@ ignore_missing_imports = true
 explicit_package_bases = true
 follow_imports = "skip"
 files = [
-    # Il gateway e' il punto da cui passa ogni chiamata al modello: se i tipi
-    # cedono qui, cede la misura della spesa.
-    "backend/llm",
-    "backend/graphs/routing_contracts.py",
-    "backend/graphs/consulting/graph.py",
-    "backend/graphs/project/graph.py",
-    "backend/graphs/process/graph.py",
-    "backend/graphs/canvas_edit/graph.py",
-    "backend/schemas",
-    # Confine d'ingresso e orchestrazione: autenticazione, rotte, runtime
-    # dell'agente, code di lavoro.
-    "backend/security.py",
-    "backend/api",
-    "backend/services",
-    "backend/workers",
-    # Conformance del log contro il BPMN: nata tipata, resta tipata.
-    "backend/eventlog/conformance.py",
-    # Simulation Engine Interface (ENG-01): il confine fra il prodotto e il motore.
-    "backend/simulation/engine",
-    # Esperimenti a seed accoppiati (S2): il verdetto che gli agenti riportano.
-    "backend/simulation/experiment.py",
-    "backend/simulation/experiment_runner.py",
-    "backend/simulation/student_t.py",
-    # Fuori copertura per ora, con gli errori contati il 2026-10-03:
-    # backend/memory (25), backend/toolsets (9), backend/agents (4).
-    # Entrano uno per volta, a zero errori; questa lista puo' solo accorciarsi.
+    # Tutto il backend, a zero errori. Una deroga si scrive qui con il suo
+    # motivo; la copertura puo' solo crescere.
+    "backend",
 ]
 
 [tool.uv.sources]

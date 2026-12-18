@@ -70,12 +70,12 @@ def validate_simulation_bpmn(bpmn_xml: str) -> None:
             " Collega inizio, attività e fine con flussi di sequenza nello stesso pool; "
             "i flussi di messaggio tra pool non li sostituiscono."
         )
-        nodes = {}
+        nodes: dict[str, ElementTree.Element] = {}
         for element in process:
             if element.tag in node_tags:
                 if not element.get("id"):
                     raise ValueError(prefix + "Un nodo del processo non ha un ID.")
-                nodes[element.get("id")] = element
+                nodes[element.get("id", "")] = element
         if not nodes:
             raise ValueError(prefix + "Non contiene nodi simulabili.")
 
@@ -89,7 +89,7 @@ def validate_simulation_bpmn(bpmn_xml: str) -> None:
         successors: dict[str, set[str]] = defaultdict(set)
         predecessors: dict[str, set[str]] = defaultdict(set)
         for flow in process.findall(f"{ns}sequenceFlow"):
-            source, target = flow.get("sourceRef"), flow.get("targetRef")
+            source, target = flow.get("sourceRef", ""), flow.get("targetRef", "")
             if source not in nodes or target not in nodes:
                 raise ValueError(
                     prefix + f"Il collegamento {flow.get('id', '(senza ID)')} "

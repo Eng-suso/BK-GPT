@@ -194,7 +194,7 @@ def mirror_evidence(
         "process_id": base_scope.process_id,
     }
 
-    evidence = dict(
+    evidence = canonical.EvidencePacket(
         consultant_id=base_scope.consultant_id,
         client_id=base_scope.client_id,
         project_id=base_scope.project_id,

@@ -225,8 +225,9 @@ def ensure_current_plan(state: CanvasState) -> dict:
     if snapshot is None or not snapshot.evidence_count or snapshot.plan_is_current:
         return {}
 
-    from backend.agents.process_synthesis import ensure_process_plan
+    from backend.agents.process_synthesis import PlanSynthesis, ensure_process_plan
 
+    synthesis: PlanSynthesis | None
     try:
         synthesis = ensure_process_plan(process_id)
     except Exception as exc:  # noqa: BLE001 - il turno prosegue, con il guasto dichiarato

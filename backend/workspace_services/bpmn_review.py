@@ -96,7 +96,9 @@ def _question_requests_known_fact(process: ProcessUnderstanding, question: str) 
     )
 
 
-def partition_answered_unknowns(process: ProcessUnderstanding) -> tuple[list, list]:
+def partition_answered_unknowns(
+    process: ProcessUnderstanding,
+) -> tuple[list[ProcessUnknown], list[ProcessUnknown]]:
     """Toglie dal piano le domande che chiedono cio' che il piano gia' sa.
 
     Il planner ripartiva da trigger, prima attivita', attori, decisioni e fine
@@ -109,7 +111,8 @@ def partition_answered_unknowns(process: ProcessUnderstanding) -> tuple[list, li
     Returns:
         `(tenute, gia_risposte)`, nell'ordine originale.
     """
-    kept, answered = [], []
+    kept: list[ProcessUnknown] = []
+    answered: list[ProcessUnknown] = []
     for unknown in process.unknowns:
         target = answered if _question_requests_known_fact(process, unknown.question) else kept
         target.append(unknown)
@@ -129,7 +132,7 @@ def _answered_question_warning(answered: list) -> str:
 
 def partition_grounded_unknowns(
     process: ProcessUnderstanding, source_text: str
-) -> tuple[list, list]:
+) -> tuple[list[ProcessUnknown], list[ProcessUnknown]]:
     """Separa le domande che citano una lacuna reale da quelle che non lo fanno.
 
     PROCESS-V2-12/15: le domande bloccanti proponevano "sourcing", "verifica
@@ -151,7 +154,8 @@ def partition_grounded_unknowns(
         `(tenute, scartate)`, nell'ordine originale.
     """
     vocabulary = content_tokens(source_text)
-    kept, dropped = [], []
+    kept: list[ProcessUnknown] = []
+    dropped: list[ProcessUnknown] = []
     for unknown in process.unknowns:
         grounded = question_is_grounded(
             unknown.question,

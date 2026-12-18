@@ -21,7 +21,7 @@ import logging
 import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypedDict
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -1287,6 +1287,25 @@ def erase_workspace_sources(consultant_id: str, client_id: str, workspace_source
 
 # --- pacchetto di evidenza (atomico) -----------------------------------
 
+class EvidencePacket(TypedDict):
+    """Il pacchetto di evidenza come lo accodano il mirror e `enqueue_evidence`
+    e come lo scrive `write_evidence`."""
+
+    consultant_id: str
+    client_id: str
+    project_id: str | None
+    process_id: str | None
+    process_name: str | None
+    entities: list[str] | None
+    relationships: list[dict] | None
+    claims: list[dict] | None
+    gaps: list[dict] | None
+    contradictions: list[dict] | None
+    impacts: list[dict] | None
+    source_text: str | None
+    source_title: str | None
+
+
 def write_evidence(
     *,
     consultant_id: str,
@@ -1357,7 +1376,7 @@ def write_evidence(
         if has_source:
             source_id, n_chunks = write_source_chunks(
                 consultant_id, client_id,
-                title=source_title or "(evidenza)", content=source_text,
+                title=source_title or "(evidenza)", content=source_text or "",
                 kind=source_kind, project_id=project_id, process_id=process_id,
                 prepared=prepared, tx=session,
             )
@@ -1519,11 +1538,8 @@ def write_evidence(
 
 # --- ingestione asincrona (P5) ---------------------------------------------
 
-EVIDENCE_KEYS = (
-    "consultant_id", "client_id", "project_id", "process_id", "process_name",
-    "entities", "relationships", "claims", "gaps", "contradictions", "impacts",
-    "source_title", "source_text", "source_kind",
-)
+# Le chiavi vengono dal pacchetto stesso: un campo nuovo non si perde nel worker.
+EVIDENCE_KEYS = (*EvidencePacket.__annotations__, "source_kind")
 
 
 def enqueue_evidence(

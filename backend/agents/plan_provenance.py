@@ -295,18 +295,17 @@ def _judge(
     extra_text: str,
     sources: list[_IndexedSource],
 ) -> ElementProvenance:
+    snippets = [str(item or "").strip().strip("\"'«»“”") for item in evidence]
+    snippets = [item for item in snippets if item]
     base = {
         "kind": kind,
         "element_id": element_id,
         "label": label,
         "source_ref": f"{field}:{element_id}",
+        "corroborating_sources": [
+            source.name for source in sources if _source_carries_evidence(snippets, source)
+        ],
     }
-
-    snippets = [str(item or "").strip().strip("\"'«»“”") for item in evidence]
-    snippets = [item for item in snippets if item]
-    base["corroborating_sources"] = [
-        source.name for source in sources if _source_carries_evidence(snippets, source)
-    ]
 
     for snippet in snippets:
         for source in sources:

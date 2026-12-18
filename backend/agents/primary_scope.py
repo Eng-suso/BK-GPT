@@ -79,7 +79,6 @@ ACTION_HONESTY_RULE = (
     "hai lo strumento, o l'esito e' un rifiuto o una proposta in attesa, dillo con "
     "quelle parole."
 )
-VALID_AGENT_SCOPE_TYPES: set[str] = {"consultant", "project", "process", "canvas"}
 REVIEW_MODE_CONTRACT = (
     "Process Review: leggi, spiega e proponi sul task selezionato. Una richiesta "
     "esplicita di modifica autorizza create_review_bpmn_proposal a registrare "
@@ -681,8 +680,9 @@ def build_turn_context_prompt(state: dict) -> str:
 
 
 def tool_scope_type(scope_type: str | None) -> AgentScopeType:
-    if scope_type in VALID_AGENT_SCOPE_TYPES:
-        return scope_type
+    match scope_type:
+        case "consultant" | "project" | "process" | "canvas":
+            return scope_type
     return "consultant"
 
 
