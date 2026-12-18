@@ -1538,11 +1538,8 @@ def write_evidence(
 
 # --- ingestione asincrona (P5) ---------------------------------------------
 
-EVIDENCE_KEYS = (
-    "consultant_id", "client_id", "project_id", "process_id", "process_name",
-    "entities", "relationships", "claims", "gaps", "contradictions", "impacts",
-    "source_title", "source_text", "source_kind",
-)
+# Le chiavi vengono dal pacchetto stesso: un campo nuovo non si perde nel worker.
+EVIDENCE_KEYS = (*EvidencePacket.__annotations__, "source_kind")
 
 
 def enqueue_evidence(

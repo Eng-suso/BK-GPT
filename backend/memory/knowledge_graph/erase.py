@@ -38,6 +38,7 @@ altri processi: le fonti cancellate si tolgono, la riga resta.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -197,7 +198,7 @@ def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason:
     mem0 = _mem0_ids([str(r.id) for r in rows])
     targets: list[dict[str, Any]] = []
     for row in rows:
-        ids: list[str | None] = list(mem0.get(str(row.id), [])) or [None]
+        ids: Sequence[str | None] = mem0.get(str(row.id)) or [None]
         targets.extend({"memory_id": mid, "statement": row.text or ""} for mid in ids)
     outcome = forget.execute_forget(
         consultant_id=_consultant(),
