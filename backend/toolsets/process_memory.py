@@ -463,7 +463,7 @@ def manage_process_evidence(
     if normalized_operation in {"list", "search"}:
         # Lo scope e' un argomento, non un termine appeso alla query: prima si
         # delimita l'evidenza del processo, poi eventualmente ci si cerca dentro.
-        evidence = episodic_store.list_episode_memory(
+        records = episodic_store.list_episode_memory(
             project=project_id,
             process_id=process_id,
             episode_type=episode_type,
@@ -476,7 +476,7 @@ def manage_process_evidence(
             action="manage_process_evidence",
             entity_type="process_evidence_collection",
             entity_id=process_id,
-            summary=f"Process evidence {normalized_operation} for {process['name']}: {len(evidence)} record.",
+            summary=f"Process evidence {normalized_operation} for {process['name']}: {len(records)} record.",
             payload={
                 "operation": normalized_operation,
                 "project_id": project_id,
@@ -484,7 +484,7 @@ def manage_process_evidence(
                 "query": query,
                 "episode_type": episode_type,
                 "status": normalized_status,
-                "evidence": evidence,
+                "evidence": records,
             },
         )
 

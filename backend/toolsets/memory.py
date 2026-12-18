@@ -492,7 +492,7 @@ def manage_consulting_evidence(
     normalized_status = status if status in {"active", "archived", "any"} else "active"
 
     if normalized_operation in {"list", "search"}:
-        evidence = episodic_store.list_episode_memory(
+        records = episodic_store.list_episode_memory(
             project=project,
             episode_type=episode_type,
             query=query,
@@ -503,14 +503,14 @@ def manage_consulting_evidence(
             status="ok",
             action="manage_consulting_evidence",
             entity_type="consulting_evidence_collection",
-            summary=f"Consulting evidence {normalized_operation}: {len(evidence)} record.",
+            summary=f"Consulting evidence {normalized_operation}: {len(records)} record.",
             payload={
                 "operation": normalized_operation,
                 "query": query,
                 "project": project,
                 "episode_type": episode_type,
                 "status": normalized_status,
-                "evidence": evidence,
+                "evidence": records,
             },
         )
 
@@ -965,7 +965,8 @@ def manage_consultant_playbook(
         )
 
     if normalized_operation == "generalize":
-        if not playbook_id:
+        # `client_id` c'e' sempre: generalize passa dalla risoluzione del progetto.
+        if not playbook_id or client_id is None:
             return enterprise_tool_result(
                 status="blocked",
                 action="manage_consultant_playbook",
