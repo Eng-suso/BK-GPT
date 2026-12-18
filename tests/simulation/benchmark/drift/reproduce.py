@@ -96,8 +96,70 @@ def published_table() -> dict[str, dict]:
                 for r in csv.DictReader(handle)}
 
 
+def _rerun_one(job: tuple[str, str, str]) -> tuple[str, str, list]:
+    """Un approccio su un log, con la cache (``<cache>/drift01/rerun``): rifarlo costa minuti."""
+    import detectors  # noqa: PLC0415
+
+    name, source, log = job
+    out = framework.cache() / "drift01" / "rerun" / name.replace(" ", "_") / f"{log}.json"
+    if out.exists():
+        return name, log, json.loads(out.read_text())
+    framework.evaluation()
+    from cdrift.utils.helpers import importLog  # noqa: PLC0415
+
+    found = detectors.BASELINES[name][1](importLog(str(framework.framework_dir() / "EvaluationLogs" / source
+                                                        / f"{log}.xes.gz"), verbose=False))
+    found = [float(x) for x in found]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(found))
+    return name, log, found
+
+
+def rerun(names: list[str], rows: list[dict], workers: int) -> dict[str, dict]:
+    """B: gli approcci rieseguiti; per log, i cambi trovati contro quelli pubblicati alla stessa impostazione."""
+    from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
+
+    import detectors  # noqa: PLC0415
+
+    best = recompute(rows)
+    published: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        short = SHORT[row["Algorithm"]]
+        if short in names and dict(zip(PARAMS[row["Algorithm"]], setting(row), strict=True)) == best[short][
+                "best_setting"]:
+            published[short, row["Log"]] = row
+    jobs = [(name, row["Log Source"], log) for (name, log), row in sorted(published.items())]
+    found: dict[tuple[str, str], list] = {}
+    with ProcessPoolExecutor(workers) as pool:
+        for name, log, cps in pool.map(_rerun_one, jobs):
+            found[name, log] = cps
+    out = {}
+    for name in names:
+        keys = [k for k in published if k[0] == name]
+        runs = [framework.Run(k[1], published[k]["actual"], tuple(found[k]), 0) for k in keys]
+        same = [k[1] for k in keys if all(abs(a - b) < 1e-6 for a, b in zip(found[k], published[k]["detected"],
+                                                                             strict=False))
+                and len(found[k]) == len(published[k]["detected"])]
+        f1 = framework.score(runs).f1
+        out[name] = {"logs": len(keys), "same_changepoints": len(same), "f1": f1,
+                     "published_f1": best[name]["f1"], "f1_matches": abs(f1 - best[name]["f1"]) < 1e-9,
+                     "different": sorted({k[1] for k in keys} - set(same)), "detector": detectors.BASELINES[name][0]}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
-    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rerun", nargs="*", default=None, help="approcci da rieseguire (B); vuoto: tutti")
+    parser.add_argument("--workers", type=int, default=4)
+    args = parser.parse_args(argv)
+    if args.rerun is not None:
+        import detectors  # noqa: PLC0415
+
+        names = args.rerun or list(detectors.BASELINES)
+        report = rerun(names, published_rows(), args.workers)
+        json.dump(report, sys.stdout, indent=1)
+        print()
+        return 0 if all(r["f1_matches"] for r in report.values()) else 1
     mine, theirs = recompute(published_rows()), published_table()
     report = {}
     for name, got in sorted(mine.items()):
