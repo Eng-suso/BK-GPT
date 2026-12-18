@@ -129,7 +129,7 @@ def plan_from_bpmn(xml: str, *, title: str | None = None) -> ProcessUnderstandin
     """Legge un BPMN 2.0 come piano di processo, senza interpretarlo."""
     root = ET.fromstring(xml.strip())
     participants = [item for item in root.iter(f"{{{BPMN}}}participant")]
-    process_owner = {item.get("processRef"): item for item in participants if item.get("processRef")}
+    process_owner = {item.get("processRef", ""): item for item in participants if item.get("processRef")}
 
     nodes: dict[str, _Node] = {}
     flows: dict[str, _Flow] = {}
@@ -324,12 +324,12 @@ def plan_from_bpmn(xml: str, *, title: str | None = None) -> ProcessUnderstandin
     ]
 
     message_flows = []
-    for flow in root.iter(f"{{{BPMN}}}messageFlow"):
-        source, target = flow.get("sourceRef") or "", flow.get("targetRef") or ""
+    for message in root.iter(f"{{{BPMN}}}messageFlow"):
+        source, target = message.get("sourceRef") or "", message.get("targetRef") or ""
         message_flows.append(
             BpmnMessageFlowCandidate(
-                id=flow.get("id") or f"mf_{source}_{target}",
-                label=flow.get("name") or "",
+                id=message.get("id") or f"mf_{source}_{target}",
+                label=message.get("name") or "",
                 from_participant_id=source if source not in nodes else _pool_of(source, node_process, process_owner),
                 to_participant_id=target if target not in nodes else _pool_of(target, node_process, process_owner),
                 source_ref=source if source in nodes else None,
