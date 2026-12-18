@@ -787,7 +787,8 @@ def generate_verified_bpmn_draft(
         audit_calls += report.llm_calls if report else 0
 
     metrics = dict(result.metrics or {})
-    metrics["llm_calls"] = (result.metrics["llm_calls"] if result.metrics else 0) + audit_calls
+    draft_calls = result.metrics.get("llm_calls") if result.metrics else None
+    metrics["llm_calls"] = int(draft_calls or 0) + audit_calls
     metrics["conformance_audit_ms"] = audit_ms
     metrics["conformance_repairs"] = repairs
     metrics["conformance_findings_before_repair"] = findings_before_repair
