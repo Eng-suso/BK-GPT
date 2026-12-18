@@ -451,7 +451,8 @@ def complete_source_acquisition(source_id: str, parsed: "ParsedSource") -> dict 
     della fonte vengono sostituite, non affiancate: descrivono lo stesso file.
     """
     evidence = parsed.evidence
-    status = "partial" if evidence is not None and evidence.status == "partial" else "done"
+    partial = evidence if evidence is not None and evidence.status == "partial" else None
+    status = "partial" if partial is not None else "done"
     with workspace_connection() as session:
         source = tenant_row(session, WorkspaceSource, source_id)
         if source is None:
@@ -464,9 +465,9 @@ def complete_source_acquisition(source_id: str, parsed: "ParsedSource") -> dict 
         if source.confirm_when_read and source.status != "approved":
             # Era partito in chat mentre era in lettura: la conferma scatta ora.
             _approve_source(session, source, reason=f"fonte inviata in chat: {source.name}")
-        if status == "partial":
+        if partial is not None:
             missing = "; ".join(
-                issue.message for issue in evidence.issues if issue.severity == "partial"
+                issue.message for issue in partial.issues if issue.severity == "partial"
             )
             source.meta = f"Acquisizione parziale: {missing}"[:2000]
         else:
