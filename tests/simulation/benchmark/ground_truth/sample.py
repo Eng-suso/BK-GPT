@@ -432,12 +432,14 @@ def _declared(rng: random.Random, company: Company) -> tuple[Source, ...]:
             raise ValueError(variant)
 
 
-def companies(split: str, count: int, seed: int, *, generator: str = "simpy") -> tuple[Company, ...]:
-    """``count`` aziende dello split (``dev`` o ``final``) di un generatore, stratificate sulle dimensioni."""
+def plan(split: str, count: int, seed: int, *, generator: str = "simpy") -> list[tuple[str, dict[str, str]]]:
+    """Id e varianti delle ``count`` aziende dello split (``dev`` o ``final``), stratificate sulle dimensioni."""
     dimensions = {"simpy": SIMPY_DIMENSIONS, "declare": DECLARE_DIMENSIONS}[generator]
     rng = stream(seed, "stratify", split, generator)
     prefix = {"simpy": "gt01", "declare": "gt01decl"}[generator]
-    return tuple(
-        company(f"{prefix}-{split}-{index:03d}", variants, seed)
-        for index, variants in enumerate(stratify(count, rng, dimensions))
-    )
+    return [(f"{prefix}-{split}-{index:03d}", variants) for index, variants in enumerate(stratify(count, rng, dimensions))]
+
+
+def companies(split: str, count: int, seed: int, *, generator: str = "simpy") -> tuple[Company, ...]:
+    """Le ``count`` aziende dello split di un generatore."""
+    return tuple(company(company_id, variants, seed) for company_id, variants in plan(split, count, seed, generator=generator))
