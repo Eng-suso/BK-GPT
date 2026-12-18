@@ -49,6 +49,11 @@ const RAW_KEY = /^[a-z][a-zA-Z]*(\.[a-zA-Z0-9]+){2,}$/;
 
 const BACKEND = `http://127.0.0.1:${process.env.DELIR_E2E_BACKEND_PORT ?? 8010}`;
 
+/** Il percorso di una chiamata al backend, `null` per tutto il resto. */
+function backendPath(url: string): string | null {
+  return url.startsWith(BACKEND) ? new URL(url).pathname : null;
+}
+
 function watch(page: Page): string[] {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(`eccezione: ${error.message}`));
@@ -56,24 +61,18 @@ function watch(page: Page): string[] {
     if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
   });
   page.on('request', (request) => {
-    if (!request.url().startsWith(BACKEND)) return;
-    const path = new URL(request.url()).pathname;
-    if (path.includes('//') || (path.length > 1 && path.endsWith('/'))) {
+    const path = backendPath(request.url());
+    if (path && (path.includes('//') || (path.length > 1 && path.endsWith('/')))) {
       problems.push(`id vuoto: ${request.method()} ${path}`);
     }
   });
   page.on('response', (response) => {
-    if (response.url().startsWith(BACKEND) && response.status() >= 500) {
-      problems.push(`${response.status()}: ${response.request().method()} ${new URL(response.url()).pathname}`);
+    const path = backendPath(response.url());
+    if (path && response.status() >= 500) {
+      problems.push(`${response.status()}: ${response.request().method()} ${path}`);
     }
   });
   return problems;
-}
-
-async function settle(page: Page) {
-  await page.waitForLoadState('networkidle');
-  // Le schermate pesanti arrivano a richiesta: non si guarda uno scheletro.
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
 async function rawKeys(page: Page): Promise<string[]> {
@@ -90,7 +89,9 @@ async function rawKeys(page: Page): Promise<string[]> {
 }
 
 async function check(page: Page, problems: string[], where: string) {
-  await settle(page);
+  await page.waitForLoadState('networkidle');
+  // Le schermate pesanti arrivano a richiesta: non si guarda uno scheletro.
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   expect(problems, where).toEqual([]);
   expect(await rawKeys(page), `chiavi di traduzione ${where}`).toEqual([]);
 }
@@ -99,11 +100,17 @@ async function check(page: Page, problems: string[], where: string) {
 // si legge (`innerText`, non il nome accessibile che puo' avere un'etichetta
 // corta nascosta in piu').
 async function nextTab(page: Page, visited: Set<string>) {
-  for (const tab of await page.getByRole('tab').filter({ visible: true }).all()) {
-    const label = (await tab.innerText()).trim();
-    if (label && !visited.has(label) && (await tab.isEnabled())) return { tab, label };
-  }
-  return null;
+  const tabs = page.getByRole('tab');
+  // Un solo giro nel browser per leggerle tutte; '' = nascosta o disattivata.
+  const labels = await tabs.evaluateAll((elements) =>
+    elements.map((element) => {
+      const shown = element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden';
+      const off = element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true';
+      return shown && !off ? (element as HTMLElement).innerText.trim() : '';
+    }),
+  );
+  const index = labels.findIndex((label) => label && !visited.has(label));
+  return index < 0 ? null : { tab: tabs.nth(index), label: labels[index] };
 }
 
 for (const [path, heading] of SCREENS) {
@@ -117,7 +124,8 @@ for (const [path, heading] of SCREENS) {
     // Per nome e non per posizione: una scheda puo' farne comparire altre
     // (la Review del processo ha le sue), e vanno visitate anche quelle.
     const visited = new Set<string>();
-    for (let next = await nextTab(page, visited); next; next = await nextTab(page, visited)) {
+    let next;
+    while ((next = await nextTab(page, visited))) {
       visited.add(next.label);
       await next.tab.click();
       await check(page, problems, `dopo la scheda "${next.label}" di ${path}`);
