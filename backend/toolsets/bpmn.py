@@ -739,7 +739,7 @@ def manage_canvas_construction(
         )
 
     if operation == "validate_preview":
-        xml = proposed_xml or state.get("canvas_preview_xml")
+        xml = proposed_xml or state.get("canvas_preview_xml") or ""
         context = {}
         if not xml:
             xml, context = _semantic_model_to_xml_from_context(bpmn_model_id, state)
@@ -769,7 +769,7 @@ def manage_canvas_construction(
         )
 
     if operation == "compare_with_current":
-        xml = proposed_xml or state.get("canvas_preview_xml")
+        xml = proposed_xml or state.get("canvas_preview_xml") or ""
         context = {}
         if not xml:
             xml, context = _semantic_model_to_xml_from_context(bpmn_model_id, state)
