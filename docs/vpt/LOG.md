@@ -145,6 +145,38 @@ lo stesso perché il componente degli arrivi sia pronto (Sohayb: "procedi con B3
   BPIC_2012_W, su C5 quelle di CAR e AED: la regola nuova non fa passare nulla di già misurato.
   `report.py` scrive i verdetti con la regola nuova.
 
+### Verdetti con la regola nuova e diagnosi di Pharmacy (2026-12-18)
+
+- `report.py`: W1 e RED filtrati come deciso; nella meta si escludono anche i log dove nella
+  fase non è stato lanciato né la base né il candidato (bpic2012 nei casi completi, prima contato
+  come "candidato non misurato"). C1 e C2 passano da INCOMPLETO a NO-GO, per gli stessi motivi
+  di prima.
+- **C4: NO-GO.**
+  - CAR vince su 10/23, non sulla maggioranza.
+  - CAR perde su BPIC_2012_W.
+  - Nient'altro.
+- **C5: NO-GO.**
+  - CAR vince su 11/23.
+  - CAR perde su AcademicCredentials, Procure_to_Pay e Procure_to_Pay_5_timers_after.
+  - AED perde su AcademicCredentials.
+- **Valutazione n. 7 di 20 (diagnosi): perché CAR pareggia su Pharmacy (5 log).**
+  - Base e varianti stanno tutte fra 104 e 113 h.
+  - I calendari delle risorse di SIMOD finiscono martedì alle 11:00 (il fit finisce alle 10:18),
+    mentre la validazione va dalle 10:20 alle 13:38. I casi arrivati dopo le 11 aspettano il
+    lunedì dopo.
+  - CAR misura il primo inizio del caso, quindi su Pharmacy è dominata dai calendari, come W1 e
+    RED su Insurance. Gli arrivi non c'entrano: anche qui è B3.4.
+- **Maggioranza anche sui soli log dove gli arrivi della base reggono (≤ 48 h, 14 log):**
+  - C4 vince su 6, pareggia su 7 (Loan, Procure_to_Pay: SIMOD è già fra 1 e 8 h) e perde su
+    BPIC_2012_W;
+  - C5 vince su 7 e perde su 3.
+  - Nessuna regola di conteggio fa passare C4 o C5.
+- **Stato.** Su 23 log, 9 sono dominati dai calendari delle risorse di SIMOD (4 Insurance, 5
+  Pharmacy). Su quelli che restano il componente vince dove gli arrivi crescono e pareggia dove
+  SIMOD è già giusto. Non ho una scheda C6 con un segnale preso dal solo input che tenga
+  insieme BPIC_2012_W (tendenza che continua) e AcademicCredentials (tendenza che si inverte).
+  Decide Sohayb.
+
 ## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera

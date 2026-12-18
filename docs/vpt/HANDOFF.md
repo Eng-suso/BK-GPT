@@ -5,14 +5,11 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 e C5 misurate in `validation_complete`, entrambe NO-GO.**
-C4 (ultime 4 settimane): AED, NGD, CED senza sconfitte; CAR perde su BPIC_2012_W. C5 (ultima settimana):
-corregge i log in crescita (BPIC_2012_W, bpic2013_incidents) ma perde CAR e AED su AcademicCredentials.
-In tutte e due W1 e RED perdono su 4 log Insurance: i calendari delle risorse di SIMOD finiscono alle 12 e la
-base li evita solo con arrivi in ritardo di una settimana. Gli arrivi non possono correggerlo (è B3.4).
-Diagnosi in `LOG.md`. Valutazioni usate: 6 di 20. **Aspetta Sohayb**: come contare i 4 log Insurance
-(esenzione come in B3.3, CAR della base ≤ 48 h, oppure B3.1 sospeso fino a B3.4). Nessuna scheda C6
-sulla finestra senza un segnale dal solo input (vedi LOG).
+**B3.1 in corso (2026-12-18, `ccr-9d2a9271-ssadgn`): C4 e C5 NO-GO anche con la regola nuova di Sohayb**
+(W1 e RED solo dove la CAR della base è ≤ 48 h). C4: CAR vince su 10/23 e perde su BPIC_2012_W. C5: corregge
+BPIC_2012_W ma perde CAR e AED su AcademicCredentials. Su 9 log (4 Insurance, 5 Pharmacy) i calendari delle
+risorse di SIMOD dominano CAR, W1 e RED: è B3.4, non gli arrivi. Valutazioni usate: 7 di 20. Dettagli in
+`LOG.md`. **Aspetta Sohayb**: B3.1 sospeso fino a B3.4, oppure C4 come arrivi di lavoro per B3.3.
 
 B3.3 sospeso NO-GO il 2026-12-17 fino agli arrivi di B3.1 (decisione di Sohayb): sezione `## B3.3` qui sotto.
 PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la rilettura di Sohayb.
