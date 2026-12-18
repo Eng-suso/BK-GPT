@@ -100,6 +100,7 @@ files = [
     "backend/toolsets",
     "backend/workspace_database",
     "backend/workspace_services",
+    "backend/memory",
     # Lettura dei log eventi e loro confronto con il BPMN.
     "backend/eventlog",
     # Simulation Engine Interface (ENG-01): il confine fra il prodotto e il motore.
