@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from functools import partial
 
 from defusedxml.ElementTree import fromstring
 
@@ -77,10 +78,10 @@ def assert_local_edit_integrity(
     if operation == "update_element":
         if not element_id:
             raise ValueError("Modifica locale senza ID dell'elemento.")
-        options = {"mask_id": element_id, "mask_attributes": frozenset({"name"}),
-                   "mask_documentation": True}
-        before = _semantic_projection(before_xml, **options)
-        after = _semantic_projection(after_xml, **options)
+        project = partial(_semantic_projection, mask_id=element_id,
+                          mask_attributes=frozenset({"name"}), mask_documentation=True)
+        before = project(before_xml)
+        after = project(after_xml)
     elif operation == "add_element":
         if not element_id:
             raise ValueError("Aggiunta locale senza ID dell'elemento.")
@@ -119,10 +120,10 @@ def assert_local_edit_integrity(
     elif operation == "reconnect_flow":
         if not element_id:
             raise ValueError("Riconnessione locale senza ID del flow.")
-        options = {"mask_id": element_id,
-                   "mask_attributes": frozenset({"sourceRef", "targetRef"})}
-        before = _semantic_projection(before_xml, **options)
-        after = _semantic_projection(after_xml, **options)
+        project = partial(_semantic_projection, mask_id=element_id,
+                          mask_attributes=frozenset({"sourceRef", "targetRef"}))
+        before = project(before_xml)
+        after = project(after_xml)
     elif operation == "layout":
         before = _semantic_projection(before_xml)
         after = _semantic_projection(after_xml)
