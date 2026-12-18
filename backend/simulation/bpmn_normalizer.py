@@ -208,7 +208,7 @@ def _drop_unreachable(process: ElementTree.Element, candidates: set[str]) -> boo
         "intermediateThrowEvent",
     }
     starts = [
-        element.get("id")
+        element.get("id", "")
         for element in process
         if _local(element.tag) == "startEvent" and element.get("id")
     ]
@@ -456,7 +456,7 @@ def _start_instantiating_gateways(process: ElementTree.Element) -> bool:
         start = ElementTree.Element(_q(BPMN_MODEL_NS, "startEvent"), {"id": f"{gateway_id}_start"})
         flow = ElementTree.Element(
             _q(BPMN_MODEL_NS, "sequenceFlow"),
-            {"id": f"{gateway_id}_start_flow", "sourceRef": start.get("id"), "targetRef": gateway_id},
+            {"id": f"{gateway_id}_start_flow", "sourceRef": f"{gateway_id}_start", "targetRef": gateway_id},
         )
         ElementTree.SubElement(start, _q(BPMN_MODEL_NS, "outgoing")).text = flow.get("id")
         incoming = ElementTree.Element(_q(BPMN_MODEL_NS, "incoming"))
@@ -535,7 +535,7 @@ def _non_interrupting_timers(process: ElementTree.Element) -> bool:
         ids = [timer_split_id(activity_id), f"{event_id}__timer", f"{event_id}__in_time", f"{event_id}__in_time_end",
                f"{event_id}__activity", f"{event_id}__wait", f"{event_id}__decide"]
         if (
-            after is None or event.get("cancelActivity") != "false" or activity_id not in activities
+            timer is None or after is None or event.get("cancelActivity") != "false" or activity_id not in activities
             or activity_id in escalated or len(exception) != 1 or any(i in taken for i in ids)
         ):
             continue
@@ -669,21 +669,21 @@ def _splice_node(process: ElementTree.Element, node_id: str | None) -> None:
     out_flows = [f for f in flows if f.get("sourceRef") == node_id]
 
     if len(out_flows) == 1:
-        successor = out_flows[0].get("targetRef")
+        successor = out_flows[0].get("targetRef", "")
         for flow in in_flows:
             flow.set("targetRef", successor)
         process.remove(out_flows[0])
     elif len(in_flows) == 1:
-        predecessor = in_flows[0].get("sourceRef")
+        predecessor = in_flows[0].get("sourceRef", "")
         for flow in out_flows:
             flow.set("sourceRef", predecessor)
         process.remove(in_flows[0])
     else:
         # M-to-N (unexpected for a plain event): collapse onto the first exit.
-        successor = out_flows[0].get("targetRef") if out_flows else None
+        exit_ref = out_flows[0].get("targetRef") if out_flows else None
         for flow in in_flows:
-            if successor is not None:
-                flow.set("targetRef", successor)
+            if exit_ref is not None:
+                flow.set("targetRef", exit_ref)
             else:
                 process.remove(flow)
         for flow in out_flows:
@@ -695,7 +695,7 @@ def _collapse_start_events(process: ElementTree.Element) -> bool:
     if len(starts) <= 1:
         return False
 
-    survivor_id = starts[0].get("id")
+    survivor_id = starts[0].get("id", "")
     dropped_ids = {s.get("id") for s in starts[1:] if s.get("id")}
 
     for flow in _seq_flows(process):
@@ -714,7 +714,7 @@ def _collapse_end_events(process: ElementTree.Element) -> bool:
     if len(ends) <= 1:
         return False
 
-    survivor_id = ends[0].get("id")
+    survivor_id = ends[0].get("id", "")
     dropped_ids = {e.get("id") for e in ends[1:] if e.get("id")}
 
     for flow in _seq_flows(process):
