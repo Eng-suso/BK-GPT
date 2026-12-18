@@ -16,7 +16,7 @@ def normalize_semantics(xml: str, process_name: str | None = None, *, preserve: 
     # ElementTree drops namespace declarations used only by QName attribute
     # values (for example xsi:type="b:tFormalExpression" or xsd:string).
     # Keep those aliases so serialization cannot change their meaning.
-    aliases = {}
+    aliases: dict[str, str] = {}
     for _, (prefix, uri) in iterparse(StringIO(xml), events=("start-ns",)):
         if prefix in aliases and aliases[prefix] != uri:
             raise ValueError("Namespace prefix riutilizzato con significati diversi.")
@@ -54,13 +54,13 @@ def normalize_semantics(xml: str, process_name: str | None = None, *, preserve: 
             for child in list(node):
                 if child.tag in {tag("incoming"), tag("outgoing")}:
                     node.remove(child)
-        references = {node_id: {"incoming": [], "outgoing": []} for node_id in nodes}
+        references: dict[str, dict[str, list[str]]] = {node_id: {"incoming": [], "outgoing": []} for node_id in nodes}
         for flow in flows:
-            source, target = flow.get("sourceRef"), flow.get("targetRef")
+            source, target = flow.get("sourceRef", ""), flow.get("targetRef", "")
             if not flow.get("id") or source not in nodes or target not in nodes:
                 raise ValueError(f"Collegamento {flow.get('id')} con estremi non validi nel processo.")
-            references[source]["outgoing"].append(flow.get("id"))
-            references[target]["incoming"].append(flow.get("id"))
+            references[source]["outgoing"].append(flow.get("id", ""))
+            references[target]["incoming"].append(flow.get("id", ""))
         for node_id, node in nodes.items():
             index = next((i for i, child in enumerate(node) if local_name(child) not in {"documentation", "extensionElements"}), len(node))
             for direction in ("incoming", "outgoing"):

@@ -5,14 +5,15 @@ from .policy import local_name, tag
 
 
 def rank_process(process, nodes: dict) -> tuple[dict[str, int], set[str], dict[str, list[str]]]:
-    adjacency = {node_id: [] for node_id in nodes}
+    adjacency: dict[str, list[tuple[str, str]]] = {node_id: [] for node_id in nodes}
     flows = sorted(process.findall(tag("sequenceFlow")), key=lambda e: e.get("id", ""))
     for flow in flows:
-        adjacency[flow.get("sourceRef")].append((flow.get("targetRef"), flow.get("id")))
+        adjacency[flow.get("sourceRef", "")].append((flow.get("targetRef", ""), flow.get("id", "")))
     for node_id in adjacency:
         default = nodes[node_id].get("default")
         adjacency[node_id].sort(key=lambda pair: (pair[1] != default, pair[1], pair[0]))
-    color, feedback = {}, set()
+    color: dict[str, int] = {}
+    feedback: set[str] = set()
 
     ordered = sorted(nodes, key=lambda node_id: (local_name(nodes[node_id]) != "startEvent", node_id))
     for node_id in ordered:
@@ -32,15 +33,15 @@ def rank_process(process, nodes: dict) -> tuple[dict[str, int], set[str], dict[s
                 elif not color.get(target):
                     color[target] = 1
                     stack.append((target, iter(adjacency[target])))
-    parents = {node_id: [] for node_id in nodes}
-    forward = {node_id: [] for node_id in nodes}
+    parents: dict[str, list[str]] = {node_id: [] for node_id in nodes}
+    forward: dict[str, list[str]] = {node_id: [] for node_id in nodes}
     for source in adjacency:
         for target, flow_id in adjacency[source]:
             if flow_id not in feedback:
                 parents[target].append(source)
                 forward[source].append(target)
     for node_id, node in nodes.items():
-        host = node.get("attachedToRef") if local_name(node) == "boundaryEvent" else None
+        host = node.get("attachedToRef", "") if local_name(node) == "boundaryEvent" else ""
         if host in nodes and host not in parents[node_id]:
             parents[node_id].append(host)
             forward[host].append(node_id)
@@ -67,7 +68,7 @@ def rank_process(process, nodes: dict) -> tuple[dict[str, int], set[str], dict[s
     # A compensation activity stands under the activity it undoes: its boundary
     # event points to it through an association (OMG BPMN 2.0, 10.6).
     for association in process.findall(tag("association")):
-        source, target = nodes.get(association.get("sourceRef")), association.get("targetRef")
-        if source is not None and local_name(source) == "boundaryEvent" and target in nodes and nodes[target].get("isForCompensation") == "true":
-            ranks[target] = ranks[source.get("id")]
+        boundary, target = nodes.get(association.get("sourceRef")), association.get("targetRef")
+        if boundary is not None and local_name(boundary) == "boundaryEvent" and target in nodes and nodes[target].get("isForCompensation") == "true":
+            ranks[target] = ranks[boundary.get("id")]
     return ranks, feedback, parents
