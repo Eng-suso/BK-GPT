@@ -18,6 +18,75 @@ Modello:
 
 ---
 
+## 2026-12-18 — DRIFT-01 benchmark del drift — fatto
+
+- Branch: `ccr-f1117eef-2iqafa`. Codice in `tests/simulation/benchmark/drift/` (solo ricerca).
+- Baseline pubblicate (Adams et al., VLDB 2023, `cdrift-evaluation`): A) dai rilevamenti pubblicati
+  la tabella `evaluation_measures200.csv` rifatta con il metro del framework: F1 e ritardo degli 8
+  approcci coincidono; B) RINV, PGM, LCDD, ADWIN J rieseguiti all'impostazione della tabella sui 24 log
+  senza rumore: stessi cambi su 24/24 e stessa F1; poi EMD e J-Measure, anche loro 24/24 e stessa F1.
+  Tutte le 8 baseline riprodotte prima di misurare DeliR.
+- Meta: F1 con tolleranza dichiarata, ritardo medio, falsi allarmi per 1.000 casi sui tre set, baseline
+  riprodotte. Misura ottenuta: tabella sotto (`measure.py score`, file in `<cache>/drift01/score.json`).
+
+| Set | Rilevatore | F1 | Precisione | Richiamo | Ritardo medio (casi) | Falsi allarmi / 1.000 casi | F1 senza rumore |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cdrift (90) | `delir` | 0,708 | 0,938 | 0,568 | 65,9 | 0,029 | 0,677 |
+| cdrift | `delir_seg` | 0,422 | 0,274 | 0,924 | 34,7 | 1,873 | 0,667 |
+| cdrift | EMD (pubbl.) | 0,849 | 0,866 | 0,833 | 53,3 | 0,098 | 0,833 |
+| cdrift | Window Count | 0,771 | 0,945 | 0,652 | 67,0 | 0,029 | 0,743 |
+| cdrift | PGM | 0,767 | 0,890 | 0,674 | 70,1 | 0,064 | 0,765 |
+| cdrift | J-Measure | 0,763 | 0,698 | 0,841 | 59,2 | 0,278 | 0,790 |
+| cdrift | ADWIN J | 0,611 | 1,000 | 0,439 | 91,6 | 0,000 | 0,750 |
+| cdrift | RINV | 0,580 | 0,677 | 0,508 | 55,8 | 0,185 | 0,864 |
+| cdrift | LCDD | 0,577 | 0,433 | 0,864 | 81,0 | 0,861 | 0,674 |
+| cdrift | ProDrift | 0,541 | 1,000 | 0,371 | 7,0 | 0,000 | 0,596 |
+| existential (44) | `delir` | 0,500 | 0,656 | 0,404 | 14,4 | 0,030 | — |
+| existential | `delir_seg` | 0,571 | 0,566 | 0,577 | 21,0 | 0,063 | — |
+| existential | RINV | 0,471 | 1,000 | 0,308 | 1,0 | 0,000 | — |
+| existential | LCDD | 0,323 | 1,000 | 0,192 | 0,8 | 0,000 | — |
+| existential | PGM | 0,282 | 0,222 | 0,385 | 77,7 | 0,191 | — |
+| cdlg (1.250) | `delir` | 0,136 | 0,272 | 0,091 | 82,0 | 0,117 | 0,130 |
+| cdlg | `delir_seg` | 0,486 | 0,324 | 0,972 | 28,7 | 0,980 | 0,456 |
+| cdlg | PGM | 0,520 | 0,511 | 0,530 | 96,0 | 0,244 | 0,471 |
+| cdlg | RINV | 0,464 | 0,383 | 0,588 | 44,2 | 0,457 | 0,655 |
+| cdlg | LCDD | 0,452 | 0,329 | 0,723 | 60,0 | 0,710 | 0,665 |
+
+- Lettura: i riferimenti sono all'impostazione migliore scelta a posteriori sui log di `cdrift` (ottimisti
+  lì); DeliR ha i parametri di B3.3 fissati prima. `delir` è prudente (pochi falsi allarmi) ma trova un
+  cambio al massimo per log: a metà classifica su cdrift, primo su existential, ultimo su CDLG (fino a tre
+  drift per log, graduali contati due volte). `delir_seg` trova quasi tutti i cambi (92-97%) ma sul rumore
+  taglia troppo (1,9 falsi allarmi ogni 1.000 casi su cdrift). Nessuno dei due è pronto per B8 senza
+  lavoro: serve un criterio d'arresto della segmentazione robusto al rumore (punto da aprire, non qui).
+- Tempi: `delir` circa 1-2 s per log; EMD, J-Measure, Window Count e ProDrift 200-670 s per log.
+- Cosa è cambiato: `tests/simulation/benchmark/drift/` (framework, reproduce, detectors, sets, delir, measure,
+  test_drift, test_framework). `cdrift-evaluation` non ha licenza: si usa dalla cache, mai copiato.
+- Skill: `code-review`, `simplify` (nessuna skill frontend: punto non visibile al cliente).
+- Decisioni (con chi le ha prese): tolleranza 200 e set `cdrift` = i 90 log della tabella (Claude, scritte
+  nella scheda prima della misura); riferimenti su CDLG ed existential limitati a RINV, PGM, LCDD per il costo
+  degli altri (Claude).
+- Prossimo passo: B8 deve scegliere il rilevatore; un criterio d'arresto per `delir_seg` si misura con
+  questi script.
+
+### Scheda DRIFT-01 (scritta il 2026-12-18, prima di misurare DeliR)
+
+- Metro: `cdrift-evaluation` (assegnazione un-a-uno entro la tolleranza). Tolleranza dichiarata:
+  **200 casi** (quella della tabella pubblicata). Misure per set: precisione, richiamo, **F1**
+  (sommando veri positivi e rilevamenti su tutti i log), **ritardo medio** in casi sui veri positivi,
+  **falsi allarmi ogni 1.000 casi** analizzati. Anche per gruppo (sorgente, famiglia, con e senza rumore).
+- Set: `cdrift` = i 90 log della tabella (atomici di Ostovar, Ceravolo non composti, Bose; gli stessi
+  file di `cdrift-set`), verità di `algorithm_results.csv`; `cdlg` = i 1.250 log di `cdlg-drift-val`
+  (302 senza drift), verità nell'intestazione; `existential` = i 44 log di `existential-drifts`,
+  verità in `drift_info.csv`. Un drift graduale conta due cambi, inizio e fine, come nei set.
+- Ordine dei casi: quello del file (come li conta il framework).
+- DeliR: `delir` = `change_point` di B3.3 così com'è (G-test sulle scelte, p < 1e-6, almeno 10% e 30
+  casi per parte, griglia di 40 tagli; un cambio al massimo); `delir_seg` = lo stesso test riapplicato
+  a ciascuna parte finché trova cambi. Nessun parametro si ritocca dopo la misura.
+- Riferimenti sugli altri set: RINV, PGM, LCDD all'impostazione della tabella (scelta sui log di
+  `cdrift`, quindi ottimista lì); su `cdrift` anche i valori pubblicati di tutti gli 8.
+- Meta del piano: misurare. Nessuna soglia di F1 per DeliR è fissata dal piano: il risultato decide
+  se B8 può usare questo rilevatore o ne serve un altro.
+
 ## 2026-12-18 — GT-01 DeliR Ground Truth Benchmark — fatto
 
 - Branch / PR: `ccr-f1117eef-2iqafa`.

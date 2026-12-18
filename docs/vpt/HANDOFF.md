@@ -18,6 +18,8 @@ ANA-01 chiuso il 2026-12-17 (PR #246): sezione `## ANA-01` qui sotto.
 
 GT-01 chiuso il 2026-12-18: sezione `## GT-01` qui sotto. Sblocca CF-01.
 
+DRIFT-01 chiuso il 2026-12-18: sezione `## DRIFT-01` qui sotto.
+
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
 mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
 nelle bozze, 33 test frontend e 11 backend superati. Dettagli nel LOG.
@@ -36,6 +38,27 @@ cambiarla); i 7 e2e rossi anche su `main` vanno guardati a parte.
 Nessuno in corso: G3b è fatto (12 schede NO-GO, sezione `## G3b`). Liberi, con dipendenze
 chiuse: **B3.1**, **B3.2**, **B3.3**, **RAD-02** (tutti dopo G3b), **LIC-01**
 (P0), **ANA-01**, **GT-01**. ENG-02 dopo LIC-01.
+
+## DRIFT-01
+
+Meta (PLAN): su `existential-drifts`, `cdrift-set`, `cdlg-drift-val` con `cdrift-evaluation`: F1 con
+tolleranza dichiarata, ritardo medio, falsi allarmi per 1.000 casi; baseline pubblicate riprodotte prima di
+misurare DeliR. Scheda con le regole in `LOG.md` (tolleranza 200 casi, scritta prima della misura).
+
+Codice in `tests/simulation/benchmark/drift/`: `framework.py` (il metro, importato dalla cache: il repository
+non ha licenza), `reproduce.py` (A: tabella pubblicata ricalcolata; B `--rerun`: approcci rieseguiti),
+`detectors.py` (i pubblicati all'impostazione della tabella), `sets.py` (i tre set con la verità, senza pm4py),
+`delir.py` (`change_point` di B3.3, `delir` e `delir_seg`), `measure.py` (`detect`, `published`, `score`).
+
+Ambiente: `/var/tmp/delir-drift/venv` (Python 3.10, requirements del framework senza i grafici, `numpy<1.24`)
+per il framework e i rilevatori pubblicati; DeliR gira con `uv run --project .`. Dati: `fetch cdrift-set
+cdlg-drift-val existential-drifts cdrift-evaluation`; CDLG va riunito (`zip -s 0 val.zip --out val_full.zip`,
+poi `unzip -d logs`), existential estratto (`tar xf`). Risultati in `<cache>/drift01/`.
+
+Stato (2026-12-18, chiuso): le 8 baseline riprodotte (A tabella, B riesecuzione 24/24 log per tutte). DeliR
+misurato sui tre set con riferimenti; tabella in `LOG.md`. `delir`: F1 0,71 su cdrift (pubblicati 0,54-0,85), 0,50
+su existential (migliore dei riferimenti), 0,14 su CDLG (un cambio per log). `delir_seg`: richiamo 92-97% ma
+troppi falsi allarmi col rumore. Per B8 serve un criterio d'arresto robusto: si misura con `measure.py`.
 
 ## GT-01
 
