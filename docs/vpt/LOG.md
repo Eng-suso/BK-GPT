@@ -18,6 +18,33 @@ Modello:
 
 ---
 
+## 2026-12-18 — DRIFT-01 benchmark del drift — in corso
+
+- Branch: `ccr-f1117eef-2iqafa`. Codice in `tests/simulation/benchmark/drift/` (solo ricerca).
+- Baseline pubblicate (Adams et al., VLDB 2023, `cdrift-evaluation`): A) dai rilevamenti pubblicati
+  la tabella `evaluation_measures200.csv` rifatta con il metro del framework: F1 e ritardo degli 8
+  approcci coincidono; B) RINV, PGM, LCDD, ADWIN J rieseguiti all'impostazione della tabella sui 24 log
+  senza rumore: stessi cambi su 24/24 e stessa F1. EMD e J-Measure in corso.
+
+### Scheda DRIFT-01 (scritta il 2026-12-18, prima di misurare DeliR)
+
+- Metro: `cdrift-evaluation` (assegnazione un-a-uno entro la tolleranza). Tolleranza dichiarata:
+  **200 casi** (quella della tabella pubblicata). Misure per set: precisione, richiamo, **F1**
+  (sommando veri positivi e rilevamenti su tutti i log), **ritardo medio** in casi sui veri positivi,
+  **falsi allarmi ogni 1.000 casi** analizzati. Anche per gruppo (sorgente, famiglia, con e senza rumore).
+- Set: `cdrift` = i 90 log della tabella (atomici di Ostovar, Ceravolo non composti, Bose; gli stessi
+  file di `cdrift-set`), verità di `algorithm_results.csv`; `cdlg` = i 1.250 log di `cdlg-drift-val`
+  (302 senza drift), verità nell'intestazione; `existential` = i 44 log di `existential-drifts`,
+  verità in `drift_info.csv`. Un drift graduale conta due cambi, inizio e fine, come nei set.
+- Ordine dei casi: quello del file (come li conta il framework).
+- DeliR: `delir` = `change_point` di B3.3 così com'è (G-test sulle scelte, p < 1e-6, almeno 10% e 30
+  casi per parte, griglia di 40 tagli; un cambio al massimo); `delir_seg` = lo stesso test riapplicato
+  a ciascuna parte finché trova cambi. Nessun parametro si ritocca dopo la misura.
+- Riferimenti sugli altri set: RINV, PGM, LCDD all'impostazione della tabella (scelta sui log di
+  `cdrift`, quindi ottimista lì); su `cdrift` anche i valori pubblicati di tutti gli 8.
+- Meta del piano: misurare. Nessuna soglia di F1 per DeliR è fissata dal piano: il risultato decide
+  se B8 può usare questo rilevatore o ne serve un altro.
+
 ## 2026-12-18 — GT-01 DeliR Ground Truth Benchmark — fatto
 
 - Branch / PR: `ccr-f1117eef-2iqafa`.
