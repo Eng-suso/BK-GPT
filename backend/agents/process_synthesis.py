@@ -660,8 +660,8 @@ def extract_plan_from_sources(
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="plan-extract") as pool:
             # `map` conserva l'ordine dell'input: il merge resta deterministico
             # anche se le chiamate finiscono in ordine diverso.
-            for index, result in zip(to_extract, pool.map(extract_in_this_operation, to_extract), strict=True):
-                results[index] = result
+            for index, extracted in zip(to_extract, pool.map(extract_in_this_operation, to_extract), strict=True):
+                results[index] = extracted
 
     # Un guasto temporaneo del provider - timeout, rate limit - non deve costare
     # un'intervista al piano. Sul caso Esaote l'estrazione di Francesca e' andata
@@ -911,7 +911,7 @@ def synthesize_process_plan(
         workspace_database.prepare_bpmn_review(
             bpmn_model_id=process["bpmn_model_id"],
             process_description=corpus,
-            process_understanding=result.process.model_dump(mode="json"),
+            process_understanding=understanding.model_dump(mode="json"),
             evidence_source_set_id=str(ledger.get("source_set_id") or ""),
         )
         # Write -> persistence -> read-after-write. Un piano che il database non
@@ -1006,12 +1006,12 @@ def ensure_process_plan(process_id: str, *, force: bool = False) -> PlanSynthesi
         )
 
     source_set_id = str(ledger.get("source_set_id") or "")
-    plan_current = (
+    if (
         snapshot is not None
         and snapshot.has_semantic_model
         and plan_is_built_on(review, source_set_id)
-    )
-    if plan_current and not force:
+        and not force
+    ):
         return PlanSynthesis(
             action="reused",
             snapshot=snapshot,

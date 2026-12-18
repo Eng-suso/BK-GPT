@@ -227,13 +227,14 @@ def ensure_current_plan(state: CanvasState) -> dict:
 
     from backend.agents.process_synthesis import ensure_process_plan
 
+    synthesis = None
     try:
-        synthesis = ensure_process_plan(process_id)
+        planned = ensure_process_plan(process_id)
     except Exception as exc:  # noqa: BLE001 - il turno prosegue, con il guasto dichiarato
-        synthesis = None
         outcome = {"action": "synthesis_failed", "reason": f"{type(exc).__name__}: {exc}"}
     else:
-        outcome = {"action": synthesis.action, "reason": synthesis.reason}
+        synthesis = planned
+        outcome = {"action": planned.action, "reason": planned.reason}
     return {
         "plan_refresh": outcome,
         "canvas_task_log": [
