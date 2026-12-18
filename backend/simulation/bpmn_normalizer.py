@@ -453,10 +453,11 @@ def _start_instantiating_gateways(process: ElementTree.Element) -> bool:
         if gateway.get("instantiate") != "true":
             continue
         gateway_id = gateway.get("id", "")
-        start = ElementTree.Element(_q(BPMN_MODEL_NS, "startEvent"), {"id": f"{gateway_id}_start"})
+        start_id = f"{gateway_id}_start"
+        start = ElementTree.Element(_q(BPMN_MODEL_NS, "startEvent"), {"id": start_id})
         flow = ElementTree.Element(
             _q(BPMN_MODEL_NS, "sequenceFlow"),
-            {"id": f"{gateway_id}_start_flow", "sourceRef": f"{gateway_id}_start", "targetRef": gateway_id},
+            {"id": f"{gateway_id}_start_flow", "sourceRef": start_id, "targetRef": gateway_id},
         )
         ElementTree.SubElement(start, _q(BPMN_MODEL_NS, "outgoing")).text = flow.get("id")
         incoming = ElementTree.Element(_q(BPMN_MODEL_NS, "incoming"))
