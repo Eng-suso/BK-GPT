@@ -1,0 +1,978 @@
+{
+  "protocol": "GT-01, docs/vpt/PROTOCOL.md §13",
+  "frozen_on": "2026-12-18",
+  "rule": "Queste aziende non si leggono per sviluppare, scegliere modelli, iperparametri o componenti. Si aprono una volta, in protocol.final_evaluation(), a selezione congelata.",
+  "generators": {
+    "python": "3.12.3",
+    "simpy": "4.1.1",
+    "minerful_jar_sha256": "afc22a1dcab6dc75fd35213cbd168571fb175c342884d5e737616e68de4a6efd",
+    "xeger_java_sha256": "ae29c6adc4b529433b9102c494ab433fbbce3cfdf1d09c0cdc08f69a347ef544",
+    "simbank_simulation_sha256": "a1dac193547f7d0f48124c68a8b2cbf86e8edd45b43eb4ae9bd063ba512635e8"
+  },
+  "covers_every_variant": true,
+  "holdouts": [
+    {
+      "id": "gt01-final-000",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-000"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-000/gt01-final-000.as_is.csv.gz",
+          "sha256": "179313cb781ba236a0e3c58fbb3f4c6e8d064c0e5dd93aff0c8e697f947ddc93",
+          "bytes": 122321
+        },
+        {
+          "path": "gt01-final-000/gt01-final-000.brief.json",
+          "sha256": "89400cf1ce027ee846d9df57c2981f4a53fc43cb86c40aa98dd966c22cf99860",
+          "bytes": 1027
+        },
+        {
+          "path": "gt01-final-000/gt01-final-000.truth.json",
+          "sha256": "5a824028a9fcd63beccd462efb03a717804d6c3864046b3db4025bae309e7f3c",
+          "bytes": 18733
+        },
+        {
+          "path": "gt01-final-000/gt01-final-000.truth_events.csv.gz",
+          "sha256": "99fef2825542ed92729c5417e489c1bcb6947881bbaa81d5f34f426a1cdbb633",
+          "bytes": 215915
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-001",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-001"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-001/gt01-final-001.as_is.csv.gz",
+          "sha256": "af2bb210e6f8348e1056ba64b05469d97e44cacba8c947c7025691ce9cd1fcc7",
+          "bytes": 181425
+        },
+        {
+          "path": "gt01-final-001/gt01-final-001.brief.json",
+          "sha256": "59c78f2d5d226b5b1a542a8cc2d3ad1d1ef7f258f132d16a7a329c775fbcc67e",
+          "bytes": 977
+        },
+        {
+          "path": "gt01-final-001/gt01-final-001.truth.json",
+          "sha256": "d746b2f2a5959fe99b7397d325e2b4cdf7bd513647e46d06271e0a354714b634",
+          "bytes": 17037
+        },
+        {
+          "path": "gt01-final-001/gt01-final-001.truth_events.csv.gz",
+          "sha256": "676e5f8ea991983caa8fef28f5323a1c646faa49bbfc5464ca51c1c28b9b88dc",
+          "bytes": 294416
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-002",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-002"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-002/gt01-final-002.as_is.csv.gz",
+          "sha256": "acf5f7be6d9f95ec1a013490664a05a514da3e3506c96c5ea4e2a3be1272e67c",
+          "bytes": 115844
+        },
+        {
+          "path": "gt01-final-002/gt01-final-002.brief.json",
+          "sha256": "5d66025d349483d0f4d4c953ae51f136c0e167c52b6fcd154082e83648eb7488",
+          "bytes": 953
+        },
+        {
+          "path": "gt01-final-002/gt01-final-002.truth.json",
+          "sha256": "fd2707cff51cc87ccef758134a1f7ee5bc08de14b838d823c13aeeaf1e1510d8",
+          "bytes": 16732
+        },
+        {
+          "path": "gt01-final-002/gt01-final-002.truth_events.csv.gz",
+          "sha256": "d1b66b1f95acbf21273302d6b748928abfb4703c37c5adb7702f838b44d2e72f",
+          "bytes": 142976
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-003",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-003"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-003/gt01-final-003.as_is.csv.gz",
+          "sha256": "9c1110aeeb8b2dfc87768cfa0c0d36592e254c758de88a823f6e70f6d0e49abf",
+          "bytes": 243696
+        },
+        {
+          "path": "gt01-final-003/gt01-final-003.brief.json",
+          "sha256": "6c9582d829fb5030e439b980229051fedf4b8f5d7f3b6d925f91b01dcb2d9124",
+          "bytes": 1634
+        },
+        {
+          "path": "gt01-final-003/gt01-final-003.truth.json",
+          "sha256": "8343eda03d41a1abf0408e03eefb3f32b564a7ef98eb2aa428a2bc0ab8052ad8",
+          "bytes": 17616
+        },
+        {
+          "path": "gt01-final-003/gt01-final-003.truth_events.csv.gz",
+          "sha256": "973acb6349c877fca4e2c0e4be9aecdda184ea517a7fc498883d5f29d1ffa231",
+          "bytes": 290026
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-004",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-004"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-004/gt01-final-004.as_is.csv.gz",
+          "sha256": "bf6c77c0d58b53999989eb3d9ecc27db570842fcad77b2c5f238414a03d68662",
+          "bytes": 89152
+        },
+        {
+          "path": "gt01-final-004/gt01-final-004.brief.json",
+          "sha256": "8b3853c167fb43920881fb2b85d763bbfb7b3fa13ca5c2086dbbf65a493e2101",
+          "bytes": 912
+        },
+        {
+          "path": "gt01-final-004/gt01-final-004.truth.json",
+          "sha256": "fe4f49aec7d6f5788bd1d0df91140c2185a9e5990b5fd6f5c2dfbfbe2de9b679",
+          "bytes": 20714
+        },
+        {
+          "path": "gt01-final-004/gt01-final-004.truth_events.csv.gz",
+          "sha256": "e3552af8a7d33f2dc20c526026e5b55fcc0f13e4c9e476304545f83dfc36f13e",
+          "bytes": 153187
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-005",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-005"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-005/gt01-final-005.as_is.csv.gz",
+          "sha256": "f746c5f2e4f07b54e743a9cf7e5ed4d927b8aed3fb27399ac7adb5456dfecc4e",
+          "bytes": 94957
+        },
+        {
+          "path": "gt01-final-005/gt01-final-005.brief.json",
+          "sha256": "cb345198933007cc7d6f98af29e64ef6f784115eafc12d04bb444edf5c16aaca",
+          "bytes": 1486
+        },
+        {
+          "path": "gt01-final-005/gt01-final-005.truth.json",
+          "sha256": "81acbdb1f48ce5d827f0ec0f59c787ad42cbc101b2c6487a34c729539961434c",
+          "bytes": 17523
+        },
+        {
+          "path": "gt01-final-005/gt01-final-005.truth_events.csv.gz",
+          "sha256": "0a24dcce4bfee18479f0d6ef34659605fe7a12165f1a29f69f08de978ee72bfc",
+          "bytes": 166946
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-006",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-006"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-006/gt01-final-006.as_is.csv.gz",
+          "sha256": "3153718c7704ed0ad56ee3fdd97dc8eb5021180d29cd681c67c5019d5f616874",
+          "bytes": 182290
+        },
+        {
+          "path": "gt01-final-006/gt01-final-006.brief.json",
+          "sha256": "cc8312aaf37e7f33c0fd47d4e1e258565096ac705a308d5c5b7ff81461209200",
+          "bytes": 1153
+        },
+        {
+          "path": "gt01-final-006/gt01-final-006.truth.json",
+          "sha256": "c643505b33866575bdf8968022287e9b55781a0b4947475296b9ef3558364ca9",
+          "bytes": 23708
+        },
+        {
+          "path": "gt01-final-006/gt01-final-006.truth_events.csv.gz",
+          "sha256": "006fa5bd026895dc1b5931e21ffdd60cbbc49b6f9b4c2df86a4177927f6533c7",
+          "bytes": 298069
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-007",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-007"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-007/gt01-final-007.as_is.csv.gz",
+          "sha256": "df12095ad2b48c55fb7c30a6b79aaee98eca1bd7964b8c71acad9a8c1496db1f",
+          "bytes": 157868
+        },
+        {
+          "path": "gt01-final-007/gt01-final-007.brief.json",
+          "sha256": "a14ed6ee337a50d952041abe8151ac4586e122f7100269b4f300534c9cf28d88",
+          "bytes": 957
+        },
+        {
+          "path": "gt01-final-007/gt01-final-007.truth.json",
+          "sha256": "e56503442049693f2d9753c93c46172bdda0d15b821306c01d42260d181adaa9",
+          "bytes": 19871
+        },
+        {
+          "path": "gt01-final-007/gt01-final-007.truth_events.csv.gz",
+          "sha256": "5a9907d39a7c61f2ffca959f5f1b7a6e9ee5868923813e0c51f9f72893cc5f80",
+          "bytes": 178302
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-008",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-008"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-008/gt01-final-008.as_is.csv.gz",
+          "sha256": "ea03e250747a58ac5b7b00011da07ba2671ed611f1716b8578e237ecb43bbad9",
+          "bytes": 198894
+        },
+        {
+          "path": "gt01-final-008/gt01-final-008.brief.json",
+          "sha256": "9b4c846b14b853863dc2fd2bda903778b80d9a03fb70d2c860c3f0dae8d77c59",
+          "bytes": 1691
+        },
+        {
+          "path": "gt01-final-008/gt01-final-008.truth.json",
+          "sha256": "9941f4b78c6409c9c3dd748356aeb580e4b53b6c6ae9802b5b736cbf273ab827",
+          "bytes": 20270
+        },
+        {
+          "path": "gt01-final-008/gt01-final-008.truth_events.csv.gz",
+          "sha256": "f36e5b191833551c842b8de26ffb3ff7819e27353f8c0633751f156ef0503120",
+          "bytes": 265822
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-009",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-009"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-009/gt01-final-009.as_is.csv.gz",
+          "sha256": "a5be0316c6023ac044e97ef542a71978ed8963a04e19b1acc078b27b47ace7d6",
+          "bytes": 105403
+        },
+        {
+          "path": "gt01-final-009/gt01-final-009.brief.json",
+          "sha256": "7f16edf5f1e47a49fdd448183ae6a5617508f4bd8559a0ce6ec7c77aafd82d47",
+          "bytes": 909
+        },
+        {
+          "path": "gt01-final-009/gt01-final-009.truth.json",
+          "sha256": "8150dffa5ac7a85cfe18fea7d9f5a6309242d382d50b8b060199ca7c75dbe610",
+          "bytes": 17894
+        },
+        {
+          "path": "gt01-final-009/gt01-final-009.truth_events.csv.gz",
+          "sha256": "d65444a119079fc098c900e5f64a385eaa9aa99e263348de4885166b9a4a2739",
+          "bytes": 193475
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-010",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-010"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-010/gt01-final-010.as_is.csv.gz",
+          "sha256": "c9e2c6a6377da57a1615b6def034273274f36b19875277a7020621861bd88153",
+          "bytes": 161520
+        },
+        {
+          "path": "gt01-final-010/gt01-final-010.brief.json",
+          "sha256": "f04010c2a588b84dcd37ce4a6fa992ae1c1e5e33de88dd5cffd64ec9d3a8c038",
+          "bytes": 958
+        },
+        {
+          "path": "gt01-final-010/gt01-final-010.truth.json",
+          "sha256": "fe3a70eb886aec4c8143bd2df06245170628270a5c31b76adf31e6bd3e4c0483",
+          "bytes": 21539
+        },
+        {
+          "path": "gt01-final-010/gt01-final-010.truth_events.csv.gz",
+          "sha256": "24937035c789ab4528b3de2301b3e6f01bcdf375536ef72354a32039771cf2c0",
+          "bytes": 272965
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-011",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-011"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-011/gt01-final-011.as_is.csv.gz",
+          "sha256": "f4a23dc48bd2a46cb4f6e5561fac509cfa3c2aa6c87ee82c04e13631a500b420",
+          "bytes": 135901
+        },
+        {
+          "path": "gt01-final-011/gt01-final-011.brief.json",
+          "sha256": "7126476368856f3b3d9a8c3e22d710bcaf8eeccbc88666393757731c8ecd8f49",
+          "bytes": 987
+        },
+        {
+          "path": "gt01-final-011/gt01-final-011.truth.json",
+          "sha256": "0fe02c2b677282e103b9f9a80753a8bbdc7e0c0f76352b5fb875e7f429336dc2",
+          "bytes": 16545
+        },
+        {
+          "path": "gt01-final-011/gt01-final-011.truth_events.csv.gz",
+          "sha256": "786fb1f9fa560343d4edf97b2324d3aad6152898642def27571d2e861374bc08",
+          "bytes": 157445
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-012",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-012"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-012/gt01-final-012.as_is.csv.gz",
+          "sha256": "1471a0bfccfa084c43d9d090fa2acbf69ecfc5ec0351c6c8cd644644e4004adc",
+          "bytes": 191760
+        },
+        {
+          "path": "gt01-final-012/gt01-final-012.brief.json",
+          "sha256": "798e64d1a1a48ea3717f81ae813adb13ed858750a8220e3d20bd0c0845854bc4",
+          "bytes": 1601
+        },
+        {
+          "path": "gt01-final-012/gt01-final-012.truth.json",
+          "sha256": "daa6439f7b357b27a933e6f24a679df8a2e52f2edb54ccf171ebb8358c735d52",
+          "bytes": 19480
+        },
+        {
+          "path": "gt01-final-012/gt01-final-012.truth_events.csv.gz",
+          "sha256": "53c61e1c04724e0d4b0193aaace927b6b41dc8d6d9b5d68ae336adcdac214d66",
+          "bytes": 255956
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-013",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-013"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-013/gt01-final-013.as_is.csv.gz",
+          "sha256": "ce24aab70e6e3fbc25ef32d641f433fe49fe123984bf7185aa44d42972c35362",
+          "bytes": 127898
+        },
+        {
+          "path": "gt01-final-013/gt01-final-013.brief.json",
+          "sha256": "8efa5fa88bc7076847b0f88cc17a958818bad2845cc9534b03d3fe6a5b266af1",
+          "bytes": 1022
+        },
+        {
+          "path": "gt01-final-013/gt01-final-013.truth.json",
+          "sha256": "7a5d0f65ad14a1e3f2adc5e4d977c088e071af27dd489a2999bd31fc75f6d65a",
+          "bytes": 18992
+        },
+        {
+          "path": "gt01-final-013/gt01-final-013.truth_events.csv.gz",
+          "sha256": "6ce66a4a192006c0959cf7f925d4984e1a8a672f1e6d0cf83e51101e8fa5a8a3",
+          "bytes": 180181
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-014",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-014"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-014/gt01-final-014.as_is.csv.gz",
+          "sha256": "73aeaf585266f9ba9fb6c6c6891bb96641941e2b95bd8615c2a3c918b6a84e77",
+          "bytes": 120446
+        },
+        {
+          "path": "gt01-final-014/gt01-final-014.brief.json",
+          "sha256": "2cb93ca5098e6edb8e13625ba6fd6d266416b1590bea1660c21425a69781ebd4",
+          "bytes": 1037
+        },
+        {
+          "path": "gt01-final-014/gt01-final-014.truth.json",
+          "sha256": "8076059e4a0259992800eb09960443c01eb3b7139493f11d1b84333479af0ffd",
+          "bytes": 18490
+        },
+        {
+          "path": "gt01-final-014/gt01-final-014.truth_events.csv.gz",
+          "sha256": "82de0655c9d2f310782836707ca92151ee752ad9ae9f6823e003ddcf6923a8b9",
+          "bytes": 183612
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-015",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-015"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-015/gt01-final-015.as_is.csv.gz",
+          "sha256": "9965e9bafa924e9a2c7b51445e08bd884a3ff777d01478357f0d961a0ff4ff65",
+          "bytes": 83701
+        },
+        {
+          "path": "gt01-final-015/gt01-final-015.brief.json",
+          "sha256": "9056b59b9b379bb1d05911848530bff0fc2e3595ceb17bdef0bae62888715add",
+          "bytes": 890
+        },
+        {
+          "path": "gt01-final-015/gt01-final-015.truth.json",
+          "sha256": "9984169bac4031cc08675626067de301d148be249c79cb15fb0fa310e5c4b1d3",
+          "bytes": 15605
+        },
+        {
+          "path": "gt01-final-015/gt01-final-015.truth_events.csv.gz",
+          "sha256": "b61272d9fec82c8fbae89c4b6666ad20a132987f55e7bd8bbe321612d713804c",
+          "bytes": 136243
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-016",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-016"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-016/gt01-final-016.as_is.csv.gz",
+          "sha256": "dddd0dc9b692538e2abc66caf4c644c773b6d89fa9dbefa6b760381ee4913c88",
+          "bytes": 124376
+        },
+        {
+          "path": "gt01-final-016/gt01-final-016.brief.json",
+          "sha256": "3bf3c18411757606dfd183044a8a1cb64724bdf1532a26c208323a6a8d9f3c07",
+          "bytes": 953
+        },
+        {
+          "path": "gt01-final-016/gt01-final-016.truth.json",
+          "sha256": "92404be447af274347c37e17bf5c51cb39ab124efbb50cf63029b640c7b80a4e",
+          "bytes": 21956
+        },
+        {
+          "path": "gt01-final-016/gt01-final-016.truth_events.csv.gz",
+          "sha256": "a8b2533e130cfdfd5b74eeab84d8b0d55c5ddd5b5235eaa71fa45b998fac2f23",
+          "bytes": 188297
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-017",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-017"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-017/gt01-final-017.as_is.csv.gz",
+          "sha256": "ee6d429c251adae432811e79a4f4f61c96d64971396e3c060bc13ff022ca94e2",
+          "bytes": 147941
+        },
+        {
+          "path": "gt01-final-017/gt01-final-017.brief.json",
+          "sha256": "87374a73c9e40ee82f204cb67dcd7e1cf6a7087f4ae5a140440f8efb166570b8",
+          "bytes": 1594
+        },
+        {
+          "path": "gt01-final-017/gt01-final-017.truth.json",
+          "sha256": "a29b04618699623e3d155635dfc840cb36b35a816c9c67a6d8e61842f7109697",
+          "bytes": 20451
+        },
+        {
+          "path": "gt01-final-017/gt01-final-017.truth_events.csv.gz",
+          "sha256": "a23d9a3b3a3b60b004c37b83d9f9857c9f059f08a7987c7243fd96571b935f45",
+          "bytes": 192820
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-018",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-018"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-018/gt01-final-018.as_is.csv.gz",
+          "sha256": "a5a5a4a22d9baf5a3e4aabce980184a26a9009fb4dda0361d64b30723cf48ced",
+          "bytes": 189063
+        },
+        {
+          "path": "gt01-final-018/gt01-final-018.brief.json",
+          "sha256": "8a2fed203e42b81b94fba3dcffe0173e3be81189978724df7c56d9f49f1a7996",
+          "bytes": 1569
+        },
+        {
+          "path": "gt01-final-018/gt01-final-018.truth.json",
+          "sha256": "981f6735f2c7091f3692d2746b4342f51e5be59cde12183beeb3200f7a3775e9",
+          "bytes": 16837
+        },
+        {
+          "path": "gt01-final-018/gt01-final-018.truth_events.csv.gz",
+          "sha256": "8f854ec828af8f9c6181a71ae6dabcdd41cc851893db8d06844c32cbbba601dc",
+          "bytes": 305749
+        }
+      ]
+    },
+    {
+      "id": "gt01-final-019",
+      "title": "Azienda sintetica GT-01 (simpy)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01-final-019"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01-final-019/gt01-final-019.as_is.csv.gz",
+          "sha256": "29987f618c8eb3c25894bb2ca9c561d22ca1f672189d2a5990a6f3eb07624b0a",
+          "bytes": 150926
+        },
+        {
+          "path": "gt01-final-019/gt01-final-019.brief.json",
+          "sha256": "e13c2ceb33574c3f5237c698d2e069e665b63be991b91a9f62e8863216ca44f2",
+          "bytes": 1116
+        },
+        {
+          "path": "gt01-final-019/gt01-final-019.truth.json",
+          "sha256": "d3495c377614be053e664d2353380179890be04a56853451e547a82c4ef76b13",
+          "bytes": 19621
+        },
+        {
+          "path": "gt01-final-019/gt01-final-019.truth_events.csv.gz",
+          "sha256": "8afc96fd60fd08d81f4154111513a176696f28bb6de369c1a51286904cfec34e",
+          "bytes": 176874
+        }
+      ]
+    },
+    {
+      "id": "gt01bank-final-000",
+      "title": "Azienda sintetica GT-01 (simbank)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01bank-final-000"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01bank-final-000/gt01bank-final-000.as_is.csv.gz",
+          "sha256": "8ab5d3ad52a88ac7bc57140f1c538bab952d6645a8f522de7e0d171db9f2e518",
+          "bytes": 582768
+        },
+        {
+          "path": "gt01bank-final-000/gt01bank-final-000.brief.json",
+          "sha256": "85fa02448131595546ecf7727eb6efba54b8ef9bf57499776e4ae53743d9bdc5",
+          "bytes": 865
+        },
+        {
+          "path": "gt01bank-final-000/gt01bank-final-000.truth.json",
+          "sha256": "da9082e593101791a0d3d64bcc8ff6195d44ddca81475d582f86b3045ac545de",
+          "bytes": 2519
+        },
+        {
+          "path": "gt01bank-final-000/gt01bank-final-000.truth_events.csv.gz",
+          "sha256": "97364f2310de598a8c9406e999266a8203e607b304c5a2cccfd7cc5793e034fc",
+          "bytes": 545665
+        }
+      ]
+    },
+    {
+      "id": "gt01bank-final-001",
+      "title": "Azienda sintetica GT-01 (simbank)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01bank-final-001"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01bank-final-001/gt01bank-final-001.as_is.csv.gz",
+          "sha256": "20fd9c1f9f566baa9d11033e865a034777fbf7065ff0840ab0bcb77c4821fb8e",
+          "bytes": 605402
+        },
+        {
+          "path": "gt01bank-final-001/gt01bank-final-001.brief.json",
+          "sha256": "f5e6bc98bdaba1de4023bde594761397163fb732cd03f6e92e2f9d5efebacd70",
+          "bytes": 809
+        },
+        {
+          "path": "gt01bank-final-001/gt01bank-final-001.truth.json",
+          "sha256": "d8a1b1205a27d0909595be84a3910b1c549746a0e0a504313161f55bad8e011f",
+          "bytes": 2459
+        },
+        {
+          "path": "gt01bank-final-001/gt01bank-final-001.truth_events.csv.gz",
+          "sha256": "a928de03b624ca1eb3ddb9498c8968903658c7bdc3eaac2ea0bff60f5748d608",
+          "bytes": 564593
+        }
+      ]
+    },
+    {
+      "id": "gt01bank-final-002",
+      "title": "Azienda sintetica GT-01 (simbank)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01bank-final-002"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01bank-final-002/gt01bank-final-002.as_is.csv.gz",
+          "sha256": "5329464203c2e30a1d8c8b532d08282173d930dd4df78631df47ada670a47e61",
+          "bytes": 580982
+        },
+        {
+          "path": "gt01bank-final-002/gt01bank-final-002.brief.json",
+          "sha256": "963ea812f914d361f9db1ff72706887d74b4513f781c4d464f5ee4293f455c31",
+          "bytes": 829
+        },
+        {
+          "path": "gt01bank-final-002/gt01bank-final-002.truth.json",
+          "sha256": "9c481bd192997e0b1263c3863409373824eba30ba46029be116c264edad3c1e6",
+          "bytes": 2486
+        },
+        {
+          "path": "gt01bank-final-002/gt01bank-final-002.truth_events.csv.gz",
+          "sha256": "a2c5aa996fda68772b78db6febfe038633e7e17e6dafdcf2c55692db08185f86",
+          "bytes": 542951
+        }
+      ]
+    },
+    {
+      "id": "gt01decl-final-000",
+      "title": "Azienda sintetica GT-01 (declare)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01decl-final-000"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01decl-final-000/gt01decl-final-000.as_is.csv.gz",
+          "sha256": "c8cb8025ab1557bb518e0a0c3a7848b63215832eda228e4cc11396f1f4960554",
+          "bytes": 186611
+        },
+        {
+          "path": "gt01decl-final-000/gt01decl-final-000.brief.json",
+          "sha256": "035597359461ec0612f0ffec902ac78695cf2f617f2eb2d6edd07a7398e1a02c",
+          "bytes": 1777
+        },
+        {
+          "path": "gt01decl-final-000/gt01decl-final-000.truth.json",
+          "sha256": "5ca768b1aa131cb8a277e932c4d077547a80ed2280bd3a6a5b41a13a769afaf1",
+          "bytes": 199825
+        },
+        {
+          "path": "gt01decl-final-000/gt01decl-final-000.truth_events.csv.gz",
+          "sha256": "7bb08896da455194d381a01e8e8df524554f6cfd6b957597cf49b7ae4c1ab7b4",
+          "bytes": 291201
+        }
+      ]
+    },
+    {
+      "id": "gt01decl-final-001",
+      "title": "Azienda sintetica GT-01 (declare)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01decl-final-001"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01decl-final-001/gt01decl-final-001.as_is.csv.gz",
+          "sha256": "67ba35a205c95ac888ba66e9043f7582700f65a4893b57c4f6577d461bd88402",
+          "bytes": 336213
+        },
+        {
+          "path": "gt01decl-final-001/gt01decl-final-001.brief.json",
+          "sha256": "e24d4cab1cb9857852180ac761a54cf0581cbfb039cfd63879c416088c57066b",
+          "bytes": 966
+        },
+        {
+          "path": "gt01decl-final-001/gt01decl-final-001.truth.json",
+          "sha256": "49a797f43b7d222dae28d5b9f1cd01b75cfff0b4138f6cc62d5a803501c6746d",
+          "bytes": 162190
+        },
+        {
+          "path": "gt01decl-final-001/gt01decl-final-001.truth_events.csv.gz",
+          "sha256": "92515abbb6df3a509a082842dfd5bfc83150c2284a41adc2dce7a88133899a1c",
+          "bytes": 470833
+        }
+      ]
+    },
+    {
+      "id": "gt01decl-final-002",
+      "title": "Azienda sintetica GT-01 (declare)",
+      "category": "sintetico con verita nota",
+      "dataset": "gt01-final",
+      "closes_dataset": true,
+      "organization": "azienda sintetica generata da GT-01 (nessuna organizzazione reale)",
+      "independent_because": "estratta con lo stesso seme maestro ma da flussi casuali propri dello split finale",
+      "split": "log As-Is osservato; la verita' (To-Be, cause delle attese) solo in valutazione finale",
+      "names": [
+        "gt01decl-final-002"
+      ],
+      "license": "generato da DeliR (stesse licenze dei generatori, LICENSES.md)",
+      "source": "tests/simulation/benchmark/ground_truth/build.py",
+      "files": [
+        {
+          "path": "gt01decl-final-002/gt01decl-final-002.as_is.csv.gz",
+          "sha256": "e8777c1f5b7d000be0493b643ae711af8fd00418fe3cf261505ef1828fe8fd7c",
+          "bytes": 395483
+        },
+        {
+          "path": "gt01decl-final-002/gt01decl-final-002.brief.json",
+          "sha256": "c99e8fcd87045ced5b29399a44eeb5e06cb8b34dd4125f78b75fecf6e3cacc96",
+          "bytes": 1147
+        },
+        {
+          "path": "gt01decl-final-002/gt01decl-final-002.truth.json",
+          "sha256": "ebc85cdfb1a1e4eb46503a46b63499f889c195b545baaecb001a51161085d4dc",
+          "bytes": 178537
+        },
+        {
+          "path": "gt01decl-final-002/gt01decl-final-002.truth_events.csv.gz",
+          "sha256": "fddff7b5d1af688b1115c0d21943c7ed5e7cc452f72b6e6bea046fa93b8ed579",
+          "bytes": 410665
+        }
+      ]
+    }
+  ],
+  "containers": []
+}

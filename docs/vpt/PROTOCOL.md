@@ -533,7 +533,7 @@ generate e congelate per hash il 2026-12-18, prima di qualsiasi misura, in
 entra in `protocol.final_evaluation()` con questa impronta, una volta, a selezione congelata.
 Il manifest non le descrive: le loro varianti stanno nei file della loro cartella, chiusa.
 
-Impronta SHA-256 del lucchetto di GT-01: `GT01_DIGEST`
+Impronta SHA-256 del lucchetto di GT-01: `15036301370a692f7d7f1414d8fcc982bedb8cdc9d39dda563abaac0971d10c9`
 
 **Limiti.** La verità vale sotto le ipotesi del generatore (§11, validità causale): un errore
 piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li segue.
