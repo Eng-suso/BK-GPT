@@ -18,7 +18,7 @@ ANA-01 chiuso il 2026-12-17 (PR #246): sezione `## ANA-01` qui sotto.
 
 GT-01 chiuso il 2026-12-18: sezione `## GT-01` qui sotto. Sblocca CF-01.
 
-**DRIFT-01 in corso (2026-12-18, `ccr-f1117eef-2iqafa`)**: sezione `## DRIFT-01` qui sotto.
+DRIFT-01 chiuso il 2026-12-18: sezione `## DRIFT-01` qui sotto.
 
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
 mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
@@ -55,13 +55,10 @@ per il framework e i rilevatori pubblicati; DeliR gira con `uv run --project .`.
 cdlg-drift-val existential-drifts cdrift-evaluation`; CDLG va riunito (`zip -s 0 val.zip --out val_full.zip`,
 poi `unzip -d logs`), existential estratto (`tar xf`). Risultati in `<cache>/drift01/`.
 
-Stato (2026-12-18 sera): A fatto (8/8 coincidono); B fatto per RINV, PGM, LCDD, ADWIN J (24/24 log, stessa
-F1), EMD e J-Measure in corso (`reproduce.py --rerun EMD J-Measure`, cache in `<cache>/drift01/rerun`, riprende da
-dove era). DeliR misurato su tutti e tre i set (`delir`, `delir_seg`); riferimenti: pubblicati su cdrift (90 log),
-RINV/PGM/LCDD su existential fatti, su CDLG LCDD fatto, RINV e PGM in corso (`measure.py detect cdlg RINV|PGM`,
-riprende). Code review e simplify fatti. Prime misure di `delir`: F1 0,71 su cdrift (pubblicati 0,54-0,85), 0,50
-su existential, 0,14 su CDLG (un cambio per log limita il richiamo). Da fare: `measure.py score`, tabella in LOG,
-PLAN, PR.
+Stato (2026-12-18, chiuso): le 8 baseline riprodotte (A tabella, B riesecuzione 24/24 log per tutte). DeliR
+misurato sui tre set con riferimenti; tabella in `LOG.md`. `delir`: F1 0,71 su cdrift (pubblicati 0,54-0,85), 0,50
+su existential (migliore dei riferimenti), 0,14 su CDLG (un cambio per log). `delir_seg`: richiamo 92-97% ma
+troppi falsi allarmi col rumore. Per B8 serve un criterio d'arresto robusto: si misura con `measure.py`.
 
 ## GT-01
 
