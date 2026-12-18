@@ -55,10 +55,13 @@ per il framework e i rilevatori pubblicati; DeliR gira con `uv run --project .`.
 cdlg-drift-val existential-drifts cdrift-evaluation`; CDLG va riunito (`zip -s 0 val.zip --out val_full.zip`,
 poi `unzip -d logs`), existential estratto (`tar xf`). Risultati in `<cache>/drift01/`.
 
-Stato: A fatto (8/8 coincidono); B fatto per RINV, PGM, LCDD, ADWIN J (24/24 log, stessa F1), EMD e J-Measure in
-corso (`reproduce.py --rerun EMD J-Measure`, ~1 h). Prime misure di DeliR (`delir`): F1 0,71 su cdrift, 0,50 su
-existential, 0,14 su CDLG (un cambio per log limita il richiamo). Da fare: riferimenti RINV, PGM, LCDD su
-existential e CDLG, tabella finale, test, chiusura.
+Stato (2026-12-18 sera): A fatto (8/8 coincidono); B fatto per RINV, PGM, LCDD, ADWIN J (24/24 log, stessa
+F1), EMD e J-Measure in corso (`reproduce.py --rerun EMD J-Measure`, cache in `<cache>/drift01/rerun`, riprende da
+dove era). DeliR misurato su tutti e tre i set (`delir`, `delir_seg`); riferimenti: pubblicati su cdrift (90 log),
+RINV/PGM/LCDD su existential fatti, su CDLG LCDD fatto, RINV e PGM in corso (`measure.py detect cdlg RINV|PGM`,
+riprende). Code review e simplify fatti. Prime misure di `delir`: F1 0,71 su cdrift (pubblicati 0,54-0,85), 0,50
+su existential, 0,14 su CDLG (un cambio per log limita il richiamo). Da fare: `measure.py score`, tabella in LOG,
+PLAN, PR.
 
 ## GT-01
 
