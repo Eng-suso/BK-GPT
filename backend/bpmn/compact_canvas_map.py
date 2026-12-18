@@ -51,6 +51,7 @@ def compact_canvas_map(xml: str) -> str:
             lines.append("\t".join(_escape(value) for value in ("A", element_id or "", source, target)))
             continue
         if element_id:
+            fields: tuple[str, ...]
             if kind in {"sequenceFlow", "messageFlow"}:
                 fields = ("F", element_id, element.attrib.get("sourceRef", ""),
                           element.attrib.get("targetRef", ""), element.attrib.get("name", ""))

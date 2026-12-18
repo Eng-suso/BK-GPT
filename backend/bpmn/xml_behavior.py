@@ -22,6 +22,7 @@ proves soundness outside the stated scope.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
 
 from defusedxml.ElementTree import fromstring
 
@@ -41,8 +42,8 @@ def _tag(element) -> str:
     return element.tag.rsplit("}", 1)[-1] if element.tag.startswith("{" + BPMN_NS + "}") else ""
 
 
-def _reach(seeds: set[str], edges: dict[str, set[str]]) -> set[str]:
-    seen: set[str] = set()
+def _reach[T](seeds: set[T], edges: Mapping[T, set[T]]) -> set[T]:
+    seen: set[T] = set()
     pending = list(seeds)
     while pending:
         node = pending.pop()
