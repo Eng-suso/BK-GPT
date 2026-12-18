@@ -199,7 +199,7 @@ def _threshold_conditions(rule: DurationByAttribute) -> list[Condition]:
     others = Condition(any_of=((Rule(attribute=rule.attribute, operator=">=", value=thresholds[-1]),),))
     bands = []
     for index, up_to in enumerate(thresholds):
-        group = (Rule(attribute=rule.attribute, operator="<", value=up_to),)
+        group: tuple[Rule, ...] = (Rule(attribute=rule.attribute, operator="<", value=up_to),)
         if index:
             group = (Rule(attribute=rule.attribute, operator=">=", value=thresholds[index - 1]), *group)
         bands.append(Condition(any_of=(group,)))
