@@ -388,21 +388,23 @@ def _routing(rng: random.Random, process: Node, intervention_id: str, names: dic
                             f"Ridurre le ripetizioni di '{first}' (dal {target.repeat:.0%} al {repeat:.0%} dei casi)",
                             node=target.id, repeat=repeat)
     probabilities = [p for p, _ in target.branches]
-    # Sposta meta' della probabilita' del ramo piu' frequente sul ramo vuoto o sul meno frequente.
-    source = max(range(len(probabilities)), key=probabilities.__getitem__)
+    # Toglie lavoro: sposta una parte del ramo con lavoro piu' frequente sul ramo vuoto (o sul meno
+    # frequente). Su uno XOR d'eccezione il ramo vuoto e' il piu' frequente: si riduce l'eccezione.
+    work = [i for i, (_, b) in enumerate(target.branches) if not isinstance(b, Empty)]
+    source = max(work, key=probabilities.__getitem__)
     empty = [i for i, (_, b) in enumerate(target.branches) if isinstance(b, Empty)]
-    sink = empty[0] if empty and empty[0] != source else min(range(len(probabilities)), key=probabilities.__getitem__)
-    moved = round(probabilities[source] * rng.uniform(0.3, 0.6), 3)
-    probabilities[source] = round(probabilities[source] - moved, 3)
+    others = [i for i in range(len(probabilities)) if i != source]
+    sink = empty[0] if empty else min(others, key=probabilities.__getitem__)
+    before = probabilities[source]
+    moved = round(before * rng.uniform(0.3, 0.6), 3)
+    probabilities[source] = round(before - moved, 3)
     probabilities[sink] = round(probabilities[sink] + moved, 3)
-    def label(branch: Node) -> str:
-        return "saltare il passaggio" if isinstance(branch, Empty) else f"'{names[next(tasks(branch))]}'"
-
-    origin, destination = label(target.branches[source][1]), label(target.branches[sink][1])
+    origin = names[next(tasks(target.branches[source][1]))]
     if isinstance(target.branches[sink][1], Empty):
-        text = f"Non fare piu' {origin} nel {moved:.0%} dei casi"
+        text = f"Fare '{origin}' in meno casi (dal {before:.0%} al {probabilities[source]:.0%})"
     else:
-        text = f"Spostare il {moved:.0%} dei casi da {origin} a {destination}"
+        destination = names[next(tasks(target.branches[sink][1]))]
+        text = f"Mandare a '{destination}' una parte dei casi di '{origin}' (dal {before:.0%} al {probabilities[source]:.0%} su '{origin}')"
     return Intervention(intervention_id, "routing", text, node=target.id, branches=tuple(probabilities))
 
 

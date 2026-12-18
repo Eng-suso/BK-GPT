@@ -21,6 +21,7 @@ from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.ground_truth import build, declare_adapter, observe, sample, simbank_adapter
 from tests.simulation.benchmark.ground_truth.company import (
     DIMENSIONS,
+    Empty,
     HOUR,
     WAIT_CAUSES,
     WEEK,
@@ -38,6 +39,7 @@ from tests.simulation.benchmark.ground_truth.company import (
     Resource,
     Sequence,
     Task,
+    Xor,
 )
 from tests.simulation.benchmark.ground_truth.interventions import apply
 from tests.simulation.benchmark.ground_truth.simpy_generator import simulate
@@ -242,6 +244,16 @@ def test_sampled_companies_have_three_interventions_in_business_words(index: int
         assert intervention.description and "_" not in intervention.description.split("'")[0]
         assert apply(company, intervention) != company
     assert sample.company(company_id, variants, build.MASTER_SEED) == company
+
+
+def test_routing_on_an_exception_reduces_the_exception_and_never_adds_work():
+    """Il bug del primo build: il ramo vuoto e' il piu' frequente e finiva per spostare casi nell'eccezione."""
+    rare = Xor("xor_eccezione", ((0.95, Empty()), (0.05, Sequence((Task("a"), Task("b"))))))
+    names = {"a": "Richiedi integrazione", "b": "Ricevi integrazione"}
+    for seed in range(20):
+        made = sample._routing(random.Random(seed), Sequence((rare,)), "i3", names)
+        assert made.branches[1] < 0.05 and made.branches[0] > 0.95
+        assert made.description.startswith("Fare 'Richiedi integrazione' in meno casi (dal 5% al ")
 
 
 # --------------------------------------------------------------------------- Declare
