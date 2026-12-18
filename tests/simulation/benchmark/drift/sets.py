@@ -20,10 +20,10 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
-import framework
+from tests.simulation.benchmark.drift import framework
 
 SETS = ("cdrift", "cdlg", "existential")
 _INDEX = re.compile(r"\[(\d+)\]\s*$")
@@ -45,7 +45,7 @@ def _local(tag: str) -> str:
 
 def _instant(raw: str) -> datetime:
     instant = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    return instant.replace(tzinfo=UTC) if instant.tzinfo is None else instant
+    return instant.replace(tzinfo=timezone.utc) if instant.tzinfo is None else instant
 
 
 def traces(path: Path) -> list[list[tuple[str, datetime]]]:
@@ -79,7 +79,7 @@ def traces(path: Path) -> list[list[tuple[str, datetime]]]:
 
 
 def _cdrift() -> Iterator[Log]:
-    from reproduce import in_scope, noiseless  # noqa: PLC0415
+    from tests.simulation.benchmark.drift.reproduce import in_scope, noiseless  # noqa: PLC0415
 
     root = framework.framework_dir()
     seen: dict[tuple[str, str], tuple[int, ...]] = {}

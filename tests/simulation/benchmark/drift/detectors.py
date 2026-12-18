@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-import framework
+from tests.simulation.benchmark.drift import framework
 
 
 def _approaches():

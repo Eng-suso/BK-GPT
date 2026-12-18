@@ -17,8 +17,10 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import framework  # noqa: E402
+if __package__ in (None, ""):  # lanciato come script
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+
+from tests.simulation.benchmark.drift import framework  # noqa: E402
 
 DELIR = ("delir", "delir_seg")
 REFERENCES = ("RINV", "PGM", "LCDD")
@@ -30,17 +32,17 @@ def out_dir() -> Path:
 
 def _detect_one(job: tuple[str, str, str]) -> tuple[str, dict]:
     detector, set_name, name = job
-    import sets  # noqa: PLC0415
+    from tests.simulation.benchmark.drift import sets  # noqa: PLC0415
 
     log = _LOGS[name]
     start = time.perf_counter()
     if detector in DELIR:
-        import delir  # noqa: PLC0415
+        from tests.simulation.benchmark.drift import delir  # noqa: PLC0415
 
         traces = sets.traces(log.path)
         found, cases = delir.DETECTORS[detector](traces), len(traces)
     else:
-        import detectors  # noqa: PLC0415
+        from tests.simulation.benchmark.drift import detectors  # noqa: PLC0415
 
         framework.evaluation()
         from cdrift.utils.helpers import importLog  # noqa: PLC0415
@@ -55,13 +57,13 @@ _LOGS: dict = {}
 
 
 def _init(set_name: str) -> None:
-    import sets  # noqa: PLC0415
+    from tests.simulation.benchmark.drift import sets  # noqa: PLC0415
 
     _LOGS.update({lg.name: lg for lg in sets.logs(set_name)})
 
 
 def detect(set_name: str, detector: str, workers: int, fresh: bool) -> Path:
-    import sets  # noqa: PLC0415
+    from tests.simulation.benchmark.drift import sets  # noqa: PLC0415
 
     path = out_dir() / set_name / f"{detector}.json"
     done = {} if fresh or not path.exists() else json.loads(path.read_text())
@@ -80,7 +82,7 @@ def detect(set_name: str, detector: str, workers: int, fresh: bool) -> Path:
 def published() -> Path:
     """Su ``cdrift`` i riferimenti sono i rilevamenti pubblicati, all'impostazione scelta dalla tabella (A di
     ``reproduce.py``), su tutti i 90 log; i casi per log vengono dal file di ``delir``."""
-    import reproduce  # noqa: PLC0415
+    from tests.simulation.benchmark.drift import reproduce  # noqa: PLC0415
 
     import csv  # noqa: PLC0415
 

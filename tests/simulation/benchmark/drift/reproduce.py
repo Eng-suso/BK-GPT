@@ -19,8 +19,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import framework  # noqa: E402
+if __package__ in (None, ""):  # lanciato come script
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+
+from tests.simulation.benchmark.drift import framework  # noqa: E402
 
 SHORT = {"Zheng DBSCAN": "RINV", "ProDrift": "ProDrift", "Bose J": "J-Measure", "Bose WC": "Window Count",
          "Earth Mover's Distance": "EMD", "Process Graph Metrics": "PGM", "Martjushev ADWIN J": "ADWIN J",
@@ -98,7 +100,7 @@ def published_table() -> dict[str, dict]:
 
 def _rerun_one(job: tuple[str, str, str]) -> tuple[str, str, list]:
     """Un approccio su un log, con la cache (``<cache>/drift01/rerun``): rifarlo costa minuti."""
-    import detectors  # noqa: PLC0415
+    from tests.simulation.benchmark.drift import detectors  # noqa: PLC0415
 
     name, source, log = job
     out = framework.cache() / "drift01" / "rerun" / name.replace(" ", "_") / f"{log}.json"
@@ -119,7 +121,7 @@ def rerun(names: list[str], rows: list[dict], workers: int) -> dict[str, dict]:
     """B: gli approcci rieseguiti; per log, i cambi trovati contro quelli pubblicati alla stessa impostazione."""
     from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
 
-    import detectors  # noqa: PLC0415
+    from tests.simulation.benchmark.drift import detectors  # noqa: PLC0415
 
     best = recompute(rows)
     published: dict[tuple[str, str], dict] = {}
@@ -153,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args(argv)
     if args.rerun is not None:
-        import detectors  # noqa: PLC0415
+        from tests.simulation.benchmark.drift import detectors  # noqa: PLC0415
 
         names = args.rerun or list(detectors.BASELINES)
         report = rerun(names, published_rows(), args.workers)
