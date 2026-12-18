@@ -315,7 +315,7 @@ def create_ingested_source(
             owner_client_id = project.client_id
             owned = WorkspaceSource.project_id == project_id
         else:
-            if tenant_row(session, WorkspaceClient, client_id) is None:
+            if client_id is None or tenant_row(session, WorkspaceClient, client_id) is None:
                 raise ValueError(f"Cliente non trovato: {client_id}")
             owner_client_id = client_id
             owned = and_(WorkspaceSource.project_id.is_(None), WorkspaceSource.client_id == client_id)
