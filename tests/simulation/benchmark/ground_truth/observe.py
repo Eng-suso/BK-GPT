@@ -58,7 +58,7 @@ def _timestamp(seconds: float) -> str:
     return (ORIGIN + timedelta(seconds=seconds)).astimezone(UTC).isoformat(timespec="milliseconds")
 
 
-def _gzip_csv(path: Path, header: tuple[str, ...], rows: list[tuple[object, ...]]) -> None:
+def write_csv_gz(path: Path, header: tuple[str, ...], rows: list[tuple[object, ...]]) -> None:
     """CSV compresso riproducibile: nessun nome ne' data nell'intestazione gzip."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
@@ -70,14 +70,14 @@ def _gzip_csv(path: Path, header: tuple[str, ...], rows: list[tuple[object, ...]
 
 
 def write_observed(path: Path, rows: list[Row]) -> None:
-    _gzip_csv(path, COLUMNS, [
+    write_csv_gz(path, COLUMNS, [
         (r.case, r.activity, r.resource, _timestamp(r.start), _timestamp(r.end), int(r.urgent)) for r in rows
     ])
 
 
 def write_truth_events(path: Path, company: Company, run: Run) -> None:
     names = {a.id: a.name for a in company.activities}
-    _gzip_csv(path, TRUTH_COLUMNS, [
+    write_csv_gz(path, TRUTH_COLUMNS, [
         (f"{company.id}-{e.case:05d}", e.activity, names[e.activity], e.resource,
          round(e.enable, 3), round(e.start, 3), round(e.end, 3), *(round(w, 3) for w in e.waits))
         for e in run.events

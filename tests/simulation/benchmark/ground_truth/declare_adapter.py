@@ -13,12 +13,14 @@ dal modello Declare viene solo l'ordine delle attivita' di ogni caso.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import random
 import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -76,7 +78,7 @@ class Constraint:
 def model(rng: random.Random, activities: list[str]) -> tuple[Constraint, ...]:
     """Un modello Declare a caso ma soddisfacibile: inizio fisso, relazioni, scelte esclusive.
 
-    Si estrae di nuovo finche' il modello non e' coerente (``_consistent``): il seme resta lo stesso.
+    Si estrae di nuovo finche' il filtro ``_consistent`` non lo accetta: il seme resta lo stesso.
     """
     while True:
         constraints = _draw(rng, activities)
@@ -104,10 +106,10 @@ def _draw(rng: random.Random, activities: list[str]) -> tuple[Constraint, ...]:
 
 
 def _consistent(constraints: tuple[Constraint, ...]) -> bool:
-    """Le attivita' obbligate non si escludono e l'ultima non chiede nulla dopo di se'.
+    """Filtro rapido: le attivita' obbligate non si escludono e l'ultima non chiede nulla dopo di se'.
 
-    Con i modelli di ``_draw`` (un solo inizio, relazioni fra attivita' diverse, tracce fino a
-    ``MAX_LENGTH``) sono i due modi di essere insoddisfacibile; MINERful resta il controllo finale.
+    Scarta i conflitti comuni senza chiamare Java; non li vede tutti: ``process`` ri-estrae anche
+    quando MINERful non trova tracce (``UnsatisfiableModel``), che resta il controllo completo.
     """
     forced = {c.a for c in constraints if c.template in ("init", "existence")}
     grown = True
@@ -132,9 +134,14 @@ def _alphabet(activities: list[str]) -> dict[str, str]:
 
 
 def satisfies(trace: tuple[str, ...], constraints: tuple[Constraint, ...], activities: list[str]) -> bool:
+    return _checker(constraints, activities)(trace)
+
+
+def _checker(constraints: tuple[Constraint, ...], activities: list[str]) -> Callable[[tuple[str, ...]], bool]:
+    """Le regex del modello compilate una volta, per controllare molte tracce."""
     char = _alphabet(activities)
-    word = "".join(char[a] for a in trace)
-    return all(re.fullmatch(c.regex(char), word) for c in constraints)
+    patterns = [re.compile(c.regex(char)) for c in constraints]
+    return lambda trace: all(p.fullmatch("".join(char[a] for a in trace)) for p in patterns)
 
 
 def minerful_dir() -> Path:
@@ -149,17 +156,23 @@ def available() -> bool:
 def classpath() -> str:
     """MINERful e le sue librerie, piu' la ``Xeger`` di DeliR compilata una volta nella cache.
 
-    ``build.py`` la chiama prima di avviare i processi: due ``javac`` sulla stessa cartella si pestano.
+    La cartella porta l'impronta del sorgente e nasce con un rename atomico: processi paralleli
+    non vedono mai una classe a meta', e un sorgente cambiato si ricompila da se'.
     """
     lib = minerful_dir()
-    out = fetch_datasets.cache_dir() / "delir-ground-truth" / "java"
-    compiled = out / "nl" / "flotsam" / "xeger" / "Xeger.class"
-    if not compiled.is_file() or compiled.stat().st_mtime < XEGER_SOURCE.stat().st_mtime:
-        out.mkdir(parents=True, exist_ok=True)
+    version = hashlib.sha256(XEGER_SOURCE.read_bytes()).hexdigest()[:12]
+    out = fetch_datasets.cache_dir() / "delir-ground-truth" / f"java-{version}"
+    if not out.is_dir():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(dir=out.parent))
         subprocess.run(
-            ["javac", "-d", str(out), "-cp", str(lib / "automaton.jar"), str(XEGER_SOURCE)],
+            ["javac", "-d", str(staging), "-cp", str(lib / "automaton.jar"), str(XEGER_SOURCE)],
             check=True, capture_output=True, text=True,
         )
+        try:
+            staging.rename(out)
+        except OSError:  # un altro processo l'ha compilata prima
+            shutil.rmtree(staging, ignore_errors=True)
     return os.pathsep.join((str(out), f"{lib}/*"))
 
 
@@ -182,7 +195,8 @@ def traces(constraints: tuple[Constraint, ...], activities: list[str], seed: int
     if len(words) != count:
         raise RuntimeError(f"MINERful ha prodotto {len(words)} tracce invece di {count}: modello insoddisfacibile?")
     pool = tuple(tuple(back[c] for c in word) for word in words)
-    if bad := [t for t in pool if not satisfies(t, constraints, activities)]:
+    check = _checker(constraints, activities)
+    if bad := [t for t in pool if not check(t)]:
         raise RuntimeError(f"{len(bad)} tracce di MINERful violano il modello, es. {bad[0]}")
     return pool
 

@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import product
+from pathlib import Path
 from types import ModuleType
 from typing import Literal
 
@@ -60,14 +61,18 @@ class BankCompany:
     policies: tuple[Policy, ...]  # la prima e' la politica della banca (As-Is)
 
 
+def simbank_dir() -> Path:
+    return fetch_datasets.cache_dir() / "simbank" / "SimBank"
+
+
 def available() -> bool:
-    return (fetch_datasets.cache_dir() / "simbank" / "SimBank" / "simulation.py").is_file()
+    return (simbank_dir() / "simulation.py").is_file()
 
 
 @contextmanager
 def _simbank() -> Iterator[ModuleType]:
     """``simulation`` di SimBank, che importa i suoi moduli per nome: il percorso si toglie all'uscita."""
-    folder = str(fetch_datasets.cache_dir() / "simbank" / "SimBank")
+    folder = str(simbank_dir())
     sys.path.insert(0, folder)
     try:
         yield importlib.import_module("simulation")

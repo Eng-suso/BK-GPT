@@ -287,22 +287,24 @@ def final_evaluation(digest: str) -> Iterator[None]:
 
 
 def generated_split_open(lock: Path) -> bool:
-    """Un insieme generato dal codice (GT-01) si puo' ricostruire: solo congelandolo o a lucchetto aperto.
+    """Un insieme generato dal codice (GT-01) si ricostruisce solo a lucchetto aperto.
 
     Le aziende finali di GT-01 si rigenerano dal seme senza aprire file: chi le estrae chiede questo
-    permesso, che vale nella valutazione finale di ``lock`` o nel processo che lo congela.
+    permesso, che vale in ``final_evaluation`` di ``lock`` o in ``freezing(lock)``.
     """
-    opened = getattr(_local, "phase", "closed") == "final" and getattr(_local, "open_lock", None) == lock
-    return opened or _freezing == lock
+    return getattr(_local, "phase", "closed") == "final" and getattr(_local, "open_lock", None) == lock
 
 
-_freezing: Path | None = None  # il lucchetto che questo processo sta congelando (build.py final)
-
-
-def freezing(lock: Path) -> None:
-    """Il processo congela ``lock``: puo' generarne il contenuto. Lo chiama solo chi scrive il lucchetto."""
-    global _freezing
-    _freezing = lock
+@contextmanager
+def freezing(lock: Path) -> Iterator[None]:
+    """Il thread congela ``lock`` (``build.py final``): ne genera il contenuto, come a lucchetto aperto."""
+    previous = getattr(_local, "open_lock", None)
+    _local.open_lock = lock
+    try:
+        with _phase("final"):
+            yield
+    finally:
+        _local.open_lock = previous
 
 
 def fingerprint(open_binary: Callable[[], BinaryIO]) -> str:

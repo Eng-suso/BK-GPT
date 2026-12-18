@@ -221,7 +221,7 @@ def test_the_benchmark_reaches_the_size_of_the_goal():
     assert all(len(p) - 1 == 3 for p in simbank_adapter.POLICIES.values())
 
 
-def test_final_companies_cannot_be_regenerated_outside_the_freeze(monkeypatch: pytest.MonkeyPatch):
+def test_final_companies_cannot_be_regenerated_outside_the_freeze():
     """Il seme e il codice sono pubblici: rigenerarle in memoria scavalcherebbe la guardia sui file."""
     with pytest.raises(protocol.HoldoutAccessError):
         sample.plan("final", 3, build.MASTER_SEED)
@@ -229,8 +229,8 @@ def test_final_companies_cannot_be_regenerated_outside_the_freeze(monkeypatch: p
         simbank_adapter.companies("final", build.MASTER_SEED, 10)
     with protocol.selection_phase(), pytest.raises(protocol.HoldoutAccessError):
         sample.companies("final", 1, build.MASTER_SEED)
-    monkeypatch.setattr(protocol, "_freezing", protocol.LOCK_GT_PATH)  # build.py final
-    final = {i for i, _ in sample.plan("final", 3, build.MASTER_SEED)}
+    with protocol.freezing(protocol.LOCK_GT_PATH):  # build.py final
+        final = {i for i, _ in sample.plan("final", 3, build.MASTER_SEED)}
     assert final and not final & {i for i, _ in sample.plan("dev", 3, build.MASTER_SEED)}
 
 
@@ -346,6 +346,6 @@ def test_the_final_companies_are_frozen_closed_and_their_digest_is_in_the_protoc
 
 
 def test_frozen_final_companies_in_the_cache_match_the_lock():
-    if not protocol.LOCK_GT_PATH.is_file() or not build.split_dir(build.SPLITS[1]).is_dir():
+    if not protocol.LOCK_GT_PATH.is_file() or not build.split_dir(build.FINAL).is_dir():
         pytest.skip("aziende finali non costruite qui: build.py final")
-    assert protocol.verify_frozen(build.split_dir(build.SPLITS[1]).parent, protocol.LOCK_GT_PATH) == []
+    assert protocol.verify_frozen(build.split_dir(build.FINAL).parent, protocol.LOCK_GT_PATH) == []

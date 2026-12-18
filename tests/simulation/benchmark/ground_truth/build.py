@@ -21,13 +21,10 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import gzip
-import hashlib
 import json
 import os
 import platform
 import sys
-from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -49,8 +46,9 @@ MASTER_SEED = 20261218
 TRUTH_SEEDS = (1, 2, 3, 4, 5)
 BANK_CASES = 5000
 # Aziende per split e generatore: almeno 50 aziende x 3 interventi in tutto (meta GT-01).
-COUNTS = {"dev": {"simpy": 30, "declare": 5}, "final": {"simpy": 20, "declare": 3}}
-SPLITS = tuple(COUNTS)
+DEV, FINAL = "dev", "final"
+COUNTS = {DEV: {"simpy": 30, "declare": 5}, FINAL: {"simpy": 20, "declare": 3}}
+SPLITS = (DEV, FINAL)
 
 
 def split_dir(split: str) -> Path:
@@ -75,13 +73,8 @@ def _plain(value: object) -> object:
 
 
 def _write_json(path: Path, payload: object) -> None:
+    """I file delle aziende (chiavi ordinate, float arrotondati); manifest e lucchetto passano da ``_dump``."""
     path.write_text(json.dumps(_plain(payload), ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8")
-
-
-def _write_csv_gz(path: Path, header: Iterable[str], rows: Iterable[Iterable[object]]) -> None:
-    lines = [",".join(header)] + [",".join("" if v is None else str(v) for v in row) for row in rows]
-    with path.open("wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as handle:
-        handle.write(("\n".join(lines) + "\n").encode("utf-8"))
 
 
 # --------------------------------------------------------------------------- un'azienda
@@ -119,10 +112,10 @@ def _build_bank_company(company: simbank_adapter.BankCompany, folder: Path) -> d
     as_is, effects, cases = simbank_adapter.effects(company)
     folder.mkdir(parents=True, exist_ok=True)
     header = ("case_id", "timestamp", *simbank_adapter.OBSERVED_COLUMNS)
-    _write_csv_gz(folder / f"{company.id}.as_is.csv.gz", header, simbank_adapter.observed_rows(company, cases))
+    observe.write_csv_gz(folder / f"{company.id}.as_is.csv.gz", header, simbank_adapter.observed_rows(company, cases))
     keys = sorted({k for events in cases for event in events for k in event})
-    truth_rows = ((f"{company.id}-{n:05d}", *(event.get(k) for k in keys)) for n, events in enumerate(cases) for event in events)
-    _write_csv_gz(folder / f"{company.id}.truth_events.csv.gz", ("case_id", *keys), truth_rows)
+    truth_rows = [(f"{company.id}-{n:05d}", *(event.get(k) for k in keys)) for n, events in enumerate(cases) for event in events]
+    observe.write_csv_gz(folder / f"{company.id}.truth_events.csv.gz", ("case_id", *keys), truth_rows)
     _write_json(folder / f"{company.id}.brief.json", {
         "id": company.id, "generator": "simbank", "sector": "banca", "log": f"{company.id}.as_is.csv.gz",
         "log_columns": list(header), "decision": company.decision,
@@ -136,28 +129,31 @@ def _build_bank_company(company: simbank_adapter.BankCompany, folder: Path) -> d
 
 def _job(split: str, generator: str, index: int) -> dict[str, object]:
     """Un'azienda, ricostruita dal seme nel processo che la genera (niente oggetti fra processi)."""
-    folder_root = split_dir(split)
+    if split == FINAL:
+        with protocol.freezing(LOCK_PATH):
+            return _build_one(split, generator, index)
+    return _build_one(split, generator, index)
+
+
+def _build_one(split: str, generator: str, index: int) -> dict[str, object]:
     if generator == "simbank":
-        company = simbank_adapter.companies(split, MASTER_SEED, BANK_CASES)[index]
-        entry = _build_bank_company(company, folder_root / company.id)
+        bank = simbank_adapter.companies(split, MASTER_SEED, BANK_CASES)[index]
+        folder = split_dir(split) / bank.id
+        entry = _build_bank_company(bank, folder)
     else:
         company_id, variants = sample.plan(split, COUNTS[split][generator], MASTER_SEED, generator=generator)[index]
-        made = sample.company(company_id, variants, MASTER_SEED)
-        entry = _build_process_company(made, generator, folder_root / made.id)
-    folder = folder_root / str(entry["id"])
-    entry["files"] = {path.name: _file_record(path) for path in sorted(folder.iterdir())}
+        folder = split_dir(split) / company_id
+        entry = _build_process_company(sample.company(company_id, variants, MASTER_SEED), generator, folder)
+    entry["files"] = {
+        path.name: {"sha256": protocol.sha256_of(path), "bytes": path.stat().st_size} for path in sorted(folder.iterdir())
+    }
     return entry
 
 
-def _file_record(path: Path) -> dict[str, object]:
-    with path.open("rb") as handle:
-        digest = protocol.sha256_stream(handle)
-    return {"sha256": digest, "bytes": path.stat().st_size}
-
-
 def jobs(split: str) -> list[tuple[str, str, int]]:
-    planned = [(split, generator, i) for generator, count in COUNTS[split].items() for i in range(count)]
-    return planned + [(split, "simbank", i) for i in range(len(simbank_adapter.POLICIES))]
+    # SimBank prima: 4 politiche x 5.000 casi sono i lavori piu' lunghi, in coda farebbero da strascico.
+    planned = [(split, "simbank", i) for i in range(len(simbank_adapter.POLICIES))]
+    return planned + [(split, generator, i) for generator, count in COUNTS[split].items() for i in range(count)]
 
 
 def uncovered(split: str) -> dict[str, list[str]]:
@@ -167,7 +163,8 @@ def uncovered(split: str) -> dict[str, list[str]]:
         for _, variants in sample.plan(split, count, MASTER_SEED, generator=generator):
             for dimension, variant in variants.items():
                 seen[dimension].add(variant)
-    return {d: sorted(set(v) - seen[d]) for d, v in DIMENSIONS.items() if set(v) - seen[d]}
+    missing = {d: sorted(set(v) - seen[d]) for d, v in DIMENSIONS.items()}
+    return {d: v for d, v in missing.items() if v}
 
 
 def build(split: str, workers: int) -> list[dict[str, object]]:
@@ -177,8 +174,7 @@ def build(split: str, workers: int) -> list[dict[str, object]]:
         raise SystemExit(f"lo split {split} non copre le varianti {missing}")
     declare_adapter.classpath()  # una compilazione sola, prima dei processi
     planned = jobs(split)
-    initializer = (protocol.freezing, (LOCK_PATH,)) if split == SPLITS[1] else (None, ())
-    with ProcessPoolExecutor(max_workers=workers, initializer=initializer[0], initargs=initializer[1]) as pool:
+    with ProcessPoolExecutor(max_workers=workers) as pool:
         entries = list(pool.map(_job, *zip(*planned, strict=True)))
     return sorted(entries, key=lambda e: str(e["id"]))
 
@@ -186,22 +182,18 @@ def build(split: str, workers: int) -> list[dict[str, object]]:
 # --------------------------------------------------------------------------- manifest e lucchetto
 
 
-def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def generators() -> dict[str, str]:
     """Versioni di quello che genera la verita': chi ricostruisce deve usare le stesse."""
     from importlib.metadata import version
 
     jar = declare_adapter.minerful_dir() / "MINERful.jar"
-    simbank = fetch_datasets.cache_dir() / "simbank" / "SimBank" / "simulation.py"
+    simbank = simbank_adapter.simbank_dir() / "simulation.py"
     return {
         "python": platform.python_version(),
         "simpy": version("simpy"),
-        "minerful_jar_sha256": _sha256_file(jar) if jar.is_file() else "assente",
-        "xeger_java_sha256": _sha256_file(declare_adapter.XEGER_SOURCE),
-        "simbank_simulation_sha256": _sha256_file(simbank) if simbank.is_file() else "assente",
+        "minerful_jar_sha256": protocol.sha256_of(jar) if jar.is_file() else "assente",
+        "xeger_java_sha256": protocol.sha256_of(declare_adapter.XEGER_SOURCE),
+        "simbank_simulation_sha256": protocol.sha256_of(simbank) if simbank.is_file() else "assente",
     }
 
 
@@ -220,7 +212,7 @@ def manifest(entries: list[dict[str, object]]) -> dict[str, object]:
 
 
 def lock(entries: list[dict[str, object]]) -> dict[str, object]:
-    dataset = f"gt01-{SPLITS[1]}"
+    dataset = f"gt01-{FINAL}"
     holdouts = [{
         "id": entry["id"],
         "title": f"Azienda sintetica GT-01 ({entry['generator']})",
@@ -243,7 +235,7 @@ def lock(entries: list[dict[str, object]]) -> dict[str, object]:
             "Si aprono una volta, in protocol.final_evaluation(), a selezione congelata."
         ),
         "generators": generators(),
-        "covers_every_variant": not uncovered(SPLITS[1]),
+        "covers_every_variant": not uncovered(FINAL),
         "holdouts": holdouts,
         "containers": [],
     }
@@ -259,17 +251,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--refreeze", action="store_true", help="riscrive il lucchetto esistente (decisione di Sohayb)")
     args = parser.parse_args(argv)
-    if args.split == "final" and LOCK_PATH.is_file() and not args.refreeze:
-        raise SystemExit(f"{LOCK_PATH.name} esiste: le aziende finali sono congelate (--refreeze per cambiarle)")
-    if args.split == SPLITS[1]:
-        protocol.freezing(LOCK_PATH)
-    entries = build(args.split, args.workers)
-    if args.split == "dev":
+    if args.split == DEV:
+        entries = build(DEV, args.workers)
         _dump(MANIFEST_PATH, manifest(entries))
-        print(f"{len(entries)} aziende di sviluppo in {split_dir('dev')}; manifest in {MANIFEST_PATH.name}")
+        print(f"{len(entries)} aziende di sviluppo in {split_dir(DEV)}; manifest in {MANIFEST_PATH.name}")
         return 0
-    _dump(LOCK_PATH, lock(entries))
-    print(f"{len(entries)} aziende finali congelate; impronta del lucchetto: {protocol.lock_digest(LOCK_PATH)}")
+    if LOCK_PATH.is_file() and not args.refreeze:
+        raise SystemExit(f"{LOCK_PATH.name} esiste: le aziende finali sono congelate (--refreeze per cambiarle)")
+    with protocol.freezing(LOCK_PATH):
+        _dump(LOCK_PATH, lock(build(FINAL, args.workers)))
+    print(f"aziende finali congelate; impronta del lucchetto: {protocol.lock_digest(LOCK_PATH)}")
     print("scrivila in docs/vpt/PROTOCOL.md §13")
     return 0
 
