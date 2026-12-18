@@ -130,6 +130,21 @@ lo stesso perché il componente degli arrivi sia pronto (Sohayb: "procedi con B3
   Una regola che sceglie la finestra dalla tendenza sarebbe tarata su due casi della validazione.
   Valutazioni usate: 6 di 20.
 
+### Decisione di Sohayb (2026-12-18): W1 e RED solo dove gli arrivi della base reggono
+
+- **Regola.** Nella meta di B3.1 le guardie W1 e RED contano solo sui log dove la CAR di
+  `simod_extr` nella stessa fase è ≤ 48 h. È la stessa soglia di B3.3 (`arrivals_hold`): fra i
+  24 log la base sta a ≤ 27,5 h oppure a ≥ 104 h. Vale per C4, C5 e le schede successive.
+- **Perché.** Dove gli arrivi della base sono sbagliati di giorni, le sue durate e attese
+  "giuste" vengono dall'errore stesso. Su Insurance_Claims, `_1_timer`, `_3_timers` e
+  `_5_timers_after` la base arriva una settimana dopo ed evita la coda ai calendari delle
+  risorse di SIMOD. Un componente che mette i casi al momento giusto la paga. Il difetto è dei
+  calendari (B3.4).
+- **Limite, dichiarato.** La decisione arriva dopo aver visto C4 e C5 in validazione. Non tocca
+  CAR, AED, NGD e CED, né il costo e VAL-01. Su C4 resta comunque la sconfitta di CAR su
+  BPIC_2012_W, su C5 quelle di CAR e AED: la regola nuova non fa passare nulla di già misurato.
+  `report.py` scrive i verdetti con la regola nuova.
+
 ## 2026-12-17 — B3.3 control flow sound — sospeso NO-GO (schede 1, 2 e 3) fino a B3.1
 
 - Branch: `ccr-9d2a9271-ssadgn`, dal `main` con la PR #240. Meta di `PLAN.md`: ogni modello scoperto supera
