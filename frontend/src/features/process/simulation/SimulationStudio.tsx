@@ -28,6 +28,20 @@ import { SimulationCanvas, type NodeDecoration } from "./canvas/SimulationCanvas
 import { isPanelVisible } from "./perspective";
 import "./studio/studio.css";
 
+// Un titolo per ogni pannello, scritto per intero: il compilatore segnala un
+// pannello nuovo senza titolo, e senza pannello non si compone `tool.null`.
+const PANEL_TITLE: Record<SimulationPanel, string> = {
+  scenario: "simulation.unified.tool.scenario",
+  scenarios: "simulation.unified.tool.scenarios",
+  overview: "simulation.unified.tool.overview",
+  compare: "simulation.unified.tool.compare",
+  heatmap: "simulation.unified.tool.heatmap",
+  insights: "simulation.unified.tool.insights",
+  eventLog: "simulation.unified.tool.eventLog",
+  widget: "simulation.studio.inspector",
+  activity: "simulation.replay.nodeInspector",
+};
+
 const TOOLS = [["scenario", SlidersHorizontal], ["scenarios", Columns3], ["overview", ListChecks], ["heatmap", Layers], ["compare", GitCompareArrows], ["insights", Lightbulb], ["eventLog", FileSpreadsheet]] as const;
 
 export function SimulationStudio(): React.JSX.Element {
@@ -91,20 +105,20 @@ export function SimulationStudio(): React.JSX.Element {
       target?.focus({ preventScroll: true });
     });
   }, [panel]);
-  const title = panel === "widget" ? t("simulation.studio.inspector") : panel === "activity" ? t("simulation.replay.nodeInspector") : panel ? t(`simulation.unified.tool.${panel}`) : t("simulation.workspaceHierarchy.analysis");
+  const title = panel ? t(PANEL_TITLE[panel]) : null;
   return <CanvasWorkspaceShell label={t("simulation.unified.title")} className="sim-studio" resizeLabel={t("simulation.workspaceHierarchy.resizeCanvas")} resizeHint={t("simulation.scene.keyboardHint")} bodyClassName={`sim-studio-body ${dockOpen ? "has-dock" : ""}`} stageClassName="sim-studio-board"
     commands={<WorkspaceCommandBar className="sim-studio-tools" label={t("simulation.unified.tools")}>
       <div className="sim-studio-tool-actions items-center gap-3">
         <SegmentedControl label={t("simulation.workspaceHierarchy.displayMode")} value={aggregate ? "final" : "replay"} onValueChange={value => setAnalysisView?.(value as "replay" | "final")} options={[{value:"replay",label:t("simulation.scene.replay")},{value:"final",label:t("simulation.workspaceHierarchy.final")}]} />
-        <DropdownMenu><DropdownMenuTrigger asChild><Button ref={analysisTrigger} size="sm" variant="outline">{panel ? title : t("simulation.workspaceHierarchy.analysis")}<ChevronDown aria-hidden className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="start" onCloseAutoFocus={event => { if (focusAnalysis.current) { event.preventDefault(); focusAnalysis.current = false; requestAnimationFrame(() => dockRef.current?.querySelector<HTMLElement>("[data-dock-title]")?.focus({ preventScroll: true })); } }}>
+        <DropdownMenu><DropdownMenuTrigger asChild><Button ref={analysisTrigger} size="sm" variant="outline">{title ?? t("simulation.workspaceHierarchy.analysis")}<ChevronDown aria-hidden className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="start" onCloseAutoFocus={event => { if (focusAnalysis.current) { event.preventDefault(); focusAnalysis.current = false; requestAnimationFrame(() => dockRef.current?.querySelector<HTMLElement>("[data-dock-title]")?.focus({ preventScroll: true })); } }}>
           <DropdownMenuItem onSelect={() => show(null)}><Maximize2 aria-hidden />{t("simulation.workspaceHierarchy.canvasOnly")}</DropdownMenuItem>
           <DropdownMenuSeparator />
-          {tools.map(([name, Icon]) => <DropdownMenuItem key={name} onSelect={() => { focusAnalysis.current = true; show(name, analysisTrigger.current ?? undefined); }}><Icon aria-hidden />{t(`simulation.unified.tool.${name}`)}</DropdownMenuItem>)}
+          {tools.map(([name, Icon]) => <DropdownMenuItem key={name} onSelect={() => { focusAnalysis.current = true; show(name, analysisTrigger.current ?? undefined); }}><Icon aria-hidden />{t(PANEL_TITLE[name])}</DropdownMenuItem>)}
         </DropdownMenuContent></DropdownMenu>
       </div>
       <div className="sim-studio-dashboard-commands" ref={setCommandsHost} />
     </WorkspaceCommandBar>}
-    inspector={<WorkspaceInspector key={panel === "scenario" ? "scenario-editor" : "analysis"} purpose={panel === "scenario" ? "edit" : "inspect"} minimumWidth={panel === "scenario" ? 560 : 320} resizeLabel={t("simulation.workspaceHierarchy.resizeInspector")} minimumStageWidth={panel === "scenario" ? 520 : 640} maximumWidth={panel === "scenario" ? 1200 : 480} initialWidth={panel === "scenario" ? 1050 : panel === "compare" || panel === "eventLog" || panel === "scenarios" ? 400 : 320} bodyClassName={panel === "scenario" ? "sim-studio-dock-body sim-studio-editor-body" : "sim-studio-dock-body"} ref={dockRef} className={`sim-studio-dock ${panel === "compare" ? "is-comparison" : panel === "eventLog" ? "is-event-log" : ""}`} hidden={!dockOpen} label={t("simulation.unified.details")} title={panel === "scenario" ? t("simulation.scenario.editorTitle") : title} scope={panel === "scenario" ? t("simulation.scenario.editorScope") : t(aggregate || panel === "overview" || panel === "insights" || panel === "compare" || panel === "scenarios" ? "simulation.unified.aggregateScope" : "simulation.unified.context")} closeLabel={t("simulation.unified.closePanel")} onClose={close}>
+    inspector={<WorkspaceInspector key={panel === "scenario" ? "scenario-editor" : "analysis"} purpose={panel === "scenario" ? "edit" : "inspect"} minimumWidth={panel === "scenario" ? 560 : 320} resizeLabel={t("simulation.workspaceHierarchy.resizeInspector")} minimumStageWidth={panel === "scenario" ? 520 : 640} maximumWidth={panel === "scenario" ? 1200 : 480} initialWidth={panel === "scenario" ? 1050 : panel === "compare" || panel === "eventLog" || panel === "scenarios" ? 400 : 320} bodyClassName={panel === "scenario" ? "sim-studio-dock-body sim-studio-editor-body" : "sim-studio-dock-body"} ref={dockRef} className={`sim-studio-dock ${panel === "compare" ? "is-comparison" : panel === "eventLog" ? "is-event-log" : ""}`} hidden={!dockOpen} label={t("simulation.unified.details")} title={panel === "scenario" ? t("simulation.scenario.editorTitle") : title ?? ""} scope={panel === "scenario" ? t("simulation.scenario.editorScope") : t(aggregate || panel === "overview" || panel === "insights" || panel === "compare" || panel === "scenarios" ? "simulation.unified.aggregateScope" : "simulation.unified.context")} closeLabel={t("simulation.unified.closePanel")} onClose={close}>
       {panel === "compare" && <ComparePage compact embedded onDecorations={setDecorations} />}
       {panel === "scenario" && <ScenarioBuilderPage embedded onDecorations={setScenarioDecorations} />}
       {panel === "scenarios" && <ScenarioWorkspacePanel />}
