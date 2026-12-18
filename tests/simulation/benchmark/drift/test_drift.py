@@ -46,7 +46,7 @@ def test_delir_reports_at_most_one_change_and_segmentation_finds_both():
 def test_delir_indices_count_empty_cases_in_file_order():
     log = _log([(800, {"b": 0.8}), (800, {"b": 0.2})])
     padded = [[] for _ in range(100)] + log
-    assert abs(delir.delir(padded)[0] - delir.delir(log)[0] - 100) == 0
+    assert delir.delir(padded)[0] == delir.delir(log)[0] + 100
 
 
 XES = """<?xml version="1.0" encoding="utf-8" ?>
@@ -70,16 +70,16 @@ XES = """<?xml version="1.0" encoding="utf-8" ?>
 def test_traces_keep_file_order_and_skip_events_without_time(tmp_path: Path, gz: bool):
     path = tmp_path / ("log.xes.gz" if gz else "log.xes")
     path.write_bytes(gzip.compress(XES.encode()) if gz else XES.encode())
-    got = sets.traces(path)
+    got = delir.traces(path)
     assert [[a for a, _ in t] for t in got] == [["x"], ["z"]]
     assert got[0][0][1] == datetime(2024, 1, 1, 8, tzinfo=UTC)
-    assert got[1][0][1].utcoffset() == timedelta(hours=1)
+    assert got[1][0][1] == datetime(2024, 1, 2, 7, tzinfo=UTC)
 
 
 def test_cdlg_truth_has_every_change_and_both_ends_of_gradual_drifts(tmp_path: Path):
     path = tmp_path / "log.xes"
     path.write_text(XES, encoding="utf-8")
-    assert sets._cdlg_truth(path) == (1932, 3236, 3570)
+    assert sets._cdlg_truth(sets._head(path)) == (1932, 3236, 3570)
 
 
 def test_existential_truth_takes_start_and_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

@@ -6,50 +6,43 @@ tabella pubblicata sceglie (migliore F1 sui log senza rumore): si fissano qui e 
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
+from pathlib import Path
 
 from tests.simulation.benchmark.drift import framework
 
 
-def _approaches():
+def _approach(name: str):
     framework.evaluation()  # mette la cache nel path
-    from cdrift.approaches import bose, earthmover, lcdd, martjushev  # noqa: PLC0415
-    from cdrift.approaches import process_graph_metrics as pgm  # noqa: PLC0415
-    from cdrift.approaches.zheng import applyMultipleEps  # noqa: PLC0415
-
-    return bose, earthmover, lcdd, martjushev, pgm, applyMultipleEps
+    return importlib.import_module(f"cdrift.approaches.{name}")
 
 
 def rinv(log) -> list[float]:
-    *_, apply_eps = _approaches()
-    return list(apply_eps(log, mrid=400, epsList=[160.0], show_progress_bar=False)[160.0])
+    return list(_approach("zheng").applyMultipleEps(log, mrid=400, epsList=[160.0], show_progress_bar=False)[160.0])
 
 
 def pgm(log) -> list[int]:
-    _, _, _, _, module, _ = _approaches()
-    return list(module.detectChange(log, 300, 700, pvalue=0.1, show_progress_bar=False))
+    return list(_approach("process_graph_metrics").detectChange(log, 300, 700, pvalue=0.1, show_progress_bar=False))
 
 
 def lcdd(log) -> list[int]:
-    _, _, module, *_ = _approaches()
-    return list(module.calculate(log, 400, 400, 5))
+    return list(_approach("lcdd").calculate(log, 400, 400, 5))
 
 
 def adwin_j(log) -> list[int]:
-    _, _, _, module, *_ = _approaches()
-    return list(module.detectChange_ADWIN_JMeasure_KS(log, 300, 400, 0.4, 50, return_pvalues=False,
-                                                       show_progress_bar=False))
+    return list(_approach("martjushev").detectChange_ADWIN_JMeasure_KS(log, 300, 400, 0.4, 50, return_pvalues=False,
+                                                                        show_progress_bar=False))
 
 
 def emd(log) -> list[int]:
-    _, module, *_ = _approaches()
-    return list(module.detect_change(log, 300, 2, show_progress_bar=False))
+    return list(_approach("earthmover").detect_change(log, 300, 2, show_progress_bar=False))
 
 
 def j_measure(log) -> list[int]:
-    module, *_ = _approaches()
-    pvalues = module.detectChange_JMeasure_KS_Step(log, 200, step_size=2, show_progress_bar=False)
-    return list(module.visualInspection_Step(pvalues, 200, 2))
+    bose = _approach("bose")
+    return list(bose.visualInspection_Step(bose.detectChange_JMeasure_KS_Step(log, 200, step_size=2,
+                                                                                show_progress_bar=False), 200, 2))
 
 
 # nome della tabella -> (nome in algorithm_results.csv, rilevatore). ProDrift (Java) e Window Count restano fuori:
@@ -59,4 +52,13 @@ BASELINES: dict[str, tuple[str, Callable]] = {
     "ADWIN J": ("Martjushev ADWIN J", adwin_j), "EMD": ("Earth Mover's Distance", emd),
     "J-Measure": ("Bose J", j_measure),
 }
-FAST = ("RINV", "PGM", "LCDD", "ADWIN J")  # secondi per log; EMD e J-Measure minuti per log
+REFERENCES = ("RINV", "PGM", "LCDD")  # sugli altri set: secondi per log (EMD e J-Measure minuti, ADWIN J ~1)
+
+
+def run(name: str, path: Path) -> tuple[list[float], int]:
+    """Il rilevatore ``name`` sul log XES: i cambi trovati e quanti casi ha il log."""
+    framework.evaluation()
+    from cdrift.utils.helpers import importLog  # noqa: PLC0415 - solo dalla cache
+
+    log = importLog(str(path), verbose=False)
+    return [float(x) for x in BASELINES[name][1](log)], len(log)

@@ -16,7 +16,7 @@ def _framework_or_skip():
     pytest.importorskip("pandas")
     pytest.importorskip("matplotlib")
     try:
-        return framework.evaluation()
+        framework.evaluation()
     except FileNotFoundError:
         pytest.skip("cdrift-evaluation non e' nella cache")
 
@@ -40,9 +40,7 @@ def test_published_table_is_reproduced_from_the_published_detections():
     _framework_or_skip()
     from tests.simulation.benchmark.drift import reproduce
 
-    mine, theirs = reproduce.recompute(reproduce.published_rows()), reproduce.published_table()
-    assert set(mine) == set(theirs)
-    for name, got in mine.items():
-        assert got["f1"] == pytest.approx(theirs[name]["f1"], abs=1e-9), name
-        assert got["lag"] == pytest.approx(theirs[name]["lag"], abs=1e-6), name
-        assert got["logs"] == 24, name
+    report = reproduce.compare()
+    assert set(report) == set(reproduce.published_table())
+    for name, row in report.items():
+        assert row["f1_matches"] and row["lag_matches"] and row["logs"] == 24, name
