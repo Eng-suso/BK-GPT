@@ -1183,8 +1183,8 @@
       ],
       "files": {
         "gt01bank-dev-000.as_is.csv.gz": {
-          "sha256": "c8c77d77fc215ea4983eafc9b7a15692434b3813c79c41381f1d1c05b044c892",
-          "bytes": 562617
+          "sha256": "82fd688e77a5ba1657afeb06819107886058adcfcbfa5f980b68b7e0e0b325f5",
+          "bytes": 562590
         },
         "gt01bank-dev-000.brief.json": {
           "sha256": "78b444e6d4bdb212e8f064a83f0ad0a79e242026062569d20c53309527f8f46a",
@@ -1195,8 +1195,8 @@
           "bytes": 2519
         },
         "gt01bank-dev-000.truth_events.csv.gz": {
-          "sha256": "c210f460161053d4b7057edfb29a7e663f2adece3374c2fd57138547e8ac1ce5",
-          "bytes": 517933
+          "sha256": "6a2b0432557c418a5cc6b14dc26a7ca9174b5af55759d966359fe44ee9528383",
+          "bytes": 517899
         }
       }
     },
@@ -1212,8 +1212,8 @@
       ],
       "files": {
         "gt01bank-dev-001.as_is.csv.gz": {
-          "sha256": "70f390193429c1f756f882135ad62c03488807c8811c6421a10615be566b5e4d",
-          "bytes": 606958
+          "sha256": "40c094f167bc7381b43a54e416490811c3e5b8f38092333604060ef18fa2af01",
+          "bytes": 606931
         },
         "gt01bank-dev-001.brief.json": {
           "sha256": "7f644e83041d9641e2e3edb4b3daf29c362248787ef14e6e290358acbcaef20e",
@@ -1224,8 +1224,8 @@
           "bytes": 2470
         },
         "gt01bank-dev-001.truth_events.csv.gz": {
-          "sha256": "6139d14b189f645c05f2c707651075af23157da0e73d5a53da58098ab551bfa4",
-          "bytes": 558803
+          "sha256": "711ba5f9816a23911bf220ea92a39fd0a563994d292dc00ccd266c37d68e09cc",
+          "bytes": 558769
         }
       }
     },
@@ -1241,8 +1241,8 @@
       ],
       "files": {
         "gt01bank-dev-002.as_is.csv.gz": {
-          "sha256": "fb719fe31070e9daa957d86d2a2a438666c0ed4706207e87be3fa8c9c3da668b",
-          "bytes": 590814
+          "sha256": "1c03e4db46c11910a0fc50ddc88d1a96d245e617586a2453f53107eb3c839010",
+          "bytes": 590787
         },
         "gt01bank-dev-002.brief.json": {
           "sha256": "5002a6afd45a43e0d8cb94b415a0ef17c6b8721efb91d5a9f009b6f6997a0362",
@@ -1253,8 +1253,8 @@
           "bytes": 2483
         },
         "gt01bank-dev-002.truth_events.csv.gz": {
-          "sha256": "e2363459791988459ef9944a703bab2d6acc8fb8abf1b59f48351d52a0332893",
-          "bytes": 548979
+          "sha256": "2d1af0dacfca4a953eeef6fbad34359a512ae798fc0fdac9b4adfc52ceede108",
+          "bytes": 548945
         }
       }
     },
