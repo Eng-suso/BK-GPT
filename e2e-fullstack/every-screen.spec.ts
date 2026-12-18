@@ -7,56 +7,63 @@ import { expect, test, type Page } from '@playwright/test';
  * accesi: il picker degli allegati chiedeva `GET /projects/` e
  * `GET /projects//sources` a ogni apertura della chat, e nessuna spec lo
  * vedeva, perche' le spec di `e2e/` rispondono a qualunque indirizzo. Qui il
- * backend e' quello vero e ogni pagina deve passare tre controlli:
+ * backend e' quello vero e ogni pagina deve:
  *
- * - nessun errore JavaScript (eccezione non gestita o `console.error`);
- * - nessuna risposta 5xx dal backend;
- * - nessuna chiamata API con un pezzo di indirizzo vuoto (`//` o `/` finale),
- *   cioe' un id che non c'era ancora.
+ * - mostrare il titolo del record seminato (non un "non trovato" pulito);
+ * - non avere errori JavaScript (eccezione non gestita o `console.error`);
+ * - non ricevere 5xx dal backend;
+ * - non chiamare API con un pezzo di indirizzo vuoto (`//` o `/` finale),
+ *   cioe' con un id che non c'era ancora;
+ * - non mostrare chiavi di traduzione al posto del testo.
  *
- * Le schede (`role=tab`) si cliccano una per una: cambiano vista senza
- * scrivere niente, quindi la prova resta ripetibile sullo stesso workspace.
+ * Le schede (`role=tab`) si visitano tutte per nome, anche quelle che
+ * compaiono solo dopo un clic: cambiano vista senza scrivere niente, quindi la
+ * prova resta ripetibile sullo stesso workspace.
  */
 
 const PROJECT = '/projects/riorganizzazione-ciclo-passivo';
 const PROCESS = `${PROJECT}/processes/ciclo-passivo`;
 
-const SCREENS = [
-  '/home',
-  '/consultant',
-  '/clients',
-  '/clients/esaote-s-p-a',
-  '/projects',
-  PROJECT,
-  PROCESS,
-  `${PROJECT}/processes/approvazione-fatture`,
-  `${PROCESS}/simulation`,
-  `${PROCESS}/simulation/scenario`,
-  `${PROCESS}/simulation/compare`,
-  `${PROCESS}/handover`,
-  `${PROCESS}/handover/dashboard`,
-  '/models',
-  '/archive',
-  '/settings',
+// Il titolo che compare solo se il record e' arrivato dal backend.
+const SCREENS: Array<[path: string, heading: string]> = [
+  ['/home', 'Home'],
+  ['/consultant', 'Assistente consulente'],
+  ['/clients', 'Clienti'],
+  ['/clients/esaote-s-p-a', 'Esaote S.p.A.'],
+  ['/projects', 'Progetti'],
+  [PROJECT, 'Riorganizzazione ciclo passivo'],
+  [PROCESS, 'Ciclo passivo'],
+  [`${PROJECT}/processes/approvazione-fatture`, 'Approvazione fatture'],
+  [`${PROCESS}/simulation`, 'Studio di simulazione'],
+  [`${PROCESS}/simulation/scenario`, 'Configura scenario'],
+  [`${PROCESS}/simulation/compare`, 'Confronto'],
+  [`${PROCESS}/handover`, 'Pronto per la consegna?'],
+  [`${PROCESS}/handover/dashboard`, 'Come funziona il processo'],
+  ['/models', 'Modelli'],
+  ['/archive', 'Archivio'],
+  ['/settings', 'Impostazioni'],
 ];
 
-type Problems = string[];
+// `simulation.unified.tool.null`: una chiave i18n con almeno tre pezzi.
+const RAW_KEY = /^[a-z][a-zA-Z]*(\.[a-zA-Z0-9]+){2,}$/;
 
-function watch(page: Page, backend: string): Problems {
-  const problems: Problems = [];
+const BACKEND = `http://127.0.0.1:${process.env.DELIR_E2E_BACKEND_PORT ?? 8010}`;
+
+function watch(page: Page): string[] {
+  const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(`eccezione: ${error.message}`));
   page.on('console', (message) => {
     if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
   });
   page.on('request', (request) => {
-    if (!request.url().startsWith(backend)) return;
+    if (!request.url().startsWith(BACKEND)) return;
     const path = new URL(request.url()).pathname;
     if (path.includes('//') || (path.length > 1 && path.endsWith('/'))) {
       problems.push(`id vuoto: ${request.method()} ${path}`);
     }
   });
   page.on('response', (response) => {
-    if (response.url().startsWith(backend) && response.status() >= 500) {
+    if (response.url().startsWith(BACKEND) && response.status() >= 500) {
       problems.push(`${response.status()}: ${response.request().method()} ${new URL(response.url()).pathname}`);
     }
   });
@@ -66,31 +73,54 @@ function watch(page: Page, backend: string): Problems {
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
   // Le schermate pesanti arrivano a richiesta: non si guarda uno scheletro.
-  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-const BACKEND = `http://127.0.0.1:${process.env.DELIR_E2E_BACKEND_PORT ?? 8010}`;
+async function rawKeys(page: Page): Promise<string[]> {
+  return page.evaluate((source) => {
+    const pattern = new RegExp(source);
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.trim() ?? '';
+      if (pattern.test(text)) found.push(text);
+    }
+    return found;
+  }, RAW_KEY.source);
+}
 
-for (const screen of SCREENS) {
-  test(`${screen} si apre e le sue schede funzionano`, async ({ page }) => {
-    const problems = watch(page, BACKEND);
+async function check(page: Page, problems: string[], where: string) {
+  await settle(page);
+  expect(problems, where).toEqual([]);
+  expect(await rawKeys(page), `chiavi di traduzione ${where}`).toEqual([]);
+}
 
-    await page.goto(screen);
-    await settle(page);
-    // Una rotta sbagliata qui sarebbe un falso verde: la pagina "non esiste"
-    // si apre senza errori.
-    await expect(page.getByText('Questa pagina non esiste')).toHaveCount(0);
-    expect(problems, `all'apertura di ${screen}`).toEqual([]);
+// La prossima scheda visibile non ancora visitata, riconosciuta dal testo che
+// si legge (`innerText`, non il nome accessibile che puo' avere un'etichetta
+// corta nascosta in piu').
+async function nextTab(page: Page, visited: Set<string>) {
+  for (const tab of await page.getByRole('tab').filter({ visible: true }).all()) {
+    const label = (await tab.innerText()).trim();
+    if (label && !visited.has(label) && (await tab.isEnabled())) return { tab, label };
+  }
+  return null;
+}
 
-    const tabs = page.getByRole('tab').filter({ visible: true });
-    const count = await tabs.count();
-    for (let index = 0; index < count; index += 1) {
-      const tab = tabs.nth(index);
-      if (!(await tab.isVisible()) || !(await tab.isEnabled())) continue;
-      const name = (await tab.textContent())?.trim() || `scheda ${index + 1}`;
-      await tab.click();
-      await settle(page);
-      expect(problems, `dopo la scheda "${name}" di ${screen}`).toEqual([]);
+for (const [path, heading] of SCREENS) {
+  test(`${path} si apre e le sue schede funzionano`, async ({ page }) => {
+    const problems = watch(page);
+
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
+    await check(page, problems, `all'apertura di ${path}`);
+
+    // Per nome e non per posizione: una scheda puo' farne comparire altre
+    // (la Review del processo ha le sue), e vanno visitate anche quelle.
+    const visited = new Set<string>();
+    for (let next = await nextTab(page, visited); next; next = await nextTab(page, visited)) {
+      visited.add(next.label);
+      await next.tab.click();
+      await check(page, problems, `dopo la scheda "${next.label}" di ${path}`);
     }
   });
 }
