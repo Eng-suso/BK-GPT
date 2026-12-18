@@ -91,7 +91,7 @@ export function SimulationStudio(): React.JSX.Element {
       target?.focus({ preventScroll: true });
     });
   }, [panel]);
-  const title = panel === "widget" ? t("simulation.studio.inspector") : panel === "activity" ? t("simulation.replay.nodeInspector") : t(`simulation.unified.tool.${panel}`);
+  const title = panel === "widget" ? t("simulation.studio.inspector") : panel === "activity" ? t("simulation.replay.nodeInspector") : panel ? t(`simulation.unified.tool.${panel}`) : t("simulation.workspaceHierarchy.analysis");
   return <CanvasWorkspaceShell label={t("simulation.unified.title")} className="sim-studio" resizeLabel={t("simulation.workspaceHierarchy.resizeCanvas")} resizeHint={t("simulation.scene.keyboardHint")} bodyClassName={`sim-studio-body ${dockOpen ? "has-dock" : ""}`} stageClassName="sim-studio-board"
     commands={<WorkspaceCommandBar className="sim-studio-tools" label={t("simulation.unified.tools")}>
       <div className="sim-studio-tool-actions items-center gap-3">
