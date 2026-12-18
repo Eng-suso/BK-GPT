@@ -18,6 +18,32 @@ Modello:
 
 ---
 
+## 2026-12-18 — GT-01 DeliR Ground Truth Benchmark — fatto
+
+- Branch / PR: `ccr-f1117eef-2iqafa`.
+- Meta: generatore SimPy indipendente con le 8 dimensioni; almeno 50 aziende x 3 interventi con
+  To-Be nascosto; almeno 2 generatori non Prosimos; cause delle attese e parametri veri salvati;
+  sviluppo separato dalla validazione finale congelata per hash. Misura ottenuta: 64 aziende (38 di
+  sviluppo, 26 finali) x 3 interventi = 192 To-Be veri; generatori SimPy, Declare (MINERful) e SimBank;
+  ogni azienda copre tutte le varianti delle 8 dimensioni in entrambi gli split; 26 aziende finali in
+  `protocol/gt01.lock.json` (impronta in PROTOCOL.md §13), congelate prima di qualsiasi misura;
+  26 test del generatore verdi (`pytest --noconftest tests/simulation/benchmark/ground_truth`).
+- Iterazioni: 1) primo build di sviluppo: un modello Declare senza esecuzioni (end su un'attività che
+  chiede una risposta) → filtro `_consistent` e nuova estrazione; 2) riepilogo degli effetti: il
+  routing su uno XOR d'eccezione spostava metà dei casi nell'eccezione (+300 h, To-Be in sovraccarico)
+  → riduce il ramo con lavoro, 102 interventi su 105 con effetto oltre 2 SE; 3) code review: aziende
+  finali rigenerabili dal seme in memoria → `sample.plan`/`simbank_adapter.companies` le rifiutano fuori
+  da `protocol.freezing` e `final_evaluation`; javac concorrente; classpath non portabile; 4) simplify.
+  Due build di sviluppo consecutivi danno le stesse impronte per tutte le aziende SimPy e Declare.
+- Cosa è cambiato: `tests/simulation/benchmark/ground_truth/` (company, simpy_generator, interventions,
+  sample, truth, observe, declare_adapter + Xeger.java, simbank_adapter, build, manifest.json, test);
+  `protocol.py` con il terzo lucchetto, `generated_split_open` e `freezing`; CI: step SimPy nel job Prosimos.
+- Skill: `code-review`, `simplify` (nessuna skill frontend: punto non visibile al cliente).
+- Decisioni (con chi le ha prese): dimensioni dello split e semi (Claude, scritte in PROTOCOL.md §13);
+  un effetto controintuitivo resta verità del generatore (gt01-dev-006, una persona in più a monte
+  allunga di 0,3 h il ciclo per le attese di fine turno a valle).
+- Prossimo passo: CF-01 sulle aziende di sviluppo; le finali si aprono una volta a selezione congelata.
+
 ## 2026-12-17 — B3.1 arrivi non stazionari — in corso
 
 - Branch: `ccr-9d2a9271-ssadgn` (lo stesso di B3.3, PR #247 in CI). Ripresa per decisione di

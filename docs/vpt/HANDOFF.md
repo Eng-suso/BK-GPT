@@ -16,7 +16,7 @@ PERF-01 chiuso il 2026-12-17: sezione `## PERF-01` qui sotto. LIC-01 aspetta la 
 
 ANA-01 chiuso il 2026-12-17 (PR #246): sezione `## ANA-01` qui sotto.
 
-**GT-01 in corso (2026-12-18, `ccr-f1117eef-2iqafa`):** sezione `## GT-01` qui sotto.
+GT-01 chiuso il 2026-12-18: sezione `## GT-01` qui sotto. Sblocca CF-01.
 
 UX-SIM chiuso il 2026-12-13: PR #234 e #235 unite su `main`. Verificati 13 test backend, 26 frontend
 mirati e 6 percorsi Playwright, schermate lette in `ux/UX-SIM`. Corretta la gestione dei tipi sconosciuti
@@ -62,11 +62,13 @@ Progetto (in `tests/simulation/benchmark/ground_truth/`, solo ricerca, mai nel p
   (chiuse dalla guardia di `protocol.py` come gli holdout, impronta in PROTOCOL.md §13).
   Dimensioni: SimPy 30 sviluppo / 20 finali, Declare 5 / 3, SimBank 3 / 3 (5.000 casi), semi 1-5.
 
-Fatto (2026-12-18): tutti i moduli, `test_ground_truth.py` (26 test, ~10 s), §13 di PROTOCOL.md.
-Il primo build ha trovato un modello Declare insoddisfacibile (end su un'attività che chiede una
-risposta): ora `declare_adapter._consistent` lo scarta e un modello senza tracce si ri-estrae.
-Prossimo: build `dev` (~4 min con 4 processi), build `final` e impronta in PROTOCOL.md, CI
-(simpy nel job Prosimos), code review, PR.
+Fatto (2026-12-18), meta raggiunta: 64 aziende (38 sviluppo, 26 finali) x 3 interventi, generatori
+SimPy, Declare e SimBank, tutte le varianti in entrambi gli split, 26 test verdi. Le aziende finali
+sono congelate in `protocol/gt01.lock.json` (impronta in PROTOCOL.md §13): non si aprono e non si
+rigenerano (`sample.plan("final")` rifiuta) fino alla valutazione finale di CF-01, una volta.
+Per usarle in sviluppo: `build.py dev` (2,5 min con 4 processi) ricrea la cache; il manifest dice
+le impronte attese. Cambiare il generatore cambia le impronte di sviluppo (si rigenera il manifest)
+ma non tocca le finali: rifarle è `--refreeze`, decisione di Sohayb.
 
 Ambiente: `/var/tmp/delir-gt01/venv` (Python 3.12, simpy 4.1.1, pandas, pm4py 2.7.8.1 per SimBank);
 servono Java 21 e i dataset `declare-log-generator` e `simbank` nella cache.
