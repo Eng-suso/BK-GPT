@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 
+from backend.settings import settings
 from backend.workspace_database._common import now_iso, tenant_id
 from backend.workspace_storage import (
     WorkspaceBpmnReview,
@@ -30,6 +31,12 @@ MATERIALIZATION_BACKOFF_SECONDS = 30
 # si blocca in silenzio - ma una scadenza: se chi l'ha presa muore, la riga torna
 # eleggibile da sola.
 MATERIALIZATION_LEASE_SECONDS = 300
+
+
+def _rebuild_due_at() -> str:
+    """Quando una richiesta appena messa in coda diventa lavorabile."""
+    quiet = max(0.0, float(settings.plan_rebuild_quiet_seconds))
+    return (datetime.now(UTC) + timedelta(seconds=quiet)).isoformat()
 
 
 def _materialization_to_dict(row: WorkspacePlanMaterialization) -> dict:
@@ -265,6 +272,10 @@ def enqueue_plan_materialization(
     sposta in avanti e i tentativi ripartono: una fonte nuova rende di nuovo
     utile un lavoro che aveva fallito.
 
+    La riga diventa lavorabile dopo `settings.plan_rebuild_quiet_seconds`, e
+    ogni fonte nuova sposta di nuovo la scadenza: il piano si ricostruisce
+    quando il consulente ha smesso di caricare, una volta sola.
+
     Args:
         process_id: Il processo la cui evidenza e' cambiata; `None` non fa nulla
             (una fonte di progetto non appartiene a nessun processo).
@@ -282,6 +293,7 @@ def enqueue_plan_materialization(
 
     def _upsert(active_session) -> dict:
         now = now_iso()
+        due = _rebuild_due_at()
         current_tenant_id = tenant_id()
         row = (
             active_session.execute(
@@ -300,7 +312,7 @@ def enqueue_plan_materialization(
                 requested_at=now,
                 reason=reason,
                 attempts=0,
-                next_attempt_at=now,
+                next_attempt_at=due,
             )
             active_session.add(row)
         else:
@@ -308,7 +320,7 @@ def enqueue_plan_materialization(
             row.requested_at = now
             row.reason = reason or row.reason
             row.attempts = 0
-            row.next_attempt_at = now
+            row.next_attempt_at = due
             row.last_error = None
             row.completed_at = None
         active_session.flush()

@@ -124,6 +124,14 @@ class Settings(BaseSettings):
     # pesante (embedding + entity resolution + write) lo fa
     # backend/workers/ingest_worker.py. False = write sincrono nel tool call.
     kg_ingest_async: bool = True
+    # Quanto il piano di un processo aspetta, dopo l'ultima fonte salvata, prima
+    # che il worker lo ricostruisca. Ogni fonte nuova sposta l'attesa in avanti:
+    # cinque interviste caricate una dopo l'altra sono una ricostruzione sola,
+    # non cinque (ognuna con unificazione e giudizio di qualita' pagati). Chi
+    # chiede la bozza prima che l'attesa finisca non aspetta: «Genera BPMN»
+    # ricostruisce subito il piano indietro, e la riga in coda poi lo trova
+    # aggiornato senza chiamare il modello. 0 = ricostruzione subito.
+    plan_rebuild_quiet_seconds: float = Field(default=90.0, ge=0)
     # l'app drena graph_outbox + mem0_projection_log + kg_ingest_queue in task
     # di background. False se usi processi worker dedicati (`python -m backend.workers.*`).
     workers_in_process: bool = True
