@@ -155,6 +155,12 @@ _USING_LOCAL_TEST_STACK = _point_at_test_stack()
 # Una porta chiusa fa fallire subito il run. Chi vuole il motore vero lo dice.
 os.environ["PROSIMOS_BASE_URL"] = os.environ.get("DELIR_TEST_PROSIMOS_URL", "http://127.0.0.1:9")
 
+# I test drenano la coda dei piani subito dopo aver salvato una fonte. L'attesa
+# che in esercizio raccoglie piu' fonti in una ricostruzione sola qui la
+# renderebbe invisibile per 90 secondi; i test che la verificano la riaccendono.
+# Assegnata e non `setdefault`: un valore esportato nella shell non deve vincere.
+os.environ["PLAN_REBUILD_QUIET_SECONDS"] = "0"
+
 from backend.settings import settings  # noqa: E402
 
 

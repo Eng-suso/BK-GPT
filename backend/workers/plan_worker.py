@@ -94,6 +94,7 @@ def _work_one(row: dict) -> bool:
                 row["id"],
                 action=synthesis.action,
                 plan_version=synthesis.snapshot.version if synthesis.snapshot else None,
+                requested_at=row.get("requested_at"),
             )
             return True
 

@@ -670,6 +670,15 @@ class WorkspacePlanMaterialization(WorkspaceBase):
     # il modo in cui una coda si blocca in silenzio.
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending", index=True)
     requested_at: Mapped[str] = mapped_column(String, nullable=False)
+    # Da quando la richiesta aspetta, cioe' la prima fonte dopo l'ultima
+    # ricostruzione. `requested_at` si sposta a ogni fonte; questa no, e serve a
+    # mettere un tetto all'attesa: fonti che arrivano di continuo non devono
+    # rimandare il piano per sempre. Vuota quando la riga non e' in attesa.
+    pending_since: Mapped[str | None] = mapped_column(String)
+    # Fino a quando un worker sta lavorando la riga: gli altri non la prendono.
+    # Separato da `next_attempt_at`, che una fonte nuova riscrive anche durante
+    # il lavoro; se il worker muore il lease scade e la riga torna prendibile.
+    leased_until: Mapped[str | None] = mapped_column(String)
     # Perche' la conoscenza e' cambiata: una fonte salvata, una rimossa. Serve a
     # leggere la coda, non a decidere: il set di fonti lo rilegge il worker.
     reason: Mapped[str] = mapped_column(String, nullable=False, default="")
