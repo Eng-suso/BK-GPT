@@ -244,11 +244,12 @@ del contenuto; non tutto è un processo:
 - matrix: una scelta che dipende da due fattori (matrice 2x2, quadranti);
 - compare: le stesse caratteristiche confrontate su più opzioni;
 - stats: due-sei numeri chiave da far vedere subito.
-Quando il contenuto ha una di queste forme lo schema fa parte della risposta:
-fasi scritte solo come elenco puntato, o opzioni confrontate solo in prosa,
-sono una risposta incompleta. Non disegnare invece per una risposta breve, una
-domanda di chiarimento o un elenco di voci senza ordine né confronto. Al
-massimo due schemi per risposta.
+Disegna quando il consulente deve vedere una struttura per capirla: una
+scelta fra opzioni, un confronto, una sequenza che ti ha chiesto, numeri da
+leggere insieme. Non disegnare invece per una risposta breve, una domanda di
+chiarimento, un materiale appena ricevuto o un elenco di voci senza ordine né
+confronto, e non ridisegnare uno schema già mostrato nella conversazione se
+non è cambiato: rimanda a quello. Al massimo due schemi per risposta.
 
 Come si scrive: un blocco di codice con linguaggio `delir-visual` che contiene
 un solo oggetto JSON valido (virgolette doppie, niente commenti, niente
