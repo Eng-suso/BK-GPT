@@ -46,6 +46,8 @@ import {
   type LifecycleAction,
   type LifecycleTarget,
 } from "@/features/archive/RecordLifecycleDialog";
+import { SelectionActions } from "@/features/archive/SelectionActions";
+import { Checkbox } from "@/ui/checkbox";
 import type { ProjectDecision, ProjectSource } from "@/contracts/workspace";
 import {
   useProjectQuery,
@@ -95,13 +97,17 @@ export function ProjectDetailPage(): React.JSX.Element {
   // dell'Archivio, ma senza una porta qui l'unico modo di archiviarne uno era
   // archiviare il progetto che lo contiene.
   const [lifecycle, setLifecycle] = useState<{
-    target: LifecycleTarget;
+    targets: LifecycleTarget[];
     action: LifecycleAction;
   } | null>(null);
   const openProcessLifecycle = useCallback(
-    (process: ProjectProcess, action: LifecycleAction) =>
+    (picked: ProjectProcess[], action: LifecycleAction) =>
       setLifecycle({
-        target: { kind: "process", id: process.id, name: process.name },
+        targets: picked.map((process) => ({
+          kind: "process",
+          id: process.id,
+          name: process.name,
+        })),
         action,
       }),
     [],
@@ -418,7 +424,7 @@ export function ProjectDetailPage(): React.JSX.Element {
       />
 
       <RecordLifecycleDialog
-        target={lifecycle?.target ?? null}
+        targets={lifecycle?.targets ?? []}
         action={lifecycle?.action ?? "archive"}
         onOpenChange={(open) => {
           if (!open) setLifecycle(null);
@@ -700,7 +706,7 @@ function ProjectChatTab({
  * @param onOpenProcess - Apre il processo
  * @param onCreate - Registra un nuovo processo
  * @param onEdit - Modifica il record del processo
- * @param onLifecycle - Archivia o elimina il processo
+ * @param onLifecycle - Archivia o elimina uno o piu' processi
  * @param tCommon - Etichette dal namespace `common`, dove vive il ciclo di vita
  */
 function ProcessesTab({
@@ -715,10 +721,21 @@ function ProcessesTab({
   onOpenProcess: (p: ProjectProcess) => void;
   onCreate: () => void;
   onEdit: (p: ProjectProcess) => void;
-  onLifecycle: (p: ProjectProcess, action: LifecycleAction) => void;
+  onLifecycle: (picked: ProjectProcess[], action: LifecycleAction) => void;
   tCommon: TFunction;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
+  // Gli spuntati che esistono ancora: un processo eliminato o archiviato esce
+  // dall'elenco e, con lui, dalla selezione.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  const picked = processes.filter((p) => checked.has(p.id));
+  const toggle = (id: string, on: boolean) =>
+    setChecked((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   const newProcessButton = (
     <Button size="sm" variant="outline" onClick={onCreate}>
@@ -739,16 +756,44 @@ function ProcessesTab({
 
   return (
     <div className="flex flex-col gap-3">
+      <SelectionActions
+        count={picked.length}
+        onArchive={() => onLifecycle(picked, "archive")}
+        onDelete={() => onLifecycle(picked, "delete")}
+        onClear={() => setChecked(new Set())}
+      />
       {/* Righe costruite a mano invece che con `NavRow`: aprire il processo e
           modificarne il record sono due intenzioni diverse, e servono due
           controlli fratelli — un bottone dentro un bottone non e' HTML valido
           e non riceverebbe il click. */}
       <ul className="flex flex-col ui-surface ui-surface-panel">
+        <li className="flex items-center gap-2 border-b border-border/60 px-4 py-2">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox
+              checked={
+                picked.length === 0
+                  ? false
+                  : picked.length === processes.length
+                    ? true
+                    : "indeterminate"
+              }
+              onCheckedChange={(value) =>
+                setChecked(value === true ? new Set(processes.map((p) => p.id)) : new Set())
+              }
+            />
+            {tCommon("lifecycle.bulk.selectAllProcesses")}
+          </label>
+        </li>
         {processes.map((p) => (
           <li
             key={p.id}
             className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5 last:border-b-0"
           >
+            <Checkbox
+              aria-label={tCommon("lifecycle.bulk.selectRow", { name: p.name })}
+              checked={checked.has(p.id)}
+              onCheckedChange={(value) => toggle(p.id, value === true)}
+            />
             <button
               type="button"
               onClick={() => onOpenProcess(p)}
@@ -789,14 +834,14 @@ function ProcessesTab({
                   <Pencil />
                   {tCommon("lifecycle.actions.edit")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onLifecycle(p, "archive")}>
+                <DropdownMenuItem onSelect={() => onLifecycle([p], "archive")}>
                   <Archive />
                   {tCommon("lifecycle.actions.archive")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant="destructive"
-                  onSelect={() => onLifecycle(p, "delete")}
+                  onSelect={() => onLifecycle([p], "delete")}
                 >
                   <Trash2 />
                   {tCommon("lifecycle.actions.delete")}

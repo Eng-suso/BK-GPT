@@ -249,7 +249,7 @@ export function ClientsListPage(): React.JSX.Element {
         client={editing}
       />
       <RecordLifecycleDialog
-        target={lifecycle?.target ?? null}
+        targets={lifecycle ? [lifecycle.target] : []}
         action={lifecycle?.action ?? "archive"}
         onOpenChange={(open) => {
           if (!open) setLifecycle(null);
