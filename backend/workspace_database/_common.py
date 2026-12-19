@@ -43,6 +43,17 @@ def now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def parse_iso(value: str | None) -> datetime | None:
+    """Un istante scritto da `now_iso`; senza fuso si legge come UTC."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 def tenant_id() -> str:
     return get_current_tenant_id()
 
