@@ -17,6 +17,7 @@ Servono la DSN workspace e quelle canonical (`cd ops && docker compose up -d`).
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -141,18 +142,112 @@ def test_each_new_source_moves_the_rebuild_forward(empty_process, monkeypatch): 
     """Ogni fonte nuova sposta la scadenza: la ricostruzione parte dopo l'ultima."""
     monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
     process_id = empty_process["process_id"]
+    _add_source(empty_process, "Intervista 1")
+    first = _due(process_id)
 
-    due_times = []
-    for index in range(2):
-        wd.create_project_source(
-            project_id=empty_process["project_id"],
-            name=f"Intervista {index}",
-            type="Intervista",
-            process_id=process_id,
+    # La seconda fonte arriva "piu' tardi": l'orologio non serve, basta che la
+    # sua attesa sia piu' lunga di quella gia' scritta.
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 180.0)
+    before = datetime.now(UTC)
+    _add_source(empty_process, "Intervista 2")
+
+    assert _due(process_id) > first
+    assert _due(process_id) >= before + timedelta(seconds=179)
+
+
+def test_sources_that_keep_coming_do_not_postpone_the_plan_forever(
+    empty_process, monkeypatch  # noqa: F811
+):
+    """Un import che non smette mai non lascia il piano indietro: l'attesa ha un tetto."""
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
+    monkeypatch.setattr(settings, "plan_rebuild_max_wait_seconds", 600.0)
+    process_id = empty_process["process_id"]
+    _add_source(empty_process, "Intervista 1")
+    # La prima fonte non ancora nel piano e' arrivata dieci minuti fa.
+    long_ago = datetime.now(UTC) - timedelta(seconds=600)
+    _set_row(process_id, pending_since=long_ago.isoformat())
+
+    _add_source(empty_process, "Intervista 2")
+
+    assert _due(process_id) <= datetime.now(UTC)
+    assert len(_mine(wd.due_plan_materializations(limit=50), process_id)) == 1
+
+
+def test_a_new_source_does_not_shorten_the_lease_of_a_running_rebuild(
+    empty_process, monkeypatch  # noqa: F811
+):
+    """Mentre un worker lavora la riga, una fonte nuova non la rende prendibile da un altro."""
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 0.0)
+    process_id = empty_process["process_id"]
+    _add_source(empty_process, "Intervista 1")
+    claimed = _mine(wd.due_plan_materializations(limit=50), process_id)
+    assert len(claimed) == 1
+    lease = _due(process_id)
+
+    _add_source(empty_process, "Intervista 2")
+
+    assert _due(process_id) >= lease
+    assert _mine(wd.due_plan_materializations(limit=50), process_id) == []
+
+
+def test_a_source_saved_during_the_rebuild_is_not_lost(empty_process, monkeypatch):  # noqa: F811
+    """Il piano costruito non contiene la fonte arrivata a meta': la riga resta da fare."""
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 0.0)
+    process_id = empty_process["process_id"]
+    _add_source(empty_process, "Intervista 1")
+    (claimed,) = _mine(wd.due_plan_materializations(limit=50), process_id)
+
+    _add_source(empty_process, "Intervista 2")
+    wd.complete_plan_materialization(
+        claimed["id"],
+        action="synthesized",
+        plan_version=1,
+        requested_at=claimed["requested_at"],
+    )
+
+    assert wd.plan_materialization_for(process_id)["status"] == "pending"
+
+
+def test_a_redraw_on_a_stale_plan_queues_the_rebuild_at_once(
+    empty_process, monkeypatch  # noqa: F811
+):
+    """Chi ha chiesto il disegno non sta caricando fonti: niente attesa."""
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
+    process_id = empty_process["process_id"]
+
+    wd.enqueue_plan_materialization(process_id, reason="bozza", immediate=True)
+
+    assert len(_mine(wd.due_plan_materializations(limit=50), process_id)) == 1
+
+
+def _add_source(process: dict, name: str) -> None:
+    wd.create_project_source(
+        project_id=process["project_id"],
+        name=name,
+        type="Intervista",
+        process_id=process["process_id"],
+    )
+
+
+def _due(process_id: str) -> datetime:
+    value = datetime.fromisoformat(wd.plan_materialization_for(process_id)["next_attempt_at"])
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _set_row(process_id: str, **values) -> None:
+    from sqlalchemy import update
+
+    from backend.workspace_storage import (
+        WorkspacePlanMaterialization,
+        workspace_connection,
+    )
+
+    with workspace_connection() as session:
+        session.execute(
+            update(WorkspacePlanMaterialization)
+            .where(WorkspacePlanMaterialization.process_id == process_id)
+            .values(**values)
         )
-        due_times.append(wd.plan_materialization_for(process_id)["next_attempt_at"])
-
-    assert due_times[1] > due_times[0]
 
 
 def test_the_rebuild_runs_once_the_quiet_time_is_over(empty_process, monkeypatch):  # noqa: F811
@@ -176,19 +271,7 @@ def test_the_rebuild_runs_once_the_quiet_time_is_over(empty_process, monkeypatch
 
 
 def _expire_wait(process_id: str) -> None:
-    from sqlalchemy import update
-
-    from backend.workspace_storage import (
-        WorkspacePlanMaterialization,
-        workspace_connection,
-    )
-
-    with workspace_connection() as session:
-        session.execute(
-            update(WorkspacePlanMaterialization)
-            .where(WorkspacePlanMaterialization.process_id == process_id)
-            .values(next_attempt_at="2000-01-01T00:00:00+00:00")
-        )
+    _set_row(process_id, next_attempt_at="2000-01-01T00:00:00+00:00")
 
 
 def test_a_source_that_fails_to_save_leaves_no_queued_work(empty_process, monkeypatch):  # noqa: F811

@@ -158,7 +158,8 @@ os.environ["PROSIMOS_BASE_URL"] = os.environ.get("DELIR_TEST_PROSIMOS_URL", "htt
 # I test drenano la coda dei piani subito dopo aver salvato una fonte. L'attesa
 # che in esercizio raccoglie piu' fonti in una ricostruzione sola qui la
 # renderebbe invisibile per 90 secondi; i test che la verificano la riaccendono.
-os.environ.setdefault("PLAN_REBUILD_QUIET_SECONDS", "0")
+# Assegnata e non `setdefault`: un valore esportato nella shell non deve vincere.
+os.environ["PLAN_REBUILD_QUIET_SECONDS"] = "0"
 
 from backend.settings import settings  # noqa: E402
 
