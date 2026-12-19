@@ -20,6 +20,10 @@ type FormDialogProps = {
   description?: string;
   submitLabel: string;
   isSubmitting: boolean;
+  /** Tiene spento il pulsante finche' manca una conferma (per esempio una spunta). */
+  submitDisabled?: boolean;
+  /** `destructive` per le operazioni che non si annullano. */
+  submitVariant?: "default" | "destructive";
   /** Messaggio dell'errore di salvataggio, gia' tradotto. */
   error?: string | null;
   onSubmit: () => void | Promise<void>;
@@ -44,6 +48,8 @@ export function FormDialog({
   description,
   submitLabel,
   isSubmitting,
+  submitDisabled = false,
+  submitVariant = "default",
   error,
   onSubmit,
   children,
@@ -109,7 +115,12 @@ export function FormDialog({
               >
                 {t("actions.cancel")}
               </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
+              <Button
+                type="submit"
+                size="sm"
+                variant={submitVariant}
+                disabled={isSubmitting || submitDisabled}
+              >
                 {isSubmitting ? t("state.loading") : submitLabel}
               </Button>
             </div>
