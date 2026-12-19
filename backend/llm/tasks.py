@@ -174,8 +174,10 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     ),
     # Questi due arrivano al modello solo sui casi che il codice non ha chiuso, e
     # rispondono dentro uno schema strict: lo schema fa il lavoro.
+    # Il giudizio delle entita' arriva a gruppi (fino a `MAX_BATCH` nomi): il
+    # timeout segue la lunghezza del prompt invece di quella di un nome solo.
     LlmTask.ENTITY_RESOLUTION: TaskProfile(
-        LlmTask.ENTITY_RESOLUTION, reasoning_effort="none", scales_with_input=False
+        LlmTask.ENTITY_RESOLUTION, reasoning_effort="none", scales_with_input=True
     ),
     LlmTask.RETRIEVAL_RERANK: TaskProfile(
         LlmTask.RETRIEVAL_RERANK, reasoning_effort="none", scales_with_input=False
