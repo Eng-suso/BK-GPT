@@ -43,7 +43,7 @@ from jwt.algorithms import ECAlgorithm
 
 ROOT = Path(__file__).resolve().parents[2]
 BPMN = (ROOT / "ops" / "prosimos" / "spike" / "p2p_mini.bpmn").read_text(encoding="utf-8")
-MODEL = "gpt-5.6-luna"
+MODEL = "gpt-6-luna"
 SIMULATION = {
     "total_cases": 200,
     "resources": [{"id": "clerk", "name": "Impiegato", "cost_per_hour": 30, "amount": 2}],

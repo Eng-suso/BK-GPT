@@ -746,7 +746,7 @@ async function fixture(page: Page, language: Language): Promise<void> {
         json: {
           thread_id: "pitch-thread",
           title: localizeText("Analisi Purchase-to-Pay", language),
-          model_name: "gpt-5.6-luna",
+          model_name: "gpt-6-luna",
           messages: [
             {
               id: 1,

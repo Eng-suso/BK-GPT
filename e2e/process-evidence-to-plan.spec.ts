@@ -201,7 +201,7 @@ async function fixture(page: Page, options: FixtureOptions = {}) {
       return route.fulfill({
         json: {
           thread_id: THREAD,
-          model_name: "gpt-5.6-luna",
+          model_name: "gpt-6-luna",
           title: "Discussione processo",
           scope_type: "process",
           project_id: PROJECT,
@@ -234,7 +234,7 @@ async function fixture(page: Page, options: FixtureOptions = {}) {
         json: {
           thread_id: THREAD,
           title: "Discussione processo",
-          model_name: "gpt-5.6-luna",
+          model_name: "gpt-6-luna",
           messages: state.transcript,
         },
       });

@@ -36,6 +36,9 @@ ENV PATH=/opt/venv/bin:$PATH \
     RUN_MIGRATIONS_ON_STARTUP=false \
     DELIR_ENVIRONMENT=prod \
     OPENBLAS_NUM_THREADS=1
+# Mem0 crea la sua cartella sotto HOME (/app, di root): senza questa, in
+# container la memoria si spegneva con "Permission denied: '/app/.mem0'".
+ENV MEM0_DIR=/app/data/.mem0
 WORKDIR /app
 
 RUN useradd --system --uid 10001 --home-dir /app delir \

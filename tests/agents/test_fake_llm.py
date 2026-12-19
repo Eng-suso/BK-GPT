@@ -26,7 +26,7 @@ def test_stream_agent_text_is_deterministic_without_model_or_db():
 
     text = stream_agent_text(
         thread_id="t-fake-1",
-        model_name="gpt-5.6-luna",
+        model_name="gpt-6-luna",
         messages=[{"role": "user", "content": "ciao"}],
         scope=None,
     )
@@ -42,7 +42,7 @@ def test_stream_agent_events_emits_start_delta_and_no_error():
     events = list(
         stream_agent_events(
             thread_id="t-fake-2",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "analizza"}],
             scope=None,
         )
@@ -67,7 +67,7 @@ def test_fake_agent_never_builds_the_real_agent(monkeypatch):
 
     text = runtime.stream_agent_text(
         thread_id="t-fake-3",
-        model_name="gpt-5.6-luna",
+        model_name="gpt-6-luna",
         messages=[{"role": "user", "content": "x"}],
         scope=None,
     )
@@ -93,7 +93,7 @@ def client():
 def test_streaming_endpoint_emits_delta_and_done(client: TestClient):
     created = client.post(
         "/v1/consultant-chat/sessions",
-        json={"model_name": "gpt-5.6-luna", "scope": {"type": "consultant"}},
+        json={"model_name": "gpt-6-luna", "scope": {"type": "consultant"}},
     )
     assert created.status_code == 200, created.text
     thread_id = created.json()["thread_id"]
@@ -103,7 +103,7 @@ def test_streaming_endpoint_emits_delta_and_done(client: TestClient):
         f"/v1/consultant-chat/sessions/{thread_id}/messages/stream",
         json={
             "message": "analizza il processo",
-            "model_name": "gpt-5.6-luna",
+            "model_name": "gpt-6-luna",
             "scope": {"type": "consultant"},
         },
     ) as response:
@@ -133,13 +133,13 @@ def test_a_turn_that_never_ends_still_leaves_what_the_agent_wrote(client: TestCl
 
     created = client.post(
         "/v1/consultant-chat/sessions",
-        json={"model_name": "gpt-5.6-luna", "scope": {"type": "consultant"}},
+        json={"model_name": "gpt-6-luna", "scope": {"type": "consultant"}},
     )
     thread_id = created.json()["thread_id"]
 
     request = SendMessageRequest(
         message="analizza il processo",
-        model_name="gpt-5.6-luna",
+        model_name="gpt-6-luna",
         scope={"type": "consultant"},
     )
     events = chat_turn_events(

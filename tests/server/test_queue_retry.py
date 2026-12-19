@@ -111,7 +111,7 @@ def test_rate_limited_pass_stops_early_but_keeps_what_it_applied(monkeypatch):
     applied: list[str] = []
 
     class Memory:
-        def add(self, text_value, user_id, metadata=None):
+        def add(self, text_value, user_id, metadata=None, infer=True):
             if len(applied) >= 2:
                 raise RateLimited("Error code: 429 - Please try again in 0.2s.")
             applied.append(text_value)
@@ -193,7 +193,7 @@ def test_a_refused_pass_pauses_the_whole_queue(monkeypatch):
     calls: list[str] = []
 
     class Memory:
-        def add(self, text_value, user_id, metadata=None):
+        def add(self, text_value, user_id, metadata=None, infer=True):
             calls.append(text_value)
             raise RateLimited(_NO_CREDITS)
 

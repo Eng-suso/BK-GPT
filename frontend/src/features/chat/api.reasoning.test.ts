@@ -23,7 +23,7 @@ describe("streamChatMessage", () => {
 
     await streamChatMessage("thread-1", {
       message: "Analizza le contraddizioni fra le interviste",
-      modelName: "gpt-5.6-luna",
+      modelName: "gpt-6-luna",
       scope: { type: "consultant" },
       choices: { posture: "auto", autonomy: "auto", reasoning: "high" },
     });
@@ -36,7 +36,7 @@ describe("streamChatMessage", () => {
 
     await streamChatMessage("thread-1", {
       message: "E adesso riassumi",
-      modelName: "gpt-5.6-luna",
+      modelName: "gpt-6-luna",
       scope: { type: "consultant" },
       choices: { posture: "auto", autonomy: "auto", reasoning: "low" },
     });

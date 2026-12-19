@@ -29,7 +29,7 @@ def test_senza_endpoint_i_client_parlano_con_openai(monkeypatch):
     monkeypatch.setattr(settings, "openai_base_url", None)
 
     assert "base_url" not in chat_openai_kwargs()
-    assert chat_client(LlmTask.CHAT_TURN, model_name="gpt-5.6-luna", streaming=False, tag="t").openai_api_base is None
+    assert chat_client(LlmTask.CHAT_TURN, model_name="gpt-6-luna", streaming=False, tag="t").openai_api_base is None
 
 
 def test_un_endpoint_impostato_arriva_a_ogni_client_di_chat(monkeypatch):

@@ -85,7 +85,7 @@ def test_a_new_turn_does_not_inherit_the_skills_of_the_last_one(monkeypatch):
     from backend.settings import settings
 
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
-    graph = build_agent("gpt-5.6-luna")
+    graph = build_agent("gpt-6-luna")
     node = graph.builder.nodes[TURN_CONTEXT_NODE].runnable
 
     result = node.invoke({

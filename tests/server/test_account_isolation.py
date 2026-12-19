@@ -29,7 +29,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 SUPABASE_URL = "https://progetto.supabase.co"
-MODEL = "gpt-5.6-luna"
+MODEL = "gpt-6-luna"
 
 
 @pytest.fixture(scope="module")

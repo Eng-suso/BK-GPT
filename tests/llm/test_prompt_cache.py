@@ -35,6 +35,6 @@ def test_the_chat_client_sends_the_cache_key(monkeypatch):
     monkeypatch.setattr(settings, "openai_base_url", None)
     monkeypatch.setattr(settings, "llm_prompt_cache_key", True)
 
-    client = chat_client(LlmTask.CHAT_TURN, model_name="gpt-5.6-luna", streaming=True, tag="t")
+    client = chat_client(LlmTask.CHAT_TURN, model_name="gpt-6-luna", streaming=True, tag="t")
 
     assert client.extra_body == {"prompt_cache_key": "delir:chat_turn"}
