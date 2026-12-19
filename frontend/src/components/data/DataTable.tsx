@@ -12,6 +12,7 @@ import {
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Checkbox } from "@/ui/checkbox";
 import { Skeleton } from "@/ui/skeleton";
 import {
   Table,
@@ -37,7 +38,23 @@ export type DataTableProps<T> = {
   /** Footer slot (pagination). */
   footer?: ReactNode;
   className?: string;
+  /**
+   * Multi-selection. When `onCheckedChange` is given a leading checkbox column
+   * appears; the header box toggles the rows on screen, not the hidden pages.
+   */
+  checkedIds?: ReadonlySet<string>;
+  onCheckedChange?: (next: Set<string>) => void;
+  /** Accessible name of a row's checkbox, e.g. "Select Ciclo ordini". */
+  checkLabel?: (row: T) => string;
+  checkAllLabel?: string;
 };
+
+const SELECT_COLUMN_ID = "__select";
+
+/** Keeps clicks and keys on a checkbox from activating the row under it. */
+function stop(event: { stopPropagation: () => void }): void {
+  event.stopPropagation();
+}
 
 export function DataTable<T>({
   columns,
@@ -52,13 +69,58 @@ export function DataTable<T>({
   emptyState,
   footer,
   className,
+  checkedIds,
+  onCheckedChange,
+  checkLabel,
+  checkAllLabel,
 }: DataTableProps<T>): React.JSX.Element {
+  const allColumns = useMemo<ColumnDef<T>[]>(() => {
+    if (!onCheckedChange) return columns;
+    const checked = checkedIds ?? new Set<string>();
+    const pageIds = data.map(getRowId);
+    const onPage = pageIds.filter((id) => checked.has(id)).length;
+    const select: ColumnDef<T> = {
+      id: SELECT_COLUMN_ID,
+      enableSorting: false,
+      header: () => (
+        <Checkbox
+          aria-label={checkAllLabel}
+          disabled={pageIds.length === 0}
+          checked={onPage === 0 ? false : onPage === pageIds.length ? true : "indeterminate"}
+          onCheckedChange={(value) => {
+            const next = new Set(checked);
+            for (const id of pageIds) {
+              if (value === true) next.add(id);
+              else next.delete(id);
+            }
+            onCheckedChange(next);
+          }}
+        />
+      ),
+      cell: ({ row }) => (
+        <span className="flex" onClick={stop} onKeyDown={stop}>
+          <Checkbox
+            aria-label={checkLabel?.(row.original)}
+            checked={checked.has(row.id)}
+            onCheckedChange={(value) => {
+              const next = new Set(checked);
+              if (value === true) next.add(row.id);
+              else next.delete(row.id);
+              onCheckedChange(next);
+            }}
+          />
+        </span>
+      ),
+    };
+    return [select, ...columns];
+  }, [columns, data, getRowId, checkedIds, onCheckedChange, checkLabel, checkAllLabel]);
+
   // TanStack Table is intentionally not React-Compiler memoizable; that is fine
   // here — the table instance is recreated each render by design.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data,
-    columns,
+    columns: allColumns,
     getRowId,
     state: sorting ? { sorting } : undefined,
     onSortingChange,
@@ -67,21 +129,21 @@ export function DataTable<T>({
     manualPagination: true,
   });
 
-  const colCount = columns.length;
+  const colCount = allColumns.length;
   const showEmpty = !isLoading && data.length === 0 && emptyState;
 
   const skeletonBody = useMemo(
     () =>
       Array.from({ length: skeletonRows }, (_, i) => (
         <TableRow key={`sk-${i}`} className="border-border/60">
-          {columns.map((_, c) => (
+          {allColumns.map((_, c) => (
             <TableCell key={c} className="h-14 px-3">
               <Skeleton className="h-3 w-[60%]" />
             </TableCell>
           ))}
         </TableRow>
       )),
-    [columns, skeletonRows],
+    [allColumns, skeletonRows],
   );
 
   return (
@@ -111,7 +173,10 @@ export function DataTable<T>({
                               ? "descending"
                               : "none"
                       }
-                      className="h-auto ui-surface-toolbar px-3 py-3 text-xs font-medium text-muted-foreground"
+                      className={cn(
+                        "h-auto ui-surface-toolbar px-3 py-3 text-xs font-medium text-muted-foreground",
+                        header.column.id === SELECT_COLUMN_ID && "w-10 pr-0",
+                      )}
                     >
                       {canSort ? (
                         <button
@@ -192,6 +257,7 @@ export function DataTable<T>({
                         key={cell.id}
                         className={cn(
                           "h-14 px-3 text-body-sm text-muted-foreground",
+                          cell.column.id === SELECT_COLUMN_ID && "w-10 pr-0",
                           ci === 0 &&
                             isSelected &&
                             "before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary before:content-['']",
