@@ -80,6 +80,9 @@ def _apply(memory, op: str, payload: dict) -> str | None:
                 payload["text"],
                 user_id=payload["user_id"],
                 metadata=payload.get("metadata"),
+                # Come la via diretta (`semantic_store`): il fatto e' gia' scritto
+                # dall'agente, rifarlo estrarre a un LLM costa due chiamate per riga.
+                infer=not settings.memory_verbatim_facts,
             )
         )
     if op == "update":
