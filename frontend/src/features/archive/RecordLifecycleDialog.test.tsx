@@ -75,6 +75,7 @@ describe("RecordLifecycleDialog on several records", () => {
     expect(submit).toBeDisabled();
 
     await user.click(screen.getByRole("checkbox"));
+    await waitFor(() => expect(submit).toBeEnabled());
     await user.click(submit);
 
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(["p1", "p2"]));
@@ -97,10 +98,13 @@ describe("RecordLifecycleDialog on several records", () => {
     const { onDone, onOpenChange } = renderDialog();
 
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Elimina definitivamente" }));
+    const submit = screen.getByRole("button", { name: "Elimina definitivamente" });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
 
-    expect(await screen.findByText(/1 su 2 non riusciti \(Ciclo passivo\)/)).toBeVisible();
-    expect(screen.getByText(/Grafo non raggiungibile/)).toBeVisible();
+    expect(
+      await screen.findByText(/1 su 2 non riusciti\. Ciclo passivo: Grafo non raggiungibile/),
+    ).toBeVisible();
     expect(onDone).toHaveBeenCalledWith(["p1"]);
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });

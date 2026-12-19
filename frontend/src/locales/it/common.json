@@ -151,9 +151,8 @@
       "project": "progetti",
       "process": "processi"
     },
-    "selection": "{{count}} {{kind}}",
     "andOthers": "+{{count}} altri",
-    "partial": "{{failed}} su {{total}} non riusciti ({{names}}): {{reason}} Riprova: quelli già fatti restano fatti.",
+    "partial": "{{failed}} su {{total}} non riusciti. {{details}}. Riprova: quelli già fatti restano fatti.",
     "error": "Operazione non riuscita.",
     "actions": {
       "archive": "Archivia",
@@ -196,12 +195,15 @@
       "sources": "Fonti",
       "decisions": "Decisioni",
       "none": "Nessun record collegato.",
-      "unavailable": "Non riesco a contare i record collegati in questo momento."
+      "unavailable": "Alcuni record non si riescono a contare ora: i numeri qui sotto possono essere più bassi del vero."
     },
     "toast": {
       "archive": "{{name}} archiviato.",
       "restore": "{{name}} ripristinato.",
-      "delete": "{{name}} eliminato."
+      "delete": "{{name}} eliminato.",
+      "archiveMany": "{{count}} {{kind}} archiviati.",
+      "restoreMany": "{{count}} {{kind}} ripristinati.",
+      "deleteMany": "{{count}} {{kind}} eliminati."
     },
     "bulk": {
       "selected": "{{count}} selezionati",
@@ -209,7 +211,8 @@
       "selectAll": "Seleziona tutti in questa pagina",
       "selectRow": "Seleziona {{name}}",
       "toolbar": "Azioni sui selezionati",
-      "selectAllProcesses": "Seleziona tutti i processi"
+      "selectAllProcesses": "Seleziona tutti i processi",
+      "selectedOne": "1 selezionato"
     }
   },
   "serviceStatus": {

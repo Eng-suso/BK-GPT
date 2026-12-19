@@ -78,7 +78,6 @@ function LifecycleDialogBody({
   const kindLabel = single
     ? t(`lifecycle.kind.${kind}`)
     : t(`lifecycle.kindMany.${kind}`);
-  const label = single ? single.name : t("lifecycle.selection", { count, kind: kindLabel });
 
   const submit = () => {
     setError(null);
@@ -92,19 +91,22 @@ function LifecycleDialogBody({
         onSuccess: ({ done, failed }) => {
           if (done.length > 0) onDone?.(done);
           if (failed.length === 0) {
-            toast.success(t(`lifecycle.toast.${action}`, { name: label }));
+            toast.success(
+              single
+                ? t(`lifecycle.toast.${action}`, { name: single.name })
+                : t(`lifecycle.toast.${action}Many`, { count, kind: kindLabel }),
+            );
             onOpenChange(false);
             return;
           }
           const names = new Map(targets.map((target) => [target.id, target.name]));
-          setError(
-            t("lifecycle.partial", {
-              failed: failed.length,
-              total: count,
-              names: failed.map((item) => names.get(item.id) ?? item.id).join(", "),
-              reason: httpErrorMessage(failed[0].cause, t("lifecycle.error")),
-            }),
-          );
+          const details = failed
+            .map(
+              (item) =>
+                `${names.get(item.id) ?? item.id}: ${httpErrorMessage(item.cause, t("lifecycle.error"))}`,
+            )
+            .join("; ");
+          setError(t("lifecycle.partial", { failed: failed.length, total: count, details }));
         },
         onError: (cause) => setError(httpErrorMessage(cause, t("lifecycle.error"))),
       },
@@ -127,7 +129,7 @@ function LifecycleDialogBody({
       }
       submitLabel={t(`lifecycle.${action}.submit`)}
       isSubmitting={lifecycle.isPending}
-      submitDisabled={action === "delete" && !understood}
+      submitDisabled={action === "delete" && (!understood || impact.isLoading)}
       submitVariant={action === "delete" ? "destructive" : "default"}
       error={error}
       onSubmit={submit}
@@ -226,10 +228,15 @@ function ImpactSummary({
       <p className="text-micro font-semibold uppercase tracking-[0.04em] text-muted-foreground">
         {t("lifecycle.impact.title")}
       </p>
-      {rows.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          {isError ? t("lifecycle.impact.unavailable") : t("lifecycle.impact.none")}
+      {isError ? (
+        <p className="text-xs text-[var(--color-status-warning)]">
+          {t("lifecycle.impact.unavailable")}
         </p>
+      ) : null}
+      {rows.length === 0 ? (
+        isError ? null : (
+          <p className="text-xs text-muted-foreground">{t("lifecycle.impact.none")}</p>
+        )
       ) : (
         <ul className="flex flex-col gap-1 text-xs text-foreground">
           {rows.map((row) => (

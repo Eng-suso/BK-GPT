@@ -81,6 +81,7 @@ async function fetchImpact(kind: RecordKind, id: string): Promise<ArchiveImpact>
 export type ImpactTotal = {
   impact: ArchiveImpact | undefined;
   isLoading: boolean;
+  /** Almeno un record non e' stato contato: il totale e' un minimo, non il conto. */
   isError: boolean;
 };
 

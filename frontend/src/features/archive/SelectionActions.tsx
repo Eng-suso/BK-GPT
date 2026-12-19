@@ -31,7 +31,7 @@ export function SelectionActions({
       className="ui-surface ui-surface-panel flex flex-wrap items-center gap-2 px-3 py-2"
     >
       <span className="text-body-sm font-semibold text-foreground tabular-nums" aria-live="polite">
-        {t("lifecycle.bulk.selected", { count })}
+        {count === 1 ? t("lifecycle.bulk.selectedOne") : t("lifecycle.bulk.selected", { count })}
       </span>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onArchive}>

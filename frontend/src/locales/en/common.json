@@ -151,9 +151,8 @@
       "project": "projects",
       "process": "processes"
     },
-    "selection": "{{count}} {{kind}}",
     "andOthers": "+{{count}} more",
-    "partial": "{{failed}} of {{total}} failed ({{names}}): {{reason}} Try again: the ones already done stay done.",
+    "partial": "{{failed}} of {{total}} failed. {{details}}. Try again: the ones already done stay done.",
     "error": "The operation failed.",
     "actions": {
       "archive": "Archive",
@@ -196,12 +195,15 @@
       "sources": "Sources",
       "decisions": "Decisions",
       "none": "No linked records.",
-      "unavailable": "Linked records cannot be counted right now."
+      "unavailable": "Some records cannot be counted right now: the numbers below may be lower than the real ones."
     },
     "toast": {
       "archive": "{{name}} archived.",
       "restore": "{{name}} restored.",
-      "delete": "{{name}} deleted."
+      "delete": "{{name}} deleted.",
+      "archiveMany": "{{count}} {{kind}} archived.",
+      "restoreMany": "{{count}} {{kind}} restored.",
+      "deleteMany": "{{count}} {{kind}} deleted."
     },
     "bulk": {
       "selected": "{{count}} selected",
@@ -209,7 +211,8 @@
       "selectAll": "Select all on this page",
       "selectRow": "Select {{name}}",
       "toolbar": "Actions on the selection",
-      "selectAllProcesses": "Select all processes"
+      "selectAllProcesses": "Select all processes",
+      "selectedOne": "1 selected"
     }
   },
   "serviceStatus": {
