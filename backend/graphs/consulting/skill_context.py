@@ -17,7 +17,8 @@ def load_markdown_skills(skill_dir: Path) -> str:
 
     return (
         "Local procedural memory for this agent. Use these instructions as "
-        "scope-specific operating method for the current turn.\n\n"
+        "scope-specific operating method for the current turn. "
+        "Their Output, Output Standard or Output Pattern sections list what the work must cover, not the sections of your reply.\n\n"
         + "\n\n---\n\n".join(skill_docs)
     )
 

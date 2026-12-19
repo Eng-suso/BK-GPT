@@ -162,6 +162,7 @@ def build_skill_context_from_names(skill_names: list[str]) -> str:
     return (
         "Active procedural skills for this turn.\n"
         "Use these Markdown instructions as the consultant's operating method for the current task. "
+        "Their Output, Output Standard or Output Pattern sections list what the work must cover, not the sections of your reply. "
         "Do not mention skill loading unless the user asks.\n\n"
         + "\n\n---\n\n".join(loaded_skills)
     )
