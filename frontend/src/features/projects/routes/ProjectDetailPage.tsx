@@ -725,17 +725,22 @@ function ProcessesTab({
   tCommon: TFunction;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
-  // Gli spuntati che esistono ancora: un processo eliminato o archiviato esce
-  // dall'elenco e, con lui, dalla selezione.
-  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  // La spunta vale per l'elenco che il consulente ha davanti: quando un processo
+  // esce (eliminato, archiviato) o rientra (ripristinato), la selezione riparte
+  // vuota invece di riportare spuntato qualcosa che nessuno ha appena scelto.
+  const listScope = processes.map((p) => p.id).join(",");
+  const [selection, setSelection] = useState<{ scope: string; ids: ReadonlySet<string> }>(
+    () => ({ scope: listScope, ids: new Set() }),
+  );
+  const checked = selection.scope === listScope ? selection.ids : new Set<string>();
+  const setChecked = (ids: ReadonlySet<string>) => setSelection({ scope: listScope, ids });
   const picked = processes.filter((p) => checked.has(p.id));
-  const toggle = (id: string, on: boolean) =>
-    setChecked((current) => {
-      const next = new Set(current);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(checked);
+    if (on) next.add(id);
+    else next.delete(id);
+    setChecked(next);
+  };
 
   const newProcessButton = (
     <Button size="sm" variant="outline" onClick={onCreate}>

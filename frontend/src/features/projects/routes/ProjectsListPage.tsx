@@ -43,6 +43,8 @@ import { projectStatusTone, type Project } from "../types";
 // L'ordine in cui il riepilogo mostra gli stati: prima quello che chiede
 // attenzione, per ultimo quello che non ne chiede piu'. I valori sono il
 // vocabolario del backend, non testo da leggere: non si traducono.
+const NO_SELECTION: ReadonlySet<string> = new Set();
+
 const STATUS_ORDER: Project["status"][] = [
   "A rischio",
   "In corso",
@@ -195,14 +197,31 @@ export function ProjectsListPage(): React.JSX.Element {
       }),
     [],
   );
-  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  // La spunta vale per le righe che il consulente vede: cambiare pagina, ricerca
+  // o filtri la azzera, cosi' nessuna azione prende record non piu' a schermo.
+  const selectionScope = JSON.stringify([list.page, list.search, qs.filters, qs.pageSize, period]);
+  const [selection, setSelection] = useState<{ scope: string; ids: ReadonlySet<string> }>(
+    () => ({ scope: "", ids: new Set() }),
+  );
+  const checked = selection.scope === selectionScope ? selection.ids : NO_SELECTION;
+  const setChecked = useCallback(
+    (ids: ReadonlySet<string>) => setSelection({ scope: selectionScope, ids }),
+    [selectionScope],
+  );
   const checkedProjects = useMemo(
-    () => projects.filter((project) => checked.has(project.id)),
-    [projects, checked],
+    () => list.pageRows.filter((project) => checked.has(project.id)),
+    [list.pageRows, checked],
+  );
+  const checkLabel = useCallback(
+    (project: Project) => tCommon("lifecycle.bulk.selectRow", { name: project.name }),
+    [tCommon],
   );
   const onLifecycleDone = useCallback((doneIds: string[]) => {
     const gone = new Set(doneIds);
-    setChecked((current) => new Set([...current].filter((id) => !gone.has(id))));
+    setSelection((current) => ({
+      ...current,
+      ids: new Set([...current.ids].filter((id) => !gone.has(id))),
+    }));
     setSelectedId((current) => (current && gone.has(current) ? null : current));
   }, []);
 
@@ -438,7 +457,7 @@ export function ProjectsListPage(): React.JSX.Element {
           onRowClick={handleRowClick}
           checkedIds={checked}
           onCheckedChange={setChecked}
-          checkLabel={(project) => tCommon("lifecycle.bulk.selectRow", { name: project.name })}
+          checkLabel={checkLabel}
           checkAllLabel={tCommon("lifecycle.bulk.selectAll")}
           emptyState={
             qs.search || filters.activeCount > 0 ? (
