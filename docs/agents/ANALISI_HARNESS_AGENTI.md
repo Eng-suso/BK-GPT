@@ -414,6 +414,6 @@ tre mosse solo per le domande di stato, schema non piu' obbligatorio, postura `a
 "cosa non torna" fisso, piano solo per lavoro vero, "Output Standard" degli skill di progetto e
 processo solo per lo stato. Conversazione a puntate sul modello di produzione: da 0/3 a 3/3,
 consegne da 160 a 63 parole, nessuno schema nelle consegne, nessuna richiesta su temi gia' dati,
-tempo per conversazione dimezzato. Rapporto in
-[`bench/2026-12-19-u1-voce.md`](./bench/2026-12-19-u1-voce.md). Manca il banco E1 senza compiti
-persi.
+tempo per conversazione dimezzato. Banco E1 senza compiti
+persi (i quattro compiti instabili: main 4/12, U1 7/12 su 3 giri). **Meta raggiunta.** Rapporto in
+[`bench/2026-12-19-u1-voce.md`](./bench/2026-12-19-u1-voce.md).
