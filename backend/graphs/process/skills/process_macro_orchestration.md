@@ -24,4 +24,4 @@ Use this skill whenever Process Chat must coordinate work for the current proces
 
 ## Output Standard
 
-Answer what the consultant asked, in proportion to the message (see How You Talk). When they ask where the process stands, cover phase, what is known, what is uncertain, next owner and next concrete action; that is content to cover, not headings for every reply.
+For a question on where the process stands: phase, what is known, what is uncertain, next owner and next concrete action.
