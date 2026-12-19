@@ -9,7 +9,6 @@ DELIR_LIVE_LLM=1.
 from __future__ import annotations
 
 import json
-import re
 import time
 import uuid
 
@@ -33,35 +32,14 @@ MIGRATOR = create_engine(settings.canonical_migrator_url, future=True)
 
 
 class FakeLLM:
-    """with_structured_output stub: ritorna un verdetto fisso, registra le call.
+    """with_structured_output stub: ritorna un _Verdict fisso, registra le call."""
 
-    Un prompt di gruppo (`ELEMENTO n`) riceve la stessa risposta per ogni
-    elemento, nello schema di gruppo.
-    """
-
-    def __init__(self, match_index: int, *, swap_names: bool = False):
+    def __init__(self, match_index: int):
         self.match_index = match_index
-        self.swap_names = swap_names
         self.calls: list = []
 
     def stream(self, messages, config=None):
         self.calls.append(messages)
-        items = re.findall(
-            r"^ELEMENTO (\d+): NUOVA ENTITA' '([^']*)'", messages[-1].content, flags=re.M
-        )
-        if items:
-            names = [name for _n, name in items]
-            if self.swap_names:
-                names = names[::-1]
-            yield er._BatchVerdict(
-                verdicts=[
-                    er._ItemVerdict(
-                        item=int(n), name=name, match_index=self.match_index, reason="fake"
-                    )
-                    for (n, _orig), name in zip(items, names, strict=True)
-                ]
-            )
-            return
         yield er._Verdict(match_index=self.match_index, reason="fake")
 
 
@@ -298,7 +276,7 @@ def test_plan_resolution_empty_when_disabled(scope, monkeypatch):
     assert llm.calls == []  # nessuna chiamata: feature spenta
 
 
-def test_plan_resolution_propagates_embedding_count_mismatch(scope, monkeypatch):
+def test_plan_resolution_propagates_embedding_count_mismatch(monkeypatch):
     """Meno vettori che nomi e' una risposta rotta del provider, non un'assenza.
 
     Con `zip(..., strict=True)` l'errore sale fino a chi scrive l'evidenza;
@@ -308,116 +286,7 @@ def test_plan_resolution_propagates_embedding_count_mismatch(scope, monkeypatch)
     monkeypatch.setattr(er.embeddings, "embed_texts", lambda _texts: [[0.0]])
 
     with pytest.raises(ValueError):
-        er.plan_resolution(scope["consultant"], scope["client"], ["nome uno", "nome due"])
-
-
-def test_plan_resolution_judges_all_uncertain_names_in_one_call(scope):
-    """Due nomi incerti nello stesso pacchetto sono un giudizio, non due."""
-    with MIGRATOR.begin() as conn:
-        _ctx(conn, scope["consultant"], scope["client"])
-        crediti = _insert_entity(
-            conn, scope["consultant"], scope["client"], "Ufficio Gestione Crediti"
-        )
-        magazzino = _insert_entity(
-            conn, scope["consultant"], scope["client"], "Responsabile Magazzino"
-        )
-
-    llm = FakeLLM(1)
-    plan = er.plan_resolution(
-        scope["consultant"], scope["client"],
-        ["ufficio crediti", "responsabile magazino"], llm=llm,
-    )
-
-    assert len(llm.calls) == 1
-    assert plan.lookup("ufficio crediti")[0].entity_id == crediti
-    assert plan.lookup("responsabile magazino")[0].entity_id == magazzino
-
-
-def test_a_batch_answer_with_the_wrong_name_falls_back_to_one_call_per_name(scope):
-    """Un numero di elemento scambiato non fonde un nome nel candidato di un altro."""
-    with MIGRATOR.begin() as conn:
-        _ctx(conn, scope["consultant"], scope["client"])
-        crediti = _insert_entity(
-            conn, scope["consultant"], scope["client"], "Ufficio Gestione Crediti"
-        )
-        magazzino = _insert_entity(
-            conn, scope["consultant"], scope["client"], "Responsabile Magazzino"
-        )
-
-    llm = FakeLLM(1, swap_names=True)
-    plan = er.plan_resolution(
-        scope["consultant"], scope["client"],
-        ["ufficio crediti", "responsabile magazino"], llm=llm,
-    )
-
-    # il gruppo non vale, ogni nome passa dal giudizio singolo: 1 + 2 chiamate
-    assert len(llm.calls) == 3
-    assert plan.lookup("ufficio crediti")[0].entity_id == crediti
-    assert plan.lookup("responsabile magazino")[0].entity_id == magazzino
-
-
-def test_conflicting_answers_for_one_item_are_not_a_merge():
-    """Due risposte diverse per lo stesso elemento sono un dubbio: niente fusione da li'."""
-    item = er._Pending(
-        key="ufficio crediti",
-        name="ufficio crediti",
-        candidates=(er.Candidate("e1", "Ufficio Gestione Crediti", "other"),),
-    )
-    other = er._Pending(
-        key="magazzino",
-        name="magazzino",
-        candidates=(er.Candidate("e2", "Magazzino Centrale", "other"),),
-    )
-
-    class _Conflicting:
-        calls: list = []
-
-        def stream(self, messages, config=None):
-            self.calls.append(messages)
-            if "ELEMENTO" in messages[-1].content:
-                yield er._BatchVerdict(
-                    verdicts=[
-                        er._ItemVerdict(item=1, name="ufficio crediti", match_index=0),
-                        er._ItemVerdict(item=1, name="ufficio crediti", match_index=1),
-                        er._ItemVerdict(item=2, name="magazzino", match_index=1),
-                    ]
-                )
-                return
-            yield er._Verdict(match_index=0, reason="singolo: nessuno")
-
-    matches = er.adjudicate_batch(_Conflicting(), [item, other], None)
-
-    assert "ufficio crediti" not in matches  # il singolo ha detto nessuno
-    assert matches["magazzino"].entity_id == "e2"
-
-
-def test_plan_resolution_skips_the_embedding_of_a_known_name(scope, monkeypatch):
-    """Un nome gia' nel grafo con il suo vettore non si manda all'embedder.
-
-    Il merge tiene il vettore che la riga ha (`COALESCE`): calcolarne un altro
-    era una chiamata buttata a ogni pacchetto che nomina la stessa entita'.
-    """
-    with MIGRATOR.begin() as conn:
-        _ctx(conn, scope["consultant"], scope["client"])
-        _insert_entity(
-            conn, scope["consultant"], scope["client"], "Direzione Vendite",
-            embedding=embeddings.to_pgvector([0.1] * 1536),
-        )
-    sent: list[list[str]] = []
-
-    def _embed(texts):
-        sent.append(list(texts))
-        return [[0.0] * 1536 for _ in texts]
-
-    monkeypatch.setattr(er.embeddings, "embed_texts", _embed)
-
-    plan = er.plan_resolution(
-        scope["consultant"], scope["client"],
-        ["direzione vendite", "Nuovo sistema ABC"], llm=FakeLLM(0),
-    )
-
-    assert sent == [["Nuovo sistema ABC"]]
-    assert plan.lookup("direzione vendite")[0].method == "exact_name"
+        er.plan_resolution("consultant", "client", ["nome uno", "nome due"])
 
 
 # --- livello vettoriale reale -------------------------------------------

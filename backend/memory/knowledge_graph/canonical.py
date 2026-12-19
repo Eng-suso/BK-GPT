@@ -32,7 +32,6 @@ from backend.memory import embeddings, provenance
 from backend.memory.knowledge_graph import catalog
 from backend.memory.knowledge_graph import entity_resolution
 from backend.memory.knowledge_graph import projector
-from backend.services import degradation_counters
 
 logger = logging.getLogger(__name__)
 
@@ -266,11 +265,6 @@ def write_entity(
                     "entity resolution: match %s non piu' attivo, inserisco %r",
                     match.entity_id, canonical_name,
                 )
-                if name_vec is None:
-                    # Il piano non ha calcolato il vettore di un nome gia' noto
-                    # (la riga lo aveva). La riga nuova nasce senza: si vede qui,
-                    # e lo sweep la ritrova per nome.
-                    degradation_counters.bump("entity_resolution", "inserted_without_vector")
             else:
                 logger.info(
                     "entity resolution: %r -> %r (%s)",
