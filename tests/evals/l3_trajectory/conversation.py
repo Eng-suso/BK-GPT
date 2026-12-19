@@ -93,6 +93,15 @@ def run_conversation(
             run.planned.append(planned)
             run.seconds.append(round(time.monotonic() - started, 1))
             run.errors.append(error)
+            if error:
+                # I turni dopo girerebbero su una storia senza risposta: la
+                # conversazione misurata non sarebbe piu' quella dello scenario.
+                break
+    missing = len(scenario.turns) - len(run.replies)
+    run.replies += [""] * missing
+    run.planned += [False] * missing
+    run.seconds += [0.0] * missing
+    run.errors += ["turno non inviato: errore in un turno precedente"] * missing
     return run
 
 
