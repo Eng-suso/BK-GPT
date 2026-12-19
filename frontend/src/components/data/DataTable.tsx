@@ -98,7 +98,7 @@ export function DataTable<T>({
         />
       ),
       cell: ({ row }) => (
-        <span className="flex" onClick={stop} onKeyDown={stop}>
+        <span className="flex">
           <Checkbox
             aria-label={checkLabel?.(row.original)}
             checked={checked.has(row.id)}
@@ -255,6 +255,9 @@ export function DataTable<T>({
                     {row.getVisibleCells().map((cell, ci) => (
                       <TableCell
                         key={cell.id}
+                        // Il box di spunta occupa poco: un tocco accanto non deve aprire la riga.
+                        onClick={cell.column.id === SELECT_COLUMN_ID ? stop : undefined}
+                        onKeyDown={cell.column.id === SELECT_COLUMN_ID ? stop : undefined}
                         className={cn(
                           "h-14 px-3 text-body-sm text-muted-foreground",
                           cell.column.id === SELECT_COLUMN_ID && "w-10 pr-0",
