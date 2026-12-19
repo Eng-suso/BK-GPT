@@ -408,3 +408,12 @@ E1.1 (2026-12-11): decisioni 1 e 2 di Sohayb applicate (registro intero nel prom
 id dello scope messi dal runtime), controllo dello scope fail-closed su argomenti malformati e
 id annidati, test sui nomi dei tool nei prompt, giri ripetuti del banco
 (`DELIR_BENCH_REPEATS`). Meta da misurare con il modello vero; decisione 3 aperta.
+
+U1 (2026-12-19): sezione "How You Talk" in testa a `how_to_act.md` (vale per ogni chat);
+tre mosse solo per le domande di stato, schema non piu' obbligatorio, postura `align` senza
+"cosa non torna" fisso, piano solo per lavoro vero, "Output Standard" degli skill di progetto e
+processo solo per lo stato. Conversazione a puntate sul modello di produzione: da 0/3 a 3/3,
+consegne da 160 a 63 parole, nessuno schema nelle consegne, nessuna richiesta su temi gia' dati,
+tempo per conversazione dimezzato. Rapporto in
+[`bench/2026-12-19-u1-voce.md`](./bench/2026-12-19-u1-voce.md). Manca il banco E1 senza compiti
+persi.
