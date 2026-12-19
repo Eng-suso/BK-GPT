@@ -125,7 +125,7 @@ export function ArchivePage(): React.JSX.Element {
       )}
 
       <RecordLifecycleDialog
-        target={target}
+        targets={target ? [target] : []}
         action={action}
         onOpenChange={(next) => {
           if (!next) setTarget(null);
