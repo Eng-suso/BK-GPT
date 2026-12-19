@@ -39,7 +39,12 @@ from langgraph.prebuilt import InjectedState
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from backend.agents.scope_guard import bind_active_scope
+from backend.agents.scope_guard import (
+    active_scope,
+    assert_process_in_scope,
+    assert_project_in_scope,
+    bind_active_scope,
+)
 from backend.graphs.agent_budget import (
     COST_KEY,
     STARTED_AT_KEY,
@@ -490,6 +495,12 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
             if refusal:
                 raise ValueError(refusal)
         scope = resolve_target(target, project_id, process_id)
+        # Lo specialista lavora nel suo scope (sotto), ma una chat vincolata a un
+        # progetto o a un processo delega solo dentro il suo: la delega non
+        # allarga lo scope di chi delega. La chat del consulente non ne ha uno.
+        if getattr(active_scope(), "project_id", None):
+            assert_project_in_scope(scope["project_id"])
+            assert_process_in_scope(scope["process_id"])
         logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
         # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
