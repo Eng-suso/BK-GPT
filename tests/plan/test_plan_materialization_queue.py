@@ -108,6 +108,89 @@ def test_five_sources_are_one_rebuild(empty_process):  # noqa: F811
     assert mine[0]["attempts"] == 0
 
 
+def _mine(rows: list[dict], process_id: str) -> list[dict]:
+    return [row for row in rows if row["process_id"] == process_id]
+
+
+def test_the_plan_waits_until_the_consultant_stops_adding_sources(
+    empty_process, monkeypatch  # noqa: F811
+):
+    """Una fonte salvata non fa partire subito la ricostruzione: il piano aspetta.
+
+    Il worker gira ogni pochi secondi. Senza attesa, un consulente che carica
+    cinque interviste a mezzo minuto l'una dall'altra pagava cinque
+    ricostruzioni, ognuna con unificazione e giudizio di qualita'.
+    """
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
+    process_id = empty_process["process_id"]
+
+    wd.create_project_source(
+        project_id=empty_process["project_id"],
+        name="Intervista 1",
+        type="Intervista",
+        process_id=process_id,
+    )
+
+    queued = wd.plan_materialization_for(process_id)
+    assert queued["status"] == "pending"
+    assert _mine(wd.due_plan_materializations(limit=50), process_id) == []
+    assert plan_worker.drain_once(limit=50, only_tenant_id=get_current_tenant_id()) == 0
+
+
+def test_each_new_source_moves_the_rebuild_forward(empty_process, monkeypatch):  # noqa: F811
+    """Ogni fonte nuova sposta la scadenza: la ricostruzione parte dopo l'ultima."""
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
+    process_id = empty_process["process_id"]
+
+    due_times = []
+    for index in range(2):
+        wd.create_project_source(
+            project_id=empty_process["project_id"],
+            name=f"Intervista {index}",
+            type="Intervista",
+            process_id=process_id,
+        )
+        due_times.append(wd.plan_materialization_for(process_id)["next_attempt_at"])
+
+    assert due_times[1] > due_times[0]
+
+
+def test_the_rebuild_runs_once_the_quiet_time_is_over(empty_process, monkeypatch):  # noqa: F811
+    """Finita l'attesa la riga e' una sola, e il worker la prende."""
+    monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
+    process_id = empty_process["process_id"]
+    for index in range(3):
+        wd.create_project_source(
+            project_id=empty_process["project_id"],
+            name=f"Intervista {index}",
+            type="Intervista",
+            process_id=process_id,
+        )
+
+    # L'attesa e' passata: la scadenza scritta in coda e' nel passato.
+    _expire_wait(process_id)
+
+    mine = _mine(wd.due_plan_materializations(limit=50), process_id)
+    assert len(mine) == 1
+    assert mine[0]["attempts"] == 0
+
+
+def _expire_wait(process_id: str) -> None:
+    from sqlalchemy import update
+
+    from backend.workspace_storage import (
+        WorkspacePlanMaterialization,
+        workspace_connection,
+    )
+
+    with workspace_connection() as session:
+        session.execute(
+            update(WorkspacePlanMaterialization)
+            .where(WorkspacePlanMaterialization.process_id == process_id)
+            .values(next_attempt_at="2000-01-01T00:00:00+00:00")
+        )
+
+
 def test_a_source_that_fails_to_save_leaves_no_queued_work(empty_process, monkeypatch):  # noqa: F811
     """Coda e fonte stanno nella stessa transazione, o non vale niente.
 
