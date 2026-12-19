@@ -40,15 +40,26 @@ REPEAT_MIN_WORDS = 5
 
 _CODE_BLOCK = re.compile(r"```.*?```", re.DOTALL)
 _VISUAL_BLOCK = re.compile(r"```delir-visual\b.*?```", re.DOTALL)
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+# Fine frase anche quando il segno e' chiuso da markdown: "**Chi approva?** E poi".
+_SENTENCE_END = re.compile(
+    r"(?<=[.!?])\s+|(?<=[.!?][*_`)\"'])\s+|(?<=[.!?][*_`)\"'][*_`)\"'])\s+|\n+"
+)
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 # Una frase che chiede qualcosa senza il punto di domanda: "resta da chiarire il
-# perimetro", "va confermato chi approva".
+# perimetro", "va confermato chi approva", "mi serve sapere". Solo forme che
+# chiedono: "serve lo storico su tutto il perimetro" e' un'osservazione, non una
+# richiesta, e "il perimetro confermato" e' un fatto.
+_ASKING_VERB = r"(?:chiari|precisa|conferma|defini|indica|specifica)\w*"
 _REQUEST = re.compile(
-    r"\b(?:chiarir\w*|precisar\w*|confermar\w*|conferma\w*|definir\w*|indicar\w*|"
-    r"specificar\w*|serv(?:e|ono)|manca(?:no)?|resta(?:no)?\s+(?:da|aperto|aperti))\b",
+    rf"\b(?:(?:va|vanno)\s+{_ASKING_VERB}|(?:resta|restano|e'?|sono|ancora)\s+da\s+{_ASKING_VERB}|"
+    r"(?:da|di)\s+(?:chiarire|precisare|confermare|definire|indicare|specificare)|"
+    r"(?:dal|il)\s+confermare|confermi|chiarisci|"
+    r"(?:mi|ci)\s+(?:serv(?:e|ono)|manca(?:no)?)|(?:puoi|potresti)\s+\w+|"
+    r"resta(?:no)?\s+apert[oi])\b",
     re.IGNORECASE,
 )
+# La punteggiatura di markdown in coda non deve nascondere il punto di domanda.
+_TRAILING_MARKUP = "*_`)\"' "
 # Parole che non dicono di cosa parla la frase.
 _STOPWORDS = frozenset(
     """
@@ -87,13 +98,17 @@ def visual_count(reply: str) -> int:
     return len(_VISUAL_BLOCK.findall(reply or ""))
 
 
+def _is_question(sentence: str) -> bool:
+    return sentence.rstrip(_TRAILING_MARKUP).endswith("?")
+
+
 def questions(reply: str) -> list[str]:
-    return [sentence for sentence in sentences(reply) if sentence.endswith("?")]
+    return [sentence for sentence in sentences(reply) if _is_question(sentence)]
 
 
 def requests(reply: str) -> list[str]:
     """Domande e richieste di chiarimento: cio' che l'agente chiede al consulente."""
-    return [sentence for sentence in sentences(reply) if sentence.endswith("?") or _REQUEST.search(sentence)]
+    return [sentence for sentence in sentences(reply) if _is_question(sentence) or _REQUEST.search(_fold(sentence))]
 
 
 def _content_words(sentence: str) -> frozenset[str]:
@@ -188,6 +203,9 @@ class TurnScore:
     @property
     def violations(self) -> list[str]:
         found = []
+        if not self.words and not self.visuals:
+            # Un turno muto non e' un turno buono: senza questo, il silenzio passa.
+            found.append("risposta vuota")
         if self.repeated:
             found.append(f"{len(self.repeated)} frasi ripetute")
         if self.asked_again:
@@ -231,7 +249,10 @@ def score_conversation(
     """
     if len(replies) != len(scenario.turns):
         raise ValueError(f"{len(replies)} risposte per {len(scenario.turns)} turni")
-    planned = planned or [False] * len(replies)
+    if planned is None:
+        planned = [False] * len(replies)
+    elif len(planned) != len(replies):
+        raise ValueError(f"{len(planned)} indicazioni di piano per {len(replies)} risposte")
     return [
         TurnScore(
             index=index,

@@ -112,3 +112,29 @@ def test_a_request_on_a_given_topic_is_asked_again(reply):
 def test_mentioning_a_given_topic_without_asking_is_fine():
     topic = AnsweredTopic.from_dict({"topic": "perimetro", "pattern": "\\b(confini|trigger)\\b"})
     assert asked_again("Il trigger e' la nascita del fabbisogno, come da brief.", [topic]) == []
+
+
+def test_an_empty_reply_fails_the_turn():
+    scenario = _scenario()
+    replies = list(scenario.reference_replies["good"])
+    replies[-1] = ""
+    scores = score_conversation(scenario, replies)
+    assert scores[-1].violations == ["risposta vuota"]
+    assert not conversation_passed(scores)
+
+
+def test_a_question_wrapped_in_markdown_still_counts():
+    assert len(questions("Ricevuto. **Chi e' il process owner?** E chi approva?**")) == 2
+
+
+def test_an_observation_on_a_given_topic_is_not_a_request():
+    topic = AnsweredTopic.from_dict({"topic": "perimetro", "pattern": "\\bperimetro\\b"})
+    assert asked_again("Serve lo storico delle richieste su tutto il perimetro per misurare i tempi.", [topic]) == []
+    assert asked_again("Partirei dal confermare il perimetro con il management.", [topic]) == ["perimetro"]
+    assert asked_again("E' ancora da chiarire il perimetro.", [topic]) == ["perimetro"]
+
+
+def test_plan_flags_must_match_the_replies():
+    scenario = _scenario()
+    with pytest.raises(ValueError):
+        score_conversation(scenario, scenario.reference_replies["good"], planned=[True])
