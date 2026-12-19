@@ -1402,7 +1402,12 @@ ROUTER_REPLAN_ATTEMPTS = 1
 POSTURE_GUIDE: dict[str, str] = {
     "desk": "cosa richiede attenzione oggi: priorita', rischi, novita' dalle fonti, prossime azioni",
     "prepare": "prepararsi a un incontro col cliente: cosa sappiamo, cosa no, contraddizioni, domande da fare",
-    "align": "dove siamo e cosa non torna nel progetto: scope, decisioni, obiettivi, incoerenze tra fonti",
+    # "cosa non torna" detto come compito a ogni turno diventava una rubrica fissa
+    # ("Cosa torna / Cosa non torna") anche senza fonti da confrontare (U1).
+    "align": (
+        "dove siamo nel progetto: scope, decisioni, obiettivi; un'incoerenza tra fonti "
+        "o con quanto registrato si segnala quando c'e', non come sezione fissa"
+    ),
     "analyze": "cosa stiamo imparando attraverso i processi: cause ricorrenti, confronti, dati",
     "deliver": "trasformare il lavoro in qualcosa per il cliente: report, steering, decision memo, roadmap",
     "discover": "come funziona davvero il processo: interviste, documenti, evidenze, contraddizioni, lacune",
