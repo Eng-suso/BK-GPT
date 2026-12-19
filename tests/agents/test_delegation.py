@@ -575,3 +575,48 @@ def test_from_a_project_chat_a_process_of_another_project_is_not_delegated():
     assert READS == []
     assert messages[-1].status == "error"
     assert "non appartiene" in messages[-1].content
+
+
+GUARDED: list[dict] = []
+
+
+@tool
+def read_guarded_process(process_id: str) -> str:
+    """Legge il processo passando dai chokepoint dello scope, come i tool veri."""
+    from backend.agents.scope_guard import active_scope, assert_process_in_scope, assert_project_in_scope
+
+    assert_project_in_scope("proj-1")
+    assert_process_in_scope(process_id)
+    GUARDED.append({"scope": active_scope()})
+    return f"Processo {process_id}: discovery al 60%."
+
+
+def test_from_the_consultant_chat_the_specialist_reads_in_the_delegated_scope():
+    """La chat del consulente non ha un progetto: lo specialista lavora in quello delegato.
+
+    Prima i chokepoint (`assert_project_in_scope`) leggevano ancora lo scope del
+    consulente e rifiutavano ogni lettura dello specialista: "lo scope del thread
+    e' 'consultant' (nessun progetto autorizzato)".
+    """
+    from backend.agents.scope_guard import active_scope, bind_active_scope
+    from backend.schemas.chat import ConsultantChatScope
+
+    GUARDED.clear()
+    llm = _Scripted(_call("read_guarded_process", {"process_id": "proc-1"}, "c1"), _report())
+    agents = build_delegated_agents(llm, _context, {"process": [read_guarded_process]})
+    delegate = build_delegate_tool(agents, targets=("process",))
+    consultant = ConsultantChatScope(type="consultant")
+
+    with bind_active_scope(consultant):
+        result = _delegated(
+            delegate,
+            {"target": "process", "process_id": "proc-1", "task": "Stato", "expected_output": "Stato"},
+            scope_type="consultant",
+        )
+        # Finita la delega, chi ha delegato e' di nuovo nel suo scope.
+        assert active_scope() == consultant
+
+    assert result["status"] == "done"
+    assert len(GUARDED) == 1
+    scope = GUARDED[0]["scope"]
+    assert (scope.type, scope.project_id, scope.process_id) == ("process", "proj-1", "proc-1")
