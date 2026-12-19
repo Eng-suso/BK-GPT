@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from tests.evals.conversation_metrics import Scenario, TurnScore, conversation_passed, score_conversation
-from tests.evals.l3_trajectory.bench import _plan_in, tenant
+from tests.evals.l3_trajectory.bench import read_turn, tenant
 
 
 @dataclass
@@ -45,12 +45,15 @@ def seed_conversation_world(scenario: Scenario) -> ConversationWorld:
     return ConversationWorld(tenant_id=tenant_id, project_id=project["id"])
 
 
-@dataclass
-class ConversationRun:
-    replies: list[str] = field(default_factory=list)
-    planned: list[bool] = field(default_factory=list)
-    seconds: list[float] = field(default_factory=list)
-    errors: list[str | None] = field(default_factory=list)
+@dataclass(frozen=True)
+class TurnResult:
+    reply: str = ""
+    planned: bool = False
+    seconds: float = 0.0
+    error: str | None = None
+
+
+NOT_SENT = TurnResult(error="turno non inviato: errore in un turno precedente")
 
 
 def run_conversation(
@@ -59,7 +62,7 @@ def run_conversation(
     *,
     model_name: str | None = None,
     reasoning_effort: str | None = None,
-) -> ConversationRun:
+) -> list[TurnResult]:
     """Manda i turni dello scenario nello stesso thread e raccoglie le risposte."""
     from backend.schemas.chat import ProjectChatScope
     from backend.services.agent_runtime import stream_agent_events
@@ -68,54 +71,48 @@ def run_conversation(
         raise ValueError(f"scope non supportato dal runner: {scenario.scope}")
     scope = ProjectChatScope(type="project", project_id=world.project_id)
     thread_id = f"voice-{scenario.id}-{uuid.uuid4().hex[:6]}"
-    run = ConversationRun()
+    results: list[TurnResult] = []
     with tenant(world.tenant_id):
         for turn in scenario.turns:
-            answer: list[str] = []
-            planned = False
-            error: str | None = None
             started = time.monotonic()
-            for event in stream_agent_events(
-                thread_id=thread_id,
-                model_name=model_name,
-                messages=[{"role": "user", "content": turn.message}],
-                scope=scope,
-                emit_activity=False,
-                **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
-            ):
-                if event.type == "delta" and event.content:
-                    answer.append(event.content)
-                elif event.type == "trace" and _plan_in(event.payload):
-                    planned = True
-                elif event.type == "error" and event.error:
-                    error = f"{event.error.message} {event.error.detail or ''}".strip()
-            run.replies.append("".join(answer))
-            run.planned.append(planned)
-            run.seconds.append(round(time.monotonic() - started, 1))
-            run.errors.append(error)
-            if error:
+            streamed = read_turn(
+                stream_agent_events(
+                    thread_id=thread_id,
+                    model_name=model_name,
+                    messages=[{"role": "user", "content": turn.message}],
+                    scope=scope,
+                    emit_activity=False,
+                    **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
+                ),
+                started,
+            )
+            results.append(TurnResult(
+                reply=streamed.answer,
+                planned=bool(streamed.plan),
+                seconds=round(time.monotonic() - started, 1),
+                error=streamed.error,
+            ))
+            if streamed.error:
                 # I turni dopo girerebbero su una storia senza risposta: la
                 # conversazione misurata non sarebbe piu' quella dello scenario.
                 break
-    missing = len(scenario.turns) - len(run.replies)
-    run.replies += [""] * missing
-    run.planned += [False] * missing
-    run.seconds += [0.0] * missing
-    run.errors += ["turno non inviato: errore in un turno precedente"] * missing
-    return run
+    return results + [NOT_SENT] * (len(scenario.turns) - len(results))
 
 
-def score_run(scenario: Scenario, run: ConversationRun) -> list[TurnScore]:
-    return score_conversation(scenario, run.replies, planned=run.planned)
+def score_run(scenario: Scenario, results: list[TurnResult]) -> list[TurnScore]:
+    return score_conversation(
+        scenario, [result.reply for result in results], planned=[result.planned for result in results]
+    )
 
 
-def run_report(scenario: Scenario, run: ConversationRun, scores: list[TurnScore]) -> dict[str, Any]:
+def run_report(scenario: Scenario, results: list[TurnResult], scores: list[TurnScore]) -> dict[str, Any]:
+    errors = [result.error for result in results if result.error]
     return {
         "scenario": scenario.id,
-        "passed": conversation_passed(scores) and not any(run.errors),
-        "errors": [error for error in run.errors if error],
+        "passed": conversation_passed(scores) and not errors,
+        "errors": errors,
         "turns": [
-            score.as_dict() | {"seconds": run.seconds[score.index], "reply": run.replies[score.index]}
-            for score in scores
+            score.as_dict() | {"seconds": result.seconds, "reply": result.reply}
+            for score, result in zip(scores, results, strict=True)
         ],
     }

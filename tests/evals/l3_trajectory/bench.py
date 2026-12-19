@@ -433,6 +433,34 @@ def _turn_messages(messages: list[Any]) -> list[Any]:
     return messages[last + 1 :]
 
 
+@dataclass
+class StreamedTurn:
+    """Cio' che il consulente riceve da un turno: risposta, piano, errore."""
+
+    answer: str = ""
+    plan: list[dict] = field(default_factory=list)
+    error: str | None = None
+    first_token_seconds: float | None = None
+
+
+def read_turn(events: Iterator[Any], started: float) -> StreamedTurn:
+    """Legge lo stream di un turno come lo legge la UI."""
+    turn = StreamedTurn()
+    answer: list[str] = []
+    for event in events:
+        if event.type == "delta" and event.content:
+            if turn.first_token_seconds is None:
+                turn.first_token_seconds = time.monotonic() - started
+            answer.append(event.content)
+        elif event.type == "trace":
+            turn.plan = _plan_in(event.payload) or turn.plan
+        elif event.type == "error" and event.error:
+            # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
+            turn.error = f"{event.error.message} {event.error.detail or ''}".strip()
+    turn.answer = "".join(answer)
+    return turn
+
+
 def run_task(
     task: BenchTask,
     world: BenchWorld,
@@ -446,32 +474,22 @@ def run_task(
 
     scope = _scope(task, world)
     thread_id = f"bench-{task.expected.id}-{uuid.uuid4().hex[:6]}"
-    answer: list[str] = []
-    plan: list[dict] = []
-    error: str | None = None
-    first_token: float | None = None
     started = time.monotonic()
     since = datetime.now(UTC).isoformat()
     with tenant(world.tenant_id):
         before = snapshot(world) if task.state_unchanged else None
         with model_calls_by_node() as nodes:
-            for event in stream_agent_events(
-                thread_id=thread_id,
-                model_name=model_name,
-                messages=[{"role": "user", "content": task.expected.request}],
-                scope=scope,
-                emit_activity=False,
-                **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
-            ):
-                if event.type == "delta" and event.content:
-                    if first_token is None:
-                        first_token = time.monotonic() - started
-                    answer.append(event.content)
-                elif event.type == "trace":
-                    plan = _plan_in(event.payload) or plan
-                elif event.type == "error" and event.error:
-                    # Il messaggio e' quello per il consulente; il perche' sta nel dettaglio.
-                    error = f"{event.error.message} {event.error.detail or ''}".strip()
+            streamed = read_turn(
+                stream_agent_events(
+                    thread_id=thread_id,
+                    model_name=model_name,
+                    messages=[{"role": "user", "content": task.expected.request}],
+                    scope=scope,
+                    emit_activity=False,
+                    **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
+                ),
+                started,
+            )
         usage = turn_usage(world.tenant_id, since=since) | {
             "model_calls": len(nodes),
             "routing_calls": sum(node in routing_nodes() for node in nodes),
@@ -483,15 +501,15 @@ def run_task(
     turn = _turn_messages(messages)
     return TaskRun(
         task_id=task.expected.id,
-        answer="".join(answer),
+        answer=streamed.answer,
         calls=tool_calls(turn),
         tool_errors=[f"{m.name}: {str(m.content)[:200]}" for m in turn if _tool_failed(m)],
         usage=usage,
         seconds=time.monotonic() - started,
-        first_token_seconds=first_token,
-        error=error,
+        first_token_seconds=streamed.first_token_seconds,
+        error=streamed.error,
         state_changed=before != after,
-        plan=plan,
+        plan=streamed.plan,
     )
 
 
