@@ -28,7 +28,7 @@ function renderDialog() {
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </I18nextProvider>
   );
-  render(<ServiceStatusDialog open onOpenChange={vi.fn()} modelName="gpt-5.6-luna" />, {
+  render(<ServiceStatusDialog open onOpenChange={vi.fn()} modelName="gpt-6-luna" />, {
     wrapper,
   });
 }

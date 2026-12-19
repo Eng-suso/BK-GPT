@@ -39,7 +39,7 @@ def client():
 def new_thread(client: TestClient) -> str:
     created = client.post(
         "/v1/consultant-chat/sessions",
-        json={"model_name": "gpt-5.6-luna", "scope": {"type": "consultant"}},
+        json={"model_name": "gpt-6-luna", "scope": {"type": "consultant"}},
     )
     return created.json()["thread_id"]
 
@@ -56,7 +56,7 @@ def test_a_failed_turn_says_what_to_do_not_what_broke(client: TestClient, monkey
         f"/v1/consultant-chat/sessions/{thread_id}/messages",
         json={
             "message": "analizza il processo",
-            "model_name": "gpt-5.6-luna",
+            "model_name": "gpt-6-luna",
             "scope": {"type": "consultant"},
         },
     )
@@ -81,7 +81,7 @@ def test_a_turn_over_time_is_told_apart_from_a_turn_that_broke(
         f"/v1/consultant-chat/sessions/{thread_id}/messages",
         json={
             "message": "analizza il processo",
-            "model_name": "gpt-5.6-luna",
+            "model_name": "gpt-6-luna",
             "scope": {"type": "consultant"},
         },
     )
@@ -108,7 +108,7 @@ def test_a_broken_stream_carries_the_trace_id_instead_of_the_exception(
         f"/v1/consultant-chat/sessions/{thread_id}/messages/stream",
         json={
             "message": "analizza il processo",
-            "model_name": "gpt-5.6-luna",
+            "model_name": "gpt-6-luna",
             "scope": {"type": "consultant"},
         },
     ) as response:

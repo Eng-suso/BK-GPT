@@ -81,7 +81,7 @@ def _events(monkeypatch):
     return list(
         agent_runtime.stream_agent_events(
             thread_id="thread-sottografo",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "dove si ferma la pratica?"}],
             scope=None,
         )

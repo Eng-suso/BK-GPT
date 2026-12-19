@@ -56,7 +56,7 @@ def test_a_routed_turn_streams_its_posture_to_the_ui(monkeypatch):
     events = list(
         agent_runtime.stream_agent_events(
             thread_id="t-posture-1",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "questo To-Be regge?"}],
             scope=None,
             chat_mode="agent",
@@ -91,7 +91,7 @@ def test_the_chosen_reasoning_selects_the_agent_build(monkeypatch):
     list(
         agent_runtime.stream_agent_events(
             thread_id="t-effort-1",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "analizza"}],
             scope=None,
             chat_mode="agent",

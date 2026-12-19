@@ -196,7 +196,7 @@ class TestLaChatSuClaude:
     def test_la_chat_e_chi_la_segue_girano_su_claude(self, chat_on_haiku):
         from backend.agent import normalize_model_name
 
-        assert normalize_model_name("gpt-5.6-luna") == "claude-haiku-5-5"
+        assert normalize_model_name("gpt-6-luna") == "claude-haiku-5-5"
         assert profile_for(LlmTask.CONTEXT_ROUTING).model == "claude-haiku-5-5"
         assert profile_for(LlmTask.THREAD_SUMMARY).model == "claude-haiku-5-5"
         assert LlmTask.CHAT_TURN in route(Destination.LLM_CLAUDE).tasks
@@ -299,7 +299,7 @@ def test_il_client_openai_decide_i_parametri_sul_modello_del_compito(monkeypatch
     """Un compito su un modello OpenAI senza ragionamento non riceve i parametri
     di ragionamento del modello di conversazione."""
     monkeypatch.setattr(settings, "openai_api_key", "sk-test-non-usata")
-    monkeypatch.setattr(settings, "openai_model", "gpt-5.6-luna")
+    monkeypatch.setattr(settings, "openai_model", "gpt-6-luna")
     kwargs = chat_openai_kwargs(model="gpt-4.1-mini")
     assert kwargs["model"] == "gpt-4.1-mini"
     assert "reasoning_effort" not in kwargs

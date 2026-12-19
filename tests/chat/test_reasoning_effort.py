@@ -71,9 +71,9 @@ def test_the_graph_is_built_once_per_level_and_reused(monkeypatch):
     monkeypatch.setattr(agent_module, "build_agent", _fake_build)
     monkeypatch.setattr(agent_module, "_AGENT_CACHE", {})
 
-    first = agent_module.get_agent("gpt-5.6-luna", reasoning_effort="high")
-    again = agent_module.get_agent("gpt-5.6-luna", reasoning_effort="high")
-    other = agent_module.get_agent("gpt-5.6-luna", reasoning_effort="low")
+    first = agent_module.get_agent("gpt-6-luna", reasoning_effort="high")
+    again = agent_module.get_agent("gpt-6-luna", reasoning_effort="high")
+    other = agent_module.get_agent("gpt-6-luna", reasoning_effort="low")
 
     assert first is again, "lo stesso livello non deve ricompilare il grafo"
     assert other is not first, "livelli diversi sono grafi diversi"
@@ -94,7 +94,7 @@ def test_an_unknown_level_falls_back_instead_of_building_a_broken_graph(monkeypa
 
     # Il confine Pydantic lo rifiuta, ma `get_agent` e' chiamabile anche da
     # codice interno: un livello inventato non deve arrivare al fornitore.
-    agent_module.get_agent("gpt-5.6-luna", reasoning_effort="massimo")
+    agent_module.get_agent("gpt-6-luna", reasoning_effort="massimo")
 
     assert built == [DEFAULT_REASONING_EFFORT]
 
@@ -118,7 +118,7 @@ def test_the_runtime_hands_the_level_to_the_graph(monkeypatch):
 
     events = agent_runtime.stream_agent_events(
         thread_id="thread-effort",
-        model_name="gpt-5.6-luna",
+        model_name="gpt-6-luna",
         messages=[{"role": "user", "content": "Analizza"}],
         reasoning_effort="high",
     )
@@ -186,7 +186,7 @@ def test_the_answering_model_thinks_as_asked_and_routers_and_summary_do_not(monk
         # La costruzione del grafo si ferma appena oltre i due LLM - il finto
         # client non sa fare altro. Cio' che si verifica e' come sono stati
         # creati, non che il grafo compili, quindi il resto non interessa.
-        agent_module.build_agent("gpt-5.6-luna", "high")
+        agent_module.build_agent("gpt-6-luna", "high")
     except Exception:  # noqa: BLE001 - oltre i due LLM il finto client si ferma
         pass
 
@@ -230,7 +230,7 @@ def test_a_compatible_endpoint_answers_without_reasoning_instead_of_failing(monk
     monkeypatch.setattr(chat_client_module.settings, "openai_base_url", "http://compatibile.local/v1")
 
     chat_client_module.chat_client(
-        LlmTask.CHAT_TURN, model_name="gpt-5.6-luna", streaming=True, tag="t", reasoning_effort="medium"
+        LlmTask.CHAT_TURN, model_name="gpt-6-luna", streaming=True, tag="t", reasoning_effort="medium"
     )
 
     assert built[0]["reasoning_effort"] == "none"

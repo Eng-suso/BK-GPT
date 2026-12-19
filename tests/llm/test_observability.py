@@ -110,8 +110,8 @@ def test_langsmith_metadata_and_tags_are_configurable(monkeypatch):
     monkeypatch.setattr(settings, "langsmith_model_name", "gpt-5.4-mini")
     monkeypatch.setattr(settings, "langsmith_tags", "delir,prod")
 
-    assert effective_langsmith_model_name("gpt-5.6-luna") == "gpt-5.4-mini"
-    assert langsmith_metadata("gpt-5.6-luna", request_id="req-1") == {
+    assert effective_langsmith_model_name("gpt-6-luna") == "gpt-5.4-mini"
+    assert langsmith_metadata("gpt-6-luna", request_id="req-1") == {
         "ls_provider": "openai",
         "ls_model_name": "gpt-5.4-mini",
         "request_id": "req-1",
@@ -121,7 +121,7 @@ def test_langsmith_metadata_and_tags_are_configurable(monkeypatch):
 
 def test_delir_chat_openai_overrides_langsmith_model_name():
     model = DeliRChatOpenAI(
-        model="gpt-5.6-luna",
+        model="gpt-6-luna",
         api_key="sk-test",
         langsmith_provider="openai",
         langsmith_model_name="gpt-5.4-mini",
@@ -190,7 +190,7 @@ def test_stream_agent_events_records_first_token_usage_and_langsmith_config(monk
     events = list(
         agent_runtime.stream_agent_events(
             thread_id="thread-observability",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "ciao"}],
             scope=None,
         )
@@ -266,7 +266,7 @@ def test_stream_agent_events_narrates_the_phases_the_agent_actually_goes_through
     events = list(
         agent_runtime.stream_agent_events(
             thread_id="thread-activity",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "cosa sappiamo di Esaote"}],
             scope=None,
         )
@@ -299,7 +299,7 @@ def test_progress_updates_never_leak_internal_names(monkeypatch):
     events = list(
         agent_runtime.stream_agent_events(
             thread_id="thread-internal-names",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "aggiorna il canvas"}],
             scope=None,
         )
@@ -340,7 +340,7 @@ def test_stream_agent_events_streams_canvas_subagent_text_but_hides_internal_chu
     events = list(
         agent_runtime.stream_agent_events(
             thread_id="thread-canvas-stream",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "aggiorna il canvas"}],
             scope=None,
         )

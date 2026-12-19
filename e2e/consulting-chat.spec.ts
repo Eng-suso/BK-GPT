@@ -50,7 +50,7 @@ async function fixture(
       return route.fulfill({
         json: {
           thread_id: THREAD,
-          model_name: "gpt-5.6-luna",
+          model_name: "gpt-6-luna",
           title: "Nuova chat",
           scope_type: "consultant",
           project_id: null,
@@ -91,7 +91,7 @@ async function fixture(
         json: {
           thread_id: THREAD,
           title: "Nuova chat",
-          model_name: "gpt-5.6-luna",
+          model_name: "gpt-6-luna",
           messages: transcript,
         },
       });

@@ -306,7 +306,7 @@ def test_the_mode_sent_with_a_request_reaches_the_agent_run(monkeypatch):
     events = list(
         agent_runtime.stream_agent_events(
             thread_id="t-mode-1",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "rinomina il task"}],
             scope=None,
             chat_mode="plan",
@@ -348,7 +348,7 @@ def test_a_request_without_a_mode_runs_as_conversation(monkeypatch):
     list(
         agent_runtime.stream_agent_events(
             thread_id="t-mode-2",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "ciao"}],
             scope=None,
             emit_activity=False,

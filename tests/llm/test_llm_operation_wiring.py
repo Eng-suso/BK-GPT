@@ -782,7 +782,7 @@ class TestIlTurnoDiChatSiDivideInDueCompiti:
 
         monkeypatch.setattr(settings, "openai_api_key", "sk-test")
 
-        nodi = set(build_agent("gpt-5.6-luna").get_graph(xray=True).nodes)
+        nodi = set(build_agent("gpt-6-luna").get_graph(xray=True).nodes)
 
         for router in ("consult_router", "project_router", "process_router", "canvas_router"):
             assert any(nodo.split(":")[-1] == router for nodo in nodi), router

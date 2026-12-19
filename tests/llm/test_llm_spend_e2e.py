@@ -466,7 +466,7 @@ def test_il_registro_dice_il_modello_che_ha_girato(monkeypatch, ws):
     from backend.services import agent_runtime
     from backend.settings import ALLOWED_MODELS, settings
 
-    altro_modello = "gpt-5.6-luna-mini"
+    altro_modello = "gpt-6-luna-mini"
     monkeypatch.setattr(
         "backend.agent.ALLOWED_MODELS", {*ALLOWED_MODELS, altro_modello}, raising=False
     )

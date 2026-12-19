@@ -7,7 +7,7 @@ describe("normalizeSession", () => {
     const session = normalizeSession({
       thread_id: "t1",
       title: "Preventivo",
-      model_name: "gpt-5.6-luna",
+      model_name: "gpt-6-luna",
       created_at: "2026-01-01T00:00:00Z",
       updated_at: "2026-01-02T00:00:00Z",
       message_count: 2,
@@ -20,7 +20,7 @@ describe("normalizeSession", () => {
     expect(session).toMatchObject({
       threadId: "t1",
       title: "Preventivo",
-      modelName: "gpt-5.6-luna",
+      modelName: "gpt-6-luna",
       updatedAt: "2026-01-02T00:00:00Z",
       messageCount: 2,
     });

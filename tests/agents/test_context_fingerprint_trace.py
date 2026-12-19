@@ -100,7 +100,7 @@ def test_the_turn_ledger_row_carries_the_last_context_fingerprint(monkeypatch):
     list(
         agent_runtime.stream_agent_events(
             thread_id="thread-fingerprint",
-            model_name="gpt-5.6-luna",
+            model_name="gpt-6-luna",
             messages=[{"role": "user", "content": "ciao"}],
             scope=None,
         )
