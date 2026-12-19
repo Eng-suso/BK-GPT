@@ -575,3 +575,69 @@ def test_from_a_project_chat_a_process_of_another_project_is_not_delegated():
     assert READS == []
     assert messages[-1].status == "error"
     assert "non appartiene" in messages[-1].content
+
+
+def _guarded_delegate(llm, seen: list):
+    """Un delegato a processo il cui tool passa dai chokepoint dello scope, come i tool veri."""
+
+    @tool
+    def read_guarded_process(process_id: str) -> str:
+        """Legge il processo."""
+        from backend.agents.scope_guard import active_scope, assert_process_in_scope, assert_project_in_scope
+
+        assert_project_in_scope("proj-1")
+        assert_process_in_scope(process_id)
+        seen.append(active_scope())
+        return f"Processo {process_id}: discovery al 60%."
+
+    agents = build_delegated_agents(llm, _context, {"process": [read_guarded_process]})
+    return build_delegate_tool(agents, targets=("process",))
+
+
+def test_from_the_consultant_chat_the_specialist_reads_in_the_delegated_scope():
+    """La chat del consulente non ha un progetto: lo specialista lavora in quello delegato.
+
+    Prima i chokepoint (`assert_project_in_scope`) leggevano ancora lo scope del
+    consulente e rifiutavano ogni lettura dello specialista: "lo scope del thread
+    e' 'consultant' (nessun progetto autorizzato)".
+    """
+    from backend.agents.scope_guard import active_scope, bind_active_scope
+    from backend.schemas.chat import ConsultantChatScope
+
+    seen: list = []
+    llm = _Scripted(_call("read_guarded_process", {"process_id": "proc-1"}, "c1"), _report())
+    delegate = _guarded_delegate(llm, seen)
+    consultant = ConsultantChatScope(type="consultant")
+
+    with bind_active_scope(consultant):
+        result = _delegated(
+            delegate,
+            {"target": "process", "process_id": "proc-1", "task": "Stato", "expected_output": "Stato"},
+            scope_type="consultant",
+        )
+        # Finita la delega, chi ha delegato e' di nuovo nel suo scope.
+        assert active_scope() == consultant
+
+    assert result["status"] == "done"
+    assert len(seen) == 1
+    scope = seen[0]
+    assert (scope.type, scope.project_id, scope.process_id) == ("process", "proj-1", "proc-1")
+
+
+def test_a_delegation_does_not_move_a_project_chat_into_another_project():
+    """La delega cambia lo scope per lo specialista, ma non allarga quello di chi delega.
+
+    Una chat vincolata a proj-2 che delega un processo di proj-1 senza dire il
+    progetto non deve far leggere proj-1 allo specialista.
+    """
+    from backend.agents.scope_guard import ScopeViolation, bind_active_scope
+    from backend.schemas.chat import ProjectChatScope
+
+    seen: list = []
+    delegate = _guarded_delegate(_Scripted(), seen)
+
+    with bind_active_scope(ProjectChatScope(type="project", project_id="proj-2")):
+        with pytest.raises(ScopeViolation, match="proj-1"):
+            _run(delegate, {"target": "process", "process_id": "proc-1", "task": "Stato", "expected_output": "Stato"})
+
+    assert seen == []
