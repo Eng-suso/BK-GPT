@@ -162,6 +162,8 @@ class ArchiveImpactResponse(BaseModel):
     processes: int
     sources: int
     decisions: int
+    # Vero quando il record non c'era piu': eliminare due volte non e' un errore.
+    already_deleted: bool = False
 
 
 class ClientResponse(BaseModel):

@@ -337,22 +337,43 @@ def delete_client(client_id: str) -> dict:
     return removed
 
 
+def _already_deleted(record_id: str) -> dict:
+    """Risposta di una cancellazione gia' avvenuta.
+
+    Eliminare e' idempotente: chi riprova dopo un timeout, o seleziona un record
+    che un collega ha appena tolto, ottiene lo stesso esito, non un errore.
+    """
+    return {
+        "id": record_id,
+        "name": "",
+        "projects": 0,
+        "processes": 0,
+        "sources": 0,
+        "decisions": 0,
+        "already_deleted": True,
+    }
+
+
 def delete_project(project_id: str) -> dict:
     """Elimina un progetto, i suoi processi, fonti e decisioni.
 
-    Prima l'evidenza nel cervello (GR-13), come in `delete_process`.
+    Prima l'evidenza nel cervello (GR-13), come in `delete_process`. Un progetto
+    che non c'e' piu' e' gia' eliminato: nessun errore.
     """
     assert_write_allowed("eliminare un progetto")
 
     storage_keys: list[str] = []
     with workspace_connection() as session:
-        _project_or_raise(session, project_id)
+        if tenant_row(session, WorkspaceProject, project_id) is None:
+            return _already_deleted(project_id)
     from backend.memory.knowledge_graph import erase
 
     erase.erase_project(project_id)
 
     with workspace_connection() as session:
-        project = _project_or_raise(session, project_id)
+        project = tenant_row(session, WorkspaceProject, project_id)
+        if project is None:
+            return _already_deleted(project_id)
         removed = {
             "id": project.id,
             "name": project.name,
@@ -376,13 +397,18 @@ def delete_process(process_id: str) -> dict:
 
     storage_keys: list[str] = []
     with workspace_connection() as session:
-        project_id = _process_or_raise(session, process_id).project_id
+        found = tenant_row(session, WorkspaceProcess, process_id)
+        if found is None:
+            return _already_deleted(process_id)
+        project_id = found.project_id
     from backend.memory.knowledge_graph import erase
 
     erase.erase_process(project_id, process_id)
 
     with workspace_connection() as session:
-        process = _process_or_raise(session, process_id)
+        process = tenant_row(session, WorkspaceProcess, process_id)
+        if process is None:
+            return _already_deleted(process_id)
         removed = {
             "id": process.id,
             "name": process.name,
