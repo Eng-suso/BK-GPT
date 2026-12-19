@@ -254,9 +254,43 @@ def test_a_record_that_is_not_there_says_so(tenant):
     with pytest.raises(ValueError, match="non trovato"):
         wd.archive_client("cliente-inesistente")
     with pytest.raises(ValueError, match="non trovato"):
-        wd.delete_project("progetto-inesistente")
-    with pytest.raises(ValueError, match="non trovato"):
         wd.process_impact("processo-inesistente")
+
+
+def test_deleting_twice_is_not_an_error(engagement):
+    """Chi riprova dopo un timeout, o elimina cio' che un collega ha appena tolto,
+    ottiene lo stesso esito: il record non c'e'."""
+    from backend import workspace_database as wd
+
+    process_id = engagement["process"]["id"]
+    first = wd.delete_process(process_id)
+    again = wd.delete_process(process_id)
+    assert not first.get("already_deleted")
+    assert again["id"] == process_id
+    assert again["already_deleted"] is True
+
+    project_id = engagement["project"]["id"]
+    wd.delete_project(project_id)
+    assert wd.delete_project(project_id)["already_deleted"] is True
+    assert wd.get_project(project_id) is None
+
+    client_id = engagement["client"]["id"]
+    wd.delete_client(client_id)
+    assert wd.delete_client(client_id)["already_deleted"] is True
+
+
+def test_a_record_of_another_tenant_is_not_touched(engagement):
+    """Un id di un altro spazio di lavoro risulta "gia' eliminato" e resta dov'e'."""
+    from backend import workspace_database as wd
+    from backend.security import reset_current_tenant_id, set_current_tenant_id
+
+    project_id = engagement["project"]["id"]
+    token = set_current_tenant_id(f"t-{uuid.uuid4().hex[:8]}")
+    try:
+        assert wd.delete_project(project_id)["already_deleted"] is True
+    finally:
+        reset_current_tenant_id(token)
+    assert wd.get_project(project_id) is not None
 
 
 # --- superficie HTTP -------------------------------------------------------
@@ -311,3 +345,10 @@ def test_the_api_reports_a_missing_record_as_not_found(http):
     response = http.post("/v1/workspace/projects/non-esiste/archive", json={})
 
     assert response.status_code == 404
+
+
+def test_the_api_deletes_idempotently(http):
+    for path in ("clients", "projects", "processes"):
+        response = http.delete(f"/v1/workspace/{path}/non-esiste")
+        assert response.status_code == 200
+        assert response.json()["already_deleted"] is True

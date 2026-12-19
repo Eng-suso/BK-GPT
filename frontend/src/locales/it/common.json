@@ -146,6 +146,13 @@
       "project": "progetto",
       "process": "processo"
     },
+    "kindMany": {
+      "client": "clienti",
+      "project": "progetti",
+      "process": "processi"
+    },
+    "andOthers": "+{{count}} altri",
+    "partial": "{{failed}} su {{total}} non riusciti. {{details}}. Riprova: quelli già fatti restano fatti.",
     "error": "Operazione non riuscita.",
     "actions": {
       "archive": "Archivia",
@@ -160,21 +167,26 @@
       "submit": "Archivia",
       "reason": "Motivo della chiusura",
       "reasonHint": "Facoltativo, ma è quello che distingue “concluso” da “non se n’è fatto niente” quando lo rileggi fra un anno.",
-      "reasonPlaceholder": "Incarico concluso, consegnato il report finale…"
+      "reasonPlaceholder": "Incarico concluso, consegnato il report finale…",
+      "titleMany": "Archivia {{count}} {{kind}}",
+      "descriptionMany": "Escono dagli elenchi di lavoro e restano consultabili in Archivio. Puoi riaprirli quando vuoi."
     },
     "restore": {
       "title": "Riapri {{kind}}",
       "description": "{{name}} torna negli elenchi di lavoro, insieme a ciò che era stato chiuso con lui.",
-      "submit": "Ripristina"
+      "submit": "Ripristina",
+      "titleMany": "Riapri {{count}} {{kind}}",
+      "descriptionMany": "Tornano negli elenchi di lavoro, insieme a ciò che era stato chiuso con loro."
     },
     "delete": {
       "title": "Elimina {{kind}}",
       "description": "{{name}} viene eliminato definitivamente, con tutto ciò che dipende da lui.",
       "submit": "Elimina definitivamente",
-      "confirmLabel": "Scrivi “{{name}}” per confermare",
-      "confirmHint": "Serve a evitare l’eliminazione per errore del record sbagliato.",
-      "nameMismatch": "Il nome non corrisponde: niente è stato eliminato.",
-      "warning": "Questa operazione non si può annullare. Se ti serve solo togliere il record dal lavoro corrente, archivialo."
+      "warning": "Questa operazione non si può annullare. Se ti serve solo togliere il record dal lavoro corrente, archivialo.",
+      "titleMany": "Elimina {{count}} {{kind}}",
+      "descriptionMany": "Vengono eliminati definitivamente, con tutto ciò che dipende da loro.",
+      "understand": "Ho capito: l’eliminazione non si può annullare.",
+      "mustConfirm": "Spunta la conferma: niente è stato eliminato."
     },
     "impact": {
       "title": "Cosa coinvolge",
@@ -182,12 +194,25 @@
       "processes": "Processi",
       "sources": "Fonti",
       "decisions": "Decisioni",
-      "none": "Nessun record collegato."
+      "none": "Nessun record collegato.",
+      "unavailable": "Alcuni record non si riescono a contare ora: i numeri qui sotto possono essere più bassi del vero."
     },
     "toast": {
-      "archived": "{{name}} archiviato.",
-      "restored": "{{name}} ripristinato.",
-      "deleted": "{{name}} eliminato."
+      "archive": "{{name}} archiviato.",
+      "restore": "{{name}} ripristinato.",
+      "delete": "{{name}} eliminato.",
+      "archiveMany": "{{count}} {{kind}} archiviati.",
+      "restoreMany": "{{count}} {{kind}} ripristinati.",
+      "deleteMany": "{{count}} {{kind}} eliminati."
+    },
+    "bulk": {
+      "selected": "{{count}} selezionati",
+      "clear": "Deseleziona",
+      "selectAll": "Seleziona tutti in questa pagina",
+      "selectRow": "Seleziona {{name}}",
+      "toolbar": "Azioni sui selezionati",
+      "selectAllProcesses": "Seleziona tutti i processi",
+      "selectedOne": "1 selezionato"
     }
   },
   "serviceStatus": {

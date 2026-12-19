@@ -146,6 +146,13 @@
       "project": "project",
       "process": "process"
     },
+    "kindMany": {
+      "client": "clients",
+      "project": "projects",
+      "process": "processes"
+    },
+    "andOthers": "+{{count}} more",
+    "partial": "{{failed}} of {{total}} failed. {{details}}. Try again: the ones already done stay done.",
     "error": "The operation failed.",
     "actions": {
       "archive": "Archive",
@@ -160,21 +167,26 @@
       "submit": "Archive",
       "reason": "Reason for closing",
       "reasonHint": "Optional, but it is what tells \"finished\" from \"never went anywhere\" when you read it back in a year.",
-      "reasonPlaceholder": "Engagement closed, final report delivered…"
+      "reasonPlaceholder": "Engagement closed, final report delivered…",
+      "titleMany": "Archive {{count}} {{kind}}",
+      "descriptionMany": "They leave the working lists and stay readable in the Archive. You can reopen them any time."
     },
     "restore": {
       "title": "Reopen {{kind}}",
       "description": "\"{{name}}\" returns to the working lists, along with what was closed with it.",
-      "submit": "Restore"
+      "submit": "Restore",
+      "titleMany": "Reopen {{count}} {{kind}}",
+      "descriptionMany": "They return to the working lists, along with what was closed with them."
     },
     "delete": {
       "title": "Delete {{kind}}",
       "description": "\"{{name}}\" is permanently deleted, with everything that depends on it.",
       "submit": "Delete permanently",
-      "confirmLabel": "Type \"{{name}}\" to confirm",
-      "confirmHint": "It is there so the wrong record cannot be deleted by accident.",
-      "nameMismatch": "The name does not match: nothing was deleted.",
-      "warning": "This cannot be undone. If you only need it out of your current work, archive it instead."
+      "warning": "This cannot be undone. If you only need it out of your current work, archive it instead.",
+      "titleMany": "Delete {{count}} {{kind}}",
+      "descriptionMany": "They are permanently deleted, with everything that depends on them.",
+      "understand": "I understand: deleting cannot be undone.",
+      "mustConfirm": "Tick the confirmation: nothing was deleted."
     },
     "impact": {
       "title": "What this involves",
@@ -182,12 +194,25 @@
       "processes": "Processes",
       "sources": "Sources",
       "decisions": "Decisions",
-      "none": "No linked records."
+      "none": "No linked records.",
+      "unavailable": "Some records cannot be counted right now: the numbers below may be lower than the real ones."
     },
     "toast": {
-      "archived": "{{name}} archived.",
-      "restored": "{{name}} restored.",
-      "deleted": "{{name}} deleted."
+      "archive": "{{name}} archived.",
+      "restore": "{{name}} restored.",
+      "delete": "{{name}} deleted.",
+      "archiveMany": "{{count}} {{kind}} archived.",
+      "restoreMany": "{{count}} {{kind}} restored.",
+      "deleteMany": "{{count}} {{kind}} deleted."
+    },
+    "bulk": {
+      "selected": "{{count}} selected",
+      "clear": "Clear selection",
+      "selectAll": "Select all on this page",
+      "selectRow": "Select {{name}}",
+      "toolbar": "Actions on the selection",
+      "selectAllProcesses": "Select all processes",
+      "selectedOne": "1 selected"
     }
   },
   "serviceStatus": {

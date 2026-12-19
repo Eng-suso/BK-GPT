@@ -141,8 +141,12 @@ def test_knowing_the_id_is_not_enough(anna, bruno):
     assert bruno.get(f"/v1/workspace/projects/{project['id']}").status_code == 404
     renamed = bruno.patch(f"/v1/workspace/clients/{client['id']}", json={"name": "Preso"})
     assert renamed.status_code in {400, 404}
+    # Eliminare e' idempotente: per Bruno il cliente di Anna e' come uno che non
+    # esiste, "gia' eliminato". La stessa risposta di un id inventato, cosi'
+    # non dice nemmeno che l'id esiste altrove.
     deleted = bruno.delete(f"/v1/workspace/clients/{client['id']}")
-    assert deleted.status_code in {400, 404}
+    assert deleted.status_code == 200
+    assert deleted.json()["already_deleted"] is True
 
     # Il cliente di Anna c'e' ancora, col suo nome.
     still = [c for c in anna.get("/v1/workspace/clients").json() if c["id"] == client["id"]]

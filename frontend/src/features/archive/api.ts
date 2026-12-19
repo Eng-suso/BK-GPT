@@ -1,5 +1,6 @@
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type UseMutationResult,
@@ -72,18 +73,48 @@ export function useArchiveQuery(): UseQueryResult<WorkspaceArchive> {
  * Il numero lo conosce il database, non la UI: una conferma che dice "3
  * progetti e 5 processi" e' verificabile, "sei sicuro?" no.
  */
-export function useRecordImpactQuery(
-  kind: RecordKind,
-  id: string | null,
-): UseQueryResult<ArchiveImpact> {
-  return useQuery({
-    queryKey: archiveKeys.impact(kind, id ?? "none"),
-    enabled: Boolean(id),
-    queryFn: async () => {
-      const raw = await http<unknown>(
-        `/v1/workspace/${PATHS[kind]}/${id}/impact`,
-      );
-      return apiArchiveImpactSchema.parse(raw);
+async function fetchImpact(kind: RecordKind, id: string): Promise<ArchiveImpact> {
+  const raw = await http<unknown>(`/v1/workspace/${PATHS[kind]}/${id}/impact`);
+  return apiArchiveImpactSchema.parse(raw);
+}
+
+export type ImpactTotal = {
+  impact: ArchiveImpact | undefined;
+  isLoading: boolean;
+  /** Almeno un record non e' stato contato: il totale e' un minimo, non il conto. */
+  isError: boolean;
+};
+
+/**
+ * L'impatto di piu' record, sommato. Ogni record ha la sua query, cosi' la
+ * cache e' la stessa del dialog su un solo record.
+ */
+export function useRecordsImpact(kind: RecordKind, ids: string[]): ImpactTotal {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: archiveKeys.impact(kind, id),
+      queryFn: () => fetchImpact(kind, id),
+    })),
+    combine: (results) => {
+      const loaded = results.flatMap((result) => (result.data ? [result.data] : []));
+      const isLoading = results.some((result) => result.isLoading);
+      const isError = results.some((result) => result.isError);
+      if (isLoading || loaded.length === 0) {
+        return { impact: undefined, isLoading, isError };
+      }
+      const sum = (key: "projects" | "processes" | "sources" | "decisions") =>
+        loaded.reduce((total, item) => total + item[key], 0);
+      return {
+        impact: {
+          ...loaded[0],
+          projects: sum("projects"),
+          processes: sum("processes"),
+          sources: sum("sources"),
+          decisions: sum("decisions"),
+        },
+        isLoading,
+        isError,
+      };
     },
   });
 }
@@ -99,58 +130,63 @@ function useLifecycleInvalidation() {
   };
 }
 
-export type ArchiveInput = { kind: RecordKind; id: string; reason?: string };
+export type LifecycleAction = "archive" | "restore" | "delete";
 
-/** Chiude un record e cio' che sta sotto di lui. */
-export function useArchiveRecordMutation(): UseMutationResult<
-  void,
-  Error,
-  ArchiveInput
-> {
-  const invalidate = useLifecycleInvalidation();
-  return useMutation({
-    mutationFn: async ({ kind, id, reason }) => {
-      await http(`/v1/workspace/${PATHS[kind]}/${id}/archive`, {
-        method: "POST",
-        body: { reason: reason?.trim() || null },
-      });
-    },
-    onSuccess: invalidate,
-  });
+export type LifecycleInput = {
+  action: LifecycleAction;
+  kind: RecordKind;
+  ids: string[];
+  reason?: string;
+};
+
+export type LifecycleOutcome = {
+  done: string[];
+  failed: { id: string; cause: unknown }[];
+};
+
+function runLifecycle(
+  { action, kind, reason }: Omit<LifecycleInput, "ids">,
+  id: string,
+): Promise<unknown> {
+  const base = `/v1/workspace/${PATHS[kind]}/${id}`;
+  if (action === "archive") {
+    return http(`${base}/archive`, {
+      method: "POST",
+      body: { reason: reason?.trim() || null },
+    });
+  }
+  if (action === "restore") return http(`${base}/restore`, { method: "POST" });
+  // Eliminare e' idempotente sul backend: un record gia' tolto non e' un errore.
+  return http(base, { method: "DELETE", admin: true });
 }
 
-/** Riapre un record chiuso. */
-export function useRestoreRecordMutation(): UseMutationResult<
-  void,
+/**
+ * Archivia, ripristina o elimina uno o piu' record dello stesso tipo.
+ *
+ * Uno alla volta: eliminare un processo cancella anche la sua evidenza nel
+ * grafo, e dieci cancellazioni in parallelo caricano il database per niente.
+ * Un errore su un record non ferma gli altri: l'esito dice quali sono andati e
+ * quali no, cosi' il consulente riprova solo quelli.
+ */
+export function useRecordLifecycleMutation(): UseMutationResult<
+  LifecycleOutcome,
   Error,
-  { kind: RecordKind; id: string }
+  LifecycleInput
 > {
   const invalidate = useLifecycleInvalidation();
   return useMutation({
-    mutationFn: async ({ kind, id }) => {
-      await http(`/v1/workspace/${PATHS[kind]}/${id}/restore`, {
-        method: "POST",
-      });
+    mutationFn: async ({ ids, ...operation }) => {
+      const outcome: LifecycleOutcome = { done: [], failed: [] };
+      for (const id of ids) {
+        try {
+          await runLifecycle(operation, id);
+          outcome.done.push(id);
+        } catch (cause) {
+          outcome.failed.push({ id, cause });
+        }
+      }
+      return outcome;
     },
-    onSuccess: invalidate,
-  });
-}
-
-/** Elimina un record. Non si torna indietro. */
-export function useDeleteRecordMutation(): UseMutationResult<
-  ArchiveImpact,
-  Error,
-  { kind: RecordKind; id: string }
-> {
-  const invalidate = useLifecycleInvalidation();
-  return useMutation({
-    mutationFn: async ({ kind, id }) => {
-      const raw = await http<unknown>(`/v1/workspace/${PATHS[kind]}/${id}`, {
-        method: "DELETE",
-        admin: true,
-      });
-      return apiArchiveImpactSchema.parse(raw);
-    },
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }

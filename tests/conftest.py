@@ -70,7 +70,12 @@ def _ops_env_urls() -> dict[str, str]:
     Chi avvia con `npm run dev` non ha un `.env` alla radice: i DSN li ricava lo
     script dalle password di `ops/.env`, le stesse dello stack di test.
     """
-    ops = dotenv_values(Path(__file__).resolve().parent.parent / "ops" / ".env")
+    ops_env = Path(__file__).resolve().parent.parent / "ops" / ".env"
+    if not ops_env.is_file():
+        # Un worktree non ha `ops/.env` (non e' versionato): vale quello del checkout principale.
+        main = _main_checkout()
+        ops_env = main / "ops" / ".env" if main else ops_env
+    ops = dotenv_values(ops_env)
     needed = ("DELIR_WORKSPACE_PASSWORD", "DELIR_APP_PASSWORD", "DELIR_MIGRATOR_PASSWORD",
               "DELIR_WORKER_PASSWORD", "DELIR_MEM0_PASSWORD")
     if not all(ops.get(key) for key in needed):
@@ -109,15 +114,21 @@ def _development_env() -> dict[str, str | None]:
         return {**here, **from_ops}
     if here:
         return here
+    main = _main_checkout()
+    main_env = main / ".env" if main else None
+    return dotenv_values(main_env) if main_env and main_env.is_file() else {}
+
+
+def _main_checkout() -> Path | None:
+    """La cartella del checkout principale, anche quando pytest gira in un worktree."""
     try:
         common = subprocess.run(
             ["git", "rev-parse", "--git-common-dir"],
             capture_output=True, text=True, timeout=5, check=False,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
-        return {}
-    main_env = Path(common).resolve().parent / ".env" if common else None
-    return dotenv_values(main_env) if main_env and main_env.is_file() else {}
+        return None
+    return Path(common).resolve().parent if common else None
 
 
 def _point_at_test_stack() -> bool:

@@ -34,6 +34,7 @@ import {
   type LifecycleAction,
   type LifecycleTarget,
 } from "@/features/archive/RecordLifecycleDialog";
+import { SelectionActions } from "@/features/archive/SelectionActions";
 import { buildProjectColumns } from "../columns";
 import { useProjectsPageQuery } from "../api";
 import { ProjectFormDialog } from "../components/ProjectFormDialog";
@@ -42,6 +43,8 @@ import { projectStatusTone, type Project } from "../types";
 // L'ordine in cui il riepilogo mostra gli stati: prima quello che chiede
 // attenzione, per ultimo quello che non ne chiede piu'. I valori sono il
 // vocabolario del backend, non testo da leggere: non si traducono.
+const NO_SELECTION: ReadonlySet<string> = new Set();
+
 const STATUS_ORDER: Project["status"][] = [
   "A rischio",
   "In corso",
@@ -177,26 +180,58 @@ export function ProjectsListPage(): React.JSX.Element {
 
   // Chiudere ed eliminare un progetto passano dallo stesso dialog, che conta sui
   // dati cosa si porta dietro l'operazione.
+  // Uno o piu' progetti: la riga apre il dialog per se', la barra per gli spuntati.
   const [lifecycle, setLifecycle] = useState<{
-    target: LifecycleTarget;
+    targets: LifecycleTarget[];
     action: LifecycleAction;
   } | null>(null);
   const openLifecycle = useCallback(
-    (project: Project, action: LifecycleAction) =>
+    (picked: Project[], action: LifecycleAction) =>
       setLifecycle({
-        target: { kind: "project", id: project.id, name: project.name },
+        targets: picked.map((project) => ({
+          kind: "project",
+          id: project.id,
+          name: project.name,
+        })),
         action,
       }),
     [],
   );
+  // La spunta vale per le righe che il consulente vede: cambiare pagina, ricerca
+  // o filtri la azzera, cosi' nessuna azione prende record non piu' a schermo.
+  const selectionScope = JSON.stringify([list.page, list.search, qs.filters, qs.pageSize, period]);
+  const [selection, setSelection] = useState<{ scope: string; ids: ReadonlySet<string> }>(
+    () => ({ scope: "", ids: new Set() }),
+  );
+  const checked = selection.scope === selectionScope ? selection.ids : NO_SELECTION;
+  const setChecked = useCallback(
+    (ids: ReadonlySet<string>) => setSelection({ scope: selectionScope, ids }),
+    [selectionScope],
+  );
+  const checkedProjects = useMemo(
+    () => list.pageRows.filter((project) => checked.has(project.id)),
+    [list.pageRows, checked],
+  );
+  const checkLabel = useCallback(
+    (project: Project) => tCommon("lifecycle.bulk.selectRow", { name: project.name }),
+    [tCommon],
+  );
+  const onLifecycleDone = useCallback((doneIds: string[]) => {
+    const gone = new Set(doneIds);
+    setSelection((current) => ({
+      ...current,
+      ids: new Set([...current.ids].filter((id) => !gone.has(id))),
+    }));
+    setSelectedId((current) => (current && gone.has(current) ? null : current));
+  }, []);
 
   const columns = useMemo(
     () =>
       buildProjectColumns(t, {
         tCommon,
         onEdit: openEdit,
-        onArchive: (project) => openLifecycle(project, "archive"),
-        onDelete: (project) => openLifecycle(project, "delete"),
+        onArchive: (project) => openLifecycle([project], "archive"),
+        onDelete: (project) => openLifecycle([project], "delete"),
       }),
     [t, tCommon, openEdit, openLifecycle],
   );
@@ -295,6 +330,12 @@ export function ProjectsListPage(): React.JSX.Element {
           filters={filters.menus}
           onClearFilters={filters.clear}
         />
+        <SelectionActions
+          count={checkedProjects.length}
+          onArchive={() => openLifecycle(checkedProjects, "archive")}
+          onDelete={() => openLifecycle(checkedProjects, "delete")}
+          onClear={() => setChecked(new Set())}
+        />
         </>
       }
       detail={
@@ -390,12 +431,12 @@ export function ProjectsListPage(): React.JSX.Element {
         project={editing}
       />
       <RecordLifecycleDialog
-        target={lifecycle?.target ?? null}
+        targets={lifecycle?.targets ?? []}
         action={lifecycle?.action ?? "archive"}
         onOpenChange={(open) => {
           if (!open) setLifecycle(null);
         }}
-        onDone={() => setSelectedId(null)}
+        onDone={onLifecycleDone}
       />
       {isError ? (
         <div className="flex flex-1 items-center justify-center ui-surface ui-surface-panel">
@@ -414,6 +455,10 @@ export function ProjectsListPage(): React.JSX.Element {
           onSortingChange={qs.setSorting}
           selectedRowId={selected?.id ?? null}
           onRowClick={handleRowClick}
+          checkedIds={checked}
+          onCheckedChange={setChecked}
+          checkLabel={checkLabel}
+          checkAllLabel={tCommon("lifecycle.bulk.selectAll")}
           emptyState={
             qs.search || filters.activeCount > 0 ? (
               <EmptyState
