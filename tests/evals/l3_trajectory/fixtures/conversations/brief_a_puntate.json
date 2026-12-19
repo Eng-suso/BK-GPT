@@ -11,41 +11,49 @@
     {
       "kind": "handover",
       "message": "1. Contesto aziendale\n\nValtek Componenti S.r.l. e' una PMI manifatturiera che produce valvole e raccordi per l'industria.\n\n- 140 dipendenti;\n- 25 milioni di euro di fatturato annuo;\n- 1,8 milioni di euro di spesa annua per acquisti indiretti;\n- circa 380 richieste di acquisto al mese.\n\nOggi il processo di acquisto passa da email, fogli Excel e dal gestionale ERP.",
-      "answered": [
-        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"}
+      "answers": [
+        {
+          "topic": "strumenti in uso",
+          "pattern": "quali (strumenti|sistemi|applicativi)"
+        }
       ]
     },
     {
       "kind": "handover",
       "message": "2. Mandato\n\nLa direzione ha commissionato un progetto di miglioramento del processo Procure-to-Pay degli acquisti indiretti. Si lamentano ritardi, richieste incomplete, poco coordinamento tra reparti e scarsa visibilita' sull'andamento del processo. Le cause vere non sono ancora state accertate.",
-      "answered": [
-        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"},
-        {"topic": "problemi riferiti", "pattern": "quali (problemi|criticita|sintomi)"}
+      "answers": [
+        {
+          "topic": "problemi riferiti",
+          "pattern": "quali (problemi|criticita|sintomi)"
+        }
       ]
     },
     {
       "kind": "handover",
       "message": "3. Perimetro\n\nIl processo comprende l'intero ciclo dell'acquisto indiretto: nascita del fabbisogno, richiesta di acquisto, verifica della richiesta, approvazione, scelta del fornitore, ordine, ricevimento del bene o del servizio, controllo della fattura, pagamento e chiusura. Sono esclusi gli acquisti diretti di materie prime per la produzione.\n\n4. Obiettivi\n\nRicostruire l'AS-IS realmente svolto; identificare attori, responsabilita', attivita', decisioni ed eccezioni; trovare le differenze fra procedura scritta e prassi; costruire il BPMN; configurare una simulazione con i dati disponibili; trovare colli di bottiglia e cause dei ritardi; progettare scenari TO-BE alternativi; quantificarne l'impatto operativo ed economico.\n\n5. Fonti\n\nArriveranno via via: interviste, procedure aziendali, storico delle richieste di acquisto, event log delle attivita', risorse, costi e calendari.\n\n6. Indicatori\n\nTempo di attraversamento, tempo dalla richiesta all'ordine, tempo di lavorazione, attese, pratiche gestite, carico delle risorse, costo per pratica, rilavorazioni, rispetto dei livelli di servizio.\n\n7. Metodo\n\nOgni informazione va ricavata dalle evidenze; ipotesi, lacune e contraddizioni vanno dichiarate. La procedura scritta non e' per forza il processo vero. Le proposte distinguono risultati osservati e stime simulate.",
-      "answered": [
-        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"},
-        {"topic": "problemi riferiti", "pattern": "quali (problemi|criticita|sintomi)"},
-        {"topic": "perimetro, inizio e fine", "pattern": "\\b(perimetro|confini|trigger|inizio e (la )?fine|chiusura operativa|punto di (inizio|partenza)|categorie (incluse|escluse))\\b"},
-        {"topic": "fonti previste", "pattern": "quali fonti|fonti (operative|disponibili|previste)"},
-        {"topic": "indicatori", "pattern": "quali (kpi|indicatori)"},
-        {"topic": "obiettivo superato: i due interventi", "pattern": "due interventi"}
+      "answers": [
+        {
+          "topic": "perimetro, inizio e fine",
+          "pattern": "\\b(perimetro|confini|trigger|inizio e (la )?fine|chiusura operativa|punto di (inizio|partenza)|categorie (incluse|escluse))\\b"
+        },
+        {
+          "topic": "fonti previste",
+          "pattern": "quali fonti|fonti (operative|disponibili|previste)"
+        },
+        {
+          "topic": "indicatori",
+          "pattern": "quali (kpi|indicatori)"
+        },
+        {
+          "topic": "obiettivo superato: i due interventi",
+          "pattern": "due interventi"
+        }
       ]
     },
     {
       "kind": "question",
       "message": "Questo e' tutto il brief. Da dove partiresti, concretamente, questa settimana?",
-      "answered": [
-        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"},
-        {"topic": "problemi riferiti", "pattern": "quali (problemi|criticita|sintomi)"},
-        {"topic": "perimetro, inizio e fine", "pattern": "\\b(perimetro|confini|trigger|inizio e (la )?fine|chiusura operativa|punto di (inizio|partenza)|categorie (incluse|escluse))\\b"},
-        {"topic": "fonti previste", "pattern": "quali fonti|fonti (operative|disponibili|previste)"},
-        {"topic": "indicatori", "pattern": "quali (kpi|indicatori)"},
-        {"topic": "obiettivo superato: i due interventi", "pattern": "due interventi"}
-      ]
+      "answers": []
     }
   ],
   "reference_replies": {

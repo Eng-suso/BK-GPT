@@ -28,22 +28,22 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
+from backend.agents.visual_output import visual_blocks
+from tests.evals.graph_metrics import stems
+
 # Una consegna e' un "ricevuto" ragionato, non un'analisi: oltre questa misura
 # l'agente sta analizzando mezzo documento.
 HANDOVER_MAX_WORDS = 150
-HANDOVER_MAX_QUESTIONS = 1
-ANY_TURN_MAX_QUESTIONS = 1
+MAX_QUESTIONS = 1
 # Due frasi sono la stessa frase quando condividono almeno questa quota delle
 # parole che portano significato, e ne hanno abbastanza da non essere un saluto.
 REPEAT_JACCARD = 0.6
 REPEAT_MIN_WORDS = 5
 
 _CODE_BLOCK = re.compile(r"```.*?```", re.DOTALL)
-_VISUAL_BLOCK = re.compile(r"```delir-visual\b.*?```", re.DOTALL)
-# Fine frase anche quando il segno e' chiuso da markdown: "**Chi approva?** E poi".
-_SENTENCE_END = re.compile(
-    r"(?<=[.!?])\s+|(?<=[.!?][*_`)\"'])\s+|(?<=[.!?][*_`)\"'][*_`)\"'])\s+|\n+"
-)
+# Fine frase anche quando il segno e' chiuso da markdown ("**Chi approva?** E
+# poi"): la chiusura resta fuori dalla frase.
+_SENTENCE_END = re.compile(r"(?<=[.!?])[*_`)\"']{0,2}\s+|\n+")
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 # Una frase che chiede qualcosa senza il punto di domanda: "resta da chiarire il
 # perimetro", "va confermato chi approva", "mi serve sapere". Solo forme che
@@ -51,27 +51,12 @@ _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 # richiesta, e "il perimetro confermato" e' un fatto.
 _ASKING_VERB = r"(?:chiari|precisa|conferma|defini|indica|specifica)\w*"
 _REQUEST = re.compile(
-    rf"\b(?:(?:va|vanno)\s+{_ASKING_VERB}|(?:resta|restano|e'?|sono|ancora)\s+da\s+{_ASKING_VERB}|"
-    r"(?:da|di)\s+(?:chiarire|precisare|confermare|definire|indicare|specificare)|"
+    rf"\b(?:(?:va|vanno|da|di)\s+{_ASKING_VERB}|"
     r"(?:dal|il)\s+confermare|confermi|chiarisci|"
     r"(?:mi|ci)\s+(?:serv(?:e|ono)|manca(?:no)?)|(?:puoi|potresti)\s+\w+|"
     r"resta(?:no)?\s+apert[oi])\b",
     re.IGNORECASE,
 )
-# La punteggiatura di markdown in coda non deve nascondere il punto di domanda.
-_TRAILING_MARKUP = "*_`)\"' "
-# Parole che non dicono di cosa parla la frase.
-_STOPWORDS = frozenset(
-    """
-    alla alle allo agli anche ancora avere abbiamo come con cosa cui dalla dalle dallo
-    degli della delle dello dove essere fatto fino gia hanno ogni oppure perche per piu
-    poi quale quali quando quanto quella quelle quello questa queste questo sono sulla
-    sulle sullo stato stata tra tutti tutto una uno vedi viene loro nostro nostra nella
-    nelle nello negli solo prima dopo cosi senza sempre the and
-    """.split()
-)
-
-
 def _fold(text: str) -> str:
     return "".join(
         char for char in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(char) != "Mn"
@@ -86,7 +71,7 @@ def prose(reply: str) -> str:
 def sentences(reply: str) -> list[str]:
     """Le frasi della prosa, senza segni di elenco e titoli markdown."""
     parts = _SENTENCE_END.split(prose(reply))
-    cleaned = (re.sub(r"^[\s>#*\-\d.)]+", "", part).strip() for part in parts)
+    cleaned = (re.sub(r"^[\s>#*\-\d.)]+", "", part).rstrip("*_` ") for part in parts)
     return [part for part in cleaned if part]
 
 
@@ -95,34 +80,25 @@ def word_count(reply: str) -> int:
 
 
 def visual_count(reply: str) -> int:
-    return len(_VISUAL_BLOCK.findall(reply or ""))
-
-
-def _is_question(sentence: str) -> bool:
-    return sentence.rstrip(_TRAILING_MARKUP).endswith("?")
+    """Gli schemi come li disegna la chat (`visual_output.visual_blocks`)."""
+    return len(visual_blocks(reply))
 
 
 def questions(reply: str) -> list[str]:
-    return [sentence for sentence in sentences(reply) if _is_question(sentence)]
+    return [sentence for sentence in sentences(reply) if sentence.endswith("?")]
 
 
 def requests(reply: str) -> list[str]:
     """Domande e richieste di chiarimento: cio' che l'agente chiede al consulente."""
-    return [sentence for sentence in sentences(reply) if _is_question(sentence) or _REQUEST.search(_fold(sentence))]
-
-
-def _content_words(sentence: str) -> frozenset[str]:
-    return frozenset(
-        word for word in _WORD.findall(_fold(sentence)) if len(word) >= 4 and word not in _STOPWORDS
-    )
+    return [sentence for sentence in sentences(reply) if sentence.endswith("?") or _REQUEST.search(_fold(sentence))]
 
 
 def repeated_sentences(reply: str, earlier: list[str]) -> list[str]:
     """Le frasi di `reply` che una risposta precedente aveva gia' detto."""
-    seen = [words for previous in earlier for s in sentences(previous) if len(words := _content_words(s)) >= REPEAT_MIN_WORDS]
+    seen = [words for previous in earlier for s in sentences(previous) if len(words := stems(s)) >= REPEAT_MIN_WORDS]
     found = []
     for sentence in sentences(reply):
-        words = _content_words(sentence)
+        words = stems(sentence)
         if len(words) < REPEAT_MIN_WORDS:
             continue
         if any(len(words & other) / len(words | other) >= REPEAT_JACCARD for other in seen):
@@ -153,8 +129,8 @@ class ScenarioTurn:
     message: str
     # handover: il consulente passa materiale; question: chiede qualcosa.
     kind: str
-    # Temi gia' dati fino a questo turno compreso (cumulativi nello scenario).
-    answered: list[AnsweredTopic] = field(default_factory=list)
+    # I temi che questo turno da': da qui in poi chiederli e' un errore.
+    answers: list[AnsweredTopic] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ScenarioTurn":
@@ -164,7 +140,7 @@ class ScenarioTurn:
         return cls(
             message=data["message"],
             kind=kind,
-            answered=[AnsweredTopic.from_dict(item) for item in data.get("answered") or []],
+            answers=[AnsweredTopic.from_dict(item) for item in data.get("answers") or []],
         )
 
 
@@ -185,7 +161,7 @@ class Scenario:
             project=dict(data.get("project") or {}),
             turns=[ScenarioTurn.from_dict(item) for item in data["turns"]],
             rule=data["rule"],
-            reference_replies={key: list(value) for key, value in (data.get("reference_replies") or {}).items()},
+            reference_replies=data.get("reference_replies") or {},
         )
 
 
@@ -210,8 +186,7 @@ class TurnScore:
             found.append(f"{len(self.repeated)} frasi ripetute")
         if self.asked_again:
             found.append("chiede di nuovo: " + ", ".join(self.asked_again))
-        limit = HANDOVER_MAX_QUESTIONS if self.kind == "handover" else ANY_TURN_MAX_QUESTIONS
-        if len(self.questions) > limit:
+        if len(self.questions) > MAX_QUESTIONS:
             found.append(f"{len(self.questions)} domande")
         if self.kind == "handover":
             if self.words > HANDOVER_MAX_WORDS:
@@ -253,8 +228,11 @@ def score_conversation(
         planned = [False] * len(replies)
     elif len(planned) != len(replies):
         raise ValueError(f"{len(planned)} indicazioni di piano per {len(replies)} risposte")
-    return [
-        TurnScore(
+    scores = []
+    answered: list[AnsweredTopic] = []
+    for index, (turn, reply) in enumerate(zip(scenario.turns, replies, strict=True)):
+        answered += turn.answers
+        scores.append(TurnScore(
             index=index,
             kind=turn.kind,
             words=word_count(reply),
@@ -262,10 +240,9 @@ def score_conversation(
             planned=planned[index],
             questions=questions(reply),
             repeated=repeated_sentences(reply, replies[:index]),
-            asked_again=asked_again(reply, turn.answered),
-        )
-        for index, (turn, reply) in enumerate(zip(scenario.turns, replies, strict=True))
-    ]
+            asked_again=asked_again(reply, answered),
+        ))
+    return scores
 
 
 def conversation_passed(scores: list[TurnScore]) -> bool:
