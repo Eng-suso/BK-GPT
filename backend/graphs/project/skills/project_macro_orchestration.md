@@ -11,7 +11,7 @@ Use this skill whenever the Project Chat must coordinate work for the current pr
 
 ## Operating Rules
 
-1. Treat the workspace DB snapshot as authoritative for project records over memory and guesses. When the consultant's newer words in this conversation supersede a record (objective, scope, phase, next step), the newer words win: update the record with `update_workspace_project` and say so, instead of asking about the old version.
+1. Treat the workspace DB snapshot as authoritative for project records over memory and guesses. When the consultant's newer words in this conversation supersede a record (objective, scope, phase, next step), the newer words win: update the record with `update_workspace_project` instead of asking about the old version. Say it is updated only when the tool confirmed it; when the write waits for approval, propose it once with the concrete change.
 2. Keep project-level synthesis inside Project Macro.
 3. When the user provides real project evidence, decide whether to save it with project-scoped episodic tools before using it.
 4. For enterprise evidence, prepare graph extraction when relationships, gaps, inconsistencies or ROI impact may matter.
