@@ -154,6 +154,9 @@ class _Verdict(BaseModel):
 
 class _ItemVerdict(BaseModel):
     item: int = Field(description="Numero (1-based) dell'elemento a cui risponde.")
+    name: str = Field(
+        default="", description="Il nome della nuova entita' dell'elemento, ripetuto."
+    )
     match_index: int = Field(
         default=0,
         description="Numero (1-based) del candidato che e' la stessa entita', 0 se nessuno.",
@@ -168,8 +171,8 @@ class _BatchVerdict(BaseModel):
 
 
 # Quanti nomi incerti in un solo giudizio. Un'ingestione ne ha di solito uno o
-# due; il tetto tiene il prompt corto quando un pacchetto ne porta molti.
-MAX_BATCH = 10
+# due (registro di sviluppo: mai piu' di due); il tetto tiene il prompt corto.
+MAX_BATCH = 5
 
 
 # --------------------------------------------------------------------------- #
@@ -446,7 +449,7 @@ def _build_batch_prompt(items: list[_Pending], context: str | None) -> list:
     if context:
         lines.append(f"Contesto in cui compaiono: {context.strip()[:500]}\n")
     for number, item in enumerate(items, start=1):
-        lines.append(f"ELEMENTO {number}: NUOVA ENTITA' {item.name!r}")
+        lines.append(f"ELEMENTO {number}: NUOVA ENTITA' {item.name!r} (tipo: {_OTHER})")
         lines.append("  CANDIDATI gia' nel grafo:")
         for i, c in enumerate(item.candidates, start=1):
             alias = f", alias noti: {', '.join(c.aliases)}" if c.aliases else ""
@@ -454,7 +457,8 @@ def _build_batch_prompt(items: list[_Pending], context: str | None) -> list:
     lines.append(
         "\nPer ogni elemento: quale candidato e' LA STESSA entita' del mondo reale "
         "della nuova entita'? Una risposta per elemento: item = numero "
-        "dell'elemento, match_index = numero del candidato, oppure 0 se nessuno."
+        "dell'elemento, name = il nome della sua nuova entita' ripetuto, "
+        "match_index = numero del candidato, oppure 0 se nessuno."
     )
     return [SystemMessage(content=_SISTEMA), HumanMessage(content="\n".join(lines))]
 
@@ -467,23 +471,22 @@ def _coerce_batch(raw: object) -> _BatchVerdict | None:
             return _BatchVerdict.model_validate(dict(raw))
         except Exception:  # noqa: BLE001 — forma inattesa: model-behavior error
             pass
-    logger.warning(
-        "entity_resolution: verdetto LLM di gruppo non validabile (%s)", type(raw).__name__
+    degradation_counters.bump(
+        "entity_resolution", "llm_invalid", detail=type(raw).__name__
     )
     return None
 
 
-def adjudicate_batch(
+def _batch_verdicts(
     llm: Any, items: list[_Pending], context: str | None
-) -> dict[str, Match]:
-    """Il giudizio di piu' nomi incerti in una chiamata sola.
+) -> dict[str, _ItemVerdict]:
+    """Le risposte del giudizio di gruppo, solo quelle che si possono attribuire.
 
-    Ogni chiamata ripeteva istruzioni e contesto per un nome solo: un pacchetto
-    di evidenza con due nomi incerti ne pagava due. Le regole del giudizio sono
-    le stesse di `adjudicate`; un elemento senza risposta valida non si fonde.
+    Una risposta vale se ripete il nome del suo elemento (uno scambio di numeri
+    fonderebbe un nome nel candidato di un altro) e se e' l'unica per
+    quell'elemento (due risposte diverse sono un dubbio, e nel dubbio non si
+    fonde da qui). Un guasto della chiamata non restituisce niente.
     """
-    if not items:
-        return {}
     prompt = _build_batch_prompt(items, context)
     try:
         if llm is GATEWAY:
@@ -499,27 +502,54 @@ def adjudicate_batch(
             raw = stream_to_final(llm, prompt)
     except OperationNotOpen:
         raise
-    except Exception as exc:  # noqa: BLE001 — il resolver e' best-effort, mai fatale
+    except Exception as exc:  # noqa: BLE001 — si ripiega sul giudizio per nome
         degradation_counters.bump("entity_resolution", "llm_failed", detail=str(exc))
         return {}
-
     batch = _coerce_batch(raw)
     if batch is None:
         return {}
-    matches: dict[str, Match] = {}
+    answers: dict[str, list[_ItemVerdict]] = {}
     for verdict in batch.verdicts:
         if not 1 <= verdict.item <= len(items):
             continue
         item = items[verdict.item - 1]
-        if item.key in matches or not 1 <= verdict.match_index <= len(item.candidates):
+        if normalize(verdict.name) != item.key:
             continue
-        chosen = item.candidates[verdict.match_index - 1]
-        matches[item.key] = Match(
-            entity_id=chosen.entity_id,
-            canonical_name=chosen.canonical_name,
-            method="llm",
-            reason=verdict.reason[:300],
-        )
+        answers.setdefault(item.key, []).append(verdict)
+    return {key: found[0] for key, found in answers.items() if len(found) == 1}
+
+
+def adjudicate_batch(
+    llm: Any, items: list[_Pending], context: str | None
+) -> dict[str, Match]:
+    """Il giudizio di piu' nomi incerti in una chiamata sola.
+
+    Ogni chiamata ripeteva istruzioni e contesto per un nome solo: un pacchetto
+    di evidenza con due nomi incerti ne pagava due. Le regole del giudizio sono
+    le stesse di `adjudicate`. Un nome a cui il gruppo non ha dato una risposta
+    attribuibile - chiamata fallita, schema rotto, numero o nome sbagliato,
+    risposte in conflitto - passa al giudizio per nome di sempre: nel caso
+    peggiore si spende come prima, mai si fonde peggio.
+    """
+    if not items:
+        return {}
+    verdicts = _batch_verdicts(llm, items, context) if len(items) > 1 else {}
+    matches: dict[str, Match] = {}
+    for item in items:
+        verdict = verdicts.get(item.key)
+        if verdict is None:
+            hit = adjudicate(llm, item.name, _OTHER, context, list(item.candidates))
+            if hit is not None:
+                matches[item.key] = hit
+            continue
+        if 1 <= verdict.match_index <= len(item.candidates):
+            chosen = item.candidates[verdict.match_index - 1]
+            matches[item.key] = Match(
+                entity_id=chosen.entity_id,
+                canonical_name=chosen.canonical_name,
+                method="llm",
+                reason=verdict.reason[:300],
+            )
     return matches
 
 
@@ -691,8 +721,14 @@ def plan_resolution(
                 for key in uniq
             }
     except Exception as exc:  # noqa: BLE001 — best-effort, come il ramo largo qui sotto
+        # Nessun match, ma i nomi nuovi entrano comunque con il loro vettore:
+        # senza, non comparirebbero mai come candidati per coseno.
         degradation_counters.bump("entity_resolution", "plan_failed", detail=str(exc))
-        return ResolutionPlan(matches={}, name_vectors={})
+        vec_by_display = _embed_names(list(uniq.values()))
+        return ResolutionPlan(
+            matches={},
+            name_vectors={key: vec_by_display.get(display) for key, display in uniq.items()},
+        )
 
     # (2) embedding solo dei nomi che ne hanno bisogno: quelli senza match esatto
     # (cercano candidati per coseno, e da nuovi lo salvano) e quelli il cui
