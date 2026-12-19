@@ -154,6 +154,27 @@ type ProcessRow = {
  * `process_items`, che e' esattamente cio' che fa il backend vero
  * (`workspace_database` filtra gli `archived_at` non nulli).
  */
+function projectRow(id: string, processes: ProcessRow[]) {
+  return {
+    id,
+    client_id: "esaote",
+    client: "Esaote",
+    name: id === "p-1" ? "Mappatura acquisti" : "Ciclo vendite",
+    objective: "Ricostruire l'AS-IS",
+    phase: "Discovery",
+    status: "In corso",
+    progress: 30,
+    processes: id === "p-1" ? processes.length : 0,
+    next_step: "Interviste Operations",
+    milestones: [],
+    open_issues: [],
+    deliverables: [],
+    archived_at: null,
+    archive_reason: null,
+    process_items: id === "p-1" ? processes : [],
+  };
+}
+
 async function projectFixture(page: Page) {
   const state = {
     processes: [
@@ -182,7 +203,9 @@ async function projectFixture(page: Page) {
         archive_reason: null,
       },
     ] as ProcessRow[],
+    projects: ["p-1", "p-2"],
     archived: [] as { id: string; reason: string | null }[],
+    deleted: [] as string[],
   };
 
   await page.addInitScript(() =>
@@ -194,6 +217,31 @@ async function projectFixture(page: Page) {
     const path = new URL(request.url()).pathname;
     const method = request.method();
     const open = state.processes.filter((row) => row.archived_at === null);
+
+    if (path === "/v1/workspace/projects" && method === "GET") {
+      return route.fulfill({
+        json: state.projects.map((id) => projectRow(id, open)),
+      });
+    }
+
+    const projectImpact = path.match(/^\/v1\/workspace\/projects\/([^/]+)\/impact$/);
+    if (projectImpact && method === "GET") {
+      return route.fulfill({
+        json: { id: projectImpact[1], name: projectImpact[1], projects: 1, processes: 2, sources: 4, decisions: 1 },
+      });
+    }
+
+    const removed = path.match(/^\/v1\/workspace\/(projects|processes)\/([^/]+)$/);
+    if (removed && method === "DELETE") {
+      const id = removed[2];
+      const gone = !state.projects.includes(id) && !state.processes.some((row) => row.id === id);
+      state.deleted.push(id);
+      state.projects = state.projects.filter((item) => item !== id);
+      state.processes = state.processes.filter((row) => row.id !== id);
+      return route.fulfill({
+        json: { id, name: "", projects: 0, processes: 0, sources: 0, decisions: 0, already_deleted: gone },
+      });
+    }
 
     if (path === "/v1/workspace/projects/p-1" && method === "GET") {
       return route.fulfill({
@@ -326,7 +374,7 @@ test("un processo si chiude dalla scheda del progetto", async ({ page }) => {
   await expect(page.getByText("Ordine a incasso")).toBeVisible();
 });
 
-test("eliminare chiede di scrivere il nome, e senza quello non elimina", async ({
+test("eliminare chiede la spunta, e senza quella non elimina", async ({
   page,
 }) => {
   const state = await fixture(page);
@@ -336,18 +384,69 @@ test("eliminare chiede di scrivere il nome, e senza quello non elimina", async (
   await page.getByRole("menuitem", { name: "Elimina" }).click();
 
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText(/non si può annullare/i)).toBeVisible();
+  await expect(dialog.getByText(/questa operazione non si può annullare/i)).toBeVisible();
 
-  // Nome sbagliato: niente viene eliminato.
-  await dialog.getByRole("textbox", { name: /scrivi/i }).fill("Esaot");
-  await dialog.getByRole("button", { name: "Elimina definitivamente" }).click();
-  await expect(dialog.getByText(/il nome non corrisponde/i)).toBeVisible();
+  // Senza la spunta il pulsante resta spento: niente viene eliminato.
+  const submit = dialog.getByRole("button", { name: "Elimina definitivamente" });
+  await expect(submit).toBeDisabled();
   expect(state.deleted).toEqual([]);
 
-  await dialog.getByRole("textbox", { name: /scrivi/i }).fill("Esaote");
-  await dialog.getByRole("button", { name: "Elimina definitivamente" }).click();
+  await dialog.getByRole("checkbox", { name: /ho capito/i }).check();
+  await submit.click();
 
   await expect(dialog).toBeHidden();
   expect(state.deleted).toEqual(["esaote"]);
   await expect(page.getByRole("cell", { name: "Esaote" })).toHaveCount(0);
+});
+
+test("piu' processi spuntati si eliminano insieme, con l'impatto sommato", async ({
+  page,
+}) => {
+  const state = await projectFixture(page);
+
+  await page.goto("/projects/p-1?tab=processes");
+  await page.getByRole("checkbox", { name: "Seleziona Ciclo passivo" }).check();
+  await page.getByRole("checkbox", { name: "Seleziona Ordine a incasso" }).check();
+
+  const toolbar = page.getByRole("toolbar", { name: "Azioni sui selezionati" });
+  await expect(toolbar.getByText("2 selezionati")).toBeVisible();
+  await toolbar.getByRole("button", { name: "Elimina" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Elimina 2 processi" })).toBeVisible();
+  // 3 fonti per processo, contate dal backend e sommate.
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Fonti" })).toContainText("6");
+
+  await dialog.getByRole("checkbox", { name: /ho capito/i }).check();
+  await dialog.getByRole("button", { name: "Elimina definitivamente" }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(state.deleted).toEqual(["acquisti", "vendite"]);
+  await expect(page.getByText("Ciclo passivo")).toHaveCount(0);
+  await expect(toolbar).toBeHidden();
+});
+
+test("dall'elenco progetti se ne eliminano piu' d'uno senza archiviarli prima", async ({
+  page,
+}) => {
+  const state = await projectFixture(page);
+
+  await page.goto("/projects");
+  await page.getByRole("checkbox", { name: "Seleziona tutti in questa pagina" }).check();
+
+  const toolbar = page.getByRole("toolbar", { name: "Azioni sui selezionati" });
+  await expect(toolbar.getByText("2 selezionati")).toBeVisible();
+  await toolbar.getByRole("button", { name: "Elimina" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Elimina 2 progetti" })).toBeVisible();
+  await expect(dialog.getByText("Ciclo vendite")).toBeVisible();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Fonti" })).toContainText("8");
+
+  await dialog.getByRole("checkbox", { name: /ho capito/i }).check();
+  await dialog.getByRole("button", { name: "Elimina definitivamente" }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(state.deleted).toEqual(["p-1", "p-2"]);
+  await expect(page.getByRole("cell", { name: /Mappatura acquisti/ })).toHaveCount(0);
 });
