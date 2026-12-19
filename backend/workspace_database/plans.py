@@ -5,10 +5,10 @@ un processo.
 import json
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from backend.settings import settings
-from backend.workspace_database._common import now_iso, tenant_id
+from backend.workspace_database._common import now_iso, parse_iso, tenant_id
 from backend.workspace_storage import (
     WorkspaceBpmnReview,
     WorkspacePlanExtraction,
@@ -33,58 +33,15 @@ MATERIALIZATION_BACKOFF_SECONDS = 30
 MATERIALIZATION_LEASE_SECONDS = 300
 
 
-def _parse_iso(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-def _held_until(row: WorkspacePlanMaterialization) -> datetime | None:
-    """La scadenza della riga, se non e' l'attesa scritta da una fonte.
-
-    Una riga in attesa ha come scadenza al piu' `requested_at` piu' l'attesa:
-    quella una fonte nuova la puo' spostare. Oltre c'e' il lease di un worker
-    che la sta lavorando, o il ritardo di un tentativo fallito, che restano.
-    """
-    current = _parse_iso(row.next_attempt_at)
-    requested = _parse_iso(row.requested_at)
-    if current is None:
-        return None
-    if requested is not None:
-        quiet = timedelta(seconds=max(0.0, float(settings.plan_rebuild_quiet_seconds)))
-        if current <= requested + quiet:
-            return None
-    return current
-
-
-def _rebuild_due_at(
-    now: datetime,
-    *,
-    pending_since: datetime,
-    current_due: datetime | None,
-    immediate: bool,
-) -> datetime:
-    """Quando una richiesta di ricostruzione diventa lavorabile.
+def _rebuild_due_at(now: datetime, *, pending_since: datetime) -> datetime:
+    """Quando una ricostruzione chiesta da una fonte salvata diventa lavorabile.
 
     Dopo l'attesa dall'ultima fonte, ma mai oltre il tetto contato dalla prima
-    fonte non ancora nel piano. Non prima di una scadenza gia' scritta piu'
-    avanti: quella e' il lease di un worker che sta lavorando la riga, o la
-    pausa per il credito finito, e anticiparla farebbe costruire lo stesso piano
-    due volte o richiamare un fornitore che ha appena detto no.
+    fonte non ancora nel piano.
     """
-    if immediate:
-        due = now
-    else:
-        quiet = timedelta(seconds=max(0.0, float(settings.plan_rebuild_quiet_seconds)))
-        cap = timedelta(seconds=max(0.0, float(settings.plan_rebuild_max_wait_seconds)))
-        due = min(now + quiet, max(now, pending_since + cap))
-    if current_due is not None and current_due > due:
-        return current_due
-    return due
+    quiet = timedelta(seconds=settings.plan_rebuild_quiet_seconds)
+    cap = timedelta(seconds=settings.plan_rebuild_max_wait_seconds)
+    return min(now + quiet, max(now, pending_since + cap))
 
 
 def _materialization_to_dict(row: WorkspacePlanMaterialization) -> dict:
@@ -95,6 +52,7 @@ def _materialization_to_dict(row: WorkspacePlanMaterialization) -> dict:
         "status": row.status,
         "requested_at": row.requested_at,
         "pending_since": row.pending_since,
+        "leased_until": row.leased_until,
         "reason": row.reason,
         "attempts": row.attempts,
         "next_attempt_at": row.next_attempt_at,
@@ -308,7 +266,7 @@ def enqueue_plan_materialization(
     *,
     reason: str = "",
     session=None,
-    immediate: bool = False,
+    wait_for_quiet: bool = False,
 ) -> dict | None:
     """Segna che il piano di questo processo va ricostruito.
 
@@ -322,11 +280,13 @@ def enqueue_plan_materialization(
     sposta in avanti e i tentativi ripartono: una fonte nuova rende di nuovo
     utile un lavoro che aveva fallito.
 
-    La riga diventa lavorabile dopo `settings.plan_rebuild_quiet_seconds`, e
-    ogni fonte nuova sposta di nuovo la scadenza: il piano si ricostruisce
-    quando il consulente ha smesso di caricare, una volta sola. L'attesa ha un
-    tetto (`settings.plan_rebuild_max_wait_seconds`) contato dalla prima fonte
-    non ancora nel piano.
+    Con `wait_for_quiet` la riga diventa lavorabile dopo
+    `settings.plan_rebuild_quiet_seconds`, e ogni fonte nuova sposta di nuovo la
+    scadenza: il piano si ricostruisce quando il consulente ha smesso di
+    caricare, una volta sola. L'attesa ha un tetto
+    (`settings.plan_rebuild_max_wait_seconds`) contato dalla prima fonte non
+    ancora nel piano. La scadenza si riscrive anche mentre un worker lavora la
+    riga: il lease sta in `leased_until`, e la nuova richiesta non lo accorcia.
 
     Args:
         process_id: Il processo la cui evidenza e' cambiata; `None` non fa nulla
@@ -336,9 +296,9 @@ def enqueue_plan_materialization(
             c'e'. Passarla tiene coda e fonte nella stessa transazione: se il
             salvataggio della fonte torna indietro, la richiesta di
             ricostruzione torna indietro con lui.
-        immediate: Lavorabile subito, senza attesa. Per chi ha gia' chiesto
-            il risultato - una bozza rifiutata perche' il piano e' indietro -
-            e non sta piu' caricando fonti.
+        wait_for_quiet: Aspetta che le fonti smettano di arrivare. Lo chiede
+            chi salva una fonte; chi ha gia' chiesto il risultato (una bozza
+            su un piano indietro, lo sweep) vuole la riga lavorabile subito.
 
     Returns:
         La riga di coda, o `None` se non c'era niente da mettere in coda.
@@ -359,38 +319,22 @@ def enqueue_plan_materialization(
             .scalars()
             .first()
         )
+        waiting = row is not None and row.status == "pending"
         if row is None:
-            due = _rebuild_due_at(
-                moment, pending_since=moment, current_due=None, immediate=immediate
-            )
             row = WorkspacePlanMaterialization(
-                tenant_id=current_tenant_id,
-                process_id=process_id,
-                status="pending",
-                requested_at=now,
-                pending_since=now,
-                reason=reason,
-                attempts=0,
-                next_attempt_at=due.isoformat(),
+                tenant_id=current_tenant_id, process_id=process_id, reason=reason
             )
             active_session.add(row)
-        else:
-            waiting = row.status == "pending"
-            since = (_parse_iso(row.pending_since) if waiting else None) or moment
-            due = _rebuild_due_at(
-                moment,
-                pending_since=since,
-                current_due=_held_until(row) if waiting else None,
-                immediate=immediate,
-            )
-            row.status = "pending"
-            row.requested_at = now
-            row.pending_since = since.isoformat()
-            row.reason = reason or row.reason
-            row.attempts = 0
-            row.next_attempt_at = due.isoformat()
-            row.last_error = None
-            row.completed_at = None
+        since = (parse_iso(row.pending_since) if waiting else None) or moment
+        due = _rebuild_due_at(moment, pending_since=since) if wait_for_quiet else moment
+        row.status = "pending"
+        row.requested_at = now
+        row.pending_since = since.isoformat()
+        row.reason = reason or row.reason
+        row.attempts = 0
+        row.next_attempt_at = due.isoformat()
+        row.last_error = None
+        row.completed_at = None
         active_session.flush()
         return _materialization_to_dict(row)
 
@@ -422,17 +366,22 @@ def due_plan_materializations(limit: int = 5, *, only_tenant_id: str | None = No
             processo di un cliente.
 
     Side effects:
-        Sposta `next_attempt_at` di ogni riga presa in carico.
+        Scrive `leased_until` di ogni riga presa in carico.
     """
-    now = now_iso()
-    lease_until = (
-        datetime.now(UTC) + timedelta(seconds=MATERIALIZATION_LEASE_SECONDS)
-    ).isoformat(timespec="seconds")
+    moment = datetime.now(UTC)
+    now = moment.isoformat()
+    lease_until = (moment + timedelta(seconds=MATERIALIZATION_LEASE_SECONDS)).isoformat()
     with workspace_connection() as session:
         statement = (
             select(WorkspacePlanMaterialization)
             .where(WorkspacePlanMaterialization.status == "pending")
             .where(WorkspacePlanMaterialization.next_attempt_at <= now)
+            .where(
+                or_(
+                    WorkspacePlanMaterialization.leased_until.is_(None),
+                    WorkspacePlanMaterialization.leased_until <= now,
+                )
+            )
             .order_by(WorkspacePlanMaterialization.next_attempt_at)
             .limit(max(1, int(limit)))
             .with_for_update(skip_locked=True)
@@ -444,7 +393,7 @@ def due_plan_materializations(limit: int = 5, *, only_tenant_id: str | None = No
         rows = session.execute(statement).scalars().all()
         claimed = [_materialization_to_dict(row) for row in rows]
         for row in rows:
-            row.next_attempt_at = lease_until
+            row.leased_until = lease_until
         session.flush()
         return claimed
 
@@ -476,7 +425,7 @@ def complete_plan_materialization(
         requested_at: Il `requested_at` della riga quando il worker l'ha presa.
             Se nel frattempo e' arrivata una fonte nuova, il piano appena
             costruito non la contiene: la riga resta in attesa con la scadenza
-            della fonte nuova, invece di chiudersi e perderla.
+            che la fonte nuova ha gia' scritto, invece di chiudersi e perderla.
     """
     with workspace_connection() as session:
         row = _owned_materialization(session, materialization_id)
@@ -484,16 +433,12 @@ def complete_plan_materialization(
             return None
         row.last_action = action
         row.plan_version = plan_version
-        if requested_at is not None and row.requested_at != requested_at:
-            quiet = timedelta(seconds=max(0.0, float(settings.plan_rebuild_quiet_seconds)))
-            newer = _parse_iso(row.requested_at) or datetime.now(UTC)
-            row.next_attempt_at = max(datetime.now(UTC), newer + quiet).isoformat()
-            session.flush()
-            return _materialization_to_dict(row)
-        row.status = "done"
-        row.pending_since = None
-        row.completed_at = now_iso()
-        row.last_error = None
+        row.leased_until = None
+        if requested_at is None or row.requested_at == requested_at:
+            row.status = "done"
+            row.pending_since = None
+            row.completed_at = now_iso()
+            row.last_error = None
         session.flush()
         return _materialization_to_dict(row)
 
@@ -524,6 +469,7 @@ def fail_plan_materialization(
         if row is None:
             return None
         row.last_error = str(error)[:2000]
+        row.leased_until = None
         if not consumes_attempt:
             row.next_attempt_at = (
                 datetime.now(UTC) + timedelta(seconds=pause_seconds or backoff_seconds)
