@@ -293,13 +293,16 @@ def restore_process(process_id: str) -> dict:
 def delete_client(client_id: str) -> dict:
     """Elimina un cliente e tutto cio' che ne dipende. Non si torna indietro.
 
-    Prima l'evidenza nel cervello (GR-13), come in `delete_process`.
+    Prima l'evidenza nel cervello (GR-13), come in `delete_process`. Un cliente
+    che non c'e' piu' e' gia' eliminato: nessun errore.
     """
     assert_write_allowed("eliminare un cliente")
 
     storage_keys: list[str] = []
     with workspace_connection() as session:
-        client = _client_or_raise(session, client_id)
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            return _already_deleted(client_id)
         project_ids = [project.id for project in client.projects]
         client_name = client.name
         client_source_ids = list(
@@ -316,7 +319,9 @@ def delete_client(client_id: str) -> dict:
     erase.erase_client(client_name, project_ids)
 
     with workspace_connection() as session:
-        client = _client_or_raise(session, client_id)
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            return _already_deleted(client_id)
         removed = {"id": client.id, "name": client.name, **_record_counts(session, client=client)}
         for project in list(client.projects):
             storage_keys.extend(_purge_project(session, project))

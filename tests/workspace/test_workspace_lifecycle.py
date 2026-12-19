@@ -274,6 +274,10 @@ def test_deleting_twice_is_not_an_error(engagement):
     assert wd.delete_project(project_id)["already_deleted"] is True
     assert wd.get_project(project_id) is None
 
+    client_id = engagement["client"]["id"]
+    wd.delete_client(client_id)
+    assert wd.delete_client(client_id)["already_deleted"] is True
+
 
 def test_a_record_of_another_tenant_is_not_touched(engagement):
     """Un id di un altro spazio di lavoro risulta "gia' eliminato" e resta dov'e'."""
@@ -344,7 +348,7 @@ def test_the_api_reports_a_missing_record_as_not_found(http):
 
 
 def test_the_api_deletes_idempotently(http):
-    for path in ("projects", "processes"):
+    for path in ("clients", "projects", "processes"):
         response = http.delete(f"/v1/workspace/{path}/non-esiste")
         assert response.status_code == 200
         assert response.json()["already_deleted"] is True
