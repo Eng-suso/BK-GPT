@@ -418,12 +418,8 @@ def generate_bpmn_draft(
             # la richiesta di rifarlo va in coda invece di perdersi.
             from backend import workspace_database
 
-            # Subito, senza l'attesa delle fonti: qui il consulente ha gia'
-            # chiesto il disegno e non sta caricando altro.
             workspace_database.enqueue_plan_materialization(
-                process_id,
-                reason="bozza richiesta su un piano non corrente",
-                immediate=True,
+                process_id, reason="bozza richiesta su un piano non corrente"
             )
         else:
             # Il piano manca, o descrive un altro set di fonti. Costruirlo qui e'

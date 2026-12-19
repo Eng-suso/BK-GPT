@@ -190,7 +190,9 @@ def _enqueue_plans_touched_by_source(
         .all()
     )
     for affected_process_id in affected:
-        plans.enqueue_plan_materialization(affected_process_id, reason=reason, session=session)
+        plans.enqueue_plan_materialization(
+            affected_process_id, reason=reason, session=session, wait_for_quiet=True
+        )
 
 
 def create_project_source(
@@ -620,7 +622,9 @@ def _approve_source(session: Any, source: WorkspaceSource, *, reason: str) -> No
         # piani: confermarla non li rende vecchi.
         affected = []
     for affected_process_id in affected:
-        plans.enqueue_plan_materialization(affected_process_id, reason=reason, session=session)
+        plans.enqueue_plan_materialization(
+            affected_process_id, reason=reason, session=session, wait_for_quiet=True
+        )
     if source.storage_key and source.claims_status != "done":
         # P1.12: l'estrazione delle affermazioni parte da un gesto del
         # consulente - questa conferma - e mai da sola.
