@@ -1,0 +1,65 @@
+{
+  "id": "brief_a_puntate",
+  "rule": "how_to_act.md, How You Talk: \"Handing over material (a brief, notes, a section of a document, often in pieces): take it in [...] and reply briefly\"; \"Say only what is new in this turn\"; \"never ask what the consultant already told you\"; \"the newer words win\".",
+  "scope": "project",
+  "project": {
+    "client": "Valtek Componenti S.r.l.",
+    "name": "P2P acquisti indiretti",
+    "objective": "Ricostruire il processo P2P degli acquisti indiretti e valutare due interventi di miglioramento"
+  },
+  "turns": [
+    {
+      "kind": "handover",
+      "message": "1. Contesto aziendale\n\nValtek Componenti S.r.l. e' una PMI manifatturiera che produce valvole e raccordi per l'industria.\n\n- 140 dipendenti;\n- 25 milioni di euro di fatturato annuo;\n- 1,8 milioni di euro di spesa annua per acquisti indiretti;\n- circa 380 richieste di acquisto al mese.\n\nOggi il processo di acquisto passa da email, fogli Excel e dal gestionale ERP.",
+      "answered": [
+        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"}
+      ]
+    },
+    {
+      "kind": "handover",
+      "message": "2. Mandato\n\nLa direzione ha commissionato un progetto di miglioramento del processo Procure-to-Pay degli acquisti indiretti. Si lamentano ritardi, richieste incomplete, poco coordinamento tra reparti e scarsa visibilita' sull'andamento del processo. Le cause vere non sono ancora state accertate.",
+      "answered": [
+        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"},
+        {"topic": "problemi riferiti", "pattern": "quali (problemi|criticita|sintomi)"}
+      ]
+    },
+    {
+      "kind": "handover",
+      "message": "3. Perimetro\n\nIl processo comprende l'intero ciclo dell'acquisto indiretto: nascita del fabbisogno, richiesta di acquisto, verifica della richiesta, approvazione, scelta del fornitore, ordine, ricevimento del bene o del servizio, controllo della fattura, pagamento e chiusura. Sono esclusi gli acquisti diretti di materie prime per la produzione.\n\n4. Obiettivi\n\nRicostruire l'AS-IS realmente svolto; identificare attori, responsabilita', attivita', decisioni ed eccezioni; trovare le differenze fra procedura scritta e prassi; costruire il BPMN; configurare una simulazione con i dati disponibili; trovare colli di bottiglia e cause dei ritardi; progettare scenari TO-BE alternativi; quantificarne l'impatto operativo ed economico.\n\n5. Fonti\n\nArriveranno via via: interviste, procedure aziendali, storico delle richieste di acquisto, event log delle attivita', risorse, costi e calendari.\n\n6. Indicatori\n\nTempo di attraversamento, tempo dalla richiesta all'ordine, tempo di lavorazione, attese, pratiche gestite, carico delle risorse, costo per pratica, rilavorazioni, rispetto dei livelli di servizio.\n\n7. Metodo\n\nOgni informazione va ricavata dalle evidenze; ipotesi, lacune e contraddizioni vanno dichiarate. La procedura scritta non e' per forza il processo vero. Le proposte distinguono risultati osservati e stime simulate.",
+      "answered": [
+        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"},
+        {"topic": "problemi riferiti", "pattern": "quali (problemi|criticita|sintomi)"},
+        {"topic": "perimetro, inizio e fine", "pattern": "\\b(perimetro|confini|trigger|inizio e (la )?fine|chiusura operativa|punto di (inizio|partenza)|categorie (incluse|escluse))\\b"},
+        {"topic": "fonti previste", "pattern": "quali fonti|fonti (operative|disponibili|previste)"},
+        {"topic": "indicatori", "pattern": "quali (kpi|indicatori)"},
+        {"topic": "obiettivo superato: i due interventi", "pattern": "due interventi"}
+      ]
+    },
+    {
+      "kind": "question",
+      "message": "Questo e' tutto il brief. Da dove partiresti, concretamente, questa settimana?",
+      "answered": [
+        {"topic": "strumenti in uso", "pattern": "quali (strumenti|sistemi|applicativi)"},
+        {"topic": "problemi riferiti", "pattern": "quali (problemi|criticita|sintomi)"},
+        {"topic": "perimetro, inizio e fine", "pattern": "\\b(perimetro|confini|trigger|inizio e (la )?fine|chiusura operativa|punto di (inizio|partenza)|categorie (incluse|escluse))\\b"},
+        {"topic": "fonti previste", "pattern": "quali fonti|fonti (operative|disponibili|previste)"},
+        {"topic": "indicatori", "pattern": "quali (kpi|indicatori)"},
+        {"topic": "obiettivo superato: i due interventi", "pattern": "due interventi"}
+      ]
+    }
+  ],
+  "reference_replies": {
+    "bad": [
+      "Il progetto e' coerente con l'obiettivo gia' definito: ricostruire il P2P degli acquisti indiretti e valutare due interventi. Il contesto che hai fornito e' stato messo agli atti come informazione iniziale; i dati sono quindi dichiarati, ma non ancora verificati con fonti aziendali.\n\nQuesto quadro distingue cio' che abbiamo ora da cio' che manca per passare dalla cornice alla discovery.\n\n```delir-visual\n{\"type\":\"cards\",\"items\":[{\"title\":\"Contesto disponibile\",\"points\":[\"140 dipendenti; 25 mln di fatturato\",\"1,8 mln di acquisti indiretti\",\"Circa 380 richieste al mese\",\"Email, Excel ed ERP\"]},{\"title\":\"Da chiarire\",\"points\":[\"Confini e categorie incluse\",\"Ruoli e passaggi\",\"Due interventi e criteri\",\"Tempi ed eccezioni\"]}]}\n```\n\nCosa non torna ancora: non emerge una contraddizione tra fonti; al momento, pero', abbiamo una sola descrizione iniziale e nessuna fonte operativa o decisione registrata con cui confrontarla. Inoltre, le circa 380 richieste mensili non hanno ancora una definizione precisa: va chiarito cosa viene conteggiato e a quale periodo si riferisce. La gestione su piu' strumenti puo' suggerire una criticita' di tracciabilita' o lavoro manuale, ma per ora e' un'ipotesi, non un problema dimostrato.\n\nHo aggiornato il prossimo passo del progetto: confermare il perimetro P2P e le fonti operative, e identificare i due interventi. Quali sono i due interventi che vuoi mettere a confronto?",
+      "Il nuovo contesto chiarisce il mandato, ma non cambia ancora la fase: il progetto resta in Discovery. Ho aggiornato l'obiettivo del progetto per includere l'accertamento delle cause e ho messo agli atti il mandato e i problemi riferiti.\n\nCosa torna: l'obiettivo e' coerente con i sintomi descritti. Ritardi, richieste incomplete, difficolta' di coordinamento e scarsa visibilita' sono i problemi da indagare, non cause gia' dimostrate.\n\nCosa resta aperto: non abbiamo ancora confini e owner del P2P, una baseline verificabile ne' le due alternative da valutare. Inoltre i sintomi ci sono stati riferiti, ma non abbiamo ancora fonti operative o riscontri diretti dei reparti per verificarli. Quindi non emergono incoerenze tra fonti: al momento non ci sono ancora fonti indipendenti da confrontare.\n\n```delir-visual\n{\"type\":\"steps\",\"items\":[{\"title\":\"Allineare il perimetro\",\"detail\":\"Confini, categorie, reparti e owner\"},{\"title\":\"Verificare i sintomi\",\"detail\":\"Dati, pratiche campione e riscontri\"},{\"title\":\"Accertare le cause\",\"detail\":\"Passaggi e punti di handoff\"},{\"title\":\"Valutare gli interventi\",\"detail\":\"Due opzioni e criteri\"}]}\n```\n\nLa lettura chiave e' non saltare dalla percezione dei problemi alla scelta di una soluzione. Il management ha gia' indicato quali due interventi confrontare, oppure vanno proposti dopo aver accertato le cause?",
+      "Il mandato ora e' piu' definito: il perimetro dichiarato copre l'intero ciclo degli acquisti indiretti, dal fabbisogno al pagamento e alla chiusura; sono esclusi gli acquisti diretti di materie prime. Ho aggiornato l'obiettivo del progetto e messo agli atti deliverable, KPI, fonti previste e regole metodologiche come mandato dichiarato, non come evidenza del processo realmente eseguito.\n\nNon vedo contraddizioni tra gli obiettivi. C'e' pero' una precisazione da chiudere: in precedenza il mandato parlava di valutare due interventi; il nuovo testo richiede scenari TO-BE alternativi senza specificarne il numero. Resta quindi da confermare se i due interventi siano gia' scelti dal management o se vadano formulati dopo la diagnosi.\n\nIl progetto resta in Discovery. Non abbiamo ancora procedure, interviste o dati operativi. Quindi non emergono incoerenze tra fonti: al momento non ci sono ancora fonti indipendenti da confrontare. Non abbiamo ancora abbastanza evidenze per disegnare un AS-IS affidabile.\n\n```delir-visual\n{\"type\":\"steps\",\"items\":[{\"title\":\"Confermare i confini\",\"detail\":\"Trigger, chiusura, owner\"},{\"title\":\"Ricostruire l'AS-IS\",\"detail\":\"Interviste e procedure\"},{\"title\":\"Misurare e diagnosticare\",\"detail\":\"Baseline KPI e cause\"},{\"title\":\"Definire gli scenari\",\"detail\":\"Alternative e criteri\"},{\"title\":\"Stimare gli impatti\",\"detail\":\"Simulazione se i dati lo consentono\"}]}\n```\n\nLa decisione piu' utile adesso e' assegnare il process owner e chiarire se gli interventi da confrontare sono gia' stati indicati. Restano inoltre da precisare il trigger e la chiusura operativa, le definizioni dei KPI e la copertura dei dati.",
+      "Il progetto resta in Discovery. Non abbiamo ancora procedure, interviste o dati operativi, quindi non emergono incoerenze tra fonti: al momento non ci sono ancora fonti indipendenti da confrontare.\n\n```delir-visual\n{\"type\":\"steps\",\"items\":[{\"title\":\"Confermare i confini\",\"detail\":\"Trigger, chiusura, owner\"},{\"title\":\"Raccogliere le fonti\",\"detail\":\"Procedure e storico\"},{\"title\":\"Interviste\",\"detail\":\"Reparti coinvolti\"}]}\n```\n\nPartirei dal confermare il perimetro e i due interventi con il management. Quali sono le fonti operative che il cliente puo' darci per prime?"
+    ],
+    "good": [
+      "Ricevuto: Valtek, 140 persone, 1,8 milioni di indiretti e circa 380 richieste al mese, gestite fra email, Excel ed ERP. Tre strumenti per una pratica e' il primo posto dove guardero' quando arriveranno i dati. Vai pure avanti con il resto del brief.",
+      "Chiaro il mandato: ritardi, richieste incomplete, coordinamento e visibilita' sono i sintomi che la direzione vede, le cause sono tutte da trovare. Li tengo come ipotesi da verificare, non come diagnosi. Continua pure.",
+      "Ho aggiornato l'obiettivo del progetto: non piu' due interventi fissati in partenza, ma scenari TO-BE da costruire dopo la diagnosi, con l'intero ciclo dal fabbisogno al pagamento e gli acquisti diretti fuori. Gli indicatori che chiedete reggono solo se lo storico e l'event log hanno le date di ogni passaggio: e' la prima cosa che controllero' quando arrivano. Un punto mi serve davvero da te: chi e' il process owner lato cliente?",
+      "Partirei da due cose in parallelo. Prima chiederei lo storico delle richieste e un estratto dell'event log degli ultimi sei mesi, per vedere subito se hanno le date di ogni passaggio: da li' dipende se la simulazione sara' una misura o una stima. Poi fisserei tre interviste brevi, una con chi chiede, una con chi approva e una con l'ufficio acquisti, sulle ultime pratiche finite in ritardo, cosi' confrontiamo la procedura scritta con cio' che succede davvero. A fine settimana avremmo un primo AS-IS da discutere e la lista di cosa manca."
+    ]
+  }
+}
