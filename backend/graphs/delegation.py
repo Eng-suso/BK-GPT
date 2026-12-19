@@ -39,6 +39,7 @@ from langgraph.prebuilt import InjectedState
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
+from backend.agents.scope_guard import bind_active_scope
 from backend.graphs.agent_budget import (
     COST_KEY,
     STARTED_AT_KEY,
@@ -253,6 +254,13 @@ def resolve_target(
         "bpmn_model_id": None,
         "scope_key": scope_key,
     }
+
+
+def delegated_chat_scope(scope: dict[str, str | None]) -> ProjectChatScope | ProcessChatScope:
+    """Lo scope di chat dello specialista, da quello che `resolve_target` ha verificato."""
+    if scope["scope_type"] == "process":
+        return ProcessChatScope(type="process", project_id=scope["project_id"], process_id=scope["process_id"])
+    return ProjectChatScope(type="project", project_id=scope["project_id"])
 
 
 def _fallback_report(result: dict) -> DelegationReport:
@@ -495,18 +503,23 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         # chiamate nello stesso passo: il consulente leggerebbe due risposte.
         direct = answer_directly and not open_plan_steps(state) and _only_call_of_its_step(state)
         agent = agents[target]
-        result = (agent.answer_graph if direct else agent.graph).invoke(
-            {
-                STEPS_KEY: steps,
-                TOOL_CALLS_KEY: tool_calls,
-                COST_KEY: cost,
-                STARTED_AT_KEY: state.get(STARTED_AT_KEY),
-                **scope,
-                "chat_mode": "delegated_answer" if direct else "delegated",
-                "messages": [delegation_task_message(task, expected_output)],
-            },
-            config if direct else unstreamed_config(config),
-        )
+        # I chokepoint dei tool (`scope_guard`) leggono lo scope attivo del run:
+        # per la durata della delega e' quello dello specialista, appena
+        # verificato nel tenant. Senza, dalla chat del consulente (nessun
+        # progetto) ogni lettura dello specialista veniva rifiutata.
+        with bind_active_scope(delegated_chat_scope(scope)):
+            result = (agent.answer_graph if direct else agent.graph).invoke(
+                {
+                    STEPS_KEY: steps,
+                    TOOL_CALLS_KEY: tool_calls,
+                    COST_KEY: cost,
+                    STARTED_AT_KEY: state.get(STARTED_AT_KEY),
+                    **scope,
+                    "chat_mode": "delegated_answer" if direct else "delegated",
+                    "messages": [delegation_task_message(task, expected_output)],
+                },
+                config if direct else unstreamed_config(config),
+            )
         entity_id = scope["process_id"] or scope["project_id"]
         if direct:
             # Se lo specialista non chiude con una risposta, chi ha delegato
