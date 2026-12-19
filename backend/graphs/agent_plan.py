@@ -97,7 +97,8 @@ def plan_update(steps: list[PlanStep], tool_call_id: Annotated[str, InjectedTool
 
     Usalo per un lavoro vero di piu' passi con i tool (leggere piu' fonti,
     poi scrivere, poi verificare); ricevere materiale dal consulente,
-    salvarlo e rispondere non e' un compito. Prima di cominciare scrivi i passi, poi aggiorna gli stati mentre lavori (un solo passo
+    salvarlo e rispondere non e' un compito. Prima di cominciare scrivi i
+    passi, poi aggiorna gli stati mentre lavori (un solo passo
     in_progress alla volta). Chiudi il compito solo con ogni passo done, o
     blocked con il motivo nella nota. Il runtime controlla il piano prima che
     tu chiuda.
