@@ -276,7 +276,7 @@ def test_plan_resolution_empty_when_disabled(scope, monkeypatch):
     assert llm.calls == []  # nessuna chiamata: feature spenta
 
 
-def test_plan_resolution_propagates_embedding_count_mismatch(monkeypatch):
+def test_plan_resolution_propagates_embedding_count_mismatch(scope, monkeypatch):
     """Meno vettori che nomi e' una risposta rotta del provider, non un'assenza.
 
     Con `zip(..., strict=True)` l'errore sale fino a chi scrive l'evidenza;
@@ -286,7 +286,57 @@ def test_plan_resolution_propagates_embedding_count_mismatch(monkeypatch):
     monkeypatch.setattr(er.embeddings, "embed_texts", lambda _texts: [[0.0]])
 
     with pytest.raises(ValueError):
-        er.plan_resolution("consultant", "client", ["nome uno", "nome due"])
+        er.plan_resolution(scope["consultant"], scope["client"], ["nome uno", "nome due"])
+
+
+def test_plan_resolution_skips_the_embedding_of_a_known_name(scope, monkeypatch):
+    """Un nome gia' nel grafo con il suo vettore non si manda all'embedder.
+
+    Il merge tiene il vettore che la riga ha (`COALESCE`): calcolarne un altro
+    era una chiamata buttata a ogni pacchetto che nomina la stessa entita'.
+    """
+    with MIGRATOR.begin() as conn:
+        _ctx(conn, scope["consultant"], scope["client"])
+        _insert_entity(
+            conn, scope["consultant"], scope["client"], "Direzione Vendite",
+            embedding=embeddings.to_pgvector([0.1] * 1536),
+        )
+    sent: list[list[str]] = []
+
+    def _embed(texts):
+        sent.append(list(texts))
+        return [[0.0] * 1536 for _ in texts]
+
+    monkeypatch.setattr(er.embeddings, "embed_texts", _embed)
+
+    plan = er.plan_resolution(
+        scope["consultant"], scope["client"],
+        ["direzione vendite", "Nuovo sistema ABC"], llm=FakeLLM(0),
+    )
+
+    assert sent == [["Nuovo sistema ABC"]]
+    assert plan.lookup("direzione vendite")[0].method == "exact_name"
+
+
+def test_a_known_name_without_a_vector_is_still_embedded(scope, monkeypatch):
+    """Una riga senza vettore lo riceve dal merge: per lei l'embedding serve ancora."""
+    with MIGRATOR.begin() as conn:
+        _ctx(conn, scope["consultant"], scope["client"])
+        _insert_entity(conn, scope["consultant"], scope["client"], "Direzione Acquisti")
+    sent: list[list[str]] = []
+
+    def _embed(texts):
+        sent.append(list(texts))
+        return [[0.0] * 1536 for _ in texts]
+
+    monkeypatch.setattr(er.embeddings, "embed_texts", _embed)
+
+    plan = er.plan_resolution(
+        scope["consultant"], scope["client"], ["direzione acquisti"], llm=FakeLLM(0)
+    )
+
+    assert sent == [["direzione acquisti"]]
+    assert plan.lookup("direzione acquisti")[1] is not None
 
 
 # --- livello vettoriale reale -------------------------------------------

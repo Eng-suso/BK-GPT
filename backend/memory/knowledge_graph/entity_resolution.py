@@ -21,8 +21,9 @@ Tre livelli, dal piu' certo al piu' incerto:
 
 **Confine LLM/runtime.** L'LLM propone (`Match`), il runtime dispone: applicare
 il piano e' UPSERT deterministico in `canonical.write_entity`. `plan_resolution`
-lavora in due fasi: (1) `shortlist` fa il lookup deterministico di TUTTI i nomi
-in una `canonical_session` read-only, poi la sessione si CHIUDE; (2) `decide`
+fa i due passi di `shortlist` separati: (1) match esatto di TUTTI i nomi in una
+`canonical_session` read-only; (2) embedding solo dei nomi che ne hanno bisogno,
+a sessione chiusa; (3) candidati fuzzy dei nomi rimasti aperti; (4) `decide`
 fa il giudizio LLM sui nomi incerti, con nessuna connessione DB aperta. Mai una
 chiamata di rete mentre si tiene un lock o uno snapshot. La RLS della sessione
 limita la ricerca al cliente corrente: mai merge cross-client (INV-6).
@@ -110,6 +111,9 @@ class Match:
     canonical_name: str
     method: MatchMethod
     reason: str = ""
+    # La riga ha gia' il vettore del nome: il merge lo tiene (`COALESCE`), e
+    # calcolarne un altro per lei e' una chiamata all'embedder buttata.
+    has_embedding: bool = False
 
 
 @dataclass(frozen=True)
@@ -182,7 +186,8 @@ def _exact(
     rows = session.execute(
         text(
             "SELECT id, canonical_name, entity_type, "
-            "       lower(canonical_name) = :n AS name_hit "
+            "       lower(canonical_name) = :n AS name_hit, "
+            "       embedding IS NOT NULL AS has_embedding "
             "FROM kg_entity "
             "WHERE client_id = :cl AND status = 'active' "
             "  AND id <> CAST(:excl AS uuid) "
@@ -205,6 +210,7 @@ def _exact(
                 entity_id=str(row.id),
                 canonical_name=row.canonical_name,
                 method="exact_name" if row.name_hit else "exact_alias",
+                has_embedding=bool(row.has_embedding),
             )
     return None
 
@@ -547,11 +553,13 @@ def plan_resolution(
 ) -> ResolutionPlan:
     """Risolve un insieme di nomi entita' PRIMA della transazione di scrittura.
 
-    (1) lookup deterministico di TUTTI i nomi in una `canonical_session`
-    read-only, poi la sessione si CHIUDE; (2) giudizio LLM sui nomi rimasti
-    incerti, senza alcuna connessione DB aperta. Nessuna chiamata di rete
-    mentre si tiene un lock o uno snapshot. No-op (piano vuoto) senza cliente o
-    con `settings.canonical_entity_resolution` a False.
+    (1) match esatto di TUTTI i nomi in una `canonical_session` read-only;
+    (2) embedding solo dei nomi senza match esatto (cercano candidati per
+    coseno, e da nuovi lo salvano) o il cui match non ha ancora un vettore, a
+    sessione chiusa; (3) candidati fuzzy dei nomi rimasti aperti; (4) giudizio
+    LLM sui nomi incerti, senza alcuna connessione DB aperta. Nessuna chiamata
+    di rete mentre si tiene un lock o uno snapshot. No-op (piano vuoto) senza
+    cliente o con `settings.canonical_entity_resolution` a False.
     """
     if not client_id or not settings.canonical_entity_resolution:
         return EMPTY_PLAN
@@ -564,25 +572,47 @@ def plan_resolution(
     if not uniq:
         return EMPTY_PLAN
 
-    vec_by_display = _embed_names(list(uniq.values()))
+    try:
+        # (1) match esatto — in sessione, nessun vettore richiesto
+        with canonical_session(consultant_id, client_id) as session:
+            exact = {
+                key: _exact(session, str(client_id), key, _OTHER, None, project_id)
+                for key in uniq
+            }
+    except Exception as exc:  # noqa: BLE001 — best-effort, come il ramo largo qui sotto
+        # Nessun match, ma i nomi nuovi entrano comunque con il loro vettore.
+        degradation_counters.bump("entity_resolution", "plan_failed", detail=str(exc))
+        vec_by_display = _embed_names(list(uniq.values()))
+        return ResolutionPlan(
+            matches={},
+            name_vectors={key: vec_by_display.get(display) for key, display in uniq.items()},
+        )
+
+    # (2) embedding — fuori da ogni sessione, solo dove serve
+    to_embed = [
+        uniq[key] for key, hit in exact.items() if hit is None or not hit.has_embedding
+    ]
+    vec_by_display = _embed_names(to_embed) if to_embed else {}
     name_vectors = {key: vec_by_display.get(display) for key, display in uniq.items()}
 
     try:
-        # (1) lookup — in sessione
-        with canonical_session(consultant_id, client_id) as session:
-            shortlisted = {
-                key: shortlist(
-                    session,
-                    client_id=client_id,
-                    entity_type=_OTHER,
-                    name=display,
-                    name_vec=name_vectors.get(key),
-                    project_id=project_id,
-                )
-                for key, display in uniq.items()
-            }
+        # (3) candidati dei nomi rimasti aperti — in sessione
+        shortlisted = {key: Shortlist(exact=hit, candidates=()) for key, hit in exact.items()}
+        open_keys = [key for key, hit in exact.items() if hit is None]
+        if open_keys:
+            with canonical_session(consultant_id, client_id) as session:
+                for key in open_keys:
+                    shortlisted[key] = Shortlist(
+                        exact=None,
+                        candidates=tuple(
+                            _candidates(
+                                session, str(client_id), key, name_vectors.get(key),
+                                _OTHER, None, project_id,
+                            )
+                        ),
+                    )
 
-        # (2) giudizio — nessuna connessione DB aperta
+        # (4) giudizio — nessuna connessione DB aperta
         model = llm if llm is not None else build_llm()
         matches: dict[str, ResolvedEntity] = {}
         for key, sl in shortlisted.items():
