@@ -114,8 +114,10 @@ function backendEnv(ops, rootEnv, frontendPort) {
     NEO4J_URL: `bolt://127.0.0.1:${ops.NEO4J_BOLT_PORT || "7687"}`,
     NEO4J_PASSWORD: ops.NEO4J_PASSWORD,
     DOCLING_SERVE_URL: `http://127.0.0.1:${ops.DOCLING_PORT || "5001"}`,
-    // In sviluppo i worker delle code restano spenti: mem0 spende token per riga.
-    WORKERS_IN_PROCESS: "false",
+    // Le code (grafo, piano, Mem0) girano anche in sviluppo: provare il prodotto
+    // con le code spente non dice niente. Il costo lo tengono basso la quiete
+    // prima di ricostruire il piano e Mem0 che salva i fatti senza estrarli.
+    // Chi le vuole spente mette WORKERS_IN_PROCESS=false nel .env alla radice.
   };
   const env = { ...process.env };
   for (const [key, value] of Object.entries(derived)) {
