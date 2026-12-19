@@ -110,6 +110,9 @@ class Match:
     canonical_name: str
     method: MatchMethod
     reason: str = ""
+    # La riga ha gia' il vettore del nome: il merge lo tiene (`COALESCE`), e
+    # calcolarne un altro per lei e' una chiamata all'embedder buttata.
+    has_embedding: bool = False
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,26 @@ class _Verdict(BaseModel):
     reason: str = Field(default="", description="Motivazione breve.")
 
 
+class _ItemVerdict(BaseModel):
+    item: int = Field(description="Numero (1-based) dell'elemento a cui risponde.")
+    match_index: int = Field(
+        default=0,
+        description="Numero (1-based) del candidato che e' la stessa entita', 0 se nessuno.",
+    )
+    reason: str = Field(default="", description="Motivazione breve.")
+
+
+class _BatchVerdict(BaseModel):
+    """Schema del giudizio su piu' nomi in una chiamata (trust boundary)."""
+
+    verdicts: list[_ItemVerdict] = Field(default_factory=list)
+
+
+# Quanti nomi incerti in un solo giudizio. Un'ingestione ne ha di solito uno o
+# due; il tetto tiene il prompt corto quando un pacchetto ne porta molti.
+MAX_BATCH = 10
+
+
 # --------------------------------------------------------------------------- #
 # lookup Postgres (deterministico)
 # --------------------------------------------------------------------------- #
@@ -182,7 +205,8 @@ def _exact(
     rows = session.execute(
         text(
             "SELECT id, canonical_name, entity_type, "
-            "       lower(canonical_name) = :n AS name_hit "
+            "       lower(canonical_name) = :n AS name_hit, "
+            "       embedding IS NOT NULL AS has_embedding "
             "FROM kg_entity "
             "WHERE client_id = :cl AND status = 'active' "
             "  AND id <> CAST(:excl AS uuid) "
@@ -205,6 +229,7 @@ def _exact(
                 entity_id=str(row.id),
                 canonical_name=row.canonical_name,
                 method="exact_name" if row.name_hit else "exact_alias",
+                has_embedding=bool(row.has_embedding),
             )
     return None
 
@@ -405,6 +430,99 @@ def adjudicate(
     )
 
 
+@dataclass(frozen=True)
+class _Pending:
+    """Un nome che il lookup non ha chiuso: va al giudizio."""
+
+    key: str
+    name: str
+    candidates: tuple[Candidate, ...]
+
+
+def _build_batch_prompt(items: list[_Pending], context: str | None) -> list:
+    from langchain_core.messages import HumanMessage, SystemMessage
+
+    lines = []
+    if context:
+        lines.append(f"Contesto in cui compaiono: {context.strip()[:500]}\n")
+    for number, item in enumerate(items, start=1):
+        lines.append(f"ELEMENTO {number}: NUOVA ENTITA' {item.name!r}")
+        lines.append("  CANDIDATI gia' nel grafo:")
+        for i, c in enumerate(item.candidates, start=1):
+            alias = f", alias noti: {', '.join(c.aliases)}" if c.aliases else ""
+            lines.append(f"    {i}. {c.canonical_name!r} (tipo: {c.entity_type}{alias})")
+    lines.append(
+        "\nPer ogni elemento: quale candidato e' LA STESSA entita' del mondo reale "
+        "della nuova entita'? Una risposta per elemento: item = numero "
+        "dell'elemento, match_index = numero del candidato, oppure 0 se nessuno."
+    )
+    return [SystemMessage(content=_SISTEMA), HumanMessage(content="\n".join(lines))]
+
+
+def _coerce_batch(raw: object) -> _BatchVerdict | None:
+    if isinstance(raw, _BatchVerdict):
+        return raw
+    if isinstance(raw, Mapping):
+        try:
+            return _BatchVerdict.model_validate(dict(raw))
+        except Exception:  # noqa: BLE001 — forma inattesa: model-behavior error
+            pass
+    logger.warning(
+        "entity_resolution: verdetto LLM di gruppo non validabile (%s)", type(raw).__name__
+    )
+    return None
+
+
+def adjudicate_batch(
+    llm: Any, items: list[_Pending], context: str | None
+) -> dict[str, Match]:
+    """Il giudizio di piu' nomi incerti in una chiamata sola.
+
+    Ogni chiamata ripeteva istruzioni e contesto per un nome solo: un pacchetto
+    di evidenza con due nomi incerti ne pagava due. Le regole del giudizio sono
+    le stesse di `adjudicate`; un elemento senza risposta valida non si fonde.
+    """
+    if not items:
+        return {}
+    prompt = _build_batch_prompt(items, context)
+    try:
+        if llm is GATEWAY:
+            raw: Any = llm_run(
+                task=LlmTask.ENTITY_RESOLUTION,
+                messages=prompt,
+                output=_BatchVerdict,
+                prompt_version=prompt_version(
+                    LlmTask.ENTITY_RESOLUTION.value, _SISTEMA, schema_part(_BatchVerdict)
+                ),
+            )
+        else:
+            raw = stream_to_final(llm, prompt)
+    except OperationNotOpen:
+        raise
+    except Exception as exc:  # noqa: BLE001 — il resolver e' best-effort, mai fatale
+        degradation_counters.bump("entity_resolution", "llm_failed", detail=str(exc))
+        return {}
+
+    batch = _coerce_batch(raw)
+    if batch is None:
+        return {}
+    matches: dict[str, Match] = {}
+    for verdict in batch.verdicts:
+        if not 1 <= verdict.item <= len(items):
+            continue
+        item = items[verdict.item - 1]
+        if item.key in matches or not 1 <= verdict.match_index <= len(item.candidates):
+            continue
+        chosen = item.candidates[verdict.match_index - 1]
+        matches[item.key] = Match(
+            entity_id=chosen.entity_id,
+            canonical_name=chosen.canonical_name,
+            method="llm",
+            reason=verdict.reason[:300],
+        )
+    return matches
+
+
 def build_llm() -> Any | None:
     """Il giudice del resolver: il gateway, o `None` se non c'e' una chiave.
 
@@ -547,11 +665,12 @@ def plan_resolution(
 ) -> ResolutionPlan:
     """Risolve un insieme di nomi entita' PRIMA della transazione di scrittura.
 
-    (1) lookup deterministico di TUTTI i nomi in una `canonical_session`
-    read-only, poi la sessione si CHIUDE; (2) giudizio LLM sui nomi rimasti
-    incerti, senza alcuna connessione DB aperta. Nessuna chiamata di rete
-    mentre si tiene un lock o uno snapshot. No-op (piano vuoto) senza cliente o
-    con `settings.canonical_entity_resolution` a False.
+    (1) match esatto di TUTTI i nomi in una `canonical_session` read-only;
+    (2) embedding solo dei nomi che ne hanno bisogno, a sessione chiusa;
+    (3) candidati fuzzy dei nomi rimasti aperti; (4) un giudizio LLM per gruppo
+    di nomi incerti (`MAX_BATCH`), senza alcuna connessione DB aperta. Nessuna
+    chiamata di rete mentre si tiene un lock o uno snapshot. No-op (piano vuoto)
+    senza cliente o con `settings.canonical_entity_resolution` a False.
     """
     if not client_id or not settings.canonical_entity_resolution:
         return EMPTY_PLAN
@@ -564,39 +683,66 @@ def plan_resolution(
     if not uniq:
         return EMPTY_PLAN
 
-    vec_by_display = _embed_names(list(uniq.values()))
+    try:
+        # (1) match esatto di tutti i nomi: non serve nessun vettore.
+        with canonical_session(consultant_id, client_id) as session:
+            exact = {
+                key: _exact(session, str(client_id), key, _OTHER, None, project_id)
+                for key in uniq
+            }
+    except Exception as exc:  # noqa: BLE001 — best-effort, come il ramo largo qui sotto
+        degradation_counters.bump("entity_resolution", "plan_failed", detail=str(exc))
+        return ResolutionPlan(matches={}, name_vectors={})
+
+    # (2) embedding solo dei nomi che ne hanno bisogno: quelli senza match esatto
+    # (cercano candidati per coseno, e da nuovi lo salvano) e quelli il cui
+    # match non ha ancora un vettore. Fuori da ogni sessione: e' una chiamata
+    # di rete.
+    to_embed = [
+        display
+        for key, display in uniq.items()
+        if exact[key] is None or not exact[key].has_embedding
+    ]
+    vec_by_display = _embed_names(to_embed) if to_embed else {}
     name_vectors = {key: vec_by_display.get(display) for key, display in uniq.items()}
 
     try:
-        # (1) lookup — in sessione
-        with canonical_session(consultant_id, client_id) as session:
-            shortlisted = {
-                key: shortlist(
-                    session,
-                    client_id=client_id,
-                    entity_type=_OTHER,
-                    name=display,
-                    name_vec=name_vectors.get(key),
-                    project_id=project_id,
-                )
-                for key, display in uniq.items()
-            }
+        # (3) candidati per i nomi rimasti aperti — in sessione
+        open_keys = [key for key in uniq if exact[key] is None]
+        candidates: dict[str, list[Candidate]] = {}
+        if open_keys:
+            with canonical_session(consultant_id, client_id) as session:
+                candidates = {
+                    key: _candidates(
+                        session, str(client_id), key, name_vectors.get(key), _OTHER, None,
+                        project_id,
+                    )
+                    for key in open_keys
+                }
 
-        # (2) giudizio — nessuna connessione DB aperta
-        model = llm if llm is not None else build_llm()
+        # (4) un giudizio per gruppo di nomi incerti — nessuna connessione aperta
         matches: dict[str, ResolvedEntity] = {}
-        for key, sl in shortlisted.items():
-            hit = decide(sl, name=uniq[key], entity_type=_OTHER, context=context, llm=model)
-            if hit is not None:
-                matches[key] = ResolvedEntity(hit.entity_id, hit.canonical_name, hit.method)
-                logger.info(
-                    "entity resolution: %r -> %r (%s)",
-                    uniq[key], hit.canonical_name, hit.method,
+        decided: dict[str, Match] = {key: hit for key, hit in exact.items() if hit is not None}
+        pending = [
+            _Pending(key=key, name=uniq[key], candidates=tuple(found))
+            for key, found in candidates.items()
+            if found
+        ]
+        model = llm if llm is not None else build_llm()
+        if model is not None:
+            for start in range(0, len(pending), MAX_BATCH):
+                decided.update(
+                    adjudicate_batch(model, pending[start : start + MAX_BATCH], context)
                 )
+        for key, hit in decided.items():
+            matches[key] = ResolvedEntity(hit.entity_id, hit.canonical_name, hit.method)
+            logger.info(
+                "entity resolution: %r -> %r (%s)", uniq[key], hit.canonical_name, hit.method
+            )
     except OperationNotOpen:
         # Anche qui: il rifiuto per operazione mancante non e' un guasto da
         # degradare. Questo `except` e' il piu' largo dei due, e lasciarlo
-        # inghiottire L2 renderebbe inutile il `raise` dentro `adjudicate`.
+        # inghiottire L2 renderebbe inutile il `raise` dentro `adjudicate_batch`.
         raise
     except Exception as exc:  # noqa: BLE001
         # La resolution e' best-effort (INV: merge mancato -> sweep). Un suo
