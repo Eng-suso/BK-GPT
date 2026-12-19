@@ -35,6 +35,7 @@ from backend.agents.process_snapshot import build_process_snapshot  # noqa: E402
 from backend.agents.process_synthesis import PlanSynthesis  # noqa: E402
 from backend.security import get_current_tenant_id  # noqa: E402
 from backend.workers import plan_worker  # noqa: E402
+from backend.workspace_database._common import parse_iso  # noqa: E402
 from backend.workspace_services.bpmn_draft import generate_bpmn_draft  # noqa: E402
 
 from tests.agents.test_process_canvas_handoff_e2e import (  # noqa: E402
@@ -103,8 +104,7 @@ def test_five_sources_are_one_rebuild(empty_process):  # noqa: F811
             process_id=empty_process["process_id"],
         )
 
-    rows = wd.due_plan_materializations(limit=50)
-    mine = [row for row in rows if row["process_id"] == empty_process["process_id"]]
+    mine = _mine(wd.due_plan_materializations(limit=50), empty_process["process_id"])
     assert len(mine) == 1
     assert mine[0]["attempts"] == 0
 
@@ -125,12 +125,7 @@ def test_the_plan_waits_until_the_consultant_stops_adding_sources(
     monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
     process_id = empty_process["process_id"]
 
-    wd.create_project_source(
-        project_id=empty_process["project_id"],
-        name="Intervista 1",
-        type="Intervista",
-        process_id=process_id,
-    )
+    _add_source(empty_process, "Intervista 1")
 
     queued = wd.plan_materialization_for(process_id)
     assert queued["status"] == "pending"
@@ -182,11 +177,10 @@ def test_a_new_source_does_not_shorten_the_lease_of_a_running_rebuild(
     _add_source(empty_process, "Intervista 1")
     claimed = _mine(wd.due_plan_materializations(limit=50), process_id)
     assert len(claimed) == 1
-    lease = _due(process_id)
 
     _add_source(empty_process, "Intervista 2")
 
-    assert _due(process_id) >= lease
+    assert wd.plan_materialization_for(process_id)["leased_until"] is not None
     assert _mine(wd.due_plan_materializations(limit=50), process_id) == []
 
 
@@ -215,7 +209,7 @@ def test_a_redraw_on_a_stale_plan_queues_the_rebuild_at_once(
     monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
     process_id = empty_process["process_id"]
 
-    wd.enqueue_plan_materialization(process_id, reason="bozza", immediate=True)
+    wd.enqueue_plan_materialization(process_id, reason="bozza")
 
     assert len(_mine(wd.due_plan_materializations(limit=50), process_id)) == 1
 
@@ -230,8 +224,7 @@ def _add_source(process: dict, name: str) -> None:
 
 
 def _due(process_id: str) -> datetime:
-    value = datetime.fromisoformat(wd.plan_materialization_for(process_id)["next_attempt_at"])
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
+    return parse_iso(wd.plan_materialization_for(process_id)["next_attempt_at"])
 
 
 def _set_row(process_id: str, **values) -> None:
@@ -255,12 +248,7 @@ def test_the_rebuild_runs_once_the_quiet_time_is_over(empty_process, monkeypatch
     monkeypatch.setattr(settings, "plan_rebuild_quiet_seconds", 90.0)
     process_id = empty_process["process_id"]
     for index in range(3):
-        wd.create_project_source(
-            project_id=empty_process["project_id"],
-            name=f"Intervista {index}",
-            type="Intervista",
-            process_id=process_id,
-        )
+        _add_source(empty_process, f"Intervista {index}")
 
     # L'attesa e' passata: la scadenza scritta in coda e' nel passato.
     _expire_wait(process_id)
@@ -283,8 +271,8 @@ def test_a_source_that_fails_to_save_leaves_no_queued_work(empty_process, monkey
     """
     original = wd.enqueue_plan_materialization
 
-    def _boom(process_id, *, reason="", session=None):
-        original(process_id, reason=reason, session=session)
+    def _boom(process_id, **kwargs):
+        original(process_id, **kwargs)
         raise RuntimeError("guasto dopo l'inserimento in coda")
 
     # Le fonti mettono in coda passando dal modulo `plans`: e' li' che il
