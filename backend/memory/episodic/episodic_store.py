@@ -389,19 +389,29 @@ def save_episode_memory(
     )
 
 
-def episodes_with_same_text(episode_id: str, content_hash: str) -> list[dict]:
-    """Gli altri episodi dello spazio con lo stesso testo: dicono se il testo serve ancora."""
+def _others(episode_id: str, *conditions) -> list[dict]:
     statement = (
         select(Episode, EpisodeSource)
         .join(EpisodeSource, EpisodeSource.source_id == Episode.source_id)
-        .where(
-            _is_mine(),
-            Episode.episode_id != episode_id,
-            EpisodeSource.content_hash == content_hash,
-        )
+        .where(_is_mine(), Episode.episode_id != episode_id, *conditions)
     )
     with episodic_connection() as session:
         return [episode_to_dict(episode, source) for episode, source in session.execute(statement)]
+
+
+def others_with_same_text(episode: dict) -> list[dict]:
+    """Gli altri episodi con lo stesso testo: dicono se nel grafo serve ancora."""
+    return _others(episode["episode_id"], EpisodeSource.content_hash == episode["content_hash"])
+
+
+def others_with_same_name(episode: dict) -> list[dict]:
+    """Gli altri episodi che condividono la voce Fonti: stesso titolo, progetto e processo."""
+    return _others(
+        episode["episode_id"],
+        Episode.project == episode["project"],
+        Episode.process_id == episode["process_id"],
+        func.lower(EpisodeSource.title) == episode["source_title"].lower(),
+    )
 
 
 def local_episode_matches(

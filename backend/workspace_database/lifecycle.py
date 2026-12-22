@@ -602,6 +602,9 @@ def reset_workspace() -> None:
         )
     for client_id in client_ids:
         delete_client(client_id)
+    from backend.memory.knowledge_graph import erase
+
+    erase.erase_remaining_episodes()
 
     # Quello che non sta sotto nessun cliente.
     storage_keys: list[str] = []

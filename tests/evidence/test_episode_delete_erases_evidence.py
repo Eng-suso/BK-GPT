@@ -200,6 +200,29 @@ def test_the_same_text_saved_twice_stays_until_the_last_copy_goes(place: Place) 
     assert _left(place, same) == {}
 
 
+def test_two_interviews_with_one_name_share_the_source_entry(place: Place) -> None:
+    for number in ("uno", "due"):
+        manage_process_evidence.invoke({
+            "operation": "save_interview", "project_id": place.project,
+            "process_id": place.process, "title": "Laura", "raw_content": f"{place.canary} {number}",
+        })
+    episodes = episodic_store.list_episode_memory(project=place.project)
+    for episode, left in zip(episodes, (["Laura"], []), strict=True):
+        erase.erase_episode(episode["episode_id"])
+        assert [source["name"] for source in wd.list_project_sources(place.project)] == left
+
+
+def test_emptying_the_workspace_takes_interviews_without_a_project(place: Place) -> None:
+    episodic_store.save_episode_memory(
+        episode_type="note", title="Nota", raw_content=f"libera {place.canary}"
+    )
+    wd.reset_workspace()
+    _sync()
+    assert episodic_store.list_episode_memory(status="any") == []
+    assert place.copies() == []
+    assert _left(place, place.canary) == {}
+
+
 def test_a_packet_still_queued_does_not_write_it_back(place: Place) -> None:
     mine = f"margine {place.canary}-uno"
     erase.erase_episode(_save(place, "Laura", mine))

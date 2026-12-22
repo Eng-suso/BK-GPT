@@ -252,7 +252,7 @@ def erase_episode(episode_id: str) -> dict:
     if episode is None:
         return {"status": "not_found"}
     project = episode["project"]
-    twins = episodic_store.episodes_with_same_text(episode_id, episode["content_hash"])
+    twins = episodic_store.others_with_same_text(episode)
     if settings.canonical_database_url:
         client_id = _client_of(project)
         _forget_memories(
@@ -260,21 +260,20 @@ def erase_episode(episode_id: str) -> dict:
         )
         if client_id and all(_client_of(twin["project"]) != client_id for twin in twins):
             _erase_chat_text(client_id, episode["source_text"])
-    if project:
-        same_name = [
-            other
-            for other in episodic_store.list_episode_memory(
-                project=project, process_id=episode["process_id"], status="any", limit=1000
-            )
-            if other["episode_id"] != episode_id
-            and other["process_id"] == episode["process_id"]
-            and other["source_title"].split() == episode["source_title"].split()
-        ]
-        if not same_name:
-            workspace_database.delete_chat_source(
-                project, episode["process_id"], episode["source_title"]
-            )
+    if project and not episodic_store.others_with_same_name(episode):
+        workspace_database.delete_chat_source(
+            project, episode["process_id"], episode["source_title"]
+        )
     return episodic_store.delete_episode_memory(episode_id)
+
+
+def erase_remaining_episodes() -> None:
+    """Le interviste rimaste nello spazio: quelle che non stanno sotto nessun progetto."""
+    from backend.memory.episodic import episodic_store
+
+    while batch := episodic_store.list_episode_memory(status="any", limit=100):
+        for episode in batch:
+            erase_episode(episode["episode_id"])
 
 
 def _erase_chat_text(client_id: str, content: str) -> None:
