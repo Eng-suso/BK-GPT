@@ -509,6 +509,11 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   superuser del cluster (l'unico ruolo che passa la RLS):
   `SELECT episode_id, title, project, created_at FROM episodes WHERE tenant_id IS NULL;`
   `UPDATE episodes SET tenant_id = '<tenant>' WHERE episode_id = '<id>';`
+  La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
+  mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
+  Tornare all'immagine precedente richiede anche il downgrade a
+  `0044_plan_pending_since`: il codice vecchio non imposta il tenant, quindi non
+  vedrebbe nessun episodio e non riuscirebbe a salvarne.
 
 ### B8 — Mem0: isolamento tenant  ⬜
 - **Perché è critico:** il recall Mem0 entra nel **prompt dell'LLM**. Un leak
