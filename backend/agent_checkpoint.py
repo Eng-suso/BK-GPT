@@ -32,9 +32,6 @@ def agent_checkpoint_thread_id(thread_id: str, scope_key: str | None) -> str:
 
 def conversation_keys(session: Session, thread_id: str) -> list[str]:
     """Le chiavi con cui l'agente ricorda una conversazione, una per scope usato."""
-    # Le tabelle le crea il checkpointer al primo turno: prima non c'e' niente.
-    if session.execute(text("SELECT to_regclass('checkpoints')")).scalar() is None:
-        return []
     return list(
         session.execute(
             text(
@@ -57,6 +54,22 @@ def delete_checkpoints(session: Session, keys: list[str]) -> None:
             session.execute(text(f"DELETE FROM {table} WHERE thread_id = ANY(:keys)"), {"keys": keys})
 
 
+def create_checkpoint_tables(url: str) -> None:
+    """Crea o aggiorna le tabelle di LangGraph. Idempotente, la chiama ogni migrazione.
+
+    Non l'app: il suo ruolo non puo' creare tabelle.
+    """
+    from langgraph.checkpoint.postgres import PostgresSaver
+
+    with PostgresSaver.from_conn_string(_psycopg(url)) as saver:
+        saver.setup()
+
+
+def _psycopg(url: str) -> str:
+    """psycopg vuole lo scheme puro, senza il dialetto SQLAlchemy."""
+    return url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
 def _conninfo() -> str:
     url = settings.workspace_database_url
     if not url:
@@ -64,8 +77,7 @@ def _conninfo() -> str:
             "WORKSPACE_DATABASE_URL non configurata: serve per il checkpointer "
             "LangGraph (stato conversazioni). Vedi ops/README.md."
         )
-    # psycopg vuole lo scheme puro, senza il dialetto SQLAlchemy
-    return url.replace("postgresql+psycopg://", "postgresql://")
+    return _psycopg(url)
 
 
 @lru_cache(maxsize=1)
@@ -83,9 +95,7 @@ def get_checkpointer():
         open=True,
         kwargs={"autocommit": True, "row_factory": dict_row},
     )
-    saver = PostgresSaver(pool)
-    saver.setup()  # idempotente: crea le tabelle di checkpoint se mancano
-    return saver
+    return PostgresSaver(pool)
 
 
 @atexit.register

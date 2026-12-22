@@ -85,9 +85,12 @@ class Settings(BaseSettings):
     memory_verbatim_facts: bool = True
 
     # --- stato operativo su Postgres (workspace / chat / checkpoint / episodic) --
-    # DSN come ruolo delir_workspace (owner del database `workspace`).
+    # DSN come ruolo delir_workspace_app (solo righe, non puo' togliere la RLS).
     # OBBLIGATORIA: senza, l'app non parte. Niente fallback SQLite.
     workspace_database_url: str | None = None
+    # DSN come ruolo delir_workspace (owner del database `workspace`). Usata solo dalle
+    # migrazioni; vuota in sviluppo, dove `workspace_database_url` e' gia' l'owner.
+    workspace_migrator_url: str | None = None
     # Dove stanno i file originali delle fonti. Vuoto: `data/` nella radice
     # del progetto, qualunque sia la cartella da cui parte il processo
     # (backend/workspace_services/blob_store.py).
@@ -390,6 +393,11 @@ class Settings(BaseSettings):
         # devono passare l'avvio e poi far cadere ogni richiesta nel ramo del
         # token condiviso.
         return value.strip().lower() if isinstance(value, str) else value
+
+    @property
+    def workspace_owner_url(self) -> str | None:
+        """Chi puo' cambiare lo schema del database `workspace`."""
+        return self.workspace_migrator_url or self.workspace_database_url
 
 
 settings = Settings()
