@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, delete, func, or_, select
 
+from backend.local_store import across_tenants
 from backend.security import get_current_user_id
 from backend.workspace_database import plans
 from backend.workspace_database._common import now_iso, slugify, tenant_id, tenant_row, unique_id
@@ -406,7 +407,7 @@ def due_source_acquisitions(limit: int = 2, *, only_tenant_id: str | None = None
     lease_until = (
         datetime.now(UTC) + timedelta(seconds=ACQUISITION_LEASE_SECONDS)
     ).isoformat(timespec="seconds")
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspaceSource)
             .where(WorkspaceSource.acquisition_status == "pending")
@@ -712,7 +713,7 @@ def discard_uploaded_source(source_id: str) -> bool:
 
 def source_acquisition_stats() -> dict[str, int]:
     """Quante fonti aspettano di essere lette e quante hanno smesso di riprovare."""
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         rows = session.execute(
             select(WorkspaceSource.acquisition_status, func.count())
             .where(WorkspaceSource.acquisition_status.is_not(None))

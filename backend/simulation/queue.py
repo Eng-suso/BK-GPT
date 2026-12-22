@@ -24,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from backend.local_store import across_tenants
 from backend.schemas.simulation import SimSlaConfig, SimulationQueueView
 from backend.settings import settings
 from backend.simulation.costs import FixedCosts
@@ -114,7 +115,10 @@ def admit(session: Session, runs: int = 1) -> None:
     """
     hold_queue(session)
     reap_stale_runs(session)
-    waiting = session.execute(select(func.count()).select_from(WorkspaceSimulationRun).where(_queued())).scalar_one()
+    with across_tenants(session):
+        waiting = session.execute(
+            select(func.count()).select_from(WorkspaceSimulationRun).where(_queued())
+        ).scalar_one()
     if waiting + runs <= settings.simulation_max_queued_runs:
         return
     if runs == 1:
@@ -129,6 +133,12 @@ def admit(session: Session, runs: int = 1) -> None:
 
 
 def reap_stale_runs(session: Session) -> list[int]:
+    """Come `_reap`, su tutti gli spazi di lavoro: la coda e' una sola."""
+    with across_tenants(session):
+        return _reap(session)
+
+
+def _reap(session: Session) -> list[int]:
     """Rimette in coda (o chiude) i run il cui esecutore ha smesso di battere.
 
     Si chiama dentro le transazioni di chi legge o prende un run: un processo
@@ -162,7 +172,7 @@ def reap_stale_runs(session: Session) -> list[int]:
 
 def claim_next_run(worker_id: str) -> ClaimedRun | None:
     """Il run piu' vecchio in coda, se c'e' posto nel motore; altrimenti ``None``."""
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         session.execute(select(func.pg_advisory_xact_lock(_CLAIM_LOCK)))
         reap_stale_runs(session)
         running = session.execute(select(func.count()).select_from(WorkspaceSimulationRun).where(_running())).scalar_one()
@@ -235,7 +245,11 @@ def queue_view(session: Session, run: WorkspaceSimulationRun) -> SimulationQueue
         return None
     if run.started_at is not None:
         return SimulationQueueView(state="running")
-    ahead = session.execute(
-        select(func.count()).select_from(WorkspaceSimulationRun).where(_queued()).where(WorkspaceSimulationRun.id < run.id)
-    ).scalar_one()
+    with across_tenants(session):
+        ahead = session.execute(
+            select(func.count())
+            .select_from(WorkspaceSimulationRun)
+            .where(_queued())
+            .where(WorkspaceSimulationRun.id < run.id)
+        ).scalar_one()
     return SimulationQueueView(state="queued", position=int(ahead) + 1)

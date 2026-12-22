@@ -55,11 +55,11 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-03 checkpoint | **PASS**, su `main` (PR #260) | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
 | SEC-04 cancellazione | **PASS**, su `main` (PR #260) | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
 | SEC-05 token admin | **PASS**, su `main` (PR #260) | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
-| SEC-06 workspace | **prossimo punto** | RLS su tutte le tabelle con `tenant_id`; GUC in un listener `begin` di `local_engine()`, attenzione a worker e link pubblici |
+| SEC-06 workspace | corretto, quarta PR | `0047_workspace_rls`: RLS su ogni tabella con `tenant_id`; `backend/local_store.py` imposta il tenant a ogni transazione, `across_tenants` per code e link pubblici. scelta confermata da Sohayb il 2026-12-22 |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
 | SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
 | SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
-| SEC-15 tool distruttivi | corretto, PR #261 aperta | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
+| SEC-15 tool distruttivi | **su `main`** (PR #261) | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
 | SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
 | SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
@@ -80,9 +80,13 @@ Resta fuori, da sapere:
   L'avviso lo dice. Cancellarla ovunque va fatto con SEC-13.
 - `pending_action` conserva i testi mostrati anche dopo la risposta: serve una scadenza (SEC-14).
 
-**Prossimo: SEC-06.** RLS su tutte le tabelle di `workspace` con `tenant_id`, come `0045_episode_tenant`. Il tenant si
-imposta in un listener `begin` di `local_engine()`. Guardare prima chi legge senza richiesta: worker di coda, link
-pubblici del cliente, script, migrazioni.
+**SEC-06, cosa sapere.** Una tabella nuova con `tenant_id` e senza policy fa fallire
+`tests/workspace/test_workspace_rls.py`. Un id scelto dal browser può essere già di un altro spazio e il database lo
+nasconde: chi inserisce lo cerca con `across_tenants` (vedi `unique_id`, `create_chat_session`). Le tabelle dei
+checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
+
+**Dopo SEC-06**, in codice: SEC-11, 13, 14, 17, 18, 21, 25, 26, 27. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+contratti con i fornitori).
 
 ## DRIFT-01
 

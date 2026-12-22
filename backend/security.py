@@ -4,6 +4,8 @@ import asyncio
 import json
 import re
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from hmac import compare_digest
 
@@ -47,6 +49,16 @@ def set_current_tenant_id(tenant_id: str) -> Token[str | None]:
 
 def reset_current_tenant_id(token: Token[str | None]) -> None:
     _tenant_id.reset(token)
+
+
+@contextmanager
+def acting_as(tenant_id: str) -> Iterator[None]:
+    """Il blocco lavora in questo spazio, qualunque sia quello della richiesta."""
+    token = set_current_tenant_id(tenant_id)
+    try:
+        yield
+    finally:
+        reset_current_tenant_id(token)
 
 
 def account_tenant_id(subject: str) -> str:

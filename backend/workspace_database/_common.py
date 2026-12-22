@@ -7,8 +7,10 @@ import re
 from datetime import UTC, datetime
 from typing import TypeVar
 
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
+from backend.local_store import across_tenants
 from backend.security import get_current_tenant_id
 from backend.workspace_milestones import normalise_milestones
 from backend.workspace_storage import WorkspaceBase
@@ -78,11 +80,17 @@ def normalize_name(value: str) -> str:
 
 
 def unique_id(session: Session, model: type[WorkspaceBase], base_id: str) -> str:
+    """Il primo id libero. Le chiavi sono uniche fra tutti gli spazi, quindi si guarda li'.
+
+    Si legge solo la chiave: la riga di un altro non entra nella sessione.
+    """
     candidate = base_id
     suffix = 2
+    key = inspect(model).primary_key[0]
 
-    while session.get(model, candidate) is not None:
-        candidate = f"{base_id}-{suffix}"
-        suffix += 1
+    with across_tenants(session):
+        while session.scalar(select(key).where(key == candidate)) is not None:
+            candidate = f"{base_id}-{suffix}"
+            suffix += 1
 
     return candidate

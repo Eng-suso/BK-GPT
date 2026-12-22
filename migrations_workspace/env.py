@@ -64,6 +64,9 @@ def run_migrations_online() -> None:
             connection.execute(
                 text("SELECT pg_advisory_xact_lock(:k)"), {"k": _MIGRATION_LOCK_KEY}
             )
+            # Una migration lavora sulle righe di tutti: senza questo, le policy
+            # RLS (0047) gliele nasconderebbero e un UPDATE non toccherebbe niente.
+            connection.execute(text("SELECT set_config('app.across_tenants', 'on', true)"))
             context.run_migrations()
 
 

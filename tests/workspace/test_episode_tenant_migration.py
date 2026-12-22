@@ -73,6 +73,7 @@ def test_backfill_assigns_only_proven_owners() -> None:
             migration = _migration()
             with Operations.context(MigrationContext.configure(conn)):
                 migration.upgrade()
+                conn.execute(text("SELECT set_config('app.current_tenant_id', '', true)"))
                 # Senza tenant la RLS nasconde tutto, anche al proprietario delle tabelle.
                 assert conn.execute(text("SELECT count(*) FROM episodes")).scalar_one() == 0
                 conn.execute(text("ALTER TABLE episodes NO FORCE ROW LEVEL SECURITY"))
