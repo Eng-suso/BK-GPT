@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 
 from backend.db import canonical_session
 from backend.memory.knowledge_graph import projection_state
-from backend.security import get_current_consultant_id
 
 #: Dopo quanti tentativi una riga e' bloccata e aspetta una persona.
 MAX_ATTEMPTS = 5
@@ -87,36 +86,40 @@ def ingest_stats(conn: Connection | Session) -> dict[str, int]:
     return {"pending": int(row.pending), "stuck": int(row.stuck)}
 
 
-# --- l'app: solo il consulente corrente --------------------------------------
+# --- l'app: solo il consulente indicato ---------------------------------------
+# Il consulente e' un argomento, non il contesto della richiesta: la vista di un altro
+# e' vuota, e una coda vuota si legge come "tutto a posto".
 
 
-def my_graph_stats(client_id: str | None = None) -> dict[str, int | float]:
-    with canonical_session(get_current_consultant_id(), client_id) as session:
+def my_graph_stats(consultant_id: str, client_id: str | None = None) -> dict[str, int | float]:
+    with canonical_session(consultant_id, client_id) as session:
         return graph_stats(
             session, client_id, outbox="v_app_graph_outbox", dead_letter="v_app_graph_dead_letter"
         )
 
 
-def my_graph_state(client_id: str) -> projection_state.ProjectionState | None:
-    with canonical_session(get_current_consultant_id(), client_id) as session:
+def my_graph_state(
+    consultant_id: str, client_id: str
+) -> projection_state.ProjectionState | None:
+    with canonical_session(consultant_id, client_id) as session:
         return projection_state.read(session, client_id, source="v_app_graph_state")
 
 
-def my_mem0_stats() -> dict[str, int]:
-    with canonical_session(get_current_consultant_id()) as session:
+def my_mem0_stats(consultant_id: str) -> dict[str, int]:
+    with canonical_session(consultant_id) as session:
         return mem0_stats(session, log="v_app_mem0_log")
 
 
-def my_ingest_stats() -> dict[str, int]:
-    with canonical_session(get_current_consultant_id()) as session:
+def my_ingest_stats(consultant_id: str) -> dict[str, int]:
+    with canonical_session(consultant_id) as session:
         return ingest_stats(session)
 
 
-def my_mem0_ids(memory_ids: list[str]) -> dict[str, list[str]]:
+def my_mem0_ids(consultant_id: str, memory_ids: list[str]) -> dict[str, list[str]]:
     """memory_id canonical -> gli id Mem0 gia' applicati."""
     if not memory_ids:
         return {}
-    with canonical_session(get_current_consultant_id()) as session:
+    with canonical_session(consultant_id) as session:
         rows = session.execute(
             text(
                 "SELECT memory_id, mem0_memory_id FROM v_app_mem0_log "

@@ -40,12 +40,12 @@ def _queue(
 ) -> None:
     from backend.memory import projection_queues
 
-    def queue_stats(_client_id=None):
+    def queue_stats(_consultant_id, _client_id=None):
         if error is not None:
             raise error
         return stats
 
-    def client_projection_state(_client_id):
+    def client_projection_state(_consultant_id, _client_id):
         if state_error is not None:
             raise state_error
         return state
@@ -69,7 +69,7 @@ def _state(**change) -> ProjectionState:
 def test_a_healthy_queue_is_fresh(monkeypatch):
     _queue(monkeypatch, _HEALTHY)
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.FRESH
     assert report.readable
@@ -82,7 +82,7 @@ def test_a_healthy_queue_is_fresh(monkeypatch):
 def test_a_lagging_queue_is_stale_and_says_why(monkeypatch, change):
     _queue(monkeypatch, {**_HEALTHY, **change})
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.STALE
     assert not report.readable
@@ -92,7 +92,7 @@ def test_a_lagging_queue_is_stale_and_says_why(monkeypatch, change):
 def test_an_unreadable_queue_is_unknown_not_fresh(monkeypatch):
     _queue(monkeypatch, error=RuntimeError("permission denied for table graph_outbox"))
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.UNKNOWN
     assert not report.readable
@@ -101,7 +101,7 @@ def test_an_unreadable_queue_is_unknown_not_fresh(monkeypatch):
 def test_without_the_canonical_nobody_can_verify(monkeypatch):
     monkeypatch.setattr(settings, "canonical_database_url", None)
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.UNKNOWN
     assert not report.readable
@@ -110,7 +110,7 @@ def test_without_the_canonical_nobody_can_verify(monkeypatch):
 def test_the_watermark_and_projector_travel_with_a_fresh_report(monkeypatch):
     _queue(monkeypatch, _HEALTHY, state=_state())
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.FRESH
     assert report.stats is not None
@@ -126,7 +126,7 @@ def test_a_graph_the_reconciliation_found_wrong_is_corrupt(monkeypatch):
         state=_state(corrupt_since=datetime(2026, 10, 7, tzinfo=UTC), corrupt_reason="missing_edges=3"),
     )
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.CORRUPT
     assert not report.readable
@@ -140,13 +140,13 @@ def test_corrupt_wins_over_a_lagging_queue(monkeypatch):
         state=_state(corrupt_since=datetime(2026, 10, 7, tzinfo=UTC), corrupt_reason="extra_nodes=1"),
     )
 
-    assert projection_report("client-1").health is ProjectionHealth.CORRUPT
+    assert projection_report("consultant-1", "client-1").health is ProjectionHealth.CORRUPT
 
 
 def test_a_graph_written_by_another_projector_is_stale(monkeypatch):
     _queue(monkeypatch, _HEALTHY, state=_state(projector_version="0"))
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.STALE
     assert report.reason is not None and "kg_reproject" in report.reason
@@ -155,7 +155,7 @@ def test_a_graph_written_by_another_projector_is_stale(monkeypatch):
 def test_an_unreadable_state_is_unknown_not_fresh(monkeypatch):
     _queue(monkeypatch, _HEALTHY, state_error=RuntimeError("relation graph_projection_state does not exist"))
 
-    report = projection_report("client-1")
+    report = projection_report("consultant-1", "client-1")
 
     assert report.health is ProjectionHealth.UNKNOWN
     assert not report.readable

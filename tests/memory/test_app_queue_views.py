@@ -20,7 +20,6 @@ if not (settings.canonical_database_url and settings.canonical_worker_url):
 
 from backend.db import canonical_session  # noqa: E402
 from backend.memory import projection_queues as queues  # noqa: E402
-from backend.security import account_tenant_id, reset_current_tenant_id, set_current_tenant_id  # noqa: E402
 
 _VIEWS = ("v_app_graph_outbox", "v_app_graph_dead_letter", "v_app_graph_state", "v_app_mem0_log")
 
@@ -83,36 +82,24 @@ def owner(monkeypatch: pytest.MonkeyPatch) -> Iterator[Owner]:
         session.execute(text("DELETE FROM client WHERE id = :cl"), params)
 
 
-@pytest.fixture()
-def acting_as(request: pytest.FixtureRequest):
-    tokens = []
-
-    def _as(consultant: str) -> None:
-        tokens.append(set_current_tenant_id(account_tenant_id(consultant)))
-
-    yield _as
-    for token in reversed(tokens):
-        reset_current_tenant_id(token)
-
-
-def test_the_owner_sees_their_queues_without_the_worker_password(owner: Owner, acting_as) -> None:
-    acting_as(owner.consultant)
-    for stats in (queues.my_graph_stats(), queues.my_graph_stats(owner.client)):
+def test_the_owner_sees_their_queues_without_the_worker_password(owner: Owner) -> None:
+    me = owner.consultant
+    for stats in (queues.my_graph_stats(me), queues.my_graph_stats(me, owner.client)):
         assert (stats["pending"], stats["stuck"], stats["dead_letter"]) == (1, 0, 1)
-    assert queues.my_mem0_stats() == {"pending": 1, "stuck": 0}
-    assert queues.my_ingest_stats() == {"pending": 0, "stuck": 0}
-    assert queues.my_mem0_ids([owner.memory]) == {owner.memory: ["mem0-1"]}
-    state = queues.my_graph_state(owner.client)
+    assert queues.my_mem0_stats(me) == {"pending": 1, "stuck": 0}
+    assert queues.my_ingest_stats(me) == {"pending": 0, "stuck": 0}
+    assert queues.my_mem0_ids(me, [owner.memory]) == {owner.memory: ["mem0-1"]}
+    state = queues.my_graph_state(me, owner.client)
     assert state is not None and state.corrupt
 
 
-def test_another_consultant_sees_nothing_even_knowing_the_ids(owner: Owner, acting_as) -> None:
-    acting_as(str(uuid.uuid4()))
-    stats = queues.my_graph_stats(owner.client)
+def test_another_consultant_sees_nothing_even_knowing_the_ids(owner: Owner) -> None:
+    other = str(uuid.uuid4())
+    stats = queues.my_graph_stats(other, owner.client)
     assert (stats["pending"], stats["stuck"], stats["dead_letter"]) == (0, 0, 0)
-    assert queues.my_mem0_stats()["pending"] == 0
-    assert queues.my_mem0_ids([owner.memory]) == {}
-    assert queues.my_graph_state(owner.client) is None
+    assert queues.my_mem0_stats(other)["pending"] == 0
+    assert queues.my_mem0_ids(other, [owner.memory]) == {}
+    assert queues.my_graph_state(other, owner.client) is None
 
 
 @pytest.mark.parametrize("view", _VIEWS)
@@ -144,4 +131,31 @@ def test_no_table_is_readable_by_the_app_without_rls(owner: Owner) -> None:
                 "AND relkind IN ('r', 'p') AND NOT relrowsecurity AND has_table_privilege(oid, 'SELECT')"
             )
         ).scalars().all()
-    assert open_tables == ["alembic_version"]
+    # Nessuna delle due porta dati di un consulente.
+    assert sorted(open_tables) == ["alembic_version", "worker_status"]
+
+
+def test_an_old_projection_loses_its_text_but_not_the_way_to_delete_it(owner: Owner, monkeypatch) -> None:
+    """Dopo la potatura una cancellazione deve ancora trovare la copia in Mem0 (SEC-04)."""
+    import os
+
+    from backend.workers import mem0_worker
+
+    monkeypatch.setattr(settings, "canonical_worker_url", os.environ["CANONICAL_WORKER_URL"])
+    mem0_worker._engine.cache_clear()
+    params = {"co": owner.consultant}
+    with mem0_worker._engine().begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE mem0_projection_log SET mem0_payload = '{\"text\": \"riservato\"}', "
+                "applied_at = now() - interval '9999 days' WHERE consultant_id = :co"
+            ),
+            params,
+        )
+    assert mem0_worker.prune(older_than_days=9000) >= 1
+    with mem0_worker._engine().connect() as conn:
+        payload = conn.execute(
+            text("SELECT mem0_payload FROM mem0_projection_log WHERE consultant_id = :co"), params
+        ).scalar_one()
+    assert payload == {}
+    assert queues.my_mem0_ids(owner.consultant, [owner.memory]) == {owner.memory: ["mem0-1"]}

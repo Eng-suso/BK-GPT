@@ -33,7 +33,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from backend.security import get_current_consultant_id
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -65,7 +64,7 @@ class ProjectionReport:
 # Una lettura sulle code a ogni retrieve; la risposta non cambia alla velocita'
 # delle chiamate.
 _TTL_S = 5.0
-# La chiave porta il consulente: la vista risponde a lui, non a chi chiede dopo.
+# La chiave porta il consulente: le code lette sono le sue.
 _cache: dict[tuple[str, str], tuple[float, ProjectionReport]] = {}
 _lock = threading.Lock()
 
@@ -75,7 +74,7 @@ def clear_cache() -> None:
         _cache.clear()
 
 
-def projection_report(client_id: str) -> ProjectionReport:
+def projection_report(consultant_id: str, client_id: str) -> ProjectionReport:
     """Lo stato della proiezione Neo4j di un cliente.
 
     Indietro vuol dire: righe in dead-letter (archi che non arriveranno finche'
@@ -89,25 +88,25 @@ def projection_report(client_id: str) -> ProjectionReport:
         )
 
     now = time.monotonic()
-    key = (get_current_consultant_id(), client_id)
+    key = (consultant_id, client_id)
     with _lock:
         hit = _cache.get(key)
     if hit and now - hit[0] < _TTL_S:
         return hit[1]
 
-    report = _measure(client_id)
+    report = _measure(consultant_id, client_id)
     with _lock:
         _cache[key] = (now, report)
     return report
 
 
-def _measure(client_id: str) -> ProjectionReport:
+def _measure(consultant_id: str, client_id: str) -> ProjectionReport:
     from backend.memory.knowledge_graph.projector import PROJECTOR_VERSION
     from backend.memory import projection_queues
 
     try:
-        stats: dict[str, Any] = dict(projection_queues.my_graph_stats(client_id))
-        state = projection_queues.my_graph_state(client_id)
+        stats: dict[str, Any] = dict(projection_queues.my_graph_stats(consultant_id, client_id))
+        state = projection_queues.my_graph_state(consultant_id, client_id)
     except Exception as exc:  # noqa: BLE001 - lo stato si dichiara sconosciuto, non si indovina
         logger.warning("stato della proiezione non leggibile per il cliente %s: %s", client_id, exc)
         return ProjectionReport(
