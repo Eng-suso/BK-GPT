@@ -512,8 +512,9 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   Chi guarda fra tutti (code, link pubblici, registro dei consumi, migration) lo dichiara con
   `across_tenants(session)`. I filtri in Python restano: sono due livelli. Fuori: le tabelle dei
   checkpoint LangGraph, che non hanno `tenant_id` e portano il tenant nella chiave.
-  L'app usa lo stesso ruolo per le due viste, quindi la RLS protegge da un filtro dimenticato,
-  non da chi esegue SQL arbitrario con quel ruolo.
+  Terzo passo (SEC-30): l'app usa `delir_workspace_app`, che legge e scrive righe ma non puo' togliere la
+  RLS; `delir_workspace` possiede le tabelle e lo usa solo la migrazione. La RLS resta una difesa da un filtro
+  dimenticato: chi esegue SQL arbitrario puo' ancora impostarsi il tenant.
   Gli episodi senza proprietario dimostrabile hanno `tenant_id` NULL e non li vede
   nessuno. Per elencarli e assegnarli, a mano e solo a proprietario accertato, dal
   superuser del cluster (l'unico ruolo che passa la RLS):

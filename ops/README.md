@@ -26,7 +26,9 @@ Al primo avvio del volume Postgres girano, come superuser:
   LangGraph); con `DELIR_WORKSPACE_APP_PASSWORD` anche `delir_workspace_app`, il
   ruolo dell'app in produzione: legge e scrive righe, non può togliere la RLS
 
-Gli script di inizializzazione girano solo alla creazione del volume. Non
+Gli script di inizializzazione girano solo alla creazione del volume: su un volume nato prima di `delir_workspace_app`
+il ruolo va creato a mano con l'SQL di `postgres/init/02-workspace.sh`, più, per le tabelle che ci sono già,
+`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public` e `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public` a quel ruolo. Non
 eliminare il volume DEV per rieseguirli: prima serve un piano di migrazione o
 di ripristino dei dati.
 
