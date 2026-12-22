@@ -11,12 +11,16 @@ pool: tabelle distinte per nome nello stesso database.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
-from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.orm import Session
 
+from backend.security import get_current_tenant_id
 from backend.settings import settings
 
 _MISSING = (
@@ -37,7 +41,7 @@ def local_engine() -> Engine:
     con il canonical, Mem0 e il checkpointer LangGraph."""
     if not settings.workspace_database_url:
         raise RuntimeError(_MISSING)
-    return create_engine(
+    engine = create_engine(
         settings.workspace_database_url,
         pool_pre_ping=True,
         pool_size=5,
@@ -45,6 +49,41 @@ def local_engine() -> Engine:
         pool_recycle=1800,
         future=True,
     )
+    event.listen(engine, "begin", _bind_tenant)
+    return engine
+
+
+def _bind_tenant(connection: Connection) -> None:
+    """Ogni transazione dice al database di chi e': le policy RLS (0047) leggono questo.
+
+    Vale fino al commit, quindi non resta sulla connessione che torna nel pool.
+    """
+    connection.execute(
+        text("SELECT set_config('app.current_tenant_id', :tenant, true)"),
+        {"tenant": get_current_tenant_id()},
+    )
+
+
+@contextmanager
+def across_tenants(session: Session) -> Iterator[None]:
+    """Il blocco vede le righe di tutti gli spazi di lavoro.
+
+    Serve solo a chi non ha ancora un proprietario: una coda che cerca il prossimo
+    lavoro, un link pubblico che cerca di chi e', un conto di tutta la
+    piattaforma. Il lavoro vero si fa dopo, nello spazio trovato.
+    """
+    if session.info.get("across_tenants"):
+        yield
+        return
+    session.execute(text("SELECT set_config('app.across_tenants', 'on', true)"))
+    session.info["across_tenants"] = True
+    try:
+        yield
+        session.flush()
+        session.execute(text("SELECT set_config('app.across_tenants', 'off', true)"))
+    finally:
+        # Se il blocco solleva, la transazione si annulla e l'impostazione con lei.
+        session.info.pop("across_tenants")
 
 
 @lru_cache(maxsize=1)
