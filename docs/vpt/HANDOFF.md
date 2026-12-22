@@ -5,6 +5,8 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+**SEC in corso (2026-12-22, `claude/gifted-mayer-5dtcja`): i 27 controlli della security review a PASS.** Sezione `## SEC` qui sotto.
+
 **B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 misurata in `validation_complete`, NO-GO.**
 AED, NGD, CED senza sconfitte; CAR vince 10/23 e perde su BPIC_2012_W; W1 e RED perdono su 4 log
 Insurance per i calendari delle risorse di SIMOD (lunedì 09-12), che la base evita solo con arrivi
@@ -38,6 +40,31 @@ cambiarla); i 7 e2e rossi anche su `main` vanno guardati a parte.
 Nessuno in corso: G3b è fatto (12 schede NO-GO, sezione `## G3b`). Liberi, con dipendenze
 chiuse: **B3.1**, **B3.2**, **B3.3**, **RAD-02** (tutti dopo G3b), **LIC-01**
 (P0), **ANA-01**, **GT-01**. ENG-02 dopo LIC-01.
+
+## SEC (in corso dal 2026-12-22, `claude/gifted-mayer-5dtcja`): 27 controlli a PASS
+
+Meta decisa da Sohayb il 2026-12-22: tutti i controlli della Security Architecture Review (commit
+`8d9dd4f`) a PASS, ognuno con una prova ripetibile. A ogni correzione si aggiorna anche la pagina
+«DeliR security review» (tracker privato di Sohayb). Un controllo passa a PASS solo quando è su `main` con
+CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
+
+| Controllo | Oggi | Cosa manca |
+| --- | --- | --- |
+| SEC-01 episodi | corretto, in PR | CI e merge |
+| SEC-02 token condiviso | da fare | fuori da dev: `prod` solo Supabase; token condiviso solo con un tenant (`auth_configuration_problems`) |
+| SEC-03 checkpoint | da fare | tenant nella chiave per tutti, rinominando quelli esistenti da `chat_sessions` |
+| SEC-04 cancellazione | da fare | chat e checkpoint insieme; oggi eliminare processo, progetto o cliente lascia le loro chat |
+| SEC-05 token admin | da fare | via `DELIR_ADMIN_TOKEN` e i token `VITE_` da `frontend/src/lib/security.ts` |
+| SEC-06 workspace | da fare | RLS su tutte le tabelle con `tenant_id`; GUC in un listener `begin` di `local_engine()`, attenzione a worker e link pubblici |
+| SEC-07, 08, 09, 10, 12, 16 | PASS | — |
+| SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
+| SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
+| SEC-15 tool distruttivi | da fare | `confirm_destructive_action` lo decide il modello: la conferma deve venire dalla persona |
+| SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
+| SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
+| SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
+| SEC-25, 26, 27 egress/log, abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
+| SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
 
 ## DRIFT-01
 

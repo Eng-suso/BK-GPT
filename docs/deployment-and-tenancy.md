@@ -501,7 +501,19 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
 - **Accettazione:** una query workspace senza GUC impostato → 0 righe (non
   errore silenzioso che ritorna tutto); test cross-tenant come
   `tests/evals/l0_deterministic/test_canonical_rls.py`.
-- **Note:** _(vuoto)_
+- **Note:** primo passo il 2026-12-22 (SEC-01): `episodes` e `sources` hanno RLS
+  (migration `0045_episode_tenant`), GUC `app.current_tenant_id` impostata da
+  `episodic_connection`. Le altre tabelle restano sui filtri in Python.
+  Gli episodi senza proprietario dimostrabile hanno `tenant_id` NULL e non li vede
+  nessuno. Per elencarli e assegnarli, a mano e solo a proprietario accertato, dal
+  superuser del cluster (l'unico ruolo che passa la RLS):
+  `SELECT episode_id, title, project, created_at FROM episodes WHERE tenant_id IS NULL;`
+  `UPDATE episodes SET tenant_id = '<tenant>' WHERE episode_id = '<id>';`
+  La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
+  mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
+  Tornare all'immagine precedente richiede anche il downgrade a
+  `0044_plan_pending_since`: il codice vecchio non imposta il tenant, quindi non
+  vedrebbe nessun episodio e non riuscirebbe a salvarne.
 
 ### B8 — Mem0: isolamento tenant  ⬜
 - **Perché è critico:** il recall Mem0 entra nel **prompt dell'LLM**. Un leak

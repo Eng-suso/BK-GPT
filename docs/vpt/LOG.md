@@ -18,6 +18,21 @@ Modello:
 
 ---
 
+## 2026-12-22 — SEC-01 episodi per spazio di lavoro — in PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Skill: `code-review`, `security-review`, `simplify`.
+- Meta: letture, ricerche, modifiche e cancellazioni incrociate degli episodi bloccate. Prima: 12 test su 14
+  falliti, difetto riprodotto anche dal tool dell'agente. Dopo: 14/14; suite intera 4.246 superati, 51 saltati
+  (senza Neo4j in locale).
+- Cosa è cambiato: `tenant_id` su `episodes`, filtro in ogni query, RLS con FORCE su `episodes` e `sources`
+  (`0045_episode_tenant`), cartelle dei testi per tenant. Gli episodi senza proprietario dimostrato restano in
+  quarantena (`tenant_id` NULL): come assegnarli in `docs/deployment-and-tenancy.md`, B7.
+- Trovato dalla code review: il rifiuto dei tool di progetto e processo conteneva l'intervista rifiutata.
+  Corretto, 12/12 test (12/12 falliti senza la correzione).
+- Security review: nessuna vulnerabilità nuova nel diff. Il backup legge dal superuser, la RLS non lo svuota.
+- Decisioni: tutti i 27 controlli devono arrivare a PASS (Sohayb).
+- Prossimo passo: SEC-02…05, tabella in `HANDOFF.md` § SEC.
+
 ## 2026-12-18 — DRIFT-01 benchmark del drift — fatto
 
 - Branch: `ccr-f1117eef-2iqafa`. Codice in `tests/simulation/benchmark/drift/` (solo ricerca).

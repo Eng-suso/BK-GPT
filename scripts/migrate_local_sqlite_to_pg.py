@@ -25,8 +25,9 @@ import sys
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
+from backend.security import get_current_tenant_id
 from backend.settings import settings
 
 DATA = Path("data") / "_legacy_sqlite"
@@ -62,6 +63,14 @@ PLAN = [
 ]
 
 
+def _bind_tenant(conn: Connection) -> None:
+    """Le policy RLS di `episodes`/`sources` vogliono il tenant nella transazione."""
+    conn.execute(
+        text("SELECT set_config('app.current_tenant_id', :t, true)"),
+        {"t": get_current_tenant_id()},
+    )
+
+
 def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[int, int]:
     """Ritorna (righe inserite, righe saltate). Insert riga-per-riga con
     savepoint: una riga corrotta (FK orfana, tipo strano) viene saltata, non
@@ -73,6 +82,11 @@ def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[in
     if not rows or dry_run:
         return len(rows), 0
 
+    if table == "episodes":
+        # I file legacy sono di una sola installazione: lo spazio di default.
+        for row in rows:
+            row["tenant_id"] = get_current_tenant_id()
+
     cols = list(rows[0].keys())
     placeholders = ", ".join(f":{c}" for c in cols)
     stmt = text(
@@ -81,6 +95,7 @@ def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[in
     )
     inserted = skipped = 0
     with dst.begin() as dconn:
+        _bind_tenant(dconn)
         for row in rows:
             sp = dconn.begin_nested()
             try:
@@ -101,6 +116,7 @@ def _backfill_episode_content(dst: Engine, dry_run: bool) -> int:
         return 0
     filled = 0
     with dst.begin() as conn:
+        _bind_tenant(conn)
         pending = conn.execute(
             text("SELECT source_id, path FROM sources WHERE content IS NULL AND path <> ''")
         ).all()

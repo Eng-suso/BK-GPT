@@ -388,7 +388,7 @@ def _process_evidence_or_scope_error(
     if evidence is None:
         return None, "Process evidence not found."
     if evidence.get("project") != project_id:
-        return evidence, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
+        return None, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
     stored_process = evidence.get("process_id")
     # Colonna se c'e', altrimenti il tag degli episodi anteriori alla 0007.
     belongs = (
@@ -397,7 +397,7 @@ def _process_evidence_or_scope_error(
         else f"process:{process_id}" in episodic_store.normalize_list(evidence.get("tags"))
     )
     if not belongs:
-        return evidence, f"Evidence {evidence.get('episode_id')} does not belong to process {process_id}."
+        return None, f"Evidence {evidence.get('episode_id')} does not belong to process {process_id}."
     return evidence, None
 
 

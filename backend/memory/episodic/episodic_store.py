@@ -1,3 +1,12 @@
+"""L'archivio degli episodi (interviste, note, decisioni) e del loro testo grezzo.
+
+Ogni episodio appartiene a uno spazio di lavoro (`tenant_id`). Lo garantiscono
+due livelli indipendenti: le query di questo modulo filtrano sul tenant della
+richiesta, e le policy RLS della migration 0045 nascondono comunque le righe
+altrui a chi dimenticasse il filtro. Per questo l'unico accesso al database e'
+`episodic_connection`: senza il tenant che imposta li', non si vede nessuna riga.
+"""
+
 import hashlib
 import json
 import re
@@ -6,8 +15,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import ForeignKey, Index, String, Text, func, select
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+from sqlalchemy import ForeignKey, Index, String, Text, func, select, text
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    Session,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
 
 from backend.local_store import local_engine
 from backend.memory import scope as canonical_scope
@@ -17,6 +33,7 @@ from backend.memory.semantic.semantic_store import (
     mirror_episodic_to_canonical,
     search_consultant_memory,
 )
+from backend.security import get_current_tenant_id
 
 
 DATA_DIR = Path("data") / "episodic"
@@ -32,9 +49,14 @@ class Episode(Base):
     __table_args__ = (
         Index("idx_episodes_type_project_date", "episode_type", "project", "occurred_at"),
         Index("ix_episodes_project_process", "project", "process_id"),
+        Index("ix_episodes_tenant_id", "tenant_id"),
     )
 
     episode_id: Mapped[str] = mapped_column(String, primary_key=True)
+    # Lo spazio di lavoro proprietario. NULL solo per gli episodi anteriori alla
+    # migration 0045 di cui non si e' potuto dimostrare il proprietario: sono in
+    # quarantena, nessun tenant li vede. Le fonti lo ereditano dall'episodio.
+    tenant_id: Mapped[str | None] = mapped_column(String)
     episode_type: Mapped[str] = mapped_column(String, nullable=False)
     title: Mapped[str] = mapped_column(String, nullable=False)
     occurred_at: Mapped[str | None] = mapped_column(String)
@@ -96,9 +118,18 @@ def utc_now() -> str:
 
 @contextmanager
 def episodic_connection():
+    """Una transazione legata al tenant della richiesta: le policy RLS leggono quello.
+
+    `set_config(..., true)` vale fino al commit, quindi il tenant non resta sulla
+    connessione quando torna nel pool.
+    """
     session = SessionLocal()
 
     try:
+        session.execute(
+            text("SELECT set_config('app.current_tenant_id', :tenant, true)"),
+            {"tenant": get_current_tenant_id()},
+        )
         yield session
         session.commit()
     except Exception:
@@ -106,6 +137,18 @@ def episodic_connection():
         raise
     finally:
         session.close()
+
+
+def _is_mine():
+    """La condizione di proprieta', in ogni query di questo modulo."""
+    return Episode.tenant_id == get_current_tenant_id()
+
+
+def _owned_episode(session: Session, episode_id: str) -> Episode | None:
+    """L'episodio, se e' del tenant corrente. Quello di un altro "non esiste"."""
+    return session.execute(
+        select(Episode).where(Episode.episode_id == episode_id, _is_mine())
+    ).scalar_one_or_none()
 
 
 def normalize_list(value: str | list[str] | None) -> list[str]:
@@ -124,7 +167,10 @@ def slugify(value: str) -> str:
 
 
 def source_directory(episode_type: str) -> Path:
-    directory = SOURCES_DIR / f"{slugify(episode_type)}s"
+    # Il tenant puo' contenere ":" (non valido in un percorso Windows): una sua
+    # impronta separa le cartelle senza che due tenant possano coincidere.
+    owner = hashlib.sha256(get_current_tenant_id().encode("utf-8")).hexdigest()[:16]
+    directory = SOURCES_DIR / owner / f"{slugify(episode_type)}s"
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
@@ -257,6 +303,7 @@ def save_episode_memory(
         session.add(
             Episode(
                 episode_id=episode["episode_id"],
+                tenant_id=get_current_tenant_id(),
                 episode_type=episode["episode_type"],
                 title=episode["title"],
                 occurred_at=episode["occurred_at"],
@@ -333,6 +380,7 @@ def local_episode_matches(
     statement = (
         select(Episode, EpisodeSource)
         .join(EpisodeSource, EpisodeSource.source_id == Episode.source_id, isouter=True)
+        .where(_is_mine())
         .order_by(func.coalesce(Episode.occurred_at, Episode.created_at).desc())
         .limit(max(limit * 10, 20))
     )
@@ -546,7 +594,7 @@ def _episode_statement(episode_id: str | None = None, source_id: str | None = No
         EpisodeSource,
         EpisodeSource.source_id == Episode.source_id,
         isouter=True,
-    )
+    ).where(_is_mine())
     if episode_id:
         return statement.where(Episode.episode_id == episode_id)
     if source_id:
@@ -590,6 +638,7 @@ def list_episode_memory(
     statement = (
         select(Episode, EpisodeSource)
         .join(EpisodeSource, EpisodeSource.source_id == Episode.source_id, isouter=True)
+        .where(_is_mine())
         .order_by(func.coalesce(Episode.occurred_at, Episode.created_at).desc())
     )
     if project:
@@ -651,7 +700,7 @@ def update_episode_metadata(
         return {"status": "error", "message": "episode_id mancante."}
 
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
 
@@ -687,7 +736,7 @@ def archive_episode_memory(episode_id: str, reason: str = "") -> dict:
 
     now = utc_now()
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
         episode.status = "archived"
@@ -710,7 +759,7 @@ def restore_episode_memory(episode_id: str) -> dict:
 
     now = utc_now()
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
         episode.status = "active"
@@ -743,7 +792,7 @@ def delete_episode_memory(
 
     source_paths = []
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
         source_paths = [source.path for source in episode.sources if source.path]

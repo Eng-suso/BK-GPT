@@ -418,7 +418,7 @@ def _project_evidence_or_scope_error(
     if evidence is None:
         return None, "Project evidence not found."
     if evidence.get("project") != project_id:
-        return evidence, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
+        return None, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
     return evidence, None
 
 
