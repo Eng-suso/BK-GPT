@@ -18,9 +18,10 @@ Modello:
 
 ---
 
-## 2026-12-22 — MATRICE M1 confronti, tempi fra i passi e qualità ai bordi — fatto sul branch
+## 2026-12-22 — MATRICE M1 confronti, tempi fra i passi e qualità ai bordi — fatto
 
-- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `code-review` (4 rilievi, tutti corretti).
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `code-review` (4 rilievi, tutti corretti), `simplify`
+  (percentili, periodo solito e lettura del log mappato in un punto solo). Isolamento fra tenant controllato a mano e con un test.
 - Meta: righe "Tempi di ciclo", "Fornitori e rework" e "Qualità dei dati" ottenute dalle schermate e uguali al calcolo
   indipendente → misura: 87 valori su 87 (comando: `scripts/benchmark_bpic2019_screen.mjs`, poi `benchmark_bpic2019.py compare --scale`).
 - Iterazioni: 1) 66 su 66 sull'estratto; 2) 86 su 87 con i file grandi: lo script leggeva prima della fine del ricalcolo → 87 su 87.
@@ -30,9 +31,9 @@ Modello:
   mediana; in media ne restano 11.
 - Gate UX: schermate desktop e mobile aperte e lette, in `ux/M1/`. Corrette le intestazioni spezzate e una frase che affermava una causa.
 - Limite: i casi tagliati si riconoscono solo se almeno metà dei casi apre o chiude con lo stesso passo.
-- Prossimo passo: PR, poi M2.
+- Prossimo passo: M2.
 
-## 2026-12-22 — BENCH-01 benchmark pubblico BPIC 2019 — in corso
+## 2026-12-22 — BENCH-01 benchmark pubblico BPIC 2019 — fatto (PR #269)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `code-review` (5 rilievi, tutti corretti). Nessuna schermata cambiata; quelle del percorso sono state aperte e lette.
 - Meta: ogni valore letto a schermo uguale al calcolo indipendente → misura: 40 su 40 (28 sull'estratto della demo,

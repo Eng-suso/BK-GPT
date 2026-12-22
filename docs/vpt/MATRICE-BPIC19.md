@@ -30,7 +30,7 @@ Verdi 5, parziali 2, mancanti 6.
 
 ## Ordine
 
-1. **M1 Confronti e tempi fra i passi. Fatto il 2026-12-22, sul branch.** Prima di tutto: gli attributi si importano già, e risponde alla domanda che
+1. **M1 Confronti e tempi fra i passi. Fatto il 2026-12-22.** Prima di tutto: gli attributi si importano già, e risponde alla domanda che
    oggi ci smentisce (i 22 giorni dello sblocco, a parità di fornitore, quasi spariscono).
 2. **M2 Dataset intero.** File grandi letti a blocchi, in sottofondo, con avanzamento.
 3. **M3 Regole, precision e fitness.**
