@@ -59,7 +59,21 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-22 — SEC-13, 14, 28, 30 e cancellazione completa — corretto, settima PR
+## 2026-12-22 — SEC-17 file caricati — corretto, ottava PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Un Excel di 180 KB portava l'app a 2,5 GB, un log di 400 KB oltre 3 GB; un DOCTYPE
+  dopo un commento o in UTF-16 passava, come un file con l'estensione sbagliata.
+- Ora i parser girano in un processo con limiti e senza password, il contenuto si controlla per intero e docling sta su una
+  rete senza uscita.
+- Iterazioni sulla memoria: 1) 384 MB → un Excel onesto da 100.000 celle rifiutato; 2) risposta a righe, una sola copia del
+  foglio, un solo thread numpy → 150.000 celle con formule in 229 MB; 3) la risposta di docling costava 830 MB all'app →
+  anche lei nel figlio, con 768 MB: 200 pagine da 300 celle l'una.
+- Code review: 9 rilievi, tutti corretti (spazi prima del DOCTYPE, file onesti rifiutati, guasti della macchina attribuiti
+  al file, UTF-16 senza BOM). Trovato anche un controllo quadratico sulle colonne dei log.
+- Gate UX: rifiuto letto su desktop e mobile, `ux/sec-17/`.
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-18.
+
+## 2026-12-22 — SEC-13, 14, 28, 30 e cancellazione completa — su `main` (PR #267)
 
 - Branch: `claude/gifted-mayer-5dtcja`. Eliminare un'intervista lasciava riassunto, copia Mem0, affermazioni nel grafo,
   voce tra le Fonti e testo nelle code. Ora sparisce da ognuno di questi posti (migrazione 0023).

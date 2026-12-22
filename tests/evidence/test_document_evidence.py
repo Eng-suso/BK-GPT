@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 
 import httpx
 import pypdfium2
@@ -19,7 +20,8 @@ from docling_core.types.doc import (
 )
 
 from backend.settings import settings
-from backend.workspace_services.evidence import documents
+from backend.workspace_services.evidence import documents, pdf
+from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.source_ingestion import SourceFileError, parse_source_file
 
 
@@ -81,14 +83,26 @@ def _service(document: DoclingDocument, *, task_status: str = "success", errors=
     return httpx.MockTransport(handler), seen
 
 
+def service_answer(document: DoclingDocument) -> bytes:
+    """I byte che `documents.convert` riceve da docling-serve."""
+    return json.dumps(
+        {"status": "success", "document": {"json_content": document.export_to_dict()}, "errors": []}
+    ).encode()
+
+
+def _converted(transport: httpx.MockTransport):
+    result = documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
+    return documents.read_conversion(result, format="pdf")
+
+
 def test_conversion_goes_through_the_async_api_and_returns_the_document():
     transport, seen = _service(_procedure())
 
-    document, errors = documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
+    text, source = _converted(transport)
 
     assert seen == ["/v1/convert/file/async", "/v1/status/poll/t1", "/v1/result/t1"]
-    assert errors == []
-    assert document.texts[1].text == "Il CFO approva gli ordini sopra EUR 30.000."
+    assert source.status == "complete"
+    assert "Il CFO approva gli ordini sopra EUR 30.000." in text
 
 
 def test_every_chunk_cites_the_document_items_it_comes_from():
@@ -145,6 +159,14 @@ def test_an_unexpected_reply_is_a_service_problem_not_a_500(reply):
         documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
 
 
+def test_the_kept_document_is_whole_without_the_repeated_grid():
+    source = documents.evidence_from(_procedure(), format="pdf")
+
+    kept = source.structure["docling"]
+    assert "grid" not in kept["tables"][0]["data"]
+    assert DoclingDocument.model_validate(kept) == _procedure()
+
+
 def test_a_file_refused_by_the_service_is_unreadable_not_an_outage():
     transport = httpx.MockTransport(lambda request: httpx.Response(415, json={"detail": "unsupported"}))
     with pytest.raises(documents.DocumentUnreadable):
@@ -158,9 +180,9 @@ def test_a_file_refused_by_the_service_is_unreadable_not_an_outage():
 def test_plain_string_errors_from_the_service_are_kept():
     transport, _ = _service(_procedure(), errors=["Pagina 3 illeggibile"])
 
-    _document, errors = documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
+    _text, source = _converted(transport)
 
-    assert errors == ["Pagina 3 illeggibile"]
+    assert [issue.message for issue in source.issues] == ["Pagina 3 illeggibile"]
 
 
 def _pdf(pages: int) -> bytes:
@@ -173,14 +195,14 @@ def _pdf(pages: int) -> bytes:
 
 
 def test_pdfs_are_checked_locally_before_reaching_the_service(monkeypatch):
-    documents.check_pdf(_pdf(2))
-    with pytest.raises(documents.DocumentUnreadable, match="PDF valido"):
-        documents.check_pdf(b"not a pdf")
-    with pytest.raises(documents.DocumentUnreadable, match="non può essere letto"):
-        documents.check_pdf(b"%PDF-1.7 broken")
-    monkeypatch.setattr(documents, "MAX_PDF_PAGES", 1)
-    with pytest.raises(documents.DocumentUnreadable, match="limite"):
-        documents.check_pdf(_pdf(2))
+    pdf.check_pdf(_pdf(2))
+    with pytest.raises(SourceUnreadable, match="PDF valido"):
+        pdf.check_pdf(b"not a pdf")
+    with pytest.raises(SourceUnreadable, match="non può essere letto"):
+        pdf.check_pdf(b"%PDF-1.7 broken")
+    monkeypatch.setattr(pdf, "MAX_PDF_PAGES", 1)
+    with pytest.raises(SourceUnreadable, match="limite"):
+        pdf.check_pdf(_pdf(2))
 
 
 def test_upload_parsing_uses_the_document_service(monkeypatch):
@@ -188,7 +210,7 @@ def test_upload_parsing_uses_the_document_service(monkeypatch):
 
     def fake_convert(filename, payload, **options):
         asked.update(options)
-        return _procedure(), []
+        return service_answer(_procedure())
 
     monkeypatch.setattr(documents, "convert", fake_convert)
 
@@ -291,11 +313,11 @@ def _pdf_with_text(line: str) -> bytes:
 
 def test_ocr_is_asked_only_for_pdfs_without_a_text_layer():
     digital = _pdf_with_text("Il CFO approva gli ordini sopra EUR 30.000 dopo il controllo del budget.")
-    assert documents.needs_ocr(digital) is False
+    assert pdf.needs_ocr(digital) is False
     # Una copertina con due parole ha il suo strato di testo: niente OCR.
-    assert documents.needs_ocr(_pdf_with_text("Procedura")) is False
+    assert pdf.needs_ocr(_pdf_with_text("Procedura")) is False
     # Pagine senza testo: una scansione, si legge solo con l'OCR.
-    assert documents.needs_ocr(_pdf(2)) is True
+    assert pdf.needs_ocr(_pdf(2)) is True
 
 
 def test_the_service_is_told_whether_to_run_ocr():

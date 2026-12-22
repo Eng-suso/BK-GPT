@@ -12,7 +12,7 @@ from dataclasses import replace
 from backend.eventlog import storage
 from backend.eventlog.mapping import apply_mapping as read_mapped_events
 from backend.eventlog.model import EventLog
-from backend.eventlog.readers import read_table
+from backend.eventlog.readers import read_uploaded_table
 from backend.eventlog.synthetic import from_log_events
 from backend.eventlog.validation import validate
 from backend.simulation.engine import LogEvent, after_warmup, get_engine
@@ -40,7 +40,7 @@ def _real_log(event_log_id: str):
     if analysis is None or loaded is None or analysis.event_log.mapping is None:
         raise MappedLogNotFound("Event log mappato non trovato.")
     source, payload = loaded
-    table = read_table(source.name, payload, source.delimiter)
+    table = read_uploaded_table(source.name, payload, source.delimiter)
     real, _ = read_mapped_events(table, analysis.event_log.mapping, source_name=source.name)
     labels = {item.activity: item.element_id for item in analysis.activities.matches if item.element_id}
     real = EventLog(

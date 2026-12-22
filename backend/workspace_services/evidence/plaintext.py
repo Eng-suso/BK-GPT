@@ -13,7 +13,81 @@ da questi file non avrebbe niente da citare (P1.12).
 
 from __future__ import annotations
 
-from backend.workspace_services.evidence.canonical import Anchor, CanonicalSource, EvidenceSegment
+import csv
+import io
+
+from backend.workspace_services.evidence.canonical import (
+    Anchor,
+    CanonicalSource,
+    EvidenceSegment,
+    SourceUnreadable,
+)
+
+NOT_TEXT = "Il contenuto non è testo: controlla che l'estensione del file sia quella giusta."
+_OTHER_FORMATS = (b"%PDF-", b"PK\x03\x04", b"\x7fELF", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")
+_UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
+_CONTROL = bytes([*range(0x09), *range(0x0E, 0x20)])
+# Un export vecchio puo' avere qualche carattere di controllo; un programma o un'immagine ne e' pieno.
+_MAX_CONTROL_SHARE = 0.01
+_ALWAYS_TOLERATED = 8
+
+
+def decode_plain_text(payload: bytes) -> str:
+    """Il testo di un file, nella prima codifica che lo legge: utf-16, utf-8, cp1252.
+
+    Raises:
+        SourceUnreadable: Il contenuto e' di un altro formato o in una codifica non supportata.
+    """
+    if payload.startswith(_OTHER_FORMATS):
+        raise SourceUnreadable(NOT_TEXT)
+    utf16 = _utf16(payload)
+    if utf16 is not None:
+        try:
+            text = payload.decode(utf16)
+        except UnicodeDecodeError as exc:
+            raise SourceUnreadable(NOT_TEXT) from exc
+        _refuse_binary(text.encode("utf-8", "replace"))
+        return text
+    _refuse_binary(payload)
+    for encoding in ("utf-8-sig", "cp1252"):
+        try:
+            return payload.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise SourceUnreadable("Il testo non usa una codifica supportata.")
+
+
+def _utf16(payload: bytes) -> str | None:
+    """La variante di UTF-16, dal BOM o, se manca, da dove stanno gli zeri: uno ogni due byte."""
+    if payload.startswith(_UTF16_BOMS):
+        return "utf-16"
+    half = len(payload) // 2
+    even, odd = payload[::2].count(0), payload[1::2].count(0)
+    if odd > half * 0.8 and even <= half * _MAX_CONTROL_SHARE:
+        return "utf-16-le"
+    if even > half * 0.8 and odd <= half * _MAX_CONTROL_SHARE:
+        return "utf-16-be"
+    return None
+
+
+def _refuse_binary(payload: bytes) -> None:
+    controls = len(payload) - len(payload.translate(None, _CONTROL))
+    if controls > max(_ALWAYS_TOLERATED, len(payload) * _MAX_CONTROL_SHARE):
+        raise SourceUnreadable(NOT_TEXT)
+
+
+def read_text_source(payload: bytes, extension: str) -> tuple[str, CanonicalSource]:
+    """Un TXT, MD o CSV: il testo e le sue porzioni ancorate."""
+    text = decode_plain_text(payload)
+    if extension != ".csv":
+        return text, paragraphs(text.replace("\x00", ""), format=extension.lstrip("."))
+    try:
+        rows = list(csv.reader(io.StringIO(text)))
+    except csv.Error as exc:
+        # Virgolette non chiuse o un campo oltre il limite del lettore: e' il file a
+        # non essere un CSV valido, non il server a rompersi.
+        raise SourceUnreadable("Il CSV non è valido: controlla virgolette e separatori.") from exc
+    return "\n".join("\t".join(cell.strip() for cell in row) for row in rows), csv_rows(rows)
 
 
 def paragraphs(text: str, *, format: str) -> CanonicalSource:

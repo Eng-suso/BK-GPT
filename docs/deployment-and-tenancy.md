@@ -611,6 +611,23 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   Supabase né su Oracle né su Neo4j né nella collection Mem0.
 - **Note:** _(vuoto)_
 
+### File caricati (SEC-17)
+
+Ogni file si legge in un processo a parte (`backend/workspace_services/evidence/confined.py`), uno alla volta, con 45 s di
+processore, 90 s in tutto e 64 MB di risposta. La memoria, misurata il 2026-12-22 su Linux x86:
+
+| File | Memoria del lettore | Tetto |
+|---|---|---|
+| Excel, 150.000 celle | 212 MB | 384 MB |
+| Excel, 150.000 celle, un quinto formule | 229 MB | 384 MB |
+| CSV di eventi, 200.000 × 30 | 214 MB | 384 MB |
+| XES da 24 MB | 309 MB | 384 MB |
+| PDF letto da docling, 200 pagine da 300 celle | circa 760 MB | 768 MB |
+
+Un Excel oltre 150.000 celle si legge in parte e lo dice; oltre la memoria si rifiuta e si chiede di dividerlo. Il
+container dell'app ha 1408 MB: 600 misurati a carico più il lettore più grande. Se cambia un tetto, cambia anche quello
+(`tests/server/test_prod_compose.py` lo controlla).
+
 ### Track B — decisioni già prese
 - Supabase **solo Auth**, non database applicativo. Piano Free (50k MAU); pausa
   progetto dopo 7gg inattività = **ASSUNZIONE** che i pilota generino traffico
