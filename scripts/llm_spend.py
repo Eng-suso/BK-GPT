@@ -237,9 +237,10 @@ def _comando_ricalcola(args) -> None:
 def _comando_traccia(args) -> None:
     from sqlalchemy import select
 
+    from backend.local_store import across_tenants
     from backend.workspace_storage import WorkspaceLlmUsage, workspace_connection
 
-    with workspace_connection() as sessione:
+    with workspace_connection() as sessione, across_tenants(sessione):
         righe = sessione.execute(
             select(WorkspaceLlmUsage).where(WorkspaceLlmUsage.operation_id == args.operation_id)
         ).scalars().all()

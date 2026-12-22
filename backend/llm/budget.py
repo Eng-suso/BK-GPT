@@ -32,7 +32,7 @@ from decimal import Decimal
 
 from fastapi import Depends
 
-from backend.security import AuthPrincipal, require_principal
+from backend.security import AuthPrincipal, acting_as, require_principal
 
 from backend.settings import settings
 
@@ -328,7 +328,7 @@ def _plan(tenant_id: str, user_id: str, now: datetime, *, open_session: bool):
 
     from backend.workspace_storage import WorkspaceUsagePlan, workspace_connection
 
-    with workspace_connection() as session:
+    with acting_as(tenant_id), workspace_connection() as session:
         plan = session.scalars(
             select(WorkspaceUsagePlan).where(
                 WorkspaceUsagePlan.tenant_id == tenant_id, WorkspaceUsagePlan.user_id == user_id
@@ -556,7 +556,7 @@ def follows_live_recording(user_id: str | None, *, tenant_id: str | None = None,
     from backend.workspace_storage import WorkspaceLlmUsage, workspace_connection
 
     now = now or _now()
-    with workspace_connection() as session:
+    with acting_as(_tenant(tenant_id)), workspace_connection() as session:
         rows = session.execute(
             select(WorkspaceLlmUsage.created_at, WorkspaceLlmUsage.audio_seconds).where(
                 WorkspaceLlmUsage.tenant_id == _tenant(tenant_id),
@@ -605,7 +605,7 @@ def update_plan(
 
     now = _now()
     tenant = _tenant(tenant_id)
-    with workspace_connection() as session:
+    with acting_as(tenant), workspace_connection() as session:
         plan = _locked_plan(session, tenant, user_id, now)
         if session_budget_usd is not None:
             plan.session_budget_usd = str(session_budget_usd)

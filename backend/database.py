@@ -11,7 +11,7 @@ from backend.agent_checkpoint import (
     conversation_keys,
     delete_checkpoints,
 )
-from backend.local_store import local_engine
+from backend.local_store import across_tenants, local_engine
 from backend.search_text import like_patterns, search_terms, snippet
 from backend.security import get_current_tenant_id
 from backend.services.thread_lock import lock_until_commit
@@ -139,11 +139,15 @@ def create_chat_session(
     )
 
     with chat_connection() as session:
-        existing_session = session.get(ChatSession, thread_id)
-        if existing_session is not None and existing_session.tenant_id != tenant_id:
+        # L'id lo sceglie il browser: puo' essere gia' di un altro, e il database lo nasconde.
+        with across_tenants(session):
+            owner = session.scalar(
+                select(ChatSession.tenant_id).where(ChatSession.thread_id == thread_id)
+            )
+        if owner is not None and owner != tenant_id:
             raise ChatSessionNotAvailable("Sessione non disponibile per il tenant corrente.")
 
-        if existing_session is None:
+        if owner is None:
             session.add(
                 ChatSession(
                     thread_id=thread_id,

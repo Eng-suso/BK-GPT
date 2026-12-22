@@ -31,6 +31,7 @@ from decimal import Decimal
 
 from sqlalchemy import func, select
 
+from backend.local_store import across_tenants
 from backend.llm.operation import OperationKind
 from backend.llm.prices import estimate_cost
 from backend.llm.tasks import LlmTask
@@ -232,7 +233,7 @@ def totale(
 ) -> Totale:
     """Il consumo complessivo di una finestra, di tutti o di un solo consulente."""
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = session.execute(
             select(*_COLONNE).where(*_condizioni(inizio, fine, tenant_id, user_id))
         ).all()
@@ -263,7 +264,7 @@ def per_finestre(
     """
     if not inizi:
         return {}, {}
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = session.execute(
             select(
                 WorkspaceLlmUsage.created_at, WorkspaceLlmUsage.task, WorkspaceLlmUsage.operation_kind, *_COLONNE
@@ -312,7 +313,7 @@ def per(
     colonna = DIMENSIONI[dimensione]
     inizio, fine = _finestra(giorni, since, until)
 
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = session.execute(
             select(colonna.label("chiave"), *_COLONNE).where(
                 *_condizioni(inizio, fine, tenant_id, user_id)
@@ -341,7 +342,7 @@ def per_giorno(
     ieri era normale, e la domanda da cui e' nato tutto era proprio quella.
     """
     inizio, fine = _finestra(giorni, None, None)
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = session.execute(
             select(
                 func.substr(WorkspaceLlmUsage.created_at, 1, 10).label("chiave"), *_COLONNE
@@ -382,7 +383,7 @@ def costo_dei_retry(
     """«Quanto costano i retry» come query, che e' il motivo per cui `attempt`
     e' una colonna e non un dettaglio del log."""
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = session.execute(
             select(WorkspaceLlmUsage.attempt, *_COLONNE).where(
                 *_condizioni(inizio, fine, tenant_id)
@@ -437,7 +438,7 @@ def peso_del_ragionamento(
 ) -> list[PesoDelRagionamento]:
     """Quanto ragionamento paga ogni compito, dal piu' pesante."""
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = session.execute(
             select(
                 WorkspaceLlmUsage.task,
@@ -522,7 +523,7 @@ def costo_per_as_is_validato(
 
     inizio, fine = _finestra(giorni, since, until)
 
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         where_validazioni = [
             WorkspaceBpmnReviewVersion.status == "approved",
             WorkspaceBpmnReviewVersion.created_at >= inizio,
@@ -616,7 +617,7 @@ def modelli_da_prezzare(
     from backend.llm.prices import price_for
 
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = session.execute(
             select(
                 WorkspaceLlmUsage.model,
@@ -695,7 +696,7 @@ def ricalcola_costi_mancanti(
     esaminate = valorizzate = ancora = 0
     recuperato = Decimal(0)
 
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         righe = (
             session.query(WorkspaceLlmUsage)
             .filter(

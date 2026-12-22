@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import and_, func, or_, select
 
+from backend.local_store import across_tenants
 from backend.workspace_database._common import now_iso, tenant_row
 from backend.workspace_storage import (
     WorkspaceBpmnModel,
@@ -254,7 +255,7 @@ def due_conformance_checks(limit: int = 3, *, only_tenant_id: str | None = None)
     expired_before = (
         datetime.now(UTC) - timedelta(seconds=CONFORMANCE_LEASE_SECONDS)
     ).isoformat(timespec="seconds")
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspaceBpmnReview)
             .where(
@@ -323,7 +324,7 @@ def enqueue_unchecked_conformance(limit: int = 20, *, only_tenant_id: str | None
     Returns:
         Gli id dei modelli messi in coda.
     """
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspaceBpmnReview)
             .join(WorkspaceBpmnModel, WorkspaceBpmnModel.id == WorkspaceBpmnReview.bpmn_model_id)
@@ -375,7 +376,7 @@ def conformance_queue_stats(*, only_tenant_id: str | None = None) -> dict[str, i
     )
     if only_tenant_id:
         statement = statement.where(WorkspaceBpmnReview.tenant_id == only_tenant_id)
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         rows = session.execute(statement).all()
     counts = {str(status): int(count) for status, count in rows}
     return {

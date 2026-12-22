@@ -64,7 +64,7 @@ PLAN = [
 
 
 def _bind_tenant(conn: Connection) -> None:
-    """Le policy RLS di `episodes`/`sources` vogliono il tenant nella transazione."""
+    """Le policy RLS (0045, 0047) vogliono il tenant nella transazione."""
     conn.execute(
         text("SELECT set_config('app.current_tenant_id', :t, true)"),
         {"t": get_current_tenant_id()},
