@@ -43,14 +43,18 @@ class EventLog:
     events: tuple[CanonicalEvent, ...]
     case_attributes: dict[str, dict[str, AttributeValue]] = field(default_factory=dict)
     source_name: str | None = None
+    _by_case: dict[str, list[CanonicalEvent]] | None = field(default=None, init=False, repr=False, compare=False)
 
     def cases(self) -> dict[str, list[CanonicalEvent]]:
-        """Gli eventi per caso, in ordine di completamento."""
+        """Gli eventi per caso, in ordine di completamento. Si raggruppano una volta: chi legge non li modifica."""
+        if self._by_case is not None:
+            return self._by_case
         by_case: dict[str, list[CanonicalEvent]] = {}
         for event in self.events:
             by_case.setdefault(event.case_id, []).append(event)
         for events in by_case.values():
             events.sort(key=lambda e: (e.start or e.end, e.end))
+        object.__setattr__(self, "_by_case", by_case)
         return by_case
 
     def activities(self) -> list[str]:

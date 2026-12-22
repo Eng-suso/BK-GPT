@@ -260,6 +260,14 @@ def apply_mapping(
         parts = [cell(row, column) for column in columns]
         return mapping.joiner.join(parts) if all(parts) else ""
 
+    # La stessa data scritta uguale torna su molte righe: si legge una volta.
+    moments: dict[str, datetime | None] = {}
+
+    def moment(value: str) -> datetime | None:
+        if value not in moments:
+            moments[value] = _parse_time(value, mapping.timestamps.pattern, zone)
+        return moments[value]
+
     raw: list[tuple[int, CanonicalEvent, str | None]] = []  # (riga, evento, transizione)
     case_attributes: dict[str, dict[str, AttributeValue]] = defaultdict(dict)
     seen: set[tuple[str, ...]] = set()
@@ -280,13 +288,13 @@ def apply_mapping(
         if not raw_time:
             issues.add("missing_timestamp", line)
             continue
-        when = _parse_time(raw_time, mapping.timestamps.pattern, zone)
+        when = moment(raw_time)
         if when is None:
             issues.add("unreadable_timestamp", line)
             continue
         start = None
         if mapping.start and cell(row, mapping.start):
-            start = _parse_time(cell(row, mapping.start), mapping.timestamps.pattern, zone)
+            start = moment(cell(row, mapping.start))
             if start is None:
                 issues.add("unreadable_timestamp", line)
                 continue
@@ -296,7 +304,7 @@ def apply_mapping(
 
         enabled = None
         if mapping.enable and cell(row, mapping.enable):
-            enabled = _parse_time(cell(row, mapping.enable), mapping.timestamps.pattern, zone)
+            enabled = moment(cell(row, mapping.enable))
             if enabled is None:
                 issues.add("unreadable_timestamp", line)
                 continue

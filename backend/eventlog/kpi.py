@@ -85,23 +85,23 @@ def summarize(log: EventLog, name_to_element_id: dict[str, str] | None = None) -
     """I KPI del log, con ``timing`` e ``source`` per dire su cosa si basano."""
     if not log.events:
         raise ValueError("Il log non contiene eventi validi: niente da misurare.")
-    summary = get_engine().summarize_events(to_log_events(log), name_to_element_id=name_to_element_id or {})
+    timed = to_log_events(log)
+    summary = get_engine().summarize_events(timed, name_to_element_id=name_to_element_id or {})
     summary["cost"] = _cost(log.events, len({e.case_id for e in log.events}))
     summary["byResource"] = []
     summary["timing"] = timing(log)
     if summary["timing"] != "start_and_end":
-        _keep_measured_times(summary, log)
+        _keep_measured_times(summary, log, timed)
     summary["firstEnableObserved"] = all(events[0].enabled is not None for events in log.cases().values())
     summary["enablementObserved"] = all(event.enabled is not None for event in log.events)
     summary["source"] = log.origin
     return summary
 
 
-def _keep_measured_times(summary: dict, log: EventLog) -> None:
+def _keep_measured_times(summary: dict, log: EventLog, enabled: list[LogEvent]) -> None:
     """Attesa, lavorazione e cio' che ne deriva solo dove il log registra l'inizio; altrove ``None``."""
     # L'abilitazione viene dall'evento precedente del caso: si ricava sul log intero,
     # poi si tengono solo gli eventi con l'inizio.
-    enabled = to_log_events(log)
     canonical = [event for events in log.cases().values() for event in events]
     started = [ev for ev, source in zip(enabled, canonical, strict=True) if source.start is not None]
     without_start = {event.case_id for event in log.events if event.start is None}
