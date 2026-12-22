@@ -55,7 +55,7 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-03 checkpoint | **PASS**, su `main` (PR #260) | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
 | SEC-04 cancellazione | **PASS**, su `main` (PR #260) | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
 | SEC-05 token admin | **PASS**, su `main` (PR #260) | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
-| SEC-06 workspace | corretto, quarta PR | `0047_workspace_rls`: RLS su ogni tabella con `tenant_id`; `backend/local_store.py` imposta il tenant a ogni transazione, `across_tenants` per code e link pubblici. scelta confermata da Sohayb il 2026-12-22 |
+| SEC-06 workspace | **PASS**, su `main` (PR #262) | `0047_workspace_rls`: RLS su ogni tabella con `tenant_id`; `backend/local_store.py` imposta il tenant a ogni transazione, `across_tenants` per code e link pubblici. scelta confermata da Sohayb il 2026-12-22 |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
 | SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
 | SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
@@ -84,6 +84,17 @@ Resta fuori, da sapere:
 `tests/workspace/test_workspace_rls.py`. Un id scelto dal browser può essere già di un altro spazio e il database lo
 nasconde: chi inserisce lo cerca con `across_tenants` (vedi `unique_id`, `create_chat_session`). Le tabelle dei
 checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
+
+**Seconda review (2026-12-22, commit `2494f27`), quinta PR.** Due rischi nuovi e due buchi della CI:
+- SEC-28 (P1): `occurred_at`, scritto dall'agente, finiva intero nel nome del file (`episodic_store.py`); con `../`
+  usciva dalla cartella. Corretto: solo un giorno valido, o oggi. I test falliscono senza la correzione.
+- SEC-29 (P0 se il database ha episodi precedenti alla 0045): il proprietario viene dal progetto di oggi, e
+  progetti e processi non hanno una data di creazione che smentisca un id riusato. Nessuna migrazione puo'
+  dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7). Sohayb deve dire se il pilota
+  parte da un database pulito: in quel caso e' chiuso.
+- Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
+- `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
+Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).
 
 **Prossimo: SEC-11, i ruoli del database.** Oggi il container dell'app ha in mano anche le password di
 `delir_migrator` e `delir_worker` (`ops/docker-compose.prod.yml`). Disegno, non ancora scritto:
