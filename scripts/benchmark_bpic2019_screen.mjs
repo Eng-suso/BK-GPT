@@ -74,7 +74,7 @@ async function readQuality() {
   };
 }
 
-const name = `Benchmark BPIC 2019 ${new Date().toISOString().slice(0, 16)}`;
+const name = `Benchmark BPIC 2019 ${new Date().toISOString().slice(0, 19)}`;
 const screen = {};
 
 await step("cliente, progetto e processo", async () => {
@@ -90,6 +90,8 @@ await step("cliente, progetto e processo", async () => {
   await page.getByRole("option", { name: new RegExp(name) }).click();
   await dialog.getByRole("button", { name: "Crea progetto" }).click();
   await dialog.waitFor({ state: "hidden" });
+  // L'elenco e' a pagine: il progetto si cerca, come farebbe chi ne ha molti.
+  await page.getByPlaceholder("Cerca progetti").fill(name);
   await page.getByText(`${name}, progetto`, { exact: true }).first().click();
   await page.getByRole("button", { name: "Nuovo processo" }).first().click();
   await dialog.getByLabel(/Nome processo/).fill("Acquisto imballaggi");
@@ -145,6 +147,45 @@ for (const row of await impacts.locator("tbody tr").all())
   screen.conformance.impacts[(await row.getByRole("rowheader").innerText()).trim()] = (await row.getByRole("cell").allInnerTexts()).map((cell) => cell.replace(/\s+/g, " ").trim());
 await shot("5-passi-fuori", impacts);
 
+const comparisons = dock.getByRole("region", { name: "Confronti" });
+const settled = () => dock.locator('section[aria-label="Confronti"]:not([aria-busy])').waitFor();
+const cellsOf = async (row) => (await row.getByRole("cell").allInnerTexts()).map((cell) => cell.replace(/\s+/g, " ").trim());
+const headOf = async (row) => (await row.getByRole("rowheader").innerText()).trim().split("\n")[0];
+await step("confronti", async () => {
+  await dock.getByRole("button", { name: /Confronti$/ }).click();
+  await comparisons.getByRole("combobox", { name: "Da", exact: true }).waitFor();
+  const read = { between: {}, repeats: {}, weight: {}, groups: {} };
+  for (const [from, to] of [["Registra consegna", "Registra fattura"], ["Registra fattura", "Paga fattura"]]) {
+    await comparisons.getByRole("combobox", { name: "Da", exact: true }).selectOption(from);
+    await comparisons.getByRole("combobox", { name: "A", exact: true }).selectOption(to);
+    await settled();
+    const text = await comparisons.innerText();
+    read.between[`${from} → ${to}`] = ["Di solito", "In media", "9 casi su 10 entro", "Casi misurati"].map((label) => after(text, label));
+  }
+  await comparisons.getByRole("combobox", { name: "Passo", exact: true }).selectOption("Sblocca pagamento");
+  await comparisons.getByRole("combobox", { name: "A parità di" }).selectOption("Fornitore");
+  await settled();
+  const tables = comparisons.locator("table");
+  for (const row of await tables.nth(0).locator("tbody tr").all()) read.repeats[await headOf(row)] = await cellsOf(row);
+  for (const row of await tables.nth(1).locator("tbody tr").all()) read.weight[await headOf(row)] = await cellsOf(row);
+  for (const row of await tables.nth(2).locator("tbody tr").all()) read.groups[await headOf(row)] = await cellsOf(row);
+  screen.comparisons = read;
+});
+await shot("7-fra-due-passi", comparisons.getByRole("combobox", { name: "Da", exact: true }));
+await shot("8-a-parita-di", comparisons.getByRole("combobox", { name: "A parità di" }));
+await shot("9-fornitori", comparisons.getByRole("region", { name: "Gruppi di casi a confronto" }));
+
+await step("casi tagliati ai bordi", async () => {
+  await dock.getByRole("button", { name: /Qualità e KPI$/ }).click();
+  const issue = results.getByRole("listitem").filter({ hasText: "probabilmente ancora aperti" });
+  screen.cut = { open: (await issue.locator("strong").innerText()).trim() };
+  await shot("10-casi-tagliati", issue);
+  await issue.getByRole("button", { name: "Togli i casi tagliati" }).click();
+  await results.getByRole("button", { name: "Tieni i casi tagliati" }).waitFor();
+  const { cases, cycle } = await readQuality();
+  Object.assign(screen.cut, { cases, cycle });
+});
+
 if (args.demo) {
   const demo = JSON.parse(readFileSync(args.demo, "utf8"));
   await page.goto(`${args.app}/projects/${demo.project_id}/processes/${demo.real.id}/simulation?panel=eventLog`);
@@ -179,7 +220,22 @@ if (args.scale) {
     await dock.getByRole("button", { name: "Applica il mapping" }).click();
     await results.or(refused).first().waitFor({ timeout: 240_000 });
     outcome.analysis_seconds = Number(((performance.now() - start) / 1000).toFixed(1));
-    if (await results.isVisible()) outcome.quality = await readQuality(); else outcome.refused = (await refused.innerText()).trim();
+    if (await results.isVisible()) {
+      outcome.quality = await readQuality();
+      // Il file intero ha date sbagliate: si leggono i casi segnalati e il periodo proposto.
+      const far = results.getByRole("listitem").filter({ hasText: "data lontana" });
+      outcome.period = {
+        far: await far.count() ? (await far.locator("strong").innerText()).trim() : "0",
+        from: await results.getByLabel("Dal giorno", { exact: true }).inputValue(), to: await results.getByLabel("Al giorno", { exact: true }).inputValue(),
+      };
+      if (size === sizes[0]) {
+        await shot("11-date-fuori-periodo", results.getByLabel("Dal giorno", { exact: true }));
+        await results.getByRole("button", { name: "Analizza solo questo periodo" }).click();
+        // Il pulsante per tornare indietro compare subito: i numeri nuovi arrivano con la riga dei casi tolti.
+        await results.getByRole("listitem").filter({ hasText: "fuori dal periodo scelto" }).waitFor();
+        outcome.period.kept = (await readQuality()).cases;
+      }
+    } else outcome.refused = (await refused.innerText()).trim();
   }
 }
 
