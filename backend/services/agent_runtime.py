@@ -13,6 +13,7 @@ from uuid import UUID
 from langchain_core.callbacks import BaseCallbackHandler
 
 from backend.agent import NODE_TASKS, SUMMARY_NODE, TURN_CONTEXT_NODE, get_agent, normalize_model_name
+from backend.agent_checkpoint import agent_checkpoint_thread_id
 from backend.agents.context_budget import collect_context_fingerprints, latest_context_fingerprint
 from backend.agents.chat_mode import bind_active_mode
 from backend.agents.primary_scope import agent_scope_state
@@ -483,21 +484,6 @@ def tool_calls_in_update(update: Any) -> list[dict]:
 
     walk(update)
     return found
-
-
-def agent_checkpoint_thread_id(thread_id: str, scope_key: str | None) -> str:
-    """La chiave della conversazione nel checkpointer LangGraph.
-
-    Il checkpointer conosce solo questa chiave: in un account personale porta
-    anche lo spazio di lavoro, cosi' l'id di un thread di un'altra persona non
-    ricarica la sua conversazione. Gli spazi condivisi restano com'erano, e le
-    conversazioni gia' salvate si ritrovano.
-    """
-    from backend.security import get_current_tenant_id, is_account_tenant
-
-    key = f"{scope_key or 'consultant'}:{thread_id}"
-    tenant_id = get_current_tenant_id()
-    return f"{tenant_id}:{key}" if is_account_tenant(tenant_id) else key
 
 
 class ChatScopeFields(TypedDict):

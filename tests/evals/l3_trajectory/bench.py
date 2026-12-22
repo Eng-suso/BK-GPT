@@ -442,7 +442,8 @@ def run_task(
 ) -> TaskRun:
     """Fa girare il compito in un thread nuovo, come una chat appena aperta."""
     from backend.agent import get_agent
-    from backend.services.agent_runtime import agent_checkpoint_thread_id, scope_fields, stream_agent_events
+    from backend.agent_checkpoint import agent_checkpoint_thread_id
+    from backend.services.agent_runtime import scope_fields, stream_agent_events
 
     scope = _scope(task, world)
     thread_id = f"bench-{task.expected.id}-{uuid.uuid4().hex[:6]}"

@@ -10,9 +10,43 @@ import atexit
 import logging
 from functools import lru_cache
 
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from backend.security import get_current_tenant_id
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
+
+_TABLES = ("checkpoint_writes", "checkpoint_blobs", "checkpoints")
+
+
+def agent_checkpoint_thread_id(thread_id: str, scope_key: str | None) -> str:
+    """La chiave della conversazione nel checkpointer: spazio di lavoro, scope, thread.
+
+    Il checkpointer conosce solo questa chiave. Porta sempre lo spazio di lavoro,
+    cosi' l'id di un thread altrui non ricarica la sua conversazione.
+    """
+    return f"{get_current_tenant_id()}:{scope_key or 'consultant'}:{thread_id}"
+
+
+def delete_checkpoints(session: Session, thread_id: str) -> None:
+    """Toglie la memoria dell'agente di una conversazione, in ogni suo scope.
+
+    Lavora nella transazione di chi cancella la conversazione (stesso database):
+    o spariscono insieme, o resta tutto e si riprova.
+    """
+    # Le tabelle le crea il checkpointer al primo turno: prima non c'e' niente.
+    if session.execute(text("SELECT to_regclass('checkpoints')")).scalar() is None:
+        return
+    for table in _TABLES:
+        session.execute(
+            text(
+                f"DELETE FROM {table} WHERE starts_with(thread_id, :owner) "
+                "AND right(thread_id, length(:thread)) = :thread"
+            ),
+            {"owner": f"{get_current_tenant_id()}:", "thread": f":{thread_id}"},
+        )
 
 
 def _conninfo() -> str:

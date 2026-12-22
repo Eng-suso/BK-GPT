@@ -35,6 +35,7 @@ import time
 import weakref
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
 from backend.services import degradation_counters
@@ -121,6 +122,20 @@ class ThreadLock:
             finally:
                 connection.close()
         self._local.release()
+
+
+def lock_until_commit(session: Session, thread_id: str) -> bool:
+    """Lo stesso lock di un turno, tenuto dalla transazione di `session`.
+
+    Serve a chi cancella una conversazione: finche' non fa commit nessun turno
+    parte, e se un turno lavora risponde `False` senza aspettare.
+    """
+    return bool(
+        session.execute(
+            text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": _KEY_PREFIX + thread_id},
+        ).scalar()
+    )
 
 
 def get_thread_lock(thread_id: str) -> ThreadLock:
