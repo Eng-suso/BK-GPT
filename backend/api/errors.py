@@ -139,6 +139,7 @@ def setup_api_error_handlers(app: FastAPI) -> None:
         )
 
     from backend.eventlog.service import ConformanceUnavailable
+    from backend.eventlog.workbench import WorkbenchLost
     from backend.database import ChatSessionBusy, ChatSessionNotAvailable
     from backend.memory.person_confirmed import ProposalGone
     from backend.simulation.ir.soundness import UnsoundProcessError
@@ -177,6 +178,13 @@ def setup_api_error_handlers(app: FastAPI) -> None:
         """Scaduta, gia' risolta o cambiata da quando la pagina l'ha mostrata."""
         return api_error_response(
             request, status_code=409, code="deletion_request_gone", message=str(exc)
+        )
+
+    @app.exception_handler(WorkbenchLost)
+    async def workbench_lost_handler(request: Request, exc: WorkbenchLost):
+        """Il calcolo di un log grande si e' fermato; il server no."""
+        return api_error_response(
+            request, status_code=503, code="event_log_too_heavy", message=str(exc), retryable=True
         )
 
     @app.exception_handler(ConformanceUnavailable)
