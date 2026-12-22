@@ -19,6 +19,7 @@ controllato che il log appartiene a chi lo chiede.
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import itertools
 import multiprocessing
@@ -29,6 +30,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from multiprocessing.sharedctypes import SynchronizedArray
+from pathlib import Path
 from typing import Any, Literal
 
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
@@ -247,6 +249,9 @@ def _start(shared: SynchronizedArray) -> None:
     global _shared
     _shared = shared
     threading.Thread(target=_leave_with_the_server, daemon=True).start()
+    # Se la memoria finisce Linux chiude questo processo, non il server che serve tutti.
+    with contextlib.suppress(OSError):
+        Path("/proc/self/oom_score_adj").write_text("1000", encoding="ascii")
     # Milioni di oggetti che restano: cercare cicli fra loro raddoppia i tempi. Si
     # raccoglie quando un log lascia il posto a un altro.
     gc.disable()
