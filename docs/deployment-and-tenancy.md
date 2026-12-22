@@ -494,7 +494,7 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   pattern del canonical, `backend/db/session.py:82`): un solo punto di
   enforcement. Il `tenant_id`/`organization_id` viene dall'`AuthPrincipal`.
   "Workspace niente RLS" era una scelta da single-tenant — multi-tenant la
-  ribalta. **Fork architetturale — confermare con Sohayb prima di implementare.**
+  ribalta. **Confermato da Sohayb il 2026-12-22.**
 - **File:** migration `migrations_workspace/`, `backend/local_store.py` /
   nuovo `workspace_session()` che imposta il GUC, `backend/database.py` +
   `backend/workspace_storage.py` (rimuovere i filtri a mano ridondanti dopo RLS).

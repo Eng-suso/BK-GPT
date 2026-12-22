@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-22 — SEC-06 il database separa gli spazi — corretto in locale, review da fare
+## 2026-12-22 — SEC-06 il database separa gli spazi — corretto, quarta PR
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #261.
 - Prima l'isolamento del database `workspace` stava solo nei filtri scritti in Python, salvo `episodes` e `sources`.
@@ -27,9 +27,10 @@ Modello:
 - Trovato dai test: scegliere un id nuovo richiede di vedere anche quelli occupati altrove (`unique_id`, chat, azioni
   di review), altrimenti il salvataggio falliva.
 - Misura: suite backend 4.278 superati, 51 saltati. mypy e ruff puliti.
-- Prossimo passo: conferma di Sohayb (B7), `code-review` e `security-review` sul diff, quarta PR.
+- Sohayb ha confermato la scelta (B7 di `deployment-and-tenancy.md`).
+- Prossimo passo: SEC-11.
 
-## 2026-12-22 — SEC-15 cancella solo la persona — corretto, terza PR
+## 2026-12-22 — SEC-15 cancella solo la persona — su `main` (PR #261)
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #260. Skill: `react-ui-patterns`, `code-review`,
   `security-review`, `simplify`.
