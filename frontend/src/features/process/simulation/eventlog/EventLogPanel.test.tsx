@@ -13,7 +13,11 @@ const http = vi.fn();
 
 vi.mock("@/lib/http", async () => {
   const actual = await vi.importActual<typeof import("@/lib/http")>("@/lib/http");
-  return { ...actual, http: (path: string, options?: unknown) => http(path, options) };
+  return {
+    ...actual,
+    http: (path: string, options?: unknown) => http(path, options),
+    httpUpload: (path: string, body: FormData, onProgress?: (share: number) => void) => http(path, { method: "POST", body, onProgress }),
+  };
 });
 
 const { EventLogPanel } = await import("./EventLogPanel");
@@ -459,5 +463,58 @@ describe("EventLogPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a leggere il report");
     await user.click(screen.getByRole("button", { name: "Rivedi le colonne" }));
     expect(await screen.findByRole("region", { name: "Righe dell'event log" })).toBeInTheDocument();
+  });
+
+  it("follows a large file while it is analysed and then shows the results", async () => {
+    let logs: unknown[] = [LOG];
+    routes({ "GET /v1/workspace/event-logs/elog_1/analysis": ANALYSIS });
+    const others = http.getMockImplementation()!;
+    const job = (stage: string, share: number) => ({ ...LOG, job: { status: "running", stage, share, error: null } });
+    http.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path.endsWith("/processes/acquisti/event-logs")) return logs;
+      if (path.endsWith("/mapping")) {
+        logs = [job("checking", 0.42)];
+        return job("waiting", 0);
+      }
+      return others(path, options);
+    });
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: /Formati$/ }));
+    await user.click(await screen.findByRole("button", { name: "Applica il mapping" }));
+
+    expect(await screen.findByRole("progressbar", { name: /Controllo 3 righe/ })).toHaveAttribute("aria-valuenow", "42");
+    expect(screen.getByText(/Puoi chiudere questa pagina/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Risultati|Qualità/ })).toBeDisabled();
+
+    logs = [ANALYSIS.event_log];
+    expect(await screen.findByRole("region", { name: "Qualità e KPI" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("says why an analysis stopped and lets the consultant run it again", async () => {
+    const error = "L'analisi si è interrotta prima di finire. Riprova.";
+    routes({ "GET /v1/workspace/processes/acquisti/event-logs": [{ ...LOG, job: { status: "failed", stage: "waiting", share: 0, error } }] });
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv.*analisi interrotta/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(error);
+    expect(screen.getByRole("button", { name: /Formati$/ })).toBeEnabled();
+  });
+
+  it("stops a file over the limit before sending it", async () => {
+    routes();
+    const user = userEvent.setup();
+    renderPanel();
+    const file = new File(["<log/>"], "erp.xes");
+    Object.defineProperty(file, "size", { value: 26 * 1024 * 1024 });
+    await user.upload(await screen.findByLabelText("File dell'event log"), file);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("supera il limite di 25 MB");
+    expect(screen.getByRole("alert")).toHaveTextContent("CSV");
+    expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs")).toHaveLength(0);
   });
 });

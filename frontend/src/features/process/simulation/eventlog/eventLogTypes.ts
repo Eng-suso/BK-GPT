@@ -48,6 +48,17 @@ const templateRefSchema = z.object({
   name: z.string(),
 });
 
+export const JOB_STAGES = ["waiting", "reading", "checking", "measuring"] as const;
+
+/** L'analisi in sottofondo di un file grande: in corso, o fermata con il suo perche'. */
+const eventLogJobSchema = z.object({
+  status: z.enum(["running", "failed"]),
+  stage: z.enum(JOB_STAGES),
+  share: z.number(),
+  error: z.string().nullable(),
+});
+export type EventLogJob = z.infer<typeof eventLogJobSchema>;
+
 export const eventLogSchema = z.object({
   id: z.string(),
   process_id: z.string(),
@@ -62,6 +73,7 @@ export const eventLogSchema = z.object({
   template: templateRefSchema.nullable(),
   created_at: z.string(),
   mapped_at: z.string().nullable(),
+  job: eventLogJobSchema.nullable().optional(),
 });
 export type EventLog = z.infer<typeof eventLogSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);

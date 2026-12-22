@@ -15,7 +15,7 @@ export function useRealProcessing(): RealProcessing {
   const { processId } = useSimulationSection();
   const logs = useEventLogs(processId);
   const log = latestMappedLog(logs.data);
-  const analysis = useEventLogAnalysis(log?.id ?? null, Boolean(log));
+  const analysis = useEventLogAnalysis(log ?? null);
   const summary = analysis.data?.summary ?? null;
   return React.useMemo(
     () => ({ byElement: summary ? realProcessingByElement(summary) : null, logName: log?.name ?? "" }),

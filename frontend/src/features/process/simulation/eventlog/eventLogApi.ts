@@ -1,4 +1,6 @@
-import { http } from "@/lib/http";
+import { z } from "zod";
+
+import { http, httpUpload } from "@/lib/http";
 
 import {
   comparisonSchema,
@@ -6,6 +8,7 @@ import {
   eventLogAnalysisSchema,
   eventLogListSchema,
   eventLogPreviewSchema,
+  eventLogSchema,
   eventLogTemplateListSchema,
   eventLogTemplateSchema,
   uploadedEventLogSchema,
@@ -31,11 +34,19 @@ export function eventLogUploadForm(file: File, delimiter?: Delimiter): FormData 
   return body;
 }
 
-export async function uploadEventLog(processId: string, file: File, delimiter?: Delimiter): Promise<UploadedEventLog> {
-  const raw = await http<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, {
-    method: "POST",
-    body: eventLogUploadForm(file, delimiter),
-  });
+const MB = 1024 * 1024;
+/** Gli stessi limiti di `backend/eventlog/service.py`: un file troppo grande si ferma prima di spedirlo. */
+const MAX_LOG_MB = 200;
+const MAX_XES_MB = 25;
+
+/** Il limite superato dal file, in MB, o null se si puo' caricare. */
+export function exceededLimit(file: Pick<File, "name" | "size">): number | null {
+  const limit = file.name.toLowerCase().endsWith(".xes") ? MAX_XES_MB : MAX_LOG_MB;
+  return file.size > limit * MB ? limit : null;
+}
+
+export async function uploadEventLog(processId: string, file: File, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
+  const raw = await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, eventLogUploadForm(file), onProgress);
   return uploadedEventLogSchema.parse(raw);
 }
 
@@ -51,7 +62,8 @@ export async function fetchEventLogPreview(eventLogId: string, delimiter?: Delim
   return eventLogPreviewSchema.parse(raw);
 }
 
-export async function applyEventLogMapping(eventLogId: string, input: ApplyMappingInput): Promise<EventLogAnalysis> {
+/** L'analisi pronta, oppure - per un file grande - il log con la sua analisi avviata (`job`). */
+export async function applyEventLogMapping(eventLogId: string, input: ApplyMappingInput): Promise<EventLogAnalysis | EventLog> {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/mapping`, {
     method: "POST",
     body: {
@@ -62,7 +74,7 @@ export async function applyEventLogMapping(eventLogId: string, input: ApplyMappi
       resource_matches: input.resourceMatches,
     },
   });
-  return eventLogAnalysisSchema.parse(raw);
+  return z.union([eventLogAnalysisSchema, eventLogSchema]).parse(raw);
 }
 
 export async function fetchEventLogAnalysis(eventLogId: string): Promise<EventLogAnalysis> {

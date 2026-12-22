@@ -71,6 +71,36 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
   return (await response.json()) as T;
 }
 
+/**
+ * Invio di un file grande con l'avanzamento (quota da 0 a 1): `fetch` non lo dice.
+ * Stessi errori di `http`; senza risposta del server si comporta come `fetch`.
+ */
+export function httpUpload<T>(path: string, body: FormData, onProgress?: (share: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${API_BASE}${path}`);
+    new Headers(authHeaders()).forEach((value, name) => request.setRequestHeader(name, value));
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    request.onerror = () => reject(new TypeError("Failed to fetch"));
+    request.onload = () => {
+      const parsed = parsedBody(request.responseText);
+      if (request.status >= 200 && request.status < 300) resolve(parsed as T);
+      else reject(new HttpError(request.status, `${request.status} ${request.statusText}`, parsed));
+    };
+    request.send(body);
+  });
+}
+
+function parsedBody(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Authenticated binary download using the same error handling as JSON calls. */
 export async function httpBlob(path: string, options: HttpOptions = {}): Promise<Blob> {
   const response = await buildRequest(path, options);

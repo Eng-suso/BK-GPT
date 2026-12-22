@@ -1489,9 +1489,9 @@
       "autoRead": "Columns and separator are detected from the file.",
       "detectedSeparator": "Detected separator: {{separator}}",
       "correctSeparator": "File not reading correctly? Change separator",
-      "fileRows": "{{count}} rows in the file",
+      "fileRows": "{{count, number}} rows in the file",
       "viewAll": "Browse the full file",
-      "rowRange": "Rows {{from}}–{{to}} of {{total}}",
+      "rowRange": "Rows {{from, number}}–{{to, number}} of {{total, number}}",
       "previousPage": "Previous rows",
       "nextPage": "Next rows",
       "mappingHelp": "We suggested recognizable columns. Check that each choice matches your file's data.",
@@ -1519,11 +1519,13 @@
       "empty": "No event logs",
       "emptyHint": "Upload a CSV or XES export to compare the real process with the model.",
       "list": "Process event logs",
-      "rows_one": "{{count}} row",
-      "rows_other": "{{count}} rows",
+      "rows_one": "{{count, number}} row",
+      "rows_other": "{{count, number}} rows",
       "status": {
         "uploaded": "to map",
-        "mapped": "mapped"
+        "mapped": "mapped",
+        "analysing": "analysis running, {{percent}}%",
+        "stopped": "analysis interrupted"
       },
       "delete": "Delete {{name}}",
       "deleteTitle": "Delete {{name}}?",
@@ -1616,9 +1618,9 @@
         "apostrophe": "Apostrophe (')"
       },
       "quality": "Data quality",
-      "qualityNeedsReview": "{{count}} rows excluded: review the reasons before using results",
+      "qualityNeedsReview": "{{count, number}} rows excluded: review the reasons before using results",
       "qualityReady": "Data ready for analysis",
-      "qualitySummary": "Read {{read}} records; {{used}} events used in the analysis.",
+      "qualitySummary": "Read {{read, number}} records; {{used, number}} events used in the analysis.",
       "issues": "Issues found",
       "noIssues": "No data issues",
       "issueRows": "First rows: {{rows}}",
@@ -1651,7 +1653,7 @@
       },
       "kpi": {
         "events": "Valid events",
-        "rowsRead": "out of {{count}} rows read",
+        "rowsRead": "out of {{count, number}} rows read",
         "excluded": "Excluded rows",
         "cases": "Cases",
         "activities": "Distinct activities",
@@ -1661,8 +1663,8 @@
         "cost": "Total cost",
         "notInLog": "Not in the log",
         "notMeasurable": "Not measurable",
-        "timedCases_one": "on {{count}} case out of {{total}}",
-        "timedCases_other": "on {{count}} cases out of {{total}}"
+        "timedCases_one": "on {{count, number}} case out of {{total, number}}",
+        "timedCases_other": "on {{count, number}} cases out of {{total, number}}"
       },
       "repeated": {
         "merge": "They are copies: keep one",
@@ -1697,8 +1699,8 @@
           "noModel": "The model has no pools or lanes to match resources to.",
           "unobserved_one": "{{count}} model resource never appears in the log",
           "unobserved_other": "{{count}} model resources never appear in the log",
-          "without_one": "{{count}} event has no resource in the log",
-          "without_other": "{{count}} events have no resource in the log"
+          "without_one": "{{count, number}} event has no resource in the log",
+          "without_other": "{{count, number}} events have no resource in the log"
         }
       },
       "compare": {
@@ -1949,7 +1951,21 @@
       "cutCases": {
         "drop": "Leave out the cut cases",
         "keep": "Keep the cut cases"
-      }
+      },
+      "sending": "Sending “{{name}}”",
+      "sendingHint": "A large file can take a few minutes: keep this page open until it has been sent.",
+      "received": "File received: reading columns and rows…",
+      "tooLarge": "“{{name}}” is over the {{limit}} MB limit",
+      "tooLargeHint": "Export a shorter period, or only the columns you need: case, activity, dates, resource and amount.",
+      "tooLargeXes": "Export the same log as CSV: it can be up to 200 MB.",
+      "analysisStopped": "The analysis did not finish",
+      "analysing": {
+        "waiting": "Waiting to start",
+        "reading": "1 of 3 · Reading {{count, number}} rows",
+        "checking": "2 of 3 · Checking {{count, number}} rows: cases, dates and duplicates",
+        "measuring": "3 of 3 · Calculating times and volumes"
+      },
+      "analysingHint": "You can close this page: the analysis continues and you will find it here."
     },
     "queue": {
       "queued": "Queued: position {{position}}",
