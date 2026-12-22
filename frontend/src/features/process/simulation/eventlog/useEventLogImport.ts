@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   applyEventLogMapping,
   deleteEventLog,
   fetchEventLogAnalysis,
+  fetchEventLogComparison,
   fetchEventLogConformance,
   fetchEventLogPreview,
   fetchEventLogs,
@@ -11,13 +12,14 @@ import {
   saveEventLogTemplate,
   uploadEventLog,
 } from "./eventLogApi";
-import type { ApplyMappingInput, ColumnMapping, Delimiter } from "./eventLogTypes";
+import type { ApplyMappingInput, ColumnMapping, ComparisonChoices, Delimiter } from "./eventLogTypes";
 
 export const eventLogKeys = {
   list: (processId: string) => ["workspace", "event-logs", processId] as const,
   preview: (eventLogId: string, delimiter: Delimiter | null, offset: number, limit: number) => ["workspace", "event-log-preview", eventLogId, delimiter, offset, limit] as const,
   analysis: (eventLogId: string) => ["workspace", "event-log-analysis", eventLogId] as const,
   conformance: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-conformance", eventLogId, mappedAt] as const,
+  comparison: (eventLogId: string, mappedAt: string | null, choices: ComparisonChoices) => ["workspace", "event-log-comparison", eventLogId, mappedAt, choices] as const,
   templates: ["workspace", "event-log-templates"] as const,
 };
 
@@ -47,6 +49,17 @@ export function useEventLogConformance(eventLogId: string, mappedAt: string | nu
     queryKey: eventLogKeys.conformance(eventLogId, mappedAt),
     queryFn: () => fetchEventLogConformance(eventLogId),
     // Il replay rilegge tutto il log: si ricalcola quando cambia il mapping (nella chiave), non a ogni ritorno sul passo.
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** Ogni scelta e' una domanda nuova: intanto resta a schermo la risposta di prima. */
+export function useEventLogComparison(eventLogId: string, mappedAt: string | null, choices: ComparisonChoices) {
+  return useQuery({
+    queryKey: eventLogKeys.comparison(eventLogId, mappedAt, choices),
+    queryFn: () => fetchEventLogComparison(eventLogId, choices),
+    placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     retry: false,
   });

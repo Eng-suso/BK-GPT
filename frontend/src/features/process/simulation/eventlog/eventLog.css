@@ -95,6 +95,12 @@
 .sim-conformance-details dt { color: var(--muted-foreground); }
 .sim-conformance-details dd { font-variant-numeric: tabular-nums; font-weight: 600; }
 
+/* Confronti fra gruppi di casi: una domanda per blocco. */
+.sim-comparison-part { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.sim-comparison-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); align-items: end; gap: 8px; margin-block: 4px; }
+.sim-comparison-scroll { max-height: min(54vh, 480px); overflow: auto; }
+.sim-comparison-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
 /* UX-01: i dettagli statistici restano un livello sotto, aperti su richiesta. */
 .sim-validation-details { display: grid; gap: 8px; margin-top: 4px; }
 .sim-validation-details > summary { cursor: pointer; font-size: var(--font-size-100); font-weight: 500; padding-block: 6px; }

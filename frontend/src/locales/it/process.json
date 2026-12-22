@@ -1543,6 +1543,7 @@
         "activities": "Attività",
         "resources": "Risorse",
         "conformance": "Aderenza al processo",
+        "comparisons": "Confronti",
         "compare": "Reale contro simulato"
       },
       "applyFailed": "Il mapping non è stato applicato",
@@ -1637,7 +1638,12 @@
         "unknown_lifecycle": "valori del ciclo di vita non riconosciuti, righe escluse",
         "unreadable_number": "numeri non leggibili, valore lasciato vuoto",
         "unreadable_date": "date negli attributi non leggibili, valore lasciato vuoto",
-        "case_attribute_conflict": "attributi del caso con valori diversi nello stesso caso, tenuto il primo"
+        "case_attribute_conflict": "attributi del caso con valori diversi nello stesso caso, tenuto il primo",
+        "date_outside_period": "casi con una data lontana dal resto del log: tenuti, scegli il periodo qui sopra per toglierli",
+        "dropped_outside_period": "righe di casi con date fuori dal periodo scelto, escluse",
+        "cut_at_start": "casi probabilmente già iniziati prima dell'estrazione: tenuti",
+        "cut_at_end": "casi probabilmente ancora aperti alla fine dell'estrazione: tenuti",
+        "dropped_cut": "righe di casi tagliati ai bordi dell'estrazione, escluse come hai scelto"
       },
       "kpis": "KPI reali",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",
@@ -1866,6 +1872,82 @@
           "mapped_to_non_activity": "Abbinate a elementi che non sono attività del processo rigiocato: {{activities}}.",
           "variants_truncated": "Rigiocate le {{kept}} varianti più frequenti; {{dropped}} varianti rare escluse."
         }
+      },
+      "comparison": {
+        "intro": "Domande che si rispondono con i dati del log, anche senza un disegno: quanto passa fra due passi, che cosa si ripete, quali casi durano di più.",
+        "failed": "Impossibile calcolare i confronti",
+        "closedBy": "Un caso è concluso quando c'è il passo",
+        "concluded": "{{concluded}} casi conclusi su {{total}}. Le durate contano solo questi: un caso ancora aperto sembrerebbe veloce.",
+        "chooseStep": "Scegli un passo",
+        "chooseColumn": "Scegli una colonna",
+        "step": "Passo",
+        "noColumns": "Nessuna colonna del file divide i casi in gruppi di almeno 10 casi.",
+        "typical": "Di solito",
+        "median": "mediana",
+        "average": "In media",
+        "nineInTen": "9 casi su 10 entro",
+        "measuredCases": "Casi misurati",
+        "between": {
+          "title": "Quanto passa fra due passi",
+          "from": "Da",
+          "to": "A",
+          "none": "Nessun caso ha i due passi in quest'ordine.",
+          "method": "Dalla fine del primo passo alla fine del secondo, la prima volta che succede.",
+          "unfinished_one": "{{value}} caso ha il primo passo ma non il secondo dopo: resta fuori.",
+          "unfinished_other": "{{value}} casi hanno il primo passo ma non il secondo dopo: restano fuori."
+        },
+        "repeats": {
+          "title": "Passi ripetuti (rework)",
+          "none": "Nessun passo si ripete nello stesso caso.",
+          "summary_one": "{{value}} caso su {{total}} ({{share}}) ripete almeno un passo.",
+          "summary_other": "{{value}} casi su {{total}} ({{share}}) ripetono almeno un passo.",
+          "cases": "Casi che lo ripetono",
+          "extra": "Volte in più"
+        },
+        "weight": {
+          "title": "Quanto pesa un passo",
+          "hint": "Quanto durano in più i casi con quel passo. Scegli anche una colonna per confrontare solo casi simili fra loro.",
+          "parityOf": "A parità di",
+          "tooFew": "Servono almeno 10 casi conclusi con il passo e 10 senza.",
+          "noParity": "Nessun gruppo di «{{column}}» ha almeno 10 casi con il passo e 10 senza: a parità non si può dire.",
+          "compared": "Durata dei casi con il passo",
+          "all": "Tutti i casi",
+          "parity": "A parità di {{column}}",
+          "on": "{{with}} casi con, {{without}} senza",
+          "more": "{{value}} in più",
+          "less": "{{value}} in meno",
+          "reading": {
+            "group": "Gran parte della differenza viene da «{{column}}», non dal passo.",
+            "stays": "La differenza resta anche a parità di «{{column}}».",
+            "mixed": "A parità di «{{column}}» mediana e media dicono cose diverse: non basta per concludere."
+          },
+          "method_one": "A parità: differenza dentro {{value}} gruppo con almeno 10 casi per parte.",
+          "method_other": "A parità: differenza dentro ognuno dei {{value}} gruppi con almeno 10 casi per parte, pesata sui casi con il passo."
+        },
+        "groups": {
+          "title": "Gruppi di casi a confronto",
+          "by": "Dividi i casi per",
+          "duration": "Durata",
+          "between": "Da «{{from}}» a «{{to}}»",
+          "repeated": "Con passi ripetuti",
+          "withStep": "Con «{{step}}»",
+          "average": "media {{value}}",
+          "others_one": "{{value}} altro gruppo non compare: ha meno di 10 casi conclusi, o la tabella è già a 50 gruppi.",
+          "others_other": "{{value}} altri gruppi non compaiono: hanno meno di 10 casi conclusi, o la tabella è già a 50 gruppi."
+        }
+      },
+      "coverage": {
+        "title": "Scegli il periodo da analizzare",
+        "hint": "Restano i casi che stanno per intero fra queste date. Il file non cambia: puoi tornare indietro.",
+        "from": "Dal giorno",
+        "to": "Al giorno",
+        "apply": "Analizza solo questo periodo",
+        "clear": "Torna a tutte le date",
+        "reversed": "La data di inizio viene dopo quella di fine."
+      },
+      "cutCases": {
+        "drop": "Togli i casi tagliati",
+        "keep": "Tieni i casi tagliati"
       }
     },
     "queue": {
