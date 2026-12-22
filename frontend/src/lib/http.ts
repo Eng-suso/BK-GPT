@@ -16,25 +16,20 @@ export class HttpError extends Error {
 
 type HttpOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
-  /** Add the `X-DeliR-Admin-Token` header (destructive workspace ops). */
-  admin?: boolean;
 };
 
 function buildRequest(path: string, options: HttpOptions): Promise<Response> {
-  const { body, headers, admin, ...rest } = options;
+  const { body, headers, ...rest } = options;
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
 
   return fetch(`${API_BASE}${path}`, {
     ...rest,
-    headers: authHeaders(
-      {
-        ...(body !== undefined && !isForm
-          ? { "Content-Type": "application/json" }
-          : {}),
-        ...headers,
-      },
-      { admin },
-    ),
+    headers: authHeaders({
+      ...(body !== undefined && !isForm
+        ? { "Content-Type": "application/json" }
+        : {}),
+      ...headers,
+    }),
     body:
       body === undefined
         ? undefined

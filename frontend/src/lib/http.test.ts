@@ -63,21 +63,19 @@ describe("http", () => {
     expect(new Headers(init?.headers).has("Content-Type")).toBe(false);
   });
 
-  it("adds the admin token header when asked", async () => {
-    (window as unknown as { DELIR_ADMIN_TOKEN?: string }).DELIR_ADMIN_TOKEN =
-      "secret-admin";
+  it("never sends an admin key, even if the page exposes one", async () => {
+    vi.stubGlobal("DELIR_ADMIN_TOKEN", "secret-admin");
+    vi.stubEnv("VITE_DELIR_ADMIN_TOKEN", "secret-admin");
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(null, { status: 204 }));
 
-    await http("/thing", { method: "DELETE", admin: true });
+    await http("/thing", { method: "DELETE" });
 
     const [, init] = fetchMock.mock.calls[0];
-    expect(new Headers(init?.headers).get("X-DeliR-Admin-Token")).toBe(
-      "secret-admin",
-    );
-    delete (window as unknown as { DELIR_ADMIN_TOKEN?: string })
-      .DELIR_ADMIN_TOKEN;
+    expect([...new Headers(init?.headers).values()]).not.toContain("secret-admin");
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 });
 
