@@ -238,9 +238,8 @@
 .sim-scene-object .sim-widget-heading:active,.sim-scene-object .sim-process-tile-header:active { cursor:grabbing; }
 .sim-scene-object .sim-process-tile-header { padding-left:38px; cursor:grab; user-select:none; touch-action:none; }
 .sim-scene-object .sim-widget-heading button { cursor:pointer; }
-.sim-object-kind { display:block; font-size: var(--font-size-50); font-weight:600; color:var(--muted-foreground); letter-spacing:.06em; text-transform:uppercase; margin-bottom:3px; }
 .sim-widget-caption { min-width:0; flex:1; }
-.sim-scene-object .sim-widget-caption h4 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sim-scene-object .sim-widget-caption :is(h4,p) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sim-scene-object .sim-widget-chart,.sim-scene-object .sim-widget-data,.sim-scene-object .sim-data-table,.sim-scene-object .sim-widget-legend,.sim-scene-object .sim-note { margin:10px 14px; }
 .sim-scene-object .sim-widget-kpi { padding:20px; align-items:flex-start; text-align:left; }
 .sim-scene-object .sim-widget-kpi strong { font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
@@ -255,12 +254,10 @@
 .sim-canvas-palette h3 { font-size: var(--font-size-350); font-weight:600; margin-top:5px; }
 .sim-palette-brand { display:flex; align-items:center; gap:6px; font-size: var(--font-size-75); font-weight:600; color:var(--primary); letter-spacing:.02em; }
 .sim-palette-hint { padding:0 14px 12px; font-size: var(--font-size-100); color:var(--muted-foreground); line-height:1.5; }
-.sim-palette-categories { display:flex; padding:4px; margin:0 12px 8px; gap:2px;  }
-.sim-palette-categories button { flex:1; min-height:32px; font-size: var(--font-size-100); }
 
 .sim-palette-content { flex:1; min-height:0; overflow-y:auto; padding:0 12px 12px; }
 .sim-palette-content h4 { display:flex; gap:6px; align-items:center; font-size: var(--font-size-75); text-transform:uppercase; letter-spacing:.04em; color:var(--muted-foreground); font-weight:600; margin:14px 2px 8px; }
-.sim-palette-item { display:flex; gap:10px; width:100%; height:auto; min-height:64px; align-items:center; justify-content:flex-start; text-align:left; white-space:normal; padding:10px 12px; margin-bottom:6px; cursor:grab; }
+.sim-palette-item { display:flex; gap:10px; width:100%; height:auto; min-height:56px; align-items:center; justify-content:flex-start; text-align:left; white-space:normal; padding:8px 12px 8px 8px; margin-bottom:4px; border-radius:var(--radius-raised); cursor:grab; }
 
 .sim-palette-item:active { cursor:grabbing; }
 .sim-palette-item > span:nth-child(2) { flex:1; min-width:0; }
@@ -268,7 +265,6 @@
 .sim-palette-item small { display:block; font-size: var(--font-size-75); color:var(--muted-foreground); line-height:1.4; margin-top:3px; }
 .sim-palette-icon { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; color:var(--primary); }
 .sim-palette-icon.is-note { color:var(--foreground); }
-.sim-palette-grip { color:var(--muted-foreground); flex-shrink:0; }
 .sim-palette-item:disabled { cursor:default; opacity:.55; }
 .sim-canvas-palette > footer { padding:10px 14px; border-top:1px solid var(--border); font-size: var(--font-size-75); color:var(--muted-foreground); }
 .sim-canvas-palette button:focus-visible,.sim-palette-content:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
@@ -280,8 +276,7 @@
  .sim-canvas-palette h3 { margin:0; }
  .sim-palette-content { min-height:72px; }
  .sim-palette-item { min-height:48px; }
- .sim-palette-categories { margin-bottom:4px; }
- .sim-scene-body > .sim-scene-viewport { min-height:280px; flex-shrink:0; }
+  .sim-scene-body > .sim-scene-viewport { min-height:280px; flex-shrink:0; }
  .sim-analytical-canvas { min-height:330px; }
  .sim-analytical-canvas:has(.sim-canvas-palette) { min-height:570px; }
  .sim-studio-body:has(.sim-canvas-palette),.sim-studio-board:has(.sim-canvas-palette) { min-height:860px; }
@@ -494,3 +489,7 @@
  .sim-perspective-switch > button { min-width:36px; padding-inline:8px; }
  .sim-perspective-switch > button > span { display:none; }
 }
+.sim-scene-object .sim-widget-headline { padding:10px 14px 0; }
+.sim-scene-object .sim-axis-title { margin:6px 14px 0; }
+.sim-scene-object .sim-bars { margin:10px 14px; }
+.sim-scene-object .sim-bars-more { margin:0 14px 6px; }

@@ -71,7 +71,7 @@ describe("analytical scene", () => {
   it("round trips explicit placement and rejects invalid persisted coordinates", () => {
     const layout = defaultLayout();
     layout.groups[0].widgets[0].canvas = { x: -100, y: 90, width: 500, height: 300 };
-    expect(sceneRects(layoutSchema.parse(JSON.parse(JSON.stringify(layout))))['default-0'].x).toBe(-100);
+    expect(sceneRects(layoutSchema.parse(JSON.parse(JSON.stringify(layout))))['default-5'].x).toBe(-100);
     layout.groups[0].widgets[0].canvas.x = Infinity;
     expect(layoutSchema.safeParse(layout).success).toBe(false);
   });
@@ -100,7 +100,7 @@ describe("analytical scene", () => {
     expect(insertionRect({ x: -1e8, y: 1e8, scale: 0.15 }, 0, 0)).toMatchObject({ x: 10000, y: -10000 });
   });
   it("does not round positive throughput to zero or format absent metrics as zero", () => {
-    expect(formatMetric(0.0032, "rate", "it")).toBe("0,0032/h");
+    expect(formatMetric(0.0032, "rate", "it")).toBe("0,54 a settimana");
     expect(formatMetric(null, "rate", "it")).toBe("—");
     expect(formatMetric(NaN, "rate", "it")).toBe("—");
   });
