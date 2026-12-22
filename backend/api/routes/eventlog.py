@@ -236,7 +236,7 @@ def get_event_log_conformance(event_log_id: str) -> EventLogConformanceResponse:
 def get_event_log_comparison(
     event_log_id: str,
     closed_by: list[str] = Query([]),
-    group_by: str | None = Query(None),
+    group_by: list[str] = Query([], max_length=3),
     first: str | None = Query(None),
     then: str | None = Query(None),
     step: str | None = Query(None),

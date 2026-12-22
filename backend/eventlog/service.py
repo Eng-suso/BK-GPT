@@ -227,7 +227,7 @@ def comparison(
     event_log_id: str,
     *,
     closed_by: Sequence[str] = (),
-    group_by: str | None = None,
+    group_by: Sequence[str] = (),
     first: str | None = None,
     then: str | None = None,
     step: str | None = None,
@@ -241,7 +241,7 @@ def comparison(
     """
     _log, file, mapping = _mapped(event_log_id)
     result = workbench.run(
-        file, mapping, questions.compare, closed_by=tuple(closed_by), group_by=group_by, first=first, then=then, step=step
+        file, mapping, questions.compare, closed_by=tuple(closed_by), group_by=tuple(group_by), first=first, then=then, step=step
     )
     return EventLogComparisonResponse.model_validate(asdict(result))
 

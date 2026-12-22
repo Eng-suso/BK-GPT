@@ -42,6 +42,9 @@ MAX_OTHER_ENDINGS = 5
 #: Errori standard da ogni lato della media per un intervallo di confidenza al 95%.
 Z_95 = 1.959964
 
+#: Fra i valori di un gruppo fatto da piu' colonne.
+GROUP_JOINER = " · "
+
 Cases = dict[str, list[CanonicalEvent]]
 
 
@@ -140,7 +143,7 @@ def compare_groups(
     mapping: ColumnMapping,
     *,
     closed_by: Sequence[str] = (),
-    group_by: str | None = None,
+    group_by: Sequence[str] = (),
     first: str | None = None,
     then: str | None = None,
     step: str | None = None,
@@ -148,6 +151,8 @@ def compare_groups(
     """I confronti chiesti sul log. Le scelte non indicate restano vuote nella risposta.
 
     ``closed_by`` sono i passi che concludono un caso; senza, l'ultimo passo piu' frequente.
+    ``group_by`` puo' avere piu' colonne: un gruppo e' una combinazione dei loro valori,
+    e a parita' vuol dire a parita' di tutte insieme.
 
     Raises:
         UnknownChoice: una scelta cita un passo o una colonna che il log non ha.
@@ -161,8 +166,10 @@ def compare_groups(
         if name is not None and name not in steps:
             raise UnknownChoice(f"Il passo «{name}» non è nel log.")
     columns = _case_columns(cases, table, mapping)
-    if group_by is not None and group_by not in columns:
-        raise UnknownChoice(f"La colonna «{group_by}» non divide i casi in gruppi confrontabili.")
+    for column in group_by:
+        if column not in columns:
+            raise UnknownChoice(f"La colonna «{column}» non divide i casi in gruppi confrontabili.")
+    group_of = _combined([columns[column] for column in dict.fromkeys(group_by)]) if group_by else None
 
     endings = {case: _last(events).activity for case, events in cases.items()}
     closing = tuple(dict.fromkeys(closed_by)) or (Counter(endings.values()).most_common(1)[0][0],)
@@ -171,7 +178,7 @@ def compare_groups(
     repeated = {case for case, activities in names.items() if len(set(activities)) < len(activities)}
     having = {case for case in durations if step in names[case]} if step else None
     waits, unfinished, overlapping = _between(cases, first, then) if first and then else ({}, 0, 0)
-    groups, other_groups = _groups(columns[group_by], durations, waits, repeated, having) if group_by else ((), 0)
+    groups, other_groups = _groups(group_of, durations, waits, repeated, having) if group_of else ((), 0)
 
     return Comparison(
         cases=len(cases),
@@ -191,7 +198,7 @@ def compare_groups(
         groups=groups,
         other_groups=other_groups,
         effect=_effect(durations, having) if having is not None else None,
-        parity=_parity(columns[group_by], durations, having) if having is not None and group_by else None,
+        parity=_parity(group_of, durations, having) if having is not None and group_of else None,
     )
 
 
@@ -221,6 +228,14 @@ def _case_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> dict[st
             if len(sizes) > 1 and sum(sizes) >= len(cases) * MIN_COVERED_SHARE:
                 found[column] = values
     return found
+
+
+def _combined(columns: list[dict[str, str]]) -> dict[str, str]:
+    """Il gruppo di ogni caso: i valori delle colonne scelte. Vuoto se ne manca uno."""
+    return {
+        case: GROUP_JOINER.join(values) if all(values := [column[case] for column in columns]) else ""
+        for case in columns[0]
+    }
 
 
 def _last(events: list[CanonicalEvent]) -> CanonicalEvent:
