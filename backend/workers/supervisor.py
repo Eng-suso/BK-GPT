@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
@@ -42,6 +43,14 @@ _EXECUTOR = ThreadPoolExecutor(max_workers=_LOOPS, thread_name_prefix="queue-wor
 
 _T = TypeVar("_T")
 
+# Quando ogni giro ha finito l'ultima passata (`time.monotonic`).
+_last_pass: dict[str, float] = {}
+
+
+def oldest_pass_age() -> float:
+    """Da quanti secondi il giro piu' lento non finisce una passata."""
+    return time.monotonic() - min(_last_pass.values(), default=time.monotonic())
+
 
 async def _run(fn: Callable[[], _T]) -> _T:
     return await asyncio.get_running_loop().run_in_executor(_EXECUTOR, fn)
@@ -59,6 +68,7 @@ async def _drain_loop(
     next_prune = loop.time() + _PRUNE_EVERY_SECONDS
     paused = False
     while True:
+        _last_pass[name] = time.monotonic()
         # Il freno d'emergenza: a tetto raggiunto la coda non prende lavori. Non
         # li fa fallire - fallendo andrebbero in dead-letter dopo i tentativi -
         # li lascia dove sono, e ripartono quando la finestra delle 24 ore scorre.

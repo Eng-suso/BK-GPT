@@ -145,8 +145,13 @@ services:
       <<: *delir-env
       CANONICAL_WORKER_URL: postgresql+psycopg://delir_worker:${DELIR_WORKER_PASSWORD}@postgres:5432/delir
     healthcheck:
-      # Quello dell'immagine interroga l'app. Le code ferme si vedono nel pannello Stato.
-      disable: true
+      # Il file lo tocca il worker ogni 30 s, se il database risponde e nessun giro e'
+      # fermo (backend/workers/heartbeat.py).
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/delir-worker-alive -mmin -2)\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
     deploy:
       resources:
         limits:
