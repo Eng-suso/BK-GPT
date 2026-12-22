@@ -82,9 +82,9 @@ describe("handover content", () => {
 describe("owner dashboard timeline", () => {
   it("merges versions and review entries, newest first, and drops undated or internal ones", () => {
     const versions = [
-      { id: 1, changeSummary: "Prima bozza", createdAt: "2026-10-01T09:00:00Z" },
-      { id: 2, changeSummary: "To-Be", createdAt: "2026-10-06T09:00:00Z" },
-      { id: 3, changeSummary: "Senza data", createdAt: "not-a-date" },
+      { id: 1, createdAt: "2026-10-01T09:00:00Z" },
+      { id: 2, createdAt: "2026-10-06T09:00:00Z" },
+      { id: 3, createdAt: "not-a-date" },
     ];
     const actions = [
       { ...action("c", "candidate"), created_at: "2026-10-03T09:00:00Z" },
@@ -94,6 +94,7 @@ describe("owner dashboard timeline", () => {
     const timeline = buildTimeline(versions, actions);
     expect(timeline.map((event) => event.id)).toEqual(["action-q", "version-2", "action-c", "version-1"]);
     expect(timeline[0]).toMatchObject({ kind: "request", activity: "approve" });
+    expect(timeline[1]).not.toHaveProperty("title");
     expect(buildTimeline(versions, [], 1)).toHaveLength(1);
   });
 });

@@ -22,7 +22,7 @@ export const ownerDashboardSchema = z.object({
   open_points: z.array(z.object({
     id: z.string(), node_id: z.string(), node_name: z.string(), title: z.string(), kind: z.enum(["clarification", "deferred"]), created_at: z.string(),
   })),
-  versions: z.array(z.object({ id: z.number(), change_summary: z.string(), created_at: z.string() })),
+  versions: z.array(z.object({ id: z.number(), created_at: z.string() })),
   results: z.object({
     scenario_name: z.string(), completed_at: z.string().nullable(),
     cycle_avg_seconds: z.number(), waiting_avg_seconds: z.number(), cost_per_case: z.number(),
@@ -53,7 +53,7 @@ export type OwnerDashboardData = {
 /** Dalla risposta del server a cio' che la pagina mostra. */
 export function toOwnerDashboard(raw: unknown): OwnerDashboardData {
   const payload = ownerDashboardSchema.parse(raw);
-  const versions = payload.versions.map((version) => ({ id: version.id, changeSummary: version.change_summary, createdAt: version.created_at }));
+  const versions = payload.versions.map((version) => ({ id: version.id, createdAt: version.created_at }));
   const latest = versions.reduce<(typeof versions)[number] | null>((a, b) => (!a || b.id > a.id ? b : a), null);
   return {
     feedbackEnabled: payload.feedback_enabled,

@@ -2994,6 +2994,7 @@
     "updated": "Ultima modifica {{date}}",
     "noOwner": "Nessun responsabile",
     "headline": {
+      "linkExpired": "Il link è scaduto il {{date}}: il cliente non può più aprire il cruscotto.",
       "ready": "Disegno completato · Pronto per la consegna",
       "notReady": "Non ancora pronto per la consegna",
       "review": "Inviato a {{owner}} · In attesa della risposta del cliente",
@@ -3220,6 +3221,7 @@
       "title": "Link per il cliente",
       "description": "Il responsabile apre il cruscotto da questo link, senza account. Può inviare un riscontro se lo abiliti nel piano di lavoro.",
       "none": "Il link si crea quando invii il processo al cliente.",
+      "expired": "Il link è scaduto il {{date}}: il cliente non può più aprire il cruscotto. Creane uno nuovo e mandaglielo.",
       "create": "Crea il link",
       "urlLabel": "Link del cruscotto",
       "copy": "Copia il link",
@@ -3254,6 +3256,7 @@
       "step1": "Copia il link",
       "step2": "Mandalo a {{owner}} per email o chat",
       "step3": "Conferma qui sotto: il processo passa in attesa della risposta",
+      "expires": "Chiunque abbia il link può aprirlo, fino al {{date}}. Puoi disattivarlo quando vuoi da questa pagina.",
       "replaces": "Il link che avevi creato prima smette di funzionare.",
       "creating": "Preparo il link…",
       "confirm": "Ho inviato il link",

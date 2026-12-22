@@ -52,8 +52,8 @@ ${flow("5", "b", "w")}${flow("6", "w", "a", "Ripetere")}${flow("7", "c", "e")}`)
     expect(plain.steps[0].actor).toBe("");
   });
 
-  it("shows a sub-process as one step and returns nothing for a missing or broken diagram", () => {
-    const plain = readPlainProcess(wrap(`<b:startEvent id="s"/><b:subProcess id="sp" name="Gestire il reso"><b:userTask id="inner" name="Dentro"/></b:subProcess>${flow("1", "s", "sp")}`));
+  it.each(["subProcess", "adHocSubProcess", "transaction"])("shows a %s as one step and returns nothing for a missing or broken diagram", (kind) => {
+    const plain = readPlainProcess(wrap(`<b:startEvent id="s"/><b:${kind} id="sp" name="Gestire il reso"><b:userTask id="inner" name="Dentro"/></b:${kind}>${flow("1", "s", "sp")}`));
     expect(plain.steps.map((step) => step.name)).toEqual(["Gestire il reso"]);
     expect(readPlainProcess(null).steps).toEqual([]);
     expect(readPlainProcess("<broken").steps).toEqual([]);
