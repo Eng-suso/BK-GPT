@@ -72,7 +72,7 @@ Primi ordini del dataset originale, stesso percorso nelle schermate:
 | 251.734 (tutti) | 1.595.923 | 120 MB | rifiutato | limite di 25 MB |
 
 Una sola misura per file, su una macchina con 4 processori e 15 GB di memoria.
-Nei file grandi ci sono date sbagliate (la più vecchia è del 2001). Con 10.000 ordini
+Nei file grandi ci sono date sbagliate. Con 10.000 ordini (la più vecchia è del 2001)
 DeliR ne segnala 15, propone il periodo giusto e, quando il consulente lo accetta,
 analizza gli altri 9.985 ([schermata](../vpt/bench-bpic2019/11-date-fuori-periodo.jpg)).
 
