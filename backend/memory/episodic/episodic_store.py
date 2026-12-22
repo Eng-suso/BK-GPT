@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -171,6 +171,15 @@ def source_directory(episode_type: str) -> Path:
     return directory
 
 
+def _file_date(occurred_at: str | None) -> str:
+    """Il giorno per il nome del file. `occurred_at` lo scrive l'agente: se non e' una data,
+    vale oggi. Mai il testo cosi' com'e': con `../` uscirebbe dalla cartella (SEC-28)."""
+    try:
+        return date.fromisoformat((occurred_at or "").strip()[:10]).isoformat()
+    except ValueError:
+        return utc_now()[:10]
+
+
 def save_raw_source(
     episode_id: str,
     episode_type: str,
@@ -179,8 +188,7 @@ def save_raw_source(
     occurred_at: str | None,
 ) -> dict:
     source_id = str(uuid4())
-    date_prefix = (occurred_at or utc_now()).split("T")[0]
-    filename = f"{date_prefix}_{slugify(title)}_{source_id[:8]}.md"
+    filename = f"{_file_date(occurred_at)}_{slugify(title)}_{source_id[:8]}.md"
     path = source_directory(episode_type) / filename
     normalized_content = raw_content.strip()
 

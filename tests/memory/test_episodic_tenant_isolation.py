@@ -183,3 +183,24 @@ def test_the_tenant_does_not_stay_on_a_pooled_connection(secret: Secret) -> None
         assert session.execute(
             text("SELECT current_setting('app.current_tenant_id', true)")
         ).scalar_one() == get_current_tenant_id()
+
+
+@pytest.mark.parametrize(
+    "occurred_at", ["../../../../fuori", "/tmp/fuori", "..\\..\\fuori", "2026-12-01/../../../fuori", "ieri"]
+)
+def test_the_date_of_an_episode_cannot_choose_where_its_file_goes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, occurred_at: str
+) -> None:
+    """La data la scrive l'agente, che legge documenti altrui: nel percorso entra solo un giorno (SEC-28)."""
+    root = tmp_path / "a" / "b" / "sources"
+    monkeypatch.setattr(episodic_store, "SOURCES_DIR", root)
+    source = episodic_store.save_raw_source("e", "interview", "Titolo", "testo", occurred_at)
+    path = Path(source["path"])
+    assert path.resolve().is_relative_to(root) and path.exists()
+    assert [file for file in tmp_path.rglob("*.md")] == [path]
+
+
+def test_a_real_date_still_names_the_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(episodic_store, "SOURCES_DIR", tmp_path)
+    source = episodic_store.save_raw_source("e", "interview", "Titolo", "testo", "2026-12-01T09:30:00Z")
+    assert Path(source["path"]).name.startswith("2026-12-01_titolo_")
