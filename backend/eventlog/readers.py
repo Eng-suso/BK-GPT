@@ -10,18 +10,21 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 from dataclasses import dataclass
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
-from backend.workspace_services.source_ingestion import SourceFileError, decode_plain_text
+from backend.workspace_services.evidence import confined
+from backend.workspace_services.evidence.canonical import SourceUnreadable
+from backend.workspace_services.evidence.plaintext import decode_plain_text
 
 CANDIDATE_DELIMITERS = ",;\t|"
 
 
-class EventLogFileError(ValueError):
+class EventLogFileError(SourceUnreadable):
     """Il file non si legge come event log; il messaggio dice perche'."""
 
 
@@ -37,7 +40,7 @@ def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
     """Il CSV come tabella. Senza ``delimiter`` lo si riconosce dalle prime righe."""
     try:
         text = decode_plain_text(payload)
-    except SourceFileError as exc:
+    except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
     if not text.strip():
         raise EventLogFileError("Il file è vuoto.")
@@ -51,7 +54,7 @@ def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
         raise EventLogFileError(
             "Il file ha una sola colonna: il separatore non è stato riconosciuto. Indicalo a mano."
         )
-    duplicates = sorted({name for name in header if header.count(name) > 1})
+    duplicates = sorted(name for name, times in Counter(header).items() if times > 1)
     if duplicates:
         raise EventLogFileError(f"Colonne con lo stesso nome: {', '.join(duplicates)}.")
     width = len(header)
@@ -91,15 +94,14 @@ def read_xes(payload: bytes) -> Table:
         raise EventLogFileError("Il file XES non contiene tracce.")
 
     records: list[dict[str, str]] = []
-    columns: list[str] = []
+    # Un dizionario tiene l'ordine e non rilegge tutte le colonne a ogni attributo.
+    columns: dict[str, None] = {}
     for trace in traces:
         case_values = {f"case:{key}": value for key, value in _attributes(trace).items()}
         for event in (element for element in trace if _local(element.tag) == "event"):
             record = {**case_values, **_attributes(event)}
             records.append(record)
-            for key in record:
-                if key not in columns:
-                    columns.append(key)
+            columns.update(dict.fromkeys(record))
     if not records:
         raise EventLogFileError("Il file XES non contiene eventi.")
     header = tuple(columns)
@@ -113,6 +115,26 @@ def read_table(filename: str, payload: bytes, delimiter: str | None = None) -> T
     if filename.lower().endswith((".csv", ".txt", ".tsv")):
         return read_csv(payload, delimiter)
     raise EventLogFileError("Formato non supportato: servono CSV o XES.")
+
+
+def read_uploaded_table(filename: str, payload: bytes, delimiter: str | None = None) -> Table:
+    """`read_table` per un file caricato: la lettura gira nel processo isolato.
+
+    Raises:
+        EventLogFileError: Il file non si legge come event log.
+        confined.ReaderInterrupted: La lettura e' stata fermata; si puo' riprovare.
+    """
+    try:
+        answer = confined.read("event_log", payload, filename=filename, delimiter=delimiter)
+    except SourceUnreadable as exc:
+        raise EventLogFileError(str(exc)) from exc
+    table = next(answer)
+    return Table(
+        header=tuple(table["header"]),
+        rows=tuple(tuple(row) for row in answer),
+        delimiter=table["delimiter"],
+        format=table["format"],
+    )
 
 
 def _attributes(element: Element) -> dict[str, str]:

@@ -14,6 +14,7 @@ sono tutti inclusi: un commento a margine e' un'evidenza come il testo.
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any
 
@@ -32,16 +33,17 @@ from backend.workspace_services.evidence.canonical import (
     Anchor,
     CanonicalSource,
     EvidenceSegment,
+    SourceUnreadable,
 )
 
-MAX_PDF_PAGES = 1_000
+MAX_RESULT_BYTES = 64 * 1024 * 1024
 FORMATS = {".pdf": "pdf", ".docx": "docx", ".pptx": "pptx"}
 _ALL_LAYERS = set(ContentLayer)
 _POLL_SECONDS = 1.0
 _UNEXPECTED = "Il servizio di lettura dei documenti ha risposto in modo inatteso."
 
 
-class DocumentUnreadable(ValueError):
+class DocumentUnreadable(SourceUnreadable):
     """Il documento non si puo' aprire o supera i limiti."""
 
 
@@ -52,6 +54,18 @@ class DocumentServiceUnavailable(RuntimeError):
 class _AllLayersProvider(ChunkingSerializerProvider):
     def get_serializer(self, doc: DoclingDocument) -> ChunkingDocSerializer:
         return ChunkingDocSerializer(doc=doc, params=MarkdownParams(layers=_ALL_LAYERS))
+
+
+def _bounded_get(client: httpx.Client, url: str) -> bytes:
+    """La risposta, fermata a `MAX_RESULT_BYTES`: un file piccolo puo' espandersi senza limite."""
+    received = bytearray()
+    with client.stream("GET", url) as response:
+        response.raise_for_status()
+        for chunk in response.iter_bytes():
+            received += chunk
+            if len(received) > MAX_RESULT_BYTES:
+                raise DocumentUnreadable("Il documento è troppo grande o complesso da leggere.")
+    return bytes(received)
 
 
 def convert(
@@ -111,8 +125,7 @@ def convert(
                 if time.monotonic() > deadline:
                     raise DocumentServiceUnavailable("La lettura del documento non è finita in tempo.")
                 time.sleep(_POLL_SECONDS)
-            result = client.get(f"{base}/v1/result/{task_id}")
-            result.raise_for_status()
+            result = _bounded_get(client, f"{base}/v1/result/{task_id}")
     except DocumentUnreadable:
         # E' un ValueError: senza questa riga diventerebbe "servizio giu'".
         raise
@@ -124,7 +137,7 @@ def convert(
         raise DocumentServiceUnavailable(_UNEXPECTED) from exc
 
     try:
-        body = result.json()
+        body = json.loads(result)
         content = (body.get("document") or {}).get("json_content")
     except (ValueError, AttributeError) as exc:
         raise DocumentServiceUnavailable(_UNEXPECTED) from exc
@@ -138,50 +151,6 @@ def convert(
         return DoclingDocument.model_validate(content), errors
     except ValueError as exc:
         raise DocumentServiceUnavailable(_UNEXPECTED) from exc
-
-
-def needs_ocr(payload: bytes) -> bool:
-    """Se un PDF va letto con l'OCR: almeno una pagina senza testo estraibile.
-
-    Un PDF digitale ha gia' il suo testo, e l'OCR gli costa minuti per niente.
-    Una pagina scansionata in mezzo a pagine digitali basta per accenderlo:
-    meglio lento che con una pagina vuota. Una pagina con poco testo (una
-    copertina, un titolo) ha comunque il suo strato di testo, e non lo accende.
-    """
-    import pypdfium2
-
-    try:
-        document = pypdfium2.PdfDocument(payload)
-    except pypdfium2.PdfiumError:
-        return True
-    try:
-        for index in range(len(document)):
-            page = document[index]
-            text = page.get_textpage().get_text_range()
-            if not text.strip():
-                return True
-        return False
-    finally:
-        document.close()
-
-
-def check_pdf(payload: bytes) -> None:
-    """Rifiuta subito, senza scomodare il servizio, un PDF rotto, cifrato o troppo lungo."""
-    import pypdfium2
-
-    if not payload.startswith(b"%PDF"):
-        raise DocumentUnreadable("Il contenuto non corrisponde a un PDF valido.")
-    try:
-        document = pypdfium2.PdfDocument(payload)
-    except pypdfium2.PdfiumError as exc:
-        if "password" in str(exc).lower():
-            raise DocumentUnreadable("Il PDF è protetto da password.") from exc
-        raise DocumentUnreadable("Il PDF non può essere letto.") from exc
-    try:
-        if len(document) > MAX_PDF_PAGES:
-            raise DocumentUnreadable("Il PDF supera il limite di 1.000 pagine.")
-    finally:
-        document.close()
 
 
 def evidence_from(document: DoclingDocument, *, format: str, service_errors: list[str] | None = None) -> CanonicalSource:

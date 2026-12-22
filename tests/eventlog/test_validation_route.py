@@ -29,7 +29,7 @@ def _prepare(monkeypatch, *, group_second: str = "batch-a"):
     )
     monkeypatch.setattr(fidelity.storage, "get_analysis", lambda _: mapped)
     monkeypatch.setattr(fidelity.storage, "load_event_log_file", lambda _: (SimpleNamespace(name="real.csv", delimiter="," , process_id="process-1"), b"raw"))
-    monkeypatch.setattr(fidelity, "read_table", lambda *_: object())
+    monkeypatch.setattr(fidelity, "read_uploaded_table", lambda *_: object())
     monkeypatch.setattr(fidelity, "read_mapped_events", lambda *_args, **_kwargs: (real, None))
     monkeypatch.setattr(fidelity, "get_simulation_run", lambda run_id: _run(run_id, group_second if run_id == 81 else "batch-a"))
     monkeypatch.setattr(fidelity, "get_simulation_log_csv", lambda _: "csv")

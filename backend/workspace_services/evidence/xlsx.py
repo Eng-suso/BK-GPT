@@ -31,20 +31,16 @@ from backend.workspace_services.evidence.canonical import (
     Anchor,
     CanonicalSource,
     EvidenceSegment,
+    SourceUnreadable,
 )
+from backend.workspace_services.evidence.ooxml import check_ooxml_archive
 
 PARSER_ID = "openpyxl-structural/1"
 
-MAX_ARCHIVE_BYTES = 40 * 1024 * 1024
-MAX_ARCHIVE_ENTRIES = 5_000
-MAX_CELLS = 1_000_000
-_CFB_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+# Quante ne stanno nella memoria del lettore isolato (`confined.py`), con margine.
+MAX_CELLS = 150_000
 _PLAIN_SHEET_NAME = re.compile(r"[A-Za-z_À-￿][\w.À-￿]*")
 _LOOKS_LIKE_CELL = re.compile(r"[A-Za-z]{1,3}\d+")
-
-
-class WorkbookUnreadable(ValueError):
-    """Il file non e' un workbook che si puo' aprire."""
 
 
 def sheet_ref(sheet: str, coordinate: str) -> str:
@@ -65,11 +61,11 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
         parte del workbook non e' stata acquisita.
 
     Raises:
-        WorkbookUnreadable: Il file e' cifrato, non e' un archivio OOXML
+        SourceUnreadable: Il file e' cifrato, non e' un archivio OOXML
             valido, supera i limiti o contiene XML non sicuro.
     """
     issues: list[AcquisitionIssue] = []
-    check_ooxml_archive(payload, "Excel")
+    check_ooxml_archive(payload, ".xlsx")
 
     try:
         with warnings.catch_warnings():
@@ -77,11 +73,12 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
             # formattazione condizionale): non sono contenuto della fonte.
             warnings.simplefilter("ignore")
             formulas = load_workbook(io.BytesIO(payload), data_only=False)
-            values = load_workbook(io.BytesIO(payload), data_only=True)
-    except WorkbookUnreadable:
+            # Una seconda copia del foglio, coi valori calcolati: serve solo se ci sono formule.
+            values = load_workbook(io.BytesIO(payload), data_only=True) if _has_formulas(formulas) else formulas
+    except MemoryError:
         raise
     except Exception as exc:  # noqa: BLE001 - qualunque rottura del file e' "non leggibile"
-        raise WorkbookUnreadable("Il file Excel non può essere letto.") from exc
+        raise SourceUnreadable("Il file Excel non può essere letto.") from exc
 
     if getattr(formulas, "_external_links", None):
         issues.append(
@@ -236,31 +233,8 @@ def render_text(source: CanonicalSource) -> str:
     return "\n\n".join(blocks)
 
 
-def check_ooxml_archive(payload: bytes, label: str) -> None:
-    """Rifiuta un file Office cifrato, sproporzionato o con XML non sicuro.
-
-    Vale per ogni formato OOXML (xlsx, docx, pptx): sono archivi zip di XML,
-    e un DOCTYPE con entita' e' la porta di un XXE o di una bomba di espansione.
-    """
-    if payload.startswith(_CFB_MAGIC):
-        raise WorkbookUnreadable(
-            f"Il file {label} è protetto da password o in un formato vecchio: salvalo senza password nel formato attuale."
-        )
-    try:
-        archive = zipfile.ZipFile(io.BytesIO(payload))
-    except zipfile.BadZipFile as exc:
-        raise WorkbookUnreadable(f"Il file {label} non è valido.") from exc
-    entries = archive.infolist()
-    if len(entries) > MAX_ARCHIVE_ENTRIES:
-        raise WorkbookUnreadable(f"Il file {label} contiene troppi elementi.")
-    if sum(item.file_size for item in entries) > MAX_ARCHIVE_BYTES:
-        raise WorkbookUnreadable(f"Il contenuto del file {label} è troppo grande.")
-    for item in entries:
-        if not item.filename.endswith((".xml", ".rels")):
-            continue
-        head = archive.read(item)[:4096].upper()
-        if b"<!DOCTYPE" in head or b"<!ENTITY" in head:
-            raise WorkbookUnreadable(f"Il file {label} contiene XML non sicuro.")
+def _has_formulas(workbook: Any) -> bool:
+    return any(cell.data_type == "f" for sheet in workbook.worksheets for cell in sheet._cells.values())
 
 
 def _cell_segment(

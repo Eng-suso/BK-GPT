@@ -18,7 +18,7 @@ from backend.eventlog.conformance import ConformanceModelError, check_conformanc
 from backend.eventlog.kpi import summarize
 from backend.eventlog.mapping import apply_mapping as map_table
 from backend.eventlog.periods import cases_started
-from backend.eventlog.readers import EventLogFileError, Table, read_table
+from backend.eventlog.readers import EventLogFileError, Table, read_uploaded_table
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -77,7 +77,7 @@ def upload_event_log(
         raise EventLogFileError("Formato non supportato: servono CSV o XES.")
     if delimiter is not None and filename.lower().endswith(".xes"):
         raise EventLogFileError("Un file XES non ha separatore.")
-    table = read_table(filename, payload, delimiter)
+    table = read_uploaded_table(filename, payload, delimiter)
     stored = storage.store_event_log(storage.NewEventLog(
         process_id=process_id,
         name=filename,
@@ -335,7 +335,7 @@ def _read(event_log_id: str, delimiter: str | None) -> tuple[EventLogResponse, T
     log, payload = loaded
     if delimiter is not None and log.format == "xes":
         raise EventLogFileError("Un file XES non ha separatore.")
-    return log, read_table(log.name, payload, delimiter or log.delimiter)
+    return log, read_uploaded_table(log.name, payload, delimiter or log.delimiter)
 
 
 @dataclass(frozen=True, slots=True)

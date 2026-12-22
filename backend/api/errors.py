@@ -143,6 +143,14 @@ def setup_api_error_handlers(app: FastAPI) -> None:
     from backend.memory.person_confirmed import ProposalGone
     from backend.simulation.ir.soundness import UnsoundProcessError
     from backend.workspace_database import UnreadableReviewError
+    from backend.workspace_services.evidence.confined import ReaderInterrupted
+
+    @app.exception_handler(ReaderInterrupted)
+    async def reader_interrupted_handler(request: Request, exc: ReaderInterrupted):
+        """Il file caricato puo' essere a posto: la lettura e' stata fermata, si riprova."""
+        return api_error_response(
+            request, status_code=503, code="service_unavailable", message=str(exc), retryable=True
+        )
 
     @app.exception_handler(UnsoundProcessError)
     async def unsound_process_handler(request: Request, exc: UnsoundProcessError):

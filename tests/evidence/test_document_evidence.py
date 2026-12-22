@@ -19,7 +19,8 @@ from docling_core.types.doc import (
 )
 
 from backend.settings import settings
-from backend.workspace_services.evidence import documents
+from backend.workspace_services.evidence import documents, pdf
+from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.source_ingestion import SourceFileError, parse_source_file
 
 
@@ -173,14 +174,14 @@ def _pdf(pages: int) -> bytes:
 
 
 def test_pdfs_are_checked_locally_before_reaching_the_service(monkeypatch):
-    documents.check_pdf(_pdf(2))
-    with pytest.raises(documents.DocumentUnreadable, match="PDF valido"):
-        documents.check_pdf(b"not a pdf")
-    with pytest.raises(documents.DocumentUnreadable, match="non può essere letto"):
-        documents.check_pdf(b"%PDF-1.7 broken")
-    monkeypatch.setattr(documents, "MAX_PDF_PAGES", 1)
-    with pytest.raises(documents.DocumentUnreadable, match="limite"):
-        documents.check_pdf(_pdf(2))
+    pdf.check_pdf(_pdf(2))
+    with pytest.raises(SourceUnreadable, match="PDF valido"):
+        pdf.check_pdf(b"not a pdf")
+    with pytest.raises(SourceUnreadable, match="non può essere letto"):
+        pdf.check_pdf(b"%PDF-1.7 broken")
+    monkeypatch.setattr(pdf, "MAX_PDF_PAGES", 1)
+    with pytest.raises(SourceUnreadable, match="limite"):
+        pdf.check_pdf(_pdf(2))
 
 
 def test_upload_parsing_uses_the_document_service(monkeypatch):
@@ -291,11 +292,11 @@ def _pdf_with_text(line: str) -> bytes:
 
 def test_ocr_is_asked_only_for_pdfs_without_a_text_layer():
     digital = _pdf_with_text("Il CFO approva gli ordini sopra EUR 30.000 dopo il controllo del budget.")
-    assert documents.needs_ocr(digital) is False
+    assert pdf.needs_ocr(digital) is False
     # Una copertina con due parole ha il suo strato di testo: niente OCR.
-    assert documents.needs_ocr(_pdf_with_text("Procedura")) is False
+    assert pdf.needs_ocr(_pdf_with_text("Procedura")) is False
     # Pagine senza testo: una scansione, si legge solo con l'OCR.
-    assert documents.needs_ocr(_pdf(2)) is True
+    assert pdf.needs_ocr(_pdf(2)) is True
 
 
 def test_the_service_is_told_whether_to_run_ocr():

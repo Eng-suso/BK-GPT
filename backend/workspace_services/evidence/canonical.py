@@ -14,6 +14,7 @@ reconciliation) non sanno da quale parser arriva un'evidenza.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -23,6 +24,10 @@ CANONICAL_SCHEMA_VERSION = 1
 # `info`: nulla e' andato perso, ma chi legge deve saperlo (es. valori di
 # formule che puntano a file esterni, salvati come erano all'ultimo calcolo).
 IssueSeverity = Literal["partial", "info"]
+
+
+class SourceUnreadable(ValueError):
+    """Il file va rifiutato: il messaggio dice perche' a chi lo ha caricato."""
 
 
 @dataclass(frozen=True)
@@ -48,6 +53,15 @@ class EvidenceSegment:
     # Il valore tipato (numero, data ISO, booleano...), quando esiste.
     value: Any = None
     attributes: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "anchor": {"kind": self.anchor.kind, "ref": self.anchor.ref, "locator": self.anchor.locator},
+            "text": self.text,
+            "value_type": self.value_type,
+            "value": self.value,
+            "attributes": self.attributes,
+        }
 
 
 @dataclass(frozen=True)
@@ -75,7 +89,22 @@ class CanonicalSource:
     def segment(self, ref: str) -> EvidenceSegment | None:
         return next((item for item in self.segments if item.anchor.ref == ref), None)
 
-    def to_dict(self) -> dict[str, Any]:
+    @classmethod
+    def from_dicts(cls, head: dict[str, Any], segments: Iterable[dict[str, Any]]) -> CanonicalSource:
+        """L'inverso di `head_to_dict` e dei `to_dict` delle porzioni."""
+        return cls(
+            format=head["format"],
+            parser=head["parser"],
+            structure=head["structure"],
+            schema_version=head["schema_version"],
+            issues=tuple(AcquisitionIssue(**item) for item in head["issues"]),
+            segments=tuple(
+                EvidenceSegment(**{**item, "anchor": Anchor(**item["anchor"])}) for item in segments
+            ),
+        )
+
+    def head_to_dict(self) -> dict[str, Any]:
+        """La fonte senza le sue porzioni. `status` si ricava dalle `issues`."""
         return {
             "schema_version": self.schema_version,
             "format": self.format,
@@ -86,18 +115,7 @@ class CanonicalSource:
                 {"code": issue.code, "severity": issue.severity, "message": issue.message, "ref": issue.ref}
                 for issue in self.issues
             ],
-            "segments": [
-                {
-                    "anchor": {
-                        "kind": segment.anchor.kind,
-                        "ref": segment.anchor.ref,
-                        "locator": segment.anchor.locator,
-                    },
-                    "text": segment.text,
-                    "value_type": segment.value_type,
-                    "value": segment.value,
-                    "attributes": segment.attributes,
-                }
-                for segment in self.segments
-            ],
         }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**self.head_to_dict(), "segments": [segment.to_dict() for segment in self.segments]}

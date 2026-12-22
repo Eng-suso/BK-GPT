@@ -1,0 +1,144 @@
+"""I file caricati si leggono in un processo a parte, che puo' solo leggere (SEC-17).
+
+Un file arriva da fuori: puo' essere costruito per esaurire la memoria (un Excel
+di 180 KB ne chiedeva 2,5 GB) o per colpire un difetto della libreria che lo apre.
+Qui la libreria gira in un figlio (`confined_child.py`) con un tetto di memoria,
+processore, tempo e risposta, senza le password dell'app nell'ambiente. Se il figlio
+cade, l'app resta in piedi.
+
+La risposta e' JSON, un valore per riga, mai pickle: un figlio compromesso non deve
+poter far eseguire niente a chi lo ha lanciato. A righe, perche' ne' il figlio ne' l'app
+tengano in memoria la risposta intera oltre ai dati che ne ricavano.
+
+Il figlio ha lo stesso utente e la stessa rete dell'app: i limiti fermano un file
+che esaurisce le risorse, non sostituiscono l'isolamento del container (SEC-21).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+from typing import IO, Any, Literal
+
+from backend.workspace_services.evidence.canonical import SourceUnreadable
+
+logger = logging.getLogger(__name__)
+
+Task = Literal["check", "needs_ocr", "source", "event_log"]
+
+# Misurato: un Excel da 150.000 celle o un log da 200.000 eventi stanno sotto i 384 MB.
+MEMORY_BYTES = 384 * 1024 * 1024
+CPU_SECONDS = 45
+WALL_SECONDS = 90
+ANSWER_BYTES = 64 * 1024 * 1024
+
+TOO_COMPLEX = "Il file è troppo grande o complesso da leggere. Dividilo in più file e ricaricali."
+INTERRUPTED = "La lettura del file si è interrotta. Riprova tra poco."
+_NOT_READABLE = "Il file non può essere letto: potrebbe essere danneggiato."
+
+# I codici di uscita con cui il figlio dice perche' non ha risposto.
+EXIT_REFUSED = 10
+EXIT_LIMIT = 11
+
+_ROOT = Path(__file__).resolve().parents[3]
+_CHILD = "backend.workspace_services.evidence.confined_child"
+# Due letture insieme, non di piu': la memoria e' quella del container dell'app.
+_SLOTS = threading.BoundedSemaphore(2)
+
+
+class ReaderInterrupted(RuntimeError):
+    """La lettura non e' finita per colpa della macchina, non del file: si puo' riprovare."""
+
+
+def read(task: Task, payload: bytes, **options: str | None) -> Iterator[Any]:
+    """Esegue una lettura nel processo a parte e ne restituisce i valori, uno alla volta.
+
+    Quando ritorna la lettura e' gia' finita: gli errori escono qui, non scorrendo i valori.
+
+    Raises:
+        SourceUnreadable: Il file va rifiutato, con il motivo; riprovare non cambia l'esito.
+        ReaderInterrupted: Il processo e' stato fermato da fuori o non ha finito in tempo.
+    """
+    if not _SLOTS.acquire(timeout=WALL_SECONDS):
+        raise ReaderInterrupted(INTERRUPTED)
+    try:
+        return _run(task, payload, options)
+    finally:
+        _SLOTS.release()
+
+
+def _run(task: Task, payload: bytes, options: dict[str, str | None]) -> Iterator[Any]:
+    # Su file e non su pipe: la dimensione la ferma il sistema (RLIMIT_FSIZE) prima
+    # che la risposta entri nella memoria dell'app.
+    answer = tempfile.TemporaryFile()  # noqa: SIM115 - lo chiude `_values`, o qui sotto
+    try:
+        _launch(task, payload, options, answer)
+    except BaseException:
+        answer.close()
+        raise
+    return _values(answer)
+
+
+def _values(answer: IO[bytes]) -> Iterator[Any]:
+    with answer:
+        answer.seek(0)
+        for line in answer:
+            yield json.loads(line)
+
+
+def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: IO[bytes]) -> None:
+    try:
+        done = subprocess.run(  # noqa: S603 - comando fisso, il file passa da stdin
+            [sys.executable, "-m", _CHILD, task, json.dumps(options)],
+            input=payload,
+            stdout=answer,
+            stderr=subprocess.PIPE,
+            cwd=_ROOT,
+            env=_environment(),
+            timeout=WALL_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ReaderInterrupted(INTERRUPTED) from exc
+    if done.returncode == 0 and answer.seek(0, os.SEEK_END) <= ANSWER_BYTES:
+        return
+    if done.returncode == EXIT_REFUSED:
+        raise SourceUnreadable(str(next(_values(answer))))
+    if done.returncode in (0, EXIT_LIMIT) or _stopped_by_limit(done.returncode):
+        raise SourceUnreadable(TOO_COMPLEX)
+    if done.returncode < 0 and -done.returncode == _signal("SIGKILL"):
+        # Lo ferma il sistema quando manca memoria a tutto il container.
+        raise ReaderInterrupted(INTERRUPTED)
+    # Solo la classe dell'errore, scritta dal figlio: mai il contenuto del file.
+    logger.warning(
+        "lettore isolato %s: uscita %s (%s)",
+        task, done.returncode, done.stderr[-200:].decode("ascii", "replace").strip(),
+    )
+    raise SourceUnreadable(_NOT_READABLE)
+
+
+def _environment() -> dict[str, str]:
+    """Solo cio' che serve a far partire Python: nessuna password arriva al figlio."""
+    keep = ("PATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL")
+    return {
+        **{name: os.environ[name] for name in keep if name in os.environ},
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONUTF8": "1",
+    }
+
+
+def _signal(name: str) -> int | None:
+    import signal
+
+    return getattr(signal, name, None)
+
+
+def _stopped_by_limit(returncode: int) -> bool:
+    return returncode < 0 and -returncode in {_signal("SIGXCPU"), _signal("SIGXFSZ")}
