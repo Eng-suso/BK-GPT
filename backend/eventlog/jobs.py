@@ -17,6 +17,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from backend.eventlog import service, storage, workbench
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import ApplyEventLogMappingRequest, EventLogAnalysisResponse, EventLogResponse
+from backend.workspace_services.evidence.confined import ReaderInterrupted
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ def _reason(failure: BaseException | None, event_log_id: str) -> str | None:
     """L'errore detto al consulente; quelli inattesi vanno nei log, non a schermo."""
     if failure is None or isinstance(failure, service.EventLogNotFound):
         return None
-    if isinstance(failure, (EventLogFileError, ValueError, workbench.WorkbenchLost)):
+    if isinstance(failure, (EventLogFileError, ValueError, workbench.WorkbenchLost, ReaderInterrupted)):
         return str(failure)
     logger.error("event log %s: analisi fallita", event_log_id, exc_info=failure)
     return _FAILED

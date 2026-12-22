@@ -50,14 +50,14 @@ async function fixture(page: Page, options: Options = {}) {
     Object.defineProperty(window, "__copied", { value: copied });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { copied.push(text); } } });
   });
-  const link: { token: string | null; views: number; lastViewed: string | null } = { token: null, views: 0, lastViewed: null };
+  const link: { token: string | null; views: number; lastViewed: string | null; expiredAt: string | null } = { token: null, views: 0, lastViewed: null, expiredAt: null };
   const sharedRequests: Array<Record<string, string>> = [];
   const dashboard = () => ({
     process: { name: "Acquisti indiretti", owner: options.owner ?? "Amministrazione", status, stage: "TO-BE" },
     project_name: "Acquisti", client_name: "Azienda demo", consultant_name: "Giulia Bianchi", xml: XML,
     changes: actions.filter((item) => item.kind === "candidate").map(({ id, node_id, node_name, title, detail, created_at }) => ({ id, node_id, node_name, title, detail, created_at })),
     open_points: actions.filter((item) => item.kind === "clarification" || item.kind === "deferred").map(({ id, node_id, node_name, title, kind, created_at }) => ({ id, node_id, node_name, title, kind, created_at })),
-    versions: [{ id: 7, change_summary: "Nuova approvazione degli acquisti", created_at: "2026-10-06T09:00:00Z" }],
+    versions: [{ id: 7, created_at: "2026-10-06T09:00:00Z" }],
     results: options.simulated ? { scenario_name: RUN.scenario_name, completed_at: RUN.completed_at, cycle_avg_seconds: RUN.summary.cycle.avg, waiting_avg_seconds: RUN.summary.waiting.avg, cost_per_case: RUN.summary.cost.perCase } : null,
     generated_at: "2026-10-11T08:00:00Z",
   });
@@ -74,15 +74,17 @@ async function fixture(page: Page, options: Options = {}) {
     if (path.endsWith("/owner-dashboard")) return route.fulfill({ json: dashboard() });
     if (path.endsWith("/owner-link")) {
       if (request.method() === "POST") {
+        const replaced = Boolean(link.token);
+        link.expiredAt = null;
         link.token = `tok_${"x".repeat(40)}${Date.now()}`;
         link.views = 0;
         link.lastViewed = null;
-        return route.fulfill({ status: 201, json: { token: link.token, created_at: "2026-10-11T08:00:00Z", expires_at: "2027-04-09T08:00:00Z" } });
+        return route.fulfill({ status: 201, json: { token: link.token, created_at: "2026-10-11T08:00:00Z", expires_at: "2026-11-10T08:00:00Z", replaced } });
       }
       if (request.method() === "DELETE") { link.token = null; return route.fulfill({ status: 204, body: "" }); }
       return route.fulfill({ json: link.token
-        ? { active: true, created_at: "2026-10-11T08:00:00Z", expires_at: "2027-04-09T08:00:00Z", last_viewed_at: link.lastViewed, view_count: link.views }
-        : { active: false, view_count: 0 } });
+        ? { active: true, created_at: "2026-10-11T08:00:00Z", expires_at: "2026-11-10T08:00:00Z", last_viewed_at: link.lastViewed, view_count: link.views }
+        : { active: false, view_count: 0, expired_at: link.expiredAt } });
     }
     if (path === "/v1/workspace/projects/handover-project") return route.fulfill({ json: {
       id: "handover-project", client_id: "example", client: "Azienda demo", name: "Acquisti", objective: "Ridisegno", lead: "Consulente", start_date: null, end_date: null,
@@ -152,6 +154,8 @@ test("the consultant sends the process to the client in one step and records the
   const dialog = page.getByRole("dialog", { name: "Invia il processo al cliente" });
   const confirm = dialog.getByRole("button", { name: "Ho inviato il link" });
   await expect(dialog.getByLabel("Link del cruscotto")).toHaveValue(/\/share\.html#tok_/);
+  await expect(dialog).not.toContainText("Il link che avevi creato prima");
+  await expect(dialog).toContainText("Chiunque abbia il link può aprirlo, fino al 10 nov 2026.");
   expect(api.patches).toHaveLength(0);
   await dialog.getByRole("button", { name: "Copia il link" }).click();
   expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied.at(-1))).toMatch(/\/share\.html#tok_/);
@@ -304,6 +308,23 @@ test("the consultant creates the client link, the client opens it without studio
   await client.reload();
   await expect(client.getByRole("heading", { name: "Questo link non funziona" })).toBeVisible();
 });
+
+for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: "mobile", width: 390, height: 844 }]) {
+  test(`an expired link is said to the consultant, who makes a new one, on ${viewport.name}`, async ({ page }, info) => {
+    await page.setViewportSize(viewport);
+    const api = await fixture(page, { status: "Da validare" });
+    api.link.expiredAt = "2026-11-10T08:00:00Z";
+    await page.goto(URL_HANDOVER);
+    const panel = page.getByRole("region", { name: "Link per il cliente" });
+    await expect(page.getByText("Il link è scaduto il 10 nov 2026: il cliente non può più aprire il cruscotto.", { exact: true })).toBeVisible();
+    await expect(panel).toContainText("Creane uno nuovo e mandaglielo.");
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath(`scaduto-${viewport.name}.png`), fullPage: true });
+    await panel.getByRole("button", { name: "Crea un link nuovo" }).click();
+    await expect(panel.getByLabel("Link del cruscotto")).toHaveValue(/\/share\.html#tok_/);
+    await expect(page.getByText("Il link è scaduto")).toHaveCount(0);
+  });
+}
 
 test("a share page without a code or with a wrong code says the link does not work", async ({ page }) => {
   await fixture(page);

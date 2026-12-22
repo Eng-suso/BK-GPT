@@ -11,8 +11,8 @@ from openpyxl import Workbook
 from openpyxl.comments import Comment
 from openpyxl.worksheet.table import Table
 
+from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.xlsx import (
-    WorkbookUnreadable,
     parse_xlsx,
     render_text,
     sheet_ref,
@@ -240,7 +240,7 @@ def test_text_in_drawings_makes_the_source_partial():
 
 
 def test_encrypted_and_unsafe_workbooks_are_refused_with_a_reason():
-    with pytest.raises(WorkbookUnreadable, match="password"):
+    with pytest.raises(SourceUnreadable, match="password"):
         parse_xlsx(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64)
 
     workbook = Workbook()
@@ -249,7 +249,7 @@ def test_encrypted_and_unsafe_workbooks_are_refused_with_a_reason():
         "xl/custom.xml",
         '<!DOCTYPE x [<!ENTITY a "boom">]><x>&a;</x>',
     )
-    with pytest.raises(WorkbookUnreadable, match="XML non sicuro"):
+    with pytest.raises(SourceUnreadable, match="XML non sicuro"):
         parse_xlsx(unsafe)
 
 

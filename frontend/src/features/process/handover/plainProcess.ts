@@ -10,8 +10,9 @@
 const BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL";
 const ACTIVITIES = new Set([
   "task", "userTask", "manualTask", "serviceTask", "businessRuleTask", "scriptTask", "sendTask", "receiveTask",
-  "subProcess", "callActivity", "transaction",
+  "subProcess", "adHocSubProcess", "callActivity", "transaction",
 ]);
+const SUB_PROCESSES = new Set(["subProcess", "adHocSubProcess", "transaction"]);
 const DECISIONS = new Set(["exclusiveGateway", "inclusiveGateway", "eventBasedGateway", "complexGateway"]);
 const MIDDLE_EVENTS = new Set(["intermediateCatchEvent", "intermediateThrowEvent"]);
 
@@ -85,7 +86,7 @@ export function readPlainProcess(xml: string | null | undefined): PlainProcess {
   // Un passo dentro un sotto-processo appartiene al sotto-processo, non alla
   // lista principale: chi legge vede il sotto-processo come un passo solo.
   for (const element of elements) {
-    if (element.localName !== "subProcess" && element.localName !== "transaction") continue;
+    if (!SUB_PROCESSES.has(element.localName)) continue;
     for (const child of Array.from(element.getElementsByTagNameNS(BPMN, "*"))) nodes.delete(child.getAttribute("id") ?? "");
   }
 

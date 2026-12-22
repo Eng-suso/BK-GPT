@@ -127,6 +127,9 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
                   ? t("handover.headline.viewed", { owner: owner || t("handover.noOwner"), count: link.view_count, date: date(link.last_viewed_at) })
                   : t("handover.headline.notViewed", { owner: owner || t("handover.noOwner") })}</p>
               )}
+              {stage === "review" && link?.expired_at && (
+                <p className="mt-1 text-xs text-[var(--domain-validation-fail-text)]">{t("handover.headline.linkExpired", { date: date(link.expired_at) })}</p>
+              )}
               {stage === "approved" && process.bpmnModelId && (
                 <p className="mt-2 max-w-prose text-sm text-muted-foreground">
                   {t("handover.measureGuide")}
@@ -141,7 +144,6 @@ function Handover({ projectId, process }: { projectId: string; process: ProjectP
                 <SendToClient
                   processId={process.id}
                   owner={owner || t("handover.noOwner")}
-                  hadLink={Boolean(link?.active)}
                   disabled={checksLoading || !readiness.ready || updateProcess.isPending}
                   onSent={() => moveTo(STATUS_FOR_STAGE.review, t("handover.done.sent"))}
                 />

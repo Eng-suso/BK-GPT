@@ -162,9 +162,9 @@ def test_sending_a_file_in_chat_confirms_it_even_while_it_is_being_read(
     # Ancora in lettura: confermato dopo, non adesso.
     assert _source(http, project, created["id"])["status"] != "approved"
 
-    from tests.evidence.test_document_evidence import _procedure
+    from tests.evidence.test_document_evidence import _procedure, service_answer
 
-    monkeypatch.setattr(documents, "convert", lambda filename, payload, **_options: (_procedure(), []))
+    monkeypatch.setattr(documents, "convert", lambda filename, payload, **_options: service_answer(_procedure()))
     _drain(tenant)
 
     source = _source(http, project, created["id"])

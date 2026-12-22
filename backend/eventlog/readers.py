@@ -10,15 +10,18 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from dataclasses import dataclass, replace
 from itertools import islice
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
-from backend.plain_text import SourceFileError, text_encoding
+from backend.workspace_services.evidence import confined
+from backend.workspace_services.evidence.canonical import SourceUnreadable
+from backend.workspace_services.evidence.plaintext import text_encoding
 
 CANDIDATE_DELIMITERS = ",;\t|"
 _SNIFFED_LINES = 20
@@ -29,7 +32,7 @@ PROGRESS_ROWS = 20_000
 OnProgress = Callable[[float], None]
 
 
-class EventLogFileError(ValueError):
+class EventLogFileError(SourceUnreadable):
     """Il file non si legge come event log; il messaggio dice perche'."""
 
 
@@ -41,15 +44,25 @@ class Table:
     format: str = "csv"
 
 
-def read_csv(payload: bytes, delimiter: str | None = None, *, on_progress: OnProgress | None = None) -> Table:
+def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
     """Il CSV come tabella. Senza ``delimiter`` lo si riconosce dalle prime righe."""
+    return _whole(*_stream_csv(payload, delimiter))
+
+
+def _whole(table: Table, rows: Iterable[Sequence[str]]) -> Table:
+    # Casi, passi e persone si ripetono su migliaia di righe: un solo testo per valore.
+    known: dict[str, str] = {}
+    return replace(table, rows=tuple([tuple([known.setdefault(cell, cell) for cell in row]) for row in rows]))
+
+
+def _stream_csv(payload: bytes, delimiter: str | None) -> tuple[Table, Iterator[tuple[str, ...]]]:
     try:
         encoding = text_encoding(payload)
-    except SourceFileError as exc:
+    except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
-    head = "".join(islice(_lines(io.BytesIO(payload), encoding), _SNIFFED_LINES))
+    head = "".join(islice(_lines(payload, encoding), _SNIFFED_LINES))
     sep = delimiter or (detect_delimiter(head) if head.strip() else CANDIDATE_DELIMITERS[0])
-    rows = _records(payload, encoding, sep, on_progress)
+    rows = _records(payload, encoding, sep)
     header = next(rows, None)
     if header is None:
         raise EventLogFileError("Il file è vuoto.")
@@ -57,37 +70,31 @@ def read_csv(payload: bytes, delimiter: str | None = None, *, on_progress: OnPro
         raise EventLogFileError(
             "Il file ha una sola colonna: il separatore non è stato riconosciuto. Indicalo a mano."
         )
-    duplicates = sorted({name for name in header if header.count(name) > 1})
+    duplicates = sorted(name for name, times in Counter(header).items() if times > 1)
     if duplicates:
         raise EventLogFileError(f"Colonne con lo stesso nome: {', '.join(duplicates)}.")
-    width = len(header)
-    # Casi, passi e persone si ripetono su migliaia di righe: un solo testo per valore.
-    known: dict[str, str] = {}
-    body: list[tuple[str, ...]] = []
+    return Table(header=header, rows=(), delimiter=sep, format="csv"), _csv_events(rows, len(header))
+
+
+def _csv_events(rows: Iterator[tuple[str, ...]], width: int) -> Iterator[tuple[str, ...]]:
     for line_number, row in enumerate(rows, start=2):
         if len(row) > width:
             raise EventLogFileError(
                 f"La riga {line_number} contiene {len(row)} valori, ma il file ha {width} colonne. "
                 "Controlla il separatore o le virgolette nell'export."
             )
-        body.append(tuple([known.setdefault(cell, cell) for cell in row]) + ("",) * (width - len(row)))
-    return Table(header=header, rows=tuple(body), delimiter=sep, format="csv")
+        yield row + ("",) * (width - len(row))
 
 
-def _lines(source: io.BytesIO, encoding: str) -> io.TextIOWrapper:
+def _lines(payload: bytes, encoding: str) -> io.TextIOWrapper:
     """Il testo del file riga per riga: un export grande non si tiene decodificato per intero."""
-    return io.TextIOWrapper(source, encoding=encoding, newline="\n")
+    return io.TextIOWrapper(io.BytesIO(payload), encoding=encoding, newline="\n")
 
 
-def _records(
-    payload: bytes, encoding: str, delimiter: str, on_progress: OnProgress | None
-) -> Iterator[tuple[str, ...]]:
+def _records(payload: bytes, encoding: str, delimiter: str) -> Iterator[tuple[str, ...]]:
     """Le righe non vuote del CSV, con le celle senza spazi ai bordi."""
-    source = io.BytesIO(payload)
     try:
-        for position, row in enumerate(csv.reader(_lines(source, encoding), delimiter=delimiter)):
-            if on_progress is not None and position % PROGRESS_ROWS == 0:
-                on_progress(source.tell() / len(payload))
+        for row in csv.reader(_lines(payload, encoding), delimiter=delimiter):
             cells = tuple([cell.strip() for cell in row])
             if any(cells):
                 yield cells
@@ -108,6 +115,10 @@ def detect_delimiter(text: str) -> str:
 
 def read_xes(payload: bytes) -> Table:
     """Il log XES appiattito: una riga per evento, attributi del trace come ``case:<nome>``."""
+    return _whole(*_stream_xes(payload))
+
+
+def _stream_xes(payload: bytes) -> tuple[Table, Iterator[tuple[str, ...]]]:
     # Il file arriva da fuori: defusedxml rifiuta entita' esterne e espansioni
     # ricorsive (XXE, billion laughs) invece di eseguirle.
     try:
@@ -121,30 +132,55 @@ def read_xes(payload: bytes) -> Table:
         raise EventLogFileError("Il file XES non contiene tracce.")
 
     records: list[dict[str, str]] = []
-    columns: list[str] = []
+    # Un dizionario tiene l'ordine e non rilegge tutte le colonne a ogni attributo.
+    columns: dict[str, None] = {}
     for trace in traces:
         case_values = {f"case:{key}": value for key, value in _attributes(trace).items()}
         for event in (element for element in trace if _local(element.tag) == "event"):
             record = {**case_values, **_attributes(event)}
             records.append(record)
-            for key in record:
-                if key not in columns:
-                    columns.append(key)
+            columns.update(dict.fromkeys(record))
     if not records:
         raise EventLogFileError("Il file XES non contiene eventi.")
     header = tuple(columns)
-    rows = tuple(tuple(record.get(column, "") for column in header) for record in records)
-    return Table(header=header, rows=rows, format="xes")
+    rows = (tuple([record.get(column, "") for column in header]) for record in records)
+    return Table(header=header, rows=(), format="xes"), rows
 
 
-def read_table(
+def read_table(filename: str, payload: bytes, delimiter: str | None = None) -> Table:
+    return _whole(*stream_table(filename, payload, delimiter))
+
+
+def stream_table(
+    filename: str, payload: bytes, delimiter: str | None = None
+) -> tuple[Table, Iterator[tuple[str, ...]]]:
+    """La tabella senza righe, e le righe una alla volta: un log largo non sta due volte in memoria."""
+    if filename.lower().endswith(".xes"):
+        return _stream_xes(payload)
+    if filename.lower().endswith((".csv", ".txt", ".tsv")):
+        return _stream_csv(payload, delimiter)
+    raise EventLogFileError("Formato non supportato: servono CSV o XES.")
+
+
+def read_uploaded_table(
     filename: str, payload: bytes, delimiter: str | None = None, *, on_progress: OnProgress | None = None
 ) -> Table:
-    if filename.lower().endswith(".xes"):
-        return read_xes(payload)
-    if filename.lower().endswith((".csv", ".txt", ".tsv")):
-        return read_csv(payload, delimiter, on_progress=on_progress)
-    raise EventLogFileError("Formato non supportato: servono CSV o XES.")
+    """`read_table` per un file caricato: la lettura gira nel processo isolato (SEC-17).
+
+    Raises:
+        EventLogFileError: Il file non si legge come event log.
+        confined.ReaderInterrupted: La lettura e' stata fermata; si puo' riprovare.
+    """
+    task: confined.Task = "event_log" if len(payload) <= confined.USUAL_FILE_BYTES else "large_event_log"
+    try:
+        answer = confined.read(task, payload, on_progress=on_progress, filename=filename, delimiter=delimiter)
+    except SourceUnreadable as exc:
+        raise EventLogFileError(str(exc)) from exc
+    table = next(answer)
+    return _whole(
+        Table(header=tuple(table["header"]), rows=(), delimiter=table["delimiter"], format=table["format"]),
+        (row for rows in answer for row in rows),
+    )
 
 
 def _attributes(element: Element) -> dict[str, str]:

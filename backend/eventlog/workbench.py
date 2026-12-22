@@ -14,7 +14,9 @@ I file sotto ``INLINE_BYTES`` si leggono sul posto: accendere un processo coster
 piu' del calcolo. Il lavoro e' la stessa funzione nei due casi.
 
 Il figlio non apre il database e non conosce i tenant: riceve i byte da chi ha gia'
-controllato che il log appartiene a chi lo chiede.
+controllato che il log appartiene a chi lo chiede. Non apre nemmeno il file: lo legge il
+lettore isolato dei file caricati (``evidence/confined.py``), che dura una lettura sola e
+non vede i log degli altri; qui arrivano gia' righe di testo.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from typing import Any, Literal
 
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
-from backend.eventlog.readers import Table, read_table
+from backend.eventlog.readers import Table, read_uploaded_table
 
 INLINE_BYTES = 4 * 1024 * 1024
 IDLE_SECONDS = 600.0
@@ -211,7 +213,7 @@ def run[T](
 
 
 def _prepare(name: str, payload: bytes, delimiter: str | None, mapping: ColumnMapping | None) -> Prepared:
-    table = read_table(name, payload, delimiter)
+    table = read_uploaded_table(name, payload, delimiter)
     return Prepared(table) if mapping is None else _with_events(table, mapping, name)
 
 
@@ -279,7 +281,7 @@ def _serve(
         gc.collect()
         _report("reading", 0.0)
         name, _, delimiter = key
-        _held.prepared = Prepared(read_table(name, payload, delimiter, on_progress=_report_reading))
+        _held.prepared = Prepared(read_uploaded_table(name, payload, delimiter, on_progress=_report_reading))
         # Il separatore riconosciuto e' quello con cui il file verra' richiesto dopo.
         _held.key = (name, key[1], _held.prepared.table.delimiter)
     assert _held.prepared is not None

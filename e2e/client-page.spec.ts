@@ -126,3 +126,36 @@ for (const mobile of [false, true]) {
     expect(uploads[0]).toContain("policy");
   });
 }
+
+for (const mobile of [false, true]) {
+  test(`un file che non e' quello che dice si rifiuta con il motivo (${mobile ? "mobile" : "desktop"})`, async ({ page }, testInfo) => {
+    await fixture(page, []);
+    const reason = "Il contenuto non corrisponde a un file Word (.docx).";
+    await page.route(`**/v1/workspace/clients/${CLIENT.id}/sources/upload`, (route) =>
+      route.fulfill({
+        status: 415,
+        json: {
+          ok: false,
+          data: null,
+          error: { code: "api_error", message: reason, detail: null, request_id: "r1", origin: "server", retryable: false },
+          meta: { request_id: "r1", duration_ms: 1 },
+        },
+      }),
+    );
+    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    await page.goto(`/clients/${CLIENT.id}`);
+
+    await page.getByRole("button", { name: "Aggiungi fonte" }).click();
+    const dialog = page.getByRole("dialog", { name: "Aggiungi una fonte" });
+    await dialog.getByLabel("File da analizzare").setInputFiles({
+      name: "procedura.docx",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("PK"),
+    });
+    await dialog.getByLabel("Contiene regole da rispettare").check();
+    await dialog.getByRole("button", { name: "Carica e analizza" }).click();
+
+    await expect(dialog.getByRole("alert")).toHaveText(reason);
+    await page.screenshot({ path: testInfo.outputPath(`rifiuto-${mobile ? "mobile" : "desktop"}.png`) });
+  });
+}

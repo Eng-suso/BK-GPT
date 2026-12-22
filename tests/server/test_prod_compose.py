@@ -16,7 +16,7 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: Su 16 GB ne restano 3 a sistema, cloudflared e cache. Era 11 finche' i log si fermavano a 25 MB.
+#: Su 16 GB ne restano 3 a sistema, cloudflared e cache.
 MEMORY_BUDGET_BYTES = 13 * 1024**3
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
@@ -55,6 +55,34 @@ def test_no_service_is_reachable_from_outside_the_vm(name: str):
     """Il traffico entra dal tunnel; una porta su 0.0.0.0 scavalca tutto."""
     for port in _merged_services()[name].get("ports", []):
         assert str(port).startswith("127.0.0.1:"), f"{name} pubblica {port}"
+
+
+def test_the_document_reader_sees_neither_the_databases_nor_the_internet():
+    """Docling apre i file dei clienti: se un file lo prende, da li' non si va da nessuna parte (SEC-17)."""
+    services = _merged_services()
+    assert services["docling"]["networks"] == ["readers"]
+    assert yaml.safe_load(PROD.read_text(encoding="utf-8"))["networks"]["readers"] == {"internal": True}
+    neighbours = {name for name, service in services.items() if "readers" in service.get("networks", [])}
+    assert neighbours == {"docling", "app"}
+    assert "default" in services["app"]["networks"]
+
+
+def test_the_app_has_room_for_one_file_reader():
+    from backend.workspace_services.evidence.confined import MEMORY_BYTES
+
+    measured_peak = 600 * 1024**2  # docs/load-test/, 20 persone insieme
+    assert _bytes(_memory_limit(_merged_services()["app"])) >= measured_peak + max(MEMORY_BYTES.values())
+
+
+def test_the_document_reader_has_the_limits_of_the_app():
+    from backend.settings import settings
+    from backend.workspace_services.evidence.pdf import MAX_PDF_PAGES
+    from backend.workspace_services.source_ingestion import MAX_FILE_BYTES
+
+    limits = yaml.safe_load(PROD.read_text(encoding="utf-8"))["services"]["docling"]["environment"]
+    assert int(limits["DOCLING_SERVE_MAX_NUM_PAGES"]) == MAX_PDF_PAGES
+    assert int(limits["DOCLING_SERVE_MAX_FILE_SIZE"]) == MAX_FILE_BYTES
+    assert int(limits["DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT"]) == settings.docling_timeout_seconds
 
 
 def test_in_production_the_app_does_not_migrate_by_itself():

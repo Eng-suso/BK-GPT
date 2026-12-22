@@ -8,6 +8,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { ownerLinkUrl, useCreateOwnerLink } from "./ownerDashboardApi";
+import { formatDay } from "./useHandoverData";
 
 /**
  * Inviare al cliente e' un gesto solo: DeliR prepara il link, il consulente lo
@@ -15,32 +16,31 @@ import { ownerLinkUrl, useCreateOwnerLink } from "./ownerDashboardApi";
  * solo dopo la conferma, cosi' non dice mai di aver inviato qualcosa che il
  * consulente non ha ancora mandato.
  */
-export function SendToClient({ processId, owner, hadLink, disabled, onSent }: {
+export function SendToClient({ processId, owner, disabled, onSent }: {
   processId: string;
   owner: string;
-  /** C'era gia' un link attivo: crearne uno nuovo lo sostituisce. */
-  hadLink: boolean;
   disabled: boolean;
   onSent: () => Promise<void>;
 }): React.JSX.Element {
-  const { t } = useTranslation("process");
+  const { t, i18n } = useTranslation("process");
   const k = (key: string, options?: Record<string, unknown>) => t(`handover.send.${key}`, options);
   const urlId = useId();
   const create = useCreateOwnerLink(processId);
   const [open, setOpen] = useState(false);
-  const [url, setUrl] = useState<string | null>(null);
+  const [link, setLink] = useState<{ url: string; expires: string; replaced: boolean } | null>(null);
+  const url = link?.url ?? null;
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
 
   const prepare = () => {
-    create.mutate(undefined, { onSuccess: (created) => setUrl(ownerLinkUrl(created.token)) });
+    create.mutate(undefined, { onSuccess: (created) => setLink({ url: ownerLinkUrl(created.token), expires: created.expires_at, replaced: created.replaced }) });
   };
   // Il link nasce dal click, non da un effetto: un effetto ripetuto ne
   // creerebbe due, e il primo, gia' revocato, potrebbe finire sullo schermo.
   const start = () => { if (open || create.isPending) return; setOpen(true); prepare(); };
   const change = (next: boolean) => {
     if (sending || next) return;
-    setOpen(false); setUrl(null); setSendError(false); create.reset();
+    setOpen(false); setLink(null); setSendError(false); create.reset();
   };
   const copy = async () => {
     if (!url) return;
@@ -87,7 +87,8 @@ export function SendToClient({ processId, owner, hadLink, disabled, onSent }: {
           <li><span className="handover-send-step-label">{k("step2", { owner })}</span></li>
           <li><span className="handover-send-step-label">{k("step3")}</span></li>
         </ol>
-        {hadLink && <InlineNotice tone="warning" title={k("replaces")} />}
+        {link && <p className="text-xs text-muted-foreground">{k("expires", { date: formatDay(link.expires, i18n.language) })}</p>}
+        {link?.replaced && <InlineNotice tone="warning" title={k("replaces")} />}
         {sendError && <InlineNotice tone="error" title={t("handover.done.error")} />}
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={sending} onClick={() => change(false)}>{k("cancel")}</Button>

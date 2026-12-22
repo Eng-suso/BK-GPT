@@ -116,12 +116,13 @@ export function OwnerDashboardView({ data, toolbar, feedback }: { feedback?: Rea
               <Surface asChild variant="panel"><ol className="owner-dashboard-timeline">
                 {data.timeline.map((event) => {
                   const Icon = EVENT_ICON[event.kind];
+                  const detail = [event.title, event.activity].filter(Boolean).join(" · ");
                   return (
                     <li key={event.id}>
                       <Icon aria-hidden className="owner-dashboard-timeline-icon size-4" />
                       <div className="min-w-0">
                         <p className="handover-point-title">{t(`handover.dashboard.event.${event.kind}`)}</p>
-                        <p className="handover-point-detail">{[event.title, event.activity].filter(Boolean).join(" · ")}</p>
+                        {detail && <p className="handover-point-detail">{detail}</p>}
                       </div>
                       <time dateTime={event.at}>{day(event.at)}</time>
                     </li>

@@ -25,27 +25,30 @@ from docling_core.transforms.chunker.hierarchical_chunker import (
 )
 from docling_core.transforms.serializer.markdown import MarkdownParams
 from docling_core.types.doc import ContentLayer, DoclingDocument
+from pydantic import BaseModel, ValidationError
 
 from backend.settings import settings
+from backend.workspace_services.evidence.confined import TOO_COMPLEX, ReaderInterrupted
 from backend.workspace_services.evidence.canonical import (
     AcquisitionIssue,
     Anchor,
     CanonicalSource,
     EvidenceSegment,
+    SourceUnreadable,
 )
 
-MAX_PDF_PAGES = 1_000
+MAX_RESULT_BYTES = 64 * 1024 * 1024
 FORMATS = {".pdf": "pdf", ".docx": "docx", ".pptx": "pptx"}
 _ALL_LAYERS = set(ContentLayer)
 _POLL_SECONDS = 1.0
 _UNEXPECTED = "Il servizio di lettura dei documenti ha risposto in modo inatteso."
 
 
-class DocumentUnreadable(ValueError):
+class DocumentUnreadable(SourceUnreadable):
     """Il documento non si puo' aprire o supera i limiti."""
 
 
-class DocumentServiceUnavailable(RuntimeError):
+class DocumentServiceUnavailable(ReaderInterrupted):
     """docling-serve non risponde: il documento non e' rotto, il servizio si'."""
 
 
@@ -54,20 +57,32 @@ class _AllLayersProvider(ChunkingSerializerProvider):
         return ChunkingDocSerializer(doc=doc, params=MarkdownParams(layers=_ALL_LAYERS))
 
 
+def _bounded_get(client: httpx.Client, url: str) -> bytes:
+    """La risposta, fermata a `MAX_RESULT_BYTES`: un file piccolo puo' espandersi senza limite."""
+    received = bytearray()
+    with client.stream("GET", url) as response:
+        response.raise_for_status()
+        for chunk in response.iter_bytes():
+            received += chunk
+            if len(received) > MAX_RESULT_BYTES:
+                raise DocumentUnreadable(TOO_COMPLEX)
+    return bytes(received)
+
+
 def convert(
     filename: str,
     payload: bytes,
     *,
     transport: httpx.BaseTransport | None = None,
     do_ocr: bool = True,
-) -> tuple[DoclingDocument, list[str]]:
+) -> bytes:
     """Fa convertire il file a docling-serve, con l'API asincrona.
 
     L'API sincrona tiene aperta la richiesta per tutta la conversione e scade
     sui PDF lunghi; quella asincrona restituisce un task da interrogare.
 
     Returns:
-        Il documento e gli errori parziali riportati dal servizio.
+        La risposta del servizio, da leggere con `read_conversion` nel lettore isolato.
 
     Raises:
         DocumentUnreadable: Il servizio ha rifiutato il file.
@@ -111,8 +126,7 @@ def convert(
                 if time.monotonic() > deadline:
                     raise DocumentServiceUnavailable("La lettura del documento non è finita in tempo.")
                 time.sleep(_POLL_SECONDS)
-            result = client.get(f"{base}/v1/result/{task_id}")
-            result.raise_for_status()
+            result = _bounded_get(client, f"{base}/v1/result/{task_id}")
     except DocumentUnreadable:
         # E' un ValueError: senza questa riga diventerebbe "servizio giu'".
         raise
@@ -123,65 +137,41 @@ def convert(
         # cambiato o rotto, il file del consulente no.
         raise DocumentServiceUnavailable(_UNEXPECTED) from exc
 
+    return result
+
+
+class _Converted(BaseModel):
+    json_content: DoclingDocument | None = None
+
+
+class _Conversion(BaseModel):
+    """La risposta di `/v1/result`: arriva da fuori, e si legge solo in questa forma."""
+
+    status: str
+    document: _Converted | None = None
+    errors: list[dict[str, Any] | str] = []
+
+
+def read_conversion(result: bytes, *, format: str) -> tuple[str, CanonicalSource]:
+    """Testo ed evidenze dalla risposta di docling-serve. Gira nel lettore isolato (`confined.py`).
+
+    Raises:
+        DocumentUnreadable: Il servizio non e' riuscito a leggere il file.
+        DocumentServiceUnavailable: La risposta non ha la forma attesa.
+    """
     try:
-        body = result.json()
-        content = (body.get("document") or {}).get("json_content")
-    except (ValueError, AttributeError) as exc:
+        # Dai byte al modello senza passare da un dizionario: la meta' della memoria.
+        conversion = _Conversion.model_validate_json(result)
+    except ValidationError as exc:
         raise DocumentServiceUnavailable(_UNEXPECTED) from exc
-    if body.get("status") == "failure" or not content:
+    document = conversion.document.json_content if conversion.document else None
+    if conversion.status == "failure" or document is None:
         raise DocumentUnreadable("Il documento non può essere letto.")
     errors = [
-        str(item.get("error_message") or item) if isinstance(item, dict) else str(item)
-        for item in body.get("errors") or []
+        str(item.get("error_message") or item) if isinstance(item, dict) else item
+        for item in conversion.errors
     ]
-    try:
-        return DoclingDocument.model_validate(content), errors
-    except ValueError as exc:
-        raise DocumentServiceUnavailable(_UNEXPECTED) from exc
-
-
-def needs_ocr(payload: bytes) -> bool:
-    """Se un PDF va letto con l'OCR: almeno una pagina senza testo estraibile.
-
-    Un PDF digitale ha gia' il suo testo, e l'OCR gli costa minuti per niente.
-    Una pagina scansionata in mezzo a pagine digitali basta per accenderlo:
-    meglio lento che con una pagina vuota. Una pagina con poco testo (una
-    copertina, un titolo) ha comunque il suo strato di testo, e non lo accende.
-    """
-    import pypdfium2
-
-    try:
-        document = pypdfium2.PdfDocument(payload)
-    except pypdfium2.PdfiumError:
-        return True
-    try:
-        for index in range(len(document)):
-            page = document[index]
-            text = page.get_textpage().get_text_range()
-            if not text.strip():
-                return True
-        return False
-    finally:
-        document.close()
-
-
-def check_pdf(payload: bytes) -> None:
-    """Rifiuta subito, senza scomodare il servizio, un PDF rotto, cifrato o troppo lungo."""
-    import pypdfium2
-
-    if not payload.startswith(b"%PDF"):
-        raise DocumentUnreadable("Il contenuto non corrisponde a un PDF valido.")
-    try:
-        document = pypdfium2.PdfDocument(payload)
-    except pypdfium2.PdfiumError as exc:
-        if "password" in str(exc).lower():
-            raise DocumentUnreadable("Il PDF è protetto da password.") from exc
-        raise DocumentUnreadable("Il PDF non può essere letto.") from exc
-    try:
-        if len(document) > MAX_PDF_PAGES:
-            raise DocumentUnreadable("Il PDF supera il limite di 1.000 pagine.")
-    finally:
-        document.close()
+    return render_text(document), evidence_from(document, format=format, service_errors=errors)
 
 
 def evidence_from(document: DoclingDocument, *, format: str, service_errors: list[str] | None = None) -> CanonicalSource:
@@ -231,11 +221,16 @@ def evidence_from(document: DoclingDocument, *, format: str, service_errors: lis
             )
         )
 
+    exported = document.export_to_dict()
+    for table in exported.get("tables", []):
+        # La griglia ripete le celle per posizione, e docling-core la ricalcola da `table_cells`.
+        table["data"].pop("grid", None)
+
     return CanonicalSource(
         format=format,
         parser="docling-serve",
         segments=tuple(segments),
-        structure={"pages": len(document.pages) or None, "docling": document.export_to_dict()},
+        structure={"pages": len(document.pages) or None, "docling": exported},
         issues=tuple(issues),
     )
 

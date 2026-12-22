@@ -3,8 +3,8 @@
 Il cruscotto lo legge una persona fuori dallo studio di consulenza. Questi
 modelli sono l'elenco chiuso di cio' che le arriva: niente citazioni dalle
 interviste, niente note interne nel disegno, niente dettagli delle domande
-aperte, niente identificativi tecnici oltre a quelli che servono a legare una
-modifica al suo passo.
+aperte, niente descrizioni automatiche dei salvataggi, niente identificativi
+tecnici oltre a quelli che servono a legare una modifica al suo passo.
 """
 from typing import Literal
 
@@ -42,8 +42,9 @@ class DashboardOpenPoint(_Closed):
 
 
 class DashboardVersion(_Closed):
+    """Quando il disegno e' cambiato. Cosa e' cambiato lo dicono le modifiche scritte dal consulente."""
+
     id: int
-    change_summary: str
     created_at: str
 
 
@@ -63,7 +64,7 @@ class OwnerDashboard(_Closed):
     client_name: str
     #: Il referente del progetto: la persona a cui il cliente risponde.
     consultant_name: str
-    #: Il disegno, senza documentazione, estensioni e coordinate grafiche.
+    #: Del disegno, solo i passi, le corsie e i collegamenti.
     xml: str | None
     changes: list[DashboardChange]
     open_points: list[DashboardOpenPoint]
@@ -80,6 +81,8 @@ class OwnerLinkStatus(_Closed):
     delivery_run_id: int | None = None
     created_at: str | None = None
     expires_at: str | None = None
+    #: Senza link attivo: quando e' scaduto l'ultimo, se non e' stato disattivato.
+    expired_at: str | None = None
     last_viewed_at: str | None = None
     view_count: int = 0
 
@@ -90,3 +93,5 @@ class OwnerLinkCreated(_Closed):
     token: str
     created_at: str
     expires_at: str
+    #: C'era un link attivo: ora non funziona piu'.
+    replaced: bool
