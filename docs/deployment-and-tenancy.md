@@ -484,7 +484,7 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   sub, non sull'email).
 - **Note:** _(vuoto)_
 
-### B7 — RLS sul workspace DB  ⬜
+### B7 — RLS sul workspace DB  🟡
 - **Cosa:** oggi le tabelle `workspace_*` + `chat_*` hanno già la colonna
   `tenant_id` (default `"local"`, indicizzata) e `backend/database.py` filtra
   per `get_current_tenant_id()` in ogni query — ma (a) `tenant_id` viene
@@ -503,7 +503,14 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   `tests/evals/l0_deterministic/test_canonical_rls.py`.
 - **Note:** primo passo il 2026-12-22 (SEC-01): `episodes` e `sources` hanno RLS
   (migration `0045_episode_tenant`), GUC `app.current_tenant_id` impostata da
-  `episodic_connection`. Le altre tabelle restano sui filtri in Python.
+  `episodic_connection`.
+  Secondo passo, stesso giorno (SEC-06, `0047_workspace_rls`): RLS con FORCE su ogni tabella
+  con `tenant_id`. Il tenant lo imposta `backend/local_store.py` all'inizio di ogni transazione.
+  Chi guarda fra tutti (code, link pubblici, registro dei consumi, migration) lo dichiara con
+  `across_tenants(session)`. I filtri in Python restano: sono due livelli. Fuori: le tabelle dei
+  checkpoint LangGraph, che non hanno `tenant_id` e portano il tenant nella chiave.
+  L'app usa lo stesso ruolo per le due viste, quindi la RLS protegge da un filtro dimenticato,
+  non da chi esegue SQL arbitrario con quel ruolo.
   Gli episodi senza proprietario dimostrabile hanno `tenant_id` NULL e non li vede
   nessuno. Per elencarli e assegnarli, a mano e solo a proprietario accertato, dal
   superuser del cluster (l'unico ruolo che passa la RLS):
@@ -511,9 +518,9 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   `UPDATE episodes SET tenant_id = '<tenant>' WHERE episode_id = '<id>';`
   La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
   mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
-  Tornare all'immagine precedente richiede anche il downgrade a
-  `0044_plan_pending_since`: il codice vecchio non imposta il tenant, quindi non
-  vedrebbe nessun episodio e non riuscirebbe a salvarne.
+  Tornare all'immagine precedente richiede anche il downgrade: a `0046_checkpoint_owner`
+  per un'immagine senza SEC-06, a `0044_plan_pending_since` per una senza SEC-01. Il codice
+  vecchio non imposta il tenant, quindi non vedrebbe nessuna riga e non riuscirebbe a salvare.
   Memoria dell'agente (SEC-03, SEC-04, `0046_checkpoint_owner`): la chiave dei checkpoint porta
   sempre il tenant e si cancella con la chat. Le memorie di chat cancellate prima restano
   irraggiungibili; si contano con

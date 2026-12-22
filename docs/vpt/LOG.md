@@ -18,6 +18,17 @@ Modello:
 
 ---
 
+## 2026-12-22 — SEC-06 il database separa gli spazi — corretto in locale, review da fare
+
+- Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #261.
+- Prima l'isolamento del database `workspace` stava solo nei filtri scritti in Python, salvo `episodes` e `sources`.
+- Ora `0047_workspace_rls` mette la policy su ogni tabella con `tenant_id`, e ogni transazione dice di chi è.
+  Code, link pubblici, registro dei consumi e migration dichiarano quando guardano fra tutti.
+- Trovato dai test: scegliere un id nuovo richiede di vedere anche quelli occupati altrove (`unique_id`, chat, azioni
+  di review), altrimenti il salvataggio falliva.
+- Misura: suite backend 4.278 superati, 51 saltati. mypy e ruff puliti.
+- Prossimo passo: conferma di Sohayb (B7), `code-review` e `security-review` sul diff, quarta PR.
+
 ## 2026-12-22 — SEC-15 cancella solo la persona — corretto, terza PR
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #260. Skill: `react-ui-patterns`, `code-review`,
