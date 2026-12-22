@@ -10,8 +10,9 @@ La risposta e' JSON, un valore per riga, mai pickle: un figlio compromesso non d
 poter far eseguire niente a chi lo ha lanciato. A righe, perche' ne' il figlio ne' l'app
 tengano in memoria la risposta intera oltre ai dati che ne ricavano.
 
-Il figlio ha lo stesso utente e la stessa rete dell'app: i limiti fermano un file
-che esaurisce le risorse, non sostituiscono l'isolamento del container (SEC-21).
+In produzione tutto questo succede in un container a parte (`backend/reader_service.py`,
+SEC-21), senza segreti e senza rete verso i database: `read` gli manda il file. Senza
+`file_reader_url`, in sviluppo, il figlio parte qui e i soli confini sono i limiti.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import IO, Any, Literal
+
+import httpx
 
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 
@@ -46,6 +49,12 @@ CPU_SECONDS = 45
 WALL_SECONDS = 90
 ANSWER_BYTES = 64 * 1024 * 1024
 
+# Come si parlano l'app e il container dei file (`backend/reader_service.py`).
+OPTIONS_HEADER = "x-delir-options"
+REFUSED_STATUS = 422
+# Il turno in fila, la lettura, e un margine per mandare il file e la risposta.
+SERVICE_SECONDS = 2 * WALL_SECONDS + 30
+
 TOO_COMPLEX = "Il file è troppo grande o complesso da leggere. Dividilo in più file e ricaricali."
 INTERRUPTED = "La lettura del file si è interrotta. Riprova tra poco."
 _NOT_READABLE = "Il file non può essere letto: potrebbe essere danneggiato."
@@ -57,8 +66,8 @@ EXIT_BROKEN = 12
 
 _ROOT = Path(__file__).resolve().parents[3]
 _CHILD = "backend.workspace_services.evidence.confined_child"
-# Una lettura alla volta: la memoria e' quella del container dell'app, che ne prevede
-# una (ops/docker-compose.prod.yml). I controlli brevi del caricamento hanno la loro
+# Una lettura alla volta: la memoria del container ne prevede una
+# (ops/docker-compose.prod.yml). I controlli brevi del caricamento hanno la loro
 # fila, cosi' chi carica un file non aspetta la lettura di un altro.
 _READING = threading.BoundedSemaphore(1)
 _CHECKING = threading.BoundedSemaphore(1)
@@ -77,6 +86,16 @@ def read(task: Task, payload: bytes, **options: str | None) -> Iterator[Any]:
         SourceUnreadable: Il file va rifiutato, con il motivo; riprovare non cambia l'esito.
         ReaderInterrupted: Il processo e' stato fermato da fuori o non ha finito in tempo.
     """
+    # Qui e non in testa: il figlio e il container dei file non leggono le impostazioni dell'app.
+    from backend.settings import settings
+
+    if settings.file_reader_url:
+        return _values(_ask_service(settings.file_reader_url, task, payload, options))
+    return _values(read_here(task, payload, options))
+
+
+def read_here(task: Task, payload: bytes, options: dict[str, str | None]) -> IO[bytes]:
+    """La lettura in un figlio di questo processo: la risposta ancora da interpretare, da chiudere."""
     slots = _CHECKING if task == "check" else _READING
     if not slots.acquire(timeout=WALL_SECONDS):
         raise ReaderInterrupted(INTERRUPTED)
@@ -86,7 +105,7 @@ def read(task: Task, payload: bytes, **options: str | None) -> Iterator[Any]:
         slots.release()
 
 
-def _run(task: Task, payload: bytes, options: dict[str, str | None]) -> Iterator[Any]:
+def _run(task: Task, payload: bytes, options: dict[str, str | None]) -> IO[bytes]:
     # Su file e non su pipe: la dimensione la ferma il sistema (RLIMIT_FSIZE) prima
     # che la risposta entri nella memoria dell'app.
     answer = tempfile.TemporaryFile()  # noqa: SIM115 - lo chiude `_values`, o qui sotto
@@ -96,7 +115,53 @@ def _run(task: Task, payload: bytes, options: dict[str, str | None]) -> Iterator
     except BaseException:
         answer.close()
         raise
-    return _values(answer)
+    return answer
+
+
+def _ask_service(
+    base: str, task: Task, payload: bytes, options: dict[str, str | None],
+    transport: httpx.BaseTransport | None = None,
+) -> IO[bytes]:
+    """La stessa lettura, chiesta al container dei file."""
+    answer = tempfile.TemporaryFile()  # noqa: SIM115 - lo chiude `_values`, o qui sotto
+    try:
+        with (
+            httpx.Client(timeout=SERVICE_SECONDS, trust_env=False, transport=transport) as client,
+            client.stream(
+                "POST", f"{base.rstrip('/')}/read/{task}", content=payload,
+                headers={OPTIONS_HEADER: json.dumps(options)},
+            ) as response,
+        ):
+            if response.status_code == REFUSED_STATUS:
+                raise SourceUnreadable(_reason(response))
+            if response.status_code != 200:
+                logger.warning("container dei file: %s risponde %s", task, response.status_code)
+                raise ReaderInterrupted(INTERRUPTED)
+            # Il container ha gia' il suo tetto; se e' compromesso non deve riempire l'app.
+            for chunk in response.iter_bytes():
+                if answer.tell() + len(chunk) > ANSWER_BYTES:
+                    raise SourceUnreadable(TOO_COMPLEX)
+                answer.write(chunk)
+        return answer
+    except httpx.HTTPError as exc:
+        answer.close()
+        logger.warning("container dei file: %s non risponde (%s)", task, type(exc).__name__)
+        raise ReaderInterrupted(INTERRUPTED) from exc
+    except BaseException:
+        answer.close()
+        raise
+
+
+def _reason(response: httpx.Response) -> str:
+    said = b""
+    for chunk in response.iter_bytes():
+        said += chunk
+        if len(said) > 64 * 1024:
+            return _NOT_READABLE
+    try:
+        return str(json.loads(said)["reason"])[:2_000]
+    except (ValueError, KeyError, TypeError):
+        return _NOT_READABLE
 
 
 def _values(answer: IO[bytes]) -> Iterator[Any]:
