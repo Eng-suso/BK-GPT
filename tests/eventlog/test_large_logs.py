@@ -1,12 +1,16 @@
 """I file grandi: letti in un processo a parte, analizzati in sottofondo, con gli stessi numeri."""
 
+import gzip
 import os
 import re
+import subprocess
+import sys
 import time
 
 import pytest
 
 from backend.settings import settings
+from backend.api.routes import eventlog as route
 from backend.eventlog import jobs, questions, service, storage, workbench
 from backend.eventlog.mapping import ColumnMapping
 from tests.eventlog.test_eventlog_api import MAPPING, _process, _tenant, _upload, client  # noqa: F401
@@ -147,3 +151,48 @@ def test_a_log_may_exceed_the_general_limit_but_only_for_who_is_known(client, mo
     monkeypatch.setattr(settings, "delir_api_token", "segreto")
     # Senza credenziali si risponde prima di leggere il corpo, che qui non e' nemmeno un modulo valido.
     assert client.post(path, content=b"non un modulo", headers={"content-type": "multipart/form-data"}).status_code == 401
+
+
+def test_a_compressed_upload_is_the_same_file(client, monkeypatch):  # noqa: F811
+    headers = _tenant()
+    process_id = _process(client, headers)
+    plain = _upload(client, headers, process_id).json()
+    packed = _upload(client, headers, process_id, payload=gzip.compress(CSV), compression="gzip")
+    assert packed.status_code == 200 and packed.json()["id"] == plain["id"]
+
+    broken = _upload(client, headers, process_id, payload=gzip.compress(CSV)[:-20], compression="gzip")
+    assert broken.status_code == 422
+    assert _upload(client, headers, process_id, payload=CSV, compression="gzip").status_code == 422
+
+    # Un archivio piccolo che si apre enorme si ferma al limite, senza aprirlo tutto.
+    monkeypatch.setattr(route, "MAX_EVENT_LOG_BYTES", 1000)
+    monkeypatch.setattr(service, "MAX_EVENT_LOG_BYTES", 1000)
+    bomb = _upload(client, headers, process_id, payload=gzip.compress(b"a;b\n" * 100_000), compression="gzip")
+    assert bomb.status_code == 413
+
+
+_SERVER = """
+import os, signal, sys
+from backend.eventlog import questions, workbench
+from tests.eventlog.test_large_logs import child_pid, _file, CSV
+if __name__ == "__main__":
+    workbench.INLINE_BYTES = 0
+    print(workbench.run(_file(CSV), None, child_pid), flush=True)
+    os.kill(os.getpid(), signal.SIGKILL)
+"""
+
+
+def child_pid(_prepared: workbench.Prepared) -> int:
+    return os.getpid()
+
+
+def test_the_calculation_ends_with_the_server_even_if_killed():
+    server = subprocess.run([sys.executable, "-c", _SERVER], capture_output=True, text=True, timeout=60)
+    child = int(server.stdout)
+    for _ in range(100):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.05)
+    raise AssertionError("il processo di calcolo e' rimasto orfano")

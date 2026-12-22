@@ -466,6 +466,9 @@ describe("EventLogPanel", () => {
   });
 
   it("follows a large file while it is analysed and then shows the results", async () => {
+    // I browser recenti restituiscono una Promise, che un effetto di React non deve restituire a sua volta.
+    const scrollIntoView = vi.fn(() => Promise.resolve());
+    Object.defineProperty(Element.prototype, "scrollIntoView", { value: scrollIntoView, configurable: true });
     let logs: unknown[] = [LOG];
     routes({ "GET /v1/workspace/event-logs/elog_1/analysis": ANALYSIS });
     const others = http.getMockImplementation()!;
@@ -492,6 +495,8 @@ describe("EventLogPanel", () => {
     logs = [ANALYSIS.event_log];
     expect(await screen.findByRole("region", { name: "Qualità e KPI" }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(scrollIntoView).toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
   });
 
   it("says why an analysis stopped and lets the consultant run it again", async () => {

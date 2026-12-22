@@ -202,7 +202,9 @@ function AnalysisProgress({ job, rows }: { job: EventLogJob; rows: number }): Re
   const { t } = useTranslation("process");
   // Il passo dei formati e' lungo e sparisce: su uno schermo piccolo l'avanzamento resterebbe fuori vista.
   const boxRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => boxRef.current?.scrollIntoView?.({ block: "nearest" }), []);
+  React.useEffect(() => {
+    boxRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   return <div ref={boxRef}><Progress label={t(`simulation.eventLog.analysing.${job.stage}`, { count: rows })} share={job.share} note={t("simulation.eventLog.analysingHint")} /></div>;
 }
 
