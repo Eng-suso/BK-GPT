@@ -98,7 +98,8 @@ export async function fetchEventLogConformance(eventLogId: string): Promise<Conf
 
 export async function fetchEventLogComparison(eventLogId: string, choices: ComparisonChoices): Promise<Comparison> {
   const query = new URLSearchParams();
-  const wanted = { closed_by: choices.closedBy, group_by: choices.groupBy, first: choices.first, then: choices.then, step: choices.step };
+  for (const step of choices.closedBy) query.append("closed_by", step);
+  const wanted = { group_by: choices.groupBy, first: choices.first, then: choices.then, step: choices.step };
   for (const [name, value] of Object.entries(wanted)) if (value) query.set(name, value);
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/comparison?${query}`);
   return comparisonSchema.parse(raw);

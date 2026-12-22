@@ -99,6 +99,9 @@
 /* Confronti fra gruppi di casi: una domanda per blocco. */
 .sim-comparison-part { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
 .sim-comparison-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); align-items: end; gap: 8px; margin-block: 4px; }
+.sim-comparison-endings { display: grid; gap: 4px; }
+.sim-comparison-endings li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-comparison-endings small { display: block; color: var(--muted-foreground); }
 .sim-comparison-scroll { max-height: min(54vh, 480px); overflow: auto; }
 /* Le parole delle intestazioni non si spezzano: se serve la tabella scorre. */
 .sim-comparison-scroll th, .sim-comparison-scroll td { overflow-wrap: normal; }

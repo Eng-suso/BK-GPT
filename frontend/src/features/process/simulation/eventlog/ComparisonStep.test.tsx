@@ -19,7 +19,7 @@ const { ComparisonStep } = await import("./ComparisonStep");
 
 const DAY = 86_400;
 const BASE: Comparison = {
-  cases: 100, concluded: 95, closed_by: "Paga", steps: ["Ordine", "Sblocca", "Paga"], columns: ["Fornitore"],
+  cases: 100, concluded: 95, closed_by: ["Paga"], other_endings: [{ activity: "Annulla", cases: 5 }], steps: ["Ordine", "Sblocca", "Paga"], columns: ["Fornitore"],
   repeats: [{ activity: "Sblocca", cases: 8, extra: 11 }], repeated_cases: 8,
   transition: null, groups: [], other_groups: 0, effect: null, parity: null,
 };
@@ -29,13 +29,15 @@ function answer(path: string): Comparison {
   const query = new URL(path, "http://x").searchParams;
   const group = query.get("group_by");
   const step = query.get("step");
+  const closing = query.getAll("closed_by");
   return {
     ...BASE,
-    transition: query.get("first") && query.get("then") ? { spread: { cases: 90, typical: 4 * DAY, average: 9 * DAY, p90: 20 * DAY }, unfinished: 5 } : null,
+    ...(closing.length ? { closed_by: closing, ...(closing.length > 1 ? { concluded: 100, other_endings: [] } : {}) } : {}),
+    transition: query.get("first") && query.get("then") ? { spread: { cases: 90, typical: 4 * DAY, average: 9 * DAY, p90: 20 * DAY }, unfinished: 5, overlapping: 2 } : null,
     groups: group ? [{ value: "Rossi", duration: { cases: 40, typical: 50 * DAY, average: 60 * DAY, p90: 90 * DAY }, transition: null, repeated_share: 0.1, step_share: step ? 0.75 : null }] : [],
     other_groups: group ? 3 : 0,
-    effect: step ? { cases_with: 30, cases_without: 65, typical: 21 * DAY, average: 26 * DAY } : null,
-    parity: step && group ? { groups: 2, cases_with: 28, cases_without: 50, typical: -DAY, average: 3 * DAY } : null,
+    effect: step ? { cases_with: 30, cases_without: 65, typical: 21 * DAY, average: 26 * DAY, average_margin: 4 * DAY } : null,
+    parity: step && group ? { groups: 2, cases_with: 28, cases_without: 50, typical: -DAY, average: 3 * DAY, average_margin: 5 * DAY } : null,
   };
 }
 
@@ -62,6 +64,18 @@ describe("ComparisonStep", () => {
     expect(await screen.findByText("4g")).toBeInTheDocument();
     expect(screen.getByText("9g")).toBeInTheDocument();
     expect(screen.getByText(/5 casi hanno il primo passo ma non il secondo/)).toBeInTheDocument();
+    expect(screen.getByText(/In 2 casi il secondo passo finisce mentre il primo è ancora in corso/)).toBeInTheDocument();
+  });
+
+  it("lets the consultant count another way the process ends", async () => {
+    const user = userEvent.setup();
+    renderStep();
+    await user.click(await screen.findByRole("button", { name: "«Annulla» è un finale" }));
+    expect(await screen.findByText(/100 casi conclusi su 100/)).toBeInTheDocument();
+    expect(http).toHaveBeenLastCalledWith(expect.stringContaining("closed_by=Paga&closed_by=Annulla"));
+
+    await user.click(screen.getByRole("button", { name: "Togli il finale «Annulla»" }));
+    expect(await screen.findByText(/95 casi conclusi su 100/)).toBeInTheDocument();
   });
 
   it("says when the weight of a step comes from the group and not from the step", async () => {
@@ -73,6 +87,8 @@ describe("ComparisonStep", () => {
     await user.selectOptions(screen.getByLabelText("A parità di"), "Fornitore");
     expect(await screen.findByText("A parità di «Fornitore» più di metà della differenza sparisce: il passo da solo non la spiega.")).toBeInTheDocument();
     expect(screen.getByText("1g in meno")).toBeInTheDocument();
+    expect(screen.getByText("± 5g")).toBeInTheDocument();
+    expect(screen.getByText(/può essere un caso/)).toBeInTheDocument();
     const groups = within(screen.getByRole("region", { name: "Gruppi di casi a confronto" }));
     expect(groups.getByRole("row", { name: /Rossi/ })).toHaveTextContent("75%");
     expect(screen.getByText(/3 altri gruppi non compaiono/)).toBeInTheDocument();

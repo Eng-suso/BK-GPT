@@ -18,3 +18,8 @@ export function parityReading(effect: Difference, parity: Difference): Outcome |
   const typical = outcome(effect.typical, parity.typical);
   return typical === outcome(effect.average, parity.average) ? typical : "mixed";
 }
+
+/** Se il margine arriva allo zero la differenza media puo' essere un caso. */
+export function crossesZero(effect: { average: number; average_margin: number }): boolean {
+  return Math.abs(effect.average) <= effect.average_margin;
+}

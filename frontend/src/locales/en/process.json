@@ -1894,15 +1894,18 @@
           "none": "No case has the two steps in this order.",
           "method": "From the end of the first step to the end of the second, the first time it happens.",
           "unfinished_one": "{{value}} case has the first step but not the second after it: left out.",
-          "unfinished_other": "{{value}} cases have the first step but not the second after it: left out."
+          "unfinished_other": "{{value}} cases have the first step but not the second after it: left out.",
+          "overlapping_one": "In {{value}} case the second step ends while the first is still running: there is no wait to measure, so it is left out.",
+          "overlapping_other": "In {{value}} cases the second step ends while the first is still running: there is no wait to measure, so they are left out."
         },
         "repeats": {
-          "title": "Repeated steps (rework)",
+          "title": "Repeated steps",
           "none": "No step is repeated within a case.",
           "summary_one": "{{value}} case of {{total}} ({{share}}) repeats at least one step.",
           "summary_other": "{{value}} cases of {{total}} ({{share}}) repeat at least one step.",
           "cases": "Cases repeating it",
-          "extra": "Extra times"
+          "extra": "Extra times",
+          "caution": "Repeating is not necessarily waste: it can be a planned partial delivery or invoice. Ask the client which ones are rework."
         },
         "weight": {
           "title": "How much a step weighs",
@@ -1923,7 +1926,10 @@
             "mixed": "Within the same “{{column}}” median and average disagree: not enough to conclude."
           },
           "method_one": "Like for like: difference inside {{value}} group with at least 10 cases on each side.",
-          "method_other": "Like for like: difference inside each of the {{value}} groups with at least 10 cases on each side, weighted by cases with the step."
+          "method_other": "Like for like: difference inside each of the {{value}} groups with at least 10 cases on each side, weighted by cases with the step.",
+          "margin": "± 95% margin",
+          "chance": "The average difference is within the margin: it may be chance.",
+          "solid": "The average difference exceeds the margin: it is unlikely to be chance."
         },
         "groups": {
           "title": "Groups of cases compared",
@@ -1937,7 +1943,13 @@
           "others_other": "{{value}} other groups are not shown: fewer than 10 finished cases, or the table already has 50 groups.",
           "betweenHint": "Between the two steps: from “{{from}}” to “{{to}}”.",
           "withStepHint": "With the step: cases that have “{{step}}”."
-        }
+        },
+        "alsoClosedBy": "Other endings",
+        "orStep": "or “{{step}}”",
+        "dropEnding": "Remove the ending “{{step}}”",
+        "otherEndings": "The other cases stop at these steps. If one is a real ending for the client, for example a cancellation, count it.",
+        "addEnding": "It is an ending",
+        "addEndingLabel": "“{{step}}” is an ending"
       },
       "coverage": {
         "title": "Choose the period to analyse",

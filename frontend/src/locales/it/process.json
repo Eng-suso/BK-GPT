@@ -1896,15 +1896,18 @@
           "none": "Nessun caso ha i due passi in quest'ordine.",
           "method": "Dalla fine del primo passo alla fine del secondo, la prima volta che succede.",
           "unfinished_one": "{{value}} caso ha il primo passo ma non il secondo dopo: resta fuori.",
-          "unfinished_other": "{{value}} casi hanno il primo passo ma non il secondo dopo: restano fuori."
+          "unfinished_other": "{{value}} casi hanno il primo passo ma non il secondo dopo: restano fuori.",
+          "overlapping_one": "In {{value}} caso il secondo passo finisce mentre il primo è ancora in corso: non c’è un’attesa da misurare, resta fuori.",
+          "overlapping_other": "In {{value}} casi il secondo passo finisce mentre il primo è ancora in corso: non c’è un’attesa da misurare, restano fuori."
         },
         "repeats": {
-          "title": "Passi ripetuti (rework)",
+          "title": "Passi ripetuti",
           "none": "Nessun passo si ripete nello stesso caso.",
           "summary_one": "{{value}} caso su {{total}} ({{share}}) ripete almeno un passo.",
           "summary_other": "{{value}} casi su {{total}} ({{share}}) ripetono almeno un passo.",
           "cases": "Casi che lo ripetono",
-          "extra": "Volte in più"
+          "extra": "Volte in più",
+          "caution": "Ripetere non è per forza uno spreco: può essere una consegna o una fattura parziale prevista. Chiedi al cliente quali sono rilavorazioni (rework)."
         },
         "weight": {
           "title": "Quanto pesa un passo",
@@ -1925,7 +1928,10 @@
             "mixed": "A parità di «{{column}}» mediana e media dicono cose diverse: non basta per concludere."
           },
           "method_one": "A parità: differenza dentro {{value}} gruppo con almeno 10 casi per parte.",
-          "method_other": "A parità: differenza dentro ognuno dei {{value}} gruppi con almeno 10 casi per parte, pesata sui casi con il passo."
+          "method_other": "A parità: differenza dentro ognuno dei {{value}} gruppi con almeno 10 casi per parte, pesata sui casi con il passo.",
+          "margin": "± margine al 95%",
+          "chance": "La differenza media sta dentro il margine: può essere un caso.",
+          "solid": "La differenza media supera il margine: difficilmente è un caso."
         },
         "groups": {
           "title": "Gruppi di casi a confronto",
@@ -1939,7 +1945,13 @@
           "others_other": "{{value}} altri gruppi non compaiono: hanno meno di 10 casi conclusi, o la tabella è già a 50 gruppi.",
           "betweenHint": "Fra i due passi: da «{{from}}» a «{{to}}».",
           "withStepHint": "Con il passo: casi che hanno «{{step}}»."
-        }
+        },
+        "alsoClosedBy": "Altri finali",
+        "orStep": "oppure «{{step}}»",
+        "dropEnding": "Togli il finale «{{step}}»",
+        "otherEndings": "Gli altri casi si fermano a questi passi. Se per il cliente uno è un finale vero, per esempio un annullamento, contalo.",
+        "addEnding": "È un finale",
+        "addEndingLabel": "«{{step}}» è un finale"
       },
       "coverage": {
         "title": "Scegli il periodo da analizzare",

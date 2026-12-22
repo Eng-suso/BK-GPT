@@ -238,18 +238,19 @@ export const conformanceSchema = z.object({
 export type Conformance = z.infer<typeof conformanceSchema>;
 
 const spreadSchema = z.object({ cases: z.number(), typical: z.number(), average: z.number(), p90: z.number() });
-const effectSchema = z.object({ cases_with: z.number(), cases_without: z.number(), typical: z.number(), average: z.number() });
+const effectSchema = z.object({ cases_with: z.number(), cases_without: z.number(), typical: z.number(), average: z.number(), average_margin: z.number() });
 
 /** Confronti fra gruppi di casi, durate in secondi (backend: EventLogComparisonResponse). */
 export const comparisonSchema = z.object({
   cases: z.number(),
   concluded: z.number(),
-  closed_by: z.string(),
+  closed_by: z.array(z.string()),
+  other_endings: z.array(z.object({ activity: z.string(), cases: z.number() })),
   steps: z.array(z.string()),
   columns: z.array(z.string()),
   repeats: z.array(z.object({ activity: z.string(), cases: z.number(), extra: z.number() })),
   repeated_cases: z.number(),
-  transition: z.object({ spread: spreadSchema.nullable(), unfinished: z.number() }).nullable(),
+  transition: z.object({ spread: spreadSchema.nullable(), unfinished: z.number(), overlapping: z.number() }).nullable(),
   groups: z.array(z.object({
     value: z.string(),
     duration: spreadSchema,
@@ -263,7 +264,7 @@ export const comparisonSchema = z.object({
 });
 export type Comparison = z.infer<typeof comparisonSchema>;
 
-/** Le scelte del consulente; stringa vuota = non ancora scelta. */
-export type ComparisonChoices = { closedBy: string; groupBy: string; first: string; then: string; step: string };
+/** Le scelte del consulente; vuoto = non ancora scelto. */
+export type ComparisonChoices = { closedBy: string[]; groupBy: string; first: string; then: string; step: string };
 /** Una risposta con le scelte a cui risponde: le etichette non anticipano mai i numeri. */
 export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };

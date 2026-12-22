@@ -4,11 +4,13 @@ import { useTranslation } from "react-i18next";
 import { StatTile } from "@/components/data";
 import { InlineNotice } from "@/components/feedback";
 import { httpErrorMessage } from "@/lib/http";
+import { X } from "lucide-react";
+
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
 import { formatCount, formatDuration, formatPercent } from "../simulationResults";
-import { parityReading } from "./comparisonView";
+import { crossesZero, parityReading } from "./comparisonView";
 import type { ComparisonAnswer, ComparisonChoices } from "./eventLogTypes";
 import { useEventLogComparison } from "./useEventLogImport";
 
@@ -25,7 +27,7 @@ export function ComparisonStep({ eventLogId, mappedAt, onNext }: {
   onNext: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("process");
-  const [choices, setChoices] = React.useState<ComparisonChoices>({ closedBy: "", groupBy: "", first: "", then: "", step: "" });
+  const [choices, setChoices] = React.useState<ComparisonChoices>({ closedBy: [], groupBy: "", first: "", then: "", step: "" });
   const query = useEventLogComparison(eventLogId, mappedAt, choices);
   const pick = (patch: Partial<ComparisonChoices>) => setChoices((current) => ({ ...current, ...patch }));
   const result = query.data ?? null;
@@ -78,15 +80,44 @@ function Choice({ label, value, options, empty, onChange }: {
   );
 }
 
+/** Che cosa vuol dire "concluso": un processo puo' finire in piu' modi, e lo sa il consulente. */
 function ConcludedCases({ result, onPick }: PartProps): React.JSX.Element {
   const { t } = useTranslation("process");
   const lang = useLang();
+  const [main, ...others] = result.closed_by;
   return (
     <div className="sim-comparison-part">
-      <Choice label={t(`${KEY}.closedBy`)} value={result.closed_by} options={result.steps} onChange={(closedBy) => onPick({ closedBy })} />
+      <Choice label={t(`${KEY}.closedBy`)} value={main} options={result.steps} onChange={(step) => onPick({ closedBy: [step, ...others.filter((other) => other !== step)] })} />
+      {others.length > 0 && (
+        <ul className="sim-comparison-endings" aria-label={t(`${KEY}.alsoClosedBy`)}>
+          {others.map((step) => (
+            <li key={step}>
+              <span>{t(`${KEY}.orStep`, { step })}</span>
+              <Button size="icon" variant="ghost" aria-label={t(`${KEY}.dropEnding`, { step })} onClick={() => onPick({ closedBy: result.closed_by.filter((other) => other !== step) })}>
+                <X aria-hidden className="size-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="sim-eventlog-hint">
         {t(`${KEY}.concluded`, { concluded: formatCount(result.concluded, lang), total: formatCount(result.cases, lang) })}
       </p>
+      {result.other_endings.length > 0 && (
+        <>
+          <p className="sim-eventlog-hint">{t(`${KEY}.otherEndings`)}</p>
+          <ul className="sim-comparison-endings">
+            {result.other_endings.map((ending) => (
+              <li key={ending.activity}>
+                <span>{ending.activity}<small>{t("simulation.eventLog.conformance.cases", { count: ending.cases, value: formatCount(ending.cases, lang) })}</small></span>
+                <Button size="sm" variant="outline" aria-label={t(`${KEY}.addEndingLabel`, { step: ending.activity })} onClick={() => onPick({ closedBy: [...result.closed_by, ending.activity] })}>
+                  {t(`${KEY}.addEnding`)}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
@@ -112,10 +143,15 @@ function BetweenSteps({ result, choices, onPick }: PartProps): React.JSX.Element
           </div>
           <p className="sim-eventlog-hint">
             {t(`${KEY}.between.method`)}{" "}
-            {result.transition.unfinished > 0 && t(`${KEY}.between.unfinished`, { count: result.transition.unfinished, value: formatCount(result.transition.unfinished, lang) })}
+            {result.transition.unfinished > 0 && t(`${KEY}.between.unfinished`, { count: result.transition.unfinished, value: formatCount(result.transition.unfinished, lang) })}{" "}
+            {result.transition.overlapping > 0 && t(`${KEY}.between.overlapping`, { count: result.transition.overlapping, value: formatCount(result.transition.overlapping, lang) })}
           </p>
         </>
-      ) : <InlineNotice title={t(`${KEY}.between.none`)} />)}
+      ) : (
+        <InlineNotice title={t(`${KEY}.between.none`)}>
+          {result.transition.overlapping > 0 && t(`${KEY}.between.overlapping`, { count: result.transition.overlapping, value: formatCount(result.transition.overlapping, lang) })}
+        </InlineNotice>
+      ))}
     </div>
   );
 }
@@ -131,6 +167,7 @@ function RepeatedSteps({ result }: { result: ComparisonAnswer }): React.JSX.Elem
           <p className="sim-eventlog-hint">
             {t(`${KEY}.repeats.summary`, { count: result.repeated_cases, value: formatCount(result.repeated_cases, lang), total: formatCount(result.cases, lang), share: formatPercent(result.repeated_cases / result.cases) })}
           </p>
+          <p className="sim-eventlog-hint">{t(`${KEY}.repeats.caution`)}</p>
           <table className="sim-gap-table">
             <thead>
               <tr>
@@ -167,6 +204,7 @@ function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
   const lang = useLang();
   const { asked, effect, parity } = result;
   const difference = (seconds: number) => t(`${KEY}.weight.${seconds < 0 ? "less" : "more"}`, { value: formatDuration(Math.abs(seconds), lang) });
+  const margin = (seconds: number) => `± ${formatDuration(seconds, lang)}`;
   const on = (sides: { cases_with: number; cases_without: number }) =>
     t(`${KEY}.weight.on`, { with: formatCount(sides.cases_with, lang), without: formatCount(sides.cases_without, lang) });
   return (
@@ -188,25 +226,26 @@ function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
               <tr>
                 <th scope="col">{t(`${KEY}.weight.compared`)}</th>
                 <th scope="col">{t(`${KEY}.typical`)}<small>{t(`${KEY}.median`)}</small></th>
-                <th scope="col">{t(`${KEY}.average`)}</th>
+                <th scope="col">{t(`${KEY}.average`)}<small>{t(`${KEY}.weight.margin`)}</small></th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th scope="row">{t(`${KEY}.weight.all`)}<small>{on(effect)}</small></th>
                 <td>{difference(effect.typical)}</td>
-                <td>{difference(effect.average)}</td>
+                <td>{difference(effect.average)}<small>{margin(effect.average_margin)}</small></td>
               </tr>
               {parity && (
                 <tr>
                   <th scope="row">{t(`${KEY}.weight.parity`, { column: asked.groupBy })}<small>{on(parity)}</small></th>
                   <td>{difference(parity.typical)}</td>
-                  <td>{difference(parity.average)}</td>
+                  <td>{difference(parity.average)}<small>{margin(parity.average_margin)}</small></td>
                 </tr>
               )}
             </tbody>
           </table>
           <p className="sim-eventlog-hint">
+            {t(`${KEY}.weight.${crossesZero(parity ?? effect) ? "chance" : "solid"}`)}{" "}
             {parity && `${t(`${KEY}.weight.method`, { count: parity.groups, value: formatCount(parity.groups, lang) })} `}
             {t("simulation.eventLog.conformance.impact.caution")}
           </p>
