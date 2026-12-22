@@ -10,6 +10,8 @@ e' conforme se e' una di quelle.
     node scripts/benchmark_bpic2019_screen.mjs --demo demo.json --scale /tmp/scala
     uv run python scripts/benchmark_bpic2019.py compare --scale /tmp/scala
 
+    uv run python scripts/benchmark_bpic2019.py rules /tmp/scala/251734.csv
+
 ``scale`` ricava dal dataset originale (non ridistribuito qui) i file grandi per
 la prova di scala. ``compare`` esce con 1 se un valore non coincide.
 """
@@ -45,6 +47,11 @@ HOLDOUT = datetime(2018, 6, 1, tzinfo=UTC)
 BETWEEN = ((DELIVERY, BOOKED), (BOOKED, PAID))
 WEIGHED, SUPPLIER, CATEGORY = "Sblocca pagamento", "Fornitore", "Categoria"
 VALUE = "Valore ordine EUR"
+#: Gli stessi passi e la stessa colonna nel dataset originale, per le regole sul file intero.
+ORIGINAL = {
+    ORDER: "Create Purchase Order Item", DELIVERY: "Record Goods Receipt", BOOKED: "Record Invoice Receipt",
+    PAID: "Clear Invoice", "Modifica prezzo": "Change Price", VALUE: "Valore EUR",
+}
 #: Come molti gestionali scrivono «nessuno»: non e' una persona.
 NOBODY = "NONE"
 PURCHASE = "acquisti"
@@ -248,13 +255,12 @@ def cut_ones(cases: Cases) -> tuple[set[str], set[str]]:
     bordo, quando c'e' e' il primo (o l'ultimo) almeno una volta su due.
     """
     whole = median(seconds_of(events) for events in cases.values() if {ORDER, PAID} <= {name for _, name in events})
-    last = max(events[-1][0] for events in cases.values())
-    first = min(events[0][0] for events in cases.values())
+    first, last = usual_edges(cases)
 
     def edge(position: int, usual: str) -> set[str]:
         far = [
             [name for _, name in events] for events in cases.values()
-            if (abs((events[position][0] - (first if position == 0 else last)).total_seconds()) >= whole)
+            if (events[0][0] - first if position == 0 else last - events[-1][0]).total_seconds() >= whole
         ]
         ends = Counter(names[position] for names in far)
         return {usual} | {name for name, times in ends.items() if times >= MIN_CASES and times * 2 >= sum(name in names for names in far)}
@@ -297,11 +303,11 @@ def precision(cases: Cases) -> tuple[int, int]:
     return offered, used
 
 
-def rules(cases: Cases) -> dict[str, str]:
+def rules(cases: Cases, path: Path) -> dict[str, str]:
     """I quattro esiti di ogni regola, dalla sua definizione. Concluso = pagato."""
     started, _ = cut_ones(cases)
-    above, people = over(1000), users()
-    end = max(events[-1][0] for events in cases.values())
+    above, people = over(1000, path), users(path)
+    _, end = usual_edges(cases)
 
     def named(case: str, step: str) -> list[datetime]:
         return [moment for moment, name in cases[case] if name == step]
@@ -362,33 +368,39 @@ def rules(cases: Cases) -> dict[str, str]:
     return values
 
 
-def over(limit: float) -> dict[str, set[bool]]:
+def over(limit: float, path: Path) -> dict[str, set[bool]]:
     """Se il valore dell'ordine supera la soglia. Due risposte: e' cambiato durante il caso, e non si sa quale vale."""
     found: dict[str, set[bool]] = defaultdict(set)
-    with LOG.open(encoding="utf-8", newline="") as handle:
+    with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             found[row[CASE]].add(float(row[VALUE]) > limit)
     return found
 
 
-def users() -> dict[str, dict[str, list[str]]]:
+def users(path: Path) -> dict[str, dict[str, list[str]]]:
     """Chi ha fatto ogni passo di ogni caso."""
     found: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
-    with LOG.open(encoding="utf-8", newline="") as handle:
+    with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             found[row[CASE]][row[ACTIVITY]].append(row[USER])
     return found
 
 
-def period(path: Path) -> dict[str, str]:
-    """I casi con date isolate, il periodo che resta senza e i casi che ci stanno per intero."""
-    cases, _, _ = read_cases(path)
+def usual_edges(cases: Cases) -> tuple[datetime, datetime]:
+    """Prima e ultima data senza quelle isolate, piu' lontane dal grosso degli eventi di quanto quel grosso dura."""
     moments = sorted(moment for events in cases.values() for moment, _ in events)
     low, high = moments[int(len(moments) * 0.05)], moments[int(len(moments) * 0.95)]
     margin = max(high - low, timedelta(days=1))
     usual = [moment for moment in moments if low - margin <= moment <= high + margin]
-    first, last = usual[0].astimezone(ROME).date(), usual[-1].astimezone(ROME).date()
-    far = sum(any(not usual[0] <= moment <= usual[-1] for moment, _ in events) for events in cases.values())
+    return usual[0], usual[-1]
+
+
+def period(path: Path) -> dict[str, str]:
+    """I casi con date isolate, il periodo che resta senza e i casi che ci stanno per intero."""
+    cases, _, _ = read_cases(path)
+    start, end = usual_edges(cases)
+    first, last = start.astimezone(ROME).date(), end.astimezone(ROME).date()
+    far = sum(any(not start <= moment <= end for moment, _ in events) for events in cases.values())
     kept = sum(all(first <= moment.astimezone(ROME).date() <= last for moment, _ in events) for events in cases.values())
     return {"far": count(far), "from": first.isoformat(), "to": last.isoformat(), "kept": count(kept)}
 
@@ -418,7 +430,7 @@ def expected() -> dict[str, str]:
     offered, used = precision(cases)
     assert isclose(used / offered, pm4py["precision"], abs_tol=1e-9)
     values["conformance.fitness"], values["conformance.precision"] = f"{pm4py['fitness']:.3f}", f"{used / offered:.3f}"
-    values |= rules(cases)
+    values |= rules(cases, LOG)
     later = [seconds_of(events) for events in cases.values() if events[0][0] >= HOLDOUT]
     values["holdout.mean.real"] = shown(fmean(later))
     values["holdout.p90.real"] = shown(percentile(later, 0.9))
@@ -517,6 +529,55 @@ def compare(out: Path, scale: Path | None) -> int:
     return 1 if wrong else 0
 
 
+def whole_rules(path: Path) -> int:
+    """Le regole del benchmark sul dataset intero: DeliR, dalla stessa funzione delle schermate, contro il calcolo indipendente."""
+    from backend.eventlog import questions, workbench
+    from backend.eventlog.mapping import ColumnMapping, TimestampFormat
+    from backend.eventlog.rules import Rule, RuleCondition
+
+    # Il calcolo indipendente parla italiano: si traducono i nomi, non le regole.
+    source = path.read_bytes()
+    text = source.decode("utf-8")
+    header, _, body = text.partition("\n")
+    translated = path.with_suffix(".it.csv")
+    names = {original: italian for italian, original in ORIGINAL.items()}
+    with translated.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(names.get(name, name) for name in next(csv.reader([header])))
+        writer.writerows([names.get(cell, cell) for cell in row] for row in csv.reader(body.splitlines()))
+    want = rules(read_cases(translated)[0], translated)
+    translated.unlink()
+
+    def step(name: str) -> str:
+        return ORIGINAL[name]
+
+    asked = {
+        "ordine": Rule(kind="before", step=step(DELIVERY), other=step(PAID)),
+        "condizione": Rule(
+            kind="before", step=step(DELIVERY), other=step(BOOKED),
+            when=RuleCondition(column=ORIGINAL[VALUE], operator="more_than", number=1000),
+        ),
+        "termine": Rule(kind="after", step=step(BOOKED), other=step(PAID), within_days=60),
+        "volte": Rule(kind="at_most", step=step(DELIVERY), times=1),
+        "persone": Rule(kind="different_people", step=step(DELIVERY), other=step(BOOKED)),
+        "obbligo": Rule(kind="must_happen", step=step(BOOKED)),
+        "divieto": Rule(kind="must_not_happen", step=step("Modifica prezzo")),
+    }
+    mapping = ColumnMapping(case_id=(CASE,), activity=(ACTIVITY,), timestamp=MOMENT, resource=USER, timestamps=TimestampFormat(timezone="UTC"))
+    file = workbench.LogFile(path.name, "", len(source), ",", lambda: source)
+    report = workbench.run(file, mapping, questions.check_rules, rules=list(asked.values()))
+    workbench.close()
+    rows = []
+    for name, result in zip(asked, report.results, strict=True):
+        for outcome, number in result.counts.items():
+            key = f"rule.{name}.{outcome}"
+            rows.append({"check": key, "delir": count(number), "independent": want[key], "same": count(number) == want[key]})
+    same = sum(row["same"] for row in rows)
+    print(f"{same} esiti su {len(rows)} coincidono, su {count(report.cases)} casi")
+    (OUT / "rules-whole.json").write_text(json.dumps({"cases": report.cases, "checks": len(rows), "same": same, "rows": rows}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return 0 if same == len(rows) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -526,7 +587,11 @@ def main() -> int:
     check = commands.add_parser("compare", help="confronta le schermate con il calcolo indipendente")
     check.add_argument("--out", type=Path, default=OUT)
     check.add_argument("--scale", type=Path, help="la cartella dei file grandi, se provati")
+    whole = commands.add_parser("rules", help="le regole di compliance sul dataset intero")
+    whole.add_argument("log", type=Path, help="il file piu' grande preparato da scale")
     args = parser.parse_args()
+    if args.command == "rules":
+        return whole_rules(args.log)
     if args.command == "scale":
         scale_files(args.source, args.target)
         return 0
