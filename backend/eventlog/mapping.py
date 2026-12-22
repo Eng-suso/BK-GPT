@@ -500,12 +500,15 @@ def _parse_time(raw: str, pattern: str | None, zone: ZoneInfo) -> datetime | Non
     return moment if moment.tzinfo else moment.replace(tzinfo=zone)
 
 
-_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?$")
+#: Anche con l'esponente: Excel e molti gestionali scrivono 28 milioni «2.8E7».
+_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?([eE][+-]?\d{1,2})?$")
 
 
 def parse_number(raw: str, numbers: NumberFormat) -> float | None:
     """Il numero scritto nel formato del file, o ``None`` se non e' un numero."""
     text = raw.replace(" ", " ").strip()
+    if numbers.thousands and numbers.thousands in text and "e" in text.casefold():
+        return None  # con l'esponente le migliaia non si separano: «2.8E7» qui diventerebbe 280 milioni
     if numbers.thousands:
         text = text.replace(numbers.thousands, "")
     if numbers.decimal == ",":
