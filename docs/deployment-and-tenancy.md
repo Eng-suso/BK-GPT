@@ -509,17 +509,17 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   superuser del cluster (l'unico ruolo che passa la RLS):
   `SELECT episode_id, title, project, created_at FROM episodes WHERE tenant_id IS NULL;`
   `UPDATE episodes SET tenant_id = '<tenant>' WHERE episode_id = '<id>';`
+  La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
+  mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
+  Tornare all'immagine precedente richiede anche il downgrade a
+  `0044_plan_pending_since`: il codice vecchio non imposta il tenant, quindi non
+  vedrebbe nessun episodio e non riuscirebbe a salvarne.
   Memoria dell'agente (SEC-03, SEC-04, `0046_checkpoint_owner`): la chiave dei checkpoint porta
   sempre il tenant e si cancella con la chat. Le memorie di chat cancellate prima restano
   irraggiungibili; si contano con
   `SELECT count(DISTINCT c.thread_id) FROM checkpoints c WHERE NOT EXISTS (SELECT 1 FROM chat_sessions s WHERE starts_with(c.thread_id, s.tenant_id || ':') AND right(c.thread_id, length(s.thread_id) + 1) = ':' || s.thread_id);`
   e si tolgono con la stessa condizione da `checkpoint_writes`, `checkpoint_blobs` e
   `checkpoints`, dopo un backup.
-  La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
-  mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
-  Tornare all'immagine precedente richiede anche il downgrade a
-  `0044_plan_pending_since`: il codice vecchio non imposta il tenant, quindi non
-  vedrebbe nessun episodio e non riuscirebbe a salvarne.
 
 ### B8 — Mem0: isolamento tenant  ⬜
 - **Perché è critico:** il recall Mem0 entra nel **prompt dell'LLM**. Un leak
