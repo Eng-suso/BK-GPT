@@ -353,10 +353,11 @@ def apply_mapping(
     events = _pair_transitions(raw, issues) if mapping.lifecycle else [event for _, event, _ in raw]
     events = _repeated_events(events, issues, merge=mapping.merge_repeated)
     events, usual = _covered_events(events, mapping, zone, issues)
+    kept = {event.case_id for event in events}
     log = EventLog(
         origin="real",
         events=tuple(events),
-        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in {e.case_id for e in events}},
+        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in kept},
         source_name=source_name,
     )
     return log, _report(table, log, issues, usual)
@@ -385,7 +386,7 @@ def _covered_events(
 
     kept = cases()
     # Dopo aver scelto un periodo il bordo e' quello dei casi rimasti.
-    at_start, at_end = cut_cases(kept, usual_period(events))
+    at_start, at_end = cut_cases(kept, usual_period(events) if mapping.period else usual)
     if mapping.drop_cut_cases:
         return without(at_start | at_end, "dropped_cut"), usual
     for case in kept:
