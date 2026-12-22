@@ -435,6 +435,8 @@ def test_conformance_replays_the_cases_on_the_process_model(client):
     assert body["cases"] == 2
     assert body["fitting_cases"] == 1
     assert 0 < body["fitness"] < 1
+    # Il disegno e' una strada sola e nessuno salta l'inizio: niente di permesso resta inutilizzato.
+    assert body["precision"] == {"value": 1.0, "allowed": 5, "unused": 0, "unused_paths": []}
     deviations = {d["element_id"]: d for d in body["deviations"]}
     assert deviations["T3"]["executed_out_of_order"] == 1
     assert deviations["T2"]["left_waiting"] == 1

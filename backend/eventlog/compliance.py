@@ -1,0 +1,165 @@
+"""Le regole di compliance di un processo: si salvano, e si controllano su un suo event log."""
+
+from __future__ import annotations
+
+import json
+
+from sqlalchemy.exc import IntegrityError
+
+from backend.eventlog import questions, workbench
+from backend.eventlog.rules import Outcome
+from backend.eventlog.service import EventLogNotFound, mapped_log
+from backend.schemas.compliance import (
+    CaseEventResponse,
+    ComplianceResponse,
+    ComplianceRulesResponse,
+    OpenedCaseResponse,
+    RuleCaseResponse,
+    RuleCasesResponse,
+    RuleColumnResponse,
+    RuleEndingResponse,
+    RuleProblemResponse,
+    RuleResultResponse,
+    RuleWordsResponse,
+    SaveComplianceRulesRequest,
+)
+from backend.workspace_database import now_iso, tenant_id, tenant_row
+from backend.workspace_storage import WorkspaceComplianceRules, WorkspaceProcess, workspace_connection
+
+
+class ProcessNotFound(LookupError):
+    pass
+
+
+class RuleNotFound(LookupError):
+    pass
+
+
+class RulesChanged(ValueError):
+    """Qualcun altro ha salvato le regole nel frattempo."""
+
+    def __init__(self) -> None:
+        super().__init__("Le regole sono state cambiate da un'altra finestra o da un collega: ricaricale prima di salvare.")
+
+
+def rules_of(process_id: str) -> ComplianceRulesResponse:
+    with workspace_connection() as session:
+        row = tenant_row(session, WorkspaceComplianceRules, process_id)
+        if row is None:
+            return ComplianceRulesResponse(revision=0, closed_by=[], rules=[])
+        return ComplianceRulesResponse(revision=row.revision, **json.loads(row.rules_json))
+
+
+def save_rules(process_id: str, request: SaveComplianceRulesRequest) -> ComplianceRulesResponse:
+    """Sostituisce le regole del processo.
+
+    Raises:
+        ProcessNotFound: il processo non esiste nel tenant.
+        RulesChanged: ``revision`` non e' piu' quella salvata.
+    """
+    saved = request.model_dump_json(exclude={"revision"})
+    try:
+        with workspace_connection() as session:
+            if tenant_row(session, WorkspaceProcess, process_id) is None:
+                raise ProcessNotFound(process_id)
+            # Bloccata fino al commit: due salvataggi insieme leggerebbero la stessa versione.
+            row = session.get(WorkspaceComplianceRules, process_id, with_for_update=True)
+            if request.revision != (row.revision if row else 0):
+                raise RulesChanged
+            if row is None:
+                row = WorkspaceComplianceRules(process_id=process_id, tenant_id=tenant_id(), revision=0)
+                session.add(row)
+            row.rules_json = saved
+            row.revision = request.revision + 1
+            row.updated_at = now_iso()
+    except IntegrityError as exc:
+        # Due primi salvataggi insieme: ha vinto l'altro.
+        raise RulesChanged from exc
+    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=request.closed_by, rules=request.rules)
+
+
+def check(event_log_id: str) -> ComplianceResponse:
+    """Le regole del processo sui casi del log, con il mapping salvato.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        ValueError: il log non e' mappato.
+    """
+    log, file, mapping = mapped_log(event_log_id)
+    saved = rules_of(log.process_id)
+    report = workbench.run(
+        file, mapping, questions.check_rules, rules=[item.rule for item in saved.rules], closed_by=tuple(saved.closed_by)
+    )
+    return ComplianceResponse(
+        revision=saved.revision,
+        cases=report.cases,
+        concluded=report.concluded,
+        closed_by=list(report.closed_by),
+        other_endings=[RuleEndingResponse(activity=activity, cases=cases) for activity, cases in report.other_endings],
+        steps=list(report.steps),
+        rules=[
+            RuleResultResponse(
+                **item.model_dump(),
+                counts=result.counts,
+                reasons=result.reasons,
+                problem=RuleProblemResponse(code=result.problem.code, name=result.problem.name) if result.problem else None,
+            )
+            for item, result in zip(saved.rules, report.results, strict=True)
+        ],
+    )
+
+
+def words(event_log_id: str) -> RuleWordsResponse:
+    """Raises: EventLogNotFound, ValueError come ``check``."""
+    _log, file, mapping = mapped_log(event_log_id)
+    steps, columns = workbench.run(file, mapping, questions.rule_words)
+    return RuleWordsResponse(
+        steps=steps,
+        columns=[
+            RuleColumnResponse(
+                name=column.name, number=column.number, minimum=column.minimum, maximum=column.maximum, values=list(column.values)
+            )
+            for column in columns
+        ],
+        people=mapping.resource is not None,
+    )
+
+
+def cases(event_log_id: str, rule_id: str, outcome: Outcome, *, offset: int, limit: int) -> RuleCasesResponse:
+    """I casi con quell'esito, una pagina alla volta.
+
+    Raises:
+        EventLogNotFound, ValueError: come ``check``.
+        RuleNotFound: la regola non e' piu' fra quelle del processo.
+    """
+    log, file, mapping = mapped_log(event_log_id)
+    saved = rules_of(log.process_id)
+    rule = next((item.rule for item in saved.rules if item.id == rule_id), None)
+    if rule is None:
+        raise RuleNotFound(rule_id)
+    total, page = workbench.run(
+        file, mapping, questions.rule_cases,
+        rule=rule, closed_by=tuple(saved.closed_by), outcome=outcome, offset=offset, limit=limit,
+    )
+    return RuleCasesResponse(
+        total=total, cases=[RuleCaseResponse(case_id=c.case_id, reason=c.reason, rows=list(c.rows)) for c in page]
+    )
+
+
+def open_case(event_log_id: str, case_id: str) -> OpenedCaseResponse:
+    """Tutti gli eventi di un caso.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant, o non ha quel caso.
+        ValueError: il log non e' mappato.
+    """
+    _log, file, mapping = mapped_log(event_log_id)
+    opened = workbench.run(file, mapping, questions.open_case, case_id=case_id)
+    if opened is None:
+        raise EventLogNotFound(case_id)
+    return OpenedCaseResponse(case_id=case_id, events=[
+        CaseEventResponse(
+            activity=event.activity, start=event.start, end=event.end, person=event.resource, row=event.source_row, details=details
+        )
+        for event, details in zip(opened.events, opened.details, strict=True)
+    ])

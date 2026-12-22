@@ -87,6 +87,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `claim_matching` | `llm_chat` | Affermazioni + nomi delle attività | |
 | `simulation_what_if` | `llm_chat` | Frase del consulente + id dello scenario | |
 | `simulation_narrative` | `llm_chat` | KPI già calcolati (segnaposti) | Non scrive cifre proprie |
+| `compliance_rule` | `llm_chat` | Frase del consulente + nomi dei passi e delle colonne del log | Nessun valore del file: né casi, né persone, né importi |
 | `embedding` | `llm_embedding` | Frammenti di testo | |
 | `transcription` | `transcription` | Audio | |
 | `live_transcription` | `transcription_live` | Audio dal microfono | WebSocket diretto, non passa dal gateway |

@@ -209,6 +209,25 @@ class ConformanceWarningResponse(BaseModel):
     params: dict[str, str | int]
 
 
+class UnusedPathResponse(BaseModel):
+    """Una strada che il disegno permette e che nessun caso ha preso. Senza ``after`` e' l'inizio del caso."""
+
+    after: str | None
+    element_id: str
+    name: str
+    cases: int
+
+
+class ConformancePrecisionResponse(BaseModel):
+    """Quanto di cio' che il disegno permette succede davvero (ETC precision)."""
+
+    value: float
+    # Il conto dietro al numero: possibilita' offerte dal disegno, passo per passo, e quelle mai prese.
+    allowed: int
+    unused: int
+    unused_paths: list[UnusedPathResponse]
+
+
 class EventLogConformanceResponse(BaseModel):
     """Token-based replay dei casi reali sul BPMN corrente del processo."""
 
@@ -218,6 +237,8 @@ class EventLogConformanceResponse(BaseModel):
     bpmn_version_id: int | None
     mapping_bpmn_version_id: int | None
     fitness: float
+    # None se nessun caso comincia come vuole il disegno.
+    precision: ConformancePrecisionResponse | None
     cases: int
     fitting_cases: int
     fitting_share: float

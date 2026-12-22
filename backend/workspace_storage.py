@@ -431,6 +431,24 @@ class WorkspaceEventLogPayload(WorkspaceBase):
     payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
+class WorkspaceComplianceRules(WorkspaceBase):
+    """Le regole di compliance di un processo (`eventlog.rules`), tutte insieme.
+
+    `revision` cresce a ogni salvataggio: chi salva partendo da una versione
+    vecchia si ferma, invece di cancellare le regole di un collega.
+    """
+
+    __tablename__ = "workspace_compliance_rules"
+
+    process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    rules_json: Mapped[str] = mapped_column(Text, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceEventLogTemplate(WorkspaceBase):
     """Un mapping salvato, versionato: lo stesso export di un sistema si rimappa
     con un clic.
