@@ -1,0 +1,16 @@
+# Le immagini e le action sono fissate per impronta (SEC-21): senza qualcuno che le
+# aggiorni restano ferme anche quando esce una correzione di sicurezza.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: ["/", "/ops/backup", "/ops/prosimos/runner"]
+    schedule: { interval: weekly }
+    groups: { immagini: { patterns: ["*"] } }
+  - package-ecosystem: docker-compose
+    directory: /ops
+    schedule: { interval: weekly }
+    groups: { compose: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }
