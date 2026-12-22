@@ -48,6 +48,21 @@ def test_an_isolated_date_is_reported_and_the_usual_period_leaves_it_out() -> No
     assert report.usual_start is not None and report.usual_start.date() == date(2026, 1, 1)
 
 
+def test_a_wrong_start_date_counts_like_a_wrong_end_date() -> None:
+    mapping = MAPPING.model_copy(update={"start": "inizio"})
+    rows = [
+        (case, step, (when - timedelta(hours=1)).isoformat(), when.isoformat())
+        for case, events in _whole().items() for step, when in events
+    ]
+    rows[1] = (rows[1][0], rows[1][1], "1948-01-26T00:00:00", rows[1][3])
+    table = Table(header=("caso", "passo", "inizio", "fine"), rows=tuple(rows))
+
+    _, report = apply_mapping(table, mapping)
+    assert _counts(report) == {"date_outside_period": 1}
+    log, _ = apply_mapping(table, mapping.model_copy(update={"period": Period(since=date(2025, 12, 1))}))
+    assert rows[1][0] not in log.cases()
+
+
 def test_the_chosen_period_drops_whole_cases_and_counts_their_rows() -> None:
     cases = _whole() | {"vecchio": [("Ordine", datetime(1948, 1, 26)), ("Merce", _day(5)), ("Paga", _day(10))]}
     log, report = _apply(cases, period=Period(since=date(2026, 1, 1)))

@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from backend.eventlog.model import CanonicalEvent
 
-#: Con meno eventi, o meno casi, non c'e' un «solito» da cui scostarsi.
+#: Con meno date, o meno casi, non c'e' un «solito» da cui scostarsi.
 MIN_EVENTS = 20
 MIN_CASES = 10
 #: Un passo apre o chiude di solito il processo se sta almeno in questa quota di casi.
@@ -25,18 +25,23 @@ USUAL_SHARE = 0.5
 Cases = dict[str, list[CanonicalEvent]]
 
 
+def _moments(event: CanonicalEvent) -> tuple[datetime, ...]:
+    """Le date registrate di un evento: anche l'inizio puo' essere quella sbagliata."""
+    return (event.end,) if event.start is None else (event.start, event.end)
+
+
 def usual_period(events: Iterable[CanonicalEvent]) -> tuple[datetime, datetime] | None:
-    """Prima e ultima data del log senza quelle isolate. None se gli eventi sono pochi.
+    """Prima e ultima data del log senza quelle isolate. None se le date sono poche.
 
     Una data e' isolata se dista dal grosso degli eventi (dal 5% al 95%) piu' di quanto
     quel grosso dura.
     """
-    ends = sorted(event.end for event in events)
-    if len(ends) < MIN_EVENTS:
+    moments = sorted(moment for event in events for moment in _moments(event))
+    if len(moments) < MIN_EVENTS:
         return None
-    low, high = ends[int(len(ends) * 0.05)], ends[int(len(ends) * 0.95)]
+    low, high = moments[int(len(moments) * 0.05)], moments[int(len(moments) * 0.95)]
     margin = max(high - low, timedelta(days=1))
-    usual = [end for end in ends if low - margin <= end <= high + margin]
+    usual = [moment for moment in moments if low - margin <= moment <= high + margin]
     return usual[0], usual[-1]
 
 
@@ -45,7 +50,7 @@ def outside_usual(cases: Cases, period: tuple[datetime, datetime]) -> dict[str, 
     start, end = period
     return {
         case: event for case, events in cases.items()
-        if (event := next((item for item in events if not start <= item.end <= end), None))
+        if (event := next((item for item in events if any(not start <= moment <= end for moment in _moments(item))), None))
     }
 
 
@@ -55,7 +60,7 @@ def outside_dates(cases: Cases, since: date | None, until: date | None, zone: Zo
         day = moment.astimezone(zone).date()
         return (since is not None and day < since) or (until is not None and day > until)
 
-    return {case for case, events in cases.items() if any(outside(event.end) for event in events)}
+    return {case for case, events in cases.items() if any(outside(moment) for event in events for moment in _moments(event))}
 
 
 def cut_cases(cases: Cases, period: tuple[datetime, datetime] | None) -> tuple[set[str], set[str]]:
