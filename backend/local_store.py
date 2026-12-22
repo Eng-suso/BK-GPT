@@ -11,6 +11,7 @@ pool: tabelle distinte per nome nello stesso database.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
@@ -18,6 +19,7 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.security import get_current_tenant_id
@@ -77,12 +79,19 @@ def across_tenants(session: Session) -> Iterator[None]:
         return
     session.execute(text("SELECT set_config('app.across_tenants', 'on', true)"))
     session.info["across_tenants"] = True
+    close = text("SELECT set_config('app.across_tenants', 'off', true)")
     try:
         yield
         session.flush()
-        session.execute(text("SELECT set_config('app.across_tenants', 'off', true)"))
+        session.execute(close)
+    except BaseException:
+        # Chi chiama puo' gestire l'errore e continuare nella stessa transazione: la
+        # vista larga si chiude anche qui. Se e' il database ad aver rifiutato, la
+        # transazione e' gia' annullata e l'impostazione con lei.
+        with contextlib.suppress(SQLAlchemyError), session.no_autoflush:
+            session.execute(close)
+        raise
     finally:
-        # Se il blocco solleva, la transazione si annulla e l'impostazione con lei.
         session.info.pop("across_tenants")
 
 
