@@ -26,7 +26,10 @@ Modello:
   Code, link pubblici, registro dei consumi e migration dichiarano quando guardano fra tutti.
 - Trovato dai test: scegliere un id nuovo richiede di vedere anche quelli occupati altrove (`unique_id`, chat, azioni
   di review), altrimenti il salvataggio falliva.
-- Misura: suite backend 4.278 superati, 51 saltati. mypy e ruff puliti.
+- `code-review`: tre rilievi, corretti. L'import dei vecchi SQLite perdeva le righe degli altri spazi e azzerava i
+  contatori degli id; i conti di un solo spazio leggevano il registro di tutti. `security-review` senza rilievi.
+- Migration provata avanti e indietro (0047, 0046, 0044) su un database temporaneo.
+- Misura: suite backend 4.280 superati, 51 saltati. mypy e ruff puliti.
 - Sohayb ha confermato la scelta (B7 di `deployment-and-tenancy.md`).
 - Prossimo passo: SEC-11.
 
