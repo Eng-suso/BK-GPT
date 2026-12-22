@@ -15,7 +15,7 @@
  * `--runs 5` ripete il file piu' grande da zero 5 volte; con `--server-pid` (Linux) misura anche la memoria del server
  * e dei processi che ha aperto.
  */
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -246,13 +246,14 @@ if (args.scale) {
   if (Number(args.runs)) screen.runs = await repeated(`${args.scale}/${sizes.at(-1)}.csv`, Number(args.runs));
 }
 
-/** Lo stesso file, ogni volta da zero: nome nuovo e log eliminato alla fine, cosi' il server non lo ha gia' letto. */
+/** Lo stesso file, ogni volta da zero: righe vuote in piu' e log eliminato alla fine, cosi' il server non lo ha gia' letto. */
 async function repeated(file, times) {
   const folder = mkdtempSync(join(tmpdir(), "prova-"));
   const runs = [];
   for (let run = 1; run <= times; run += 1) {
     const copy = join(folder, `prova-${run}.csv`);
     copyFileSync(file, copy);
+    appendFileSync(copy, "\n".repeat(run)); // lo stesso contenuto riaprirebbe l'analisi gia' fatta
     await page.goto(`${processUrl}/simulation?panel=eventLog`);
     const memory = watchMemory();
     let start = performance.now();
