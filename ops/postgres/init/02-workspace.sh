@@ -3,8 +3,8 @@
 # simulazioni), cronologia chat, indice della memoria episodica, checkpoint
 # LangGraph (stato conversazioni). Niente SQLite: e' un prodotto.
 #
-# Isolato dal canonical (schema public) e da mem0: churn operativo alto, niente
-# RLS, ruolo proprio. Gira come superuser al primo init del volume.
+# Isolato dal canonical (schema public) e da mem0: churn operativo alto, ruolo
+# proprio, RLS solo su episodi e fonti (0045). Gira come superuser al primo init.
 #
 # `delir_workspace` possiede il database e ci fa DDL: l'app crea le tabelle con
 # SQLAlchemy `metadata.create_all` alla prima connessione.
