@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import app
+from backend.security import acting_as
 from backend.settings import settings
 from backend.workspace_services.evidence import claims as claims_module
 from backend.workspace_services.evidence.claims import ClaimExtraction
@@ -187,7 +188,7 @@ def test_a_failed_extraction_is_retried_and_then_says_why(http: TestClient, tena
 
     for _ in range(wd.CLAIMS_MAX_ATTEMPTS + 1):
         _drain(tenant)
-        with wd.workspace_connection() as session:
+        with acting_as(tenant), wd.workspace_connection() as session:
             row = session.get(WorkspaceSource, created["id"])
             if row.claims_status == "pending":
                 row.claims_next_attempt_at = "1970-01-01T00:00:00+00:00"

@@ -25,6 +25,7 @@ if not settings.workspace_database_url:
 from backend.memory.episodic import episodic_store  # noqa: E402
 from backend.security import (  # noqa: E402
     account_tenant_id,
+    get_current_tenant_id,
     reset_current_tenant_id,
     set_current_tenant_id,
 )
@@ -175,10 +176,10 @@ def test_rls_refuses_writing_into_another_account(secret: Secret) -> None:
 
 
 def test_the_tenant_does_not_stay_on_a_pooled_connection(secret: Secret) -> None:
-    """Il tenant vale per la transazione: la connessione torna nel pool senza."""
+    """Il tenant vale per la transazione: chi la riprende ha il suo."""
     with _as(secret.owner), episodic_store.episodic_connection() as session:
         assert _count(session, "episodes", secret) == 1
     with episodic_store.SessionLocal() as session:
-        assert not session.execute(
+        assert session.execute(
             text("SELECT current_setting('app.current_tenant_id', true)")
-        ).scalar_one()
+        ).scalar_one() == get_current_tenant_id()

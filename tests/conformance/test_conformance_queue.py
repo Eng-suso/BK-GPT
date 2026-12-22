@@ -31,6 +31,7 @@ from datetime import UTC, datetime, timedelta  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from backend import workspace_database as wd  # noqa: E402
+from backend.local_store import across_tenants  # noqa: E402
 from backend.process_understanding import ProcessUnderstanding  # noqa: E402
 from backend.security import (  # noqa: E402
     get_current_tenant_id,
@@ -285,7 +286,7 @@ def test_a_queue_pass_stays_inside_its_own_workspace():
     assert [row["bpmn_model_id"] for row in taken] == [my_process["bpmn_model_id"]]
 
     # E la riga dell'altro workspace e' rimasta intatta, in attesa.
-    with wd.workspace_connection() as session:
+    with wd.workspace_connection() as session, across_tenants(session):
         status = session.execute(
             text(
                 "SELECT conformance_status, conformance_leased_at FROM workspace_bpmn_reviews "
@@ -318,7 +319,7 @@ def test_the_worker_pass_of_a_test_cannot_reach_another_workspace():
     finally:
         reset_current_tenant_id(token)
 
-    with wd.workspace_connection() as session:
+    with wd.workspace_connection() as session, across_tenants(session):
         status = session.execute(
             text(
                 "SELECT conformance_status FROM workspace_bpmn_reviews WHERE bpmn_model_id = :model"
