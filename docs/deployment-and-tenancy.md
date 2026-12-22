@@ -509,6 +509,12 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   superuser del cluster (l'unico ruolo che passa la RLS):
   `SELECT episode_id, title, project, created_at FROM episodes WHERE tenant_id IS NULL;`
   `UPDATE episodes SET tenant_id = '<tenant>' WHERE episode_id = '<id>';`
+  Memoria dell'agente (SEC-03, SEC-04, `0046_checkpoint_owner`): la chiave dei checkpoint porta
+  sempre il tenant e si cancella con la chat. Le memorie di chat cancellate prima restano
+  irraggiungibili; si contano con
+  `SELECT count(DISTINCT c.thread_id) FROM checkpoints c WHERE NOT EXISTS (SELECT 1 FROM chat_sessions s WHERE starts_with(c.thread_id, s.tenant_id || ':') AND right(c.thread_id, length(s.thread_id) + 1) = ':' || s.thread_id);`
+  e si tolgono con la stessa condizione da `checkpoint_writes`, `checkpoint_blobs` e
+  `checkpoints`, dopo un backup.
   La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
   mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
   Tornare all'immagine precedente richiede anche il downgrade a
@@ -572,7 +578,9 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   (costruzione URL SSE), setup Vercel.
 - **Accettazione:** `grep -r VITE_DELIR .*TOKEN frontend/` → nessun risultato;
   il bundle buildato non contiene token; SSE autenticata via header.
-- **Note:** _(vuoto)_
+- **Note:** token API e admin tolti dal frontend il 2026-12-22 (SEC-05). Una build con
+  `VITE_DELIR_ADMIN_TOKEN` e `VITE_DELIR_API_TOKEN` valorizzate non li contiene. Resta la
+  parte Vercel.
 
 ### B10 — GDPR: runbook cancellazione + regione  ⬜
 - **Cosa:** right-to-erasure ora tocca 3 sistemi. Runbook "delete user":
