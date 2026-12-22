@@ -1500,7 +1500,9 @@
         "missing_timestamp": "rows without an end timestamp, excluded",
         "unreadable_timestamp": "timestamps unreadable with the given format, rows excluded",
         "end_before_start": "rows ending before they start, excluded",
-        "duplicate_event": "identical repeated events, one kept",
+        "duplicate_event": "rows identical in every column, one kept",
+        "possible_duplicate": "events with the same case, activity, time and resource but other data that differs: all kept",
+        "merged_duplicate": "events with the same case, activity, time and resource: one kept, as you chose",
         "unpaired_start": "starts without completion, excluded",
         "unknown_lifecycle": "unrecognised lifecycle values, rows excluded",
         "unreadable_number": "unreadable numbers, value left empty",
@@ -1510,8 +1512,8 @@
       "kpis": "Real KPIs",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",
       "timing": {
-        "complete_only": "The log only records completions: waiting and processing cannot be separated.",
-        "mixed": "Only some events have a start: waiting and processing are separated only for those."
+        "complete_only": "The file says when each activity ended, not when it started: case duration can be measured, waiting and processing cannot.",
+        "mixed": "Only some activities have a start time: waiting and processing are measured on the cases that always have it."
       },
       "kpi": {
         "events": "Valid events",
@@ -1523,7 +1525,14 @@
         "waiting": "Average waiting",
         "processing": "Average processing",
         "cost": "Total cost",
-        "notInLog": "Not in the log"
+        "notInLog": "Not in the log",
+        "notMeasurable": "Not measurable",
+        "timedCases_one": "on {{count}} case out of {{total}}",
+        "timedCases_other": "on {{count}} cases out of {{total}}"
+      },
+      "repeated": {
+        "merge": "They are copies: keep one",
+        "keep": "They are separate: keep all"
       },
       "saveTemplate": "Save the mapping as a template",
       "templateName": "Template name",
@@ -1662,7 +1671,7 @@
         "processing": "Average processing, real → simulated",
         "waiting": "Average waiting, real → simulated",
         "executions": "Executions, log → run",
-        "noStart": "The log records completions only: real processing and waiting cannot be separated."
+        "noStart": "The log does not record when this activity starts: waiting and processing cannot be measured."
       },
       "conformance": {
         "intro": "Real cases replayed on the process design: how many follow it, which steps are skipped or done out of order.",

@@ -228,8 +228,47 @@ describe("EventLogPanel", () => {
     expect(sent.template_id).toBeUndefined();
 
     expect(await screen.findByText(/righe senza identificativo del caso/)).toBeInTheDocument();
-    expect(screen.getByText(/solo i completamenti/)).toBeInTheDocument();
+    expect(screen.getByText(/non quando è iniziata/)).toBeInTheDocument();
+    // Attesa e lavorazione non si sanno: mai "0", anche se l'analisi salvata lo dice ancora.
+    expect(screen.getAllByText("Non misurabile")).toHaveLength(2);
     expect(screen.getByText("Non nel log")).toBeInTheDocument();
+  });
+
+  it("says on how many cases the times are measured when only some activities have a start", async () => {
+    routes({
+      "POST /v1/workspace/event-logs/elog_1/mapping": {
+        ...ANALYSIS,
+        summary: { ...ANALYSIS.summary, casesCompleted: 12, waiting: { avg: 600 }, processing: { avg: 1200 }, timing: "mixed", timedCases: 9 },
+      },
+    });
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    expect(await screen.findAllByText("su 9 casi di 12")).toHaveLength(2);
+    expect(screen.queryByText("Non misurabile")).toBeNull();
+  });
+
+  it("lets the consultant keep one of each repeated event, and go back", async () => {
+    const withIssue = (code: string) => ({ ...ANALYSIS, quality: { ...ANALYSIS.quality, issues: [{ code, message: "", count: 2, rows: [3], excludes_rows: code === "merged_duplicate" }] } });
+    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("possible_duplicate") };
+    routes(overrides);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    const sent = () => calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { mapping: unknown } }).body.mapping);
+    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("merged_duplicate");
+    await user.click(await screen.findByRole("button", { name: "Sono copie: tienine una" }));
+    await user.click(await screen.findByRole("button", { name: "Sono distinte: tienile tutte" }));
+
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    expect(sent()).toEqual([MAPPING, { ...MAPPING, merge_repeated: true }, MAPPING]);
   });
 
   it("does not apply an incomplete mapping and says what is missing", async () => {

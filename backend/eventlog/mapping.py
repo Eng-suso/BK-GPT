@@ -91,6 +91,8 @@ class ColumnMapping(_Spec):
     numbers: NumberFormat = NumberFormat()
     # Separatore quando caso o attivita' vengono da piu' colonne.
     joiner: str = Field(default=" · ", max_length=5)
+    # Gli eventi uguali per caso, attivita', momento e risorsa sono copie: lo decide il consulente.
+    merge_repeated: bool = False
 
     @model_validator(mode="after")
     def _one_time_shape(self):
@@ -126,6 +128,8 @@ IssueCode = Literal[
     "unreadable_timestamp",
     "end_before_start",
     "duplicate_event",
+    "possible_duplicate",
+    "merged_duplicate",
     "unpaired_start",
     "unknown_lifecycle",
     "unreadable_number",
@@ -139,7 +143,9 @@ _MESSAGES: dict[IssueCode, str] = {
     "missing_timestamp": "Righe senza timestamp di fine: escluse.",
     "unreadable_timestamp": "Timestamp non leggibili con il formato indicato: righe escluse.",
     "end_before_start": "Fine precedente all'inizio: righe escluse.",
-    "duplicate_event": "Eventi identici ripetuti: tenuto uno solo.",
+    "duplicate_event": "Righe uguali in ogni colonna: tenuta una sola.",
+    "possible_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa, ma altri dati diversi: tenuti tutti.",
+    "merged_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, per scelta del consulente.",
     "unpaired_start": "Inizi senza completamento: esecuzioni non concluse, escluse.",
     "unknown_lifecycle": "Valori del ciclo di vita diversi da inizio/completamento: righe escluse.",
     "unreadable_number": "Numeri non leggibili: valore lasciato vuoto.",
@@ -148,7 +154,7 @@ _MESSAGES: dict[IssueCode, str] = {
 }
 _EXCLUDING: set[IssueCode] = {
     "missing_case_id", "missing_activity", "missing_timestamp", "unreadable_timestamp",
-    "end_before_start", "unpaired_start", "unknown_lifecycle",
+    "end_before_start", "duplicate_event", "merged_duplicate", "unpaired_start", "unknown_lifecycle",
 }
 
 
@@ -225,6 +231,7 @@ def apply_mapping(
 
     raw: list[tuple[int, CanonicalEvent, str | None]] = []  # (riga, evento, transizione)
     case_attributes: dict[str, dict[str, AttributeValue]] = defaultdict(dict)
+    seen: set[tuple[str, ...]] = set()
 
     for position, row in enumerate(table.rows):
         line = position + 2  # 1 = intestazione
@@ -274,6 +281,13 @@ def apply_mapping(
                 issues.add("unknown_lifecycle", line)
                 continue
 
+        # Una riga e' una copia solo se e' uguale in tutte le colonne del file, anche in
+        # quelle non mappate: due consegne registrate insieme differiscono magari solo li'.
+        if row in seen:
+            issues.add("duplicate_event", line)
+            continue
+        seen.add(row)
+
         cost = None
         if mapping.cost and cell(row, mapping.cost):
             cost = _parse_number(cell(row, mapping.cost), mapping.numbers)
@@ -306,7 +320,7 @@ def apply_mapping(
         ))
 
     events = _pair_transitions(raw, issues) if mapping.lifecycle else [event for _, event, _ in raw]
-    events = _deduplicate(events, issues)
+    events = _repeated_events(events, issues, merge=mapping.merge_repeated)
     log = EventLog(
         origin="real",
         events=tuple(events),
@@ -351,14 +365,16 @@ def _with_start(event: CanonicalEvent, start: datetime, *, merge: CanonicalEvent
     )
 
 
-def _deduplicate(events: list[CanonicalEvent], issues: _Issues) -> list[CanonicalEvent]:
+def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bool) -> list[CanonicalEvent]:
+    """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``."""
     seen: set[tuple] = set()
     kept: list[CanonicalEvent] = []
     for event in events:
         key = (event.case_id, event.activity, event.start, event.end, event.resource)
         if key in seen:
-            issues.add("duplicate_event", event.source_row or 0)
-            continue
+            issues.add("merged_duplicate" if merge else "possible_duplicate", event.source_row or 0)
+            if merge:
+                continue
         seen.add(key)
         kept.append(event)
     return kept

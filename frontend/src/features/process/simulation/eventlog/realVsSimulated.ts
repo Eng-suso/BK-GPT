@@ -127,6 +127,25 @@ function rows(summary: unknown): Row[] {
   return Array.isArray(value) ? value.filter((row): row is Row => Boolean(row) && typeof row === "object") : [];
 }
 
+/** Le esecuzioni con l'inizio registrato: solo su quelle si misurano attesa e lavorazione. */
+function timedCount(row: Row, count: number): number {
+  return num(row.timedCount) ?? count;
+}
+
+/** I tempi per attivita' valgono: non con i soli completamenti, ne' nelle analisi `mixed` di prima di `timedCases`. */
+function hasActivityTimes(real: EventLogSummary): boolean {
+  return real.timing === "start_and_end" || (real.timing === "mixed" && real.timedCases !== undefined);
+}
+
+/**
+ * Attesa e lavorazione del log, se sono misurate davvero. Non lo sono con i soli
+ * completamenti, ne' nelle analisi `mixed` salvate senza `timedCases`: li' la
+ * lavorazione contiene ancora l'attesa degli eventi senza inizio.
+ */
+export function measuredTimes(real: EventLogSummary): { waiting: { avg: number }; processing: { avg: number } } | null {
+  return hasActivityTimes(real) && real.waiting && real.processing ? { waiting: real.waiting, processing: real.processing } : null;
+}
+
 function gapRow(key: KpiGap["key"], format: GapFormat, real: number | null, simulated: number | null, notComparable?: NotComparable): KpiGap {
   if (notComparable) return { key, format, real, simulated, gap: null, fidelity: null, notComparable };
   if (real === null || simulated === null) return { key, format, real, simulated, gap: null, fidelity: null, notComparable: "missing" };
@@ -137,15 +156,16 @@ function gapRow(key: KpiGap["key"], format: GapFormat, real: number | null, simu
 export function compareRealToSimulated(real: EventLogSummary, simulated: SimulationSummary): RealVsSimulated {
   // Con il solo completamento l'attesa non si separa dalla lavorazione: il log
   // mette tutto in lavorazione, quindi nessuno dei due si confronta.
-  const noStart: NotComparable | undefined = real.timing === "complete_only" ? "noStart" : undefined;
   const noFirstEnable: NotComparable | undefined = real.firstEnableObserved !== true ? "noFirstEnable" : undefined;
   const noEnable: NotComparable | undefined = real.enablementObserved !== true ? "noFirstEnable" : undefined;
+  const noTimes: NotComparable | undefined = measuredTimes(real) ? undefined : "noStart";
+  const untimed = !hasActivityTimes(real);
   const process: KpiGap[] = [
     gapRow("cycleAvg", "duration", at(real, "cycle", "avg"), at(simulated, "cycle", "avg"), noFirstEnable),
     gapRow("cycleP50", "duration", at(real, "cycle", "p50"), at(simulated, "cycle", "p50"), noFirstEnable),
     gapRow("cycleP90", "duration", at(real, "cycle", "p90"), at(simulated, "cycle", "p90"), noFirstEnable),
-    gapRow("waitingAvg", "duration", at(real, "waiting", "avg"), at(simulated, "waiting", "avg"), noStart ?? noEnable),
-    gapRow("processingAvg", "duration", at(real, "processing", "avg"), at(simulated, "processing", "avg"), noStart),
+    gapRow("waitingAvg", "duration", at(real, "waiting", "avg"), at(simulated, "waiting", "avg"), noTimes ?? noEnable),
+    gapRow("processingAvg", "duration", at(real, "processing", "avg"), at(simulated, "processing", "avg"), noTimes),
     gapRow("throughput", "rate", num(real.throughputPerHour), num(simulated.throughputPerHour)),
     gapRow("costPerCase", "currency", real.cost ? num(real.cost.perCase) : null, at(simulated, "cost", "perCase"), real.cost ? undefined : "noCost"),
   ];
@@ -155,7 +175,7 @@ export function compareRealToSimulated(real: EventLogSummary, simulated: Simulat
 
   // Piu' attivita' del log possono finire sullo stesso elemento del modello:
   // si confrontano una volta sola, con medie pesate sulle esecuzioni.
-  type Group = { names: string[]; count: number; wait: number; processing: number };
+  type Group = { names: string[]; count: number; timed: number; wait: number; processing: number };
   const groups = new Map<string, Group>();
   const unmatchedReal: string[] = [];
   const notSimulated: string[] = [];
@@ -171,21 +191,23 @@ export function compareRealToSimulated(real: EventLogSummary, simulated: Simulat
       continue;
     }
     const count = num(row.count) ?? 0;
-    const group = groups.get(el) ?? { names: [], count: 0, wait: 0, processing: 0 };
+    const group = groups.get(el) ?? { names: [], count: 0, timed: 0, wait: 0, processing: 0 };
     group.names.push(name || el);
     group.count += count;
-    group.wait += (at(row, "wait", "avg") ?? 0) * count;
-    group.processing += (at(row, "processing", "avg") ?? 0) * count;
+    const timed = timedCount(row, count);
+    group.timed += timed;
+    group.wait += (at(row, "wait", "avg") ?? 0) * timed;
+    group.processing += (at(row, "processing", "avg") ?? 0) * timed;
     groups.set(el, group);
   }
 
   const activities: ActivityGap[] = [...groups.entries()].map(([el, group]) => {
     const twin = simulatedByEl.get(el) as Row;
-    const mean = (total: number) => (group.count > 0 ? total / group.count : null);
+    const mean = (total: number) => (group.timed > 0 ? total / group.timed : null);
     // Con il solo completamento la "lavorazione" del log contiene anche l'attesa.
-    const realWait = noStart ? null : mean(group.wait);
-    const realProcessing = noStart ? null : mean(group.processing);
-    const simulatedWait = noStart ? null : at(twin, "wait", "avg");
+    const realWait = untimed ? null : mean(group.wait);
+    const realProcessing = untimed ? null : mean(group.processing);
+    const simulatedWait = realWait === null ? null : at(twin, "wait", "avg");
     const simulatedProcessing = at(twin, "processing", "avg") ?? 0;
     const processingGap = relativeGap(realProcessing, simulatedProcessing);
     const modelName = typeof twin.name === "string" ? twin.name : el;
@@ -228,16 +250,17 @@ export function compareRealToSimulated(real: EventLogSummary, simulated: Simulat
  */
 export function realProcessingByElement(real: EventLogSummary): Map<string, { seconds: number; count: number }> {
   const out = new Map<string, { seconds: number; count: number }>();
-  if (real.timing === "complete_only") return out;
+  if (!hasActivityTimes(real)) return out;
   const totals = new Map<string, { weighted: number; count: number }>();
   for (const row of rows(real)) {
     const el = typeof row.el === "string" ? row.el : null;
     const count = num(row.count) ?? 0;
+    const timed = timedCount(row, count);
     const processing = at(row, "processing", "avg");
-    if (!el || count <= 0 || processing === null) continue;
+    if (!el || timed <= 0 || processing === null) continue;
     const total = totals.get(el) ?? { weighted: 0, count: 0 };
-    total.weighted += processing * count;
-    total.count += count;
+    total.weighted += processing * timed;
+    total.count += timed;
     totals.set(el, total);
   }
   for (const [el, total] of totals) out.set(el, { seconds: total.weighted / total.count, count: total.count });

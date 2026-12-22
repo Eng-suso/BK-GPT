@@ -28,6 +28,7 @@ import {
   DELIMITERS,
   type AttributeColumn,
   type AttributeType,
+  type ColumnMapping,
   type Delimiter,
   type EventLog,
   type EventLogAnalysis,
@@ -45,6 +46,7 @@ import {
 } from "./useEventLogImport";
 import { ConformanceStep } from "./ConformanceStep";
 import { RealVsSimulatedStep } from "./RealVsSimulatedStep";
+import { measuredTimes } from "./realVsSimulated";
 import type { OnLogOverlay } from "./logOverlay";
 import { DATE_FORMATS, detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
 import "./eventLog.css";
@@ -208,17 +210,24 @@ function EventLogWizard({ log, onClose, onDecorations }: {
     setTemplateId(null);
   };
 
-  const run = (matches?: { activityMatches?: Record<string, string | null>; resourceMatches?: Record<string, string | null> }) =>
+  const run = (matches?: { activityMatches?: Record<string, string | null>; resourceMatches?: Record<string, string | null> }, mapping?: ColumnMapping) =>
     apply.mutate(
       {
         // Il template applicato e non modificato resta il riferimento del log.
-        ...(templateId !== null ? { templateId } : { mapping: toColumnMapping(draft) }),
+        ...(mapping ? { mapping } : templateId !== null ? { templateId } : { mapping: toColumnMapping(draft) }),
         delimiter: delimiter ?? undefined,
         activityMatches: matches?.activityMatches ?? (analysis?.activities.confirmed ? matchesFrom(analysis.activities.matches, (m) => m.activity) : undefined),
         resourceMatches: matches?.resourceMatches ?? (analysis?.resources.confirmed ? matchesFrom(analysis.resources.matches, (m) => m.resource) : undefined),
       },
       { onSuccess: () => setStep((current) => (current === "formats" || current === "columns" ? "results" : current)) },
     );
+  // La scelta vale per questo file: con un template si passa al mapping modificato.
+  const setMergeRepeated = (mergeRepeated: boolean) => {
+    const next = { ...draft, mergeRepeated };
+    setDraft(next);
+    setTemplateId(null);
+    run(undefined, toColumnMapping(next));
+  };
   const applyTemplate = (template: EventLogTemplate) => {
     setManualDateFormat(true);
     setManualNumberFormat(true);
@@ -321,7 +330,7 @@ function EventLogWizard({ log, onClose, onDecorations }: {
       )}
 
       {step === "results" && analysis && (
-        <ResultsStep analysis={analysis} draft={draft} templateId={templateId} columns={columns} onNext={() => setStep("activities")} />
+        <ResultsStep analysis={analysis} draft={draft} templateId={templateId} columns={columns} pending={apply.isPending} onMergeRepeated={setMergeRepeated} onNext={() => setStep("activities")} />
       )}
 
       {step === "activities" && analysis && (
@@ -608,11 +617,13 @@ function FormatsForm({ draft, dateValues, needsDateChoice, onDateConfirmed, onCh
   );
 }
 
-function ResultsStep({ analysis, draft, templateId, columns, onNext }: {
+function ResultsStep({ analysis, draft, templateId, columns, pending, onMergeRepeated, onNext }: {
   analysis: EventLogAnalysis;
   draft: MappingDraft;
   templateId: number | null;
   columns: string[];
+  pending: boolean;
+  onMergeRepeated: (merge: boolean) => void;
   onNext: () => void;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
@@ -621,6 +632,12 @@ function ResultsStep({ analysis, draft, templateId, columns, onNext }: {
   const save = useSaveEventLogTemplate();
   const [name, setName] = React.useState(analysis.event_log.template?.name ?? "");
   const baseTemplate = analysis.event_log.template;
+  const measured = summary ? measuredTimes(summary) : null;
+  const measuredOn = summary?.timing === "mixed" && summary.timedCases
+    ? t("simulation.eventLog.kpi.timedCases", { count: summary.timedCases, total: summary.casesCompleted })
+    : undefined;
+  const timeValue = (section: { avg: number } | undefined) =>
+    section ? formatDuration(section.avg, lang) : t("simulation.eventLog.kpi.notMeasurable");
   const saveAs = (templateKey?: string) =>
     save.mutate({ name: name.trim(), mapping: toColumnMapping(draft), columns, templateKey });
   return (
@@ -642,6 +659,11 @@ function ResultsStep({ analysis, draft, templateId, columns, onNext }: {
             <li key={issue.code} data-excludes={issue.excludes_rows || undefined}>
               <strong>{issue.count}</strong> {t(`simulation.eventLog.qualityIssue.${issue.code}`, { defaultValue: issue.message })}
               <span>{t("simulation.eventLog.issueRows", { rows: issue.rows.join(", ") })}</span>
+              {(issue.code === "possible_duplicate" || issue.code === "merged_duplicate") && (
+                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onMergeRepeated(issue.code === "possible_duplicate")}>
+                  {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.repeated.${issue.code === "possible_duplicate" ? "merge" : "keep"}`)}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -657,8 +679,8 @@ function ResultsStep({ analysis, draft, templateId, columns, onNext }: {
           )}
           <div className="sim-eventlog-tiles">
             <StatTile label={t("simulation.eventLog.kpi.cycle")} value={formatDuration(summary.cycle.avg, lang)} hint={`P90 ${formatDuration(summary.cycle.p90, lang)}`} />
-            <StatTile label={t("simulation.eventLog.kpi.waiting")} value={formatDuration(summary.waiting.avg, lang)} />
-            <StatTile label={t("simulation.eventLog.kpi.processing")} value={formatDuration(summary.processing.avg, lang)} />
+            <StatTile label={t("simulation.eventLog.kpi.waiting")} value={timeValue(measured?.waiting)} hint={measuredOn} />
+            <StatTile label={t("simulation.eventLog.kpi.processing")} value={timeValue(measured?.processing)} hint={measuredOn} />
             <StatTile label={t("simulation.eventLog.kpi.cost")} value={summary.cost ? summary.cost.total.toLocaleString(lang === "it" ? "it-IT" : "en-US", { maximumFractionDigits: 2 }) : t("simulation.eventLog.kpi.notInLog")} />
           </div>
         </>
