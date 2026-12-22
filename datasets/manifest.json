@@ -70,6 +70,17 @@
       ]
     },
     {
+      "id": "bpic2019-demo",
+      "title": "BPI Challenge 2019, estratto degli imballaggi per la demo (3.427 righe d'ordine, 19.476 eventi)",
+      "mode": "vendored",
+      "path": "datasets/bpic2019-demo",
+      "license": "CC-BY-4.0",
+      "source": "https://doi.org/10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1",
+      "use": [
+        "Demo degli acquisti: scripts/demo_acquisti.py"
+      ]
+    },
+    {
       "id": "extraneous-delays-outputs",
       "title": "Extraneous Activity Delays: tutti gli output del paper, log simulati compresi",
       "mode": "fetch",

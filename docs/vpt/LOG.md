@@ -18,6 +18,21 @@ Modello:
 
 ---
 
+## 2026-12-22 — UX-KPI analisi sulla tela come domande — corretto, sul branch
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `dataviz`, `ui-ux-designer`, `react-ui-patterns`, `ui-visual-validator`,
+  `code-review`.
+- Origine: per Sohayb i KPI sulla tela erano poco intuitivi da configurare e da leggere, assi compresi. ProcessMind,
+  Signavio e Celonis chiedono di scegliere metrica, grafico e dimensioni; qui si sceglie una domanda.
+- Decisione di Sohayb: a prova di principiante, ma con il tenore ingegneristico. Ogni domanda porta il termine tecnico
+  (cycle time, WIP, throughput) e "Come è calcolato"; nei risultati finali ci sono P50, P90 e P95.
+- Un'unità leggibile per grafico (minuti, ore o giorni), date tonde sull'asse, zero sempre in vista, soglia ed esito
+  se c'è un obiettivo. La tela iniziale lascia fuori le analisi che per quel processo sarebbero vuote.
+- Confronti: i ritmi di una riga usano la stessa unità (prima "27 all'ora" accanto a "0,54 a settimana").
+- Review: un vecchio indicatore non perdeva più il suo obiettivo; corretto con un test.
+- Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
+- Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
+
 ## 2026-12-22 — SEC-13, 14, 28, 30 e cancellazione completa — corretto, settima PR
 
 - Branch: `claude/gifted-mayer-5dtcja`. Eliminare un'intervista lasciava riassunto, copia Mem0, affermazioni nel grafo,
@@ -30,7 +45,7 @@ Modello:
 - Decisione di Sohayb: AWS si configura dopo. Pronti `ops/aws.md` e `ops/aws_check.py`, mai usati su un account vero.
 - Skill: code-review, react-ui-patterns, simplify e security-review a mano sul diff. Prossimo: SEC-17.
 
-## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — corretto, sul branch
+## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — fatto (PR #266)
 
 - Branch: `claude/sweet-hopper-l0d8xk`, dopo la PR #263. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
 - Origine: nella demo servivano numeri che DeliR non mostrava. Decisione di Sohayb: in demo solo ciò che c'è nel prodotto.
@@ -41,6 +56,7 @@ Modello:
   registrata" 175 contro 90.
 - Test: 88 backend (eventlog), 44 frontend, 18 e2e su desktop e mobile. Schermate lette in `ux/steps-outside-design`.
 - Code review: rilievi corretti (fra cui la lentezza con migliaia di nomi di passo diversi). `simplify` non eseguita come skill.
+- Demo: `docs/launch/demo-acquisti.md` e `scripts/demo_acquisti.py`, sull'estratto `datasets/bpic2019-demo`.
 - Prossimo passo proposto: la stessa lettura per fornitore o categoria (attributi già importabili, non ancora usati).
 
 ## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — unito (PR #265)
@@ -1290,7 +1306,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   estremo), corretto. Test: `test_protocol.py` 124 → 144, `test_radar_inventory.py` 22.
 - Prossimo passo: G3b (percorso critico), poi RAD-02 sui log di sviluppo del §10; GT-01 è libero.
 
-
 ## 2026-11-25 — Code review di RAD-00: login Supabase e host di Mannheim — fatto
 
 - Branch / PR: `claude/delir-dataset-research-1a7xd5`.
@@ -2191,7 +2206,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo passo: E1.1, con il giro completo dei 18 compiti.
 
-
 ## 2026-12-07 — E1.1 difetti del banco — in corso (meta non raggiunta)
 
 - Branch: `claude/enterprise-agents-analysis-9e2508`. Punto E1.1 di
@@ -2240,7 +2254,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   scritta solo se cambia, documentazione VPT), `simplify` (regole a icona duplicate unificate).
 - Skill: web-design-guidelines, ui-visual-validator, code-review, simplify.
 
-
 ## 2026-12-11 — H1.4 instradamento unico e ragionamento con i tool — fatto
 
 - Branch: `claude/great-sagan-tf9mz7`, PR #229. Punto H1.4 di
@@ -2266,7 +2279,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Unito su main (#229, `02bb40d`). Aperto per Sohayb: i controlli di risposta di tre compiti del banco.
 - Prossimo: E3 (banco sul lavoro vero) o P2 (latenza della delega).
-
 
 ## 2026-12-13 — P2 latenza della delega, prima parte — unita, punto aperto
 
@@ -2297,7 +2309,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo: misura ripetuta (3 giri, 6 compiti, main e branch) quando la spesa e' rialzata;
   se la meta resta lontana, domande in sola lettura dal router dritte allo specialista.
-
 
 ## 2026-12-15 — P2 latenza della delega, seconda parte — unita, punto aperto
 

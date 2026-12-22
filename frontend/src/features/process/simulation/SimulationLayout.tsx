@@ -103,6 +103,8 @@ export function SimulationLayout(): React.JSX.Element {
     const current = panelRef.current;
     if (current === "compare" && view !== "compare") { query.delete("panel"); panelRef.current = null; }
     else if (current) query.set("panel", current);
+    // Stesso motivo al contrario: un pannello appena chiuso non torna dall'URL di prima.
+    else if (query.has("panel")) query.set("panel", "none");
     navigate(ROUTES.projects.simulation(projectId, processId, `workspace${activeRunId != null ? `/${activeRunId}` : ""}`) + `?${query}`);
   };
   const switchRun = (value: string) => selectRun(Number(value));

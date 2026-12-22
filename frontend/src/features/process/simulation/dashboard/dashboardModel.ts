@@ -25,6 +25,7 @@ export const widgetSchema = z.object({
   text: z.string().max(4000),
   metricExpression: z.string().max(512).default(""),
   target: z.number().positive().finite(),
+  goal: z.number().positive().finite().nullable().default(null),
   followFilter: z.boolean(),
   activityId: z.string().max(200).default(""),
   showLabels: z.boolean(),
@@ -52,17 +53,32 @@ export type DashboardLayout = z.infer<typeof layoutSchema>;
 
 export function createWidget(kind: WidgetKind, id: string = crypto.randomUUID()): DashboardWidget {
   return { id, title: "", kind, metric: ["bar", "column", "pie", "donut", "radial"].includes(kind) ? "activityQueued" : "completed",
-    width: "half", activityId: "", metricExpression: "", text: "**${metric}**", target: 100, followFilter: true, showLabels: true, color: "blue" };
+    width: "half", activityId: "", metricExpression: "", text: "**${metric}**", target: 100, goal: null, followFilter: true, showLabels: true, color: "blue" };
 }
 
-export function defaultLayout(): DashboardLayout {
-  const spec: [WidgetKind, Metric, DashboardWidget["color"]][] = [
-    ["area", "active", "blue"], ["line", "throughput", "blue"],
-    ["bar", "activityQueued", "amber"], ["column", "resourceBusy", "blue"],
-    ["area", "cost", "blue"], ["line", "cycle", "blue"],
+/** Metrics whose silence over a whole run is an answer, not a flat line. */
+export function isNothingToShow(metric: Metric): boolean {
+  return metric === "cost" || metric === "queued" || metric === "activityQueued" || metric === "resourceBusy";
+}
+
+/** Whether a metric ever moves from zero during the run. */
+export function hasSignal(engine: ReplayEngine, metric: Metric): boolean {
+  const { byElement, byResource, global } = engine.payload.series;
+  const some = (values?: (number | null)[]) => values?.some((value) => typeof value === "number" && value > 0) ?? false;
+  if (metric === "resourceBusy") return Object.values(byResource).some((item) => some(item.busy));
+  if (metric === "activityQueued") return Object.values(byElement).some((item) => some(item.queued));
+  return metric === "cost" ? some(global.costAccrued) : metric === "queued" ? some(global.queued) : true;
+}
+
+/** Given a run, the first canvas leaves out the analyses that would be empty. */
+export function defaultLayout(engine?: ReplayEngine): DashboardLayout {
+  const spec: [id: number, WidgetKind, Metric][] = [
+    [5, "area", "cycle"], [0, "area", "active"], [1, "area", "throughput"],
+    [2, "bar", "activityQueued"], [3, "bar", "resourceBusy"], [4, "area", "cost"],
   ];
-  return { version: 1, process: { groupId: "operations", beforeId: "default-0", width: "half", height: 440 }, groups: [{ id: "operations", title: "", widgets: spec.map(([kind, metric, color], index) => ({
-    ...createWidget(kind, `default-${index}`), metric, color,
+  const shown = spec.filter(([, , metric]) => !engine || !isNothingToShow(metric) || hasSignal(engine, metric));
+  return { version: 1, process: { groupId: "operations", beforeId: "default-5", width: "half", height: 440 }, groups: [{ id: "operations", title: "", widgets: shown.map(([id, kind, metric]) => ({
+    ...createWidget(kind, `default-${id}`), metric,
   })) }] };
 }
 
@@ -87,12 +103,33 @@ export const UNITS: Record<Metric, Unit> = {
 };
 export type DashboardPoint = { label: string; value: number; t?: number };
 
+/** The goal in the metric's own unit. Older gauges keep theirs in `target`,
+ * where 100 is only the untouched default and means no goal was chosen. */
+export function widgetGoal(widget: DashboardWidget): number | null {
+  return widget.goal ?? (widget.kind === "gauge" && widget.target !== 100 ? widget.target : null);
+}
+
+/** Set or clear the goal; an older gauge must not fall back to the goal it had. */
+export function goalPatch(goal: number | null): Partial<DashboardWidget> {
+  return { goal, target: 100 };
+}
+
+/** Cases close one at a time: a trailing mean shows the pace, not the single closures. */
+function trailingMean(values: (number | null)[]): (number | null)[] {
+  const span = Math.max(1, Math.round(values.length / 12));
+  return values.map((value, index) => {
+    const recent = values.slice(Math.max(0, index - span + 1), index + 1).filter((item): item is number => typeof item === "number" && Number.isFinite(item));
+    return typeof value === "number" && recent.length ? recent.reduce((sum, item) => sum + item, 0) / recent.length : value;
+  });
+}
+
 export function widgetData(engine: ReplayEngine, frame: ReplayFrame, metric: Metric, activityId = "all", summary?: SimulationSummary | null) {
   const field = SERIES[metric];
   const unit = UNITS[metric];
   const numeric = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
   if (field) {
-    const series = engine.payload.series.global[field];
+    const recorded = engine.payload.series.global[field];
+    const series = metric === "throughput" && recorded ? trailingMean(recorded) : recorded;
     const finalValues: Partial<Record<Metric, number>> = summary ? { completed: summary.casesCompleted, cycle: summary.cycle.avg, cost: summary.cost.total, throughput: summary.throughputPerHour } : {};
     const value = metric in finalValues ? finalValues[metric] : series?.[frame.bucket];
     const observed = metric !== "cycle" || (summary?.casesCompleted ?? frame.global.completedCases) > 0;
@@ -101,18 +138,23 @@ export function widgetData(engine: ReplayEngine, frame: ReplayFrame, metric: Met
       const done = engine.payload.series.global.done?.[index] ?? 0;
       return numeric(v) && (metric !== "cycle" || done > 0) ? [{ label: String(t), t, value: v }] : [];
     });
-    return { unit, categorical: false, filtered: false, value: numeric(value) && observed ? value : null, points };
+    const peak = Math.max(0, ...(series ?? []).filter(numeric));
+    return { unit, categorical: false, filtered: false, value: numeric(value) && observed ? value : null, points, peak };
   }
   const resource = metric === "resourceBusy";
-  const all: DashboardPoint[] = resource
-    ? summary ? summary.byResource.flatMap(item => typeof item.utilizationPct === "number" && Number.isFinite(item.utilizationPct) ? [{ label: String(item.name ?? item.pool ?? item.id ?? "—"), value: item.utilizationPct }] : []) : Object.entries(frame.resources).map(([label, state]) => ({ label, value: state.busy * 100 }))
+  const all: (DashboardPoint & { id?: string })[] = resource
+    ? summary ? summary.byResource.flatMap(item => typeof item.utilizationPct === "number" && Number.isFinite(item.utilizationPct) ? [{ label: String(item.name ?? item.pool ?? item.id ?? "—"), value: item.utilizationPct }] : []) : Object.entries(frame.resources).map(([label, state]) => ({ id: label, label, value: state.busy * 100 }))
     : Object.entries(frame.elements).filter(([id]) => activityId === "all" || id === activityId).map(([id, state]) => ({
-      label: engine.payload.elements[id]?.name ?? id,
+      id, label: engine.payload.elements[id]?.name ?? id,
       value: metric === "activityQueued" ? state.queued : metric === "activityDone" ? state.done : state.active,
     }));
-  const points = all.filter((point) => numeric(point.value));
+  // Ranked by their peak over the whole run: the order never jumps while it plays.
+  const peakOf = (id: string) => (resource ? 100 : 1) * Math.max(0, ...((resource ? engine.payload.series.byResource[id]?.busy : metric === "activityQueued" ? engine.payload.series.byElement[id]?.queued : metric === "activityDone" ? engine.payload.series.byElement[id]?.done : engine.payload.series.byElement[id]?.active) ?? []).filter(numeric));
+  const weight = (point: DashboardPoint & { id?: string }) => point.id === undefined ? point.value : peakOf(point.id);
+  const points: DashboardPoint[] = all.filter((point) => numeric(point.value)).sort((a, b) => weight(b) - weight(a)).map(({ label, value }) => ({ label, value }));
+  const peak = Math.max(0, ...all.filter((point) => numeric(point.value)).map(weight));
   const total = points.reduce((sum, point) => sum + point.value, 0);
-  return { unit, categorical: true, filtered: !resource && activityId !== "all", value: points.length ? (resource ? total / points.length : total) : null, points };
+  return { unit, categorical: true, filtered: !resource && activityId !== "all", value: points.length ? (resource ? total / points.length : total) : null, points, peak };
 }
 
 /** Numeric formulas keep the source metric's unit and use only observed data. */
@@ -132,6 +174,6 @@ export function resolveWidgetData(engine: ReplayEngine, frame: ReplayFrame, widg
       try { return [{ ...point, value: calculate(point.value, point.t === undefined ? frame.bucket : engine.payload.series.t.indexOf(point.t)) }]; }
       catch { return []; }
     });
-    return { ...data, value: data.value === null ? null : value, points, expressionValid: true };
+    return { ...data, value: data.value === null ? null : value, points, peak: Math.max(0, ...points.map((point) => point.value)), expressionValid: true };
   } catch { return { ...data, value: null, points: [], expressionValid: false }; }
 }
