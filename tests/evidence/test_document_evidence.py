@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 
 import httpx
 import pypdfium2
@@ -82,14 +83,26 @@ def _service(document: DoclingDocument, *, task_status: str = "success", errors=
     return httpx.MockTransport(handler), seen
 
 
+def service_answer(document: DoclingDocument) -> bytes:
+    """I byte che `documents.convert` riceve da docling-serve."""
+    return json.dumps(
+        {"status": "success", "document": {"json_content": document.export_to_dict()}, "errors": []}
+    ).encode()
+
+
+def _converted(transport: httpx.MockTransport):
+    result = documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
+    return documents.read_conversion(result, format="pdf")
+
+
 def test_conversion_goes_through_the_async_api_and_returns_the_document():
     transport, seen = _service(_procedure())
 
-    document, errors = documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
+    text, source = _converted(transport)
 
     assert seen == ["/v1/convert/file/async", "/v1/status/poll/t1", "/v1/result/t1"]
-    assert errors == []
-    assert document.texts[1].text == "Il CFO approva gli ordini sopra EUR 30.000."
+    assert source.status == "complete"
+    assert "Il CFO approva gli ordini sopra EUR 30.000." in text
 
 
 def test_every_chunk_cites_the_document_items_it_comes_from():
@@ -146,6 +159,14 @@ def test_an_unexpected_reply_is_a_service_problem_not_a_500(reply):
         documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
 
 
+def test_the_kept_document_is_whole_without_the_repeated_grid():
+    source = documents.evidence_from(_procedure(), format="pdf")
+
+    kept = source.structure["docling"]
+    assert "grid" not in kept["tables"][0]["data"]
+    assert DoclingDocument.model_validate(kept) == _procedure()
+
+
 def test_a_file_refused_by_the_service_is_unreadable_not_an_outage():
     transport = httpx.MockTransport(lambda request: httpx.Response(415, json={"detail": "unsupported"}))
     with pytest.raises(documents.DocumentUnreadable):
@@ -159,9 +180,9 @@ def test_a_file_refused_by_the_service_is_unreadable_not_an_outage():
 def test_plain_string_errors_from_the_service_are_kept():
     transport, _ = _service(_procedure(), errors=["Pagina 3 illeggibile"])
 
-    _document, errors = documents.convert("procedura.pdf", b"%PDF-1.7", transport=transport)
+    _text, source = _converted(transport)
 
-    assert errors == ["Pagina 3 illeggibile"]
+    assert [issue.message for issue in source.issues] == ["Pagina 3 illeggibile"]
 
 
 def _pdf(pages: int) -> bytes:
@@ -189,7 +210,7 @@ def test_upload_parsing_uses_the_document_service(monkeypatch):
 
     def fake_convert(filename, payload, **options):
         asked.update(options)
-        return _procedure(), []
+        return service_answer(_procedure())
 
     monkeypatch.setattr(documents, "convert", fake_convert)
 

@@ -143,9 +143,8 @@ def parse_source_file(filename: str, payload: bytes, _declared_mime: str | None)
 
     Raises:
         SourceFileError: Il file non e' leggibile; riprovare non cambia l'esito.
-        documents.DocumentServiceUnavailable: Il lettore dei documenti non
-            risponde; riprovare piu' tardi puo' riuscire.
-        confined.ReaderInterrupted: La lettura e' stata fermata; come sopra.
+        confined.ReaderInterrupted: Il lettore dei documenti non risponde, o la
+            lettura e' stata fermata; riprovare piu' tardi puo' riuscire.
     """
     upload = inspect_upload(filename, payload)
     extension = upload.extension
@@ -154,18 +153,15 @@ def parse_source_file(filename: str, payload: bytes, _declared_mime: str | None)
         if extension in documents.FORMATS:
             # DOCX e PPTX hanno gia' il testo; un PDF solo se non e' una scansione.
             ocr = extension == ".pdf" and next(confined.read("needs_ocr", payload))
-            document, service_errors = documents.convert(filename, payload, do_ocr=ocr)
-            evidence = documents.evidence_from(
-                document, format=documents.FORMATS[extension], service_errors=service_errors
-            )
-            text = documents.render_text(document)
+            converted = documents.convert(filename, payload, do_ocr=ocr)
+            answer = confined.read("document", converted, format=documents.FORMATS[extension])
         else:
             answer = confined.read("source", payload, extension=extension)
-            text, head = next(answer), next(answer)
-            evidence = CanonicalSource.from_dicts(head, answer)
     except SourceUnreadable as exc:
         raise SourceFileError(str(exc)) from exc
 
+    text, head = next(answer), next(answer)
+    evidence = CanonicalSource.from_dicts(head, answer)
     cleaned = text.replace("\x00", "").strip()
     if not cleaned:
         raise SourceFileError("Il file non contiene testo leggibile.")

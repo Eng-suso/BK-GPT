@@ -14,7 +14,6 @@ sono tutti inclusi: un commento a margine e' un'evidenza come il testo.
 
 from __future__ import annotations
 
-import json
 import time
 from typing import Any
 
@@ -26,9 +25,10 @@ from docling_core.transforms.chunker.hierarchical_chunker import (
 )
 from docling_core.transforms.serializer.markdown import MarkdownParams
 from docling_core.types.doc import ContentLayer, DoclingDocument
+from pydantic import BaseModel, ValidationError
 
 from backend.settings import settings
-from backend.workspace_services.evidence.confined import TOO_COMPLEX
+from backend.workspace_services.evidence.confined import TOO_COMPLEX, ReaderInterrupted
 from backend.workspace_services.evidence.canonical import (
     AcquisitionIssue,
     Anchor,
@@ -48,7 +48,7 @@ class DocumentUnreadable(SourceUnreadable):
     """Il documento non si puo' aprire o supera i limiti."""
 
 
-class DocumentServiceUnavailable(RuntimeError):
+class DocumentServiceUnavailable(ReaderInterrupted):
     """docling-serve non risponde: il documento non e' rotto, il servizio si'."""
 
 
@@ -75,14 +75,14 @@ def convert(
     *,
     transport: httpx.BaseTransport | None = None,
     do_ocr: bool = True,
-) -> tuple[DoclingDocument, list[str]]:
+) -> bytes:
     """Fa convertire il file a docling-serve, con l'API asincrona.
 
     L'API sincrona tiene aperta la richiesta per tutta la conversione e scade
     sui PDF lunghi; quella asincrona restituisce un task da interrogare.
 
     Returns:
-        Il documento e gli errori parziali riportati dal servizio.
+        La risposta del servizio, da leggere con `read_conversion` nel lettore isolato.
 
     Raises:
         DocumentUnreadable: Il servizio ha rifiutato il file.
@@ -137,21 +137,41 @@ def convert(
         # cambiato o rotto, il file del consulente no.
         raise DocumentServiceUnavailable(_UNEXPECTED) from exc
 
+    return result
+
+
+class _Converted(BaseModel):
+    json_content: DoclingDocument | None = None
+
+
+class _Conversion(BaseModel):
+    """La risposta di `/v1/result`: arriva da fuori, e si legge solo in questa forma."""
+
+    status: str
+    document: _Converted | None = None
+    errors: list[dict[str, Any] | str] = []
+
+
+def read_conversion(result: bytes, *, format: str) -> tuple[str, CanonicalSource]:
+    """Testo ed evidenze dalla risposta di docling-serve. Gira nel lettore isolato (`confined.py`).
+
+    Raises:
+        DocumentUnreadable: Il servizio non e' riuscito a leggere il file.
+        DocumentServiceUnavailable: La risposta non ha la forma attesa.
+    """
     try:
-        body = json.loads(result)
-        content = (body.get("document") or {}).get("json_content")
-    except (ValueError, AttributeError) as exc:
+        # Dai byte al modello senza passare da un dizionario: la meta' della memoria.
+        conversion = _Conversion.model_validate_json(result)
+    except ValidationError as exc:
         raise DocumentServiceUnavailable(_UNEXPECTED) from exc
-    if body.get("status") == "failure" or not content:
+    document = conversion.document.json_content if conversion.document else None
+    if conversion.status == "failure" or document is None:
         raise DocumentUnreadable("Il documento non può essere letto.")
     errors = [
-        str(item.get("error_message") or item) if isinstance(item, dict) else str(item)
-        for item in body.get("errors") or []
+        str(item.get("error_message") or item) if isinstance(item, dict) else item
+        for item in conversion.errors
     ]
-    try:
-        return DoclingDocument.model_validate(content), errors
-    except ValueError as exc:
-        raise DocumentServiceUnavailable(_UNEXPECTED) from exc
+    return render_text(document), evidence_from(document, format=format, service_errors=errors)
 
 
 def evidence_from(document: DoclingDocument, *, format: str, service_errors: list[str] | None = None) -> CanonicalSource:
@@ -201,11 +221,16 @@ def evidence_from(document: DoclingDocument, *, format: str, service_errors: lis
             )
         )
 
+    exported = document.export_to_dict()
+    for table in exported.get("tables", []):
+        # La griglia ripete le celle per posizione, e docling-core la ricalcola da `table_cells`.
+        table["data"].pop("grid", None)
+
     return CanonicalSource(
         format=format,
         parser="docling-serve",
         segments=tuple(segments),
-        structure={"pages": len(document.pages) or None, "docling": document.export_to_dict()},
+        structure={"pages": len(document.pages) or None, "docling": exported},
         issues=tuple(issues),
     )
 

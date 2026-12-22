@@ -31,10 +31,17 @@ from backend.workspace_services.evidence.canonical import SourceUnreadable
 
 logger = logging.getLogger(__name__)
 
-Task = Literal["check", "needs_ocr", "source", "event_log"]
+Task = Literal["check", "needs_ocr", "source", "document", "event_log"]
 
 # Le misure che lo giustificano stanno in docs/deployment-and-tenancy.md, "File caricati".
-MEMORY_BYTES = 384 * 1024 * 1024
+MEMORY_BYTES: dict[Task, int] = {
+    "check": 384 * 1024 * 1024,
+    "needs_ocr": 384 * 1024 * 1024,
+    "source": 384 * 1024 * 1024,
+    "event_log": 384 * 1024 * 1024,
+    # docling-core tiene circa 8 KB per ogni cella di tabella.
+    "document": 768 * 1024 * 1024,
+}
 CPU_SECONDS = 45
 WALL_SECONDS = 90
 ANSWER_BYTES = 64 * 1024 * 1024
@@ -116,17 +123,15 @@ def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: 
     if done.returncode == 0 and answer.seek(0, os.SEEK_END) <= ANSWER_BYTES:
         return
     if done.returncode == EXIT_REFUSED:
-        reason.seek(0)
-        raise SourceUnreadable(reason.read(2_000).decode("utf-8", "replace"))
+        raise SourceUnreadable(_last_word(reason))
     if done.returncode in (0, EXIT_LIMIT) or _stopped_by_limit(done.returncode):
         raise SourceUnreadable(TOO_COMPLEX)
-    reason.seek(0)
     broken = done.returncode == EXIT_BROKEN
     # Se si e' rotto sul file, il figlio scrive solo la classe dell'errore. In ogni altro
     # caso stderr puo' citare il contenuto, e nel log va solo il codice di uscita.
     logger.warning(
         "lettore isolato %s: uscita %s %s",
-        task, done.returncode, reason.read(200).decode("ascii", "replace") if broken else "",
+        task, done.returncode, _last_word(reason) if broken else "",
     )
     if broken or (done.returncode < 0 and -done.returncode != _signal("SIGKILL")):
         # Un errore della libreria, o una sua caduta: succederebbe di nuovo.
@@ -134,6 +139,12 @@ def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: 
     # Il sistema lo ha fermato perche' manca memoria a tutto il container, il disco e'
     # pieno, Python non e' partito: il file non c'entra.
     raise ReaderInterrupted(INTERRUPTED)
+
+
+def _last_word(reason: IO[bytes]) -> str:
+    """Il motivo scritto dal figlio: l'ultima riga, perche' prima possono scriverci le librerie."""
+    reason.seek(max(0, reason.seek(0, os.SEEK_END) - 64 * 1024))
+    return str(json.loads(reason.read().splitlines()[-1]))
 
 
 def _environment() -> dict[str, str]:
@@ -155,4 +166,9 @@ def _signal(name: str) -> int | None:
 
 
 def _stopped_by_limit(returncode: int) -> bool:
-    return returncode < 0 and -returncode in {_signal("SIGXCPU"), _signal("SIGXFSZ")}
+    return returncode < 0 and -returncode in {
+        _signal("SIGXCPU"),
+        _signal("SIGXFSZ"),
+        # Le librerie native, se il sistema nega memoria, si fermano cosi'.
+        _signal("SIGABRT"),
+    }

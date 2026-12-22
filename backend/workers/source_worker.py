@@ -44,7 +44,6 @@ def _work_one(row: dict) -> bool:
         `True` se la fonte e' stata letta, `False` se no.
     """
     from backend.workspace_services.evidence.confined import ReaderInterrupted
-    from backend.workspace_services.evidence.documents import DocumentServiceUnavailable
     from backend.workspace_services.source_ingestion import (
         SourceFileError,
         parse_source_file,
@@ -64,7 +63,7 @@ def _work_one(row: dict) -> bool:
         except SourceFileError as exc:
             wd.fail_source_acquisition(row["id"], error=str(exc), permanent=True)
             return False
-        except (DocumentServiceUnavailable, ReaderInterrupted) as exc:
+        except ReaderInterrupted as exc:
             wd.fail_source_acquisition(row["id"], error=str(exc), permanent=False)
             logger.warning("fonte %s: lettura interrotta (%s), si riprova", row["id"], type(exc).__name__)
             return False

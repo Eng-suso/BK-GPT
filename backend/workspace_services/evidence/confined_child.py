@@ -29,6 +29,7 @@ from backend.workspace_services.evidence.confined import (
     EXIT_LIMIT,
     EXIT_REFUSED,
     MEMORY_BYTES,
+    ReaderInterrupted,
 )
 
 # Un codice che chi lancia non riconosce vuol dire "non e' colpa del file".
@@ -58,8 +59,18 @@ def _needs_ocr(payload: bytes) -> Iterator[Any]:
 
 
 def _source(payload: bytes, extension: str) -> Iterator[Any]:
+    return _parsed(*_text_and_evidence(payload, extension))
+
+
+def _document(payload: bytes, format: str) -> Iterator[Any]:
+    """`payload` e' la risposta di docling-serve, non il file: anche quella nasce da un file ostile."""
+    from backend.workspace_services.evidence.documents import read_conversion
+
+    return _parsed(*read_conversion(payload, format=format))
+
+
+def _parsed(text: str, evidence: CanonicalSource) -> Iterator[Any]:
     """Prima il testo e la descrizione della fonte, poi una riga per porzione."""
-    text, evidence = _text_and_evidence(payload, extension)
     if len(text) > MAX_EXTRACTED_CHARACTERS:
         raise SourceUnreadable(TOO_MUCH_TEXT)
     yield text
@@ -91,11 +102,12 @@ _TASKS: dict[str, Callable[..., Iterator[Any]]] = {
     "check": _check,
     "needs_ocr": _needs_ocr,
     "source": _source,
+    "document": _document,
     "event_log": _event_log,
 }
 
 
-def _apply_limits() -> None:
+def _apply_limits(memory: int) -> None:
     try:
         import resource
     except ImportError:
@@ -105,7 +117,7 @@ def _apply_limits() -> None:
         with contextlib.suppress(OSError):
             Path("/proc/self/oom_score_adj").write_text("1000", encoding="ascii")
     for limit, value in (
-        (resource.RLIMIT_DATA, MEMORY_BYTES),
+        (resource.RLIMIT_DATA, memory),
         (resource.RLIMIT_CPU, CPU_SECONDS),
         (resource.RLIMIT_FSIZE, ANSWER_BYTES),
         (resource.RLIMIT_CORE, 0),
@@ -131,14 +143,21 @@ def _answer(values: Iterable[Any]) -> None:
         raise _AnswerNotWritten from exc
 
 
+def _explain(reason: str) -> None:
+    """Una riga sola, in JSON: un nome di colonna nel motivo puo' contenere un a capo."""
+    os.write(2, b"\n" + json.dumps(reason[:2_000]).encode("ascii") + b"\n")
+
+
 def main() -> int:
-    _apply_limits()
     task, options = sys.argv[1], json.loads(sys.argv[2])
+    _apply_limits(next(limit for name, limit in MEMORY_BYTES.items() if name == task))
     try:
         _answer(_TASKS[task](sys.stdin.buffer.read(), **options))
     except SourceUnreadable as exc:
-        os.write(2, str(exc).encode("utf-8", "replace"))
+        _explain(str(exc))
         return EXIT_REFUSED
+    except ReaderInterrupted:
+        return _EXIT_MACHINE
     except (MemoryError, RecursionError):
         return EXIT_LIMIT
     except _AnswerNotWritten as exc:
@@ -146,7 +165,7 @@ def main() -> int:
         return EXIT_LIMIT if too_big else _EXIT_MACHINE
     except Exception as exc:  # noqa: BLE001 - il file e' rotto in un modo che la libreria non prevede
         # Solo il tipo: il messaggio puo' citare il contenuto del file.
-        os.write(2, type(exc).__name__.encode("ascii", "replace"))
+        _explain(type(exc).__name__)
         return EXIT_BROKEN
     return 0
 

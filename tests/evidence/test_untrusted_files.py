@@ -234,6 +234,15 @@ def test_a_fault_of_the_machine_can_be_retried(monkeypatch: pytest.MonkeyPatch, 
 
 
 @pytest.mark.skipif(os.name != "posix", reason="segnali POSIX")
+def test_a_native_library_out_of_memory_is_a_file_too_complex(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        confined.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, returncode=-6)
+    )
+    with pytest.raises(SourceUnreadable, match="complesso"):
+        confined.read("check", b"%PDF", extension=".pdf")
+
+
+@pytest.mark.skipif(os.name != "posix", reason="segnali POSIX")
 def test_a_crash_of_the_library_is_the_fault_of_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         confined.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, returncode=-11)
@@ -256,6 +265,18 @@ def test_an_unexpected_failure_does_not_log_the_content(caplog: pytest.LogCaptur
         confined.read("check", b"contenuto riservato", extension=".sconosciuta")
     assert "KeyError" in caplog.text
     assert "riservato" not in caplog.text and "sconosciuta" not in caplog.text
+
+
+def test_a_strange_answer_of_the_document_service_is_not_the_fault_of_the_file() -> None:
+    with pytest.raises(confined.ReaderInterrupted):
+        confined.read("document", b'{"inatteso": true}', format="pdf")
+    with pytest.raises(SourceUnreadable, match="non può essere letto"):
+        confined.read("document", b'{"status": "failure"}', format="pdf")
+
+
+def test_the_reason_survives_a_line_break_in_a_column_name() -> None:
+    with pytest.raises(EventLogFileError, match="stesso nome: a\nb"):
+        read_uploaded_table("log.csv", b'"a\nb";"a\nb"\n1;2\n')
 
 
 def test_the_answer_of_the_document_service_has_a_ceiling(monkeypatch: pytest.MonkeyPatch) -> None:
