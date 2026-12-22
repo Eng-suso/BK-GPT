@@ -59,7 +59,7 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
 | SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
 | SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
-| SEC-15 tool distruttivi | corretto, terza PR aperta | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
+| SEC-15 tool distruttivi | corretto, PR #261 aperta | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
 | SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
 | SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
