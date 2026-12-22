@@ -28,16 +28,25 @@ attesa della macchina; un consulente impiega di più, perché legge.
 | Entro quando si chiudono 9 ordini su 10? (P90) | 128 giorni e 5 ore | uguale |
 | Quanti ordini seguono il disegno? (conformance) | 1.907 su 3.427, il 56% | uguale |
 | Quanto dura di solito un ordine con "Sblocca pagamento", che nel disegno non c'è? (mediana) | 105 giorni e 16 ore, contro 84 senza | uguale |
+| Quanto passa dalla consegna alla fattura registrata? | di solito 22 giorni e 3 ore, in media 31 giorni e 20 ore | uguale |
+| E dalla fattura registrata al pagamento? | di solito 41 giorni e 4 ore, in media 42 giorni e 5 ore | uguale |
+| Quanti ordini hanno passi ripetuti (rework)? Quali? | 277 su 3.427; "Registra fattura" si ripete in 200 ordini | uguale, passo per passo |
+| Quali fornitori sono più lenti? | 22 fornitori a confronto, con durata, ripetizioni e sblocchi | uguale, fornitore per fornitore |
+| I giorni in più di "Sblocca pagamento" restano a parità di fornitore? | no, si riducono di più della metà: da 21 giorni a circa zero di solito, da 26 a 11 in media | uguale |
+| Ci sono ordini ancora aperti alla fine dell'export? | 48, segnalati; il consulente sceglie se toglierli | uguale |
 | Quanto durano attesa e lavorazione? | "Non misurabile" | giusto: il file non ha gli orari di inizio |
 
 [Qualità e KPI](../vpt/bench-bpic2019/3-qualita.jpg) ·
 [Aderenza al processo](../vpt/bench-bpic2019/4-aderenza.jpg) ·
 [Passi fuori dal disegno](../vpt/bench-bpic2019/5-passi-fuori.jpg) ·
-[tutti i 40 valori](../vpt/bench-bpic2019/results.json)
+[Tempo fra due passi](../vpt/bench-bpic2019/7-fra-due-passi.jpg) ·
+[A parità di fornitore](../vpt/bench-bpic2019/8-a-parita-di.jpg) ·
+[Fornitori](../vpt/bench-bpic2019/9-fornitori.jpg) ·
+[tutti gli 87 valori](../vpt/bench-bpic2019/results.json)
 
-I 40 valori: 9 su qualità e tempi, 1 sull'aderenza, 16 sugli 8 passi fuori dal
-disegno, 2 sugli ordini recenti, 12 sui file più grandi. Tre dei primi 9 sono
-risposte "non misurabile" o "non nel log".
+Gli 87 valori: 9 su qualità e tempi, 1 sull'aderenza, 16 sugli 8 passi fuori dal
+disegno, 40 sui confronti e sugli ordini ancora aperti, 2 sugli ordini recenti,
+19 sui file più grandi. Tre dei primi 9 sono risposte "non misurabile" o "non nel log".
 
 ## La simulazione somiglia alla realtà?
 
@@ -57,21 +66,25 @@ Primi ordini del dataset originale, stesso percorso nelle schermate:
 
 | Ordini | Righe | File | Caricamento | Analisi |
 |---|---|---|---|---|
-| 10.000 | 79.305 | 6 MB | 0,9 s | 2,4 s |
+| 10.000 | 79.305 | 6 MB | 0,8 s | 2,4 s |
 | 25.000 | 179.527 | 13,5 MB | 2,2 s | 4,9 s |
 | 50.000 | 340.324 | 25,5 MB | rifiutato | limite di 25 MB |
 | 251.734 (tutti) | 1.595.923 | 120 MB | rifiutato | limite di 25 MB |
 
 Una sola misura per file, su una macchina con 4 processori e 15 GB di memoria.
+Nei file grandi ci sono date sbagliate (la più vecchia è del 2001). Con 10.000 ordini
+DeliR ne segnala 15, propone il periodo giusto e, quando il consulente lo accetta,
+analizza gli altri 9.985 ([schermata](../vpt/bench-bpic2019/11-date-fuori-periodo.jpg)).
+
 Oltre il limite DeliR lo dice con un messaggio chiaro, ma **oggi l'intero dataset
 non si carica**.
 
 ## Cosa DeliR oggi non fa
 
 - **Non dice la causa.** I 22 giorni in più con "Sblocca pagamento" sono un legame,
-  e la schermata lo scrive. Lo abbiamo controllato fuori dal prodotto: a parità di
-  fornitore la differenza tipica quasi sparisce (fra le medie ne restano circa 6-12
-  giorni). Questo confronto **non c'è nel prodotto**.
+  e la schermata lo scrive. A parità di fornitore la differenza
+  tipica sparisce e in media ne restano 11 giorni: potrebbero dipendere da altro
+  (importo, periodo), che il confronto non separa.
 - **Non carica file oltre 25 MB**, né Excel: servono CSV o XES.
 - **Non misura attese e costi** se l'export non li contiene.
 

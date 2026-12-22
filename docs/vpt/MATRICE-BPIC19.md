@@ -17,20 +17,20 @@ qualsiasi processo: niente è costruito su questo dataset.
 | Conformance checking | verde | 3.427 casi, stessa risposta del calcolo indipendente su ognuno | già raggiunto; si ripete sulle 4 categorie | — |
 | Fitness | parziale | calcolata, con conteggio dei token diverso da PM4Py | metodo dichiarato; uguale a PM4Py a parità di rete, entro 0,001 | M3 |
 | Precision | manca | — | calcolata e spiegata in parole; uguale a PM4Py a parità di rete, entro 0,001 | M3 |
-| Tempi di ciclo | parziale | durata totale, media e P90 | tempo fra due passi scelti (merce → fattura → pagamento), media e mediana, uguale al calcolo indipendente | M1 |
+| Tempi di ciclo | verde | durata totale e tempo fra due passi scelti: mediana, media, P90 | già raggiunto; dettagli in `bench-bpic2019/` | M1 fatto |
 | Fatture multiple | manca | ripetizioni contate solo come scostamento | ogni consegna, fattura e pagamento associati, oppure "non associabile" con il motivo | M5 |
 | Regole di compliance | manca | solo l'ordine dei passi | regole scritte a parole dal consulente; quattro esiti: rispettata, violata, non si può sapere, non si applica; ogni violazione apre il caso | M3 |
-| Fornitori e rework | manca | gli attributi si importano ma nessuna analisi li usa | confronto per fornitore, categoria o altro; passi ripetuti e annullati; confronto "a parità di" | M1 |
+| Fornitori e rework | verde | gruppi per qualunque colonna del file, passi ripetuti, quota di casi con un passo scelto (anche un annullamento), confronto "a parità di" | già raggiunto | M1 fatto |
 | Analisi predittiva | manca | — | sui casi aperti, durata residua con intervallo; batte la media semplice su mesi mai visti | M6 |
-| Qualità dei dati | parziale | righe doppie, date illeggibili, valori mancanti o in conflitto | anche date fuori periodo e casi tagliati ai bordi, con la scelta al consulente | M1 |
+| Qualità dei dati | verde | righe doppie, date illeggibili, valori mancanti o in conflitto, date fuori periodo e casi tagliati ai bordi, con la scelta al consulente | già raggiunto | M1 fatto |
 | Simulazione To-Be | verde | tre scenari; 91 giorni reali contro 95 simulati su mesi mai usati | già raggiunto sull'estratto; le ipotesi restano dichiarate | — |
 | ROI realizzato dal cliente | manca | — | **non si ottiene col codice:** serve un cliente vero, con misura prima e dopo l'intervento | V1 |
 
-Verdi 2, parziali 4, mancanti 7.
+Verdi 5, parziali 2, mancanti 6.
 
 ## Ordine
 
-1. **M1 Confronti e tempi fra i passi.** Prima di tutto: gli attributi si importano già, e risponde alla domanda che
+1. **M1 Confronti e tempi fra i passi. Fatto il 2026-12-22, sul branch.** Prima di tutto: gli attributi si importano già, e risponde alla domanda che
    oggi ci smentisce (i 22 giorni dello sblocco, a parità di fornitore, quasi spariscono).
 2. **M2 Dataset intero.** File grandi letti a blocchi, in sottofondo, con avanzamento.
 3. **M3 Regole, precision e fitness.**
