@@ -152,6 +152,7 @@ test("the consultant sends the process to the client in one step and records the
   const dialog = page.getByRole("dialog", { name: "Invia il processo al cliente" });
   const confirm = dialog.getByRole("button", { name: "Ho inviato il link" });
   await expect(dialog.getByLabel("Link del cruscotto")).toHaveValue(/\/share\.html#tok_/);
+  await expect(dialog).not.toContainText("Il link che avevi creato prima");
   await expect(dialog).toContainText("Chiunque abbia il link può aprirlo, fino al 10 nov 2026.");
   expect(api.patches).toHaveLength(0);
   await dialog.getByRole("button", { name: "Copia il link" }).click();

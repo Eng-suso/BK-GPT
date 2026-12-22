@@ -31,6 +31,8 @@ export function SendToClient({ processId, owner, hadLink, disabled, onSent }: {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<{ url: string; expires: string } | null>(null);
   const url = link?.url ?? null;
+  // Letto all'apertura: appena creato il link nuovo, `hadLink` diventa vero anche se prima non ce n'era.
+  const [replaces, setReplaces] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
 
@@ -39,7 +41,7 @@ export function SendToClient({ processId, owner, hadLink, disabled, onSent }: {
   };
   // Il link nasce dal click, non da un effetto: un effetto ripetuto ne
   // creerebbe due, e il primo, gia' revocato, potrebbe finire sullo schermo.
-  const start = () => { if (open || create.isPending) return; setOpen(true); prepare(); };
+  const start = () => { if (open || create.isPending) return; setReplaces(hadLink); setOpen(true); prepare(); };
   const change = (next: boolean) => {
     if (sending || next) return;
     setOpen(false); setLink(null); setSendError(false); create.reset();
@@ -90,7 +92,7 @@ export function SendToClient({ processId, owner, hadLink, disabled, onSent }: {
           <li><span className="handover-send-step-label">{k("step3")}</span></li>
         </ol>
         {link && <p className="text-xs text-muted-foreground">{k("expires", { date: formatDay(link.expires, i18n.language) })}</p>}
-        {hadLink && <InlineNotice tone="warning" title={k("replaces")} />}
+        {replaces && <InlineNotice tone="warning" title={k("replaces")} />}
         {sendError && <InlineNotice tone="error" title={t("handover.done.error")} />}
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={sending} onClick={() => change(false)}>{k("cancel")}</Button>
