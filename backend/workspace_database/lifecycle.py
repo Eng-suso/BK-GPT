@@ -587,7 +587,23 @@ def list_archive() -> dict:
 
 
 def reset_workspace() -> None:
+    """Svuota lo spazio di lavoro del tenant corrente.
+
+    I clienti escono dalla stessa strada di `delete_client`, che toglie anche
+    interviste, affermazioni e memorie: gli id si riusano, e quello che resta
+    tornerebbe nel primo progetto con lo stesso nome.
+    """
     delete_chat_sessions_of_workspace()
+    with workspace_connection() as session:
+        client_ids = list(
+            session.execute(
+                select(WorkspaceClient.id).where(WorkspaceClient.tenant_id == tenant_id())
+            ).scalars()
+        )
+    for client_id in client_ids:
+        delete_client(client_id)
+
+    # Quello che non sta sotto nessun cliente.
     storage_keys: list[str] = []
     with workspace_connection() as session:
         current_tenant_id = tenant_id()

@@ -124,8 +124,12 @@ def test_deleting_a_record_deletes_its_chats(tenant: str, level: str) -> None:
     assert (_remembered(key), _remembered(general)) == (0, 3)
 
 
-def test_a_chat_is_not_deleted_while_the_agent_answers(tenant: str) -> None:
+@pytest.mark.parametrize("turn_scope", ["consultant", "project:p"])
+def test_a_chat_is_not_deleted_while_the_agent_answers(tenant: str, turn_scope: str) -> None:
     key = _chat("occupata")
+    if turn_scope != "consultant":  # il turno usa lo stesso thread con un altro scope
+        key = agent_checkpoint_thread_id("occupata", turn_scope)
+        _remember(key)
     lock = get_thread_lock(key)
     assert lock.acquire(timeout=1)
     try:
@@ -136,6 +140,26 @@ def test_a_chat_is_not_deleted_while_the_agent_answers(tenant: str) -> None:
         lock.release()
     chat_db.delete_chat_session("occupata")
     assert _remembered(key) == 0
+
+
+def test_emptying_the_workspace_removes_the_interviews(
+    tenant: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.memory.episodic import episodic_store
+
+    monkeypatch.setattr(episodic_store, "SOURCES_DIR", tmp_path)
+    monkeypatch.setattr(episodic_store, "add_mem0_memory_with_id", lambda *a, **k: ("ok", None))
+    monkeypatch.setattr(episodic_store, "mirror_episodic_to_canonical", lambda **k: None)
+    client = wd.create_client(name=f"Alfa {uuid.uuid4().hex[:6]}")["id"]
+    project = wd.create_project(client_id=client, name=f"Incarico {uuid.uuid4().hex[:6]}")["id"]
+    episodic_store.save_episode_memory(
+        episode_type="interview", title="Laura", raw_content="segreto", project=project
+    )
+
+    wd.reset_workspace()
+
+    assert episodic_store.list_episode_memory(project=project, status="any") == []
+    assert [path for path in tmp_path.rglob("*") if path.is_file()] == []
 
 
 def test_a_late_answer_does_not_bring_a_deleted_chat_back(tenant: str) -> None:
