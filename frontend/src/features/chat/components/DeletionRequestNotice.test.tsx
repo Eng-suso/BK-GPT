@@ -53,6 +53,7 @@ describe("DeletionRequestNotice", () => {
     show();
     expect(await screen.findByText("Eliminare queste 2 interviste o note?")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(REQUEST.items);
+    expect(screen.getByText(/Restano il riassunto in memoria, la voce tra le fonti/)).toBeInTheDocument();
     expect(confirmDeletionRequest).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Elimina per sempre" }));

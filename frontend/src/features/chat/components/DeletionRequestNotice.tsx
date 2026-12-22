@@ -63,7 +63,7 @@ export function DeletionRequestNotice({ deletion }: { deletion: UseDeletionReque
           <li key={`${index}-${item}`}>{item}</li>
         ))}
       </ul>
-      <p className="mt-1">{t("deletion.noUndo")}</p>
+      <p className="mt-1">{t(`deletion.gone_${request.kind}`)}</p>
     </InlineNotice>
   );
 }
