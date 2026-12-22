@@ -59,7 +59,7 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-22 — SEC-21 container e supply chain — corretto, decima PR
+## 2026-12-22 — SEC-21 container e supply chain — su `main` (PR #273)
 
 - Branch: `claude/gifted-mayer-5dtcja`. Provato con Docker vero, stack da un database vuoto: `ops/container_check.sh`.
 - Due errori che fermavano il primo avvio in produzione: `migrate` senza l'indirizzo dell'app e con troppa poca memoria.
