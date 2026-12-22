@@ -212,7 +212,7 @@ services:
           # 256 MB sono passati al servizio di backup (docker-compose.backup.yml), 512 a
           # `worker` e `migrate`: a riposo l'app ne usa 350.
           # Un log grande si legge in un processo a parte, che poi si chiude: con 1,6 milioni
-          # di righe il picco e' 1,9 GB (docs/launch/benchmark-bpic2019.md). Oltre il tetto
+          # di righe il picco e' 1,8 GB (docs/launch/benchmark-bpic2019.md). Oltre il tetto
           # cade quel processo, non l'app.
           memory: 2560m
 

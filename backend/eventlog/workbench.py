@@ -161,10 +161,12 @@ class _Workbench:
                 self._closing.start()
 
     def _close_if_idle(self) -> None:
+        # Un solo passo: una domanda arrivata in mezzo troverebbe il processo che si chiude.
         with self._lock:
-            if self._running:
+            if self._running or self._pool is None:
                 return
-        self.close()
+            pool, self._pool = self._pool, None
+        pool.shutdown(wait=False)
 
     def _drop(self, pool: ProcessPoolExecutor) -> None:
         with self._lock:
