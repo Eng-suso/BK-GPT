@@ -30,8 +30,6 @@ Modello:
 - Decisione di Sohayb: AWS si configura dopo. Pronti `ops/aws.md` e `ops/aws_check.py`, mai usati su un account vero.
 - Skill: code-review, react-ui-patterns, simplify e security-review a mano sul diff. Prossimo: SEC-17.
 
-## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — unito (PR #265)
-
 ## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — corretto, sul branch
 
 - Branch: `claude/sweet-hopper-l0d8xk`, dopo la PR #263. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
@@ -45,7 +43,7 @@ Modello:
 - Code review: rilievi corretti (fra cui la lentezza con migliaia di nomi di passo diversi). `simplify` non eseguita come skill.
 - Prossimo passo proposto: la stessa lettura per fornitore o categoria (attributi già importabili, non ancora usati).
 
-## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — corretto, sesta PR
+## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — unito (PR #265)
 
 - Branch: `claude/gifted-mayer-5dtcja`. Prima il container dell'app aveva anche le password di chi possiede lo schema e
   di chi legge le code di tutti. Ora stanno in `migrate` e `worker`.
