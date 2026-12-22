@@ -16,8 +16,8 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: Resta quello pensato per 12 GB: su 16 lascia spazio a sistema, cloudflared e cache.
-MEMORY_BUDGET_BYTES = 11 * 1024**3
+#: Su 16 GB ne restano 3 a sistema, cloudflared e cache. Era 11 finche' i log si fermavano a 25 MB.
+MEMORY_BUDGET_BYTES = 13 * 1024**3
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
 
