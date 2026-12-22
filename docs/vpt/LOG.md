@@ -66,7 +66,9 @@ Modello:
 - Ora il disegno passa per un elenco di parti ammesse, le versioni portano solo la data e il link dura 30 giorni (prima 180).
 - L'invio dice chi può aprire il link e fino a quando; tolto un avviso falso («il link di prima smette di funzionare») che
   compariva anche al primo link.
-- Gate UX: invio e pagina del cliente letti su desktop e mobile, `ux/sec-18/`.
+- Code review: 3 rilievi, tutti corretti (il sotto-processo ad hoc spariva dalla pagina, l'avviso di sostituzione poteva
+  mancare, il link scaduto non si vedeva).
+- Gate UX: invio, link scaduto e pagina del cliente letti su desktop e mobile, `ux/sec-18/`.
 - Skill: react-ui-patterns, code-review, simplify e security-review a mano sul diff. Prossimo: SEC-21.
 
 ## 2026-12-22 — SEC-17 file caricati — su `main` (PR #270)

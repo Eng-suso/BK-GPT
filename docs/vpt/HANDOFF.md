@@ -167,7 +167,8 @@ attivo. Corretti tre residui in `workspace_services/owner_dashboard.py`:
 - del disegno passa solo l'elenco `_PUBLIC_*`, cioè ciò che legge `plainProcess.ts`. Se la pagina del cliente deve mostrare
   altro, va aggiunto lì: prima uscivano script, assegnatari e i passi interni dei sotto-processi;
 - le versioni portano solo la data, una per giorno: il testo di ogni salvataggio lo scrive l'agente e nessuno lo rilegge;
-- il link dura 30 giorni invece di 180, e chi lo invia legge chi può aprirlo e fino a quando.
+- il link dura 30 giorni invece di 180: chi lo invia legge chi può aprirlo e fino a quando, e quando scade lo vede nella
+  pagina di consegna (`expired_at`).
 Restano scelte di prodotto: il cruscotto segue il lavoro in corso (non è una copia fissata all'invio), e senza una scelta
 del consulente mostra l'ultima simulazione conclusa. L'anteprima mostra sempre ciò che vede il cliente.
 
