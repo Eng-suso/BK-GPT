@@ -29,6 +29,7 @@ Modello:
   registrata" 175 contro 90.
 - Test: 88 backend (eventlog), 44 frontend, 18 e2e su desktop e mobile. Schermate lette in `ux/steps-outside-design`.
 - Code review: rilievi corretti (fra cui la lentezza con migliaia di nomi di passo diversi). `simplify` non eseguita come skill.
+- Demo: `docs/launch/demo-acquisti.md` e `scripts/demo_acquisti.py`, sull'estratto `datasets/bpic2019-demo`.
 - Prossimo passo proposto: la stessa lettura per fornitore o categoria (attributi già importabili, non ancora usati).
 
 ## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — corretto, sesta PR
