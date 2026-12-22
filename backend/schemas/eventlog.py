@@ -15,6 +15,8 @@ from backend.eventlog.bpmn_match import MatchReason
 from backend.eventlog.mapping import ColumnMapping, IssueCode
 
 EventLogStatus = Literal["uploaded", "mapped"]
+JobStatus = Literal["running", "failed"]
+JobStage = Literal["waiting", "reading", "checking", "measuring"]
 EventLogFormat = Literal["csv", "xes"]
 # Gli stessi di `readers.CANDIDATE_DELIMITERS`.
 Delimiter = Literal[",", ";", "\t", "|"]
@@ -25,6 +27,17 @@ class EventLogTemplateRef(BaseModel):
     template_key: str
     version: int
     name: str
+
+
+class EventLogJobResponse(BaseModel):
+    """L'analisi in sottofondo di un file grande. Finita bene, non c'e' piu'."""
+
+    status: JobStatus
+    stage: JobStage
+    # Quota di lavoro fatta, da 0 a 1.
+    share: float
+    # Perche' si e' fermata, detto al consulente.
+    error: str | None = None
 
 
 class EventLogResponse(BaseModel):
@@ -41,6 +54,7 @@ class EventLogResponse(BaseModel):
     template: EventLogTemplateRef | None
     created_at: str
     mapped_at: str | None
+    job: EventLogJobResponse | None = None
 
 
 class EventLogPreviewResponse(BaseModel):
