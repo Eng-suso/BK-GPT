@@ -18,7 +18,15 @@ Modello:
 
 ---
 
-## 2026-12-22 — SEC-06 il database separa gli spazi — corretto, quarta PR
+## 2026-12-22 — SEC-28, SEC-29 e CI, dalla seconda review — corretto, quinta PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. SEC-28 riprodotto (3 percorsi su 5 uscivano dalla cartella) e corretto.
+- SEC-29: provata una migrazione che confrontava le date, scartata: progetti e processi non ne hanno una.
+  Resta il controllo a mano nel runbook.
+- CI: prova di ripristino non piu' saltabile, porte di Supabase riservate.
+- Gate UX: non applicabile. Prossimo: SEC-11.
+
+## 2026-12-22 — SEC-06 il database separa gli spazi — unito (PR #262)
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #261.
 - Prima l'isolamento del database `workspace` stava solo nei filtri scritti in Python, salvo `episodes` e `sources`.

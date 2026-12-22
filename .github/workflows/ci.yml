@@ -56,9 +56,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq age rclone
           # pg_dump/pg_restore della versione del server (Postgres 16 nel compose):
-          # quelli del runner sono piu' nuovi e il ripristino li rifiuta.
-          sudo apt-get install -y -qq postgresql-client-16 || \
-            echo "postgresql-client-16 non disponibile: la prova di ripristino verra' saltata"
+          # quelli del runner sono piu' nuovi e il ripristino li rifiuta. Il pacchetto
+          # sta nel repository di PostgreSQL. Se manca il job si ferma: un backup mai
+          # ripristinato non e' provato.
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-16
 
       - name: Ruff check
         run: uv run ruff check backend tests
@@ -444,8 +447,12 @@ jobs:
           docker compose -f ops/docker-compose.yml up -d --wait --wait-timeout 240 postgres
 
       # Chiave ES256 generata qui e buttata con il runner: mai una chiave fissa.
+      # Le sue porte (54320-54329) stanno fra quelle che Linux da' alle connessioni
+      # in uscita: senza riservarle, a volte una e' gia' occupata e lo stack non parte.
       - name: Start local Supabase (auth only)
-        run: npm run supabase:start
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          npm run supabase:start
 
       - name: Seed the workspace
         run: npm run seed:e2e
