@@ -19,7 +19,7 @@ from backend.settings import settings
 if not settings.workspace_database_url:
     pytest.skip("serve WORKSPACE_DATABASE_URL", allow_module_level=True)
 
-from backend.local_store import local_engine  # noqa: E402
+from tests.workspace_owner import owner_engine  # noqa: E402
 
 _FILE = (
     Path(__file__).resolve().parents[2] / "migrations_workspace/versions/0045_episode_tenant.py"
@@ -46,7 +46,7 @@ def test_backfill_assigns_only_proven_owners() -> None:
         ("no-project", None, None, "2026-12-01T10:00:00+00:00", None),
         ("project-gone", "p-gone", "pr-acct", "2026-12-01T10:00:00+00:00", None),
     ]
-    with local_engine().connect() as conn:
+    with owner_engine().connect() as conn:
         transaction = conn.begin()
         try:
             conn.execute(text("CREATE SCHEMA migration_0045"))

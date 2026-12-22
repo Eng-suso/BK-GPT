@@ -97,9 +97,9 @@ def align_dsn_port(env_path: Path, port: str) -> int:
 
 
 def point_workspace_database(env_path: Path, database: str) -> None:
-    """Fa puntare `WORKSPACE_DATABASE_URL` al database di questo worktree."""
+    """Fa puntare le DSN `WORKSPACE_*_URL` al database di questo worktree."""
     text = env_path.read_text(encoding="utf-8")
-    pattern = re.compile(r"^(WORKSPACE_DATABASE_URL=.*/)([A-Za-z0-9_]+)\s*$", re.MULTILINE)
+    pattern = re.compile(r"^(WORKSPACE_(?:DATABASE|MIGRATOR)_URL=.*/)([A-Za-z0-9_]+)\s*$", re.MULTILINE)
     if not pattern.search(text):
         raise SetupError(
             f"{env_path} non contiene una WORKSPACE_DATABASE_URL riconoscibile: "

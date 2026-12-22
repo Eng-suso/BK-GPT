@@ -33,6 +33,18 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
+## 2026-12-22 — SEC-13, 14, 28, 30 e cancellazione completa — corretto, settima PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Eliminare un'intervista lasciava riassunto, copia Mem0, affermazioni nel grafo,
+  voce tra le Fonti e testo nelle code. Ora sparisce da ognuno di questi posti (migrazione 0023).
+- SEC-30: l'app non possiede più le tabelle del workspace; un test prova che non può togliere la RLS.
+- SEC-13 e 14: canary con due account su ogni lettura della memoria e del grafo.
+- Code review: 4 rilievi, 3 corretti (intervista eliminata durante la lettura, contraddizioni che la citavano, nota
+  breve che toglieva altre interviste dalla coda) e uno smentito dal test.
+- Gate UX: avviso di eliminazione riletto su desktop e mobile, `ux/sec-15/`.
+- Decisione di Sohayb: AWS si configura dopo. Pronti `ops/aws.md` e `ops/aws_check.py`, mai usati su un account vero.
+- Skill: code-review, react-ui-patterns, simplify e security-review a mano sul diff. Prossimo: SEC-17.
+
 ## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — fatto (PR #266)
 
 - Branch: `claude/sweet-hopper-l0d8xk`, dopo la PR #263. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
@@ -47,7 +59,7 @@ Modello:
 - Demo: `docs/launch/demo-acquisti.md` e `scripts/demo_acquisti.py`, sull'estratto `datasets/bpic2019-demo`.
 - Prossimo passo proposto: la stessa lettura per fornitore o categoria (attributi già importabili, non ancora usati).
 
-## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — corretto, sesta PR
+## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — unito (PR #265)
 
 - Branch: `claude/gifted-mayer-5dtcja`. Prima il container dell'app aveva anche le password di chi possiede lo schema e
   di chi legge le code di tutti. Ora stanno in `migrate` e `worker`.
@@ -1294,7 +1306,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   estremo), corretto. Test: `test_protocol.py` 124 → 144, `test_radar_inventory.py` 22.
 - Prossimo passo: G3b (percorso critico), poi RAD-02 sui log di sviluppo del §10; GT-01 è libero.
 
-
 ## 2026-11-25 — Code review di RAD-00: login Supabase e host di Mannheim — fatto
 
 - Branch / PR: `claude/delir-dataset-research-1a7xd5`.
@@ -2195,7 +2206,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo passo: E1.1, con il giro completo dei 18 compiti.
 
-
 ## 2026-12-07 — E1.1 difetti del banco — in corso (meta non raggiunta)
 
 - Branch: `claude/enterprise-agents-analysis-9e2508`. Punto E1.1 di
@@ -2244,7 +2254,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   scritta solo se cambia, documentazione VPT), `simplify` (regole a icona duplicate unificate).
 - Skill: web-design-guidelines, ui-visual-validator, code-review, simplify.
 
-
 ## 2026-12-11 — H1.4 instradamento unico e ragionamento con i tool — fatto
 
 - Branch: `claude/great-sagan-tf9mz7`, PR #229. Punto H1.4 di
@@ -2270,7 +2279,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Unito su main (#229, `02bb40d`). Aperto per Sohayb: i controlli di risposta di tre compiti del banco.
 - Prossimo: E3 (banco sul lavoro vero) o P2 (latenza della delega).
-
 
 ## 2026-12-13 — P2 latenza della delega, prima parte — unita, punto aperto
 
@@ -2301,7 +2309,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo: misura ripetuta (3 giri, 6 compiti, main e branch) quando la spesa e' rialzata;
   se la meta resta lontana, domande in sola lettura dal router dritte allo specialista.
-
 
 ## 2026-12-15 — P2 latenza della delega, seconda parte — unita, punto aperto
 

@@ -51,7 +51,10 @@ disgiunti: A tocca `ops/`, `.github/`, `Dockerfile`, `.kamal/`; B tocca
 
 ## ③ Blocker (decisioni di Sohayb — bloccano l'inizio)
 
-1. **VM Oracle A1 — UNKNOWN.**
+> **Deciso il 2026-12-22: il pilota parte su AWS.** Macchina, rete, backup e prove: `ops/aws.md`. Dove sotto si legge
+> Oracle o OCI vale quel documento.
+
+1. **VM Oracle A1 — superato.**
    Va guardata la console OCI. *Always Free* garantisce solo **2 OCPU / 12 GB**
    totali di Ampere A1; i 4 OCPU / 24 GB possono essere temporanei (crediti
    trial). **Regola di progetto: PROD deve reggere a 2 OCPU / 12 GB.**
@@ -509,8 +512,9 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   Chi guarda fra tutti (code, link pubblici, registro dei consumi, migration) lo dichiara con
   `across_tenants(session)`. I filtri in Python restano: sono due livelli. Fuori: le tabelle dei
   checkpoint LangGraph, che non hanno `tenant_id` e portano il tenant nella chiave.
-  L'app usa lo stesso ruolo per le due viste, quindi la RLS protegge da un filtro dimenticato,
-  non da chi esegue SQL arbitrario con quel ruolo.
+  Terzo passo (SEC-30): l'app usa `delir_workspace_app`, che legge e scrive righe ma non puo' togliere la
+  RLS; `delir_workspace` possiede le tabelle e lo usa solo la migrazione. La RLS resta una difesa da un filtro
+  dimenticato: chi esegue SQL arbitrario puo' ancora impostarsi il tenant.
   Gli episodi senza proprietario dimostrabile hanno `tenant_id` NULL e non li vede
   nessuno. Per elencarli e assegnarli, a mano e solo a proprietario accertato, dal
   superuser del cluster (l'unico ruolo che passa la RLS):

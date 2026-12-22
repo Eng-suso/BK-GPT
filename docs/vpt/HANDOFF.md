@@ -63,8 +63,11 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-05 token admin | **PASS**, su `main` (PR #260) | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
 | SEC-06 workspace | **PASS**, su `main` (PR #262) | `0047_workspace_rls`: RLS su ogni tabella con `tenant_id`; `backend/local_store.py` imposta il tenant a ogni transazione, `across_tenants` per code e link pubblici. scelta confermata da Sohayb il 2026-12-22 |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
-| SEC-11 ruoli DB | corretto, sesta PR | ogni password del database in un solo servizio: `migrate`, `worker`, `app` |
-| SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
+| SEC-11 ruoli DB | **PASS**, su `main` (PR #265) | ogni password del database in un solo servizio: `migrate`, `worker`, `app` |
+| SEC-13 Neo4j, SEC-14 Mem0 | corretto, settima PR | `forget` tocca solo memorie del consulente; canary con due account su ogni lettura (`test_recall_two_accounts.py`, `test_gateway.py`: quello su Neo4j gira solo in CI) |
+| SEC-28 percorsi dei file | corretto, settima PR | scrittura su `main` (PR #264); ora anche lettura e cancellazione solo nella cartella dello spazio di lavoro |
+| SEC-30 ruolo unico del workspace | corretto, settima PR | l'app usa `delir_workspace_app`: righe e basta, non può togliere la RLS. Vedi sotto |
+| Cancellazione completa (P0) | corretto, settima PR | eliminare un'intervista la toglie da memoria, Mem0, code, grafo e Fonti. Vedi sotto |
 | SEC-15 tool distruttivi | **su `main`** (PR #261) | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
 | SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
@@ -81,10 +84,15 @@ Resta fuori, da sapere:
 
 - `confirm_workspace_write` (crea clienti e progetti in «Chiedi approvazione») e i metodi (`confirm_save`) li
   conferma ancora il modello dopo il sì scritto. Creano, non cancellano; stessa strada se si vuole chiudere anche lì.
-- Eliminare una singola intervista toglie scheda e testo originale. Restano il riassunto in memoria (Mem0 e canonical),
-  la voce tra le fonti del progetto e le affermazioni estratte nel grafo: spariscono solo eliminando il processo.
-  L'avviso lo dice. Cancellarla ovunque va fatto con SEC-13.
-- `pending_action` conserva i testi mostrati anche dopo la risposta: serve una scadenza (SEC-14).
+
+**Cancellazione completa, com'è fatta.** `erase.erase_episode` è l'unica strada per un'intervista. Un trigger (0023)
+mette in coda la cancellazione da Mem0 per ogni riga di memoria che sparisce, da qualunque strada; il worker riprova. La
+coda di ingestion perde il testo a lavoro finito. Prova: `tests/evidence/test_episode_delete_erases_evidence.py`. Resta:
+- quello già scritto nelle chat e nelle versioni salvate del processo: l'avviso alla persona lo dice;
+- una contraddizione che cita l'intervista con parole diverse da affermazione e citazione salvate non si riconosce;
+- un file già confermato come fonte si elimina solo con il processo o il progetto (`SourceNotDiscardable`): da decidere
+  se serve un'eliminazione da sola, con la sua schermata;
+- se Mem0 rifiuta troppe volte, la cancellazione finisce fra i falliti e il pannello Stato la conta.
 
 **SEC-06, cosa sapere.** Una tabella nuova con `tenant_id` e senza policy fa fallire
 `tests/workspace/test_workspace_rls.py`. Un id scelto dal browser può essere già di un altro spazio e il database lo
@@ -102,6 +110,25 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
 Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).
 
+**Terza review (2026-12-22, commit `6bbcd27c`).** Conferma RLS, backup e percorsi in scrittura; non vede ancora SEC-11.
+I due residui che indicava (SEC-28 in lettura e cancellazione, SEC-30) sono corretti; resta la lista delle prove su AWS.
+- SEC-29: chiuso, il pilota parte da un database vuoto.
+
+**SEC-30, cosa sapere.** `delir_workspace` possiede le tabelle e lo usa solo `migrate` (`WORKSPACE_MIGRATOR_URL`); l'app e
+il worker usano `delir_workspace_app` (`WORKSPACE_DATABASE_URL`). I permessi sulle tabelle future vengono da
+`ops/postgres/init/02-workspace.sh`. Le tabelle dei checkpoint le crea la migrazione, non più l'app.
+- Lo script gira solo su un volume nuovo. Un `.env` di prima vuole `DELIR_WORKSPACE_APP_PASSWORD`, e il ruolo va creato a
+  mano (`ops/README.md`), oppure si riparte da un volume vuoto.
+- In sviluppo senza quella password l'app resta il proprietario, come prima.
+- `app.across_tenants` resta un'impostazione: chi esegue SQL arbitrario potrebbe comunque scegliersi il tenant, quindi un
+  ruolo a parte per le letture fra spazi non aggiunge una difesa.
+
+**Il pilota parte su AWS** (Sohayb, 2026-12-22), non sulla VM Oracle. Si configura dopo: prima il prodotto. Cosa creare e come dimostrarlo: `ops/aws.md`.
+- Una EC2 arm64 da 16 GB, nessuna porta in ingresso, dischi cifrati, backup su S3 con una chiave che sa solo scrivere.
+- `ops/aws_check.py`, da AWS CloudShell, è la prova per SEC-19, 20 e 23: scritto e provato con risposte finte, mai
+  ancora su un account vero.
+- Il backup non legge né cancella dal bucket: provato con rclone contro un S3 finto (solo PUT e POST).
+
 **SEC-11, cosa sapere.** In produzione l'immagine ha tre ruoli (`ops/docker/entrypoint.sh`): `migrate` ha la password
 di `delir_migrator` ed esce, `worker` ha quella di `delir_worker` e lavora ingestion, Neo4j e Mem0, `app` non ha nessuna
 delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`, `backend/memory/projection_queues.py`).
@@ -114,12 +141,9 @@ delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`
 - `restore.sh --live` ora si rifiuta con connessioni aperte e ripristina ogni database in una transazione, anche sopra
   uno schema più nuovo del backup.
 - Mem0: la potatura cancellava dopo 14 giorni l'unico id della copia, e una cancellazione chiesta dopo diceva "ok" senza
-  cancellarla. Ora toglie il testo e tiene l'id. **Da chiudere in SEC-13:** una memoria ancora in coda quando si cancella
-  viene proiettata dopo, e il testo resta in `mem0_projection_log` fino alla potatura (l'app lì può solo inserire).
-- Resta: `delir_workspace` possiede le tabelle del database `workspace`, quindi l'app potrebbe togliere la RLS di
-  SEC-06. Un ruolo solo DML chiede un bootstrap a mano sui volumi esistenti: da fare quando si prepara la VM.
+  cancellarla. Ora toglie il testo e tiene l'id.
 
-**Dopo SEC-11**, in codice: SEC-13, 14, 17, 18, 21, 25, 26, 27. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Prossimo, in codice:** SEC-17, 18, 21, 25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01

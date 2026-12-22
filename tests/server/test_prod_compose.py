@@ -1,6 +1,6 @@
 """Le regole del deploy di produzione, controllate a ogni modifica del compose.
 
-La VM e' una sola (Oracle A1, 2 OCPU / 12 GB garantiti): un limite di memoria
+La macchina e' una sola (EC2 da 16 GB, ops/aws.md): un limite di memoria
 alzato per sbaglio, o una porta pubblicata su 0.0.0.0, non si vedono finche'
 la macchina non va in OOM o qualcuno non entra. Qui si vedono prima del merge.
 """
@@ -16,7 +16,7 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: 12 GB della VM meno ~1 GB per il sistema e cloudflared.
+#: Resta quello pensato per 12 GB: su 16 lascia spazio a sistema, cloudflared e cache.
 MEMORY_BUDGET_BYTES = 11 * 1024**3
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
@@ -71,13 +71,19 @@ def test_each_database_password_lives_in_one_service():
     app_services = ("app", "migrate", "worker")
     holders = {
         role: {name for name in app_services if role in str(services[name].get("environment", {}))}
-        for role in ("delir_migrator", "delir_worker", "MIGRATOR", "WORKER_PASSWORD")
+        for role in (
+            "delir_migrator", "delir_worker", "MIGRATOR", "WORKER_PASSWORD",
+            # Chi possiede le tabelle puo' togliere la RLS fra gli spazi (SEC-30).
+            "delir_workspace:", "WORKSPACE_PASSWORD",
+        )
     }
     assert holders == {
         "delir_migrator": {"migrate"},
         "MIGRATOR": {"migrate"},
         "delir_worker": {"worker"},
         "WORKER_PASSWORD": {"worker"},
+        "delir_workspace:": {"migrate"},
+        "WORKSPACE_PASSWORD": {"migrate"},
     }
     assert not any("env_file" in services[name] for name in app_services)
 

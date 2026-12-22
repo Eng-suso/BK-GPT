@@ -2,7 +2,8 @@
 
 One-shot. Legge i file SQLite legacy in `data/_legacy_sqlite/` (`workspace.db`,
 `chat_history.db`, `episodic_memory.db`) e inserisce le righe nel Postgres
-puntato da `WORKSPACE_DATABASE_URL` (che deve essere configurata).
+puntato da `WORKSPACE_MIGRATOR_URL` o, in sviluppo, da `WORKSPACE_DATABASE_URL`: serve il
+proprietario delle tabelle, per svuotarle e riallineare le sequenze.
 
 Le tabelle di destinazione le crea l'app all'import (`create_all`); questo
 script assume che esistano gia' e siano vuote (o passa `--truncate`).
@@ -157,11 +158,11 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="conta soltanto, non scrive")
     args = parser.parse_args()
 
-    if not settings.workspace_database_url:
+    if not settings.workspace_owner_url:
         print("WORKSPACE_DATABASE_URL non configurata", file=sys.stderr)
         return 2
 
-    dst = create_engine(settings.workspace_database_url, future=True)
+    dst = create_engine(settings.workspace_owner_url, future=True)
 
     # lo schema di destinazione lo porta a head Alembic (migrations_workspace)
     from backend.local_store import ensure_schema

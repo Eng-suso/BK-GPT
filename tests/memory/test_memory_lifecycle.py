@@ -444,7 +444,7 @@ def test_tombstone_matches_a_reworded_but_identical_statement(fake_mem0, thread)
 
 
 @requires_canonical
-def test_canonical_row_is_rejected_so_a_replay_cannot_resurrect_it(fake_mem0, thread):
+def test_canonical_row_is_deleted_so_a_replay_cannot_resurrect_it(fake_mem0, thread):
     from backend.db import canonical_session
     from backend.memory import canonical_memory
 
@@ -463,11 +463,15 @@ def test_canonical_row_is_rejected_so_a_replay_cannot_resurrect_it(fake_mem0, th
     _confirm(thread)
 
     with canonical_session(settings.default_consultant_id) as session:
-        status = session.execute(
-            text("SELECT status FROM semantic_memory WHERE id = CAST(:id AS uuid)"),
+        left = session.execute(
+            text("SELECT count(*) FROM semantic_memory WHERE id = CAST(:id AS uuid)"),
             {"id": row_id},
         ).scalar_one()
-    assert status == "rejected"
+        quoted = session.execute(
+            text("SELECT count(*) FROM pending_action WHERE params::text || preview LIKE :s"),
+            {"s": f"%{statement}%"},
+        ).scalar_one()
+    assert (left, quoted) == (0, 0)
 
 
 @requires_canonical
@@ -542,3 +546,25 @@ def test_expired_pending_action_is_not_confirmable(thread, monkeypatch):
         )
         is None
     )
+
+
+def test_another_consultants_memory_is_neither_shown_nor_deleted(monkeypatch):
+    """Mem0 legge e cancella per id senza guardare di chi e' (SEC-14)."""
+    mem0 = FakeMem0()
+    monkeypatch.setattr(mem0_client, "get_memory", lambda: mem0)
+    monkeypatch.setattr(settings, "canonical_database_url", None)
+    mem0.add("margine riservato di A", user_id="a")
+    (secret_id,) = mem0.items
+
+    resolved = forget.resolve_targets(
+        consultant_id="b", mem0_user_id="b", memory_ids=[secret_id]
+    )
+    assert resolved["status"] == "empty" and resolved["targets"] == []
+
+    target = [{"memory_id": secret_id, "statement": ""}]
+    refused = forget.execute_forget(consultant_id="b", mem0_user_id="b", targets=target)
+    assert refused["status"] == "partial" and refused["deleted"] == []
+    assert secret_id in mem0.items
+
+    done = forget.execute_forget(consultant_id="a", mem0_user_id="a", targets=target)
+    assert done["deleted"] == [secret_id] and secret_id not in mem0.items

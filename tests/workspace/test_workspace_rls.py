@@ -82,6 +82,14 @@ def test_looking_across_accounts_is_explicit_and_ends_with_the_block(owners: tup
         assert set(session.scalars(query)) == {owners[0]}
 
 
+def test_an_error_inside_the_block_closes_the_wide_view(owners: tuple[str, str]) -> None:
+    """Chi gestisce l'errore e continua nella stessa transazione rivede solo le sue righe (SEC-30)."""
+    with acting_as(owners[0]), workspace_connection() as session:
+        with pytest.raises(ValueError), across_tenants(session):
+            raise ValueError
+        assert set(session.scalars(select(WorkspaceClient.tenant_id))) == {owners[0]}
+
+
 def test_the_same_name_in_two_accounts_gets_two_ids(owners: tuple[str, str]) -> None:
     """Gli id sono unici fra tutti: chi ne sceglie uno deve vedere anche quelli occupati altrove."""
     name = f"Rossi {uuid.uuid4().hex[:6]}"

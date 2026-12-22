@@ -15,6 +15,7 @@ if not settings.workspace_database_url:
 
 from backend.database import Base, ChatMessage, ChatSession, chat_connection  # noqa: E402
 from backend.local_store import across_tenants  # noqa: E402
+from tests.workspace_owner import owner_engine  # noqa: E402
 from scripts.migrate_local_sqlite_to_pg import _copy_table, _reset_sequence  # noqa: E402
 
 
@@ -33,7 +34,7 @@ def test_rows_of_every_workspace_arrive_and_new_ids_do_not_collide(tmp_path: Pat
                 id=first + offset, thread_id=thread, tenant_id=tenant, role="user", content="c", created_at=stamp))
 
     # Come lo script: un engine suo, senza il proprietario impostato da `local_engine`.
-    dst = create_engine(settings.workspace_database_url)
+    dst = owner_engine()
     try:
         assert _copy_table(src, dst, "chat_sessions", False) == (2, 0)
         assert _copy_table(src, dst, "chat_messages", False) == (2, 0)
