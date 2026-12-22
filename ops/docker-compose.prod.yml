@@ -43,7 +43,7 @@ x-delir-env: &delir-env
   DELIR_DEFAULT_TENANT_ID: ${DELIR_DEFAULT_TENANT_ID:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_DEFAULT_TENANT_ID}}
   DELIR_ALLOWED_TENANT_IDS: ${DELIR_ALLOWED_TENANT_IDS:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_ALLOWED_TENANT_IDS}}
   # Le password finiscono dentro un URL: solo lettere e cifre.
-  WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
+  WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace_app:${DELIR_WORKSPACE_APP_PASSWORD:?serve DELIR_WORKSPACE_APP_PASSWORD}@postgres:5432/workspace
   CANONICAL_DATABASE_URL: postgresql+psycopg://delir_app:${DELIR_APP_PASSWORD}@postgres:5432/delir
   MEM0_DATABASE_URL: postgresql://delir_mem0:${DELIR_MEM0_PASSWORD}@postgres:5432/mem0
   NEO4J_URL: bolt://neo4j:7687
@@ -119,7 +119,7 @@ services:
         condition: service_healthy
     environment:
       DELIR_ENVIRONMENT: prod
-      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
+      WORKSPACE_MIGRATOR_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
       CANONICAL_MIGRATOR_URL: postgresql+psycopg://delir_migrator:${DELIR_MIGRATOR_PASSWORD}@postgres:5432/delir
     healthcheck:
       disable: true

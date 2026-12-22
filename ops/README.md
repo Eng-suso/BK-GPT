@@ -23,7 +23,8 @@ Al primo avvio del volume Postgres girano, come superuser:
 - `postgres/init/02-workspace.sh` — ruolo `delir_workspace`, database
   `workspace` che possiede (stato operativo: clienti/progetti/processi/BPMN/
   simulazioni + cronologia chat + indice memoria episodica + checkpoint
-  LangGraph)
+  LangGraph); con `DELIR_WORKSPACE_APP_PASSWORD` anche `delir_workspace_app`, il
+  ruolo dell'app in produzione: legge e scrive righe, non può togliere la RLS
 
 Gli script di inizializzazione girano solo alla creazione del volume. Non
 eliminare il volume DEV per rieseguirli: prima serve un piano di migrazione o

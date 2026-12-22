@@ -71,13 +71,19 @@ def test_each_database_password_lives_in_one_service():
     app_services = ("app", "migrate", "worker")
     holders = {
         role: {name for name in app_services if role in str(services[name].get("environment", {}))}
-        for role in ("delir_migrator", "delir_worker", "MIGRATOR", "WORKER_PASSWORD")
+        for role in (
+            "delir_migrator", "delir_worker", "MIGRATOR", "WORKER_PASSWORD",
+            # Chi possiede le tabelle puo' togliere la RLS fra gli spazi (SEC-30).
+            "delir_workspace:", "WORKSPACE_PASSWORD",
+        )
     }
     assert holders == {
         "delir_migrator": {"migrate"},
         "MIGRATOR": {"migrate"},
         "delir_worker": {"worker"},
         "WORKER_PASSWORD": {"worker"},
+        "delir_workspace:": {"migrate"},
+        "WORKSPACE_PASSWORD": {"migrate"},
     }
     assert not any("env_file" in services[name] for name in app_services)
 

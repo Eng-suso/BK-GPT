@@ -42,6 +42,7 @@ SECRET_KEYS = (
     "DELIR_WORKER_PASSWORD",
     "DELIR_MEM0_PASSWORD",
     "DELIR_WORKSPACE_PASSWORD",
+    "DELIR_WORKSPACE_APP_PASSWORD",
     "NEO4J_PASSWORD",
     "DELIR_API_TOKEN",
     "DELIR_ADMIN_TOKEN",
@@ -105,6 +106,7 @@ class LocalReleaseSettings(Settings):
     DELIR_WORKER_PASSWORD: SecretStr
     DELIR_MEM0_PASSWORD: SecretStr
     DELIR_WORKSPACE_PASSWORD: SecretStr
+    DELIR_WORKSPACE_APP_PASSWORD: SecretStr
     neo4j_password: SecretStr
     delir_api_token: SecretStr
     delir_admin_token: SecretStr
@@ -120,6 +122,7 @@ class LocalReleaseSettings(Settings):
         "DELIR_WORKER_PASSWORD",
         "DELIR_MEM0_PASSWORD",
         "DELIR_WORKSPACE_PASSWORD",
+        "DELIR_WORKSPACE_APP_PASSWORD",
         "neo4j_password",
         "delir_api_token",
         "delir_admin_token",
