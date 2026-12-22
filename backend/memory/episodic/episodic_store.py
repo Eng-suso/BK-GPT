@@ -162,11 +162,26 @@ def slugify(value: str) -> str:
     return slug[:60] or "episode"
 
 
-def source_directory(episode_type: str) -> Path:
+def _tenant_directory() -> Path:
     # Il tenant puo' contenere ":" (non valido in un percorso Windows): una sua
     # impronta separa le cartelle senza che due tenant possano coincidere.
     owner = hashlib.sha256(get_current_tenant_id().encode("utf-8")).hexdigest()[:16]
-    directory = SOURCES_DIR / owner / f"{slugify(episode_type)}s"
+    return SOURCES_DIR / owner
+
+
+def _own_file(path: str) -> Path | None:
+    """Il file di una fonte, se sta nella cartella di questo spazio di lavoro (SEC-28).
+
+    Il percorso arriva dal database: leggerlo o cancellarlo cosi' com'e' vorrebbe
+    dire fidarsi di quella riga per qualunque file del server. `resolve` segue anche
+    i collegamenti simbolici.
+    """
+    resolved = Path(path).resolve()
+    return resolved if resolved.is_relative_to(_tenant_directory().resolve()) else None
+
+
+def source_directory(episode_type: str) -> Path:
+    directory = _tenant_directory() / f"{slugify(episode_type)}s"
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
@@ -456,7 +471,8 @@ def read_source_text(source: "EpisodeSource | dict | None") -> str:
     if not path:
         return ""
     try:
-        return Path(path).read_text(encoding="utf-8")
+        own = _own_file(path)
+        return own.read_text(encoding="utf-8") if own else ""
     except OSError:
         return ""
 
@@ -800,19 +816,17 @@ def delete_episode_memory(episode_id: str) -> dict:
 
     deleted_paths = []
     skipped_paths = []
-    source_root = SOURCES_DIR.resolve()
     for source_path in source_paths:
-        path = Path(source_path)
         try:
-            resolved = path.resolve()
-            if not resolved.is_relative_to(source_root):
-                skipped_paths.append(str(path))
+            resolved = _own_file(source_path)
+            if resolved is None:
+                skipped_paths.append(source_path)
                 continue
             if resolved.exists():
                 resolved.unlink()
                 deleted_paths.append(str(resolved))
         except OSError:
-            skipped_paths.append(str(path))
+            skipped_paths.append(source_path)
 
     return {
         "status": "deleted",
