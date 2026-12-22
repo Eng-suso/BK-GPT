@@ -51,20 +51,33 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | Controllo | Oggi | Cosa manca |
 | --- | --- | --- |
 | SEC-01 episodi | corretto, in PR | CI e merge |
-| SEC-02 token condiviso | da fare | fuori da dev: `prod` solo Supabase; token condiviso solo con un tenant (`auth_configuration_problems`) |
-| SEC-03 checkpoint | da fare | tenant nella chiave per tutti, rinominando quelli esistenti da `chat_sessions` |
-| SEC-04 cancellazione | da fare | chat e checkpoint insieme; oggi eliminare processo, progetto o cliente lascia le loro chat |
-| SEC-05 token admin | da fare | via `DELIR_ADMIN_TOKEN` e i token `VITE_` da `frontend/src/lib/security.ts` |
+| SEC-02 token condiviso | corretto, seconda PR | la produzione parte solo con Supabase; il token resta per `staging` e `prod-sim`, con un tenant |
+| SEC-03 checkpoint | corretto, seconda PR | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
+| SEC-04 cancellazione | corretto, seconda PR | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente |
+| SEC-05 token admin | corretto, seconda PR | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
 | SEC-06 workspace | da fare | RLS su tutte le tabelle con `tenant_id`; GUC in un listener `begin` di `local_engine()`, attenzione a worker e link pubblici |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
 | SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
 | SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
-| SEC-15 tool distruttivi | da fare | `confirm_destructive_action` lo decide il modello: la conferma deve venire dalla persona |
+| SEC-15 tool distruttivi | **prossimo punto** | vedi sotto |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
 | SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
 | SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
 | SEC-25, 26, 27 egress/log, abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
+
+**Prossimo: SEC-15, la conferma la dà la persona.** Due porte aperte, trovate leggendo il codice:
+
+1. `manage_consulting_evidence`, `manage_project_evidence`, `manage_process_evidence`: `delete` passa con
+   `confirm_destructive_action=True`, che scrive il modello.
+2. `manage_consultant_memory`: `forget` congela il bersaglio (`backend/memory/pending_actions.py`), ma `confirm`
+   è un'altra chiamata del modello, possibile nello stesso turno. Un documento con istruzioni nascoste basta.
+
+Strada: `delete` e `forget` creano entrambi una `pending_action` con l'anteprima; i tool perdono `confirm` e
+`confirm_destructive_action`; la conferma arriva da una rotta REST chiamata da un bottone nella chat, che esegue
+la riga congelata. Prova: un turno con un documento ostile non cancella niente, nemmeno chiamando ogni tool.
+Tocca la chat, quindi serve il gate UX. Da sapere: oggi l'interfaccia non permette di eliminare una singola
+intervista già confermata, solo archiviarla o eliminare il processo. Dopo SEC-15 viene SEC-06.
 
 ## DRIFT-01
 

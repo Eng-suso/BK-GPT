@@ -18,6 +18,20 @@ Modello:
 
 ---
 
+## 2026-12-22 — SEC-02…05 accesso, checkpoint, cancellazione, token — corretto, seconda PR
+
+- Branch: `claude/gifted-mayer-5dtcja`, dopo la PR di SEC-01.
+- Misura: suite backend 4.259 superati, 51 saltati; frontend 927 superati, typecheck e lint puliti. Bundle
+  costruito con `VITE_DELIR_ADMIN_TOKEN` e `VITE_DELIR_API_TOKEN` canary: 0 file li contengono.
+- SEC-02: con `DELIR_AUTH_PROVIDER=token` l'app parte solo in `staging` e `prod-sim`, e con un solo tenant.
+- SEC-03: la chiave dei checkpoint porta sempre lo spazio di lavoro; `0046_checkpoint_owner` rinomina quelli
+  esistenti dal proprietario scritto in `chat_sessions`.
+- SEC-04: più ampio della review. Eliminare un processo, un progetto o un cliente lasciava le sue chat, e gli id
+  si riusano: un processo ricreato con lo stesso nome le ritrovava. Ora chat e checkpoint si tolgono insieme; se
+  un agente sta rispondendo la cancellazione risponde 409 e non toglie niente.
+- SEC-05: via il token admin e i token `VITE_` dal frontend.
+- Prossimo passo: SEC-15, scheda in `HANDOFF.md` § SEC.
+
 ## 2026-12-22 — SEC-01 episodi per spazio di lavoro — in PR
 
 - Branch: `claude/gifted-mayer-5dtcja`. Skill: `code-review`, `security-review`, `simplify`.
