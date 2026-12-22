@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-22T18:11:16.863Z",
+  "captured_at": "2026-12-22T20:01:04.960Z",
   "screen": {
     "recognized": {
       "case": [
@@ -12,7 +12,7 @@
       "resource": "Utente"
     },
     "quality": {
-      "events": "19466",
+      "events": "19.466",
       "excluded": "10",
       "cases": "3427",
       "activities": "20",
@@ -123,11 +123,11 @@
       "weight": {
         "Tutti i casi": [
           "21g 15h in più",
-          "26g 11h in più"
+          "26g 11h in più ± 3g 4h"
         ],
         "A parità di Fornitore": [
           "12h 50 min in meno",
-          "11g 12h in più"
+          "11g 12h in più ± 3g 1h"
         ]
       },
       "groups": {
@@ -283,36 +283,14 @@
       ]
     },
     "scale": {
-      "10000": {
-        "megabytes": 6,
-        "upload_seconds": 0.8,
-        "analysis_seconds": 2.4,
-        "quality": {
-          "events": "74882",
-          "excluded": "4423",
-          "cases": "10000",
-          "activities": "39",
-          "cycle": "85g",
-          "p90": "134g 2h",
-          "waiting": "Non misurabile",
-          "processing": "Non misurabile",
-          "cost": "Non nel log"
-        },
-        "period": {
-          "far": "15",
-          "from": "2017-03-13",
-          "to": "2019-04-30",
-          "kept": "9985"
-        }
-      },
       "25000": {
         "megabytes": 13.5,
-        "upload_seconds": 2.2,
-        "analysis_seconds": 4.9,
+        "upload_seconds": 2.3,
+        "analysis_seconds": 2.4,
         "quality": {
-          "events": "168219",
-          "excluded": "11308",
-          "cases": "25000",
+          "events": "168.219",
+          "excluded": "11.308",
+          "cases": "25.000",
           "activities": "39",
           "cycle": "89g 20h",
           "p90": "134g 21h",
@@ -323,32 +301,145 @@
         "period": {
           "far": "24",
           "from": "2017-04-27",
-          "to": "2019-04-30"
+          "to": "2019-04-30",
+          "kept": "24.976"
         }
       },
       "50000": {
         "megabytes": 25.5,
-        "upload_seconds": 1.2,
-        "refused": "Il file supera il limite di 25 MB."
+        "upload_seconds": 2.4,
+        "analysis_seconds": 4.4,
+        "quality": {
+          "events": "317.421",
+          "excluded": "22.903",
+          "cases": "50.000",
+          "activities": "39",
+          "cycle": "87g 12h",
+          "p90": "134g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        },
+        "period": {
+          "far": "45",
+          "from": "2017-06-21",
+          "to": "2019-01-18"
+        }
       },
       "251734": {
         "megabytes": 120.3,
-        "upload_seconds": 0.5,
-        "refused": "Il file supera il limite di 25 MB."
+        "upload_seconds": 6.4,
+        "analysis_seconds": 13.5,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        },
+        "period": {
+          "far": "102",
+          "from": "2017-03-31",
+          "to": "2019-10-03"
+        }
       }
-    }
+    },
+    "runs": [
+      {
+        "upload_seconds": 6.8,
+        "analysis_seconds": 12.3,
+        "peak_megabytes": 1576,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 6.9,
+        "analysis_seconds": 12.4,
+        "peak_megabytes": 1711,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 6.3,
+        "analysis_seconds": 12.4,
+        "peak_megabytes": 1751,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 6.9,
+        "analysis_seconds": 12.4,
+        "peak_megabytes": 1679,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 6.8,
+        "analysis_seconds": 13.4,
+        "peak_megabytes": 1638,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      }
+    ]
   },
   "seconds": {
-    "cliente, progetto e processo": 4.6,
-    "import del BPMN": 0.7,
+    "cliente, progetto e processo": 5.1,
+    "import del BPMN": 0.8,
     "caricamento del file": 1.1,
     "abbinamento e KPI": 0.9,
     "aderenza al processo": 0.8,
-    "confronti": 2.9,
-    "casi tagliati ai bordi": 1.7,
+    "confronti": 3.6,
+    "casi tagliati ai bordi": 1.2,
     "reale contro simulato": 0.1
   },
-  "errors": [
-    "413 /v1/workspace/processes/acquisto-imballaggi-10/event-logs"
-  ]
+  "errors": []
 }
