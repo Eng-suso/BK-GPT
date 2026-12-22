@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -170,3 +170,21 @@ class TranscriptionResponse(BaseModel):
     segments: list[dict[str, Any]] = []
     dropped_segments: int = 0
     duration: float | None = None
+
+
+class DeletionRequest(BaseModel):
+    """Quello che l'agente propone di eliminare, come lo legge la persona che decide."""
+
+    id: str
+    kind: Literal["forget_memory", "delete_evidence"]
+    items: list[str]
+
+
+class OpenDeletionRequest(BaseModel):
+    request: DeletionRequest | None
+
+
+class DeletionOutcome(BaseModel):
+    status: Literal["deleted", "partial"]
+    deleted: int
+    total: int

@@ -167,6 +167,20 @@ def create_chat_session(
     }
 
 
+def agent_conversation_keys(thread_id: str) -> list[str]:
+    """Le chiavi con cui l'agente conosce una conversazione del tenant corrente.
+
+    Raises:
+        ChatSessionNotAvailable: La conversazione non c'e', o e' di un altro.
+    """
+    with chat_connection() as session:
+        chat_session = session.get(ChatSession, thread_id)
+        if chat_session is None or chat_session.tenant_id != get_current_tenant_id():
+            raise ChatSessionNotAvailable("Sessione non disponibile per il tenant corrente.")
+        own_key = agent_checkpoint_thread_id(thread_id, chat_session.scope_key)
+        return sorted({own_key, *conversation_keys(session, thread_id)})
+
+
 def list_chat_sessions(limit: int = 50, scope_key: str | None = None) -> list[dict]:
     tenant_id = get_current_tenant_id()
     statement = (
