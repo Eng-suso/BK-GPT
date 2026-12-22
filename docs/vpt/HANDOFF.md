@@ -85,7 +85,7 @@ Resta fuori, da sapere:
 nasconde: chi inserisce lo cerca con `across_tenants` (vedi `unique_id`, `create_chat_session`). Le tabelle dei
 checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 
-**Seconda review (2026-12-22, commit `2494f27`), quinta PR.** Due rischi nuovi e due buchi della CI:
+**Seconda review (2026-12-22, commit `2494f27`), su `main` (PR #264).** Due rischi nuovi e due buchi della CI:
 - SEC-28 (P1): `occurred_at`, scritto dall'agente, finiva intero nel nome del file (`episodic_store.py`); con `../`
   usciva dalla cartella. Corretto: solo un giorno valido, o oggi. I test falliscono senza la correzione.
 - SEC-29 (P0 se il database ha episodi precedenti alla 0045): il proprietario viene dal progetto di oggi, e

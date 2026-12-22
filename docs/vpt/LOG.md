@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-22 — SEC-28, SEC-29 e CI, dalla seconda review — corretto, quinta PR
+## 2026-12-22 — SEC-28, SEC-29 e CI, dalla seconda review — unito (PR #264)
 
 - Branch: `claude/gifted-mayer-5dtcja`. SEC-28 riprodotto (3 percorsi su 5 uscivano dalla cartella) e corretto.
 - SEC-29: provata una migrazione che confrontava le date, scartata: progetti e processi non ne hanno una.
