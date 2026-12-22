@@ -6,6 +6,9 @@ interruzione, riavvio dopo un crash): due migrazioni parallele sullo stesso
 schema. In prod lo schema lo aggiorna un solo comando, `scripts.migrate`,
 prima dell'app e sotto un lock di Postgres; l'app non lo tocca.
 """
+import os
+import subprocess
+import sys
 import threading
 import time
 
@@ -81,3 +84,22 @@ def test_after_the_command_both_databases_are_at_head():
     if settings.canonical_migrator_url:
         current, head = _revision("alembic.ini", settings.canonical_migrator_url)
         assert current == head
+
+
+def test_an_empty_database_can_be_migrated_with_the_owner_role_alone():
+    """Il primo avvio in produzione: `migrate` non ha l'indirizzo dell'app, e la 0001 ne importa i modelli."""
+    code = (
+        "from scripts import migrate; migrate.use_the_owner_role(); "
+        "import backend.database, backend.workspace_storage; "
+        "import backend.memory.episodic.episodic_store"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], cwd=migrate.PROJECT_ROOT, capture_output=True, text=True, check=False,
+        env={
+            "PATH": os.environ["PATH"],
+            "DELIR_ENVIRONMENT": "prod",
+            "WORKSPACE_DATABASE_URL": "",
+            "WORKSPACE_MIGRATOR_URL": settings.workspace_owner_url,
+        },
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
