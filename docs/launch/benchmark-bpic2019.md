@@ -16,7 +16,7 @@ Prova del 22 dicembre 2026. Chiunque può ripeterla: i comandi sono in fondo.
    che non usa codice di DeliR.
 
 DeliR ha riconosciuto da solo separatore, colonne e formato delle date: nessuna
-correzione a mano. Dal file caricato ai risultati sono passati circa 3 secondi di
+correzione a mano. Dal file caricato ai risultati sono passati meno di 3 secondi di
 attesa della macchina; un consulente impiega di più, perché legge.
 
 ## Cosa mostra DeliR
@@ -57,8 +57,8 @@ Primi ordini del dataset originale, stesso percorso nelle schermate:
 
 | Ordini | Righe | File | Caricamento | Analisi |
 |---|---|---|---|---|
-| 10.000 | 79.305 | 6 MB | 1,2 s | 2,4 s |
-| 25.000 | 179.527 | 13,5 MB | 1,4 s | 5,4 s |
+| 10.000 | 79.305 | 6 MB | 0,9 s | 2,4 s |
+| 25.000 | 179.527 | 13,5 MB | 2,2 s | 4,9 s |
 | 50.000 | 340.324 | 25,5 MB | rifiutato | limite di 25 MB |
 | 251.734 (tutti) | 1.595.923 | 120 MB | rifiutato | limite di 25 MB |
 
@@ -89,10 +89,11 @@ non si carica**.
 ## Ripetere la prova
 
 Accendi DeliR e il motore e crea la demo come in [demo-acquisti.md](demo-acquisti.md),
-aggiungendo `--out demo.json` al comando della demo. Poi:
+aggiungendo `--out demo.json` al comando della demo. Poi (se `npm run dev` stampa per
+DeliR una porta diversa da 3030, usa quella):
 
 ```bash
-node scripts/benchmark_bpic2019_screen.mjs --app http://127.0.0.1:5173 --demo demo.json
+node scripts/benchmark_bpic2019_screen.mjs --app http://127.0.0.1:3030 --demo demo.json
 ```
 
 ```bash
