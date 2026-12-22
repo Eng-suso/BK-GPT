@@ -1,0 +1,7 @@
+# Avvisi della scansione delle immagini accettati, ognuno con il motivo e una scadenza (SEC-21).
+vulnerabilities:
+  - id: CVE-2025-47273
+    purls: ["pkg:pypi/setuptools@70.3.0"]
+    expired_at: 2027-06-30
+    statement: >-
+      Non e' installato: lo cita solo l'inventario di build dentro il pacchetto `filelock`.
