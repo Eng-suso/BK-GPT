@@ -60,22 +60,22 @@ def get_data_egress():
 
 @router.get("/observability/queues")
 def get_queue_health():
-    """Stato delle code di proiezione (canonical -> Neo4j / Mem0). `stuck` > 0
+    """Stato delle proprie code di proiezione (canonical -> Neo4j / Mem0). `stuck` > 0
     = payload falliti troppe volte, da ispezionare (`last_error` in tabella)."""
     from backend.settings import settings
 
-    if not settings.canonical_worker_url:
+    if not settings.canonical_database_url:
         return {"status": "not_configured"}
-    from backend.workers import graph_worker, ingest_worker, mem0_worker
+    from backend.memory import projection_queues
 
     out: dict = {"status": "ok"}
-    for name, worker in (
-        ("kg_ingest_queue", ingest_worker),
-        ("graph_outbox", graph_worker),
-        ("mem0_projection_log", mem0_worker),
+    for name, stats in (
+        ("kg_ingest_queue", projection_queues.my_ingest_stats),
+        ("graph_outbox", projection_queues.my_graph_stats),
+        ("mem0_projection_log", projection_queues.my_mem0_stats),
     ):
         try:
-            out[name] = worker.queue_stats()
+            out[name] = stats()
         except Exception:  # noqa: BLE001
             # Il testo dell'eccezione (DSN, host, SQL) resta nei log: ogni
             # consulente vede questo pannello, e gli basta sapere che non risponde.

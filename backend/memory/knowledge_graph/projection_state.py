@@ -12,8 +12,8 @@ Una riga per cliente in `graph_projection_state` (migrazione 0019):
   diverso da Postgres. Resta finche' un confronto pulito non lo smentisce.
 
 Le funzioni ricevono la connessione: il worker scrive dentro la sua
-transazione, la riconciliazione come delir_migrator, il gateway legge con la
-DSN del worker.
+transazione, la riconciliazione come delir_migrator, il gateway legge come
+delir_app la vista del consulente (`backend/memory/projection_queues.py`).
 """
 
 from __future__ import annotations
@@ -22,13 +22,9 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import Connection, text
+from sqlalchemy.orm import Session
 
 from backend.memory.knowledge_graph.projector import PROJECTOR_VERSION
-
-_READ = text(
-    "SELECT watermark, projector_version, corrupt_since, corrupt_reason, verified_at "
-    "FROM graph_projection_state WHERE client_id = CAST(:cl AS uuid)"
-)
 
 _ADVANCE = text(
     "INSERT INTO graph_projection_state (client_id, watermark, projector_version) "
@@ -72,9 +68,20 @@ class ProjectionState:
         return self.corrupt_since is not None
 
 
-def read(conn: Connection, client_id: str) -> ProjectionState | None:
-    """Lo stato del cliente, o None se il suo grafo non ha mai ricevuto niente."""
-    row = conn.execute(_READ, {"cl": str(client_id)}).one_or_none()
+def read(
+    conn: Connection | Session, client_id: str, *, source: str = "graph_projection_state"
+) -> ProjectionState | None:
+    """Lo stato del cliente, o None se il suo grafo non ha mai ricevuto niente.
+
+    `source`: la tabella per il worker, la vista del consulente per l'app.
+    """
+    row = conn.execute(
+        text(
+            "SELECT watermark, projector_version, corrupt_since, corrupt_reason, verified_at "
+            f"FROM {source} WHERE client_id = CAST(:cl AS uuid)"
+        ),
+        {"cl": str(client_id)},
+    ).one_or_none()
     if row is None:
         return None
     return ProjectionState(

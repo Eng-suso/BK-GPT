@@ -22,8 +22,10 @@ _HEALTHY = {"pending": 3, "stuck": 0, "dead_letter": 0, "oldest_pending_age_s": 
 
 
 @pytest.fixture(autouse=True)
-def _worker_dsn(monkeypatch):
-    monkeypatch.setattr(settings, "canonical_worker_url", "postgresql+psycopg://w@h/db")
+def _canonical_dsn(monkeypatch):
+    monkeypatch.setattr(settings, "canonical_database_url", "postgresql+psycopg://a@h/db")
+    # L'app non ce l'ha piu': lo stato si legge lo stesso (SEC-11).
+    monkeypatch.setattr(settings, "canonical_worker_url", None)
     projection_health.clear_cache()
     yield
     projection_health.clear_cache()
@@ -36,7 +38,7 @@ def _queue(
     state: ProjectionState | None = None,
     state_error: Exception | None = None,
 ) -> None:
-    from backend.workers import graph_worker
+    from backend.memory import projection_queues
 
     def queue_stats(_client_id=None):
         if error is not None:
@@ -48,8 +50,8 @@ def _queue(
             raise state_error
         return state
 
-    monkeypatch.setattr(graph_worker, "queue_stats", queue_stats)
-    monkeypatch.setattr(graph_worker, "client_projection_state", client_projection_state)
+    monkeypatch.setattr(projection_queues, "my_graph_stats", queue_stats)
+    monkeypatch.setattr(projection_queues, "my_graph_state", client_projection_state)
 
 
 def _state(**change) -> ProjectionState:
@@ -96,8 +98,8 @@ def test_an_unreadable_queue_is_unknown_not_fresh(monkeypatch):
     assert not report.readable
 
 
-def test_without_the_worker_dsn_nobody_can_verify(monkeypatch):
-    monkeypatch.setattr(settings, "canonical_worker_url", None)
+def test_without_the_canonical_nobody_can_verify(monkeypatch):
+    monkeypatch.setattr(settings, "canonical_database_url", None)
 
     report = projection_report("client-1")
 
