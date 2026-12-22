@@ -18,18 +18,19 @@ Modello:
 
 ---
 
-## 2026-12-22 — MATRICE M2 dataset intero — fatto sul branch, PR da aprire
+## 2026-12-22 — MATRICE M2 dataset intero — fatto (PR #276)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-state-management`, `react-ui-patterns`, `ui-ux-designer`, `code-review`,
   `simplify`; isolamento fra tenant e limiti di invio controllati a mano e con test.
 - Meta: 251.734 casi e 1.595.923 eventi dalle schermate, zero persi senza avviso, 5 prove con tempo e memoria → misura: 1.463.175
-  usati + 132.748 doppi indicati = 1.595.923; analisi 13,4-14,5 s; memoria massima 1,61-1,66 GB; 145 valori su 145
+  usati + 132.748 doppi indicati = 1.595.923; analisi 14,5-17,5 s; memoria massima 1,63-1,70 GB; 145 valori su 145
   (comando: `scripts/benchmark_bpic2019_screen.mjs --scale ... --runs 5 --server-pid ...`, poi `benchmark_bpic2019.py compare --scale`).
 - Iterazioni: 1) letture e calcoli più rapidi; 2) processo a parte, uno solo, che tiene pronto l'ultimo log; 3) memoria che cresceva a
   ogni prova (1.853 → 2.877 MB): le connessioni a Postgres trattenevano il file → si chiudono dopo l'uso; 4) ancora 1,4 GB a riposo:
   eliminare un log rileggeva tutto il file → cancellazione diretta, 450 MB a riposo e nessuna crescita;
   5) unito SEC-17 da `main`: il file si apre nel lettore isolato, il processo di calcolo riceve solo righe di testo (2-3 s in più al
-  caricamento, misura rifatta da capo).
+  caricamento, misura rifatta da capo);
+  6) unito SEC-21: apre i file il container `file-reader`, 663 MB al massimo col file da 199 MB; misura finale rifatta così.
 - Rilievi di Sohayb sui confronti, tutti fondati: più passi possono concludere un caso, e gli altri finali si mostrano; i passi
   sovrapposti si contano a parte e non valgono più un'attesa di zero; margine al 95% sulla media; una ripetizione non è chiamata
   spreco; il benchmark confronta anche i secondi interi; "40 su 40" corretto nel report.

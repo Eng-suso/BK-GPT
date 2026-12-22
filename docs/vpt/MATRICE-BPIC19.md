@@ -12,7 +12,7 @@ qualsiasi processo: niente è costruito su questo dataset.
 
 | Riga | Stato | Cosa c'è oggi | Cosa la rende verde | Blocco |
 |---|---|---|---|---|
-| Import su scala completa | verde | 251.734 casi e 1.595.923 righe dalle schermate, in sottofondo e con avanzamento: 1.463.175 eventi usati più 132.748 doppi indicati; 5 prove, 13-15 s di analisi, al massimo 1,66 GB | già raggiunto; dettagli in `bench-bpic2019/` | M2 fatto |
+| Import su scala completa | verde | 251.734 casi e 1.595.923 righe dalle schermate, in sottofondo e con avanzamento: 1.463.175 eventi usati più 132.748 doppi indicati; 5 prove, 14-18 s di analisi, al massimo 1,7 GB | già raggiunto; dettagli in `bench-bpic2019/` | M2 fatto |
 | Modelli per le 4 categorie | manca | un disegno per processo; il file va diviso fuori | il log si divide per categoria nel prodotto; ogni gruppo ha il suo disegno, ricavato dal log e corretto dal consulente | M4 |
 | Conformance checking | verde | 3.427 casi, stessa risposta del calcolo indipendente su ognuno | già raggiunto; si ripete sulle 4 categorie | — |
 | Fitness | parziale | calcolata, con conteggio dei token diverso da PM4Py | metodo dichiarato; uguale a PM4Py a parità di rete, entro 0,001 | M3 |

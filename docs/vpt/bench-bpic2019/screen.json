@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-22T20:17:02.076Z",
+  "captured_at": "2026-12-22T21:18:42.163Z",
   "screen": {
     "recognized": {
       "case": [
@@ -285,7 +285,7 @@
     "scale": {
       "25000": {
         "megabytes": 13.5,
-        "upload_seconds": 2.4,
+        "upload_seconds": 2.8,
         "analysis_seconds": 2.4,
         "quality": {
           "events": "168.219",
@@ -307,8 +307,8 @@
       },
       "50000": {
         "megabytes": 25.5,
-        "upload_seconds": 3,
-        "analysis_seconds": 3.5,
+        "upload_seconds": 4,
+        "analysis_seconds": 3.4,
         "quality": {
           "events": "317.421",
           "excluded": "22.903",
@@ -328,8 +328,8 @@
       },
       "251734": {
         "megabytes": 120.3,
-        "upload_seconds": 9.3,
-        "analysis_seconds": 13.5,
+        "upload_seconds": 10.8,
+        "analysis_seconds": 16.5,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -350,9 +350,9 @@
     },
     "runs": [
       {
-        "upload_seconds": 9.1,
-        "analysis_seconds": 14.4,
-        "peak_megabytes": 1644,
+        "upload_seconds": 10.4,
+        "analysis_seconds": 17.3,
+        "peak_megabytes": 1671,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -366,40 +366,8 @@
         }
       },
       {
-        "upload_seconds": 9,
-        "analysis_seconds": 14.5,
-        "peak_megabytes": 1633,
-        "quality": {
-          "events": "1.463.175",
-          "excluded": "132.748",
-          "cases": "251.734",
-          "activities": "42",
-          "cycle": "71g 12h",
-          "p90": "126g 2h",
-          "waiting": "Non misurabile",
-          "processing": "Non misurabile",
-          "cost": "Non nel log"
-        }
-      },
-      {
-        "upload_seconds": 9.4,
-        "analysis_seconds": 14.4,
-        "peak_megabytes": 1618,
-        "quality": {
-          "events": "1.463.175",
-          "excluded": "132.748",
-          "cases": "251.734",
-          "activities": "42",
-          "cycle": "71g 12h",
-          "p90": "126g 2h",
-          "waiting": "Non misurabile",
-          "processing": "Non misurabile",
-          "cost": "Non nel log"
-        }
-      },
-      {
-        "upload_seconds": 8.9,
-        "analysis_seconds": 13.4,
+        "upload_seconds": 11.4,
+        "analysis_seconds": 17.5,
         "peak_megabytes": 1658,
         "quality": {
           "events": "1.463.175",
@@ -414,9 +382,41 @@
         }
       },
       {
-        "upload_seconds": 8.8,
-        "analysis_seconds": 13.4,
-        "peak_megabytes": 1611,
+        "upload_seconds": 11.4,
+        "analysis_seconds": 14.5,
+        "peak_megabytes": 1700,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 12.5,
+        "analysis_seconds": 16.5,
+        "peak_megabytes": 1629,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 11.5,
+        "analysis_seconds": 14.5,
+        "peak_megabytes": 1653,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -432,14 +432,14 @@
     ]
   },
   "seconds": {
-    "cliente, progetto e processo": 5.5,
-    "import del BPMN": 0.9,
-    "caricamento del file": 1.2,
+    "cliente, progetto e processo": 6.2,
+    "import del BPMN": 1.4,
+    "caricamento del file": 2.2,
     "abbinamento e KPI": 0.9,
-    "aderenza al processo": 0.9,
+    "aderenza al processo": 1.4,
     "confronti": 5.1,
     "casi tagliati ai bordi": 1.8,
-    "reale contro simulato": 0.2
+    "reale contro simulato": 0.1
   },
   "errors": []
 }
