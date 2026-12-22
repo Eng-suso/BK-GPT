@@ -63,12 +63,9 @@ PLAN = [
 ]
 
 
-def _bind_tenant(conn: Connection) -> None:
-    """Le policy RLS (0045, 0047) vogliono il tenant nella transazione."""
-    conn.execute(
-        text("SELECT set_config('app.current_tenant_id', :t, true)"),
-        {"t": get_current_tenant_id()},
-    )
+def _see_every_workspace(conn: Connection) -> None:
+    """L'import copia le righe di tutti: senza, le policy RLS (0045, 0047) le nascondono."""
+    conn.execute(text("SELECT set_config('app.across_tenants', 'on', true)"))
 
 
 def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[int, int]:
@@ -95,7 +92,7 @@ def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[in
     )
     inserted = skipped = 0
     with dst.begin() as dconn:
-        _bind_tenant(dconn)
+        _see_every_workspace(dconn)
         for row in rows:
             sp = dconn.begin_nested()
             try:
@@ -116,7 +113,7 @@ def _backfill_episode_content(dst: Engine, dry_run: bool) -> int:
         return 0
     filled = 0
     with dst.begin() as conn:
-        _bind_tenant(conn)
+        _see_every_workspace(conn)
         pending = conn.execute(
             text("SELECT source_id, path FROM sources WHERE content IS NULL AND path <> ''")
         ).all()
@@ -145,6 +142,7 @@ def _table_names(engine: Engine) -> set[str]:
 
 def _reset_sequence(dst: Engine, table: str, id_col: str) -> None:
     with dst.begin() as conn:
+        _see_every_workspace(conn)
         conn.execute(
             text(
                 f"SELECT setval(pg_get_serial_sequence('{table}', '{id_col}'), "
