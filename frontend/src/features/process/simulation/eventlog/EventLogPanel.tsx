@@ -667,13 +667,14 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
       {quality.period_start && quality.period_end && (
         <p className="sim-eventlog-hint">{t("simulation.eventLog.period", { from: formatDate(quality.period_start, lang), to: formatDate(quality.period_end, lang) })}</p>
       )}
-      {quality.usual_start && quality.usual_end && (
+      {/* Anche se il periodo scelto non lascia casi: da qui si torna indietro. */}
+      {(quality.period_start || draft.since || draft.until) && (
         <CoverageForm
           key={`coverage-${analysis.event_log.mapped_at}`}
           since={draft.since}
           until={draft.until}
-          usualStart={isoDay(quality.usual_start, draft.timezone)}
-          usualEnd={isoDay(quality.usual_end, draft.timezone)}
+          usualStart={isoDay(quality.usual_start ?? quality.period_start, draft.timezone)}
+          usualEnd={isoDay(quality.usual_end ?? quality.period_end, draft.timezone)}
           suggested={quality.issues.some((issue) => issue.code === "date_outside_period")}
           pending={pending}
           onApply={onChoice}
@@ -747,7 +748,8 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
 }
 
 /** Il giorno (AAAA-MM-GG) nel fuso del log: lo stesso con cui il backend taglia il periodo. */
-function isoDay(value: string, timeZone: string): string {
+function isoDay(value: string | null, timeZone: string): string {
+  if (!value) return "";
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
 }
 

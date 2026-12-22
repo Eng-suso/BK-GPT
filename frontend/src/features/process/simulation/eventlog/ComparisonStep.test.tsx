@@ -71,11 +71,23 @@ describe("ComparisonStep", () => {
     expect(await screen.findByText("21g in più")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("A parità di"), "Fornitore");
-    expect(await screen.findByText("Gran parte della differenza viene da «Fornitore», non dal passo.")).toBeInTheDocument();
+    expect(await screen.findByText("A parità di «Fornitore» più di metà della differenza sparisce: il passo da solo non la spiega.")).toBeInTheDocument();
     expect(screen.getByText("1g in meno")).toBeInTheDocument();
     const groups = within(screen.getByRole("region", { name: "Gruppi di casi a confronto" }));
     expect(groups.getByRole("row", { name: /Rossi/ })).toHaveTextContent("75%");
     expect(screen.getByText(/3 altri gruppi non compaiono/)).toBeInTheDocument();
+  });
+
+  it("keeps the labels of the answer on screen until the new numbers arrive", async () => {
+    const user = userEvent.setup();
+    renderStep();
+    await user.selectOptions(await screen.findByLabelText("Dividi i casi per"), "Fornitore");
+    await screen.findByRole("columnheader", { name: "Fornitore" });
+
+    http.mockReturnValueOnce(new Promise(() => {}));
+    await user.selectOptions(screen.getByLabelText("Passo"), "Sblocca");
+    expect(screen.queryByText(/Servono almeno 10 casi/)).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Con il passo" })).toBeNull();
   });
 
   it("lists repeated steps and lets the consultant go on", async () => {
@@ -97,9 +109,10 @@ describe("ComparisonStep", () => {
 describe("parityReading", () => {
   it("concludes only when median and average agree", () => {
     const effect = { typical: 20, average: 20 };
-    expect(parityReading(effect, { typical: 0, average: 5 })).toBe("group");
+    expect(parityReading(effect, { typical: 0, average: 5 })).toBe("shrinks");
     expect(parityReading(effect, { typical: 18, average: 15 })).toBe("stays");
     expect(parityReading(effect, { typical: 0, average: 15 })).toBe("mixed");
-    expect(parityReading(effect, { typical: -20, average: -20 })).toBe("group");
+    expect(parityReading(effect, { typical: -20, average: -20 })).toBe("changes");
+    expect(parityReading({ typical: 0, average: 0 }, { typical: 9, average: 9 })).toBe("changes");
   });
 });

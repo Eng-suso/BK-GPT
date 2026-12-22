@@ -253,3 +253,5 @@ export type Comparison = z.infer<typeof comparisonSchema>;
 
 /** Le scelte del consulente; stringa vuota = non ancora scelta. */
 export type ComparisonChoices = { closedBy: string; groupBy: string; first: string; then: string; step: string };
+/** Una risposta con le scelte a cui risponde: le etichette non anticipano mai i numeri. */
+export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };

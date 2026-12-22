@@ -9,7 +9,7 @@ import { Skeleton } from "@/ui/skeleton";
 
 import { formatCount, formatDuration, formatPercent } from "../simulationResults";
 import { parityReading } from "./comparisonView";
-import type { Comparison, ComparisonChoices } from "./eventLogTypes";
+import type { ComparisonAnswer, ComparisonChoices } from "./eventLogTypes";
 import { useEventLogComparison } from "./useEventLogImport";
 
 const KEY = "simulation.eventLog.comparison";
@@ -54,7 +54,7 @@ export function ComparisonStep({ eventLogId, mappedAt, onNext }: {
   );
 }
 
-type PartProps = { result: Comparison; choices: ComparisonChoices; onPick: (patch: Partial<ComparisonChoices>) => void };
+type PartProps = { result: ComparisonAnswer; choices: ComparisonChoices; onPick: (patch: Partial<ComparisonChoices>) => void };
 
 function useLang(): "it" | "en" {
   return useTranslation("process").i18n.language?.startsWith("it") ? "it" : "en";
@@ -120,7 +120,7 @@ function BetweenSteps({ result, choices, onPick }: PartProps): React.JSX.Element
   );
 }
 
-function RepeatedSteps({ result }: { result: Comparison }): React.JSX.Element {
+function RepeatedSteps({ result }: { result: ComparisonAnswer }): React.JSX.Element {
   const { t } = useTranslation("process");
   const lang = useLang();
   return (
@@ -165,7 +165,7 @@ function GroupChoice({ result, choices, onPick, label }: PartProps & { label: st
 function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
   const { t } = useTranslation("process");
   const lang = useLang();
-  const { effect, parity } = result;
+  const { asked, effect, parity } = result;
   const difference = (seconds: number) => t(`${KEY}.weight.${seconds < 0 ? "less" : "more"}`, { value: formatDuration(Math.abs(seconds), lang) });
   const on = (sides: { cases_with: number; cases_without: number }) =>
     t(`${KEY}.weight.on`, { with: formatCount(sides.cases_with, lang), without: formatCount(sides.cases_without, lang) });
@@ -177,12 +177,12 @@ function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
         <Choice label={t(`${KEY}.step`)} value={choices.step} options={result.steps} empty={t(`${KEY}.chooseStep`)} onChange={(step) => onPick({ step })} />
         <GroupChoice result={result} choices={choices} onPick={onPick} label={t(`${KEY}.weight.parityOf`)} />
       </div>
-      {choices.step && !effect && <InlineNotice title={t(`${KEY}.weight.tooFew`)} />}
+      {asked.step && !effect && <InlineNotice title={t(`${KEY}.weight.tooFew`)} />}
       {effect && (
         <>
-          {choices.groupBy && (parity
-            ? <InlineNotice title={t(`${KEY}.weight.reading.${parityReading(effect, parity)}`, { column: choices.groupBy })} />
-            : <InlineNotice tone="warning" title={t(`${KEY}.weight.noParity`, { column: choices.groupBy })} />)}
+          {asked.groupBy && (parity
+            ? <InlineNotice title={t(`${KEY}.weight.reading.${parityReading(effect, parity)}`, { column: asked.groupBy })} />
+            : <InlineNotice tone="warning" title={t(`${KEY}.weight.noParity`, { column: asked.groupBy })} />)}
           <table className="sim-gap-table">
             <thead>
               <tr>
@@ -199,7 +199,7 @@ function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
               </tr>
               {parity && (
                 <tr>
-                  <th scope="row">{t(`${KEY}.weight.parity`, { column: choices.groupBy })}<small>{on(parity)}</small></th>
+                  <th scope="row">{t(`${KEY}.weight.parity`, { column: asked.groupBy })}<small>{on(parity)}</small></th>
                   <td>{difference(parity.typical)}</td>
                   <td>{difference(parity.average)}</td>
                 </tr>
@@ -219,23 +219,30 @@ function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
 function CaseGroups({ result, choices, onPick }: PartProps): React.JSX.Element {
   const { t } = useTranslation("process");
   const lang = useLang();
+  const { asked } = result;
   const between = Boolean(result.transition);
-  const withStep = Boolean(choices.step);
+  const withStep = Boolean(asked.step);
   return (
     <div className="sim-comparison-part">
       <h3 className="sim-eventlog-title">{t(`${KEY}.groups.title`)}</h3>
       <GroupChoice result={result} choices={choices} onPick={onPick} label={t(`${KEY}.groups.by`)} />
       {result.groups.length > 0 && (
         <>
+          {(between || withStep) && (
+            <p className="sim-eventlog-hint">
+              {between && t(`${KEY}.groups.betweenHint`, { from: asked.first, to: asked.then })}{" "}
+              {withStep && t(`${KEY}.groups.withStepHint`, { step: asked.step })}
+            </p>
+          )}
           <div className="sim-comparison-scroll" role="region" aria-label={t(`${KEY}.groups.title`)} tabIndex={0}>
             <table className="sim-gap-table">
               <thead>
                 <tr>
-                  <th scope="col">{choices.groupBy}</th>
+                  <th scope="col">{asked.groupBy}</th>
                   <th scope="col">{t(`${KEY}.groups.duration`)}<small>{t(`${KEY}.median`)}</small></th>
-                  {between && <th scope="col">{t(`${KEY}.groups.between`, { from: choices.first, to: choices.then })}<small>{t(`${KEY}.median`)}</small></th>}
+                  {between && <th scope="col">{t(`${KEY}.groups.between`)}<small>{t(`${KEY}.median`)}</small></th>}
                   <th scope="col">{t(`${KEY}.groups.repeated`)}</th>
-                  {withStep && <th scope="col">{t(`${KEY}.groups.withStep`, { step: choices.step })}</th>}
+                  {withStep && <th scope="col">{t(`${KEY}.groups.withStep`)}</th>}
                 </tr>
               </thead>
               <tbody>

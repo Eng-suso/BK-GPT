@@ -12,7 +12,7 @@ import {
   saveEventLogTemplate,
   uploadEventLog,
 } from "./eventLogApi";
-import type { ApplyMappingInput, ColumnMapping, ComparisonChoices, Delimiter } from "./eventLogTypes";
+import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter } from "./eventLogTypes";
 
 export const eventLogKeys = {
   list: (processId: string) => ["workspace", "event-logs", processId] as const,
@@ -58,7 +58,7 @@ export function useEventLogConformance(eventLogId: string, mappedAt: string | nu
 export function useEventLogComparison(eventLogId: string, mappedAt: string | null, choices: ComparisonChoices) {
   return useQuery({
     queryKey: eventLogKeys.comparison(eventLogId, mappedAt, choices),
-    queryFn: () => fetchEventLogComparison(eventLogId, choices),
+    queryFn: async (): Promise<ComparisonAnswer> => ({ ...(await fetchEventLogComparison(eventLogId, choices)), asked: choices }),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     retry: false,

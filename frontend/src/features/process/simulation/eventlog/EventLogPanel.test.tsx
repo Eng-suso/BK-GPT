@@ -289,6 +289,21 @@ describe("EventLogPanel", () => {
     expect((calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0][1] as { body: { mapping: unknown } }).body.mapping).toMatchObject({ drop_cut_cases: true });
   });
 
+  it("lets the consultant go back when the chosen period leaves no case", async () => {
+    const empty = { ...ANALYSIS, event_log: { ...ANALYSIS.event_log, mapping: { ...MAPPING, period: { since: "2030-01-01", until: null } } }, summary: null, quality: { ...ANALYSIS.quality, events: 0, cases: 0, period_start: null, period_end: null } };
+    routes({
+      "GET /v1/workspace/processes/acquisti/event-logs": [empty.event_log],
+      "GET /v1/workspace/event-logs/elog_1/analysis": empty,
+      "POST /v1/workspace/event-logs/elog_1/mapping": ANALYSIS,
+    });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Torna a tutte le date" }));
+    await waitFor(() => expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(1));
+    expect((calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0][1] as { body: { mapping: unknown } }).body.mapping).toEqual(MAPPING);
+  });
+
   it("does not apply an incomplete mapping and says what is missing", async () => {
     routes({ "GET /v1/workspace/processes/acquisti/event-logs": [{ ...LOG, columns: ["A", "B", "C", "D"] }] });
     const user = userEvent.setup();

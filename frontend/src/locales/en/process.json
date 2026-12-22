@@ -1915,8 +1915,9 @@
           "more": "{{value}} longer",
           "less": "{{value}} shorter",
           "reading": {
-            "group": "Most of the difference comes from “{{column}}”, not from the step.",
-            "stays": "The difference remains within the same “{{column}}”.",
+            "shrinks": "Within the same “{{column}}” more than half of the difference disappears: the step alone does not explain it.",
+            "stays": "At least half of the difference remains within the same “{{column}}”.",
+            "changes": "Within the same “{{column}}” the result changes direction: the comparison on all cases is misleading.",
             "mixed": "Within the same “{{column}}” median and average disagree: not enough to conclude."
           },
           "method_one": "Like for like: difference inside {{value}} group with at least 10 cases on each side.",
@@ -1926,12 +1927,14 @@
           "title": "Groups of cases compared",
           "by": "Split cases by",
           "duration": "Duration",
-          "between": "From “{{from}}” to “{{to}}”",
+          "between": "Between the two steps",
           "repeated": "With repeated steps",
-          "withStep": "With “{{step}}”",
+          "withStep": "With the step",
           "average": "average {{value}}",
           "others_one": "{{value}} other group is not shown: fewer than 10 finished cases, or the table already has 50 groups.",
-          "others_other": "{{value}} other groups are not shown: fewer than 10 finished cases, or the table already has 50 groups."
+          "others_other": "{{value}} other groups are not shown: fewer than 10 finished cases, or the table already has 50 groups.",
+          "betweenHint": "Between the two steps: from “{{from}}” to “{{to}}”.",
+          "withStepHint": "With the step: cases that have “{{step}}”."
         }
       },
       "coverage": {
