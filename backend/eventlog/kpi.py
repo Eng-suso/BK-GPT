@@ -56,6 +56,16 @@ def to_log_events(log: EventLog) -> list[LogEvent]:
     return events
 
 
+def case_durations(log: EventLog) -> dict[str, float]:
+    """Durata di ogni caso in secondi, dalla prima abilitazione all'ultima fine: la stessa del riassunto."""
+    first: dict[str, float] = {}
+    last: dict[str, float] = {}
+    for event in to_log_events(log):
+        first[event.case_id] = min(first.get(event.case_id, event.enable), event.enable)
+        last[event.case_id] = max(last.get(event.case_id, event.end), event.end)
+    return {case_id: max(0.0, last[case_id] - first[case_id]) for case_id in first}
+
+
 def timing(log: EventLog) -> Timing:
     with_start = sum(1 for event in log.events if event.start is not None)
     if with_start == len(log.events):

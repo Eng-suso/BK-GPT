@@ -442,6 +442,8 @@ def test_conformance_replays_the_cases_on_the_process_model(client):
     assert deviations["T2"]["cases_affected"] == 1
     assert body["bpmn_version_id"] == body["mapping_bpmn_version_id"]
     assert body["warnings"] == []
+    # Due casi non bastano per dire una durata tipica.
+    assert body["step_impacts"] == []
 
 
 def test_conformance_of_another_tenant_log_is_not_found(client):

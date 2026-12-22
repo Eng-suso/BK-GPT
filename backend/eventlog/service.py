@@ -23,6 +23,7 @@ from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
     ConformanceDeviationResponse,
+    ConformanceStepImpactResponse,
     ConformanceWarningResponse,
     ConformanceVariantResponse,
     EventLogAnalysisResponse,
@@ -307,6 +308,16 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
             for v in result.variants[:CONFORMANCE_VARIANTS_IN_RESPONSE]
         ],
         unmodeled_activities=result.unmodeled_activities,
+        step_impacts=[
+            ConformanceStepImpactResponse(
+                activity=i.activity,
+                cases_with=i.cases_with,
+                cases_without=i.cases_without,
+                typical_with=i.typical_with,
+                typical_without=i.typical_without,
+            )
+            for i in result.step_impacts
+        ],
         unobserved_elements=[
             {"element_id": element, "name": names.get(element, element)}
             for element in result.unobserved_elements

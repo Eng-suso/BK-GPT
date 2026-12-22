@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from statistics import median
 
 import pytest
 
@@ -11,6 +12,7 @@ from backend.eventlog.conformance import (
     build_petri_net,
     check_conformance,
 )
+from backend.eventlog.kpi import case_durations, summarize
 from backend.eventlog.model import CanonicalEvent, EventLog
 
 NS = 'xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"'
@@ -266,3 +268,59 @@ def test_warnings_carry_stable_codes():
 
     assert [w.code for w in result.warnings] == ["mapped_to_non_activity"]
     assert result.warnings[0].params == {"activities": "Gateway"}
+
+
+def _timed(*cases: tuple[list[str], int]) -> EventLog:
+    """Casi con la durata voluta in ore: l'ultima attivita' chiude il caso."""
+    base = datetime(2026, 1, 1)
+    events = []
+    for case, (trace, hours) in enumerate(cases):
+        for step, activity in enumerate(trace):
+            end = base + timedelta(hours=hours) if step == len(trace) - 1 else base + timedelta(minutes=step)
+            events.append(CanonicalEvent(case_id=f"c{case}", activity=activity, end=end))
+    return EventLog(origin="real", events=tuple(events))
+
+
+PLAIN = (["A", "C"], 10)
+BLOCKED = (["A", "Sblocco", "C"], 30)
+
+
+def test_a_step_outside_the_model_is_compared_on_the_typical_duration_of_finished_cases():
+    # I casi con lo sblocco ma mai arrivati in fondo non entrano nel confronto.
+    log = _timed(*[PLAIN] * 11, (["A", "C"], 500), *[BLOCKED] * 10, *[(["A", "Sblocco"], 900)] * 5)
+
+    result = check_conformance(log, PURCHASE, {"A": "A", "C": "C"})
+
+    assert result.unmodeled_activities == {"Sblocco": 15}
+    impact = result.step_impacts[0]
+    assert (impact.activity, impact.cases_with, impact.cases_without) == ("Sblocco", 10, 12)
+    # Mediana: il caso da 500 ore non sposta la durata tipica.
+    assert (impact.typical_with, impact.typical_without) == (30 * 3600, 10 * 3600)
+
+
+@pytest.mark.parametrize(("blocked", "plain"), [(9, 50), (50, 9), (20, 0)])
+def test_too_few_cases_on_either_side_are_not_compared(blocked: int, plain: int):
+    result = check_conformance(_timed(*[BLOCKED] * blocked, *[PLAIN] * plain), PURCHASE, {"A": "A", "C": "C"})
+
+    assert result.unmodeled_activities == {"Sblocco": blocked}
+    assert result.step_impacts == ()
+
+
+def test_case_durations_match_the_cycle_of_the_summary():
+    log = _timed(PLAIN, BLOCKED)
+
+    assert sum(case_durations(log).values()) / 2 == pytest.approx(summarize(log)["cycle"]["avg"])
+
+
+def test_step_comparison_matches_a_direct_computation_on_mixed_cases():
+    cases = [(["A", *[x for x, every in (("X", 2), ("Y", 3)) if n % every == 0], "C"], (n * 37) % 101 + 1) for n in range(75)]
+
+    result = check_conformance(_timed(*cases), PURCHASE, {"A": "A", "C": "C"})
+
+    assert {impact.activity for impact in result.step_impacts} == {"X", "Y"}
+    for impact in result.step_impacts:
+        having = [hours * 3600 for trace, hours in cases if impact.activity in trace]
+        lacking = [hours * 3600 for trace, hours in cases if impact.activity not in trace]
+        assert (impact.cases_with, impact.cases_without) == (len(having), len(lacking))
+        assert impact.typical_with == pytest.approx(median(having))
+        assert impact.typical_without == pytest.approx(median(lacking))

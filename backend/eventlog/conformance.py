@@ -51,10 +51,12 @@ from collections import Counter, deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from itertools import combinations
+from statistics import median
 from xml.etree.ElementTree import Element
 
 from defusedxml import ElementTree
 
+from backend.eventlog.kpi import case_durations
 from backend.eventlog.model import EventLog
 
 ACTIVITY_TAGS = frozenset(
@@ -89,6 +91,8 @@ MAX_SEARCH_STATES = 4_000
 MAX_SEARCH_DEPTH = 24
 #: Le varianti piu' frequenti che si riproducono; le altre si contano come escluse.
 DEFAULT_MAX_VARIANTS = 2_000
+#: Sotto questo numero di casi, da una parte o dall'altra, una durata tipica non si confronta.
+MIN_COMPARED_CASES = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +220,22 @@ class VariantConformance:
 
 
 @dataclass(frozen=True, slots=True)
+class StepImpact:
+    """Quanto durano i casi con un'attivita' fuori dal modello, rispetto agli altri.
+
+    Solo casi arrivati alla fine del modello: uno ancora aperto o annullato ha una
+    durata piu' corta per costruzione. E' un'associazione, non una causa.
+    """
+
+    activity: str
+    cases_with: int
+    cases_without: int
+    #: Durate mediane in secondi.
+    typical_with: float
+    typical_without: float
+
+
+@dataclass(frozen=True, slots=True)
 class ConformanceResult:
     fitness: float
     cases: int
@@ -224,6 +244,8 @@ class ConformanceResult:
     deviations: tuple[ElementDeviation, ...]
     #: Attivita' del log senza elemento nel modello, con il numero di casi.
     unmodeled_activities: dict[str, int]
+    #: Le stesse attivita', dove i casi conclusi bastano per confrontare le durate.
+    step_impacts: tuple[StepImpact, ...]
     #: Attivita' del modello che nessun caso replicato ha eseguito.
     unobserved_elements: tuple[str, ...]
     excluded_variants: int
@@ -540,6 +562,50 @@ def _fitness(produced: int, consumed: int, missing: int, remaining: int) -> floa
     return max(0.0, min(1.0, value))
 
 
+def _step_impacts(
+    log: EventLog, activities: Iterable[str], finished: set[tuple[str, ...]]
+) -> tuple[StepImpact, ...]:
+    durations = case_durations(log)
+    concluded = sorted(
+        (
+            (durations[case_id], {event.activity for event in events})
+            for case_id, events in log.cases().items()
+            if tuple(event.activity for event in events) in finished
+        ),
+        key=lambda case: case[0],
+    )
+    ordered = [duration for duration, _ in concluded]
+    # Per ogni attivita' le posizioni dei suoi casi: una sola lettura, anche con migliaia di nomi.
+    positions: dict[str, list[int]] = {}
+    for position, (_, steps) in enumerate(concluded):
+        for step in steps:
+            positions.setdefault(step, []).append(position)
+    impacts: list[StepImpact] = []
+    for activity in activities:
+        having = positions.get(activity, [])
+        lacking = len(ordered) - len(having)
+        if min(len(having), lacking) >= MIN_COMPARED_CASES:
+            typical_with = median(ordered[position] for position in having)
+            impacts.append(
+                StepImpact(activity, len(having), lacking, typical_with, _median_without(ordered, having))
+            )
+    return tuple(impacts)
+
+
+def _median_without(ordered: list[float], excluded: list[int]) -> float:
+    """La mediana di ``ordered`` senza le posizioni ``excluded``; tutte e due le liste sono crescenti."""
+    kept = len(ordered) - len(excluded)
+
+    def nth(index: int) -> float:
+        for position in excluded:
+            if position > index:
+                break
+            index += 1
+        return ordered[index]
+
+    return (nth((kept - 1) // 2) + nth(kept // 2)) / 2
+
+
 def check_conformance(
     log: EventLog,
     bpmn_xml: str,
@@ -575,6 +641,7 @@ def check_conformance(
     waiting_cases: Counter[str] = Counter()
     affected_cases: Counter[str] = Counter()
     observed: set[str] = set()
+    finished: set[tuple[str, ...]] = set()
     totals = [0, 0, 0, 0]
     fitting = 0
     warnings = list(net.warnings)
@@ -595,6 +662,8 @@ def check_conformance(
         tally, out_of_order, final = replay_trace(net, elements)
         consumed = tally.consumed + max(final[SINK], 1)
         missing = tally.missing + (0 if final[SINK] else 1)
+        if final[SINK]:
+            finished.add(activities)
         remaining_places = [p for p, c in final.items() if c and p != SINK for _ in range(c)]
         remaining = len(remaining_places)
         waiting_elements = tuple(dict.fromkeys(net.waiting_element.get(p, p) for p in remaining_places))
@@ -650,6 +719,7 @@ def check_conformance(
         variants=tuple(results),
         deviations=deviations,
         unmodeled_activities=dict(unmodeled_cases.most_common()),
+        step_impacts=_step_impacts(log, [name for name, _ in unmodeled_cases.most_common()], finished),
         unobserved_elements=tuple(sorted(known - observed)),
         excluded_variants=len(dropped),
         excluded_cases=sum(cases for _, cases in dropped),
