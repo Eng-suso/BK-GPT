@@ -175,6 +175,16 @@ class ConformanceVariantResponse(BaseModel):
     unmodeled: list[str]
 
 
+class ConformanceStepImpactResponse(BaseModel):
+    """Durata mediana, in secondi, dei casi conclusi con e senza un'attivita' fuori dal modello."""
+
+    activity: str
+    cases_with: int
+    cases_without: int
+    typical_with: float
+    typical_without: float
+
+
 class ConformanceWarningResponse(BaseModel):
     """Codice stabile e parametri: il testo lo scrive il client nella sua lingua."""
 
@@ -197,6 +207,7 @@ class EventLogConformanceResponse(BaseModel):
     deviations: list[ConformanceDeviationResponse]
     variants: list[ConformanceVariantResponse]
     unmodeled_activities: dict[str, int]
+    step_impacts: list[ConformanceStepImpactResponse]
     unobserved_elements: list[ModelElementResponse]
     excluded_variants: int
     excluded_cases: int

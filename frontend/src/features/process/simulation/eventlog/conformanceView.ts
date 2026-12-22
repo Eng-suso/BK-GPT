@@ -79,3 +79,11 @@ export function offPathVariants(result: Conformance, limit = 5): OffPathVariant[
       unmodeled: variant.unmodeled,
     }));
 }
+
+/** I passi reali che il disegno non ha: quelli confrontabili sulla durata, e gli altri con i loro casi. */
+export function stepsOutsideDesign(result: Conformance) {
+  const compared = result.step_impacts.map((impact) => ({ ...impact, cases: result.unmodeled_activities[impact.activity] ?? impact.cases_with }));
+  const names = new Set(compared.map((step) => step.activity));
+  const others = Object.entries(result.unmodeled_activities).filter(([name]) => !names.has(name)).map(([activity, cases]) => ({ activity, cases }));
+  return { compared, others };
+}

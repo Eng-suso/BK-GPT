@@ -8,8 +8,8 @@ import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
 import type { NodeDecoration } from "../canvas/SimulationCanvas";
-import { formatCount, formatPercent } from "../simulationResults";
-import { adherence, deviationLevel, deviationRows, offPathVariants } from "./conformanceView";
+import { formatCount, formatDuration, formatPercent } from "../simulationResults";
+import { adherence, deviationLevel, deviationRows, offPathVariants, stepsOutsideDesign } from "./conformanceView";
 import { FIDELITY_BADGE_TONE, type OnLogOverlay } from "./logOverlay";
 import { useEventLogConformance } from "./useEventLogImport";
 
@@ -36,6 +36,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
   const result = query.data ?? null;
   const rows = React.useMemo(() => (result ? deviationRows(result) : []), [result]);
   const variants = React.useMemo(() => (result ? offPathVariants(result) : []), [result]);
+  const outside = React.useMemo(() => (result ? stepsOutsideDesign(result) : { compared: [], others: [] }), [result]);
   const decorations = React.useMemo<NodeDecoration[]>(
     () => rows.map((row) => {
       const tone = deviationLevel(row.share);
@@ -125,9 +126,36 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
             </>
           )}
 
-          {Object.keys(result.unmodeled_activities).length > 0 && (
-            <InlineNotice tone="warning" title={t("simulation.eventLog.conformance.unmodeled")} action={reviewButton}>
-              <ul>{Object.entries(result.unmodeled_activities).map(([name, count]) => <li key={name}>{name} · {cases(count)}</li>)}</ul>
+          {outside.compared.length > 0 && (
+            <>
+              <h3 className="sim-eventlog-title">{t("simulation.eventLog.conformance.impact.title")}</h3>
+              <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.impact.hint")}</p>
+              <table className="sim-gap-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("simulation.eventLog.conformance.step")}</th>
+                    <th scope="col">{t("simulation.eventLog.conformance.impact.with")}</th>
+                    <th scope="col">{t("simulation.eventLog.conformance.impact.without")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {outside.compared.map((step) => (
+                    <tr key={step.activity}>
+                      <th scope="row">{step.activity}<small>{cases(step.cases)}</small></th>
+                      <td>{formatDuration(step.typical_with, lang)}<small>{t("simulation.eventLog.conformance.impact.on", { count: step.cases_with, value: formatCount(step.cases_with, lang) })}</small></td>
+                      <td>{formatDuration(step.typical_without, lang)}<small>{t("simulation.eventLog.conformance.impact.on", { count: step.cases_without, value: formatCount(step.cases_without, lang) })}</small></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.impact.caution")}</p>
+              {outside.others.length === 0 && <div className="sim-eventlog-actions">{reviewButton}</div>}
+            </>
+          )}
+
+          {outside.others.length > 0 && (
+            <InlineNotice tone="warning" title={t(outside.compared.length > 0 ? "simulation.eventLog.conformance.impact.others" : "simulation.eventLog.conformance.unmodeled")} action={reviewButton}>
+              <ul>{outside.others.map((step) => <li key={step.activity}>{step.activity} · {cases(step.cases)}</li>)}</ul>
             </InlineNotice>
           )}
           {result.unobserved_elements.length > 0 && (
