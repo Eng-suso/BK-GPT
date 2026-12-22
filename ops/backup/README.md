@@ -83,7 +83,8 @@ data ed esito qui sotto.
 1. VM nuova (o la stessa con il volume perso): stack dei dati su con
    `docker compose ... up -d postgres neo4j docling`. L'init del volume crea
    ruoli e database vuoti.
-2. **App ferma.** Ripristino:
+2. **`app` e `worker` fermi** (`docker compose ... stop app worker`): con una
+   connessione aperta lo script si rifiuta. Ripristino:
    ```bash
    cd ops
    docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.backup.yml \
@@ -95,8 +96,9 @@ data ed esito qui sotto.
    Il servizio monta i file caricati in sola lettura su `/appdata`: per
    riscriverli si monta lo stesso volume, scrivibile, su `/restore-appdata`.
    Lo script verifica l'integrità del file (sha256 del manifesto), sovrascrive i
-   database, confronta le righe con il manifesto e rimette i file caricati.
-3. Avvio dell'app. Le migrazioni sono già a head: il dump le contiene.
+   database (ognuno in una transazione: o tutto o niente), confronta le righe con il manifesto e rimette i file caricati.
+3. `docker compose ... up -d`: `migrate` porta a head un backup più vecchio
+   del codice, poi partono `app` e `worker`.
 4. Ricostruire il grafo: `python -m scripts.kg_reproject --client <uuid> --apply`
    per ogni cliente.
 5. Togliere la chiave privata dalla VM.
