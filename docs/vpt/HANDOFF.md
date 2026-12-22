@@ -51,15 +51,15 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | Controllo | Oggi | Cosa manca |
 | --- | --- | --- |
 | SEC-01 episodi | PASS, su `main` (PR #259) | — |
-| SEC-02 token condiviso | corretto, PR #260 | la produzione parte solo con Supabase; il token resta per `staging` e `prod-sim`, con un tenant |
-| SEC-03 checkpoint | corretto, PR #260 | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
-| SEC-04 cancellazione | corretto, PR #260 | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
-| SEC-05 token admin | corretto, PR #260 | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
+| SEC-02 token condiviso | **PASS**, su `main` (PR #260) | la produzione parte solo con Supabase; il token resta per `staging` e `prod-sim`, con un tenant |
+| SEC-03 checkpoint | **PASS**, su `main` (PR #260) | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
+| SEC-04 cancellazione | **PASS**, su `main` (PR #260) | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
+| SEC-05 token admin | **PASS**, su `main` (PR #260) | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
 | SEC-06 workspace | **prossimo punto** | RLS su tutte le tabelle con `tenant_id`; GUC in un listener `begin` di `local_engine()`, attenzione a worker e link pubblici |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
 | SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
 | SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
-| SEC-15 tool distruttivi | corretto, review e terza PR da fare | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
+| SEC-15 tool distruttivi | corretto, terza PR aperta | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
 | SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
 | SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
@@ -75,8 +75,9 @@ Resta fuori, da sapere:
 
 - `confirm_workspace_write` (crea clienti e progetti in «Chiedi approvazione») e i metodi (`confirm_save`) li
   conferma ancora il modello dopo il sì scritto. Creano, non cancellano; stessa strada se si vuole chiudere anche lì.
-- Eliminare una singola intervista toglie episodio, fonti e file, ma non le affermazioni già estratte nel grafo: le
-  toglie solo l'eliminazione del processo. Va deciso con SEC-13.
+- Eliminare una singola intervista toglie scheda e testo originale. Restano il riassunto in memoria (Mem0 e canonical),
+  la voce tra le fonti del progetto e le affermazioni estratte nel grafo: spariscono solo eliminando il processo.
+  L'avviso lo dice. Cancellarla ovunque va fatto con SEC-13.
 - `pending_action` conserva i testi mostrati anche dopo la risposta: serve una scadenza (SEC-14).
 
 **Prossimo: SEC-06.** RLS su tutte le tabelle di `workspace` con `tenant_id`, come `0045_episode_tenant`. Il tenant si
