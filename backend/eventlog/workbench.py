@@ -22,6 +22,7 @@ from __future__ import annotations
 import gc
 import itertools
 import multiprocessing
+import os
 import threading
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
@@ -245,9 +246,18 @@ _ticket = 0
 def _start(shared: SynchronizedArray) -> None:
     global _shared
     _shared = shared
+    threading.Thread(target=_leave_with_the_server, daemon=True).start()
     # Milioni di oggetti che restano: cercare cicli fra loro raddoppia i tempi. Si
     # raccoglie quando un log lascia il posto a un altro.
     gc.disable()
+
+
+def _leave_with_the_server() -> None:
+    """Se il server finisce, anche ucciso di colpo, il figlio non resta orfano con la sua memoria."""
+    server = multiprocessing.parent_process()
+    if server is not None:
+        server.join()
+        os._exit(0)
 
 
 def _serve(
