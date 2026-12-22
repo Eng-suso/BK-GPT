@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-22 — LOG-01 tempi e doppioni dei log importati — corretto, sul branch
+## 2026-12-22 — LOG-01 tempi e doppioni dei log importati — fatto, PR #263
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
 - Origine: prova di BPIC 2019 come caso reale (richiesta di Sohayb). Regole generali, niente di specifico del dataset.

@@ -5,8 +5,7 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**LOG-01 corretto (2026-12-22, `claude/sweet-hopper-l0d8xk`): tempi e doppioni dei log importati.** Manca la PR
-su `main`. Dettagli e misure in `LOG.md`.
+**LOG-01 fatto (2026-12-22, PR #263): tempi e doppioni dei log importati.** Dettagli e misure in `LOG.md`.
 
 **SEC in corso (2026-12-22, `claude/gifted-mayer-5dtcja`): i 27 controlli della security review a PASS.** Sezione `## SEC` qui sotto.
 
