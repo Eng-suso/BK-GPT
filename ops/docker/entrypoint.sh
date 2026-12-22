@@ -12,6 +12,8 @@
 # `/health/ready` risponde "behind".
 set -eu
 
+mkdir -p "${TMPDIR:-/tmp}"
+
 case "${1:-app}" in
   migrate)
     exec python -m scripts.migrate

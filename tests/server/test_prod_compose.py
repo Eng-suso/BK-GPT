@@ -86,6 +86,12 @@ def test_uploaded_files_are_opened_where_there_is_nothing_to_steal():
     assert services["app"]["depends_on"]["file-reader"] == {"condition": "service_healthy"}
 
 
+def test_uploads_in_progress_wait_on_disk_and_not_in_the_memory_of_the_app():
+    app = _merged_services()["app"]
+    volume = next(v.split(":")[1] for v in app["volumes"] if v.startswith("delir_appdata:"))
+    assert app["environment"]["TMPDIR"].startswith(f"{volume}/")
+
+
 def test_the_file_reader_has_room_for_one_reading():
     from backend.workspace_services.evidence.confined import MEMORY_BYTES
 

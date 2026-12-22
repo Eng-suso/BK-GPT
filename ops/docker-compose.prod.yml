@@ -253,6 +253,9 @@ services:
       DOCLING_SERVE_URL: http://docling:5001
       FILE_READER_URL: http://file-reader:8001
       SOURCE_STORAGE_ROOT: /app/data
+      # I file in arrivo si appoggiano sul disco del volume: in /tmp, che sta in memoria,
+      # pochi caricamenti insieme basterebbero a fermare l'app.
+      TMPDIR: /app/data/tmp
       OPENAI_TRANSCRIPTION_MODEL: ${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-transcribe-diarize}
       OPENAI_LIVE_TRANSCRIPTION_MODEL: ${OPENAI_LIVE_TRANSCRIPTION_MODEL:-gpt-realtime-whisper}
       # Davanti c'e' cloudflared sulla stessa rete docker: l'IP del client
