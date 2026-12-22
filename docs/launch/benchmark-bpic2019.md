@@ -72,9 +72,9 @@ Primi ordini del dataset originale, stesso percorso nelle schermate:
 
 | Ordini | Righe | File | Caricamento | Analisi |
 |---|---|---|---|---|
-| 25.000 | 179.527 | 13,5 MB | 2,3 s | 2,4 s |
-| 50.000 | 340.324 | 25,5 MB | 2,4 s | 4,4 s |
-| 251.734 (tutti) | 1.595.923 | 120 MB | 6,4 s | 13,5 s |
+| 25.000 | 179.527 | 13,5 MB | 2,4 s | 2,4 s |
+| 50.000 | 340.324 | 25,5 MB | 3,0 s | 3,5 s |
+| 251.734 (tutti) | 1.595.923 | 120 MB | 9,3 s | 13,5 s |
 
 **L'intero dataset si carica e si analizza dalle schermate**
 ([avanzamento](../vpt/bench-bpic2019/12-avanzamento.jpg),
@@ -86,11 +86,11 @@ L'analisi va avanti anche se si chiude la pagina. Cinque prove di fila sul file 
 
 | Prova | Caricamento | Analisi | Memoria massima del server |
 |---|---|---|---|
-| 1 | 6,8 s | 12,3 s | 1,58 GB |
-| 2 | 6,9 s | 12,4 s | 1,71 GB |
-| 3 | 6,3 s | 12,4 s | 1,75 GB |
-| 4 | 6,9 s | 12,4 s | 1,68 GB |
-| 5 | 6,8 s | 13,4 s | 1,64 GB |
+| 1 | 9,1 s | 14,4 s | 1,64 GB |
+| 2 | 9,0 s | 14,5 s | 1,63 GB |
+| 3 | 9,4 s | 14,4 s | 1,62 GB |
+| 4 | 8,9 s | 13,4 s | 1,66 GB |
+| 5 | 8,8 s | 13,4 s | 1,61 GB |
 
 Una macchina con 4 processori e 15 GB di memoria, browser e server insieme: da un
 ufficio il caricamento dipende dalla connessione (il browser comprime i 120 MB in circa 10).

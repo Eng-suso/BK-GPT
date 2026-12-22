@@ -627,7 +627,7 @@ processore, 90 s in tutto e 64 MB di risposta (512 MB per i log oltre 25 MB). La
 | PDF letto da docling, 200 pagine da 300 celle | circa 760 MB | 768 MB |
 
 Un Excel oltre 150.000 celle si legge in parte e lo dice; oltre la memoria si rifiuta e si chiede di dividerlo. Il
-container dell'app ha 2560 MB: 1,8 GB misurati con il log più grande in analisi (`eventlog/workbench.py`) più il lettore più
+container dell'app ha 2560 MB: 1,7 GB misurati con il log più grande in analisi (`eventlog/workbench.py`) più il lettore più
 grande, 768. Se cambia un tetto, cambia anche quello
 (`tests/server/test_prod_compose.py` lo controlla).
 

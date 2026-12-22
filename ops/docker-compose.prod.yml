@@ -224,7 +224,7 @@ services:
           # `worker` e `migrate`: a riposo l'app ne usa 350. Ai 600 misurati si aggiungono
           # i 768 del lettore dei file caricati, uno alla volta (evidence/confined.py).
           # Un log grande si apre nello stesso lettore isolato e si calcola in un processo a
-          # parte (eventlog/workbench.py): con 1,6 milioni di righe il picco e' 1,8 GB
+          # parte (eventlog/workbench.py): con 1,6 milioni di righe il picco e' 1,7 GB
           # (docs/launch/benchmark-bpic2019.md). Oltre il tetto cadono quelli, non l'app.
           memory: 2560m
 
