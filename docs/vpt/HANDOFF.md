@@ -5,9 +5,15 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+**MATRICE M2 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`): il dataset intero passa dalle schermate.**
+251.734 casi, 1.595.923 righe, nessuna persa in silenzio; 5 prove, analisi 12-13 s, memoria massima 1,75 GB. 145 valori su 145.
+Corretti anche i rilievi sui confronti di M1 (finali alternativi, passi sovrapposti, margine al 95%). **Manca il via di Sohayb per la
+PR.** Prima del rilascio: il container dell'app passa da 768 MB a 2,5 GB (`ops/docker-compose.prod.yml`), pensato per la macchina da
+16 GB. Prossimo blocco: M3.
+
 **MATRICE M1 fatto (2026-12-22, `claude/sweet-hopper-l0d8xk`): confronti, tempi fra due passi, date fuori periodo e casi tagliati.**
 87 valori su 87 letti a schermo coincidono col calcolo indipendente. Matrice: 5 verdi, 2 parziali, 6 mancanti. Code review fatta.
-Code review e `simplify` applicati. PR aperta con il via di Sohayb; il prossimo blocco è M2 (dataset intero).
+Code review e `simplify` applicati. Unito con la PR #271.
 
 **BENCH-01 fatto (2026-12-22, PR #269): 40 valori su 40 letti nel prodotto coincidono col calcolo indipendente.**
 Report in `docs/launch/benchmark-bpic2019.md`. Code review fatta.
