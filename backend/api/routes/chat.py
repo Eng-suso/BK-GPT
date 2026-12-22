@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from backend.agents.product_language import internal_language_leaks
 from backend.agents.visual_output import visual_block_problems
 from backend.database import (
+    agent_conversation_keys,
     append_chat_message,
     create_chat_session,
     delete_all_chat_sessions,
@@ -27,9 +28,13 @@ from backend.schemas.chat_api import (
     ChatSessionSummary,
     CreateSessionRequest,
     CreateSessionResponse,
+    DeletionOutcome,
+    DeletionRequest,
+    OpenDeletionRequest,
     SendMessageRequest,
 )
 from backend.llm.budget import require_usage_available
+from backend.memory import person_confirmed
 from backend.security import AuthPrincipal, require_admin_principal, require_principal
 from backend.services import degradation_counters
 from backend.services.agent_runtime import (
@@ -308,6 +313,37 @@ def remove_consultant_chat_session(
 ):
     delete_chat_session(thread_id)
     return {"status": "ok"}
+
+
+@router.get("/v1/consultant-chat/sessions/{thread_id}/deletion-request")
+def get_deletion_request(thread_id: str) -> OpenDeletionRequest:
+    """La cancellazione proposta dall'agente che aspetta una risposta, se c'e'."""
+    action = person_confirmed.open_proposal(agent_conversation_keys(thread_id))
+    if action is None:
+        return OpenDeletionRequest(request=None)
+    return OpenDeletionRequest(
+        request=DeletionRequest(
+            id=action["id"],
+            kind=action["action"],
+            items=[target["label"] for target in action["params"]["targets"]],
+        )
+    )
+
+
+@router.post("/v1/consultant-chat/sessions/{thread_id}/deletion-request/{request_id}/confirm")
+def confirm_deletion_request(
+    thread_id: str,
+    request_id: str,
+    _principal: AuthPrincipal = Depends(require_admin_principal),
+) -> DeletionOutcome:
+    """Elimina quello che la persona ha appena letto. L'agente non arriva qui (SEC-15)."""
+    return DeletionOutcome(**person_confirmed.execute(agent_conversation_keys(thread_id), request_id))
+
+
+@router.post("/v1/consultant-chat/sessions/{thread_id}/deletion-request/{request_id}/cancel")
+def cancel_deletion_request(thread_id: str, request_id: str) -> OpenDeletionRequest:
+    person_confirmed.cancel(agent_conversation_keys(thread_id), request_id)
+    return OpenDeletionRequest(request=None)
 
 
 @router.post("/v1/consultant-chat/sessions/{thread_id}/messages", dependencies=[Depends(require_usage_available)])

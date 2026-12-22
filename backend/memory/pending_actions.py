@@ -27,6 +27,7 @@ import json
 import logging
 import threading
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -128,26 +129,76 @@ def propose(
         Persists the action and marks previously pending actions for the thread as
         superseded.
     """
+    return revise(
+        consultant_id=consultant_id,
+        thread_id=thread_id,
+        action=action,
+        rewrite=lambda _current: (params, preview),
+        client_id=client_id,
+        ttl_seconds=ttl_seconds,
+    )
+
+
+def revise(
+    *,
+    consultant_id: str,
+    thread_id: str,
+    action: str,
+    rewrite: Callable[[dict[str, Any] | None], tuple[dict[str, Any], str]],
+    client_id: str | None = None,
+    ttl_seconds: int = DEFAULT_TTL_SECONDS,
+) -> dict[str, Any]:
+    """Sostituisce la proposta aperta con una che tiene conto di quella che c'era.
+
+    I tool di un messaggio girano in parallelo: leggere e poi scrivere in due
+    transazioni perdeva dei bersagli. Qui le proposte della stessa conversazione
+    passano una alla volta.
+
+    Args:
+        rewrite: Riceve la proposta aperta (o None) e ritorna `params` e `preview`
+            della nuova. Se solleva, quella aperta resta com'era.
+    """
     expires_at = _now() + timedelta(seconds=max(60, ttl_seconds))
 
     if not _durable():
-        record = {
-            "id": str(uuid.uuid4()),
-            "thread_id": thread_id,
-            "action": action,
-            "params": params,
-            "preview": preview,
-            "status": "pending",
-            "created_at": _now().isoformat(),
-            "expires_at": expires_at.isoformat(),
-        }
         with _MEMORY_LOCK:
-            _MEMORY_STORE[(str(consultant_id), str(thread_id))] = record
+            key = (str(consultant_id), str(thread_id))
+            current = _MEMORY_STORE.get(key)
+            is_open = (
+                current is not None
+                and current["status"] == "pending"
+                and datetime.fromisoformat(current["expires_at"]) > _now()
+            )
+            params, preview = rewrite(current if is_open else None)
+            record = {
+                "id": str(uuid.uuid4()),
+                "thread_id": thread_id,
+                "action": action,
+                "params": params,
+                "preview": preview,
+                "status": "pending",
+                "created_at": _now().isoformat(),
+                "expires_at": expires_at.isoformat(),
+            }
+            _MEMORY_STORE[key] = record
         return dict(record)
 
     from backend.db import canonical_session
 
     with canonical_session(consultant_id, client_id) as session:
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended('pending_action:' || :t, 0))"),
+            {"t": str(thread_id)},
+        )
+        open_row = session.execute(
+            text(
+                "SELECT id, thread_id, action, params, preview, status, created_at, expires_at "
+                "FROM pending_action "
+                "WHERE thread_id = :t AND status = 'pending' AND expires_at > now()"
+            ),
+            {"t": str(thread_id)},
+        ).first()
+        params, preview = rewrite(_row_to_action(open_row) if open_row else None)
         session.execute(
             text(
                 "UPDATE pending_action SET status = 'superseded', resolved_at = now() "

@@ -247,6 +247,24 @@
       "done": "Cronologia eliminata."
     }
   },
+  "deletion": {
+    "forget_memory_one": "Eliminare questo ricordo su di te?",
+    "forget_memory_other": "Eliminare questi {{count}} ricordi su di te?",
+    "delete_evidence_one": "Eliminare questa intervista o nota?",
+    "delete_evidence_other": "Eliminare queste {{count}} interviste o note?",
+    "gone_forget_memory": "Non li userò più nelle risposte. Non si può annullare.",
+    "gone_delete_evidence": "Si eliminano per sempre la scheda e il testo originale. Restano il riassunto in memoria, la voce tra le fonti e ciò che l'analisi ne ha già ricavato.",
+    "keep": "Non eliminare",
+    "confirm": "Elimina per sempre",
+    "working": "Elimino...",
+    "kept": "Non ho eliminato niente.",
+    "done_one": "Eliminato.",
+    "done_other": "Eliminati: {{count}}.",
+    "partial": "Eliminati {{deleted}} su {{total}}. Riprova a chiedere gli altri.",
+    "changed": "L'elenco è cambiato o è scaduto: niente è stato eliminato.",
+    "failed": "Non sono riuscito a eliminare. Riprova.",
+    "unreadable": "Non riesco a leggere se c'è un'eliminazione da confermare."
+  },
   "toast": {
     "copied": "Conversazione copiata.",
     "attachHint": "Carica un file audio da trascrivere.",

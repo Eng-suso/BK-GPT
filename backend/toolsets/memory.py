@@ -9,8 +9,10 @@ from backend.memory.models import (
     EpisodeMemory,
 )
 from backend.memory.mem0_client import mem0_user_id
+from backend.memory.person_confirmed import FORGET_MEMORY
 from backend.memory.semantic import semantic_store
 from backend.security import get_current_consultant_id
+from backend.toolsets.deletion_proposal import propose_deletion, propose_evidence_deletion
 from backend.toolsets.workspace import enterprise_tool_result, get_workspace_overview
 
 
@@ -40,8 +42,8 @@ class ManageConsultingEvidenceInput(BaseModel):
         description=(
             "Evidence lifecycle operation. Use list/search/inspect to retrieve source-backed evidence; "
             "use save_interview or save_episode to store new raw evidence; use update_metadata for labels; "
-            "use archive for normal removal from active retrieval; use restore to reactivate; use delete only "
-            "after the user explicitly confirms destructive deletion."
+            "use archive for normal removal from active retrieval; use restore to reactivate; delete only PROPOSES: "
+            "the consultant deletes with a button in the chat."
         )
     )
     episode_id: str | None = Field(default=None, description="Target episode_id for inspect, update_metadata, archive, restore, or delete.")
@@ -60,8 +62,6 @@ class ManageConsultingEvidenceInput(BaseModel):
     reason: str = Field(default="", description="Why this lifecycle action is being taken, especially archive/delete.")
     limit: int = Field(default=10, ge=1, le=50, description="Maximum evidence records to return.")
     include_source_text: bool = Field(default=False, description="For inspect: include raw source text when needed.")
-    confirm_destructive_action: bool = Field(default=False, description="Required for hard delete. Prefer archive for ordinary removal.")
-    delete_raw_source: bool = Field(default=False, description="Also delete local raw source file during confirmed hard delete.")
 
 
 @tool(args_schema=RememberConsultantFactInput)
@@ -266,9 +266,8 @@ class ManageConsultantMemoryInput(BaseModel):
     operation: str = Field(
         description=(
             "list to see the consultant's durable memories with their ids; "
-            "forget to PROPOSE deleting some of them (never deletes on its own); "
-            "confirm to execute the deletion the consultant just approved; "
-            "cancel to drop it. forget->confirm is a two-step flow on purpose."
+            "forget to PROPOSE deleting some of them: the consultant deletes them with "
+            "a button in the chat, no operation here can."
         )
     )
     query: str = Field(
@@ -297,24 +296,18 @@ def manage_consultant_memory(
     """
     Manage the lifecycle of the consultant's durable memories: see them, and forget them.
     Use operation=list when the consultant asks what is stored about them, or before
-    proposing a deletion: it returns each memory with its id.
+    proposing a deletion, or to check whether a proposed one went through: it returns
+    each memory with its id.
     Use operation=forget as soon as the consultant asks to remove, forget or correct a
-    durable memory. It NEVER deletes: it freezes the exact target memories, stores them
-    as this conversation's pending action, and returns them so you can show them and ask
-    "posso eliminarla, confermi?". Never say a memory is already deleted at this step.
-    Use operation=confirm (or cancel) the moment the consultant answers. The target is
-    already frozen: do not pass it again, do not re-run the search, and never ask which
-    memory they meant or which client it was about.
-    Returns an enterprise tool result; after confirm it reports what was actually
-    deleted, verified after the fact.
-
+    durable memory. It NEVER deletes: it freezes the exact target memories and the chat
+    shows them with a button only the consultant can press. Say which ones and point to
+    the button. A written "si'" does not delete: point to the button again.
+    Never say a memory is deleted unless a later operation=list no longer returns it.
     """
-    from backend.agents.run_context import active_thread_id
-    from backend.memory import forget, pending_actions
+    from backend.memory import forget
 
     normalized_operation = (operation or "").strip().lower()
     consultant_id = get_current_consultant_id()
-    thread_id = active_thread_id() or "unbound"
 
     if normalized_operation in {"list", "search"}:
         result = semantic_store.list_consultant_memories(query=query, limit=limit)
@@ -347,110 +340,23 @@ def manage_consultant_memory(
                 payload={"operation": normalized_operation, **resolved},
             )
 
-        targets = resolved["targets"]
-        preview = "\n".join(f"- {t['statement'] or t['memory_id']}" for t in targets)
-        action = pending_actions.propose(
-            consultant_id=consultant_id,
-            thread_id=thread_id,
-            action="forget_memory",
-            params={"targets": targets, "reason": reason},
-            preview=preview,
-        )
-        return enterprise_tool_result(
-            status="awaiting_confirmation",
-            action="manage_consultant_memory",
-            entity_type="consultant_memory",
-            entity_id=action["id"],
-            summary=(
-                f"{len(targets)} memoria/e pronte da eliminare. Mostrale al consulente e "
-                "chiedi conferma esplicita: non sono ancora eliminate."
-            ),
-            payload={
-                "operation": normalized_operation,
-                "pending_action_id": action["id"],
-                "targets": targets,
-                "preview": preview,
-                "next_step": "manage_consultant_memory(operation='confirm'|'cancel')",
-            },
+        return propose_deletion(
+            "manage_consultant_memory",
+            "consultant_memory",
+            FORGET_MEMORY,
+            [
+                {**target, "id": target["memory_id"], "label": target["statement"] or target["memory_id"]}
+                for target in resolved["targets"]
+            ],
+            reason,
         )
 
-    if normalized_operation not in {"confirm", "cancel"}:
-        return enterprise_tool_result(
-            status="blocked",
-            action="manage_consultant_memory",
-            entity_type="consultant_memory",
-            summary=f"Operazione non supportata: {operation}.",
-            payload={"operation": normalized_operation},
-        )
-
-    pending = pending_actions.open_action(
-        consultant_id=consultant_id, thread_id=thread_id, action="forget_memory"
-    )
-    if pending is None:
-        return enterprise_tool_result(
-            status="not_found",
-            action="manage_consultant_memory",
-            entity_type="consultant_memory",
-            summary=(
-                "Nessuna azione in attesa su questa conversazione: niente da confermare. "
-                "Se il consulente vuole eliminare qualcosa, riparti da operation='forget'."
-            ),
-            payload={"operation": normalized_operation},
-        )
-
-    if normalized_operation == "cancel":
-        pending_actions.cancel(consultant_id=consultant_id, thread_id=thread_id)
-        return enterprise_tool_result(
-            status="cancelled",
-            action="manage_consultant_memory",
-            entity_type="consultant_memory",
-            entity_id=pending["id"],
-            summary="Cancellazione annullata: le memorie restano.",
-            payload={"operation": normalized_operation, "preview": pending["preview"]},
-        )
-
-    claimed = pending_actions.claim(
-        consultant_id=consultant_id, thread_id=thread_id, action_id=pending["id"]
-    )
-    if claimed is None:
-        return enterprise_tool_result(
-            status="noop",
-            action="manage_consultant_memory",
-            entity_type="consultant_memory",
-            entity_id=pending["id"],
-            summary="Azione gia' risolta (eseguita, annullata o scaduta): non la rieseguo.",
-            payload={"operation": normalized_operation},
-        )
-
-    params = claimed["params"] or {}
-    result = forget.execute_forget(
-        consultant_id=consultant_id,
-        mem0_user_id=mem0_user_id(consultant_id),
-        targets=params.get("targets") or [],
-        reason=params.get("reason") or "",
-    )
-    pending_actions.record_result(
-        consultant_id=consultant_id,
-        thread_id=thread_id,
-        action_id=claimed["id"],
-        result=result,
-    )
-    summary = (
-        f"Eliminate {len(result['deleted'])} memoria/e: non torneranno nel recall."
-        if result["status"] == "ok"
-        else (
-            "Cancellazione parziale: le memorie sono comunque escluse dal recall "
-            "(lapide registrata), ma la rimozione dall'indice non e' completa. "
-            "Dillo al consulente invece di dichiarare successo."
-        )
-    )
     return enterprise_tool_result(
-        status="deleted" if result["status"] == "ok" else "partial",
+        status="blocked",
         action="manage_consultant_memory",
         entity_type="consultant_memory",
-        entity_id=claimed["id"],
-        summary=summary,
-        payload={"operation": normalized_operation, "preview": claimed["preview"], **result},
+        summary=f"Operazione non supportata: {operation}.",
+        payload={"operation": normalized_operation},
     )
 
 
@@ -473,8 +379,6 @@ def manage_consulting_evidence(
     reason: str = "",
     limit: int = 10,
     include_source_text: bool = False,
-    confirm_destructive_action: bool = False,
-    delete_raw_source: bool = False,
 ) -> str:
     """
     Manage consulting-level source-backed evidence through one lifecycle facade.
@@ -486,7 +390,7 @@ def manage_consulting_evidence(
     evidence belongs to the process. Find the process in
     `get_workspace_overview` and call `delegate` with `target="process"`.
     Prefer archive over delete when the user asks to remove evidence from active use.
-    Hard delete requires confirm_destructive_action=True.
+    delete never deletes: it shows the consultant a request they answer with a button.
     """
     normalized_operation = operation.strip().lower()
     normalized_status = status if status in {"active", "archived", "any"} else "active"
@@ -577,16 +481,18 @@ def manage_consulting_evidence(
             payload={"operation": normalized_operation, "result": result},
         )
 
+    if normalized_operation == "delete":
+        return propose_evidence_deletion(
+            "manage_consulting_evidence",
+            "consulting_evidence",
+            episodic_store.get_episode_memory(episode_id=episode_id) if episode_id else None,
+            reason,
+        )
+
     if normalized_operation == "archive":
         result = episodic_store.archive_episode_memory(episode_id=episode_id or "", reason=reason)
     elif normalized_operation == "restore":
         result = episodic_store.restore_episode_memory(episode_id=episode_id or "")
-    elif normalized_operation == "delete":
-        result = episodic_store.delete_episode_memory(
-            episode_id=episode_id or "",
-            confirm_destructive_action=confirm_destructive_action,
-            delete_raw_source=delete_raw_source,
-        )
     else:
         result = {
             "status": "blocked",

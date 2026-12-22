@@ -432,6 +432,8 @@ def episode_to_dict(episode: Episode, source: EpisodeSource | None) -> dict:
         "archived_at": episode.archived_at,
         "archive_reason": episode.archive_reason,
         "source_id": source.source_id if source else episode.source_id,
+        # Il titolo dato al salvataggio: `update_episode_metadata` non lo cambia.
+        "source_title": source.title if source else "",
         "path": source.path if source else "",
         "content_hash": source.content_hash if source else "",
         "created_at": episode.created_at,
@@ -774,21 +776,15 @@ def restore_episode_memory(episode_id: str) -> dict:
     }
 
 
-def delete_episode_memory(
-    episode_id: str,
-    *,
-    confirm_destructive_action: bool = False,
-    delete_raw_source: bool = False,
-) -> dict:
+def delete_episode_memory(episode_id: str) -> dict:
+    """Elimina un episodio, le sue fonti e i file grezzi. Non si torna indietro.
+
+    Nessun tool dell'agente la chiama: chi conferma e' una persona
+    (`backend.memory.person_confirmed`) o la cancellazione del suo contenitore.
+    """
     normalized_episode_id = episode_id.strip()
     if not normalized_episode_id:
         return {"status": "error", "message": "episode_id mancante."}
-    if not confirm_destructive_action:
-        return {
-            "status": "blocked",
-            "episode_id": normalized_episode_id,
-            "message": "Hard delete bloccato: serve confirm_destructive_action=True.",
-        }
 
     source_paths = []
     with episodic_connection() as session:
@@ -800,20 +796,19 @@ def delete_episode_memory(
 
     deleted_paths = []
     skipped_paths = []
-    if delete_raw_source:
-        source_root = SOURCES_DIR.resolve()
-        for source_path in source_paths:
-            path = Path(source_path)
-            try:
-                resolved = path.resolve()
-                if not resolved.is_relative_to(source_root):
-                    skipped_paths.append(str(path))
-                    continue
-                if resolved.exists():
-                    resolved.unlink()
-                    deleted_paths.append(str(resolved))
-            except OSError:
+    source_root = SOURCES_DIR.resolve()
+    for source_path in source_paths:
+        path = Path(source_path)
+        try:
+            resolved = path.resolve()
+            if not resolved.is_relative_to(source_root):
                 skipped_paths.append(str(path))
+                continue
+            if resolved.exists():
+                resolved.unlink()
+                deleted_paths.append(str(resolved))
+        except OSError:
+            skipped_paths.append(str(path))
 
     return {
         "status": "deleted",

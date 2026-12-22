@@ -247,6 +247,24 @@
       "done": "History cleared."
     }
   },
+  "deletion": {
+    "forget_memory_one": "Delete this memory about you?",
+    "forget_memory_other": "Delete these {{count}} memories about you?",
+    "delete_evidence_one": "Delete this interview or note?",
+    "delete_evidence_other": "Delete these {{count}} interviews or notes?",
+    "gone_forget_memory": "I will no longer use them in my answers. This cannot be undone.",
+    "gone_delete_evidence": "The saved record and its original text are deleted for good. The summary in memory, the entry among the sources and what the analysis already drew from it stay.",
+    "keep": "Keep",
+    "confirm": "Delete for good",
+    "working": "Deleting...",
+    "kept": "Nothing was deleted.",
+    "done_one": "Deleted.",
+    "done_other": "Deleted: {{count}}.",
+    "partial": "Deleted {{deleted}} of {{total}}. Ask again for the rest.",
+    "changed": "The list changed or expired: nothing was deleted.",
+    "failed": "Could not delete. Try again.",
+    "unreadable": "Could not check whether a deletion is waiting for you."
+  },
   "toast": {
     "copied": "Conversation copied.",
     "attachHint": "Upload an audio file to transcribe.",

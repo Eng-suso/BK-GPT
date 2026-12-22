@@ -24,7 +24,7 @@ export function InlineNotice({
       data-tone={tone}
     >
       <Icon className="ui-inline-notice-icon size-4 shrink-0" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
+      <div className="ui-inline-notice-copy">
         <p className="text-body-sm font-semibold text-foreground">{title}</p>
         {children && <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{children}</div>}
       </div>

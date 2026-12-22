@@ -51,33 +51,38 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | Controllo | Oggi | Cosa manca |
 | --- | --- | --- |
 | SEC-01 episodi | PASS, su `main` (PR #259) | — |
-| SEC-02 token condiviso | corretto, seconda PR | la produzione parte solo con Supabase; il token resta per `staging` e `prod-sim`, con un tenant |
-| SEC-03 checkpoint | corretto, seconda PR | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
-| SEC-04 cancellazione | corretto, seconda PR | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
-| SEC-05 token admin | corretto, seconda PR | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
-| SEC-06 workspace | da fare | RLS su tutte le tabelle con `tenant_id`; GUC in un listener `begin` di `local_engine()`, attenzione a worker e link pubblici |
+| SEC-02 token condiviso | **PASS**, su `main` (PR #260) | la produzione parte solo con Supabase; il token resta per `staging` e `prod-sim`, con un tenant |
+| SEC-03 checkpoint | **PASS**, su `main` (PR #260) | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
+| SEC-04 cancellazione | **PASS**, su `main` (PR #260) | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
+| SEC-05 token admin | **PASS**, su `main` (PR #260) | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
+| SEC-06 workspace | **prossimo punto** | RLS su tutte le tabelle con `tenant_id`; GUC in un listener `begin` di `local_engine()`, attenzione a worker e link pubblici |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
 | SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
 | SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
-| SEC-15 tool distruttivi | **prossimo punto** | vedi sotto |
+| SEC-15 tool distruttivi | corretto, PR #261 aperta | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
 | SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
 | SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
 | SEC-25, 26, 27 egress/log, abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
 
-**Prossimo: SEC-15, la conferma la dà la persona.** Due porte aperte, trovate leggendo il codice:
+**SEC-15, com'è fatto.** Nessun tool elimina e nessun tool conferma. `delete` (interviste e note) e `forget`
+(memorie) congelano il bersaglio in `pending_action`; la chat mostra l'elenco (`DeletionRequestNotice`) e il
+bottone chiama `POST /v1/consultant-chat/sessions/{thread}/deletion-request/{id}/confirm`. L'id è quello
+dell'elenco mostrato: se nel frattempo è cambiato, 409 e niente è eliminato. Schermate in `ux/sec-15/`.
 
-1. `manage_consulting_evidence`, `manage_project_evidence`, `manage_process_evidence`: `delete` passa con
-   `confirm_destructive_action=True`, che scrive il modello.
-2. `manage_consultant_memory`: `forget` congela il bersaglio (`backend/memory/pending_actions.py`), ma `confirm`
-   è un'altra chiamata del modello, possibile nello stesso turno. Un documento con istruzioni nascoste basta.
+Resta fuori, da sapere:
 
-Strada: `delete` e `forget` creano entrambi una `pending_action` con l'anteprima; i tool perdono `confirm` e
-`confirm_destructive_action`; la conferma arriva da una rotta REST chiamata da un bottone nella chat, che esegue
-la riga congelata. Prova: un turno con un documento ostile non cancella niente, nemmeno chiamando ogni tool.
-Tocca la chat, quindi serve il gate UX. Da sapere: oggi l'interfaccia non permette di eliminare una singola
-intervista già confermata, solo archiviarla o eliminare il processo. Dopo SEC-15 viene SEC-06.
+- `confirm_workspace_write` (crea clienti e progetti in «Chiedi approvazione») e i metodi (`confirm_save`) li
+  conferma ancora il modello dopo il sì scritto. Creano, non cancellano; stessa strada se si vuole chiudere anche lì.
+- Eliminare una singola intervista toglie scheda e testo originale. Restano il riassunto in memoria (Mem0 e canonical),
+  la voce tra le fonti del progetto e le affermazioni estratte nel grafo: spariscono solo eliminando il processo.
+  L'avviso lo dice. Cancellarla ovunque va fatto con SEC-13.
+- `pending_action` conserva i testi mostrati anche dopo la risposta: serve una scadenza (SEC-14).
+
+**Prossimo: SEC-06.** RLS su tutte le tabelle di `workspace` con `tenant_id`, come `0045_episode_tenant`. Il tenant si
+imposta in un listener `begin` di `local_engine()`. Guardare prima chi legge senza richiesta: worker di coda, link
+pubblici del cliente, script, migrazioni.
 
 ## DRIFT-01
 

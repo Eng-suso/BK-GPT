@@ -18,7 +18,25 @@ Modello:
 
 ---
 
-## 2026-12-22 — SEC-02…05 accesso, checkpoint, cancellazione, token — corretto, seconda PR
+## 2026-12-22 — SEC-15 cancella solo la persona — corretto, terza PR
+
+- Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #260. Skill: `react-ui-patterns`, `code-review`,
+  `security-review`, `simplify`.
+- Prima: `delete` passava con `confirm_destructive_action=True` scritto dal modello, e `forget` si poteva
+  confermare nello stesso turno. Bastava un documento con istruzioni nascoste.
+- Ora i tool propongono e la persona elimina dalla chat. Il test ostile chiama ogni tool di evidenza con ogni
+  conferma inventata: non sparisce niente. Una richiesta cambiata dopo essere stata mostrata è rifiutata.
+- Più interviste chieste insieme finiscono in un elenco solo; eliminare toglie anche il file originale, che prima
+  restava su disco.
+- Misura: suite backend 4.269 superati, 51 saltati; frontend 932; 36 E2E Chromium.
+- Gate UX: `ux/sec-15/`, desktop e mobile letti. Il primo giro mobile mostrava il testo una lettera per riga: era
+  l'avviso condiviso `InlineNotice`, corretto per tutti gli usi.
+- `code-review` ha trovato tre difetti, corretti: le proposte fatte nello stesso messaggio si scontravano (ora una
+  transazione con un blocco per conversazione); l'agente poteva rinominare un'intervista prima di proporla (ora si
+  legge anche il nome di salvataggio); l'avviso prometteva più di quello che elimina.
+- Prossimo passo: SEC-06.
+
+## 2026-12-22 — SEC-02…05 accesso, checkpoint, cancellazione, token — chiuso, PR #260
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR di SEC-01.
 - Misura: suite backend 4.261 superati, 51 saltati; frontend 927 superati, typecheck e lint puliti. Bundle

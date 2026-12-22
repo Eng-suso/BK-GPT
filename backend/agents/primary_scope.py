@@ -660,21 +660,32 @@ def build_turn_context_prompt(state: dict) -> str:
 
     pending = state.get("pending_action")
     if pending:
-        resolver = (
-            "confirm_workspace_write"
-            if pending.get("action") == "workspace_write"
-            else "manage_consultant_memory"
-        )
+        from backend.memory.person_confirmed import PERSON_CONFIRMED
+
+        if pending.get("action") in PERSON_CONFIRMED:
+            answer = (
+                "Niente e' stato eliminato. Solo il consulente puo' farlo, col bottone sopra il "
+                "campo di scrittura: se scrive si' o no, digli di usare quello. Non riproporla."
+            )
+        else:
+            resolver, confirm, refuse = (
+                ("confirm_workspace_write", "confirm", "cancel")
+                if pending.get("action") == "workspace_write"
+                else ("manage_consultant_playbook", "confirm_save", "cancel_save")
+            )
+            answer = (
+                "Se il consulente conferma o rifiuta, chiama subito "
+                f"{resolver}(operation='{confirm}'|'{refuse}'). "
+                "L'oggetto e' gia' congelato: non richiederlo, non ricostruirlo dal "
+                "testo e non ripetere la domanda."
+            )
         sections.append("\n".join([
             "AZIONE IN ATTESA DI CONFERMA su questa conversazione.",
             f"tipo: {pending.get('action')}",
             "oggetto:",
             # Fuori dal budget dello scope: il tetto lo mette qui.
             _state_value_to_text(pending.get("preview") or "", MAX_STATE_ARTIFACT_CHARS),
-            "Se il consulente conferma o rifiuta, chiama subito "
-            f"{resolver}(operation='confirm'|'cancel'). "
-            "L'oggetto e' gia' congelato: non richiederlo, non ricostruirlo dal "
-            "testo e non ripetere la domanda.",
+            answer,
         ]))
     return "\n\n".join(sections)
 
