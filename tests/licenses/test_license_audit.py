@@ -219,7 +219,7 @@ def test_compose_images(tmp_path):
   runner:
     image: delir-prosimos-runner:${DELIR_IMAGE_TAG:-pilot}
   graph:
-    image: neo4j:5-community
+    image: neo4j:5-community@sha256:1d8d
   docs:
     image: quay.io/docling-project/docling-serve-cpu:${DOCLING_SERVE_TAG:-v1.35.0}
   plain:

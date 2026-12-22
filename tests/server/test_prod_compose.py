@@ -17,7 +17,7 @@ PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
 #: La macchina ha 16 GB: 4 restano a sistema, cloudflared e cache.
-MEMORY_BUDGET_BYTES = int(11.75 * 1024**3)
+MEMORY_BUDGET_BYTES = 12 * 1024**3
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
 
@@ -46,11 +46,15 @@ def test_every_service_has_a_memory_limit():
 
 
 def test_the_whole_stack_fits_in_the_vm():
-    total = sum(_bytes(_memory_limit(service)) for service in _merged_services().values())
+    services = _merged_services()
+    # `migrate` esce prima che partano app e worker: usa la memoria che sara' loro.
+    migrate = _bytes(_memory_limit(services.pop("migrate")))
+    assert migrate <= _bytes(_memory_limit(services["app"]))
+    total = sum(_bytes(_memory_limit(service)) for service in services.values())
     assert total <= MEMORY_BUDGET_BYTES, f"{total / 1024**3:.1f} GB su {MEMORY_BUDGET_BYTES / 1024**3:.0f}"
 
 
-@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "app"])
+@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "file-reader", "app"])
 def test_no_service_is_reachable_from_outside_the_vm(name: str):
     """Il traffico entra dal tunnel; una porta su 0.0.0.0 scavalca tutto."""
     for port in _merged_services()[name].get("ports", []):
@@ -67,11 +71,87 @@ def test_the_document_reader_sees_neither_the_databases_nor_the_internet():
     assert "default" in services["app"]["networks"]
 
 
-def test_the_app_has_room_for_one_file_reader():
+def test_uploaded_files_are_opened_where_there_is_nothing_to_steal():
+    """Chi prende il container dei file non trova segreti, volumi, database o Internet (SEC-21)."""
+    services = _merged_services()
+    reader = services["file-reader"]
+    assert reader["command"] == ["reader"]
+    assert reader["networks"] == ["file_reader"]
+    assert not {"environment", "env_file", "volumes", "ports"} & reader.keys()
+    assert yaml.safe_load(PROD.read_text(encoding="utf-8"))["networks"]["file_reader"] == {"internal": True}
+    neighbours = {name for name, service in services.items() if "file_reader" in service.get("networks", [])}
+    assert neighbours == {"file-reader", "app"}
+    # Senza questa riga l'app aprirebbe i file in casa.
+    assert services["app"]["environment"]["FILE_READER_URL"] == "http://file-reader:8001"
+    assert services["app"]["depends_on"]["file-reader"] == {"condition": "service_healthy"}
+
+
+def test_uploads_in_progress_wait_on_disk_and_not_in_the_memory_of_the_app():
+    app = _merged_services()["app"]
+    volume = next(v.split(":")[1] for v in app["volumes"] if v.startswith("delir_appdata:"))
+    assert app["environment"]["TMPDIR"].startswith(f"{volume}/")
+
+
+def test_the_file_reader_has_room_for_one_reading():
     from backend.workspace_services.evidence.confined import MEMORY_BYTES
 
-    measured_peak = 600 * 1024**2  # docs/load-test/, 20 persone insieme
-    assert _bytes(_memory_limit(_merged_services()["app"])) >= measured_peak + max(MEMORY_BYTES.values())
+    service_and_file = 160 * 1024**2
+    assert _bytes(_memory_limit(_merged_services()["file-reader"])) >= service_and_file + max(MEMORY_BYTES.values())
+
+
+@pytest.mark.parametrize("name", sorted(_merged_services()))
+def test_no_container_can_gain_privileges(name: str):
+    service = _merged_services()[name]
+    assert service["cap_drop"] == ["ALL"]
+    assert service["security_opt"] == ["no-new-privileges:true"]
+    assert not service.get("privileged")
+    # Solo Postgres parte da root, per passare al suo utente.
+    expected = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"] if name == "postgres" else []
+    assert service.get("cap_add", []) == expected
+
+
+@pytest.mark.parametrize("name", ["migrate", "worker", "file-reader", "app"])
+def test_the_image_of_delir_cannot_rewrite_itself(name: str):
+    assert _merged_services()[name]["read_only"] is True
+
+
+@pytest.mark.parametrize("dockerfile", ["Dockerfile", "ops/backup/Dockerfile", "ops/prosimos/runner/Dockerfile"])
+def test_our_images_do_not_run_as_root(dockerfile: str):
+    users = re.findall(r"^USER (\S+)", (ROOT / dockerfile).read_text(encoding="utf-8"), re.MULTILINE)
+    assert users and users[-1] not in ("root", "0")
+
+
+def test_every_image_and_action_is_pinned_by_its_fingerprint():
+    """Un tag si puo' riscrivere: chi lo fa mette il suo codice nella nostra produzione (SEC-21)."""
+    images = [
+        line.split()[-1]
+        for path in (*ROOT.glob("ops/docker-compose*.yml"),)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if re.match(r"\s+image:", line) and not re.search(r"image: (delir|\$\{DELIR_IMAGE)", line)
+    ]
+    for path in (ROOT / "Dockerfile", ROOT / "ops/backup/Dockerfile", ROOT / "ops/prosimos/runner/Dockerfile"):
+        text = path.read_text(encoding="utf-8")
+        images += re.findall(r"^FROM (?:--platform=\S+ )?(\S+)", text, re.MULTILINE)
+        images += [source for source in re.findall(r"--from=(\S+)", text) if "/" in source]
+    assert len(images) >= 10
+    assert [image for image in images if not re.search(r"@sha256:[0-9a-f]{64}$", image)] == []
+
+    actions = [
+        action
+        for path in (ROOT / ".github" / "workflows").glob("*.yml")
+        for action in re.findall(r"uses:\s*(\S+)", path.read_text(encoding="utf-8"))
+    ]
+    assert actions
+    assert [action for action in actions if not re.search(r"@[0-9a-f]{40}$", action)] == []
+
+
+def test_the_simulator_installs_the_locked_versions():
+    runner = ROOT / "ops" / "prosimos" / "runner"
+    lock = (runner / "requirements.lock").read_text(encoding="utf-8")
+    wanted = re.findall(r"^\S+==\S+", (runner / "requirements.txt").read_text(encoding="utf-8"), re.MULTILINE)
+    assert wanted
+    assert [pin for pin in wanted if f"\n{pin} " not in lock] == []
+    assert "--require-hashes" in (runner / "Dockerfile").read_text(encoding="utf-8")
 
 
 def test_the_document_reader_has_the_limits_of_the_app():

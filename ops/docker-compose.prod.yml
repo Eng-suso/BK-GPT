@@ -6,18 +6,30 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 # Regola di progetto (deployment-and-tenancy.md): la PROD deve reggere a
-# 2 OCPU / 12 GB. I limiti qui sotto sommano 11,6 GB; la macchina del pilota ne ha
+# 2 OCPU / 12 GB. I limiti qui sotto sommano 11,9 GB, `migrate` esclusa; la macchina del pilota ne ha
 # 16 (ops/aws.md) e il resto e' per il sistema; tests/server/test_prod_compose.py lo controlla a ogni modifica.
 #
 # Niente e' pubblicato oltre 127.0.0.1: il traffico arriva dal tunnel
 # Cloudflare (fase 2), mai da una porta aperta della VM.
 
-# L'immagine e' una sola: `app`, `migrate` e `worker` la avviano con un comando diverso.
+# L'immagine e' una sola: `app`, `migrate`, `worker` e `file-reader` la avviano con un comando diverso.
 x-delir-image: &delir-image
   build:
     context: ..
     dockerfile: Dockerfile
   image: ${DELIR_IMAGE:-delir:pilot}
+
+# Nessun privilegio oltre quelli di un utente qualunque (SEC-21): niente capability del
+# kernel, e un programma non puo' prendersene altre.
+x-unprivileged: &unprivileged
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# L'immagine di DeliR in piu' non puo' scrivere su se stessa: solo /tmp, in memoria, e i volumi.
+x-sealed: &sealed
+  <<: *unprivileged
+  read_only: true
+  tmpfs: ["/tmp:size=192m,mode=1777"]
 
 # Cio' che serve sia all'app sia al worker. Mai le password di `delir_migrator` e
 # `delir_worker`: ognuna sta in un solo servizio (SEC-11).
@@ -65,18 +77,26 @@ x-delir-env: &delir-env
 
 services:
   postgres:
+    # L'immagine parte da root, sistema i permessi del volume e passa al suo utente:
+    # le servono solo queste.
+    <<: *unprivileged
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     deploy:
       resources:
         limits:
           memory: 2g
 
   neo4j:
+    <<: *unprivileged
+    # Il suo utente fin dall'inizio: da root resterebbe root il processo che la avvia.
+    user: "7474:7474"
     deploy:
       resources:
         limits:
           memory: 2560m
 
   docling:
+    <<: *unprivileged
     # Apre i file dei clienti con librerie che non controlliamo: sta su una rete sua,
     # senza uscita. Non vede i database e non puo' mandare niente fuori (SEC-17). Su
     # una rete interna Docker non pubblica porte: quella del compose di base resta chiusa.
@@ -93,6 +113,7 @@ services:
 
   # Il motore delle simulazioni. Solo sulla rete interna: lo chiama l'app.
   prosimos:
+    <<: *unprivileged
     build:
       context: ./prosimos
       dockerfile: runner/Dockerfile
@@ -119,7 +140,7 @@ services:
   # Porta i due database a head ed esce. L'unico con la password di chi possiede lo
   # schema: l'app parte solo se qui e' andato tutto bene.
   migrate:
-    <<: *delir-image
+    <<: [*delir-image, *sealed]
     command: ["migrate"]
     container_name: delir-migrate
     restart: "no"
@@ -135,13 +156,14 @@ services:
     deploy:
       resources:
         limits:
-          # Misurato: 76 MB.
-          memory: 128m
+          # Misurato: 180 MB su un database vuoto (con 128 il primo avvio si fermava), 76 se
+          # non c'e' niente da fare. Finisce prima che partano app e worker.
+          memory: 320m
 
   # Le code del canonical (ingestion, Neo4j, Mem0). L'unico con la password di
   # `delir_worker`, che legge le code di tutti i consulenti. Nessuna porta.
   worker:
-    <<: *delir-image
+    <<: [*delir-image, *sealed]
     command: ["worker"]
     container_name: delir-worker
     restart: unless-stopped
@@ -167,13 +189,33 @@ services:
           # Misurato: 224 MB appena caricato.
           memory: 384m
 
+  # Apre i file caricati (Excel, testo, log eventi, PDF, le risposte di docling): un file
+  # che sfrutta un difetto di una libreria prende al massimo questo container. Nessun
+  # segreto, nessun volume, e una rete sua dove c'e' solo l'app (SEC-21).
+  file-reader:
+    <<: [*delir-image, *sealed]
+    command: ["reader"]
+    container_name: delir-file-reader
+    restart: unless-stopped
+    networks: [file_reader]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          # Una lettura (768 MB al massimo, evidence/confined.py), il servizio e il file.
+          memory: 1g
+
   app:
-    <<: *delir-image
+    <<: [*delir-image, *sealed]
     command: ["app"]
     container_name: delir-app
     restart: unless-stopped
-    # L'unico che parla con docling.
-    networks: [default, readers]
+    # L'unico che parla con docling e col container dei file.
+    networks: [default, readers, file_reader]
     depends_on:
       postgres:
         condition: service_healthy
@@ -185,6 +227,8 @@ services:
         condition: service_healthy
       docling:
         condition: service_started
+      file-reader:
+        condition: service_healthy
     environment:
       <<: *delir-env
       DELIR_AUTH_ENABLED: "true"
@@ -207,7 +251,11 @@ services:
       PROSIMOS_BASE_URL: http://prosimos:5000
       PROSIMOS_API_TOKEN: ${PROSIMOS_API_TOKEN:?serve PROSIMOS_API_TOKEN}
       DOCLING_SERVE_URL: http://docling:5001
+      FILE_READER_URL: http://file-reader:8001
       SOURCE_STORAGE_ROOT: /app/data
+      # I file in arrivo si appoggiano sul disco del volume: in /tmp, che sta in memoria,
+      # pochi caricamenti insieme basterebbero a fermare l'app.
+      TMPDIR: /app/data/tmp
       OPENAI_TRANSCRIPTION_MODEL: ${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-transcribe-diarize}
       OPENAI_LIVE_TRANSCRIPTION_MODEL: ${OPENAI_LIVE_TRANSCRIPTION_MODEL:-gpt-realtime-whisper}
       # Davanti c'e' cloudflared sulla stessa rete docker: l'IP del client
@@ -222,12 +270,13 @@ services:
         limits:
           # Misurato: sotto i 600 MB con 20 persone insieme (docs/load-test/).
           # 256 MB sono passati al servizio di backup (docker-compose.backup.yml), 512 a
-          # `worker` e `migrate`: a riposo l'app ne usa 350. Ai 600 misurati si aggiungono
-          # i 768 del lettore dei file caricati, uno alla volta (evidence/confined.py).
-          memory: 1408m
+          # `worker` e `migrate`: a riposo l'app ne usa 350. I file li apre `file-reader`.
+          memory: 768m
 
 networks:
   readers:
+    internal: true
+  file_reader:
     internal: true
 
 volumes:

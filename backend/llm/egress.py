@@ -82,6 +82,7 @@ class Destination(StrEnum):
     TRACING = "tracing"
     WEB_SEARCH = "web_search"
     DOCUMENT_READER = "document_reader"
+    FILE_READER = "file_reader"
     SIMULATION_ENGINE = "simulation_engine"
     IDENTITY_PROVIDER = "identity_provider"
 
@@ -265,6 +266,13 @@ def routes() -> list[EgressRoute]:
             settings.docling_serve_url,
             (DataCategory.CUSTOMER_CONTENT,),
             True,
+        ),
+        EgressRoute(
+            Destination.FILE_READER,
+            "Apertura dei file caricati, in un container isolato",
+            settings.file_reader_url or "http://localhost",
+            (DataCategory.CUSTOMER_CONTENT,),
+            bool(settings.file_reader_url),
         ),
         EgressRoute(
             Destination.SIMULATION_ENGINE,
