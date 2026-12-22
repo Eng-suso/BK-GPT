@@ -18,7 +18,22 @@ Modello:
 
 ---
 
-## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — corretto, sul branch
+## 2026-12-22 — UX-KPI analisi sulla tela come domande — corretto, sul branch
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `dataviz`, `ui-ux-designer`, `react-ui-patterns`, `ui-visual-validator`,
+  `code-review`.
+- Origine: per Sohayb i KPI sulla tela erano poco intuitivi da configurare e da leggere, assi compresi. ProcessMind,
+  Signavio e Celonis chiedono di scegliere metrica, grafico e dimensioni; qui si sceglie una domanda.
+- Decisione di Sohayb: a prova di principiante, ma con il tenore ingegneristico. Ogni domanda porta il termine tecnico
+  (cycle time, WIP, throughput) e "Come è calcolato"; nei risultati finali ci sono P50, P90 e P95.
+- Un'unità leggibile per grafico (minuti, ore o giorni), date tonde sull'asse, zero sempre in vista, soglia ed esito
+  se c'è un obiettivo. La tela iniziale lascia fuori le analisi che per quel processo sarebbero vuote.
+- Confronti: i ritmi di una riga usano la stessa unità (prima "27 all'ora" accanto a "0,54 a settimana").
+- Review: un vecchio indicatore non perdeva più il suo obiettivo; corretto con un test.
+- Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
+- Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
+
+## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — fatto (PR #266)
 
 - Branch: `claude/sweet-hopper-l0d8xk`, dopo la PR #263. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
 - Origine: nella demo servivano numeri che DeliR non mostrava. Decisione di Sohayb: in demo solo ciò che c'è nel prodotto.

@@ -5,7 +5,9 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**LOG-02 corretto (2026-12-22, `claude/sweet-hopper-l0d8xk`): quanto pesano i passi fuori dal disegno.** Manca la PR.
+**UX-KPI corretto (2026-12-22, `claude/sweet-hopper-l0d8xk`): analisi sulla tela come domande, più la demo acquisti.** Manca la PR.
+
+**LOG-02 fatto (2026-12-22, PR #266): quanto pesano i passi fuori dal disegno.**
 
 **LOG-01 fatto (2026-12-22, PR #263): tempi e doppioni dei log importati.** Dettagli e misure in `LOG.md`.
 
