@@ -45,11 +45,15 @@ def propose_evidence_deletion(
             entity_type=entity_type,
             summary="Non trovata: niente da eliminare.",
         )
+    # L'agente puo' rinominare un'intervista: chi conferma legge anche il nome di prima.
+    title, original = episode["title"], episode.get("source_title") or ""
+    if original and original != title:
+        title = f"{title}, salvata come «{original}»"
     day = str(episode.get("occurred_at") or episode.get("created_at") or "")[:10]
     return propose_deletion(
         tool_name,
         entity_type,
         person_confirmed.DELETE_EVIDENCE,
-        [{"id": episode["episode_id"], "label": f"{episode['title']} ({day})" if day else episode["title"]}],
+        [{"id": episode["episode_id"], "label": f"{title} ({day})" if day else title}],
         reason,
     )

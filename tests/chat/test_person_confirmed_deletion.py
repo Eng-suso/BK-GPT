@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -135,6 +136,28 @@ def test_several_interviews_are_shown_together(chat: Chat, http: TestClient) -> 
     request = _request(http, chat)
     assert request is not None
     assert sorted(request["items"]) == ["Laura (2026-12-01)", "Paolo (2026-12-01)"]
+
+
+def test_interviews_proposed_in_the_same_message_are_all_shown(chat: Chat, http: TestClient) -> None:
+    """Il nodo dei tool esegue in parallelo le chiamate di un messaggio."""
+    for _ in range(5):
+        with ThreadPoolExecutor(2) as pool:
+            answers = list(pool.map(lambda episode_id: _propose(chat, episode_id), chat.episodes))
+        assert all("awaiting_confirmation" in answer for answer in answers)
+        request = _request(http, chat)
+        assert request is not None
+        assert sorted(request["items"]) == ["Laura (2026-12-01)", "Paolo (2026-12-01)"]
+        http.post(f"{BASE}/{chat.thread}/deletion-request/{request['id']}/cancel")
+
+
+def test_a_renamed_interview_still_shows_the_name_it_was_saved_with(
+    chat: Chat, http: TestClient
+) -> None:
+    episodic_store.update_episode_metadata(chat.episodes[0], title="Nota di prova")
+    _propose(chat, chat.episodes[0])
+    request = _request(http, chat)
+    assert request is not None
+    assert request["items"] == ["Nota di prova, salvata come «Laura» (2026-12-01)"]
 
 
 def test_a_request_that_changed_after_it_was_shown_is_refused(chat: Chat, http: TestClient) -> None:

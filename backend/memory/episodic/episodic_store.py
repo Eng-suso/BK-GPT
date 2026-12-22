@@ -432,6 +432,8 @@ def episode_to_dict(episode: Episode, source: EpisodeSource | None) -> dict:
         "archived_at": episode.archived_at,
         "archive_reason": episode.archive_reason,
         "source_id": source.source_id if source else episode.source_id,
+        # Il titolo dato al salvataggio: `update_episode_metadata` non lo cambia.
+        "source_title": source.title if source else "",
         "path": source.path if source else "",
         "content_hash": source.content_hash if source else "",
         "created_at": episode.created_at,
