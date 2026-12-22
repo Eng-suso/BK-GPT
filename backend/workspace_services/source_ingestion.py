@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import csv
 import hashlib
 import io
@@ -23,6 +24,7 @@ from backend.workspace_services.evidence.xlsx import WorkbookUnreadable, check_o
 from backend.workspace_services.evidence.xlsx import render_text as render_workbook_text
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
+_DECODE_CHUNK_BYTES = 1024 * 1024
 FILE_TOO_LARGE_MESSAGE = f"Il file supera il limite di {MAX_FILE_BYTES // (1024 * 1024)} MB."
 MAX_EXTRACTED_CHARACTERS = 5_000_000
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".csv", ".txt", ".md", ".pptx"}
@@ -99,11 +101,25 @@ def decode_plain_text(payload: bytes) -> str:
     Raises:
         SourceFileError: Nessuna delle codifiche supportate legge il file.
     """
-    for encoding in ("utf-8-sig", "utf-8", "cp1252"):
+    return payload.decode(text_encoding(payload))
+
+
+def text_encoding(payload: bytes) -> str:
+    """La prima codifica che legge tutto il file, senza tenerne il testo intero in memoria.
+
+    Raises:
+        SourceFileError: Nessuna delle codifiche supportate legge il file.
+    """
+    view = memoryview(payload)
+    for encoding in ("utf-8-sig", "cp1252"):
+        decoder = codecs.getincrementaldecoder(encoding)()
         try:
-            return payload.decode(encoding)
+            for start in range(0, len(view), _DECODE_CHUNK_BYTES):
+                decoder.decode(view[start:start + _DECODE_CHUNK_BYTES])
+            decoder.decode(b"", final=True)
         except UnicodeDecodeError:
             continue
+        return encoding
     raise SourceFileError("Il testo non usa una codifica supportata.")
 
 

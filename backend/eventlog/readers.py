@@ -10,15 +10,18 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import islice
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
-from backend.workspace_services.source_ingestion import SourceFileError, decode_plain_text
+from backend.workspace_services.source_ingestion import SourceFileError, text_encoding
 
 CANDIDATE_DELIMITERS = ",;\t|"
+_SNIFFED_LINES = 20
 
 
 class EventLogFileError(ValueError):
@@ -36,17 +39,15 @@ class Table:
 def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
     """Il CSV come tabella. Senza ``delimiter`` lo si riconosce dalle prime righe."""
     try:
-        text = decode_plain_text(payload)
+        encoding = text_encoding(payload)
     except SourceFileError as exc:
         raise EventLogFileError(str(exc)) from exc
-    if not text.strip():
+    head = "".join(islice(_lines(payload, encoding), _SNIFFED_LINES))
+    sep = delimiter or (detect_delimiter(head) if head.strip() else CANDIDATE_DELIMITERS[0])
+    rows = _records(payload, encoding, sep)
+    header = next(rows, None)
+    if header is None:
         raise EventLogFileError("Il file è vuoto.")
-    sep = delimiter or detect_delimiter(text)
-    try:
-        rows = [row for row in csv.reader(io.StringIO(text), delimiter=sep) if any(cell.strip() for cell in row)]
-    except csv.Error as exc:
-        raise EventLogFileError("Il CSV non è valido: controlla virgolette e separatori.") from exc
-    header = tuple(cell.strip() for cell in rows[0])
     if len(header) < 2:
         raise EventLogFileError(
             "Il file ha una sola colonna: il separatore non è stato riconosciuto. Indicalo a mano."
@@ -55,18 +56,37 @@ def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
     if duplicates:
         raise EventLogFileError(f"Colonne con lo stesso nome: {', '.join(duplicates)}.")
     width = len(header)
-    for line_number, row in enumerate(rows[1:], start=2):
+    # Casi, passi e persone si ripetono su migliaia di righe: un solo testo per valore.
+    known: dict[str, str] = {}
+    body: list[tuple[str, ...]] = []
+    for line_number, row in enumerate(rows, start=2):
         if len(row) > width:
             raise EventLogFileError(
                 f"La riga {line_number} contiene {len(row)} valori, ma il file ha {width} colonne. "
                 "Controlla il separatore o le virgolette nell'export."
             )
-    body = tuple(tuple(cell.strip() for cell in (row + [""] * (width - len(row)))[:width]) for row in rows[1:])
-    return Table(header=header, rows=body, delimiter=sep, format="csv")
+        body.append(tuple([known.setdefault(cell, cell) for cell in row]) + ("",) * (width - len(row)))
+    return Table(header=header, rows=tuple(body), delimiter=sep, format="csv")
+
+
+def _lines(payload: bytes, encoding: str) -> io.TextIOWrapper:
+    """Il testo del file riga per riga: un export grande non si tiene decodificato per intero."""
+    return io.TextIOWrapper(io.BytesIO(payload), encoding=encoding, newline="\n")
+
+
+def _records(payload: bytes, encoding: str, delimiter: str) -> Iterator[tuple[str, ...]]:
+    """Le righe non vuote del CSV, con le celle senza spazi ai bordi."""
+    try:
+        for row in csv.reader(_lines(payload, encoding), delimiter=delimiter):
+            cells = tuple([cell.strip() for cell in row])
+            if any(cells):
+                yield cells
+    except csv.Error as exc:
+        raise EventLogFileError("Il CSV non è valido: controlla virgolette e separatori.") from exc
 
 
 def detect_delimiter(text: str) -> str:
-    sample = "\n".join(text.splitlines()[:20])
+    sample = "\n".join(text.splitlines()[:_SNIFFED_LINES])
     try:
         return csv.Sniffer().sniff(sample, delimiters=CANDIDATE_DELIMITERS).delimiter
     except csv.Error:
