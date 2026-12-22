@@ -1545,6 +1545,7 @@
         "activities": "Attività",
         "resources": "Risorse",
         "conformance": "Aderenza al processo",
+        "rules": "Regole",
         "comparisons": "Confronti",
         "compare": "Reale contro simulato"
       },
@@ -1873,13 +1874,32 @@
           "silent_node": "«{{element}}» ({{kind}}) è trattato come passaggio senza attività.",
           "mapped_to_non_activity": "Abbinate a elementi che non sono attività del processo rigiocato: {{activities}}.",
           "variants_truncated": "Rigiocate le {{kept}} varianti più frequenti; {{dropped}} varianti rare escluse."
+        },
+        "precision": {
+          "title": "Strade previste che nessuno prende",
+          "none": "Non si può misurare: nessun caso comincia come vuole il disegno.",
+          "reading": {
+            "all": "Tutto quello che il disegno permette succede davvero.",
+            "close": "Il disegno descrive quasi solo cose che succedono davvero.",
+            "calibrate": "Il disegno lascia aperte alcune strade che nessun caso prende.",
+            "far": "Il disegno lascia aperte molte strade che nessun caso prende: dice poco su come si lavora davvero."
+          },
+          "share": "Seguendo i casi passo per passo, delle {{allowed}} possibilità offerte dal disegno ne succedono {{used}}.",
+          "paths": "Strade mai prese",
+          "path": "Dopo «{{after}}» il disegno permette «{{step}}»",
+          "pathAtStart": "All'inizio il disegno permette «{{step}}»",
+          "never_one": "Mai successo: {{value}} caso è arrivato lì e ha fatto altro.",
+          "never_other": "Mai successo: {{value}} casi sono arrivati lì e hanno fatto altro.",
+          "name": "Precision",
+          "method": "Metodo della precision",
+          "methodValue": "Escaping edges (ETC) sulla stessa rete"
         }
       },
       "comparison": {
         "intro": "Domande che si rispondono con i dati del log, anche senza un disegno: quanto passa fra due passi, che cosa si ripete, quali casi durano di più.",
         "failed": "Impossibile calcolare i confronti",
         "closedBy": "Un caso è concluso quando c'è il passo",
-        "concluded": "{{concluded}} casi conclusi su {{total}}. Le durate contano solo questi: un caso ancora aperto sembrerebbe veloce.",
+        "concluded": "{{concluded}} casi conclusi su {{total}}.",
         "chooseStep": "Scegli un passo",
         "chooseColumn": "Scegli una colonna",
         "step": "Passo",
@@ -1911,7 +1931,7 @@
         },
         "weight": {
           "title": "Quanto pesa un passo",
-          "hint": "Quanto durano in più i casi con quel passo. Scegli anche una colonna per confrontare solo casi simili fra loro.",
+          "hint": "Quanto durano in più i casi con quel passo. Scegli anche una o più colonne per confrontare solo casi simili fra loro.",
           "parityOf": "A parità di",
           "tooFew": "Servono almeno 10 casi conclusi con il passo e 10 senza.",
           "noParity": "Nessun gruppo di «{{column}}» ha almeno 10 casi con il passo e 10 senza: a parità non si può dire.",
@@ -1951,7 +1971,12 @@
         "dropEnding": "Togli il finale «{{step}}»",
         "otherEndings": "Gli altri casi si fermano a questi passi. Se per il cliente uno è un finale vero, per esempio un annullamento, contalo.",
         "addEnding": "È un finale",
-        "addEndingLabel": "«{{step}}» è un finale"
+        "addEndingLabel": "«{{step}}» è un finale",
+        "onlyConcluded": "Le durate contano solo questi: un caso ancora aperto sembrerebbe veloce.",
+        "andColumn": "e «{{column}}»",
+        "dropColumn": "Togli «{{column}}»",
+        "togetherWith": "Insieme a",
+        "addColumn": "Aggiungi un'altra colonna"
       },
       "coverage": {
         "title": "Scegli il periodo da analizzare",
@@ -1979,7 +2004,147 @@
         "checking": "2 di 3 · Controllo {{count, number}} righe: casi, date e doppioni",
         "measuring": "3 di 3 · Calcolo tempi e volumi"
       },
-      "analysingHint": "Puoi chiudere questa pagina: l’analisi continua e la ritrovi qui."
+      "analysingHint": "Puoi chiudere questa pagina: l’analisi continua e la ritrovi qui.",
+      "rules": {
+        "intro": "Scrivi le regole che il cliente deve rispettare: le controlliamo su ogni caso del file. Non serve un disegno, e le regole restano pronte per il prossimo file.",
+        "failed": "Impossibile controllare le regole",
+        "saveFailed": "Regola non salvata",
+        "reload": "Ricarica le regole",
+        "write": "Scrivi una regola",
+        "placeholder": "Per esempio: sopra i 10.000 euro non si paga prima che arrivi la merce",
+        "writeHint": "La leggiamo e te la ripetiamo prima di salvarla. Al modello vanno solo la frase e i nomi di passi e colonne, mai i dati del file.",
+        "read": "Leggi la regola",
+        "reading": "Lettura in corso…",
+        "readFailed": "Frase non letta",
+        "byHand": "Componi con le scelte",
+        "leftOut": "Non so controllare: «{{text}}»",
+        "leftOutHint": "Forse nel file non c'è un passo o una colonna che lo dica. Prova con altre parole, o componi la regola con le scelte.",
+        "understood": "Ho capito così. È giusto?",
+        "edit": "Correggi",
+        "drop": "Togli",
+        "discard": "Scarta",
+        "cancel": "Annulla",
+        "confirmEdit": "Va bene così",
+        "saveEdit": "Salva e ricontrolla",
+        "save_one": "Salva e controlla",
+        "save_other": "Salva e controlla {{count}} regole",
+        "empty": "Ancora nessuna regola. Scrivine una qui sopra.",
+        "list": "Regole controllate",
+        "onlyConcluded": "Se manca un passo è una violazione solo nei casi conclusi: negli altri può ancora arrivare.",
+        "wrote": "Hai scritto: «{{text}}»",
+        "outcomes": "Esiti: apri i casi",
+        "delete": "Elimina",
+        "deleteTitle": "Eliminare questa regola?",
+        "deleteDescription": "{{sentence}} Non sarà più controllata su questo processo, nemmeno sui prossimi file.",
+        "kind": {
+          "before": "Un passo deve venire prima di un altro",
+          "after": "Dopo un passo ne deve arrivare un altro",
+          "must_happen": "Un passo deve esserci sempre",
+          "must_not_happen": "Un passo non deve esserci mai",
+          "at_most": "Un passo si fa al massimo tot volte",
+          "different_people": "Due passi li fanno persone diverse"
+        },
+        "form": {
+          "kind": "Che tipo di regola",
+          "chooseStep": "Scegli un passo",
+          "chooseValue": "Scegli un valore",
+          "step": {
+            "before": "Deve venire prima",
+            "after": "Dopo questo passo",
+            "must_happen": "Passo obbligatorio",
+            "must_not_happen": "Passo vietato",
+            "at_most": "Passo",
+            "different_people": "Primo passo"
+          },
+          "other": {
+            "before": "Di questo passo",
+            "after": "Deve arrivare",
+            "different_people": "Secondo passo"
+          },
+          "withinDays": "Entro quanti giorni",
+          "noLimit": "senza limite",
+          "times": "Al massimo quante volte",
+          "onlyIf": "Vale solo se",
+          "allCases": "Vale per tutti i casi",
+          "operator": "Confronto",
+          "value": "Valore",
+          "range": "Nel file va da {{minimum}} a {{maximum}}.",
+          "noPeople": "Il file non ha una colonna con le persone: la regola «persone diverse» non si può controllare.",
+          "incomplete": "Completa le scelte: qui compare la regola."
+        },
+        "operator": {
+          "at_least": "è almeno",
+          "more_than": "è più di",
+          "at_most": "è al massimo",
+          "less_than": "è meno di",
+          "is": "è",
+          "is_not": "non è"
+        },
+        "sentence": {
+          "before": "Prima di «{{other}}» deve esserci già stato «{{step}}»",
+          "after": "Dopo «{{step}}» deve arrivare «{{other}}»",
+          "afterWithin_one": "Dopo «{{step}}» deve arrivare «{{other}}» entro {{value}} giorno",
+          "afterWithin_other": "Dopo «{{step}}» deve arrivare «{{other}}» entro {{value}} giorni",
+          "must_happen": "In ogni caso deve esserci «{{step}}»",
+          "must_not_happen": "In nessun caso deve esserci «{{step}}»",
+          "at_most_one": "«{{step}}» si fa al massimo {{value}} volta per caso",
+          "at_most_other": "«{{step}}» si fa al massimo {{value}} volte per caso",
+          "different_people": "«{{step}}» e «{{other}}» devono farli persone diverse",
+          "when": "solo se {{column}} {{operator}} {{value}}"
+        },
+        "status": {
+          "violated": "Violata",
+          "respected": "Rispettata",
+          "unknown": "Non si può sapere",
+          "not_applicable": "Non riguarda nessun caso",
+          "problem": "Non controllabile"
+        },
+        "outcome": {
+          "violated_one": "caso la viola",
+          "violated_other": "casi la violano",
+          "respected_one": "caso la rispetta",
+          "respected_other": "casi la rispettano",
+          "unknown_one": "caso: non si può sapere",
+          "unknown_other": "casi: non si può sapere",
+          "not_applicable_one": "caso non riguardato",
+          "not_applicable_other": "casi non riguardati"
+        },
+        "casesOf": {
+          "violated": "Casi che violano la regola",
+          "respected": "Casi che rispettano la regola",
+          "unknown": "Casi in cui non si può sapere",
+          "not_applicable": "Casi che la regola non riguarda"
+        },
+        "reason": {
+          "missing": "il passo richiesto non c'è",
+          "happened": "c'è un passo vietato",
+          "wrong_order": "il passo c'è, ma dopo",
+          "late": "oltre il termine",
+          "too_many": "troppe volte",
+          "same_person": "stessa persona",
+          "still_open": "caso ancora aperto, può ancora succedere",
+          "cut_at_start": "caso iniziato prima dei dati del file",
+          "same_time": "stessa ora, l'ordine non si legge",
+          "no_person": "persona non registrata",
+          "no_value": "la colonna della condizione è vuota",
+          "changing_value": "il valore della condizione cambia durante il caso",
+          "not_a_number": "il valore della condizione non è un numero"
+        },
+        "problem": {
+          "unknown_step": "Questo file non ha il passo «{{name}}». Correggi la regola se il passo ha un altro nome.",
+          "unknown_column": "Questo file non ha la colonna «{{name}}».",
+          "no_people_column": "Questo file non ha una colonna con le persone. Indicala nelle colonne, se c'è."
+        },
+        "casesFailed": "Impossibile leggere i casi",
+        "caseFailed": "Impossibile aprire il caso",
+        "timeline": "Che cosa è successo nel caso {{case}}",
+        "proof": "Conta per l'esito",
+        "row": "riga {{row}} del file",
+        "caseData": "Dati del caso",
+        "previous": "Precedenti",
+        "next": "Successivi",
+        "page": "{{from}}–{{to}} di {{total}}"
+      }
     },
     "queue": {
       "queued": "In coda: posizione {{position}}",

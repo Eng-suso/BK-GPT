@@ -19,7 +19,7 @@ const { ComparisonStep } = await import("./ComparisonStep");
 
 const DAY = 86_400;
 const BASE: Comparison = {
-  cases: 100, concluded: 95, closed_by: ["Paga"], other_endings: [{ activity: "Annulla", cases: 5 }], steps: ["Ordine", "Sblocca", "Paga"], columns: ["Fornitore"],
+  cases: 100, concluded: 95, closed_by: ["Paga"], other_endings: [{ activity: "Annulla", cases: 5 }], steps: ["Ordine", "Sblocca", "Paga"], columns: ["Fornitore", "Area"],
   repeats: [{ activity: "Sblocca", cases: 8, extra: 11 }], repeated_cases: 8,
   transition: null, groups: [], other_groups: 0, effect: null, parity: null,
 };
@@ -92,6 +92,21 @@ describe("ComparisonStep", () => {
     const groups = within(screen.getByRole("region", { name: "Gruppi di casi a confronto" }));
     expect(groups.getByRole("row", { name: /Rossi/ })).toHaveTextContent("75%");
     expect(screen.getByText(/3 altri gruppi non compaiono/)).toBeInTheDocument();
+  });
+
+  it("compares within the same value of two columns together", async () => {
+    const user = userEvent.setup();
+    renderStep();
+    await user.selectOptions(await screen.findByLabelText("Passo"), "Sblocca");
+    await user.selectOptions(screen.getByLabelText("A parità di"), "Fornitore");
+    await user.selectOptions(screen.getAllByLabelText("Insieme a")[0]!, "Area");
+
+    expect(await screen.findByRole("columnheader", { name: "Fornitore · Area" })).toBeInTheDocument();
+    expect(screen.getByText(/^A parità di «Fornitore · Area»/)).toBeInTheDocument();
+    expect(http).toHaveBeenLastCalledWith(expect.stringContaining("group_by=Fornitore&group_by=Area"));
+
+    await user.click(screen.getAllByRole("button", { name: "Togli «Area»" })[0]!);
+    expect(await screen.findByRole("columnheader", { name: "Fornitore" })).toBeInTheDocument();
   });
 
   it("keeps the labels of the answer on screen until the new numbers arrive", async () => {

@@ -9,6 +9,7 @@ export const CONFORMANCE: Conformance = {
   bpmn_version_id: 3,
   mapping_bpmn_version_id: 3,
   fitness: 0.91,
+  precision: { value: 0.75, allowed: 40, unused: 10, unused_paths: [{ after: "Richiesta", element_id: "T9", name: "Rifiuto", cases: 10 }] },
   cases: 10,
   fitting_cases: 7,
   fitting_share: 0.7,

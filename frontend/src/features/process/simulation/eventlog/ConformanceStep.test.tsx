@@ -39,6 +39,11 @@ describe("ConformanceStep", () => {
     expect(table).toHaveTextContent("Approvazione CFO");
     expect(table).not.toHaveTextContent("Gateway_1");
     expect(screen.getByText("Manca: Approvazione CFO")).toBeInTheDocument();
+    // La precision a parole: quale strada il disegno prevede e nessuno prende.
+    expect(screen.getByText(/delle 40 possibilità offerte dal disegno ne succedono 30/)).toBeInTheDocument();
+    expect(screen.getByText("Dopo «Richiesta» il disegno permette «Rifiuto»")).toBeInTheDocument();
+    expect(screen.getByText("Mai successo: 10 casi sono arrivati lì e hanno fatto altro.")).toBeInTheDocument();
+    expect(screen.getByText("0.750")).not.toBeVisible();
     // Il gergo resta nei dettagli.
     expect(screen.getByText("Fitness")).not.toBeVisible();
 
