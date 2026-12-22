@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.eventlog.mapping import ColumnMapping
-from backend.eventlog.workbench import LogFile
+from backend.eventlog.workbench import LogFile, is_large
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     EventLogAnalysisResponse,
@@ -106,6 +106,7 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
             )
             session.add(row)
             session.flush()
+            _close_after_use(session, len(upload.payload))
             session.add(WorkspaceEventLogPayload(event_log_id=row.id, tenant_id=row.tenant_id, payload=upload.payload))
             session.flush()
             return _log_response(session, row), True
@@ -153,10 +154,22 @@ def event_log_file(event_log_id: str) -> tuple[EventLogResponse, LogFile] | None
         )
 
 
+def _close_after_use(session: Session, byte_size: int) -> None:
+    """La connessione che porta un file grande si chiude alla fine, non torna nel gruppo.
+
+    Il client di Postgres tiene per ogni connessione un buffer grande quanto il dato piu'
+    grande passato, e non lo restituisce: misurati 240 MB a connessione con un file da 120.
+    """
+    if is_large(byte_size):
+        session.connection().detach()
+
+
 def _payload(event_log_id: str) -> bytes:
     with workspace_connection() as session:
         # Il tenant si controlla anche qui: i byte non escono senza la loro riga.
         row = tenant_row(session, WorkspaceEventLog, event_log_id)
+        if row is not None:
+            _close_after_use(session, row.byte_size)
         payload = session.get(WorkspaceEventLogPayload, event_log_id) if row is not None else None
         if payload is None:
             raise RuntimeError(f"event log {event_log_id} senza file")
