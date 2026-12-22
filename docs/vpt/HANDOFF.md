@@ -85,6 +85,20 @@ Resta fuori, da sapere:
 nasconde: chi inserisce lo cerca con `across_tenants` (vedi `unique_id`, `create_chat_session`). Le tabelle dei
 checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 
+**Prossimo: SEC-11, i ruoli del database.** Oggi il container dell'app ha in mano anche le password di
+`delir_migrator` e `delir_worker` (`ops/docker-compose.prod.yml`). Disegno, non ancora scritto:
+1. Servizio `migrate` che parte, migra ed esce; l'app aspetta che finisca bene. Solo lui ha `CANONICAL_MIGRATOR_URL`;
+   `ops/docker/entrypoint.sh` non migra più.
+2. Servizio `worker` con i soli giri `ingest`, `graph` e `mem0` (gli unici che usano `CANONICAL_WORKER_URL`). Senza
+   quella variabile l'app fa già girare solo piano, confronto e fonti (`backend/workers/supervisor.py`).
+3. Nell'app quattro punti leggono ancora come `delir_worker`: `projection_health.py`, `api/routes/observability.py`,
+   `knowledge_graph/erase.py::_mem0_ids` e `ingest_worker.py` per i conteggi. Il più delicato è `_mem0_ids`: senza
+   quella variabile torna vuoto in silenzio e le memorie Mem0 non si cancellano. Servono funzioni SQL con il minimo
+   necessario, limitate al consulente corrente.
+4. Memoria: la VM ha 11 GB già tutti assegnati (`tests/server/test_prod_compose.py`), quindi `worker` e `migrate` si
+   ritagliano dai 1280 MB dell'app. Misurare prima di scegliere.
+5. Stessi servizi in `docker-compose.staging.yml` e `ops/local_release.py`; runbook in `ops/README.md`.
+
 **Dopo SEC-06**, in codice: SEC-11, 13, 14, 17, 18, 21, 25, 26, 27. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
