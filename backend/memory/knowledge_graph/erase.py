@@ -259,7 +259,7 @@ def erase_episode(episode_id: str) -> dict:
             client_id, "id = CAST(:e AS uuid)", {"e": episode_id}, reason="intervista eliminata"
         )
         if client_id and all(_client_of(twin["project"]) != client_id for twin in twins):
-            _erase_chat_text(client_id, episode["source_text"])
+            erase_chat_text(client_id, episode["source_text"])
     if project and not episodic_store.others_with_same_name(episode):
         workspace_database.delete_chat_source(
             project, episode["process_id"], episode["source_title"]
@@ -276,7 +276,7 @@ def erase_remaining_episodes() -> None:
             erase_episode(episode["episode_id"])
 
 
-def _erase_chat_text(client_id: str, content: str) -> None:
+def erase_chat_text(client_id: str, content: str) -> None:
     """Toglie dal grafo un testo arrivato dalla chat e cio' che regge solo su di lui."""
     text_value = content.strip()
     if not text_value:
@@ -284,7 +284,10 @@ def _erase_chat_text(client_id: str, content: str) -> None:
     with canonical_session(_consultant(), client_id) as session:
         # Un pacchetto ancora in coda lo riscriverebbe dopo.
         session.execute(
-            text("DELETE FROM kg_ingest_queue WHERE position(:t in payload->>'source_text') > 0"),
+            text(
+                "DELETE FROM kg_ingest_queue "
+                r"WHERE btrim(payload->>'source_text', E' \n\r\t') = :t"
+            ),
             {"t": text_value},
         )
         source_id = canonical.indexed_source(
@@ -307,10 +310,21 @@ def _erase_chat_text(client_id: str, content: str) -> None:
         ).all():
             if not {str(row.source_entity_id), str(row.target_entity_id)} & entities:
                 _emit_relation_delete(session, client_id, row)
-        for table in ("kg_contradiction", "kg_claim", "kg_gap", "kg_impact", "kg_entity"):
+        # Una contraddizione cita tutti e due i lati: cade anche se l'ha rivelata un'altra fonte.
+        quotes_deleted = (
+            " OR EXISTS (SELECT 1 FROM kg_claim c"
+            "  WHERE c.source_ids <> '{}' AND c.source_ids <@ CAST(:src AS uuid[])"
+            "  AND (c.id = ANY(kg_contradiction.conflicting_claim_ids)"
+            "       OR c.statement = ANY(kg_contradiction.conflicting_statements)"
+            "       OR (c.quote <> '' AND c.quote = ANY(kg_contradiction.conflicting_statements))))"
+        )
+        for table, extra in (
+            ("kg_contradiction", quotes_deleted),
+            ("kg_claim", ""), ("kg_gap", ""), ("kg_impact", ""), ("kg_entity", ""),
+        ):
             label, id_prop = _NODE_TABLES[table]
             for row in session.execute(
-                text(f"DELETE FROM {table} WHERE {only_here} RETURNING id"), params
+                text(f"DELETE FROM {table} WHERE {only_here}{extra} RETURNING id"), params
             ).all():
                 _emit_node_delete(session, client_id, label, id_prop, str(row.id))
         # Una relazione retta anche da altri resta, senza la frase che la spiegava:

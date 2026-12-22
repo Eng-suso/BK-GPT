@@ -29,7 +29,7 @@ from backend.memory.episodic import episodic_store  # noqa: E402
 from backend.memory.knowledge_graph import erase  # noqa: E402
 from backend.security import reset_current_tenant_id, set_current_tenant_id  # noqa: E402
 from backend.toolsets.process_memory import manage_process_evidence  # noqa: E402
-from backend.workers import mem0_worker  # noqa: E402
+from backend.workers import ingest_worker, mem0_worker  # noqa: E402
 from backend.workers.ingest_worker import drain_once as drain_ingest_once  # noqa: E402
 
 MIGRATOR = create_engine(settings.canonical_migrator_url, future=True)
@@ -129,6 +129,7 @@ _PLACES = {
     "kg_ingest_queue": "payload::text",
     "kg_chunk": "content",
     "kg_claim": "statement || quote",
+    "kg_contradiction": "conflicting_statements::text",
     "kg_entity": "canonical_name",
     "kg_source": "title",
 }
@@ -229,6 +230,52 @@ def test_a_packet_still_queued_does_not_write_it_back(place: Place) -> None:
     _ingest()
     _sync()
     assert _left(place, mine) == {}
+
+
+def test_deleted_while_the_worker_reads_it_does_not_come_back(
+    place: Place, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mine = f"margine {place.canary}-uno"
+    episode = _save(place, "Laura", mine)
+    write = ingest_worker.canonical.write_evidence
+
+    def deleted_first(**packet):
+        if packet.get("source_text") == mine:
+            erase.erase_episode(episode)
+        return write(**packet)
+
+    monkeypatch.setattr(ingest_worker.canonical, "write_evidence", deleted_first)
+    _ingest()
+    _sync()
+    assert _left(place, mine) == {}
+
+
+def test_a_contradiction_revealed_by_another_source_goes_too(place: Place) -> None:
+    mine = f"margine {place.canary}-uno"
+    first = _save(place, "Laura", mine)
+    manage_process_evidence.invoke({
+        "operation": "save_interview", "project_id": place.project, "process_id": place.process,
+        "title": "Paolo", "raw_content": f"altro {place.canary}-due",
+        "contradictions": [{
+            "title": "Margine", "severity": "high", "resolution_question": "Quale vale?",
+            "conflicting_claims": [f"Laura: {mine}", f"altro {place.canary}-due"],
+        }],
+    })
+    _ingest()
+    assert "kg_contradiction" in _left(place, mine)
+    erase.erase_episode(first)
+    _sync()
+    assert _left(place, mine) == {}
+
+
+def test_a_queued_interview_that_quotes_a_deleted_note_is_still_read(place: Place) -> None:
+    note = f"margine {place.canary}"
+    episode = _save(place, "Nota  breve", note)
+    _save(place, "Paolo", f"{note} e altro")
+    erase.erase_episode(episode)
+    assert [source["name"] for source in wd.list_project_sources(place.project)] == ["Paolo"]
+    _ingest()
+    assert _left(place, f"{note} e altro")["kg_chunk"] == 1
 
 
 def test_a_memory_still_queued_never_reaches_mem0(place: Place) -> None:
