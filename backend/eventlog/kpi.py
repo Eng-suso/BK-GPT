@@ -56,6 +56,14 @@ def to_log_events(log: EventLog) -> list[LogEvent]:
     return events
 
 
+def percentile(values: list[float], fraction: float) -> float:
+    """Percentile interpolato fra i due valori vicini; ``values`` non vuota."""
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * fraction
+    lower = int(position)
+    return ordered[lower] + (ordered[min(lower + 1, len(ordered) - 1)] - ordered[lower]) * (position - lower)
+
+
 def case_durations(log: EventLog) -> dict[str, float]:
     """Durata di ogni caso in secondi, dalla prima abilitazione all'ultima fine: la stessa del riassunto."""
     first: dict[str, float] = {}

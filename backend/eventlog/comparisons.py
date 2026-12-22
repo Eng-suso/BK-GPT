@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass
 from statistics import fmean, median
 
-from backend.eventlog.kpi import case_durations
+from backend.eventlog.kpi import case_durations, percentile
 from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.readers import Table
@@ -280,13 +280,4 @@ def _parity(values: dict[str, str], durations: dict[str, float], having: set[str
 def _spread(values: list[float]) -> Spread | None:
     if not values:
         return None
-    ordered = sorted(values)
-    place = (len(ordered) - 1) * 0.9
-    low = int(place)
-    high = min(low + 1, len(ordered) - 1)
-    return Spread(
-        cases=len(ordered),
-        typical=median(ordered),
-        average=fmean(ordered),
-        p90=ordered[low] + (ordered[high] - ordered[low]) * (place - low),
-    )
+    return Spread(cases=len(values), typical=median(values), average=fmean(values), p90=percentile(values, 0.9))
