@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
@@ -25,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
-from backend.eventlog.readers import Table
+from backend.eventlog.readers import PROGRESS_ROWS, OnProgress, Table
 
 AttributeType = Literal["number", "text", "category", "date"]
 _START_WORDS = {"start", "begin", "started", "inizio", "avvio"}
@@ -240,15 +241,21 @@ class MappingError(ValueError):
     """Il mapping non si applica a questa tabella (colonne assenti)."""
 
 
+def check_columns(mapping: ColumnMapping, columns: Iterable[str]) -> None:
+    """Raises: MappingError se il mapping cita colonne che il file non ha."""
+    missing = sorted(mapping.columns() - set(columns))
+    if missing:
+        raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
+
+
 def apply_mapping(
     table: Table,
     mapping: ColumnMapping,
     *,
     source_name: str | None = None,
+    on_progress: OnProgress | None = None,
 ) -> tuple[EventLog, QualityReport]:
-    missing = sorted(mapping.columns() - set(table.header))
-    if missing:
-        raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
+    check_columns(mapping, table.header)
     index = {name: position for position, name in enumerate(table.header)}
     zone = ZoneInfo(mapping.timestamps.timezone)
     issues = _Issues()
@@ -260,12 +267,22 @@ def apply_mapping(
         parts = [cell(row, column) for column in columns]
         return mapping.joiner.join(parts) if all(parts) else ""
 
+    # La stessa data scritta uguale torna su molte righe: si legge una volta.
+    moments: dict[str, datetime | None] = {}
+
+    def moment(value: str) -> datetime | None:
+        if value not in moments:
+            moments[value] = _parse_time(value, mapping.timestamps.pattern, zone)
+        return moments[value]
+
     raw: list[tuple[int, CanonicalEvent, str | None]] = []  # (riga, evento, transizione)
     case_attributes: dict[str, dict[str, AttributeValue]] = defaultdict(dict)
     seen: set[tuple[str, ...]] = set()
 
     for position, row in enumerate(table.rows):
         line = position + 2  # 1 = intestazione
+        if on_progress is not None and position % PROGRESS_ROWS == 0:
+            on_progress(position / len(table.rows))
         case_id = joined(row, mapping.case_id)
         activity = joined(row, mapping.activity)
         if not case_id:
@@ -280,13 +297,13 @@ def apply_mapping(
         if not raw_time:
             issues.add("missing_timestamp", line)
             continue
-        when = _parse_time(raw_time, mapping.timestamps.pattern, zone)
+        when = moment(raw_time)
         if when is None:
             issues.add("unreadable_timestamp", line)
             continue
         start = None
         if mapping.start and cell(row, mapping.start):
-            start = _parse_time(cell(row, mapping.start), mapping.timestamps.pattern, zone)
+            start = moment(cell(row, mapping.start))
             if start is None:
                 issues.add("unreadable_timestamp", line)
                 continue
@@ -296,7 +313,7 @@ def apply_mapping(
 
         enabled = None
         if mapping.enable and cell(row, mapping.enable):
-            enabled = _parse_time(cell(row, mapping.enable), mapping.timestamps.pattern, zone)
+            enabled = moment(cell(row, mapping.enable))
             if enabled is None:
                 issues.add("unreadable_timestamp", line)
                 continue

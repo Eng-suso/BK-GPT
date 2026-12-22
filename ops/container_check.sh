@@ -61,7 +61,15 @@ import sys
 from backend.workspace_services.evidence import confined
 def here(*_): sys.exit("NO  l'app ha aperto il file in casa")
 confined.read_here = here
-header, *rows = confined.read("event_log", b"caso;passo\n1;Ordine\n2;Paga\n", filename="log.csv", delimiter=None)
-assert header["header"] == ["caso", "passo"] and len(rows) == 2, (header, rows)
+header, rows = confined.read("event_log", b"caso;passo\n1;Ordine\n2;Paga\n", filename="log.csv", delimiter=None)
+assert header["header"] == ["caso", "passo"] and rows == [["1", "Ordine"], ["2", "Paga"]], (header, rows)
 print("ok  l'app legge i file attraverso il container dei file")
+
+# Un log grande: la risposta non sta nella /tmp in memoria del container, serve il suo disco.
+row = b"caso-1;Registra fattura;2026-01-05T10:00:00;Anna;" + b"nota " * 10 + b"\n"
+log = b"caso;passo;quando;chi;nota\n" + row * (190 * 1024 * 1024 // len(row))
+blocks = confined.read("large_event_log", log, filename="log.csv", delimiter=None)
+next(blocks)
+assert sum(map(len, blocks)) == log.count(b"\n") - 1
+print("ok  un log da 190 MB passa dal container dei file")
 PY

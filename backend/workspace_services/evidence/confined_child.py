@@ -13,8 +13,9 @@ import json
 import os
 import sys
 from collections.abc import Callable, Iterable, Iterator
+from itertools import islice
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from backend.workspace_services.evidence.canonical import (
     MAX_EXTRACTED_CHARACTERS,
@@ -23,17 +24,19 @@ from backend.workspace_services.evidence.canonical import (
     SourceUnreadable,
 )
 from backend.workspace_services.evidence.confined import (
-    ANSWER_BYTES,
     CPU_SECONDS,
     EXIT_BROKEN,
     EXIT_LIMIT,
     EXIT_REFUSED,
     MEMORY_BYTES,
     ReaderInterrupted,
+    Task,
+    answer_limit,
 )
 
 # Un codice che chi lancia non riconosce vuol dire "non e' colpa del file".
 _EXIT_MACHINE = 13
+_ROWS_PER_VALUE = 1_000
 
 
 class _AnswerNotWritten(Exception):
@@ -90,12 +93,13 @@ def _text_and_evidence(payload: bytes, extension: str) -> tuple[str, CanonicalSo
 
 
 def _event_log(payload: bytes, filename: str, delimiter: str | None) -> Iterator[Any]:
-    """Prima l'intestazione, poi una riga per evento."""
+    """Prima l'intestazione, poi gli eventi a blocchi: uno per riga costerebbe il doppio del tempo."""
     from backend.eventlog.readers import stream_table
 
     table, rows = stream_table(filename, payload, delimiter)
     yield {"header": table.header, "delimiter": table.delimiter, "format": table.format}
-    yield from rows
+    while block := list(islice(rows, _ROWS_PER_VALUE)):
+        yield block
 
 
 _TASKS: dict[str, Callable[..., Iterator[Any]]] = {
@@ -104,10 +108,11 @@ _TASKS: dict[str, Callable[..., Iterator[Any]]] = {
     "source": _source,
     "document": _document,
     "event_log": _event_log,
+    "large_event_log": _event_log,
 }
 
 
-def _apply_limits(memory: int) -> None:
+def _apply_limits(memory: int, answer: int) -> None:
     try:
         import resource
     except ImportError:
@@ -119,7 +124,7 @@ def _apply_limits(memory: int) -> None:
     for limit, value in (
         (resource.RLIMIT_DATA, memory),
         (resource.RLIMIT_CPU, CPU_SECONDS),
-        (resource.RLIMIT_FSIZE, ANSWER_BYTES),
+        (resource.RLIMIT_FSIZE, answer),
         (resource.RLIMIT_CORE, 0),
     ):
         soft, hard = resource.getrlimit(limit)
@@ -149,8 +154,8 @@ def _explain(reason: str) -> None:
 
 
 def main() -> int:
-    task, options = sys.argv[1], json.loads(sys.argv[2])
-    _apply_limits(next(limit for name, limit in MEMORY_BYTES.items() if name == task))
+    task, options = cast(Task, sys.argv[1]), json.loads(sys.argv[2])
+    _apply_limits(MEMORY_BYTES[task], answer_limit(task))
     try:
         _answer(_TASKS[task](sys.stdin.buffer.read(), **options))
     except SourceUnreadable as exc:

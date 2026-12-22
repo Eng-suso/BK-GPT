@@ -23,7 +23,7 @@ export function RealLogActivity({ run, elementId }: { run: SimulationRun; elemen
   const { processId, openPanel } = useSimulationSection();
   const logs = useEventLogs(processId);
   const log = latestMappedLog(logs.data);
-  const analysis = useEventLogAnalysis(log?.id ?? null, Boolean(log));
+  const analysis = useEventLogAnalysis(log ?? null);
   const title = t("simulation.eventLog.inspector.title");
 
   if (logs.isPending || (log && analysis.isPending)) {

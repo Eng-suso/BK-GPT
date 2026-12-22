@@ -411,7 +411,7 @@ curl -s http://127.0.0.1:8000/health/ready
 | File caricati | volume `delir_appdata` → `/app/data`. Va nel backup insieme ai tre database |
 | Lettura dei file | `file-reader`: apre i file dei clienti senza segreti e senza rete verso i database (SEC-21). Prova: `ops/container_check.sh` |
 | Simulazioni | `prosimos` (runner di `ops/prosimos/runner`), 2 worker, solo rete interna |
-| Memoria | ogni servizio ha un tetto, totale 11,9 GB su 12, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
+| Memoria | ogni servizio ha un tetto, totale 13,2 GB su 16, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
 | Salute | `/health` = processo vivo; `/health/ready` = database raggiungibili e a head |
 | Tenant | `DELIR_TENANT_ID` e' sia il default sia l'unico ammesso: un altro tenant riceve 403 |
 

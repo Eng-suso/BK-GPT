@@ -7,18 +7,21 @@ altro tenant non esiste (``None``), come per il resto del workspace.
 from __future__ import annotations
 
 import json
+import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.eventlog.mapping import ColumnMapping
+from backend.eventlog.workbench import LogFile, is_large
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     EventLogAnalysisResponse,
+    EventLogJobResponse,
     EventLogResponse,
     EventLogTemplateRef,
     EventLogTemplateResponse,
@@ -33,6 +36,10 @@ from backend.workspace_storage import (
     WorkspaceProcess,
     workspace_connection,
 )
+
+
+class JobRunning(ValueError):
+    """Il log ha gia' un'analisi in corso."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +106,7 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
             )
             session.add(row)
             session.flush()
+            _close_after_use(session, len(upload.payload))
             session.add(WorkspaceEventLogPayload(event_log_id=row.id, tenant_id=row.tenant_id, payload=upload.payload))
             session.flush()
             return _log_response(session, row), True
@@ -131,16 +139,41 @@ def get_event_log(event_log_id: str) -> EventLogResponse | None:
         return _log_response(session, row) if row is not None else None
 
 
-def load_event_log_file(event_log_id: str) -> tuple[EventLogResponse, bytes] | None:
+def event_log_file(event_log_id: str) -> tuple[EventLogResponse, LogFile] | None:
+    """Il log e il suo file. I byte si leggono solo se servono (``LogFile.load``)."""
     with workspace_connection() as session:
         row = tenant_row(session, WorkspaceEventLog, event_log_id)
         if row is None:
             return None
-        payload = session.get(WorkspaceEventLogPayload, event_log_id)
+        return _log_response(session, row), LogFile(
+            name=row.name,
+            content_hash=row.content_hash,
+            byte_size=row.byte_size,
+            delimiter=row.delimiter,
+            load=lambda: _payload(event_log_id),
+        )
+
+
+def _close_after_use(session: Session, byte_size: int) -> None:
+    """La connessione che porta un file grande si chiude alla fine, non torna nel gruppo.
+
+    Il client di Postgres tiene per ogni connessione un buffer grande quanto il dato piu'
+    grande passato, e non lo restituisce: misurati 240 MB a connessione con un file da 120.
+    """
+    if is_large(byte_size):
+        session.connection().detach()
+
+
+def _payload(event_log_id: str) -> bytes:
+    with workspace_connection() as session:
+        # Il tenant si controlla anche qui: i byte non escono senza la loro riga.
+        row = tenant_row(session, WorkspaceEventLog, event_log_id)
+        if row is not None:
+            _close_after_use(session, row.byte_size)
+        payload = session.get(WorkspaceEventLogPayload, event_log_id) if row is not None else None
         if payload is None:
-            # La riga senza il suo file e' uno stato che nessun percorso scrive.
             raise RuntimeError(f"event log {event_log_id} senza file")
-        return _log_response(session, row), payload.payload
+        return payload.payload
 
 
 def save_analysis(event_log_id: str, record: AnalysisRecord) -> EventLogAnalysisResponse | None:
@@ -164,8 +197,79 @@ def save_analysis(event_log_id: str, record: AnalysisRecord) -> EventLogAnalysis
         row.resource_match_json = record.resources.model_dump_json()
         row.summary_json = json.dumps(record.summary) if record.summary is not None else None
         row.mapped_at = now_iso()
+        row.job_json = None
         session.flush()
         return _analysis_response(session, row)
+
+
+# --------------------------------------------------------------------------- #
+# L'analisi in sottofondo
+# --------------------------------------------------------------------------- #
+
+#: Un'analisi che non da' notizie da cosi' tanto si e' fermata con il suo processo.
+JOB_SILENCE_SECONDS = 60.0
+JOB_INTERRUPTED = "L'analisi si è interrotta prima di finire. Riprova."
+
+
+@dataclass(frozen=True, slots=True)
+class Job:
+    """Lo stato salvato di un'analisi: ``token`` distingue chi la sta facendo, ``beat`` e' l'ultima notizia."""
+
+    token: str
+    status: str
+    stage: str
+    share: float
+    beat: float
+    error: str | None = None
+
+    @property
+    def alive(self) -> bool:
+        return self.status == "running" and time.time() - self.beat < JOB_SILENCE_SECONDS
+
+
+def start_job(event_log_id: str, token: str) -> EventLogResponse | None:
+    """Prenota il log per un'analisi. ``None`` se non c'e'; ``JobRunning`` se ne ha gia' una."""
+    with workspace_connection() as session:
+        row = _locked(session, event_log_id)
+        if row is None:
+            return None
+        job = _job(row.job_json)
+        if job is not None and job.alive:
+            raise JobRunning(f"Il log «{row.name}» è già in analisi: aspetta che finisca.")
+        row.job_json = json.dumps(asdict(Job(token, "running", "waiting", 0.0, time.time())))
+        session.flush()
+        return _log_response(session, row)
+
+
+def update_job(event_log_id: str, job: Job) -> bool:
+    """Scrive l'avanzamento o l'errore. False se il log non e' piu' di questa analisi."""
+    with workspace_connection() as session:
+        row = _locked(session, event_log_id)
+        current = _job(row.job_json) if row is not None else None
+        if row is None or current is None or current.token != job.token:
+            return False
+        row.job_json = json.dumps(asdict(job))
+        return True
+
+
+def _locked(session: Session, event_log_id: str) -> WorkspaceEventLog | None:
+    row = tenant_row(session, WorkspaceEventLog, event_log_id)
+    if row is not None:
+        session.refresh(row, with_for_update=True)
+    return row
+
+
+def _job(raw: str | None) -> Job | None:
+    return Job(**json.loads(raw)) if raw else None
+
+
+def _job_response(raw: str | None) -> EventLogJobResponse | None:
+    job = _job(raw)
+    if job is None:
+        return None
+    if job.status == "running" and not job.alive:
+        return EventLogJobResponse(status="failed", stage=job.stage, share=job.share, error=JOB_INTERRUPTED)
+    return EventLogJobResponse(status=job.status, stage=job.stage, share=job.share, error=job.error)
 
 
 def get_analysis(event_log_id: str) -> EventLogAnalysisResponse | None:
@@ -183,13 +287,8 @@ def delete_event_log(event_log_id: str) -> bool:
         row = tenant_row(session, WorkspaceEventLog, event_log_id)
         if row is None:
             return False
-        payload = session.get(WorkspaceEventLogPayload, event_log_id)
-        if payload is not None:
-            session.delete(payload)
-            # Fra log e file non c'e' una relationship mappata: senza il flush
-            # l'unita' di lavoro puo' cancellare prima il log, e la FK in
-            # cascata porta via il file sotto i suoi piedi.
-            session.flush()
+        # Con un'istruzione: per `session.delete` il file andrebbe prima letto tutto.
+        session.execute(delete(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id == event_log_id))
         session.delete(row)
         return True
 
@@ -299,6 +398,7 @@ def _clear_analysis(row: WorkspaceEventLog) -> None:
     row.match_json = None
     row.resource_match_json = None
     row.mapped_at = None
+    row.job_json = None
 
 
 def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
@@ -319,6 +419,7 @@ def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
         ) if template is not None else None,
         created_at=row.created_at,
         mapped_at=row.mapped_at,
+        job=_job_response(row.job_json),
     )
 
 

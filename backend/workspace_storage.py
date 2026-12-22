@@ -412,6 +412,8 @@ class WorkspaceEventLog(WorkspaceBase):
     summary_json: Mapped[str | None] = mapped_column(Text)
     match_json: Mapped[str | None] = mapped_column(Text)
     resource_match_json: Mapped[str | None] = mapped_column(Text)
+    # L'analisi in corso di un file grande, o perche' l'ultima non e' finita (`eventlog.jobs`).
+    job_json: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(String, nullable=False)
     mapped_at: Mapped[str | None] = mapped_column(String)
 

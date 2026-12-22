@@ -5,9 +5,14 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+**MATRICE M2 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`): il dataset intero passa dalle schermate.**
+251.734 casi, 1.595.923 righe, nessuna persa in silenzio; 5 prove, analisi 14-18 s, memoria massima 1,7 GB. 145 valori su 145.
+Corretti anche i rilievi sui confronti di M1 (finali alternativi, passi sovrapposti, margine al 95%). PR #276, unita con il via di Sohayb. Prima del rilascio: il container dell'app passa da 768 MB a 2 GB (`ops/docker-compose.prod.yml`), pensato per la macchina da
+16 GB. Unito `main` con SEC-17: anche i log grandi si aprono nel lettore isolato (container `file-reader`). Prossimo blocco: M3.
+
 **MATRICE M1 fatto (2026-12-22, `claude/sweet-hopper-l0d8xk`): confronti, tempi fra due passi, date fuori periodo e casi tagliati.**
 87 valori su 87 letti a schermo coincidono col calcolo indipendente. Matrice: 5 verdi, 2 parziali, 6 mancanti. Code review fatta.
-Code review e `simplify` applicati. PR aperta con il via di Sohayb; il prossimo blocco è M2 (dataset intero).
+Code review e `simplify` applicati. Unito con la PR #271.
 
 **BENCH-01 fatto (2026-12-22, PR #269): 40 valori su 40 letti nel prodotto coincidono col calcolo indipendente.**
 Report in `docs/launch/benchmark-bpic2019.md`. Code review fatta.
@@ -160,7 +165,7 @@ di memoria, processore, tempo e risposta: anche PDFium, i log eventi e la rispos
   accanto all'app.
 - Mai provato con Docker vero: la rete `readers` è verificata sulla configurazione. Al primo avvio della produzione
   controllare che docling parta senza Internet e che `docker exec delir-docling` non raggiunga `postgres`.
-- Memoria: app 768 MB, `file-reader` 1 GB (totale 11,9 GB sui 16 della macchina).
+- Memoria: app 2 GB per i log grandi (M2), `file-reader` 1 GB (totale 13,2 GB sui 16 della macchina).
 
 **SEC-18, cosa sapere.** Il link era già a posto su codice (256 bit, solo l'impronta nel database), revoca e un solo link
 attivo. Corretti tre residui in `workspace_services/owner_dashboard.py`:

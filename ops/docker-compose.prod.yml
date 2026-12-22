@@ -5,9 +5,8 @@
 #   cp .env.example .env          # TUTTE le variabili, password comprese
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
-# Regola di progetto (deployment-and-tenancy.md): la PROD deve reggere a
-# 2 OCPU / 12 GB. I limiti qui sotto sommano 11,9 GB, `migrate` esclusa; la macchina del pilota ne ha
-# 16 (ops/aws.md) e il resto e' per il sistema; tests/server/test_prod_compose.py lo controlla a ogni modifica.
+# La macchina ha 16 GB (ops/aws.md). I limiti qui sotto sommano 13,2 GB, `migrate` esclusa, e lasciano
+# il resto al sistema; tests/server/test_prod_compose.py lo controlla a ogni modifica.
 #
 # Niente e' pubblicato oltre 127.0.0.1: il traffico arriva dal tunnel
 # Cloudflare (fase 2), mai da una porta aperta della VM.
@@ -271,7 +270,10 @@ services:
           # Misurato: sotto i 600 MB con 20 persone insieme (docs/load-test/).
           # 256 MB sono passati al servizio di backup (docker-compose.backup.yml), 512 a
           # `worker` e `migrate`: a riposo l'app ne usa 350. I file li apre `file-reader`.
-          memory: 768m
+          # Un log grande si calcola in un processo a parte (eventlog/workbench.py): con 1,6
+          # milioni di righe il picco e' 1,7 GB (docs/launch/benchmark-bpic2019.md). Oltre il
+          # tetto cade quello, non l'app.
+          memory: 2g
 
 networks:
   readers:

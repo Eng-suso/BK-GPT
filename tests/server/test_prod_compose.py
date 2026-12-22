@@ -16,8 +16,8 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: La macchina ha 16 GB: 4 restano a sistema, cloudflared e cache.
-MEMORY_BUDGET_BYTES = 12 * 1024**3
+#: Su 16 GB ne restano quasi 3 a sistema, cloudflared e cache.
+MEMORY_BUDGET_BYTES = int(13.25 * 1024**3)
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
 
@@ -90,6 +90,21 @@ def test_uploads_in_progress_wait_on_disk_and_not_in_the_memory_of_the_app():
     app = _merged_services()["app"]
     volume = next(v.split(":")[1] for v in app["volumes"] if v.startswith("delir_appdata:"))
     assert app["environment"]["TMPDIR"].startswith(f"{volume}/")
+
+
+def test_large_answers_wait_on_the_disk_of_the_file_reader():
+    """La risposta di un log grande supera la /tmp in memoria del container."""
+    entrypoint = (ROOT / "ops" / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
+    folder = re.search(r"= reader \]; then\n\s+export TMPDIR=(\S+)", entrypoint)
+    volume = re.search(r'^VOLUME \["(\S+)"\]', (ROOT / "Dockerfile").read_text(encoding="utf-8"), re.MULTILINE)
+    assert folder and volume and folder[1].startswith(f"{volume[1]}/")
+
+
+def test_the_file_reader_takes_the_largest_event_log():
+    from backend.eventlog.service import MAX_EVENT_LOG_BYTES
+    from backend.workspace_services.evidence.confined import LARGE_FILE_BYTES
+
+    assert LARGE_FILE_BYTES == MAX_EVENT_LOG_BYTES
 
 
 def test_the_file_reader_has_room_for_one_reading():

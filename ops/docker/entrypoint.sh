@@ -12,6 +12,11 @@
 # `/health/ready` risponde "behind".
 set -eu
 
+# Il lettore appoggia le risposte sul disco del container (`VOLUME` nel Dockerfile, vuoto a
+# ogni avvio): un log grande riempirebbe /tmp, che sta in memoria.
+if [ "${1:-app}" = reader ]; then
+  export TMPDIR=/app/data/tmp
+fi
 mkdir -p "${TMPDIR:-/tmp}"
 
 case "${1:-app}" in

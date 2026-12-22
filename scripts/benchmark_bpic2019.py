@@ -23,12 +23,14 @@ import sys
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from statistics import fmean, median
+from math import isclose, sqrt
+from statistics import fmean, median, variance
 from zoneinfo import ZoneInfo
 
 from defusedxml import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 LOG = ROOT / "datasets" / "bpic2019-demo" / "acquisti-imballaggi.csv"
 OUT = ROOT / "docs" / "vpt" / "bench-bpic2019"
 CASE, ACTIVITY, MOMENT, USER = "ID ordine", "Attività", "Data ora", "Utente"
@@ -89,11 +91,16 @@ def shown(seconds: float) -> str:
     return f"{hours}h {minutes} min" if hours and minutes else f"{hours}h" if hours else f"{minutes} min"
 
 
+def count(number: int) -> str:
+    """Un conteggio come lo scrive l'italiano: i punti delle migliaia da cinque cifre in su."""
+    return f"{number:,}".replace(",", ".") if number >= 10_000 else str(number)
+
+
 def quality(path: Path) -> dict[str, str]:
     cases, _, removed = read_cases(path)
     durations = [seconds_of(events) for events in cases.values()]
     return {
-        "events": str(sum(len(events) for events in cases.values())), "excluded": str(removed), "cases": str(len(cases)),
+        "events": count(sum(len(events) for events in cases.values())), "excluded": count(removed), "cases": count(len(cases)),
         "activities": str(len({name for events in cases.values() for _, name in events})),
         "cycle": shown(fmean(durations)), "p90": shown(percentile(durations, 0.9)),
     }
@@ -103,59 +110,116 @@ def comparisons(cases: Cases) -> dict[str, str]:
     """Tempi fra due passi, ripetizioni, fornitori a confronto e peso dello sblocco a parita' di fornitore."""
     values: dict[str, str] = {}
     for start, end in BETWEEN:
-        waits = []
-        for events in cases.values():
-            names = [name for _, name in events]
-            if start in names and end in names[names.index(start) + 1:]:
-                begin = names.index(start)
-                waits.append((events[names.index(end, begin + 1)][0] - events[begin][0]).total_seconds())
-        values[f"between.{start} → {end}"] = " | ".join((shown(median(waits)), shown(fmean(waits)), shown(percentile(waits, 0.9)), str(len(waits))))
+        waits = waits_between(cases, start, end)
+        values[f"between.{start} → {end}"] = " | ".join((shown(median(waits)), shown(fmean(waits)), shown(percentile(waits, 0.9)), count(len(waits))))
 
     repeats = {case: {name: times for name, times in Counter(name for _, name in events).items() if times > 1} for case, events in cases.items()}
     for step in {name for found in repeats.values() for name in found}:
         times = [found[step] for found in repeats.values() if step in found]
         values[f"repeats.{step}"] = f"{len(times)} | {sum(times) - len(times)}"
 
-    supplier = suppliers()
-    concluded = {case: seconds_of(events) for case, events in cases.items() if any(name == PAID for _, name in events)}
-    blocked = {case for case in concluded if any(name == WEIGHED for _, name in cases[case])}
-    members: dict[str, list[str]] = defaultdict(list)
-    for case in concluded:
-        members[supplier[case]].append(case)
-
-    def gap(inside: list[str]) -> tuple[float, float, int] | None:
-        having = [concluded[case] for case in inside if case in blocked]
-        lacking = [concluded[case] for case in inside if case not in blocked]
-        if min(len(having), len(lacking)) < MIN_CASES:
-            return None
-        return median(having) - median(lacking), fmean(having) - fmean(lacking), len(having)
+    concluded, blocked, members = by_supplier(cases)
 
     def signed(seconds: float) -> str:
         return f"{shown(abs(seconds))} in {'meno' if seconds < 0 else 'più'}"
 
-    whole = gap(list(concluded))
-    assert whole is not None
-    values["weight.Tutti i casi"] = f"{signed(whole[0])} | {signed(whole[1])}"
-    gaps = [found for inside in members.values() if (found := gap(inside))]
-    weight = sum(size for _, _, size in gaps)
-    values[f"weight.A parità di {SUPPLIER}"] = " | ".join(signed(sum(found[index] * found[2] for found in gaps) / weight) for index in (0, 1))
+    for label, (typical, average, margin) in zip(("Tutti i casi", f"A parità di {SUPPLIER}"), gaps(concluded, blocked, members), strict=True):
+        values[f"weight.{label}"] = f"{signed(typical)} | {signed(average)} ± {shown(margin)}"
 
     start, end = BETWEEN[-1]
     for name, inside in members.items():
         if len(inside) < MIN_CASES:
             continue
-        waits = []
-        for case in inside:
-            names = [step for _, step in cases[case]]
-            if start in names and end in names[names.index(start) + 1:]:
-                begin = names.index(start)
-                waits.append((cases[case][names.index(end, begin + 1)][0] - cases[case][begin][0]).total_seconds())
+        waits = waits_between({case: cases[case] for case in inside}, start, end)
         durations = [concluded[case] for case in inside]
         between = f"{shown(median(waits))} media {shown(fmean(waits))}" if len(waits) >= MIN_CASES else "—"
         values[f"group.{name}"] = " | ".join((
             f"{shown(median(durations))} media {shown(fmean(durations))}", between,
             whole_percent(sum(bool(repeats[case]) for case in inside) / len(inside)), whole_percent(sum(case in blocked for case in inside) / len(inside)),
         ))
+    return values
+
+
+def waits_between(cases: Cases, start: str, end: str) -> list[float]:
+    """Secondi dal primo ``start`` al primo ``end`` che lo segue, nei casi che li hanno in quest'ordine."""
+    waits = []
+    for events in cases.values():
+        names = [name for _, name in events]
+        if start in names and end in names[names.index(start) + 1:]:
+            begin = names.index(start)
+            waits.append((events[names.index(end, begin + 1)][0] - events[begin][0]).total_seconds())
+    return waits
+
+
+def by_supplier(cases: Cases) -> tuple[dict[str, float], set[str], dict[str, list[str]]]:
+    """Durata dei casi pagati, quelli con lo sblocco, e i casi di ogni fornitore."""
+    supplier = suppliers()
+    concluded = {case: seconds_of(events) for case, events in cases.items() if any(name == PAID for _, name in events)}
+    blocked = {case for case in concluded if any(name == WEIGHED for _, name in cases[case])}
+    members: dict[str, list[str]] = defaultdict(list)
+    for case in concluded:
+        members[supplier[case]].append(case)
+    return concluded, blocked, members
+
+
+def gaps(concluded: dict[str, float], blocked: set[str], members: dict[str, list[str]]) -> tuple[tuple[float, float, float], ...]:
+    """Quanto durano in piu' i casi con lo sblocco (mediana, media, margine al 95%): su tutti, e a parita' di fornitore."""
+    def gap(inside: list[str]) -> tuple[float, float, float, int] | None:
+        having = [concluded[case] for case in inside if case in blocked]
+        lacking = [concluded[case] for case in inside if case not in blocked]
+        if min(len(having), len(lacking)) < MIN_CASES:
+            return None
+        error = variance(having) / len(having) + variance(lacking) / len(lacking)
+        return median(having) - median(lacking), fmean(having) - fmean(lacking), error, len(having)
+
+    whole = gap(list(concluded))
+    assert whole is not None
+    inside = [found for group in members.values() if (found := gap(group))]
+    weight = sum(size for *_, size in inside)
+    return (
+        (whole[0], whole[1], 1.959964 * sqrt(whole[2])),
+        (
+            sum(typical * size for typical, _, _, size in inside) / weight,
+            sum(average * size for _, average, _, size in inside) / weight,
+            1.959964 * sqrt(sum(error * size**2 for *_, error, size in inside)) / weight,
+        ),
+    )
+
+
+def exact() -> dict[str, tuple[float, float]]:
+    """I numeri di DeliR prima che lo schermo li tagli, accanto a quelli indipendenti.
+
+    Sullo schermo «84g» copre un'ora di differenza: qui si confrontano i secondi. E' l'unico
+    punto che usa il codice di DeliR, dalla stessa funzione che risponde alle schermate.
+    """
+    from backend.eventlog import questions, workbench
+    from backend.eventlog.mapping import ColumnMapping, TimestampFormat
+
+    payload = LOG.read_bytes()
+    file = workbench.LogFile(LOG.name, "", len(payload), None, lambda: payload)
+    mapping = ColumnMapping(
+        case_id=(CASE,), activity=(ACTIVITY,), timestamp=MOMENT, resource=USER, timestamps=TimestampFormat(timezone="UTC"),
+    )
+    cases, _, _ = read_cases(LOG)
+    durations = [seconds_of(events) for events in cases.values()]
+    summary = workbench.run(file, mapping, questions.analyze, elements=[]).summary
+    assert summary is not None
+    values = {"cycle.average": (summary["cycle"]["avg"], fmean(durations)), "cycle.p90": (summary["cycle"]["p90"], percentile(durations, 0.9))}
+    for start, end in BETWEEN:
+        transition = workbench.run(file, mapping, questions.compare, first=start, then=end).transition
+        assert transition is not None and transition.spread is not None
+        waits = waits_between(cases, start, end)
+        spread = transition.spread
+        values |= {
+            f"between.{start} → {end}.typical": (spread.typical, median(waits)),
+            f"between.{start} → {end}.average": (spread.average, fmean(waits)),
+            f"between.{start} → {end}.p90": (spread.p90, percentile(waits, 0.9)),
+        }
+    compared = workbench.run(file, mapping, questions.compare, step=WEIGHED, group_by=SUPPLIER)
+    for label, delir, independent in zip(("all", "parity"), (compared.effect, compared.parity), gaps(*by_supplier(cases)), strict=True):
+        assert delir is not None
+        for name, mine, theirs in zip(("typical", "average", "margin"), (delir.typical, delir.average, delir.average_margin), independent, strict=True):
+            values[f"weight.{label}.{name}"] = (mine, theirs)
     return values
 
 
@@ -183,7 +247,7 @@ def cut(cases: Cases) -> dict[str, str]:
         if all(name != ORDER for _, name in events) and (events[0][0] - first).total_seconds() < whole
     }
     kept = [seconds_of(events) for case, events in cases.items() if case not in still_open | started]
-    return {"cut.open": str(len(still_open)), "cut.cases": str(len(kept)), "cut.cycle": shown(fmean(kept))}
+    return {"cut.open": count(len(still_open)), "cut.cases": count(len(kept)), "cut.cycle": shown(fmean(kept))}
 
 
 def period(path: Path) -> dict[str, str]:
@@ -196,7 +260,7 @@ def period(path: Path) -> dict[str, str]:
     first, last = usual[0].astimezone(ROME).date(), usual[-1].astimezone(ROME).date()
     far = sum(any(not usual[0] <= moment <= usual[-1] for moment, _ in events) for events in cases.values())
     kept = sum(all(first <= moment.astimezone(ROME).date() <= last for moment, _ in events) for events in cases.values())
-    return {"far": str(far), "from": first.isoformat(), "to": last.isoformat(), "kept": str(kept)}
+    return {"far": count(far), "from": first.isoformat(), "to": last.isoformat(), "kept": count(kept)}
 
 
 def expected() -> dict[str, str]:
@@ -281,10 +345,23 @@ def compare(out: Path, scale: Path | None) -> int:
             wanted = period(scale / f"{size}.csv")
             want |= {f"scale.{size}.period.{key}": wanted[key] for key in result["period"]}
             got |= {f"scale.{size}.period.{key}": value for key, value in result["period"].items()}
+    if scale is not None and screen.get("runs"):
+        size = max(screen["scale"], key=int)
+        whole = quality(scale / f"{size}.csv")
+        rows_in_file = sum(1 for _ in csv.reader((scale / f"{size}.csv").open(encoding="utf-8", newline=""))) - 1
+        for number, run in enumerate(screen["runs"], start=1):
+            want |= {f"run.{number}.{key}": value for key, value in whole.items()} | {f"run.{number}.rows": str(rows_in_file)}
+            got |= {f"run.{number}.{key}": run["quality"][key] for key in whole}
+            # Nessuna riga sparita: quelle usate e quelle escluse, lette sullo schermo, fanno tutto il file.
+            got[f"run.{number}.rows"] = str(sum(int(run["quality"][key].replace(".", "")) for key in ("events", "excluded")))
+    # Un milionesimo di secondo: l'arrotondamento dei numeri in virgola mobile, non dello schermo.
+    for key, (mine, theirs) in exact().items():
+        same = isclose(mine, theirs, rel_tol=0, abs_tol=1e-6)
+        want[f"exact.{key}"], got[f"exact.{key}"] = f"{theirs:.6f} s", f"{theirs if same else mine:.6f} s"
     rows = [{"check": key, "delir": got.get(key), "independent": want.get(key), "same": got.get(key) == want.get(key)} for key in sorted(want.keys() | got.keys())]
     wrong = [row for row in rows if not row["same"]]
     (out / "results.json").write_text(json.dumps({
-        "captured_at": captured["captured_at"], "checks": len(rows), "same": len(rows) - len(wrong), "seconds": captured["seconds"], "scale": screen.get("scale", {}), "rows": rows,
+        "captured_at": captured["captured_at"], "checks": len(rows), "same": len(rows) - len(wrong), "seconds": captured["seconds"], "scale": screen.get("scale", {}), "runs": screen.get("runs", []), "rows": rows,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{len(rows) - len(wrong)} valori su {len(rows)} coincidono")
     for row in wrong:

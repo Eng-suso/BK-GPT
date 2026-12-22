@@ -49,7 +49,8 @@ def test_the_service_answers_like_the_local_reader(service: str) -> None:
     log = "attività;note\n1;è \"così\"\n2;\n".encode()
     options = {"filename": "log à.csv", "delimiter": None}
     here = list(confined._values(confined.read_here("event_log", log, options)))
-    assert len(here) == 3
+    header, rows = here  # gli eventi arrivano a blocchi
+    assert header["header"] == ["attività", "note"] and rows == [["1", 'è "così"'], ["2", ""]]
     assert list(confined.read("event_log", log, **options)) == here
 
 
@@ -127,3 +128,12 @@ def test_the_service_starts_without_the_settings_of_the_app() -> None:
         env={"PATH": os.environ["PATH"]}, cwd=confined._ROOT,
     )
     assert done.stdout.strip() == "[]"
+
+
+def test_a_large_event_log_passes_through_the_service(service: str) -> None:
+    from backend.eventlog.readers import read_uploaded_table
+
+    row = b"caso-1;Registra fattura;2026-01-05T10:00:00;Anna;nota lunga quanto basta a pesare\n"
+    payload = b"caso;passo;quando;chi;nota\n" + row * (confined.ANSWER_BYTES // len(row) + 1)
+    assert len(payload) > reader_service.MAX_PAYLOAD_BYTES
+    assert len(read_uploaded_table("log.csv", payload).rows) == payload.count(b"\n") - 1
