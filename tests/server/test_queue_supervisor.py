@@ -100,7 +100,7 @@ def test_queues_endpoint_reports_status():
     with TestClient(app) as client:
         body = client.get("/v1/observability/queues").json()
 
-    if not settings.canonical_worker_url:
+    if not settings.canonical_database_url:
         assert body["status"] == "not_configured"
     else:
         assert body["status"] == "ok"
