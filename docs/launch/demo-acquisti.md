@@ -80,6 +80,10 @@ Scheda "come succede davvero" → **Riproduci**. [Schermata](demo-acquisti/4-pro
 > sblocco, e c'è la scadenza della fattura. I tempi li ho ricavati io, da
 > consulente, dagli ordini fino a maggio."
 
+Se vuoi far vedere quanto è semplice: **Aggiungi analisi** → "Quanto dura un caso?",
+poi in **Obiettivo** scrivi 90. DeliR disegna la soglia e dice se è rispettata. A chi
+è del mestiere apri **Come è calcolato**: c'è la definizione esatta di cycle time.
+
 ### 6. "E perché dovrei crederci?" (1 minuto)
 
 **Event log** → `acquisti-da-giugno.csv` → **Reale contro simulato**. Controlla che
@@ -125,7 +129,6 @@ Poi due domande, e scrivi le risposte: "Quando vi è successo l'ultima volta?" e
   nell'"Attesa media"; i costi non sono nel file.
 - **La sezione "Lettura" sotto gli scenari:** dice "a costo invariato", ma il costo
   non è stato misurato.
-- **I riquadri Coda, Occupazione e Costo:** sono vuoti per lo stesso motivo.
 - **La vista "Confronto":** si apre su due ripetizioni dell'As-Is.
 
 ## Risposte oneste alle domande difficili
