@@ -1,0 +1,118 @@
+# DeliR alla prova su dati pubblici: BPI Challenge 2019
+
+**In una frase:** abbiamo usato DeliR come lo userebbe un consulente, dalle
+schermate, su acquisti veri e pubblici. Abbiamo poi rifatto i conti da zero con un
+altro programma. **40 valori su 40 coincidono** con ciò che si legge a schermo.
+
+Prova del 22 dicembre 2026. Chiunque può ripeterla: i comandi sono in fondo.
+
+## Cosa abbiamo fatto
+
+1. Aperto DeliR e creato cliente, progetto e processo.
+2. Importato il disegno del processo come lo si racconta: ordine, consegna,
+   fattura, pagamento ([schermata](../vpt/bench-bpic2019/1-disegno.jpg)).
+3. Caricato l'export del gestionale: 19.476 righe, 3.427 righe d'ordine.
+4. Letto i risultati **sullo schermo** e confrontati con un calcolo indipendente,
+   che non usa codice di DeliR.
+
+DeliR ha riconosciuto da solo separatore, colonne e formato delle date: nessuna
+correzione a mano. Dal file caricato ai risultati sono passati circa 3 secondi di
+attesa della macchina; un consulente impiega di più, perché legge.
+
+## Cosa mostra DeliR
+
+| Domanda | Risposta a schermo | Conto indipendente |
+|---|---|---|
+| Quanti eventi sono buoni? | 19.466; 10 righe doppie escluse e indicate | uguale |
+| Quanto dura in media un ordine? | 93 giorni e 9 ore | uguale |
+| Entro quando si chiudono 9 ordini su 10? (P90) | 128 giorni e 5 ore | uguale |
+| Quanti ordini seguono il disegno? (conformance) | 1.907 su 3.427, il 56% | uguale |
+| Quanto dura di solito un ordine con "Sblocca pagamento", che nel disegno non c'è? (mediana) | 105 giorni e 16 ore, contro 84 senza | uguale |
+| Quanto durano attesa e lavorazione? | "Non misurabile" | giusto: il file non ha gli orari di inizio |
+
+[Qualità e KPI](../vpt/bench-bpic2019/3-qualita.jpg) ·
+[Aderenza al processo](../vpt/bench-bpic2019/4-aderenza.jpg) ·
+[Passi fuori dal disegno](../vpt/bench-bpic2019/5-passi-fuori.jpg) ·
+[tutti i 40 valori](../vpt/bench-bpic2019/results.json)
+
+I 40 valori: 9 su qualità e tempi, 1 sull'aderenza, 16 sugli 8 passi fuori dal
+disegno, 2 sugli ordini recenti, 12 sui file più grandi. Tre dei primi 9 sono
+risposte "non misurabile" o "non nel log".
+
+## La simulazione somiglia alla realtà?
+
+Costruita sugli ordini fino a maggio 2018, confrontata con 1.301 ordini partiti da
+giugno, mai usati per costruirla ([schermata](../vpt/bench-bpic2019/6-reale-simulato.jpg)):
+
+| | Reale | Simulato |
+|---|---|---|
+| Durata media | 91 giorni e 4 ore | 94 giorni e 16 ore |
+| 9 ordini su 10 entro | 125 giorni e 20 ore | 132 giorni e 14 ore |
+
+È un solo processo e un solo periodo: un buon segno, non una garanzia.
+
+## Con file più grandi
+
+Primi ordini del dataset originale, stesso percorso nelle schermate:
+
+| Ordini | Righe | File | Caricamento | Analisi |
+|---|---|---|---|---|
+| 10.000 | 79.305 | 6 MB | 1,2 s | 2,4 s |
+| 25.000 | 179.527 | 13,5 MB | 1,4 s | 5,4 s |
+| 50.000 | 340.324 | 25,5 MB | rifiutato | limite di 25 MB |
+| 251.734 (tutti) | 1.595.923 | 120 MB | rifiutato | limite di 25 MB |
+
+Una sola misura per file, su una macchina con 4 processori e 15 GB di memoria.
+Oltre il limite DeliR lo dice con un messaggio chiaro, ma **oggi l'intero dataset
+non si carica**.
+
+## Cosa DeliR oggi non fa
+
+- **Non dice la causa.** I 22 giorni in più con "Sblocca pagamento" sono un legame,
+  e la schermata lo scrive. Lo abbiamo controllato fuori dal prodotto: a parità di
+  fornitore la differenza tipica quasi sparisce (fra le medie ne restano circa 6-12
+  giorni). Questo confronto **non c'è nel prodotto**.
+- **Non carica file oltre 25 MB**, né Excel: servono CSV o XES.
+- **Non misura attese e costi** se l'export non li contiene.
+
+## Cosa non sosteniamo
+
+- **Non è una classifica.** Non abbiamo provato altri strumenti sullo stesso
+  percorso, quindi non diciamo di essere migliori di qualcuno.
+- **"56%" dipende dal disegno.** Con un altro disegno il numero cambia.
+- **L'indice tecnico di fitness non coincide con PM4Py**: 0,986 contro 0,974. I due
+  programmi contano passaggi diversi del disegno. I casi che lo seguono sono invece
+  gli stessi 1.907.
+- **Il calcolo indipendente lo abbiamo scritto noi.** È nel repository apposta:
+  controllatelo, o rifatelo con lo strumento che preferite.
+
+## Ripetere la prova
+
+Accendi DeliR e il motore e crea la demo come in [demo-acquisti.md](demo-acquisti.md),
+aggiungendo `--out demo.json` al comando della demo. Poi:
+
+```bash
+node scripts/benchmark_bpic2019_screen.mjs --app http://127.0.0.1:5173 --demo demo.json
+```
+
+```bash
+uv run python scripts/benchmark_bpic2019.py compare
+```
+
+Il secondo comando stampa "28 valori su 28 coincidono" ed elenca ogni differenza.
+Gli altri 12 richiedono il dataset originale (728 MB, da 4TU):
+
+```bash
+uv run python scripts/benchmark_bpic2019.py scale BPI_Challenge_2019.xes scala
+```
+
+Poi si ripetono i due comandi sopra aggiungendo `--scale scala`.
+
+Impronte SHA-256 dei file usati:
+`acquisti-imballaggi.csv` `c18f607821412947384427f662123831a6c0cf40f00f94eb963d79359869904a`,
+`processo-raccontato.bpmn` `464276a938af451db3536db5c3232a0b7ba134cbb1553923b2b901a28c40d01e`.
+
+Dati: van Dongen, B.F., *BPI Challenge 2019*, 4TU.ResearchData,
+doi:10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1, CC BY 4.0. Nomi delle attività
+tradotti e un solo tipo di acquisto estratto
+([dettagli](../../datasets/bpic2019-demo/ATTRIBUTION.md)).
