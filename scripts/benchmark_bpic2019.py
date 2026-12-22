@@ -43,7 +43,12 @@ ALLOWED = {(ORDER, DELIVERY, ISSUED, BOOKED, PAID), (ORDER, ISSUED, DELIVERY, BO
 HOLDOUT = datetime(2018, 6, 1, tzinfo=UTC)
 #: I confronti letti a schermo: due tempi fra passi, e il peso di un passo a parita' di fornitore.
 BETWEEN = ((DELIVERY, BOOKED), (BOOKED, PAID))
-WEIGHED, SUPPLIER = "Sblocca pagamento", "Fornitore"
+WEIGHED, SUPPLIER, CATEGORY = "Sblocca pagamento", "Fornitore", "Categoria"
+VALUE = "Valore ordine EUR"
+#: Come molti gestionali scrivono «nessuno»: non e' una persona.
+NOBODY = "NONE"
+PURCHASE = "acquisti"
+PM4PY = ROOT / "tests" / "eventlog" / "pm4py_reference.json"
 ROME = ZoneInfo("Europe/Rome")
 MIN_CASES = 10
 SCALE = (10_000, 25_000, 50_000, 251_734)
@@ -118,13 +123,15 @@ def comparisons(cases: Cases) -> dict[str, str]:
         times = [found[step] for found in repeats.values() if step in found]
         values[f"repeats.{step}"] = f"{len(times)} | {sum(times) - len(times)}"
 
-    concluded, blocked, members = by_supplier(cases)
+    concluded, blocked, members = by_group(cases, SUPPLIER)
 
     def signed(seconds: float) -> str:
         return f"{shown(abs(seconds))} in {'meno' if seconds < 0 else 'più'}"
 
     for label, (typical, average, margin) in zip(("Tutti i casi", f"A parità di {SUPPLIER}"), gaps(concluded, blocked, members), strict=True):
         values[f"weight.{label}"] = f"{signed(typical)} | {signed(average)} ± {shown(margin)}"
+    typical, average, margin = gaps(*by_group(cases, SUPPLIER, CATEGORY))[1]
+    values[f"weight.A parità di {SUPPLIER} · {CATEGORY}"] = f"{signed(typical)} | {signed(average)} ± {shown(margin)}"
 
     start, end = BETWEEN[-1]
     for name, inside in members.items():
@@ -151,14 +158,14 @@ def waits_between(cases: Cases, start: str, end: str) -> list[float]:
     return waits
 
 
-def by_supplier(cases: Cases) -> tuple[dict[str, float], set[str], dict[str, list[str]]]:
-    """Durata dei casi pagati, quelli con lo sblocco, e i casi di ogni fornitore."""
-    supplier = suppliers()
+def by_group(cases: Cases, *names: str) -> tuple[dict[str, float], set[str], dict[str, list[str]]]:
+    """Durata dei casi pagati, quelli con lo sblocco, e i casi di ogni gruppo (per esempio, di ogni fornitore)."""
+    group = column(*names)
     concluded = {case: seconds_of(events) for case, events in cases.items() if any(name == PAID for _, name in events)}
     blocked = {case for case in concluded if any(name == WEIGHED for _, name in cases[case])}
     members: dict[str, list[str]] = defaultdict(list)
     for case in concluded:
-        members[supplier[case]].append(case)
+        members[group[case]].append(case)
     return concluded, blocked, members
 
 
@@ -215,17 +222,18 @@ def exact() -> dict[str, tuple[float, float]]:
             f"between.{start} → {end}.average": (spread.average, fmean(waits)),
             f"between.{start} → {end}.p90": (spread.p90, percentile(waits, 0.9)),
         }
-    compared = workbench.run(file, mapping, questions.compare, step=WEIGHED, group_by=SUPPLIER)
-    for label, delir, independent in zip(("all", "parity"), (compared.effect, compared.parity), gaps(*by_supplier(cases)), strict=True):
+    compared = workbench.run(file, mapping, questions.compare, step=WEIGHED, group_by=[SUPPLIER])
+    for label, delir, independent in zip(("all", "parity"), (compared.effect, compared.parity), gaps(*by_group(cases, SUPPLIER)), strict=True):
         assert delir is not None
         for name, mine, theirs in zip(("typical", "average", "margin"), (delir.typical, delir.average, delir.average_margin), independent, strict=True):
             values[f"weight.{label}.{name}"] = (mine, theirs)
     return values
 
 
-def suppliers() -> dict[str, str]:
+def column(*names: str) -> dict[str, str]:
+    """Il valore di una o piu' colonne per ogni caso."""
     with LOG.open(encoding="utf-8", newline="") as handle:
-        return {row[CASE]: row[SUPPLIER] for row in csv.DictReader(handle)}
+        return {row[CASE]: " · ".join(row[name] for name in names) for row in csv.DictReader(handle)}
 
 
 def whole_percent(share: float) -> str:
@@ -233,21 +241,143 @@ def whole_percent(share: float) -> str:
     return f"{int(share * 100 + 0.5)}%"
 
 
-def cut(cases: Cases) -> dict[str, str]:
-    """I casi senza pagamento fermi a meno di una durata tipica dall'ultima data del file."""
+def cut_ones(cases: Cases) -> tuple[set[str], set[str]]:
+    """I casi tagliati all'inizio e alla fine: a meno di una durata tipica dal bordo, senza un passo che apre o chiude.
+
+    Apre (o chiude) il processo il passo solito, e ogni altro che, nei casi lontani dal
+    bordo, quando c'e' e' il primo (o l'ultimo) almeno una volta su due.
+    """
     whole = median(seconds_of(events) for events in cases.values() if {ORDER, PAID} <= {name for _, name in events})
     last = max(events[-1][0] for events in cases.values())
     first = min(events[0][0] for events in cases.values())
-    still_open = {
-        case for case, events in cases.items()
-        if all(name != PAID for _, name in events) and (last - events[-1][0]).total_seconds() < whole
-    }
+
+    def edge(position: int, usual: str) -> set[str]:
+        far = [
+            [name for _, name in events] for events in cases.values()
+            if (abs((events[position][0] - (first if position == 0 else last)).total_seconds()) >= whole)
+        ]
+        ends = Counter(names[position] for names in far)
+        return {usual} | {name for name, times in ends.items() if times >= MIN_CASES and times * 2 >= sum(name in names for names in far)}
+
+    opening, closing = edge(0, ORDER), edge(-1, PAID)
     started = {
         case for case, events in cases.items()
-        if all(name != ORDER for _, name in events) and (events[0][0] - first).total_seconds() < whole
+        if not opening & {name for _, name in events} and (events[0][0] - first).total_seconds() < whole
     }
+    still_open = {
+        case for case, events in cases.items()
+        if not closing & {name for _, name in events} and (last - events[-1][0]).total_seconds() < whole
+    }
+    return started, still_open
+
+
+def cut(cases: Cases) -> dict[str, str]:
+    started, still_open = cut_ones(cases)
     kept = [seconds_of(events) for case, events in cases.items() if case not in still_open | started]
     return {"cut.open": count(len(still_open)), "cut.cases": count(len(kept)), "cut.cycle": shown(fmean(kept))}
+
+
+def precision(cases: Cases) -> tuple[int, int]:
+    """Passo per passo, quante possibilita' offre il disegno e quante se ne vedono dopo lo stesso inizio.
+
+    Il disegno ammette due sequenze, quindi si contano a mano: un inizio vale finche' e'
+    l'inizio di una delle due, e i passi che il disegno non ha si saltano.
+    """
+    drawn = {name for sequence in ALLOWED for name in sequence}
+    following: dict[tuple[str, ...], Counter[str]] = defaultdict(Counter)
+    for events in cases.values():
+        path = tuple(name for _, name in events if name in drawn)
+        for length, name in enumerate(path):
+            following[path[:length]][name] += 1
+    offered = used = 0
+    for start, after in following.items():
+        options = {sequence[len(start)] for sequence in ALLOWED if sequence[:len(start)] == start and len(sequence) > len(start)}
+        offered += after.total() * len(options)
+        used += after.total() * len(options & after.keys())
+    return offered, used
+
+
+def rules(cases: Cases) -> dict[str, str]:
+    """I quattro esiti di ogni regola, dalla sua definizione. Concluso = pagato."""
+    started, _ = cut_ones(cases)
+    above, people = over(1000), users()
+    end = max(events[-1][0] for events in cases.values())
+
+    def named(case: str, step: str) -> list[datetime]:
+        return [moment for moment, name in cases[case] if name == step]
+
+    def absent(case: str) -> str:
+        """Il passo non c'e': manca davvero solo se il caso e' finito e si vede dall'inizio."""
+        return "unknown" if not named(case, PAID) or case in started else "violated"
+
+    def before(case: str, step: str, other: str) -> str:
+        if not named(case, other):
+            return "not_applicable"
+        first = named(case, other)[0]
+        done = [moment for moment in named(case, step) if moment <= first]
+        if done:
+            return "respected" if done[0] < first else "unknown"
+        return "unknown" if case in started else "violated"
+
+    def paid_in_time(case: str) -> str:
+        found = set()
+        for booked in named(case, BOOKED):
+            limit = booked + timedelta(days=60)
+            paid = [moment for moment in named(case, PAID) if moment >= booked]
+            later = [moment for moment in paid if moment > booked]
+            if later and later[0] <= limit:
+                found.add("respected")
+            elif paid and paid[0] == booked:
+                found.add("unknown")
+            elif later or end > limit or named(case, PAID):
+                found.add("violated")
+            else:
+                found.add("unknown")
+        return next((outcome for outcome in ("violated", "unknown", "respected") if outcome in found), "not_applicable")
+
+    def different_people(case: str) -> str:
+        delivering, booking = people[case][DELIVERY], people[case][BOOKED]
+        if not delivering or not booking:
+            return "not_applicable"
+        if (set(delivering) & set(booking)) - {NOBODY}:
+            return "violated"
+        return "unknown" if NOBODY in delivering + booking else "respected"
+
+    def never(case: str, broken: bool) -> str:
+        return "violated" if broken else "respected" if absent(case) == "violated" else "unknown"
+
+    outcome = {
+        "ordine": lambda case: before(case, DELIVERY, PAID),
+        "condizione": lambda case: before(case, DELIVERY, BOOKED) if above[case] == {True} else "unknown" if True in above[case] else "not_applicable",
+        "termine": paid_in_time,
+        "volte": lambda case: never(case, len(named(case, DELIVERY)) > 1),
+        "persone": different_people,
+        "obbligo": lambda case: "respected" if named(case, BOOKED) else absent(case),
+        "divieto": lambda case: never(case, bool(named(case, "Modifica prezzo"))),
+    }
+    values = {}
+    for rule, decide in outcome.items():
+        counts = Counter(decide(case) for case in cases)
+        values |= {f"rule.{rule}.{name}": count(counts[name]) for name in ("violated", "respected", "unknown", "not_applicable")}
+    return values
+
+
+def over(limit: float) -> dict[str, set[bool]]:
+    """Se il valore dell'ordine supera la soglia. Due risposte: e' cambiato durante il caso, e non si sa quale vale."""
+    found: dict[str, set[bool]] = defaultdict(set)
+    with LOG.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            found[row[CASE]].add(float(row[VALUE]) > limit)
+    return found
+
+
+def users() -> dict[str, dict[str, list[str]]]:
+    """Chi ha fatto ogni passo di ogni caso."""
+    found: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    with LOG.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            found[row[CASE]][row[ACTIVITY]].append(row[USER])
+    return found
 
 
 def period(path: Path) -> dict[str, str]:
@@ -283,6 +413,12 @@ def expected() -> dict[str, str]:
 
     values |= comparisons(cases)
     values |= cut(cases)
+    # La fitness la da' PM4Py sulla stessa rete (`pm4py_reference.py`); la precision anche, e qui si riconta a mano.
+    pm4py = next(net for net in json.loads(PM4PY.read_text(encoding="utf-8")) if net["name"] == PURCHASE)
+    offered, used = precision(cases)
+    assert isclose(used / offered, pm4py["precision"], abs_tol=1e-9)
+    values["conformance.fitness"], values["conformance.precision"] = f"{pm4py['fitness']:.3f}", f"{used / offered:.3f}"
+    values |= rules(cases)
     later = [seconds_of(events) for events in cases.values() if events[0][0] >= HOLDOUT]
     values["holdout.mean.real"] = shown(fmean(later))
     values["holdout.p90.real"] = shown(percentile(later, 0.9))
@@ -292,6 +428,8 @@ def expected() -> dict[str, str]:
 def observed(screen: dict) -> dict[str, str]:
     values = {f"quality.{key}": value for key, value in screen["quality"].items()}
     values["conformance.sentence"] = screen["conformance"]["sentence"]
+    values |= {f"conformance.{key}": screen["conformance"][key] for key in ("fitness", "precision")}
+    values |= {f"rule.{rule}.{outcome}": number for rule, read in screen["rules"].items() for outcome, number in read["counts"].items()}
     for step, (having, lacking) in screen["conformance"]["impacts"].items():
         name = step.split("\n")[0]
         values[f"impact.{name}.with"], values[f"impact.{name}.without"] = having, lacking
@@ -354,6 +492,16 @@ def compare(out: Path, scale: Path | None) -> int:
             got |= {f"run.{number}.{key}": run["quality"][key] for key in whole}
             # Nessuna riga sparita: quelle usate e quelle escluse, lette sullo schermo, fanno tutto il file.
             got[f"run.{number}.rows"] = str(sum(int(run["quality"][key].replace(".", "")) for key in ("events", "excluded")))
+    # Il caso aperto dalla violazione e' quello del file, e una sua fattura non e' stata pagata in 60 giorni.
+    opened = screen["opened"]
+    events = read_cases(LOG)[0][opened["case"]]
+    steps = [name for _, name in events]
+    want["opened.steps"], got["opened.steps"] = " → ".join(steps), " → ".join(opened["steps"])
+    proven = any(
+        name == BOOKED and not any(later == PAID and timedelta(0) < paid - booked <= timedelta(days=60) for paid, later in events)
+        for booked, name in events
+    )
+    want["opened.proof"], got["opened.proof"] = "pagamento oltre 60 giorni", "pagamento oltre 60 giorni" if proven else "non prova la violazione"
     # Un milionesimo di secondo: l'arrotondamento dei numeri in virgola mobile, non dello schermo.
     for key, (mine, theirs) in exact().items():
         same = isclose(mine, theirs, rel_tol=0, abs_tol=1e-6)
