@@ -79,6 +79,15 @@ def run_migrations() -> None:
     logger.info("migrazioni: entrambi i database a head")
 
 
+def use_the_owner_role() -> None:
+    """Il servizio `migrate` non ha l'indirizzo dell'app (SEC-11), ma su un database vuoto
+    le migrazioni importano i modelli dell'app, che lo cercano: gli si da' quello del proprietario.
+    """
+    if not settings.workspace_database_url:
+        settings.workspace_database_url = settings.workspace_owner_url
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    use_the_owner_role()
     run_migrations()

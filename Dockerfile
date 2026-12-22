@@ -3,14 +3,14 @@
 #   docker buildx build --platform linux/arm64 -t delir:dev .      # produzione (EC2 arm64)
 #   docker build -t delir:dev .                                    # macchina locale
 #
-# Avvio: ops/docker/entrypoint.sh, un ruolo per container (migrate, worker, app).
+# Avvio: ops/docker/entrypoint.sh, un ruolo per container (migrate, worker, reader, app).
 # Configurazione solo da variabili d'ambiente: nell'immagine non c'e' nessun
 # segreto e nessun .env.
 
 # --- 1. Frontend: file statici, uguali per ogni processore -------------------
 # Gira sull'architettura di chi costruisce (niente emulazione ARM): e' lo
 # stadio piu' lento, e il suo risultato non dipende dalla piattaforma.
-FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS frontend
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --legacy-peer-deps --no-audit --no-fund
@@ -18,8 +18,8 @@ COPY frontend/ ./
 RUN npm run build
 
 # --- 2. Dipendenze Python, le versioni esatte di uv.lock ---------------------
-FROM python:3.14-slim-bookworm AS deps
-COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
+FROM python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS deps
+COPY --from=ghcr.io/astral-sh/uv:0.9@sha256:538e0b39736e7feae937a65983e49d2ab75e1559d35041f9878b7b7e51de91e4 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -28,7 +28,7 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-install-project
 
 # --- 3. Runtime: solo cio' che serve per girare ------------------------------
-FROM python:3.14-slim-bookworm AS runtime
+FROM python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS runtime
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -60,7 +60,7 @@ VOLUME ["/app/data"]
 EXPOSE 8000
 
 # Pronto = database raggiungibili e a head, non solo processo vivo. Vale per il
-# ruolo `app`; gli altri due lo spengono nel compose.
+# ruolo `app`; gli altri hanno il loro, o nessuno, nel compose.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=8).status == 200 else 1)"]
 

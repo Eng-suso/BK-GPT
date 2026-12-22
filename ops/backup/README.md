@@ -87,6 +87,8 @@ data ed esito qui sotto.
      -e RCLONE_CONFIG_S3_ACCESS_KEY_ID="$LETTURA_KEY" -e RCLONE_CONFIG_S3_SECRET_ACCESS_KEY="$LETTURA_SECRET" \
      backup restore --live --yes latest
    ```
+   Il container gira come utente 10001: prima, `sudo chown 10001 ~/delir-backup-key.txt`
+   (permessi `400`), o non può leggere la chiave.
    La chiave del servizio non sa leggere: `LETTURA_KEY` e `LETTURA_SECRET` sono di un
    accesso AWS che legge il bucket, creato per l'occasione e poi revocato.
    Il servizio monta i file caricati in sola lettura su `/appdata`: per

@@ -145,6 +145,15 @@ class TestLaRegola:
         with pytest.raises(RuntimeError, match="document_reader"):
             egress.assert_egress_is_defensible()
 
+    def test_anche_il_container_dei_file_deve_stare_in_casa(self, prod, monkeypatch):
+        monkeypatch.setattr(settings, "openai_api_key", None)
+        monkeypatch.setattr(settings, "file_reader_url", "http://file-reader:8001")
+        egress.assert_egress_is_defensible()
+
+        monkeypatch.setattr(settings, "file_reader_url", "https://lettore.fornitore.example")
+        with pytest.raises(RuntimeError, match="file_reader"):
+            egress.assert_egress_is_defensible()
+
     def test_una_destinazione_spenta_non_blocca(self, prod, monkeypatch):
         """Tavily senza chiave non manda niente: non serve autorizzarlo."""
         monkeypatch.setattr(settings, "delir_egress_allowed_hosts", "api.openai.com")

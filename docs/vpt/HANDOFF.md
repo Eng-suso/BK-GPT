@@ -8,7 +8,7 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 **MATRICE M2 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`): il dataset intero passa dalle schermate.**
 251.734 casi, 1.595.923 righe, nessuna persa in silenzio; 5 prove, analisi 13-15 s, memoria massima 1,66 GB. 145 valori su 145.
 Corretti anche i rilievi sui confronti di M1 (finali alternativi, passi sovrapposti, margine al 95%). **Manca il via di Sohayb per la
-PR.** Prima del rilascio: il container dell'app passa da 768 MB a 2,5 GB (`ops/docker-compose.prod.yml`), pensato per la macchina da
+PR.** Prima del rilascio: il container dell'app passa da 768 MB a 2 GB (`ops/docker-compose.prod.yml`), pensato per la macchina da
 16 GB. Unito `main` con SEC-17: anche i log grandi si aprono nel lettore isolato. Prossimo blocco: M3.
 
 **MATRICE M1 fatto (2026-12-22, `claude/sweet-hopper-l0d8xk`): confronti, tempi fra due passi, date fuori periodo e casi tagliati.**
@@ -83,8 +83,8 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | Cancellazione completa (P0) | su `main` (PR #267) | eliminare un'intervista la toglie da memoria, Mem0, code, grafo e Fonti. Vedi sotto |
 | SEC-15 tool distruttivi | **su `main`** (PR #261) | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | **PASS**, su `main` (PR #270) | lettura in un processo a parte con limiti, contenuto verificato per intero, docling senza rete verso i database. Vedi sotto |
-| SEC-18 link cliente | corretto, nona PR | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
-| SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
+| SEC-18 link cliente | **PASS**, su `main` (PR #272) | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
+| SEC-21 container e supply chain | corretto, decima PR | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
 | SEC-25, 26, 27 egress/log, abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
 
@@ -142,7 +142,7 @@ il worker usano `delir_workspace_app` (`WORKSPACE_DATABASE_URL`). I permessi sul
   ancora su un account vero.
 - Il backup non legge né cancella dal bucket: provato con rclone contro un S3 finto (solo PUT e POST).
 
-**SEC-11, cosa sapere.** In produzione l'immagine ha tre ruoli (`ops/docker/entrypoint.sh`): `migrate` ha la password
+**SEC-11, cosa sapere.** In produzione l'immagine ha quattro ruoli (`ops/docker/entrypoint.sh`): `reader` apre i file (SEC-21), `migrate` ha la password
 di `delir_migrator` ed esce, `worker` ha quella di `delir_worker` e lavora ingestion, Neo4j e Mem0, `app` non ha nessuna
 delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`, `backend/memory/projection_queues.py`).
 - Trovato lavorandoci: `graph_outbox_dead_letter` era leggibile e scrivibile dall'app per tutti i consulenti, payload
@@ -162,11 +162,11 @@ di memoria, processore, tempo e risposta: anche PDFium, i log eventi e la rispos
 - Tre esiti: file da rifiutare, file troppo complesso (entrambi definitivi, con il motivo), guasto della macchina (503, o la
   coda riprova). Un codice di uscita sconosciuto conta come guasto della macchina.
 - Un parser nuovo va dentro `confined_child.py`, mai chiamato dall'app. `parse_xlsx` e `read_table` diretti sono per i test.
-- Il figlio ha utente e rete dell'app: un difetto sfruttato in una libreria leggerebbe ancora i file del container. Lo
-  chiude solo un container a parte (SEC-21).
+- In produzione quel figlio gira in un container a parte (SEC-21, qui sotto); in sviluppo, senza `FILE_READER_URL`, resta
+  accanto all'app.
 - Mai provato con Docker vero: la rete `readers` è verificata sulla configurazione. Al primo avvio della produzione
   controllare che docling parta senza Internet e che `docker exec delir-docling` non raggiunga `postgres`.
-- Memoria dell'app da 768 a 1408 MB (totale 11,6 GB sui 16 della macchina); con M2 diventa 2560 MB, 12,75 in tutto.
+- Memoria: app 2 GB per i log grandi (M2), `file-reader` 1 GB (totale 13,2 GB sui 16 della macchina).
 
 **SEC-18, cosa sapere.** Il link era già a posto su codice (256 bit, solo l'impronta nel database), revoca e un solo link
 attivo. Corretti tre residui in `workspace_services/owner_dashboard.py`:
@@ -178,7 +178,21 @@ attivo. Corretti tre residui in `workspace_services/owner_dashboard.py`:
 Restano scelte di prodotto: il cruscotto segue il lavoro in corso (non è una copia fissata all'invio), e senza una scelta
 del consulente mostra l'ultima simulazione conclusa. L'anteprima mostra sempre ciò che vede il cliente.
 
-**Prossimo, in codice:** SEC-21, 25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**SEC-21, cosa sapere.** `ops/container_check.sh` accende lo stack `staging` da un database vuoto e guarda i container
+veri: è la prova del controllo, e gira in CI (job «Container images»). Docling resta fuori dalla prova: pesa troppo.
+- **Trovato lavorandoci: il primo avvio in produzione non partiva.** Su un database vuoto `migrate` cercava l'indirizzo
+  dell'app, che non ha (SEC-11), e poi finiva i 128 MB. Corretti `scripts/migrate.py` e il limite (320 MB, misurati 180).
+- `file-reader` (`backend/reader_service.py`) apre i file caricati: nessun segreto, nessun volume, una rete dove c'è solo
+  l'app. Non deve importare `backend.settings`: un test lo controlla.
+- Tutti i container: `cap_drop: ALL`, `no-new-privileges`, utente non root. Postgres parte da root per i permessi del
+  volume e poi scende. L'immagine di DeliR è in sola lettura, con `/tmp` in memoria; i file in arrivo
+  dell'app si appoggiano sul volume (`TMPDIR`).
+- Immagini e action fissate per impronta. Le aggiorna Dependabot (`.github/dependabot.yml`), una PR a settimana per gruppo.
+  Aggiornando `ops/prosimos/runner/requirements.txt` va rigenerato `requirements.lock` (il comando è in testa al file).
+- Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
+  motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
+
+**Prossimo, in codice:** SEC-25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01

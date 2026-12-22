@@ -622,13 +622,13 @@ processore, 90 s in tutto e 64 MB di risposta (512 MB per i log oltre 25 MB). La
 | Excel, 150.000 celle, un quinto formule | 229 MB | 384 MB |
 | CSV di eventi, 200.000 × 30 | 214 MB | 384 MB |
 | XES da 24 MB | 309 MB | 384 MB |
-| CSV di eventi da 120 MB, 1,6 milioni di righe | 260 MB | 768 MB |
-| CSV di eventi da 199 MB, 2,6 milioni di righe | 417 MB | 768 MB |
+| CSV di eventi da 120 MB, 1,6 milioni di righe | 260 MB | 640 MB |
+| CSV di eventi da 199 MB, 2,6 milioni di righe | 417 MB | 640 MB |
 | PDF letto da docling, 200 pagine da 300 celle | circa 760 MB | 768 MB |
 
 Un Excel oltre 150.000 celle si legge in parte e lo dice; oltre la memoria si rifiuta e si chiede di dividerlo. Il
-container dell'app ha 2560 MB: 1,7 GB misurati con il log più grande in analisi (`eventlog/workbench.py`) più il lettore più
-grande, 768. Se cambia un tetto, cambia anche quello
+container `file-reader` ha 1 GB: il lettore più grande, il servizio e il file. L'app ha
+2 GB: 1,7 misurati con il log più grande in analisi (`eventlog/workbench.py`). Se cambia un tetto, cambia anche quello
 (`tests/server/test_prod_compose.py` lo controlla).
 
 ### Track B — decisioni già prese

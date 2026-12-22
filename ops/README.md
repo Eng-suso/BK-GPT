@@ -409,8 +409,9 @@ curl -s http://127.0.0.1:8000/health/ready
 | Code del canonical | servizio `worker` (ingestion, Neo4j, Mem0). Fermo o bloccato: `docker compose ps` lo dice `unhealthy`, il pannello Stato mostra `canonical_worker:stopped` o `stalled`. Il pannello conta solo le code di chi guarda: per tutti, `queue_admin list` |
 | Processi | un solo worker uvicorn: i lock dei turni di chat sono in memoria (B4) |
 | File caricati | volume `delir_appdata` → `/app/data`. Va nel backup insieme ai tre database |
+| Lettura dei file | `file-reader`: apre i file dei clienti senza segreti e senza rete verso i database (SEC-21). Prova: `ops/container_check.sh` |
 | Simulazioni | `prosimos` (runner di `ops/prosimos/runner`), 2 worker, solo rete interna |
-| Memoria | ogni servizio ha un tetto, totale 12,75 GB su 16 (`tests/server/test_prod_compose.py`) |
+| Memoria | ogni servizio ha un tetto, totale 13,2 GB su 16, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
 | Salute | `/health` = processo vivo; `/health/ready` = database raggiungibili e a head |
 | Tenant | `DELIR_TENANT_ID` e' sia il default sia l'unico ammesso: un altro tenant riceve 403 |
 

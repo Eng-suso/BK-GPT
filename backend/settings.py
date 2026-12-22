@@ -376,6 +376,9 @@ class Settings(BaseSettings):
     # costa minuti: il timeout copre la conversione intera, non la connessione.
     docling_serve_url: str = "http://127.0.0.1:5001"
     docling_timeout_seconds: float = 900.0
+    # Il container che apre i file caricati (backend/reader_service.py): senza segreti
+    # e senza rete verso i database. Vuoto, in sviluppo, li apre un figlio dell'app.
+    file_reader_url: str = ""
 
     # --- simulation replay artifact (Phase 1) -------------------------------
     # KPIs are always computed from the full Prosimos event log; these bound the
