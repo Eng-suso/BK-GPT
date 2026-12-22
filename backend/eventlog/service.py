@@ -8,15 +8,18 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 
 from backend.eventlog import storage
 from backend.eventlog.analysis import Preview, analyze, preview
 from backend.eventlog.bpmn_match import ModelElement
+from backend.eventlog.comparisons import compare_groups
 from backend.eventlog.conformance import ConformanceModelError, check_conformance
 from backend.eventlog.kpi import summarize
+from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.mapping import apply_mapping as map_table
+from backend.eventlog.model import EventLog
 from backend.eventlog.periods import cases_started
 from backend.eventlog.readers import EventLogFileError, Table, read_table
 from backend.schemas.eventlog import (
@@ -27,6 +30,7 @@ from backend.schemas.eventlog import (
     ConformanceWarningResponse,
     ConformanceVariantResponse,
     EventLogAnalysisResponse,
+    EventLogComparisonResponse,
     EventLogConformanceResponse,
     EventLogPreviewResponse,
     EventLogResponse,
@@ -159,6 +163,8 @@ def apply_mapping(event_log_id: str, request: ApplyEventLogMappingRequest) -> Ev
                 }
                 for issue in quality.issues
             ],
+            usual_start=quality.usual_start,
+            usual_end=quality.usual_end,
         ),
         activities=ActivityMatchReportResponse(
             bpmn_version_id=bpmn_version_id,
@@ -208,13 +214,33 @@ def period_summary(event_log_id: str, *, since: date | None = None, before: date
         EventLogNotFound: il log non esiste nel tenant.
         ValueError: il log non e' ancora mappato.
     """
-    log, table = _read(event_log_id, None)
-    if log.mapping is None:
-        raise ValueError(f"Il log «{log.name}» non è ancora mappato: completa il mapping nel wizard.")
-    canonical, _ = map_table(table, log.mapping, source_name=log.name)
+    log, _, _, canonical = _mapped(event_log_id)
     period = cases_started(canonical, since=since, before=before)
     cases = len({event.case_id for event in period.events})
     return PeriodSummary(event_log=log, cases=cases, summary=summarize(period) if period.events else None)
+
+
+def comparison(
+    event_log_id: str,
+    *,
+    closed_by: str | None = None,
+    group_by: str | None = None,
+    first: str | None = None,
+    then: str | None = None,
+    step: str | None = None,
+) -> EventLogComparisonResponse:
+    """I confronti fra gruppi di casi del log, con il mapping salvato.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        UnknownChoice: una scelta cita un passo o una colonna che il log non ha.
+        ValueError: il log non e' mappato o non ha eventi validi.
+    """
+    log, table, mapping, canonical = _mapped(event_log_id)
+    result = compare_groups(
+        canonical, table, mapping, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step
+    )
+    return EventLogComparisonResponse.model_validate(asdict(result))
 
 
 class ConformanceUnavailable(ValueError):
@@ -326,6 +352,15 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
         excluded_cases=result.excluded_cases,
         warnings=[ConformanceWarningResponse(code=w.code, params=dict(w.params)) for w in result.warnings],
     )
+
+
+def _mapped(event_log_id: str) -> tuple[EventLogResponse, Table, ColumnMapping, EventLog]:
+    """Il log con la sua tabella e gli eventi letti col mapping salvato."""
+    log, table = _read(event_log_id, None)
+    if log.mapping is None:
+        raise ValueError(f"Il log «{log.name}» non è ancora mappato: completa il mapping nel wizard.")
+    canonical, _ = map_table(table, log.mapping, source_name=log.name)
+    return log, table, log.mapping, canonical
 
 
 def _read(event_log_id: str, delimiter: str | None) -> tuple[EventLogResponse, Table]:

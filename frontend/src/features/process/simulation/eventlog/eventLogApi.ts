@@ -1,6 +1,7 @@
 import { http } from "@/lib/http";
 
 import {
+  comparisonSchema,
   conformanceSchema,
   eventLogAnalysisSchema,
   eventLogListSchema,
@@ -10,6 +11,8 @@ import {
   uploadedEventLogSchema,
   type ApplyMappingInput,
   type ColumnMapping,
+  type Comparison,
+  type ComparisonChoices,
   type Conformance,
   type Delimiter,
   type EventLog,
@@ -70,6 +73,14 @@ export async function fetchEventLogAnalysis(eventLogId: string): Promise<EventLo
 export async function fetchEventLogConformance(eventLogId: string): Promise<Conformance> {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/conformance`);
   return conformanceSchema.parse(raw);
+}
+
+export async function fetchEventLogComparison(eventLogId: string, choices: ComparisonChoices): Promise<Comparison> {
+  const query = new URLSearchParams();
+  const wanted = { closed_by: choices.closedBy, group_by: choices.groupBy, first: choices.first, then: choices.then, step: choices.step };
+  for (const [name, value] of Object.entries(wanted)) if (value) query.set(name, value);
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/comparison?${query}`);
+  return comparisonSchema.parse(raw);
 }
 
 export async function deleteEventLog(eventLogId: string): Promise<void> {

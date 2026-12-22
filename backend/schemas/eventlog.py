@@ -98,6 +98,9 @@ class QualityReportResponse(BaseModel):
     period_end: datetime | None
     events_without_start: int
     issues: list[QualityIssueResponse]
+    # Il periodo senza le date isolate; assente nei report salvati prima che si calcolasse.
+    usual_start: datetime | None = None
+    usual_end: datetime | None = None
 
 
 class ActivityMatchResponse(BaseModel):
@@ -230,6 +233,68 @@ class SaveEventLogTemplateRequest(BaseModel):
         if missing:
             raise ValueError(f"il mapping usa colonne che il template non ha: {', '.join(missing)}")
         return self
+
+
+class ComparisonSpreadResponse(BaseModel):
+    """Durate in secondi: mediana, media e il valore entro cui stanno 9 casi su 10."""
+
+    cases: int
+    typical: float
+    average: float
+    p90: float
+
+
+class ComparisonRepeatResponse(BaseModel):
+    activity: str
+    cases: int
+    # Esecuzioni oltre la prima, su tutti i casi.
+    extra: int
+
+
+class ComparisonTransitionResponse(BaseModel):
+    # None se nessun caso ha i due passi in quest'ordine.
+    spread: ComparisonSpreadResponse | None
+    unfinished: int
+
+
+class ComparisonGroupResponse(BaseModel):
+    value: str
+    duration: ComparisonSpreadResponse
+    transition: ComparisonSpreadResponse | None
+    repeated_share: float
+    # Casi del gruppo con il passo scelto; None se non se ne e' scelto uno.
+    step_share: float | None
+
+
+class ComparisonEffectResponse(BaseModel):
+    """Differenza di durata, in secondi, fra i casi con e senza un passo."""
+
+    cases_with: int
+    cases_without: int
+    typical: float
+    average: float
+
+
+class ComparisonParityResponse(ComparisonEffectResponse):
+    # Gruppi con abbastanza casi da tutte e due le parti.
+    groups: int
+
+
+class EventLogComparisonResponse(BaseModel):
+    """Confronti fra gruppi di casi del log: non serve un BPMN."""
+
+    cases: int
+    concluded: int
+    closed_by: str
+    steps: list[str]
+    columns: list[str]
+    repeats: list[ComparisonRepeatResponse]
+    repeated_cases: int
+    transition: ComparisonTransitionResponse | None
+    groups: list[ComparisonGroupResponse]
+    other_groups: int
+    effect: ComparisonEffectResponse | None
+    parity: ComparisonParityResponse | None
 
 
 class EventLogTemplateResponse(BaseModel):

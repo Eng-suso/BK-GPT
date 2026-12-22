@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 
 from backend.eventlog import storage
+from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
@@ -12,6 +13,7 @@ from backend.eventlog.service import (
     TemplateNotFound,
     apply_mapping,
     clean_filename,
+    comparison,
     conformance,
     preview_event_log,
     upload_event_log,
@@ -20,6 +22,7 @@ from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     Delimiter,
     EventLogAnalysisResponse,
+    EventLogComparisonResponse,
     EventLogConformanceResponse,
     EventLogPreviewResponse,
     EventLogResponse,
@@ -154,6 +157,26 @@ def get_event_log_conformance(event_log_id: str) -> EventLogConformanceResponse:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MappingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/event-logs/{event_log_id}/comparison")
+def get_event_log_comparison(
+    event_log_id: str,
+    closed_by: str | None = Query(None),
+    group_by: str | None = Query(None),
+    first: str | None = Query(None),
+    then: str | None = Query(None),
+    step: str | None = Query(None),
+) -> EventLogComparisonResponse:
+    """Tempi fra due passi, passi ripetuti e gruppi di casi a confronto, anche a parita' di gruppo."""
+    try:
+        return comparison(event_log_id, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step)
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except (EventLogFileError, MappingError, UnknownChoice) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.delete("/event-logs/{event_log_id}", status_code=204)

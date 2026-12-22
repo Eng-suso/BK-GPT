@@ -454,3 +454,19 @@ def test_conformance_of_another_tenant_log_is_not_found(client):
     response = client.get(f"/v1/workspace/event-logs/{log_id}/conformance", headers=_tenant())
 
     assert response.status_code == 404
+
+
+def test_comparison_reads_the_mapped_log_and_explains_bad_choices(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log_id = _upload(client, headers, process_id).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/comparison"
+
+    assert client.get(url, headers=headers).status_code == 409
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers)
+
+    body = client.get(url, params={"first": "Ricevi richiesta", "then": "Paga fornitore"}, headers=headers).json()
+    assert body["cases"] >= body["concluded"] > 0
+    assert body["transition"]["spread"]["typical"] > 0
+    assert client.get(url, params={"step": "Inventato"}, headers=headers).status_code == 422
+    assert client.get(url, headers=_tenant()).status_code == 404
