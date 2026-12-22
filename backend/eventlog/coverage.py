@@ -66,9 +66,9 @@ def outside_dates(cases: Cases, since: date | None, until: date | None, zone: Zo
 def cut_cases(cases: Cases, period: tuple[datetime, datetime] | None) -> tuple[set[str], set[str]]:
     """I casi probabilmente tagliati all'inizio e alla fine dell'estrazione.
 
-    Manca il passo che di solito apre (o chiude) il processo, e il caso comincia (o si
-    ferma) a meno di una durata tipica dal bordo: lontano dal bordo e' un'altra storia,
-    un percorso diverso o un caso abbandonato.
+    Manca un passo che apre (o chiude) il processo, e il caso comincia (o si ferma) a
+    meno di una durata tipica dal bordo: lontano dal bordo e' un'altra storia, un
+    percorso diverso o un caso abbandonato.
     """
     if period is None or len(cases) < MIN_CASES:
         return set(), set()
@@ -82,16 +82,34 @@ def cut_cases(cases: Cases, period: tuple[datetime, datetime] | None) -> tuple[s
         return set(), set()
     typical = timedelta(seconds=median(whole))
     start, end = period
+    openings = _edge_steps([events for events in cases.values() if events[0].end - start >= typical], 0, opening)
+    endings = _edge_steps([events for events in cases.values() if end - events[-1].end >= typical], -1, closing)
 
-    def lacks(events: list[CanonicalEvent], step: str | None) -> bool:
-        return step is not None and all(event.activity != step for event in events)
+    def lacks(events: list[CanonicalEvent], steps: set[str]) -> bool:
+        return bool(steps) and all(event.activity not in steps for event in events)
 
     return (
-        {case for case, events in cases.items() if lacks(events, opening) and events[0].end - start < typical},
-        {case for case, events in cases.items() if lacks(events, closing) and end - events[-1].end < typical},
+        {case for case, events in cases.items() if lacks(events, openings) and events[0].end - start < typical},
+        {case for case, events in cases.items() if lacks(events, endings) and end - events[-1].end < typical},
     )
 
 
 def _usual_step(cases: Cases, position: int) -> str | None:
     step, count = Counter(events[position].activity for events in cases.values()).most_common(1)[0]
     return step if count >= len(cases) * USUAL_SHARE else None
+
+
+def _edge_steps(settled: list[list[CanonicalEvent]], position: int, usual: str | None) -> set[str]:
+    """I passi che aprono (o chiudono) il processo: quello solito, e gli altri modi di cominciare o finire.
+
+    Un processo puo' finire in piu' modi: pagato, oppure annullato. Lo dicono i casi
+    lontani dal bordo, che nessuno ha tagliato: un passo e' un finale se, quando c'e',
+    di solito dopo non succede altro.
+    """
+    if usual is None:
+        return set()
+    present = Counter(step for events in settled for step in {event.activity for event in events})
+    at_edge = Counter(events[position].activity for events in settled)
+    return {usual} | {
+        step for step, count in at_edge.items() if count >= MIN_CASES and count >= present[step] * USUAL_SHARE
+    }
