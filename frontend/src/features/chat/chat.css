@@ -2227,7 +2227,7 @@
 @media (max-width: 767px) { .viewport-embedded .shell { padding:var(--layout-workspace-padding); gap:var(--layout-history-gap); } .viewport { --chat-gutter: 16px; } .viewport .messages { padding-block: 24px; } }
 
 /* Docked chat uses its available width, not the browser width. */
-.chat-workspace-slot { container:action-prompt / inline-size; padding:8px 16px; border-block-start:1px solid var(--material-divider); max-height:min(220px,30dvh); overflow:auto; }
+.chat-workspace-slot { container:action-prompt / inline-size; padding:8px 16px; border-block-start:1px solid var(--material-divider); max-height:min(240px,40dvh); overflow:auto; }
 .embedded-chat-panel--canvas { container:canvas-chat / inline-size; }
 .embedded-chat-panel--canvas .welcome { padding-block:16px; }
 .embedded-chat-panel--canvas .welcome > div:first-child { display:none; }
