@@ -253,7 +253,7 @@
     "delete_evidence_one": "Delete this interview or note?",
     "delete_evidence_other": "Delete these {{count}} interviews or notes?",
     "gone_forget_memory": "I will no longer use them in my answers. This cannot be undone.",
-    "gone_delete_evidence": "The saved record and its original text are deleted for good. The summary in memory, the entry among the sources and what the analysis already drew from it stay.",
+    "gone_delete_evidence": "The text, its summary, the entry among the sources and everything the analysis knew only from here are deleted for good. What is already written in chats and in saved versions of the process stays.",
     "keep": "Keep",
     "confirm": "Delete for good",
     "working": "Deleting...",
