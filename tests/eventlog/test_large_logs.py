@@ -8,8 +8,10 @@ import sys
 import time
 
 import pytest
+from sqlalchemy import event
 
 from backend.settings import settings
+from backend.workspace_storage import WorkspaceEventLogPayload
 from backend.api.routes import eventlog as route
 from backend.eventlog import jobs, questions, service, storage, workbench
 from backend.eventlog.mapping import ColumnMapping
@@ -196,3 +198,23 @@ def test_the_calculation_ends_with_the_server_even_if_killed():
             return
         time.sleep(0.05)
     raise AssertionError("il processo di calcolo e' rimasto orfano")
+
+
+def test_deleting_a_log_does_not_read_its_file(client):  # noqa: F811
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log_id = _upload(client, headers, process_id).json()["id"]
+    other = _upload(client, headers, process_id, payload=CSV + CSV.splitlines()[-1] + b"\n").json()["id"]
+    read: list[str] = []
+
+    @event.listens_for(WorkspaceEventLogPayload, "load")
+    def loaded(payload, _context):
+        read.append(payload.event_log_id)
+
+    try:
+        assert client.delete(f"/v1/workspace/event-logs/{log_id}", headers=headers).status_code == 204
+        assert client.delete(f"/v1/workspace/processes/{process_id}?permanent=true", headers=headers).status_code < 300
+    finally:
+        event.remove(WorkspaceEventLogPayload, "load", loaded)
+    assert read == []
+    assert client.get(f"/v1/workspace/event-logs/{other}", headers=headers).status_code == 404

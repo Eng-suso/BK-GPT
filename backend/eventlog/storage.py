@@ -12,7 +12,7 @@ import uuid
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -287,13 +287,8 @@ def delete_event_log(event_log_id: str) -> bool:
         row = tenant_row(session, WorkspaceEventLog, event_log_id)
         if row is None:
             return False
-        payload = session.get(WorkspaceEventLogPayload, event_log_id)
-        if payload is not None:
-            session.delete(payload)
-            # Fra log e file non c'e' una relationship mappata: senza il flush
-            # l'unita' di lavoro puo' cancellare prima il log, e la FK in
-            # cascata porta via il file sotto i suoi piedi.
-            session.flush()
+        # Con un'istruzione: per `session.delete` il file andrebbe prima letto tutto.
+        session.execute(delete(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id == event_log_id))
         session.delete(row)
         return True
 
