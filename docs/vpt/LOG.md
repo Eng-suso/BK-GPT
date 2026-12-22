@@ -32,7 +32,18 @@ Modello:
 - Gate UX: rifiuto letto su desktop e mobile, `ux/sec-17/`.
 - Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-18.
 
-## 2026-12-22 — UX-KPI analisi sulla tela come domande — corretto, sul branch
+## 2026-12-22 — BENCH-01 benchmark pubblico BPIC 2019 — in corso
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `code-review` (5 rilievi, tutti corretti). Nessuna schermata cambiata; quelle del percorso sono state aperte e lette.
+- Meta: ogni valore letto a schermo uguale al calcolo indipendente → misura: 40 su 40 (28 sull'estratto della demo,
+  12 su 10.000 e 25.000 ordini del dataset originale).
+- Iterazioni: 1) 20 su 28: gli 8 scarti erano di un'ora, perché il calcolo indipendente arrotondava e l'interfaccia
+  taglia i minuti; allineata la regola di scrittura nel calcolo, non i numeri → 28 su 28; 2) prova di scala → 40 su 40.
+- Decisione di Sohayb: conta solo ciò che si prova nel prodotto. Il percorso passa dalle schermate, senza API.
+- Limiti trovati: file oltre 25 MB rifiutati (50.000 ordini e dataset intero); nessun confronto "a parità di" fornitore.
+- Prossimo passo: PR.
+
+## 2026-12-22 — UX-KPI analisi sulla tela come domande — fatto (PR #268)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `dataviz`, `ui-ux-designer`, `react-ui-patterns`, `ui-visual-validator`,
   `code-review`.

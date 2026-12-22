@@ -1,0 +1,192 @@
+/**
+ * Benchmark BPIC 2019, passo 1: il percorso del consulente nel prodotto vero.
+ *
+ * Apre DeliR in un browser e fa tutto dalle schermate: cliente, progetto,
+ * processo, import del BPMN, caricamento e abbinamento dell'event log, aderenza.
+ * Nessuna chiamata diretta alle API. Salva i valori COSI' COME SI LEGGONO, le
+ * schermate, i secondi di ogni passo e quante volte ha dovuto correggere cio'
+ * che DeliR aveva riconosciuto da solo. Il confronto lo fa `benchmark_bpic2019.py`.
+ *
+ *   node scripts/benchmark_bpic2019_screen.mjs --app http://127.0.0.1:3030 --demo demo.json
+ *
+ * `--demo` e' il file di `demo_acquisti.py --out`: serve a "Reale contro
+ * simulato", che ha bisogno di uno scenario gia' simulato nello stesso spazio.
+ * `--scale` e' la cartella di `benchmark_bpic2019.py scale`: gli stessi passi con file sempre piu' grandi.
+ */
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { chromium } from "playwright";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const { values: args } = parseArgs({ options: {
+  app: { type: "string", default: "http://127.0.0.1:3030" },
+  tenant: { type: "string", default: "local" },
+  demo: { type: "string" },
+  scale: { type: "string" },
+  out: { type: "string", default: `${root}docs/vpt/bench-bpic2019` },
+} });
+const data = `${root}datasets/bpic2019-demo/`;
+mkdirSync(args.out, { recursive: true });
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "it-IT", timezoneId: "Europe/Rome" });
+await context.addInitScript((tenant) => sessionStorage.setItem("delir:session-tenant-id", tenant), args.tenant);
+const page = await context.newPage();
+page.setDefaultTimeout(25_000);
+const errors = [];
+page.on("pageerror", (error) => errors.push(error.message));
+page.on("response", (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
+
+const seconds = {};
+async function step(name, run) {
+  const start = performance.now();
+  const result = await run();
+  seconds[name] = Number(((performance.now() - start) / 1000).toFixed(1));
+  return result;
+}
+async function shot(name, target) {
+  if (target) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${args.out}/${name}.jpg`, type: "jpeg", quality: 80 });
+}
+async function choose(open, file) {
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), open.click()]);
+  await chooser.setFiles(file);
+}
+/** Il testo che segue un'etichetta sullo schermo. */
+function after(text, label) {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const index = lines.indexOf(label);
+  if (index < 0) throw new Error(`Sullo schermo manca «${label}»`);
+  return lines[index + 1];
+}
+
+const dialog = page.getByRole("dialog");
+const dock = page.locator(".sim-studio-dock");
+const results = dock.getByRole("region", { name: "Qualità e KPI" });
+async function readQuality() {
+  const text = await results.innerText();
+  return {
+    events: after(text, "Eventi validi"), excluded: after(text, "Righe escluse"), cases: after(text, "Casi"),
+    activities: after(text, "Attività distinte"), cycle: after(text, "Tempo medio di attraversamento"), p90: /P90 ([^\n]+)/.exec(text)[1].trim(),
+    waiting: after(text, "Attesa media"), processing: after(text, "Lavorazione media"), cost: after(text, "Costo totale"),
+  };
+}
+
+const name = `Benchmark BPIC 2019 ${new Date().toISOString().slice(0, 16)}`;
+const screen = {};
+
+await step("cliente, progetto e processo", async () => {
+  await page.goto(`${args.app}/clients`);
+  await page.getByRole("button", { name: "Nuovo cliente" }).first().click();
+  await dialog.getByLabel(/Ragione sociale/).fill(name);
+  await dialog.getByRole("button", { name: "Crea cliente" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.goto(`${args.app}/projects`);
+  await page.getByRole("button", { name: "Nuovo progetto" }).first().click();
+  await dialog.getByLabel(/Nome progetto/).fill(`${name}, progetto`);
+  await dialog.getByRole("combobox", { name: /Cliente/ }).click();
+  await page.getByRole("option", { name: new RegExp(name) }).click();
+  await dialog.getByRole("button", { name: "Crea progetto" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByText(`${name}, progetto`, { exact: true }).first().click();
+  await page.getByRole("button", { name: "Nuovo processo" }).first().click();
+  await dialog.getByLabel(/Nome processo/).fill("Acquisto imballaggi");
+  await dialog.getByRole("button", { name: "Crea processo" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: /^Acquisto imballaggi/ }).click();
+  await page.waitForURL(/\/processes\//);
+});
+const processUrl = page.url().split("?")[0];
+
+await step("import del BPMN", async () => {
+  await page.locator('button[aria-label="As-Is"]').click();
+  await choose(page.getByRole("button", { name: "Importa BPMN" }).first(), `${data}processo-raccontato.bpmn`);
+  await page.getByText("Non salvato").first().waitFor();
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  await page.getByText("Salvato", { exact: true }).first().waitFor();
+});
+await shot("1-disegno");
+
+await page.goto(`${processUrl}/simulation?panel=eventLog`);
+await step("caricamento del file", async () => {
+  await choose(dock.getByRole("button", { name: "Carica event log" }).first(), `${data}acquisti-imballaggi.csv`);
+  await dock.getByRole("button", { name: "Avanti" }).waitFor();
+});
+// Cio' che DeliR ha riconosciuto da solo: se non e' giusto il percorso si ferma, non lo si corregge di nascosto.
+const listed = async (group) => (await dock.getByRole("group", { name: group, exact: true }).getByRole("listitem").allInnerTexts()).map((item) => item.trim());
+screen.recognized = {
+  case: await listed("Identificativo del caso"), activity: await listed("Attività"),
+  timestamp: await dock.getByLabel(/^Timestamp/).inputValue(), resource: await dock.getByLabel(/^Risorsa/).inputValue(),
+};
+const wanted = { case: ["ID ordine"], activity: ["Attività"], timestamp: "Data ora", resource: "Utente" };
+if (JSON.stringify(screen.recognized) !== JSON.stringify(wanted)) throw new Error(`Colonne riconosciute male: ${JSON.stringify(screen.recognized)}`);
+await shot("2-colonne");
+
+await step("abbinamento e KPI", async () => {
+  await dock.getByRole("button", { name: "Avanti" }).click();
+  await dock.getByRole("button", { name: "Applica il mapping" }).click();
+  await results.waitFor();
+});
+await shot("3-qualita");
+screen.quality = await readQuality();
+
+const conformance = dock.getByRole("region", { name: "Aderenza al processo" });
+await step("aderenza al processo", async () => {
+  await dock.getByRole("button", { name: /Aderenza al processo$/ }).click();
+  await conformance.getByText(/segu(e|ono) il disegno/).waitFor();
+});
+await shot("4-aderenza");
+const text = await conformance.innerText();
+screen.conformance = { sentence: /[^\n]*segu(?:e|ono) il disegno[^\n]*/.exec(text)[0].trim(), impacts: {} };
+const impacts = conformance.getByRole("table", { name: /Quanto pesano/ }).or(conformance.locator("table").filter({ hasText: "Con il passo" })).first();
+for (const row of await impacts.locator("tbody tr").all())
+  screen.conformance.impacts[(await row.getByRole("rowheader").innerText()).trim()] = (await row.getByRole("cell").allInnerTexts()).map((cell) => cell.replace(/\s+/g, " ").trim());
+await shot("5-passi-fuori", impacts);
+
+if (args.demo) {
+  const demo = JSON.parse(readFileSync(args.demo, "utf8"));
+  await page.goto(`${args.app}/projects/${demo.project_id}/processes/${demo.real.id}/simulation?panel=eventLog`);
+  await dock.getByRole("button", { name: /^acquisti-da-giugno/ }).first().click();
+  await step("reale contro simulato", async () => {
+    await dock.getByRole("button", { name: /Reale contro simulato$/ }).click();
+    await dock.getByRole("row", { name: /Durata media di un caso/ }).first().waitFor();
+  });
+  screen.holdout = {};
+  for (const label of ["Durata media di un caso", "9 casi su 10 si chiudono entro"])
+    screen.holdout[label] = (await dock.getByRole("row", { name: new RegExp(label) }).first().getByRole("cell").allInnerTexts()).map((cell) => cell.replace(/\s+/g, " ").trim());
+  await shot("6-reale-simulato", dock.getByRole("row", { name: /Durata media di un caso/ }).first());
+}
+
+if (args.scale) {
+  screen.scale = {};
+  const sizes = readdirSync(args.scale).filter((file) => file.endsWith(".csv")).map((file) => Number.parseInt(file, 10)).sort((a, b) => a - b);
+  for (const size of sizes) {
+    const file = `${args.scale}/${size}.csv`;
+    const outcome = { megabytes: Number((statSync(file).size / 1024 / 1024).toFixed(1)) };
+    screen.scale[size] = outcome;
+    await page.goto(`${processUrl}/simulation?panel=eventLog`);
+    const next = dock.getByRole("button", { name: "Avanti" });
+    const refused = page.getByText(/supera il limite di \d+ MB/).first();
+    let start = performance.now();
+    await choose(dock.getByRole("button", { name: "Carica event log" }).first(), file);
+    await next.or(refused).first().waitFor({ timeout: 240_000 });
+    outcome.upload_seconds = Number(((performance.now() - start) / 1000).toFixed(1));
+    if (await refused.isVisible()) { outcome.refused = (await refused.innerText()).trim(); continue; }
+    start = performance.now();
+    await next.click();
+    await dock.getByRole("button", { name: "Applica il mapping" }).click();
+    await results.or(refused).first().waitFor({ timeout: 240_000 });
+    outcome.analysis_seconds = Number(((performance.now() - start) / 1000).toFixed(1));
+    if (await results.isVisible()) outcome.quality = await readQuality(); else outcome.refused = (await refused.innerText()).trim();
+  }
+}
+
+await browser.close();
+writeFileSync(`${args.out}/screen.json`, `${JSON.stringify({ captured_at: new Date().toISOString(), screen, seconds, errors: [...new Set(errors)] }, null, 2)}\n`);
+// L'unico errore ammesso e' il rifiuto di un file oltre il limite.
+const refusals = Object.values(screen.scale ?? {}).filter((outcome) => outcome.refused).length;
+const unexpected = errors.filter((error) => !(refusals && /^413 .*\/event-logs$/.test(error)));
+if (unexpected.length) { console.error("Errori durante il percorso:", unexpected); process.exitCode = 1; }
+console.log(JSON.stringify({ screen, seconds, errors }, null, 2));

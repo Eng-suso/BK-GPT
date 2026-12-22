@@ -5,7 +5,10 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**UX-KPI corretto (2026-12-22, `claude/sweet-hopper-l0d8xk`): analisi sulla tela come domande, più la demo acquisti.** Manca la PR.
+**BENCH-01 misurato (2026-12-22, `claude/sweet-hopper-l0d8xk`): 40 valori su 40 letti nel prodotto coincidono col calcolo indipendente.**
+Report in `docs/launch/benchmark-bpic2019.md`. Code review fatta. Manca la PR.
+
+**UX-KPI fatto (2026-12-22, PR #268): analisi sulla tela come domande, più la demo acquisti.**
 
 **LOG-02 fatto (2026-12-22, PR #266): quanto pesano i passi fuori dal disegno.**
 
