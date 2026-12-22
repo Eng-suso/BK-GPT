@@ -1,0 +1,130 @@
+{
+  "captured_at": "2026-12-22T17:37:24.306Z",
+  "screen": {
+    "recognized": {
+      "case": [
+        "ID ordine"
+      ],
+      "activity": [
+        "Attività"
+      ],
+      "timestamp": "Data ora",
+      "resource": "Utente"
+    },
+    "quality": {
+      "events": "19466",
+      "excluded": "10",
+      "cases": "3427",
+      "activities": "20",
+      "cycle": "93g 9h",
+      "p90": "128g 5h",
+      "waiting": "Non misurabile",
+      "processing": "Non misurabile",
+      "cost": "Non nel log"
+    },
+    "conformance": {
+      "sentence": "1907 casi su 3427 seguono il disegno (56%).",
+      "impacts": {
+        "Sblocca pagamento\n859 casi": [
+          "105g 16h su 851 casi",
+          "84g su 2427 casi"
+        ],
+        "Modifica quantità\n394 casi": [
+          "96g 18h su 383 casi",
+          "86g su 2895 casi"
+        ],
+        "Modifica prezzo\n205 casi": [
+          "118g 20h su 197 casi",
+          "86g 20h su 3081 casi"
+        ],
+        "Crea richiesta d'acquisto\n128 casi": [
+          "73g 10h su 111 casi",
+          "90g 19h su 3167 casi"
+        ],
+        "Modifica indicatore di consegna\n97 casi": [
+          "97g 9h su 86 casi",
+          "90g 1h su 3192 casi"
+        ],
+        "Annulla fattura registrata\n87 casi": [
+          "174g 18h su 80 casi",
+          "89g 23h su 3198 casi"
+        ],
+        "Il fornitore emette nota di debito\n62 casi": [
+          "134g 18h su 58 casi",
+          "90g 2h su 3220 casi"
+        ],
+        "Modifica approvazione dell'ordine\n23 casi": [
+          "96g 17h su 22 casi",
+          "90g 18h su 3256 casi"
+        ]
+      }
+    },
+    "holdout": {
+      "Durata media di un caso": [
+        "91g 4h",
+        "94g 16h",
+        "— il log non dice quando il caso è pronto"
+      ],
+      "9 casi su 10 si chiudono entro": [
+        "125g 20h",
+        "132g 14h",
+        "— il log non dice quando il caso è pronto"
+      ]
+    },
+    "scale": {
+      "10000": {
+        "megabytes": 6,
+        "upload_seconds": 1.2,
+        "analysis_seconds": 2.4,
+        "quality": {
+          "events": "74882",
+          "excluded": "4423",
+          "cases": "10000",
+          "activities": "39",
+          "cycle": "85g",
+          "p90": "134g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      "25000": {
+        "megabytes": 13.5,
+        "upload_seconds": 1.4,
+        "analysis_seconds": 5.4,
+        "quality": {
+          "events": "168219",
+          "excluded": "11308",
+          "cases": "25000",
+          "activities": "39",
+          "cycle": "89g 20h",
+          "p90": "134g 21h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      "50000": {
+        "megabytes": 25.5,
+        "upload_seconds": 1.1,
+        "refused": "Il file supera il limite di 25 MB."
+      },
+      "251734": {
+        "megabytes": 120.3,
+        "upload_seconds": 0.5,
+        "refused": "Il file supera il limite di 25 MB."
+      }
+    }
+  },
+  "seconds": {
+    "cliente, progetto e processo": 4.2,
+    "import del BPMN": 0.7,
+    "caricamento del file": 1.7,
+    "abbinamento e KPI": 0.4,
+    "aderenza al processo": 0.8,
+    "reale contro simulato": 0.1
+  },
+  "errors": [
+    "413 /v1/workspace/processes/acquisto-imballaggi-4/event-logs"
+  ]
+}
