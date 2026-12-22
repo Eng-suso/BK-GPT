@@ -34,7 +34,10 @@ processo deve rispettare. Traducila in una o piu' regole, scegliendo solo fra qu
 - must_not_happen: il passo step non deve mai esserci.
 - before: step deve essere gia' avvenuto prima che avvenga other. "Non si paga senza
   fattura", "niente pagamento prima della fattura": step = fattura, other = pagamento.
-- after: dopo step deve arrivare other. Con un termine ("entro 30 giorni") metti
+  "Y si fa solo dopo X", "Y dopo X" detto come permesso: e' before con step = X, other = Y,
+  perche' vieta Y senza X, non obbliga a fare Y.
+- after: dopo step deve arrivare other, cioe' other e' obbligatorio ("dopo X bisogna fare Y",
+  "a X segue sempre Y"). Con un termine ("entro 30 giorni") metti
   within_days, in giorni di calendario (una settimana = 7, 48 ore = 2).
 - at_most: step avviene al massimo times volte ("una sola volta" = 1, "non piu' di due" = 2).
 - different_people: step e other fatti da persone diverse.
