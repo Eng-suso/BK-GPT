@@ -516,6 +516,12 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   superuser del cluster (l'unico ruolo che passa la RLS):
   `SELECT episode_id, title, project, created_at FROM episodes WHERE tenant_id IS NULL;`
   `UPDATE episodes SET tenant_id = '<tenant>' WHERE episode_id = '<id>';`
+  **Prima di dati reali su un database che aveva gia' episodi (SEC-29):** la 0045 li ha dati al
+  proprietario di oggi del loro progetto. Se dopo il 2026-11-27 un progetto e' stato cancellato e il suo
+  id riusato da un altro account, quel proprietario e' sbagliato, e il database non puo' accorgersene
+  (progetti e processi non hanno una data di creazione). Una persona rilegge la lista, sempre dal superuser:
+  `SELECT tenant_id, project, process_id, episode_id, title, created_at FROM episodes WHERE tenant_id LIKE 'acct-%' AND created_at < '<giorno del deploy della 0045>' ORDER BY 1, 2;`
+  Nel dubbio `tenant_id = NULL`: torna in quarantena. Un database nato dopo la 0045 non ha il problema.
   La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
   mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
   Tornare all'immagine precedente richiede anche il downgrade: a `0046_checkpoint_owner`
