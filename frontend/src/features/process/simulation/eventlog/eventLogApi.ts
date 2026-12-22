@@ -26,15 +26,24 @@ import {
 } from "./eventLogTypes";
 
 const BASE = "/v1/workspace";
+const MB = 1024 * 1024;
 
-export function eventLogUploadForm(file: File, delimiter?: Delimiter): FormData {
+/** Sotto questa misura comprimere non fa guadagnare tempo. */
+const COMPRESSED_FROM_MB = 4;
+
+/** Un log grande parte compresso: pesa un decimo e passa dai proxy che fermano gli invii oltre 100 MB. */
+export async function eventLogUploadForm(file: File): Promise<FormData> {
   const body = new FormData();
-  body.append("file", file);
-  if (delimiter) body.append("delimiter", delimiter);
+  if (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined") {
+    const packed = await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    body.append("compression", "gzip");
+    body.append("file", packed, file.name);
+  } else {
+    body.append("file", file);
+  }
   return body;
 }
 
-const MB = 1024 * 1024;
 /** Gli stessi limiti di `backend/eventlog/service.py`: un file troppo grande si ferma prima di spedirlo. */
 const MAX_LOG_MB = 200;
 const MAX_XES_MB = 25;
@@ -46,7 +55,7 @@ export function exceededLimit(file: Pick<File, "name" | "size">): number | null 
 }
 
 export async function uploadEventLog(processId: string, file: File, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
-  const raw = await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, eventLogUploadForm(file), onProgress);
+  const raw = await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, await eventLogUploadForm(file), onProgress);
   return uploadedEventLogSchema.parse(raw);
 }
 

@@ -1,5 +1,7 @@
 """Import degli event log reali sui processi (SIM-15) e template di mapping."""
 
+import gzip
+import zlib
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import cast, get_args
@@ -52,6 +54,22 @@ _TEMPLATE_NOT_FOUND = "Template di mapping non trovato."
 class _UploadForm:
     file: UploadFile
     delimiter: Delimiter | None
+    compressed: bool
+
+    def payload(self) -> bytes:
+        """Il file com'era sul computer di chi lo carica, al piu' un byte oltre il limite.
+
+        Il browser comprime i log grandi: pesano un decimo, e passano dai proxy che
+        fermano gli invii oltre 100 MB. Si apre solo fin dove si accetta: un archivio
+        fatto per esplodere si ferma li'.
+        """
+        if not self.compressed:
+            return self.file.file.read(MAX_EVENT_LOG_BYTES + 1)
+        try:
+            with gzip.GzipFile(fileobj=self.file.file, mode="rb") as opened:
+                return opened.read(MAX_EVENT_LOG_BYTES + 1)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise HTTPException(status_code=422, detail="Il file è arrivato incompleto: caricalo di nuovo.") from exc
 
 
 async def _upload_form(request: Request) -> AsyncIterator[_UploadForm]:
@@ -60,13 +78,15 @@ async def _upload_form(request: Request) -> AsyncIterator[_UploadForm]:
     Dichiarato come parametro, FastAPI scriverebbe il file su disco prima di
     verificare chi chiama. Qui ``require_principal`` del router e' gia' passato.
     """
-    async with request.form(max_files=1, max_fields=1) as form:
+    async with request.form(max_files=1, max_fields=2) as form:
         file, delimiter = form.get("file"), form.get("delimiter") or None
         if not isinstance(file, StarletteUploadFile):
             raise HTTPException(status_code=422, detail="Scegli il file da caricare.")
         if delimiter is not None and delimiter not in get_args(Delimiter):
             raise HTTPException(status_code=422, detail="Separatore non riconosciuto.")
-        yield _UploadForm(cast(UploadFile, file), cast(Delimiter | None, delimiter))
+        yield _UploadForm(
+            cast(UploadFile, file), cast(Delimiter | None, delimiter), compressed=form.get("compression") == "gzip"
+        )
 
 
 _UPLOAD_BODY = {
@@ -79,6 +99,7 @@ _UPLOAD_BODY = {
                     "required": ["file"],
                     "properties": {
                         "file": {"type": "string", "format": "binary"},
+                        "compression": {"type": "string", "enum": ["gzip"]},
                         "delimiter": {"type": "string", "enum": list(get_args(Delimiter))},
                     },
                 }
@@ -111,7 +132,7 @@ def upload_process_event_log(
     form: _UploadForm = Depends(_upload_form),
 ) -> UploadedEventLogResponse:
     """Carica un CSV o XES: lo conserva e restituisce colonne, separatore e prime righe."""
-    payload = form.file.file.read(MAX_EVENT_LOG_BYTES + 1)
+    payload = form.payload()
     try:
         uploaded = upload_event_log(process_id, clean_filename(form.file.filename), payload, form.delimiter)
     except EventLogTooLarge as exc:
