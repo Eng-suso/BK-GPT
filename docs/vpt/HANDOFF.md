@@ -88,10 +88,10 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 **Seconda review (2026-12-22, commit `2494f27`), su `main` (PR #264).** Due rischi nuovi e due buchi della CI:
 - SEC-28 (P1): `occurred_at`, scritto dall'agente, finiva intero nel nome del file (`episodic_store.py`); con `../`
   usciva dalla cartella. Corretto: solo un giorno valido, o oggi. I test falliscono senza la correzione.
-- SEC-29 (P0 se il database ha episodi precedenti alla 0045): il proprietario viene dal progetto di oggi, e
+- SEC-29, **chiuso il 2026-12-22**: Sohayb ha confermato che il pilota parte da un database vuoto. Varrebbe solo
+  riusando un database con episodi precedenti alla 0045: il proprietario viene dal progetto di oggi, e
   progetti e processi non hanno una data di creazione che smentisca un id riusato. Nessuna migrazione puo'
-  dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7). Sohayb deve dire se il pilota
-  parte da un database pulito: in quel caso e' chiuso.
+  dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7).
 - Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
 Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).

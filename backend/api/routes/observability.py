@@ -37,8 +37,9 @@ def run_observability_eval():
 @router.get("/observability/degradation")
 def get_degradation_counters():
     """Contatori delle degradazioni silenziose del cervello (retrieval gateway,
-    mirror KG), di questo processo e di quello delle code. Chiavi `component:outcome`; > 0 = fallback attivi da ispezionare
-    (dettaglio nei log a livello WARNING)."""
+    mirror KG), di questo processo e di quello delle code. Chiavi
+    `component:outcome`; > 0 = fallback attivi da ispezionare (dettaglio nei log a
+    livello WARNING)."""
     from backend.workers import heartbeat
 
     counts = Counter(degradation_counters.snapshot())
