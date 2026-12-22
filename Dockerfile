@@ -3,7 +3,7 @@
 #   docker buildx build --platform linux/arm64 -t delir:dev .      # VM Oracle A1
 #   docker build -t delir:dev .                                    # macchina locale
 #
-# Avvio: ops/docker/entrypoint.sh (migrazioni sotto lock, poi uvicorn).
+# Avvio: ops/docker/entrypoint.sh, un ruolo per container (migrate, worker, app).
 # Configurazione solo da variabili d'ambiente: nell'immagine non c'e' nessun
 # segreto e nessun .env.
 
@@ -59,9 +59,8 @@ USER delir
 VOLUME ["/app/data"]
 EXPOSE 8000
 
-# Pronto = database raggiungibili e a head, non solo processo vivo. Il primo
-# avvio migra entrambi i database: start-period largo, o il container risulta
-# "unhealthy" mentre sta solo aggiornando lo schema.
+# Pronto = database raggiungibili e a head, non solo processo vivo. Vale per il
+# ruolo `app`; gli altri due lo spengono nel compose.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=180s --retries=3 \
   CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=8).status == 200 else 1)"]
 
