@@ -235,7 +235,7 @@ def get_event_log_conformance(event_log_id: str) -> EventLogConformanceResponse:
 @router.get("/event-logs/{event_log_id}/comparison")
 def get_event_log_comparison(
     event_log_id: str,
-    closed_by: str | None = Query(None),
+    closed_by: list[str] = Query([]),
     group_by: str | None = Query(None),
     first: str | None = Query(None),
     then: str | None = Query(None),

@@ -8,6 +8,7 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 
@@ -225,7 +226,7 @@ def period_summary(event_log_id: str, *, since: date | None = None, before: date
 def comparison(
     event_log_id: str,
     *,
-    closed_by: str | None = None,
+    closed_by: Sequence[str] = (),
     group_by: str | None = None,
     first: str | None = None,
     then: str | None = None,
@@ -240,7 +241,7 @@ def comparison(
     """
     _log, file, mapping = _mapped(event_log_id)
     result = workbench.run(
-        file, mapping, questions.compare, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step
+        file, mapping, questions.compare, closed_by=tuple(closed_by), group_by=group_by, first=first, then=then, step=step
     )
     return EventLogComparisonResponse.model_validate(asdict(result))
 

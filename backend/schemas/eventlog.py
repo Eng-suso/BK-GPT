@@ -269,6 +269,13 @@ class ComparisonTransitionResponse(BaseModel):
     # None se nessun caso ha i due passi in quest'ordine.
     spread: ComparisonSpreadResponse | None
     unfinished: int
+    # Casi in cui il secondo passo finisce mentre il primo e' in corso.
+    overlapping: int
+
+
+class ComparisonEndingResponse(BaseModel):
+    activity: str
+    cases: int
 
 
 class ComparisonGroupResponse(BaseModel):
@@ -287,6 +294,8 @@ class ComparisonEffectResponse(BaseModel):
     cases_without: int
     typical: float
     average: float
+    # Meta' dell'intervallo di confidenza al 95% della media.
+    average_margin: float
 
 
 class ComparisonParityResponse(ComparisonEffectResponse):
@@ -299,7 +308,9 @@ class EventLogComparisonResponse(BaseModel):
 
     cases: int
     concluded: int
-    closed_by: str
+    closed_by: list[str]
+    # Con quale passo finiscono i casi non conclusi, i piu' frequenti.
+    other_endings: list[ComparisonEndingResponse]
     steps: list[str]
     columns: list[str]
     repeats: list[ComparisonRepeatResponse]

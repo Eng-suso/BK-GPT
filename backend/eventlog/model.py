@@ -46,7 +46,7 @@ class EventLog:
     _by_case: dict[str, list[CanonicalEvent]] | None = field(default=None, init=False, repr=False, compare=False)
 
     def cases(self) -> dict[str, list[CanonicalEvent]]:
-        """Gli eventi per caso, in ordine di completamento. Si raggruppano una volta: chi legge non li modifica."""
+        """Gli eventi per caso, in ordine di inizio (di fine, se l'inizio non c'e'). Si raggruppano una volta: chi legge non li modifica."""
         if self._by_case is not None:
             return self._by_case
         by_case: dict[str, list[CanonicalEvent]] = {}
