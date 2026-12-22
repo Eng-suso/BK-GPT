@@ -16,11 +16,11 @@ COPY --chmod=0755 backup.sh restore.sh run.sh /backup/
 WORKDIR /backup
 
 # Lo stesso utente dell'app (10001): legge i file caricati e, in un ripristino, li
-# riscrive di sua proprieta'. Un volume nuovo prende il proprietario di queste cartelle.
-RUN useradd --system --uid 10001 --home-dir /backup backup \
+# riscrive di sua proprieta' (`backup` in Debian esiste gia'). Un volume nuovo prende il proprietario di queste cartelle.
+RUN useradd --system --uid 10001 --home-dir /backup delir \
     && mkdir -p /status /appdata /restore-appdata \
-    && chown backup /status /appdata /restore-appdata
-USER backup
+    && chown delir /status /appdata /restore-appdata
+USER delir
 
 # Ne' segreti ne' chiavi nell'immagine: tutto arriva dall'ambiente. La chiave
 # privata age non entra mai qui: serve solo per ripristinare, fuori dalla VM.
