@@ -1,0 +1,84 @@
+"""Date fuori periodo e casi tagliati ai bordi: segnalati, tolti solo se il consulente lo sceglie."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+
+import pytest
+from pydantic import ValidationError
+
+from backend.eventlog.mapping import ColumnMapping, Period, QualityReport, TimestampFormat, apply_mapping
+from backend.eventlog.model import EventLog
+from backend.eventlog.readers import Table
+
+MAPPING = ColumnMapping(case_id=("caso",), activity=("passo",), end="fine", timestamps=TimestampFormat(timezone="UTC"))
+START = datetime(2026, 1, 1)
+
+
+def _apply(cases: dict[str, list[tuple[str, datetime]]], **choices) -> tuple[EventLog, QualityReport]:
+    rows = tuple((case, step, when.isoformat()) for case, events in cases.items() for step, when in events)
+    return apply_mapping(Table(header=("caso", "passo", "fine"), rows=rows), MAPPING.model_copy(update=choices))
+
+
+def _day(days: float) -> datetime:
+    return START + timedelta(days=days)
+
+
+def _whole(count: int = 40) -> dict[str, list[tuple[str, datetime]]]:
+    """Un caso ogni due giorni, chiuso in dieci."""
+    return {f"c{i}": [("Ordine", _day(2 * i)), ("Merce", _day(2 * i + 5)), ("Paga", _day(2 * i + 10))] for i in range(count)}
+
+
+def _counts(report: QualityReport) -> dict[str, int]:
+    return {issue.code: issue.count for issue in report.issues}
+
+
+def test_a_complete_log_has_nothing_to_report() -> None:
+    _, report = _apply(_whole())
+    assert report.issues == []
+
+
+def test_an_isolated_date_is_reported_and_the_usual_period_leaves_it_out() -> None:
+    cases = _whole() | {"vecchio": [("Ordine", datetime(1948, 1, 26)), ("Merce", _day(5)), ("Paga", _day(10))]}
+    log, report = _apply(cases)
+
+    assert _counts(report) == {"date_outside_period": 1}
+    assert report.cases == 41
+    assert report.period_start is not None and report.period_start.year == 1948
+    assert report.usual_start is not None and report.usual_start.date() == date(2026, 1, 1)
+
+
+def test_the_chosen_period_drops_whole_cases_and_counts_their_rows() -> None:
+    cases = _whole() | {"vecchio": [("Ordine", datetime(1948, 1, 26)), ("Merce", _day(5)), ("Paga", _day(10))]}
+    log, report = _apply(cases, period=Period(since=date(2026, 1, 1)))
+
+    assert "vecchio" not in log.cases()
+    assert _counts(report) == {"dropped_outside_period": 3}
+    assert report.rows_read == report.events + report.rows_excluded
+
+
+def test_cases_cut_at_the_edges_are_reported_then_dropped_on_request() -> None:
+    cases = _whole() | {
+        "gia_iniziato": [("Merce", _day(1)), ("Paga", _day(6))],
+        "ancora_aperto": [("Ordine", _day(84)), ("Merce", _day(87))],
+        "abbandonato": [("Ordine", _day(30)), ("Merce", _day(35))],
+    }
+    _, report = _apply(cases)
+    assert _counts(report) == {"cut_at_start": 1, "cut_at_end": 1}
+
+    log, dropped = _apply(cases, drop_cut_cases=True)
+    # L'abbandonato si ferma lontano dal bordo: non e' tagliato, resta.
+    assert "abbandonato" in log.cases()
+    assert not {"gia_iniziato", "ancora_aperto"} & set(log.cases())
+    assert _counts(dropped) == {"dropped_cut": 4}
+
+
+def test_a_process_with_many_endings_has_no_cut_cases() -> None:
+    cases = {f"c{i}": [("Ordine", _day(i)), (f"Fine {i % 4}", _day(i + 10))] for i in range(40)}
+    _, report = _apply(cases)
+    assert report.issues == []
+
+
+def test_a_period_that_ends_before_it_starts_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        Period(since=date(2026, 2, 1), until=date(2026, 1, 1))
