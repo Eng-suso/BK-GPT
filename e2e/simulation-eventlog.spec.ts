@@ -333,6 +333,30 @@ test("a log with completions only is never compared on processing, and merged ac
   await page.goto(`${studio}/workspace/42?panel=activity`);
   await page.getByLabel("Attività", { exact: true }).selectOption("B");
   const real = page.getByRole("region", { name: "Dal log reale", exact: true });
-  await expect(real).toContainText("registra solo i completamenti");
+  await expect(real).toContainText("non registra l'inizio di questa attività");
   await expect(real.locator(".sim-gap")).toHaveCount(0);
+});
+
+test("import results: what the log cannot tell is not measurable, and doubtful events are kept", async ({ page }, testInfo) => {
+  const results = {
+    ...ANALYSIS,
+    quality: {
+      ...ANALYSIS.quality, rows_read: 1240, rows_excluded: 12, events: 1228, cases: 310, events_without_start: 1228,
+      issues: [
+        { code: "possible_duplicate", message: "", count: 86, rows: [14, 15, 31, 57, 58], excludes_rows: false },
+        { code: "duplicate_event", message: "", count: 12, rows: [102, 240, 241, 377, 508], excludes_rows: true },
+      ],
+    },
+    summary: { ...ANALYSIS.summary, waiting: null, processing: null, bottleneck: null, timing: "complete_only", timedCases: 0, byActivity: [] },
+  };
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.route("http://127.0.0.1:8000/v1/workspace/event-logs/elog_e2e/analysis", (route) => route.fulfill({ json: results }));
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Qualità e KPI$/ }).click();
+  const step = dock(page).getByRole("region", { name: "Qualità e KPI" });
+  await expect(step.getByText("Non misurabile")).toHaveCount(2);
+  await expect(step).toContainText("12 righe escluse");
+  await expect(step).toContainText("tenuti tutti");
+  await shoot(page, testInfo, "results-complete-only");
 });

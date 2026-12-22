@@ -28,6 +28,8 @@ export type MappingDraft = {
   timezone: string;
   decimal: "." | ",";
   thousands: Thousands;
+  /** Gli eventi uguali per caso, attivita', momento e risorsa sono copie: se ne tiene uno. */
+  mergeRepeated: boolean;
 };
 
 export type DraftIssue = "caseId" | "activity" | "end" | "timestamp" | "attributeName" | "attributeNameDuplicate";
@@ -53,6 +55,7 @@ export function emptyDraft(): MappingDraft {
     timezone: DEFAULT_TIMEZONE,
     decimal: ".",
     thousands: "",
+    mergeRepeated: false,
   };
 }
 
@@ -76,6 +79,7 @@ export function draftFromMapping(mapping: ColumnMapping): MappingDraft {
     timezone: mapping.timestamps.timezone,
     decimal: mapping.numbers.decimal,
     thousands: mapping.numbers.thousands,
+    mergeRepeated: mapping.merge_repeated ?? false,
   };
 }
 
@@ -98,6 +102,7 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     event_attributes: draft.eventAttributes,
     timestamps: { pattern: orNull(draft.pattern), timezone: draft.timezone || DEFAULT_TIMEZONE },
     numbers: { decimal: draft.decimal, thousands: draft.thousands },
+    ...(draft.mergeRepeated ? { merge_repeated: true } : {}),
   };
 }
 
