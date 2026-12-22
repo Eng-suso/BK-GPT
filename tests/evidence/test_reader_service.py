@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import os
 import subprocess
 import sys
@@ -96,13 +97,23 @@ def test_a_service_that_is_down_can_be_retried() -> None:
 def test_a_compromised_service_cannot_fill_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(confined, "ANSWER_BYTES", 1_000)
     with pytest.raises(SourceUnreadable, match="complesso"):
-        _ask(lambda request: httpx.Response(200, content=b"x" * 5_000))
+        _ask(lambda request: httpx.Response(200, stream=httpx.ByteStream(b"x" * 5_000)))
+
+
+def test_a_compressed_answer_does_not_expand_in_the_app() -> None:
+    bomb = gzip.compress(b"x" * 5_000_000)
+    answer = _ask(
+        lambda request: httpx.Response(
+            200, headers={"content-encoding": "gzip"}, stream=httpx.ByteStream(bomb)
+        )
+    )
+    assert answer == bomb
 
 
 @pytest.mark.parametrize("body", [b"x" * 100_000, b"non json", b"[]"])
 def test_a_reason_that_makes_no_sense_is_not_shown(body: bytes) -> None:
     with pytest.raises(SourceUnreadable, match="danneggiato"):
-        _ask(lambda request: httpx.Response(422, content=body))
+        _ask(lambda request: httpx.Response(422, stream=httpx.ByteStream(body)))
 
 
 def test_the_service_starts_without_the_settings_of_the_app() -> None:

@@ -137,8 +137,9 @@ def _ask_service(
             if response.status_code != 200:
                 logger.warning("container dei file: %s risponde %s", task, response.status_code)
                 raise ReaderInterrupted(INTERRUPTED)
-            # Il container ha gia' il suo tetto; se e' compromesso non deve riempire l'app.
-            for chunk in response.iter_bytes():
+            # Il container ha gia' il suo tetto; se e' compromesso non deve riempire l'app. `iter_raw`:
+            # una risposta compressa si espanderebbe in memoria prima di essere misurata.
+            for chunk in response.iter_raw():
                 if answer.tell() + len(chunk) > ANSWER_BYTES:
                     raise SourceUnreadable(TOO_COMPLEX)
                 answer.write(chunk)
@@ -154,7 +155,7 @@ def _ask_service(
 
 def _reason(response: httpx.Response) -> str:
     said = b""
-    for chunk in response.iter_bytes():
+    for chunk in response.iter_raw():
         said += chunk
         if len(said) > 64 * 1024:
             return _NOT_READABLE
