@@ -18,6 +18,29 @@ Modello:
 
 ---
 
+## 2026-12-22 — MATRICE M3 regole, precision e fitness — fatto (PR da aprire)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `react-state-management`, `ui-ux-designer`, `ui-visual-validator`,
+  `accessibility-compliance-accessibility-audit`, `code-review`, `simplify`, `security-review` (nessun rilievo). Revisione fatta senza sotto-agenti.
+- Meta: precision spiegata a parole; fitness e precision uguali a PM4Py entro 0,001 a parità di rete; regole a parole, quattro esiti, ogni
+  violazione apre il caso → misura: 187 valori su 187 (comando: `scripts/benchmark_bpic2019_screen.mjs --demo ... --scale ... --runs 5`,
+  poi `benchmark_bpic2019.py compare --scale`); 28 esiti su 28 su 251.734 casi (`benchmark_bpic2019.py rules`). Processo di acquisto:
+  fitness 0,984 e precision 1,000, come PM4Py. 347 reti: precision uguale su tutte; fitness entro 0,001 su 340, scarto massimo 0,005.
+- I 28 esiti sul dataset intero vengono dalla funzione che risponde alle schermate, non letti a schermo; quelli sull'estratto sì.
+- Iterazioni nate dalla prova: 1) «si registra solo dopo la consegna» letta come obbligo, non come divieto → corretta la traduzione;
+  2) tre ordini cambiano valore durante il caso: «non si può sapere» era giusto, sbagliava il calcolo indipendente; 3) i numeri con
+  l'esponente (`2.8E7`) non si leggevano, nemmeno nei costi → corretto; 4) sul telefono la prova della violazione restava sotto il bordo.
+- Chiusi i due limiti di M2: «a parità di» fino a tre colonne insieme, e più finali nell'avviso dei casi tagliati (48 → 43).
+- Risultato che cambia il racconto: a parità di fornitore **e** categoria, «Sblocca pagamento» pesa in media 13 giorni (± 3 e mezzo),
+  meno di 2 di solito.
+- Errore di `main` trovato qui: con il modello predefinito dal 2026-12-19 ogni compito strutturato e Mem0 rispondevano 400. Corretto,
+  provato con chiamate vere.
+- Gate UX: `ux/M3/`, desktop e mobile; nessuna violazione WCAG A/AA nel pannello.
+- Tempi sul dataset intero: 7 regole in circa 5 s, l'elenco dei casi in 2 s, un caso subito.
+- Limiti: le regole confrontano passi e colonne del log, non importi fra due documenti (M5); la frase passa dal modello, che può sbagliare:
+  per questo si rilegge e si conferma, e senza chiave si compone con le scelte; la frase si traduce, il controllo lo fa il codice.
+- Prossimo passo: M4.
+
 ## 2026-12-22 — MATRICE M2 dataset intero — fatto (PR #276)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-state-management`, `react-ui-patterns`, `ui-ux-designer`, `code-review`,

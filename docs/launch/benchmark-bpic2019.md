@@ -2,7 +2,7 @@
 
 **In una frase:** abbiamo usato DeliR come lo userebbe un consulente, dalle
 schermate, su acquisti veri e pubblici. Abbiamo poi rifatto i conti da zero con un
-altro programma. **145 valori su 145 coincidono**: 131 letti a schermo, 14 controllati anche prima
+altro programma. **187 valori su 187 coincidono**: 173 letti a schermo, 14 controllati anche prima
 dell'arrotondamento.
 
 Prova del 22 dicembre 2026. Chiunque può ripeterla: i comandi sono in fondo.
@@ -34,7 +34,11 @@ attesa della macchina; un consulente impiega di più, perché legge.
 | Quanti ordini hanno passi ripetuti? Quali? | 277 su 3.427; "Registra fattura" si ripete in 200 ordini | uguale, passo per passo |
 | Quali fornitori sono più lenti? | 22 fornitori a confronto, con durata, ripetizioni e sblocchi | uguale, fornitore per fornitore |
 | I giorni in più di "Sblocca pagamento" restano a parità di fornitore? | no, si riducono di più della metà: da 21 giorni a circa zero di solito, da 26 a 11 in media (± 3 giorni, margine al 95%) | uguale |
-| Ci sono ordini ancora aperti alla fine dell'export? | 48, segnalati; il consulente sceglie se toglierli | uguale |
+| E a parità di fornitore e categoria insieme? | di solito quasi 2 giorni in più, in media 13 (± 3 giorni e mezzo) | uguale |
+| Il disegno prevede strade che nessuno prende? (precision) | no: tutto quello che permette succede davvero, 1,000 | uguale, anche in PM4Py |
+| Quanto i casi rispettano il disegno, in un indice? (fitness) | 0,984 | uguale in PM4Py |
+| Le regole del cliente sono rispettate? | 7 regole scritte a parole, sotto | uguale, esito per esito |
+| Ci sono ordini ancora aperti alla fine dell'export? | 43, segnalati; il consulente sceglie se toglierli | uguale |
 | Quanto durano attesa e lavorazione? | "Non misurabile" | giusto: il file non ha gli orari di inizio |
 
 [Qualità e KPI](../vpt/bench-bpic2019/3-qualita.jpg) ·
@@ -43,16 +47,44 @@ attesa della macchina; un consulente impiega di più, perché legge.
 [Tempo fra due passi](../vpt/bench-bpic2019/7-fra-due-passi.jpg) ·
 [A parità di fornitore](../vpt/bench-bpic2019/8-a-parita-di.jpg) ·
 [Fornitori](../vpt/bench-bpic2019/9-fornitori.jpg) ·
-[tutti i 145 valori](../vpt/bench-bpic2019/results.json)
+[A parità di due colonne](../vpt/bench-bpic2019/18-a-parita-di-due.jpg) ·
+[tutti i 187 valori](../vpt/bench-bpic2019/results.json)
 
-I 145 valori: 9 su qualità e tempi, 1 sull'aderenza, 16 sugli 8 passi fuori dal
-disegno, 40 sui confronti e sugli ordini ancora aperti, 2 sugli ordini recenti,
-63 sui file più grandi. Tre dei primi 9 sono risposte "non misurabile" o "non nel log".
+I 187 valori: 9 su qualità e tempi, 3 sull'aderenza, 16 sugli 8 passi fuori dal
+disegno, 28 sulle regole, 2 sul caso aperto, 41 sui confronti e sugli ordini ancora aperti,
+2 sugli ordini recenti, 72 sui file più grandi. Tre dei primi 9 sono risposte "non misurabile" o "non nel log".
 
 Gli ultimi 14 non si leggono a schermo. Lì una durata è tagliata all'ora ("84g"), e
 una differenza più piccola non si vedrebbe. Per medie, mediane, P90 e margini
 confrontiamo quindi anche i secondi interi, presi dalla funzione che risponde alle
 schermate: la differenza è sotto il milionesimo di secondo.
+
+## Le regole del cliente
+
+Il consulente scrive la regola come la direbbe. DeliR la ripete come la controllerà, il consulente
+conferma, e il controllo lo fa il codice, caso per caso
+([schermata](../vpt/bench-bpic2019/16-regole.jpg)):
+
+| Frase scritta | Violano | Rispettano | Non si può sapere | Non riguarda |
+|---|---|---|---|---|
+| Non si paga una fattura se la merce non è ancora arrivata | 0 | 3.278 | 0 | 149 |
+| Sopra i 1000 euro la fattura si registra solo dopo la consegna | 0 | 892 | 3 | 2.532 |
+| Dopo che la fattura è registrata il pagamento deve arrivare entro 60 giorni | 949 | 2.346 | 28 | 104 |
+| La consegna si registra al massimo una volta | 150 | 3.129 | 148 | 0 |
+| Chi registra la consegna non può essere chi registra la fattura | 0 | 3.323 | 0 | 104 |
+| In ogni ordine la fattura deve essere registrata | 0 | 3.323 | 104 | 0 |
+| Il prezzo non si modifica mai | 205 | 3.081 | 141 | 0 |
+
+"Non si può sapere" ha sempre un motivo: l'ordine è ancora aperto, oppure il suo valore passa da
+sotto a sopra i 1.000 euro durante il caso. Ogni numero apre i suoi ordini, e ogni ordine mostra le
+righe del file che provano l'esito ([schermata](../vpt/bench-bpic2019/17-caso-aperto.jpg)).
+
+Le regole le abbiamo scelte noi per la prova: non sono quelle dell'azienda del dataset, e una
+violazione qui non è un'accusa.
+
+Le stesse sette regole sul dataset intero, 251.734 ordini: **28 esiti su 28** coincidono
+([valori](../vpt/bench-bpic2019/rules-whole.json)). Questi vengono dalla funzione che risponde alle
+schermate, non da una lettura dello schermo.
 
 ## La simulazione somiglia alla realtà?
 
@@ -72,9 +104,10 @@ Primi ordini del dataset originale, stesso percorso nelle schermate:
 
 | Ordini | Righe | File | Caricamento | Analisi |
 |---|---|---|---|---|
-| 25.000 | 179.527 | 13,5 MB | 2,8 s | 2,4 s |
-| 50.000 | 340.324 | 25,5 MB | 4,0 s | 3,4 s |
-| 251.734 (tutti) | 1.595.923 | 120 MB | 10,8 s | 16,5 s |
+| 10.000 | 79.305 | 6,0 MB | 1,3 s | 1,4 s |
+| 25.000 | 179.527 | 13,5 MB | 1,9 s | 2,4 s |
+| 50.000 | 340.324 | 25,5 MB | 2,3 s | 3,4 s |
+| 251.734 (tutti) | 1.595.923 | 120 MB | 7,9 s | 12,4 s |
 
 **L'intero dataset si carica e si analizza dalle schermate**
 ([avanzamento](../vpt/bench-bpic2019/12-avanzamento.jpg),
@@ -86,13 +119,14 @@ L'analisi va avanti anche se si chiude la pagina. Cinque prove di fila sul file 
 
 | Prova | Caricamento | Analisi | Memoria massima del server |
 |---|---|---|---|
-| 1 | 10,4 s | 17,3 s | 1,67 GB |
-| 2 | 11,4 s | 17,5 s | 1,66 GB |
-| 3 | 11,4 s | 14,5 s | 1,70 GB |
-| 4 | 12,5 s | 16,5 s | 1,63 GB |
-| 5 | 11,5 s | 14,5 s | 1,65 GB |
+| 1 | 8,4 s | 13,2 s | 1,90 GB |
+| 2 | 8,4 s | 13,4 s | 1,78 GB |
+| 3 | 8,4 s | 12,5 s | 1,82 GB |
+| 4 | 8,4 s | 12,4 s | 1,81 GB |
+| 5 | 8,3 s | 12,4 s | 1,89 GB |
 
-Il file lo apre un servizio separato, come in produzione: usa fino a 0,4 GB in più, contati a parte.
+In questa prova il file si apre dentro lo stesso server, e la memoria è contata tutta insieme; in produzione lo
+apre un servizio separato. Le regole non ne chiedono altra.
 Una macchina con 4 processori e 15 GB di memoria, browser e server insieme: da un
 ufficio il caricamento dipende dalla connessione (il browser comprime i 120 MB in circa 10).
 
@@ -105,7 +139,11 @@ ordini che le contengono e propone il periodo giusto; il consulente decide
 - **Non dice la causa.** I 22 giorni in più con "Sblocca pagamento" sono un legame,
   e la schermata lo scrive. A parità di fornitore la differenza
   tipica sparisce e in media ne restano 11 giorni: potrebbero dipendere da altro
-  (importo, periodo): il confronto tiene fermo un solo attributo alla volta.
+  (importo, periodo): il confronto tiene fermi al massimo tre attributi insieme.
+- **Non controlla gli importi fra due documenti**, per esempio fattura contro ordine: le regole
+  parlano di passi, tempi, persone e valori di una colonna.
+- **La frase la legge un modello di linguaggio, e può sbagliare.** Per questo DeliR la ripete e aspetta
+  la conferma. Al modello vanno solo la frase e i nomi di passi e colonne.
 - **Il risultato dipende da cosa vuol dire "concluso", e lo decide il consulente.** Contando
   anche "Cancella ordine" come finale, gli 11 giorni in media diventano 18. DeliR elenca
   gli altri passi a cui i casi si fermano e chiede.
@@ -119,9 +157,8 @@ ordini che le contengono e propone il periodo giusto; il consulente decide
 - **Non è una classifica.** Non abbiamo provato altri strumenti sullo stesso
   percorso, quindi non diciamo di essere migliori di qualcuno.
 - **"56%" dipende dal disegno.** Con un altro disegno il numero cambia.
-- **L'indice tecnico di fitness non coincide con PM4Py**: 0,986 contro 0,974. I due
-  programmi contano passaggi diversi del disegno. I casi che lo seguono sono invece
-  gli stessi 1.907.
+- **La fitness non è identica a PM4Py su ogni disegno possibile.** Su questo processo sì. Su 347
+  disegni di prova, quasi tutti casuali, 340 stanno entro 0,001 e gli altri 7 entro 0,005. La precision è uguale su tutti.
 - **Il calcolo indipendente lo abbiamo scritto noi.** È nel repository apposta:
   controllatelo, o rifatelo con lo strumento che preferite.
 
@@ -139,14 +176,20 @@ node scripts/benchmark_bpic2019_screen.mjs --app http://127.0.0.1:3030 --demo de
 uv run python scripts/benchmark_bpic2019.py compare
 ```
 
-Il secondo comando stampa "82 valori su 82 coincidono" ed elenca ogni differenza.
-Gli altri 63 richiedono il dataset originale (728 MB, da 4TU):
+Il secondo comando stampa "115 valori su 115 coincidono" ed elenca ogni differenza.
+Gli altri 72 richiedono il dataset originale (728 MB, da 4TU):
 
 ```bash
 uv run python scripts/benchmark_bpic2019.py scale BPI_Challenge_2019.xes scala
 ```
 
-Poi si ripetono i due comandi sopra aggiungendo `--scale scala`.
+Poi si ripetono i due comandi sopra aggiungendo `--scale scala`. Le regole sul dataset intero:
+
+```bash
+uv run python scripts/benchmark_bpic2019.py rules scala/251734.csv
+```
+
+Il primo comando chiede la chiave del modello, per leggere le frasi delle regole.
 
 Impronte SHA-256 dei file usati:
 `acquisti-imballaggi.csv` `c18f607821412947384427f662123831a6c0cf40f00f94eb963d79359869904a`,
