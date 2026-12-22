@@ -535,3 +535,15 @@ class TestQuotaInCache:
 
     def test_senza_input_la_quota_non_si_inventa(self):
         assert ledger.Totale().quota_in_cache is None
+
+
+def test_il_conto_di_uno_spazio_non_vede_gli_altri_nemmeno_senza_filtro(tenant, monkeypatch):
+    """Se una query perde la condizione sul tenant, il database tiene comunque separati i conti."""
+    _scrivi(
+        _riga(tenant, cost_estimate="0.0100", input_tokens=10, output_tokens=5),
+        _riga(f"{tenant}-altro", cost_estimate="9.0000", input_tokens=10, output_tokens=5),
+    )
+    filtro = ledger._condizioni
+    monkeypatch.setattr(ledger, "_condizioni", lambda inizio, fine, *_: filtro(inizio, fine, None))
+
+    assert ledger.totale(since=DA, until=A, tenant_id=tenant).costo_noto == Decimal("0.0100")
