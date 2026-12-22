@@ -155,7 +155,7 @@ def _emit_relation_delete(session, client_id: str, row: Any) -> None:
     )
 
 
-def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason: str) -> dict:
+def _forget_memories(client_id: str | None, where: str, params: dict[str, Any], reason: str) -> dict:
     """Memorie semantiche ed episodiche che cadono nello scope: lapide + delete
     Mem0 (`forget.execute_forget`), poi via le righe canonical."""
     with canonical_session(_consultant(), client_id) as session:
@@ -190,8 +190,8 @@ def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason:
     if unknown:
         logger.warning("erase: %d memorie senza un id Mem0 noto, copia non eliminata", unknown)
     if outcome.get("status") != "ok":
-        # La lapide e' gia' scritta: il recall le filtra comunque. Un delete Mem0
-        # mancato e' spazio non recuperato, non un dato che torna.
+        # La lapide e' gia' scritta: il recall le filtra comunque. Il worker riprova il
+        # delete, perche' cancellare la riga canonical glielo ordina (migration 0023).
         logger.warning("erase: memorie Mem0 non tutte eliminate (%s)", outcome)
     with canonical_session(_consultant(), client_id) as session:
         for table in ("semantic_memory", "episodic_memory"):
@@ -217,11 +217,138 @@ def _delete_episodes(*, project: str, process_id: str | None = None) -> int:
         )
         if not batch:
             return deleted
+        if settings.canonical_database_url:
+            _forget_memories(
+                _client_of(project), "id = ANY(CAST(:ids AS uuid[]))",
+                {"ids": [episode["episode_id"] for episode in batch]},
+                reason="intervista eliminata",
+            )
         for episode in batch:
             result = episodic_store.delete_episode_memory(episode["episode_id"])
             if result.get("status") != "deleted":
                 raise RuntimeError(f"episodio {episode['episode_id']} non eliminato: {result}")
             deleted += 1
+
+
+# --------------------------------------------------------------------------- #
+# una sola intervista
+# --------------------------------------------------------------------------- #
+
+def _client_of(workspace_project_id: str | None) -> str | None:
+    """Il cliente canonical di un progetto, o None se il progetto non e' nel canonical."""
+    row = _lookup("project", workspace_project_id) if workspace_project_id else None
+    return str(row.client_id) if row is not None else None
+
+
+def erase_episode(episode_id: str) -> dict:
+    """Elimina un'intervista e ogni sua copia: memorie, grafo, voce tra le Fonti, file.
+
+    L'episodio va via per ultimo: se un passo fallisce resta, e si puo' riprovare.
+    """
+    from backend import workspace_database
+    from backend.memory.episodic import episodic_store
+
+    episode = episodic_store.get_episode_memory(episode_id=episode_id, include_source_text=True)
+    if episode is None:
+        return {"status": "not_found"}
+    project = episode["project"]
+    twins = episodic_store.others_with_same_text(episode)
+    if settings.canonical_database_url:
+        client_id = _client_of(project)
+        _forget_memories(
+            client_id, "id = CAST(:e AS uuid)", {"e": episode_id}, reason="intervista eliminata"
+        )
+        if client_id and all(_client_of(twin["project"]) != client_id for twin in twins):
+            erase_chat_text(client_id, episode["source_text"])
+    if project and not episodic_store.others_with_same_name(episode):
+        workspace_database.delete_chat_source(
+            project, episode["process_id"], episode["source_title"]
+        )
+    return episodic_store.delete_episode_memory(episode_id)
+
+
+def erase_remaining_episodes() -> None:
+    """Le interviste rimaste nello spazio: quelle che non stanno sotto nessun progetto."""
+    from backend.memory.episodic import episodic_store
+
+    while batch := episodic_store.list_episode_memory(status="any", limit=100):
+        for episode in batch:
+            erase_episode(episode["episode_id"])
+
+
+def erase_chat_text(client_id: str, content: str) -> None:
+    """Toglie dal grafo un testo arrivato dalla chat e cio' che regge solo su di lui."""
+    text_value = content.strip()
+    if not text_value:
+        return
+    with canonical_session(_consultant(), client_id) as session:
+        # Un pacchetto ancora in coda lo riscriverebbe dopo.
+        session.execute(
+            text(
+                "DELETE FROM kg_ingest_queue "
+                r"WHERE btrim(payload->>'source_text', E' \n\r\t') = :t"
+            ),
+            {"t": text_value},
+        )
+        source_id = canonical.indexed_source(
+            session, _consultant(), client_id, canonical.content_hash_of(text_value)
+        )
+        if source_id is None:
+            return
+        params = {"src": [source_id]}
+        only_here = "source_ids <> '{}' AND source_ids <@ CAST(:src AS uuid[])"
+        entities = {
+            str(row.id)
+            for row in session.execute(text(f"SELECT id FROM kg_entity WHERE {only_here}"), params)
+        }
+        for row in session.execute(
+            text(
+                f"DELETE FROM kg_relation WHERE {only_here} "
+                "RETURNING id, relation, source_entity_id, target_entity_id"
+            ),
+            params,
+        ).all():
+            if not {str(row.source_entity_id), str(row.target_entity_id)} & entities:
+                _emit_relation_delete(session, client_id, row)
+        # Una contraddizione cita tutti e due i lati: cade anche se l'ha rivelata un'altra fonte.
+        quotes_deleted = (
+            " OR EXISTS (SELECT 1 FROM kg_claim c"
+            "  WHERE c.source_ids <> '{}' AND c.source_ids <@ CAST(:src AS uuid[])"
+            "  AND (c.id = ANY(kg_contradiction.conflicting_claim_ids)"
+            "       OR c.statement = ANY(kg_contradiction.conflicting_statements)"
+            "       OR (c.quote <> '' AND c.quote = ANY(kg_contradiction.conflicting_statements))))"
+        )
+        for table, extra in (
+            ("kg_contradiction", quotes_deleted),
+            ("kg_claim", ""), ("kg_gap", ""), ("kg_impact", ""), ("kg_entity", ""),
+        ):
+            label, id_prop = _NODE_TABLES[table]
+            for row in session.execute(
+                text(f"DELETE FROM {table} WHERE {only_here}{extra} RETURNING id"), params
+            ).all():
+                _emit_node_delete(session, client_id, label, id_prop, str(row.id))
+        # Una relazione retta anche da altri resta, senza la frase che la spiegava:
+        # non si sa di quale fonte era.
+        session.execute(
+            text("UPDATE kg_relation SET evidence = '' WHERE source_ids && CAST(:src AS uuid[])"),
+            params,
+        )
+        _drop_source_refs(session, [source_id])
+        session.execute(text("DELETE FROM kg_source WHERE id = CAST(:s AS uuid)"), {"s": source_id})
+        _emit_node_delete(session, client_id, "Source", "source_id", source_id)
+
+
+def _drop_source_refs(session, source_ids: list[str]) -> None:
+    """Le righe che reggono anche su altre fonti restano, senza quelle cancellate."""
+    for table in _SOURCED_TABLES:
+        session.execute(
+            text(
+                f"UPDATE {table} SET source_ids = ARRAY("
+                "  SELECT unnest(source_ids) EXCEPT SELECT unnest(CAST(:src AS uuid[]))) "
+                "WHERE source_ids && CAST(:src AS uuid[])"
+            ),
+            {"src": source_ids},
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -345,15 +472,7 @@ def _erase_process_kg(process_id: str, client_id: str) -> tuple[dict[str, int], 
 
         # righe di altri processi: via le fonti cancellate e il processo dai colpiti
         if sources:
-            for table in _SOURCED_TABLES:
-                session.execute(
-                    text(
-                        f"UPDATE {table} SET source_ids = ARRAY("
-                        "  SELECT unnest(source_ids) EXCEPT SELECT unnest(CAST(:src AS uuid[]))) "
-                        "WHERE source_ids && CAST(:src AS uuid[])"
-                    ),
-                    sp,
-                )
+            _drop_source_refs(session, sources)
         for table in _AFFECTING_TABLES:
             session.execute(
                 text(

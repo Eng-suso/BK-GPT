@@ -46,9 +46,12 @@ def migration_lock() -> Iterator[None]:
     Il lock vive nel database `workspace`, l'unico sempre presente. Se il
     processo muore, Postgres chiude la connessione e libera il lock.
     """
-    if not settings.workspace_database_url:
-        raise RuntimeError("WORKSPACE_DATABASE_URL non configurata: non c'e' niente da migrare.")
-    with psycopg.connect(psycopg_url(settings.workspace_database_url), autocommit=True) as connection:
+    url = settings.workspace_owner_url
+    if not url:
+        raise RuntimeError(
+            "WORKSPACE_MIGRATOR_URL e WORKSPACE_DATABASE_URL non configurate: niente da migrare."
+        )
+    with psycopg.connect(psycopg_url(url), autocommit=True) as connection:
         logger.info("migrazioni: in attesa del lock")
         connection.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_LOCK_KEY,))
         try:

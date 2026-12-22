@@ -204,3 +204,37 @@ def test_a_real_date_still_names_the_file(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(episodic_store, "SOURCES_DIR", tmp_path)
     source = episodic_store.save_raw_source("e", "interview", "Titolo", "testo", "2026-12-01T09:30:00Z")
     assert Path(source["path"]).name.startswith("2026-12-01_titolo_")
+
+
+def test_a_stored_path_outside_the_owners_folder_is_neither_read_nor_deleted(
+    secret: Secret, tmp_path: Path
+) -> None:
+    """Il percorso sta in una riga del database: non basta per aprire un file qualsiasi (SEC-28)."""
+    outside = tmp_path.parent / f"{secret.canary}.txt"
+    outside.write_text("fuori", encoding="utf-8")
+    link = secret.path.parent / "link.md"
+    link.symlink_to(outside)
+    try:
+        with _as(secret.intruder):
+            assert episodic_store.read_source_text({"path": str(secret.path)}) == ""
+        with _as(secret.owner):
+            assert secret.canary in episodic_store.read_source_text({"path": str(secret.path)})
+            for path in (outside, link):
+                assert episodic_store.read_source_text({"path": str(path)}) == ""
+
+        # La riga di un episodio dell'intruso punta al file di A: cancellarla non lo tocca.
+        with _as(secret.intruder):
+            episodic_store.save_episode_memory(episode_type="note", title="mio", raw_content="mio")
+            mine = episodic_store.list_episode_memory()[0]
+            with episodic_store.episodic_connection() as session:
+                session.execute(
+                    text("UPDATE sources SET path = :p WHERE source_id = :s"),
+                    {"p": str(secret.path), "s": mine["source_id"]},
+                )
+            result = episodic_store.delete_episode_memory(
+                mine["episode_id"]
+            )
+        assert result["skipped_raw_source_paths"] == [str(secret.path)]
+        assert secret.path.exists()
+    finally:
+        outside.unlink()

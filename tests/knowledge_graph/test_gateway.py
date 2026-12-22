@@ -136,3 +136,55 @@ def _looks_like_uuid(value: str) -> bool:
         return True
     except ValueError:
         return False
+
+
+def test_another_account_never_reads_the_graph_even_across_a_forged_edge(scope, wait_projected):
+    """SEC-13: Neo4j non sa di chi e' un nodo. Un altro account conosce tutti gli id, e nel
+    grafo c'e' pure un arco falso fra un suo nodo e quello riservato: non legge niente."""
+    canary = f"Riservato {uuid.uuid4().hex}"
+    canonical.write_evidence(
+        consultant_id=scope["consultant"], client_id=scope["client"],
+        project_id=scope["project"], process_id=scope["process"],
+        entities=["CFO", canary],
+        relationships=[{"source": "CFO", "relation": "approves", "target": canary}],
+    )
+    other, other_client = str(uuid.uuid4()), str(uuid.uuid4())
+    with MIGRATOR.begin() as conn:
+        conn.execute(
+            text("INSERT INTO consultant (id, email, display_name) VALUES (:i,:e,'altro')"),
+            {"i": other, "e": f"{other}@t.local"},
+        )
+        _ctx(conn, other)
+        conn.execute(
+            text("INSERT INTO client (id, consultant_id, name) VALUES (:i,:c,'Altro')"),
+            {"i": other_client, "c": other},
+        )
+    canonical.write_evidence(
+        consultant_id=other, client_id=other_client,
+        entities=["CFO", "Ordine"],
+        relationships=[{"source": "CFO", "relation": "approves", "target": "Ordine"}],
+    )
+
+    def read(consultant: str, client: str) -> str:
+        return str(gateway.graph_retrieve(
+            consultant_id=consultant, client_id=client, entity_names=["CFO"],
+            process_id=scope["process"], allow_client_wide=True,
+        ))
+
+    try:
+        assert wait_projected(lambda: canary in read(scope["consultant"], scope["client"]))
+        assert wait_projected(lambda: "Ordine" in read(other, other_client))
+        with neo4j_store.get_driver().session() as neo:
+            forged = neo.run(
+                "MATCH (mine:Entity {client_id: $mine}), (theirs:Entity {client_id: $theirs}) "
+                "CREATE (mine)-[r:APPROVES {client_id: $mine, relation_id: randomUUID()}]->(theirs) "
+                "RETURN count(r) AS n",
+                mine=other_client, theirs=scope["client"],
+            ).single()["n"]
+        assert forged
+        assert canary not in read(other, other_client)
+        assert canary not in read(other, scope["client"])
+    finally:
+        with MIGRATOR.begin() as conn:
+            conn.execute(text("DELETE FROM consultant WHERE id = :i"), {"i": other})
+        neo4j_store.purge_client(other_client)

@@ -1,8 +1,8 @@
 """Alembic environment per il database operativo `workspace`.
 
-Schema semplice (nessuna RLS, nessuna funzione): le migration si appoggiano ai
-modelli SQLAlchemy (`metadata.create_all` dentro la revision). Il ruolo
-`delir_workspace` possiede il database, quindi puo' fare DDL.
+Le migration si appoggiano ai modelli SQLAlchemy (`metadata.create_all` dentro la
+revision). Girano come `delir_workspace`, che possiede il database; l'app in
+produzione usa `delir_workspace_app`, che non puo' fare DDL (SEC-30).
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool, text
 
+from backend.agent_checkpoint import create_checkpoint_tables
 from backend.settings import settings
 
 # lock advisory: `ensure_schema()` gira allo startup dell'app; se partono due
@@ -30,7 +31,7 @@ target_metadata = None
 
 
 def _workspace_url() -> str:
-    url = settings.workspace_database_url
+    url = settings.workspace_owner_url
     if not url:
         raise RuntimeError(
             "workspace_database_url non configurata: serve il DSN del database "
@@ -68,6 +69,7 @@ def run_migrations_online() -> None:
             # RLS (0047) gliele nasconderebbero e un UPDATE non toccherebbe niente.
             connection.execute(text("SELECT set_config('app.across_tenants', 'on', true)"))
             context.run_migrations()
+    create_checkpoint_tables(_workspace_url())
 
 
 if context.is_offline_mode():

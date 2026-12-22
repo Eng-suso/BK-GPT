@@ -12,7 +12,6 @@ import logging
 from typing import Any, TypedDict
 
 from backend.memory import pending_actions
-from backend.memory.episodic import episodic_store
 from backend.security import get_current_consultant_id
 
 logger = logging.getLogger(__name__)
@@ -159,10 +158,12 @@ def _forget(consultant_id: str, targets: list[dict[str, Any]], reason: str) -> i
 
 
 def _delete_evidence(targets: list[dict[str, Any]]) -> int:
+    from backend.memory.knowledge_graph import erase
+
     deleted = 0
     for target in targets:
         try:
-            result = episodic_store.delete_episode_memory(target["id"])
+            result = erase.erase_episode(target["id"])
         except Exception:  # noqa: BLE001 - le altre si provano comunque, il conteggio dice quante mancano
             logger.exception("cancellazione confermata non riuscita: episodio %s", target["id"])
             continue

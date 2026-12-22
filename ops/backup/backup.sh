@@ -15,10 +15,11 @@
 # Variabili:
 #   PGHOST PGPORT PGUSER PGPASSWORD  il superuser del cluster (legge tutto, RLS compresa)
 #   BACKUP_AGE_RECIPIENT             obbligatoria: chiave pubblica age (age1...)
-#   BACKUP_REMOTE                    obbligatoria: destinazione rclone (oci:bucket/delir) o una cartella
+#   BACKUP_REMOTE                    obbligatoria: destinazione rclone (s3:bucket/prod) o una cartella
 #   BACKUP_DATABASES                 default "delir workspace mem0"
 #   BACKUP_APPDATA_DIR               default /appdata; se non esiste si salta, e lo si dice
-#   BACKUP_RETENTION_DAYS            default 30: i backup piu' vecchi si cancellano dalla destinazione
+#   BACKUP_RETENTION_DAYS            default 30: i backup piu' vecchi si cancellano dalla destinazione;
+#                                    0 = non cancella (ci pensa la lifecycle del bucket)
 #   BACKUP_WORK_DIR                  default /tmp/delir-backup
 #   BACKUP_STATUS_FILE               se impostata, ci scrive l'esito (JSON) per il controllo di salute
 #   PG_BIN                           cartella di pg_dump della versione del server, se non e' nel PATH
@@ -121,13 +122,17 @@ tar -C "$WORK_ROOT" -cf "${WORK_ROOT}/${NAME}.tar" "$NAME"
 age -r "$BACKUP_AGE_RECIPIENT" -o "${WORK_ROOT}/${NAME}.tar.age" "${WORK_ROOT}/${NAME}.tar"
 rm -f "${WORK_ROOT}/${NAME}.tar"
 
-rclone copyto --no-traverse "${WORK_ROOT}/${NAME}.tar.age" "${BACKUP_REMOTE%/}/${NAME}.tar.age"
+# Il nome e' nuovo a ogni backup: non si chiede alla destinazione se c'e' gia', cosi'
+# basta una chiave che sa solo scrivere.
+rclone copyto --no-check-dest "${WORK_ROOT}/${NAME}.tar.age" "${BACKUP_REMOTE%/}/${NAME}.tar.age"
 SIZE=$(du -h "${WORK_ROOT}/${NAME}.tar.age" | cut -f1)
 log "caricato in ${BACKUP_REMOTE%/}/${NAME}.tar.age ($SIZE)"
 
 # Conservazione: i backup piu' vecchi di RETENTION_DAYS escono dalla destinazione.
-rclone delete --min-age "${RETENTION_DAYS}d" --include "delir-*.tar.age" "${BACKUP_REMOTE%/}" || \
-  log "ATTENZIONE: pulizia dei backup vecchi non riuscita"
+if [ "$RETENTION_DAYS" -gt 0 ]; then
+  rclone delete --min-age "${RETENTION_DAYS}d" --include "delir-*.tar.age" "${BACKUP_REMOTE%/}" || \
+    log "ATTENZIONE: pulizia dei backup vecchi non riuscita"
+fi
 
 cleanup
 trap - ERR

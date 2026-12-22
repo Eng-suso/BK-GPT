@@ -802,11 +802,11 @@ def _chunk_text(content: str) -> list[str]:
     return chunks
 
 
-def _content_hash(text_value: str) -> str:
+def content_hash_of(text_value: str) -> str:
     return hashlib.sha256(text_value.encode("utf-8")).hexdigest()
 
 
-def _indexed_source(session: Session, consultant_id: str, client_id: str, content_hash: str) -> str | None:
+def indexed_source(session: Session, consultant_id: str, client_id: str, content_hash: str) -> str | None:
     """L'id della `kg_source` con questo contenuto, se c'e' gia' (con o senza vettori)."""
     row = session.execute(
         text(
@@ -831,7 +831,7 @@ def source_already_indexed(consultant_id: str, client_id: str, content: str) -> 
     if not text_value:
         return False
     with canonical_session(consultant_id, client_id) as session:
-        source_id = _indexed_source(session, consultant_id, client_id, _content_hash(text_value))
+        source_id = indexed_source(session, consultant_id, client_id, content_hash_of(text_value))
         if source_id is None:
             return False
         # Una sorgente scritta quando l'embedding non c'era ha i chunk senza
@@ -894,7 +894,7 @@ def write_source_chunks(
     if not text_value:
         return None, 0
     kind = _enum(kind, _SOURCE_KINDS, "note")
-    content_hash = _content_hash(text_value)
+    content_hash = content_hash_of(text_value)
 
     # Si embedda solo una sorgente nuova, e mai con una sessione aperta: la
     # chiamata all'embedder e' di rete. Senza una transazione del chiamante il
@@ -903,7 +903,7 @@ def write_source_chunks(
         _, prepared = prepare_source_if_new(consultant_id, client_id, text_value)
 
     with _open(consultant_id, client_id, tx) as session:
-        existing = _indexed_source(session, consultant_id, client_id, content_hash)
+        existing = indexed_source(session, consultant_id, client_id, content_hash)
         if existing:
             return existing, 0
         # Resta un caso solo in cui si embedda qui dentro: `write_evidence` ha

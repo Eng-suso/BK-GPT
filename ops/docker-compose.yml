@@ -4,7 +4,7 @@
 #   cp .env.example .env      # e cambia le password
 #   docker compose up -d
 #
-# Niente e' esposto oltre 127.0.0.1. Sulla Oracle Free VM questi servizi
+# Niente e' esposto oltre 127.0.0.1. Sulla macchina di produzione questi servizi
 # restano sulla rete docker interna, mai sulla :443; l'accesso passa solo
 # dal gateway applicativo (INV-9).
 #
@@ -25,6 +25,7 @@ services:
       DELIR_WORKER_PASSWORD: ${DELIR_WORKER_PASSWORD:?serve DELIR_WORKER_PASSWORD}
       DELIR_MEM0_PASSWORD: ${DELIR_MEM0_PASSWORD:?serve DELIR_MEM0_PASSWORD}
       DELIR_WORKSPACE_PASSWORD: ${DELIR_WORKSPACE_PASSWORD:?serve DELIR_WORKSPACE_PASSWORD}
+      DELIR_WORKSPACE_APP_PASSWORD: ${DELIR_WORKSPACE_APP_PASSWORD:-}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:

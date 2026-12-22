@@ -41,6 +41,7 @@ if os.environ.get("DELIR_TRACE_TESTS", "").strip().lower() not in {"1", "true", 
 
 _DB_URL_KEYS = (
     "WORKSPACE_DATABASE_URL",
+    "WORKSPACE_MIGRATOR_URL",
     "CANONICAL_DATABASE_URL",
     "CANONICAL_MIGRATOR_URL",
     "CANONICAL_WORKER_URL",
@@ -52,7 +53,7 @@ _TEST_NEO4J_PORT = int(os.environ.get("DELIR_TEST_NEO4J_PORT", "7688"))
 
 # Lo stack di test nasce dagli script di `ops/postgres/init`: i nomi dei database
 # sono i loro, non quelli che il `.env` di sviluppo puo' aver preso nel tempo.
-_TEST_DB_NAMES = {"WORKSPACE_DATABASE_URL": "workspace"}
+_TEST_DB_NAMES = {"WORKSPACE_DATABASE_URL": "workspace", "WORKSPACE_MIGRATOR_URL": "workspace"}
 
 
 def _with_port(url: str, port: int, dbname: str | None = None) -> str:

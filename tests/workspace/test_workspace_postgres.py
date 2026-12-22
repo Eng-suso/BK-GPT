@@ -61,12 +61,12 @@ def test_workspace_round_trip_and_tenant_isolation():
 
 
 def test_langgraph_checkpointer_is_postgres():
-    from backend.agent_checkpoint import get_checkpointer
+    from backend.agent_checkpoint import create_checkpoint_tables, get_checkpointer
 
+    # Le tabelle le crea la migrazione, a ogni giro: ripeterla non deve sollevare.
+    create_checkpoint_tables(settings.workspace_owner_url)
     saver = get_checkpointer()
     assert type(saver).__name__ == "PostgresSaver"
-    # setup() e' idempotente: una seconda chiamata non deve sollevare
-    saver.setup()
     cfg = {"configurable": {"thread_id": f"ck-{uuid.uuid4().hex[:8]}"}}
     assert saver.get(cfg) is None  # thread nuovo, nessun checkpoint
 

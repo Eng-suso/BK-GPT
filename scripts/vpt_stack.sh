@@ -24,11 +24,12 @@ RUNNER_LOG="$STATE/runner.log"
 export POSTGRES_USER=delir_super POSTGRES_DB=delir
 export DELIR_MIGRATOR_PASSWORD=ci-migrator DELIR_APP_PASSWORD=ci-app
 export DELIR_WORKER_PASSWORD=ci-worker DELIR_MEM0_PASSWORD=ci-mem0
-export DELIR_WORKSPACE_PASSWORD=ci-workspace
+export DELIR_WORKSPACE_PASSWORD=ci-workspace DELIR_WORKSPACE_APP_PASSWORD=ci-workspace-app
 
 env_lines() {
   cat <<EOF
-export WORKSPACE_DATABASE_URL=postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:$PG_PORT/workspace
+export WORKSPACE_DATABASE_URL=postgresql+psycopg://delir_workspace_app:ci-workspace-app@127.0.0.1:$PG_PORT/workspace
+export WORKSPACE_MIGRATOR_URL=postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:$PG_PORT/workspace
 export CANONICAL_DATABASE_URL=postgresql+psycopg://delir_app:ci-app@127.0.0.1:$PG_PORT/delir
 export CANONICAL_MIGRATOR_URL=postgresql+psycopg://delir_migrator:ci-migrator@127.0.0.1:$PG_PORT/delir
 export CANONICAL_WORKER_URL=postgresql+psycopg://delir_worker:ci-worker@127.0.0.1:$PG_PORT/delir

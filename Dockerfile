@@ -1,6 +1,6 @@
 # Immagine di DeliR: backend FastAPI + frontend compilato, un solo container.
 #
-#   docker buildx build --platform linux/arm64 -t delir:dev .      # VM Oracle A1
+#   docker buildx build --platform linux/arm64 -t delir:dev .      # produzione (EC2 arm64)
 #   docker build -t delir:dev .                                    # macchina locale
 #
 # Avvio: ops/docker/entrypoint.sh, un ruolo per container (migrate, worker, app).
