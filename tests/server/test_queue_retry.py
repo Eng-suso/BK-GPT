@@ -128,7 +128,8 @@ def test_rate_limited_pass_stops_early_but_keeps_what_it_applied(monkeypatch):
             sql = str(statement)
             if "SELECT" in sql:
                 self.calls.append({"sql": sql, "params": dict(params or {})})
-                return _Result(rows)
+                # Le righe in coda sono aggiunte: nessuna cancellazione aspetta.
+                return _Result([] if "op = 'delete'" in sql else rows)
             return super().execute(statement, params)
 
     class _Result:
