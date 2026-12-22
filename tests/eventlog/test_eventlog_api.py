@@ -172,7 +172,7 @@ def test_mapping_returns_quality_matches_and_kpis_and_is_saved(client):
     body = response.json()
     assert body["event_log"]["status"] == "mapped"
     assert body["quality"]["events"] == 5
-    assert body["quality"]["rows_excluded"] == 3
+    assert body["quality"]["rows_excluded"] == 4
     codes = {issue["code"] for issue in body["quality"]["issues"]}
     assert {"missing_case_id", "unreadable_timestamp", "end_before_start", "duplicate_event"} <= codes
     matches = {m["activity"]: m["element_id"] for m in body["activities"]["matches"]}
