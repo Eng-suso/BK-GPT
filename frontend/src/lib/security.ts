@@ -1,6 +1,5 @@
 type RuntimeAuthConfig = {
   DELIR_API_TOKEN?: string;
-  DELIR_ADMIN_TOKEN?: string;
   DELIR_TENANT_ID?: string;
 };
 
@@ -61,30 +60,16 @@ function tenantId(): string {
 }
 
 function apiToken(): string {
-  return accessToken || memoryCredentials?.token || sessionValue(TOKEN_KEY) || runtimeConfig().DELIR_API_TOKEN || import.meta.env.VITE_DELIR_API_TOKEN || "";
+  return accessToken || memoryCredentials?.token || sessionValue(TOKEN_KEY) || runtimeConfig().DELIR_API_TOKEN || "";
 }
 
-function adminToken(): string {
-  return runtimeConfig().DELIR_ADMIN_TOKEN || import.meta.env.VITE_DELIR_ADMIN_TOKEN || "";
-}
-
-export function authHeaders(
-  headers?: HeadersInit,
-  options: { admin?: boolean } = {},
-): Headers {
+export function authHeaders(headers?: HeadersInit): Headers {
   const next = new Headers(headers);
   const token = apiToken();
 
   next.set("X-DeliR-Tenant-ID", tenantId());
   if (token) {
     next.set("Authorization", `Bearer ${token}`);
-  }
-
-  if (options.admin) {
-    const admin = adminToken();
-    if (admin) {
-      next.set("X-DeliR-Admin-Token", admin);
-    }
   }
 
   return next;

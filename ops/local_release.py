@@ -140,6 +140,9 @@ class LocalReleaseSettings(Settings):
         ]
         if not allowed or any(not TENANT_PATTERN.fullmatch(item) for item in allowed):
             raise ValueError("allowlist tenant non valida")
+        if len(allowed) > 1:
+            # Come l'app (SEC-02): il token condiviso li aprirebbe tutti.
+            raise ValueError("un solo tenant con il token condiviso")
         if self.delir_default_tenant_id not in allowed:
             raise ValueError("tenant di default assente dalla allowlist")
         if self.DELIR_PUBLIC_ORIGIN != f"http://127.0.0.1:{self.APP_PORT}":

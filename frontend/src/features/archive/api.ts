@@ -157,7 +157,7 @@ function runLifecycle(
   }
   if (action === "restore") return http(`${base}/restore`, { method: "POST" });
   // Eliminare e' idempotente sul backend: un record gia' tolto non e' un errore.
-  return http(base, { method: "DELETE", admin: true });
+  return http(base, { method: "DELETE" });
 }
 
 /**

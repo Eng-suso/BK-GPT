@@ -80,7 +80,6 @@ export async function createChatSession(input: {
 export function deleteChatSession(threadId: string): Promise<void> {
   return http<void>(`${SESSIONS_BASE}/${threadId}`, {
     method: "DELETE",
-    admin: true,
   });
 }
 
@@ -88,7 +87,6 @@ export function clearChatSessions(scopeKey: string): Promise<void> {
   const params = new URLSearchParams({ scope_key: scopeKey });
   return http<void>(`${SESSIONS_BASE}?${params}`, {
     method: "DELETE",
-    admin: true,
   });
 }
 

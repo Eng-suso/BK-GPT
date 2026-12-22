@@ -139,7 +139,7 @@ def setup_api_error_handlers(app: FastAPI) -> None:
         )
 
     from backend.eventlog.service import ConformanceUnavailable
-    from backend.database import ChatSessionNotAvailable
+    from backend.database import ChatSessionBusy, ChatSessionNotAvailable
     from backend.simulation.ir.soundness import UnsoundProcessError
     from backend.workspace_database import UnreadableReviewError
 
@@ -162,6 +162,13 @@ def setup_api_error_handlers(app: FastAPI) -> None:
         """La conversazione di un altro account: si risponde come se non esistesse."""
         return api_error_response(
             request, status_code=404, code="not_found", message="Conversazione non trovata."
+        )
+
+    @app.exception_handler(ChatSessionBusy)
+    async def chat_session_busy_handler(request: Request, exc: ChatSessionBusy):
+        """Un agente sta rispondendo: la cancellazione si riprova fra poco."""
+        return api_error_response(
+            request, status_code=409, code="agent_thread_busy", message=str(exc), retryable=True
         )
 
     @app.exception_handler(ConformanceUnavailable)

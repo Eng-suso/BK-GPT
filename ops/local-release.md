@@ -63,7 +63,8 @@ cancellare clienti, progetti, processi o il workspace (header
 - manca la chiave admin, oppure e' piu' corta di 32 caratteri, oppure coincide
   col token API;
 - il token API e' piu' corto di 32 caratteri;
-- l'allowlist dei tenant e' vuota, oppure non contiene il tenant di default;
+- l'allowlist dei tenant e' vuota, ne contiene piu' di uno, oppure non contiene
+  il tenant di default;
 - `DELIR_CORS_ORIGINS` contiene `*` o e' vuota.
 
 L'errore elenca tutti i problemi insieme, con il nome delle variabili e mai i
@@ -122,7 +123,8 @@ richiedono una credenziale di staging dedicata, inserita solo nel file ignorato,
 e una verifica separata dei costi. L'API è autenticata; `/health/ready` è
 pubblica. `DELIR_DEFAULT_TENANT_ID` e `DELIR_ALLOWED_TENANT_IDS` sono
 configurati separatamente: il default serve richieste senza header tenant e
-deve comparire nella allowlist; la allowlist può contenere più tenant. Il
+deve comparire nella allowlist, che contiene un solo tenant: chi ha il token
+condiviso aprirebbe tutti gli altri. Per più persone serve Supabase. Il
 vecchio `DELIR_TENANT_ID` resta solo come fallback compatibile nel compose del
 pilota. Questo non costituisce una soluzione completa di identità multi-tenant.
 

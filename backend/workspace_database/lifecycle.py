@@ -7,6 +7,11 @@ import logging
 from sqlalchemy import func, select
 
 from backend.agents.chat_mode import assert_write_allowed
+from backend.database import (
+    delete_chat_sessions_of_process,
+    delete_chat_sessions_of_projects,
+    delete_chat_sessions_of_workspace,
+)
 from backend.workspace_database._common import now_iso, tenant_id, tenant_row
 from backend.workspace_database.registry import client_to_dict, process_to_dict, project_to_dict
 from backend.workspace_storage import (
@@ -315,6 +320,7 @@ def delete_client(client_id: str) -> dict:
         )
     from backend.memory.knowledge_graph import erase
 
+    delete_chat_sessions_of_projects(project_ids)
     erase.erase_client_sources(client_name, client_source_ids)
     erase.erase_client(client_name, project_ids)
 
@@ -373,6 +379,7 @@ def delete_project(project_id: str) -> dict:
             return _already_deleted(project_id)
     from backend.memory.knowledge_graph import erase
 
+    delete_chat_sessions_of_projects([project_id])
     erase.erase_project(project_id)
 
     with workspace_connection() as session:
@@ -393,7 +400,9 @@ def delete_project(project_id: str) -> dict:
 def delete_process(process_id: str) -> dict:
     """Elimina un processo, il suo modello BPMN e le fonti che vi puntavano.
 
-    Prima l'evidenza nel cervello (GR-13, `knowledge_graph.erase`), poi il
+    Prima le sue chat, con la memoria dell'agente: gli id si riusano, e una
+    chat rimasta tornerebbe nel processo nuovo con lo stesso nome. Poi
+    l'evidenza nel cervello (GR-13, `knowledge_graph.erase`), infine il
     workspace: se la prima parte fallisce il processo resta e si puo' riprovare.
     Nell'ordine opposto l'evidenza resterebbe senza processo, pronta a tornare
     quando qualcuno ricrea un processo con lo stesso nome.
@@ -408,6 +417,7 @@ def delete_process(process_id: str) -> dict:
         project_id = found.project_id
     from backend.memory.knowledge_graph import erase
 
+    delete_chat_sessions_of_process(process_id)
     erase.erase_process(project_id, process_id)
 
     with workspace_connection() as session:
@@ -577,6 +587,23 @@ def list_archive() -> dict:
 
 
 def reset_workspace() -> None:
+    """Svuota lo spazio di lavoro del tenant corrente.
+
+    I clienti escono dalla stessa strada di `delete_client`, che toglie anche
+    interviste, affermazioni e memorie: gli id si riusano, e quello che resta
+    tornerebbe nel primo progetto con lo stesso nome.
+    """
+    delete_chat_sessions_of_workspace()
+    with workspace_connection() as session:
+        client_ids = list(
+            session.execute(
+                select(WorkspaceClient.id).where(WorkspaceClient.tenant_id == tenant_id())
+            ).scalars()
+        )
+    for client_id in client_ids:
+        delete_client(client_id)
+
+    # Quello che non sta sotto nessun cliente.
     storage_keys: list[str] = []
     with workspace_connection() as session:
         current_tenant_id = tenant_id()

@@ -1,17 +1,30 @@
 import json
+import logging
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from sqlalchemy import ForeignKey, String, Text, and_, func, select
+from sqlalchemy import ColumnElement, ForeignKey, String, Text, and_, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
+from backend.agent_checkpoint import (
+    agent_checkpoint_thread_id,
+    conversation_keys,
+    delete_checkpoints,
+)
 from backend.local_store import local_engine
 from backend.search_text import like_patterns, search_terms, snippet
 from backend.security import get_current_tenant_id
+from backend.services.thread_lock import lock_until_commit
+
+logger = logging.getLogger(__name__)
 
 
 class ChatSessionNotAvailable(ValueError):
     """La conversazione esiste, ma in un altro spazio di lavoro: per chi chiede non c'e'."""
+
+
+class ChatSessionBusy(RuntimeError):
+    """Un agente sta rispondendo nella conversazione: ora non si puo' cancellare."""
 
 
 class Base(DeclarativeBase):
@@ -361,6 +374,11 @@ def append_chat_message(
         if chat_session is not None and chat_session.tenant_id != tenant_id:
             raise ChatSessionNotAvailable("Sessione non disponibile per il tenant corrente.")
 
+        if chat_session is None and role == "assistant":
+            # Cancellata mentre l'agente finiva: la risposta non la fa rinascere.
+            logger.info("risposta non salvata: la conversazione %s non c'e' piu'", thread_id)
+            return
+
         if chat_session is None:
             chat_session = ChatSession(
                 thread_id=thread_id,
@@ -428,32 +446,52 @@ def title_from_message(message: str) -> str:
     return compact[:34] + "..." if len(compact) > 34 else compact
 
 
-def delete_chat_session(thread_id: str) -> None:
-    tenant_id = get_current_tenant_id()
-    with chat_connection() as session:
-        chat_session = session.get(ChatSession, thread_id)
+def _delete_sessions(*conditions: ColumnElement[bool]) -> None:
+    """Toglie le conversazioni del tenant corrente con la memoria dell'agente.
 
-        if chat_session is not None and chat_session.tenant_id == tenant_id:
+    Raises:
+        ChatSessionBusy: Un agente sta ancora rispondendo in una di loro. Non si
+            cancella niente: il turno riscriverebbe quello che si toglie.
+    """
+    with chat_connection() as session:
+        for chat_session in session.execute(
+            select(ChatSession)
+            .where(ChatSession.tenant_id == get_current_tenant_id(), *conditions)
+            .order_by(ChatSession.thread_id)
+        ).scalars():
+            # Un turno prende il lock del proprio scope, che puo' non essere quello salvato.
+            keys = conversation_keys(session, chat_session.thread_id)
+            own_key = agent_checkpoint_thread_id(chat_session.thread_id, chat_session.scope_key)
+            if not all(lock_until_commit(session, key) for key in {own_key, *keys}):
+                raise ChatSessionBusy(
+                    f"L'agente sta ancora rispondendo nella conversazione \"{chat_session.title}\": "
+                    "attendi la fine della risposta e riprova."
+                )
+            delete_checkpoints(session, keys)
             session.delete(chat_session)
+
+
+def delete_chat_session(thread_id: str) -> None:
+    _delete_sessions(ChatSession.thread_id == thread_id)
 
 
 def delete_all_chat_sessions() -> None:
-    tenant_id = get_current_tenant_id()
-    with chat_connection() as session:
-        for chat_session in session.execute(
-            select(ChatSession).where(ChatSession.tenant_id == tenant_id)
-        ).scalars():
-            session.delete(chat_session)
+    _delete_sessions()
 
 
 def delete_chat_sessions_by_scope(scope_key: str) -> None:
-    tenant_id = get_current_tenant_id()
-    with chat_connection() as session:
-        statement = (
-            select(ChatSession)
-            .where(ChatSession.scope_key == scope_key)
-            .where(ChatSession.tenant_id == tenant_id)
-        )
+    _delete_sessions(ChatSession.scope_key == scope_key)
 
-        for chat_session in session.execute(statement).scalars():
-            session.delete(chat_session)
+
+def delete_chat_sessions_of_process(process_id: str) -> None:
+    _delete_sessions(ChatSession.process_id == process_id)
+
+
+def delete_chat_sessions_of_projects(project_ids: list[str]) -> None:
+    """Le chat dei progetti, comprese quelle dei loro processi e dei loro canvas."""
+    _delete_sessions(ChatSession.project_id.in_(project_ids))
+
+
+def delete_chat_sessions_of_workspace() -> None:
+    """Le chat di ogni progetto. Restano quelle generali del consulente."""
+    _delete_sessions(ChatSession.project_id.is_not(None))
