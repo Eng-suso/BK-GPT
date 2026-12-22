@@ -60,7 +60,10 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-06 workspace | **PASS**, su `main` (PR #262) | `0047_workspace_rls`: RLS su ogni tabella con `tenant_id`; `backend/local_store.py` imposta il tenant a ogni transazione, `across_tenants` per code e link pubblici. scelta confermata da Sohayb il 2026-12-22 |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
 | SEC-11 ruoli DB | corretto, sesta PR | ogni password del database in un solo servizio: `migrate`, `worker`, `app` |
-| SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
+| SEC-13, 14 Neo4j e Mem0 | in corso | corretto: `forget` leggeva e cancellava una memoria Mem0 per id senza guardare di chi è. Mancano i test canary con due account su ogni percorso di lettura |
+| SEC-28 percorsi dei file | corretto, settima PR | scrittura su `main` (PR #264); ora anche lettura e cancellazione solo nella cartella dello spazio di lavoro |
+| SEC-30 ruolo unico del workspace | in parte, settima PR | corretto: `across_tenants` si chiude anche se il blocco solleva. Mancano i ruoli separati, vedi sotto |
+| Cancellazione completa (P0) | da fare | le copie che restano: riassunto e claim di un'intervista cancellata da sola, memoria Mem0 ancora in coda, testo in `mem0_projection_log`, `pending_action` |
 | SEC-15 tool distruttivi | **su `main`** (PR #261) | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
 | SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
@@ -97,6 +100,15 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 - Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
 Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).
+
+**Terza review (2026-12-22, commit `6bbcd27c`).** Conferma RLS, backup e percorsi in scrittura; non vede ancora SEC-11.
+Restano due residui verificati nel codice (SEC-28 in lettura e cancellazione, SEC-30) e la lista delle prove sulla VM.
+- SEC-29: chiuso, il pilota parte da un database vuoto.
+- SEC-30, prossimo passo: `delir_workspace` possiede le tabelle ed è il ruolo dell'app, quindi SQL arbitrario potrebbe
+  togliere la RLS o accendere `app.across_tenants`. Serve un ruolo dell'app con soli permessi sulle righe; il
+  proprietario resta a `migrate`. Con un database vuoto basta `ops/postgres/init/02-workspace.sh`. Attenzione: il
+  checkpointer crea le sue tabelle all'avvio dell'app (`agent_checkpoint.py`, `saver.setup()`), va spostato in `migrate`.
+  Le letture fra spazi vanno poi in funzioni SQL o in un ruolo a parte: si usano in circa 20 punti.
 
 **SEC-11, cosa sapere.** In produzione l'immagine ha tre ruoli (`ops/docker/entrypoint.sh`): `migrate` ha la password
 di `delir_migrator` ed esce, `worker` ha quella di `delir_worker` e lavora ingestion, Neo4j e Mem0, `app` non ha nessuna
