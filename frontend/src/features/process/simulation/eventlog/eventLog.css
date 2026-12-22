@@ -147,7 +147,8 @@
 .sim-rule-cases > ul > li > button:hover, .sim-rule-cases > ul > li > button[aria-expanded="true"] { border-color: var(--ring); }
 .sim-rule-cases > ul > li > button span { color: var(--muted-foreground); }
 .sim-rule-case { display: grid; gap: 8px; min-width: 0; padding-left: 8px; }
-.sim-rule-timeline { display: grid; max-height: min(54vh, 480px); overflow: auto; }
+.sim-rule-timeline { max-height: min(54vh, 480px); overflow: auto; }
+.sim-rule-timeline ol { display: grid; }
 .sim-rule-timeline li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 8px; border-left: 2px solid var(--border); font-size: var(--font-size-100); }
 .sim-rule-timeline time, .sim-rule-timeline small { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--font-size-75); }
 .sim-rule-timeline li[data-proof] { border-left-color: var(--domain-validation-warning-border); background: var(--domain-validation-warning-surface); }

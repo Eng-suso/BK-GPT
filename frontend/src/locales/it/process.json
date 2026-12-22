@@ -1876,7 +1876,7 @@
           "variants_truncated": "Rigiocate le {{kept}} varianti più frequenti; {{dropped}} varianti rare escluse."
         },
         "precision": {
-          "title": "Strade previste che nessuno prende",
+          "title": "Quanto del disegno si usa davvero",
           "none": "Non si può misurare: nessun caso comincia come vuole il disegno.",
           "reading": {
             "all": "Tutto quello che il disegno permette succede davvero.",
@@ -1976,7 +1976,7 @@
         "andColumn": "e «{{column}}»",
         "dropColumn": "Togli «{{column}}»",
         "togetherWith": "Insieme a",
-        "addColumn": "Aggiungi un'altra colonna"
+        "addColumn": "Altra colonna"
       },
       "coverage": {
         "title": "Scegli il periodo da analizzare",

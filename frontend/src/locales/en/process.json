@@ -1874,7 +1874,7 @@
           "variants_truncated": "Replayed the {{kept}} most frequent variants; {{dropped}} rare variants excluded."
         },
         "precision": {
-          "title": "Designed paths nobody takes",
+          "title": "How much of the design is really used",
           "none": "Cannot be measured: no case starts the way the design wants.",
           "reading": {
             "all": "Everything the design allows really happens.",
@@ -1974,7 +1974,7 @@
         "andColumn": "and “{{column}}”",
         "dropColumn": "Remove “{{column}}”",
         "togetherWith": "Together with",
-        "addColumn": "Add another column"
+        "addColumn": "Another column"
       },
       "coverage": {
         "title": "Choose the period to analyse",

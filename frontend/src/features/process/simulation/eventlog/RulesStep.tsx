@@ -60,7 +60,6 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
           )}
           {saved.length === 0 ? <p className="sim-eventlog-hint">{t(`${KEY}.empty`)}</p> : (
             <>
-              <ConcludedCases report={result} note={t(`${KEY}.onlyConcluded`)} disabled={pending} onChange={(closedBy) => store(saved, closedBy).catch(() => undefined)} />
               <h3 className="sim-eventlog-title">{t(`${KEY}.list`)}</h3>
               <ul className="sim-rules">
                 {saved.map((rule) => (
@@ -69,6 +68,7 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
                     onDelete={() => store(saved.filter((item) => item.id !== rule.id))} />
                 ))}
               </ul>
+              <ConcludedCases report={result} note={t(`${KEY}.onlyConcluded`)} disabled={pending} onChange={(closedBy) => store(saved, closedBy).catch(() => undefined)} />
             </>
           )}
         </>
