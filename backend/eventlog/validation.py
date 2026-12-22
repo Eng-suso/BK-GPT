@@ -13,6 +13,7 @@ from datetime import datetime
 from math import sqrt
 from statistics import mean, stdev
 
+from backend.eventlog.kpi import percentile
 from backend.eventlog.model import EventLog
 from backend.simulation.student_t import t_quantile
 
@@ -83,13 +84,6 @@ def _ngd(a: Counter[tuple[str, str]], b: Counter[tuple[str, str]]) -> float:
     return sum(abs(a[key] - b[key]) for key in a.keys() | b.keys()) / denominator if denominator else 0.0
 
 
-def _percentile(values: list[float], fraction: float) -> float:
-    ordered = sorted(values)
-    position = (len(ordered) - 1) * fraction
-    lower = int(position)
-    return ordered[lower] + (ordered[min(lower + 1, len(ordered) - 1)] - ordered[lower]) * (position - lower)
-
-
 def _interval(values: list[float]) -> dict:
     # La t di Student degli esperimenti (`simulation/student_t.py`): una fonte sola.
     half = t_quantile(0.975, len(values) - 1) * stdev(values) / sqrt(len(values)) if len(values) > 1 else None
@@ -108,8 +102,8 @@ def validate(real: EventLog, simulated: list[tuple[int, EventLog]]) -> dict:
         raise ValueError("Una replica non contiene casi completi con inizio e fine.")
     values: dict[str, tuple[float, list[float]]] = {
         "cycle": (mean(reference.cycle), [mean(item.cycle) for _, item in measured]),
-        "p50": (_percentile(reference.cycle, 0.5), [_percentile(item.cycle, 0.5) for _, item in measured]),
-        "p90": (_percentile(reference.cycle, 0.9), [_percentile(item.cycle, 0.9) for _, item in measured]),
+        "p50": (percentile(reference.cycle, 0.5), [percentile(item.cycle, 0.5) for _, item in measured]),
+        "p90": (percentile(reference.cycle, 0.9), [percentile(item.cycle, 0.9) for _, item in measured]),
         "between": (mean(reference.between), [mean(item.between) for _, item in measured]),
         "processing": (mean(reference.processing), [mean(item.processing) for _, item in measured]),
         "throughput": (reference.throughput, [item.throughput for _, item in measured]),
@@ -126,7 +120,7 @@ def validate(real: EventLog, simulated: list[tuple[int, EventLog]]) -> dict:
     return {"referenceCases": len(reference.cycle), "simulatedCases": [len(item.cycle) for _, item in measured],
             "replications": len(measured),
             "runIds": [run_id for run_id, _ in measured], "kpis": kpis, "distances": distances,
-            "pooledCycle": {"p50": _percentile(pooled_cycles, 0.5), "p90": _percentile(pooled_cycles, 0.9)},
+            "pooledCycle": {"p50": percentile(pooled_cycles, 0.5), "p90": percentile(pooled_cycles, 0.9)},
             "firstWaitSimulated": _interval([item.first_wait for _, item in measured if item.first_wait is not None])
             if all(item.first_wait is not None for _, item in measured) else None,
             "basis": "first_observed_start_and_between_activities"}

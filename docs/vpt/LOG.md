@@ -18,21 +18,22 @@ Modello:
 
 ---
 
-## 2026-12-22 — SEC-17 file caricati — corretto, ottava PR
+## 2026-12-22 — MATRICE M1 confronti, tempi fra i passi e qualità ai bordi — fatto
 
-- Branch: `claude/gifted-mayer-5dtcja`. Un Excel di 180 KB portava l'app a 2,5 GB, un log di 400 KB oltre 3 GB; un DOCTYPE
-  dopo un commento o in UTF-16 passava, come un file con l'estensione sbagliata.
-- Ora i parser girano in un processo con limiti e senza password, il contenuto si controlla per intero e docling sta su una
-  rete senza uscita.
-- Iterazioni sulla memoria: 1) 384 MB → un Excel onesto da 100.000 celle rifiutato; 2) risposta a righe, una sola copia del
-  foglio, un solo thread numpy → 150.000 celle con formule in 229 MB; 3) la risposta di docling costava 830 MB all'app →
-  anche lei nel figlio, con 768 MB: 200 pagine da 300 celle l'una.
-- Code review: 9 rilievi, tutti corretti (spazi prima del DOCTYPE, file onesti rifiutati, guasti della macchina attribuiti
-  al file, UTF-16 senza BOM). Trovato anche un controllo quadratico sulle colonne dei log.
-- Gate UX: rifiuto letto su desktop e mobile, `ux/sec-17/`.
-- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-18.
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `code-review` (4 rilievi, tutti corretti), `simplify`
+  (percentili, periodo solito e lettura del log mappato in un punto solo). Isolamento fra tenant controllato a mano e con un test.
+- Meta: righe "Tempi di ciclo", "Fornitori e rework" e "Qualità dei dati" ottenute dalle schermate e uguali al calcolo
+  indipendente → misura: 87 valori su 87 (comando: `scripts/benchmark_bpic2019_screen.mjs`, poi `benchmark_bpic2019.py compare --scale`).
+- Iterazioni: 1) 66 su 66 sull'estratto; 2) 86 su 87 con i file grandi: lo script leggeva prima della fine del ricalcolo → 87 su 87.
+- Cosa è cambiato: passo "Confronti" nel percorso del log (non serve un disegno); scelta del periodo e dei casi tagliati nella
+  qualità dei dati, valida per tutte le analisi del file e mai salvata nei template.
+- Risultato che corregge il nostro racconto: i 21 giorni in più di "Sblocca pagamento" a parità di fornitore spariscono nella
+  mediana; in media ne restano 11.
+- Gate UX: schermate desktop e mobile aperte e lette, in `ux/M1/`. Corrette le intestazioni spezzate e una frase che affermava una causa.
+- Limite: i casi tagliati si riconoscono solo se almeno metà dei casi apre o chiude con lo stesso passo.
+- Prossimo passo: M2.
 
-## 2026-12-22 — BENCH-01 benchmark pubblico BPIC 2019 — in corso
+## 2026-12-22 — BENCH-01 benchmark pubblico BPIC 2019 — fatto (PR #269)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `code-review` (5 rilievi, tutti corretti). Nessuna schermata cambiata; quelle del percorso sono state aperte e lette.
 - Meta: ogni valore letto a schermo uguale al calcolo indipendente → misura: 40 su 40 (28 sull'estratto della demo,
@@ -57,6 +58,20 @@ Modello:
 - Review: un vecchio indicatore non perdeva più il suo obiettivo; corretto con un test.
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
+
+## 2026-12-22 — SEC-17 file caricati — corretto, ottava PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Un Excel di 180 KB portava l'app a 2,5 GB, un log di 400 KB oltre 3 GB; un DOCTYPE
+  dopo un commento o in UTF-16 passava, come un file con l'estensione sbagliata.
+- Ora i parser girano in un processo con limiti e senza password, il contenuto si controlla per intero e docling sta su una
+  rete senza uscita.
+- Iterazioni sulla memoria: 1) 384 MB → un Excel onesto da 100.000 celle rifiutato; 2) risposta a righe, una sola copia del
+  foglio, un solo thread numpy → 150.000 celle con formule in 229 MB; 3) la risposta di docling costava 830 MB all'app →
+  anche lei nel figlio, con 768 MB: 200 pagine da 300 celle l'una.
+- Code review: 9 rilievi, tutti corretti (spazi prima del DOCTYPE, file onesti rifiutati, guasti della macchina attribuiti
+  al file, UTF-16 senza BOM). Trovato anche un controllo quadratico sulle colonne dei log.
+- Gate UX: rifiuto letto su desktop e mobile, `ux/sec-17/`.
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-18.
 
 ## 2026-12-22 — SEC-13, 14, 28, 30 e cancellazione completa — su `main` (PR #267)
 

@@ -5,8 +5,12 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**BENCH-01 misurato (2026-12-22, `claude/sweet-hopper-l0d8xk`): 40 valori su 40 letti nel prodotto coincidono col calcolo indipendente.**
-Report in `docs/launch/benchmark-bpic2019.md`. Code review fatta. Manca la PR.
+**MATRICE M1 fatto (2026-12-22, `claude/sweet-hopper-l0d8xk`): confronti, tempi fra due passi, date fuori periodo e casi tagliati.**
+87 valori su 87 letti a schermo coincidono col calcolo indipendente. Matrice: 5 verdi, 2 parziali, 6 mancanti. Code review fatta.
+Code review e `simplify` applicati. PR aperta con il via di Sohayb; il prossimo blocco è M2 (dataset intero).
+
+**BENCH-01 fatto (2026-12-22, PR #269): 40 valori su 40 letti nel prodotto coincidono col calcolo indipendente.**
+Report in `docs/launch/benchmark-bpic2019.md`. Code review fatta.
 
 **UX-KPI fatto (2026-12-22, PR #268): analisi sulla tela come domande, più la demo acquisti.**
 

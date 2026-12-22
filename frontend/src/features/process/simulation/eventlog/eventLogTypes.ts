@@ -35,6 +35,8 @@ export const columnMappingSchema = z.object({
   numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
   joiner: z.string().optional(),
   merge_repeated: z.boolean().optional(),
+  period: z.object({ since: z.string().nullable().optional(), until: z.string().nullable().optional() }).nullable().optional(),
+  drop_cut_cases: z.boolean().optional(),
 });
 export type ColumnMapping = z.infer<typeof columnMappingSchema>;
 export type AttributeColumn = z.infer<typeof attributeColumnSchema>;
@@ -98,6 +100,9 @@ export const qualityReportSchema = z.object({
     rows: z.array(z.number()),
     excludes_rows: z.boolean(),
   })),
+  // Il periodo senza le date isolate; manca nei report salvati prima che si calcolasse.
+  usual_start: z.string().nullable().optional(),
+  usual_end: z.string().nullable().optional(),
 });
 export type QualityReport = z.infer<typeof qualityReportSchema>;
 
@@ -219,3 +224,34 @@ export const conformanceSchema = z.object({
   warnings: z.array(z.object({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number()])) })),
 });
 export type Conformance = z.infer<typeof conformanceSchema>;
+
+const spreadSchema = z.object({ cases: z.number(), typical: z.number(), average: z.number(), p90: z.number() });
+const effectSchema = z.object({ cases_with: z.number(), cases_without: z.number(), typical: z.number(), average: z.number() });
+
+/** Confronti fra gruppi di casi, durate in secondi (backend: EventLogComparisonResponse). */
+export const comparisonSchema = z.object({
+  cases: z.number(),
+  concluded: z.number(),
+  closed_by: z.string(),
+  steps: z.array(z.string()),
+  columns: z.array(z.string()),
+  repeats: z.array(z.object({ activity: z.string(), cases: z.number(), extra: z.number() })),
+  repeated_cases: z.number(),
+  transition: z.object({ spread: spreadSchema.nullable(), unfinished: z.number() }).nullable(),
+  groups: z.array(z.object({
+    value: z.string(),
+    duration: spreadSchema,
+    transition: spreadSchema.nullable(),
+    repeated_share: z.number(),
+    step_share: z.number().nullable(),
+  })),
+  other_groups: z.number(),
+  effect: effectSchema.nullable(),
+  parity: effectSchema.extend({ groups: z.number() }).nullable(),
+});
+export type Comparison = z.infer<typeof comparisonSchema>;
+
+/** Le scelte del consulente; stringa vuota = non ancora scelta. */
+export type ComparisonChoices = { closedBy: string; groupBy: string; first: string; then: string; step: string };
+/** Una risposta con le scelte a cui risponde: le etichette non anticipano mai i numeri. */
+export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };

@@ -17,12 +17,13 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
 from backend.eventlog.readers import Table
 
@@ -71,6 +72,19 @@ class NumberFormat(_Spec):
         return self
 
 
+class Period(_Spec):
+    """Le date, comprese, dentro cui un caso deve stare per intero. Vuota = senza limite."""
+
+    since: date | None = None
+    until: date | None = None
+
+    @model_validator(mode="after")
+    def _in_order(self):
+        if self.since and self.until and self.since > self.until:
+            raise ValueError("la data di inizio del periodo viene dopo quella di fine")
+        return self
+
+
 class ColumnMapping(_Spec):
     """Che cosa significa ogni colonna della tabella."""
 
@@ -93,6 +107,9 @@ class ColumnMapping(_Spec):
     joiner: str = Field(default=" · ", max_length=5)
     # Gli eventi uguali per caso, attivita', momento e risorsa sono copie: lo decide il consulente.
     merge_repeated: bool = False
+    # Quali casi entrano nell'analisi: il periodo e i casi tagliati ai bordi li sceglie il consulente.
+    period: Period | None = None
+    drop_cut_cases: bool = False
 
     @model_validator(mode="after")
     def _one_time_shape(self):
@@ -135,6 +152,11 @@ IssueCode = Literal[
     "unreadable_number",
     "unreadable_date",
     "case_attribute_conflict",
+    "date_outside_period",
+    "dropped_outside_period",
+    "cut_at_start",
+    "cut_at_end",
+    "dropped_cut",
 ]
 
 _MESSAGES: dict[IssueCode, str] = {
@@ -151,10 +173,16 @@ _MESSAGES: dict[IssueCode, str] = {
     "unreadable_number": "Numeri non leggibili: valore lasciato vuoto.",
     "unreadable_date": "Date negli attributi non leggibili: valore lasciato vuoto.",
     "case_attribute_conflict": "Attributo del caso con valori diversi nello stesso caso: tenuto il primo.",
+    "date_outside_period": "Casi con una data lontana dal resto del log: tenuti.",
+    "dropped_outside_period": "Righe dei casi con date fuori dal periodo scelto: escluse, per scelta del consulente.",
+    "cut_at_start": "Casi probabilmente già iniziati prima dell'estrazione: tenuti.",
+    "cut_at_end": "Casi probabilmente ancora aperti alla fine dell'estrazione: tenuti.",
+    "dropped_cut": "Righe dei casi tagliati ai bordi: escluse, per scelta del consulente.",
 }
 _EXCLUDING: set[IssueCode] = {
     "missing_case_id", "missing_activity", "missing_timestamp", "unreadable_timestamp",
     "end_before_start", "duplicate_event", "merged_duplicate", "unpaired_start", "unknown_lifecycle",
+    "dropped_outside_period", "dropped_cut",
 }
 
 
@@ -178,6 +206,9 @@ class QualityReport:
     period_end: datetime | None
     events_without_start: int
     issues: list[Issue]
+    #: Prima e ultima data senza quelle isolate: il periodo da proporre al consulente.
+    usual_start: datetime | None = None
+    usual_end: datetime | None = None
 
     @property
     def rows_excluded(self) -> int:
@@ -321,13 +352,49 @@ def apply_mapping(
 
     events = _pair_transitions(raw, issues) if mapping.lifecycle else [event for _, event, _ in raw]
     events = _repeated_events(events, issues, merge=mapping.merge_repeated)
+    events, usual = _covered_events(events, mapping, zone, issues)
+    kept = {event.case_id for event in events}
     log = EventLog(
         origin="real",
         events=tuple(events),
-        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in {e.case_id for e in events}},
+        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in kept},
         source_name=source_name,
     )
-    return log, _report(table, log, issues)
+    return log, _report(table, log, issues, usual)
+
+
+def _covered_events(
+    events: list[CanonicalEvent], mapping: ColumnMapping, zone: ZoneInfo, issues: _Issues
+) -> tuple[list[CanonicalEvent], tuple[datetime, datetime] | None]:
+    """Segnala date isolate e casi tagliati ai bordi, o li toglie se il consulente lo ha scelto."""
+    usual = usual_period(events)
+
+    def cases() -> dict[str, list[CanonicalEvent]]:
+        return EventLog(origin="real", events=tuple(events)).cases()
+
+    def without(dropped: set[str], code: IssueCode) -> list[CanonicalEvent]:
+        for event in events:
+            if event.case_id in dropped:
+                issues.add(code, event.source_row or 0)
+        return [event for event in events if event.case_id not in dropped]
+
+    if mapping.period is not None:
+        events = without(outside_dates(cases(), mapping.period.since, mapping.period.until, zone), "dropped_outside_period")
+    elif usual is not None:
+        for event in outside_usual(cases(), usual).values():
+            issues.add("date_outside_period", event.source_row or 0)
+
+    kept = cases()
+    # Dopo aver scelto un periodo il bordo e' quello dei casi rimasti.
+    at_start, at_end = cut_cases(kept, usual_period(events) if mapping.period else usual)
+    if mapping.drop_cut_cases:
+        return without(at_start | at_end, "dropped_cut"), usual
+    for case in kept:
+        if case in at_start:
+            issues.add("cut_at_start", kept[case][0].source_row or 0)
+        if case in at_end:
+            issues.add("cut_at_end", kept[case][-1].source_row or 0)
+    return events, usual
 
 
 def _pair_transitions(raw: list[tuple[int, CanonicalEvent, str | None]], issues: _Issues) -> list[CanonicalEvent]:
@@ -424,7 +491,7 @@ def _parse_number(raw: str, numbers: NumberFormat) -> float | None:
     return float(text) if _NUMBER.match(text) else None
 
 
-def _report(table: Table, log: EventLog, issues: _Issues) -> QualityReport:
+def _report(table: Table, log: EventLog, issues: _Issues, usual: tuple[datetime, datetime] | None) -> QualityReport:
     starts = [event.start for event in log.events if event.start]
     ends = [event.end for event in log.events]
     return QualityReport(
@@ -437,4 +504,6 @@ def _report(table: Table, log: EventLog, issues: _Issues) -> QualityReport:
         period_end=max(ends) if ends else None,
         events_without_start=sum(1 for event in log.events if event.start is None),
         issues=issues.all(),
+        usual_start=usual[0] if usual else None,
+        usual_end=usual[1] if usual else None,
     )

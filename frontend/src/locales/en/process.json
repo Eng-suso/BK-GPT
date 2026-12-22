@@ -1541,6 +1541,7 @@
         "activities": "Activities",
         "resources": "Resources",
         "conformance": "Process conformance",
+        "comparisons": "Comparisons",
         "compare": "Real vs simulated"
       },
       "applyFailed": "The mapping was not applied",
@@ -1635,7 +1636,12 @@
         "unknown_lifecycle": "unrecognised lifecycle values, rows excluded",
         "unreadable_number": "unreadable numbers, value left empty",
         "unreadable_date": "unreadable attribute dates, value left empty",
-        "case_attribute_conflict": "case attributes with different values in the same case, first kept"
+        "case_attribute_conflict": "case attributes with different values in the same case, first kept",
+        "date_outside_period": "cases with a date far from the rest of the log: kept, choose the period above to leave them out",
+        "dropped_outside_period": "rows of cases with dates outside the chosen period, excluded",
+        "cut_at_start": "cases probably already started before the extraction: kept",
+        "cut_at_end": "cases probably still open at the end of the extraction: kept",
+        "dropped_cut": "rows of cases cut at the edges of the extraction, excluded as you chose"
       },
       "kpis": "Real KPIs",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",
@@ -1864,6 +1870,85 @@
           "mapped_to_non_activity": "Matched to elements that are not activities of the replayed process: {{activities}}.",
           "variants_truncated": "Replayed the {{kept}} most frequent variants; {{dropped}} rare variants excluded."
         }
+      },
+      "comparison": {
+        "intro": "Questions the log data can answer even without a design: how long between two steps, what is repeated, which cases take longer.",
+        "failed": "Could not calculate the comparisons",
+        "closedBy": "A case is finished when it has the step",
+        "concluded": "{{concluded}} finished cases of {{total}}. Durations count only these: a case still open would look fast.",
+        "chooseStep": "Choose a step",
+        "chooseColumn": "Choose a column",
+        "step": "Step",
+        "noColumns": "No column in the file splits the cases into groups of at least 10 cases.",
+        "typical": "Usually",
+        "median": "median",
+        "average": "On average",
+        "nineInTen": "9 cases in 10 within",
+        "measuredCases": "Measured cases",
+        "between": {
+          "title": "How long between two steps",
+          "from": "From",
+          "to": "To",
+          "none": "No case has the two steps in this order.",
+          "method": "From the end of the first step to the end of the second, the first time it happens.",
+          "unfinished_one": "{{value}} case has the first step but not the second after it: left out.",
+          "unfinished_other": "{{value}} cases have the first step but not the second after it: left out."
+        },
+        "repeats": {
+          "title": "Repeated steps (rework)",
+          "none": "No step is repeated within a case.",
+          "summary_one": "{{value}} case of {{total}} ({{share}}) repeats at least one step.",
+          "summary_other": "{{value}} cases of {{total}} ({{share}}) repeat at least one step.",
+          "cases": "Cases repeating it",
+          "extra": "Extra times"
+        },
+        "weight": {
+          "title": "How much a step weighs",
+          "hint": "How much longer cases with that step take. Also choose a column to compare only similar cases.",
+          "parityOf": "Within the same",
+          "tooFew": "At least 10 finished cases with the step and 10 without are needed.",
+          "noParity": "No “{{column}}” group has at least 10 cases with the step and 10 without: a like-for-like comparison is not possible.",
+          "compared": "Duration of cases with the step",
+          "all": "All cases",
+          "parity": "Within the same {{column}}",
+          "on": "{{with}} cases with, {{without}} without",
+          "more": "{{value}} longer",
+          "less": "{{value}} shorter",
+          "reading": {
+            "shrinks": "Within the same “{{column}}” more than half of the difference disappears: the step alone does not explain it.",
+            "stays": "At least half of the difference remains within the same “{{column}}”.",
+            "changes": "Within the same “{{column}}” the result changes direction: the comparison on all cases is misleading.",
+            "mixed": "Within the same “{{column}}” median and average disagree: not enough to conclude."
+          },
+          "method_one": "Like for like: difference inside {{value}} group with at least 10 cases on each side.",
+          "method_other": "Like for like: difference inside each of the {{value}} groups with at least 10 cases on each side, weighted by cases with the step."
+        },
+        "groups": {
+          "title": "Groups of cases compared",
+          "by": "Split cases by",
+          "duration": "Duration",
+          "between": "Between the two steps",
+          "repeated": "With repeated steps",
+          "withStep": "With the step",
+          "average": "average {{value}}",
+          "others_one": "{{value}} other group is not shown: fewer than 10 finished cases, or the table already has 50 groups.",
+          "others_other": "{{value}} other groups are not shown: fewer than 10 finished cases, or the table already has 50 groups.",
+          "betweenHint": "Between the two steps: from “{{from}}” to “{{to}}”.",
+          "withStepHint": "With the step: cases that have “{{step}}”."
+        }
+      },
+      "coverage": {
+        "title": "Choose the period to analyse",
+        "hint": "Cases that sit entirely between these dates are kept. The file does not change: you can go back.",
+        "from": "From day",
+        "to": "To day",
+        "apply": "Analyse only this period",
+        "clear": "Back to all dates",
+        "reversed": "The start date is after the end date."
+      },
+      "cutCases": {
+        "drop": "Leave out the cut cases",
+        "keep": "Keep the cut cases"
       }
     },
     "queue": {

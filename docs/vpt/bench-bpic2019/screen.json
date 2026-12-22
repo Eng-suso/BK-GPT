@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-22T17:39:51.220Z",
+  "captured_at": "2026-12-22T18:11:16.863Z",
   "screen": {
     "recognized": {
       "case": [
@@ -59,6 +59,217 @@
         ]
       }
     },
+    "comparisons": {
+      "between": {
+        "Registra consegna → Registra fattura": [
+          "22g 3h",
+          "31g 20h",
+          "69g 17h",
+          "3323"
+        ],
+        "Registra fattura → Paga fattura": [
+          "41g 4h",
+          "42g 5h",
+          "77g",
+          "3278"
+        ]
+      },
+      "repeats": {
+        "Registra fattura": [
+          "200",
+          "244"
+        ],
+        "Registra consegna": [
+          "150",
+          "164"
+        ],
+        "Il fornitore emette fattura": [
+          "145",
+          "154"
+        ],
+        "Paga fattura": [
+          "120",
+          "153"
+        ],
+        "Modifica quantità": [
+          "61",
+          "66"
+        ],
+        "Sblocca pagamento": [
+          "28",
+          "29"
+        ],
+        "Annulla fattura registrata": [
+          "12",
+          "19"
+        ],
+        "Modifica indicatore di consegna": [
+          "9",
+          "11"
+        ],
+        "Modifica prezzo": [
+          "2",
+          "2"
+        ],
+        "Il fornitore emette nota di debito": [
+          "2",
+          "2"
+        ],
+        "Modifica indicatore di rifiuto": [
+          "1",
+          "1"
+        ]
+      },
+      "weight": {
+        "Tutti i casi": [
+          "21g 15h in più",
+          "26g 11h in più"
+        ],
+        "A parità di Fornitore": [
+          "12h 50 min in meno",
+          "11g 12h in più"
+        ]
+      },
+      "groups": {
+        "vendorID_0264": [
+          "92g 20h media 96g 10h",
+          "48g 18h media 45g 18h",
+          "11%",
+          "22%"
+        ],
+        "vendorID_0165": [
+          "63g 1h media 65g 6h",
+          "24g 2h media 29g 11h",
+          "2%",
+          "3%"
+        ],
+        "vendorID_0524": [
+          "80g 12h media 89g 21h",
+          "51g 19h media 50g 1h",
+          "13%",
+          "72%"
+        ],
+        "vendorID_0263": [
+          "92g 20h media 97g 20h",
+          "58g 4h media 56g 12h",
+          "12%",
+          "22%"
+        ],
+        "vendorID_0167": [
+          "120g 22h media 121g 18h",
+          "44g 1h media 42g 7h",
+          "11%",
+          "75%"
+        ],
+        "vendorID_0468": [
+          "135g 23h media 150g 14h",
+          "10g 1h media 29g 2h",
+          "1%",
+          "90%"
+        ],
+        "vendorID_0175": [
+          "94g 2h media 96g 21h",
+          "60g 15h media 47g 12h",
+          "11%",
+          "14%"
+        ],
+        "vendorID_0499": [
+          "91g 21h media 91g 11h",
+          "31g 5h media 36g 10h",
+          "4%",
+          "0%"
+        ],
+        "vendorID_0120": [
+          "115g 2h media 117g 10h",
+          "77g 23h media 76g 15h",
+          "1%",
+          "14%"
+        ],
+        "vendorID_0710": [
+          "80g 12h media 83g 19h",
+          "32g 14h media 33g 4h",
+          "8%",
+          "3%"
+        ],
+        "vendorID_0583": [
+          "121g 18h media 126g 9h",
+          "46g 9h media 52g 19h",
+          "4%",
+          "4%"
+        ],
+        "vendorID_0522": [
+          "90g 17h media 97g 1h",
+          "55g 18h media 50g 21h",
+          "25%",
+          "20%"
+        ],
+        "vendorID_0195": [
+          "77g 21h media 89g 7h",
+          "30g 2h media 37g 4h",
+          "5%",
+          "38%"
+        ],
+        "vendorID_0136": [
+          "121g 17h media 122g 9h",
+          "87g media 80g 18h",
+          "2%",
+          "40%"
+        ],
+        "vendorID_0125": [
+          "72g 10h media 72g 2h",
+          "21g 23h media 23g 12h",
+          "8%",
+          "24%"
+        ],
+        "vendorID_0525": [
+          "98g 17h media 124g 9h",
+          "6g 23h media 13g 8h",
+          "18%",
+          "18%"
+        ],
+        "vendorID_0221": [
+          "98g 2h media 108g 15h",
+          "24g 4h media 30g 10h",
+          "15%",
+          "21%"
+        ],
+        "vendorID_0481": [
+          "65g 18h media 82g 17h",
+          "21g 2h media 21g 8h",
+          "5%",
+          "30%"
+        ],
+        "vendorID_0568": [
+          "94g 12h media 98g 21h",
+          "31g 1h media 40g 3h",
+          "11%",
+          "16%"
+        ],
+        "vendorID_1052": [
+          "102g 22h media 104g 17h",
+          "46g 15h media 48g 13h",
+          "11%",
+          "0%"
+        ],
+        "vendorID_0523": [
+          "90g media 86g 3h",
+          "19g 13h media 21g 14h",
+          "0%",
+          "0%"
+        ],
+        "vendorID_0703": [
+          "107g media 102g 9h",
+          "50g 19h media 42g",
+          "0%",
+          "80%"
+        ]
+      }
+    },
+    "cut": {
+      "open": "48",
+      "cases": "3379",
+      "cycle": "92g 19h"
+    },
     "holdout": {
       "Durata media di un caso": [
         "91g 4h",
@@ -74,7 +285,7 @@
     "scale": {
       "10000": {
         "megabytes": 6,
-        "upload_seconds": 0.9,
+        "upload_seconds": 0.8,
         "analysis_seconds": 2.4,
         "quality": {
           "events": "74882",
@@ -86,6 +297,12 @@
           "waiting": "Non misurabile",
           "processing": "Non misurabile",
           "cost": "Non nel log"
+        },
+        "period": {
+          "far": "15",
+          "from": "2017-03-13",
+          "to": "2019-04-30",
+          "kept": "9985"
         }
       },
       "25000": {
@@ -102,11 +319,16 @@
           "waiting": "Non misurabile",
           "processing": "Non misurabile",
           "cost": "Non nel log"
+        },
+        "period": {
+          "far": "24",
+          "from": "2017-04-27",
+          "to": "2019-04-30"
         }
       },
       "50000": {
         "megabytes": 25.5,
-        "upload_seconds": 1.1,
+        "upload_seconds": 1.2,
         "refused": "Il file supera il limite di 25 MB."
       },
       "251734": {
@@ -117,14 +339,16 @@
     }
   },
   "seconds": {
-    "cliente, progetto e processo": 4.3,
-    "import del BPMN": 0.8,
-    "caricamento del file": 1.2,
-    "abbinamento e KPI": 0.4,
+    "cliente, progetto e processo": 4.6,
+    "import del BPMN": 0.7,
+    "caricamento del file": 1.1,
+    "abbinamento e KPI": 0.9,
     "aderenza al processo": 0.8,
+    "confronti": 2.9,
+    "casi tagliati ai bordi": 1.7,
     "reale contro simulato": 0.1
   },
   "errors": [
-    "413 /v1/workspace/processes/acquisto-imballaggi-5/event-logs"
+    "413 /v1/workspace/processes/acquisto-imballaggi-10/event-logs"
   ]
 }

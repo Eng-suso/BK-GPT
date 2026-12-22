@@ -8,6 +8,7 @@ import {
   matchesFrom,
   missingTemplateColumns,
   toColumnMapping,
+  toTemplateMapping,
   usedColumns,
 } from "./eventLogMapping";
 
@@ -79,5 +80,13 @@ describe("mapping draft", () => {
       ),
     ).toEqual({ Ricevi: "T1", Archivia: null });
     expect(matchesFrom([{ resource: "anna", model_resource_id: "lane-1" }], (row) => row.resource)).toEqual({ anna: "lane-1" });
+  });
+
+  it("keeps the period and the cut cases for this file, not for the template", () => {
+    const draft = { ...emptyDraft(), caseId: ["A"], activity: ["B"], end: "C", since: "2026-01-01", dropCutCases: true };
+    expect(toColumnMapping(draft)).toMatchObject({ period: { since: "2026-01-01", until: null }, drop_cut_cases: true });
+    expect(draftFromMapping(toColumnMapping(draft))).toEqual(draft);
+    expect(toTemplateMapping(draft)).not.toHaveProperty("period");
+    expect(toTemplateMapping(draft)).not.toHaveProperty("drop_cut_cases");
   });
 });
