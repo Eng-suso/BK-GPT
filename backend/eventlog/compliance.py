@@ -57,7 +57,6 @@ def save_rules(process_id: str, request: SaveComplianceRulesRequest) -> Complian
         ProcessNotFound: il processo non esiste nel tenant.
         RulesChanged: ``revision`` non e' piu' quella salvata.
     """
-    saved = request.model_dump_json(exclude={"revision"})
     try:
         with workspace_connection() as session:
             if tenant_row(session, WorkspaceProcess, process_id) is None:
@@ -69,13 +68,16 @@ def save_rules(process_id: str, request: SaveComplianceRulesRequest) -> Complian
             if row is None:
                 row = WorkspaceComplianceRules(process_id=process_id, tenant_id=tenant_id(), revision=0)
                 session.add(row)
-            row.rules_json = saved
+            closed_by = request.closed_by
+            if closed_by is None:
+                closed_by = json.loads(row.rules_json)["closed_by"] if row.rules_json else []
+            row.rules_json = json.dumps({"closed_by": closed_by, "rules": [rule.model_dump() for rule in request.rules]})
             row.revision = request.revision + 1
             row.updated_at = now_iso()
     except IntegrityError as exc:
         # Due primi salvataggi insieme: ha vinto l'altro.
         raise RulesChanged from exc
-    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=request.closed_by, rules=request.rules)
+    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=closed_by, rules=request.rules)
 
 
 def check(event_log_id: str) -> ComplianceResponse:

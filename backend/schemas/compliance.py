@@ -27,7 +27,8 @@ class SaveComplianceRulesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     revision: int = Field(ge=0)
-    closed_by: list[str] = Field(default_factory=list, max_length=MAX_ENDINGS)
+    #: I passi che concludono un caso; ``None`` lascia quelli salvati.
+    closed_by: list[str] | None = Field(default=None, max_length=MAX_ENDINGS)
     rules: list[SavedRule] = Field(max_length=MAX_RULES)
 
 

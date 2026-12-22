@@ -32,10 +32,10 @@ def _mapped(client: TestClient, headers: dict[str, str]) -> tuple[str, str]:
     return process_id, log_id
 
 
-def _save(client, headers, process_id, *rules, revision=0, closed_by=("Paga fornitore",)):
+def _save(client, headers, process_id, *rules, revision=0, closed_by: list[str] | None = None):
     return client.put(
         f"/v1/workspace/processes/{process_id}/compliance-rules",
-        json={"revision": revision, "closed_by": list(closed_by), "rules": list(rules)}, headers=headers,
+        json={"revision": revision, "closed_by": closed_by, "rules": list(rules)}, headers=headers,
     )
 
 
@@ -84,9 +84,10 @@ def test_rules_belong_to_the_process_and_check_the_next_log_too(client):
 def test_an_old_page_does_not_overwrite_a_colleagues_rules(client):
     headers = _tenant()
     process_id = _process(client, headers)
-    assert _save(client, headers, process_id, PAY_AFTER_APPROVAL).status_code == 200
+    assert _save(client, headers, process_id, PAY_AFTER_APPROVAL, closed_by=["Paga fornitore"]).status_code == 200
 
     assert _save(client, headers, process_id).status_code == 409
+    # I finali scelti restano, se chi salva una regola non li tocca.
     assert _save(client, headers, process_id, revision=1).json() == {"revision": 2, "closed_by": ["Paga fornitore"], "rules": []}
 
 
