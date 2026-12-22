@@ -93,7 +93,7 @@ const CONFORMANCE = {
     { activities: ["Verifica documentazione", "Approva richiesta", "Archivia"], cases: 2, fitness: 1, fits: false, out_of_order: [], waiting: [], unmodeled: ["Archivia"] },
     { activities: ["Verifica documentazione", "Archivia"], cases: 1, fitness: 0.8, fits: false, out_of_order: [], waiting: ["B"], unmodeled: ["Archivia"] },
   ],
-  unmodeled_activities: { Archivia: 3 }, unobserved_elements: [], excluded_variants: 0, excluded_cases: 0, warnings: [],
+  unmodeled_activities: { Archivia: 3 }, step_impacts: [], unobserved_elements: [], excluded_variants: 0, excluded_cases: 0, warnings: [],
 };
 
 type Fixture = { mappingRequests: Request[] };
@@ -359,4 +359,27 @@ test("import results: what the log cannot tell is not measurable, and doubtful e
   await expect(step).toContainText("12 righe escluse");
   await expect(step).toContainText("tenuti tutti");
   await shoot(page, testInfo, "results-complete-only");
+});
+
+test("conformance: how long finished cases take with a step the design lacks", async ({ page }, testInfo) => {
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.route("http://127.0.0.1:8000/v1/workspace/event-logs/elog_e2e/conformance", (route) => route.fulfill({ json: {
+    ...CONFORMANCE, cases: 3427, fitting_cases: 1907, fitting_share: 1907 / 3427,
+    unmodeled_activities: { "Sblocca pagamento": 859, "Annulla fattura registrata": 87, "Riattiva ordine": 2 },
+    step_impacts: [
+      { activity: "Sblocca pagamento", cases_with: 851, cases_without: 2427, typical_with: 105.7 * 86400, typical_without: 84 * 86400 },
+      { activity: "Annulla fattura registrata", cases_with: 80, cases_without: 3198, typical_with: 174.8 * 86400, typical_without: 90 * 86400 },
+    ],
+  } }));
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Aderenza al processo$/ }).click();
+  const step = dock(page).getByRole("region", { name: "Aderenza al processo" });
+  await expect(step.getByRole("row", { name: /Sblocca pagamento/ })).toContainText("105g");
+  await expect(step).toContainText("È un legame, non la prova");
+  await expect(step).toContainText("Riattiva ordine · 2 casi");
+  await expectPlainLanguage(step);
+  const audit = await new AxeBuilder({ page }).include(".sim-eventlog").analyze();
+  expect(audit.violations).toEqual([]);
+  await shoot(page, testInfo, "conformance-impact");
 });

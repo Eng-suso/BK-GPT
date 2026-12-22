@@ -22,6 +22,7 @@ export const CONFORMANCE: Conformance = {
     { activities: ["Richiesta", "Emissione ordine"], cases: 3, fitness: 0.8, fits: false, out_of_order: ["T3"], waiting: ["T2", "Gateway_1"], unmodeled: [] },
   ],
   unmodeled_activities: {},
+  step_impacts: [],
   unobserved_elements: [],
   excluded_variants: 0,
   excluded_cases: 0,
