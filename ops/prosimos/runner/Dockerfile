@@ -1,6 +1,6 @@
 # Runner Prosimos di DeliR. Build dalla cartella ops/prosimos:
 #   docker build -f runner/Dockerfile -t delir-prosimos-runner .
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -9,8 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     GUNICORN_TIMEOUT=1800
 
 WORKDIR /app
-COPY runner/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# `requirements.lock`: ogni pacchetto, anche indiretto, a versione e impronta fisse.
+COPY runner/requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 COPY runner/runner.py runner/arrival_bands.py runner/duration_windows.py ./
 RUN useradd --system --uid 10001 runner && mkdir -p /data && chown runner /data

@@ -51,6 +51,12 @@ services:
     deploy:
       replicas: 0
 
+  file-reader:
+    container_name: ${DELIR_LOCAL_STACK}-file-reader
+    image: delir:${DELIR_LOCAL_STACK}
+    environment:
+      DELIR_ENVIRONMENT: ${DELIR_LOCAL_ENVIRONMENT:?serve DELIR_LOCAL_ENVIRONMENT}
+
   app:
     container_name: ${DELIR_LOCAL_STACK}-app
     image: delir:${DELIR_LOCAL_STACK}
