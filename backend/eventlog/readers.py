@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import islice
 from xml.etree.ElementTree import Element, ParseError
@@ -18,10 +18,15 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
-from backend.workspace_services.source_ingestion import SourceFileError, text_encoding
+from backend.plain_text import SourceFileError, text_encoding
 
 CANDIDATE_DELIMITERS = ",;\t|"
 _SNIFFED_LINES = 20
+#: Ogni quante righe si dice a che punto e' la lettura.
+PROGRESS_ROWS = 20_000
+
+#: Riceve la quota di lavoro fatta, da 0 a 1.
+OnProgress = Callable[[float], None]
 
 
 class EventLogFileError(ValueError):
@@ -36,15 +41,15 @@ class Table:
     format: str = "csv"
 
 
-def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
+def read_csv(payload: bytes, delimiter: str | None = None, *, on_progress: OnProgress | None = None) -> Table:
     """Il CSV come tabella. Senza ``delimiter`` lo si riconosce dalle prime righe."""
     try:
         encoding = text_encoding(payload)
     except SourceFileError as exc:
         raise EventLogFileError(str(exc)) from exc
-    head = "".join(islice(_lines(payload, encoding), _SNIFFED_LINES))
+    head = "".join(islice(_lines(io.BytesIO(payload), encoding), _SNIFFED_LINES))
     sep = delimiter or (detect_delimiter(head) if head.strip() else CANDIDATE_DELIMITERS[0])
-    rows = _records(payload, encoding, sep)
+    rows = _records(payload, encoding, sep, on_progress)
     header = next(rows, None)
     if header is None:
         raise EventLogFileError("Il file è vuoto.")
@@ -69,15 +74,20 @@ def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
     return Table(header=header, rows=tuple(body), delimiter=sep, format="csv")
 
 
-def _lines(payload: bytes, encoding: str) -> io.TextIOWrapper:
+def _lines(source: io.BytesIO, encoding: str) -> io.TextIOWrapper:
     """Il testo del file riga per riga: un export grande non si tiene decodificato per intero."""
-    return io.TextIOWrapper(io.BytesIO(payload), encoding=encoding, newline="\n")
+    return io.TextIOWrapper(source, encoding=encoding, newline="\n")
 
 
-def _records(payload: bytes, encoding: str, delimiter: str) -> Iterator[tuple[str, ...]]:
+def _records(
+    payload: bytes, encoding: str, delimiter: str, on_progress: OnProgress | None
+) -> Iterator[tuple[str, ...]]:
     """Le righe non vuote del CSV, con le celle senza spazi ai bordi."""
+    source = io.BytesIO(payload)
     try:
-        for row in csv.reader(_lines(payload, encoding), delimiter=delimiter):
+        for position, row in enumerate(csv.reader(_lines(source, encoding), delimiter=delimiter)):
+            if on_progress is not None and position % PROGRESS_ROWS == 0:
+                on_progress(source.tell() / len(payload))
             cells = tuple([cell.strip() for cell in row])
             if any(cells):
                 yield cells
@@ -127,11 +137,13 @@ def read_xes(payload: bytes) -> Table:
     return Table(header=header, rows=rows, format="xes")
 
 
-def read_table(filename: str, payload: bytes, delimiter: str | None = None) -> Table:
+def read_table(
+    filename: str, payload: bytes, delimiter: str | None = None, *, on_progress: OnProgress | None = None
+) -> Table:
     if filename.lower().endswith(".xes"):
         return read_xes(payload)
     if filename.lower().endswith((".csv", ".txt", ".tsv")):
-        return read_csv(payload, delimiter)
+        return read_csv(payload, delimiter, on_progress=on_progress)
     raise EventLogFileError("Formato non supportato: servono CSV o XES.")
 
 

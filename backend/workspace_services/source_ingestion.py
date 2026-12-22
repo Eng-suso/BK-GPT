@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import codecs
 import csv
 import hashlib
 import io
@@ -11,6 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from backend.plain_text import SourceFileError, decode_plain_text
 from backend.security import get_current_tenant_id
 from backend.workspace_services.blob_store import (
     BlobKeyError,
@@ -24,7 +24,6 @@ from backend.workspace_services.evidence.xlsx import WorkbookUnreadable, check_o
 from backend.workspace_services.evidence.xlsx import render_text as render_workbook_text
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
-_DECODE_CHUNK_BYTES = 1024 * 1024
 FILE_TOO_LARGE_MESSAGE = f"Il file supera il limite di {MAX_FILE_BYTES // (1024 * 1024)} MB."
 MAX_EXTRACTED_CHARACTERS = 5_000_000
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".csv", ".txt", ".md", ".pptx"}
@@ -70,10 +69,6 @@ def suggest_roles(filename: str) -> list[str] | None:
     return None
 
 
-class SourceFileError(ValueError):
-    pass
-
-
 class SourceFileTooLarge(SourceFileError):
     """Oltre MAX_FILE_BYTES: la risposta e' 413."""
 
@@ -93,34 +88,6 @@ class ParsedSource:
     # Le evidenze ancorate, per i formati che hanno gia' un parser strutturale.
     # `text` per questi formati e' una vista di `evidence`, non un'altra lettura.
     evidence: CanonicalSource | None = None
-
-
-def decode_plain_text(payload: bytes) -> str:
-    """Il testo di un file, nella prima codifica che lo legge: utf-8 (con o senza BOM), poi cp1252.
-
-    Raises:
-        SourceFileError: Nessuna delle codifiche supportate legge il file.
-    """
-    return payload.decode(text_encoding(payload))
-
-
-def text_encoding(payload: bytes) -> str:
-    """La prima codifica che legge tutto il file, senza tenerne il testo intero in memoria.
-
-    Raises:
-        SourceFileError: Nessuna delle codifiche supportate legge il file.
-    """
-    view = memoryview(payload)
-    for encoding in ("utf-8-sig", "cp1252"):
-        decoder = codecs.getincrementaldecoder(encoding)()
-        try:
-            for start in range(0, len(view), _DECODE_CHUNK_BYTES):
-                decoder.decode(view[start:start + _DECODE_CHUNK_BYTES])
-            decoder.decode(b"", final=True)
-        except UnicodeDecodeError:
-            continue
-        return encoding
-    raise SourceFileError("Il testo non usa una codifica supportata.")
 
 
 @dataclass(frozen=True)
