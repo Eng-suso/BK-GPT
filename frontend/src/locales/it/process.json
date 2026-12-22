@@ -1699,6 +1699,16 @@
         "pathEarly": "Fatto senza i passi precedenti: {{steps}}",
         "pathUnmodeled": "Non nel disegno: {{steps}}",
         "unmodeled": "Attività del log che non hanno un passo nel disegno",
+        "impact": {
+          "title": "Quanto pesano i passi che il disegno non ha",
+          "hint": "Durata tipica dei casi conclusi, con e senza quel passo.",
+          "with": "Con il passo",
+          "without": "Senza",
+          "on_one": "su {{value}} caso",
+          "on_other": "su {{value}} casi",
+          "caution": "È un legame, non la prova che il passo causi la differenza.",
+          "others": "Altri passi fuori dal disegno: i casi conclusi con il passo, o senza, sono troppo pochi per un confronto"
+        },
         "unobserved": "Passi del disegno che nessun caso ha eseguito: {{steps}}.",
         "details": "Dettagli per specialisti",
         "fitness": "Fitness",

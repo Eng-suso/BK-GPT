@@ -1699,6 +1699,16 @@
         "pathEarly": "Done without the steps before it: {{steps}}",
         "pathUnmodeled": "Not in the design: {{steps}}",
         "unmodeled": "Log activities with no step in the design",
+        "impact": {
+          "title": "How much the steps missing from the design weigh",
+          "hint": "Typical duration of finished cases, with and without that step.",
+          "with": "With the step",
+          "without": "Without",
+          "on_one": "on {{value}} case",
+          "on_other": "on {{value}} cases",
+          "caution": "This is a link, not proof that the step causes the difference.",
+          "others": "Other steps outside the design: too few finished cases with the step, or without it, to compare"
+        },
         "unobserved": "Design steps no case executed: {{steps}}.",
         "details": "Details for specialists",
         "fitness": "Fitness",

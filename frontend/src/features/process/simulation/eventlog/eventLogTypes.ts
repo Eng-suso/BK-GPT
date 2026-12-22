@@ -205,6 +205,14 @@ export const conformanceSchema = z.object({
     unmodeled: z.array(z.string()),
   })),
   unmodeled_activities: z.record(z.string(), z.number()),
+  // Durata mediana (secondi) dei casi conclusi con e senza un passo che il disegno non ha.
+  step_impacts: z.array(z.object({
+    activity: z.string(),
+    cases_with: z.number(),
+    cases_without: z.number(),
+    typical_with: z.number(),
+    typical_without: z.number(),
+  })).default([]),
   unobserved_elements: z.array(z.object({ element_id: z.string(), name: z.string() })),
   excluded_variants: z.number(),
   excluded_cases: z.number(),

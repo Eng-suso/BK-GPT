@@ -59,6 +59,7 @@ Stato: `da fare` · `in corso` · `bloccato` · `fatto`.
 | Blocco | Branch | Binario | Meta | Misura | Dipende da | Stato |
 | --- | --- | --- | --- | --- | --- | --- |
 | LOG-01 tempi e doppioni dei log importati | `claude/sweet-hopper-l0d8xk` | Prod | Un tempo che il log non registra è "Non misurabile", mai zero; nessuna riga diversa tolta senza la scelta del consulente; i log con inizio e fine danno gli stessi numeri di prima | `uv run pytest tests/eventlog` e `e2e/simulation-eventlog.spec.ts` | — | fatto (PR #263) |
+| LOG-02 quanto pesano i passi fuori dal disegno | `claude/sweet-hopper-l0d8xk` | Prod | Per ogni passo reale assente dal disegno il consulente vede la durata tipica dei casi conclusi con e senza; sotto 10 casi per parte nessun confronto | `uv run pytest tests/eventlog` e `e2e/simulation-eventlog.spec.ts` | LOG-01 | in corso (corretto, aspetta la PR) |
 | UX-01 reale contro simulato leggibile | `fix/ux-real-vs-simulated` | Prod | Nel percorso ordinario nessun termine tecnico (IC 95%, P50/P90, 2-grammi, warm-up, errore assoluto medio, "repliche" al plurale con 1): ognuno diventa una frase o va nei dettagli per specialisti; plurali corretti; su mobile il pannello si legge senza scorrere oltre il canvas; gate UX superato | screenshot in `docs/vpt/ux/complete-only-log/` come "prima", nuovi screenshot desktop e mobile, prova del consulente | — | fatto (2026-11-24, #173) |
 
 ### V1 — Misura

@@ -32,6 +32,21 @@ Modello:
 
 ## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — unito (PR #265)
 
+## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — corretto, sul branch
+
+- Branch: `claude/sweet-hopper-l0d8xk`, dopo la PR #263. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
+- Origine: nella demo servivano numeri che DeliR non mostrava. Decisione di Sohayb: in demo solo ciò che c'è nel prodotto.
+- Per ogni attività del log che il disegno non ha: durata mediana dei casi arrivati alla fine del disegno, con e senza
+  quel passo. Servono almeno 10 casi per parte; altrimenti il passo resta elencato senza confronto. La schermata dice
+  che è un legame, non una causa.
+- Misura sull'estratto BPIC 2019 imballaggi (3.427 casi): "Sblocca pagamento" 106 giorni contro 84; "Annulla fattura
+  registrata" 175 contro 90.
+- Test: 88 backend (eventlog), 44 frontend, 18 e2e su desktop e mobile. Schermate lette in `ux/steps-outside-design`.
+- Code review: rilievi corretti (fra cui la lentezza con migliaia di nomi di passo diversi). `simplify` non eseguita come skill.
+- Prossimo passo proposto: la stessa lettura per fornitore o categoria (attributi già importabili, non ancora usati).
+
+## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — corretto, sesta PR
+
 - Branch: `claude/gifted-mayer-5dtcja`. Prima il container dell'app aveva anche le password di chi possiede lo schema e
   di chi legge le code di tutti. Ora stanno in `migrate` e `worker`.
 - Il test sulle viste ha trovato un buco vero: i payload messi da parte erano leggibili dall'app per ogni consulente.
