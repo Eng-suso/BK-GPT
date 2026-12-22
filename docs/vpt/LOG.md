@@ -59,7 +59,15 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-22 — SEC-18 link del cliente — corretto, nona PR
+## 2026-12-22 — SEC-21 container e supply chain — corretto, decima PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Provato con Docker vero, stack da un database vuoto: `ops/container_check.sh`.
+- Due errori che fermavano il primo avvio in produzione: `migrate` senza l'indirizzo dell'app e con troppa poca memoria.
+- I file caricati si aprono in `file-reader`, che non ha segreti e non raggiunge database, motori né Internet.
+- `transformers` 5.18 → 5.25 (vulnerabilità grave già corretta). Pacchetti di Prosimos bloccati per impronta.
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-25.
+
+## 2026-12-22 — SEC-18 link del cliente — su `main` (PR #272)
 
 - Branch: `claude/gifted-mayer-5dtcja`. Provato su un disegno finto: al cliente arrivavano il testo di uno script, l'email di
   un assegnatario e i passi interni di un sotto-processo, più la descrizione automatica di ogni salvataggio.
