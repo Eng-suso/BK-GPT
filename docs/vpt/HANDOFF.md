@@ -110,6 +110,12 @@ Restano due residui verificati nel codice (SEC-28 in lettura e cancellazione, SE
   checkpointer crea le sue tabelle all'avvio dell'app (`agent_checkpoint.py`, `saver.setup()`), va spostato in `migrate`.
   Le letture fra spazi vanno poi in funzioni SQL o in un ruolo a parte: si usano in circa 20 punti.
 
+**Il pilota parte su AWS** (Sohayb, 2026-12-22), non sulla VM Oracle. Cosa creare e come dimostrarlo: `ops/aws.md`.
+- Una EC2 arm64 da 16 GB, nessuna porta in ingresso, dischi cifrati, backup su S3 con una chiave che sa solo scrivere.
+- `ops/aws_check.py`, da AWS CloudShell, è la prova per SEC-19, 20 e 23: scritto e provato con risposte finte, mai
+  ancora su un account vero.
+- Il backup non legge né cancella dal bucket: provato con rclone contro un S3 finto (solo PUT e POST).
+
 **SEC-11, cosa sapere.** In produzione l'immagine ha tre ruoli (`ops/docker/entrypoint.sh`): `migrate` ha la password
 di `delir_migrator` ed esce, `worker` ha quella di `delir_worker` e lavora ingestion, Neo4j e Mem0, `app` non ha nessuna
 delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`, `backend/memory/projection_queues.py`).

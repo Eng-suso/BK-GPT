@@ -4,7 +4,7 @@ Un solo `docker-compose` (INV-3): **Postgres** (canonical, INV-1) + **Neo4j
 Community** (projection grafo tipizzato). **Mem0 OSS** non è un servizio: è una
 libreria in-process nel backend, col vector store nel database `mem0`.
 
-Tutto su `127.0.0.1`. Sulla Oracle Free VM resta sulla rete docker interna,
+Tutto su `127.0.0.1`. Sulla macchina di produzione ([aws.md](aws.md)) resta sulla rete docker interna,
 mai sulla `:443`; l'accesso passa dal gateway applicativo (INV-9).
 
 ## Avvio

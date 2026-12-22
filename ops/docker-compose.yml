@@ -4,7 +4,7 @@
 #   cp .env.example .env      # e cambia le password
 #   docker compose up -d
 #
-# Niente e' esposto oltre 127.0.0.1. Sulla Oracle Free VM questi servizi
+# Niente e' esposto oltre 127.0.0.1. Sulla macchina di produzione questi servizi
 # restano sulla rete docker interna, mai sulla :443; l'accesso passa solo
 # dal gateway applicativo (INV-9).
 #

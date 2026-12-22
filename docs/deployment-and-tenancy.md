@@ -51,7 +51,10 @@ disgiunti: A tocca `ops/`, `.github/`, `Dockerfile`, `.kamal/`; B tocca
 
 ## ③ Blocker (decisioni di Sohayb — bloccano l'inizio)
 
-1. **VM Oracle A1 — UNKNOWN.**
+> **Deciso il 2026-12-22: il pilota parte su AWS.** Macchina, rete, backup e prove: `ops/aws.md`. Dove sotto si legge
+> Oracle o OCI vale quel documento.
+
+1. **VM Oracle A1 — superato.**
    Va guardata la console OCI. *Always Free* garantisce solo **2 OCPU / 12 GB**
    totali di Ampere A1; i 4 OCPU / 24 GB possono essere temporanei (crediti
    trial). **Regola di progetto: PROD deve reggere a 2 OCPU / 12 GB.**

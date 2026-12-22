@@ -1,6 +1,6 @@
 """Le regole del deploy di produzione, controllate a ogni modifica del compose.
 
-La VM e' una sola (Oracle A1, 2 OCPU / 12 GB garantiti): un limite di memoria
+La macchina e' una sola (EC2 da 16 GB, ops/aws.md): un limite di memoria
 alzato per sbaglio, o una porta pubblicata su 0.0.0.0, non si vedono finche'
 la macchina non va in OOM o qualcuno non entra. Qui si vedono prima del merge.
 """
@@ -16,7 +16,7 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: 12 GB della VM meno ~1 GB per il sistema e cloudflared.
+#: Resta quello pensato per 12 GB: su 16 lascia spazio a sistema, cloudflared e cache.
 MEMORY_BUDGET_BYTES = 11 * 1024**3
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}

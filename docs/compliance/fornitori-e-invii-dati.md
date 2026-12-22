@@ -102,7 +102,7 @@ a memoria.
 | Anthropic | Subresponsabile, se acceso | Contenuti del cliente dei compiti assegnati a Claude | `llm_claude` | Da verificare (US di default) | Da firmare | API: niente training di default; conservazione da verificare, Zero Data Retention da richiedere | Sì, se US: SCC + valutazione | NOT VALIDATED (spento senza `ANTHROPIC_API_KEY`) |
 | LangChain Inc. (LangSmith) | Subresponsabile, se acceso | Prompt e risposte interi | `tracing` | Da verificare (esiste un endpoint UE) | Da firmare | Conservazione delle tracce da configurare | Da verificare | NOT VALIDATED (spento in prod di default) |
 | Tavily | Subresponsabile, se acceso | Query di ricerca | `web_search` | Da verificare | Da verificare | Da verificare | Da verificare | NOT VALIDATED (spento senza chiave) |
-| Oracle (OCI) | Hosting | Tutto, a riposo | VM, Postgres, Neo4j, volumi | Da verificare (regione della VM) | Da verificare | — | Da verificare | NOT VALIDATED |
+| Amazon Web Services (EC2, S3) | Hosting e backup cifrati | Tutto, a riposo | VM, Postgres, Neo4j, volumi | Da verificare (regione della VM) | Da verificare | — | Da verificare | NOT VALIDATED |
 | Cloudflare | Rete (Tunnel, Access) | Traffico in transito (TLS terminato al bordo) | Ingresso API | Globale | Da verificare | — | Sì | NOT VALIDATED (previsto, A1) |
 | Vercel | Hosting del frontend | Frontend statico; nessun dato cliente previsto | — | Da verificare | Da verificare | — | Da verificare | NOT VALIDATED (previsto) |
 | Supabase | Identità (Track B) | Email e identità degli utenti | `identity_provider` | UE (Frankfurt) prevista | Da verificare | — | Da verificare | NOT VALIDATED (verifier B1 pronto, progetti cloud da creare) |
