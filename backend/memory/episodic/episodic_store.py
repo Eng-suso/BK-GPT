@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import ForeignKey, Index, String, Text, func, select, text
+from sqlalchemy import ForeignKey, Index, String, Text, func, select
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -126,10 +126,6 @@ def episodic_connection():
     session = SessionLocal()
 
     try:
-        session.execute(
-            text("SELECT set_config('app.current_tenant_id', :tenant, true)"),
-            {"tenant": get_current_tenant_id()},
-        )
         yield session
         session.commit()
     except Exception:

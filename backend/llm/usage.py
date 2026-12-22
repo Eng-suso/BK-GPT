@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 
 from backend.llm.operation import Operation
 from backend.llm.prices import estimate_cost
+from backend.security import acting_as
 from backend.services import degradation_counters
 
 logger = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ def record(
     try:
         from backend.workspace_storage import WorkspaceLlmUsage, workspace_connection
 
-        with workspace_connection() as session:
+        with acting_as(operation.tenant_id), workspace_connection() as session:
             session.add(
                 WorkspaceLlmUsage(
                     id=row_id,

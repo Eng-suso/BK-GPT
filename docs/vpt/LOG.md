@@ -36,7 +36,22 @@ Modello:
 - Code review: 3 rilievi, tutti corretti. `simplify` non eseguita come skill.
 - Decisione aperta: BPIC 2019 come demo di acquisti. Limite noto: file fino a 25 MB.
 
-## 2026-12-22 — SEC-15 cancella solo la persona — corretto, terza PR
+## 2026-12-22 — SEC-06 il database separa gli spazi — corretto, quarta PR
+
+- Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #261.
+- Prima l'isolamento del database `workspace` stava solo nei filtri scritti in Python, salvo `episodes` e `sources`.
+- Ora `0047_workspace_rls` mette la policy su ogni tabella con `tenant_id`, e ogni transazione dice di chi è.
+  Code, link pubblici, registro dei consumi e migration dichiarano quando guardano fra tutti.
+- Trovato dai test: scegliere un id nuovo richiede di vedere anche quelli occupati altrove (`unique_id`, chat, azioni
+  di review), altrimenti il salvataggio falliva.
+- `code-review`: tre rilievi, corretti. L'import dei vecchi SQLite perdeva le righe degli altri spazi e azzerava i
+  contatori degli id; i conti di un solo spazio leggevano il registro di tutti. `security-review` senza rilievi.
+- Migration provata avanti e indietro (0047, 0046, 0044) su un database temporaneo.
+- Misura: suite backend 4.280 superati, 51 saltati. mypy e ruff puliti.
+- Sohayb ha confermato la scelta (B7 di `deployment-and-tenancy.md`).
+- Prossimo passo: SEC-11.
+
+## 2026-12-22 — SEC-15 cancella solo la persona — su `main` (PR #261)
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #260. Skill: `react-ui-patterns`, `code-review`,
   `security-review`, `simplify`.

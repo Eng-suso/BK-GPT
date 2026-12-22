@@ -31,12 +31,13 @@ from defusedxml.ElementTree import fromstring
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from backend.local_store import across_tenants
 from backend.schemas.consulting_plan import ClientReply, ConsultingPlan, ConsultingRecord, Feedback
 from backend.schemas.owner_dashboard import (
     DashboardChange, DashboardOpenPoint, DashboardProcess, DashboardResults, DashboardVersion,
     OwnerDashboard, OwnerLinkCreated, OwnerLinkStatus,
 )
-from backend.security import get_current_tenant_id, reset_current_tenant_id, set_current_tenant_id
+from backend.security import acting_as, get_current_tenant_id
 from backend.workspace_storage import (
     WorkspaceBpmnModel, WorkspaceBpmnVersion, WorkspaceImpactReviewAction, WorkspaceOwnerDashboardLink,
     WorkspaceProcess, WorkspaceProject, WorkspaceSimulationRun, WorkspaceSimulationRunArtifact,
@@ -304,52 +305,60 @@ def _keep(replies: list[ClientReply], reply: ClientReply) -> list[ClientReply]:
     return [*(row for row in replies if not _same_signal(row, reply)), reply][-MAX_REPLIES:]
 
 
-def record_feedback(token: str, feedback: Feedback) -> None:
-    """The link can only register a signal. It cannot change a plan or approve a process."""
+def _tenant_of_link(token: str) -> str:
+    """Di chi e' il link. Chi lo apre non ha un account: e' l'unica cosa che cerca fra tutti."""
     if not _TOKEN_PATTERN.fullmatch(token or ""):
         raise DashboardNotFound("Link non valido.")
-    with workspace_connection() as session:
-        link = session.scalar(select(WorkspaceOwnerDashboardLink).where(
-            WorkspaceOwnerDashboardLink.token_hash == _hash(token),
-        ))
-        if link is None:
-            raise DashboardNotFound("Link non valido.")
-        context = set_current_tenant_id(link.tenant_id)
-        try:
-            process = _active_process(session, link.process_id, link.tenant_id, lock=True)
-            session.refresh(link, with_for_update=True)
-            plan = ConsultingPlan.model_validate_json(process.consulting_plan_json or "{}")
-            if link.revoked_at or link.expires_at <= _iso(_now()) or not plan.feedback_enabled:
-                raise DashboardNotFound("Link non valido.")
-            dashboard = _build(session, process, link.tenant_id)
-            reply = ClientReply(
-                id=uuid.uuid4().hex, topic=feedback.topic, received=_iso(_now()),
-                version=dashboard.versions[0].id if dashboard.versions else None,
-                scenario=dashboard.results.scenario_name if dashboard.results else None,
+    with workspace_connection() as session, across_tenants(session):
+        tenant = session.scalar(
+            select(WorkspaceOwnerDashboardLink.tenant_id).where(
+                WorkspaceOwnerDashboardLink.token_hash == _hash(token)
             )
-            replies = _replies(process)
-            if replies and _same_signal(replies[-1], reply):
-                return
-            process.client_replies_json = json.dumps([row.model_dump() for row in _keep(replies, reply)])
-        finally:
-            reset_current_tenant_id(context)
+        )
+    if tenant is None:
+        raise DashboardNotFound("Link non valido.")
+    return tenant
+
+
+def _link(session: Session, token: str) -> WorkspaceOwnerDashboardLink:
+    link = session.scalar(
+        select(WorkspaceOwnerDashboardLink).where(WorkspaceOwnerDashboardLink.token_hash == _hash(token))
+    )
+    if link is None:
+        raise DashboardNotFound("Link non valido.")
+    return link
+
+
+def record_feedback(token: str, feedback: Feedback) -> None:
+    """The link can only register a signal. It cannot change a plan or approve a process."""
+    with acting_as(_tenant_of_link(token)), workspace_connection() as session:
+        link = _link(session, token)
+        process = _active_process(session, link.process_id, link.tenant_id, lock=True)
+        session.refresh(link, with_for_update=True)
+        plan = ConsultingPlan.model_validate_json(process.consulting_plan_json or "{}")
+        if link.revoked_at or link.expires_at <= _iso(_now()) or not plan.feedback_enabled:
+            raise DashboardNotFound("Link non valido.")
+        dashboard = _build(session, process, link.tenant_id)
+        reply = ClientReply(
+            id=uuid.uuid4().hex, topic=feedback.topic, received=_iso(_now()),
+            version=dashboard.versions[0].id if dashboard.versions else None,
+            scenario=dashboard.results.scenario_name if dashboard.results else None,
+        )
+        replies = _replies(process)
+        if replies and _same_signal(replies[-1], reply):
+            return
+        process.client_replies_json = json.dumps([row.model_dump() for row in _keep(replies, reply)])
 
 
 def open_shared_dashboard(token: str) -> OwnerDashboard:
     """Il cruscotto dal link. Ogni errore e' lo stesso 'non trovato'."""
-    if not _TOKEN_PATTERN.fullmatch(token or ""):
-        raise DashboardNotFound("Link non valido.")
     now = _iso(_now())
-    with workspace_connection() as session:
-        link = session.scalar(select(WorkspaceOwnerDashboardLink).where(WorkspaceOwnerDashboardLink.token_hash == _hash(token)))
-        if link is None or link.revoked_at or link.expires_at <= now:
+    with acting_as(_tenant_of_link(token)), workspace_connection() as session:
+        link = _link(session, token)
+        if link.revoked_at or link.expires_at <= now:
             raise DashboardNotFound("Link non valido.")
-        context = set_current_tenant_id(link.tenant_id)
-        try:
-            process = _active_process(session, link.process_id, link.tenant_id)
-            dashboard = _build(session, process, link.tenant_id)
-        finally:
-            reset_current_tenant_id(context)
+        process = _active_process(session, link.process_id, link.tenant_id)
+        dashboard = _build(session, process, link.tenant_id)
         session.execute(
             update(WorkspaceOwnerDashboardLink)
             .where(WorkspaceOwnerDashboardLink.id == link.id)

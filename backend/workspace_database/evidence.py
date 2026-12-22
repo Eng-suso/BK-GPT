@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, delete, or_, select
 
+from backend.local_store import across_tenants
 from backend.workspace_database._common import now_iso, tenant_id, tenant_row
 from backend.workspace_storage import (
     WorkspaceClaimRelation,
@@ -48,7 +49,7 @@ def due_source_claims(limit: int = 1, *, only_tenant_id: str | None = None) -> l
     """
     now = now_iso()
     lease_until = (datetime.now(UTC) + timedelta(seconds=CLAIMS_LEASE_SECONDS)).isoformat(timespec="seconds")
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspaceSource)
             .where(WorkspaceSource.claims_status == "pending")
@@ -173,7 +174,7 @@ def due_source_reconcile(limit: int = 1, *, only_tenant_id: str | None = None) -
     """
     now = now_iso()
     lease_until = (datetime.now(UTC) + timedelta(seconds=RECONCILE_LEASE_SECONDS)).isoformat(timespec="seconds")
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspaceSource)
             .where(WorkspaceSource.reconcile_status == "pending")
@@ -463,7 +464,7 @@ def due_source_graph(limit: int = 1, *, only_tenant_id: str | None = None) -> li
     """
     now = now_iso()
     lease_until = (datetime.now(UTC) + timedelta(seconds=GRAPH_LEASE_SECONDS)).isoformat(timespec="seconds")
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspaceSource)
             .where(WorkspaceSource.graph_status == "pending")

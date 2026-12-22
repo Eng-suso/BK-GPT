@@ -11,6 +11,7 @@ from defusedxml.ElementTree import fromstring
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.local_store import across_tenants
 from backend.process_understanding import ProcessUnderstanding
 from backend.schemas.impact_review import (
     CreateImpactReviewAction, ImpactReviewAction, ImpactReviewState, ReviewActionKind,
@@ -88,6 +89,13 @@ def create_impact_review_action(process_id: str, payload: CreateImpactReviewActi
                 or previous.created_by != created_by or previous.proposal_xml != payload.proposal_xml):
                 raise ReviewConflict("Identificativo azione già utilizzato.")
             return _action(previous)
+        # L'id lo sceglie il browser: può essere già di un altro spazio, e il database lo nasconde.
+        with across_tenants(session):
+            taken = session.scalar(
+                select(WorkspaceImpactReviewAction.id).where(WorkspaceImpactReviewAction.id == str(payload.id))
+            )
+        if taken is not None:
+            raise ReviewConflict("Identificativo azione già utilizzato.")
         if payload.base_revision != state.base_revision:
             raise ReviewConflict("L'As-Is o il piano è cambiato. Ricarica la review prima di salvare.")
         root = fromstring(state.xml) if state.xml else None
