@@ -142,7 +142,8 @@ export type TimelineEvent = {
   id: string;
   kind: "version" | "change" | "request" | "deferred";
   at: string;
-  title: string;
+  /** Cosa ha scritto il consulente; una versione del disegno non ne ha. */
+  title?: string;
   /** Il passo toccato, quando l'evento ne riguarda uno. */
   activity?: string;
 };
@@ -159,12 +160,12 @@ const TIMELINE_KIND: Partial<Record<ReviewAction["kind"], TimelineEvent["kind"]>
  * restano fuori invece di finire in cima o in fondo a caso.
  */
 export function buildTimeline(
-  versions: Array<{ id: number; changeSummary: string; createdAt: string }>,
+  versions: Array<{ id: number; createdAt: string }>,
   actions: Array<Pick<ReviewAction, "id" | "kind" | "created_at" | "title" | "node_name">>,
   limit = 8,
 ): TimelineEvent[] {
   const events: TimelineEvent[] = [
-    ...versions.map((version) => ({ id: `version-${version.id}`, kind: "version" as const, at: version.createdAt, title: version.changeSummary })),
+    ...versions.map((version) => ({ id: `version-${version.id}`, kind: "version" as const, at: version.createdAt })),
     ...actions.flatMap((action) => {
       const kind = TIMELINE_KIND[action.kind];
       return kind ? [{ id: `action-${action.id}`, kind, at: action.created_at, title: action.title, activity: action.node_name }] : [];

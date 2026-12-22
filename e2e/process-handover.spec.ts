@@ -57,7 +57,7 @@ async function fixture(page: Page, options: Options = {}) {
     project_name: "Acquisti", client_name: "Azienda demo", consultant_name: "Giulia Bianchi", xml: XML,
     changes: actions.filter((item) => item.kind === "candidate").map(({ id, node_id, node_name, title, detail, created_at }) => ({ id, node_id, node_name, title, detail, created_at })),
     open_points: actions.filter((item) => item.kind === "clarification" || item.kind === "deferred").map(({ id, node_id, node_name, title, kind, created_at }) => ({ id, node_id, node_name, title, kind, created_at })),
-    versions: [{ id: 7, change_summary: "Nuova approvazione degli acquisti", created_at: "2026-10-06T09:00:00Z" }],
+    versions: [{ id: 7, created_at: "2026-10-06T09:00:00Z" }],
     results: options.simulated ? { scenario_name: RUN.scenario_name, completed_at: RUN.completed_at, cycle_avg_seconds: RUN.summary.cycle.avg, waiting_avg_seconds: RUN.summary.waiting.avg, cost_per_case: RUN.summary.cost.perCase } : null,
     generated_at: "2026-10-11T08:00:00Z",
   });
@@ -77,11 +77,11 @@ async function fixture(page: Page, options: Options = {}) {
         link.token = `tok_${"x".repeat(40)}${Date.now()}`;
         link.views = 0;
         link.lastViewed = null;
-        return route.fulfill({ status: 201, json: { token: link.token, created_at: "2026-10-11T08:00:00Z", expires_at: "2027-04-09T08:00:00Z" } });
+        return route.fulfill({ status: 201, json: { token: link.token, created_at: "2026-10-11T08:00:00Z", expires_at: "2026-11-10T08:00:00Z" } });
       }
       if (request.method() === "DELETE") { link.token = null; return route.fulfill({ status: 204, body: "" }); }
       return route.fulfill({ json: link.token
-        ? { active: true, created_at: "2026-10-11T08:00:00Z", expires_at: "2027-04-09T08:00:00Z", last_viewed_at: link.lastViewed, view_count: link.views }
+        ? { active: true, created_at: "2026-10-11T08:00:00Z", expires_at: "2026-11-10T08:00:00Z", last_viewed_at: link.lastViewed, view_count: link.views }
         : { active: false, view_count: 0 } });
     }
     if (path === "/v1/workspace/projects/handover-project") return route.fulfill({ json: {
@@ -152,6 +152,7 @@ test("the consultant sends the process to the client in one step and records the
   const dialog = page.getByRole("dialog", { name: "Invia il processo al cliente" });
   const confirm = dialog.getByRole("button", { name: "Ho inviato il link" });
   await expect(dialog.getByLabel("Link del cruscotto")).toHaveValue(/\/share\.html#tok_/);
+  await expect(dialog).toContainText("Chiunque abbia il link può aprirlo, fino al 10 nov 2026.");
   expect(api.patches).toHaveLength(0);
   await dialog.getByRole("button", { name: "Copia il link" }).click();
   expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied.at(-1))).toMatch(/\/share\.html#tok_/);

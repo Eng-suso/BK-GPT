@@ -3254,6 +3254,7 @@
       "step1": "Copia il link",
       "step2": "Mandalo a {{owner}} per email o chat",
       "step3": "Conferma qui sotto: il processo passa in attesa della risposta",
+      "expires": "Chiunque abbia il link può aprirlo, fino al {{date}}. Puoi disattivarlo quando vuoi da questa pagina.",
       "replaces": "Il link che avevi creato prima smette di funzionare.",
       "creating": "Preparo il link…",
       "confirm": "Ho inviato il link",
