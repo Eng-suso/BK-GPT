@@ -1,11 +1,13 @@
 """Supervisore in-process delle code (INV-7).
 
-Quando il canonical e' configurato, l'app FastAPI drena `graph_outbox` +
-`mem0_projection_log` in due task di background: la pipeline
-canonical -> Neo4j / Mem0 gira senza processi separati.
+In sviluppo l'app FastAPI drena anche le code del canonical (`kg_ingest_queue`,
+`graph_outbox`, `mem0_projection_log`): la pipeline canonical -> Neo4j / Mem0 gira
+senza processi separati.
 
-Per scalare o isolare i worker: `settings.workers_in_process = False` +
-`python -m backend.workers.graph_worker` / `.mem0_worker` come service.
+In produzione no: quei tre giri vogliono la password di `delir_worker`, che legge le
+code di tutti i consulenti, e l'app non deve averla (SEC-11). Li fa un processo a
+parte, `python -m backend.workers.canonical_worker`; l'app, senza quella DSN, tiene
+solo piano, confronto e fonti.
 `FOR UPDATE SKIP LOCKED` rende sicuro anche farli girare in parallelo
 all'app.
 """
@@ -15,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
@@ -40,6 +43,14 @@ _EXECUTOR = ThreadPoolExecutor(max_workers=_LOOPS, thread_name_prefix="queue-wor
 
 _T = TypeVar("_T")
 
+# Quando ogni giro ha finito l'ultima passata (`time.monotonic`).
+_last_pass: dict[str, float] = {}
+
+
+def oldest_pass_age() -> float:
+    """Da quanti secondi il giro piu' lento non finisce una passata."""
+    return time.monotonic() - min(_last_pass.values(), default=time.monotonic())
+
 
 async def _run(fn: Callable[[], _T]) -> _T:
     return await asyncio.get_running_loop().run_in_executor(_EXECUTOR, fn)
@@ -57,6 +68,7 @@ async def _drain_loop(
     next_prune = loop.time() + _PRUNE_EVERY_SECONDS
     paused = False
     while True:
+        _last_pass[name] = time.monotonic()
         # Il freno d'emergenza: a tetto raggiunto la coda non prende lavori. Non
         # li fa fallire - fallendo andrebbero in dead-letter dopo i tentativi -
         # li lascia dove sono, e ripartono quando la finestra delle 24 ore scorre.
@@ -172,46 +184,38 @@ async def run_queue_workers() -> None:
     )
 
     if not settings.canonical_worker_url:
-        logger.info("canonical non configurato: avviati plan_worker, conformance_worker e source_worker")
-        workspace_tasks = [plan_task, conformance_task, *source_tasks]
-        try:
-            await asyncio.gather(*workspace_tasks)
-        except asyncio.CancelledError:
-            for task in workspace_tasks:
-                task.cancel()
-            await asyncio.gather(*workspace_tasks, return_exceptions=True)
-            raise
+        # In produzione e' normale: quei giri li fa il servizio `worker`.
+        logger.info("nessuna DSN del worker: avviati plan_worker, conformance_worker e source_worker")
+        await _until_cancelled([plan_task, conformance_task, *source_tasks])
         return
 
+    logger.info("worker in-process avviati (plan + conformance + source + ingest + graph + mem0)")
+    await _until_cancelled([plan_task, conformance_task, *source_tasks, *_canonical_tasks()])
+
+
+def _canonical_tasks() -> list[asyncio.Task[None]]:
+    """I tre giri del canonical: gli unici che usano la password di `delir_worker`."""
     from backend.workers import graph_worker, ingest_worker, mem0_worker
 
-    tasks = [
-        plan_task,
-        conformance_task,
-        *source_tasks,
+    return [
         asyncio.create_task(
-            _drain_loop(
-                "ingest_worker", ingest_worker.drain_once, ingest_worker.queue_stats,
-                1.0, ingest_worker.prune,
-            ),
-            name="ingest_worker",
-        ),
-        asyncio.create_task(
-            _drain_loop(
-                "graph_worker", graph_worker.drain_once, graph_worker.queue_stats,
-                2.0, graph_worker.prune,
-            ),
-            name="graph_worker",
-        ),
-        asyncio.create_task(
-            _drain_loop(
-                "mem0_worker", mem0_worker.drain_once, mem0_worker.queue_stats,
-                3.0, mem0_worker.prune,
-            ),
-            name="mem0_worker",
-        ),
+            _drain_loop(name, worker.drain_once, worker.queue_stats, idle_sleep, worker.prune),
+            name=name,
+        )
+        for name, worker, idle_sleep in (
+            ("ingest_worker", ingest_worker, 1.0),
+            ("graph_worker", graph_worker, 2.0),
+            ("mem0_worker", mem0_worker, 3.0),
+        )
     ]
-    logger.info("worker in-process avviati (plan + conformance + source + ingest + graph + mem0)")
+
+
+async def run_canonical_workers() -> None:
+    """Solo i giri del canonical, per il processo dedicato (`canonical_worker`)."""
+    await _until_cancelled(_canonical_tasks())
+
+
+async def _until_cancelled(tasks: list[asyncio.Task[None]]) -> None:
     try:
         await asyncio.gather(*tasks)
     except asyncio.CancelledError:

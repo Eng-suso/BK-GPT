@@ -117,3 +117,45 @@ def test_restoring_over_the_live_databases_needs_an_explicit_yes(env):
 
     assert refused.returncode == 2
     assert "--yes" in refused.stderr
+
+
+def test_an_older_backup_restores_over_a_newer_schema(env):
+    """Dopo un rilascio andato male: il database ha viste e tabelle che il backup non conosce."""
+    import uuid
+
+    import psycopg
+
+    name = f"delir_live_{uuid.uuid4().hex[:8]}"
+    env["BACKUP_DATABASES"] = name
+    cluster = {
+        "host": env["PGHOST"], "port": env["PGPORT"], "user": env["PGUSER"], "password": env["PGPASSWORD"],
+    }
+
+    def sql(dbname: str, *statements: str) -> list:
+        with psycopg.connect(**cluster, dbname=dbname, autocommit=True) as conn:
+            return [cur.fetchall() if (cur := conn.execute(s)).description else None for s in statements]
+
+    sql("postgres", f"CREATE DATABASE {name}")
+    try:
+        sql(name, "CREATE TABLE coda (id int PRIMARY KEY)", "INSERT INTO coda VALUES (1), (2)",
+            "GRANT SELECT ON coda TO delir_app")
+        assert _run(BACKUP, env=env).returncode == 0
+        newer = (
+            "CREATE VIEW v_coda AS SELECT * FROM coda",
+            "CREATE TABLE nuova (id int REFERENCES coda)", "INSERT INTO coda VALUES (3)",
+        )
+        sql(name, *newer)
+
+        with psycopg.connect(**cluster, dbname=name):
+            refused = _run(RESTORE, "--live", "--yes", "latest", env=env)
+        assert refused.returncode == 1 and "connessioni aperte" in refused.stderr
+        assert sql(name, "SELECT count(*) FROM coda") == [[(3,)]]
+
+        restored = _run(RESTORE, "--live", "--yes", "latest", env=env)
+        assert restored.returncode == 0, restored.stderr
+        assert sql(
+            name, "SELECT count(*) FROM coda", "SELECT to_regclass('v_coda')::text, to_regclass('nuova')::text",
+            "SELECT has_table_privilege('delir_app', 'coda', 'SELECT')",
+        ) == [[(2,)], [(None, None)], [(True,)]]
+    finally:
+        sql("postgres", f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")

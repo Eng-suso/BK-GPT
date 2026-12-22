@@ -18,6 +18,17 @@ Modello:
 
 ---
 
+## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — corretto, sesta PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Prima il container dell'app aveva anche le password di chi possiede lo schema e
+  di chi legge le code di tutti. Ora stanno in `migrate` e `worker`.
+- Il test sulle viste ha trovato un buco vero: i payload messi da parte erano leggibili dall'app per ogni consulente.
+- Misure: worker vero avviato e fermato con SIGTERM in 1 s, 185 MB; compose risolto, ogni password in un servizio solo.
+- Code review: 7 rilievi importanti e uno di sicurezza già presente, tutti corretti (stato del grafo letto per il
+  consulente sbagliato, segnale di vita del worker, ripristino sopra uno schema più nuovo, id Mem0 persi).
+- Gate UX: non applicabile (stessa forma dei dati; il pannello Stato conta ora solo le proprie code).
+- Skill: code-review, security-review a mano sul diff. Prossimo: SEC-13 e SEC-14.
+
 ## 2026-12-22 — LOG-01 tempi e doppioni dei log importati — fatto, PR #263
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
@@ -36,7 +47,7 @@ Modello:
 - Code review: 3 rilievi, tutti corretti. `simplify` non eseguita come skill.
 - Decisione aperta: BPIC 2019 come demo di acquisti. Limite noto: file fino a 25 MB.
 
-## 2026-12-22 — SEC-28, SEC-29 e CI, dalla seconda review — corretto, quinta PR
+## 2026-12-22 — SEC-28, SEC-29 e CI, dalla seconda review — unito (PR #264)
 
 - Branch: `claude/gifted-mayer-5dtcja`. SEC-28 riprodotto (3 percorsi su 5 uscivano dalla cartella) e corretto.
 - SEC-29: provata una migrazione che confrontava le date, scartata: progetti e processi non ne hanno una.

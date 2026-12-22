@@ -5,6 +5,7 @@ alzato per sbaglio, o una porta pubblicata su 0.0.0.0, non si vedono finche'
 la macchina non va in OOM o qualcuno non entra. Qui si vedono prima del merge.
 """
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -49,7 +50,7 @@ def test_the_whole_stack_fits_in_the_vm():
     assert total <= MEMORY_BUDGET_BYTES, f"{total / 1024**3:.1f} GB su {MEMORY_BUDGET_BYTES / 1024**3:.0f}"
 
 
-@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "app"])
+@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "app"])
 def test_no_service_is_reachable_from_outside_the_vm(name: str):
     """Il traffico entra dal tunnel; una porta su 0.0.0.0 scavalca tutto."""
     for port in _merged_services()[name].get("ports", []):
@@ -57,11 +58,43 @@ def test_no_service_is_reachable_from_outside_the_vm(name: str):
 
 
 def test_in_production_the_app_does_not_migrate_by_itself():
-    """Lo schema lo porta a head l'entrypoint, sotto lock (scripts/migrate.py)."""
+    """Lo schema lo porta a head il servizio `migrate`, sotto lock (scripts/migrate.py)."""
     environment = _merged_services()["app"]["environment"]
     assert environment["RUN_MIGRATIONS_ON_STARTUP"] == "false"
     assert environment["DELIR_ENVIRONMENT"] == "prod"
     assert environment["DELIR_AUTH_ENABLED"] == "true"
+
+
+def test_each_database_password_lives_in_one_service():
+    """Chi entra nell'app non trova le chiavi dello schema ne' delle code di tutti (SEC-11)."""
+    services = _merged_services()
+    app_services = ("app", "migrate", "worker")
+    holders = {
+        role: {name for name in app_services if role in str(services[name].get("environment", {}))}
+        for role in ("delir_migrator", "delir_worker", "MIGRATOR", "WORKER_PASSWORD")
+    }
+    assert holders == {
+        "delir_migrator": {"migrate"},
+        "MIGRATOR": {"migrate"},
+        "delir_worker": {"worker"},
+        "WORKER_PASSWORD": {"worker"},
+    }
+    assert not any("env_file" in services[name] for name in app_services)
+
+
+def test_nothing_starts_before_the_schema_is_ready():
+    services = _merged_services()
+    for name in ("app", "worker"):
+        assert services[name]["depends_on"]["migrate"] == {"condition": "service_completed_successfully"}
+    assert services["migrate"]["restart"] == "no"
+    assert [services[n]["command"] for n in ("migrate", "worker", "app")] == [["migrate"], ["worker"], ["app"]]
+
+
+def test_an_unknown_role_does_not_start_the_app():
+    entrypoint = ROOT / "ops" / "docker" / "entrypoint.sh"
+    refused = subprocess.run(["sh", str(entrypoint), "altro"], capture_output=True, text=True, check=False)
+    assert refused.returncode == 64
+    assert "ruolo sconosciuto" in refused.stderr
 
 
 def test_the_app_runs_a_single_process():

@@ -35,6 +35,7 @@ from functools import lru_cache
 from sqlalchemy import create_engine, text
 
 from backend.llm import spend_cap
+from backend.memory import projection_queues
 from backend.memory.knowledge_graph import neo4j_store, projection_state, projector
 from backend.memory.knowledge_graph.projector import InvalidGraphPayload
 from backend.settings import settings
@@ -42,7 +43,7 @@ from backend.workers import retry
 
 logger = logging.getLogger(__name__)
 
-_MAX_ATTEMPTS = 5
+_MAX_ATTEMPTS = projection_queues.MAX_ATTEMPTS
 
 _RESCHEDULE = text(
     "UPDATE graph_outbox SET "
@@ -195,41 +196,9 @@ def prune(older_than_days: int = 14) -> int:
 
 
 def queue_stats(client_id: str | None = None) -> dict[str, int | float]:
-    """`pending` = da processare, `stuck` = falliti troppe volte, `dead_letter`
-    = messi da parte perche' non applicabili (payload che nessun tentativo
-    digerisce). Le due ultime non sono la stessa cosa: la prima e' un guasto che
-    puo' passare, la seconda e' un dato da guardare.
-
-    `oldest_pending_age_s`: da quanto aspetta la riga piu' vecchia non ancora
-    proiettata (0 se non ce ne sono). Il conteggio dice quanto lavoro c'e', l'eta'
-    dice se il grafo che si sta leggendo e' indietro.
-
-    `client_id`: solo le righe di quel cliente - e' la domanda che si fa il
-    gateway ("il grafo che sto leggendo e' aggiornato?")."""
-    where, params = ("", {}) if client_id is None else (
-        " WHERE client_id = CAST(:cl AS uuid)", {"cl": str(client_id)}
-    )
+    """La coda di tutti i consulenti (`projection_queues.graph_stats`), o di un cliente."""
     with _engine().begin() as conn:
-        row = conn.execute(
-            text(
-                "SELECT "
-                "  count(*) FILTER (WHERE processed_at IS NULL AND attempts < :m) AS pending, "
-                "  count(*) FILTER (WHERE processed_at IS NULL AND attempts >= :m) AS stuck, "
-                "  COALESCE(extract(epoch FROM now() - min(created_at) "
-                "    FILTER (WHERE processed_at IS NULL)), 0) AS oldest_age "
-                "FROM graph_outbox" + where
-            ),
-            {"m": _MAX_ATTEMPTS, **params},
-        ).one()
-        dead = conn.execute(
-            text("SELECT count(*) FROM graph_outbox_dead_letter" + where), params
-        ).scalar_one()
-    return {
-        "pending": int(row.pending),
-        "stuck": int(row.stuck),
-        "dead_letter": int(dead),
-        "oldest_pending_age_s": round(float(row.oldest_age), 1),
-    }
+        return projection_queues.graph_stats(conn, client_id)
 
 
 def client_projection_state(client_id: str) -> projection_state.ProjectionState | None:

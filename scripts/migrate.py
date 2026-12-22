@@ -2,7 +2,7 @@
 
     uv run python -m scripts.migrate
 
-E' il primo comando del container di produzione, prima dell'app (che li' gira
+E' il servizio `migrate` di produzione: finisce prima che l'app parta (che li' gira
 con `RUN_MIGRATIONS_ON_STARTUP=false`). Due tracce Alembic: il canonical
 (`alembic.ini`, ruolo `delir_migrator`) e il database operativo
 (`alembic_workspace.ini`, ruolo `delir_workspace`).

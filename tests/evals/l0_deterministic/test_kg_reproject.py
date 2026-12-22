@@ -239,7 +239,7 @@ def test_graph_retrieve_says_when_the_projection_is_behind(world):
 def test_a_projection_nobody_can_verify_is_not_read_as_fresh(world, monkeypatch):
     """`UNKNOWN != FRESH`. Se la coda di proiezione non si legge, prima il
     gateway taceva e serviva Neo4j come se fosse allineato."""
-    from backend.workers import graph_worker
+    from backend.memory import projection_queues
 
     ids = _write_every_shape(world)
     _drain_all()
@@ -252,7 +252,7 @@ def test_a_projection_nobody_can_verify_is_not_read_as_fresh(world, monkeypatch)
     def _unreadable(*_args, **_kwargs):
         raise RuntimeError("graph_outbox non leggibile")
 
-    monkeypatch.setattr(graph_worker, "queue_stats", _unreadable)
+    monkeypatch.setattr(projection_queues, "my_graph_stats", _unreadable)
     projection_health.clear_cache()
 
     out = gateway.graph_retrieve(

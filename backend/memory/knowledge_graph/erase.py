@@ -42,10 +42,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
 from backend.db import canonical_session
-from backend.memory import forget
+from backend.memory import forget, projection_queues
 from backend.memory.knowledge_graph import canonical
 from backend.settings import settings
 from backend.memory import mem0_client
@@ -155,29 +155,6 @@ def _emit_relation_delete(session, client_id: str, row: Any) -> None:
     )
 
 
-def _mem0_ids(memory_ids: list[str]) -> dict[str, list[str]]:
-    """memory_id canonical -> id Mem0 gia' applicati. Il log lo legge solo
-    `delir_worker`: senza quella DSN si torna vuoto e resta la lapide per testo."""
-    if not memory_ids or not settings.canonical_worker_url:
-        return {}
-    engine = create_engine(settings.canonical_worker_url, future=True)
-    try:
-        with engine.begin() as conn:
-            rows = conn.execute(
-                text(
-                    "SELECT memory_id, mem0_memory_id FROM mem0_projection_log "
-                    "WHERE memory_id = ANY(CAST(:ids AS uuid[])) AND mem0_memory_id IS NOT NULL"
-                ),
-                {"ids": memory_ids},
-            ).all()
-    finally:
-        engine.dispose()
-    out: dict[str, list[str]] = {}
-    for row in rows:
-        out.setdefault(str(row.memory_id), []).append(str(row.mem0_memory_id))
-    return out
-
-
 def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason: str) -> dict:
     """Memorie semantiche ed episodiche che cadono nello scope: lapide + delete
     Mem0 (`forget.execute_forget`), poi via le righe canonical."""
@@ -195,7 +172,7 @@ def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason:
     rows = [*semantic, *episodic]
     if not rows:
         return {"canonical": 0}
-    mem0 = _mem0_ids([str(r.id) for r in rows])
+    mem0 = projection_queues.my_mem0_ids(_consultant(), [str(r.id) for r in rows])
     targets: list[dict[str, Any]] = []
     for row in rows:
         ids: Sequence[str | None] = mem0.get(str(row.id)) or [None]
@@ -207,6 +184,11 @@ def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason:
         reason=reason,
         client_id=client_id,
     )
+    # Senza l'id della copia Mem0 nessun delete e' partito: va detto, non contato come fatto.
+    unknown = sum(1 for r in rows if str(r.id) not in mem0)
+    status = "partial" if unknown and outcome.get("status") == "ok" else outcome.get("status")
+    if unknown:
+        logger.warning("erase: %d memorie senza un id Mem0 noto, copia non eliminata", unknown)
     if outcome.get("status") != "ok":
         # La lapide e' gia' scritta: il recall le filtra comunque. Un delete Mem0
         # mancato e' spazio non recuperato, non un dato che torna.
@@ -218,7 +200,8 @@ def _forget_memories(client_id: str, where: str, params: dict[str, Any], reason:
         "canonical": len(rows),
         "mem0_deleted": len(outcome.get("deleted") or []),
         "mem0_failed": len(outcome.get("failed") or []),
-        "status": outcome.get("status"),
+        "mem0_unknown": unknown,
+        "status": status,
     }
 
 

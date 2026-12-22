@@ -26,14 +26,14 @@ from sqlalchemy import create_engine, text
 
 from backend.llm import spend_cap
 from backend.llm import OperationKind, operation
-from backend.memory import mem0_client
+from backend.memory import mem0_client, projection_queues
 from backend.memory.mem0_client import Mem0Disabled
 from backend.settings import settings
 from backend.workers import retry
 
 logger = logging.getLogger(__name__)
 
-_MAX_ATTEMPTS = 5
+_MAX_ATTEMPTS = projection_queues.MAX_ATTEMPTS
 
 # Quando il provider rifiuta per banda o per credito, il rifiuto vale per tutta
 # la coda, non per la riga che l'ha preso: fino a qui non si sonda di nuovo.
@@ -213,32 +213,31 @@ def _reschedule(conn, row, exc: Exception) -> retry.Failure:
 
 
 def prune(older_than_days: int = 14) -> int:
-    """Cancella le righe gia' applicate piu' vecchie di N giorni. Ritorna
-    quante ne ha tolte."""
+    """Toglie il testo dalle righe applicate da piu' di N giorni. Ritorna quante.
+
+    La riga resta se porta l'id della copia Mem0: e' l'unico posto che lo sa, e senza
+    una cancellazione chiesta dopo lascerebbe la copia dov'e' (SEC-04).
+    """
+    old = "applied_at < now() - make_interval(days => :d)"
     with _engine().begin() as conn:
-        return conn.execute(
+        removed = conn.execute(
+            text(f"DELETE FROM mem0_projection_log WHERE {old} AND mem0_memory_id IS NULL"),
+            {"d": older_than_days},
+        ).rowcount
+        emptied = conn.execute(
             text(
-                "DELETE FROM mem0_projection_log "
-                "WHERE applied_at IS NOT NULL "
-                "  AND applied_at < now() - make_interval(days => :d)"
+                "UPDATE mem0_projection_log SET mem0_payload = '{}'::jsonb "
+                f"WHERE {old} AND mem0_payload <> '{{}}'::jsonb"
             ),
             {"d": older_than_days},
         ).rowcount
+        return removed + emptied
 
 
 def queue_stats() -> dict[str, int]:
     """`pending` = da applicare, `stuck` = falliti troppe volte (dead-letter)."""
     with _engine().begin() as conn:
-        row = conn.execute(
-            text(
-                "SELECT "
-                "  count(*) FILTER (WHERE applied_at IS NULL AND attempts < :m) AS pending, "
-                "  count(*) FILTER (WHERE applied_at IS NULL AND attempts >= :m) AS stuck "
-                "FROM mem0_projection_log"
-            ),
-            {"m": _MAX_ATTEMPTS},
-        ).one()
-    return {"pending": int(row.pending), "stuck": int(row.stuck)}
+        return projection_queues.mem0_stats(conn)
 
 
 def run_forever(idle_sleep: float = 3.0) -> None:

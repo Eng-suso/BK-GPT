@@ -104,6 +104,9 @@ def test_dev_staging_and_prod_sim_have_disjoint_resources(
     )
     assert staging["services"]["app"]["environment"]["WORKERS_IN_PROCESS"] == "false"
     assert staging["services"]["app"]["environment"]["LANGSMITH_TRACING"] == "false"
+    assert staging["services"]["worker"]["deploy"]["replicas"] == 0
+    assert "CANONICAL_MIGRATOR_URL" not in staging["services"]["app"]["environment"]
+    assert "CANONICAL_WORKER_URL" not in staging["services"]["app"]["environment"]
     assert staging["services"]["app"]["environment"]["LANGSMITH_API_KEY"] == ""
     # L'overlay non svuota piu' la chiave admin: l'app la richiede per partire.
     assert staging["services"]["app"]["environment"]["DELIR_ADMIN_TOKEN"]

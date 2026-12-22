@@ -181,14 +181,14 @@ def test_the_real_app_refuses_an_oversized_body():
 def test_a_queue_that_fails_does_not_show_its_error_text(monkeypatch):
     from backend.api.routes import observability
     from backend.settings import settings
-    from backend.workers import graph_worker, ingest_worker, mem0_worker
+    from backend.memory import projection_queues
 
     def broken() -> dict[str, int]:
         raise RuntimeError("password authentication failed for user delir_worker@db-host")
 
-    monkeypatch.setattr(settings, "canonical_worker_url", "postgresql://set")
-    for worker in (ingest_worker, graph_worker, mem0_worker):
-        monkeypatch.setattr(worker, "queue_stats", broken)
+    monkeypatch.setattr(settings, "canonical_database_url", "postgresql://set")
+    for name in ("my_ingest_stats", "my_graph_stats", "my_mem0_stats"):
+        monkeypatch.setattr(projection_queues, name, broken)
 
     out = observability.get_queue_health()
 
