@@ -8,20 +8,15 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 
-from backend.eventlog import storage
-from backend.eventlog.analysis import Preview, analyze, preview
+from backend.eventlog import questions, storage, workbench
+from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
-from backend.eventlog.comparisons import compare_groups
-from backend.eventlog.conformance import ConformanceModelError, check_conformance
-from backend.eventlog.kpi import summarize
-from backend.eventlog.mapping import ColumnMapping
-from backend.eventlog.mapping import apply_mapping as map_table
-from backend.eventlog.model import EventLog
-from backend.eventlog.periods import cases_started
-from backend.eventlog.readers import EventLogFileError, Table, read_table
+from backend.eventlog.conformance import ConformanceModelError
+from backend.eventlog.mapping import ColumnMapping, check_columns
+from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -41,8 +36,14 @@ from backend.schemas.eventlog import (
 from backend.simulation.engine import get_engine
 from backend.simulation.scenario_builder import describe_scenario_template
 from backend.workspace_database import get_bpmn_model, get_process
-from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
 
+_MB = 1024 * 1024
+#: Un anno di ordini di una multinazionale (1,6 milioni di righe) sono 120 MB.
+MAX_EVENT_LOG_BYTES = 200 * _MB
+#: L'XML si legge tutto insieme e in memoria pesa molte volte il file.
+MAX_XES_BYTES = 25 * _MB
+EVENT_LOG_TOO_LARGE = f"Il file supera il limite di {MAX_EVENT_LOG_BYTES // _MB} MB per i log."
+_XES_HAS_NO_DELIMITER = "Un file XES non ha separatore."
 SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes")
 
 
@@ -75,37 +76,45 @@ def upload_event_log(
         EventLogTooLarge: oltre il limite dei file caricati.
         EventLogFileError: il file non si legge come event log.
     """
-    if len(payload) > MAX_FILE_BYTES:
-        raise EventLogTooLarge(FILE_TOO_LARGE_MESSAGE)
+    if len(payload) > MAX_EVENT_LOG_BYTES:
+        raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
+    if filename.lower().endswith(".xes") and len(payload) > MAX_XES_BYTES:
+        raise EventLogTooLarge(
+            f"Un file XES può arrivare a {MAX_XES_BYTES // _MB} MB: esporta lo stesso log in CSV, fino a {MAX_EVENT_LOG_BYTES // _MB} MB."
+        )
     if not filename.lower().endswith(SUPPORTED_SUFFIXES):
         raise EventLogFileError("Formato non supportato: servono CSV o XES.")
     if delimiter is not None and filename.lower().endswith(".xes"):
-        raise EventLogFileError("Un file XES non ha separatore.")
-    table = read_table(filename, payload, delimiter)
+        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    content_hash = hashlib.sha256(payload).hexdigest()
+    file = workbench.LogFile(filename, content_hash, len(payload), delimiter, load=lambda: payload)
+    first = workbench.run(file, None, questions.preview)
     stored = storage.store_event_log(storage.NewEventLog(
         process_id=process_id,
         name=filename,
-        format=table.format,
-        delimiter=table.delimiter,
-        content_hash=hashlib.sha256(payload).hexdigest(),
+        format=first.format,
+        delimiter=first.delimiter,
+        content_hash=content_hash,
         payload=payload,
-        columns=table.header,
-        row_count=len(table.rows),
+        columns=first.columns,
+        row_count=first.row_count,
         delimiter_chosen=delimiter is not None,
     ))
     if stored is None:
         return None
     log, created = stored
-    return UploadedEventLogResponse(**log.model_dump(), created=created, preview=_preview_response(preview(table)))
+    return UploadedEventLogResponse(**log.model_dump(), created=created, preview=_preview_response(first))
 
 
 def preview_event_log(event_log_id: str, delimiter: str | None = None, *, offset: int = 0, limit: int = 20) -> EventLogPreviewResponse:
     """L'anteprima del file con un altro separatore, senza cambiare nulla."""
-    _log, table = _read(event_log_id, delimiter)
-    return _preview_response(preview(table, rows=limit, offset=offset))
+    _log, file = _file(event_log_id, delimiter)
+    return _preview_response(workbench.run(file, None, questions.preview, rows=limit, offset=offset))
 
 
-def apply_mapping(event_log_id: str, request: ApplyEventLogMappingRequest) -> EventLogAnalysisResponse:
+def apply_mapping(
+    event_log_id: str, request: ApplyEventLogMappingRequest, *, follow: int | None = None
+) -> EventLogAnalysisResponse:
     """Applica il mapping (o il template) al file e salva qualita', abbinamento e KPI.
 
     Raises:
@@ -113,31 +122,25 @@ def apply_mapping(event_log_id: str, request: ApplyEventLogMappingRequest) -> Ev
         MappingError: il mapping cita colonne che il file non ha.
         ValueError: l'abbinamento cita elementi o risorse che il modello non ha.
     """
-    log, table = _read(event_log_id, request.delimiter)
+    log, file = _file(event_log_id, request.delimiter)
     template_id = request.template_id
-    if template_id is not None:
-        template = storage.get_template(template_id)
-        if template is None:
-            raise TemplateNotFound(template_id)
-        mapping = template.mapping
-    else:
-        assert request.mapping is not None  # garantito dal validatore della richiesta
-        mapping = request.mapping
+    mapping = _requested_mapping(request)
 
     model = _model_targets(log.process_id)
     bpmn_version_id = model.bpmn_version_id
-    result = analyze(
-        table,
+    result = workbench.run(
+        file,
         mapping,
-        model.activities,
+        questions.analyze,
+        follow=follow,
+        elements=model.activities,
         resources=model.resources,
         confirmed_matches=request.activity_matches,
         confirmed_resource_matches=request.resource_matches,
-        source_name=log.name,
     )
     quality = result.quality
     saved = storage.save_analysis(event_log_id, storage.AnalysisRecord(
-        delimiter=table.delimiter,
+        delimiter=file.delimiter,
         mapping=mapping,
         template_id=template_id,
         activity_matches=request.activity_matches,
@@ -214,10 +217,9 @@ def period_summary(event_log_id: str, *, since: date | None = None, before: date
         EventLogNotFound: il log non esiste nel tenant.
         ValueError: il log non e' ancora mappato.
     """
-    log, _, _, canonical = _mapped(event_log_id)
-    period = cases_started(canonical, since=since, before=before)
-    cases = len({event.case_id for event in period.events})
-    return PeriodSummary(event_log=log, cases=cases, summary=summarize(period) if period.events else None)
+    log, file, mapping = _mapped(event_log_id)
+    cases, summary = workbench.run(file, mapping, questions.period, since=since, before=before)
+    return PeriodSummary(event_log=log, cases=cases, summary=summary)
 
 
 def comparison(
@@ -236,9 +238,9 @@ def comparison(
         UnknownChoice: una scelta cita un passo o una colonna che il log non ha.
         ValueError: il log non e' mappato o non ha eventi validi.
     """
-    log, table, mapping, canonical = _mapped(event_log_id)
-    result = compare_groups(
-        canonical, table, mapping, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step
+    _log, file, mapping = _mapped(event_log_id)
+    result = workbench.run(
+        file, mapping, questions.compare, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step
     )
     return EventLogComparisonResponse.model_validate(asdict(result))
 
@@ -287,15 +289,14 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
     if not xml.strip():
         raise ConformanceUnavailable("no_model", "Il processo non ha ancora un BPMN da confrontare con il log.")
 
-    log, table = _read(event_log_id, None)
-
-    assert log.mapping is not None  # controllato sopra, sulla stessa riga
-    canonical, _ = map_table(table, log.mapping, source_name=log.name)
+    log, file, mapping = _mapped(event_log_id)
     matches = {m.activity: m.element_id for m in analysis.activities.matches}
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
         # motore (``_model_targets``): si riproduce lo stesso.
-        result = check_conformance(canonical, get_engine().prepare_bpmn(xml), matches)
+        result = workbench.run(
+            file, mapping, questions.replay, bpmn_xml=get_engine().prepare_bpmn(xml), matches=matches
+        )
     except ConformanceModelError as exc:
         raise ConformanceUnavailable("model_not_replayable", str(exc)) from exc
 
@@ -354,23 +355,48 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
     )
 
 
-def _mapped(event_log_id: str) -> tuple[EventLogResponse, Table, ColumnMapping, EventLog]:
-    """Il log con la sua tabella e gli eventi letti col mapping salvato."""
-    log, table = _read(event_log_id, None)
+def check_request(log: EventLogResponse, request: ApplyEventLogMappingRequest) -> None:
+    """Gli errori della richiesta che si vedono senza leggere il file.
+
+    Raises:
+        TemplateNotFound, MappingError, EventLogFileError: come ``apply_mapping``.
+    """
+    mapping = _requested_mapping(request)
+    if request.delimiter is not None and log.format == "xes":
+        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    # Con un altro separatore le colonne sono altre: lo dira' la lettura.
+    if request.delimiter in (None, log.delimiter):
+        check_columns(mapping, log.columns)
+
+
+def _requested_mapping(request: ApplyEventLogMappingRequest) -> ColumnMapping:
+    if request.template_id is None:
+        assert request.mapping is not None  # garantito dal validatore della richiesta
+        return request.mapping
+    template = storage.get_template(request.template_id)
+    if template is None:
+        raise TemplateNotFound(request.template_id)
+    return template.mapping
+
+
+def _mapped(event_log_id: str) -> tuple[EventLogResponse, workbench.LogFile, ColumnMapping]:
+    """Il log con il suo file e il mapping salvato."""
+    log, file = _file(event_log_id, None)
     if log.mapping is None:
         raise ValueError(f"Il log «{log.name}» non è ancora mappato: completa il mapping nel wizard.")
-    canonical, _ = map_table(table, log.mapping, source_name=log.name)
-    return log, table, log.mapping, canonical
+    return log, file, log.mapping
 
 
-def _read(event_log_id: str, delimiter: str | None) -> tuple[EventLogResponse, Table]:
-    loaded = storage.load_event_log_file(event_log_id)
-    if loaded is None:
+def _file(event_log_id: str, delimiter: str | None) -> tuple[EventLogResponse, workbench.LogFile]:
+    found = storage.event_log_file(event_log_id)
+    if found is None:
         raise EventLogNotFound(event_log_id)
-    log, payload = loaded
-    if delimiter is not None and log.format == "xes":
-        raise EventLogFileError("Un file XES non ha separatore.")
-    return log, read_table(log.name, payload, delimiter or log.delimiter)
+    log, file = found
+    if delimiter is None:
+        return log, file
+    if log.format == "xes":
+        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    return log, replace(file, delimiter=delimiter)
 
 
 @dataclass(frozen=True, slots=True)

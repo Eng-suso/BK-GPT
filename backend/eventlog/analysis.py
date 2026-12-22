@@ -1,8 +1,7 @@
-"""Un file di event log, letto e mappato: anteprima, qualita', abbinamento e KPI.
+"""Un event log letto e mappato: anteprima, qualita', abbinamento e KPI.
 
 E' il passaggio che fanno le API di import, tenuto qui senza database ne' HTTP:
-le stesse funzioni di ``readers``, ``mapping``, ``bpmn_match`` e ``kpi``, in
-ordine. Un log senza eventi validi non ha KPI (``summary`` assente), non KPI a
+le funzioni di ``bpmn_match`` e ``kpi``, in ordine. Un log senza eventi validi non ha KPI (``summary`` assente), non KPI a
 zero: il report di qualita' dice perche'.
 """
 
@@ -14,7 +13,7 @@ from typing import Any
 
 from backend.eventlog.bpmn_match import MatchReport, ModelElement, apply_confirmed, suggest_matches
 from backend.eventlog.kpi import summarize
-from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
+from backend.eventlog.mapping import QualityReport
 from backend.eventlog.model import EventLog
 from backend.eventlog.readers import Table
 
@@ -32,7 +31,6 @@ class Preview:
 
 @dataclass(frozen=True, slots=True)
 class Analysis:
-    log: EventLog
     quality: QualityReport
     matches: MatchReport
     # Le stesse regole dell'abbinamento delle attivita', sulle risorse: nomi
@@ -54,16 +52,15 @@ def preview(table: Table, rows: int = PREVIEW_ROWS, offset: int = 0) -> Preview:
 
 
 def analyze(
-    table: Table,
-    mapping: ColumnMapping,
+    log: EventLog,
+    quality: QualityReport,
     elements: list[ModelElement],
     *,
     resources: list[ModelElement] | None = None,
     confirmed_matches: dict[str, str | None] | None = None,
     confirmed_resource_matches: dict[str, str | None] | None = None,
-    source_name: str | None = None,
 ) -> Analysis:
-    """Applica il mapping e abbina attivita' e risorse del log al modello.
+    """Abbina attivita' e risorse del log al modello e ne calcola i KPI.
 
     Con ``confirmed_matches`` vale la decisione del consulente (attivita' ->
     elemento, ``None`` per ignorarla); senza, il suggerimento per nomi identici.
@@ -72,10 +69,8 @@ def analyze(
     delle attivita' risultante.
 
     Raises:
-        MappingError: il mapping cita colonne che il file non ha.
         ValueError: l'abbinamento cita elementi o risorse che il modello non ha.
     """
-    log, quality = apply_mapping(table, mapping, source_name=source_name)
     matches = _match(Counter(event.activity for event in log.events), elements, confirmed_matches)
     resource_matches = _match(
         Counter(event.resource for event in log.events if event.resource),
@@ -84,7 +79,6 @@ def analyze(
     )
     summary = summarize(log, matches.mapping()) if log.events else None
     return Analysis(
-        log=log,
         quality=quality,
         matches=matches,
         resource_matches=resource_matches,
