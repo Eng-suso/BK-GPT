@@ -26,9 +26,10 @@ _MAIN_PART = {
     ".pptx": (b"presentationml.presentation.main+xml", "PowerPoint (.pptx)"),
     ".xlsx": (b"spreadsheetml.sheet.main+xml", "Excel (.xlsx)"),
 }
-# Immagini e pagine incorporate hanno di norma un DOCTYPE, e nessun lettore le apre come XML.
+# Immagini e pagine incorporate hanno di norma un DOCTYPE; le entita' invece no, e restano vietate.
 _EMBEDDED_MARKUP = (".svg", ".html", ".htm", ".xhtml", ".mht")
-_ENCODING = re.compile(rb"<\?xml[^>]*?encoding\s*=\s*[\"']([^\"']+)")
+_DECLARATION = re.compile(rb"<\?xml([^>]*)>")
+_ENCODING = re.compile(rb"encoding\s*=\s*[\"']([^\"']+)")
 _PLAIN_ENCODINGS = {b"utf-8", b"utf-16", b"us-ascii", b"ascii", b"iso-8859-1", b"windows-1252"}
 _BOMS = b"\xef\xbb\xbf\xff\xfe"
 
@@ -68,13 +69,16 @@ def _without_nulls(content: bytes) -> bytes:
 
 def _is_safe(name: str, content: bytes) -> bool:
     if name.endswith(_EMBEDDED_MARKUP):
-        return True
-    start = content[:512].lstrip(_BOMS + b" \t\r\n")
-    if not start.startswith(b"<"):
+        return b"<!ENTITY" not in content
+    content = content.lstrip(_BOMS + b" \t\r\n")
+    if not content.startswith(b"<"):
         # Una parte che si dichiara XML ma non si legge come ASCII usa una codifica che
         # Office non scrive: non sapremmo cosa contiene.
-        return not (start and name.endswith((".xml", ".rels", ".vml")))
-    encoding = _ENCODING.match(start)
+        return not (content and name.endswith((".xml", ".rels", ".vml")))
+    declaration = _DECLARATION.match(content)
+    if content.startswith(b"<?xml") and declaration is None:
+        return False
+    encoding = _ENCODING.search(declaration.group(1)) if declaration else None
     if encoding is not None and encoding.group(1).lower() not in _PLAIN_ENCODINGS:
         return False
     return b"<!DOCTYPE" not in content and b"<!ENTITY" not in content

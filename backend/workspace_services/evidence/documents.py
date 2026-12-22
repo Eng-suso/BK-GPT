@@ -28,6 +28,7 @@ from docling_core.transforms.serializer.markdown import MarkdownParams
 from docling_core.types.doc import ContentLayer, DoclingDocument
 
 from backend.settings import settings
+from backend.workspace_services.evidence.confined import TOO_COMPLEX
 from backend.workspace_services.evidence.canonical import (
     AcquisitionIssue,
     Anchor,
@@ -64,7 +65,7 @@ def _bounded_get(client: httpx.Client, url: str) -> bytes:
         for chunk in response.iter_bytes():
             received += chunk
             if len(received) > MAX_RESULT_BYTES:
-                raise DocumentUnreadable("Il documento è troppo grande o complesso da leggere.")
+                raise DocumentUnreadable(TOO_COMPLEX)
     return bytes(received)
 
 

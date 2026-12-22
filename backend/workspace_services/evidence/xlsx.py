@@ -15,13 +15,14 @@ valore salvato (formule che puntano a file esterni) diventa un
 from __future__ import annotations
 
 import datetime as dt
+import gc
 import io
 import re
 import warnings
 import zipfile
 from typing import Any
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.utils.cell import range_boundaries
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
@@ -68,13 +69,7 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
     check_ooxml_archive(payload, ".xlsx")
 
     try:
-        with warnings.catch_warnings():
-            # openpyxl avvisa per estensioni che non legge (validazione dati,
-            # formattazione condizionale): non sono contenuto della fonte.
-            warnings.simplefilter("ignore")
-            formulas = load_workbook(io.BytesIO(payload), data_only=False)
-            # Una seconda copia del foglio, coi valori calcolati: serve solo se ci sono formule.
-            values = load_workbook(io.BytesIO(payload), data_only=True) if _has_formulas(formulas) else formulas
+        formulas, cached = _load(payload)
     except MemoryError:
         raise
     except Exception as exc:  # noqa: BLE001 - qualunque rottura del file e' "non leggibile"
@@ -97,7 +92,6 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
     for index, sheet in enumerate(formulas.worksheets):
         if truncated:
             break
-        cached = values[sheet.title]
         hidden_sheet = sheet.sheet_state != "visible"
         hidden_rows = sorted(row for row, dim in sheet.row_dimensions.items() if dim.hidden)
         # Per cella si chiede l'appartenenza: un insieme, non una lista da scorrere.
@@ -146,7 +140,7 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
                 sheet=sheet.title,
                 sheet_index=index,
                 cell=cell,
-                cached=cached.cell(row=row, column=column).value,
+                cached=cached.get((sheet.title, row, column)),
                 issues=issues,
             )
             if segment is None:
@@ -233,8 +227,41 @@ def render_text(source: CanonicalSource) -> str:
     return "\n\n".join(blocks)
 
 
-def _has_formulas(workbook: Any) -> bool:
-    return any(cell.data_type == "f" for sheet in workbook.worksheets for cell in sheet._cells.values())
+def _load(payload: bytes) -> tuple[Workbook, dict[tuple[str, int, int], Any]]:
+    """Il workbook con le formule, e il valore salvato di ogni cella che ne ha una.
+
+    openpyxl da' le formule o i loro valori, non entrambi. Tenere aperte due copie
+    raddoppia la memoria: qui ce n'e' sempre una sola, e un foglio con formule si
+    rilegge.
+    """
+    formulas = _open(payload, data_only=False)
+    wanted = [
+        (sheet.title, *position)
+        for sheet in formulas.worksheets
+        for position, cell in sheet._cells.items()
+        if cell.data_type == "f"
+    ]
+    if not wanted:
+        return formulas, {}
+    del formulas
+    gc.collect()
+    values = _open(payload, data_only=True)
+    cached = {
+        (title, row, column): values[title]._cells[(row, column)].value
+        for title, row, column in wanted
+        if (row, column) in values[title]._cells
+    }
+    del values
+    gc.collect()
+    return _open(payload, data_only=False), cached
+
+
+def _open(payload: bytes, *, data_only: bool) -> Workbook:
+    with warnings.catch_warnings():
+        # openpyxl avvisa per estensioni che non legge (validazione dati,
+        # formattazione condizionale): non sono contenuto della fonte.
+        warnings.simplefilter("ignore")
+        return load_workbook(io.BytesIO(payload), data_only=data_only)
 
 
 def _cell_segment(

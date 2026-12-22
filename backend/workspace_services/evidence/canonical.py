@@ -20,6 +20,9 @@ from typing import Any, Literal
 
 CANONICAL_SCHEMA_VERSION = 1
 
+MAX_EXTRACTED_CHARACTERS = 5_000_000
+TOO_MUCH_TEXT = "Il testo estratto è troppo grande."
+
 # `partial`: una parte della fonte non e' stata acquisita, e la fonte lo dice.
 # `info`: nulla e' andato perso, ma chi legge deve saperlo (es. valori di
 # formule che puntano a file esterni, salvati come erano all'ultimo calcolo).

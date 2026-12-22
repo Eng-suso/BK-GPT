@@ -29,19 +29,21 @@ _UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
 _CONTROL = bytes([*range(0x09), *range(0x0E, 0x20)])
 # Un export vecchio puo' avere qualche carattere di controllo; un programma o un'immagine ne e' pieno.
 _MAX_CONTROL_SHARE = 0.01
+_ALWAYS_TOLERATED = 8
 
 
 def decode_plain_text(payload: bytes) -> str:
-    """Il testo di un file, nella prima codifica che lo legge: utf-16 con BOM, utf-8, cp1252.
+    """Il testo di un file, nella prima codifica che lo legge: utf-16, utf-8, cp1252.
 
     Raises:
         SourceUnreadable: Il contenuto e' di un altro formato o in una codifica non supportata.
     """
     if payload.startswith(_OTHER_FORMATS):
         raise SourceUnreadable(NOT_TEXT)
-    if payload.startswith(_UTF16_BOMS):
+    utf16 = _utf16(payload)
+    if utf16 is not None:
         try:
-            text = payload.decode("utf-16")
+            text = payload.decode(utf16)
         except UnicodeDecodeError as exc:
             raise SourceUnreadable(NOT_TEXT) from exc
         _refuse_binary(text.encode("utf-8", "replace"))
@@ -55,9 +57,22 @@ def decode_plain_text(payload: bytes) -> str:
     raise SourceUnreadable("Il testo non usa una codifica supportata.")
 
 
+def _utf16(payload: bytes) -> str | None:
+    """La variante di UTF-16, dal BOM o, se manca, da dove stanno gli zeri: uno ogni due byte."""
+    if payload.startswith(_UTF16_BOMS):
+        return "utf-16"
+    half = len(payload) // 2
+    even, odd = payload[::2].count(0), payload[1::2].count(0)
+    if odd > half * 0.8 and even <= half * _MAX_CONTROL_SHARE:
+        return "utf-16-le"
+    if even > half * 0.8 and odd <= half * _MAX_CONTROL_SHARE:
+        return "utf-16-be"
+    return None
+
+
 def _refuse_binary(payload: bytes) -> None:
     controls = len(payload) - len(payload.translate(None, _CONTROL))
-    if controls > len(payload) * _MAX_CONTROL_SHARE:
+    if controls > max(_ALWAYS_TOLERATED, len(payload) * _MAX_CONTROL_SHARE):
         raise SourceUnreadable(NOT_TEXT)
 
 

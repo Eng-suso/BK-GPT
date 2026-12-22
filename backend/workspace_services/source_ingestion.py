@@ -16,11 +16,15 @@ from backend.workspace_services.blob_store import (
     source_key,
 )
 from backend.workspace_services.evidence import confined, documents, plaintext
-from backend.workspace_services.evidence.canonical import CanonicalSource, SourceUnreadable
+from backend.workspace_services.evidence.canonical import (
+    MAX_EXTRACTED_CHARACTERS,
+    TOO_MUCH_TEXT,
+    CanonicalSource,
+    SourceUnreadable,
+)
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
 FILE_TOO_LARGE_MESSAGE = f"Il file supera il limite di {MAX_FILE_BYTES // (1024 * 1024)} MB."
-MAX_EXTRACTED_CHARACTERS = 5_000_000
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".csv", ".txt", ".md", ".pptx"}
 _PLAIN_TEXT = {".txt", ".md", ".csv"}
 # Testo semplice: leggerlo costa millisecondi, e mandarlo in coda costerebbe al
@@ -166,7 +170,7 @@ def parse_source_file(filename: str, payload: bytes, _declared_mime: str | None)
     if not cleaned:
         raise SourceFileError("Il file non contiene testo leggibile.")
     if len(cleaned) > MAX_EXTRACTED_CHARACTERS:
-        raise SourceFileError("Il testo estratto è troppo grande.")
+        raise SourceFileError(TOO_MUCH_TEXT)
     return ParsedSource(
         content_hash=upload.content_hash,
         byte_size=upload.byte_size,

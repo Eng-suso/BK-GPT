@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 Task = Literal["check", "needs_ocr", "source", "event_log"]
 
-# Misurato: un Excel da 150.000 celle o un log da 200.000 eventi stanno sotto i 384 MB.
+# Le misure che lo giustificano stanno in docs/deployment-and-tenancy.md, "File caricati".
 MEMORY_BYTES = 384 * 1024 * 1024
 CPU_SECONDS = 45
 WALL_SECONDS = 90
@@ -46,11 +46,15 @@ _NOT_READABLE = "Il file non può essere letto: potrebbe essere danneggiato."
 # I codici di uscita con cui il figlio dice perche' non ha risposto.
 EXIT_REFUSED = 10
 EXIT_LIMIT = 11
+EXIT_BROKEN = 12
 
 _ROOT = Path(__file__).resolve().parents[3]
 _CHILD = "backend.workspace_services.evidence.confined_child"
-# Due letture insieme, non di piu': la memoria e' quella del container dell'app.
-_SLOTS = threading.BoundedSemaphore(2)
+# Una lettura alla volta: la memoria e' quella del container dell'app, che ne prevede
+# una (ops/docker-compose.prod.yml). I controlli brevi del caricamento hanno la loro
+# fila, cosi' chi carica un file non aspetta la lettura di un altro.
+_READING = threading.BoundedSemaphore(1)
+_CHECKING = threading.BoundedSemaphore(1)
 
 
 class ReaderInterrupted(RuntimeError):
@@ -66,12 +70,13 @@ def read(task: Task, payload: bytes, **options: str | None) -> Iterator[Any]:
         SourceUnreadable: Il file va rifiutato, con il motivo; riprovare non cambia l'esito.
         ReaderInterrupted: Il processo e' stato fermato da fuori o non ha finito in tempo.
     """
-    if not _SLOTS.acquire(timeout=WALL_SECONDS):
+    slots = _CHECKING if task == "check" else _READING
+    if not slots.acquire(timeout=WALL_SECONDS):
         raise ReaderInterrupted(INTERRUPTED)
     try:
         return _run(task, payload, options)
     finally:
-        _SLOTS.release()
+        slots.release()
 
 
 def _run(task: Task, payload: bytes, options: dict[str, str | None]) -> Iterator[Any]:
@@ -79,7 +84,8 @@ def _run(task: Task, payload: bytes, options: dict[str, str | None]) -> Iterator
     # che la risposta entri nella memoria dell'app.
     answer = tempfile.TemporaryFile()  # noqa: SIM115 - lo chiude `_values`, o qui sotto
     try:
-        _launch(task, payload, options, answer)
+        with tempfile.TemporaryFile() as reason:
+            _launch(task, payload, options, answer, reason)
     except BaseException:
         answer.close()
         raise
@@ -93,13 +99,13 @@ def _values(answer: IO[bytes]) -> Iterator[Any]:
             yield json.loads(line)
 
 
-def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: IO[bytes]) -> None:
+def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: IO[bytes], reason: IO[bytes]) -> None:
     try:
         done = subprocess.run(  # noqa: S603 - comando fisso, il file passa da stdin
             [sys.executable, "-m", _CHILD, task, json.dumps(options)],
             input=payload,
             stdout=answer,
-            stderr=subprocess.PIPE,
+            stderr=reason,
             cwd=_ROOT,
             env=_environment(),
             timeout=WALL_SECONDS,
@@ -110,18 +116,24 @@ def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: 
     if done.returncode == 0 and answer.seek(0, os.SEEK_END) <= ANSWER_BYTES:
         return
     if done.returncode == EXIT_REFUSED:
-        raise SourceUnreadable(str(next(_values(answer))))
+        reason.seek(0)
+        raise SourceUnreadable(reason.read(2_000).decode("utf-8", "replace"))
     if done.returncode in (0, EXIT_LIMIT) or _stopped_by_limit(done.returncode):
         raise SourceUnreadable(TOO_COMPLEX)
-    if done.returncode < 0 and -done.returncode == _signal("SIGKILL"):
-        # Lo ferma il sistema quando manca memoria a tutto il container.
-        raise ReaderInterrupted(INTERRUPTED)
-    # Solo la classe dell'errore, scritta dal figlio: mai il contenuto del file.
+    reason.seek(0)
+    broken = done.returncode == EXIT_BROKEN
+    # Se si e' rotto sul file, il figlio scrive solo la classe dell'errore. In ogni altro
+    # caso stderr puo' citare il contenuto, e nel log va solo il codice di uscita.
     logger.warning(
-        "lettore isolato %s: uscita %s (%s)",
-        task, done.returncode, done.stderr[-200:].decode("ascii", "replace").strip(),
+        "lettore isolato %s: uscita %s %s",
+        task, done.returncode, reason.read(200).decode("ascii", "replace") if broken else "",
     )
-    raise SourceUnreadable(_NOT_READABLE)
+    if broken or (done.returncode < 0 and -done.returncode != _signal("SIGKILL")):
+        # Un errore della libreria, o una sua caduta: succederebbe di nuovo.
+        raise SourceUnreadable(_NOT_READABLE)
+    # Il sistema lo ha fermato perche' manca memoria a tutto il container, il disco e'
+    # pieno, Python non e' partito: il file non c'entra.
+    raise ReaderInterrupted(INTERRUPTED)
 
 
 def _environment() -> dict[str, str]:
@@ -131,6 +143,8 @@ def _environment() -> dict[str, str]:
         **{name: os.environ[name] for name in keep if name in os.environ},
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONUTF8": "1",
+        # openpyxl importa numpy: un thread per core, 40 MB l'uno, dentro il tetto di memoria.
+        "OPENBLAS_NUM_THREADS": "1",
     }
 
 

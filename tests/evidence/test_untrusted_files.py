@@ -77,13 +77,22 @@ def _workbook_bomb() -> bytes:
         (_DOCTYPE + "<x/>").encode("utf-16-be"),
         (_DOCTYPE + "<x/>").encode("utf-32"),
         ('<?xml version="1.0" encoding="UTF-7"?><x>+ADwAIQ-DOCTYPE</x>').encode(),
+        " " * 600 + _DOCTYPE + "<x/>",
+        '<?xml version="1.0"' + " " * 600 + 'encoding="UTF-7"?><x/>',
+        '<?xml version="1.0" encoding="UTF-7"',
         ('<?xml version="1.0" encoding="cp037"?>' + _DOCTYPE).encode("cp037"),
     ],
-    ids=["in-testa", "dopo-un-commento", "utf-16", "utf-16-senza-bom", "utf-32", "utf-7", "ebcdic"],
+    ids=["in-testa", "dopo-un-commento", "utf-16", "utf-16-senza-bom", "utf-32", "utf-7",
+         "dopo-molti-spazi", "codifica-lontana", "dichiarazione-aperta", "ebcdic"],
 )
 def test_dangerous_xml_is_found_wherever_it_hides(document: str | bytes) -> None:
     with pytest.raises(SourceUnreadable, match="XML non sicuro"):
         check_ooxml_archive(_docx(document), ".docx")
+
+
+def test_an_embedded_image_cannot_carry_entities() -> None:
+    with pytest.raises(SourceUnreadable, match="XML non sicuro"):
+        check_ooxml_archive(_docx(**{"word/document.svg": _DOCTYPE + "<svg/>"}), ".docx")
 
 
 def test_ordinary_office_files_pass() -> None:
@@ -121,7 +130,10 @@ def test_a_damaged_archive_has_a_reason() -> None:
 def test_text_saved_by_windows_programs_is_still_text() -> None:
     assert plaintext.decode_plain_text("Verifica del città".encode("utf-16")) == "Verifica del città"
     assert plaintext.decode_plain_text("Verifica del città".encode("cp1252")) == "Verifica del città"
-    # Un carattere sporco in un export vecchio non lo rende un programma.
+    for encoding in ("utf-16-le", "utf-16-be"):
+        assert plaintext.decode_plain_text("Verifica del città".encode(encoding)) == "Verifica del città"
+    # Un carattere sporco in un export vecchio, o la fine file del DOS, non lo rende un programma.
+    assert plaintext.decode_plain_text(b"a;b\r\n1;2\r\n\x1a")
     assert plaintext.decode_plain_text(b"ordine;importo\n" * 50 + b"\x00")
 
 
@@ -182,20 +194,55 @@ def test_the_reader_does_not_receive_the_passwords(monkeypatch: pytest.MonkeyPat
     assert "segreto" not in seen["env"].values()
     assert set(seen["env"]) <= {
         "PATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL",
-        "PYTHONDONTWRITEBYTECODE", "PYTHONUTF8",
+        "PYTHONDONTWRITEBYTECODE", "PYTHONUTF8", "OPENBLAS_NUM_THREADS",
     }
 
 
-@pytest.mark.skipif(os.name != "posix", reason="segnali POSIX")
-def test_a_reader_stopped_from_outside_can_be_retried(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Memoria finita nel container o tempo scaduto: la colpa non e' del file."""
+@_LIMITS
+@pytest.mark.parametrize("columns", [30, 8], ids=["largo", "lungo"])
+def test_a_large_honest_event_log_is_read(columns: int) -> None:
+    rows = 1_500_000 // columns
+    log = (",".join(f"c{i}" for i in range(columns)) + "\n" + ("valore," * (columns - 1) + "fine\n") * rows).encode()
+    assert len(read_uploaded_table("log.csv", log).rows) == rows
+
+
+@_LIMITS
+def test_a_large_honest_workbook_with_formulas_is_read() -> None:
+    workbook = Workbook(write_only=True)
+    sheet = workbook.create_sheet("Ordini")
+    for row in range(1, 10_001):
+        sheet.append([row, "Fornitore", 12.5, f"=C{row}*2", "Approvato", "Rossi", "EUR", "a", "b", "c"])
+    stream = io.BytesIO()
+    workbook.save(stream)
+    parsed = parse_source_file("ordini.xlsx", stream.getvalue(), None)
+    assert parsed.evidence is not None and parsed.evidence.status == "complete"
+    assert len(parsed.evidence.segments) == 100_000
+
+
+def test_too_much_text_says_so_instead_of_blaming_the_file() -> None:
+    with pytest.raises(SourceFileError, match="troppo grande"):
+        parse_source_file("lungo.txt", "è una riga\n\n".encode() * 500_000, None)
+
+
+@pytest.mark.parametrize("code", [-9, 1, 13], ids=["fermato", "python-non-parte", "disco-pieno"])
+def test_a_fault_of_the_machine_can_be_retried(monkeypatch: pytest.MonkeyPatch, code: int) -> None:
     monkeypatch.setattr(
-        confined.subprocess, "run",
-        lambda *a, **k: subprocess.CompletedProcess(a, returncode=-9, stderr=b""),
+        confined.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, returncode=code)
     )
     with pytest.raises(confined.ReaderInterrupted):
         confined.read("check", b"%PDF", extension=".pdf")
 
+
+@pytest.mark.skipif(os.name != "posix", reason="segnali POSIX")
+def test_a_crash_of_the_library_is_the_fault_of_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        confined.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, returncode=-11)
+    )
+    with pytest.raises(SourceUnreadable, match="danneggiato"):
+        confined.read("check", b"%PDF", extension=".pdf")
+
+
+def test_a_reader_out_of_time_can_be_retried(monkeypatch: pytest.MonkeyPatch) -> None:
     def too_slow(*args, **kwargs):
         raise subprocess.TimeoutExpired("lettore", 1)
 
