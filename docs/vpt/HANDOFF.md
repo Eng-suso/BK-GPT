@@ -5,6 +5,8 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+**LOG-01 fatto (2026-12-22, PR #263): tempi e doppioni dei log importati.** Dettagli e misure in `LOG.md`.
+
 **SEC in corso (2026-12-22, `claude/gifted-mayer-5dtcja`): i 27 controlli della security review a PASS.** Sezione `## SEC` qui sotto.
 
 **B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 misurata in `validation_complete`, NO-GO.**

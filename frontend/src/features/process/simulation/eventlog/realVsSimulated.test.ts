@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SimulationSummary } from "../simulationTypes";
 import type { EventLogSummary } from "./eventLogTypes";
-import { compareRealToSimulated, fidelityOf, relativeGap, withComparableKpis, worstFidelity } from "./realVsSimulated";
+import { compareRealToSimulated, fidelityOf, measuredTimes, realProcessingByElement, relativeGap, withComparableKpis, worstFidelity } from "./realVsSimulated";
 
 const activity = (el: string | null, name: string, wait: number, processing: number, count = 10) => ({
   el,
@@ -79,6 +79,33 @@ describe("compareRealToSimulated", () => {
     expect(result.process.find((row) => row.key === "waitingAvg")?.notComparable).toBe("noStart");
     expect(result.process.find((row) => row.key === "processingAvg")?.notComparable).toBe("noStart");
     expect(result.activities.every((row) => row.processingGap === null && row.realWait === null && row.realProcessing === null)).toBe(true);
+  });
+
+  it("trusts waiting and processing only when they were measured on events with a start", () => {
+    expect(measuredTimes(real())).toEqual({ waiting: { avg: 1200 }, processing: { avg: 2400 } });
+    expect(measuredTimes(real({ timing: "mixed", timedCases: 5 }))).not.toBeNull();
+    expect(measuredTimes(real({ timing: "mixed", timedCases: 0, waiting: null, processing: null }))).toBeNull();
+    // Analisi salvate prima della regola: valori presenti, ma la lavorazione contiene l'attesa.
+    expect(measuredTimes(real({ timing: "mixed" }))).toBeNull();
+    expect(realProcessingByElement(real({ timing: "mixed" })).size).toBe(0);
+    expect(measuredTimes(real({ timing: "complete_only" }))).toBeNull();
+  });
+
+  it("weighs activity times only on the executions that have a start", () => {
+    const untimed = { el: "Task_A", name: "Approva a mano", count: 30, timedCount: 0, wait: null, processing: null };
+    const log = real({
+      timing: "mixed",
+      timedCases: 0,
+      waiting: null,
+      processing: null,
+      byActivity: [{ ...activity("Task_A", "Approva", 600, 1200, 10), timedCount: 4 }, untimed, { ...untimed, el: "Task_B", name: "Paga" }],
+    });
+    const result = compareRealToSimulated(log, simulated());
+    expect(result.process.find((row) => row.key === "waitingAvg")?.notComparable).toBe("noStart");
+    expect(result.process.find((row) => row.key === "processingAvg")?.notComparable).toBe("noStart");
+    expect(result.activities.find((row) => row.el === "Task_A")).toMatchObject({ realCount: 40, realWait: 600, realProcessing: 1200 });
+    expect(result.activities.find((row) => row.el === "Task_B")).toMatchObject({ realProcessing: null, realWait: null, simulatedWait: null, processingGap: null });
+    expect(realProcessingByElement(log)).toEqual(new Map([["Task_A", { seconds: 1200, count: 4 }]]));
   });
 
   it("does not judge raw cycle and waiting gaps when initial enablement is unobserved", () => {

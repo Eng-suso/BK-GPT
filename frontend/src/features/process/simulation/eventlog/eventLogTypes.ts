@@ -34,6 +34,7 @@ export const columnMappingSchema = z.object({
   timestamps: z.object({ pattern: z.string().nullable().optional(), timezone: z.string() }),
   numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
   joiner: z.string().optional(),
+  merge_repeated: z.boolean().optional(),
 });
 export type ColumnMapping = z.infer<typeof columnMappingSchema>;
 export type AttributeColumn = z.infer<typeof attributeColumnSchema>;
@@ -130,14 +131,16 @@ export type ResourceReport = z.infer<typeof resourceReportSchema>;
 
 /**
  * I KPI del log reale: lo stesso calcolo dei run simulati, ma un log reale puo'
- * non sapere il costo (`cost: null`) ne' l'inizio delle attivita' (`timing`).
+ * non sapere il costo (`cost: null`) ne' l'inizio delle attivita' (`timing`): allora
+ * attesa e lavorazione mancano, o valgono solo sui casi completi (`timedCases`).
  */
 export const eventLogSummarySchema = z
   .object({
     casesCompleted: z.number(),
     cycle: z.object({ avg: z.number(), p50: z.number(), p90: z.number() }).loose(),
-    waiting: z.object({ avg: z.number() }).loose(),
-    processing: z.object({ avg: z.number() }).loose(),
+    waiting: z.object({ avg: z.number() }).loose().nullable(),
+    processing: z.object({ avg: z.number() }).loose().nullable(),
+    timedCases: z.number().optional(),
     throughputPerHour: z.number(),
     cost: z.object({ total: z.number(), perCase: z.number().nullable() }).loose().nullable(),
     timing: z.enum(["start_and_end", "complete_only", "mixed"]),

@@ -1500,7 +1500,9 @@
         "missing_timestamp": "righe senza timestamp di fine, escluse",
         "unreadable_timestamp": "timestamp non leggibili con il formato indicato, righe escluse",
         "end_before_start": "righe con la fine prima dell'inizio, escluse",
-        "duplicate_event": "eventi identici ripetuti, tenuto uno solo",
+        "duplicate_event": "righe uguali in ogni colonna, tenuta una sola",
+        "possible_duplicate": "eventi con lo stesso caso, attività, momento e risorsa ma altri dati diversi: tenuti tutti",
+        "merged_duplicate": "eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, come hai scelto",
         "unpaired_start": "inizi senza completamento, esclusi",
         "unknown_lifecycle": "valori del ciclo di vita non riconosciuti, righe escluse",
         "unreadable_number": "numeri non leggibili, valore lasciato vuoto",
@@ -1510,8 +1512,8 @@
       "kpis": "KPI reali",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",
       "timing": {
-        "complete_only": "Il log registra solo i completamenti: attesa e lavorazione non sono separabili.",
-        "mixed": "Solo una parte degli eventi ha l'inizio: attesa e lavorazione sono separate solo su quelli."
+        "complete_only": "Il file dice quando ogni attività è finita, non quando è iniziata: la durata dei casi si misura, attesa e lavorazione no.",
+        "mixed": "Solo una parte delle attività ha l'ora di inizio: attesa e lavorazione si misurano sui casi che ce l'hanno sempre."
       },
       "kpi": {
         "events": "Eventi validi",
@@ -1523,7 +1525,14 @@
         "waiting": "Attesa media",
         "processing": "Lavorazione media",
         "cost": "Costo totale",
-        "notInLog": "Non nel log"
+        "notInLog": "Non nel log",
+        "notMeasurable": "Non misurabile",
+        "timedCases_one": "su {{count}} caso di {{total}}",
+        "timedCases_other": "su {{count}} casi di {{total}}"
+      },
+      "repeated": {
+        "merge": "Sono copie: tienine una",
+        "keep": "Sono distinte: tienile tutte"
       },
       "saveTemplate": "Salva il mapping come template",
       "templateName": "Nome del template",
@@ -1662,7 +1671,7 @@
         "processing": "Lavorazione media, reale → simulata",
         "waiting": "Attesa media, reale → simulata",
         "executions": "Esecuzioni, log → run",
-        "noStart": "Il log registra solo i completamenti: lavorazione e attesa reali non si separano."
+        "noStart": "Il log non registra l'inizio di questa attività: attesa e lavorazione non si misurano."
       },
       "conformance": {
         "intro": "I casi reali rigiocati sul disegno del processo: quanti lo seguono, quali passi vengono saltati o fatti fuori ordine.",

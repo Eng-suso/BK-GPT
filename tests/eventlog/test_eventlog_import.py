@@ -165,7 +165,7 @@ def test_every_excluded_row_is_counted_with_its_line_in_the_file():
     assert report.rows_read == 9
     assert report.events == 5
     assert report.cases == 2
-    assert report.rows_excluded == 3
+    assert report.rows_excluded == 4
 
 
 def test_a_case_attribute_that_changes_inside_a_case_is_flagged_and_the_first_kept():
@@ -263,7 +263,84 @@ def test_a_log_with_only_completions_declares_it():
 
     assert timing(log) == "complete_only"
     assert report.events_without_start == report.events
-    assert summarize(log)["waiting"]["avg"] == 0
+    summary = summarize(log)
+    assert summary["cycle"]["avg"] > 0
+    # Attesa e lavorazione non si sanno: assenti, non zero.
+    assert summary["waiting"] is None
+    assert summary["processing"] is None
+    assert summary["bottleneck"] is None
+    assert all(row["wait"] is None and row["processing"] is None for row in summary["byActivity"])
+
+
+def test_with_some_starts_missing_times_are_measured_only_where_known():
+    text = (
+        "caso,attivita,inizio,fine\n"
+        # A: tutti gli inizi. Attesa 1h, lavorazione 30m + 30m.
+        "A,Ricevi,2026-01-05T09:00:00,2026-01-05T09:30:00\n"
+        "A,Approva,2026-01-05T10:30:00,2026-01-05T11:00:00\n"
+        # B: la prima attivita' non ha l'inizio, la seconda si': attesa 2h, lavorazione 10m.
+        "B,Ricevi,,2026-01-05T09:00:00\n"
+        "B,Approva,2026-01-05T11:00:00,2026-01-05T11:10:00\n"
+        "B,Archivia,,2026-01-05T15:00:00\n"
+    )
+    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), start="inizio", end="fine")
+    log, _ = apply_mapping(read_csv(text.encode()), mapping)
+
+    summary = summarize(log)
+
+    assert summary["timing"] == "mixed"
+    assert summary["casesCompleted"] == 2
+    assert summary["timedCases"] == 1
+    assert summary["waiting"]["avg"] == 3600
+    assert summary["processing"]["avg"] == 3600
+    rows = {row["name"]: row for row in summary["byActivity"]}
+    assert (rows["Approva"]["count"], rows["Approva"]["timedCount"]) == (2, 2)
+    assert rows["Approva"]["wait"]["avg"] == pytest.approx(1.5 * 3600)
+    assert rows["Approva"]["processing"]["avg"] == pytest.approx(20 * 60)
+    assert (rows["Ricevi"]["count"], rows["Ricevi"]["timedCount"]) == (2, 1)
+    assert rows["Ricevi"]["processing"]["avg"] == 1800
+    assert rows["Archivia"]["processing"] is None
+    assert rows["Archivia"]["queue"] is None
+
+
+DELIVERIES = (
+    "ordine,attivita,ora,utente,importo\n"
+    "O1,Registra consegna,2026-01-05T10:15:00,anna,500\n"
+    "O1,Registra consegna,2026-01-05T10:15:00,anna,800\n"
+    "O1,Registra consegna,2026-01-05T10:15:00,anna,800\n"
+)
+
+
+def test_rows_that_differ_only_in_an_unmapped_column_are_kept_and_flagged():
+    mapping = ColumnMapping(case_id=("ordine",), activity=("attivita",), end="ora", resource="utente")
+
+    log, report = apply_mapping(read_csv(DELIVERIES.encode()), mapping)
+
+    issues = {issue.code: issue for issue in report.issues}
+    assert len(log.events) == 2  # 500 e 800: due consegne vere, una riga copiata
+    assert issues["duplicate_event"].rows == [4]
+    assert issues["possible_duplicate"].rows == [3]
+    assert report.rows_excluded == 1  # la copia; l'evento dubbio resta
+
+    merged, report = apply_mapping(read_csv(DELIVERIES.encode()), mapping.model_copy(update={"merge_repeated": True}))
+
+    assert len(merged.events) == 1
+    assert {issue.code: issue.count for issue in report.issues} == {"duplicate_event": 1, "merged_duplicate": 1}
+    assert report.rows_excluded == 2
+
+
+def test_a_repeated_start_and_complete_pair_counts_once():
+    text = (
+        "caso,attivita,ora,stato\n"
+        + "A,X,2026-01-05T10:00:00,start\n" * 2
+        + "A,X,2026-01-05T11:00:00,complete\n" * 2
+    )
+    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), timestamp="ora", lifecycle="stato")
+
+    log, report = apply_mapping(read_csv(text.encode()), mapping)
+
+    assert [(e.end - e.start).total_seconds() for e in log.events if e.start] == [3600]
+    assert [(issue.code, issue.count) for issue in report.issues] == [("duplicate_event", 2)]
 
 
 def test_event_costs_sum_into_the_case_cost():
