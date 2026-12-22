@@ -271,6 +271,24 @@ describe("EventLogPanel", () => {
     expect(sent()).toEqual([MAPPING, { ...MAPPING, merge_repeated: true }, MAPPING]);
   });
 
+  it("lets the consultant choose the period and leave out the cases cut at the edges", async () => {
+    const issues = ["date_outside_period", "cut_at_end"].map((code) => ({ code, message: "", count: 2, rows: [3], excludes_rows: false }));
+    routes({
+      "GET /v1/workspace/processes/acquisti/event-logs": [ANALYSIS.event_log],
+      "GET /v1/workspace/event-logs/elog_1/analysis": { ...ANALYSIS, quality: { ...ANALYSIS.quality, issues, usual_start: "2025-12-31T23:30:00Z", usual_end: "2026-01-09T17:00:00Z" } },
+      "POST /v1/workspace/event-logs/elog_1/mapping": ANALYSIS,
+    });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+
+    // Il giorno e' quello del fuso del log: in UTC sarebbe ancora il 31 dicembre.
+    expect(await screen.findByLabelText("Dal giorno")).toHaveValue("2026-01-01");
+    await user.click(screen.getByRole("button", { name: "Togli i casi tagliati" }));
+    await waitFor(() => expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(1));
+    expect((calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0][1] as { body: { mapping: unknown } }).body.mapping).toMatchObject({ drop_cut_cases: true });
+  });
+
   it("does not apply an incomplete mapping and says what is missing", async () => {
     routes({ "GET /v1/workspace/processes/acquisti/event-logs": [{ ...LOG, columns: ["A", "B", "C", "D"] }] });
     const user = userEvent.setup();

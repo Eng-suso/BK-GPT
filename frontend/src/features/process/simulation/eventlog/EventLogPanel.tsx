@@ -19,6 +19,7 @@ import {
   matchesFrom,
   missingTemplateColumns,
   toColumnMapping,
+  toTemplateMapping,
   usedColumns,
   type MappingDraft,
   type Thousands,
@@ -44,15 +45,19 @@ import {
   useSaveEventLogTemplate,
   useUploadEventLog,
 } from "./useEventLogImport";
+import { ComparisonStep } from "./ComparisonStep";
 import { ConformanceStep } from "./ConformanceStep";
+import { CoverageForm } from "./CoverageForm";
 import { RealVsSimulatedStep } from "./RealVsSimulatedStep";
 import { measuredTimes } from "./realVsSimulated";
 import type { OnLogOverlay } from "./logOverlay";
 import { DATE_FORMATS, detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
 import "./eventLog.css";
 
-const STEPS = ["columns", "formats", "results", "activities", "resources", "conformance", "compare"] as const;
+const STEPS = ["columns", "formats", "results", "activities", "resources", "conformance", "comparisons", "compare"] as const;
 type Step = (typeof STEPS)[number];
+// Un caso puo' essere tagliato da tutte e due le parti: la scelta e' una sola.
+const CUT_ISSUES = new Set(["cut_at_start", "cut_at_end", "dropped_cut"]);
 const PREVIEW_ROWS = 20;
 const ACCEPT = ".csv,.tsv,.txt,.xes";
 
@@ -222,8 +227,8 @@ function EventLogWizard({ log, onClose, onDecorations }: {
       { onSuccess: () => setStep((current) => (current === "formats" || current === "columns" ? "results" : current)) },
     );
   // La scelta vale per questo file: con un template si passa al mapping modificato.
-  const setMergeRepeated = (mergeRepeated: boolean) => {
-    const next = { ...draft, mergeRepeated };
+  const chooseData = (choice: Partial<MappingDraft>) => {
+    const next = { ...draft, ...choice };
     setDraft(next);
     setTemplateId(null);
     run(undefined, toColumnMapping(next));
@@ -330,7 +335,7 @@ function EventLogWizard({ log, onClose, onDecorations }: {
       )}
 
       {step === "results" && analysis && (
-        <ResultsStep analysis={analysis} draft={draft} templateId={templateId} columns={columns} pending={apply.isPending} onMergeRepeated={setMergeRepeated} onNext={() => setStep("activities")} />
+        <ResultsStep analysis={analysis} draft={draft} templateId={templateId} columns={columns} pending={apply.isPending} onChoice={chooseData} onNext={() => setStep("activities")} />
       )}
 
       {step === "activities" && analysis && (
@@ -370,6 +375,15 @@ function EventLogWizard({ log, onClose, onDecorations }: {
           mappedAt={analysis.event_log.mapped_at}
           onDecorations={onDecorations}
           onReviewActivities={() => setStep("activities")}
+          onNext={() => setStep("comparisons")}
+        />
+      )}
+
+      {step === "comparisons" && analysis && (
+        <ComparisonStep
+          key={`comparisons-${analysis.event_log.mapped_at}`}
+          eventLogId={analysis.event_log.id}
+          mappedAt={analysis.event_log.mapped_at}
           onNext={() => setStep("compare")}
         />
       )}
@@ -617,13 +631,13 @@ function FormatsForm({ draft, dateValues, needsDateChoice, onDateConfirmed, onCh
   );
 }
 
-function ResultsStep({ analysis, draft, templateId, columns, pending, onMergeRepeated, onNext }: {
+function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, onNext }: {
   analysis: EventLogAnalysis;
   draft: MappingDraft;
   templateId: number | null;
   columns: string[];
   pending: boolean;
-  onMergeRepeated: (merge: boolean) => void;
+  onChoice: (choice: Partial<MappingDraft>) => void;
   onNext: () => void;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
@@ -639,7 +653,7 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onMergeRep
   const timeValue = (section: { avg: number } | undefined) =>
     section ? formatDuration(section.avg, lang) : t("simulation.eventLog.kpi.notMeasurable");
   const saveAs = (templateKey?: string) =>
-    save.mutate({ name: name.trim(), mapping: toColumnMapping(draft), columns, templateKey });
+    save.mutate({ name: name.trim(), mapping: toTemplateMapping(draft), columns, templateKey });
   return (
     <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.results")}>
       <h3 className="sim-eventlog-title">{t("simulation.eventLog.quality")}</h3>
@@ -653,6 +667,18 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onMergeRep
       {quality.period_start && quality.period_end && (
         <p className="sim-eventlog-hint">{t("simulation.eventLog.period", { from: formatDate(quality.period_start, lang), to: formatDate(quality.period_end, lang) })}</p>
       )}
+      {quality.usual_start && quality.usual_end && (
+        <CoverageForm
+          key={`coverage-${analysis.event_log.mapped_at}`}
+          since={draft.since}
+          until={draft.until}
+          usualStart={isoDay(quality.usual_start, draft.timezone)}
+          usualEnd={isoDay(quality.usual_end, draft.timezone)}
+          suggested={quality.issues.some((issue) => issue.code === "date_outside_period")}
+          pending={pending}
+          onApply={onChoice}
+        />
+      )}
       {quality.issues.length > 0 ? (
         <ul className="sim-eventlog-issues" aria-label={t("simulation.eventLog.issues")}>
           {quality.issues.map((issue) => (
@@ -660,8 +686,13 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onMergeRep
               <strong>{issue.count}</strong> {t(`simulation.eventLog.qualityIssue.${issue.code}`, { defaultValue: issue.message })}
               <span>{t("simulation.eventLog.issueRows", { rows: issue.rows.join(", ") })}</span>
               {(issue.code === "possible_duplicate" || issue.code === "merged_duplicate") && (
-                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onMergeRepeated(issue.code === "possible_duplicate")}>
+                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice({ mergeRepeated: issue.code === "possible_duplicate" })}>
                   {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.repeated.${issue.code === "possible_duplicate" ? "merge" : "keep"}`)}
+                </Button>
+              )}
+              {CUT_ISSUES.has(issue.code) && (
+                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice({ dropCutCases: issue.code !== "dropped_cut" })}>
+                  {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.cutCases.${issue.code === "dropped_cut" ? "keep" : "drop"}`)}
                 </Button>
               )}
             </li>
@@ -713,6 +744,11 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onMergeRep
       </div>
     </section>
   );
+}
+
+/** Il giorno (AAAA-MM-GG) nel fuso del log: lo stesso con cui il backend taglia il periodo. */
+function isoDay(value: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
 }
 
 function formatDate(value: string, lang: "it" | "en"): string {
