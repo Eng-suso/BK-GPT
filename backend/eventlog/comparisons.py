@@ -25,7 +25,7 @@ from statistics import fmean, median, variance
 
 from backend.eventlog.kpi import case_durations, percentile
 from backend.eventlog.mapping import ColumnMapping
-from backend.eventlog.model import CanonicalEvent, EventLog
+from backend.eventlog.model import CanonicalEvent, EventLog, last_event
 from backend.eventlog.readers import Table
 
 #: Sotto questo numero di casi una durata tipica dice poco: il gruppo non si confronta.
@@ -171,7 +171,7 @@ def compare_groups(
             raise UnknownChoice(f"La colonna «{column}» non divide i casi in gruppi confrontabili.")
     group_of = _combined([columns[column] for column in dict.fromkeys(group_by)]) if group_by else None
 
-    endings = {case: _last(events).activity for case, events in cases.items()}
+    endings = {case: last_event(events).activity for case, events in cases.items()}
     closing = tuple(dict.fromkeys(closed_by)) or (Counter(endings.values()).most_common(1)[0][0],)
     names = {case: [event.activity for event in events] for case, events in cases.items()}
     durations = {case: seconds for case, seconds in case_durations(log).items() if not set(closing).isdisjoint(names[case])}
@@ -209,7 +209,7 @@ def _case_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> dict[st
     gia' usate per caso, passo e tempi, quelle che cambiano dentro il caso e quelle con
     quasi un valore per caso.
     """
-    used = {*mapping.case_id, *mapping.activity, mapping.start, mapping.enable, mapping.end, mapping.timestamp, mapping.lifecycle}
+    used = mapping.structure()
     found: dict[str, dict[str, str]] = {}
     for position, column in enumerate(table.header):
         if column in used:
@@ -236,11 +236,6 @@ def _combined(columns: list[dict[str, str]]) -> dict[str, str]:
         case: GROUP_JOINER.join(values) if all(values := [column[case] for column in columns]) else ""
         for case in columns[0]
     }
-
-
-def _last(events: list[CanonicalEvent]) -> CanonicalEvent:
-    """L'evento che finisce per ultimo; a pari ora, l'ultimo del caso."""
-    return max(enumerate(events), key=lambda item: (item[1].end, item[0]))[1]
 
 
 def _between(cases: Cases, first: str, then: str) -> tuple[dict[str, float], int, int]:

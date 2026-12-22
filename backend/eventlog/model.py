@@ -62,3 +62,8 @@ class EventLog:
 
     def resources(self) -> list[str]:
         return sorted({event.resource for event in self.events if event.resource})
+
+
+def last_event(events: list[CanonicalEvent]) -> CanonicalEvent:
+    """L'evento che finisce per ultimo; a pari ora, l'ultimo del caso."""
+    return max(enumerate(events), key=lambda item: (item[1].end, item[0]))[1]
