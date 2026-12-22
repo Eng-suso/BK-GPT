@@ -18,6 +18,24 @@ Modello:
 
 ---
 
+## 2026-12-22 — LOG-01 tempi e doppioni dei log importati — corretto, sul branch
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
+- Origine: prova di BPIC 2019 come caso reale (richiesta di Sohayb). Regole generali, niente di specifico del dataset.
+- Tempi: senza l'ora di inizio attesa e lavorazione sono assenti ("Non misurabile"), non più 0 e tutto il ciclo. Con
+  gli inizi solo su una parte degli eventi si misurano sugli eventi che li hanno (per attività) e sui casi completi (per
+  il processo, `timedCases`). Le analisi miste salvate prima risultano non misurabili finché non si riapplica il mapping.
+- Doppioni: si toglie una riga solo se è uguale in ogni colonna del file, e conta fra le escluse. Gli eventi uguali per
+  caso, attività, momento e risorsa ma con altri dati diversi restano; il consulente può unirli con un pulsante
+  (`merge_repeated`, salvato con il mapping).
+- Misura: BPIC 2012 W, Pharmacy, Procure to Pay e Insurance Claims con inizio e fine danno gli stessi numeri di prima.
+  Estratto di BPIC 2019 (312.554 righe): eventi tenuti da 135.019 a 182.995; 129.559 righe uguali in tutte le colonne
+  dell'estratto restano tolte, e dai dati non si sa se sono copie o registrazioni vere.
+- Test: 937 backend (eventlog e simulazione), 459 frontend, 16 e2e su desktop e mobile. Schermate lette in
+  `ux/log-times-duplicates`.
+- Code review: 3 rilievi, tutti corretti. `simplify` non eseguita come skill.
+- Decisione aperta: BPIC 2019 come demo di acquisti. Limite noto: file fino a 25 MB.
+
 ## 2026-12-22 — SEC-15 cancella solo la persona — corretto, terza PR
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #260. Skill: `react-ui-patterns`, `code-review`,
