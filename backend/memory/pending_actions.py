@@ -433,7 +433,7 @@ def record_result(
     result: dict[str, Any],
     client_id: str | None = None,
 ) -> None:
-    """Record an execution result for audit without affecting the completed action.
+    """Record an execution result and drop the text quoted by the closed proposals.
     
     Persistence is best-effort: database errors are logged and suppressed. In-memory
     storage is updated only when the action identifier matches the current action for
@@ -454,7 +454,7 @@ def record_result(
         with _MEMORY_LOCK:
             record = _MEMORY_STORE.get((str(consultant_id), str(thread_id)))
             if record is not None and record["id"] == action_id:
-                record["result"] = result
+                record.update(result=result, params={}, preview="")
         return
 
     from backend.db import canonical_session
@@ -467,6 +467,13 @@ def record_result(
                     "WHERE id = CAST(:id AS uuid)"
                 ),
                 {"r": json.dumps(result, default=str), "id": action_id},
+            )
+            # Le proposte chiuse citano il testo di cio' che si voleva cancellare.
+            session.execute(
+                text(
+                    "UPDATE pending_action SET params = '{}'::jsonb, preview = '' "
+                    "WHERE status <> 'pending' AND preview <> ''"
+                )
             )
     except Exception:  # noqa: BLE001 — l'audit non deve rompere il turno
         logger.warning("pending_action: risultato non registrato", exc_info=True)

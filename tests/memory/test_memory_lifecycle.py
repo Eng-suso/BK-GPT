@@ -444,7 +444,7 @@ def test_tombstone_matches_a_reworded_but_identical_statement(fake_mem0, thread)
 
 
 @requires_canonical
-def test_canonical_row_is_rejected_so_a_replay_cannot_resurrect_it(fake_mem0, thread):
+def test_canonical_row_is_deleted_so_a_replay_cannot_resurrect_it(fake_mem0, thread):
     from backend.db import canonical_session
     from backend.memory import canonical_memory
 
@@ -463,11 +463,15 @@ def test_canonical_row_is_rejected_so_a_replay_cannot_resurrect_it(fake_mem0, th
     _confirm(thread)
 
     with canonical_session(settings.default_consultant_id) as session:
-        status = session.execute(
-            text("SELECT status FROM semantic_memory WHERE id = CAST(:id AS uuid)"),
+        left = session.execute(
+            text("SELECT count(*) FROM semantic_memory WHERE id = CAST(:id AS uuid)"),
             {"id": row_id},
         ).scalar_one()
-    assert status == "rejected"
+        quoted = session.execute(
+            text("SELECT count(*) FROM pending_action WHERE params::text || preview LIKE :s"),
+            {"s": f"%{statement}%"},
+        ).scalar_one()
+    assert (left, quoted) == (0, 0)
 
 
 @requires_canonical

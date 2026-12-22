@@ -17,7 +17,7 @@ Qui la cancellazione e' una sola operazione con tre effetti e una verifica:
                                   per hash del testo: regge anche se Mem0
                                   riscrive lo stesso fatto sotto un id nuovo
     delete su Mem0             -> toglie il documento dall'indice
-    canonical -> 'rejected'    -> la SoT smette di affermarlo, e il replay non
+    canonical cancellato       -> la SoT non ha piu' il testo, e il replay non
                                   lo resuscita
 
 `resolve_targets` congela il bersaglio *prima* della conferma: chi conferma
@@ -297,9 +297,8 @@ def _write_tombstones(
             session.execute(
                 text(
                     "INSERT INTO memory_tombstone "
-                    "(consultant_id, client_id, mem0_memory_id, statement_hash, "
-                    " statement, reason) "
-                    "VALUES (:c, :cl, :mid, :h, :st, :r) "
+                    "(consultant_id, client_id, mem0_memory_id, statement_hash, reason) "
+                    "VALUES (:c, :cl, :mid, :h, :r) "
                     "ON CONFLICT DO NOTHING"
                 ),
                 {
@@ -307,7 +306,6 @@ def _write_tombstones(
                     "cl": str(client_id) if client_id else None,
                     "mid": target.get("memory_id") or None,
                     "h": statement_hash(statement),
-                    "st": statement,
                     "r": reason or None,
                 },
             )
@@ -315,24 +313,12 @@ def _write_tombstones(
     return written
 
 
-def _reject_canonical_rows(
+def _delete_canonical_rows(
     consultant_id: str, client_id: str | None, targets: list[dict[str, Any]]
 ) -> int:
-    """Marks matching active canonical memory rows as rejected.
-    
-    Matching is based on normalized statements, and already rejected rows remain
-    unchanged. The update is persisted in the canonical database. If the canonical
-    database is not configured or no target statements are provided, no rows are
-    changed.
-    
-    Args:
-        consultant_id (str): Consultant identifier.
-        client_id (str | None): [Untrusted input] Optional client identifier.
-        targets (list[dict[str, Any]]): [Untrusted input] Memory targets whose
-            statements identify canonical rows to reject.
-    
-    Returns:
-        int: Number of canonical rows updated.
+    """Cancella le memorie canonical con lo stesso enunciato dei bersagli. Ritorna quante.
+
+    Il confronto e' sul testo normalizzato: Mem0 non conosce l'id canonical.
     """
     wanted = {
         normalize_statement(str(t.get("statement") or ""))
@@ -346,7 +332,7 @@ def _reject_canonical_rows(
 
     with canonical_session(consultant_id, client_id) as session:
         rows = session.execute(
-            text("SELECT id, statement FROM semantic_memory WHERE status <> 'rejected'")
+            text("SELECT id, statement FROM semantic_memory")
         ).all()
         matched = [
             str(row.id) for row in rows if normalize_statement(row.statement) in wanted
@@ -354,10 +340,7 @@ def _reject_canonical_rows(
         if not matched:
             return 0
         session.execute(
-            text(
-                "UPDATE semantic_memory SET status = 'rejected' "
-                "WHERE id = ANY(CAST(:ids AS uuid[]))"
-            ),
+            text("DELETE FROM semantic_memory WHERE id = ANY(CAST(:ids AS uuid[]))"),
             {"ids": matched},
         )
         return len(matched)
@@ -371,9 +354,9 @@ def execute_forget(
     reason: str = "",
     client_id: str | None = None,
 ) -> dict[str, Any]:
-    """Persist forget markers, reject matching canonical memories, and delete and verify the targets in Mem0.
+    """Persist forget markers, delete matching canonical memories, and delete and verify the targets in Mem0.
     
-    The tombstones and canonical rejections are written before Mem0 deletion so failed
+    The tombstones and canonical deletions are written before Mem0 deletion so failed
     deletions remain excluded from recall. A successful result requires every target
     deletion to complete and every deleted memory to be absent during verification.
     This function performs persistent database updates and Mem0 mutations.
@@ -400,11 +383,11 @@ def execute_forget(
             "failed": [],
             "still_present": [],
             "tombstoned": 0,
-            "canonical_rejected": 0,
+            "canonical_deleted": 0,
         }
 
     tombstoned = _write_tombstones(consultant_id, client_id, targets, reason)
-    canonical_rejected = _reject_canonical_rows(consultant_id, client_id, targets)
+    canonical_deleted = _delete_canonical_rows(consultant_id, client_id, targets)
 
     memory = mem0_client.get_memory()
     if isinstance(memory, Mem0Disabled):
@@ -414,7 +397,7 @@ def execute_forget(
             "failed": [t.get("memory_id") for t in targets],
             "still_present": [],
             "tombstoned": tombstoned,
-            "canonical_rejected": canonical_rejected,
+            "canonical_deleted": canonical_deleted,
             "reason": memory.reason,
         }
 
@@ -452,5 +435,5 @@ def execute_forget(
         "failed": failed,
         "still_present": still_present,
         "tombstoned": tombstoned,
-        "canonical_rejected": canonical_rejected,
+        "canonical_deleted": canonical_deleted,
     }
