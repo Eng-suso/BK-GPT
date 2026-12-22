@@ -30,6 +30,7 @@ from sqlalchemy import create_engine, text
 from backend.llm import spend_cap
 from backend.db import canonical_session
 from backend.llm import OperationKind, operation
+from backend.memory import projection_queues
 from backend.memory.knowledge_graph import canonical
 from backend.security import (
     reset_current_tenant_id,
@@ -41,7 +42,7 @@ from backend.settings import settings
 
 logger = logging.getLogger(__name__)
 
-_MAX_ATTEMPTS = 5
+_MAX_ATTEMPTS = projection_queues.MAX_ATTEMPTS
 _STUCK_MINUTES = 30
 
 
@@ -269,25 +270,17 @@ def _mark_done(consultant: str, job_id: int, counts: dict, *, tries: int = 3) ->
 
 def queue_stats() -> dict[str, int]:
     """`pending` = da processare, `stuck` = falliti troppe volte (dead-letter)."""
-    sql = text(
-        "SELECT "
-        "  count(*) FILTER (WHERE status IN ('pending','processing') AND attempts < :m) AS pending, "
-        "  count(*) FILTER (WHERE status = 'failed') AS stuck "
-        "FROM kg_ingest_queue"
-    )
     if not settings.canonical_database_url:
         return {"pending": 0, "stuck": 0}
     if settings.canonical_worker_url:
         # Il worker vede stato e tentativi di tutti i job (0020): un conteggio solo.
         with _owners_engine().connect() as conn:
-            row = conn.execute(sql, {"m": _MAX_ATTEMPTS}).one()
-        return {"pending": int(row.pending), "stuck": int(row.stuck)}
+            return projection_queues.ingest_stats(conn)
     totals = {"pending": 0, "stuck": 0}
     for consultant in _consultants(("pending", "processing", "failed")):
         with canonical_session(consultant) as session:
-            row = session.execute(sql, {"m": _MAX_ATTEMPTS}).one()
-        totals["pending"] += int(row.pending)
-        totals["stuck"] += int(row.stuck)
+            for name, count in projection_queues.ingest_stats(session).items():
+                totals[name] += count
     return totals
 
 

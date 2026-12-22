@@ -358,7 +358,7 @@ def compose_command(mode: str) -> list[str]:
 
 def assert_isolated_config(config: dict, mode: str) -> None:
     stack, prefix, expected_ports = MODES[mode]
-    services = {"postgres", "neo4j", "docling", "prosimos", "app"}
+    services = {"postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "app"}
     if config.get("name") != stack or set(config.get("services", {})) != services:
         raise ValueError("project name o servizi Compose non isolati")
     for name, service in config["services"].items():

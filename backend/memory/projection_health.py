@@ -13,7 +13,7 @@ Qui la domanda ha tre risposte, e la terza conta quanto le altre:
 - `CORRUPT`: la riconciliazione (`scripts/kg_reproject.py`) ha trovato il
   grafo diverso da Postgres. Non e' un ritardo che la coda recupera: resta
   finche' un confronto pulito non lo smentisce;
-- `UNKNOWN`: non si puo' verificare (DSN del worker assente, coda o stato
+- `UNKNOWN`: non si puo' verificare (canonical assente, coda o stato
   illeggibili).
 
 Lo stato per cliente (watermark, versione del projector, guasto) sta in
@@ -64,7 +64,8 @@ class ProjectionReport:
 # Una lettura sulle code a ogni retrieve; la risposta non cambia alla velocita'
 # delle chiamate.
 _TTL_S = 5.0
-_cache: dict[str, tuple[float, ProjectionReport]] = {}
+# La chiave porta il consulente: le code lette sono le sue.
+_cache: dict[tuple[str, str], tuple[float, ProjectionReport]] = {}
 _lock = threading.Lock()
 
 
@@ -73,7 +74,7 @@ def clear_cache() -> None:
         _cache.clear()
 
 
-def projection_report(client_id: str) -> ProjectionReport:
+def projection_report(consultant_id: str, client_id: str) -> ProjectionReport:
     """Lo stato della proiezione Neo4j di un cliente.
 
     Indietro vuol dire: righe in dead-letter (archi che non arriveranno finche'
@@ -81,32 +82,31 @@ def projection_report(client_id: str) -> ProjectionReport:
     pendente piu' vecchia di `graph_staleness_warn_seconds`. Il numero di
     pendenti da solo no: una coda con lavoro fresco e' una coda che funziona.
     """
-    if not settings.canonical_worker_url:
-        # Il gateway gira come delir_app, che su graph_outbox puo' solo
-        # scrivere: senza il DSN del worker la coda non si legge.
+    if not settings.canonical_database_url:
         return ProjectionReport(
-            ProjectionHealth.UNKNOWN, reason="coda di proiezione non leggibile: manca il DSN del worker"
+            ProjectionHealth.UNKNOWN, reason="coda di proiezione non leggibile: canonical non configurato"
         )
 
     now = time.monotonic()
+    key = (consultant_id, client_id)
     with _lock:
-        hit = _cache.get(client_id)
+        hit = _cache.get(key)
     if hit and now - hit[0] < _TTL_S:
         return hit[1]
 
-    report = _measure(client_id)
+    report = _measure(consultant_id, client_id)
     with _lock:
-        _cache[client_id] = (now, report)
+        _cache[key] = (now, report)
     return report
 
 
-def _measure(client_id: str) -> ProjectionReport:
+def _measure(consultant_id: str, client_id: str) -> ProjectionReport:
     from backend.memory.knowledge_graph.projector import PROJECTOR_VERSION
-    from backend.workers import graph_worker
+    from backend.memory import projection_queues
 
     try:
-        stats: dict[str, Any] = dict(graph_worker.queue_stats(client_id))
-        state = graph_worker.client_projection_state(client_id)
+        stats: dict[str, Any] = dict(projection_queues.my_graph_stats(consultant_id, client_id))
+        state = projection_queues.my_graph_state(consultant_id, client_id)
     except Exception as exc:  # noqa: BLE001 - lo stato si dichiara sconosciuto, non si indovina
         logger.warning("stato della proiezione non leggibile per il cliente %s: %s", client_id, exc)
         return ProjectionReport(

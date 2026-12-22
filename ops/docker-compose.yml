@@ -31,7 +31,9 @@ services:
       - delir_pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U delir_super -d delir"]
+      # Via TCP: al primo avvio l'init gira su un server che ascolta solo sul socket,
+      # e chi aspetta "healthy" (il servizio `migrate`) partirebbe troppo presto.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U delir_super -d delir"]
       interval: 5s
       timeout: 5s
       retries: 10

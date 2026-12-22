@@ -7,7 +7,8 @@
 #                                          Non tocca niente di vivo. Da fare ogni trimestre.
 #   restore.sh --live --yes [<file>|latest]
 #                                          disastro: sovrascrive i database veri e i file
-#                                          caricati. L'app va fermata prima.
+#                                          caricati. `app` e `worker` vanno fermati prima:
+#                                          con una connessione aperta si rifiuta.
 #
 # Il file si prende da BACKUP_REMOTE (latest = il piu' recente), o e' un percorso locale.
 #
@@ -36,7 +37,7 @@ for arg in "$@"; do
 done
 [ -n "$MODE" ] || { echo "uso: restore.sh --check|--live --yes [<file>|latest]" >&2; exit 2; }
 if [ "$MODE" = live ] && [ "$CONFIRMED" != yes ]; then
-  echo "--live sovrascrive i database veri: aggiungi --yes, a app ferma." >&2
+  echo "--live sovrascrive i database veri: aggiungi --yes, con app e worker fermi." >&2
   exit 2
 fi
 : "${BACKUP_AGE_IDENTITY:?serve BACKUP_AGE_IDENTITY (file della chiave privata age)}"
@@ -138,9 +139,37 @@ if [ "$MODE" = check ]; then
 fi
 
 # --live: i database esistono gia' (li crea l'init del cluster, con i loro ruoli).
+# Chi scrive durante il ripristino mescola dati vecchi e nuovi: prima si ferma tutto.
+for db in $DATABASES; do
+  busy="$(psql -X -qAt -v ON_ERROR_STOP=1 -v db="$db" -d postgres <<'SQL'
+SELECT string_agg(DISTINCT usename::text, ', ') FROM pg_stat_activity WHERE datname = :'db'
+SQL
+)"
+  if [ -n "$busy" ]; then
+    log "$db ha connessioni aperte ($busy): ferma prima app e worker. Niente e' stato toccato."
+    exit 1
+  fi
+done
 for db in $DATABASES; do
   log "ripristino $db"
-  pg_restore --clean --if-exists --exit-on-error -d "$db" "$DIR/$db.dump"
+  # Si riparte da un database vuoto, come nella prova: un oggetto nato dopo il backup
+  # (una vista, una tabella) altrimenti blocca la cancellazione di quelli da cui dipende.
+  # Una transazione sola: se qualcosa non va, il database resta com'era.
+  {
+    cat <<'SQL'
+DO $$
+DECLARE s text;
+BEGIN
+  FOR s IN SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
+  LOOP EXECUTE format('DROP SCHEMA %I CASCADE', s); END LOOP;
+END $$;
+CREATE SCHEMA public AUTHORIZATION pg_database_owner;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
+SQL
+    pg_restore -f - "$DIR/$db.dump"
+  } > "$WORK/$db.sql"
+  psql -X -q -v ON_ERROR_STOP=1 --single-transaction -d "$db" -f "$WORK/$db.sql" > /dev/null
+  rm -f "$WORK/$db.sql"
   compare_rows "$db" "$db"
 done
 if [ -f "$DIR/appdata.tar.gz" ]; then
@@ -148,5 +177,5 @@ if [ -f "$DIR/appdata.tar.gz" ]; then
   tar -C "$APPDATA_DIR" -xzf "$DIR/appdata.tar.gz"
   log "file caricati ripristinati in $APPDATA_DIR"
 fi
-log "RIPRISTINO COMPLETATO in $(( $(date +%s) - STARTED )) s. Poi: avviare l'app (migrazioni a head),"
+log "RIPRISTINO COMPLETATO in $(( $(date +%s) - STARTED )) s. Poi: riavviare tutto (\`migrate\` porta gli schemi a head),"
 log "e ricostruire il grafo Neo4j, cliente per cliente: python -m scripts.kg_reproject --client <uuid> --apply"

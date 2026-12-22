@@ -12,6 +12,57 @@
 # Niente e' pubblicato oltre 127.0.0.1: il traffico arriva dal tunnel
 # Cloudflare (fase 2), mai da una porta aperta della VM.
 
+# L'immagine e' una sola: `app`, `migrate` e `worker` la avviano con un comando diverso.
+x-delir-image: &delir-image
+  build:
+    context: ..
+    dockerfile: Dockerfile
+  image: ${DELIR_IMAGE:-delir:pilot}
+
+# Cio' che serve sia all'app sia al worker. Mai le password di `delir_migrator` e
+# `delir_worker`: ognuna sta in un solo servizio (SEC-11).
+x-delir-env: &delir-env
+  DELIR_ENVIRONMENT: prod
+  # Il limite di spesa per persona (docs/usage-limits/CONTATORE.md). Le
+  # soglie sono in dollari stimati dal listino LLM_PRICES_JSON; un modello
+  # senza prezzo si conta alto di proposito.
+  USAGE_LIMITS_ENABLED: ${USAGE_LIMITS_ENABLED:-true}
+  LLM_PRICES_JSON: ${LLM_PRICES_JSON:-}
+  USAGE_SESSION_HOURS: ${USAGE_SESSION_HOURS:-5}
+  USAGE_SESSION_BUDGET_USD: ${USAGE_SESSION_BUDGET_USD:-1.20}
+  USAGE_WEEK_BUDGET_USD: ${USAGE_WEEK_BUDGET_USD:-5.00}
+  USAGE_TRIAL_BUDGET_USD: ${USAGE_TRIAL_BUDGET_USD:-10.00}
+  USAGE_TRIAL_DAYS: ${USAGE_TRIAL_DAYS:-14}
+  USAGE_WEEK_AUDIO_HOURS: ${USAGE_WEEK_AUDIO_HOURS:-6}
+  USAGE_TRIAL_AUDIO_HOURS: ${USAGE_TRIAL_AUDIO_HOURS:-10}
+  # Il tetto dell'installazione in token sulle 24 ore (il piano gratuito
+  # del fornitore). 0 = spento.
+  USAGE_HARD_CAP_DAILY_TOKENS: ${USAGE_HARD_CAP_DAILY_TOKENS:-2500000}
+  # Compatibilita' col pilota a tenant singolo. Un deploy multi-tenant puo'
+  # configurare default e allowlist separatamente.
+  DELIR_DEFAULT_TENANT_ID: ${DELIR_DEFAULT_TENANT_ID:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_DEFAULT_TENANT_ID}}
+  DELIR_ALLOWED_TENANT_IDS: ${DELIR_ALLOWED_TENANT_IDS:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_ALLOWED_TENANT_IDS}}
+  # Le password finiscono dentro un URL: solo lettere e cifre.
+  WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
+  CANONICAL_DATABASE_URL: postgresql+psycopg://delir_app:${DELIR_APP_PASSWORD}@postgres:5432/delir
+  MEM0_DATABASE_URL: postgresql://delir_mem0:${DELIR_MEM0_PASSWORD}@postgres:5432/mem0
+  NEO4J_URL: bolt://neo4j:7687
+  NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:?serve OPENAI_API_KEY}
+  # GPT-6 Luna per la chat e i compiti lunghi, Claude Haiku 5.5 per i compiti
+  # piccoli (LLM_TASK_MODELS_JSON). Ogni modello va anche in LLM_PRICES_JSON.
+  OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+  MEM0_LLM_MODEL: ${MEM0_LLM_MODEL:-gpt-6-luna}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  LLM_TASK_MODELS_JSON: ${LLM_TASK_MODELS_JSON:-}
+  LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+  LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+  # I fornitori esterni registrati (docs/compliance/fornitori-e-invii-dati.md).
+  # Una destinazione attiva fuori lista blocca l'avvio: accendere LangSmith o
+  # Tavily, o spostare un compito su un altro LLM, vuol dire anche aggiungere
+  # qui il suo host, dopo averlo registrato.
+  DELIR_EGRESS_ALLOWED_HOSTS: ${DELIR_EGRESS_ALLOWED_HOSTS:-api.openai.com,api.anthropic.com}
+
 services:
   postgres:
     deploy:
@@ -56,16 +107,67 @@ services:
         limits:
           memory: 2g
 
+  # Porta i due database a head ed esce. L'unico con la password di chi possiede lo
+  # schema: l'app parte solo se qui e' andato tutto bene.
+  migrate:
+    <<: *delir-image
+    command: ["migrate"]
+    container_name: delir-migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DELIR_ENVIRONMENT: prod
+      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
+      CANONICAL_MIGRATOR_URL: postgresql+psycopg://delir_migrator:${DELIR_MIGRATOR_PASSWORD}@postgres:5432/delir
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits:
+          # Misurato: 76 MB.
+          memory: 128m
+
+  # Le code del canonical (ingestion, Neo4j, Mem0). L'unico con la password di
+  # `delir_worker`, che legge le code di tutti i consulenti. Nessuna porta.
+  worker:
+    <<: *delir-image
+    command: ["worker"]
+    container_name: delir-worker
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      neo4j:
+        condition: service_healthy
+    environment:
+      <<: *delir-env
+      CANONICAL_WORKER_URL: postgresql+psycopg://delir_worker:${DELIR_WORKER_PASSWORD}@postgres:5432/delir
+    healthcheck:
+      # Il file lo tocca il worker ogni 30 s, se il database risponde e nessun giro e'
+      # fermo (backend/workers/heartbeat.py).
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/delir-worker-alive -mmin -2)\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          # Misurato: 224 MB appena caricato.
+          memory: 384m
+
   app:
-    build:
-      context: ..
-      dockerfile: Dockerfile
-    image: ${DELIR_IMAGE:-delir:pilot}
+    <<: *delir-image
+    command: ["app"]
     container_name: delir-app
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       neo4j:
         condition: service_healthy
       prosimos:
@@ -73,7 +175,7 @@ services:
       docling:
         condition: service_started
     environment:
-      DELIR_ENVIRONMENT: prod
+      <<: *delir-env
       DELIR_AUTH_ENABLED: "true"
       DELIR_API_TOKEN: ${DELIR_API_TOKEN:?serve DELIR_API_TOKEN}
       # Chiave distinta dal token API per le cancellazioni: senza, l'app non parte.
@@ -89,55 +191,14 @@ services:
       # Le persone ammesse: email esatte o domini (`@studio.it`). Vuota = l'app
       # non parte con gli account personali.
       DELIR_ALLOWED_EMAILS: ${DELIR_ALLOWED_EMAILS:-}
-      # Il limite di spesa per persona (docs/usage-limits/CONTATORE.md). Le
-      # soglie sono in dollari stimati dal listino LLM_PRICES_JSON; un modello
-      # senza prezzo si conta alto di proposito.
-      USAGE_LIMITS_ENABLED: ${USAGE_LIMITS_ENABLED:-true}
-      LLM_PRICES_JSON: ${LLM_PRICES_JSON:-}
-      USAGE_SESSION_HOURS: ${USAGE_SESSION_HOURS:-5}
-      USAGE_SESSION_BUDGET_USD: ${USAGE_SESSION_BUDGET_USD:-1.20}
-      USAGE_WEEK_BUDGET_USD: ${USAGE_WEEK_BUDGET_USD:-5.00}
-      USAGE_TRIAL_BUDGET_USD: ${USAGE_TRIAL_BUDGET_USD:-10.00}
-      USAGE_TRIAL_DAYS: ${USAGE_TRIAL_DAYS:-14}
-      USAGE_WEEK_AUDIO_HOURS: ${USAGE_WEEK_AUDIO_HOURS:-6}
-      USAGE_TRIAL_AUDIO_HOURS: ${USAGE_TRIAL_AUDIO_HOURS:-10}
-      # Il tetto dell'installazione in token sulle 24 ore (il piano gratuito
-      # del fornitore). 0 = spento.
-      USAGE_HARD_CAP_DAILY_TOKENS: ${USAGE_HARD_CAP_DAILY_TOKENS:-2500000}
-      # Compatibilita' col pilota a tenant singolo. Un deploy multi-tenant puo'
-      # configurare default e allowlist separatamente.
-      DELIR_DEFAULT_TENANT_ID: ${DELIR_DEFAULT_TENANT_ID:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_DEFAULT_TENANT_ID}}
-      DELIR_ALLOWED_TENANT_IDS: ${DELIR_ALLOWED_TENANT_IDS:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_ALLOWED_TENANT_IDS}}
       DELIR_CORS_ORIGINS: ${DELIR_PUBLIC_ORIGIN:?serve DELIR_PUBLIC_ORIGIN}
       RUN_MIGRATIONS_ON_STARTUP: "false"
-      # Le password finiscono dentro un URL: solo lettere e cifre.
-      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
-      CANONICAL_DATABASE_URL: postgresql+psycopg://delir_app:${DELIR_APP_PASSWORD}@postgres:5432/delir
-      CANONICAL_MIGRATOR_URL: postgresql+psycopg://delir_migrator:${DELIR_MIGRATOR_PASSWORD}@postgres:5432/delir
-      CANONICAL_WORKER_URL: postgresql+psycopg://delir_worker:${DELIR_WORKER_PASSWORD}@postgres:5432/delir
-      MEM0_DATABASE_URL: postgresql://delir_mem0:${DELIR_MEM0_PASSWORD}@postgres:5432/mem0
-      NEO4J_URL: bolt://neo4j:7687
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
       PROSIMOS_BASE_URL: http://prosimos:5000
       PROSIMOS_API_TOKEN: ${PROSIMOS_API_TOKEN:?serve PROSIMOS_API_TOKEN}
       DOCLING_SERVE_URL: http://docling:5001
       SOURCE_STORAGE_ROOT: /app/data
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?serve OPENAI_API_KEY}
-      # GPT-6 Luna per la chat e i compiti lunghi, Claude Haiku 5.5 per i compiti
-      # piccoli (LLM_TASK_MODELS_JSON). Ogni modello va anche in LLM_PRICES_JSON.
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
-      MEM0_LLM_MODEL: ${MEM0_LLM_MODEL:-gpt-6-luna}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      LLM_TASK_MODELS_JSON: ${LLM_TASK_MODELS_JSON:-}
       OPENAI_TRANSCRIPTION_MODEL: ${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-transcribe-diarize}
       OPENAI_LIVE_TRANSCRIPTION_MODEL: ${OPENAI_LIVE_TRANSCRIPTION_MODEL:-gpt-realtime-whisper}
-      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
-      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
-      # I fornitori esterni registrati (docs/compliance/fornitori-e-invii-dati.md).
-      # Una destinazione attiva fuori lista blocca l'avvio: accendere LangSmith o
-      # Tavily, o spostare un compito su un altro LLM, vuol dire anche aggiungere
-      # qui il suo host, dopo averlo registrato.
-      DELIR_EGRESS_ALLOWED_HOSTS: ${DELIR_EGRESS_ALLOWED_HOSTS:-api.openai.com,api.anthropic.com}
       # Davanti c'e' cloudflared sulla stessa rete docker: l'IP del client
       # vero arriva negli header inoltrati.
       FORWARDED_ALLOW_IPS: "*"
@@ -149,8 +210,9 @@ services:
       resources:
         limits:
           # Misurato: sotto i 600 MB con 20 persone insieme (docs/load-test/).
-          # 256 MB sono passati al servizio di backup (docker-compose.backup.yml).
-          memory: 1280m
+          # 256 MB sono passati al servizio di backup (docker-compose.backup.yml), 512 a
+          # `worker` e `migrate`: a riposo l'app ne usa 350.
+          memory: 768m
 
 volumes:
   delir_appdata:
