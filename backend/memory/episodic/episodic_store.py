@@ -373,6 +373,7 @@ def save_episode_memory(
         process_id=episode["process_id"],
     )
     mirror_episodic_to_canonical(
+        episode_id=episode_id,
         episode_type=kind,
         title=heading,
         summary=gist or heading,
@@ -386,6 +387,21 @@ def save_episode_memory(
         f"[episode_id: {episode_id}] [source_id: {source['source_id']}]. "
         f"{mem0_result}"
     )
+
+
+def episodes_with_same_text(episode_id: str, content_hash: str) -> list[dict]:
+    """Gli altri episodi dello spazio con lo stesso testo: dicono se il testo serve ancora."""
+    statement = (
+        select(Episode, EpisodeSource)
+        .join(EpisodeSource, EpisodeSource.source_id == Episode.source_id)
+        .where(
+            _is_mine(),
+            Episode.episode_id != episode_id,
+            EpisodeSource.content_hash == content_hash,
+        )
+    )
+    with episodic_connection() as session:
+        return [episode_to_dict(episode, source) for episode, source in session.execute(statement)]
 
 
 def local_episode_matches(

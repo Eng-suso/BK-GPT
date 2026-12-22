@@ -69,6 +69,7 @@ def _mirror_semantic(memory: ConsultantSemanticMemory, mem0_id: str | None) -> N
 
 def mirror_episodic_to_canonical(
     *,
+    episode_id: str,
     episode_type: str,
     title: str,
     summary: str,
@@ -85,6 +86,7 @@ def mirror_episodic_to_canonical(
 
         canonical_memory.write_episodic_memory(
             get_current_consultant_id(),
+            episode_id=episode_id,
             episode_type=episode_type,
             title=title,
             summary=summary,

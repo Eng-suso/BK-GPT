@@ -24,7 +24,9 @@ from backend.workspace_storage import (
     WorkspaceProcess,
     WorkspaceProject,
     WorkspaceEvidenceSegment,
+    WorkspacePlanExtraction,
     WorkspaceSource,
+    WorkspaceSourceAudit,
     WorkspaceSourceEvidence,
     workspace_connection,
 )
@@ -708,6 +710,43 @@ def discard_uploaded_source(source_id: str) -> bool:
             delete_original(storage_key)
         except (SourceFileError, OSError):
             logger.warning("originale %s non rimosso", storage_key, exc_info=True)
+    return True
+
+
+def delete_chat_source(project_id: str, process_id: str | None, name: str) -> bool:
+    """Toglie la voce Fonti nata da un'intervista della chat, e cio' che se ne e' ricavato.
+
+    Un file caricato con lo stesso nome non e' l'intervista: resta.
+
+    Returns:
+        `False` se quella voce non c'e'.
+    """
+    with workspace_connection() as session:
+        source = session.execute(
+            select(WorkspaceSource)
+            .where(WorkspaceSource.tenant_id == tenant_id())
+            .where(WorkspaceSource.project_id == project_id)
+            .where(WorkspaceSource.process_id == process_id)
+            .where(WorkspaceSource.storage_key.is_(None))
+            .where(func.lower(WorkspaceSource.name) == " ".join(name.split()).lower())
+        ).scalars().first()
+        if source is None:
+            return False
+        for derived in (WorkspacePlanExtraction, WorkspaceSourceAudit):
+            session.execute(
+                delete(derived)
+                .where(derived.tenant_id == source.tenant_id)
+                .where(derived.source_id == source.id)
+            )
+        session.delete(source)
+        session.flush()
+        _enqueue_plans_touched_by_source(
+            session,
+            project_id=project_id,
+            process_id=process_id,
+            tenant=tenant_id(),
+            reason="fonte eliminata",
+        )
     return True
 
 
