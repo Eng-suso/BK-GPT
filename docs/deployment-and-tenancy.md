@@ -625,7 +625,7 @@ processore, 90 s in tutto e 64 MB di risposta. La memoria, misurata il 2026-12-2
 | PDF letto da docling, 200 pagine da 300 celle | circa 760 MB | 768 MB |
 
 Un Excel oltre 150.000 celle si legge in parte e lo dice; oltre la memoria si rifiuta e si chiede di dividerlo. Il
-container dell'app ha 1408 MB: 600 misurati a carico più il lettore più grande. Se cambia un tetto, cambia anche quello
+container `file-reader` ha 1 GB: il lettore più grande, il servizio e il file. Se cambia un tetto, cambia anche quello
 (`tests/server/test_prod_compose.py` lo controlla).
 
 ### Track B — decisioni già prese

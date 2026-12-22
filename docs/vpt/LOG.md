@@ -65,6 +65,8 @@ Modello:
 - Due errori che fermavano il primo avvio in produzione: `migrate` senza l'indirizzo dell'app e con troppa poca memoria.
 - I file caricati si aprono in `file-reader`, che non ha segreti e non raggiunge database, motori né Internet.
 - `transformers` 5.18 → 5.25 (vulnerabilità grave già corretta). Pacchetti di Prosimos bloccati per impronta.
+- Code review: 4 rilievi, tutti corretti (file in arrivo nella memoria dell'app, salti di versione proposti da Dependabot,
+  risposta compressa del lettore, lettore assente dal registro delle destinazioni).
 - Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-25.
 
 ## 2026-12-22 — SEC-18 link del cliente — su `main` (PR #272)

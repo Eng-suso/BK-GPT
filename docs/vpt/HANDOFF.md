@@ -136,7 +136,7 @@ il worker usano `delir_workspace_app` (`WORKSPACE_DATABASE_URL`). I permessi sul
   ancora su un account vero.
 - Il backup non legge né cancella dal bucket: provato con rclone contro un S3 finto (solo PUT e POST).
 
-**SEC-11, cosa sapere.** In produzione l'immagine ha tre ruoli (`ops/docker/entrypoint.sh`): `migrate` ha la password
+**SEC-11, cosa sapere.** In produzione l'immagine ha quattro ruoli (`ops/docker/entrypoint.sh`): `reader` apre i file (SEC-21), `migrate` ha la password
 di `delir_migrator` ed esce, `worker` ha quella di `delir_worker` e lavora ingestion, Neo4j e Mem0, `app` non ha nessuna
 delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`, `backend/memory/projection_queues.py`).
 - Trovato lavorandoci: `graph_outbox_dead_letter` era leggibile e scrivibile dall'app per tutti i consulenti, payload
@@ -179,13 +179,14 @@ veri: è la prova del controllo, e gira in CI (job «Container images»). Doclin
 - `file-reader` (`backend/reader_service.py`) apre i file caricati: nessun segreto, nessun volume, una rete dove c'è solo
   l'app. Non deve importare `backend.settings`: un test lo controlla.
 - Tutti i container: `cap_drop: ALL`, `no-new-privileges`, utente non root. Postgres parte da root per i permessi del
-  volume e poi scende. L'immagine di DeliR è in sola lettura, con `/tmp` in memoria.
+  volume e poi scende. L'immagine di DeliR è in sola lettura, con `/tmp` in memoria; i file in arrivo
+  dell'app si appoggiano sul volume (`TMPDIR`).
 - Immagini e action fissate per impronta. Le aggiorna Dependabot (`.github/dependabot.yml`), una PR a settimana per gruppo.
   Aggiornando `ops/prosimos/runner/requirements.txt` va rigenerato `requirements.lock` (il comando è in testa al file).
 - Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
   motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
 
-**Prossimo, in codice:** SEC-25, 25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Prossimo, in codice:** SEC-25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01
