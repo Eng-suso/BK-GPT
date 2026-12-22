@@ -12,8 +12,8 @@ Sicurezza del link:
 - un processo ha al piu' un link attivo: crearne uno nuovo revoca il vecchio;
 - il link scade, si revoca, e smette di funzionare se il processo, il progetto
   o il cliente vengono archiviati;
-- il cruscotto non contiene citazioni dalle fonti, note interne del disegno ne'
-  il dettaglio delle domande aperte.
+- il cruscotto non contiene citazioni dalle fonti, note interne del disegno, il
+  dettaglio delle domande aperte ne' i testi con cui DeliR descrive ogni salvataggio.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from xml.etree.ElementTree import Element, ParseError, tostring
 from defusedxml.common import DefusedXmlException
 
 from defusedxml.ElementTree import fromstring
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from backend.local_store import across_tenants
@@ -44,19 +44,24 @@ from backend.workspace_storage import (
     workspace_connection,
 )
 
-LINK_LIFETIME = timedelta(days=180)
+# Chi ha il link legge il cruscotto: vale il tempo di una revisione, poi il consulente lo rinnova.
+LINK_LIFETIME = timedelta(days=30)
 MAX_VERSIONS = 20
 # Client replies kept per process: beyond this the oldest go, the client never gets an error.
 MAX_REPLIES = 100
 _TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
-# Cio' che nel disegno e' per il consulente o per il motore, non per il cliente.
-_PRIVATE_ELEMENTS = {
-    "documentation", "extensionElements", "BPMNDiagram", "textAnnotation", "association", "conditionExpression",
+_BPMN = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
+# Le sole parti del disegno che la pagina del cliente legge (`plainProcess.ts`). E' un
+# elenco di cio' che passa, non di cio' che si toglie: una parte che qui manca (uno
+# script, un assegnatario, un'estensione nuova) resta dentro DeliR.
+_PUBLIC_STEPS = {
+    "task", "userTask", "manualTask", "serviceTask", "businessRuleTask", "scriptTask", "sendTask", "receiveTask",
+    "subProcess", "callActivity", "transaction",
+    "exclusiveGateway", "inclusiveGateway", "eventBasedGateway", "complexGateway", "parallelGateway",
+    "startEvent", "endEvent", "intermediateCatchEvent", "intermediateThrowEvent", "sequenceFlow",
 }
-_PUBLIC_ATTRIBUTES = {
-    "id", "name", "sourceRef", "targetRef", "processRef", "default", "attachedToRef",
-    "isInterrupting", "cancelActivity", "gatewayDirection", "isExecutable",
-}
+_PUBLIC_CONTAINERS = {"definitions", "process", "laneSet", "childLaneSet", "lane"}
+_PUBLIC_ATTRIBUTES = {"id", "name", "sourceRef", "targetRef"}
 
 
 class DashboardNotFound(LookupError):
@@ -89,7 +94,7 @@ def _active_process(session: Session, process_id: str, tenant: str, *, lock: boo
 
 
 def public_process_xml(xml: str | None) -> str | None:
-    """Il disegno senza note, estensioni, annotazioni, condizioni e coordinate."""
+    """I passi, chi li fa e come si susseguono: del disegno, il cliente legge solo questo."""
     if not xml:
         return None
     try:
@@ -104,11 +109,22 @@ def _strip(element: Element) -> None:
     for name in list(element.attrib):
         if name not in _PUBLIC_ATTRIBUTES:
             del element.attrib[name]
+    kind = _kind(element)
+    # Il riferimento di una corsia al suo passo e' l'unico testo che serve.
+    if kind != "flowNodeRef":
+        element.text = None
     for child in list(element):
-        if child.tag.rsplit("}", 1)[-1] in _PRIVATE_ELEMENTS:
-            element.remove(child)
-        else:
+        child.tail = None
+        # Un passo non ha parti pubbliche, neanche un sotto-processo: il cliente lo legge come uno solo.
+        if kind in _PUBLIC_CONTAINERS and _kind(child) in _PUBLIC_CONTAINERS | _PUBLIC_STEPS | {"flowNodeRef"}:
             _strip(child)
+        else:
+            element.remove(child)
+
+
+def _kind(element: Element) -> str | None:
+    """Il tipo BPMN, o None per cio' che non e' BPMN."""
+    return element.tag.removeprefix(_BPMN) if element.tag.startswith(_BPMN) else None
 
 
 def _results(session: Session, process: WorkspaceProcess, tenant: str) -> DashboardResults | None:
@@ -149,10 +165,13 @@ def _build(session: Session, process: WorkspaceProcess, tenant: str) -> OwnerDas
         WorkspaceImpactReviewAction.process_id == process.id,
         WorkspaceImpactReviewAction.tenant_id == tenant,
     ).order_by(WorkspaceImpactReviewAction.created_at.desc(), WorkspaceImpactReviewAction.id)).all()
-    versions = session.scalars(
-        select(WorkspaceBpmnVersion)
+    # Il disegno si salva a ogni ritocco: per chi legge da fuori conta l'ultima versione di ogni giorno.
+    day = func.substr(WorkspaceBpmnVersion.created_at, 1, 10)
+    versions = session.execute(
+        select(WorkspaceBpmnVersion.id, WorkspaceBpmnVersion.created_at)
         .where(WorkspaceBpmnVersion.bpmn_model_id == process.bpmn_model_id, WorkspaceBpmnVersion.tenant_id == tenant)
-        .order_by(WorkspaceBpmnVersion.id.desc())
+        .distinct(day)
+        .order_by(day.desc(), WorkspaceBpmnVersion.id.desc())
         .limit(MAX_VERSIONS)
     ).all()
     return OwnerDashboard(
@@ -169,7 +188,7 @@ def _build(session: Session, process: WorkspaceProcess, tenant: str) -> OwnerDas
             DashboardOpenPoint(id=row.id, node_id=row.node_id, node_name=row.node_name, title=row.title, kind=row.kind, created_at=row.created_at)
             for row in actions if row.kind in ("clarification", "deferred")
         ],
-        versions=[DashboardVersion(id=row.id, change_summary=row.change_summary, created_at=row.created_at) for row in versions],
+        versions=[DashboardVersion(id=row.id, created_at=row.created_at) for row in versions],
         results=_results(session, process, tenant),
         generated_at=_iso(_now()),
         feedback_enabled=bool(process.consulting_plan_json and json.loads(process.consulting_plan_json).get("feedback_enabled")),
