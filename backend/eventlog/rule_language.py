@@ -44,11 +44,20 @@ Condizione, solo se la frase limita la regola ad alcuni casi ("sopra i 10.000 eu
 at_least (da ... in su), more_than (piu' di, sopra), at_most (fino a), less_than (meno di,
 sotto) con number; is oppure is_not con value, il valore scritto come nella frase.
 I confronti con un numero valgono solo sulle colonne segnate (numero).
-Senza una condizione nella frase, condition resta null.
+Un importo in euro si confronta con la colonna (numero) che porta un valore in denaro, anche
+se si chiama valore, netto o net worth. Senza una condizione nella frase, condition resta null.
+Se la frase ha una condizione che non sai tradurre, non dare la regola senza: varrebbe per
+piu' casi di quelli voluti. Metti tutta la frase in not_understood.
 
 Regole per te:
-- usa solo gli id mostrati qui sotto. Se la frase parla di un passo o di un dato che non
-  c'e', non sceglierne uno simile: metti quelle parole in not_understood;
+- i passi hanno i nomi del gestionale, spesso in un'altra lingua o in gergo contabile:
+  riconosci lo stesso fatto detto in un altro modo (il pagamento di una fattura e' spesso
+  registrato come "Clear Invoice", "compensazione" o "pareggio"; l'arrivo della merce come
+  "Goods Receipt" o "entrata merci"). Il consulente rilegge la regola con il nome vero;
+- se piu' passi potrebbero essere quello della frase, scegli quello piu' diretto;
+- usa solo gli id mostrati qui sotto. Se la frase parla di un fatto o di un dato che nessun
+  passo e nessuna colonna registra, non sceglierne uno diverso: metti quelle parole in
+  not_understood;
 - non aggiungere regole o condizioni che la frase non chiede;
 - metti in not_understood, con le parole della frase, tutto cio' che queste forme non sanno
   dire (importi da confrontare fra due documenti, approvazioni che il log non registra);
