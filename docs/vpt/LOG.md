@@ -24,6 +24,8 @@ Modello:
   di chi legge le code di tutti. Ora stanno in `migrate` e `worker`.
 - Il test sulle viste ha trovato un buco vero: i payload messi da parte erano leggibili dall'app per ogni consulente.
 - Misure: worker vero avviato e fermato con SIGTERM in 1 s, 185 MB; compose risolto, ogni password in un servizio solo.
+- Code review: 7 rilievi importanti e uno di sicurezza già presente, tutti corretti (stato del grafo letto per il
+  consulente sbagliato, segnale di vita del worker, ripristino sopra uno schema più nuovo, id Mem0 persi).
 - Gate UX: non applicabile (stessa forma dei dati; il pannello Stato conta ora solo le proprie code).
 - Skill: code-review, security-review a mano sul diff. Prossimo: SEC-13 e SEC-14.
 

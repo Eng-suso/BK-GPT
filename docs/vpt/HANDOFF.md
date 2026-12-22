@@ -103,7 +103,13 @@ delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`
   compresi. Chiuso nella 0021; un test fallisce se una tabella canonical nasce leggibile dall'app senza RLS.
 - Memoria: app 768 MB, worker 384, migrate 128 (prima 1280 alla sola app). Misurati a riposo 347, 224 e 76 MB. Con
   Neo4j e Mem0 collegati e fonti vere va rimisurato sulla VM.
-- I contatori di `/v1/observability/degradation` sono per processo: quelli del worker ora stanno solo nei suoi log.
+- Il worker scrive ogni 30 s in `worker_status` (0022) i suoi contatori e se un giro è fermo; l'app li somma ai suoi e
+  mostra `canonical_worker:stopped` o `stalled`. Docker guarda un file toccato dallo stesso segnale.
+- `restore.sh --live` ora si rifiuta con connessioni aperte e ripristina ogni database in una transazione, anche sopra
+  uno schema più nuovo del backup.
+- Mem0: la potatura cancellava dopo 14 giorni l'unico id della copia, e una cancellazione chiesta dopo diceva "ok" senza
+  cancellarla. Ora toglie il testo e tiene l'id. **Da chiudere in SEC-13:** una memoria ancora in coda quando si cancella
+  viene proiettata dopo, e il testo resta in `mem0_projection_log` fino alla potatura (l'app lì può solo inserire).
 - Resta: `delir_workspace` possiede le tabelle del database `workspace`, quindi l'app potrebbe togliere la RLS di
   SEC-06. Un ruolo solo DML chiede un bootstrap a mano sui volumi esistenti: da fare quando si prepara la VM.
 

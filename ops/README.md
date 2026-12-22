@@ -402,8 +402,8 @@ curl -s http://127.0.0.1:8000/health/ready
 | Cosa | Dove |
 |---|---|
 | Migrazioni | servizio `migrate`: `python -m scripts.migrate` (entrambe le tracce, sotto advisory lock), poi esce. `app` e `worker` partono solo se e' andato bene; `docker compose logs migrate` dice perche' no. L'app non migra (`RUN_MIGRATIONS_ON_STARTUP=false`) |
-| Password del database | ognuna in un solo servizio: `delir_migrator` in `migrate`, `delir_worker` in `worker` (SEC-11). `queue_admin` e `kg_reproject` si lanciano a mano, mai dal container dell'app |
-| Code del canonical | servizio `worker` (ingestion, Neo4j, Mem0). Fermo lui, l'app funziona ma le code crescono: si vede nel pannello Stato |
+| Password del database | `delir_migrator` solo in `migrate`, `delir_worker` solo in `worker` (SEC-11). `delir_app` e `delir_mem0` in `app` e `worker`; `delir_workspace` in tutti e tre: se l'app e' compromessa si cambiano queste tre. `queue_admin` e `kg_reproject` si lanciano a mano, mai dal container dell'app |
+| Code del canonical | servizio `worker` (ingestion, Neo4j, Mem0). Fermo o bloccato: `docker compose ps` lo dice `unhealthy`, il pannello Stato mostra `canonical_worker:stopped` o `stalled`. Il pannello conta solo le code di chi guarda: per tutti, `queue_admin list` |
 | Processi | un solo worker uvicorn: i lock dei turni di chat sono in memoria (B4) |
 | File caricati | volume `delir_appdata` → `/app/data`. Va nel backup insieme ai tre database |
 | Simulazioni | `prosimos` (runner di `ops/prosimos/runner`), 2 worker, solo rete interna |
