@@ -30,23 +30,31 @@ def agent_checkpoint_thread_id(thread_id: str, scope_key: str | None) -> str:
     return f"{get_current_tenant_id()}:{scope_key or 'consultant'}:{thread_id}"
 
 
-def delete_checkpoints(session: Session, thread_id: str) -> None:
-    """Toglie la memoria dell'agente di una conversazione, in ogni suo scope.
+def conversation_keys(session: Session, thread_id: str) -> list[str]:
+    """Le chiavi con cui l'agente ricorda una conversazione, una per scope usato."""
+    # Le tabelle le crea il checkpointer al primo turno: prima non c'e' niente.
+    if session.execute(text("SELECT to_regclass('checkpoints')")).scalar() is None:
+        return []
+    return list(
+        session.execute(
+            text(
+                "SELECT DISTINCT thread_id FROM checkpoints WHERE starts_with(thread_id, :owner) "
+                "AND right(thread_id, length(:thread)) = :thread"
+            ),
+            {"owner": f"{get_current_tenant_id()}:", "thread": f":{thread_id}"},
+        ).scalars()
+    )
+
+
+def delete_checkpoints(session: Session, keys: list[str]) -> None:
+    """Toglie quello che l'agente ricorda sotto queste chiavi.
 
     Lavora nella transazione di chi cancella la conversazione (stesso database):
     o spariscono insieme, o resta tutto e si riprova.
     """
-    # Le tabelle le crea il checkpointer al primo turno: prima non c'e' niente.
-    if session.execute(text("SELECT to_regclass('checkpoints')")).scalar() is None:
-        return
-    for table in _TABLES:
-        session.execute(
-            text(
-                f"DELETE FROM {table} WHERE starts_with(thread_id, :owner) "
-                "AND right(thread_id, length(:thread)) = :thread"
-            ),
-            {"owner": f"{get_current_tenant_id()}:", "thread": f":{thread_id}"},
-        )
+    if keys:
+        for table in _TABLES:
+            session.execute(text(f"DELETE FROM {table} WHERE thread_id = ANY(:keys)"), {"keys": keys})
 
 
 def _conninfo() -> str:

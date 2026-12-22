@@ -6,7 +6,11 @@ from datetime import datetime, timezone
 from sqlalchemy import ColumnElement, ForeignKey, String, Text, and_, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
-from backend.agent_checkpoint import agent_checkpoint_thread_id, delete_checkpoints
+from backend.agent_checkpoint import (
+    agent_checkpoint_thread_id,
+    conversation_keys,
+    delete_checkpoints,
+)
 from backend.local_store import local_engine
 from backend.search_text import like_patterns, search_terms, snippet
 from backend.security import get_current_tenant_id
@@ -455,13 +459,15 @@ def _delete_sessions(*conditions: ColumnElement[bool]) -> None:
             .where(ChatSession.tenant_id == get_current_tenant_id(), *conditions)
             .order_by(ChatSession.thread_id)
         ).scalars():
-            key = agent_checkpoint_thread_id(chat_session.thread_id, chat_session.scope_key)
-            if not lock_until_commit(session, key):
+            # Un turno prende il lock del proprio scope, che puo' non essere quello salvato.
+            keys = conversation_keys(session, chat_session.thread_id)
+            own_key = agent_checkpoint_thread_id(chat_session.thread_id, chat_session.scope_key)
+            if not all(lock_until_commit(session, key) for key in {own_key, *keys}):
                 raise ChatSessionBusy(
                     f"L'agente sta ancora rispondendo nella conversazione \"{chat_session.title}\": "
                     "attendi la fine della risposta e riprova."
                 )
-            delete_checkpoints(session, chat_session.thread_id)
+            delete_checkpoints(session, keys)
             session.delete(chat_session)
 
 
