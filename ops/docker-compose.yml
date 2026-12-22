@@ -66,7 +66,7 @@ services:
   # torch e i modelli; il backend chiama la sua API asincrona e riceve il
   # DoclingDocument JSON (backend/workspace_services/evidence/documents.py).
   docling:
-    image: ghcr.io/docling-project/docling-serve-cpu:v1.35.0@sha256:79e5fcd19ab227ed36323fa5fa31820d14d53efc4f073417ba37be7931c7af0a
+    image: ghcr.io/docling-project/docling-serve-cpu:v1.43.0@sha256:1e16b2a58b0c54aece1b2fbed1f6fa6c9934d6b35222fd4678dd4f92aaecb731
     container_name: delir-docling
     restart: unless-stopped
     environment:
