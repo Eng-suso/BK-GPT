@@ -16,8 +16,8 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: Resta quello pensato per 12 GB: su 16 lascia spazio a sistema, cloudflared e cache.
-MEMORY_BUDGET_BYTES = 11 * 1024**3
+#: La macchina ha 16 GB: 4,5 restano a sistema, cloudflared e cache.
+MEMORY_BUDGET_BYTES = int(11.5 * 1024**3)
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
 
@@ -65,6 +65,13 @@ def test_the_document_reader_sees_neither_the_databases_nor_the_internet():
     neighbours = {name for name, service in services.items() if "readers" in service.get("networks", [])}
     assert neighbours == {"docling", "app"}
     assert "default" in services["app"]["networks"]
+
+
+def test_the_app_has_room_for_one_file_reader():
+    from backend.workspace_services.evidence.confined import MEMORY_BYTES
+
+    measured_peak = 600 * 1024**2  # docs/load-test/, 20 persone insieme
+    assert _bytes(_memory_limit(_merged_services()["app"])) >= measured_peak + MEMORY_BYTES
 
 
 def test_the_document_reader_has_the_limits_of_the_app():

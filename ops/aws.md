@@ -8,7 +8,7 @@ macchina, Docker Compose, traffico solo dal tunnel Cloudflare. Qui c'è cosa cre
 
 | Cosa | Scelta | Perché |
 |---|---|---|
-| Macchina | EC2 arm64 con **16 GB** (`t4g.xlarge`) | i container chiedono fino a 11 GB: 8 non bastano. L'immagine è già `linux/arm64` |
+| Macchina | EC2 arm64 con **16 GB** (`t4g.xlarge`) | i container chiedono fino a 11,4 GB: 8 non bastano. L'immagine è già `linux/arm64` |
 | Regione | nell'UE, la stessa per macchina e bucket | dati dei clienti. Da scrivere anche in `docs/compliance/fornitori-e-invii-dati.md` |
 | Disco | EBS `gp3`, 100 GB, cifrato | prima di creare la macchina: EC2 → Settings → *Always encrypt new EBS volumes* |
 | Rete | security group **senza regole in ingresso**, uscita libera | entra solo `cloudflared`, che apre lui la connessione |
