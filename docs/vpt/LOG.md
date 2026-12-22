@@ -59,7 +59,17 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-22 — SEC-17 file caricati — corretto, ottava PR
+## 2026-12-22 — SEC-18 link del cliente — corretto, nona PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Provato su un disegno finto: al cliente arrivavano il testo di uno script, l'email di
+  un assegnatario e i passi interni di un sotto-processo, più la descrizione automatica di ogni salvataggio.
+- Ora il disegno passa per un elenco di parti ammesse, le versioni portano solo la data e il link dura 30 giorni (prima 180).
+- L'invio dice chi può aprire il link e fino a quando; tolto un avviso falso («il link di prima smette di funzionare») che
+  compariva anche al primo link.
+- Gate UX: invio e pagina del cliente letti su desktop e mobile, `ux/sec-18/`.
+- Skill: react-ui-patterns, code-review, simplify e security-review a mano sul diff. Prossimo: SEC-21.
+
+## 2026-12-22 — SEC-17 file caricati — su `main` (PR #270)
 
 - Branch: `claude/gifted-mayer-5dtcja`. Un Excel di 180 KB portava l'app a 2,5 GB, un log di 400 KB oltre 3 GB; un DOCTYPE
   dopo un commento o in UTF-16 passava, come un file con l'estensione sbagliata.

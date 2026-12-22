@@ -76,8 +76,8 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-30 ruolo unico del workspace | su `main` (PR #267) | l'app usa `delir_workspace_app`: righe e basta, non può togliere la RLS. Vedi sotto |
 | Cancellazione completa (P0) | su `main` (PR #267) | eliminare un'intervista la toglie da memoria, Mem0, code, grafo e Fonti. Vedi sotto |
 | SEC-15 tool distruttivi | **su `main`** (PR #261) | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
-| SEC-17 upload | corretto, ottava PR | lettura in un processo a parte con limiti, contenuto verificato per intero, docling senza rete verso i database. Vedi sotto |
-| SEC-18 link cliente | da fare | scadenza, revoca, contenuto minimo |
+| SEC-17 upload | **PASS**, su `main` (PR #270) | lettura in un processo a parte con limiti, contenuto verificato per intero, docling senza rete verso i database. Vedi sotto |
+| SEC-18 link cliente | corretto, nona PR | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
 | SEC-21 container e supply chain | da fare | digest delle immagini, utente non root, scansione in CI |
 | SEC-25, 26, 27 egress/log, abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
@@ -162,7 +162,16 @@ di memoria, processore, tempo e risposta: anche PDFium, i log eventi e la rispos
   controllare che docling parta senza Internet e che `docker exec delir-docling` non raggiunga `postgres`.
 - Memoria dell'app da 768 a 1408 MB (totale 11,6 GB sui 16 della macchina).
 
-**Prossimo, in codice:** SEC-18, 21, 25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**SEC-18, cosa sapere.** Il link era già a posto su codice (256 bit, solo l'impronta nel database), revoca e un solo link
+attivo. Corretti tre residui in `workspace_services/owner_dashboard.py`:
+- del disegno passa solo l'elenco `_PUBLIC_*`, cioè ciò che legge `plainProcess.ts`. Se la pagina del cliente deve mostrare
+  altro, va aggiunto lì: prima uscivano script, assegnatari e i passi interni dei sotto-processi;
+- le versioni portano solo la data, una per giorno: il testo di ogni salvataggio lo scrive l'agente e nessuno lo rilegge;
+- il link dura 30 giorni invece di 180, e chi lo invia legge chi può aprirlo e fino a quando.
+Restano scelte di prodotto: il cruscotto segue il lavoro in corso (non è una copia fissata all'invio), e senza una scelta
+del consulente mostra l'ultima simulazione conclusa. L'anteprima mostra sempre ciò che vede il cliente.
+
+**Prossimo, in codice:** SEC-21, 25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01
