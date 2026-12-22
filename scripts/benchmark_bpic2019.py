@@ -89,11 +89,16 @@ def shown(seconds: float) -> str:
     return f"{hours}h {minutes} min" if hours and minutes else f"{hours}h" if hours else f"{minutes} min"
 
 
+def count(number: int) -> str:
+    """Un conteggio come lo scrive l'italiano: i punti delle migliaia da cinque cifre in su."""
+    return f"{number:,}".replace(",", ".") if number >= 10_000 else str(number)
+
+
 def quality(path: Path) -> dict[str, str]:
     cases, _, removed = read_cases(path)
     durations = [seconds_of(events) for events in cases.values()]
     return {
-        "events": str(sum(len(events) for events in cases.values())), "excluded": str(removed), "cases": str(len(cases)),
+        "events": count(sum(len(events) for events in cases.values())), "excluded": count(removed), "cases": count(len(cases)),
         "activities": str(len({name for events in cases.values() for _, name in events})),
         "cycle": shown(fmean(durations)), "p90": shown(percentile(durations, 0.9)),
     }
@@ -109,7 +114,7 @@ def comparisons(cases: Cases) -> dict[str, str]:
             if start in names and end in names[names.index(start) + 1:]:
                 begin = names.index(start)
                 waits.append((events[names.index(end, begin + 1)][0] - events[begin][0]).total_seconds())
-        values[f"between.{start} → {end}"] = " | ".join((shown(median(waits)), shown(fmean(waits)), shown(percentile(waits, 0.9)), str(len(waits))))
+        values[f"between.{start} → {end}"] = " | ".join((shown(median(waits)), shown(fmean(waits)), shown(percentile(waits, 0.9)), count(len(waits))))
 
     repeats = {case: {name: times for name, times in Counter(name for _, name in events).items() if times > 1} for case, events in cases.items()}
     for step in {name for found in repeats.values() for name in found}:
@@ -183,7 +188,7 @@ def cut(cases: Cases) -> dict[str, str]:
         if all(name != ORDER for _, name in events) and (events[0][0] - first).total_seconds() < whole
     }
     kept = [seconds_of(events) for case, events in cases.items() if case not in still_open | started]
-    return {"cut.open": str(len(still_open)), "cut.cases": str(len(kept)), "cut.cycle": shown(fmean(kept))}
+    return {"cut.open": count(len(still_open)), "cut.cases": count(len(kept)), "cut.cycle": shown(fmean(kept))}
 
 
 def period(path: Path) -> dict[str, str]:
@@ -196,7 +201,7 @@ def period(path: Path) -> dict[str, str]:
     first, last = usual[0].astimezone(ROME).date(), usual[-1].astimezone(ROME).date()
     far = sum(any(not usual[0] <= moment <= usual[-1] for moment, _ in events) for events in cases.values())
     kept = sum(all(first <= moment.astimezone(ROME).date() <= last for moment, _ in events) for events in cases.values())
-    return {"far": str(far), "from": first.isoformat(), "to": last.isoformat(), "kept": str(kept)}
+    return {"far": count(far), "from": first.isoformat(), "to": last.isoformat(), "kept": count(kept)}
 
 
 def expected() -> dict[str, str]:
@@ -281,10 +286,19 @@ def compare(out: Path, scale: Path | None) -> int:
             wanted = period(scale / f"{size}.csv")
             want |= {f"scale.{size}.period.{key}": wanted[key] for key in result["period"]}
             got |= {f"scale.{size}.period.{key}": value for key, value in result["period"].items()}
+    if scale is not None and screen.get("runs"):
+        size = max(screen["scale"], key=int)
+        whole = quality(scale / f"{size}.csv")
+        rows_in_file = sum(1 for _ in csv.reader((scale / f"{size}.csv").open(encoding="utf-8", newline=""))) - 1
+        for number, run in enumerate(screen["runs"], start=1):
+            want |= {f"run.{number}.{key}": value for key, value in whole.items()} | {f"run.{number}.rows": str(rows_in_file)}
+            got |= {f"run.{number}.{key}": run["quality"][key] for key in whole}
+            # Nessuna riga sparita: quelle usate e quelle escluse, lette sullo schermo, fanno tutto il file.
+            got[f"run.{number}.rows"] = str(sum(int(run["quality"][key].replace(".", "")) for key in ("events", "excluded")))
     rows = [{"check": key, "delir": got.get(key), "independent": want.get(key), "same": got.get(key) == want.get(key)} for key in sorted(want.keys() | got.keys())]
     wrong = [row for row in rows if not row["same"]]
     (out / "results.json").write_text(json.dumps({
-        "captured_at": captured["captured_at"], "checks": len(rows), "same": len(rows) - len(wrong), "seconds": captured["seconds"], "scale": screen.get("scale", {}), "rows": rows,
+        "captured_at": captured["captured_at"], "checks": len(rows), "same": len(rows) - len(wrong), "seconds": captured["seconds"], "scale": screen.get("scale", {}), "runs": screen.get("runs", []), "rows": rows,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{len(rows) - len(wrong)} valori su {len(rows)} coincidono")
     for row in wrong:
