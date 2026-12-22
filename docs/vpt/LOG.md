@@ -21,7 +21,7 @@ Modello:
 ## 2026-12-22 — SEC-02…05 accesso, checkpoint, cancellazione, token — corretto, seconda PR
 
 - Branch: `claude/gifted-mayer-5dtcja`, dopo la PR di SEC-01.
-- Misura: suite backend 4.259 superati, 51 saltati; frontend 927 superati, typecheck e lint puliti. Bundle
+- Misura: suite backend 4.261 superati, 51 saltati; frontend 927 superati, typecheck e lint puliti. Bundle
   costruito con `VITE_DELIR_ADMIN_TOKEN` e `VITE_DELIR_API_TOKEN` canary: 0 file li contengono.
 - SEC-02: con `DELIR_AUTH_PROVIDER=token` l'app parte solo in `staging` e `prod-sim`, e con un solo tenant.
 - SEC-03: la chiave dei checkpoint porta sempre lo spazio di lavoro; `0046_checkpoint_owner` rinomina quelli
@@ -30,9 +30,12 @@ Modello:
   si riusano: un processo ricreato con lo stesso nome le ritrovava. Ora chat e checkpoint si tolgono insieme; se
   un agente sta rispondendo la cancellazione risponde 409 e non toglie niente.
 - SEC-05: via il token admin e i token `VITE_` dal frontend.
+- Review: `code-review` (2 rilievi corretti: la cancellazione non vedeva un turno in corso in un altro scope dello
+  stesso thread; `DELETE /v1/workspace` lasciava interviste ed evidenze), `security-review` e `simplify` a mano sul
+  diff, senza agenti: nessuna modifica. `.ast-grep-rules/`: un rilievo gia' presente su `main` in `agent_runtime.py`.
 - Prossimo passo: SEC-15, scheda in `HANDOFF.md` § SEC.
 
-## 2026-12-22 — SEC-01 episodi per spazio di lavoro — in PR
+## 2026-12-22 — SEC-01 episodi per spazio di lavoro — fatto, PR #259
 
 - Branch: `claude/gifted-mayer-5dtcja`. Skill: `code-review`, `security-review`, `simplify`.
 - Meta: letture, ricerche, modifiche e cancellazioni incrociate degli episodi bloccate. Prima: 12 test su 14

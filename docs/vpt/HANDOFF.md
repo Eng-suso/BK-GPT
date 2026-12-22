@@ -50,10 +50,10 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 
 | Controllo | Oggi | Cosa manca |
 | --- | --- | --- |
-| SEC-01 episodi | corretto, in PR | CI e merge |
+| SEC-01 episodi | PASS, su `main` (PR #259) | — |
 | SEC-02 token condiviso | corretto, seconda PR | la produzione parte solo con Supabase; il token resta per `staging` e `prod-sim`, con un tenant |
 | SEC-03 checkpoint | corretto, seconda PR | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
-| SEC-04 cancellazione | corretto, seconda PR | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente |
+| SEC-04 cancellazione | corretto, seconda PR | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
 | SEC-05 token admin | corretto, seconda PR | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
 | SEC-06 workspace | da fare | RLS su tutte le tabelle con `tenant_id`; GUC in un listener `begin` di `local_engine()`, attenzione a worker e link pubblici |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
