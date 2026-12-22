@@ -56,7 +56,7 @@ _BPMN = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
 # script, un assegnatario, un'estensione nuova) resta dentro DeliR.
 _PUBLIC_STEPS = {
     "task", "userTask", "manualTask", "serviceTask", "businessRuleTask", "scriptTask", "sendTask", "receiveTask",
-    "subProcess", "callActivity", "transaction",
+    "subProcess", "adHocSubProcess", "callActivity", "transaction",
     "exclusiveGateway", "inclusiveGateway", "eventBasedGateway", "complexGateway", "parallelGateway",
     "startEvent", "endEvent", "intermediateCatchEvent", "intermediateThrowEvent", "sequenceFlow",
 }
@@ -231,13 +231,26 @@ def _active_link(session: Session, process_id: str, tenant: str) -> WorkspaceOwn
     )
 
 
+def _expired_at(session: Session, process_id: str, tenant: str) -> str | None:
+    """Quando e' scaduto l'ultimo link, se nessuno l'ha disattivato o sostituito."""
+    return session.scalar(
+        select(func.max(WorkspaceOwnerDashboardLink.expires_at))
+        .where(WorkspaceOwnerDashboardLink.process_id == process_id)
+        .where(WorkspaceOwnerDashboardLink.tenant_id == tenant)
+        .where(WorkspaceOwnerDashboardLink.revoked_at.is_(None))
+    )
+
+
 def owner_link_status(process_id: str) -> OwnerLinkStatus:
     tenant = get_current_tenant_id()
     with workspace_connection() as session:
         process = _active_process(session, process_id, tenant)
         link = _active_link(session, process_id, tenant)
         if link is None:
-            return OwnerLinkStatus(active=False, delivery_run_id=process.delivery_run_id)
+            return OwnerLinkStatus(
+                active=False, delivery_run_id=process.delivery_run_id,
+                expired_at=_expired_at(session, process_id, tenant),
+            )
         return OwnerLinkStatus(
             delivery_run_id=process.delivery_run_id,
             active=True, created_at=link.created_at, expires_at=link.expires_at,
@@ -264,13 +277,14 @@ def create_owner_link(process_id: str, created_by: str) -> OwnerLinkCreated:
         process = _active_process(session, process_id, tenant)
         # Due creazioni insieme non devono lasciare due link attivi.
         session.scalar(select(WorkspaceProcess).where(WorkspaceProcess.id == process.id).with_for_update())
+        replaced = _active_link(session, process_id, tenant) is not None
         _revoke_all(session, process_id, tenant, _iso(now))
         link = WorkspaceOwnerDashboardLink(
             id=str(uuid.uuid4()), tenant_id=tenant, process_id=process_id, token_hash=_hash(token),
             created_at=_iso(now), created_by=created_by, expires_at=_iso(now + LINK_LIFETIME), view_count=0,
         )
         session.add(link)
-        return OwnerLinkCreated(token=token, created_at=link.created_at, expires_at=link.expires_at)
+        return OwnerLinkCreated(token=token, created_at=link.created_at, expires_at=link.expires_at, replaced=replaced)
 
 
 def revoke_owner_link(process_id: str) -> None:

@@ -3,8 +3,8 @@
 Il cruscotto lo legge una persona fuori dallo studio di consulenza. Questi
 modelli sono l'elenco chiuso di cio' che le arriva: niente citazioni dalle
 interviste, niente note interne nel disegno, niente dettagli delle domande
-aperte, niente descrizioni automatiche dei salvataggi, niente identificativi tecnici oltre a quelli che servono a legare una
-modifica al suo passo.
+aperte, niente descrizioni automatiche dei salvataggi, niente identificativi
+tecnici oltre a quelli che servono a legare una modifica al suo passo.
 """
 from typing import Literal
 
@@ -81,6 +81,8 @@ class OwnerLinkStatus(_Closed):
     delivery_run_id: int | None = None
     created_at: str | None = None
     expires_at: str | None = None
+    #: Senza link attivo: quando e' scaduto l'ultimo, se non e' stato disattivato.
+    expired_at: str | None = None
     last_viewed_at: str | None = None
     view_count: int = 0
 
@@ -91,3 +93,5 @@ class OwnerLinkCreated(_Closed):
     token: str
     created_at: str
     expires_at: str
+    #: C'era un link attivo: ora non funziona piu'.
+    replaced: bool
