@@ -173,6 +173,14 @@ def _item_text(item: dict) -> str:
     )
 
 
+def _belongs_to(item: Any, mem0_user_id: str) -> bool:
+    """Se una memoria letta per id e' di questo consulente.
+
+    Mem0 legge e cancella per id senza guardare di chi e': il confine sta qui (SEC-14).
+    """
+    return isinstance(item, dict) and item.get("user_id") == mem0_user_id
+
+
 def resolve_targets(
     *,
     consultant_id: str,
@@ -213,7 +221,9 @@ def resolve_targets(
         except Exception as exc:  # noqa: BLE001
             logger.info("mem0.get(%s) fallita: %s", memory_id, exc)
             item = None
-        targets[memory_id] = _item_text(item) if isinstance(item, dict) else ""
+        # Quella di un altro consulente non esiste, come un id inventato.
+        if _belongs_to(item, mem0_user_id):
+            targets[memory_id] = _item_text(item)
 
     if (query or "").strip():
         try:
@@ -415,6 +425,8 @@ def execute_forget(
         if not memory_id:
             continue
         try:
+            if not _belongs_to(memory.get(memory_id), mem0_user_id):
+                raise LookupError("memoria non trovata")
             memory.delete(memory_id=memory_id)
             deleted.append(memory_id)
         except Exception as exc:  # noqa: BLE001

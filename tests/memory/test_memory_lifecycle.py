@@ -542,3 +542,25 @@ def test_expired_pending_action_is_not_confirmable(thread, monkeypatch):
         )
         is None
     )
+
+
+def test_another_consultants_memory_is_neither_shown_nor_deleted(monkeypatch):
+    """Mem0 legge e cancella per id senza guardare di chi e' (SEC-14)."""
+    mem0 = FakeMem0()
+    monkeypatch.setattr(mem0_client, "get_memory", lambda: mem0)
+    monkeypatch.setattr(settings, "canonical_database_url", None)
+    mem0.add("margine riservato di A", user_id="a")
+    (secret_id,) = mem0.items
+
+    resolved = forget.resolve_targets(
+        consultant_id="b", mem0_user_id="b", memory_ids=[secret_id]
+    )
+    assert resolved["status"] == "empty" and resolved["targets"] == []
+
+    target = [{"memory_id": secret_id, "statement": ""}]
+    refused = forget.execute_forget(consultant_id="b", mem0_user_id="b", targets=target)
+    assert refused["status"] == "partial" and refused["deleted"] == []
+    assert secret_id in mem0.items
+
+    done = forget.execute_forget(consultant_id="a", mem0_user_id="a", targets=target)
+    assert done["deleted"] == [secret_id] and secret_id not in mem0.items
