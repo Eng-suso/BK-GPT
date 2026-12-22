@@ -1,0 +1,299 @@
+{
+  "captured_at": "2026-12-22T17:39:51.220Z",
+  "checks": 40,
+  "same": 40,
+  "seconds": {
+    "cliente, progetto e processo": 4.3,
+    "import del BPMN": 0.8,
+    "caricamento del file": 1.2,
+    "abbinamento e KPI": 0.4,
+    "aderenza al processo": 0.8,
+    "reale contro simulato": 0.1
+  },
+  "scale": {
+    "10000": {
+      "megabytes": 6,
+      "upload_seconds": 0.9,
+      "analysis_seconds": 2.4,
+      "quality": {
+        "events": "74882",
+        "excluded": "4423",
+        "cases": "10000",
+        "activities": "39",
+        "cycle": "85g",
+        "p90": "134g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    "25000": {
+      "megabytes": 13.5,
+      "upload_seconds": 2.2,
+      "analysis_seconds": 4.9,
+      "quality": {
+        "events": "168219",
+        "excluded": "11308",
+        "cases": "25000",
+        "activities": "39",
+        "cycle": "89g 20h",
+        "p90": "134g 21h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    "50000": {
+      "megabytes": 25.5,
+      "upload_seconds": 1.1,
+      "refused": "Il file supera il limite di 25 MB."
+    },
+    "251734": {
+      "megabytes": 120.3,
+      "upload_seconds": 0.5,
+      "refused": "Il file supera il limite di 25 MB."
+    }
+  },
+  "rows": [
+    {
+      "check": "conformance.sentence",
+      "delir": "1907 casi su 3427 seguono il disegno (56%).",
+      "independent": "1907 casi su 3427 seguono il disegno (56%).",
+      "same": true
+    },
+    {
+      "check": "holdout.mean.real",
+      "delir": "91g 4h",
+      "independent": "91g 4h",
+      "same": true
+    },
+    {
+      "check": "holdout.p90.real",
+      "delir": "125g 20h",
+      "independent": "125g 20h",
+      "same": true
+    },
+    {
+      "check": "impact.Annulla fattura registrata.with",
+      "delir": "174g 18h su 80 casi",
+      "independent": "174g 18h su 80 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Annulla fattura registrata.without",
+      "delir": "89g 23h su 3198 casi",
+      "independent": "89g 23h su 3198 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Crea richiesta d'acquisto.with",
+      "delir": "73g 10h su 111 casi",
+      "independent": "73g 10h su 111 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Crea richiesta d'acquisto.without",
+      "delir": "90g 19h su 3167 casi",
+      "independent": "90g 19h su 3167 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Il fornitore emette nota di debito.with",
+      "delir": "134g 18h su 58 casi",
+      "independent": "134g 18h su 58 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Il fornitore emette nota di debito.without",
+      "delir": "90g 2h su 3220 casi",
+      "independent": "90g 2h su 3220 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica approvazione dell'ordine.with",
+      "delir": "96g 17h su 22 casi",
+      "independent": "96g 17h su 22 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica approvazione dell'ordine.without",
+      "delir": "90g 18h su 3256 casi",
+      "independent": "90g 18h su 3256 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica indicatore di consegna.with",
+      "delir": "97g 9h su 86 casi",
+      "independent": "97g 9h su 86 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica indicatore di consegna.without",
+      "delir": "90g 1h su 3192 casi",
+      "independent": "90g 1h su 3192 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica prezzo.with",
+      "delir": "118g 20h su 197 casi",
+      "independent": "118g 20h su 197 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica prezzo.without",
+      "delir": "86g 20h su 3081 casi",
+      "independent": "86g 20h su 3081 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica quantità.with",
+      "delir": "96g 18h su 383 casi",
+      "independent": "96g 18h su 383 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica quantità.without",
+      "delir": "86g su 2895 casi",
+      "independent": "86g su 2895 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Sblocca pagamento.with",
+      "delir": "105g 16h su 851 casi",
+      "independent": "105g 16h su 851 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Sblocca pagamento.without",
+      "delir": "84g su 2427 casi",
+      "independent": "84g su 2427 casi",
+      "same": true
+    },
+    {
+      "check": "quality.activities",
+      "delir": "20",
+      "independent": "20",
+      "same": true
+    },
+    {
+      "check": "quality.cases",
+      "delir": "3427",
+      "independent": "3427",
+      "same": true
+    },
+    {
+      "check": "quality.cost",
+      "delir": "Non nel log",
+      "independent": "Non nel log",
+      "same": true
+    },
+    {
+      "check": "quality.cycle",
+      "delir": "93g 9h",
+      "independent": "93g 9h",
+      "same": true
+    },
+    {
+      "check": "quality.events",
+      "delir": "19466",
+      "independent": "19466",
+      "same": true
+    },
+    {
+      "check": "quality.excluded",
+      "delir": "10",
+      "independent": "10",
+      "same": true
+    },
+    {
+      "check": "quality.p90",
+      "delir": "128g 5h",
+      "independent": "128g 5h",
+      "same": true
+    },
+    {
+      "check": "quality.processing",
+      "delir": "Non misurabile",
+      "independent": "Non misurabile",
+      "same": true
+    },
+    {
+      "check": "quality.waiting",
+      "delir": "Non misurabile",
+      "independent": "Non misurabile",
+      "same": true
+    },
+    {
+      "check": "scale.10000.activities",
+      "delir": "39",
+      "independent": "39",
+      "same": true
+    },
+    {
+      "check": "scale.10000.cases",
+      "delir": "10000",
+      "independent": "10000",
+      "same": true
+    },
+    {
+      "check": "scale.10000.cycle",
+      "delir": "85g",
+      "independent": "85g",
+      "same": true
+    },
+    {
+      "check": "scale.10000.events",
+      "delir": "74882",
+      "independent": "74882",
+      "same": true
+    },
+    {
+      "check": "scale.10000.excluded",
+      "delir": "4423",
+      "independent": "4423",
+      "same": true
+    },
+    {
+      "check": "scale.10000.p90",
+      "delir": "134g 2h",
+      "independent": "134g 2h",
+      "same": true
+    },
+    {
+      "check": "scale.25000.activities",
+      "delir": "39",
+      "independent": "39",
+      "same": true
+    },
+    {
+      "check": "scale.25000.cases",
+      "delir": "25000",
+      "independent": "25000",
+      "same": true
+    },
+    {
+      "check": "scale.25000.cycle",
+      "delir": "89g 20h",
+      "independent": "89g 20h",
+      "same": true
+    },
+    {
+      "check": "scale.25000.events",
+      "delir": "168219",
+      "independent": "168219",
+      "same": true
+    },
+    {
+      "check": "scale.25000.excluded",
+      "delir": "11308",
+      "independent": "11308",
+      "same": true
+    },
+    {
+      "check": "scale.25000.p90",
+      "delir": "134g 21h",
+      "independent": "134g 21h",
+      "same": true
+    }
+  ]
+}
