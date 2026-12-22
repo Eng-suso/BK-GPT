@@ -172,7 +172,7 @@ origine privata, nessuna porta inbound sulla VM.
   niente emulazione) e lo serve il backend: un dominio solo, niente CORS fra
   domini, una sola regola Cloudflare Access. Vercel resta un'opzione per dopo.
   Migratore unico: `python -m scripts.migrate` (advisory lock nel db
-  `workspace`), primo comando di `ops/docker/entrypoint.sh`; l'immagine ha
+  `workspace`), dal 2026-12-22 nel servizio `migrate` che finisce prima dell'app (SEC-11); l'immagine ha
   `RUN_MIGRATIONS_ON_STARTUP=false`. Un solo worker uvicorn (B4). Provata in
   `linux/arm64` (QEMU): primo avvio migra 19 + 13 revisioni, secondo avvio
   no-op, container `healthy`. Sotto emulazione Python parte in ~1 s: per questo
@@ -561,8 +561,8 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   5. **Semantica vs episodica:** oggi la semantica è consultant-level, solo
      l'episodica è client-scoped (INV-13). Con org reali, ridefinire lo scope
      (consultant / org / client) — documentare qui la scelta.
-  6. **Schema `mem0` self-managed** dalla lib (non Alembic): l'entrypoint
-     migrations non lo tocca, Mem0 crea la sua collection al primo uso. Il
+  6. **Schema `mem0` self-managed** dalla lib (non Alembic): il servizio
+     `migrate` non lo tocca, Mem0 crea la sua collection al primo uso. Il
      backup (A8) fa `pg_dump` del db `mem0` comunque.
   7. **Dipendenza hard da OpenAI** (LLM extraction + embedder): OpenAI giù → Mem0
      `add`/`search` degradano. Già best-effort nel codice (`Mem0Disabled`,

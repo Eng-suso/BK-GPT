@@ -57,7 +57,7 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-05 token admin | **PASS**, su `main` (PR #260) | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
 | SEC-06 workspace | **PASS**, su `main` (PR #262) | `0047_workspace_rls`: RLS su ogni tabella con `tenant_id`; `backend/local_store.py` imposta il tenant a ogni transazione, `across_tenants` per code e link pubblici. scelta confermata da Sohayb il 2026-12-22 |
 | SEC-07, 08, 09, 10, 12, 16 | PASS | — |
-| SEC-11 ruoli DB | da fare | credenziali migrator e worker fuori dal container dell'app |
+| SEC-11 ruoli DB | corretto, sesta PR | ogni password del database in un solo servizio: `migrate`, `worker`, `app` |
 | SEC-13, 14 Neo4j e Mem0 | da fare | test canary con due account su ogni percorso di lettura |
 | SEC-15 tool distruttivi | **su `main`** (PR #261) | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
 | SEC-17 upload | da fare | limiti del parser, tipi veri, isolamento del parsing |
@@ -96,21 +96,18 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
 Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).
 
-**Prossimo: SEC-11, i ruoli del database.** Oggi il container dell'app ha in mano anche le password di
-`delir_migrator` e `delir_worker` (`ops/docker-compose.prod.yml`). Disegno, non ancora scritto:
-1. Servizio `migrate` che parte, migra ed esce; l'app aspetta che finisca bene. Solo lui ha `CANONICAL_MIGRATOR_URL`;
-   `ops/docker/entrypoint.sh` non migra più.
-2. Servizio `worker` con i soli giri `ingest`, `graph` e `mem0` (gli unici che usano `CANONICAL_WORKER_URL`). Senza
-   quella variabile l'app fa già girare solo piano, confronto e fonti (`backend/workers/supervisor.py`).
-3. Nell'app quattro punti leggono ancora come `delir_worker`: `projection_health.py`, `api/routes/observability.py`,
-   `knowledge_graph/erase.py::_mem0_ids` e `ingest_worker.py` per i conteggi. Il più delicato è `_mem0_ids`: senza
-   quella variabile torna vuoto in silenzio e le memorie Mem0 non si cancellano. Servono funzioni SQL con il minimo
-   necessario, limitate al consulente corrente.
-4. Memoria: la VM ha 11 GB già tutti assegnati (`tests/server/test_prod_compose.py`), quindi `worker` e `migrate` si
-   ritagliano dai 1280 MB dell'app. Misurare prima di scegliere.
-5. Stessi servizi in `docker-compose.staging.yml` e `ops/local_release.py`; runbook in `ops/README.md`.
+**SEC-11, cosa sapere.** In produzione l'immagine ha tre ruoli (`ops/docker/entrypoint.sh`): `migrate` ha la password
+di `delir_migrator` ed esce, `worker` ha quella di `delir_worker` e lavora ingestion, Neo4j e Mem0, `app` non ha nessuna
+delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`, `backend/memory/projection_queues.py`).
+- Trovato lavorandoci: `graph_outbox_dead_letter` era leggibile e scrivibile dall'app per tutti i consulenti, payload
+  compresi. Chiuso nella 0021; un test fallisce se una tabella canonical nasce leggibile dall'app senza RLS.
+- Memoria: app 768 MB, worker 384, migrate 128 (prima 1280 alla sola app). Misurati a riposo 347, 224 e 76 MB. Con
+  Neo4j e Mem0 collegati e fonti vere va rimisurato sulla VM.
+- I contatori di `/v1/observability/degradation` sono per processo: quelli del worker ora stanno solo nei suoi log.
+- Resta: `delir_workspace` possiede le tabelle del database `workspace`, quindi l'app potrebbe togliere la RLS di
+  SEC-06. Un ruolo solo DML chiede un bootstrap a mano sui volumi esistenti: da fare quando si prepara la VM.
 
-**Dopo SEC-06**, in codice: SEC-11, 13, 14, 17, 18, 21, 25, 26, 27. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Dopo SEC-11**, in codice: SEC-13, 14, 17, 18, 21, 25, 26, 27. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01

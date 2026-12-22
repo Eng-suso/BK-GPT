@@ -52,11 +52,11 @@ In sviluppo i worker delle code sono spenti (`WORKERS_IN_PROCESS=false` nel
 | Ruolo | Uso | Privilegi |
 |---|---|---|
 | `delir_super` | solo entrypoint + bootstrap | superuser (mai usato dall'app) |
-| `delir_migrator` | Alembic | owner schema `public`, `NOCREATEROLE` |
-| `delir_app` | backend | solo DML, `NOBYPASSRLS`, non-owner; su `graph_outbox`/`mem0_projection_log` solo `INSERT` |
-| `delir_worker` | worker outbox | solo `SELECT/UPDATE` sulle due code |
+| `delir_migrator` | Alembic e script di riparazione; in produzione solo il servizio `migrate` | owner schema `public`, `NOCREATEROLE` |
+| `delir_app` | backend | solo DML, `NOBYPASSRLS`, non-owner; su `graph_outbox`/`mem0_projection_log` solo `INSERT`; lo stato delle proprie code dalle viste `v_app_*` (0021), mai il payload |
+| `delir_worker` | worker delle code; in produzione solo il servizio `worker` | solo `SELECT/UPDATE` sulle due code |
 | `delir_mem0` | Mem0 OSS | owner del database `mem0` (isolato dallo schema canonical) |
-| `delir_workspace` | stato operativo | owner del database `workspace` (isolato: churn alto, niente RLS) |
+| `delir_workspace` | stato operativo | owner del database `workspace` (isolato: churn alto; RLS per spazio di lavoro, 0047) |
 
 `delir_app` non possiede le tabelle → `FORCE ROW LEVEL SECURITY` (0005) vale anche per lui.
 
@@ -175,7 +175,8 @@ FastAPI avvia tre task di background (`backend/workers/supervisor.py`) —
 ingest + graph + mem0 — che drenano le code, loggano il backlog ogni ~2 min e
 potano le righe processate > 14 giorni ogni ora. Nessun processo separato.
 
-Per scalare / isolarli: `WORKERS_IN_PROCESS=false` + service dedicati.
+In produzione girano nel servizio `worker` (`python -m backend.workers.canonical_worker`): l'app non ha la password
+di `delir_worker` (SEC-11).
 `FOR UPDATE SKIP LOCKED` rende sicuro anche farli girare in parallelo.
 
 ```bash
@@ -400,7 +401,9 @@ curl -s http://127.0.0.1:8000/health/ready
 
 | Cosa | Dove |
 |---|---|
-| Migrazioni | `ops/docker/entrypoint.sh` → `python -m scripts.migrate` (entrambe le tracce, sotto advisory lock), poi uvicorn. L'app non migra (`RUN_MIGRATIONS_ON_STARTUP=false`) |
+| Migrazioni | servizio `migrate`: `python -m scripts.migrate` (entrambe le tracce, sotto advisory lock), poi esce. `app` e `worker` partono solo se e' andato bene; `docker compose logs migrate` dice perche' no. L'app non migra (`RUN_MIGRATIONS_ON_STARTUP=false`) |
+| Password del database | ognuna in un solo servizio: `delir_migrator` in `migrate`, `delir_worker` in `worker` (SEC-11). `queue_admin` e `kg_reproject` si lanciano a mano, mai dal container dell'app |
+| Code del canonical | servizio `worker` (ingestion, Neo4j, Mem0). Fermo lui, l'app funziona ma le code crescono: si vede nel pannello Stato |
 | Processi | un solo worker uvicorn: i lock dei turni di chat sono in memoria (B4) |
 | File caricati | volume `delir_appdata` → `/app/data`. Va nel backup insieme ai tre database |
 | Simulazioni | `prosimos` (runner di `ops/prosimos/runner`), 2 worker, solo rete interna |

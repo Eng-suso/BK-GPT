@@ -18,6 +18,15 @@ Modello:
 
 ---
 
+## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — corretto, sesta PR
+
+- Branch: `claude/gifted-mayer-5dtcja`. Prima il container dell'app aveva anche le password di chi possiede lo schema e
+  di chi legge le code di tutti. Ora stanno in `migrate` e `worker`.
+- Il test sulle viste ha trovato un buco vero: i payload messi da parte erano leggibili dall'app per ogni consulente.
+- Misure: worker vero avviato e fermato con SIGTERM in 1 s, 185 MB; compose risolto, ogni password in un servizio solo.
+- Gate UX: non applicabile (stessa forma dei dati; il pannello Stato conta ora solo le proprie code).
+- Skill: code-review, security-review a mano sul diff. Prossimo: SEC-13 e SEC-14.
+
 ## 2026-12-22 — SEC-28, SEC-29 e CI, dalla seconda review — unito (PR #264)
 
 - Branch: `claude/gifted-mayer-5dtcja`. SEC-28 riprodotto (3 percorsi su 5 uscivano dalla cartella) e corretto.
