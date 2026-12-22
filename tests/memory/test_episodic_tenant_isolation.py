@@ -70,7 +70,7 @@ def secret(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Secret]:
         owner, intruder, saved["episode_id"], saved["source_id"], canary, Path(saved["path"])
     )
     with _as(owner):
-        episodic_store.delete_episode_memory(saved["episode_id"], confirm_destructive_action=True)
+        episodic_store.delete_episode_memory(saved["episode_id"])
 
 
 def _owner_view(secret: Secret) -> dict:
@@ -107,9 +107,7 @@ def test_another_account_cannot_write(secret: Secret) -> None:
             episodic_store.update_episode_metadata(secret.episode_id, title="mio"),
             episodic_store.archive_episode_memory(secret.episode_id),
             episodic_store.restore_episode_memory(secret.episode_id),
-            episodic_store.delete_episode_memory(
-                secret.episode_id, confirm_destructive_action=True, delete_raw_source=True
-            ),
+            episodic_store.delete_episode_memory(secret.episode_id),
         ]
     assert {result["status"] for result in results} == {"not_found"}
     assert _owner_view(secret) == before
@@ -127,8 +125,6 @@ def test_the_agent_tool_does_not_cross_accounts(secret: Secret, operation: str) 
                 "status": "any",
                 "title": "mio" if operation == "update_metadata" else "",
                 "include_source_text": True,
-                "confirm_destructive_action": True,
-                "delete_raw_source": True,
             }
         )
     assert secret.canary not in (answer if isinstance(answer, str) else json.dumps(answer))

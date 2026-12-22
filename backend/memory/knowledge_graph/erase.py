@@ -235,9 +235,7 @@ def _delete_episodes(*, project: str, process_id: str | None = None) -> int:
         if not batch:
             return deleted
         for episode in batch:
-            result = episodic_store.delete_episode_memory(
-                episode["episode_id"], confirm_destructive_action=True, delete_raw_source=True
-            )
+            result = episodic_store.delete_episode_memory(episode["episode_id"])
             if result.get("status") != "deleted":
                 raise RuntimeError(f"episodio {episode['episode_id']} non eliminato: {result}")
             deleted += 1

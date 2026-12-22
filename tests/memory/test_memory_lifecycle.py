@@ -22,7 +22,7 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from backend.memory import forget, gateway, pending_actions
+from backend.memory import forget, gateway, pending_actions, person_confirmed
 from backend.memory import mem0_client
 from backend.memory.semantic import semantic_store
 from backend.settings import settings
@@ -210,6 +210,14 @@ def _result(tool_result: str) -> dict:
     return json.loads(tool_result[tool_result.index("{") :])
 
 
+def _confirm(thread: str) -> dict:
+    """La persona preme il bottone: nessun tool lo puo' fare (SEC-15)."""
+    proposal = person_confirmed.open_proposal([thread])
+    assert proposal is not None
+    outcome = person_confirmed.execute([thread], proposal["id"])
+    return {**outcome}
+
+
 def _seed(fake: FakeMem0, statement: str) -> str:
     """Seed a memory with the given statement.
     
@@ -320,13 +328,7 @@ def test_confirmation_executes_the_frozen_target(fake_mem0, thread):
         {"operation": "forget", "query": "checklist SLA"}
     )
 
-    # turno successivo: l'utente dice solo "si'". Nessun id, nessuna query.
-    result = _result(
-        memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
-    )
-
-    assert result["status"] == "deleted"
-    assert result["payload"]["deleted"] == [memory_id]
+    assert _confirm(thread) == {"status": "deleted", "deleted": 1, "total": 1}
     assert memory_id not in fake_mem0.items
 
 
@@ -335,13 +337,12 @@ def test_second_confirmation_is_a_noop(fake_mem0, thread):
     memory_tools.manage_consultant_memory.invoke(
         {"operation": "forget", "query": "checklist SLA"}
     )
-    memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
+    proposal = person_confirmed.open_proposal([thread])
+    assert proposal is not None
+    _confirm(thread)
 
-    result = _result(
-        memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
-    )
-
-    assert result["status"] == "not_found"
+    with pytest.raises(person_confirmed.ProposalGone):
+        person_confirmed.execute([thread], proposal["id"])
 
 
 def test_cancel_keeps_the_memory(fake_mem0, thread):
@@ -350,22 +351,23 @@ def test_cancel_keeps_the_memory(fake_mem0, thread):
         {"operation": "forget", "query": "checklist SLA"}
     )
 
-    result = _result(
-        memory_tools.manage_consultant_memory.invoke({"operation": "cancel"})
-    )
+    proposal = person_confirmed.open_proposal([thread])
+    assert proposal is not None
+    person_confirmed.cancel([thread], proposal["id"])
 
-    assert result["status"] == "cancelled"
+    assert person_confirmed.open_proposal([thread]) is None
     assert memory_id in fake_mem0.items
 
 
-def test_confirmation_without_a_proposal_deletes_nothing(fake_mem0, thread):
+def test_the_model_cannot_confirm_its_own_proposal(fake_mem0, thread):
     memory_id = _seed(fake_mem0, "Marco valida gli SLA con una checklist.")
+    memory_tools.manage_consultant_memory.invoke({"operation": "forget", "query": "checklist SLA"})
 
     result = _result(
         memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
     )
 
-    assert result["status"] == "not_found"
+    assert result["status"] == "blocked"
     assert memory_id in fake_mem0.items
 
 
@@ -379,11 +381,9 @@ def test_a_new_proposal_supersedes_the_previous_one(fake_mem0, thread):
         {"operation": "forget", "query": "soltanto inglese"}
     )
 
-    result = _result(
-        memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
-    )
+    _confirm(thread)
 
-    assert result["payload"]["deleted"] == [second]
+    assert second not in fake_mem0.items
     assert first in fake_mem0.items
 
 
@@ -394,12 +394,7 @@ def test_partial_deletion_is_reported_as_partial(fake_mem0, thread):
         {"operation": "forget", "query": "checklist SLA"}
     )
 
-    result = _result(
-        memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
-    )
-
-    assert result["status"] == "partial"
-    assert result["payload"]["still_present"] == [memory_id]
+    assert _confirm(thread) == {"status": "partial", "deleted": 0, "total": 1}
 
 
 # --------------------------------------------------------------------------- #
@@ -414,7 +409,7 @@ def test_forgotten_memory_never_comes_back_even_with_a_new_id(fake_mem0, thread)
     memory_tools.manage_consultant_memory.invoke(
         {"operation": "forget", "query": "checklist SLA intervista"}
     )
-    memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
+    _confirm(thread)
 
     # Mem0 riscrive lo stesso fatto sotto un id nuovo (o la proiezione viene
     # ricostruita dal log): il recall deve comunque non mostrarlo piu'.
@@ -435,7 +430,7 @@ def test_tombstone_matches_a_reworded_but_identical_statement(fake_mem0, thread)
     memory_tools.manage_consultant_memory.invoke(
         {"operation": "forget", "query": "checklist SLA"}
     )
-    memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
+    _confirm(thread)
 
     _seed(fake_mem0, "  marco valida gli SLA con una CHECKLIST!  ")
 
@@ -465,7 +460,7 @@ def test_canonical_row_is_rejected_so_a_replay_cannot_resurrect_it(fake_mem0, th
     memory_tools.manage_consultant_memory.invoke(
         {"operation": "forget", "query": statement}
     )
-    memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
+    _confirm(thread)
 
     with canonical_session(settings.default_consultant_id) as session:
         status = session.execute(
@@ -481,7 +476,7 @@ def test_tombstones_are_scoped_to_the_consultant(fake_mem0, thread):
     memory_tools.manage_consultant_memory.invoke(
         {"operation": "forget", "query": "checklist SLA"}
     )
-    memory_tools.manage_consultant_memory.invoke({"operation": "confirm"})
+    _confirm(thread)
 
     mine, my_hashes = forget.tombstones(settings.default_consultant_id)
     assert mine and my_hashes

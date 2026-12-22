@@ -55,9 +55,7 @@ def two_clients(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dic
         }
         for project in (mine, other):
             for episode in episodic_store.list_episode_memory(project=project, status="any"):
-                episodic_store.delete_episode_memory(
-                    episode["episode_id"], confirm_destructive_action=True
-                )
+                episodic_store.delete_episode_memory(episode["episode_id"])
         wd.reset_workspace()
     finally:
         reset_current_tenant_id(token)
