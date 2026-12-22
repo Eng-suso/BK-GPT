@@ -61,21 +61,25 @@ def propose(kind: str, targets: list[dict[str, Any]], *, reason: str = "") -> di
     thread_id = active_thread_id()
     if not thread_id:
         raise NoConversation("Questa cancellazione non appartiene a una conversazione.")
-    consultant_id = get_current_consultant_id()
-    current = pending_actions.open_action(consultant_id=consultant_id, thread_id=thread_id)
-    frozen: dict[str, dict[str, Any]] = {}
-    if current is not None:
-        if current["action"] != kind:
-            raise AnotherProposalOpen("La conversazione aspetta gia' una risposta su altro.")
-        if kind == DELETE_EVIDENCE:
-            frozen = {target["id"]: target for target in current["params"].get("targets") or []}
-    frozen |= {target["id"]: target for target in targets}
-    return pending_actions.propose(
-        consultant_id=consultant_id,
+
+    def with_what_was_open(current: dict[str, Any] | None) -> tuple[dict[str, Any], str]:
+        frozen: dict[str, dict[str, Any]] = {}
+        if current is not None:
+            if current["action"] != kind:
+                raise AnotherProposalOpen("La conversazione aspetta gia' una risposta su altro.")
+            if kind == DELETE_EVIDENCE:
+                frozen = {target["id"]: target for target in current["params"].get("targets") or []}
+        frozen |= {target["id"]: target for target in targets}
+        return (
+            {"targets": list(frozen.values()), "reason": reason},
+            "\n".join(f"- {target['label']}" for target in frozen.values()),
+        )
+
+    return pending_actions.revise(
+        consultant_id=get_current_consultant_id(),
         thread_id=thread_id,
         action=kind,
-        params={"targets": list(frozen.values()), "reason": reason},
-        preview="\n".join(f"- {target['label']}" for target in frozen.values()),
+        rewrite=with_what_was_open,
     )
 
 
