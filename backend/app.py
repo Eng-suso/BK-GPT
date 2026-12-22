@@ -61,6 +61,10 @@ def _allowed_tenants() -> list[str]:
 
 AUTH_PROVIDERS = ("token", "supabase")
 
+#: Gli stack di prova dove il token condiviso e' ancora ammesso, con un solo
+#: spazio di lavoro (SEC-02). Come `OPEN_ENVIRONMENTS`, dice dove e' lecito.
+SHARED_TOKEN_ENVIRONMENTS = frozenset({"staging", "prod-sim"})
+
 
 def _identity_provider_problems() -> list[str]:
     """Con `DELIR_AUTH_PROVIDER=supabase`: da dove si verificano i token."""
@@ -171,6 +175,13 @@ def auth_configuration_problems() -> list[str]:
             "con `python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
         )
 
+    if uses_shared_token and environment not in SHARED_TOKEN_ENVIRONMENTS:
+        problems.append(
+            "DELIR_AUTH_PROVIDER=token non e' ammesso qui: chi ha il token condiviso non "
+            "ha un'identita' ne' uno spazio suo. Usa DELIR_AUTH_PROVIDER=supabase. Il token "
+            f"resta per gli stack di prova ({', '.join(sorted(SHARED_TOKEN_ENVIRONMENTS))})."
+        )
+
     if not admin_token:
         problems.append(
             "DELIR_ADMIN_TOKEN mancante: cancellare clienti, progetti, processi o "
@@ -198,6 +209,11 @@ def auth_configuration_problems() -> list[str]:
         problems.append(
             "DELIR_ALLOWED_TENANT_IDS vuota: il tenant lo sceglierebbe il client "
             "con un header, senza nessun limite."
+        )
+    elif len(allowed) > 1:
+        problems.append(
+            "DELIR_ALLOWED_TENANT_IDS con piu' di uno spazio di lavoro: chiunque abbia il "
+            "token condiviso li aprirebbe tutti. Lasciane uno."
         )
     elif settings.delir_default_tenant_id.strip() not in allowed:
         problems.append("DELIR_DEFAULT_TENANT_ID non compare in DELIR_ALLOWED_TENANT_IDS.")

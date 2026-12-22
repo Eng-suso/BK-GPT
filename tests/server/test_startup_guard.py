@@ -71,22 +71,31 @@ ADMIN_TOKEN = "b" * 48
 @pytest.fixture()
 def guarded(monkeypatch):
     """Un ambiente vero configurato bene: ogni test ne rompe un pezzo solo."""
-    monkeypatch.setattr(settings, "delir_environment", "prod")
+    monkeypatch.setattr(settings, "delir_environment", "staging")
     monkeypatch.setattr(settings, "delir_auth_enabled", True)
     monkeypatch.setattr(settings, "delir_api_token", API_TOKEN)
     monkeypatch.setattr(settings, "delir_admin_token", ADMIN_TOKEN)
-    monkeypatch.setattr(settings, "delir_allowed_tenant_ids", "pilot,acme")
+    monkeypatch.setattr(settings, "delir_allowed_tenant_ids", "pilot")
     monkeypatch.setattr(settings, "delir_default_tenant_id", "pilot")
     monkeypatch.setattr(settings, "delir_cors_origins", "https://app.example.com")
 
 
-@pytest.mark.parametrize("environment", ["prod", "staging", "prod-sim"])
+@pytest.mark.parametrize("environment", ["staging", "prod-sim"])
 def test_a_declared_environment_with_a_complete_configuration_starts(
     guarded, monkeypatch, environment
 ):
     monkeypatch.setattr(settings, "delir_environment", environment)
 
     assert assert_environment_is_defensible() == "guarded"
+
+
+@pytest.mark.parametrize("environment", ["prod", "produzione", "demo"])
+def test_the_shared_token_is_only_for_the_test_stacks(guarded, monkeypatch, environment):
+    """SEC-02: con dati veri ogni persona ha la sua identita', e il suo spazio."""
+    monkeypatch.setattr(settings, "delir_environment", environment)
+
+    with pytest.raises(RuntimeError, match="DELIR_AUTH_PROVIDER=token non e' ammesso"):
+        assert_environment_is_defensible()
 
 
 @pytest.mark.parametrize(
@@ -103,6 +112,8 @@ def test_a_declared_environment_with_a_complete_configuration_starts(
         # Senza allowlist il tenant lo sceglie il client con un header.
         ("delir_allowed_tenant_ids", "", "DELIR_ALLOWED_TENANT_IDS vuota"),
         ("delir_allowed_tenant_ids", " , ", "DELIR_ALLOWED_TENANT_IDS vuota"),
+        # Chi ha il token condiviso aprirebbe ogni spazio della lista.
+        ("delir_allowed_tenant_ids", "pilot,acme", "piu' di uno spazio di lavoro"),
         ("delir_default_tenant_id", "altro", "DELIR_DEFAULT_TENANT_ID non compare"),
         ("delir_cors_origins", "*", "DELIR_CORS_ORIGINS"),
         ("delir_cors_origins", "https://app.example.com,*", "DELIR_CORS_ORIGINS"),
@@ -189,6 +200,7 @@ def test_a_development_machine_keeps_the_api_docs(monkeypatch, environment):
 
 @pytest.fixture()
 def supabase_guarded(guarded, monkeypatch):
+    monkeypatch.setattr(settings, "delir_environment", "prod")
     monkeypatch.setattr(settings, "delir_auth_provider", "supabase")
     monkeypatch.setattr(settings, "supabase_url", "https://progetto.supabase.co")
     monkeypatch.setattr(settings, "supabase_publishable_key", "sb_publishable_chiave-del-browser")
