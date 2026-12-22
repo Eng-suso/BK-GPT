@@ -29,7 +29,7 @@ Modello:
 - Limiti trovati: file oltre 25 MB rifiutati (50.000 ordini e dataset intero); nessun confronto "a parità di" fornitore.
 - Prossimo passo: PR.
 
-## 2026-12-22 — UX-KPI analisi sulla tela come domande — corretto, sul branch
+## 2026-12-22 — UX-KPI analisi sulla tela come domande — fatto (PR #268)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `dataviz`, `ui-ux-designer`, `react-ui-patterns`, `ui-visual-validator`,
   `code-review`.
