@@ -77,6 +77,15 @@ services:
           memory: 2560m
 
   docling:
+    # Apre i file dei clienti con librerie che non controlliamo: sta su una rete sua,
+    # senza uscita. Non vede i database e non puo' mandare niente fuori (SEC-17). Su
+    # una rete interna Docker non pubblica porte: quella del compose di base resta chiusa.
+    networks: [readers]
+    environment:
+      DOCLING_SERVE_MAX_NUM_PAGES: "1000"
+      DOCLING_SERVE_MAX_FILE_SIZE: "26214400"
+      # Come `docling_timeout_seconds` dell'app: oltre, nessuno aspetta piu' la risposta.
+      DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: "900"
     deploy:
       resources:
         limits:
@@ -163,6 +172,8 @@ services:
     command: ["app"]
     container_name: delir-app
     restart: unless-stopped
+    # L'unico che parla con docling.
+    networks: [default, readers]
     depends_on:
       postgres:
         condition: service_healthy
@@ -213,6 +224,10 @@ services:
           # 256 MB sono passati al servizio di backup (docker-compose.backup.yml), 512 a
           # `worker` e `migrate`: a riposo l'app ne usa 350.
           memory: 768m
+
+networks:
+  readers:
+    internal: true
 
 volumes:
   delir_appdata:

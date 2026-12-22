@@ -57,6 +57,27 @@ def test_no_service_is_reachable_from_outside_the_vm(name: str):
         assert str(port).startswith("127.0.0.1:"), f"{name} pubblica {port}"
 
 
+def test_the_document_reader_sees_neither_the_databases_nor_the_internet():
+    """Docling apre i file dei clienti: se un file lo prende, da li' non si va da nessuna parte (SEC-17)."""
+    services = _merged_services()
+    assert services["docling"]["networks"] == ["readers"]
+    assert yaml.safe_load(PROD.read_text(encoding="utf-8"))["networks"]["readers"] == {"internal": True}
+    neighbours = {name for name, service in services.items() if "readers" in service.get("networks", [])}
+    assert neighbours == {"docling", "app"}
+    assert "default" in services["app"]["networks"]
+
+
+def test_the_document_reader_has_the_limits_of_the_app():
+    from backend.settings import settings
+    from backend.workspace_services.evidence.pdf import MAX_PDF_PAGES
+    from backend.workspace_services.source_ingestion import MAX_FILE_BYTES
+
+    limits = yaml.safe_load(PROD.read_text(encoding="utf-8"))["services"]["docling"]["environment"]
+    assert int(limits["DOCLING_SERVE_MAX_NUM_PAGES"]) == MAX_PDF_PAGES
+    assert int(limits["DOCLING_SERVE_MAX_FILE_SIZE"]) == MAX_FILE_BYTES
+    assert int(limits["DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT"]) == settings.docling_timeout_seconds
+
+
 def test_in_production_the_app_does_not_migrate_by_itself():
     """Lo schema lo porta a head il servizio `migrate`, sotto lock (scripts/migrate.py)."""
     environment = _merged_services()["app"]["environment"]

@@ -376,7 +376,7 @@ def assert_isolated_config(config: dict, mode: str) -> None:
     if any(item.get("external", False) for item in volumes.values()):
         raise ValueError("volume esterno non ammesso")
     networks = config.get("networks", {})
-    if {item.get("name") for item in networks.values()} != {f"{stack}_default"}:
+    if {item.get("name") for item in networks.values()} != {f"{stack}_default", f"{stack}_readers"}:
         raise ValueError("rete Compose non isolata")
     if any(item.get("external", False) for item in networks.values()):
         raise ValueError("rete esterna non ammessa")
