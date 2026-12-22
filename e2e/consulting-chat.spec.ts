@@ -321,3 +321,41 @@ test("il consulente vede il piano del compito, con i passi fatti e quelli blocca
   const shots = process.env.DELIR_UX_SHOTS;
   if (shots) await page.screenshot({ path: `${shots}/plan-${testInfo.project.name}.png`, fullPage: false });
 });
+
+test("l'agente propone di eliminare, il consulente decide col bottone", async ({ page }) => {
+  const answer = "Ho preparato l'eliminazione delle due interviste: confermala col bottone qui sotto.";
+  await fixture(page, { steps: [{ line: { type: "done", message: answer } }] });
+  const items = ["Intervista Laura, ufficio acquisti (2026-12-01)", "Intervista Paolo, magazzino (2026-12-02)"];
+  let pending = true;
+  const answers: string[] = [];
+  await page.route(`${API}/v1/consultant-chat/sessions/*/deletion-request**`, (route) =>
+    route.fulfill({
+      json: { request: pending ? { id: "r1", kind: "delete_evidence", items } : null },
+    }),
+  );
+  await page.route(`${API}/v1/consultant-chat/sessions/*/deletion-request/*/*`, (route) => {
+    answers.push(new URL(route.request().url()).pathname.split("/").slice(-2).join("/"));
+    pending = false;
+    return route.fulfill({ json: { status: "deleted", deleted: 2, total: 2 } });
+  });
+
+  await page.goto("/consultant");
+  await ask(page, "Elimina le interviste di Laura e Paolo");
+
+  const question = page.getByText("Eliminare queste 2 interviste o note?");
+  await expect(question).toBeVisible();
+  for (const item of items) await expect(page.getByText(item)).toBeVisible();
+  const confirm = page.getByRole("button", { name: "Elimina per sempre" });
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  expect(answers).toEqual([]);
+  if (process.env.UX_SHOTS) {
+    await page.screenshot({
+      path: `${process.env.UX_SHOTS}/${test.info().project.name}.png`,
+      animations: "disabled",
+    });
+  }
+
+  await confirm.click();
+  await expect(question).toBeHidden();
+  expect(answers).toEqual(["r1/confirm"]);
+});

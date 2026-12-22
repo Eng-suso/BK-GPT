@@ -19,6 +19,8 @@ export const chatKeys = {
   all: ["chat"] as const,
   sessions: (scopeKey: string) => [...chatKeys.all, "sessions", scopeKey] as const,
   session: (threadId: string) => [...chatKeys.all, "session", threadId] as const,
+  deletionRequest: (threadId: string) =>
+    [...chatKeys.all, "deletion-request", threadId] as const,
   sessionSearch: (scopeKey: string, query: string) =>
     [...chatKeys.all, "session-search", scopeKey, query] as const,
   review: (bpmnModelId: string) => [...chatKeys.all, "review", bpmnModelId] as const,
@@ -88,6 +90,48 @@ export function clearChatSessions(scopeKey: string): Promise<void> {
   return http<void>(`${SESSIONS_BASE}?${params}`, {
     method: "DELETE",
   });
+}
+
+/** What the agent proposes to delete. Only the person reading it can go ahead. */
+export type DeletionRequest = {
+  id: string;
+  kind: "forget_memory" | "delete_evidence";
+  items: string[];
+};
+
+export type DeletionOutcome = {
+  status: "deleted" | "partial";
+  deleted: number;
+  total: number;
+};
+
+export async function fetchDeletionRequest(
+  threadId: string,
+): Promise<DeletionRequest | null> {
+  const data = await http<{ request?: DeletionRequest | null } | null>(
+    `${SESSIONS_BASE}/${threadId}/deletion-request`,
+  );
+  return data?.request ?? null;
+}
+
+export function confirmDeletionRequest(
+  threadId: string,
+  requestId: string,
+): Promise<DeletionOutcome> {
+  return http(
+    `${SESSIONS_BASE}/${threadId}/deletion-request/${requestId}/confirm`,
+    { method: "POST" },
+  );
+}
+
+export function cancelDeletionRequest(
+  threadId: string,
+  requestId: string,
+): Promise<void> {
+  return http(
+    `${SESSIONS_BASE}/${threadId}/deletion-request/${requestId}/cancel`,
+    { method: "POST" },
+  );
 }
 
 /**
