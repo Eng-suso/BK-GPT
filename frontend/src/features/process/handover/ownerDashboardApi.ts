@@ -19,10 +19,11 @@ const linkStatusSchema = z.object({
   delivery_run_id: z.number().nullable().optional(),
   created_at: z.string().nullable().optional(),
   expires_at: z.string().nullable().optional(),
+  expired_at: z.string().nullable().optional(),
   last_viewed_at: z.string().nullable().optional(),
   view_count: z.number().default(0),
 });
-const linkCreatedSchema = z.object({ token: z.string(), created_at: z.string(), expires_at: z.string() });
+const linkCreatedSchema = z.object({ token: z.string(), created_at: z.string(), expires_at: z.string(), replaced: z.boolean().default(false) });
 
 export type OwnerLinkStatus = z.infer<typeof linkStatusSchema>;
 export type OwnerLinkCreated = z.infer<typeof linkCreatedSchema>;

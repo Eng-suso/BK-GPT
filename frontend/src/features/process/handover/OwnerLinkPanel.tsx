@@ -67,14 +67,16 @@ export function OwnerLinkPanel({ processId }: { processId: string }): React.JSX.
               <p>{k("expires", { date: day(link.expires_at) })}</p>
               <p className="inline-flex items-center gap-1.5"><Eye aria-hidden className="size-3.5" />{link.view_count > 0 ? k("viewed", { count: link.view_count, date: day(link.last_viewed_at) }) : k("notViewed")}</p>
             </div>
-          ) : !fresh && <p className="text-xs text-muted-foreground">{k("none")}</p>}
+          ) : !fresh && (link?.expired_at
+            ? <InlineNotice tone="warning" title={k("expired", { date: day(link.expired_at) })} />
+            : <p className="text-xs text-muted-foreground">{k("none")}</p>)}
           {(create.isError || revoke.isError) && <InlineNotice tone="error" title={k("error")} />}
           <div className="flex flex-wrap gap-2">
             {link?.active ? <>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirm("renew")}><RefreshCw aria-hidden />{k("renew")}</Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirm("revoke")}><Link2Off aria-hidden />{k("revoke")}</Button>
             </> : (
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void makeLink().catch(() => undefined)}><Link2 aria-hidden />{k("createOnly")}</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void makeLink().catch(() => undefined)}><Link2 aria-hidden />{k(link?.expired_at ? "renew" : "createOnly")}</Button>
             )}
           </div>
         </>}

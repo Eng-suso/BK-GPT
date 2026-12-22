@@ -50,7 +50,7 @@ async function fixture(page: Page, options: Options = {}) {
     Object.defineProperty(window, "__copied", { value: copied });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { copied.push(text); } } });
   });
-  const link: { token: string | null; views: number; lastViewed: string | null } = { token: null, views: 0, lastViewed: null };
+  const link: { token: string | null; views: number; lastViewed: string | null; expiredAt: string | null } = { token: null, views: 0, lastViewed: null, expiredAt: null };
   const sharedRequests: Array<Record<string, string>> = [];
   const dashboard = () => ({
     process: { name: "Acquisti indiretti", owner: options.owner ?? "Amministrazione", status, stage: "TO-BE" },
@@ -74,15 +74,17 @@ async function fixture(page: Page, options: Options = {}) {
     if (path.endsWith("/owner-dashboard")) return route.fulfill({ json: dashboard() });
     if (path.endsWith("/owner-link")) {
       if (request.method() === "POST") {
+        const replaced = Boolean(link.token);
+        link.expiredAt = null;
         link.token = `tok_${"x".repeat(40)}${Date.now()}`;
         link.views = 0;
         link.lastViewed = null;
-        return route.fulfill({ status: 201, json: { token: link.token, created_at: "2026-10-11T08:00:00Z", expires_at: "2026-11-10T08:00:00Z" } });
+        return route.fulfill({ status: 201, json: { token: link.token, created_at: "2026-10-11T08:00:00Z", expires_at: "2026-11-10T08:00:00Z", replaced } });
       }
       if (request.method() === "DELETE") { link.token = null; return route.fulfill({ status: 204, body: "" }); }
       return route.fulfill({ json: link.token
         ? { active: true, created_at: "2026-10-11T08:00:00Z", expires_at: "2026-11-10T08:00:00Z", last_viewed_at: link.lastViewed, view_count: link.views }
-        : { active: false, view_count: 0 } });
+        : { active: false, view_count: 0, expired_at: link.expiredAt } });
     }
     if (path === "/v1/workspace/projects/handover-project") return route.fulfill({ json: {
       id: "handover-project", client_id: "example", client: "Azienda demo", name: "Acquisti", objective: "Ridisegno", lead: "Consulente", start_date: null, end_date: null,
@@ -306,6 +308,23 @@ test("the consultant creates the client link, the client opens it without studio
   await client.reload();
   await expect(client.getByRole("heading", { name: "Questo link non funziona" })).toBeVisible();
 });
+
+for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: "mobile", width: 390, height: 844 }]) {
+  test(`an expired link is said to the consultant, who makes a new one, on ${viewport.name}`, async ({ page }, info) => {
+    await page.setViewportSize(viewport);
+    const api = await fixture(page, { status: "Da validare" });
+    api.link.expiredAt = "2026-11-10T08:00:00Z";
+    await page.goto(URL_HANDOVER);
+    const panel = page.getByRole("region", { name: "Link per il cliente" });
+    await expect(page.getByText("Il link è scaduto il 10 nov 2026: il cliente non può più aprire il cruscotto.", { exact: true })).toBeVisible();
+    await expect(panel).toContainText("Creane uno nuovo e mandaglielo.");
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath(`scaduto-${viewport.name}.png`), fullPage: true });
+    await panel.getByRole("button", { name: "Crea un link nuovo" }).click();
+    await expect(panel.getByLabel("Link del cruscotto")).toHaveValue(/\/share\.html#tok_/);
+    await expect(page.getByText("Il link è scaduto")).toHaveCount(0);
+  });
+}
 
 test("a share page without a code or with a wrong code says the link does not work", async ({ page }) => {
   await fixture(page);

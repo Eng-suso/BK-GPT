@@ -2992,6 +2992,7 @@
     "updated": "Last change {{date}}",
     "noOwner": "No owner",
     "headline": {
+      "linkExpired": "The link expired on {{date}}: the client can no longer open the dashboard.",
       "ready": "Design completed · Ready to hand over",
       "notReady": "Not ready to hand over yet",
       "review": "Sent to {{owner}} · Waiting for the client's answer",
@@ -3218,6 +3219,7 @@
       "title": "Link for the client",
       "description": "The owner opens the dashboard from this link, without an account. They can send feedback if you enable it in the work plan.",
       "none": "The link is created when you send the process to the client.",
+      "expired": "The link expired on {{date}}: the client can no longer open the dashboard. Create a new one and send it.",
       "create": "Create the link",
       "urlLabel": "Dashboard link",
       "copy": "Copy the link",
