@@ -7,7 +7,7 @@
  * schermate, i secondi di ogni passo e quante volte ha dovuto correggere cio'
  * che DeliR aveva riconosciuto da solo. Il confronto lo fa `benchmark_bpic2019.py`.
  *
- *   node scripts/benchmark_bpic2019_screen.mjs --app http://127.0.0.1:5173 --demo demo.json
+ *   node scripts/benchmark_bpic2019_screen.mjs --app http://127.0.0.1:3030 --demo demo.json
  *
  * `--demo` e' il file di `demo_acquisti.py --out`: serve a "Reale contro
  * simulato", che ha bisogno di uno scenario gia' simulato nello stesso spazio.
@@ -20,7 +20,7 @@ import { chromium } from "playwright";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { values: args } = parseArgs({ options: {
-  app: { type: "string", default: "http://127.0.0.1:5173" },
+  app: { type: "string", default: "http://127.0.0.1:3030" },
   tenant: { type: "string", default: "local" },
   demo: { type: "string" },
   scale: { type: "string" },
@@ -120,6 +120,8 @@ screen.recognized = {
   case: await listed("Identificativo del caso"), activity: await listed("Attività"),
   timestamp: await dock.getByLabel(/^Timestamp/).inputValue(), resource: await dock.getByLabel(/^Risorsa/).inputValue(),
 };
+const wanted = { case: ["ID ordine"], activity: ["Attività"], timestamp: "Data ora", resource: "Utente" };
+if (JSON.stringify(screen.recognized) !== JSON.stringify(wanted)) throw new Error(`Colonne riconosciute male: ${JSON.stringify(screen.recognized)}`);
 await shot("2-colonne");
 
 await step("abbinamento e KPI", async () => {
@@ -166,7 +168,7 @@ if (args.scale) {
     screen.scale[size] = outcome;
     await page.goto(`${processUrl}/simulation?panel=eventLog`);
     const next = dock.getByRole("button", { name: "Avanti" });
-    const refused = page.getByText(/supera il limite|Impossibile|non riuscit/i).first();
+    const refused = page.getByText(/supera il limite di \d+ MB/).first();
     let start = performance.now();
     await choose(dock.getByRole("button", { name: "Carica event log" }).first(), file);
     await next.or(refused).first().waitFor({ timeout: 240_000 });
@@ -183,4 +185,8 @@ if (args.scale) {
 
 await browser.close();
 writeFileSync(`${args.out}/screen.json`, `${JSON.stringify({ captured_at: new Date().toISOString(), screen, seconds, errors: [...new Set(errors)] }, null, 2)}\n`);
+// L'unico errore ammesso e' il rifiuto di un file oltre il limite.
+const refusals = Object.values(screen.scale ?? {}).filter((outcome) => outcome.refused).length;
+const unexpected = errors.filter((error) => !(refusals && /^413 .*\/event-logs$/.test(error)));
+if (unexpected.length) { console.error("Errori durante il percorso:", unexpected); process.exitCode = 1; }
 console.log(JSON.stringify({ screen, seconds, errors }, null, 2));

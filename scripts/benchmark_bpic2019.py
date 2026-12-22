@@ -159,11 +159,13 @@ def scale_files(source: Path, target: Path) -> None:
 def compare(out: Path, scale: Path | None) -> int:
     captured = json.loads((out / "screen.json").read_text(encoding="utf-8"))
     screen = captured["screen"]
+    if screen.get("scale") and scale is None:
+        raise SystemExit("La cattura contiene la prova di scala: indica con --scale la cartella dei file grandi.")
     want, got = expected(), observed(screen)
     if "holdout" not in screen:
         want = {key: value for key, value in want.items() if not key.startswith("holdout.")}
     for size, result in screen.get("scale", {}).items():
-        if scale and "quality" in result:
+        if scale is not None and "quality" in result:
             want |= {f"scale.{size}.{key}": value for key, value in quality(scale / f"{size}.csv").items()}
             got |= {f"scale.{size}.{key}": result["quality"][key] for key in ("events", "excluded", "cases", "activities", "cycle", "p90")}
     rows = [{"check": key, "delir": got.get(key), "independent": want.get(key), "same": got.get(key) == want.get(key)} for key in sorted(want.keys() | got.keys())]
