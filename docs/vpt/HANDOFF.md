@@ -1,5 +1,13 @@
 # Dove siamo adesso
 
+## Matrice BPI: M5a pronto (2026-12-23)
+
+M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore
+`backend/eventlog/documents.py`, API `/documents` e `/documents/cases`, passo nel pannello Event log. 47 valori su 47 uguali al
+calcolo indipendente sul dataset intero. La PR comprende la riparazione delle
+due migrazioni 0051 parallele (PR #283). Prossimi, nell'ordine: M5b (frecce della mappa confermate dai dati), M7 (To-Be
+misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi `MATRICE-BPIC19.md`.
+
 ## Interdipendenze tra aree aziendali (2026-12-22)
 
 In Panoramica, «Aree aziendali» apre il grafo direzionale dell'azienda. Selezionare un'area mostra processi, ingressi e consegne. «Macroprocessi» raggruppa processi trasversali alle aree e riusa lo stesso modello anche in più gruppi. Le frecce tratteggiate sono suggerimenti generati dai nomi degli eventi BPMN, da verificare.

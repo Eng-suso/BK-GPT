@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
-from backend.eventlog import analysis, comparisons, conformance, rules, split
+from backend.eventlog import analysis, comparisons, conformance, documents, rules, split
 from backend.eventlog.kpi import summarize
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.periods import cases_started
@@ -51,6 +51,16 @@ def rule_words(prepared: Prepared) -> tuple[list[str], tuple[rules.ColumnChoice,
     """I passi e le colonne con cui si puo' scrivere una regola."""
     log, mapping, _ = prepared.mapped()
     return log.activities(), rules.condition_columns(log, prepared.table, mapping)
+
+
+def match_documents(prepared: Prepared, **choices: Any) -> documents.DocumentsReport:
+    log, mapping, _ = prepared.mapped()
+    return documents.match_documents(log, prepared.table, mapping, **choices)
+
+
+def document_cases(prepared: Prepared, **choices: Any) -> tuple[int, list[documents.FoundCase]]:
+    log, mapping, _ = prepared.mapped()
+    return documents.document_cases(log, prepared.table, mapping, **choices)
 
 
 def split_groups(prepared: Prepared, **choices: Any) -> split.Split:

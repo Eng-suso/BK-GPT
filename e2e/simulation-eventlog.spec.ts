@@ -107,6 +107,19 @@ const RULE_CASE = { case_id: "P-3", events: [
   { activity: "Archivia", start: null, end: "2026-01-07T10:00:00Z", person: "luca", row: 9, details: { Sede: "Milano" } },
 ] };
 
+const documents = (reference: string | null) => ({
+  cases: 3, steps: ["Registra fattura", "Annulla fattura", "Paga fattura"], references: ["Numero fattura"], reference,
+  kinds: [
+    { step: "Registra fattura", cancelled_by: "Annulla fattura", recorded: 4, cancelled: 1, stray_cancellations: 0 },
+    { step: "Paga fattura", cancelled_by: null, recorded: 4, cancelled: 0, stray_cancellations: 0 },
+  ],
+  pairs: [{
+    first: "Registra fattura", second: "Paga fattura", firsts: 3, seconds: 4,
+    outcomes: [{ outcome: reference ? "reference" : "only", cases: 2, firsts: 2, seconds: 2 }, { outcome: "first_cancelled", cases: 1, firsts: 1, seconds: 2 }],
+    wait: { cases: 2, typical: 2_592_000, average: 2_592_000, p90: 5_184_000 }, early: 0, early_cases: 0, repeated_cases: 0,
+  }],
+});
+
 type Fixture = { mappingRequests: Request[] };
 
 async function fixture(page: Page, logs: unknown[], options: { runs?: unknown[]; validation?: unknown } = {}): Promise<Fixture> {
@@ -139,6 +152,8 @@ async function fixture(page: Page, logs: unknown[], options: { runs?: unknown[];
     else if (path.endsWith("/compliance/words")) data = { steps: checkedRules([]).steps, people: true, columns: [] };
     else if (path.endsWith("/compliance/interpret")) data = { rules: [RULE], not_understood: null };
     else if (path.endsWith("/compliance/cases")) data = { total: 1, cases: [{ case_id: "P-3", reason: "missing", rows: [9] }] };
+    else if (path.endsWith("/documents/cases")) data = { total: 1, cases: [{ case_id: "P-3", rows: [9] }] };
+    else if (path.endsWith("/documents")) data = documents(new URL(request.url()).searchParams.get("reference"));
     else if (path === "/v1/workspace/event-logs/elog_e2e/case") data = RULE_CASE;
     else if (path === "/v1/workspace/event-logs/elog_e2e/mapping") { state.mappingRequests.push(request); data = ANALYSIS; }
     await route.fulfill({ json: data });
@@ -320,6 +335,32 @@ test("client rules: a sentence, its confirmation, and the case that breaks it", 
   const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
   await shoot(page, testInfo, "rules");
+});
+
+test("deliveries and invoices: the answer first, the case behind it, then the document number", async ({ page }, testInfo) => {
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Consegne e fatture$/ }).click();
+
+  const step = dock(page).getByRole("region", { name: "Consegne e fatture", exact: true });
+  await expect(step.getByText("2 di 3")).toBeVisible();
+  const found = step.getByRole("button", { name: /«Paga fattura», ma «Registra fattura» è stato annullato/ });
+  await found.press("Enter");
+  await expect(found).toHaveAttribute("aria-expanded", "true");
+  await step.getByRole("button", { name: "P-3", exact: true }).click();
+  await expect(step.getByRole("region", { name: "Che cosa è successo nel caso P-3" }).getByText("Conta per l'esito")).toBeInViewport();
+  await expectPlainLanguage(step);
+
+  await step.getByText("Cambia i documenti").click();
+  await expect(step.getByLabel("Annullato da").first()).toHaveValue("Annulla fattura");
+  const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await shoot(page, testInfo, "documents");
+
+  await step.getByRole("button", { name: "Usa «Numero fattura»" }).click();
+  await step.getByText("Come sono stati abbinati").first().click();
+  await expect(step.getByText("Stesso numero di documento: certo")).toBeVisible();
 });
 
 test("the activity inspector shows the same activity in the real log", async ({ page }) => {

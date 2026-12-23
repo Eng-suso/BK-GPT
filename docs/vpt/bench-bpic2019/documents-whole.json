@@ -1,0 +1,241 @@
+{
+  "checks": 47,
+  "same": 47,
+  "rows": [
+    {
+      "check": "0.early",
+      "delir": 15397,
+      "independent": 15397
+    },
+    {
+      "check": "0.first_cancelled.cases",
+      "delir": 125,
+      "independent": 125
+    },
+    {
+      "check": "0.first_cancelled.firsts",
+      "delir": 84,
+      "independent": 84
+    },
+    {
+      "check": "0.first_cancelled.seconds",
+      "delir": 214,
+      "independent": 214
+    },
+    {
+      "check": "0.more_first.cases",
+      "delir": 3867,
+      "independent": 3867
+    },
+    {
+      "check": "0.more_first.firsts",
+      "delir": 20714,
+      "independent": 20714
+    },
+    {
+      "check": "0.more_first.seconds",
+      "delir": 6080,
+      "independent": 6080
+    },
+    {
+      "check": "0.more_second.cases",
+      "delir": 1583,
+      "independent": 1583
+    },
+    {
+      "check": "0.more_second.firsts",
+      "delir": 2811,
+      "independent": 2811
+    },
+    {
+      "check": "0.more_second.seconds",
+      "delir": 4739,
+      "independent": 4739
+    },
+    {
+      "check": "0.no_first.cases",
+      "delir": 883,
+      "independent": 883
+    },
+    {
+      "check": "0.no_first.seconds",
+      "delir": 886,
+      "independent": 886
+    },
+    {
+      "check": "0.no_second.cases",
+      "delir": 17945,
+      "independent": 17945
+    },
+    {
+      "check": "0.no_second.firsts",
+      "delir": 27131,
+      "independent": 27131
+    },
+    {
+      "check": "0.only.cases",
+      "delir": 199998,
+      "independent": 199998
+    },
+    {
+      "check": "0.only.firsts",
+      "delir": 199998,
+      "independent": 199998
+    },
+    {
+      "check": "0.only.seconds",
+      "delir": 199998,
+      "independent": 199998
+    },
+    {
+      "check": "0.order.cases",
+      "delir": 3482,
+      "independent": 3482
+    },
+    {
+      "check": "0.order.firsts",
+      "delir": 8963,
+      "independent": 8963
+    },
+    {
+      "check": "0.order.seconds",
+      "delir": 8963,
+      "independent": 8963
+    },
+    {
+      "check": "0.recent.cases",
+      "delir": 5977,
+      "independent": 5977
+    },
+    {
+      "check": "0.recent.firsts",
+      "delir": 6858,
+      "independent": 6858
+    },
+    {
+      "check": "0.second_cancelled.cases",
+      "delir": 1260,
+      "independent": 1260
+    },
+    {
+      "check": "0.second_cancelled.firsts",
+      "delir": 3001,
+      "independent": 3001
+    },
+    {
+      "check": "0.second_cancelled.seconds",
+      "delir": 1594,
+      "independent": 1594
+    },
+    {
+      "check": "1.early",
+      "delir": 172,
+      "independent": 172
+    },
+    {
+      "check": "1.first_cancelled.cases",
+      "delir": 4687,
+      "independent": 4687
+    },
+    {
+      "check": "1.first_cancelled.firsts",
+      "delir": 3838,
+      "independent": 3838
+    },
+    {
+      "check": "1.first_cancelled.seconds",
+      "delir": 9133,
+      "independent": 9133
+    },
+    {
+      "check": "1.more_first.cases",
+      "delir": 3448,
+      "independent": 3448
+    },
+    {
+      "check": "1.more_first.firsts",
+      "delir": 12888,
+      "independent": 12888
+    },
+    {
+      "check": "1.more_first.seconds",
+      "delir": 5929,
+      "independent": 5929
+    },
+    {
+      "check": "1.more_second.cases",
+      "delir": 729,
+      "independent": 729
+    },
+    {
+      "check": "1.more_second.firsts",
+      "delir": 747,
+      "independent": 747
+    },
+    {
+      "check": "1.more_second.seconds",
+      "delir": 1875,
+      "independent": 1875
+    },
+    {
+      "check": "1.no_first.cases",
+      "delir": 384,
+      "independent": 384
+    },
+    {
+      "check": "1.no_first.seconds",
+      "delir": 384,
+      "independent": 384
+    },
+    {
+      "check": "1.no_second.cases",
+      "delir": 1887,
+      "independent": 1887
+    },
+    {
+      "check": "1.no_second.firsts",
+      "delir": 1889,
+      "independent": 1889
+    },
+    {
+      "check": "1.only.cases",
+      "delir": 172908,
+      "independent": 172908
+    },
+    {
+      "check": "1.only.firsts",
+      "delir": 172908,
+      "independent": 172908
+    },
+    {
+      "check": "1.only.seconds",
+      "delir": 172908,
+      "independent": 172908
+    },
+    {
+      "check": "1.order.cases",
+      "delir": 1521,
+      "independent": 1521
+    },
+    {
+      "check": "1.order.firsts",
+      "delir": 3580,
+      "independent": 3580
+    },
+    {
+      "check": "1.order.seconds",
+      "delir": 3580,
+      "independent": 3580
+    },
+    {
+      "check": "1.recent.cases",
+      "delir": 26153,
+      "independent": 26153
+    },
+    {
+      "check": "1.recent.firsts",
+      "delir": 26624,
+      "independent": 26624
+    }
+  ]
+}

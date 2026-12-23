@@ -155,6 +155,34 @@ ricavato dai suoi casi e i suoi dati già collegati. Tutti e quattro in 48 secon
 - **La seconda riga è la più debole.** Lì consegne, fatture e pagamenti arrivano in quasi ogni ordine: il disegno
   li permette tutti, e metà delle strade che apre non la prende nessuno. Il numero lo dice; il disegno va corretto con il cliente.
 
+## Ogni consegna ha la sua fattura, e ogni fattura il suo pagamento?
+
+Sui 251.734 ordini interi. DeliR riconosce i documenti dal nome dei passi, toglie quelli annullati e abbina il resto.
+Risponde in circa 4 secondi; ogni riga si apre sugli ordini e sulle righe del file.
+
+| | Da consegna a fattura | Da fattura a pagamento |
+|---|---|---|
+| Ordini con un documento per tipo: un solo abbinamento possibile | 199.998 | 172.908 |
+| Ordini con più documenti, tanti quanti: abbinati nell'ordine | 3.482 | 1.521 |
+| Il secondo documento è più numeroso | 1.583 | 729 |
+| Il secondo c'è, il primo non è nel file | 883 | 384 |
+| Il primo è stato annullato, il secondo è rimasto | 125 | 4.687 |
+| Il primo c'è, il secondo manca da troppo tempo | 17.945 | 1.887 |
+| Il primo c'è, il secondo può ancora arrivare | 5.977 | 26.153 |
+| Il secondo è stato annullato | 1.260 | — |
+| Il primo documento è più numeroso | 3.867 | 3.448 |
+
+- **Sono segnali, non errori.** Due pagamenti per una fattura possono essere rate; una consegna senza fattura può essere
+  un conto deposito. DeliR lo scrive accanto a ogni riga.
+- **Questo file non ha il numero di fattura**, quindi nessun abbinamento è certo e DeliR lo dice. Con una colonna che porta
+  il numero gli abbinamenti sono certi e si vede la fattura pagata due volte: provato su dati costruiti da noi, non su questi.
+- **47 valori su 47 uguali al calcolo indipendente**: [elenco](../vpt/bench-bpic2019/documents-whole.json). Il confronto usa la
+  funzione che risponde alla schermata; per ripeterlo: `uv run python -m scripts.documents_reference scala/categorie.csv`.
+
+[Consegne e fatture](../vpt/ux/M5/desktop-8-dataset-intero-consegne.png) ·
+[Fatture e pagamenti](../vpt/ux/M5/desktop-9-dataset-intero-pagamenti.png) ·
+[Un caso aperto](../vpt/ux/M5/desktop-4-caso-aperto.png)
+
 ## Cosa DeliR oggi non fa
 
 - **Non dice la causa.** I 22 giorni in più con "Sblocca pagamento" sono un legame,
