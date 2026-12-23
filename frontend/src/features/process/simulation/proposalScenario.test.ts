@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyScenarioPatch } from "./scenarioPatch";
-import { answeredIds, drawingReference, emptyAnswers, newElements, proposalPatch, readNumber, seedOnDrawing, withShare } from "./proposalScenario";
+import { answeredIds, drawingReference, emptyAnswers, hasThousands, newElements, proposalPatch, readNumber, seedOnDrawing, withShare } from "./proposalScenario";
 import { DEFAULT_SCENARIO, type ScenarioDraft } from "./simulationScenario";
 import type { ScenarioTemplate } from "./simulationTypes";
 
@@ -83,6 +83,14 @@ describe("proposalPatch", () => {
     expect(seen.resources.map((role) => [role.id, role.amount, role.parametersConfirmed])).toEqual([["buyers", 2, true], ["control", 1, true]]);
   });
 
+  it("gives a kept step to the role the drawing moves it to", () => {
+    const helpers = { id: "helpers", name: "Assistenti", task_ids: ["second"] };
+    const delegated = { ...today, resources: [{ ...today.resources![0]!, task_ids: ["sign"] }, helpers] } as unknown as ScenarioTemplate;
+    const answers = { tasks: {}, gateways: {}, waits: {}, resources: { helpers: { amount: "3", costPerHour: "20" } } };
+    const { draft } = applyScenarioPatch(asIs, proposalPatch(asIs, today, delegated, answers)! as never);
+    expect([draft.tasks.sign!.resourceId, draft.tasks.second!.resourceId, draft.tasks.second!.meanMinutes]).toEqual(["buyers", "helpers", 20]);
+  });
+
   it("asks nothing when the drawing only takes steps away", () => {
     const shorter = { ...today, tasks: [today.tasks[0]!] };
     const none = emptyAnswers(newElements(today, shorter, asIs), shorter);
@@ -93,6 +101,11 @@ describe("proposalPatch", () => {
 
 it("reads the numbers people write", () => {
   expect(["2,5", " 3 ", "0", "", "-1", "1.000,5", "abc"].map(readNumber)).toEqual([2.5, 3, 0, null, null, null, null]);
+});
+
+it("never guesses what a dot before three digits means", () => {
+  expect(["1.500", "1,500", "12.500", "1.000,5"].map(readNumber)).toEqual([null, null, null, null]);
+  expect(["1.500", "1.000,5", "1,5", "0,125", "1500", ""].map(hasThousands)).toEqual([true, true, false, false, false, false]);
 });
 
 it("fills the other share only when there are two", () => {

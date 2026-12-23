@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/ui/skeleton";
 
 import type { ReviewAction } from "../review/reviewModel";
-import { emptyAnswers, newElements, proposalPatch, seedOnDrawing, sharesTotal, withShare, type ProposalAnswers } from "./proposalScenario";
+import { emptyAnswers, hasThousands, newElements, proposalPatch, seedOnDrawing, sharesTotal, withShare, type ProposalAnswers } from "./proposalScenario";
 import type { WorkspaceScenario } from "./scenarioWorkspace";
 import { fetchScenarioTemplate } from "./simulationApi";
 import type { ScenarioTemplate } from "./simulationTypes";
@@ -155,9 +155,17 @@ function Question({ title, children }: { title: string; children: React.ReactNod
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactElement<{ id?: string }> }) {
+function Field({ label, children }: { label: string; children: React.ReactElement<React.ComponentProps<typeof Input>> }) {
+  const { t } = useTranslation("process");
   const id = React.useId();
-  return <div className="grid min-w-0 content-start gap-1.5"><Label htmlFor={id}>{label}</Label>{React.cloneElement(children, { id })}</div>;
+  const ambiguous = hasThousands(String(children.props.value ?? ""));
+  return (
+    <div className="grid min-w-0 content-start gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {React.cloneElement(children, { id, "aria-invalid": ambiguous || undefined, "aria-describedby": ambiguous ? `${id}-hint` : undefined })}
+      {ambiguous && <p id={`${id}-hint`} role="alert" className="sim-scenario-error">{t(`${KEY}.thousands`)}</p>}
+    </div>
+  );
 }
 
 function RoleField({ value, roles, onChange }: { value: string; roles: ScenarioDraft["resources"]; onChange: (id: string) => void }) {

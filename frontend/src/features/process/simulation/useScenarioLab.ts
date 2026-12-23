@@ -185,7 +185,7 @@ export function useScenarioLab(): ScenarioLab {
 
   // M7: ogni proposta To-Be ha il suo disegno, quindi le sue attivita' e le sue scelte.
   const drawn = scenarios.filter((scenario) => scenario.drawing);
-  const drawnTemplates = useQueries({
+  const { templates: drawnTemplates, error: drawingError } = useQueries({
     queries: drawn.map((scenario) => ({
       queryKey: ["workspace", "simulation-template", bpmnModelId, scenario.drawing!.fingerprint],
       queryFn: () => fetchScenarioTemplate(bpmnModelId, scenario.drawing!.bpmn_xml),
@@ -200,7 +200,7 @@ export function useScenarioLab(): ScenarioLab {
   );
   const bpmnXml = selectedScenario?.drawing?.bpmn_xml ?? asIsXml;
   const template = templateOf(selectedScenario);
-  const templateLoading = modelQuery.isLoading || (template === null && !templateQuery.error && asIsXml !== null);
+  const templateLoading = modelQuery.isLoading || (template === null && !templateQuery.error && !drawingError && asIsXml !== null);
   const selectScenario = React.useCallback((id: number | null) => {
     const next = new URLSearchParams(params);
     if (id == null) next.delete("scenario");
@@ -558,7 +558,7 @@ export function useScenarioLab(): ScenarioLab {
     handleSensitivity,
     workspace,
     // Senza workspace il pannello resta utilizzabile sulla bozza del browser: lo si dice in chiaro.
-    workspaceError: workspaceError ?? (workspaceQuery.error ? t("simulation.scenarios.unavailable") : null),
+    workspaceError: workspaceError ?? (workspaceQuery.error ? t("simulation.scenarios.unavailable") : drawingError ? t("simulation.scenarios.drawingUnavailable") : null),
     selectedScenario,
     selectScenario,
     baselineDraft,
@@ -576,8 +576,8 @@ export function useScenarioLab(): ScenarioLab {
 }
 
 /** Fuori dal componente: lo stesso risultato finche' le risposte non cambiano. */
-function templatesByKey(results: { data?: ScenarioTemplate }[]): (ScenarioTemplate | null)[] {
-  return results.map((result) => result.data ?? null);
+function templatesByKey(results: { data?: ScenarioTemplate; error: unknown }[]): { templates: (ScenarioTemplate | null)[]; error: unknown } {
+  return { templates: results.map((result) => result.data ?? null), error: results.find((result) => result.error)?.error ?? null };
 }
 
 function without<T>(all: Record<number, T>, id: number): Record<number, T> {

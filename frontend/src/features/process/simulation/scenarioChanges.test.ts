@@ -79,8 +79,8 @@ describe("describeChanges", () => {
       { op: "set", path: ["gateways", "G1"], value: { f1: 95 } },
       { op: "set", path: ["resources", { id: "bot" }], value: { id: "bot", name: "Bot", amount: 2, costPerHour: 3 } },
     ], [], {}, { elements: { T1: "Controllo", G1: "Entro soglia?", f1: "Ramo verso Paga" }, resources: { ap: "Approvatore" } }, LABELS);
-    expect(task).toMatchObject({ subject: "Controllo", to: "campo:meanMinutes 5, campo:resourceId Approvatore" });
-    expect(gateway).toMatchObject({ subject: "Entro soglia?", to: "Ramo verso Paga 95" });
-    expect(role).toMatchObject({ subject: "Bot", to: "campo:amount 2, campo:costPerHour 3" });
+    expect(task).toMatchObject({ subject: "Controllo", to: "campo:meanMinutes: 5; campo:resourceId: Approvatore" });
+    expect(gateway).toMatchObject({ subject: "Entro soglia?", to: "Ramo verso Paga: 95%" });
+    expect(role).toMatchObject({ subject: "Bot", to: "campo:amount: 2; campo:costPerHour: 3" });
   });
 });

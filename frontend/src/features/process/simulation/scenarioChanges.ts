@@ -72,8 +72,11 @@ function readable(value: unknown, labels: ChangeLabels, names: Names): string {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "";
   return Object.entries(value)
     .filter(([key, field]) => (SHOWN_FIELDS.includes(key) || key in names.elements) && (typeof field === "number" || typeof field === "string"))
-    .map(([key, field]) => `${names.elements[key] ?? labels.field(key)} ${format(field, key, labels, names)}`)
-    .join(", ");
+    .map(([key, field]) => {
+      const text = format(field, key, labels, names);
+      return key in names.elements ? `${names.elements[key]}: ${text}%` : `${labels.field(key)}: ${text}`;
+    })
+    .join("; ");
 }
 
 function itemName(section: string, step: { id: string }, baseline: unknown, value: unknown, names: Names): string {

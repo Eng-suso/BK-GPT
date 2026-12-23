@@ -79,8 +79,14 @@ export function emptyAnswers(added: NewElements, drawing: ScenarioTemplate): Pro
   };
 }
 
-/** Un numero scritto all'italiana o all'inglese; `null` se non e' un numero da zero in su. */
+/** «1.500» puo' essere millecinquecento o uno e mezzo: non si indovina, si chiede di riscriverlo. */
+export function hasThousands(text: string): boolean {
+  return /^[1-9]\d{0,2}([.,]\d{3})+([.,]\d+)?$/.test(text.trim());
+}
+
+/** Un numero scritto all'italiana o all'inglese; `null` se non e' un numero da zero in su, o se e' ambiguo. */
 export function readNumber(text: string): number | null {
+  if (hasThousands(text)) return null;
   const clean = text.trim().replace(",", ".");
   if (!/^\d+(\.\d+)?$/.test(clean)) return null;
   return Number(clean);
@@ -124,6 +130,10 @@ export function proposalPatch(
     // Una durata sola detta dal consulente e' quella per tutti: nessuna variabilita' aggiunta.
     tasks[task.element_id] = { meanMinutes: minutes, distribution: "fixed", resourceId: answer.resourceId, assignmentSource: "manual" };
   }
+  const moved = Object.fromEntries(Object.entries(reference.tasks).flatMap(([id, task]) => {
+    const role = movedTo(id, today, drawing);
+    return role && role !== task.resourceId && roles.has(role) ? [[id, { ...task, resourceId: role, assignmentSource: "manual" as const }]] : [];
+  }));
   const gateways: Record<string, Record<string, number>> = {};
   for (const gateway of added.gateways) {
     const shares = answers.gateways[gateway.element_id];
@@ -139,10 +149,17 @@ export function proposalPatch(
   return diffScenario(reference, {
     ...reference,
     resources: [...reference.resources, ...resources],
-    tasks: { ...reference.tasks, ...tasks },
+    tasks: { ...reference.tasks, ...moved, ...tasks },
     gateways: { ...reference.gateways, ...gateways },
     ...(added.waits.length ? { waits: { ...reference.waits, ...waits } } : {}),
   }) as WorkspaceScenario["patch"];
+}
+
+/** Il ruolo a cui il disegno nuovo sposta un passo rimasto, o `null`: anche se oggi chi lo fa l'ha scelto il consulente. */
+function movedTo(taskId: string, today: ScenarioTemplate, drawing: ScenarioTemplate): string | null {
+  const roleOf = (template: ScenarioTemplate) => (template.resources ?? []).find((resource) => resource.task_ids.includes(taskId));
+  const [before, after] = [roleOf(today), roleOf(drawing)];
+  return before && after && before.id !== after.id && before.name !== after.name ? after.id : null;
 }
 
 /** Gli id nuovi del disegno: la loro risposta non si puo' togliere, solo cambiare. */
