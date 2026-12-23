@@ -64,7 +64,14 @@ class RoutingDecisionBase(BaseModel):
     reason: str = Field(default="", description="Una frase: perche' questa rotta e questa capability.")
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     needs_clarification: bool = False
-    clarification_question: str | None = None
+    clarification_question: str | None = Field(
+        default=None,
+        description=(
+            "Il messaggio che il consulente legge cosi' com'e', nella sua lingua: prima una frase che mostra "
+            "di aver capito cio' che ha appena detto o fatto, con i fatti che ha nominato, poi una sola "
+            "domanda concreta. Tono di un collega. Solo quando route e' clarification."
+        ),
+    )
     entity_hints: dict[str, Any] = Field(default_factory=dict)
     suggested_capability: str | None = None
     # Campi che il router scriveva in prosa a ogni turno (~300 token, 3-5 s) e
