@@ -63,7 +63,7 @@ test.describe('Login Supabase', () => {
     await page.getByRole('button', { name: /Spazio di lavoro/ }).click();
     // L'account si chiama con l'email della persona, non con il suo id tecnico.
     await expect(page.getByRole('menu').getByText(CONSULTANT.email)).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Esci' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Esci', exact: true })).toBeVisible();
     await expect(page.getByText('Accesso personale').first()).toBeVisible();
 
     // Niente in localStorage: la sessione vive solo in questa scheda.
@@ -82,9 +82,47 @@ test.describe('Login Supabase', () => {
     await expect(page.getByLabel('Email')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Spazio di lavoro/ }).click();
-    await page.getByRole('menuitem', { name: 'Esci' }).click();
+    await page.getByRole('menuitem', { name: 'Esci', exact: true }).click();
     await expect(page.getByLabel('Email')).toBeVisible();
     expect(await supabaseSession(page)).toBeNull();
+  });
+
+  test('dopo Esci il token copiato non apre piu niente', async ({ page, request }) => {
+    await page.goto('/clients');
+    await signIn(page, CONSULTANT.email, CONSULTANT.password);
+    await expect(page.getByRole('heading', { name: 'Clienti', level: 1 })).toBeVisible();
+    const copied = JSON.parse((await supabaseSession(page)) ?? '{}') as { access_token: string };
+    const me = () => request.get(`http://127.0.0.1:${BACKEND_PORT}/v1/auth/me`, {
+      headers: { Authorization: `Bearer ${copied.access_token}` },
+    });
+    expect((await me()).status()).toBe(200);
+
+    await page.getByRole('button', { name: /Spazio di lavoro/ }).click();
+    await page.getByRole('menuitem', { name: 'Esci', exact: true }).click();
+    await expect(page.getByLabel('Email')).toBeVisible();
+    expect((await me()).status()).toBe(401);
+  });
+
+  test('uscire da tutti i dispositivi chiude anche gli altri', async ({ page, browser }) => {
+    const other = await (await browser.newContext()).newPage();
+    for (const device of [other, page]) {
+      await device.goto('/clients');
+      await signIn(device, CONSULTANT.email, CONSULTANT.password);
+      await expect(device.getByRole('heading', { name: 'Clienti', level: 1 })).toBeVisible();
+    }
+
+    await page.getByRole('button', { name: /Spazio di lavoro/ }).click();
+    await page.getByRole('menuitem', { name: 'Esci da tutti i dispositivi' }).click();
+    await expect(page.getByLabel('Email')).toBeVisible();
+
+    await other.reload();
+    await expect(other.getByRole('status')).toContainText('La sessione è finita');
+    await expect(other.getByLabel('Email')).toBeVisible();
+    expect(await supabaseSession(other)).toBeNull();
+    // E si rientra.
+    await signIn(other, CONSULTANT.email, CONSULTANT.password);
+    await expect(other.getByRole('heading', { name: 'Clienti', level: 1 })).toBeVisible();
+    await other.context().close();
   });
 
   test('una persona fuori dalle email ammesse chiude la sessione appena aperta', async ({ page }) => {
