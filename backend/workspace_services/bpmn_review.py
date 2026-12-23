@@ -7,6 +7,7 @@ from backend.agents.evidence_brief import (
     is_catch_all_question,
     question_is_grounded,
 )
+from backend.agents.plan_coherence import link_answered_piece
 from backend.bpmn import (
     BPMNSemanticModel,
     build_bpmn_semantic_model,
@@ -200,6 +201,11 @@ def carry_answered_questions(
         Gli id delle domande risposte: chi filtra le domande del piano deve
         lasciarle stare, perche' non vengono piu' chieste a nessuno.
     """
+    # La risposta la mette solo chi l'ha registrata: un piano proposto dal
+    # modello che la portasse gia' scritta non e' una decisione di nessuno.
+    answers = {unknown_question_id(item.question): item.answer for item in answered}
+    for unknown in process.unknowns:
+        unknown.answer = answers.get(unknown_question_id(unknown.question))
     present = {unknown_question_id(item.question) for item in process.unknowns}
     carried: set[str] = set()
     for unknown in answered:
@@ -209,6 +215,22 @@ def carry_answered_questions(
             process.unknowns.append(unknown)
             present.add(question_id)
     return carried
+
+
+def apply_link_answers(process: ProcessUnderstanding) -> ProcessUnderstanding | None:
+    """Il piano con i pezzi agganciati dove il consulente ha detto che vanno.
+
+    Vale anche dopo una ricostruzione dalle fonti: le fonti continuano a non dire
+    dove si innesta quel pezzo, e il consulente non deve ripeterlo.
+
+    Returns:
+        Il piano nuovo, o ``None`` quando nessuna risposta sposta un pezzo.
+    """
+    linked: ProcessUnderstanding | None = None
+    for unknown in process.unknowns:
+        if unknown.answer:
+            linked = link_answered_piece(linked or process, unknown.question, unknown.answer) or linked
+    return linked
 
 
 def build_bpmn_review_draft(
@@ -256,6 +278,7 @@ def build_bpmn_review_draft(
     answered_unknowns = [item for item in answered_unknowns if item not in spared]
     ungrounded_unknowns = [item for item in ungrounded_unknowns if item not in spared]
     process_model.unknowns = [*kept_unknowns, *spared]
+    process_model = apply_link_answers(process_model) or process_model
     bpmn_semantic_model = build_bpmn_semantic_model(
         process_id=bpmn_process_id,
         process_name=process_name,

@@ -349,6 +349,10 @@ class ProcessUnknown(BaseModel):
             "open question."
         ),
     )
+    answer: str | None = Field(
+        default=None,
+        description="Always null: the consultant's answer, filled in by the runtime.",
+    )
 
     @property
     def question_id(self) -> str:
@@ -750,6 +754,10 @@ _PARTICIPANT_ROLE_IN_THE_MAP = {
 }
 
 
+# Le categorie che il runtime da' ai rilievi sulla struttura e sul valutatore.
+_TECHNICAL_ISSUE_CATEGORIES = frozenset({"structural_diagnostic", "quality_evaluator"})
+
+
 def render_process_review(process: ProcessUnderstanding) -> str:
     """
     Render a consultant-oriented Italian summary of a successfully extracted process.
@@ -788,16 +796,17 @@ def render_process_review(process: ProcessUnderstanding) -> str:
             lines.append(f"{index}. {step.label}{suffix}")
 
     if process.decisions:
-        lines.extend(["", "Decisioni/gateway:"])
+        lines.extend(["", "Decisioni:"])
         for decision in process.decisions:
             outcome_labels = [item.label for item in decision.outcome_details] or decision.outcomes
             outcomes = f" Esiti: {', '.join(outcome_labels)}." if outcome_labels else ""
             lines.append(f"- {decision.label}.{outcomes}".replace("..", "."))
 
     if process.controls:
+        actor_labels = {actor.id: actor.label for actor in process.actors}
         lines.extend(["", "Controlli e verifiche:"])
         for control in process.controls[:10]:
-            owner = control.control_owner_actor_id or "owner da confermare"
+            owner = actor_labels.get(control.control_owner_actor_id or "", "responsabile da confermare")
             lines.append(f"- {control.label}: {control.checked_item} ({owner})")
 
     if process.participants:
@@ -827,7 +836,7 @@ def render_process_review(process: ProcessUnderstanding) -> str:
             lines.append(f"- {item.label}: {handling}")
 
     if process.data_objects:
-        lines.extend(["", "Documenti/input/output rilevanti:"])
+        lines.extend(["", "Documenti e dati:"])
         for item in process.data_objects[:8]:
             lines.append(f"- {item.label}")
 
@@ -838,7 +847,7 @@ def render_process_review(process: ProcessUnderstanding) -> str:
             lines.append(f"- {item.label}{required_when}")
 
     if process.structured_business_rules:
-        lines.extend(["", "Regole business strutturate:"])
+        lines.extend(["", "Regole:"])
         for rule in process.structured_business_rules[:10]:
             condition = f"Se {rule.condition}, " if rule.condition else ""
             lines.append(f"- {condition}{rule.consequence}")
@@ -848,14 +857,28 @@ def render_process_review(process: ProcessUnderstanding) -> str:
         for finding in process.consultant_findings[:8]:
             lines.append(f"- {finding.finding}")
 
-    if quality.blocking_issues or quality.warnings:
+    # Le verifiche sulla forma del disegno restano nella scheda Qualita': qui
+    # legge un consulente, e "riferimento a nodo non definito" non gli serve.
+    to_check = list(
+        dict.fromkeys(
+            issue.message
+            for issue in [*quality.blocking_issues, *quality.warnings]
+            if issue.category not in _TECHNICAL_ISSUE_CATEGORIES
+        )
+    )
+    if to_check:
         lines.extend(["", "Punti da verificare prima di disegnare:"])
-        for issue in [*quality.blocking_issues, *quality.warnings][:8]:
-            lines.append(f"- {issue.message}")
+        lines.extend(f"- {message}" for message in to_check[:8])
 
-    if process.unknowns:
+    decided = [item for item in process.unknowns if item.answer]
+    if decided:
+        lines.extend(["", "Cosa hai deciso:"])
+        lines.extend(f"- {item.question} **{item.answer}**" for item in decided)
+
+    still_open = [item for item in process.unknowns if not item.answer]
+    if still_open:
         lines.extend(["", "Cosa mi serve sapere da te:"])
-        for item in process.unknowns:
+        for item in still_open:
             lines.append(f"- {item.question}")
             for option in item.options:
                 suffix = f" - {option.implication}" if option.implication else ""
@@ -1475,7 +1498,18 @@ Regole:
 - Se mancano pool/lane, owner dei task, gateway o flow_edges leggibili, non usare ready_to_generate.
 - Usa blocking_issues quando la generazione BPMN sarebbe fuorviante o strutturalmente illegale.
 - Usa warnings per problemi migliorabili automaticamente.
-- Ogni improvement_action deve indicare quale campo strutturato correggere.
+- Ogni improvement_action indica in target_field, e solo li', il campo strutturato da correggere.
+- findings, message, recommendation e action li legge un consulente che non conosce
+  ne' BPMN ne' questo schema. Scrivili in italiano, in frasi brevi, con le parole
+  del processo: nomina passaggi, ruoli e decisioni con la loro etichetta fra
+  virgolette. Mai un id, un nome di campo o un termine tecnico (bpmn_topology,
+  main_success_path, flow_edges, gateway, lane, pool, soundness, token).
+  Esempio: "Dopo «Emettere l'ordine» non e' chiaro chi riceve la merce."
+- Ogni problema compare una volta sola: o in blocking_issues o in warnings, mai
+  ripetuto con altre parole.
+- Una domanda in unknowns con answer valorizzato e' una decisione gia' presa dal
+  consulente e vale piu' delle fonti. Non riproporla come mancanza. Se il piano
+  dice ancora il contrario, segnala il passaggio da allineare.
 - Non premiare la sola presenza di campi: valuta la coerenza semantica con il testo sorgente.
 - Restituisci solo lo schema strutturato richiesto, senza markdown.
 """
