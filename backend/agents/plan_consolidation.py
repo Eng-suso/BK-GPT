@@ -41,7 +41,7 @@ import logging
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -51,6 +51,9 @@ from backend.process_understanding import (
     UnifiedElement,
     process_understanding_diagnostics,
 )
+
+if TYPE_CHECKING:
+    from backend.agents.verdicts import VerdictMemory
 
 logger = logging.getLogger(__name__)
 
@@ -172,8 +175,11 @@ scartati. Liste vuote sono una risposta corretta.
 """.strip()
 
 
-def llm_plan_unifier() -> PlanUnifier | None:
+def llm_plan_unifier(memory: VerdictMemory) -> PlanUnifier | None:
     """Il consolidatore basato sul modello, se il modello e' configurato.
+
+    Args:
+        memory: I verdetti gia' dati: sullo stesso piano fuso il giudizio e' lo stesso.
 
     Returns:
         Il consolidatore, o ``None`` quando manca la chiave: chi chiama deve
@@ -196,31 +202,36 @@ def llm_plan_unifier() -> PlanUnifier | None:
     )
 
     def _unify(request: UnificationRequest) -> PlanUnificationVerdict:
-        domanda = json.dumps(
-            {
-                "processo": request.process_name,
-                "elementi": request.elements,
-                "candidati_inizio": request.start_candidates,
-                "percorso_raccontato_da_ogni_voce": request.source_paths,
-            },
-            ensure_ascii=False,
-        )
-        raw = llm_run(
-            task=LlmTask.PLAN_UNIFICATION,
-            messages=[
-                SystemMessage(content=UNIFIER_PROMPT),
-                HumanMessage(content=domanda),
-            ],
-            output=PlanUnificationVerdict,
-            # L'unificazione vede tutti gli elementi di tutte le voci: e' la
-            # chiamata con l'input piu' grande dopo l'estrazione.
-            input_characters=len(domanda),
-            prompt_version=versione,
-        )
-        return (
-            raw
-            if isinstance(raw, PlanUnificationVerdict)
-            else PlanUnificationVerdict.model_validate(raw)
+        question = {
+            "processo": request.process_name,
+            "elementi": request.elements,
+            "candidati_inizio": request.start_candidates,
+            "percorso_raccontato_da_ogni_voce": request.source_paths,
+        }
+
+        def ask() -> PlanUnificationVerdict:
+            domanda = json.dumps(question, ensure_ascii=False)
+            raw = llm_run(
+                task=LlmTask.PLAN_UNIFICATION,
+                messages=[
+                    SystemMessage(content=UNIFIER_PROMPT),
+                    HumanMessage(content=domanda),
+                ],
+                output=PlanUnificationVerdict,
+                # L'unificazione vede tutti gli elementi di tutte le voci: e' la
+                # chiamata con l'input piu' grande dopo l'estrazione.
+                input_characters=len(domanda),
+                prompt_version=versione,
+            )
+            return (
+                raw
+                if isinstance(raw, PlanUnificationVerdict)
+                else PlanUnificationVerdict.model_validate(raw)
+            )
+
+        return memory.recall(
+            task=LlmTask.PLAN_UNIFICATION, about="passaggi raccontati da piu' voci", question=question,
+            prompt_version=versione, schema=PlanUnificationVerdict, ask=ask,
         )
 
     return _unify
@@ -540,6 +551,7 @@ def _validate_group(
     actor_alias: dict[str, str],
     linked: set[frozenset],
     origins: dict[str, list[str]],
+    role_of: dict[str, str],
 ) -> tuple[list[str] | None, str]:
     """Il gruppo regge? Ritorna i membri in ordine di piano, o il motivo del rifiuto."""
     kind_field = _KIND_FIELD[group.kind]
@@ -585,7 +597,7 @@ def _validate_group(
             return None, "un sistema e un attore umano: " + ", ".join(sorted(str(k) for k in kinds))
     if group.kind == "step":
         actor_sets = [
-            {actor_alias.get(actor, actor) for actor in by_id[item].get("actor_ids") or []}
+            {role_of.get(actor, actor_alias.get(actor, actor)) for actor in by_id[item].get("actor_ids") or []}
             for item in members
         ]
         declared = [actors for actors in actor_sets if actors]
@@ -678,6 +690,7 @@ def _unify(
     *,
     origins: dict[str, list[str]],
     source_paths: dict[str, list[str]],
+    role_of: dict[str, str],
 ) -> tuple[dict[str, Any], dict[str, str], list[UnifiedElement], list[DiscardedGroup]]:
     """Applica i gruppi che reggono, e non dichiara riuscita una riscrittura che non si rilegge."""
     linked = _linked_pairs(data, source_paths)
@@ -697,6 +710,7 @@ def _unify(
             actor_alias=actor_alias,
             linked=linked,
             origins=origins,
+            role_of=role_of,
         )
         if members is None:
             discarded.append(DiscardedGroup(group.kind, tuple(group.element_ids), why))
@@ -1179,6 +1193,7 @@ def consolidate_plan(
     partial_boundaries: dict[str, dict[str, Any]] | None = None,
     unifier: PlanUnifier | None = None,
     skip_note: str = "",
+    role_of: dict[str, str] | None = None,
 ) -> PlanConsolidation:
     """Unifica i doppioni e deduce l'ordine del percorso principale.
 
@@ -1192,6 +1207,9 @@ def consolidate_plan(
             rapporto lo dice.
         skip_note: Perche' `unifier` manca, quando chi chiama lo sa: "modello
             non configurato" e "fonti non lette" sono due guasti diversi.
+        role_of: Il ruolo di ogni attore, quando gli attori sono gia' riuniti per
+            ruolo: due voci che danno lo stesso passaggio a due nomi dello
+            stesso ruolo non sono in disaccordo.
 
     Returns:
         Il piano consolidato, con cio' che e' stato unito, scartato e ordinato.
@@ -1233,7 +1251,7 @@ def consolidate_plan(
         else:
             status, note = "done", ""
             data, node_alias, unified, discarded = _unify(
-                data, verdict, origins=origins, source_paths=paths
+                data, verdict, origins=origins, source_paths=paths, role_of=role_of or {}
             )
             paths = {name: _remap_list(path, node_alias) for name, path in paths.items()}
             chosen = verdict.process_start_id

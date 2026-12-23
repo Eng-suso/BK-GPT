@@ -45,6 +45,7 @@ from backend.bpmn import (
     build_bpmn_semantic_model,
     semantic_model_to_bpmn_xml,
 )
+from backend.bpmn.phases import MAX_ELEMENTS_IN_ONE_VIEW
 from backend.process_understanding import ProcessUnderstanding
 from backend.workspace_services.bpmn_canvas_edit import (
     clean_bpmn_visual_metadata_artifacts,
@@ -321,6 +322,13 @@ def _bpmn_process_id(process_name: str) -> str:
     return f"Process_{slugify(process_name, 'process').replace('-', '_')}"
 
 
+def _is_too_large_to_read(model: BPMNSemanticModel) -> bool:
+    """Un disegno grande senza fasi scelte: piatto, o diviso dal compilatore senza nomi veri."""
+    source = ProcessUnderstanding.model_validate(model.sourceProcessUnderstanding or {})
+    chosen = source.structure is not None and bool(source.structure.phases)
+    return len(model.flowNodes) > MAX_ELEMENTS_IN_ONE_VIEW and not chosen
+
+
 def _recompile_from_plan(snapshot: ProcessKnowledgeSnapshot) -> BPMNSemanticModel:
     """La riparazione: ricompila il modello semantico dal piano persistito.
 
@@ -451,6 +459,15 @@ def generate_bpmn_draft(
                     issues=synthesis.blockers
                     or [synthesis.reason or "sintesi del piano non riuscita"],
                 )
+
+    if semantic_model is not None and synthesize_missing_plan and _is_too_large_to_read(semantic_model):
+        from backend.agents.process_synthesis import structure_existing_plan
+
+        started = perf_counter()
+        if structure_existing_plan(process_id):
+            snapshot = build_process_snapshot(process_id) or snapshot
+            semantic_model = _semantic_model(snapshot)
+        watch.mark("plan_synthesis", started)
 
     if semantic_model is not None:
         refused = _plan_cannot_describe_evidence(snapshot)

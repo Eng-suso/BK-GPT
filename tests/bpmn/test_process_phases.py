@@ -19,43 +19,13 @@ from backend.process_understanding import (
 )
 from backend.simulation.bpmn_normalizer import normalize_bpmn_for_prosimos
 from backend.simulation.bpmn_resources import describe_bpmn_resources
+from tests.plan.big_process import interviews
 
 NS = {
     "b": "http://www.omg.org/spec/BPMN/20100524/MODEL",
     "bd": "http://www.omg.org/spec/BPMN/20100524/DI",
 }
 EXTRACTED = sorted(Path("tests/fixtures/extracted_plans").glob("*.plan.json"))
-
-
-def interviews(voices: int, steps_each: int = 15, roles_each: int = 5) -> ProcessUnderstanding:
-    """Un P2P raccontato da `voices` persone, ognuna con i suoi ruoli e i suoi passaggi."""
-    actors, lanes, steps, path, decisions = [], [], [], [], []
-    for voice in range(voices):
-        for role in range(roles_each):
-            actor = f"v{voice}_r{role}"
-            actors.append({"id": actor, "label": f"Ruolo {role} voce {voice}", "kind": "role"})
-            lanes.append({"id": f"l_{actor}", "label": f"Ruolo {role} voce {voice}", "pool_id": "azienda", "actor_ids": [actor]})
-        ids = [f"v{voice}_s{index}" for index in range(steps_each)]
-        steps += [
-            {"id": step, "label": f"Registrare la pratica {index} di {voice}", "actor_ids": [f"v{voice}_r{index % roles_each}"]}
-            for index, step in enumerate(ids)
-        ]
-        decision = f"v{voice}_d"
-        decisions.append({
-            "id": decision, "label": f"Importo {voice} sopra soglia?", "outcomes": ["Sì", "No"],
-            "outcome_details": [
-                {"id": f"{decision}a", "label": "Sì", "target_ref": ids[-1]},
-                {"id": f"{decision}b", "label": "No, da rivedere", "target_ref": ids[2]},
-            ],
-        })
-        path += [*ids[:-1], decision, ids[-1]]
-    return ProcessUnderstanding.model_validate({
-        "title": "P2P", "actors": actors, "steps": steps, "decisions": decisions, "main_success_path": path,
-        "bpmn_topology": {
-            "pools": [{"id": "azienda", "label": "Mecnova", "actor_ids": [actor["id"] for actor in actors]}],
-            "lanes": lanes,
-        },
-    })
 
 
 def compiled(process: ProcessUnderstanding):
@@ -207,7 +177,7 @@ def test_a_role_that_works_in_several_phases_is_one_resource():
     for step in process.steps:
         step.actor_ids = ["v0_" + step.actor_ids[0].split("_")[1]]
     model = compiled(process)
-    tasks = {node.id for node in model.flowNodes if node.type == "task"}
+    tasks = {node.id for node in model.flowNodes if node.type == "userTask"}
     resources = describe_bpmn_resources(semantic_model_to_bpmn_xml(model), tasks)
     assert len({lane.parentId for lane in model.lanes}) > 1
     assert sorted(resource.name for resource in resources) == [f"Ruolo {role} voce 0" for role in range(5)]
