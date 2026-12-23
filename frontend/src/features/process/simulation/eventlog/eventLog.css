@@ -161,3 +161,20 @@
 .sim-drawing-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .sim-drawing-steps { display: grid; gap: 2px; font-size: var(--font-size-100); overflow-wrap: anywhere; }
 .sim-drawing-steps span { color: var(--muted-foreground); }
+
+/* Consegne, fatture e pagamenti: la catena dei documenti e che cosa non torna. */
+.sim-documents-chain { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: var(--font-size-200); font-weight: 600; }
+.sim-documents-chain li { overflow-wrap: anywhere; }
+.sim-documents-chain li + li::before { content: "→" / ""; margin-right: 6px; color: var(--muted-foreground); font-weight: 400; }
+.sim-documents-kinds { display: grid; gap: 10px; margin-block: 8px; }
+.sim-documents-kinds li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.sim-documents-subtitle { font-size: var(--font-size-200); font-weight: 600; }
+.sim-documents-found { display: grid; gap: 6px; }
+.sim-documents-found > li { display: grid; gap: 8px; min-width: 0; }
+.sim-documents-found > li > button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card); text-align: left; font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-documents-found > li > button:hover, .sim-documents-found > li > button[aria-expanded="true"] { border-color: var(--ring); }
+.sim-documents-found > li > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sim-documents-found strong { font-weight: 600; }
+.sim-documents-found b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-documents-found > li > button > span { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--font-size-100); }
+.sim-documents-found .sim-rule-cases { padding-left: 8px; }

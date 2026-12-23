@@ -1,4 +1,5 @@
 import React from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { InlineNotice } from "@/components/feedback";
@@ -15,14 +16,28 @@ import { CASES_PER_PAGE, useOpenedCase, useRuleCases } from "./useRules";
 
 const KEY = "simulation.eventLog.rules";
 
-/** I casi con un certo esito: perche', e un clic per aprirli. */
+/** I casi con un certo esito di una regola: perche', e un clic per aprirli. */
 export function RuleCases({ log, revision, ruleId, outcome }: { log: EventLog; revision: number; ruleId: string; outcome: RuleOutcome }): React.JSX.Element {
   const { t } = useTranslation("process");
-  const lang = useLang();
   const [page, setPage] = React.useState(0);
-  const [opened, setOpened] = React.useState<string | null>(null);
   const query = useRuleCases(log, revision, ruleId, outcome, page);
-  const turn = (next: number) => { setPage(next); setOpened(null); };
+  return <CaseList log={log} label={t(`${KEY}.casesOf.${outcome}`)} query={query} page={page} onPage={setPage} />;
+}
+
+type CasePage = { total: number; cases: { case_id: string; reason?: string | null; rows: number[] }[] };
+
+/** Una pagina di casi; ognuno si apre sulle righe che provano perche' e' nell'elenco. */
+export function CaseList({ log, label, query, page, onPage }: {
+  log: EventLog;
+  label: string;
+  query: Pick<UseQueryResult<CasePage>, "data" | "error" | "isError" | "isFetching" | "refetch">;
+  page: number;
+  onPage: (page: number) => void;
+}): React.JSX.Element {
+  const { t } = useTranslation("process");
+  const lang = useLang();
+  const [opened, setOpened] = React.useState<string | null>(null);
+  const turn = (next: number) => { onPage(next); setOpened(null); };
   if (query.isError) {
     return (
       <InlineNotice tone="error" title={t(`${KEY}.casesFailed`)} action={<Button size="sm" variant="outline" onClick={() => void query.refetch()}>{t("simulation.eventLog.retry")}</Button>}>
@@ -35,7 +50,7 @@ export function RuleCases({ log, revision, ruleId, outcome }: { log: EventLog; r
   const from = page * CASES_PER_PAGE;
   return (
     <div className="sim-rule-cases" aria-busy={query.isFetching || undefined}>
-      <ul aria-label={t(`${KEY}.casesOf.${outcome}`)}>
+      <ul aria-label={label}>
         {cases.map((item) => (
           <li key={item.case_id}>
             <button type="button" aria-expanded={opened === item.case_id} onClick={() => setOpened(opened === item.case_id ? null : item.case_id)}>
@@ -61,6 +76,8 @@ export function RuleCases({ log, revision, ruleId, outcome }: { log: EventLog; r
 function showProof(list: HTMLDivElement | null): void {
   const proof = list?.querySelector<HTMLElement>("[data-proof]");
   if (list && proof) list.scrollTop += proof.getBoundingClientRect().top - list.getBoundingClientRect().top - proof.offsetHeight;
+  // Un caso in fondo al pannello si apre sotto il bordo: si porta in vista solo quanto serve.
+  list?.scrollIntoView?.({ block: "nearest" });
 }
 
 /** Tutto quello che il file dice del caso, in ordine di tempo; gli eventi che provano l'esito sono segnati. */

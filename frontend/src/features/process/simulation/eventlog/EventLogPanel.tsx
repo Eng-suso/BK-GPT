@@ -52,6 +52,7 @@ import {
 import { ComparisonStep } from "./ComparisonStep";
 import { ConformanceStep } from "./ConformanceStep";
 import { CoverageForm } from "./CoverageForm";
+import { DocumentsStep } from "./DocumentsStep";
 import { DrawingStep } from "./DrawingStep";
 import { RulesStep } from "./RulesStep";
 import { RealVsSimulatedStep } from "./RealVsSimulatedStep";
@@ -60,7 +61,7 @@ import type { OnLogOverlay } from "./logOverlay";
 import { DATE_FORMATS, detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
 import "./eventLog.css";
 
-const STEPS = ["columns", "formats", "results", "drawings", "activities", "resources", "conformance", "rules", "comparisons", "compare"] as const;
+const STEPS = ["columns", "formats", "results", "drawings", "activities", "resources", "conformance", "rules", "documents", "comparisons", "compare"] as const;
 type Step = (typeof STEPS)[number];
 // Un caso puo' essere tagliato da tutte e due le parti: la scelta e' una sola.
 const CUT_ISSUES = new Set(["cut_at_start", "cut_at_end", "dropped_cut"]);
@@ -471,6 +472,14 @@ function EventLogWizard({ log, onClose, onDecorations }: {
       {shown === "rules" && result && (
         <RulesStep
           key={`rules-${result.event_log.mapped_at}`}
+          log={result.event_log}
+          onNext={() => setStep("documents")}
+        />
+      )}
+
+      {shown === "documents" && result && (
+        <DocumentsStep
+          key={`documents-${result.event_log.mapped_at}`}
           log={result.event_log}
           onNext={() => setStep("comparisons")}
         />
