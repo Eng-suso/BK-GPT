@@ -5,6 +5,7 @@ sulle liste.
 from sqlalchemy import Select, func, select
 
 from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, normalize_name, slugify, tenant_id, tenant_row, unique_id
+from backend.workspace_database.macro_processes import macro_process_names, place_in_macro_processes
 from backend.workspace_defaults import (
     UNKNOWN_NEXT_STEP,
     UNKNOWN_OWNER,
@@ -37,7 +38,7 @@ def process_to_dict(process: WorkspaceProcess) -> dict:
         "status": process.status,
         "owner": process.owner,
         "process_area": process.process_area or "",
-        "macro_processes": decode_list(process.macro_processes_json or "[]"),
+        "macro_processes": macro_process_names(process),
         "readiness": process.readiness,
         "archived_at": process.archived_at,
         "archive_reason": process.archive_reason,
@@ -521,6 +522,9 @@ def update_project(
             if client is None:
                 raise ValueError(f"Cliente non trovato: {client_id}")
             project.client_id = client_id
+            # Un macroprocesso e' di un'azienda sola: nella nuova si ritrova, o nasce, con lo stesso nome.
+            for process in project.processes:
+                place_in_macro_processes(session, process, client_id, macro_process_names(process))
         if objective is not None:
             project.objective = objective.strip()
         # Stringa vuota qui e' "l'ho cancellato", non "non l'ho detto": il form
@@ -622,15 +626,6 @@ def list_client_processes(client_id: str) -> list[dict]:
         ]
 
 
-def _macro_process_labels(values: list[str]) -> list[str]:
-    labels: dict[str, str] = {}
-    for value in values:
-        label = " ".join(value.split())
-        if label:
-            labels.setdefault(normalize_name(label), label)
-    return list(labels.values())
-
-
 def create_process(
     project_id: str,
     name: str,
@@ -690,7 +685,6 @@ def create_process(
             owner=(owner or "").strip() or UNKNOWN_OWNER,
             readiness=max(0, min(int(readiness), 100)),
             process_area=" ".join((process_area or "").split()) or None,
-            macro_processes_json=encode_list(_macro_process_labels(macro_processes or [])),
         )
         session.add(process)
         session.add(
@@ -703,6 +697,8 @@ def create_process(
             )
         )
         session.flush()
+        if macro_processes:
+            place_in_macro_processes(session, process, project.client_id, macro_processes)
         project.process_count = session.scalar(
             select(func.count())
             .select_from(WorkspaceProcess)
@@ -771,7 +767,7 @@ def update_process(
         if process_area is not None:
             process.process_area = " ".join(process_area.split()) or None
         if macro_processes is not None:
-            process.macro_processes_json = encode_list(_macro_process_labels(macro_processes))
+            place_in_macro_processes(session, process, process.project.client_id, macro_processes)
 
         session.flush()
         return process_to_dict(process)

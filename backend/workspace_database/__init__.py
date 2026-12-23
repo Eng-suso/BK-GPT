@@ -6,6 +6,7 @@ Dentro, un modulo per aggregato:
 
 - `_common`: serializzazione di liste e milestone, ora, tenant, id e slug;
 - `registry`: clienti, incarichi e processi, con i limiti sulle liste;
+- `macro_processes`: i macroprocessi di un'azienda, la loro gerarchia e i processi che contengono;
 - `bpmn`: modelli BPMN e versioni, con il controllo sulle scritture concorrenti;
 - `reviews`: la review del BPMN, dalle domande all'approvazione;
 - `conformance`: decisioni per elemento e confronto con le fonti, con la coda;
@@ -33,6 +34,14 @@ from backend.workspace_database._common import (
     tenant_id,
     tenant_row,
     unique_id,
+)
+from backend.workspace_database.macro_processes import (
+    MacroProcessConflict,
+    MacroProcessNotFound,
+    create_macro_process,
+    delete_macro_process,
+    list_macro_processes,
+    update_macro_process,
 )
 from backend.workspace_database.registry import (
     DEFAULT_LIST_LIMIT,

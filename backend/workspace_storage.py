@@ -87,7 +87,6 @@ class WorkspaceProcess(WorkspaceBase):
     __tablename__ = "workspace_processes"
 
     process_area: Mapped[str | None] = mapped_column(Text)
-    macro_processes_json: Mapped[str | None] = mapped_column(Text)
     delivery_run_id: Mapped[int | None] = mapped_column(Integer)
     consulting_plan_json: Mapped[str | None] = mapped_column(Text)
     client_replies_json: Mapped[str | None] = mapped_column(Text)
@@ -105,6 +104,9 @@ class WorkspaceProcess(WorkspaceBase):
     archive_reason: Mapped[str | None] = mapped_column(Text)
 
     project: Mapped[WorkspaceProject] = relationship(back_populates="processes")
+    macro_memberships: Mapped[list["WorkspaceMacroProcessMember"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin",
+    )
     review_actions: Mapped[list["WorkspaceImpactReviewAction"]] = relationship(
         cascade="all, delete-orphan",
     )
@@ -113,6 +115,45 @@ class WorkspaceProcess(WorkspaceBase):
         cascade="all, delete-orphan",
         uselist=False,
     )
+
+
+class WorkspaceMacroProcess(WorkspaceBase):
+    """Un macroprocesso dell'azienda: contiene processi e altri macroprocessi, non e' un flusso (ADR-002, D1).
+
+    Il nome e' unico nel cliente (``name_key``): chi classifica un processo lo chiama per nome.
+    """
+
+    __tablename__ = "workspace_macro_processes"
+    __table_args__ = (UniqueConstraint("client_id", "name_key", name="uq_macro_process_client_name"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("workspace_clients.id", ondelete="CASCADE"), nullable=False)
+    parent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspace_macro_processes.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    name_key: Mapped[str] = mapped_column(String, nullable=False)
+    owner: Mapped[str] = mapped_column(String, nullable=False, default="")
+    framework_code: Mapped[str | None] = mapped_column(String)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class WorkspaceMacroProcessMember(WorkspaceBase):
+    """Un processo dentro un macroprocesso, al suo posto. Lo stesso processo puo' stare in piu' d'uno."""
+
+    __tablename__ = "workspace_macro_process_members"
+
+    macro_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_macro_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    macro_process: Mapped[WorkspaceMacroProcess] = relationship(lazy="joined")
 
 
 class WorkspaceImpactReviewAction(WorkspaceBase):
