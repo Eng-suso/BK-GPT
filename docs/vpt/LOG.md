@@ -83,7 +83,7 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-23 — SEC-25 invii verso l'esterno, log e tracing — in PR
+## 2026-12-23 — SEC-25 invii verso l'esterno, log e tracing — su `main` (PR #277)
 
 - Trovato provando: con `OPENAI_BASE_URL` gli embedding andavano a un altro host mentre il registro diceva OpenAI; con
   `LANGSMITH_TRACING_V2` il tracing era acceso e il registro lo dava spento; un errore di Pydantic scriveva nel log il
