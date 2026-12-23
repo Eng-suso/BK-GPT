@@ -1,5 +1,14 @@
 # Dove siamo adesso
 
+## Chat del processo: evidenza riconosciuta e risposta leggibile (2026-12-23)
+
+Branch `claude/pensive-ritchie-tk9cdh`, non unito. Il router dichiara l'evidenza portata nel messaggio
+(`evidence_in_message`), il runtime ne ritaglia il testo originale e lo mette agli atti prima degli specialisti
+(`backend/graphs/process/evidence_intake.py`); la risposta (`report.py`) rilegge il registro e porta solo le fonti che
+usa, chiuse sotto il testo. Provato con modelli finti e Postgres vero. **Da fare**: una prova sul modello vero con la
+trascrizione MECNOVA (riconoscimento e forma), chiedendo prima l'ok alla spesa. Copre solo la chat del processo: non
+quelle di progetto e consulente. I messaggi gia' salvati tengono il vecchio elenco lungo.
+
 ## Matrice BPI: M5a pronto (2026-12-23)
 
 M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore

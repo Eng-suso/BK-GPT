@@ -18,6 +18,20 @@ Modello:
 
 ---
 
+## 2026-12-23 — Chat del processo, evidenza e forma della risposta — in corso
+
+- Branch: `claude/pensive-ritchie-tk9cdh`. Fuori da PLAN: richiesta di Sohayb su una conversazione reale.
+- Cause: il salvataggio dell'intervista dipendeva da una chiamata facoltativa dello specialista; la
+  risposta leggeva il registro com'era all'inizio del turno; l'intero registro si ristampava a ogni
+  risposta; il tetto di uscita (4.096) comprendeva il ragionamento.
+- Misura: nessuna sul modello vero. Test nuovi in `tests/agents/test_message_evidence_intake.py` e
+  `tests/evidence/test_chat_evidence_on_record.py` (tre interviste incollate senza dire "evidenza").
+- Gate UX: `docs/vpt/ux/chat-evidenza/` (desktop e mobile, fonti chiuse e aperte); testo di esempio, non
+  scritto dal modello. Corretto il bordo del focus che copriva il primo nome.
+- Review: `code-review` low (una trascrizione ricopiata male creava una seconda intervista: corretto).
+  `simplify` non eseguito.
+- Skill: react-ui-patterns, frontend-dev-guidelines, ui-visual-validator, code-review.
+
 ## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
