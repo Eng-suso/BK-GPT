@@ -1,5 +1,6 @@
-"""Protezioni HTTP valide per ogni risposta: quanto puo' essere grande una
-richiesta e quali intestazioni di sicurezza porta ogni risposta.
+"""Protezioni HTTP valide per ogni richiesta: quante ne arrivano da un
+indirizzo, quanto possono essere grandi, chi puo' mandare un corpo grande, e
+quali intestazioni di sicurezza porta ogni risposta.
 
 Sono middleware ASGI puri e non `@app.middleware("http")`: il limite sul corpo
 deve contare i byte mentre arrivano, prima che una rotta li legga, e le
@@ -10,13 +11,16 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from backend import rate_limits
 from backend.api.errors import api_error_response
 
 
@@ -121,6 +125,85 @@ class BodySizeLimitMiddleware:
             headers={"Connection": "close"},
         )
         await response(scope, receive, send)
+
+
+async def _refuse(exc: HTTPException, scope: Scope, receive: Receive, send: Send) -> None:
+    """Un rifiuto prima delle rotte, con la stessa forma degli errori delle rotte."""
+    response = api_error_response(
+        Request(scope, receive),
+        status_code=exc.status_code,
+        code={401: "unauthorized", 403: "forbidden", 429: "rate_limited"}.get(exc.status_code, "service_unavailable"),
+        message=str(exc.detail),
+        retryable=exc.status_code in {429, 503},
+        headers=dict(exc.headers or {}),
+    )
+    await response(scope, receive, send)
+
+
+class AddressRateLimitMiddleware:
+    """Il ritmo per indirizzo di rete, prima di sapere chi chiama.
+
+    Copre cio' che il limite per account non vede: il link del cliente, i token
+    sbagliati, le connessioni della trascrizione dal vivo. Le pagine e i file
+    del frontend non contano.
+    """
+
+    PREFIXES = ("/v1/", "/chat", "/health/ready")
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in {"http", "websocket"} and scope["path"].startswith(self.PREFIXES):
+            address = rate_limits.client_address(scope)
+            try:
+                rate_limits.ADDRESS.check(address)
+                if scope["path"].startswith("/v1/shared/"):
+                    rate_limits.SHARED_LINK.check(address)
+            except HTTPException as exc:
+                if scope["type"] == "websocket":
+                    # Chiuso prima di accettarlo: il server risponde 403.
+                    await receive()
+                    await send({"type": "websocket.close", "code": 1013})
+                else:
+                    await _refuse(exc, scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+class IdentityBeforeBodyMiddleware:
+    """Un corpo grande si legge solo dopo aver verificato chi lo manda.
+
+    FastAPI legge tutto il corpo **prima** delle dipendenze della rotta, quindi
+    prima del 401: chiunque poteva far scrivere all'app decine di MB a richiesta
+    senza credenziali. Sotto `max_anonymous_bytes` non cambia niente.
+    """
+
+    def __init__(self, app: ASGIApp, *, max_anonymous_bytes: int, verify: Callable[[str], None]) -> None:
+        self.app = app
+        self.max_anonymous_bytes = max_anonymous_bytes
+        self.verify = verify
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and self._may_be_large(scope):
+            try:
+                await run_in_threadpool(self.verify, _header(scope, b"authorization"))
+            except HTTPException as exc:
+                headers = {**(exc.headers or {}), "Connection": "close"}
+                await _refuse(HTTPException(exc.status_code, exc.detail, headers), scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+    def _may_be_large(self, scope: Scope) -> bool:
+        declared = _content_length(scope)
+        if declared is not None:
+            return declared > self.max_anonymous_bytes
+        # Un corpo senza lunghezza dichiarata puo' essere di qualunque misura.
+        return bool(_header(scope, b"transfer-encoding"))
+
+
+def _header(scope: Scope, wanted: bytes) -> str:
+    return next((value.decode("latin-1") for name, value in scope.get("headers", ()) if name == wanted), "")
 
 
 def _content_length(scope: Scope) -> int | None:
