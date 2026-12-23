@@ -1,4 +1,6 @@
 
+import json
+
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
@@ -86,7 +88,13 @@ class ManageProcessEvidenceInput(BaseModel):
     query: str = Field(default="", description="Search/list query. Leave empty to list recent process evidence.")
     episode_type: str | None = Field(default=None, description="Filter or save type: interview, call, note, decision, workshop, feedback, observation.")
     title: str = Field(default="", description="Evidence title for save/update.")
-    raw_content: str = Field(default="", description="Original notes/transcript/source text for save operations.")
+    raw_content: str = Field(
+        default="",
+        description=(
+            "Original notes/transcript/source text for save operations. Leave it empty to add claims to a "
+            "source that is already registered: its exact title is enough, the text is on record."
+        ),
+    )
     summary: str = Field(default="", description="Concise extracted summary for save/update.")
     insights: list[str] = Field(default_factory=list, description="Source-backed insights for save/update.")
     participants: list[str] = Field(default_factory=list, description="People, roles or teams involved.")
@@ -255,6 +263,129 @@ def _register_evidence_source(
         return None
 
 
+# L'evidenza registrata dal runtime dal messaggio del consulente: chi la legge ci
+# aggiunge le affermazioni, anche se nel salvarla le da' un altro nome.
+CHAT_INTAKE_TAG = "intake:chat"
+
+
+def _episode_tags(episode: dict) -> list[str]:
+    """Le etichette di un episodio letto dall'archivio, che le conserva in JSON."""
+    return json.loads(episode.get("tags") or "[]")
+
+
+def _stored_episodes(project_id: str, process_id: str) -> list[dict]:
+    """Gli episodi attivi del processo, con il loro testo integrale."""
+    return [
+        full
+        for item in episodic_store.list_episode_memory(
+            project=project_id, process_id=process_id, status="active", limit=100
+        )
+        if (full := episodic_store.get_episode_memory(episode_id=item["episode_id"], include_source_text=True))
+    ]
+
+
+def _episode_holding(episodes: list[dict], *, title: str, text: str) -> dict | None:
+    """L'episodio che contiene gia' questa evidenza, se c'e'.
+
+    Con un testo decide il testo: chi ricopia una trascrizione cambia una
+    virgola o si ferma prima, e resta la stessa intervista. Senza testo decide
+    il titolo: e' chi aggiunge le affermazioni a un'evidenza gia' registrata.
+    """
+    if text.strip():
+        return next(
+            (item for item in episodes if provenance.quote_is_grounded(text, item.get("source_text"))), None
+        )
+    wanted = provenance.normalize(title)
+    return next((item for item in episodes if provenance.normalize(item.get("title")) == wanted), None)
+
+
+def _episode_for_claims(episodes: list[dict], *, title: str, text: str) -> dict | None:
+    """L'episodio a cui aggiungere le affermazioni, invece di salvarne un altro.
+
+    La copia messa dal runtime si riconosce dal testo o dal titolo: chi la
+    ricopia puo' riassumerla, e la copia buona resta l'originale. Per le altre lo
+    stesso testo con un altro nome resta una scelta di chi salva.
+    """
+    same_text = _episode_holding(episodes, title=title, text=text)
+    same_title = _episode_holding(episodes, title=title, text="")
+    if same_text and (same_text is same_title or CHAT_INTAKE_TAG in _episode_tags(same_text)):
+        return same_text
+    if same_title and CHAT_INTAKE_TAG in _episode_tags(same_title):
+        return same_title
+    return None
+
+
+def register_process_source_text(
+    *,
+    project_id: str,
+    process_id: str,
+    episode_type: str,
+    title: str,
+    raw_content: str,
+    participants: list[str],
+    occurred_at: str | None = None,
+) -> tuple[str, bool]:
+    """Mette agli atti il testo di un'evidenza, una volta sola.
+
+    La usa il runtime quando il consulente porta un'evidenza in chat, prima che
+    qualcuno la legga: le affermazioni si aggiungono dopo, con
+    `manage_process_evidence(operation="save_interview")` e lo stesso titolo.
+
+    Args:
+        title: Nome della fonte, non affidabile. Se appartiene gia' a un'altra
+            evidenza se ne ricava uno libero: due interviste alla stessa
+            persona sono due fonti, e la seconda non copre la prima.
+        raw_content: Il testo originale.
+
+    Returns:
+        Il nome della fonte e se e' stata registrata adesso.
+
+    Raises:
+        ValueError: Se il processo non esiste o non e' del progetto.
+        RuntimeError: Se la fonte non risulta scritta.
+    """
+    _require_process(project_id, process_id)
+    episodes = _stored_episodes(project_id, process_id)
+    known = _episode_holding(episodes, title=title, text=raw_content)
+    if known:
+        return str(known["title"]), False
+
+    taken = {
+        provenance.normalize(source["name"])
+        for source in workspace_database.list_project_sources(project_id)
+        if source.get("process_id") == process_id
+    }
+    name, copy = title, 2
+    while provenance.normalize(name) in taken:
+        name, copy = f"{title} ({copy})", copy + 1
+
+    episodic_store.save_episode_memory(
+        episode_type=episode_type,
+        title=name,
+        raw_content=raw_content,
+        # Finche' qualcuno non la riassume, in memoria va l'attacco del testo.
+        summary=_evidence_note("", raw_content),
+        participants=participants,
+        project=project_id,
+        process_id=process_id,
+        tags=_process_episode_tags(
+            project_id=project_id, process_id=process_id, tags=[episode_type, CHAT_INTAKE_TAG]
+        ),
+        occurred_at=occurred_at,
+    )
+    source = _register_evidence_source(
+        project_id=project_id,
+        process_id=process_id,
+        episode_type=episode_type,
+        title=name,
+        summary="",
+        raw_content=raw_content,
+    )
+    if source is None:
+        raise RuntimeError(f"La fonte «{name}» non risulta registrata.")
+    return name, True
+
+
 def _save_process_episode_payload(
     *,
     action: str,
@@ -278,6 +409,22 @@ def _save_process_episode_payload(
     occurred_at: str | None = None,
 ) -> str:
     process = _require_process(project_id, process_id)
+    # L'evidenza arrivata in chat e' gia' agli atti con il suo testo originale:
+    # chi la legge ci aggiunge le affermazioni, non ne salva una seconda copia.
+    stored = _episode_for_claims(_stored_episodes(project_id, process_id), title=title, text=raw_content)
+    if stored:
+        title, raw_content = str(stored["title"]), str(stored.get("source_text") or raw_content)
+        # Il nome della fonte e' uno: lo stesso sul claim e nel pannello Fonti.
+        claims = [item.model_copy(update={"source_name": title}) for item in claims or []]
+    if not raw_content.strip():
+        return enterprise_tool_result(
+            status="blocked",
+            action=action,
+            entity_type=entity_type,
+            entity_id=process_id,
+            summary="Nessun testo per questa evidenza: passa raw_content, o il titolo esatto di una fonte registrata.",
+            payload={"project_id": project_id, "process_id": process_id, "title": title},
+        )
     scoped_gaps = _scope_items_to_process(gaps or [], process_id)
     scoped_contradictions = _scope_items_to_process(contradictions or [], process_id)
     scoped_impacts = _scope_items_to_process(impacts or [], process_id)
@@ -301,30 +448,41 @@ def _save_process_episode_payload(
             source_title=title,
         )
 
-    memory_result = episodic_store.save_episode_memory(
-        episode_type=episode_type,
-        title=title,
-        raw_content=raw_content,
-        summary=summary,
-        insights=insights or [],
-        participants=participants or [],
-        project=project_id,
-        process_id=process_id,
-        tags=_process_episode_tags(
-            project_id=project_id,
+    episode_tags = [
+        *(tags or []),
+        *[f"entity:{item}" for item in _clean_text_list(entities)],
+        *(["graph:claims"] if claims else []),
+        *(["graph:relationships"] if relationships else []),
+        *(["graph:gaps"] if scoped_gaps else []),
+        *(["graph:contradictions"] if scoped_contradictions else []),
+        *(["graph:impacts"] if scoped_impacts else []),
+    ]
+    memory_result: str | dict
+    if stored:
+        memory_result = episodic_store.update_episode_metadata(
+            episode_id=stored["episode_id"],
+            summary=summary or None,
+            insights=insights or None,
+            participants=participants or None,
+            tags=_process_episode_tags(
+                project_id=project_id,
+                process_id=process_id,
+                tags=[*_episode_tags(stored), *episode_tags],
+            ),
+        )
+    else:
+        memory_result = episodic_store.save_episode_memory(
+            episode_type=episode_type,
+            title=title,
+            raw_content=raw_content,
+            summary=summary,
+            insights=insights or [],
+            participants=participants or [],
+            project=project_id,
             process_id=process_id,
-            tags=[
-                *(tags or []),
-                *[f"entity:{item}" for item in _clean_text_list(entities)],
-                *(["graph:claims"] if claims else []),
-                *(["graph:relationships"] if relationships else []),
-                *(["graph:gaps"] if scoped_gaps else []),
-                *(["graph:contradictions"] if scoped_contradictions else []),
-                *(["graph:impacts"] if scoped_impacts else []),
-            ],
-        ),
-        occurred_at=occurred_at,
-    )
+            tags=_process_episode_tags(project_id=project_id, process_id=process_id, tags=episode_tags),
+            occurred_at=occurred_at,
+        )
 
     source = _register_evidence_source(
         project_id=project_id,
@@ -504,15 +662,6 @@ def manage_process_evidence(
         )
 
     if normalized_operation in {"save_interview", "save_episode"}:
-        if not raw_content.strip():
-            return enterprise_tool_result(
-                status="blocked",
-                action="manage_process_evidence",
-                entity_type="process_evidence",
-                entity_id=process_id,
-                summary="Cannot save process evidence without raw_content.",
-                payload={"operation": normalized_operation, "project_id": project_id, "process_id": process_id},
-            )
         return _save_process_episode_payload(
             action="manage_process_evidence",
             entity_type="process_interview" if normalized_operation == "save_interview" else "process_episode",

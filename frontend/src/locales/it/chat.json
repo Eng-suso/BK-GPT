@@ -20,6 +20,7 @@
   "message": {
     "you": "Tu",
     "assistant": "DeliR",
+    "sources": "Da dove viene",
     "emptyAnswer": "Non sono riuscito a completare la richiesta. Controlla il collegamento al servizio."
   },
   "sidebar": {

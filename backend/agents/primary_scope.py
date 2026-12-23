@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from backend.agents.attachments import build_attachments_prompt, resolve_attachments
 from backend.agents.context_budget import ContextBlock, assemble, count_tokens, note_context_fingerprint
-from backend.agents.evidence_brief import evidence_prompt_block
+from backend.agents.evidence_brief import evidence_prompt_block, message_evidence_block
 from backend.agents.product_language import PRODUCT_LANGUAGE_CONTRACT
 from backend.agents.visual_output import VISUAL_OUTPUT_CONTRACT
 from backend.bpmn.compact_canvas_map import compact_canvas_map
@@ -663,6 +663,10 @@ def build_turn_context_prompt(state: dict) -> str:
             "Il messaggio del consulente viene prima della modalita': rispondi a cio' "
             "che sta facendo adesso, anche quando sta solo annunciando del materiale."
         )
+
+    delivered = message_evidence_block(state)
+    if delivered:
+        sections.append(delivered)
 
     pending = state.get("pending_action")
     if pending:

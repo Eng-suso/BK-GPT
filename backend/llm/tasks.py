@@ -195,7 +195,14 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # consulente a meta' conversazione. `reasoning_effort="none"` e' cio' che
     # `agent.py` passa gia' oggi.
     LlmTask.CHAT_TURN: TaskProfile(
-        LlmTask.CHAT_TURN, reasoning_effort="none", retry=True, scales_with_input=False
+        LlmTask.CHAT_TURN,
+        reasoning_effort="none",
+        # Il ragionamento (acceso dal 2026-12-10) consuma lo stesso tetto della
+        # risposta: con i 4.096 del client la risposta arrivava troncata, o non
+        # arrivava. E' un tetto, non un consumo.
+        max_output_tokens=16_000,
+        retry=True,
+        scales_with_input=False,
     ),
     LlmTask.CONTEXT_ROUTING: TaskProfile(
         LlmTask.CONTEXT_ROUTING,

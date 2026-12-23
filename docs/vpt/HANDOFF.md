@@ -14,6 +14,16 @@ Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del pia
 Provato con il modello vero (chat di consulente, progetto e processo). Le frecce di M5b stanno sulla lavagna: `ProcessBoard.tsx` riceve i `Passage`.
 Su `main` falliscono già 4 prove E2E fuori dalla CI ordinaria: `satin-materials` («remains usable», 2) e `pitch-screenshots` (2).
 
+## Chat del processo: evidenza riconosciuta e risposta leggibile (2026-12-23)
+
+PR 289 (`claude/pensive-ritchie-tk9cdh`). Il router dichiara l'evidenza portata nel messaggio
+(`evidence_in_message`), il runtime ne ritaglia il testo originale e lo mette agli atti prima degli specialisti
+(`backend/graphs/process/evidence_intake.py`); la risposta (`report.py`) rilegge il registro e porta solo le fonti che
+usa, chiuse sotto il testo. Provato sul modello vero (gpt-6-luna) con le quattro interviste MECNOVA (azienda fittizia):
+tutte riconosciute e salvate senza dirlo. **Da fare**: dopo "non ho altre interviste" risponde l'agente del processo,
+non `report.py`, e non propone un passo concreto. Copre solo la chat del processo: non
+quelle di progetto e consulente. I messaggi gia' salvati tengono il vecchio elenco lungo.
+
 ## Architettura dei processi: F0 fatto (2026-12-23)
 
 Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è sul branch

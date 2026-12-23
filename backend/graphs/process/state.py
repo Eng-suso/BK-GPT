@@ -78,6 +78,10 @@ class ProcessState(ConversationState):
     # apertura di turno da `load_process_context`. Non e' un accumulatore: e' lo
     # stato del knowledge graph, quindi si sostituisce, non si somma.
     evidence_ledger: dict | None
+    # L'evidenza che il router ha visto nel messaggio, e cosa ne ha fatto il
+    # runtime (`evidence_intake.py`). Valgono per il turno: si sostituiscono.
+    routed_evidence: list[dict]
+    message_evidence: list[dict]
 
     routing_trace: Annotated[list[dict], add]
     delegation_events: Annotated[list[dict], add]

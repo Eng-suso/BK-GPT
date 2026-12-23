@@ -10,11 +10,8 @@ from __future__ import annotations
 import pytest
 
 from backend.agents.primary_scope import build_turn_context_prompt
-from backend.graphs.process.graph import (
-    PROCESS_REPORT_PROMPT,
-    PROCESS_ROUTER_PROMPT_TEMPLATE,
-    build_process_report,
-)
+from backend.graphs.process.graph import PROCESS_ROUTER_PROMPT_TEMPLATE
+from backend.graphs.process.report import PROCESS_REPORT_PROMPT, build_process_report
 from backend.graphs.routing_contracts import POSTURE_GUIDE, POSTURE_WORK
 from backend.schemas.chat import POSTURES_BY_SCOPE
 
