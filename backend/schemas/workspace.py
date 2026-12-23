@@ -3,6 +3,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
+from backend.workspace_defaults import DecidedBy, ProjectTrackedField
+
 
 def _iso_date(value: str | None) -> str | None:
     """Valida una data del workspace al confine, dove il payload smette di essere testo.
@@ -101,6 +103,37 @@ class UpdateProjectRequest(BaseModel):
     milestones: list[MilestoneModel | str] | None = None
     open_issues: list[str] | None = None
     deliverables: list[str] | None = None
+    # I campi che il consulente restituisce a DeliR dopo averli fissati a mano.
+    release: list[ProjectTrackedField] = Field(default_factory=list, max_length=4)
+
+
+class FieldDecision(BaseModel):
+    """Chi ha deciso il valore di un campo del progetto, e perche'."""
+
+    by: DecidedBy
+    reason: str = ""
+    at: str = ""
+
+
+class MapBox(BaseModel):
+    """Un riquadro della mappa dei processi, in punti della lavagna."""
+
+    x: float = Field(ge=-20_000, le=20_000, allow_inf_nan=False)
+    y: float = Field(ge=-20_000, le=20_000, allow_inf_nan=False)
+    w: float = Field(ge=80, le=4_000, allow_inf_nan=False)
+    h: float = Field(ge=40, le=4_000, allow_inf_nan=False)
+
+
+MapView = Literal["area", "macro", "dependencies", "map", "chain"]
+
+
+class SaveMapLayoutRequest(BaseModel):
+    view: MapView
+    boxes: dict[Annotated[str, Field(max_length=300)], MapBox] = Field(default_factory=dict, max_length=500)
+
+
+class MapLayoutResponse(BaseModel):
+    views: dict[MapView, dict[str, MapBox]] = Field(default_factory=dict)
 
 
 class CreateProcessRequest(BaseModel):
@@ -591,6 +624,7 @@ class ProjectResponse(BaseModel):
     milestones: list[MilestoneModel]
     open_issues: list[str]
     deliverables: list[str]
+    tracking: dict[str, FieldDecision] = Field(default_factory=dict)
     archived_at: str | None = None
     archive_reason: str | None = None
     process_items: list[ProjectProcessResponse] = Field(default_factory=list)

@@ -2,13 +2,21 @@
 sulle liste.
 """
 
+import json
+from collections.abc import Iterable
+from datetime import UTC, datetime
+
 from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, object_session
 
 from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, normalize_name, slugify, tenant_id, tenant_row, unique_id
 from backend.workspace_defaults import (
+    PROJECT_TRACKED_FIELDS,
     UNKNOWN_NEXT_STEP,
     UNKNOWN_OWNER,
     UNKNOWN_SECTOR,
+    DecidedBy,
+    ProjectTrackedField,
     is_unknown_client_status,
     normalize_client_status,
     resolve_client_status,
@@ -23,6 +31,7 @@ from backend.workspace_storage import (
     WorkspaceClient,
     WorkspaceProcess,
     WorkspaceProject,
+    WorkspaceSource,
     workspace_connection,
 )
 
@@ -73,6 +82,7 @@ def project_to_dict(project: WorkspaceProject, include_processes: bool = True) -
         "milestones": decode_milestones(project.milestones_json),
         "open_issues": decode_list(project.open_issues_json),
         "deliverables": decode_list(project.deliverables_json),
+        "tracking": _decode_object(project.tracking_json),
         "archived_at": project.archived_at,
         "archive_reason": project.archive_reason,
         "process_items": [
@@ -85,7 +95,39 @@ def project_to_dict(project: WorkspaceProject, include_processes: bool = True) -
     }
 
 
-def client_to_dict(client: WorkspaceClient) -> dict:
+def _decode_object(value: str | None) -> dict:
+    parsed = json.loads(value or "{}")
+    return parsed if isinstance(parsed, dict) else {}
+
+
+#: Quanti documenti mostra la scheda del cliente.
+_CLIENT_DOCUMENTS = 6
+
+
+def _client_documents(session: Session, client_ids: Iterable[str]) -> dict[str, list[str]]:
+    """I nomi delle fonti di ogni cliente, con una lettura sola per tutta la lista."""
+    names: dict[str, list[str]] = {client_id: [] for client_id in client_ids}
+    position = func.row_number().over(partition_by=WorkspaceSource.client_id, order_by=WorkspaceSource.name)
+    ranked = (
+        select(WorkspaceSource.client_id, WorkspaceSource.name, position.label("position"))
+        .outerjoin(WorkspaceProject, WorkspaceProject.id == WorkspaceSource.project_id)
+        .where(WorkspaceSource.tenant_id == tenant_id())
+        .where(WorkspaceSource.client_id.in_(list(names)))
+        # Le fonti di un incarico archiviato escono con lui dal lavoro corrente.
+        .where(WorkspaceProject.archived_at.is_(None))
+        .subquery()
+    )
+    rows = session.execute(
+        select(ranked.c.client_id, ranked.c.name)
+        .where(ranked.c.position <= _CLIENT_DOCUMENTS)
+        .order_by(ranked.c.client_id, ranked.c.position)
+    )
+    for client_id, name in rows:
+        names[client_id].append(name)
+    return names
+
+
+def client_to_dict(client: WorkspaceClient, documents: list[str] | None = None) -> dict:
     # I conteggi che il consulente legge sono quelli del lavoro corrente: un
     # progetto archiviato non e' un progetto in corso, e contarlo qui rimetterebbe
     # in pista un incarico chiuso.
@@ -96,12 +138,13 @@ def client_to_dict(client: WorkspaceClient) -> dict:
         for process in project.processes
         if process.archived_at is None
     ]
-    documents = [
-        deliverable
-        for project in projects
-        for deliverable in decode_list(project.deliverables_json)
-    ]
-    next_activity = projects[0].next_step if projects else "Nessuna attivita aperta"
+    # Prima qui finivano i deliverable promessi, sotto il titolo "Documenti
+    # recenti": il consulente leggeva come documento cio' che era ancora da fare.
+    if documents is None:
+        session = object_session(client)
+        documents = _client_documents(session, [client.id])[client.id] if session else []
+    current = [project for project in projects if project.status != "Completato"]
+    next_activity = current[0].next_step if current else "Nessuna attivita aperta"
 
     return {
         "id": client.id,
@@ -175,7 +218,8 @@ def list_clients(include_archived: bool = False, limit: int | None = None) -> li
             .limit(capped_limit(limit))
         )
         clients = session.execute(statement).scalars().all()
-        return [client_to_dict(client) for client in clients]
+        documents = _client_documents(session, [client.id for client in clients])
+        return [client_to_dict(client, documents[client.id]) for client in clients]
 
 
 def fill_client_placeholders(
@@ -475,6 +519,11 @@ def update_project(
     milestones: list | None = None,
     open_issues: list[str] | None = None,
     deliverables: list[str] | None = None,
+    *,
+    decided_by: DecidedBy | None = None,
+    reasons: dict[str, str] | None = None,
+    release: Iterable[ProjectTrackedField] = (),
+    respect_pins: bool = False,
 ) -> dict:
     """Update the specified fields of a tenant-owned project and persist the changes.
     
@@ -497,6 +546,12 @@ def update_project(
             title keeps the state it already had.
         open_issues: Untrusted replacement open-issue list.
         deliverables: Untrusted replacement deliverable list.
+        decided_by: Chi sta scegliendo i campi seguiti da DeliR
+            (`PROJECT_TRACKED_FIELDS`). Un campo che non cambia valore resta di chi
+            l'aveva deciso: il form rimanda tutti i campi, non solo quelli toccati.
+        reasons: Il perche' di ogni campo deciso da DeliR, da mostrare accanto.
+        release: Campi che il consulente restituisce a DeliR.
+        respect_pins: Lascia com'e' ogni campo che il consulente ha fissato.
     
     Returns:
         A dictionary containing the updated project.
@@ -510,6 +565,15 @@ def update_project(
 
         if project is None:
             raise ValueError(f"Progetto non trovato: {project_id}")
+
+        before = {field: getattr(project, field) for field in PROJECT_TRACKED_FIELDS}
+        tracking = _decode_object(project.tracking_json)
+        pinned = {field for field, decision in tracking.items() if decision.get("by") == "consultant"}
+        if respect_pins:
+            phase = None if "phase" in pinned else phase
+            status = None if "status" in pinned else status
+            progress = None if "progress" in pinned else progress
+            next_step = None if "next_step" in pinned else next_step
 
         if name is not None:
             clean_name = name.strip()
@@ -547,6 +611,18 @@ def update_project(
             project.open_issues_json = encode_list(_clean_list(open_issues))
         if deliverables is not None:
             project.deliverables_json = encode_list(_clean_list(deliverables))
+
+        for field in release:
+            tracking.pop(field, None)
+        if decided_by is not None:
+            for field in PROJECT_TRACKED_FIELDS:
+                if getattr(project, field) != before[field]:
+                    tracking[field] = {
+                        "by": decided_by,
+                        "reason": (reasons or {}).get(field, ""),
+                        "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    }
+        project.tracking_json = json.dumps(tracking, ensure_ascii=False)
 
         session.flush()
         return project_to_dict(project)
@@ -595,6 +671,40 @@ def list_project_processes(project_id: str, include_archived: bool = False) -> l
             statement = statement.where(WorkspaceProcess.archived_at.is_(None))
         processes = session.execute(statement).scalars().all()
         return [process_to_dict(process) for process in processes]
+
+
+def get_client_map_layout(client_id: str) -> dict:
+    """Dove il consulente ha messo i riquadri della mappa di questo cliente.
+
+    Raises:
+        ValueError: Se il cliente non esiste in questo spazio di lavoro.
+    """
+    with workspace_connection() as session:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            raise ValueError(f"Cliente non trovato: {client_id}")
+        return _decode_object(client.map_layout_json)
+
+
+def save_client_map_layout(client_id: str, view: str, boxes: dict) -> dict:
+    """Salva la disposizione di una vista della mappa, senza toccare le altre.
+
+    Una vista vuota torna alla disposizione automatica.
+
+    Raises:
+        ValueError: Se il cliente non esiste in questo spazio di lavoro.
+    """
+    with workspace_connection() as session:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            raise ValueError(f"Cliente non trovato: {client_id}")
+        layout = _decode_object(client.map_layout_json)
+        if boxes:
+            layout[view] = boxes
+        else:
+            layout.pop(view, None)
+        client.map_layout_json = json.dumps(layout, ensure_ascii=False)
+        return layout
 
 
 def list_client_processes(client_id: str) -> list[dict]:

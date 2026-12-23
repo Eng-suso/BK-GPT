@@ -10,6 +10,8 @@ from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 
 from backend.schemas.workspace import (
+    MapLayoutResponse,
+    SaveMapLayoutRequest,
     ConformanceStatusResponse,
     AnswerBpmnReviewQuestionRequest,
     ApproveBpmnReviewResponse,
@@ -87,7 +89,9 @@ from backend.workspace_database import (
     get_project,
     list_archive,
     list_bpmn_versions,
+    get_client_map_layout,
     list_clients,
+    save_client_map_layout,
     list_client_processes,
     list_project_decisions,
     list_project_processes,
@@ -657,7 +661,30 @@ def update_workspace_project(project_id: str, request: UpdateProjectRequest) -> 
         Persists the project changes.
     """
     try:
-        return ProjectResponse(**update_project(project_id, **request.model_dump(exclude_unset=True)))
+        # Cio' che cambia da qui l'ha scelto il consulente: DeliR non lo tocca piu'
+        # finche' non glielo restituisce.
+        return ProjectResponse(
+            **update_project(project_id, **request.model_dump(exclude_unset=True), decided_by="consultant")
+        )
+    except ValueError as exc:
+        raise _edit_error(exc) from exc
+
+
+@router.get("/clients/{client_id}/map-layout")
+def get_workspace_map_layout(client_id: str) -> MapLayoutResponse:
+    """Dove il consulente ha messo i riquadri della mappa dei processi del cliente."""
+    try:
+        return MapLayoutResponse(views=get_client_map_layout(client_id))
+    except ValueError as exc:
+        raise _edit_error(exc) from exc
+
+
+@router.put("/clients/{client_id}/map-layout")
+def save_workspace_map_layout(client_id: str, request: SaveMapLayoutRequest) -> MapLayoutResponse:
+    """Salva la disposizione di una vista; senza riquadri torna quella automatica."""
+    boxes = {key: box.model_dump() for key, box in request.boxes.items()}
+    try:
+        return MapLayoutResponse(views=save_client_map_layout(client_id, request.view, boxes))
     except ValueError as exc:
         raise _edit_error(exc) from exc
 
