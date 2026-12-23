@@ -20,7 +20,7 @@ Modello:
 
 ## 2026-12-23 — Review BPMN da più fonti — fatto sul branch, da provare con il modello vero
 
-- Branch: `claude/great-galileo-0k8dlw`. Skill: `react-ui-patterns`, `ui-ux-designer`, `frontend-dev-guidelines`, `code-review`.
+- Branch: `claude/great-galileo-0k8dlw`. Skill: `react-ui-patterns`, `ui-ux-designer`, `frontend-dev-guidelines`, `code-review`, `simplify`.
 - Segnalazione di Sohayb: il piano ricostruito da quattro interviste aveva titolo e perimetro dell'ultima fonte, quattro
   aziende, passaggi inventati, frecce che uscivano dalle fini e difetti tecnici presentati come domande.
 - Causa: ogni fonte descrive il suo pezzo come se fosse l'intero processo, e la fusione li accostava senza ricomporli.
@@ -31,6 +31,10 @@ Modello:
   le fonti non dicano.
 - Review: 2 rilievi corretti (alternative non più valide dopo un aggancio; agganci persi ricostruendo il piano).
 - Gate UX: `ux/review-quattro-fonti/`, desktop e mobile, componente reale con dati sintetici.
+- `simplify`: tolte le regole scritte due volte (id BPMN, stato della review, aggancio di un pezzo). Corretti due difetti emersi lì:
+  una domanda risposta contava ancora fra le lacune, e un aggancio sovrascriveva un testo corretto a mano.
+- Da valutare a parte: valutazione del piano chiamata con la transazione aperta (tre rotte); domande di collegamento riconosciute
+  dal testo invece che da un campo; due letture del grafo in `plan_coherence` e `plan_consolidation`.
 - Limiti: estrazione, unione dei doppioni e valutazione con il modello non provate (tetto di spesa OpenAI raggiunto). Una
   risposta a parole libere entra nella sintesi, non nel disegno.
 - Prossimo passo: alzare il tetto e ripetere sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
