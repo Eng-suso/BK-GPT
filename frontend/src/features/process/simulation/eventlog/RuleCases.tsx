@@ -76,6 +76,8 @@ export function CaseList({ log, label, query, page, onPage }: {
 function showProof(list: HTMLDivElement | null): void {
   const proof = list?.querySelector<HTMLElement>("[data-proof]");
   if (list && proof) list.scrollTop += proof.getBoundingClientRect().top - list.getBoundingClientRect().top - proof.offsetHeight;
+  // Un caso in fondo al pannello si apre sotto il bordo: si porta in vista solo quanto serve.
+  list?.scrollIntoView?.({ block: "nearest" });
 }
 
 /** Tutto quello che il file dice del caso, in ordine di tempo; gli eventi che provano l'esito sono segnati. */
