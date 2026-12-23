@@ -58,3 +58,31 @@ export function moveTarget(shapes: CanvasElement[], hover: CanvasElement | undef
   if (candidate && canMoveElements(shapes, candidate, elements, delta)) return candidate;
   return current && canMoveElements(shapes, current, elements, delta) ? current : undefined;
 }
+
+const LANE_MARGIN = 8;
+
+/**
+ * Where a drop comes to rest: work dropped across the border of two lanes goes
+ * whole into the one that holds its middle. Refusing it would send it back
+ * without a word, and nobody can belong to half a lane.
+ */
+export function restInLane(shapes: CanvasElement[], elements: CanvasElement[], delta: Point): Point {
+  const roots = shapes.filter(shape => !shape.labelTarget && !shape.waypoints);
+  if (!roots.length || roots.some(shape => /Participant$|Lane$|BoundaryEvent$/.test(shape.type))) return delta;
+  const left = Math.min(...roots.map(shape => shape.x)) + delta.x, right = Math.max(...roots.map(shape => shape.x + shape.width)) + delta.x;
+  const top = Math.min(...roots.map(shape => shape.y)) + delta.y, bottom = Math.max(...roots.map(shape => shape.y + shape.height)) + delta.y;
+  const x = (left + right) / 2, y = (top + bottom) / 2;
+  const lane = elements
+    .filter(element => /Lane$/.test(element.type) && x >= element.x && x <= element.x + element.width && y >= element.y && y <= element.y + element.height)
+    .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+  if (!lane) return delta;
+  const shift = (from: number, to: number, low: number, high: number) => {
+    if (from >= low && to <= high || to - from > high - low) return 0;
+    const margin = Math.min(LANE_MARGIN, (high - low - (to - from)) / 2);
+    return from < low ? low + margin - from : high - margin - to;
+  };
+  return {
+    x: delta.x + shift(left, right, lane.x + 30, lane.x + lane.width),
+    y: delta.y + shift(top, bottom, lane.y, lane.y + lane.height),
+  };
+}

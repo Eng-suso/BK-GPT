@@ -7,7 +7,7 @@ import { ConnectionMovePreview } from "./ConnectionMovePreview";
 import { laneChildren, partitionResize, validPartitionResize, type Bounds } from "./Partitions";
 import { getMinResizeBounds } from "diagram-js/lib/features/resize/ResizeUtil";
 import { connectionRule, canStartConnection, flowScope } from "./connectionRules";
-import { canMoveElements, moveTarget } from "./moveRules";
+import { canMoveElements, moveTarget, restInLane } from "./moveRules";
 import { DeliROutline } from "./Outline";
 import OutlineModule from "diagram-js/lib/features/outline";
 import OverlaysModule from "diagram-js/lib/features/overlays";
@@ -309,8 +309,10 @@ export class DeliRCanvas {
         // not a parent, so that validation otherwise rejects an ordinary drag.
         const settleMoveTarget = (value: unknown) => {
             const event = value as { hover?: CanvasElement; dx?: number; dy?: number; context: { shapes: CanvasElement[]; delta?: Point; target?: CanvasElement; canExecute?: boolean } };
-            const delta = event.context.delta ?? { x: event.dx ?? 0, y: event.dy ?? 0 };
-            const target = moveTarget(event.context.shapes, event.hover ?? event.context.target, this.diagram.get<Registry>("elementRegistry").getAll(), delta);
+            const elements = this.diagram.get<Registry>("elementRegistry").getAll();
+            const delta = restInLane(event.context.shapes, elements, event.context.delta ?? { x: event.dx ?? 0, y: event.dy ?? 0 });
+            const target = moveTarget(event.context.shapes, event.hover ?? event.context.target, elements, delta);
+            event.context.delta = delta;
             event.context.target = target;
             event.context.canExecute = Boolean(target);
         };
