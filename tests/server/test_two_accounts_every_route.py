@@ -235,9 +235,9 @@ def _without_ids(text: str, ids: dict) -> str:
 
 def _shape(response, ids: dict) -> tuple[int, str]:
     """La risposta senza cio' che cambia a ogni richiesta: l'id chiesto, orari, id di traccia."""
-    text = _without_ids(response.text, ids)
+    text = re.sub(r'"duration_ms": ?\d+', "<durata>", response.text)
+    text = _without_ids(text, ids)
     text = re.sub(r'"(request_id|trace_id)": ?"[^"]*"', "<traccia>", text)
-    text = re.sub(r'"duration_ms": ?\d+', "<durata>", text)
     return response.status_code, re.sub(r"\d{4}-\d\d-\d\dT[\d:.+Z]+", "<ora>", text)
 
 
