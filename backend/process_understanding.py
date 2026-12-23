@@ -805,7 +805,7 @@ def render_process_review(process: ProcessUnderstanding) -> str:
     if process.decisions:
         lines.extend(["", "Decisioni:"])
         for decision in process.decisions:
-            outcome_labels = [item.label for item in decision.outcome_details] or decision.outcomes
+            outcome_labels = list(dict.fromkeys(item.label for item in decision.outcome_details)) or decision.outcomes
             outcomes = f" Esiti: {', '.join(outcome_labels)}." if outcome_labels else ""
             stop = "" if decision.label.endswith(("?", ".")) else "."
             lines.append(f"- {decision.label}{stop}{outcomes}".replace("..", "."))
