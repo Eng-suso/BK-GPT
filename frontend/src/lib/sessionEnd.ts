@@ -2,6 +2,7 @@
 
 type Listener = () => void;
 let listener: Listener | null = null;
+let leaving = false;
 
 export function onRequestRejected(next: Listener): () => void {
   listener = next;
@@ -9,7 +10,14 @@ export function onRequestRejected(next: Listener): () => void {
 }
 
 export function requestRejected(): void {
-  listener?.();
+  if (!leaving) listener?.();
+}
+
+/** Mentre si esce apposta i rifiuti sono attesi: non sono una sessione finita da sola. */
+export async function whileLeaving(exit: () => Promise<void>): Promise<void> {
+  leaving = true;
+  try { await exit(); }
+  finally { leaving = false; }
 }
 
 export type EndReason = "idle" | "expired";
