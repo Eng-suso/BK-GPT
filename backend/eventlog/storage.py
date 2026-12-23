@@ -9,10 +9,12 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -32,6 +34,7 @@ from backend.schemas.eventlog import (
 from backend.workspace_database import now_iso, tenant_id, tenant_row
 from backend.workspace_storage import (
     WorkspaceEventLog,
+    WorkspaceEventLogLink,
     WorkspaceEventLogPayload,
     WorkspaceEventLogTemplate,
     WorkspaceProcess,
@@ -136,6 +139,22 @@ def list_event_logs(process_id: str) -> list[EventLogResponse] | None:
         return [_log_response(session, row) for row in rows]
 
 
+def logs_in_use(process_ids: Sequence[str]) -> dict[str, tuple[EventLogResponse, LogFile]]:
+    """Il log con cui ogni processo sta nella mappa: l'ultimo mappato, o l'ultimo caricato se nessuno lo e'."""
+    with workspace_connection() as session:
+        rows = session.execute(
+            select(WorkspaceEventLog)
+            .where(WorkspaceEventLog.tenant_id == tenant_id())
+            .where(WorkspaceEventLog.process_id.in_(process_ids))
+            .order_by(WorkspaceEventLog.mapped_at.desc().nulls_last(), WorkspaceEventLog.created_at.desc(), WorkspaceEventLog.id)
+        ).scalars()
+        found: dict[str, tuple[EventLogResponse, LogFile]] = {}
+        for row in rows:
+            if row.process_id not in found:
+                found[row.process_id] = _log_response(session, row), _log_file(row)
+        return found
+
+
 def processes_drawn_from(event_log_id: str) -> dict[EventLogOrigin, list[tuple[str, str]]]:
     """I processi (id, nome) creati dalle parti di un log, i piu' vecchi prima."""
     with workspace_connection() as session:
@@ -168,13 +187,18 @@ def event_log_file(event_log_id: str) -> tuple[EventLogResponse, LogFile] | None
         row = tenant_row(session, WorkspaceEventLog, event_log_id)
         if row is None:
             return None
-        return _log_response(session, row), LogFile(
-            name=row.name,
-            content_hash=row.content_hash,
-            byte_size=row.byte_size,
-            delimiter=row.delimiter,
-            load=lambda: _payload(event_log_id),
-        )
+        return _log_response(session, row), _log_file(row)
+
+
+def _log_file(row: WorkspaceEventLog) -> LogFile:
+    event_log_id = row.id
+    return LogFile(
+        name=row.name,
+        content_hash=row.content_hash,
+        byte_size=row.byte_size,
+        delimiter=row.delimiter,
+        load=lambda: _payload(event_log_id),
+    )
 
 
 def _close_after_use(session: Session, byte_size: int) -> None:
@@ -314,6 +338,63 @@ def delete_event_log(event_log_id: str) -> bool:
         session.execute(delete(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id == event_log_id))
         session.delete(row)
         return True
+
+
+# --------------------------------------------------------------------------- #
+# Il codice comune fra due log
+# --------------------------------------------------------------------------- #
+
+#: Le colonne scelte per due log, nell'ordine dei due; ``None`` = non sono collegati.
+LinkChoice = tuple[str, str] | None
+
+
+def link_choices(event_log_ids: Sequence[str]) -> dict[tuple[str, str], LinkChoice]:
+    """Le scelte del consulente sulle coppie di questi log, con i due id in ordine."""
+    with workspace_connection() as session:
+        rows = session.execute(
+            select(WorkspaceEventLogLink)
+            .where(WorkspaceEventLogLink.tenant_id == tenant_id())
+            .where(WorkspaceEventLogLink.first_log_id.in_(event_log_ids))
+            .where(WorkspaceEventLogLink.second_log_id.in_(event_log_ids))
+        ).scalars()
+        return {
+            (row.first_log_id, row.second_log_id):
+                (row.first_column, row.second_column) if row.first_column and row.second_column else None
+            for row in rows
+        }
+
+
+def save_link_choice(event_log_id: str, other_log_id: str, columns: LinkChoice) -> bool:
+    """Salva la scelta per due log; ``False`` se uno dei due non e' del tenant."""
+    first, second = sorted((event_log_id, other_log_id))
+    if columns is not None and first != event_log_id:
+        columns = columns[1], columns[0]
+    with workspace_connection() as session:
+        if any(tenant_row(session, WorkspaceEventLog, one) is None for one in (first, second)):
+            return False
+        chosen = {
+            "first_column": columns[0] if columns else None,
+            "second_column": columns[1] if columns else None,
+            "updated_at": now_iso(),
+        }
+        # Un'istruzione sola: due salvataggi insieme non si scontrano sulla chiave.
+        session.execute(
+            insert(WorkspaceEventLogLink)
+            .values(first_log_id=first, second_log_id=second, tenant_id=tenant_id(), **chosen)
+            .on_conflict_do_update(index_elements=["first_log_id", "second_log_id"], set_=chosen)
+        )
+        return True
+
+
+def forget_link_choice(event_log_id: str, other_log_id: str) -> None:
+    first, second = sorted((event_log_id, other_log_id))
+    with workspace_connection() as session:
+        session.execute(
+            delete(WorkspaceEventLogLink)
+            .where(WorkspaceEventLogLink.tenant_id == tenant_id())
+            .where(WorkspaceEventLogLink.first_log_id == first)
+            .where(WorkspaceEventLogLink.second_log_id == second)
+        )
 
 
 # --------------------------------------------------------------------------- #
