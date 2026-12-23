@@ -19,13 +19,20 @@ from backend.agents.plan_consolidation import PlanUnificationVerdict
 from backend.agents.process_synthesis import extract_plan_from_sources
 from backend.bpmn import build_bpmn_semantic_model
 from backend.bpmn.graph_mode import plan_is_a_graph
-from backend.process_understanding import ProcessUnderstanding, ProcessUnderstandingResult
+from backend.bpmn.models import BPMNSemanticModel
+from backend.process_understanding import (
+    ProcessRole,
+    ProcessStructure,
+    ProcessUnderstanding,
+    ProcessUnderstandingResult,
+)
 from tests.plan.four_sources import PROCESS_NAME
 
 HERE = Path(__file__).parent
 SOURCES = HERE.parent / "golden" / "acquisti_quattro_fonti" / "sources"
 RECORDED = json.loads((HERE / "recorded" / "acquisti_quattro_fonti.json").read_text(encoding="utf-8"))
 NAMES = tuple(RECORDED["sources"])
+STARTS = ("Ricambio non disponibile in magazzino", "Richieste dei colleghi da raccogliere")
 
 
 @pytest.fixture()
@@ -48,9 +55,13 @@ def extract(monkeypatch):
 
 
 def _arrows(plan: ProcessUnderstanding) -> list[tuple[str, str]]:
-    model = build_bpmn_semantic_model(process_id="P", process_name=PROCESS_NAME, process=plan)
-    names = {node.id: node.name for node in model.flowNodes}
-    return [(names[flow.sourceRef], names[flow.targetRef]) for flow in model.sequenceFlows]
+    """Il percorso del piano, prima che il disegno lo divida in fasi."""
+    names = {item.id: item.label for group in (plan.steps, plan.events, plan.decisions) for item in group}
+    return [(names[edge.source_id], names[edge.target_id]) for edge in plan.flow_edges if edge.kind == "sequence"]
+
+
+def _drawing(plan: ProcessUnderstanding) -> BPMNSemanticModel:
+    return build_bpmn_semantic_model(process_id="P", process_name=PROCESS_NAME, process=plan)
 
 
 def _reached(arrows: list[tuple[str, str]], start: str) -> set[str]:
@@ -63,7 +74,7 @@ def _reached(arrows: list[tuple[str, str]], start: str) -> set[str]:
     return seen
 
 
-@pytest.mark.parametrize("trigger", ["Ricambio non disponibile in magazzino", "Richieste dei colleghi da raccogliere"])
+@pytest.mark.parametrize("trigger", STARTS)
 def test_both_requests_run_through_to_the_piece_and_the_payment(extract, trigger):
     plan = extract().process
     assert plan_is_a_graph(plan)
@@ -133,3 +144,38 @@ def test_the_order_of_reading_does_not_change_the_path(extract):
         return frozenset((edge.source_id, edge.target_id) for edge in edges if edge.kind == "sequence")
 
     assert len({_path(order) for order in itertools.permutations(NAMES)}) == 1
+
+
+def test_roles_decide_the_lanes_and_not_the_path(extract):
+    # Un processo di queste dimensioni riceve i suoi ruoli: il disegno perdeva un
+    # inizio, il ramo a catalogo e la scelta sull'urgenza.
+    plan = extract().process
+    shaped = plan.model_copy(deep=True)
+    shaped.structure = ProcessStructure(
+        roles=[
+            ProcessRole(
+                id=f"ruolo_{actor.id}", label=actor.label, actor_ids=[actor.id], external=actor.kind == "external_party"
+            )
+            for actor in plan.actors
+            if actor.kind != "system"
+        ]
+    )
+
+    as_told, by_role = _drawing(plan), _drawing(shaped)
+
+    assert {node.name for node in as_told.flowNodes} == {node.name for node in by_role.flowNodes}
+    assert {(flow.sourceRef, flow.targetRef) for flow in as_told.sequenceFlows} == {
+        (flow.sourceRef, flow.targetRef) for flow in by_role.sequenceFlows
+    }
+    assert sum(node.type == "startEvent" and node.name in STARTS for node in by_role.flowNodes) == 2
+    assert all(node.laneId for node in by_role.flowNodes if node.type.endswith("Task"))
+
+
+def test_the_sentence_that_explains_an_arrow_is_not_written_on_the_drawing(extract):
+    drawing = _drawing(extract().process)
+    types = {node.id: node.type for node in drawing.flowNodes}
+
+    shown = [flow for flow in drawing.sequenceFlows if flow.visibleName]
+
+    assert shown
+    assert all(types[flow.sourceRef].endswith("Gateway") for flow in shown)
