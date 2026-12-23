@@ -4,6 +4,9 @@ import { toOwnerDashboard, type OwnerDashboardData } from "@/features/process/ha
 /** Il link non vale: inesistente, scaduto, disattivato o processo archiviato. */
 export class InvalidShareLink extends Error {}
 
+/** Troppe aperture in poco tempo dalla stessa rete: basta aspettare. */
+export class ShareLinkBusy extends Error {}
+
 /**
  * Legge il cruscotto con il solo codice del link. Nessuna credenziale dello
  * studio: questa pagina non le conosce. Il codice viaggia in un'intestazione,
@@ -17,6 +20,7 @@ export async function fetchSharedDashboard(token: string): Promise<OwnerDashboar
     referrerPolicy: "no-referrer",
   });
   if (response.status === 404) throw new InvalidShareLink();
+  if (response.status === 429) throw new ShareLinkBusy();
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return toOwnerDashboard(await response.json());
 }

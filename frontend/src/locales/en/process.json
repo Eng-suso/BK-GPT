@@ -3230,6 +3230,7 @@
         "invalidBody": "The link is not valid, has expired or was turned off. Ask your consultant for a new link.",
         "errorTitle": "The dashboard did not load",
         "errorBody": "Check your connection and try again.",
+        "busyBody": "The dashboard was opened too many times in a short while. Wait a minute and try again.",
         "retry": "Try again"
       },
       "consultant": "Your consultant: {{name}}",
