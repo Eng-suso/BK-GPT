@@ -151,7 +151,17 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-23 — SEC-27 sessione — PR in corso
+## 2026-12-23 — Prova con due account — PR in corso
+
+- Meta: un account con in mano tutti gli id di un altro non legge, non cambia e non scopre niente.
+- Trovato: il secondo consulente a creare «Lavazza» riceveva l'id `lavazza-2`, visibile nell'indirizzo, e sapeva che un altro
+  lo segue già. Corretto con una coda casuale. Nessun'altra perdita su tutte le rotte con un id.
+- La prova legge le rotte dall'app: ha segnalato da sola una rotta entrata lo stesso giorno con un'altra PR.
+- Errore di processo, corretto con la PR #283: la #282 è entrata pochi minuti dopo la #258 con una seconda migrazione 0051, e da `main`
+  il database non si aggiornava più. Prima di un merge si guarda se `main` è avanti, non solo se la CI è verde.
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: le prove sul server (SEC-19, 20, 22, 23, 24).
+
+## 2026-12-23 — SEC-27 sessione — su `main` (PR #282)
 
 - Trovato: dopo «Esci» il token restava valido fino alla scadenza e una sessione copiata si rinnovava per sempre; una scheda
   aperta restava aperta; disegni e scenari dei clienti restavano nel browser; una sessione rifiutata lasciava la pagina piena di errori.
