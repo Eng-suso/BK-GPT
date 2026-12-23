@@ -60,13 +60,13 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
     # it never grazes a vertex where another flow docks.
     ends = [boxes[key].expanded(p.route_clearance - 1) for key in {source_id, target_id}]
     alongside = p.route_clearance / 2
-
-    def free(u, v, boxes_in_way):
-        return not any(segment_hits_box(u, v, box) for box in boxes_in_way)
+    in_way, around_ends = _edges(obstacles), _edges(ends)
 
     def clear(points):
         segments = list(pairwise(points))
-        return all(free(u, v, obstacles) for u, v in segments) and all(free(u, v, ends) for u, v in segments[1:-1])
+        return not (
+            any(_blocked(u, v, in_way) for u, v in segments) or any(_blocked(u, v, around_ends) for u, v in segments[1:-1])
+        )
 
     def contacts(points):
         """Crossings with the routes already drawn, a shared stretch weighing as many crossings.
@@ -79,9 +79,12 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
             for u, v in pairwise(points) for other in previous for w, z in pairwise(other)
         )
 
-    def cost(points):
+    def shape_cost(points):
         length = sum(abs(u[0] - v[0]) + abs(u[1] - v[1]) for u, v in pairwise(points))
-        return length + max(0, len(points) - 2) * p.bend_cost + contacts(points) * p.crossing_cost
+        return length + max(0, len(points) - 2) * p.bend_cost
+
+    def cost(points):
+        return shape_cost(points) + contacts(points) * p.crossing_cost
 
     if over is not None and out_normal == in_normal == (0, -1):
         arch = [a, (a[0], over), (b[0], over), b]
@@ -106,8 +109,14 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
     xs = sorted({box.x - p.route_clearance for box in boxes.values()} | {box.right + p.route_clearance for box in boxes.values()}
                 | {middle_x + lane for lane in lanes} | {end[0] + lane for end in (start, finish) for lane in lanes})
     candidates.extend([a, start, (x, start[1]), (x, finish[1]), finish, b] for x in xs)
-    viable = [compress(path) for path in candidates if clear(path)]
-    best = min(viable, key=lambda path: (cost(path), path)) if viable else None
+    # The cheapest free candidate. Contacts only add to the cost of a shape, so
+    # past the best cost no candidate can win: most are never checked at all.
+    best, best_cost = None, float("inf")
+    for shape, path, drawn in sorted((shape_cost(drawn := compress(path)), drawn, path) for path in candidates):
+        if shape > best_cost:
+            break
+        if clear(drawn) and (total := cost(path), path) < (best_cost, best or path):
+            best, best_cost = path, total
     if best is not None and not contacts(best):
         return best
     # Obstacle-corner visibility grid is a bounded fallback for complex paths.
@@ -125,6 +134,19 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
     if not found:
         raise ValueError(f"Nessun percorso ortogonale privo di ostacoli: {source_id} → {target_id}.")
     return min(found, key=lambda path: (cost(path), path))
+
+
+def _edges(boxes):
+    return [(box.x, box.right, box.y, box.bottom) for box in boxes]
+
+
+def _blocked(u, v, edges):
+    """`segment_hits_box` for an orthogonal segment over many boxes at once."""
+    if u[1] == v[1]:
+        y, x1, x2 = u[1], min(u[0], v[0]), max(u[0], v[0])
+        return any(by < y < bb and max(x1, bx) < min(x2, br) for bx, br, by, bb in edges)
+    x, y1, y2 = u[0], min(u[1], v[1]), max(u[1], v[1])
+    return any(bx < x < br and max(y1, by) < min(y2, bb) for bx, br, by, bb in edges)
 
 
 def _grid_route(a, start, finish, b, xs, ys, grid_index):
@@ -199,7 +221,7 @@ class _GridIndex:
     """
 
     def __init__(self, boxes, routes):
-        self.boxes = [(box.x, box.right, box.y, box.bottom) for box in boxes]
+        self.boxes = _edges(boxes)
         self.horizontal, self.vertical = [], []
         for route in routes:
             for w, z in pairwise(route):
