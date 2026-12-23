@@ -472,5 +472,35 @@
         "trial": "La chat e il resto continuano. Per registrare ancora contatta il team DeliR."
       }
     }
+  },
+  "brief": {
+    "more": "Leggi tutto",
+    "less": "Riduci",
+    "showMore_one": "Mostra un’altra voce",
+    "showMore_other": "Mostra altre {{count}} voci",
+    "showLess": "Mostra meno"
+  },
+  "board": {
+    "tools": "Comandi della lavagna",
+    "zoomIn": "Ingrandisci i riquadri",
+    "zoomOut": "Rimpicciolisci i riquadri",
+    "fit": "Vedi tutto",
+    "reset": "Rimetti in ordine",
+    "expand": "Apri a tutto schermo",
+    "shrink": "Torna alla pagina",
+    "height": "Altezza della lavagna",
+    "hint": "Trascina i riquadri per spostarli. Doppio clic su un nome per cambiarlo.",
+    "hintTouch": "Apri a tutto schermo per spostare e rinominare i riquadri.",
+    "rename": "Rinomina {{name}}",
+    "renameShort": "Rinomina",
+    "resize": "Ridimensiona {{name}}",
+    "resizeShort": "Ridimensiona",
+    "open": "Apri {{name}}",
+    "openShort": "Apri",
+    "edit": "Modifica {{name}}",
+    "editShort": "Modifica",
+    "drop": "Lascia per spostare in «{{name}}»",
+    "links": "Passaggi",
+    "link": "{{from}} consegna a {{to}}: {{label}}"
   }
 }

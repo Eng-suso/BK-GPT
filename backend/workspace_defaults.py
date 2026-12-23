@@ -158,6 +158,12 @@ PROJECT_STATUS_MEANINGS: dict[str, str] = {
     "Completato": "Deliverable consegnati e incarico chiuso.",
 }
 
+# I campi che DeliR tiene aggiornati da solo leggendo le quattro chat, finche' il
+# consulente non li fissa a mano.
+ProjectTrackedField = Literal["phase", "status", "progress", "next_step"]
+PROJECT_TRACKED_FIELDS: tuple[ProjectTrackedField, ...] = ("phase", "status", "progress", "next_step")
+DecidedBy = Literal["consultant", "delir"]
+
 PROJECT_OBJECTIVE_DESCRIPTION = (
     "The engagement objective in the consultant's own words: why this project "
     "exists and what outcome closes it (for example \"ricostruire l'AS-IS del "

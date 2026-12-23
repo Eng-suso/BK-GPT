@@ -18,6 +18,26 @@ Modello:
 
 ---
 
+## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
+
+- Branch: `claude/upbeat-davinci-w0qcav`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-flow-node-ts`, `code-review`,
+  `simplify`, `security-review`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+- Meta: i dieci punti del riscontro nel prodotto, verificati a schermo → frontend 1070 prove su 1070; backend verde a gruppi;
+  E2E 141 superate fra desktop e mobile su Chromium, con le prove di accessibilità.
+- Cosa è cambiato: DeliR tiene aggiornata la scheda dell'incarico; voci brevi; sezioni modificabili; lavagna per aree, mappa e
+  catena; modalità spiegate con un esempio; risposta che parte dal messaggio; 8.000/16.000/32.000 token per Rapido, Medio, Profondo.
+- Review: 10 rilievi corretti (incarico sbagliato con nomi comuni, campi non toccati rispediti, fermo perso, numeri tolti dalle voci,
+  risposta intera segnata come interrotta, attività non svuotabili, quattro sulla lavagna). Sicurezza: nessun rilievo; le rotte nuove
+  leggono solo righe del proprio spazio di lavoro.
+- Iterazioni: un pulsante nel pannello Dettagli chiuso risultava fuori schermo su mobile → il pannello chiuso non occupa più spazio.
+- Prova con il modello vero: in Scopri «ti carico le interviste che ho fatto» → «Certo, caricale pure. Le leggerò per ricostruire come
+  si svolge davvero la richiesta di acquisto…». Ha scoperto tre difetti, corretti: l'evento di fine risposta non era nel contratto e ogni
+  turno si chiudeva in errore; la lettura di fine turno perdeva attività ancora valide; un chiarimento ignorava ciò che era stato detto.
+- Unione con M5b: le frecce confermate o smentite dai dati stanno sulla lavagna, con l'elenco delle prove sotto; la migrazione è la 0055.
+- Limiti: WebKit non installato nella sessione; 4 prove E2E fallivano già su `main`.
+- Gate UX: `ux/scheda-progetto/`, desktop e mobile.
+- Prossimo passo: F1-F3, come nella voce di M7.
+
 ## 2026-12-23 — MATRICE M7 To-Be misurato — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,

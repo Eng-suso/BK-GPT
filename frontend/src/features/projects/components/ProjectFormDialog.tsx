@@ -306,8 +306,9 @@ export function ProjectFormDialog({
 
       <Field label={t("form.fields.nextStep")} hint={t("form.hint.nextStep")}>
         {(props) => (
-          <Input
+          <Textarea
             {...props}
+            rows={3}
             value={draft.nextStep}
             placeholder={t("form.placeholder.nextStep")}
             onChange={(event) => set("nextStep", event.target.value)}

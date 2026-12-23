@@ -148,7 +148,7 @@ export function WorkspaceDisclosure({ label, children, className, contentClassNa
   }} data-workspace-layer="disclosure" className={cn("relative shrink-0", className)} onKeyDown={event => {
     if (event.key === "Escape" && ref.current?.open) { event.stopPropagation(); ref.current.open = false; ref.current.querySelector("summary")?.focus(); }
   }}><Button asChild size="sm" variant="ghost"><summary role="button" aria-expanded={expanded} aria-controls={contentId} className="list-none [&::-webkit-details-marker]:hidden">{label}</summary></Button>
-    <Surface asChild variant="floating"><div ref={content} id={contentId} role="region" aria-label={label} style={{ maxWidth: alignment.width, transform: `translateX(${alignment.x}px)` }} className={cn("absolute right-0 top-full z-30 mt-2 max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] overflow-auto p-4", contentClassName)}>{children}</div></Surface>
+    <Surface asChild variant="floating"><div ref={content} id={contentId} role="region" aria-label={label} style={{ maxWidth: alignment.width, transform: `translateX(${alignment.x}px)` }} className={cn("absolute right-0 top-full z-30 mt-2 [details:not([open])_&]:hidden max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] overflow-auto p-4", contentClassName)}>{children}</div></Surface>
   </details>;
 }
 

@@ -52,6 +52,7 @@ class LlmTask(StrEnum):
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"
+    PROJECT_TRACKING = "project_tracking"
     MEMORY_EXTRACTION = "memory_extraction"
     MEMORY_EMBEDDING = "memory_embedding"
     THREAD_SUMMARY = "thread_summary"
@@ -276,6 +277,12 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # consulente rilegge e conferma prima di salvare. Il controllo dei casi e' codice.
     LlmTask.COMPLIANCE_RULE: TaskProfile(
         LlmTask.COMPLIANCE_RULE, reasoning_effort="low", max_output_tokens=2048, scales_with_input=False
+    ),
+    # La lettura di fine turno che aggiorna fase, stato, avanzamento e prossimo
+    # passo dell'incarico. Decidere se uno scambio cambia davvero qualcosa e'
+    # giudizio, ma breve: il tetto basta per le voci corte che la scheda accetta.
+    LlmTask.PROJECT_TRACKING: TaskProfile(
+        LlmTask.PROJECT_TRACKING, reasoning_effort="low", max_output_tokens=3072, scales_with_input=False
     ),
     # Le chiamate che Mem0 fa da se' (`backend/llm/mem0_meter.py`). Il gateway non
     # le esegue - la libreria ha i suoi client - ma il profilo serve lo stesso:

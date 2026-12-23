@@ -40,7 +40,9 @@ import {
   type SourceRole,
   type SourceUpload,
   type ProjectDecision,
+  type ProjectTrackedField,
 } from "@/contracts/workspace";
+import type { Boxes } from "@/components/canvas/boardLayout";
 import { http, httpBlob, httpList } from "@/lib/http";
 import type { Project } from "./types";
 
@@ -52,6 +54,7 @@ export const projectKeys = {
   // Sotto `projects` e finisce in `sources`: `invalidateEverySourcesList` la vede.
   clientSources: (clientId: string) => [...projectKeys.all, "client", clientId, "sources"] as const,
   clientProcesses: (clientId: string) => [...projectKeys.all, "client", clientId, "processes"] as const,
+  mapLayout: (clientId: string) => [...projectKeys.all, "client", clientId, "map-layout"] as const,
   sourceClaims: (sourceId: string) => [...projectKeys.all, "source", sourceId, "claims"] as const,
   sourceRelations: (sourceId: string) => [...projectKeys.all, "source", sourceId, "relations"] as const,
   sourceDocument: (sourceId: string) =>
@@ -173,6 +176,39 @@ export function useUpdateProjectMutation(): UseMutationResult<
   });
 }
 
+/** I campi che una sezione del progetto puo' scrivere da sola. */
+export type ProjectFields = Partial<{
+  objective: string;
+  lead: string;
+  start_date: string;
+  end_date: string;
+  phase: string;
+  status: string;
+  progress: number;
+  next_step: string;
+  open_issues: string[];
+  deliverables: string[];
+  milestones: Record<string, unknown>[];
+  /** Campi che tornano a DeliR dopo essere stati fissati a mano. */
+  release: ProjectTrackedField[];
+}>;
+
+/** Scrive solo i campi toccati: il resto del record non viaggia e non si sovrascrive. */
+export function useUpdateProjectFieldsMutation(projectId: string): UseMutationResult<Project, Error, ProjectFields> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (fields: ProjectFields) => {
+      const raw = await http<unknown>(`/v1/workspace/projects/${projectId}`, { method: "PATCH", body: fields });
+      return toProject(apiProjectSchema.parse(raw));
+    },
+    onSuccess: (project) => {
+      queryClient.setQueryData(projectKeys.detail(project.id), project);
+      void queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
+}
+
 /**
  * Writes the project's milestone list with the state of each entry.
  *
@@ -183,23 +219,13 @@ export function useUpdateProjectMutation(): UseMutationResult<
  * @param projectId - The project whose milestones are written
  * @returns The mutation writing the milestone list
  */
-export function useSetProjectMilestonesMutation(
-  projectId: string,
-): UseMutationResult<Project, Error, Milestone[]> {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (milestones: Milestone[]) => {
-      const raw = await http<unknown>(`/v1/workspace/projects/${projectId}`, {
-        method: "PATCH",
-        body: { milestones: toApiMilestonePayload(milestones) },
-      });
-      return toProject(apiProjectSchema.parse(raw));
-    },
-    onSuccess: (project) => {
-      queryClient.setQueryData(projectKeys.detail(project.id), project);
-      void queryClient.invalidateQueries({ queryKey: projectKeys.all });
-    },
-  });
+export function useSetProjectMilestonesMutation(projectId: string) {
+  const update = useUpdateProjectFieldsMutation(projectId);
+  return {
+    isPending: update.isPending,
+    mutate: (milestones: Milestone[], options?: { onSuccess?: () => void; onError?: () => void }) =>
+      update.mutate({ milestones: toApiMilestonePayload(milestones) }, options),
+  };
 }
 
 /**
@@ -252,6 +278,81 @@ export function useUpdateProcessMutation(): UseMutationResult<
       void queryClient.invalidateQueries({ queryKey: projectKeys.all });
     },
   });
+}
+
+function withPatch(process: ProjectProcess, id: string, patch: Partial<ProjectProcess>): ProjectProcess {
+  return process.id === id ? { ...process, ...patch } : process;
+}
+
+/**
+ * Cambia un processo dalla lavagna: nome, area, macroprocessi.
+ *
+ * Lo schermo cambia subito: un riquadro lasciato in un'altra area non deve
+ * tornare indietro mentre il server risponde.
+ */
+export function usePatchProcessMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<Pick<ProjectProcess, "name" | "processArea" | "macroProcesses">> }) => {
+      const body = { name: patch.name, process_area: patch.processArea, macro_processes: patch.macroProcesses };
+      const raw = await http<unknown>(`/v1/workspace/processes/${encodeURIComponent(id)}`, { method: "PATCH", body });
+      return toProcess(apiProcessSchema.parse(raw));
+    },
+    onMutate: async ({ id, patch }) => {
+      await queryClient.cancelQueries({ queryKey: projectKeys.all });
+      queryClient.setQueriesData<ProjectProcess[]>(
+        { predicate: (query) => query.queryKey[1] === "client" && query.queryKey.at(-1) === "processes" },
+        (processes) => processes?.map((process) => withPatch(process, id, patch)),
+      );
+      queryClient.setQueriesData<Project>(
+        { predicate: (query) => query.queryKey[0] === projectKeys.all[0] && query.queryKey.length === 2 },
+        (project) => project && { ...project, processItems: project.processItems.map((process) => withPatch(process, id, patch)) },
+      );
+    },
+    // La disposizione si salva a parte nello stesso gesto: rileggerla qui potrebbe
+    // riportare quella di prima.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: projectKeys.all, predicate: (query) => query.queryKey.at(-1) !== "map-layout" }),
+  });
+}
+
+/** Rinomina un'area o un macroprocesso su tutti i processi del cliente. */
+export function useRenameProcessGroupMutation(clientId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { kind: "area" | "macro"; current: string; label: string }) =>
+      http<unknown>(`/v1/workspace/clients/${encodeURIComponent(clientId)}/process-groups/rename`, { method: "POST", body }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+  });
+}
+
+export type MapView = "area" | "macro" | "dependencies" | "map" | "chain";
+type MapViews = Partial<Record<MapView, Boxes>>;
+
+const boxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
+export const apiMapLayoutSchema = z.object({ views: z.record(z.string(), z.record(z.string(), boxSchema)) });
+
+/** Dove il consulente ha messo i riquadri: vale per tutto il cliente, su ogni computer. */
+export function useMapLayout(clientId: string, view: MapView) {
+  const queryClient = useQueryClient();
+  const key = projectKeys.mapLayout(clientId);
+  const path = `/v1/workspace/clients/${encodeURIComponent(clientId)}/map-layout`;
+  const query = useQuery({
+    queryKey: key,
+    enabled: Boolean(clientId),
+    queryFn: async (): Promise<MapViews> => apiMapLayoutSchema.parse(await http<unknown>(path)).views,
+  });
+  const save = useMutation({
+    // Uno alla volta e in ordine: due gesti ravvicinati non si scavalcano.
+    scope: { id: `map-layout-${clientId}` },
+    mutationFn: async (boxes: Boxes) =>
+      apiMapLayoutSchema.parse(await http<unknown>(path, { method: "PUT", body: { view, boxes } })).views,
+    onMutate: async (boxes) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<MapViews>(key, (views) => ({ ...views, [view]: boxes }));
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return { ready: !query.isPending, saved: query.data?.[view], save };
 }
 
 /**

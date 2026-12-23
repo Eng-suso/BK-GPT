@@ -35,6 +35,7 @@ const PROJECT: Project = {
   deliverables: ["Report AS-IS"],
   archivedAt: null,
   archiveReason: null,
+  tracking: {},
   processItems: [],
 };
 

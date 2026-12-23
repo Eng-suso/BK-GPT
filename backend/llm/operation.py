@@ -95,6 +95,7 @@ class OperationKind:
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"
+    PROJECT_TRACKING = "project_tracking"
 
 
 _current: ContextVar[Operation | None] = ContextVar("delir_llm_operation", default=None)

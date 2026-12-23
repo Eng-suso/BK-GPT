@@ -16,7 +16,8 @@
     "toggleProperties": "Proprietà",
     "closeOverlays": "Chiudi i pannelli",
     "views": "Viste processo",
-    "moreSections": "Altre sezioni"
+    "moreSections": "Altre sezioni",
+    "editDetails": "Modifica i dati del processo"
   },
   "state": {
     "processNotFound": "Processo non trovato in questo progetto.",

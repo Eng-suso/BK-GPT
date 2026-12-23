@@ -64,6 +64,16 @@ PROVIDER_REASONING_EFFORT: dict[ReasoningEffort, str] = {
     "high": "high",
 }
 
+# Quanto puo' scrivere il modello in un turno, per livello. Il tetto conta anche i
+# token del ragionamento: con i 4.096 di prima "Profondo" li spendeva pensando e la
+# risposta usciva tronca, o corta come quella rapida. E' un tetto, non un
+# obiettivo: una risposta breve resta breve.
+OUTPUT_TOKENS: dict[ReasoningEffort, int] = {
+    "low": 8_000,
+    "medium": 16_000,
+    "high": 32_000,
+}
+
 Posture: TypeAlias = Literal[
     "auto",
     "desk",

@@ -26,6 +26,7 @@ from backend.graphs.scoped_tools import bind_scope_tools
 from backend.bpmn import BPMNSemanticModel
 from backend.schemas.chat import (
     DEFAULT_REASONING_EFFORT,
+    OUTPUT_TOKENS,
     PROVIDER_REASONING_EFFORT,
     ReasoningEffort,
 )
@@ -637,6 +638,7 @@ def build_agent(
         tag="agent-runtime",
         # Il livello scelto dal consulente vale per chi risponde.
         reasoning_effort=PROVIDER_REASONING_EFFORT[reasoning_effort],
+        max_output_tokens=OUTPUT_TOKENS[reasoning_effort],
     )
     # I router degli scope decidono la rotta e le skill prima del lavoro: restano
     # al profilo dell'instradamento (nessun ragionamento) qualunque livello
