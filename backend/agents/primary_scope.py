@@ -657,7 +657,12 @@ def build_turn_context_prompt(state: dict) -> str:
         from backend.graphs.routing_contracts import POSTURE_GUIDE
 
         if posture in POSTURE_GUIDE:
-            sections.append(f"postura: {posture}\nLavora con questa postura: {POSTURE_GUIDE[posture]}.")
+            # La postura e' il fuoco del lavoro: letta come scaletta, le sue voci
+            # ("cosa non torna", "contraddizioni") diventavano sezioni fisse (U1).
+            sections.append(
+                f"postura: {posture}\nIl fuoco del lavoro: {POSTURE_GUIDE[posture]}. "
+                "Orienta cosa cerchi, non le sezioni della risposta."
+            )
 
     pending = state.get("pending_action")
     if pending:

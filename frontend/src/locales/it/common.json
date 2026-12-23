@@ -57,6 +57,20 @@
     "invalidLogin": "Email o password non validi.",
     "invalidTenant": "Accesso riuscito, ma questo ambiente non accetta il tuo account. Scrivi a chi ti ha invitato."
   },
+  "session": {
+    "idleTitle": "Stai ancora lavorando?",
+    "idleBody": "Non vediamo attività da quasi un'ora. Per proteggere i dati dei tuoi clienti, fra due minuti chiudiamo la sessione.",
+    "stay": "Continua a lavorare",
+    "leaveNow": "Esci ora",
+    "endedIdle": "La sessione si è chiusa dopo un'ora senza attività. Rientra per riprendere.",
+    "endedExpired": "La sessione è finita. Rientra per riprendere.",
+    "signOutEverywhere": "Esci da tutti i dispositivi",
+    "everywhereFailed": "Non siamo riusciti a chiudere le altre sessioni. Sei ancora dentro: controlla la connessione e riprova.",
+    "unsavedTitle": "Uscire senza salvare?",
+    "unsavedBody": "Hai modifiche non salvate al disegno di un processo. Uscendo si cancellano da questo computer.",
+    "unsavedStay": "Torna a salvare",
+    "unsavedLeave": "Esci e cancella"
+  },
   "home": {
     "description": "Prima i progetti a rischio e i clienti da seguire.",
     "nextSteps": "Prossimi passi",

@@ -169,11 +169,12 @@ def test_two_people_get_two_accounts(client, supabase_api, signing_key):
 
 def test_a_subject_that_is_not_a_uuid_is_refused(client, supabase_api, signing_key):
     """Il `sub` di Supabase e' un UUID; il verifier lo controlla gia', qui si ricontrolla."""
+    from backend.auth.supabase_jwt import VerifiedIdentity
     from backend.security import _account_principal
     from fastapi import HTTPException
 
     with pytest.raises(HTTPException) as refused:
-        _account_principal("non-un-uuid")
+        _account_principal(VerifiedIdentity("non-un-uuid", "sessione-1", None, int(time.time())))
 
     assert refused.value.status_code == 401
 

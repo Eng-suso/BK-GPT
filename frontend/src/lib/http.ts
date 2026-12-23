@@ -1,5 +1,6 @@
 import { API_BASE } from "./api";
 import { authHeaders } from "./security";
+import { requestRejected } from "./sessionEnd";
 
 /** Thrown for any non-2xx response. `body` holds the parsed JSON error, if any. */
 export class HttpError extends Error {
@@ -40,6 +41,7 @@ function buildRequest(path: string, options: HttpOptions): Promise<Response> {
 }
 
 async function raise(response: Response): Promise<never> {
+  if (response.status === 401) requestRejected();
   let parsed: unknown;
   try {
     parsed = await response.json();
@@ -87,7 +89,10 @@ export function httpUpload<T>(path: string, body: FormData, onProgress?: (share:
     request.onload = () => {
       const parsed = parsedBody(request.responseText);
       if (request.status >= 200 && request.status < 300) resolve(parsed as T);
-      else reject(new HttpError(request.status, `${request.status} ${request.statusText}`, parsed));
+      else {
+        if (request.status === 401) requestRejected();
+        reject(new HttpError(request.status, `${request.status} ${request.statusText}`, parsed));
+      }
     };
     request.send(body);
   });

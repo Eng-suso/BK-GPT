@@ -52,9 +52,11 @@ class VerifiedIdentity:
 
     #: L'id dell'utente in Supabase (`sub`): il legame stabile con la membership.
     subject: str
-    #: La sessione Supabase (`session_id`), per log e audit.
+    #: La sessione Supabase (`session_id`): `auth/sessions.py` sa se e' ancora aperta.
     session_id: str | None
     email: str | None
+    #: Quando il token e' stato emesso (`iat`, secondi).
+    issued_at: int
 
 
 def _fetch_jwks(url: str) -> dict:
@@ -174,6 +176,7 @@ class SupabaseTokenVerifier:
             subject=subject,
             session_id=session_id if isinstance(session_id, str) else None,
             email=email if isinstance(email, str) else None,
+            issued_at=int(claims["iat"]),
         )
 
 

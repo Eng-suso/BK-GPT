@@ -453,6 +453,18 @@ class WorkspaceComplianceRules(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
+class WorkspaceLoginSession(WorkspaceBase):
+    """Una sessione di accesso di una persona (`backend/auth/sessions.py`)."""
+
+    __tablename__ = "workspace_login_sessions"
+
+    tenant_id: Mapped[str] = mapped_column(String, primary_key=True)
+    session_id: Mapped[str] = mapped_column(String, primary_key=True)
+    started_at: Mapped[str] = mapped_column(String, nullable=False)
+    #: Quando la persona e' uscita; `None` = ancora aperta.
+    closed_at: Mapped[str | None] = mapped_column(String)
+
+
 class WorkspaceEventLogTemplate(WorkspaceBase):
     """Un mapping salvato, versionato: lo stesso export di un sistema si rimappa
     con un clic.

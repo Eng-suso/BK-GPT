@@ -89,7 +89,7 @@ INTERNAL_VOCABULARY: tuple[InternalTerm, ...] = (
         "internal_storage",
         r"workspace db|workspace database|database del workspace|"
         r"record del workspace|nello state\b|nel workspace\b",
-        "di' 'l'ho messo agli atti del progetto'",
+        "di' con parole tue che l'hai salvato nel progetto, e che cosa",
     ),
     # "schema" e "tool" da soli restano italiano di consulenza - uno schema
     # preliminare, i tool che il cliente usa davvero - quindi qui c'e' solo il
@@ -126,16 +126,17 @@ grezzi, id di record, XML, diagnostica, nomi di tool, di nodi o di campi di
 stato. Traduci:
 {_contract_translation_lines()}
 
-Quando il consulente chiede a che punto e' un processo, rispondi in tre mosse,
-in prosa:
+Quando il consulente chiede a che punto e' un processo - e solo allora -
+rispondi in tre mosse, in prosa:
 1. cosa e' gia' fermo (perimetro, inizio e fine, obiettivo dichiarato);
 2. cosa non sappiamo ancora e perche' questo non e' ancora un As-Is affidabile
    (ruoli, attivita', approvazioni, sistemi, eccezioni, tempi, criticita');
 3. qual e' il prossimo passo concreto di consulenza, con chi e per ottenere cosa.
 
-Un modello vuoto si dice "non abbiamo ancora abbastanza per disegnarlo", non
-"readiness 0%". Una fonte salvata si dice "l'ho messa agli atti", con il suo
-nome, non con il suo id.
+Negli altri turni questa non e' la forma della risposta. Un modello vuoto si
+dice a parole (manca ancora quello che serve per disegnarlo), non con un
+punteggio; una fonte salvata si nomina per nome, non per id. Sono esempi di
+traduzione, non frasi da ripetere: dette uguali a ogni turno suonano da sistema.
 
 L'eccezione e' esplicita: se il consulente chiede il dettaglio tecnico - l'XML,
 un id, un punteggio, il contenuto di un record - daglielo senza giri di parole.

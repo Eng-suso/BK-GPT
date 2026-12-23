@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Building2, CircleUserRound, LogOut, Settings, ShieldCheck, ShieldAlert } from "lucide-react";
+import { toast } from "sonner";
+import { Building2, CircleUserRound, LogOut, MonitorSmartphone, Settings, ShieldCheck, ShieldAlert } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -9,9 +11,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
+import { forgetDeviceCopies, hasUnsavedDrafts } from "@/lib/deviceCopies";
 import { signOutOfSupabase } from "@/lib/supabaseSession";
 import { cn } from "@/lib/utils";
 import { useIdentityQuery } from "./api";
+import { UnsavedDraftsDialog } from "./UnsavedDraftsDialog";
 
 export interface AccountMenuProps {
   compact?: boolean;
@@ -32,6 +36,30 @@ export function AccountMenu({ compact = false, onOpenSettings }: AccountMenuProp
   const { t } = useTranslation("common");
   const identity = useIdentityQuery();
   const data = identity.data;
+  /** L'uscita che aspetta una conferma: `everywhere` = anche dagli altri dispositivi. */
+  const [pending, setPending] = useState<{ everywhere: boolean } | null>(null);
+
+  async function signOut(everywhere: boolean): Promise<void> {
+    setPending(null);
+    try {
+      await signOutOfSupabase(everywhere);
+    } catch (cause) {
+      if (everywhere) {
+        toast.error(t("session.everywhereFailed"));
+        return;
+      }
+      console.warn("[session] sign-out", cause);
+    }
+    // Ricaricare riparte dal cancello di accesso, con la cache vuota: nessun dato
+    // della sessione precedente resta in pagina, ne' le copie di lavoro nel browser.
+    forgetDeviceCopies();
+    window.location.reload();
+  }
+
+  function askToSignOut(everywhere: boolean): void {
+    if (hasUnsavedDrafts()) setPending({ everywhere });
+    else void signOut(everywhere);
+  }
 
   // Quando l'identita' non si legge, "Non disponibile" si dice una volta sola:
   // ripeterlo sotto il nome dello spazio di lavoro non aggiunge niente.
@@ -52,6 +80,7 @@ export function AccountMenu({ compact = false, onOpenSettings }: AccountMenuProp
       : t("identity.loading");
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
@@ -113,18 +142,25 @@ export function AccountMenu({ compact = false, onOpenSettings }: AccountMenuProp
           {t("nav.profile")}
         </DropdownMenuItem>
         {personal ? (
-          <DropdownMenuItem
-            onClick={() => {
-              // Ricaricare riparte dal cancello di accesso, con la cache vuota:
-              // nessun dato della sessione precedente resta in pagina.
-              void signOutOfSupabase().finally(() => window.location.reload());
-            }}
-          >
-            <LogOut />
-            {t("identity.signOut")}
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem onClick={() => askToSignOut(false)}>
+              <LogOut />
+              {t("identity.signOut")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => askToSignOut(true)}>
+              <MonitorSmartphone />
+              {t("session.signOutEverywhere")}
+            </DropdownMenuItem>
+          </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+    {pending && (
+      <UnsavedDraftsDialog
+        onStay={() => setPending(null)}
+        onLeave={() => void signOut(pending.everywhere)}
+      />
+    )}
+    </>
   );
 }

@@ -285,6 +285,8 @@ services:
       # Le persone ammesse: email esatte o domini (`@studio.it`). Vuota = l'app
       # non parte con gli account personali.
       DELIR_ALLOWED_EMAILS: ${DELIR_ALLOWED_EMAILS:-}
+      # Dopo quante ore dall'accesso si rientra con la password (SEC-27).
+      SESSION_MAX_HOURS: ${SESSION_MAX_HOURS:-24}
       DELIR_CORS_ORIGINS: ${DELIR_PUBLIC_ORIGIN:?serve DELIR_PUBLIC_ORIGIN}
       RUN_MIGRATIONS_ON_STARTUP: "false"
       PROSIMOS_BASE_URL: http://prosimos:5000

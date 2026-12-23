@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 
 import { i18n } from "@/lib/i18n";
 import type { AuthConfig } from "@/lib/authConfig";
 import { authHeaders, clearSessionCredentials, setAccessToken, websocketAuthMessage } from "@/lib/security";
 import { HttpError } from "@/lib/http";
+import { IDLE_MS, WARNING_MS } from "@/lib/idle";
+import { requestRejected } from "@/lib/sessionEnd";
 import { LocalAuthGate } from "./LocalAuthGate";
 
 const fetchIdentity = vi.fn();
@@ -32,6 +34,10 @@ const SUPABASE: AuthConfig = {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
   clearSessionCredentials();
   delete (window as Window & { DELIR_API_TOKEN?: string }).DELIR_API_TOKEN;
   delete (window as Window & { DELIR_TENANT_ID?: string }).DELIR_TENANT_ID;
@@ -154,6 +160,99 @@ describe("LocalAuthGate", () => {
       mount();
       expect(await screen.findByText("Workspace pronto")).toBeInTheDocument();
       expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+    });
+
+    describe("la sessione finisce", () => {
+      const reload = vi.fn();
+
+      async function enter() {
+        reload.mockReset();
+        vi.stubGlobal("location", { ...window.location, reload });
+        fetchAuthConfig.mockResolvedValue(SUPABASE);
+        restoreSupabaseSession.mockResolvedValue(true);
+        signOutOfSupabase.mockResolvedValue();
+        fetchIdentity.mockResolvedValue({ callerId: "anna" });
+        mount();
+        await vi.waitFor(() => expect(screen.getByText("Workspace pronto")).toBeInTheDocument());
+      }
+
+      it("dopo quasi un'ora chiede se ci sei, e chi risponde continua", async () => {
+        vi.useFakeTimers();
+        await enter();
+        await act(() => vi.advanceTimersByTimeAsync(IDLE_MS - WARNING_MS + 5_000));
+        fireEvent.click(screen.getByRole("button", { name: "Continua a lavorare" }));
+        await act(() => vi.advanceTimersByTimeAsync(WARNING_MS + 5_000));
+        expect(screen.getByText("Workspace pronto")).toBeInTheDocument();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(signOutOfSupabase).not.toHaveBeenCalled();
+      });
+
+      it("senza risposta esce, toglie i dati dalla pagina e poi dice perche'", async () => {
+        vi.useFakeTimers();
+        await enter();
+        await act(() => vi.advanceTimersByTimeAsync(IDLE_MS + 5_000));
+        expect(screen.queryByText("Workspace pronto")).not.toBeInTheDocument();
+        expect(signOutOfSupabase).toHaveBeenCalledOnce();
+        expect(reload).toHaveBeenCalledOnce();
+        cleanup();
+        restoreSupabaseSession.mockResolvedValue(false);
+        mount();
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        expect(screen.getByRole("status")).toHaveTextContent("dopo un'ora senza attività");
+      });
+
+      it("il computer che si risveglia non torna attivo col primo tocco", async () => {
+        vi.useFakeTimers();
+        await enter();
+        vi.setSystemTime(Date.now() + 8 * 60 * 60_000);
+        await act(async () => { fireEvent.pointerDown(window); });
+        expect(signOutOfSupabase).toHaveBeenCalledOnce();
+      });
+
+      it("una scheda riaperta il giorno dopo chiede di rientrare", async () => {
+        window.localStorage.setItem("delir:last-activity", String(Date.now()));
+        vi.setSystemTime(Date.now() + 24 * 60 * 60_000);
+        fetchAuthConfig.mockResolvedValue(SUPABASE);
+        restoreSupabaseSession.mockResolvedValue(true);
+        signOutOfSupabase.mockResolvedValue();
+        mount();
+        expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+        expect(signOutOfSupabase).toHaveBeenCalledOnce();
+        expect(fetchIdentity).not.toHaveBeenCalled();
+      });
+
+      it("chiusa da un altro dispositivo, si torna all'accesso", async () => {
+        await enter();
+        fetchIdentity.mockRejectedValue(new HttpError(401, "unauthorized"));
+        act(() => requestRejected());
+        await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+        expect(window.sessionStorage.getItem("delir:session-end")).toBe("expired");
+      });
+
+      it.each([
+        ["il token si rinnova", () => fetchIdentity.mockResolvedValue({ callerId: "anna" })],
+        ["il server non risponde", () => fetchIdentity.mockRejectedValue(new TypeError("Failed to fetch"))],
+      ])("un rifiuto solo non butta fuori se %s", async (_name, prepare) => {
+        await enter();
+        fetchIdentity.mockClear();
+        prepare();
+        await act(async () => { requestRejected(); });
+        await waitFor(() => expect(fetchIdentity).toHaveBeenCalledOnce());
+        expect(screen.getByText("Workspace pronto")).toBeInTheDocument();
+        expect(reload).not.toHaveBeenCalled();
+      });
+
+      it("chi rientra ritrova il suo disegno, un'altra persona no", async () => {
+        window.localStorage.setItem("workspace:bpmn-draft:7", "<xml/>");
+        await enter();
+        cleanup();
+        await enter();
+        expect(window.localStorage.getItem("workspace:bpmn-draft:7")).not.toBeNull();
+        cleanup();
+        fetchIdentity.mockResolvedValue({ callerId: "bruno" });
+        mount();
+        await waitFor(() => expect(window.localStorage.getItem("workspace:bpmn-draft:7")).toBeNull());
+      });
     });
   });
 });

@@ -24,4 +24,4 @@ Use this skill whenever Process Chat must coordinate work for the current proces
 
 ## Output Standard
 
-Return the current process phase, what is known, what is uncertain, the next owner and the next concrete action.
+For a question on where the process stands: phase, what is known, what is uncertain, next owner and next concrete action.

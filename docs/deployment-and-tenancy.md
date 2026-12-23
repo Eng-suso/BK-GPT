@@ -637,7 +637,8 @@ container `file-reader` ha 1 GB: il lettore più grande, il servizio e il file. 
   sufficiente; `$25/mo` Pro appena c'è un cliente pagante.
 - `email_verified` **non** usato (non è un claim documentato dell'access token) —
   risolto dal bind `auth_subject` all'invito (B6).
-- Deny-list revoca sessione **fuori dal P0**: si accetta revoca entro ≤30 min
+- Dal 2026-12-23 (SEC-27) l'uscita vale subito sul server: `backend/auth/sessions.py`. Prima:
+  deny-list revoca sessione **fuori dal P0**: si accetta revoca entro ≤30 min
   (TTL access token); session check via `GET /auth/v1/user` solo sulle op
   sensibili (`delete`, `export`, `role/membership change`, `invite`,
   `account settings`), fail-closed se Supabase è giù.
