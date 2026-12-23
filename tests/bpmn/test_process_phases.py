@@ -19,6 +19,11 @@ from backend.process_understanding import (
 )
 from backend.simulation.bpmn_normalizer import normalize_bpmn_for_prosimos
 from backend.simulation.bpmn_resources import describe_bpmn_resources
+from backend.workspace_services.bpmn_canvas_edit import (
+    add_bpmn_element,
+    connect_bpmn_elements,
+    validate_bpmn_layout,
+)
 from tests.plan.big_process import interviews
 
 NS = {
@@ -182,3 +187,30 @@ def test_a_role_that_works_in_several_phases_is_one_resource():
     assert len({lane.parentId for lane in model.lanes}) > 1
     assert sorted(resource.name for resource in resources) == [f"Ruolo {role} voce 0" for role in range(5)]
     assert {task for resource in resources for task in resource.task_ids} == tasks
+
+
+def _phases_of(root: ET.Element) -> list[ET.Element]:
+    return [sub for sub in root.iterfind(".//b:subProcess", NS) if sub.find("b:sequenceFlow", NS) is not None]
+
+
+def _steps_of(phase: ET.Element) -> list[str]:
+    return [e.get("id") for e in phase if e.tag.endswith(("Task", "task"))]
+
+
+def test_a_new_step_joins_the_phase_of_the_step_it_is_connected_to():
+    xml = apply_enterprise_layout(semantic_model_to_bpmn_xml(compiled(interviews(6))))
+    phase = _phases_of(ET.fromstring(xml))[0]
+    neighbour = _steps_of(phase)[-1]
+    xml, added = add_bpmn_element(xml, "task", "Avvisare il fornitore")
+    xml, _ = connect_bpmn_elements(xml, neighbour, added["id"], flow_id="new_flow")
+    inside = next(sub for sub in _phases_of(ET.fromstring(xml)) if sub.get("id") == phase.get("id"))
+    assert {added["id"], neighbour, "new_flow"} <= {e.get("id") for e in inside}
+    assert validate_bpmn_layout(xml)["valid"], validate_bpmn_layout(xml)["issues"]
+    assert apply_enterprise_layout(xml) == xml
+
+
+def test_steps_of_two_phases_are_never_joined_directly():
+    xml = apply_enterprise_layout(semantic_model_to_bpmn_xml(compiled(interviews(6))))
+    first, second = _phases_of(ET.fromstring(xml))[:2]
+    with pytest.raises(ValueError, match="fasi diverse"):
+        connect_bpmn_elements(xml, _steps_of(first)[0], _steps_of(second)[0])
