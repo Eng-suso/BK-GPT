@@ -125,6 +125,10 @@ class ConformanceModelError(ValueError):
     """Il BPMN non si puo' trasformare in una rete da riprodurre."""
 
 
+Marking = Counter[str]
+_Key = frozenset[tuple[str, int]]
+
+
 @dataclass(frozen=True, slots=True)
 class Transition:
     id: str
@@ -148,11 +152,13 @@ class PetriNet:
     silent_into: dict[str, list[Transition]] = field(default_factory=dict)
     _before: dict[tuple[str, ...], tuple[dict[str, int], frozenset[str]]] = field(default_factory=dict, repr=False)
     #: Le strade silenti gia' cercate: i casi di un log passano quasi sempre dagli stessi punti.
-    paths: dict[tuple[tuple[tuple[str, int], ...], str, frozenset[str]], list[Transition] | None] = field(
+    paths: dict[tuple[_Key, str, frozenset[str]], list[Transition] | None] = field(
         default_factory=dict, repr=False
     )
-    #: Per una marcatura gia' vista alla fine di un caso, la strada fino alla fine del disegno.
-    ends: dict[tuple[tuple[str, int], ...], list[Transition] | None] = field(default_factory=dict, repr=False)
+    #: Per una marcatura gia' vista alla fine di un caso, la strada piu' corta fino alla fine del
+    #: disegno e quella che ci porta tutti i token.
+    ends: dict[_Key, list[Transition] | None] = field(default_factory=dict, repr=False)
+    drains: dict[_Key, list[Transition] | None] = field(default_factory=dict, repr=False)
     #: Per ogni posto, le attivita' raggiungibili passando solo da transizioni
     #: silenti: dice quale ramo di uno split serve al resto della traccia.
     reachable_activities: dict[str, frozenset[str]] = field(default_factory=dict)
@@ -201,7 +207,7 @@ class PetriNet:
             useful = sum(1 for p in transition.produce if self.reachable_activities.get(p, frozenset()) & future)
             return (-len(transition.consume), -useful, len(transition.produce) - useful)
 
-        return sorted(transitions, key=key)
+        return sorted(transitions, key=key) if len(transitions) > 1 else transitions
 
     @property
     def activities(self) -> list[str]:
@@ -515,10 +521,11 @@ def build_petri_net(bpmn_xml: str, *, relevant_elements: Iterable[str] = ()) -> 
 # Replay
 # ---------------------------------------------------------------------------
 
-Marking = Counter[str]
 
 
 def _enabled(transition: Transition, marking: Marking) -> bool:
+    if len(transition.consume) == 1:
+        return marking[transition.consume[0]] > 0
     need = Counter(transition.consume)
     return all(marking[place] >= count for place, count in need.items())
 
@@ -532,8 +539,9 @@ def _fire(transition: Transition, marking: Marking) -> None:
         marking[place] += 1
 
 
-def _key(marking: Marking) -> tuple[tuple[str, int], ...]:
-    return tuple(sorted((p, c) for p, c in marking.items() if c))
+def _key(marking: Marking) -> _Key:
+    # Chi toglie l'ultimo token toglie anche il posto (``_fire``): non ci sono zeri da saltare.
+    return frozenset(marking.items())
 
 
 def _silent_path(
@@ -701,7 +709,10 @@ def _finish(net: PetriNet, marking: Marking, tally: _Tally) -> None:
         return m[SINK] > 0 and all(p == SINK for p, c in m.items() if c)
 
     _, before = net.silent_before((SINK,))
-    path = _silent_path(net, marking, drained, only=before, settling=True)
+    key = _key(marking)
+    if key not in net.drains:
+        net.drains[key] = _silent_path(net, marking, drained, only=before, settling=True)
+    path = net.drains[key]
     if path is not None and tally.missing:
         after = Counter(marking)
         for transition in path:
@@ -770,7 +781,7 @@ def measure_precision(net: PetriNet, traces: Iterable[tuple[tuple[str, ...], int
     allowed = unused = 0
     seen: set[tuple[str | None, str]] = set()
     missed: Counter[tuple[str | None, str]] = Counter()
-    options: dict[tuple[tuple[str, int], ...], frozenset[str]] = {}
+    options: dict[_Key, frozenset[str]] = {}
     pending: list[tuple[_Prefix, str | None, Marking]] = [(root, None, Counter(net.initial))]
     while pending:
         node, last, marking = pending.pop()

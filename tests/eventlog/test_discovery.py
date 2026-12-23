@@ -124,6 +124,6 @@ def test_many_parallel_branches_are_replayed_to_the_end() -> None:
     net = build_petri_net(drawing.xml, relevant_elements=drawing.elements.values())
     for trace in ("abcdef", "fbd", "a"):
         tally, _, final = replay_trace(net, [drawing.elements[step] for step in trace])
-        assert (tally.missing, final.total()) == (0, 1)
+        assert (tally.missing, final) == (0, Counter({SINK: 1}))
     precision = measure_precision(net, [(tuple(drawing.elements[step] for step in "abcdef"), 1)])
     assert precision is not None and precision.allowed == 6 + 5 + 4 + 3 + 2 + 1
