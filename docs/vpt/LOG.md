@@ -35,9 +35,14 @@ Modello:
   una domanda risposta contava ancora fra le lacune, e un aggancio sovrascriveva un testo corretto a mano.
 - Da valutare a parte: valutazione del piano chiamata con la transazione aperta (tre rotte); domande di collegamento riconosciute
   dal testo invece che da un campo; due letture del grafo in `plan_coherence` e `plan_consolidation`.
-- Limiti: estrazione, unione dei doppioni e valutazione con il modello non provate (tetto di spesa OpenAI raggiunto). Una
+- Prova con il modello vero, una sintesi completa: lo stesso ruolo con due nomi, due voci verso lo stesso punto, la fine di una
+  voce in mezzo al processo, due approvazioni fuse in una, esiti con due uscite. Corretti, e le risposte vere sono registrate in
+  `tests/plan/recorded/` con `test_four_sources_recorded.py`. Il piano corretto è verificato su quelle risposte, non su letture nuove:
+  la seconda prova si è fermata sul tetto di spesa OpenAI, di nuovo raggiunto.
+- Limiti: la valutazione di qualità del piano corretto non è rifatta con il modello. Una
   risposta a parole libere entra nella sintesi, non nel disegno.
-- Prossimo passo: alzare il tetto e ripetere sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
+- Prossimo passo: alzare il tetto e ripetere almeno tre letture nuove sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
+
 ## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
