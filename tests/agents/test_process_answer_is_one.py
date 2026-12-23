@@ -229,6 +229,6 @@ def test_the_router_is_told_too():
     ["riferisce", "Confermato", "contraddizione", "resta aperta"],
 )
 def test_the_report_prompt_carries_the_evidence_governance(rule):
-    from backend.graphs.process.graph import PROCESS_REPORT_PROMPT
+    from backend.graphs.process.report import PROCESS_REPORT_PROMPT
 
     assert rule in PROCESS_REPORT_PROMPT

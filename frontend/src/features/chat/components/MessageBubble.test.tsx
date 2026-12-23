@@ -244,3 +244,17 @@ describe("task plan", () => {
     expect(screen.queryByRole("region", { name: "status.planLabel" })).toBeNull();
   });
 });
+
+describe("sources of an answer", () => {
+  it("stay closed under the answer until the reader opens them", () => {
+    render(
+      <MessageBubble
+        message={{ role: "assistant", content: "Sotto i 2.000 € basta il responsabile.\n\n<!-- delir:sources -->\n\n**Da dove viene**\n\n**Sara Conti**\n\n- Limite 2.000 €" }}
+      />,
+    );
+    const details = screen.getByText("message.sources").closest("details")!;
+    expect(details).not.toHaveAttribute("open");
+    expect(within(details).getByText("Sara Conti")).toBeInTheDocument();
+    expect(screen.getByText("Sotto i 2.000 € basta il responsabile.").closest("details")).toBeNull();
+  });
+});
