@@ -30,6 +30,7 @@ from backend.eventlog.comparisons import compare_groups
 from backend.eventlog.discovery import discover
 from backend.eventlog.documents import DocumentKind, document_cases, match_documents
 from backend.eventlog.drawing import draw
+from backend.eventlog.links import find_link, link_cases, read_codes
 from backend.eventlog.mapping import ColumnMapping, TimestampFormat, apply_mapping
 from backend.eventlog.readers import Table, read_table
 from backend.eventlog.rules import Rule, check_rules
@@ -224,3 +225,55 @@ def test_m5_the_number_of_the_document_finds_the_true_links(dice: random.Random)
     assert sum(item.firsts for item in pair.outcomes if item.outcome == "no_second") == alone
     total, page = document_cases(log, table, MAPPING, kinds=kinds, reference="numero", pair=0, finding="repeated", offset=0, limit=100)
     assert (total, {found.case_id for found in page}) == (len(twice), twice)
+
+
+def test_m5b_the_passage_between_two_logs(dice: random.Random) -> None:
+    """Due file che nascono dallo stesso elenco di ordini: chi li ha scritti sa quali passano e quando."""
+    truth: dict[str, tuple[str, str]] = {}
+    first: list[Row] = []
+    second: list[Row] = []
+    waits = []
+    for n in range(dice.randint(30, 80)):
+        order, begins = f"PO{70000 + n * dice.randint(1, 3) + n * 1000}", dice.randrange(300_000)
+        ends = begins + dice.randint(10, 5_000)
+        first += [(f"ACQ/{n}", "a", begins, "", order), (f"ACQ/{n}", "b", ends, "", order)]
+        kind = dice.choices(("after", "during", "before", "alone"), (12, 1, 1, 2))[0]
+        if kind == "alone":
+            continue
+        starts = {"after": ends + dice.randint(0, 9_000), "during": ends - dice.randint(1, ends - begins), "before": begins - dice.randint(1, 900)}[kind]
+        truth[f"MAG/{n}"] = kind, f"ACQ/{n}"
+        if kind == "after":
+            waits.append((starts - ends) * 60)
+        # Scritto come lo scriverebbe un altro sistema.
+        second += [(f"MAG/{n}", "x", starts, "", f" {order.lower()}"), (f"MAG/{n}", "y", starts + dice.randint(0, 800), "", order)]
+    dice.shuffle(first)
+    dice.shuffle(second)
+    one, other = (read_codes(*_read(rows), MAPPING) for rows in (first, second))
+    # L'ordine della domanda non cambia la risposta.
+    link, swapped = find_link(one, other)
+    turned, turned_swapped = find_link(other, one)
+    assert link == turned and swapped is False and turned_swapped is True
+
+    kinds = Counter(kind for kind, _ in truth.values())
+    assert (link.order, link.after, link.during, link.before) == ("clear", kinds["after"], kinds["during"], kinds["before"])
+    assert link.wait.typical == pytest.approx(median(waits)) and link.wait.average == pytest.approx(fmean(waits))
+    assert link.received.linked == link.received.cases == len(truth)
+    for side in (link.sent, link.received):
+        assert side.linked + side.missing + side.outside + side.uncoded == side.cases
+    for finding in ("after", "during", "before"):
+        total, rows = link_cases(one, other, columns=None, finding=finding, offset=0, limit=1_000)
+        assert total == kinds[finding]
+        assert {(row.second_case, row.first_case) for row in rows} == {
+            (case, origin) for case, (kind, origin) in truth.items() if kind == finding
+        }
+    _, lost = link_cases(one, other, columns=None, finding="not_arrived", offset=0, limit=1_000)
+    assert not {row.first_case for row in lost} & {origin for _, origin in truth.values()}
+
+
+def test_m5b_unrelated_logs_are_not_linked(dice: random.Random) -> None:
+    """Stesse colonne, stessi progressivi e sedi, ma nessun oggetto in comune."""
+    def rows(prefix: str) -> list[Row]:
+        return [(f"{n + 1}", dice.choice("ab"), dice.randrange(300_000), f"sede {dice.randint(1, 4)}", f"{prefix}{dice.randrange(10**6):06d}")
+                for n in range(60) for _ in range(dice.randint(1, 3))]
+
+    assert find_link(read_codes(*_read(rows("AX")), MAPPING), read_codes(*_read(rows("BY")), MAPPING)) is None
