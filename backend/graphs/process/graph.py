@@ -132,7 +132,8 @@ Recognize it by what it is. The consultant will not call it "evidence", will not
 say it is the second or third interview, and earlier interviews will not mention
 the new person: none of that makes it less an interview. List one item per
 source, copying its first and last words so the runtime can cut the original text.
-Not evidence: a request, an opinion on your answer, an instruction on how to work,
+Not evidence: a request, an opinion on your answer, an instruction or a decision
+on how to work ("non ho altre interviste", "partiamo dagli acquisti"),
 your own previous answers pasted back, or a source already listed in the ledger.
 When the consultant points back to an interview pasted in an earlier message that
 is not among the sources, list that one, with its first words from that message.
