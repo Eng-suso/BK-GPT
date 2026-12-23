@@ -31,7 +31,7 @@ import { useImpactReview } from "../review/api";
 import { reviewProposalChanges } from "../review/reviewProposalChanges";
 import { ProposalScenarioDialog } from "./ProposalScenarioDialog";
 import { ScenarioEffects } from "./ScenarioEffects";
-import { arrivalShift, byAttention, downstreamQuery, downstreamWords, ruleEffectsQuery, ruleWords, shiftNote, type RuleEffect } from "./scenarioEffects";
+import { arrivalShift, downstreamQuery, downstreamWords, ruleEffectsQuery, ruleWords, shiftNote, type RuleEffect } from "./scenarioEffects";
 import { decisionRecordHtml, type DecisionRecordInput } from "./decisionRecord";
 import { ScenarioOutcomes } from "./ScenarioOutcome";
 import { interpret, interpretationLines } from "./interpretation";
@@ -167,7 +167,7 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
         return [`${process.name}${words.via ? ` (${words.via})` : ""}:`, words.shift, words.detail].filter(Boolean).join(" ");
       });
       return {
-        rules: byAttention(rules).map(line),
+        rules: rules.map(line),
         broken: rules.filter((rule) => rule.status === "broken").map(line),
         downstream: after.length && shift !== null ? [...after, shiftNote(t, cycle)] : after,
       };

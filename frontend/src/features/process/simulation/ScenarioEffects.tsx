@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { InlineNotice } from "@/components/feedback/InlineNotice";
 import { Button } from "@/ui/button";
 
-import { arrivalShift, byAttention, downstreamWords, ruleWords, shiftNote, useDownstream, useRuleEffects, type DownstreamProcess, type RuleEffect, type RuleEffectStatus } from "./scenarioEffects";
+import { arrivalShift, downstreamWords, ruleWords, shiftNote, useDownstream, useRuleEffects, type DownstreamProcess, type RuleEffect, type RuleEffectStatus } from "./scenarioEffects";
 import type { ScenarioDelta } from "./scenarioWorkspace";
 
 const KEY = "simulation.scenarios.effects";
@@ -29,10 +29,9 @@ export function ScenarioEffects({ bpmnModelId, scenarioId, todayRunId, runId, cy
   const downstream = useDownstream(bpmnModelId);
   const failed = [rules, downstream].filter((query) => query.isError);
   const shift = arrivalShift(cycle);
-  // Prima cio' che chiede attenzione; le regole rispettate stanno in una riga sola.
-  const ordered = byAttention(rules.data ?? []);
-  const open = ordered.filter((rule) => rule.status !== "kept");
-  const kept = ordered.filter((rule) => rule.status === "kept");
+  // Il server mette prima cio' che chiede attenzione; le regole rispettate stanno in una riga sola.
+  const open = (rules.data ?? []).filter((rule) => rule.status !== "kept");
+  const kept = (rules.data ?? []).filter((rule) => rule.status === "kept");
 
   return (
     <div className="grid gap-3 text-xs" data-sim-scenario-effects>

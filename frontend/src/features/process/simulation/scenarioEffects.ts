@@ -12,7 +12,7 @@ import type { ScenarioDelta } from "./scenarioWorkspace";
 
 /** M7: che cosa cambia intorno a uno scenario (backend: `simulation/drawing_effects.py`). */
 
-export const RULE_STATUSES = ["broken", "idle", "condition", "people", "not_drawn", "as_today", "kept"] as const;
+const RULE_STATUSES = ["broken", "idle", "condition", "people", "not_drawn", "as_today", "kept"] as const;
 export type RuleEffectStatus = (typeof RULE_STATUSES)[number];
 
 const ruleEffectSchema = savedRuleSchema.extend({
@@ -75,11 +75,6 @@ export const useDownstream = (bpmnModelId: string) => useQuery(downstreamQuery(b
 const KEY = "simulation.scenarios.effects";
 type T = TFunction<"process">;
 type Lang = "it" | "en";
-
-/** Prima cio' che chiede attenzione. */
-export function byAttention(rules: RuleEffect[]): RuleEffect[] {
-  return [...rules].sort((a, b) => RULE_STATUSES.indexOf(a.status) - RULE_STATUSES.indexOf(b.status));
-}
 
 export function ruleWords(t: T, rule: RuleEffect, lang: Lang): { sentence: string; status: string; detail: string } {
   const number = (value: number | null) => (value ?? 0).toLocaleString(lang);
