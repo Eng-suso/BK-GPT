@@ -6,6 +6,8 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
+from backend.api.route_limits import limited
+from backend.rate_limits import CHAT, CHAT_SLOTS
 from backend.agents.product_language import internal_language_leaks
 from backend.agents.visual_output import visual_block_problems
 from backend.database import (
@@ -198,7 +200,7 @@ def ndjson_event(event_type: str, **payload) -> str:
     return json.dumps({"type": event_type, **payload}, ensure_ascii=False) + "\n"
 
 
-@router.post("/chat", dependencies=[Depends(require_usage_available)])
+@router.post("/chat", dependencies=[Depends(limited(CHAT, CHAT_SLOTS)), Depends(require_usage_available)])
 def chat(request: ChatRequest) -> ChatResponse:
     """Generate a chat response for the requested thread and conversation context.
     
@@ -346,7 +348,7 @@ def cancel_deletion_request(thread_id: str, request_id: str) -> OpenDeletionRequ
     return OpenDeletionRequest(request=None)
 
 
-@router.post("/v1/consultant-chat/sessions/{thread_id}/messages", dependencies=[Depends(require_usage_available)])
+@router.post("/v1/consultant-chat/sessions/{thread_id}/messages", dependencies=[Depends(limited(CHAT, CHAT_SLOTS)), Depends(require_usage_available)])
 def send_consultant_chat_message(
     thread_id: str,
     request: SendMessageRequest,
@@ -421,7 +423,7 @@ def send_consultant_chat_message(
     )
 
 
-@router.post("/v1/consultant-chat/sessions/{thread_id}/messages/stream")
+@router.post("/v1/consultant-chat/sessions/{thread_id}/messages/stream", dependencies=[Depends(limited(CHAT, CHAT_SLOTS))])
 def stream_consultant_chat_message(
     thread_id: str,
     request: SendMessageRequest,

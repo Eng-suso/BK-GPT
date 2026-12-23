@@ -24,6 +24,8 @@ export function SourceClaimsSection({ source }: { source: ProjectSource }): Reac
   let body: React.ReactNode;
   if (source.claimsStatus === null) {
     body = <p className="text-body-sm text-muted-foreground">{t("detail.sources.claims.notRequested")}</p>;
+  } else if (source.claimsStatus === "pending" && source.claimsPaused) {
+    body = <p className="text-body-sm text-muted-foreground" role="status">{t("detail.sources.claims.paused")}</p>;
   } else if (source.claimsStatus === "pending") {
     body = (
       <p className="flex items-center gap-1.5 text-body-sm text-muted-foreground" role="status">

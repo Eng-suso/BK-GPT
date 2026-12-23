@@ -3433,6 +3433,7 @@
         "invalidBody": "Il link non è valido, è scaduto o è stato disattivato. Chiedi al tuo consulente un link nuovo.",
         "errorTitle": "Il cruscotto non si è caricato",
         "errorBody": "Controlla la connessione e riprova.",
+        "busyBody": "Il cruscotto è stato aperto troppe volte in poco tempo. Aspetta un minuto e riprova.",
         "retry": "Riprova"
       },
       "consultant": "Il tuo consulente: {{name}}",

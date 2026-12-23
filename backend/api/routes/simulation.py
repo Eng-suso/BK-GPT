@@ -3,6 +3,8 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 
+from backend.api.route_limits import limited
+from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS, SIMULATION
 from backend.schemas.simulation import (
     CreateSensitivityRequest,
     CreateSimulationRunRequest,
@@ -78,7 +80,7 @@ router = APIRouter(
 )
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-runs")
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-runs", dependencies=[Depends(limited(SIMULATION))])
 async def create_workspace_simulation_run(
     bpmn_model_id: str,
     request: CreateSimulationRunRequest,
@@ -110,7 +112,7 @@ async def create_workspace_simulation_run(
     return SimulationRunResponse(**run)
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-model-runs")
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-model-runs", dependencies=[Depends(limited(SIMULATION))])
 async def create_workspace_simulation_model_run(
     bpmn_model_id: str,
     request: CreateSimulationModelRunRequest,
@@ -141,7 +143,7 @@ async def create_workspace_simulation_model_run(
     return SimulationRunResponse(**run)
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-sensitivity")
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-sensitivity", dependencies=[Depends(limited(SIMULATION))])
 async def create_workspace_simulation_sensitivity(
     bpmn_model_id: str,
     request: CreateSensitivityRequest,
@@ -167,7 +169,7 @@ async def create_workspace_simulation_sensitivity(
     return [SimulationRunResponse(**run) for run, _, _ in planned]
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-claims")
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-claims", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS))])
 def get_workspace_simulation_claims(
     bpmn_model_id: str,
     request: SimulationClaimsRequest,
@@ -185,7 +187,7 @@ def get_workspace_simulation_claims(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-what-if", dependencies=[Depends(require_usage_available)])
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-what-if", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS)), Depends(require_usage_available)])
 def translate_workspace_simulation_what_if(
     bpmn_model_id: str,
     request: SimulationWhatIfRequest,
@@ -202,7 +204,7 @@ def translate_workspace_simulation_what_if(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@router.post("/bpmn-models/{bpmn_model_id}/simulation-narrative", dependencies=[Depends(require_usage_available)])
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-narrative", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS)), Depends(require_usage_available)])
 def write_workspace_simulation_narrative(
     bpmn_model_id: str,
     request: SimulationNarrativeRequest,

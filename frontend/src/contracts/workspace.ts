@@ -203,6 +203,8 @@ export type ProjectSource = {
   /** L'estrazione delle affermazioni: `null` finche' nessuno l'ha chiesta. */
   claimsStatus: SourceClaimsStatus | null;
   claimsError: string | null;
+  /** In coda ma ferma: quota del giorno raggiunta, riparte da sola. */
+  claimsPaused?: boolean;
   /** Il confronto con gli altri file del processo: `null` finche' non parte. */
   reconcileStatus: SourceClaimsStatus | null;
 };
@@ -513,6 +515,7 @@ export const apiProjectSourceSchema = z.object({
   acquisition_error: z.string().nullable().default(null),
   claims_status: z.enum(["pending", "done", "failed"]).nullable().default(null),
   claims_error: z.string().nullable().default(null),
+  claims_paused: z.boolean().default(false),
   reconcile_status: z.enum(["pending", "done", "failed"]).nullable().default(null),
 });
 
@@ -797,6 +800,7 @@ export function toProjectSource(source: z.infer<typeof apiProjectSourceSchema>):
     acquisitionError: source.acquisition_error,
     claimsStatus: source.claims_status,
     claimsError: source.claims_error,
+    claimsPaused: source.claims_paused,
     reconcileStatus: source.reconcile_status,
   };
 }

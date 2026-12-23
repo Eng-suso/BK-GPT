@@ -27,6 +27,7 @@ from backend.llm_streaming import (
     TURN_METERED_TAG,
 )
 from backend.private_logs import Plain
+from backend.rate_limits import current_place
 from backend.schemas.api import AgentStreamEvent, ApiError, TraceContext
 from backend.services.agent_progress import (
     DRAFTING,
@@ -1228,14 +1229,22 @@ def stream_agent_events(
     def run_agent_stream_in_turn() -> None:
         # Il raccoglitore delle impronte del contesto vive quanto il turno: la
         # riga di consumo, scritta alla fine, porta l'ultima.
-        with adopt(turn), collect_context_fingerprints():
-            run_agent_stream()
+        try:
+            with adopt(turn), collect_context_fingerprints():
+                run_agent_stream()
+        finally:
+            if place is not None:
+                place.release()
 
     worker = Thread(
         target=run_agent_stream_in_turn,
         name=f"delir-agent-stream-{context.request_id}",
         daemon=True,
     )
+    # Il posto dell'account resta preso finche' l'agente lavora, anche se il client chiude.
+    place = current_place.get()
+    if place is not None:
+        place.hold()
     worker.start()
 
     if emit_activity:

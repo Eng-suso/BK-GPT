@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, delete, func, or_, select
 
+from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.security import get_current_user_id
 from backend.workspace_database import plans
@@ -68,6 +69,7 @@ def source_to_dict(source: WorkspaceSource) -> dict:
         "acquisition_error": source.acquisition_error,
         "claims_status": source.claims_status,
         "claims_error": source.claims_error,
+        "claims_paused": source.claims_status == "pending" and source.tenant_id in accounts_over_share(),
         "reconcile_status": source.reconcile_status,
     }
 

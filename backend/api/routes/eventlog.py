@@ -9,6 +9,8 @@ from typing import cast, get_args
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from backend.api.route_limits import limited
+from backend.rate_limits import FILE_SLOTS, UPLOAD
 from backend.eventlog import jobs, storage
 from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
@@ -124,6 +126,7 @@ def validate_event_log(event_log_id: str, run_ids: list[int] = Query(...)) -> di
     "/processes/{process_id}/event-logs",
     response_model=UploadedEventLogResponse,
     status_code=201,
+    dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))],
     openapi_extra=_UPLOAD_BODY,
 )
 def upload_process_event_log(

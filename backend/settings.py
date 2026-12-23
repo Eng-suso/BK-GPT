@@ -222,6 +222,10 @@ class Settings(BaseSettings):
     # 5.000.000 token sono ~90 turni di chat al giorno. 0 = spento, ma va
     # scritto: spegnerlo e' una scelta, non un dimenticarsi.
     usage_hard_cap_daily_tokens: int = 5_000_000
+    # La quota del tetto delle 24 ore oltre la quale il lavoro in background di un
+    # singolo account aspetta: cento file caricati da uno non devono spegnere la
+    # chat di tutti. La sua chat continua, la governa il limite per persona.
+    usage_hard_cap_account_share: float = Field(default=0.5, gt=0, le=1)
     # La sessione parte dal primo uso e dura queste ore (come Claude e Codex).
     usage_session_hours: float = 5.0
     usage_session_budget_usd: float = 1.5
@@ -307,6 +311,17 @@ class Settings(BaseSettings):
     # del multipart (`backend/app.py::max_request_body_bytes`).
     delir_max_request_body_bytes: int | None = None
 
+    # I limiti di ritmo per account e per indirizzo (`backend/rate_limits.py`).
+    # Vuoto: accesi ovunque tranne in sviluppo.
+    delir_rate_limits_enabled: bool | None = None
+    # L'intestazione in cui il proxy davanti all'app scrive l'indirizzo vero del
+    # client. Solo una che il proxy sovrascrive o completa: `CF-Connecting-IP`
+    # con Cloudflare, `X-Forwarded-For` con un bilanciatore AWS. Vuota: quello
+    # della connessione.
+    delir_client_ip_header: str = ""
+    # Quanti byte di file (fonti ed event log) puo' tenere un account. 0 = nessun tetto.
+    account_storage_max_bytes: int = 5 * 1024 * 1024 * 1024
+
     # Chi porta lo schema a head. In sviluppo l'app, a ogni avvio: comodo. In
     # un deploy due container possono partire insieme e migrare in parallelo lo
     # stesso schema; li' lo fa un solo comando prima dell'app
@@ -363,7 +378,9 @@ class Settings(BaseSettings):
     # Oltre i run in corso, quanti ne aspettano il loro turno nella coda su
     # Postgres (P0.3). Una coda piu' lunga di cosi' e' un segnale, non un
     # servizio: oltre, la richiesta riceve 429 con il motivo.
-    simulation_max_queued_runs: int = 50
+    simulation_max_queued_runs: int = 100
+    # Di quei posti, quanti ne puo' occupare un solo account.
+    simulation_max_queued_runs_per_account: int = 50
     # Ogni quanto un run in corso dice "sono vivo". Un run che tace da tre
     # battiti e' di un processo morto: torna in coda (o fallisce al terzo tentativo).
     simulation_heartbeat_seconds: float = 30.0

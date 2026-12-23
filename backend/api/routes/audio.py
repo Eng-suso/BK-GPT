@@ -7,6 +7,8 @@ from typing import Any
 import websockets
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 
+from backend.api.route_limits import limited
+from backend.rate_limits import LIVE_RECORDING, TRANSCRIPTION, TRANSCRIPTION_SLOTS
 from backend.llm import LlmTask, OperationKind, Outcome, operation, profile_for, transcribe
 from backend.llm.usage import record, update_audio_seconds
 from backend.private_logs import Plain
@@ -79,7 +81,7 @@ async def send_ws_event(websocket: WebSocket, event_type: str, **payload) -> Non
     await websocket.send_text(json.dumps({"type": event_type, **payload}, ensure_ascii=False))
 
 
-@router.post("/transcriptions")
+@router.post("/transcriptions", dependencies=[Depends(limited(TRANSCRIPTION, TRANSCRIPTION_SLOTS))])
 async def transcribe_audio(
     file: UploadFile = File(...),
     language: str | None = Form(default=None),
@@ -283,6 +285,14 @@ async def live_audio_transcription(websocket: WebSocket):
     """
     principal = await authenticate_websocket(websocket)
     if principal is None:
+        return
+
+    try:
+        LIVE_RECORDING.check(principal.tenant_id)
+    except HTTPException as exc:
+        # Il codice su cui il browser spegne subito il microfono.
+        await send_ws_event(websocket, "error", detail=str(exc.detail), code="usage_limit_reached")
+        await websocket.close(code=1008)
         return
 
     # Il tetto delle ore di audio si guarda all'apertura, mai a meta': una

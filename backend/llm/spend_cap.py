@@ -52,6 +52,8 @@ MESSAGE = (
 # L'ultima lettura del registro: (istante, spesa, token). Una lettura per
 # entrambi i tetti.
 _reading: tuple[float, Decimal, int] | None = None
+# L'ultima lettura per account: (istante, account oltre la loro quota).
+_over_share: tuple[float, frozenset[str]] | None = None
 # Una sola rilettura alla volta: alla scadenza della cache i thread dell'API e
 # dei worker la vedono scaduta insieme, e rileggerebbero il registro tutti.
 _refresh = threading.Lock()
@@ -153,11 +155,52 @@ def check() -> None:
         raise SpendCapReached(MESSAGE)
 
 
+def accounts_over_share(now: datetime | None = None) -> frozenset[str]:
+    """Gli account il cui lavoro in background aspetta: hanno usato la loro quota.
+
+    Le code dei worker li saltano (`workspace_database`) e servono gli altri. Il
+    loro lavoro non si perde: riparte quando la finestra delle 24 ore scorre.
+    Senza, un solo account che carica cento file consumava il tetto di tutti, e
+    la chat si fermava per chiunque.
+    """
+    global _over_share
+    share = Decimal(str(settings.usage_hard_cap_account_share))
+    limit, token_limit = _limit(), _token_limit()
+    if share >= 1 or (limit is None and token_limit is None):
+        return frozenset()
+    clock = time.monotonic()
+    if _over_share is not None and clock - _over_share[0] <= _CACHE_SECONDS:
+        return _over_share[1]
+    from backend.llm import ledger
+    from backend.llm.budget import usd_of
+
+    end = now or datetime.now(UTC)
+    try:
+        totals = ledger.per_tenant((end - _WINDOW).isoformat(), end.isoformat())
+    except Exception:  # noqa: BLE001 - come `_usage`: un registro muto non ferma le code
+        logger.warning("quota per account: lettura del registro fallita", exc_info=True)
+        return _over_share[1] if _over_share is not None else frozenset()
+    over = frozenset(
+        tenant
+        for tenant, (models, audio) in totals.items()
+        if (limit is not None and usd_of(models) + audio.costo_noto >= limit * share)
+        or (token_limit is not None and int(models.input) + int(models.output) >= token_limit * share)
+    )
+    if len(totals) < 2:
+        # Nessun altro sta usando DeliR: non c'e' nessuno a cui lasciare la meta'.
+        over = frozenset()
+    if over:
+        logger.info("quota per account raggiunta: il lavoro in background di %d account aspetta", len(over))
+    _over_share = (clock, over)
+    return over
+
+
 def reset_cache() -> None:
     """Dimentica l'ultima lettura. Per i test: il tetto si rilegge dai settings a
     ogni chiamata, quindi alzarlo vale subito anche senza questa funzione."""
-    global _reading
+    global _reading, _over_share
     _reading = None
+    _over_share = None
 
 
 def log_pause(name: str, *, paused: bool) -> None:

@@ -14,6 +14,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from backend import rate_limits
 from backend.settings import environment_is_open, settings
 
 
@@ -316,9 +317,26 @@ async def require_principal(
     principal = await run_in_threadpool(
         _resolve_principal, credentials, x_delir_tenant_id, x_delir_user_id
     )
+    # Qui e non rotta per rotta: una rotta nuova e' limitata senza ricordarsene.
+    rate_limits.ACCOUNT.check(principal.tenant_id)
     _bind_principal(principal)
     request.state.auth_principal = principal
     return principal
+
+
+def verify_bearer(authorization: str) -> None:
+    """Solo la prova dell'identita', da un'intestazione `Authorization` intera.
+
+    Serve a chi deve sapere se vale la pena leggere il corpo di una richiesta
+    prima che la rotta la prenda in mano (`api/http_guards.py`).
+
+    Raises:
+        HTTPException: come `require_principal`.
+    """
+    scheme, _, token = authorization.partition(" ")
+    subject, auth_mode, email = _authenticate_bearer(token.strip() if scheme.lower() == "bearer" else None)
+    if auth_mode == SUPABASE_PROVIDER and subject:
+        _account_principal(subject, email)
 
 
 def owns_its_workspace(principal: AuthPrincipal) -> bool:
