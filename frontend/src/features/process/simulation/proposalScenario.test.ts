@@ -29,7 +29,18 @@ describe("newElements", () => {
     expect([added.tasks, added.gateways].flat().map((item) => item.element_id)).toEqual(["check", "limit"]);
     expect(added.resources.map((role) => role.id)).toEqual(["control"]);
     expect([...answeredIds(added)]).toEqual(["check", "limit"]);
-    expect(newElements(today, today, asIs)).toEqual({ tasks: [], gateways: [], resources: [] });
+    expect(newElements(today, today, asIs)).toEqual({ tasks: [], gateways: [], resources: [], waits: [] });
+  });
+
+  it("asks how long a new wait lasts, unless the drawing says it", () => {
+    const wait = (element_id: string, seconds: number | null) => ({ element_id, name: element_id, kind: "timer" as const, seconds });
+    const drawing = { ...today, waits: [wait("known", 3600), wait("unknown", null)] };
+    const added = newElements(today, drawing, asIs);
+    expect(added.waits.map((item) => item.element_id)).toEqual(["unknown"]);
+    const answers = emptyAnswers(added, drawing);
+    expect(proposalPatch(asIs, today, drawing, answers)).toBeNull();
+    const patch = proposalPatch(asIs, today, drawing, { ...answers, waits: { unknown: "24" } })!;
+    expect(applyScenarioPatch(asIs, patch as never).draft.waits).toEqual({ unknown: { meanMinutes: 1440, distribution: "fixed" } });
   });
 
   it("asks again for a decision with a new way out", () => {
@@ -45,10 +56,11 @@ describe("proposalPatch", () => {
     tasks: { check: { minutes: "2,5", resourceId: "control" } },
     gateways: { limit: { l1: "10", l2: "90" } },
     resources: { control: { amount: "1", costPerHour: "30" } },
+    waits: {},
   };
 
   it("never fills a missing answer", () => {
-    expect(empty).toEqual({ tasks: { check: { minutes: "", resourceId: "control" } }, gateways: { limit: { l1: "", l2: "" } }, resources: { control: { amount: "", costPerHour: "" } } });
+    expect(empty).toEqual({ tasks: { check: { minutes: "", resourceId: "control" } }, gateways: { limit: { l1: "", l2: "" } }, resources: { control: { amount: "", costPerHour: "" } }, waits: {} });
     expect(proposalPatch(asIs, today, toBe, empty)).toBeNull();
     for (const broken of [
       { ...answers, tasks: { check: { minutes: "", resourceId: "control" } } },

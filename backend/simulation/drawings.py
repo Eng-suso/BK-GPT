@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from backend.schemas.simulation import ScenarioTemplateGateway, ScenarioTemplateResponse, ScenarioTemplateTask
+from backend.schemas.simulation import ScenarioTemplateGateway, ScenarioTemplateResponse, ScenarioTemplateTask, ScenarioTemplateWait
 from backend.schemas.simulation_scenarios import (
     CreateScenarioRequest,
     ScenarioPatchOp,
@@ -27,15 +27,16 @@ from backend.workspace_services.impact_review import ReviewNotFound, proposal_dr
 
 @dataclass(frozen=True, slots=True)
 class NewElements:
-    """I passi e le scelte del disegno nuovo che quello di oggi non ha."""
+    """I passi, le scelte e le attese del disegno nuovo che quello di oggi non ha."""
 
     tasks: tuple[ScenarioTemplateTask, ...]
     gateways: tuple[ScenarioTemplateGateway, ...]
+    waits: tuple[ScenarioTemplateWait, ...]
 
 
 def new_elements(today: ScenarioTemplateResponse, proposed: ScenarioTemplateResponse) -> NewElements:
     """Una scelta con un'uscita nuova e' nuova: le sue percentuali di oggi non bastano piu'."""
-    tasks = {task.element_id for task in today.tasks}
+    tasks, waits = {task.element_id for task in today.tasks}, {wait.element_id for wait in today.waits}
     branches = {gateway.element_id: {branch.flow_id for branch in gateway.branches} for gateway in today.gateways}
     return NewElements(
         tasks=tuple(task for task in proposed.tasks if task.element_id not in tasks),
@@ -45,6 +46,8 @@ def new_elements(today: ScenarioTemplateResponse, proposed: ScenarioTemplateResp
             if gateway.escalation is None
             and not {branch.flow_id for branch in gateway.branches} <= branches.get(gateway.element_id, set())
         ),
+        # Un timer porta la sua durata nel disegno: e' gia' una risposta.
+        waits=tuple(wait for wait in proposed.waits if wait.element_id not in waits and wait.seconds is None),
     )
 
 
@@ -56,7 +59,8 @@ def unanswered(new: NewElements, draft: dict[str, Any]) -> list[str]:
         flows = {branch.flow_id for branch in gateway.branches}
         if not any(flows <= set(values.get(gateway.element_id) or {}) for values in (gateways, rules)):
             missing.append(gateway.name or gateway.element_id)
-    return missing
+    waits = draft.get("waits") or {}
+    return missing + [wait.name for wait in new.waits if not isinstance(waits.get(wait.element_id), dict)]
 
 
 def create_from_proposal(model: dict[str, Any], request: CreateScenarioRequest) -> SimulationScenarioWorkspaceResponse:

@@ -2349,7 +2349,8 @@
         "caseAttributes": "Case attributes",
         "casePriorities": "Case priorities",
         "excludedResourceIds": "Excluded resources",
-        "dismissedClaims": "Dismissed sources"
+        "dismissedClaims": "Dismissed sources",
+        "waits": "Waits"
       },
       "branchTo": "Branch to {{target}}",
       "workspace": {
@@ -2431,7 +2432,9 @@
         "total": "The shares add up to {{total}}%: they must add up to 100%.",
         "incomplete": "Fill in the fields to continue.",
         "submit": "Create and simulate",
-        "assumptions": "Assumptions on new steps and changed values"
+        "assumptions": "Assumptions on new steps and changed values",
+        "wait": "New wait: {{name}}",
+        "hours": "How long the wait usually is, in hours"
       },
       "effects": {
         "rules": "Process rules",

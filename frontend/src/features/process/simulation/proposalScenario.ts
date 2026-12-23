@@ -12,6 +12,8 @@ import type { ScenarioTemplate } from "./simulationTypes";
 export type NewElements = {
   tasks: ScenarioTemplate["tasks"];
   gateways: ScenarioTemplate["gateways"];
+  /** Le attese senza una durata scritta nel disegno: senza risposta varrebbero zero. */
+  waits: NonNullable<ScenarioTemplate["waits"]>;
   /** I ruoli del disegno nuovo che lo scenario di oggi non ha. */
   resources: NonNullable<ScenarioTemplate["resources"]>;
 };
@@ -19,11 +21,13 @@ export type NewElements = {
 export function newElements(today: ScenarioTemplate, proposed: ScenarioTemplate, asIs: ScenarioDraft): NewElements {
   const tasks = new Set(today.tasks.map((task) => task.element_id));
   const flows = new Map(today.gateways.map((gateway) => [gateway.element_id, new Set(gateway.branches.map((branch) => branch.flow_id))]));
+  const waits = new Set((today.waits ?? []).map((wait) => wait.element_id));
   const roles = new Set([...asIs.resources.map((resource) => resource.id), ...(asIs.excludedResourceIds ?? [])]);
   return {
     tasks: proposed.tasks.filter((task) => !tasks.has(task.element_id)),
     gateways: proposed.gateways.filter((gateway) => !gateway.escalation
       && gateway.branches.some((branch) => !flows.get(gateway.element_id)?.has(branch.flow_id))),
+    waits: (proposed.waits ?? []).filter((wait) => !waits.has(wait.element_id) && wait.seconds == null),
     resources: (proposed.resources ?? []).filter((resource) => !roles.has(resource.id)),
   };
 }
@@ -49,6 +53,7 @@ export function drawingReference(asIs: ScenarioDraft, today: ScenarioTemplate, d
     resources: seeded.resources.filter((resource) => !roles.has(resource.id)),
     tasks: omit(seeded.tasks, added.tasks.map((task) => task.element_id)),
     gateways: omit(seeded.gateways, added.gateways.map((gateway) => gateway.element_id)),
+    ...(seeded.waits ? { waits: omit(seeded.waits, added.waits.map((wait) => wait.element_id)) } : {}),
   };
 }
 
@@ -58,6 +63,8 @@ export type ProposalAnswers = {
   /** Percentuale di casi per ogni uscita di una scelta nuova. */
   gateways: Record<string, Record<string, string>>;
   resources: Record<string, { amount: string; costPerHour: string }>;
+  /** Ore di attesa. */
+  waits: Record<string, string>;
 };
 
 export function emptyAnswers(added: NewElements, drawing: ScenarioTemplate): ProposalAnswers {
@@ -68,6 +75,7 @@ export function emptyAnswers(added: NewElements, drawing: ScenarioTemplate): Pro
     }])),
     gateways: Object.fromEntries(added.gateways.map((gateway) => [gateway.element_id, Object.fromEntries(gateway.branches.map((branch) => [branch.flow_id, ""]))])),
     resources: Object.fromEntries(added.resources.map((resource) => [resource.id, { amount: "", costPerHour: "" }])),
+    waits: Object.fromEntries(added.waits.map((wait) => [wait.element_id, ""])),
   };
 }
 
@@ -122,17 +130,24 @@ export function proposalPatch(
     if (!shares || sharesTotal(shares) !== 100) return null;
     gateways[gateway.element_id] = Object.fromEntries(Object.entries(shares).map(([flow, share]) => [flow, readNumber(share)!]));
   }
+  const waits: NonNullable<ScenarioDraft["waits"]> = {};
+  for (const wait of added.waits) {
+    const hours = readNumber(answers.waits[wait.element_id] ?? "");
+    if (hours === null) return null;
+    waits[wait.element_id] = { meanMinutes: hours * 60, distribution: "fixed" };
+  }
   return diffScenario(reference, {
     ...reference,
     resources: [...reference.resources, ...resources],
     tasks: { ...reference.tasks, ...tasks },
     gateways: { ...reference.gateways, ...gateways },
+    ...(added.waits.length ? { waits: { ...reference.waits, ...waits } } : {}),
   }) as WorkspaceScenario["patch"];
 }
 
 /** Gli id nuovi del disegno: la loro risposta non si puo' togliere, solo cambiare. */
 export function answeredIds(added: NewElements): Set<string> {
-  return new Set([...added.tasks, ...added.gateways].map((element) => element.element_id));
+  return new Set([...added.tasks, ...added.gateways, ...added.waits].map((element) => element.element_id));
 }
 
 function omit<T>(all: Record<string, T>, ids: string[]): Record<string, T> {

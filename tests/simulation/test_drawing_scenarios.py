@@ -7,6 +7,7 @@ import pytest
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.schemas.simulation import ScenarioTemplateResponse
 from backend.simulation.draft_request import expected_request_body
+from backend.simulation.drawings import new_elements, template_of, unanswered
 from backend.simulation.models import ProsimosSimulationResult
 from tests.simulation.test_simulation_ir_contract import MINIMAL_BPMN
 from tests.simulation.test_simulation_scenarios import AS_IS, TENANT_B, _url, _with_baseline
@@ -112,6 +113,16 @@ def test_what_does_not_exist_today_must_be_answered(api_client, new_bpmn_model):
     [scenario] = _create(api_client, model_id, proposal).json()["alternatives"]
     emptied = api_client.patch(_url(model_id, f"/{scenario['id']}"), json={"patch": [], "revision": 1})
     assert emptied.status_code == 400
+
+
+def test_a_new_wait_without_a_duration_is_asked_too():
+    wait = '<bpmn:intermediateCatchEvent id="Wait_1" name="Attesa del fornitore">{}</bpmn:intermediateCatchEvent>'
+    drawn = MINIMAL_BPMN.replace('<bpmn:task id="Task_C" name="Rifiuta" />', '<bpmn:task id="Task_C" name="Rifiuta" />' + wait.format("<bpmn:messageEventDefinition />"))
+    drawn = drawn.replace('targetRef="Task_A"', 'targetRef="Wait_1"').replace("</bpmn:process>", '<bpmn:sequenceFlow id="Flow_9" sourceRef="Wait_1" targetRef="Task_A" /></bpmn:process>')
+    new = new_elements(template_of(MINIMAL_BPMN), template_of(drawn))
+
+    assert unanswered(new, AS_IS) == ["Attesa del fornitore"]
+    assert unanswered(new, {**AS_IS, "waits": {"Wait_1": {"meanMinutes": 60, "distribution": "fixed"}}}) == []
 
 
 def test_only_a_fresh_proposal_of_this_process_with_a_drawing(api_client, new_bpmn_model):

@@ -444,7 +444,7 @@ function RunOnce({ run }: { run: () => void }) {
 
 function mergedTemplate(templates: (ScenarioTemplate | null)[]): ScenarioTemplate {
   const known = templates.filter((template): template is ScenarioTemplate => template !== null);
-  return { ...known[0], tasks: known.flatMap((template) => template.tasks), gateways: known.flatMap((template) => template.gateways) };
+  return { ...known[0], tasks: known.flatMap((template) => template.tasks), gateways: known.flatMap((template) => template.gateways), waits: known.flatMap((template) => template.waits ?? []) };
 }
 
 function DeltaLine({ delta, text }: { delta: ScenarioDelta; text: string }) {

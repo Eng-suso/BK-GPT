@@ -39,7 +39,7 @@ export type ChangeLabels = {
 export type ChangeNames = { elements: Record<string, string>; resources: Record<string, string> };
 type Names = ChangeNames;
 
-const ELEMENT_SECTIONS = new Set(["tasks", "gateways", "gatewayRules", "dismissedClaims"]);
+const ELEMENT_SECTIONS = new Set(["tasks", "gateways", "gatewayRules", "waits", "dismissedClaims"]);
 
 function readPath(draft: unknown, path: ScenarioPathStep[]): unknown {
   let node = draft;

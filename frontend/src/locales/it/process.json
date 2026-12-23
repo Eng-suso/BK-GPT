@@ -2351,7 +2351,8 @@
         "caseAttributes": "Attributi del caso",
         "casePriorities": "Priorità dei casi",
         "excludedResourceIds": "Risorse escluse",
-        "dismissedClaims": "Fonti scartate"
+        "dismissedClaims": "Fonti scartate",
+        "waits": "Attese"
       },
       "branchTo": "Ramo verso {{target}}",
       "workspace": {
@@ -2433,7 +2434,9 @@
         "total": "Le quote fanno {{total}}%: devono fare 100%.",
         "incomplete": "Completa i campi per continuare.",
         "submit": "Crea e simula",
-        "assumptions": "Ipotesi sui passi nuovi e valori cambiati"
+        "assumptions": "Ipotesi sui passi nuovi e valori cambiati",
+        "wait": "Attesa nuova: {{name}}",
+        "hours": "Quanto si aspetta di solito, in ore"
       },
       "effects": {
         "rules": "Regole del processo",

@@ -64,7 +64,7 @@ function ProposalForm({ lab, proposal, today, drawing, asIs, onClose, onCreated 
   const [answers, setAnswers] = React.useState<ProposalAnswers>(() => emptyAnswers(added, drawing));
   const [busy, setBusy] = React.useState(false);
   const patch = proposalPatch(asIs, today, drawing, answers);
-  const nothingNew = !added.tasks.length && !added.gateways.length && !added.resources.length;
+  const nothingNew = !added.tasks.length && !added.gateways.length && !added.resources.length && !added.waits.length;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -102,6 +102,12 @@ function ProposalForm({ lab, proposal, today, drawing, asIs, onClose, onCreated 
             </Question>
           );
         })}
+        {added.waits.map((wait) => (
+          <Question key={wait.element_id} title={t(`${KEY}.wait`, { name: wait.name })}>
+            <Field label={t(`${KEY}.hours`)}><Input inputMode="decimal" value={answers.waits[wait.element_id] ?? ""}
+              onChange={(e) => setAnswers((all) => ({ ...all, waits: { ...all.waits, [wait.element_id]: e.target.value } }))} /></Field>
+          </Question>
+        ))}
         {added.gateways.map((gateway) => {
           const shares = answers.gateways[gateway.element_id]!;
           const total = sharesTotal(shares);
