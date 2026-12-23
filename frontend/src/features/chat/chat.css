@@ -631,6 +631,14 @@
   white-space: normal;
 }
 
+.chat-mode-item-example {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-100);
+  font-style: italic;
+  line-height: 1.4;
+  white-space: normal;
+}
+
 /* Effort: quanto lo lascio ragionare. Segmentato e non a scomparsa, perche' la
    scelta va confrontata con le altre due, non ricordata a memoria. */
 .chat-effort {
