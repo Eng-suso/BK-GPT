@@ -6,7 +6,9 @@ import { ROUTES } from "@/app/routes";
 import type { Project } from "@/contracts/workspace";
 import FlowVisual from "@/features/chat/components/visuals/FlowVisual";
 import type { FlowVisual as FlowSpec } from "@/features/chat/lib/visualSpec";
-import { EmptyState } from "@/components/feedback";
+import { EmptyState, InlineNotice } from "@/components/feedback";
+import { useLang } from "@/features/process/simulation/eventlog/useLang";
+import { formatDuration } from "@/features/process/simulation/simulationResults";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
@@ -15,8 +17,11 @@ import { SegmentedControl } from "@/ui/segmented-control";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { useClientProcessesQuery } from "../api";
 import { processAreaTones } from "../processPlacement";
-import { matchProcessBoundaries, processHandoffs, useProcessBoundaries } from "../processHandoffs";
+import { boundaryKey } from "@/features/process/bpmn/processBoundaries";
+import { matchProcessBoundaries, useProcessBoundaries } from "../processHandoffs";
+import { PASSAGE_TONES, usePassages, type Passage } from "../processLinks";
 import { CompanyProcessLandscape } from "./CompanyProcessLandscape";
+import { PassageBadge, PassageEvidence, PassageList } from "./ProcessPassages";
 import "./ProjectProcessArchitecture.css";
 
 export function ProjectProcessOverview({ project }: { project: Project }) {
@@ -58,13 +63,18 @@ function ProjectDependencies({ project }: { project: Project }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const focusPath = (id: string) => ROUTES.projects.detail(processes.find(process => process.id === id)?.projectId ?? project.id)
     + "?" + new URLSearchParams({ tab: "architecture", process: id, scope });
-  const unique = processHandoffs(boundaries);
+  const lang = useLang();
+  const { passages: unique, indirect, logs, query: links } = usePassages(project.clientId, processes, boundaries);
+  const has = (...states: Passage["state"][]) => unique.some(passage => states.includes(passage.state));
   const spec: FlowSpec = {
     type: "flow", direction: width >= 580 ? "right" : "down",
     nodes: processes.map(process => ({
       id: process.id, label: process.name, detail: process.processArea || process.owner || t("architecture.noOwner"), kind: "step", tone: areaTone(process.processArea),
     })),
-    edges: unique,
+    edges: unique.map(({ from, to, events, state, link }) => ({
+      from: from.id, to: to.id, tone: PASSAGE_TONES[state],
+      label: [...events, state !== "contradicted" && state !== "unverified" && link?.wait ? formatDuration(link.wait.typical, lang) : ""].filter(Boolean).join(" · ") || undefined,
+    })),
   };
   return (
     <section aria-labelledby="process-overview-graph" className="architecture-overview overflow-hidden">
@@ -98,16 +108,38 @@ function ProjectDependencies({ project }: { project: Project }) {
         )}
       </div>
       <div className="architecture-overview-footer flex flex-wrap items-center justify-between gap-2 p-3 sm:px-5">
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="architecture-legend-line" aria-hidden="true" />
-          {t(failed ? "architecture.partial" : unique.length ? "architecture.suggestedLegend" : "architecture.emptyLinks")}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {has("confirmed", "found") && <span className="flex items-center gap-2"><span className="architecture-legend-line" data-tone="green" aria-hidden="true" />{t("passages.legend.seen")}</span>}
+          {has("contradicted") && <span className="flex items-center gap-2"><span className="architecture-legend-line" data-tone="red" aria-hidden="true" />{t("passages.legend.contradicted")}</span>}
+          {(failed || !unique.length || has("unverified")) && <span className="flex items-center gap-2"><span className="architecture-legend-line" aria-hidden="true" />{t(failed ? "architecture.partial" : unique.length ? "architecture.suggestedLegend" : "architecture.emptyLinks")}</span>}
+        </div>
         <div className="flex flex-wrap gap-1.5">
           <Badge variant="outline">{t("architecture.processCount", { count: processes.length })}</Badge>
           {unique.length > 0 && <Badge variant="outline">{t("architecture.linkCount", { count: unique.length })}</Badge>}
         </div>
       </div>
+      {links.isPending && <p role="status" className="px-4 pb-3 text-xs text-muted-foreground sm:px-5">{t("passages.checking")}</p>}
+      {links.isError && <LinksError retry={() => void links.refetch()} />}
+      {links.data && unique.length > 0 && <PassageList clientId={project.clientId} passages={unique} indirect={indirect} logs={logs} />}
     </section>
+  );
+}
+
+function LinksError({ retry }: { retry: () => void }) {
+  const { t } = useTranslation("projects");
+  return <InlineNotice tone="error" className="m-3" title={t("passages.failed")} action={<Button size="sm" variant="outline" onClick={retry}>{t("passages.retry")}</Button>} />;
+}
+
+function PassageTrack({ passage, current, pick }: { passage: Passage; current: string; pick: (id: string) => void }) {
+  return (
+    <div className="architecture-track grid items-stretch gap-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(2.2rem,.28fr)_minmax(0,1fr)]">
+      {[passage.from, passage.to].map((item, index) => <div key={item.id} className="contents">
+        {index === 1 && <span className="architecture-connector" data-state={passage.state} aria-hidden="true"><i /><ArrowRight className="hidden size-3.5 sm:block" /><ArrowDown className="size-3.5 sm:hidden" /></span>}
+        <Button variant={item.id === current ? "secondary" : "outline"} className="architecture-track-node h-auto min-h-12 justify-start whitespace-normal text-left" aria-label={item.name} aria-pressed={item.id === current} onClick={() => pick(item.id)}>
+          <span className="architecture-track-port" aria-hidden="true" /><span className="min-w-0"><span className="block break-words">{item.name}</span><span className="mt-0.5 block text-xs font-normal text-muted-foreground">{item.owner}</span></span>
+        </Button>
+      </div>)}
+    </div>
   );
 }
 
@@ -122,6 +154,7 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
   const processes = company ? companyQuery.data ?? project.processItems : project.processItems;
   const { boundaries, busy, failed } = useProcessBoundaries(processes);
   const findNeighbors = matchProcessBoundaries(boundaries);
+  const { passages, logs, query: links } = usePassages(project.clientId, processes, boundaries);
   const process = processes.find(item => item.id === picked) ?? processes[0];
   if (!process) return <EmptyState variant="inline" title={t("architecture.empty")} />;
   const selected = boundaries.find(item => item.process.id === process.id);
@@ -175,31 +208,36 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
             </div>
             {busy && <p role="status" className="text-sm text-muted-foreground">{t("architecture.loading")}</p>}
             {failed && <p role="status" className="text-sm text-muted-foreground">{t("architecture.partial")}</p>}
+            {links.isError && <LinksError retry={() => void links.refetch()} />}
             {(["input", "output"] as const).map(direction => {
               const rows = ports.filter(port => port.direction === direction);
+              const around = passages.filter(passage => (direction === "input" ? passage.to : passage.from).id === process.id);
+              const track = (passage: Passage) => (
+                <div key={passage.from.id + ">" + passage.to.id} className="grid gap-2">
+                  <PassageTrack passage={passage} current={process.id} pick={setPicked} />
+                  <PassageEvidence clientId={project.clientId} passage={passage} logs={logs} />
+                </div>
+              );
               return <section key={direction} className="grid gap-2">
                 <h3 className="text-sm font-semibold">{t(`architecture.${direction}`)}</h3>
                 {!rows.length && <p className="text-sm text-muted-foreground">{t("architecture.noEvents")}</p>}
                 {rows.map(port => {
-                  const neighbors = findNeighbors(process.id, port);
+                  const known = new Set(findNeighbors(process.id, port).map(neighbor => neighbor.id));
+                  const matching = around.filter(({ from, to, events }) => known.has(direction === "input" ? from.id : to.id) && events.some(event => boundaryKey(event) === boundaryKey(port.label)));
                   return <Surface key={port.id} variant="panel" className="architecture-handoff grid gap-3 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="min-w-0 break-words text-sm font-medium">{port.label}</span>
-                      <Badge variant="outline">{t(neighbors.length ? "architecture.suggested" : "architecture.noMatch")}</Badge>
+                      {matching.length === 1 ? <PassageBadge passage={matching[0]} /> : !matching.length && <Badge variant="outline">{t("architecture.noMatch")}</Badge>}
                     </div>
-                    {neighbors.map(neighbor => {
-                      const [source, target] = direction === "input" ? [neighbor, process] : [process, neighbor];
-                      return <div key={neighbor.id} className="architecture-track grid items-stretch gap-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(2.2rem,.28fr)_minmax(0,1fr)]">
-                        {[source, target].map((item, index) => <div key={item.id} className="contents">
-                          {index === 1 && <span className="architecture-connector" aria-hidden="true"><i /><ArrowRight className="hidden size-3.5 sm:block" /><ArrowDown className="size-3.5 sm:hidden" /></span>}
-                          <Button variant={item.id === process.id ? "secondary" : "outline"} className="architecture-track-node h-auto min-h-12 justify-start whitespace-normal text-left" aria-label={item.name} aria-pressed={item.id === process.id} onClick={() => setPicked(item.id)}>
-                            <span className="architecture-track-port" aria-hidden="true" /><span className="min-w-0"><span className="block break-words">{item.name}</span><span className="mt-0.5 block text-xs font-normal text-muted-foreground">{item.owner}</span></span>
-                          </Button>
-                        </div>)}
-                      </div>;
-                    })}
+                    {matching.map(passage => <div key={passage.from.id + ">" + passage.to.id} className="grid gap-2">{matching.length > 1 && <PassageBadge passage={passage} />}{track(passage)}</div>)}
                   </Surface>;
                 })}
+                {around.filter(passage => passage.state === "found").map(passage => (
+                  <Surface key={passage.from.id + ">" + passage.to.id} variant="panel" className="architecture-handoff grid gap-3 p-3">
+                    <PassageBadge passage={passage} />
+                    {track(passage)}
+                  </Surface>
+                ))}
               </section>;
             })}
           </TabsContent>
