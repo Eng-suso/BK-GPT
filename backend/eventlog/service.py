@@ -89,8 +89,8 @@ def upload_event_log(
         raise EventLogFileError("Formato non supportato: servono CSV o XES.")
     if delimiter is not None and filename.lower().endswith(".xes"):
         raise EventLogFileError(_XES_HAS_NO_DELIMITER)
-    ensure_storage_room(len(payload))
     content_hash = hashlib.sha256(payload).hexdigest()
+    ensure_storage_room(len(payload), content_hash=content_hash, log_of_process=process_id)
     file = workbench.LogFile(filename, content_hash, len(payload), delimiter, load=lambda: payload)
     first = workbench.run(file, None, questions.preview)
     stored = storage.store_event_log(storage.NewEventLog(

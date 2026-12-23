@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import re
+import threading
+import time
 import uuid
 from collections.abc import Iterator
 
@@ -190,8 +192,16 @@ def test_no_api_route_escapes_the_limits():
 
 
 @pytest.mark.parametrize("path", ["/v1/workspace/projects/x/sources/upload", "/v1/audio/transcriptions"])
-@pytest.mark.parametrize("declared", [True, False])
-def test_a_stranger_cannot_make_the_app_read_a_large_body(authenticated, path, declared):
+@pytest.mark.parametrize(
+    "framing",
+    [
+        {"content-length": "20000000"},
+        {"transfer-encoding": "chunked"},
+        # Tutte e due: il server legge a pezzi, la lunghezza dichiarata e' una bugia.
+        {"content-length": "1", "transfer-encoding": "chunked"},
+    ],
+)
+def test_a_stranger_cannot_make_the_app_read_a_large_body(authenticated, path, framing):
     sent = 0
 
     async def body():
@@ -201,8 +211,7 @@ def test_a_stranger_cannot_make_the_app_read_a_large_body(authenticated, path, d
             yield b"x" * 1_000_000
 
     async def post(headers: dict[str, str]) -> httpx.Response:
-        headers = {"content-type": "multipart/form-data; boundary=b", **headers}
-        headers |= {"content-length": "20000000"} if declared else {"transfer-encoding": "chunked"}
+        headers = {"content-type": "multipart/form-data; boundary=b", **headers, **framing}
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
             return await client.post(path, content=body(), headers=headers)
 
@@ -302,6 +311,66 @@ def test_a_client_that_leaves_gives_the_place_back(slow_app):
     assert slots._busy == {}
 
 
+def test_the_place_stays_taken_while_the_agent_still_works(slow_app):
+    """Chi chiude la connessione a meta' turno non ne puo' aprire un altro."""
+    api, slots, _release = slow_app
+    done = threading.Event()
+
+    @api.post("/agente", dependencies=[Depends(limited(RateLimit("prova", 100, 60), slots))])
+    def agent() -> StreamingResponse:
+        def words():
+            place = rate_limits.current_place.get()
+            assert place is not None
+            place.hold()
+            threading.Thread(target=lambda: (done.wait(5), place.release())).start()
+            yield b"inizio"
+
+        return StreamingResponse(words())
+
+    client = TestClient(api)
+    assert [client.post("/agente").status_code for _ in range(3)] == [200, 200, 429]
+    done.set()
+    deadline = time.monotonic() + 3
+    while slots._busy and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert slots._busy == {}
+
+
+def test_a_chat_turn_keeps_its_place_after_the_client_left(monkeypatch):
+    from backend.services import agent_runtime
+
+    started, answered = threading.Event(), threading.Event()
+
+    class SlowAgent:
+        def stream(self, *_args, **_kwargs):
+            started.set()
+            answered.wait(5)
+            return iter(())
+
+    monkeypatch.setattr(agent_runtime, "get_agent", lambda *_a, **_k: SlowAgent())
+    monkeypatch.setattr(agent_runtime, "KEEPALIVE_SECONDS", 0)
+    monkeypatch.setattr(settings, "delir_fake_llm", False)
+    slots = Slots("prova", at_once=4, wait_seconds=0, message="no")
+    place = asyncio.run(slots.enter("a"))
+    token = rate_limits.current_place.set(place)
+    try:
+        events = agent_runtime.stream_agent_events(
+            thread_id=f"posto-{uuid.uuid4()}", model_name="gpt-6-luna", messages=[{"role": "user", "content": "ciao"}]
+        )
+        while not started.is_set():
+            next(events)
+        events.close()
+    finally:
+        rate_limits.current_place.reset(token)
+    place.release()  # la risposta e' finita
+    assert slots._busy == {"a": 1}
+    answered.set()
+    deadline = time.monotonic() + 5
+    while slots._busy and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert slots._busy == {}
+
+
 def test_a_file_waits_for_its_turn_instead_of_failing():
     slots = Slots("file", at_once=1, wait_seconds=5, message="no")
 
@@ -327,12 +396,18 @@ def test_an_account_cannot_fill_the_disk(monkeypatch):
 
     from backend.workspace_database.storage_quota import used_storage_bytes
 
+    # Un contenuto nuovo a ogni giro: lo stesso file conta una volta sola.
+    one = uuid.uuid4().hex.encode() * 2 + b"a" * 16
     before = used_storage_bytes()
     monkeypatch.setattr(settings, "account_storage_max_bytes", before + 100)
-    first = api_client.post(url, data=form, files={"file": ("a.txt", b"a" * 80, "text/plain")})
+    first = api_client.post(url, data=form, files={"file": ("a.txt", one, "text/plain")})
     assert first.status_code == 201, first.text
     assert used_storage_bytes() == before + 80
-    second = api_client.post(url, data=form, files={"file": ("b.txt", b"b" * 80, "text/plain")})
+    second = api_client.post(url, data=form, files={"file": ("b.txt", uuid.uuid4().bytes * 5, "text/plain")})
     assert second.status_code == 413
     assert second.json()["error"]["code"] == "storage_full"
-    assert "Elimina le fonti" in second.json()["error"]["message"]
+    assert "elimina un progetto" in second.json()["error"]["message"]
+    # Lo stesso file non occupa altro spazio: ricaricarlo serve a farlo rileggere.
+    again = api_client.post(url, data=form, files={"file": ("a.txt", one, "text/plain")})
+    assert again.status_code in {200, 201}, again.text
+    assert used_storage_bytes() == before + 80
