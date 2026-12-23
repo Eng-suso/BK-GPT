@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +43,14 @@ describe("project sections", () => {
     expect(screen.getByText("DeliR: Le interviste sono finite.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Lascia aggiornare a DeliR" }));
     expect(sent()[1]).toEqual({ method: "PATCH", body: { release: ["status"] } });
+  });
+
+  it("sends only what was touched, so an update by DeliR is not undone", async () => {
+    mount(<ProjectStanding project={project} />);
+    await userEvent.click(screen.getByRole("button", { name: "Modifica: A che punto siamo" }));
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "60" } });
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(sent()[1]).toEqual({ method: "PATCH", body: { progress: 60 } });
   });
 
   it("renames a milestone without losing that it was reached", async () => {

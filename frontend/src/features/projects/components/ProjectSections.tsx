@@ -39,7 +39,8 @@ function EditableSection<Draft>({
   title: string;
   /** La bozza da cui si parte, letta quando si apre. */
   start: () => Draft;
-  toFields: (draft: Draft) => ProjectFields;
+  /** I campi da scrivere; `opened` e' la bozza com'era all'apertura. */
+  toFields: (draft: Draft, opened: Draft) => ProjectFields;
   form: (draft: Draft, set: (draft: Draft) => void) => ReactNode;
   aside?: ReactNode;
   className?: string;
@@ -48,9 +49,15 @@ function EditableSection<Draft>({
   const { t } = useTranslation("projects");
   const { t: tCommon } = useTranslation("common");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [opened, setOpened] = useState<Draft | null>(null);
   const update = useUpdateProjectFieldsMutation(project.id);
+  const open = () => {
+    const first = start();
+    setOpened(first);
+    setDraft(first);
+  };
   const save = (current: Draft) =>
-    update.mutate(toFields(current), {
+    update.mutate(toFields(current, opened ?? current), {
       onSuccess: () => setDraft(null),
       onError: (error) => toast.error(httpErrorMessage(error, t("form.error.save"))),
     });
@@ -62,7 +69,7 @@ function EditableSection<Draft>({
         <div className="flex items-center gap-1">
           {aside}
           {draft === null ? (
-            <Button variant="ghost" size="icon-sm" aria-label={t("detail.sections.edit", { section: title })} title={tCommon("lifecycle.actions.edit")} onClick={() => setDraft(start())}>
+            <Button variant="ghost" size="icon-sm" aria-label={t("detail.sections.edit", { section: title })} title={tCommon("lifecycle.actions.edit")} onClick={open}>
               <Pencil aria-hidden />
             </Button>
           ) : null}
@@ -87,6 +94,11 @@ function EditableSection<Draft>({
       )}
     </section>
   );
+}
+
+/** Solo cio' che il consulente ha toccato: il resto puo' averlo aggiornato DeliR nel frattempo. */
+function onlyChanged<Draft extends ProjectFields>(draft: Draft, opened: Draft): ProjectFields {
+  return Object.fromEntries(Object.entries(draft).filter(([field, value]) => value !== opened[field as keyof Draft]));
 }
 
 const filled = (values: string[]) => values.map((value) => value.trim()).filter(Boolean);
@@ -135,7 +147,7 @@ export function ProjectStanding({ project, className }: { project: Project; clas
       title={t("detail.sections.standing")}
       className={className}
       start={() => ({ phase: project.phase, status: project.status as string, progress: project.progress })}
-      toFields={(draft) => draft}
+      toFields={onlyChanged}
       form={(draft, set) => (
         <>
           <Field label={t("form.fields.phase")}>
@@ -174,7 +186,7 @@ export function ProjectFrame({ project, className }: { project: Project; classNa
       title={t("detail.sections.frame")}
       className={className}
       start={() => ({ lead: project.lead ?? "", start_date: project.startDate ?? "", end_date: project.endDate ?? "" })}
-      toFields={(draft) => ({ ...draft, lead: draft.lead.trim() })}
+      toFields={(draft, opened) => onlyChanged({ ...draft, lead: draft.lead.trim() }, opened)}
       form={(draft, set) => (
         <>
           <Field label={t("form.fields.lead")}>
