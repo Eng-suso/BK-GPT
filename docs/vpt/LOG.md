@@ -18,7 +18,24 @@ Modello:
 
 ---
 
-## 2026-12-23 — MATRICE M4 un disegno per categoria — fatto (PR da aprire)
+## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto (PR da aprire)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`, `security-review`.
+- Meta: ogni documento abbinato oppure "non associabile" con il motivo, uguale al calcolo indipendente → misura: 47 valori su
+  47 sui 251.734 casi (`python -m scripts.documents_reference <categorie.csv>`, `bench-bpic2019/documents-whole.json`); la
+  schermata risponde in 4,3 s.
+- Iterazioni: 1) poche date sbagliate nel futuro facevano sembrare tutto in ritardo → la fine del file è il 99,9° percentile;
+  2) 4.275 casi con più pagamenti che fatture: aprendone uno si è visto che la fattura era stata annullata dopo il pagamento →
+  l'annullamento che spiega la differenza ha il suo esito, ne restano 729; 3) schermata: prima la risposta, meno testo; 4) la
+  prova E2E ha trovato un caso aperto fuori vista → il pannello lo porta in vista.
+- Prove segrete aggiunte per M1-M5a: casi a caso a ogni giro contro un secondo calcolo.
+- Gate UX: `ux/M5/`, desktop e mobile, demo e dataset intero (solo desktop).
+- Limiti: il BPI Challenge non ha il numero di fattura e il suo importo è dell'ordine, non del documento: quale fattura copra
+  quale consegna non si può sapere con certezza. Il numero di documento è provato su dati sintetici.
+- Prossimo passo: M5b.
+
+## 2026-12-23 — MATRICE M4 un disegno per categoria — fatto (PR #281, unita)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `react-state-management`, `ui-ux-designer`, `ui-visual-validator`,
   `accessibility-compliance-accessibility-audit`, `code-review`, `simplify`, `security-review` (nessun rilievo). Revisione senza sotto-agenti.

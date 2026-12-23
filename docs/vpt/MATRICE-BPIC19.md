@@ -18,7 +18,9 @@ qualsiasi processo: niente è costruito su questo dataset.
 | Fitness | verde | token-based replay, metodo scritto a schermo; sul processo di acquisto 0,984, uguale a PM4Py | già raggiunto; su 347 reti di prova 340 entro 0,001, le altre 7 al massimo a 0,005 (percorsi silenziosi equivalenti, PM4Py ne sceglie un altro) | M3 fatto |
 | Precision | verde | escaping edges, spiegata come "strade previste che nessuno prende"; uguale a PM4Py su 347 reti su 347 | già raggiunto | M3 fatto |
 | Tempi di ciclo | verde | durata totale e tempo fra due passi scelti: mediana, media, P90 | già raggiunto; dettagli in `bench-bpic2019/` | M1 fatto |
-| Fatture multiple | manca | ripetizioni contate solo come scostamento | ogni consegna, fattura e pagamento associati, oppure "non associabile" con il motivo | M5 |
+| Fatture multiple | verde | passo «Consegne e fatture»: ogni consegna, fattura e pagamento è abbinato, con la forza della prova, oppure segnalato con il motivo; ogni segnale apre i casi sulle righe che lo provano | già raggiunto: 47 valori su 47 uguali al calcolo indipendente sui 251.734 casi. Il dataset non ha il numero di fattura: gli abbinamenti sono dedotti e lo si dichiara; con il numero diventano certi | M5a fatto |
+| Dipendenze fra processi | manca | mappa di aree e macroprocessi (PR #279); le frecce nascono da nomi di evento uguali | ogni freccia confermata o smentita dai dati, con quanti casi e quanto si aspetta fra un processo e l'altro | M5b |
+| To-Be misurato | parziale | la proposta disegnata e lo scenario simulato sono due oggetti separati | la modifica disegnata diventa lo scenario: effetto su tempi, costi, regole e processi a valle | M7 |
 | Regole di compliance | verde | sei forme di regola scritte a parole o composte con le scelte, rilette e confermate; quattro esiti con il motivo; ogni violazione apre il caso sulla riga che la prova | già raggiunto; 7 regole e 28 esiti uguali al calcolo indipendente, sull'estratto e sui 251.734 casi | M3 fatto |
 | Fornitori e rework | verde | gruppi per qualunque colonna del file, passi ripetuti, quota di casi con un passo scelto (anche un annullamento), confronto "a parità di" | già raggiunto | M1 fatto |
 | Analisi predittiva | manca | — | sui casi aperti, durata residua con intervallo; batte la media semplice su mesi mai visti | M6 |
@@ -26,7 +28,8 @@ qualsiasi processo: niente è costruito su questo dataset.
 | Simulazione To-Be | verde | tre scenari; 91 giorni reali contro 95 simulati su mesi mai usati | già raggiunto sull'estratto; le ipotesi restano dichiarate | — |
 | ROI realizzato dal cliente | manca | — | **non si ottiene col codice:** serve un cliente vero, con misura prima e dopo l'intervento | V1 |
 
-Verdi 10, parziali 0, mancanti 3.
+Verdi 11, parziali 1, mancanti 3. Le due righe su dipendenze e To-Be sono state aggiunte il 2026-12-23
+(decisione di Sohayb): il BPI Challenge contiene solo acquisti, quindi non bastano i suoi dati per provarle.
 
 ## Ordine
 
@@ -36,12 +39,37 @@ Verdi 10, parziali 0, mancanti 3.
 3. **M3 Regole, precision e fitness. Fatto il 2026-12-22.** Qui anche due limiti trovati rivedendo i confronti: "a parità di" su più colonne
    insieme, e finali alternativi nell'avviso dei casi tagliati ai bordi.
 4. **M4 Un disegno per categoria, ricavato dal log. Fatto il 2026-12-23.**
-5. **M5 Consegne, fatture e pagamenti multipli.**
-6. **M6 Previsioni.** Ultimo: vale poco se i passi prima non sono solidi.
+5. **M5a Consegne, fatture e pagamenti. Fatto il 2026-12-23.**
+6. **M5b Le frecce della mappa confermate dai dati.** Un log solo non può confermare una freccia fra due processi: servono
+   più log della stessa azienda, collegati da un codice comune. Dentro ci sono anche l'attesa fra un processo e l'altro e i
+   processi creati dal log (M4) che entrano nella mappa con area, macroprocesso e collegamenti.
+7. **M7 To-Be misurato.** La modifica disegnata diventa lo scenario simulato: effetto su tempi, costi e processi a valle, e
+   nessuna regola di M3 violata senza dirlo.
+8. **M6 Previsioni.** Ultimo: vale poco se i passi prima non sono solidi. Comprende l'effetto a valle di un ritardo.
+
+Per provare M5b e M7 su un'azienda intera serve un cliente vero, come per V1: finché non c'è, si dichiara.
 
 V1 va in parallelo e non dipende dallo sviluppo: un consulente con un cliente vero.
 
 Ogni blocco è una PR a sé, con gate UX, code review e nuova misura della matrice.
+
+## Prove di ogni blocco
+
+Un blocco si chiude solo con tutte e tre (richiesta di Sohayb, 2026-12-23):
+
+- **unità**: una regola alla volta, con dati scritti a mano;
+- **integrazione**: dalle API, con PostgreSQL vero;
+- **segrete**: casi mai visti, generati a caso a ogni giro e confrontati con un secondo calcolo. Se una fallisce, il
+  messaggio dà il seme per ripeterla (`DELIR_SECRET_SEED`, `DELIR_SECRET_ROUNDS`).
+
+| Blocco | Unità | Integrazione | Segrete (`tests/eventlog/test_secret.py`) |
+|---|---|---|---|
+| M1 | `test_comparisons.py` | `test_eventlog_api.py` | fatte |
+| M2 | `test_large_logs.py` | `test_eventlog_import.py` | fatte |
+| M3 | `test_rules.py`, `test_conformance.py` | `test_compliance_api.py` | fatte |
+| M4 | `test_split.py`, `test_discovery.py` | `test_split_api.py` | fatte |
+| M5a | `test_documents.py` | `test_documents_api.py` | fatte |
+| M5b, M7, M6 | da fare con il blocco | da fare con il blocco | da fare con il blocco |
 
 ## Cosa non diremo
 
