@@ -1,7 +1,7 @@
 """Le sessioni di accesso: quando sono iniziate e quando la persona e' uscita.
 
-Revision ID: 0051_login_sessions
-Revises: 0050_process_placement
+Revision ID: 0052_login_sessions
+Revises: 0051_event_log_origin
 Create Date: 2026-12-23
 
 Nessun token e nessun indirizzo: solo l'identificativo della sessione (SEC-27,
@@ -11,8 +11,8 @@ Nessun token e nessun indirizzo: solo l'identificativo della sessione (SEC-27,
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0051_login_sessions"
-down_revision = "0050_process_placement"
+revision = "0052_login_sessions"
+down_revision = "0051_event_log_origin"
 branch_labels = None
 depends_on = None
 
