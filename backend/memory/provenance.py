@@ -1330,6 +1330,63 @@ def render_provenance_section(
     return "\n".join(lines)
 
 
+# Il segno con cui la chat riconosce le fonti e le mostra chiuse sotto la
+# risposta (`frontend/src/features/chat/lib/visualSegments.ts`). E' un commento:
+# dove nessuno lo riconosce non si vede, e la sezione resta markdown.
+ANSWER_SOURCES_MARKER = "<!-- delir:sources -->"
+ANSWER_SOURCES_LIMIT = 8
+
+
+def entries_used_by(answer: str, entries: Iterable[LedgerEntry]) -> list[LedgerEntry]:
+    """Le affermazioni del registro che la risposta usa, nell'ordine del registro.
+
+    Usata = una frase della risposta ne porta le parole, con la stessa misura
+    che decide se una fonte regge una proposizione.
+    """
+    sentences = _sentences(answer)
+    return [
+        entry
+        for entry in entries
+        if _content_stems(entry.claim.statement)
+        and any(statement_carries_assertion(entry.claim.statement, sentence) for sentence in sentences)
+    ]
+
+
+def render_answer_sources(answer: str, entries: Iterable[LedgerEntry]) -> str:
+    """Le fonti di questa risposta, raggruppate per voce.
+
+    A differenza di `render_provenance_section`, che risponde a "fammi vedere
+    tutto", qui c'e' solo cio' che serve a verificare cio' che si e' appena
+    letto. Il grado di sostegno si scrive quando non e' il caso normale (una
+    voce che riferisce): ripeterlo su ogni riga lo rendeva invisibile.
+    """
+    used = entries_used_by(answer, entries)[:ANSWER_SOURCES_LIMIT]
+    if not used:
+        return ""
+    by_voice: dict[str, list[LedgerEntry]] = {}
+    for entry in used:
+        by_voice.setdefault(entry.claim.voice or "Fonte non dichiarata", []).append(entry)
+
+    lines = [ANSWER_SOURCES_MARKER, "", "**Da dove viene**"]
+    for voice, items in by_voice.items():
+        lines += ["", f"**{voice}**", ""]
+        for entry in items:
+            others = ", ".join(dict.fromkeys(entry.corroborating_sources))
+            note = (
+                f" (lo dice anche {others})"
+                if others
+                else ""
+                if entry.support == "single_source"
+                else f" ({SUPPORT_LABEL_IT.get(entry.support, entry.support)})"
+            )
+            claim = entry.claim
+            if claim.quote.strip() and claim.quote_verified:
+                lines.append(f"- {claim.statement}{note}  \n  «{claim.quote.strip()}»")
+            else:
+                lines.append(f"- {claim.statement}{note}")
+    return "\n".join(lines)
+
+
 @dataclass
 class LedgerSummary:
     """Cosa il registro dice nel suo insieme, per il nodo che scrive la risposta."""
