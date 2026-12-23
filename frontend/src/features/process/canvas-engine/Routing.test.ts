@@ -34,6 +34,19 @@ describe("connection geometry",()=>{
     const source=shape("Task",100,100,160,88),target=shape("Task",400,200,160,88);
     expect(new OrthogonalLayout().layoutConnection(line(source,target),{source,target})).toEqual(new OrthogonalLayout().layoutConnection({...line(source,target),source:undefined,target:undefined},{source,target}));
   });
+  it.each([[40,20],[90,-160],[-300,240]])("keeps finite coordinates when only the source moves by %i,%i",(dx,dy)=>{
+    // diagram-js passes `false` for the end that stayed still: reading its x
+    // broke the drop and left the drag stuck to the pointer.
+    const source=shape("Task",100+dx,100+dy,160,88),target=shape("Task",400,100,160,88);
+    for(const old of [[{x:260,y:144},{x:400,y:144}],[{x:260,y:144},{x:330,y:144},{x:330,y:120},{x:400,y:120}]]){
+      const moved={x:old[0].x+dx,y:old[0].y+dy};
+      for(const hints of [{connectionStart:moved,connectionEnd:false},{connectionStart:moved,connectionEnd:undefined}]){
+        const points=new OrthogonalLayout().layoutConnection(line(source,target,old),hints);
+        expect(points.length).toBeGreaterThan(1);
+        expect(points.every(point=>Number.isFinite(point.x)&&Number.isFinite(point.y))).toBe(true);
+      }
+    }
+  });
   it("crops a manually edited endpoint from the task centre back to its border",()=>{
     const source=shape("StartEvent",40,100,36,36),target=shape("Task",250,100,160,88);
     const points=docking.getCroppedWaypoints(line(source,target,[{x:58,y:118},{x:160,y:118},{x:160,y:270},{x:330,y:270},{x:330,y:144}]),source,target);
