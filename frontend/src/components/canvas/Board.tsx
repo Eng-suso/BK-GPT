@@ -76,7 +76,7 @@ const MAX_HEIGHT = 900;
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 1.6;
 /** Sotto questa misura i nomi non si leggono: meglio scorrere che rimpicciolire. */
-const READABLE_ZOOM = 0.85;
+const READABLE_ZOOM = 0.78;
 const DRAG_THRESHOLD = 4;
 const STEP = 16;
 

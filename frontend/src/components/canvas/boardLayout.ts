@@ -21,7 +21,7 @@ const GAP = 12;
 /** Fra due riquadri uniti da un passaggio serve posto per il suo nome. */
 const LINK_GAP = 56;
 const BETWEEN = 48;
-const RANK = 176;
+const RANK = 156;
 
 type Input = {
   groups: { id: string }[];
@@ -241,7 +241,7 @@ export function routeLink(from: Box, to: Box, others: Box[] = []): Route {
   return curve(a, c, d, b);
 }
 
-export const LABEL = { h: 24, maxWidth: 168 };
+export const LABEL = { h: 24, maxWidth: 140 };
 
 /** Il nome del passaggio, sulla sua curva e senza coprire altri nomi o riquadri. */
 export function placeLabel(route: Route, text: string, busy: Box[]): Box {

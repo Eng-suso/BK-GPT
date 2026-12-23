@@ -141,7 +141,7 @@
       "empty": "Nessun processo in scope"
     },
     "milestones": {
-      "empty": "Nessuna milestone registrata",
+      "empty": "Nessuna tappa ancora",
       "emptyDescription": "Le tappe dicono cosa chiude ogni parte dell’incarico. Aggiungile con la matita, o chiedile in chat.",
       "reached": "{{done}} di {{total}} raggiunte",
       "progressLabel": "Milestone raggiunte",
@@ -153,7 +153,7 @@
     },
     "sources": {
       "empty": "Nessuna fonte collegata",
-      "emptyDescription": "Documenti, interviste, registrazioni ed export su cui poggia la ricostruzione. Le registra l'agente quando le ricevi, o tu dalla chat di progetto.",
+      "emptyDescription": "Carica qui documenti, interviste e registrazioni: DeliR li legge e li usa nelle risposte.",
       "search": "Cerca fonti…",
       "type": "Tipo",
       "shown": "{{shown}} di {{total}} fonti",
@@ -315,7 +315,7 @@
       "status": "Stato",
       "progress": "Avanzamento (%)",
       "nextStep": "Prossimo passo",
-      "milestones": "Milestone",
+      "milestones": "Tappe",
       "deliverables": "Deliverable",
       "openIssues": "Punti aperti"
     },
@@ -337,7 +337,7 @@
     "list": {
       "add": "Aggiungi voce",
       "remove": "Rimuovi voce",
-      "emptyMilestones": "Nessuna milestone.",
+      "emptyMilestones": "Nessuna tappa",
       "emptyDeliverables": "Nessun deliverable.",
       "emptyOpenIssues": "Nessun punto aperto."
     },
@@ -418,7 +418,7 @@
         "updated": "Processo «{{name}}» aggiornato."
       },
       "createDescription": "Crea il record del processo e il suo modello BPMN vuoto. Non disegna nulla.",
-      "editDescription": "Modifica il record. Il contenuto del modello BPMN non viene toccato."
+      "editDescription": "Nome, stato e responsabile. Il diagramma resta com’è."
     }
   }
 }

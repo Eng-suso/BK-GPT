@@ -153,7 +153,7 @@
     },
     "sources": {
       "empty": "No linked sources",
-      "emptyDescription": "Documents, interviews, recordings and exports the reconstruction rests on. The agent records them as you hand them over, or you do from the project chat.",
+      "emptyDescription": "Upload documents, interviews and recordings here: DeliR reads them and uses them in its answers.",
       "search": "Search sources…",
       "type": "Type",
       "shown": "{{shown}} of {{total}} sources",
@@ -418,7 +418,7 @@
         "updated": "Process “{{name}}” updated."
       },
       "createDescription": "Creates the process record and its empty BPMN model. It draws nothing.",
-      "editDescription": "Edits the record. The BPMN model content is left untouched."
+      "editDescription": "Name, status and owner. The diagram stays as it is."
     }
   }
 }

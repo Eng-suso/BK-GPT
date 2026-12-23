@@ -1,8 +1,7 @@
 .board { display: flex; flex-direction: column; min-width: 0; }
 .board--expanded { flex: 1; min-height: 0; }
-.board--expanded .board-toolbar { flex: 1 1 15rem; min-width: 0; }
-
-.board-frame { flex: 1; min-height: 0; }
+.board--expanded .board-frame { flex: 1; min-height: 0; }
+.board-toolbar { flex: 1 1 15rem; min-width: 0; }
 .board-placeholder { background: var(--muted); }
 
 .board-bar {

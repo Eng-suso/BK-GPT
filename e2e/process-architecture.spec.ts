@@ -191,6 +191,7 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
       expect(Math.min(overlapX, overlapY)).toBeLessThanOrEqual(0);
     }
   }
+  expect((await areas.locator(".board-frame").boundingBox())!.height).toBeGreaterThan(270);
   await areas.scrollIntoViewIfNeeded();
   await capture("00-aree-aziendali");
 
@@ -248,6 +249,7 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
   await overview.getByRole("link", { name: "Mappa e catena" }).click();
   await expect(page.getByRole("heading", { name: "Architettura dei processi" })).toBeVisible();
   await expect(page.locator(".architecture-inspector").getByText("Richiesta approvata", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Processo «Gestire gli accessi» aggiornato/)).toBeHidden({ timeout: 10_000 });
   await capture("01-mappa");
   await page.getByRole("button", { name: "Apri catena", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Intorno a Approvare la richiesta" })).toBeVisible();
