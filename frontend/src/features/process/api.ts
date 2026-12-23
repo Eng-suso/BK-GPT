@@ -57,9 +57,13 @@ export async function fetchConformanceStatus(processId: string): Promise<Conform
 }
 
 export async function repairFromConformance(processId: string): Promise<void> {
-  await http<unknown>(`/v1/workspace/processes/${processId}/conformance/repair`, {
-    method: "POST",
-  });
+  const raw = await http<{ status?: string; reason?: string }>(
+    `/v1/workspace/processes/${processId}/conformance/repair`,
+    { method: "POST" },
+  );
+  // Un comando eseguito che non ha cambiato il disegno risponde 200 con il suo
+  // esito: per chi ha premuto il bottone e' comunque un «non riuscito».
+  if (raw.status && raw.status !== "drafted") throw new Error(raw.reason || raw.status);
 }
 
 export async function runConformanceAudit(processId: string): Promise<ConformanceStatus> {
