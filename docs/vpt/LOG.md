@@ -29,6 +29,9 @@ Modello:
   2) 4.275 casi con più pagamenti che fatture: aprendone uno si è visto che la fattura era stata annullata dopo il pagamento →
   l'annullamento che spiega la differenza ha il suo esito, ne restano 729; 3) schermata: prima la risposta, meno testo; 4) la
   prova E2E ha trovato un caso aperto fuori vista → il pannello lo porta in vista.
+- Review: 2 rilievi corretti (elenco fermo su una pagina vuota quando cambiano le scelte; «è già passato il tempo» detto anche
+  senza un tempo misurato). Nessun rilievo di sicurezza. Unendo `main`: M4 e SEC-27 avevano entrambe una migrazione 0051 e
+  `alembic upgrade head` falliva → `0052_merge_login_event_log`.
 - Prove segrete aggiunte per M1-M5a: casi a caso a ogni giro contro un secondo calcolo.
 - Gate UX: `ux/M5/`, desktop e mobile, demo e dataset intero (solo desktop).
 - Limiti: il BPI Challenge non ha il numero di fattura e il suo importo è dell'ordine, non del documento: quale fattura copra
