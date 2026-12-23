@@ -3,8 +3,10 @@ sulle liste.
 """
 
 import json
+import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from typing import Literal
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, object_session
@@ -705,6 +707,82 @@ def save_client_map_layout(client_id: str, view: str, boxes: dict) -> dict:
             layout.pop(view, None)
         client.map_layout_json = json.dumps(layout, ensure_ascii=False)
         return layout
+
+
+def _group_key(label: str) -> str:
+    """Come la mappa riconosce due volte la stessa area (`processPlacement.ts`)."""
+    return " ".join(unicodedata.normalize("NFC", label).split()).lower()
+
+
+def _rename_in_layout(boxes: dict, old: str, new: str) -> dict:
+    """Riporta i riquadri di un gruppo sotto il suo nome nuovo.
+
+    Le chiavi sono quelle della lavagna: `g:<gruppo>` e `i:<gruppo>|<processo>`.
+    """
+    renamed: dict = {}
+    for key, box in boxes.items():
+        if key == f"g:{old}":
+            key = f"g:{new}"
+        elif key.startswith(f"i:{old}|"):
+            key = f"i:{new}|{key[len(old) + 3:]}"
+        # Rinominare un'area con il nome di un'altra le unisce: resta il posto di chi c'era.
+        if key not in boxes or box is boxes[key]:
+            renamed[key] = box
+    return renamed
+
+
+def rename_process_group(client_id: str, kind: Literal["area", "macro"], current: str, label: str) -> int:
+    """Rinomina un'area o un macroprocesso su tutti i processi del cliente.
+
+    Args:
+        client_id: Il cliente proprietario della mappa.
+        kind: Che cosa si rinomina.
+        current: Il nome attuale; vuoto per i processi non ancora classificati,
+            che ricevono cosi' la loro prima area o il loro primo macroprocesso.
+        label: Il nome nuovo.
+
+    Returns:
+        Quanti processi sono cambiati.
+
+    Raises:
+        ValueError: Se il cliente non esiste o il nome nuovo e' vuoto.
+    """
+    clean = " ".join(label.split())
+    if not clean:
+        raise ValueError("Il nome è obbligatorio.")
+    old, new = _group_key(current), _group_key(clean)
+    changed = 0
+    with workspace_connection() as session:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            raise ValueError(f"Cliente non trovato: {client_id}")
+        processes = session.scalars(
+            select(WorkspaceProcess)
+            .join(WorkspaceProject, WorkspaceProject.id == WorkspaceProcess.project_id)
+            .where(WorkspaceProcess.tenant_id == tenant_id(), WorkspaceProject.client_id == client_id)
+        )
+        for process in processes:
+            # Un processo archiviato segue il cambio di nome, ma non si classifica da solo.
+            if not old and process.archived_at is not None:
+                continue
+            if kind == "area":
+                if _group_key(process.process_area or "") != old:
+                    continue
+                process.process_area = clean
+            else:
+                labels = decode_list(process.macro_processes_json or "[]")
+                if old and old not in map(_group_key, labels) or not old and labels:
+                    continue
+                process.macro_processes_json = encode_list(
+                    _macro_process_labels([clean if _group_key(item) == old else item for item in labels] or [clean])
+                )
+            changed += 1
+        layout = _decode_object(client.map_layout_json)
+        for view in ("area", "map") if kind == "area" else ("macro",):
+            if view in layout:
+                layout[view] = _rename_in_layout(layout[view], old, new)
+        client.map_layout_json = json.dumps(layout, ensure_ascii=False)
+    return changed
 
 
 def list_client_processes(client_id: str) -> list[dict]:

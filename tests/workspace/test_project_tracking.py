@@ -185,3 +185,28 @@ def test_the_map_layout_is_kept_per_view_and_per_tenant(project):
 def test_the_module_reads_the_four_chats_with_one_prompt():
     for field in ("phase", "status", "progress", "next_step", "resolved_issues", "new_issues"):
         assert field in project_tracking.SYSTEM
+
+
+def test_renaming_an_area_moves_every_process_and_its_box(project):
+    from backend import workspace_database as wd
+
+    client_id = project["client_id"]
+    first = wd.create_process(project["id"], "Ordinare", process_area="Acquisti")
+    wd.create_process(project["id"], "Pagare", process_area="acquisti ")
+    loose = wd.create_process(project["id"], "Accessi")
+    box = {"x": 0.0, "y": 0.0, "w": 300.0, "h": 200.0}
+    wd.save_client_map_layout(client_id, "area", {"g:acquisti": box, f"i:acquisti|{first['id']}": box})
+
+    assert wd.rename_process_group(client_id, "area", "Acquisti", "Ufficio acquisti") == 2
+    assert wd.rename_process_group(client_id, "area", "", "Tecnologia") == 1
+
+    areas = {item["name"]: item["process_area"] for item in wd.list_client_processes(client_id)}
+    assert areas == {"Ordinare": "Ufficio acquisti", "Pagare": "Ufficio acquisti", "Accessi": "Tecnologia"}
+    assert set(wd.get_client_map_layout(client_id)["area"]) == {
+        "g:ufficio acquisti",
+        f"i:ufficio acquisti|{first['id']}",
+    }
+
+    assert wd.rename_process_group(client_id, "macro", "", "Dalla richiesta al pagamento") == 3
+    assert wd.rename_process_group(client_id, "macro", "Dalla richiesta al pagamento", "Ciclo passivo") == 3
+    assert wd.get_process(loose["id"])["macro_processes"] == ["Ciclo passivo"]

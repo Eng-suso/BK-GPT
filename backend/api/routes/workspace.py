@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 
 from backend.schemas.workspace import (
     MapLayoutResponse,
+    RenameProcessGroupRequest,
+    RenameProcessGroupResponse,
     SaveMapLayoutRequest,
     ConformanceStatusResponse,
     AnswerBpmnReviewQuestionRequest,
@@ -91,6 +93,7 @@ from backend.workspace_database import (
     list_bpmn_versions,
     get_client_map_layout,
     list_clients,
+    rename_process_group,
     save_client_map_layout,
     list_client_processes,
     list_project_decisions,
@@ -685,6 +688,17 @@ def save_workspace_map_layout(client_id: str, request: SaveMapLayoutRequest) -> 
     boxes = {key: box.model_dump() for key, box in request.boxes.items()}
     try:
         return MapLayoutResponse(views=save_client_map_layout(client_id, request.view, boxes))
+    except ValueError as exc:
+        raise _edit_error(exc) from exc
+
+
+@router.post("/clients/{client_id}/process-groups/rename")
+def rename_workspace_process_group(client_id: str, request: RenameProcessGroupRequest) -> RenameProcessGroupResponse:
+    """Rinomina un'area o un macroprocesso su tutti i processi del cliente."""
+    try:
+        return RenameProcessGroupResponse(
+            changed=rename_process_group(client_id, request.kind, request.current, request.label)
+        )
     except ValueError as exc:
         raise _edit_error(exc) from exc
 

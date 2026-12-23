@@ -132,6 +132,17 @@ class SaveMapLayoutRequest(BaseModel):
     boxes: dict[Annotated[str, Field(max_length=300)], MapBox] = Field(default_factory=dict, max_length=500)
 
 
+class RenameProcessGroupRequest(BaseModel):
+    kind: Literal["area", "macro"]
+    # Vuoto: i processi non ancora classificati, che ricevono il loro primo gruppo.
+    current: str = Field(default="", max_length=120)
+    label: str = Field(min_length=1, max_length=120)
+
+
+class RenameProcessGroupResponse(BaseModel):
+    changed: int
+
+
 class MapLayoutResponse(BaseModel):
     views: dict[MapView, dict[str, MapBox]] = Field(default_factory=dict)
 
