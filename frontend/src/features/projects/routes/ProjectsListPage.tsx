@@ -5,6 +5,7 @@ import { Download, Pencil, Plus } from "lucide-react";
 
 import { PageHeader, WorkspaceListView } from "@/components/layout";
 import {
+  BriefList,
   DataTable,
   DataTablePagination,
   ListSummary,
@@ -27,6 +28,7 @@ import { useListFilters, type ListFilterDef } from "@/lib/hooks/useListFilters";
 import { useListQueryState } from "@/lib/hooks/useListQueryState";
 import { usePeriod } from "@/features/period/usePeriod";
 import { overlapsPeriod } from "@/features/period/periods";
+import { briefParts } from "@/lib/brief";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { toCsv, downloadCsv } from "@/lib/csv";
 import {
@@ -375,18 +377,15 @@ export function ProjectsListPage(): React.JSX.Element {
                 />
               </DetailPanelSection>
 
+              {selected.nextStep.trim() && (
+                <DetailPanelSection title={t("detail.panel.nextStep")}>
+                  <BriefList key={selected.id} items={briefParts(selected.nextStep)} ordered />
+                </DetailPanelSection>
+              )}
+
               {selected.openIssues.length > 0 && (
                 <DetailPanelSection title={t("detail.panel.openIssues")}>
-                  <ul className="flex flex-col text-xs text-foreground">
-                    {selected.openIssues.slice(0, 4).map((issue) => (
-                      <li
-                        key={issue}
-                        className="flex items-baseline gap-2 py-1.5 before:mt-[6px] before:size-[3px] before:flex-none before:rounded-full before:bg-muted-foreground before:content-['']"
-                      >
-                        {issue}
-                      </li>
-                    ))}
-                  </ul>
+                  <BriefList key={selected.id} items={selected.openIssues} />
                 </DetailPanelSection>
               )}
 

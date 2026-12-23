@@ -472,5 +472,35 @@
         "trial": "Chat and everything else keep working. To record more, contact the DeliR team."
       }
     }
+  },
+  "brief": {
+    "more": "Read all",
+    "less": "Less",
+    "showMore_one": "Show 1 more",
+    "showMore_other": "Show {{count}} more",
+    "showLess": "Show less"
+  },
+  "board": {
+    "tools": "Board controls",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "See everything",
+    "reset": "Tidy up",
+    "expand": "Open full screen",
+    "shrink": "Back to the page",
+    "height": "Board height",
+    "hint": "Drag the boxes to move them. Double-click a name to change it.",
+    "hintTouch": "Open full screen to move and rename the boxes.",
+    "rename": "Rename {{name}}",
+    "renameShort": "Rename",
+    "resize": "Resize {{name}}",
+    "resizeShort": "Resize",
+    "open": "Open {{name}}",
+    "openShort": "Open",
+    "edit": "Edit {{name}}",
+    "editShort": "Edit",
+    "drop": "Drop to move into “{{name}}”",
+    "links": "Handoffs",
+    "link": "{{from}} delivers to {{to}}: {{label}}"
   }
 }
