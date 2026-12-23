@@ -1685,6 +1685,15 @@
   padding-left: var(--space-600);
 }
 
+.bpmn-review-markdown ol {
+  list-style: decimal;
+}
+
+.bpmn-review-markdown ul,
+.bpmn-review-technical {
+  list-style: disc;
+}
+
 .bpmn-review-markdown blockquote {
   padding: var(--space-200) var(--space-300);
   border-left: 3px solid var(--blue-400);

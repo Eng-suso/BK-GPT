@@ -1,7 +1,9 @@
 import type { BpmnReview, ProcessUnderstandingSummary } from "../types";
 
-/** Le categorie che il runtime dà ai rilievi sulla struttura e sul valutatore. */
-const TECHNICAL_CATEGORIES = new Set(["structural_diagnostic", "quality_evaluator"]);
+/** La categoria che il runtime dà alle verifiche sulla struttura del piano. */
+const TECHNICAL_CATEGORY = "structural_diagnostic";
+/** "Il piano non è ancora stato valutato": lo dice già la valutazione stessa. */
+const NOT_JUDGED_CATEGORY = "quality_evaluator";
 
 const folded = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 
@@ -32,8 +34,8 @@ export function reviewFindings(review: BpmnReview): ReviewFindings {
   const issues = [
     ...(review.quality_report?.blocking_issues ?? []),
     ...(review.quality_report?.warnings ?? []),
-  ];
-  const isTechnical = (category?: string) => TECHNICAL_CATEGORIES.has(category ?? "");
+  ].filter((item) => item.category !== NOT_JUDGED_CATEGORY);
+  const isTechnical = (category?: string) => category === TECHNICAL_CATEGORY;
   const questions = [
     ...(review.open_questions ?? []).map((item) => item.question),
     ...(review.process_understanding?.unknowns ?? []).map((item) => item.question),

@@ -390,7 +390,7 @@ function StructureSection({
       </div>
       <div className="bpmn-review-understanding-grid">
         <ReviewGroup title={t("review.actorsAndRoles")} items={(understanding.actors || []).map((item) => item.label)} />
-        <ReviewGroup title={t("review.decisions")} items={(understanding.decisions || []).map((item) => item.outcomes?.length ? `${item.label}: ${item.outcomes.join(" / ")}` : item.label)} />
+        <ReviewGroup title={t("review.decisions")} items={(understanding.decisions || []).map((item) => item.outcomes?.length ? `${item.label}${item.label.endsWith("?") ? "" : ":"} ${item.outcomes.join(" / ")}` : item.label)} />
         <ReviewGroup title={t("review.handoffs")} items={namedHandoffs(understanding).map(handoffLabel)} />
         <ReviewGroup title={t("review.exceptions")} items={(understanding.exceptions || []).map((item) => item.handling ? `${item.label}: ${item.handling}` : `${item.label}: ${t("review.toDefine")}`)} />
         <ReviewGroup title={t("review.documents")} items={(understanding.data_objects || []).map((item) => item.label)} />
@@ -625,7 +625,7 @@ function ReviewGroup({ title, items }: { title: string; items: string[] }) {
       <h4>{title}</h4>
       {items.length ? (
         <ul>
-          {items.slice(0, 6).map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
+          {items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
         </ul>
       ) : (
         <p>{t("review.notInPlan")}</p>
