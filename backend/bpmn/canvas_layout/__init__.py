@@ -1,4 +1,5 @@
 """Mandatory semantic normalization → layout → visual lint → BPMN DI."""
+import logging
 import xml.etree.ElementTree as ET
 
 from .geometry import Box, layout_process, semantic_connections, shared_columns
@@ -8,6 +9,9 @@ from .normalizer import normalize_semantics
 from .policy import BPMN, BPMNDI, CONTAINER_TYPES, DC, DI, ENTERPRISE_POLICY, CanvasLayoutPolicy, boundary_label_area, local_name, tag
 from .ports import assign_ports
 from .router import orthogonal_route
+from .views import all_ids, inner_views, view_of
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["apply_enterprise_layout", "CanvasLayoutPolicy", "ENTERPRISE_POLICY", "lint_visual_model"]
 
@@ -25,6 +29,24 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
         from backend.bpmn.serializer import semantic_model_to_bpmn_xml
         process_model = semantic_model_to_bpmn_xml(process_model, include_di=False)
     root = normalize_semantics(process_model, process_name, preserve=preserve)
+    _draw(root, authored_lanes=preserve)
+    for container in inner_views(root):
+        # A failure on one phase costs its drawing, never the whole process.
+        view = view_of(container)
+        try:
+            _draw(view, authored_lanes=True, taken=all_ids(root))
+        except ValueError:
+            logger.warning("sottoprocesso %s senza disegno proprio", container.get("id"), exc_info=True)
+            continue
+        root.extend(view.findall(f"{{{BPMNDI}}}BPMNDiagram"))
+    report = lint_visual_model(root)
+    if not report["valid"]:
+        raise ValueError("CanvasLayoutPolicy: " + "; ".join(report["issues"]))
+    return ET.tostring(root, encoding="unicode")
+
+
+def _draw(root: ET.Element, *, authored_lanes: bool, taken: set[str | None] | None = None) -> None:
+    """Add to `root` the diagram of its top level: shapes, routes and labels."""
     connections = semantic_connections(root)
     p = ENTERPRISE_POLICY
     boxes, containers, ranks, feedback, arches = {}, {}, {}, set(), {}
@@ -36,7 +58,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     shared_ranks, shared_widths = shared_columns(processes, root) if len(processes) > 1 else (None, None)
     for process in processes:
         placed, lanes, process_ranks, loops, process_arches, boundary, bottom = layout_process(
-            process, top, connections, ranks=shared_ranks, column_widths=shared_widths, authored_lanes=preserve
+            process, top, connections, ranks=shared_ranks, column_widths=shared_widths, authored_lanes=authored_lanes
         )
         boxes.update(placed)
         containers.update(lanes)
@@ -57,7 +79,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     if plane_owner is None:
         raise ValueError("CanvasLayoutPolicy: documento senza processo ne' collaborazione.")
     plane_ref = plane_owner.get("id", "")
-    taken = {e.get("id") for e in root.iter() if e.get("id")}
+    taken = all_ids(root) if taken is None else taken
 
     def allocate(seed):
         candidate, number = seed, 1
@@ -171,10 +193,6 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
                 labels[connection.get("id")] = edge_label
                 _bounds(ET.SubElement(edge, f"{{{BPMNDI}}}BPMNLabel"), edge_label)
         previous.append(points)
-    report = lint_visual_model(root)
-    if not report["valid"]:
-        raise ValueError("CanvasLayoutPolicy: " + "; ".join(report["issues"]))
-    return ET.tostring(root, encoding="unicode")
 
 
 def _bounds(parent, box):

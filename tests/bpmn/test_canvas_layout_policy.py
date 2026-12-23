@@ -142,14 +142,17 @@ def test_multiple_participants_cannot_claim_the_same_process():
         apply_enterprise_layout(xml)
 
 
-def test_collapsed_subprocess_preserves_and_validates_internal_semantics_without_internal_di():
+def test_collapsed_subprocess_keeps_its_work_in_a_diagram_of_its_own():
     xml = semantic(LINEAR, LINEAR_FLOWS).replace('<b:userTask id="verify" name="Verificare dati"/>', '<b:subProcess id="verify" name="Verificare dati"><b:startEvent id="innerStart"/><b:userTask id="innerCheck"/><b:endEvent id="innerEnd"/><b:sequenceFlow id="inner1" sourceRef="innerStart" targetRef="innerCheck"/><b:sequenceFlow id="inner2" sourceRef="innerCheck" targetRef="innerEnd"/></b:subProcess>')
     laid_out = apply_enterprise_layout(xml)
     root = ET.fromstring(laid_out)
     assert root.find(".//b:sequenceFlow[@id='inner2']", NS).get("targetRef") == "innerEnd"
     assert root.find(".//bd:BPMNShape[@bpmnElement='verify']", NS).get("isExpanded") == "false"
-    assert root.find(".//bd:BPMNShape[@bpmnElement='innerCheck']", NS) is None
-    assert root.find(".//bd:BPMNEdge[@bpmnElement='inner1']", NS) is None
+    process, inside = root.findall(".//bd:BPMNPlane", NS)
+    assert process.find("bd:BPMNShape[@bpmnElement='innerCheck']", NS) is None
+    assert process.find("bd:BPMNEdge[@bpmnElement='inner1']", NS) is None
+    assert inside.get("bpmnElement") == "verify"
+    assert {shape.get("bpmnElement") for shape in inside.findall("bd:BPMNShape", NS)} == {"innerStart", "innerCheck", "innerEnd"}
     from backend.workspace_services.bpmn_canvas_edit import validate_bpmn_layout
     assert validate_bpmn_layout(laid_out)["valid"]
     assert apply_enterprise_layout(laid_out) == laid_out
