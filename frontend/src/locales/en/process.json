@@ -16,7 +16,8 @@
     "toggleProperties": "Properties",
     "closeOverlays": "Close panels",
     "views": "Process views",
-    "moreSections": "More sections"
+    "moreSections": "More sections",
+    "editDetails": "Edit process details"
   },
   "state": {
     "processNotFound": "Process not found in this project.",

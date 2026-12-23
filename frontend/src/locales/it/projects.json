@@ -2,7 +2,7 @@
   "architecture": {
     "tab": "Mappa e catena",
     "landscape": "Mappa dei processi aziendali",
-    "landscapeDescription": "Esplora per area o macroprocesso e segui i passaggi tra flussi.",
+    "landscapeDescription": "Sposta i processi, rinomina le aree e trascina un processo in un’altra area per riclassificarlo.",
     "projectDependencies": "Interdipendenze",
     "graphScope": "Perimetro delle interdipendenze",
     "onlyProject": "Progetto",
@@ -32,14 +32,14 @@
     "macroCount_other": "{{count}} macroprocessi",
     "overview": "Mappa delle interdipendenze",
     "overviewDescription": "Segui il lavoro tra i processi e apri il punto in cui vuoi intervenire.",
-    "suggestedLegend": "Passaggio suggerito dagli eventi del flusso · da verificare",
+    "suggestedLegend": "DeliR ha riconosciuto questi passaggi dai diagrammi. Controlla che siano giusti.",
     "emptyLinks": "Nessun passaggio riconosciuto nei flussi disponibili.",
     "processCount_one": "{{count}} processo",
     "processCount_other": "{{count}} processi",
     "linkCount_one": "{{count}} passaggio",
     "linkCount_other": "{{count}} passaggi",
     "title": "Architettura dei processi",
-    "description": "Trova il processo nella sua area e apri la catena di lavoro.",
+    "description": "I processi per area e i passaggi di lavoro tra loro. Scegline uno per vederne i dettagli.",
     "map": "Mappa del progetto",
     "chain": "Catena di lavoro",
     "chainFocus": "Intorno a {{process}}",
@@ -56,7 +56,13 @@
     "noMatch": "Nessuna corrispondenza",
     "openChain": "Apri catena",
     "openFlow": "Apri flusso",
-    "design": "Progetta il To-Be"
+    "design": "Progetta il To-Be",
+    "moveError": "Non è stato possibile spostare il processo. Riprova.",
+    "renameError": "Non è stato possibile cambiare il nome. Riprova.",
+    "layoutError": "La posizione dei riquadri non è stata salvata.",
+    "moved": "{{name}} ora è in «{{group}}»",
+    "noNeighbors": "Nessun altro processo riconosciuto prima o dopo questo. DeliR li collega quando l’esito di uno ha lo stesso nome dell’ingresso dell’altro.",
+    "chainHint": "Prima e dopo questo processo. Scegli un riquadro per seguire la catena."
   },
   "breadcrumb": {
     "projects": "Progetti",
@@ -136,7 +142,7 @@
     },
     "milestones": {
       "empty": "Nessuna milestone registrata",
-      "emptyDescription": "Le milestone dicono cosa chiude ogni tappa dell'incarico. Aggiungile da «Modifica progetto», o chiedile in chat.",
+      "emptyDescription": "Le tappe dicono cosa chiude ogni parte dell’incarico. Aggiungile con la matita, o chiedile in chat.",
       "reached": "{{done}} di {{total}} raggiunte",
       "progressLabel": "Milestone raggiunte",
       "planned": "Da raggiungere",
@@ -257,7 +263,7 @@
       "milestones": "Milestone",
       "deliverables": "Deliverable",
       "actions": "Azioni rapide",
-      "nextStep": "Prossimo passo",
+      "nextStep": "Prossime attività",
       "openProject": "Apri progetto",
       "selectPrompt": "Seleziona un progetto per vederne il dettaglio.",
       "lead": "Referente",
@@ -271,6 +277,22 @@
     "missing": {
       "title": "Questo incarico non esiste",
       "body": "L'indirizzo punta a un incarico che non c'è: può essere un link vecchio, o un incarico eliminato."
+    },
+    "sections": {
+      "edit": "Modifica: {{section}}",
+      "standing": "A che punto siamo",
+      "frame": "Chi e quando",
+      "steps": "Cosa fare",
+      "questions": "Domande da chiarire",
+      "noSteps": "Niente da fare per ora. DeliR lo propone quando ne parli in chat, o scrivilo tu.",
+      "noIssues": "Nessuna domanda aperta."
+    },
+    "tracking": {
+      "delir": "Aggiornato da DeliR",
+      "delirReason": "DeliR: {{reason}}",
+      "consultant": "Fissato a mano.",
+      "release": "Lascia aggiornare a DeliR",
+      "editHint": "Ciò che cambi qui resta fisso: DeliR non lo tocca finché non glielo restituisci."
     }
   },
   "state": {
@@ -301,7 +323,7 @@
       "objective": "Perché l'incarico esiste e cosa lo chiude. È il brief che la chat di progetto legge come proprio mandato.",
       "phase": "Dove si trova l'incarico nel suo ciclo di vita.",
       "status": "Come sta andando la consegna.",
-      "nextStep": "La prossima azione concreta, non l'obiettivo finale.",
+      "nextStep": "Una cosa da fare per riga, la più urgente per prima.",
       "clientsUnavailable": "Elenco clienti non disponibile: verifica che il backend sia attivo.",
       "lead": "Chi segue l'incarico. Lascia vuoto se non è ancora deciso.",
       "datesOutOfOrder": "La fine precede l'inizio: controlla le date."

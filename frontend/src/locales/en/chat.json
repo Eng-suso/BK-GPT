@@ -156,18 +156,18 @@
     }
   },
   "effort": {
-    "label": "Reasoning",
+    "label": "How long it thinks",
     "low": {
       "label": "Fast",
-      "hint": "Quick answer. For direct questions and small corrections."
+      "hint": "Answers right away. For direct questions and small fixes."
     },
     "medium": {
       "label": "Balanced",
-      "hint": "Trades time against depth. Fits most turns."
+      "hint": "Thinks as much as needed. Right almost every time."
     },
     "high": {
       "label": "Deep",
-      "hint": "Thinks longer before answering. For analysis and complex plans."
+      "hint": "Takes longer and writes longer answers. For analysis, reports and complex models."
     }
   },
   "attach": {
@@ -384,55 +384,67 @@
     "readyHint": "Review responsibilities and steps before generating the diagram."
   },
   "posture": {
-    "label": "Posture",
+    "label": "What you are working on",
     "autoTag": "auto",
     "auto": {
       "label": "Auto",
-      "hint": "DeliR works out from your message what kind of work this is."
+      "hint": "Just write: DeliR works out which of these you need.",
+      "example": "Right almost every time."
     },
     "desk": {
       "label": "Desk",
-      "hint": "What needs your attention today: priorities, risks, news."
+      "hint": "Tells you what to look at first today, and why.",
+      "example": "“Where do I start this morning?”"
     },
     "prepare": {
       "label": "Prepare",
-      "hint": "Get ready for a meeting: what we know, what we don't, what to ask."
+      "hint": "Gets you ready for a meeting: what we know and what to ask.",
+      "example": "“I’m seeing the purchasing manager tomorrow”"
     },
     "align": {
       "label": "Align",
-      "hint": "Where the project stands and what doesn't add up."
+      "hint": "Tells you where the project stands and what doesn’t add up between scope, decisions and sources.",
+      "example": "“Are we on track with the engagement?”"
     },
     "analyze": {
       "label": "Analyze",
-      "hint": "What we are learning, across processes too."
+      "hint": "Links causes and numbers, across processes too, and separates facts from guesses.",
+      "example": "“Why do orders arrive late?”"
     },
     "deliver": {
       "label": "Deliver",
-      "hint": "Turn the work into something for the client."
+      "hint": "Writes text ready to send to the client: report, summary, email.",
+      "example": "“Prepare the summary for management”"
     },
     "discover": {
       "label": "Discover",
-      "hint": "How the process really works: evidence and contradictions."
+      "hint": "Works out how things are really done, from interviews and documents, and what is missing.",
+      "example": "“I’ll upload the interviews I did”"
     },
     "improve": {
       "label": "Improve",
-      "hint": "How to do it better within the constraints: causes, options, To-Be."
+      "hint": "Suggests a better way to work: what changes, the effect and the risk.",
+      "example": "“How do we remove double approvals?”"
     },
     "validate": {
       "label": "Validate",
-      "hint": "Show the process holds: evidence, constraints, targets."
+      "hint": "Checks which steps are backed by a source and which still need confirming.",
+      "example": "“Can I take this to the client?”"
     },
     "map": {
       "label": "Map",
-      "hint": "Build or change the model."
+      "hint": "Draws or edits the diagram and tells you what changed.",
+      "example": "“Add quality control after goods receipt”"
     },
     "review": {
       "label": "Review",
-      "hint": "Check the model is well formed."
+      "hint": "Rereads the diagram and flags errors and gaps, most serious first.",
+      "example": "“Check the model is well written”"
     },
     "compare": {
       "label": "Compare",
-      "hint": "What changes between two versions, and why."
+      "hint": "Explains what changes between two versions and the effect on the work.",
+      "example": "“What is different from before?”"
     }
   },
   "autonomy": {

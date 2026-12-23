@@ -1,5 +1,5 @@
 import { ConsultingPlan } from "../consulting/ConsultingPlan";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
   Link,
   Navigate,
@@ -8,7 +8,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FlaskConical, ArrowLeft, Users, MessagesSquare, Workflow, Focus, GitPullRequest, Send, Ellipsis } from "lucide-react";
+import { FlaskConical, ArrowLeft, Users, MessagesSquare, Workflow, Focus, GitPullRequest, Send, Ellipsis, Pencil } from "lucide-react";
 
 import { WorkspaceContextBar, WorkspaceDisclosure } from "@/components/layout/CanvasWorkspace";
 import { ErrorState } from "@/components/feedback";
@@ -20,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from "@/ui/skeleton";
 import { ROUTES } from "@/app/routes";
 import { useProjectQuery } from "@/features/projects/api";
+import { ProcessFormDialog } from "@/features/projects/components/ProcessFormDialog";
 import type { ProjectProcess } from "@/contracts/workspace";
 import { ProcessWorkspace, type ProcessView } from "../ProcessWorkspace";
 
@@ -58,6 +59,7 @@ export function ProcessStudioPage(): React.JSX.Element {
   const { t } = useTranslation("process");
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [editing, setEditing] = useState(false);
 
   const projectQ = useProjectQuery(projectId);
   const rawView = searchParams.get("view");
@@ -157,6 +159,7 @@ export function ProcessStudioPage(): React.JSX.Element {
             <span className="inline-flex items-center gap-1.5"><Users aria-hidden className="size-3.5" />{process.owner}</span>
             <Badge variant="outline" className="tabular-nums">{t("side.summary.readiness")} {process.readiness}%</Badge>
           </div>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => setEditing(true)}><Pencil aria-hidden />{t("actions.editDetails")}</Button>
         </WorkspaceDisclosure>
         <ConsultingPlan key={process.id} process={process} compact />
         {/* Simulazione e consegna sono sezioni a parte. Su schermi stretti
@@ -174,6 +177,7 @@ export function ProcessStudioPage(): React.JSX.Element {
         </DropdownMenu>
       </>} />
 
+      {editing ? <ProcessFormDialog open onOpenChange={setEditing} projectId={project.id} process={process} /> : null}
       <TabsContent value={view} className="min-h-0 flex-1">
         <ProcessWorkspace
           project={project}

@@ -102,6 +102,7 @@ const diagrams = new Map([[reviewId, asIs], ["ordini", downstream], ["richieste"
 test("the project map connects saved flows, a To-Be proposal and the simulation pilot", async ({ page }, info) => {
   test.setTimeout(115_000);
   let saved: unknown;
+  const layout: Record<string, unknown> = {};
   const portfolio = [...processes, ...otherProcesses];
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -113,6 +114,18 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/v1/workspace/clients/demo/processes") return route.fulfill({ json: portfolio });
+    if (path.endsWith("/map-layout")) {
+      if (request.method() === "PUT") {
+        const { view, boxes } = request.postDataJSON();
+        layout[view] = boxes;
+      }
+      return route.fulfill({ json: { views: layout } });
+    }
+    if (path.endsWith("/process-groups/rename")) {
+      const { current, label } = request.postDataJSON();
+      for (const process of portfolio) if (process.process_area === current) process.process_area = label;
+      return route.fulfill({ json: { changed: 1 } });
+    }
     if (path === "/v1/workspace/processes/accessi" && request.method() === "PATCH") {
       const item = portfolio.find(process => process.id === "accessi")!;
       Object.assign(item, request.postDataJSON());
@@ -165,13 +178,10 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
 
   await page.goto(scope);
   const landscape = page.getByRole("region", { name: "Mappa dei processi aziendali" });
-  const areaNetwork = landscape.getByRole("region", { name: "Passaggi tra le aree" });
-  await expect(areaNetwork.getByRole("button", { name: "Amministrazione", exact: true })).toBeVisible({ timeout: 40_000 });
-  await expect(areaNetwork.getByRole("button", { name: "Tecnologia", exact: true })).toBeVisible();
-  await expect(areaNetwork.locator(".visual-flow-edges > path")).toHaveCount(3);
-  await expect(landscape.getByRole("button", { name: /Consegna a Logistica/ })).toBeVisible();
-  const handoffLabels = await areaNetwork.locator(".visual-flow-edge-label").all();
-  const labelBounds = await Promise.all(handoffLabels.map(label => label.boundingBox()));
+  const areas = landscape.getByRole("region", { name: "Aree aziendali" });
+  await expect(areas.getByRole("button", { name: "Amministrazione", exact: true })).toBeVisible({ timeout: 40_000 });
+  await expect(areas.locator(".board-link")).toHaveCount(3);
+  const labelBounds = await Promise.all((await areas.locator(".board-link-label").all()).map(label => label.boundingBox()));
   for (const [index, first] of labelBounds.entries()) {
     expect(first).not.toBeNull();
     for (const second of labelBounds.slice(index + 1)) {
@@ -181,59 +191,70 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
       expect(Math.min(overlapX, overlapY)).toBeLessThanOrEqual(0);
     }
   }
+  await areas.scrollIntoViewIfNeeded();
   await capture("00-aree-aziendali");
-  if (info.project.name === "mobile-chrome") {
-    await areaNetwork.screenshot({ path: info.outputPath("00-rete-mobile.png"), animations: "disabled", scale: "css" });
-  }
-  await areaNetwork.getByRole("button", { name: "Amministrazione", exact: true }).click();
-  await expect(landscape.getByRole("button", { name: /Riceve da Acquisti/ })).toContainText("Ordine emesso");
-  await expect(landscape.getByRole("link", { name: /Registrare la fattura/ })).toBeVisible();
-  if (info.project.name === "chromium") await capture("00-area-amministrazione");
+
+  // A tutto schermo si sposta e si rinomina, anche col dito.
+  await areas.getByRole("button", { name: "Apri a tutto schermo" }).click();
+  const full = page.getByRole("dialog", { name: "Aree aziendali" });
+  await full.getByRole("button", { name: "Vedi tutto" }).click();
+  const group = full.locator(".board-group", { has: page.getByRole("button", { name: "Tecnologia", exact: true }) });
+  const before = (await group.boundingBox())!;
+  await page.mouse.move(before.x + 30, before.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 60, before.y + 42, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => layout.area).toBeTruthy();
+  const after = (await group.boundingBox())!;
+  expect(Math.round(after.x - before.x)).toBe(30);
+  expect(Math.round(after.y - before.y)).toBe(30);
+  await full.getByRole("button", { name: "Rinomina Tecnologia" }).click();
+  await page.keyboard.type("Sistemi");
+  await page.keyboard.press("Enter");
+  await expect(full.getByRole("button", { name: "Sistemi", exact: true })).toBeVisible();
+  await capture("00-aree-tutto-schermo");
+  await full.getByRole("button", { name: "Torna alla pagina" }).click();
+
   await landscape.getByRole("tab", { name: "Macroprocessi", exact: true }).click();
-  await expect(landscape.getByRole("heading", { name: "Dalla richiesta al pagamento" })).toBeVisible();
-  const supplierFlow = await landscape.getByRole("link", { name: /Verificare il fornitore/ }).getAttribute("href");
-  await landscape.getByRole("button", { name: "Qualifica fornitori", exact: true }).click();
-  await expect(landscape.getByRole("link", { name: /Verificare il fornitore/ })).toHaveAttribute("href", supplierFlow!);
-  await landscape.getByRole("button", { name: "Dalla richiesta al pagamento", exact: true }).click();
+  const macros = landscape.getByRole("region", { name: "Macroprocessi" });
+  await expect(macros.getByRole("link", { name: "Apri Verificare il fornitore" })).toHaveCount(2);
+  await macros.scrollIntoViewIfNeeded();
   await capture("00-macroprocessi");
-  await landscape.getByRole("button", { name: "Processi autonomi", exact: true }).click();
-  await landscape.getByRole("button", { name: "Classifica Gestire gli accessi" }).click();
+  await expect(macros.getByRole("button", { name: "Processi autonomi", exact: true })).toHaveCount(1);
+  await macros.getByRole("button", { name: "Modifica Gestire gli accessi" }).press("Enter");
   const placement = page.getByRole("dialog");
   await placement.getByLabel("Macroprocessi", { exact: true }).fill("Abilitare il lavoro");
   await placement.getByRole("button", { name: "Aggiungi macroprocesso" }).click();
   await placement.getByRole("button", { name: "Salva modifiche", exact: true }).click();
-  await expect(landscape.getByRole("heading", { name: "Abilitare il lavoro" })).toBeVisible();
-  await expect(landscape.getByRole("button", { name: "Processi autonomi", exact: true })).toHaveCount(0);
+  await expect(macros.getByRole("button", { name: "Abilitare il lavoro", exact: true })).toHaveCount(1);
+  await expect(macros.getByRole("button", { name: "Processi autonomi", exact: true })).toHaveCount(0);
   await expect(placement).toBeHidden();
+
   await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
   const overview = page.getByRole("region", { name: "Mappa delle interdipendenze" });
-  await expect(overview).toBeVisible({ timeout: 40_000 });
-  await expect(overview.locator(".visual-flow-edges > path")).toHaveCount(4);
+  await expect(overview.locator(".board-link")).toHaveCount(4, { timeout: 40_000 });
   await expect(overview.getByText("Lettura dei flussi in corso…")).toHaveCount(0);
-  await capture("00-panoramica");
+  await overview.scrollIntoViewIfNeeded();
+  await capture("00-interdipendenze");
   if (info.project.name === "chromium") {
     await overview.getByText("Tutta l’azienda", { exact: true }).click();
-    await expect(overview.getByRole("button", { name: /Registrare la fattura/ }).first()).toBeVisible();
+    await expect(overview.getByRole("button", { name: "Registrare la fattura", exact: true })).toHaveCount(1);
     await expect(overview.getByText("Lettura dei flussi in corso…")).toHaveCount(0);
-    await capture("00-dipendenze-azienda");
     await overview.getByText("Progetto", { exact: true }).click();
-    await overview.getByRole("button", { name: /Approvare la richiesta/ }).hover();
-    await expect(overview.locator(".visual-flow-edges > path[data-related='true']")).toHaveCount(3);
-    await expect(overview.locator(".visual-flow-edges > path[data-related='false']")).toHaveCount(1);
-    await capture("00-panoramica-focus");
+    await overview.getByRole("button", { name: "Approvare la richiesta", exact: true }).hover();
+    await expect(overview.locator(".board-link[data-related='true']")).toHaveCount(3);
+    await expect(overview.locator(".board-link[data-related='false']")).toHaveCount(1);
   }
-  await overview.getByRole("button", { name: /Approvare la richiesta/ }).click();
-  await expect(page.getByRole("heading", { name: "Intorno a Approvare la richiesta" })).toBeVisible();
-  await page.getByRole("tab", { name: "Panoramica" }).click();
-  await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
   await overview.getByRole("link", { name: "Mappa e catena" }).click();
   await expect(page.getByRole("heading", { name: "Architettura dei processi" })).toBeVisible();
-  await expect(page.getByText("Richiesta approvata", { exact: true })).toBeVisible();
+  await expect(page.locator(".architecture-inspector").getByText("Richiesta approvata", { exact: true })).toBeVisible();
   await capture("01-mappa");
   await page.getByRole("button", { name: "Apri catena", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Emettere l’ordine", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Registrare la richiesta", exact: true })).toBeVisible();
-  await expect(page.getByText("Da verificare", { exact: true })).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Intorno a Approvare la richiesta" })).toBeVisible();
+  const chain = page.getByRole("region", { name: "Catena di lavoro" });
+  await expect(chain.getByRole("button", { name: "Emettere l’ordine", exact: true })).toHaveCount(1);
+  await expect(chain.getByRole("button", { name: "Registrare la richiesta", exact: true })).toHaveCount(1);
+  await expect(chain.locator(".board-link")).toHaveCount(3);
   await capture("02-catena");
   await page.getByRole("link", { name: "Apri flusso", exact: true }).click();
   await expect(page.locator(".djs-element[data-element-id='seconda']").first()).toBeVisible();

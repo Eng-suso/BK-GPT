@@ -2,7 +2,7 @@
   "architecture": {
     "tab": "Map and chain",
     "landscape": "Company process landscape",
-    "landscapeDescription": "Explore by area or macroprocess, and follow handoffs across flows.",
+    "landscapeDescription": "Move processes, rename areas and drag a process into another area to reclassify it.",
     "projectDependencies": "Interdependencies",
     "graphScope": "Dependency map scope",
     "onlyProject": "Project",
@@ -32,14 +32,14 @@
     "macroCount_other": "{{count}} macroprocesses",
     "overview": "Process dependency map",
     "overviewDescription": "Follow work across processes and open the point you want to improve.",
-    "suggestedLegend": "Suggested from matching flow events · needs verification",
+    "suggestedLegend": "DeliR recognised these handoffs from the diagrams. Check they are right.",
     "emptyLinks": "No handoffs recognized in the available flows.",
     "processCount_one": "{{count}} process",
     "processCount_other": "{{count}} processes",
     "linkCount_one": "{{count}} handoff",
     "linkCount_other": "{{count}} handoffs",
     "title": "Process architecture",
-    "description": "Find a process in its area and open its chain of work.",
+    "description": "Processes by area and the work handed between them. Pick one to see its details.",
     "map": "Project map",
     "chain": "Process chain",
     "chainFocus": "Around {{process}}",
@@ -56,7 +56,13 @@
     "noMatch": "No matching event",
     "openChain": "Open chain",
     "openFlow": "Open flow",
-    "design": "Design the To-Be"
+    "design": "Design the To-Be",
+    "moveError": "The process could not be moved. Try again.",
+    "renameError": "The name could not be changed. Try again.",
+    "layoutError": "The position of the boxes was not saved.",
+    "moved": "{{name}} is now in “{{group}}”",
+    "noNeighbors": "No other process recognised before or after this one. DeliR links them when one’s outcome has the same name as the other’s input.",
+    "chainHint": "Before and after this process. Pick a box to follow the chain."
   },
   "breadcrumb": {
     "projects": "Projects",
@@ -136,7 +142,7 @@
     },
     "milestones": {
       "empty": "No milestones recorded",
-      "emptyDescription": "Milestones say what closes each stage of the engagement. Add them from \"Edit project\", or ask for them in chat.",
+      "emptyDescription": "Milestones say what closes each part of the engagement. Add them with the pencil, or ask in chat.",
       "reached": "{{done}} of {{total}} reached",
       "progressLabel": "Milestones reached",
       "planned": "Still ahead",
@@ -257,7 +263,7 @@
       "milestones": "Milestones",
       "deliverables": "Deliverables",
       "actions": "Quick actions",
-      "nextStep": "Next step",
+      "nextStep": "Next activities",
       "openProject": "Open project",
       "selectPrompt": "Select a project to see its details.",
       "lead": "Lead",
@@ -271,6 +277,22 @@
     "missing": {
       "title": "This project does not exist",
       "body": "The address points to a project that is not there: it may be an old link, or a deleted project."
+    },
+    "sections": {
+      "edit": "Edit: {{section}}",
+      "standing": "Where we are",
+      "frame": "Who and when",
+      "steps": "What to do",
+      "questions": "Questions to settle",
+      "noSteps": "Nothing to do for now. DeliR suggests it when you discuss it in chat, or write it yourself.",
+      "noIssues": "No open questions."
+    },
+    "tracking": {
+      "delir": "Updated by DeliR",
+      "delirReason": "DeliR: {{reason}}",
+      "consultant": "Set by hand.",
+      "release": "Let DeliR update it",
+      "editHint": "What you change here stays fixed: DeliR leaves it alone until you hand it back."
     }
   },
   "state": {
@@ -301,7 +323,7 @@
       "objective": "Why the engagement exists and what closes it. This is the brief the project chat reads as its mandate.",
       "phase": "Where the engagement sits in its lifecycle.",
       "status": "How delivery is going.",
-      "nextStep": "The next concrete action, not the end goal.",
+      "nextStep": "One thing to do per line, most urgent first.",
       "clientsUnavailable": "Client list unavailable: check that the backend is running.",
       "lead": "Who runs this engagement. Leave empty when it is not decided yet.",
       "datesOutOfOrder": "The end precedes the start: check the dates."
