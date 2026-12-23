@@ -410,8 +410,10 @@ curl -s http://127.0.0.1:8000/health/ready
 | Processi | un solo worker uvicorn: i lock dei turni di chat sono in memoria (B4) |
 | File caricati | volume `delir_appdata` → `/app/data`. Va nel backup insieme ai tre database |
 | Lettura dei file | `file-reader`: apre i file dei clienti senza segreti e senza rete verso i database (SEC-21). Prova: `ops/container_check.sh` |
+| Uscita verso Internet | la rete `default` non ne ha una. `app` e `worker` passano da `egress`, che apre solo gli host di `DELIR_EGRESS_ALLOWED_HOSTS` (SEC-25); il backup sta su `outside` per S3. Un rifiuto si legge in `docker compose logs egress`. `cloudflared`, se gira in un container, va messo su **entrambe** le reti: `default` per l'app, `outside` per Cloudflare, con `gw_priority: 1` su questa. Serve Docker 28 o piu' recente |
+| Log | senza testi dei clienti (`backend/private_logs.py`): di un errore resta il tipo e la riga di codice. Al massimo 50 MB per servizio, poi Docker toglie i piu' vecchi. Le tracce locali (tempi e token) durano 30 giorni |
 | Simulazioni | `prosimos` (runner di `ops/prosimos/runner`), 2 worker, solo rete interna |
-| Memoria | ogni servizio ha un tetto, totale 11,9 GB su 12, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
+| Memoria | ogni servizio ha un tetto, totale poco sotto i 12 GB, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
 | Salute | `/health` = processo vivo; `/health/ready` = database raggiungibili e a head |
 | Tenant | `DELIR_TENANT_ID` e' sia il default sia l'unico ammesso: un altro tenant riceve 403 |
 
