@@ -37,12 +37,13 @@ def compress(points):
     return result
 
 
-def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=False, ports=None):
+def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=False, ports=None, over=None):
     """Route a connection between two nodes.
 
     `ports` is the `(source, target)` pair of docking ports the flow must use;
     without it the flow leaves the source's right side (its bottom when
-    `downward`) and enters the target's left side.
+    `downward`) and enters the target's left side. `over` is the height an
+    arch keeps for itself above its row (`arches`): it is taken when free.
     """
     p = ENTERPRISE_POLICY
     source, target = boxes[source_id], boxes[target_id]
@@ -82,6 +83,11 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
         length = sum(abs(u[0] - v[0]) + abs(u[1] - v[1]) for u, v in pairwise(points))
         return length + max(0, len(points) - 2) * p.bend_cost + contacts(points) * p.crossing_cost
 
+    if over is not None and out_normal == in_normal == (0, -1):
+        arch = [a, (a[0], over), (b[0], over), b]
+        if clear(arch) and not contacts(arch):
+            return arch
+
     candidates = [[a, b]] if _straight(a, b, out_normal, in_normal) else []
     middle_x = (start[0] + finish[0]) / 2
     candidates.extend([
@@ -106,8 +112,26 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
         return best
     # Obstacle-corner visibility grid is a bounded fallback for complex paths.
     # Common linear and cross-lane paths use the candidates above.
-    xs = sorted({start[0], finish[0]} | {value for box in obstacles for value in (box.x, box.right)})
-    ys = sorted({start[1], finish[1]} | {value for box in obstacles for value in (box.y, box.bottom)})
+    grid_index = _GridIndex([*obstacles, *ends], previous)
+    xs = {start[0], finish[0]} | {value for box in obstacles for value in (box.x, box.right)}
+    ys = {start[1], finish[1]} | {value for box in obstacles for value in (box.y, box.bottom)}
+    found = [path for path in (best, _grid_route(a, start, finish, b, xs, ys, grid_index)) if path]
+    if found and min(contacts(path) for path in found) >= _OVERLAP_WEIGHT:
+        # Every way so far runs on top of another flow: the corners of the
+        # obstacles leave no line beside it. Try corridors parallel to the ends.
+        xs |= {end[0] + lane for end in (start, finish) for lane in lanes}
+        ys |= {end[1] + lane for end in (start, finish) for lane in lanes}
+        found += [path for path in [_grid_route(a, start, finish, b, xs, ys, grid_index)] if path]
+    if not found:
+        raise ValueError(f"Nessun percorso ortogonale privo di ostacoli: {source_id} → {target_id}.")
+    return min(found, key=lambda path: (cost(path), path))
+
+
+def _grid_route(a, start, finish, b, xs, ys, grid_index):
+    """The cheapest path from `start` to `finish` on the lines `xs` and `ys`, or `None`."""
+    p = ENTERPRISE_POLICY
+    alongside = p.route_clearance / 2
+    xs, ys = sorted(xs), sorted(ys)
     origin = (xs.index(start[0]), ys.index(start[1]), 2)
     queue, distance, parent = [(0, origin)], {origin: 0}, {}
     goal = None
@@ -117,7 +141,6 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
     # once per call kept the answer and took a dense real plan (19 steps, 29
     # flows) from minutes to seconds.
     segment_costs = {}
-    grid_index = _GridIndex([*obstacles, *ends], previous)
 
     def segment_cost(u, v):
         key = (u, v) if u <= v else (v, u)
@@ -146,17 +169,14 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
             if next_value < distance.get(nxt, float("inf")):
                 distance[nxt], parent[nxt] = next_value, current
                 heappush(queue, (next_value, nxt))
-    if goal is None and best is not None:
-        return best
     if goal is None:
-        raise ValueError(f"Nessun percorso ortogonale privo di ostacoli: {source_id} → {target_id}.")
+        return None
     path = []
     while goal != origin:
         path.append((xs[goal[0]], ys[goal[1]]))
         goal = parent[goal]
     path.append(start)
-    routed = compress([a, *reversed(path), b])
-    return min([best, routed], key=lambda path: (cost(path), path)) if best else routed
+    return compress([a, *reversed(path), b])
 
 
 class _GridIndex:
