@@ -160,14 +160,20 @@ def scenario_rules(model: dict[str, Any], scenario_id: int, *, today_run_id: int
     proposed_xml = scenario.drawing.bpmn_xml if scenario.drawing else today_xml
     today = _log_of(model, workspace.baseline.id, today_run_id, today_xml)
     proposed = _log_of(model, scenario.id, run_id, proposed_xml)
-    drawn = _step_ids(model["process_id"], template_of(today_xml))
-    kept = _kept_ids(template_of(today_xml), template_of(proposed_xml))
+    today_steps, proposed_steps = template_of(today_xml), template_of(proposed_xml)
+    drawn = _step_ids(model["process_id"], today_steps)
+    kept = _kept_ids(today_steps, proposed_steps)
+    logged_today, logged_proposed = _logged_ids(today_steps), _logged_ids(proposed_steps)
+
+    def in_today(step: str) -> str | None:
+        element = drawn(step)
+        return logged_today[element] if element else None
 
     def in_proposed(step: str) -> str | None:
-        element = drawn(step)
-        return kept.get(element) if element else None
+        element = kept.get(drawn(step) or "")
+        return logged_proposed[element] if element else None
 
-    effects = [(rule, rule_effect(rule.rule, today, proposed, in_today=drawn, in_proposed=in_proposed)) for rule in saved.rules]
+    effects = [(rule, rule_effect(rule.rule, today, proposed, in_today=in_today, in_proposed=in_proposed)) for rule in saved.rules]
     effects.sort(key=lambda item: STATUSES.index(item[1].status))
     return RuleEffectsResponse(rules=[
         RuleEffectResponse(
@@ -219,6 +225,16 @@ def _kept_ids(today: ScenarioTemplateResponse, proposed: ScenarioTemplateRespons
         task.element_id: found for task in today.tasks
         if (found := task.element_id if task.element_id in ids else named.get(normalize(task.name)))
     }
+
+
+def _logged_ids(template: ScenarioTemplateResponse) -> dict[str, str]:
+    """L'id con cui il log simulato chiama ogni attivita'.
+
+    Il motore scrive i nomi, quindi le attivita' con lo stesso nome nel log sono una sola:
+    prendono tutte l'id della prima (``log_processor.activity_name_to_element_id``).
+    """
+    first: dict[str, str] = {}
+    return {task.element_id: first.setdefault(task.name, task.element_id) for task in template.tasks}
 
 
 def process_downstream(process_id: str) -> DownstreamResponse:
