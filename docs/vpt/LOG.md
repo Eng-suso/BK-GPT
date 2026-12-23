@@ -18,7 +18,28 @@ Modello:
 
 ---
 
-## 2026-12-22 — MATRICE M3 regole, precision e fitness — fatto (PR da aprire)
+## 2026-12-23 — MATRICE M4 un disegno per categoria — fatto (PR da aprire)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `react-state-management`, `ui-ux-designer`, `ui-visual-validator`,
+  `accessibility-compliance-accessibility-audit`, `code-review`, `simplify`, `security-review` (nessun rilievo). Revisione senza sotto-agenti.
+- Meta: il log si divide per categoria nel prodotto e ogni gruppo ha il suo disegno, uguale al calcolo indipendente → misura: 4 gruppi
+  (221.010, 15.182, 14.498, 1.044 casi) dalle schermate, 4 disegni in 48 s; i casi che ogni disegno ammette coincidono con gli
+  allineamenti esatti di PM4Py: 154.688, 7.634, 11.739, 1.007 (comandi: `scripts/benchmark_bpic2019.py scale`, poi
+  `scripts/pm4py_reference.py export-groups` e `fits`). Disegni validi per l'XSD OMG e senza blocchi.
+- Come: Inductive Miner (IMf) scritto dagli articoli, non PM4Py (AGPL). Il log dà il piano; il disegno lo fa il compilatore del prodotto.
+- Iterazioni: 1) il primo disegno non passava dal compilatore né dal controllo OMG → ora sì (richiesta di Sohayb); 2) le attività generate
+  erano 144×64, quelle messe a mano 160×88 → una misura sola, con un test che legge quella del canvas; 3) due percentuali sulla stessa
+  riga e archi a 10 px → ogni arco ha la sua altezza e la sua etichetta; 4) due frecce sulla stessa linea in un caso di prova → la
+  ricerca prova corridoi paralleli; 5) dalla review: 120 passi rumorosi bloccavano il disegno per minuti → tetto di 60 passi dichiarato e
+  ricerca dieci volte più veloce, stesse strade su 4.362 frecce confrontate.
+- Gate UX: `ux/M4/`, desktop e mobile; i quattro disegni interi in `bench-bpic2019/19-22`.
+- Limiti: precision 0,485 nella categoria «invoice after GR»: molti passi in ogni ordine, il disegno è largo; l'aderenza di quella
+  categoria chiede circa 26 s la prima volta; fitness fino a 0,003 da PM4Py (percorsi silenziosi equivalenti); oltre 2.000 percorsi
+  diversi i casi restano fuori dal controllo e si contano a schermo (6.097 e 1.688): lì si legge 154.679 su 214.913 e 6.839 su 13.494;
+  il confronto con PM4Py è fatto senza quel limite. Un caso ammesso da DeliR ha sempre una strada valida, quindi totali uguali = stessi casi.
+- Prossimo passo: M5.
+
+## 2026-12-22 — MATRICE M3 regole, precision e fitness — fatto (PR #278)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `react-state-management`, `ui-ux-designer`, `ui-visual-validator`,
   `accessibility-compliance-accessibility-audit`, `code-review`, `simplify`, `security-review` (nessun rilievo). Revisione fatta senza sotto-agenti.

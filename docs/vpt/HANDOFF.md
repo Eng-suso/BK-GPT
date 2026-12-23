@@ -1,14 +1,16 @@
 # Dove siamo adesso
 
-Aggiornato: 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
+Aggiornato: 2026-12-23 (MATRICE M4); prima 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
-**MATRICE M3 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`), PR da aprire con il via di Sohayb: regole, precision, fitness.**
-187 valori su 187 e 28 esiti su 28 sul dataset intero. Matrice: 9 verdi, 4 mancanti. Migrazione nuova `0049_compliance_rules`.
-Dentro c'è anche la correzione di un errore di `main`: con il modello predefinito dal 2026-12-19 ogni compito strutturato e la memoria
-rispondevano 400. Arriva in produzione solo unendo questo branch. Prossimo blocco: M4.
+**MATRICE M4 fatto sul branch (2026-12-23, `claude/sweet-hopper-l0d8xk`), PR da aprire con il via di Sohayb: un disegno per categoria.**
+Passo nuovo «Disegno dai dati» nell'event log. Matrice: 10 verdi, 3 mancanti. Migrazione nuova `0050_event_log_origin`. Tocca anche
+l'impaginazione di **tutti** i disegni generati: misure uguali a quelle del canvas (attività 160×88) e archi ognuno alla sua altezza; i
+disegni già salvati non cambiano finché non si reimpaginano. Prossimo blocco: M5 (consegne, fatture e pagamenti multipli).
+
+**MATRICE M3 fatto (2026-12-22, PR #278, su `main`): regole, precision, fitness.** 187 valori su 187 e 28 esiti su 28.
 
 **MATRICE M2 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`): il dataset intero passa dalle schermate.**
 251.734 casi, 1.595.923 righe, nessuna persa in silenzio; 5 prove, analisi 14-18 s, memoria massima 1,7 GB. 145 valori su 145.
