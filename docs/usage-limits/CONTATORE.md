@@ -77,6 +77,12 @@ prezzo al prezzo di ripiego) e, quando lo supera:
 - **chat, azioni dirette e registrazioni rispondono 429** con un messaggio per il
   consulente.
 
+**La quota per account** (`USAGE_HARD_CAP_ACCOUNT_SHARE`, 0,5). Il tetto è di tutti: chi
+carica cento file lo consumerebbe da solo. Un account che ne ha usato metà nelle ultime 24 ore
+non fa più partire il suo lavoro in background (affermazioni, confronto fra file, grafo, piano,
+confronto col disegno); resta in coda e riparte da solo. La sua chat continua, la governa il
+limite per persona. Memoria e ingestione delle chat non si fermano: nascono da turni già limitati.
+
 Vale anche con `USAGE_LIMITS_ENABLED=false`. Non sostituisce il limite di spesa
 sulla console di OpenAI e di Anthropic, che resta la rete di sicurezza per ciò
 che il registro non vede: lo rende raro. Come scegliere il valore: due o tre
@@ -117,7 +123,7 @@ di un lavoro:
 
 - un **nuovo turno di chat**, all'inizio del turno;
 - le **azioni dirette**, con la dipendenza di rotta `require_usage_available`:
-  Genera BPMN e la sua riparazione dopo il confronto, what-if, racconto della
+  Genera BPMN e la sua riparazione dopo il confronto, «Confronta ora», what-if, racconto della
   simulazione, trascrizione, chat non in streaming.
 
 Cosa non si ferma:

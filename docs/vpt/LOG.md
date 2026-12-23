@@ -83,6 +83,18 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
+## 2026-12-23 — SEC-26 abuso e limiti — in PR
+
+- Trovato provando: un anonimo faceva leggere all'app 28 MB a richiesta prima del 401; nessun limite di richieste, 300
+  tentativi di fila sul link del cliente; un account poteva occupare tutti i 64 posti dell'app con la chat, tutta la coda
+  delle simulazioni, il disco, e il tetto giornaliero di tutti caricando file. «Confronta ora» e la memoria non
+  guardavano il limite di spesa.
+- Fatto: `rate_limits.py` (ritmo e posti), identità prima del corpo, spazio dei file, code eque, quota per account.
+- Decisione (mia, da rivedere con l'uso vero): i numeri. Sono larghi per una persona e stretti per uno script.
+- Limite: conteggi in memoria, per un solo processo.
+- Gate UX: `ux/sec-26/`, desktop e mobile.
+- Skill: ui-visual-validator, react-ui-patterns, code-review, simplify e security-review a mano sul diff. Prossimo: SEC-27.
+
 ## 2026-12-23 — SEC-25 invii verso l'esterno, log e tracing — su `main` (PR #277)
 
 - Trovato provando: con `OPENAI_BASE_URL` gli embedding andavano a un altro host mentre il registro diceva OpenAI; con

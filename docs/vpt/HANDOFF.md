@@ -85,8 +85,25 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-18 link cliente | **PASS**, su `main` (PR #272) | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
 | SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
 | SEC-25 invii, log e tracing | **PASS**, su `main` (PR #277) | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
-| SEC-26, 27 abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
+| SEC-26 abuso e limiti | **PASS** nel codice, PR da fare | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
+| SEC-27 sessione | da fare | leggere la review, poi un blocco |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
+
+**SEC-26, com'è fatto.** I numeri stanno tutti in `backend/rate_limits.py`. Accesi ovunque tranne in sviluppo
+(per provarli lì: `DELIR_RATE_LIMITS_ENABLED=true`).
+1. Per indirizzo, prima di sapere chi chiama (`AddressRateLimitMiddleware`): 1.800 richieste al minuto, 60 per il link
+   del cliente. L'indirizzo è quello scritto dal proxy, `DELIR_CLIENT_IP_HEADER`.
+2. Per account, dentro `require_principal`: 600 al minuto. Una rotta nuova è già coperta. Le rotte che costano hanno anche
+   `Depends(limited(...))`; un test elenca quelle che lo devono avere.
+3. Lavori insieme per account: 4 risposte di chat, 3 elaborazioni, 3 file, 2 trascrizioni. File e trascrizioni aspettano il turno.
+4. Un corpo oltre 1 MB si legge solo dopo aver verificato chi lo manda (`IdentityBeforeBodyMiddleware`).
+5. 5 GB di file per account; 30 simulazioni in attesa per account, e parte prima chi ne ha meno in corso.
+6. Un account che ha usato metà del tetto giornaliero dell'installazione tiene in attesa il suo lavoro in background
+   (lettura del significato dei file, grafo, piano, confronto): la chat di tutti resta accesa. Vedi `CONTATORE.md`.
+
+Da sapere: i conteggi sono in memoria, valgono con un solo processo dell'app e un riavvio li azzera. **Su AWS, se davanti
+c'è un bilanciatore e non Cloudflare, `DELIR_CLIENT_IP_HEADER=X-Forwarded-For`**: altrimenti chiunque si inventa un
+indirizzo. Il traffico che satura la rete lo ferma il proxy, non l'app.
 
 **SEC-25, com'è fatto.** Tre livelli:
 1. `backend/private_logs.py`, acceso da `backend.settings` fuori dallo sviluppo (e dal lettore dei file): di
@@ -204,7 +221,7 @@ veri: è la prova del controllo, e gira in CI (job «Container images»). Doclin
 - Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
   motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
 
-**Prossimo, in codice:** SEC-26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Prossimo, in codice:** SEC-27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01
