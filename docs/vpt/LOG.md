@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto (PR da aprire)
+## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
   `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`, `security-review`.
@@ -31,7 +31,7 @@ Modello:
   prova E2E ha trovato un caso aperto fuori vista → il pannello lo porta in vista.
 - Review: 2 rilievi corretti (elenco fermo su una pagina vuota quando cambiano le scelte; «è già passato il tempo» detto anche
   senza un tempo misurato). Nessun rilievo di sicurezza. Unendo `main`: M4 e SEC-27 avevano entrambe una migrazione 0051 e
-  `alembic upgrade head` falliva → `0052_merge_login_event_log`.
+  `alembic upgrade head` falliva → presa la catena unica della PR #283.
 - Prove segrete aggiunte per M1-M5a: casi a caso a ogni giro contro un secondo calcolo.
 - Gate UX: `ux/M5/`, desktop e mobile, demo e dataset intero (solo desktop).
 - Limiti: il BPI Challenge non ha il numero di fattura e il suo importo è dell'ordine, non del documento: quale fattura copra
