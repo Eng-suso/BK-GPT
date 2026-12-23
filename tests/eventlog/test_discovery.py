@@ -5,12 +5,16 @@ from collections import Counter
 
 import pytest
 
-from backend.bpmn.models import BPMNSemanticModel
+from backend.agents.run_context import BpmnSaveRejected
+from backend.bpmn.compiler import build_bpmn_semantic_model
+from backend.bpmn.graph_mode import plan_is_a_graph
+from backend.bpmn.omg_conformance import assert_agent_bpmn_xsd_transition
 from backend.bpmn.plan_import import plan_from_bpmn
 from backend.bpmn.validation import validate_bpmn_semantic_model
 from backend.eventlog.conformance import SINK, PetriNet, Transition, build_petri_net, measure_precision, replay_trace
 from backend.eventlog.discovery import Block, discover
-from backend.eventlog.drawing import _Loose, _Pen, draw
+from backend.eventlog.drawing import draw, plan_of
+from backend.eventlog.drawn_processes import BPMN_SOURCE
 
 
 def shape(block: Block) -> str:
@@ -105,11 +109,25 @@ def _after(marking: Counter[str], transition: Transition) -> frozenset[tuple[str
 @pytest.mark.parametrize("rare", [0.0, 0.2, 0.4])
 def test_the_drawing_is_a_valid_bpmn(rare: float) -> None:
     for cases in _some_logs()[:20]:
-        pen = _Pen()
-        start, end = pen.node("startEvent", "Inizio"), pen.node("endEvent", "Fine")
-        pen.connect(pen.block(discover(cases, rare=rare), _Loose(start)), end)
-        model = BPMNSemanticModel(id="P", name="P", flowNodes=pen.nodes, sequenceFlows=pen.flows)
+        plan = plan_of(discover(cases, rare=rare), title="Prova")
+        # Il compilatore lo disegna com'e', senza ricucire niente: dal log manca solo chi fa cosa.
+        assert plan_is_a_graph(plan)
+        model = build_bpmn_semantic_model(process_id="P", process_name="Prova", process=plan)
+        assert model.model_warnings == ["Nessun ruolo/lane rilevato dalle note."]
         assert validate_bpmn_semantic_model(model) == []
+        # Lo stesso controllo OMG BPMN 2.0 dei disegni degli agenti: schema ufficiale e comportamento.
+        xml = draw(discover(cases, rare=rare), name="Prova").xml
+        assert_agent_bpmn_xsd_transition(previous_xml=None, proposed_xml=xml, source=BPMN_SOURCE)
+
+
+def test_a_drawing_that_would_get_stuck_is_not_saved() -> None:
+    xml = draw(discover(log("abc", "acb")), name="Prova").xml
+    broken = xml.replace("<bpmn:parallelGateway", "<bpmn:exclusiveGateway", 1).replace(
+        "</bpmn:parallelGateway>", "</bpmn:exclusiveGateway>", 1
+    )
+    assert broken != xml
+    with pytest.raises(BpmnSaveRejected):
+        assert_agent_bpmn_xsd_transition(previous_xml=None, proposed_xml=broken, source=BPMN_SOURCE)
 
 
 def test_the_agents_can_read_the_drawing() -> None:

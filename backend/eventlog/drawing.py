@@ -1,12 +1,24 @@
-"""Dai blocchi scoperti in un log (``discovery``) al disegno BPMN che si apre nel canvas."""
+"""Dai blocchi scoperti in un log (``discovery``) al disegno BPMN che si apre nel canvas.
+
+Il log dice il piano, il disegno lo fa il compilatore: lo stesso di ogni altro processo,
+con la stessa notazione BPMN 2.0 e lo stesso controllo OMG al salvataggio.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 from backend.bpmn.canvas_layout import apply_enterprise_layout
-from backend.bpmn.models import BPMNFlowNode, BPMNSemanticModel, BPMNSequenceFlow
+from backend.bpmn.compiler import build_bpmn_semantic_model
 from backend.eventlog.discovery import Block
+from backend.process_understanding import (
+    ProcessDecision,
+    ProcessEvent,
+    ProcessFlowEdge,
+    ProcessStep,
+    ProcessUnderstanding,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,39 +29,62 @@ class Drawing:
 
 
 def draw(block: Block, *, name: str) -> Drawing:
-    """Il BPMN dei blocchi, impaginato. Le strade di una scelta portano la loro quota di passaggi."""
-    pen = _Pen()
-    start, end = pen.node("startEvent", "Inizio"), pen.node("endEvent", "Fine")
-    last = pen.block(block, _Loose(start))
-    pen.connect(last, end)
-    model = BPMNSemanticModel(id="Process_1", name=name, flowNodes=pen.nodes, sequenceFlows=pen.flows)
-    return Drawing(apply_enterprise_layout(model, process_name=name), pen.elements)
+    """Il BPMN dei blocchi, compilato e impaginato. Le strade di una scelta portano la loro quota di passaggi."""
+    plan = plan_of(block, title=name)
+    model = build_bpmn_semantic_model(process_id="Process_1", process_name=name, process=plan)
+    compiled = {ref: node.id for node in model.flowNodes for ref in node.sourceRefs}
+    return Drawing(
+        apply_enterprise_layout(model, process_name=name),
+        {step.label: compiled[f"steps:{step.id}"] for step in plan.steps},
+    )
+
+
+def plan_of(block: Block, *, title: str) -> ProcessUnderstanding:
+    """I blocchi come piano completo: ogni passo, scelta e parallelo con i suoi collegamenti."""
+    writer = _PlanWriter(ProcessUnderstanding(title=title))
+    start = writer.event("start", "Inizio")
+    last = writer.block(block, _Loose(start))
+    writer.connect(last, writer.event("end", "Fine"))
+    return writer.plan
 
 
 @dataclass(frozen=True, slots=True)
 class _Loose:
-    """Una freccia che esce da un nodo e non ha ancora dove arrivare."""
+    """Una freccia che esce da un elemento e non ha ancora dove arrivare."""
 
     source: str
-    label: str | None = None
+    label: str = ""
 
 
 @dataclass(slots=True)
-class _Pen:
-    nodes: list[BPMNFlowNode] = field(default_factory=list)
-    flows: list[BPMNSequenceFlow] = field(default_factory=list)
-    elements: dict[str, str] = field(default_factory=dict)
+class _PlanWriter:
+    plan: ProcessUnderstanding
+    _written: int = field(default=0)
 
-    def node(self, kind: str, name: str) -> str:
-        prefix = {"task": "Task", "exclusiveGateway": "Scelta", "parallelGateway": "Parallelo"}.get(kind, "Event")
-        made = BPMNFlowNode.model_validate({"id": f"{prefix}_{len(self.nodes) + 1}", "type": kind, "name": name})
-        self.nodes.append(made)
+    def _next(self, prefix: str) -> str:
+        self._written += 1
+        return f"{prefix}_{self._written}"
+
+    def event(self, kind: Literal["start", "end"], label: str) -> str:
+        made = ProcessEvent(id=self._next("Evento"), label=label, type=kind, definition="none")
+        self.plan.events.append(made)
+        return made.id
+
+    def step(self, label: str) -> str:
+        made = ProcessStep(id=self._next("Passo"), label=label)
+        self.plan.steps.append(made)
+        return made.id
+
+    def gateway(self, kind: Literal["exclusive", "parallel"], role: Literal["split", "join"]) -> str:
+        made = ProcessDecision(
+            id=self._next("Scelta" if kind == "exclusive" else "Parallelo"), label="", gateway_type=kind, role=role
+        )
+        self.plan.decisions.append(made)
         return made.id
 
     def connect(self, loose: _Loose, target: str) -> None:
-        self.flows.append(BPMNSequenceFlow(
-            id=f"Flow_{len(self.flows) + 1}", sourceRef=loose.source, targetRef=target, name=loose.label,
-            visibleName=loose.label is not None,
+        self.plan.flow_edges.append(ProcessFlowEdge(
+            id=self._next("Freccia"), source_id=loose.source, target_id=target, label=loose.label
         ))
 
     def block(self, block: Block, loose: _Loose) -> _Loose:
@@ -57,7 +92,7 @@ class _Pen:
         if block.kind == "nothing":
             return loose
         if block.kind == "step":
-            step = self.elements[block.name] = self.node("task", block.name)
+            step = self.step(block.name)
             self.connect(loose, step)
             return _Loose(step)
         if block.kind == "sequence":
@@ -66,18 +101,18 @@ class _Pen:
             return loose
         if block.kind == "loop":
             return self._loop(block, loose)
-        gateway = "exclusiveGateway" if block.kind == "choice" else "parallelGateway"
-        split, join = self.node(gateway, ""), self.node(gateway, "")
+        kind: Literal["exclusive", "parallel"] = "exclusive" if block.kind == "choice" else "parallel"
+        split, join = self.gateway(kind, "split"), self.gateway(kind, "join")
         self.connect(loose, split)
         passed = sum(child.times for child in block.children)
         for child in block.children:
-            label = _share(child.times, passed) if block.kind == "choice" else None
+            label = _share(child.times, passed) if block.kind == "choice" else ""
             self.connect(self.block(child, _Loose(split, label)), join)
         return _Loose(join)
 
     def _loop(self, block: Block, loose: _Loose) -> _Loose:
         body, redo = block.children
-        back, decide = self.node("exclusiveGateway", ""), self.node("exclusiveGateway", "")
+        back, decide = self.gateway("exclusive", "join"), self.gateway("exclusive", "split")
         self.connect(loose, back)
         self.connect(self.block(body, _Loose(back)), decide)
         passed = block.times + redo.times
