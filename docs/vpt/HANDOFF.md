@@ -96,10 +96,12 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 2. Per account, dentro `require_principal`: 600 al minuto. Una rotta nuova è già coperta. Le rotte che costano hanno anche
    `Depends(limited(...))`; un test elenca quelle che lo devono avere.
 3. Lavori insieme per account: 4 risposte di chat, 3 elaborazioni, 3 file, 2 trascrizioni. File e trascrizioni aspettano il turno.
+   Il posto resta preso finché l'agente lavora, anche se il client chiude (`Place.hold`, per ogni thread che sopravvive alla richiesta).
 4. Un corpo oltre 1 MB si legge solo dopo aver verificato chi lo manda (`IdentityBeforeBodyMiddleware`).
-5. 5 GB di file per account; 30 simulazioni in attesa per account, e parte prima chi ne ha meno in corso.
+5. 5 GB di file per account; 50 simulazioni in attesa per account (100 in tutto), a turno fra gli account; la posizione mostrata segue lo stesso ordine.
 6. Un account che ha usato metà del tetto giornaliero dell'installazione tiene in attesa il suo lavoro in background
-   (lettura del significato dei file, grafo, piano, confronto): la chat di tutti resta accesa. Vedi `CONTATORE.md`.
+   (lettura del significato dei file, grafo, piano, confronto), se anche altri usano DeliR: la chat di tutti resta accesa e la fonte
+   dice «In attesa». Piano e confronto in attesa non lo dicono ancora. Vedi `CONTATORE.md`.
 
 Da sapere: i conteggi sono in memoria, valgono con un solo processo dell'app e un riavvio li azzera. **Su AWS, se davanti
 c'è un bilanciatore e non Cloudflare, `DELIR_CLIENT_IP_HEADER=X-Forwarded-For`**: altrimenti chiunque si inventa un

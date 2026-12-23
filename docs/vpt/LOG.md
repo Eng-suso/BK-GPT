@@ -91,7 +91,10 @@ Modello:
   guardavano il limite di spesa.
 - Fatto: `rate_limits.py` (ritmo e posti), identità prima del corpo, spazio dei file, code eque, quota per account.
 - Decisione (mia, da rivedere con l'uso vero): i numeri. Sono larghi per una persona e stretti per uno script.
-- Limite: conteggi in memoria, per un solo processo.
+- Code review: 9 rilievi, tutti corretti (lunghezza dichiarata falsa che riapriva la lettura anonima, posto in chat liberato
+  chiudendo la connessione, posizione in coda sbagliata, stesso file rifiutato a disco pieno, messaggio che consigliava una
+  cosa impossibile, attesa senza spiegazione, due scenari da 20 ripetizioni rifiutati, registrazione persa, audio fuori quota).
+- Limite: conteggi in memoria, per un solo processo. Piano e confronto in attesa per la quota non lo dicono ancora.
 - Gate UX: `ux/sec-26/`, desktop e mobile.
 - Skill: ui-visual-validator, react-ui-patterns, code-review, simplify e security-review a mano sul diff. Prossimo: SEC-27.
 

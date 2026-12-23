@@ -80,7 +80,9 @@ prezzo al prezzo di ripiego) e, quando lo supera:
 **La quota per account** (`USAGE_HARD_CAP_ACCOUNT_SHARE`, 0,5). Il tetto è di tutti: chi
 carica cento file lo consumerebbe da solo. Un account che ne ha usato metà nelle ultime 24 ore
 non fa più partire il suo lavoro in background (affermazioni, confronto fra file, grafo, piano,
-confronto col disegno); resta in coda e riparte da solo. La sua chat continua, la governa il
+confronto col disegno); resta in coda, la fonte dice «In attesa», e riparte da solo. Se nelle 24 ore
+ha lavorato solo lui, la quota non si applica: usa il tetto intero. Con un tetto in dollari conta anche l'audio.
+La sua chat continua, la governa il
 limite per persona. Memoria e ingestione delle chat non si fermano: nascono da turni già limitati.
 
 Vale anche con `USAGE_LIMITS_ENABLED=false`. Non sostituisce il limite di spesa
