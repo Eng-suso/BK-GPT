@@ -1,7 +1,8 @@
 """SIM-14: il workspace degli scenari AS-IS | A | B | C di un processo."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from backend.schemas.drawing_effects import DownstreamResponse, RuleEffectsResponse
 from backend.schemas.simulation_scenarios import (
     CreateScenarioRequest,
     PutScenarioBaselineRequest,
@@ -10,6 +11,8 @@ from backend.schemas.simulation_scenarios import (
     UpdateScenarioRequest,
 )
 from backend.security import require_principal
+from backend.simulation.drawing_effects import process_downstream, scenario_rules
+from backend.simulation.drawings import check_update, create_from_proposal
 from backend.simulation.scenarios import (
     ScenarioNotFound,
     ScenarioRevisionConflict,
@@ -67,7 +70,8 @@ def create_workspace_simulation_scenario(
 ) -> SimulationScenarioWorkspaceResponse:
     model = _require_model(bpmn_model_id)
     try:
-        return _with_fingerprint(create_scenario(bpmn_model_id, request), model)
+        created = create_from_proposal(model, request) if request.proposal_id else create_scenario(bpmn_model_id, request)
+        return _with_fingerprint(created, model)
     except ScenarioRevisionConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
@@ -82,11 +86,14 @@ def update_workspace_simulation_scenario(
 ) -> SimulationScenarioWorkspaceResponse:
     model = _require_model(bpmn_model_id)
     try:
+        check_update(model, scenario_id, request)
         return _with_fingerprint(update_scenario(bpmn_model_id, scenario_id, request), model)
     except ScenarioNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ScenarioRevisionConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.delete("/bpmn-models/{bpmn_model_id}/simulation-scenarios/{scenario_id}")
@@ -126,3 +133,23 @@ def delete_workspace_simulation_outcome(bpmn_model_id: str, scenario_id: int) ->
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/bpmn-models/{bpmn_model_id}/simulation-scenarios/{scenario_id}/rules")
+def get_workspace_scenario_rules(
+    bpmn_model_id: str, scenario_id: int, today_run_id: int = Query(ge=1), run_id: int = Query(ge=1),
+) -> RuleEffectsResponse:
+    """Le regole di compliance del processo sui casi simulati, oggi e nello scenario."""
+    model = _require_model(bpmn_model_id)
+    try:
+        return scenario_rules(model, scenario_id, today_run_id=today_run_id, run_id=run_id)
+    except ScenarioNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/bpmn-models/{bpmn_model_id}/downstream-processes")
+def get_workspace_downstream_processes(bpmn_model_id: str) -> DownstreamResponse:
+    """I processi che ricevono i casi di questo, secondo i dati."""
+    return process_downstream(_require_model(bpmn_model_id)["process_id"])
