@@ -25,7 +25,7 @@ _LOCAL_EDIT_SOURCES = {
     "canvas_agent_delete", "canvas_agent_connect", "canvas_agent_reconnect",
     "canvas_agent_layout",
 }
-_COMPLETE_MODEL_SOURCES = {"canvas_construction_apply", "review_approval"}
+_COMPLETE_MODEL_SOURCES = {"canvas_construction_apply", "review_approval", "event_log"}
 
 
 _UNCHANGED = "Il canvas resta com'era."
@@ -100,7 +100,7 @@ def assert_agent_bpmn_xsd_transition(*, previous_xml: str | None, proposed_xml: 
     applied silently and a failure occurs before the database mutates. Local
     drafts may be incomplete; approval and complete construction may not be.
     """
-    if not (source in _LOCAL_EDIT_SOURCES or source in {"canvas_construction_apply", "review_approval", "plan_draft"}):
+    if source not in _LOCAL_EDIT_SOURCES | _COMPLETE_MODEL_SOURCES | {"plan_draft"}:
         return
     if "<!DOCTYPE" in proposed_xml.upper() or "<!ENTITY" in proposed_xml.upper():
         raise BpmnSaveRejected(
