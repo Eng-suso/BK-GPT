@@ -283,7 +283,8 @@ export function useBpmnCanvas({
     fitTimerRef.current = window.setTimeout(() => {
       fitTimerRef.current = null;
       if (document.hidden || !modelerRef.current) return;
-      frameCanvasForReading(modelerRef.current);
+      const { open, siblings } = modelerRef.current.sheets;
+      frameCanvasForReading(modelerRef.current, !open && siblings.length > 0);
       if (focusedElementIdRef.current) {
         const registry = modelerRef.current.get("elementRegistry") as BpmnElementRegistry;
         const element = registry.get?.(focusedElementIdRef.current);
