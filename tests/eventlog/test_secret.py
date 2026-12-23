@@ -255,7 +255,9 @@ def test_m5b_the_passage_between_two_logs(dice: random.Random) -> None:
     assert link == turned and swapped is False and turned_swapped is True
 
     kinds = Counter(kind for kind, _ in truth.values())
-    assert (link.order, link.after, link.during, link.before) == ("clear", kinds["after"], kinds["during"], kinds["before"])
+    # Il verso e' chiaro se almeno quattro ordini su cinque cominciano dal primo file: il caso puo' darne di meno.
+    order = "clear" if kinds["before"] * 5 <= len(truth) else "mixed"
+    assert (link.order, link.after, link.during, link.before) == (order, kinds["after"], kinds["during"], kinds["before"])
     assert link.wait.typical == pytest.approx(median(waits)) and link.wait.average == pytest.approx(fmean(waits))
     assert link.received.linked == link.received.cases == len(truth)
     for side in (link.sent, link.received):
