@@ -1,5 +1,15 @@
 # Dove siamo adesso
 
+## Processi grandi letti a fasi: CANVAS-FASI pronto (2026-12-23)
+
+Branch `claude/sleepy-galileo-g7a3l5`, PR da aprire con il via di Sohayb. Sopra 30 elementi il disegno diventa una vista d'insieme con
+una casella per fase, e ogni fase ha il suo foglio. Le corsie sono i ruoli, non i nomi usati nelle interviste. Dove guardare:
+`backend/agents/plan_structure.py` (ruoli e fasi), `backend/bpmn/phases.py` (divisione), `backend/bpmn/unfold.py` (ritorno a un piano solo
+per simulazione e confronto con i dati), `canvas-engine/sheets.ts` e `CanvasSheetBar.tsx` (navigazione).
+
+Resta da fare: una generazione vera con il modello. Il progetto OpenAI risponde 429 per limite di spesa, quindi i prompt di ruoli e fasi
+non sono provati dal vivo; «Integra nel disegno» fallisce allo stesso modo ovunque si usi quel progetto. Limiti nella voce di `LOG.md`.
+
 ## Matrice BPI: M5b pronto (2026-12-23)
 
 M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate dai dati» è sul branch
