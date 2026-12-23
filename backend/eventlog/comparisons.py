@@ -194,7 +194,7 @@ def compare_groups(
         columns=tuple(columns),
         repeats=_repeats(names),
         repeated_cases=len(repeated),
-        transition=Transition(_spread(list(waits.values())), unfinished, overlapping) if first and then else None,
+        transition=Transition(spread_of(list(waits.values())), unfinished, overlapping) if first and then else None,
         groups=groups,
         other_groups=other_groups,
         effect=_effect(durations, having) if having is not None else None,
@@ -284,14 +284,14 @@ def _groups(
     ordered = sorted(members.items(), key=lambda item: (-len(item[1]), item[0]))
     groups: list[Group] = []
     for value, inside in ordered[:MAX_GROUPS]:
-        duration = _spread([durations[case] for case in inside])
+        duration = spread_of([durations[case] for case in inside])
         if duration is None or len(inside) < MIN_GROUP_CASES:
             break
         measured = [waits[case] for case in inside if case in waits]
         groups.append(Group(
             value=value,
             duration=duration,
-            transition=_spread(measured) if len(measured) >= MIN_GROUP_CASES else None,
+            transition=spread_of(measured) if len(measured) >= MIN_GROUP_CASES else None,
             repeated_share=sum(case in repeated for case in inside) / len(inside),
             step_share=None if having is None else sum(case in having for case in inside) / len(inside),
         ))
@@ -332,7 +332,7 @@ def _parity(values: dict[str, str], durations: dict[str, float], having: set[str
     )
 
 
-def _spread(values: list[float]) -> Spread | None:
+def spread_of(values: list[float]) -> Spread | None:
     if not values:
         return None
     return Spread(cases=len(values), typical=median(values), average=fmean(values), p90=percentile(values, 0.9))
