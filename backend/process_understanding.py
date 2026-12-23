@@ -353,10 +353,8 @@ class ProcessUnknown(BaseModel):
             "open question."
         ),
     )
-    answer: str | None = Field(
-        default=None,
-        description="Always null: the consultant's answer, filled in by the runtime.",
-    )
+    # La risposta del consulente: la scrive il runtime, il modello non la vede.
+    answer: SkipJsonSchema[str | None] = None
 
     @property
     def question_id(self) -> str:

@@ -227,9 +227,20 @@ def apply_link_answers(process: ProcessUnderstanding) -> ProcessUnderstanding | 
         Il piano nuovo, o ``None`` quando nessuna risposta sposta un pezzo.
     """
     linked: ProcessUnderstanding | None = None
-    for unknown in process.unknowns:
-        if unknown.answer:
-            linked = link_answered_piece(linked or process, unknown.question, unknown.answer) or linked
+    waiting = [unknown for unknown in process.unknowns if unknown.answer]
+    # Una risposta puo' nominare un punto che esiste solo dopo un'altra: si
+    # ripassa finche' qualcuna aggancia. Ogni giro ne consuma almeno una.
+    while waiting:
+        still: list[ProcessUnknown] = []
+        for unknown in waiting:
+            changed = link_answered_piece(linked or process, unknown.question, unknown.answer or "")
+            if changed is None:
+                still.append(unknown)
+            else:
+                linked = changed
+        if len(still) == len(waiting):
+            break
+        waiting = still
     return linked
 
 

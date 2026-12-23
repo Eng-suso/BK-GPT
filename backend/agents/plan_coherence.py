@@ -598,7 +598,28 @@ def link_answered_piece(
         data["boundaries"]["success_end"] = labels[piece.last]
     ordered, *_ = derive_path_order(data, start_id=start_id, start_basis="agent")
     ordered["quality_report"] = None
-    return ProcessUnderstanding.model_validate(ordered)
+    return ProcessUnderstanding.model_validate(_with_current_options(ordered, start_id))
+
+
+def _with_current_options(data: PlanData, start_id: str) -> PlanData:
+    """Le domande ancora aperte offrono i punti di innesto che ci sono adesso.
+
+    Un aggancio toglie una fine e ne porta un'altra: un'alternativa che nomina
+    quella di prima si potrebbe scegliere, e non cambierebbe niente.
+    """
+    current = {
+        unknown_question_id(question["question"]): question["options"]
+        for question in (_question(data, piece, start_id, {}) for piece in _loose_pieces(data, start_id))
+    }
+    return {
+        **data,
+        "unknowns": [
+            {**item, "options": current[unknown_question_id(item["question"])]}
+            if not item.get("answer") and unknown_question_id(item["question"]) in current
+            else item
+            for item in data.get("unknowns") or []
+        ],
+    }
 
 
 def continue_after(data: PlanData, *, end_id: str, source: str, target: str) -> PlanData:

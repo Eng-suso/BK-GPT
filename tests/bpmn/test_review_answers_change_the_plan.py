@@ -135,3 +135,26 @@ def test_only_a_recorded_answer_counts_as_a_decision(review, plan):
     )
 
     assert "Risposta scritta dal modello" not in rebuilt["bpmn_brief"]
+
+
+def test_every_option_still_offered_after_an_answer_changes_the_drawing(review, plan):
+    answered = _answer_where_the_invoice_goes(review)
+    request = next(item for item in answered["open_questions"] if "Esigenza" in item["question"])
+    labels = [option["label"] for option in request["options"]]
+
+    assert "Viene dopo «Ordine inviato»" not in labels, "quella fine non c'e' piu'"
+    assert "Viene dopo «Fattura in pagamento»" in labels
+
+    linked = wd.answer_bpmn_review_question(
+        review["bpmn_model_id"], question=request["question"], answer="Viene dopo «Fattura in pagamento»"
+    )
+    expected = ("Registrare la fattura", "Esigenza del reparto")
+    assert expected in _arrows(linked)
+
+    # La domanda sul reparto viene prima nel piano, ma vale solo dopo l'altra.
+    rebuilt = wd.prepare_bpmn_review(
+        bpmn_model_id=review["bpmn_model_id"],
+        process_description=review["source_text"],
+        process_understanding=plan.model_dump(mode="json"),
+    )
+    assert expected in _arrows(rebuilt)
