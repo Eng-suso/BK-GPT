@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 
 import { applyScenarioPatch, type ScenarioPatchOp } from "../frontend/src/features/process/simulation/scenarioPatch";
@@ -18,7 +19,8 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 /** Il To-Be: un controllo e una scelta nuovi, prima dell'approvazione. */
 const toBeXml = xml
   .replace('<bpmn:endEvent id="End" />', '<bpmn:task id="T_check" name="Controllo automatico" /><bpmn:exclusiveGateway id="G_limit" name="Sopra soglia?" /><bpmn:endEvent id="End" />')
-  .replace('targetRef="T_approve" />', 'targetRef="T_check" /><bpmn:sequenceFlow id="F3" sourceRef="T_check" targetRef="G_limit" /><bpmn:sequenceFlow id="F4" name="Sì" sourceRef="G_limit" targetRef="T_approve" /><bpmn:sequenceFlow id="F5" name="No" sourceRef="G_limit" targetRef="End" />');
+  .replace('targetRef="T_approve" />', 'targetRef="T_check" /><bpmn:sequenceFlow id="F3" sourceRef="T_check" targetRef="G_limit" /><bpmn:sequenceFlow id="F4" name="Sì" sourceRef="G_limit" targetRef="T_approve" /><bpmn:sequenceFlow id="F5" name="No" sourceRef="G_limit" targetRef="End" />')
+  .replace("</bpmndi:BPMNPlane>", '<bpmndi:BPMNShape id="T_check_di" bpmnElement="T_check"><dc:Bounds x="140" y="240" width="120" height="80" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="G_limit_di" bpmnElement="G_limit"><dc:Bounds x="355" y="255" width="50" height="50" /></bpmndi:BPMNShape><bpmndi:BPMNEdge id="F3_di" bpmnElement="F3"><di:waypoint x="260" y="280" /><di:waypoint x="355" y="280" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="F4_di" bpmnElement="F4"><di:waypoint x="380" y="255" /><di:waypoint x="380" y="178" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="F5_di" bpmnElement="F5"><di:waypoint x="405" y="280" /><di:waypoint x="518" y="280" /><di:waypoint x="518" y="156" /></bpmndi:BPMNEdge></bpmndi:BPMNPlane>');
 const tasks = [
   { element_id: "T_receive", name: "Ricevi ordine", type: "task" },
   { element_id: "T_approve", name: "Approva", type: "task" },
@@ -57,6 +59,7 @@ class Workspace {
   private nextId = 1;
   requests: { method: string; path: string; body: unknown }[] = [];
   failNext: number | null = null;
+  drawing = "fp-today";
 
   json() {
     const base = this.baseline?.draft ?? {};
@@ -64,7 +67,7 @@ class Workspace {
       const { draft: resolved, conflicts } = s.kind === "baseline" ? { draft: base, conflicts: [] } : applyScenarioPatch(base, s.patch);
       return { id: s.id, kind: s.kind, label: s.label, name: s.name, revision: s.revision, draft: resolved, patch: s.patch, conflicts, created_at: "", updated_at: "", outcome: s.outcome ?? null, drawing: s.drawing ?? null };
     };
-    return { bpmn_model_id: "ws-model", bpmn_fingerprint: "fp-today", seed: this.baseline ? this.seed : null, baseline: this.baseline && view(this.baseline), alternatives: this.alternatives.map(view) };
+    return { bpmn_model_id: "ws-model", bpmn_fingerprint: this.drawing, seed: this.baseline ? this.seed : null, baseline: this.baseline && view(this.baseline), alternatives: this.alternatives.map(view) };
   }
 
   seedWith(baseline: object, ...alternatives: { name: string; patch: ScenarioPatchOp[]; revision?: number }[]) {
@@ -522,6 +525,9 @@ test("a drawn To-Be proposal becomes a simulated scenario, with rules and downst
   await expect(create).toBeDisabled();
   const audit = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(audit.violations).toEqual([]);
+  await minutes.fill("1.500");
+  await expect(dialog.getByRole("alert")).toContainText("scrivi 1500, oppure 1,5");
+  await expect(minutes).toHaveAttribute("aria-invalid", "true");
   await minutes.fill("2,5");
   await dialog.getByRole("combobox", { name: "Chi lo fa" }).click();
   await page.getByRole("option", { name: "Ufficio acquisti" }).click();
@@ -538,7 +544,7 @@ test("a drawn To-Be proposal becomes a simulated scenario, with rules and downst
   expect(workspace.requests.find((request) => request.method === "POST")!.body).toMatchObject({ proposal_id: "una-firma" });
 
   const card = panel.locator('[data-sim-scenario-card="A"]');
-  await expect(card).toContainText("Controllo automatico: Durata media, min 2,5, Ruolo Ufficio acquisti (aggiunto)");
+  await expect(card).toContainText("Controllo automatico: Durata media, min: 2,5; Ruolo: Ufficio acquisti (aggiunto)");
   await expect(card).toContainText("Violata dalla proposta");
   await expect(card).toContainText("La violano 40 casi simulati su 50. Oggi: 0 su 50.");
   await expect(card).toContainText("Un’altra regola resta rispettata");
@@ -549,6 +555,24 @@ test("a drawn To-Be proposal becomes a simulated scenario, with rules and downst
   await expect(panel.getByRole("button", { name: /^Misura l’effetto/ })).toHaveCount(0);
   const axe = await new AxeBuilder({ page }).include("[data-sim-scenario-workspace]").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);
+  // Una finestra alta: la scheda si vede intera, con i processi a valle.
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ ...viewport, height: 2400 });
   await card.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("to-be-measured.png"), animations: "disabled" });
+  await card.screenshot({ path: testInfo.outputPath("to-be-measured.png"), animations: "disabled" });
+  await page.setViewportSize(viewport);
+
+  // Il documento per il cliente dice le modifiche al disegno e la regola violata, anche fra i rischi.
+  const download = page.waitForEvent("download");
+  await panel.getByRole("button", { name: /^Scarica il decision record/ }).click();
+  const html = readFileSync((await (await download).path())!, "utf8");
+  expect(html).toContain("Controllo automatico");
+  expect(html.split("La violano 40 casi simulati su 50")).toHaveLength(3);
+  expect(html).toContain("Una sola simulazione per parte");
+
+  // Cambiato il processo di oggi, rilanciare non basterebbe: si dice che cosa fare.
+  workspace.drawing = "fp-later";
+  await page.goto(`${studio}/workspace?panel=scenarios`);
+  await expect(panel.locator("[data-sim-workspace-mismatch]")).toContainText("rilanciare non basta");
+  await expect(card).toContainText("rilanciare non basta");
 });
