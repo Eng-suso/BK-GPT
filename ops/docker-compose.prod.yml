@@ -300,6 +300,12 @@ services:
       # Davanti c'e' cloudflared sulla stessa rete docker: l'IP del client
       # vero arriva negli header inoltrati.
       FORWARDED_ALLOW_IPS: "*"
+      # Chi si conta nei limiti per indirizzo (SEC-26). Cloudflare riscrive sempre
+      # questa intestazione. Con un bilanciatore AWS al suo posto: X-Forwarded-For.
+      # Se il proxy non la riscrive, chiunque si inventa un indirizzo.
+      DELIR_CLIENT_IP_HEADER: ${DELIR_CLIENT_IP_HEADER:-CF-Connecting-IP}
+      # I file di un account: fonti ed event log (5 GB).
+      ACCOUNT_STORAGE_MAX_BYTES: ${ACCOUNT_STORAGE_MAX_BYTES:-5368709120}
     volumes:
       - delir_appdata:/app/data
     ports:
