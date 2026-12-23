@@ -195,11 +195,11 @@ class IdentityBeforeBodyMiddleware:
         await self.app(scope, receive, send)
 
     def _may_be_large(self, scope: Scope) -> bool:
-        declared = _content_length(scope)
-        if declared is not None:
-            return declared > self.max_anonymous_bytes
-        # Un corpo senza lunghezza dichiarata puo' essere di qualunque misura.
-        return bool(_header(scope, b"transfer-encoding"))
+        # Un corpo a pezzi puo' essere di qualunque misura. Prima della lunghezza: chi
+        # le manda tutte e due mente sulla seconda, e il server legge a pezzi.
+        if _header(scope, b"transfer-encoding"):
+            return True
+        return (_content_length(scope) or 0) > self.max_anonymous_bytes
 
 
 def _header(scope: Scope, wanted: bytes) -> str:
