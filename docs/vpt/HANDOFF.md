@@ -10,8 +10,6 @@ tutte riconosciute e salvate senza dirlo. **Da fare**: dopo "non ho altre interv
 non `report.py`, e non propone un passo concreto. Copre solo la chat del processo: non
 quelle di progetto e consulente. I messaggi gia' salvati tengono il vecchio elenco lungo.
 
-## Matrice BPI: M5a pronto (2026-12-23)
-
 ## Matrice BPI: M5b pronto (2026-12-23)
 
 M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate dai dati» è sul branch
