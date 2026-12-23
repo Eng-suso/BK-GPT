@@ -24,7 +24,11 @@ Modello:
 - Cause: il salvataggio dell'intervista dipendeva da una chiamata facoltativa dello specialista; la
   risposta leggeva il registro com'era all'inizio del turno; l'intero registro si ristampava a ogni
   risposta; il tetto di uscita (4.096) comprendeva il ragionamento.
-- Misura: nessuna sul modello vero. Test nuovi in `tests/agents/test_message_evidence_intake.py` e
+- Misura sul modello vero (gpt-6-luna, medium): quattro interviste incollate, quattro salvate come fonti;
+  30-60 s per intervista. Difetti emersi e corretti: la correzione delle attribuzioni consegnava la sola
+  frase corretta; la soglia nuova non veniva detta (ora il registro separa il nuovo dal noto); la risposta
+  partiva prima che le affermazioni nuove fossero nel registro (attesa fino a 5 s); le fonti si riempivano
+  con una voce sola. Una sola ripetizione per versione: non e' una misura statistica. Test nuovi in `tests/agents/test_message_evidence_intake.py` e
   `tests/evidence/test_chat_evidence_on_record.py` (tre interviste incollate senza dire "evidenza").
 - Gate UX: `docs/vpt/ux/chat-evidenza/` (desktop e mobile, fonti chiuse e aperte); testo di esempio, non
   scritto dal modello. Corretto il bordo del focus che copriva il primo nome.
