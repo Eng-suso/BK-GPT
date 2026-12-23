@@ -289,3 +289,33 @@ def test_the_answer_of_the_document_service_has_a_ceiling(monkeypatch: pytest.Mo
 
     with pytest.raises(documents.DocumentUnreadable, match="complesso"):
         documents.convert("a.pdf", b"%PDF", transport=httpx.MockTransport(handler))
+
+
+def test_a_large_event_log_is_opened_by_the_isolated_reader_too() -> None:
+    """Oltre 25 MB la risposta non sta nel limite degli altri file; l'isolamento resta."""
+    row = b"caso-1;Registra fattura;2026-01-05T10:00:00;Anna;nota lunga quanto basta a pesare\n"
+    payload = b"caso;passo;quando;chi;nota\n" + row * (confined.USUAL_FILE_BYTES * 3 // len(row))
+    assert len(payload) > confined.ANSWER_BYTES
+    seen: list[float] = []
+
+    table = read_uploaded_table("grande.csv", payload, on_progress=seen.append)
+
+    assert len(table.rows) == payload.count(b"\n") - 1
+    assert table.rows[-1][1] == "Registra fattura"
+    assert seen == sorted(seen) and 0 < seen[-1] <= 1
+
+
+def test_the_analysis_process_never_opens_the_file_itself(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.eventlog import questions, workbench
+
+    launched: list[str] = []
+    real = confined.subprocess.run
+
+    def spy(command, **options):
+        launched.append(command[3])
+        return real(command, **options)
+
+    monkeypatch.setattr(confined.subprocess, "run", spy)
+    payload = b"caso;passo\n1;Ordine\n"
+    workbench.run(workbench.LogFile("a.csv", "x", len(payload), None, lambda: payload), None, questions.preview)
+    assert launched == ["event_log"]

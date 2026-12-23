@@ -12,7 +12,7 @@ qualsiasi processo: niente è costruito su questo dataset.
 
 | Riga | Stato | Cosa c'è oggi | Cosa la rende verde | Blocco |
 |---|---|---|---|---|
-| Import su scala completa | parziale | provati 25.000 casi; oltre 25 MB rifiuta | 251.734 casi e 1.595.923 eventi importati dalle schermate, zero eventi persi senza avviso, 5 prove con tempo e memoria | M2 |
+| Import su scala completa | verde | 251.734 casi e 1.595.923 righe dalle schermate, in sottofondo e con avanzamento: 1.463.175 eventi usati più 132.748 doppi indicati; 5 prove, 14-18 s di analisi, al massimo 1,7 GB | già raggiunto; dettagli in `bench-bpic2019/` | M2 fatto |
 | Modelli per le 4 categorie | manca | un disegno per processo; il file va diviso fuori | il log si divide per categoria nel prodotto; ogni gruppo ha il suo disegno, ricavato dal log e corretto dal consulente | M4 |
 | Conformance checking | verde | 3.427 casi, stessa risposta del calcolo indipendente su ognuno | già raggiunto; si ripete sulle 4 categorie | — |
 | Fitness | parziale | calcolata, con conteggio dei token diverso da PM4Py | metodo dichiarato; uguale a PM4Py a parità di rete, entro 0,001 | M3 |
@@ -26,14 +26,15 @@ qualsiasi processo: niente è costruito su questo dataset.
 | Simulazione To-Be | verde | tre scenari; 91 giorni reali contro 95 simulati su mesi mai usati | già raggiunto sull'estratto; le ipotesi restano dichiarate | — |
 | ROI realizzato dal cliente | manca | — | **non si ottiene col codice:** serve un cliente vero, con misura prima e dopo l'intervento | V1 |
 
-Verdi 5, parziali 2, mancanti 6.
+Verdi 6, parziali 1, mancanti 6.
 
 ## Ordine
 
 1. **M1 Confronti e tempi fra i passi. Fatto il 2026-12-22.** Prima di tutto: gli attributi si importano già, e risponde alla domanda che
    oggi ci smentisce (i 22 giorni dello sblocco, a parità di fornitore, quasi spariscono).
-2. **M2 Dataset intero.** File grandi letti a blocchi, in sottofondo, con avanzamento.
-3. **M3 Regole, precision e fitness.**
+2. **M2 Dataset intero. Fatto il 2026-12-22.** File grandi letti in un processo a parte, in sottofondo, con avanzamento.
+3. **M3 Regole, precision e fitness.** Qui anche due limiti trovati rivedendo i confronti: "a parità di" su più colonne
+   insieme, e finali alternativi nell'avviso dei casi tagliati ai bordi.
 4. **M4 Un disegno per categoria, ricavato dal log.**
 5. **M5 Consegne, fatture e pagamenti multipli.**
 6. **M6 Previsioni.** Ultimo: vale poco se i passi prima non sono solidi.

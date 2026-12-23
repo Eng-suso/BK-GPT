@@ -9,12 +9,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from backend.eventlog import storage
-from backend.eventlog.mapping import apply_mapping as read_mapped_events
+from backend.eventlog import questions, storage, workbench
 from backend.eventlog.model import EventLog
-from backend.eventlog.readers import read_uploaded_table
 from backend.eventlog.synthetic import from_log_events
-from backend.eventlog.validation import validate
 from backend.simulation.engine import LogEvent, after_warmup, get_engine
 from backend.simulation.horizon import horizon_end, within_horizon
 from backend.simulation.storage import get_simulation_log_csv, get_simulation_run
@@ -32,23 +29,6 @@ def parse_prosimos_log(csv_text: str) -> list[LogEvent]:
     Una funzione a se' perche' i test sostituiscono qui la lettura.
     """
     return get_engine().read_log(csv_text)
-
-
-def _real_log(event_log_id: str):
-    analysis = storage.get_analysis(event_log_id)
-    loaded = storage.load_event_log_file(event_log_id)
-    if analysis is None or loaded is None or analysis.event_log.mapping is None:
-        raise MappedLogNotFound("Event log mappato non trovato.")
-    source, payload = loaded
-    table = read_uploaded_table(source.name, payload, source.delimiter)
-    real, _ = read_mapped_events(table, analysis.event_log.mapping, source_name=source.name)
-    labels = {item.activity: item.element_id for item in analysis.activities.matches if item.element_id}
-    real = EventLog(
-        origin="real",
-        events=tuple(replace(event, activity=labels.get(event.activity, event.activity)) for event in real.events),
-        source_name=real.source_name,
-    )
-    return analysis, source, real
 
 
 def _simulated_log(run: dict, run_id: int) -> EventLog:
@@ -110,17 +90,28 @@ def fidelity_for_runs(event_log_id: str, runs: list[dict]) -> dict:
     """
     if not 1 <= len(runs) <= MAX_REPLICATIONS or len({run["id"] for run in runs}) != len(runs):
         raise ValueError(f"Seleziona da 1 a {MAX_REPLICATIONS} repliche distinte.")
-    analysis, source, real = _real_log(event_log_id)
+    analysis = storage.get_analysis(event_log_id)
+    found = storage.event_log_file(event_log_id)
+    if analysis is None or found is None or analysis.event_log.mapping is None:
+        raise MappedLogNotFound("Event log mappato non trovato.")
+    source, file = found
     for run in runs:
         if run["process_id"] != source.process_id or run["status"] != "completed":
             raise ValueError(f"La replica #{run['id']} non appartiene al processo o non è completa.")
     _check_same_group(runs)
-    result = validate(real, [(run["id"], _simulated_log(run, run["id"])) for run in runs])
+    compared = workbench.run(
+        file,
+        analysis.event_log.mapping,
+        questions.fidelity,
+        labels={item.activity: item.element_id for item in analysis.activities.matches if item.element_id},
+        replicas=[(run["id"], _simulated_log(run, run["id"])) for run in runs],
+    )
+    result = compared.result
     result["quality"] = {
         "rowsExcluded": analysis.quality.rows_excluded,
         "eventsWithoutStart": analysis.quality.events_without_start,
     }
-    result["initialActivities"] = sorted({events[0].activity for events in real.cases().values() if events})
+    result["initialActivities"] = compared.initial_activities
     result["provenance"] = {"eventLogId": event_log_id, "runs": [_provenance(run, run["id"]) for run in runs]}
     return result
 

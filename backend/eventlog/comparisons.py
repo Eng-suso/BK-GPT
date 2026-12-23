@@ -9,15 +9,19 @@ Risponde a domande che non hanno bisogno di un disegno:
   dal fatto che un passo capita soprattutto dai fornitori lenti: qui il confronto
   con e senza il passo si fa dentro ogni gruppo, e poi si pesa.
 
-Le durate dei casi contano solo i casi conclusi, cioe' quelli con il passo che
-chiude il lavoro: un caso ancora aperto sembrerebbe veloce.
+Le durate dei casi contano solo i casi conclusi, cioe' quelli con uno dei passi che
+chiudono il lavoro: un caso ancora aperto sembrerebbe veloce. Un processo puo' finire
+in piu' modi (pagato, annullato): i finali rimasti fuori si dicono, e li sceglie il
+consulente.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
-from statistics import fmean, median
+from math import sqrt
+from statistics import fmean, median, variance
 
 from backend.eventlog.kpi import case_durations, percentile
 from backend.eventlog.mapping import ColumnMapping
@@ -32,6 +36,11 @@ MAX_GROUPS = 50
 MAX_CHANGING_SHARE = 0.01
 #: I gruppi confrontabili devono coprire almeno questa quota di casi, o la colonna e' un identificativo.
 MIN_COVERED_SHARE = 0.5
+
+#: Altri finali mostrati: i piu' frequenti.
+MAX_OTHER_ENDINGS = 5
+#: Errori standard da ogni lato della media per un intervallo di confidenza al 95%.
+Z_95 = 1.959964
 
 Cases = dict[str, list[CanonicalEvent]]
 
@@ -63,6 +72,14 @@ class Transition:
     spread: Spread | None
     #: Casi con il primo passo ma senza il secondo dopo di lui.
     unfinished: int
+    #: Casi in cui il secondo passo comincia dopo il primo ma finisce prima: fra i due non c'e' attesa.
+    overlapping: int
+
+
+@dataclass(frozen=True, slots=True)
+class Ending:
+    activity: str
+    cases: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +99,8 @@ class Effect:
     cases_without: int
     typical: float
     average: float
+    #: La media vera sta fra ``average`` meno e piu' questo margine, con il 95% di confidenza.
+    average_margin: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,13 +112,16 @@ class ParityEffect:
     cases_without: int
     typical: float
     average: float
+    average_margin: float
 
 
 @dataclass(frozen=True, slots=True)
 class Comparison:
     cases: int
     concluded: int
-    closed_by: str
+    closed_by: tuple[str, ...]
+    #: Con quale passo finiscono i casi non conclusi: ancora aperti, o finiti in un altro modo.
+    other_endings: tuple[Ending, ...]
     steps: tuple[str, ...]
     columns: tuple[str, ...]
     repeats: tuple[Repeat, ...]
@@ -117,7 +139,7 @@ def compare_groups(
     table: Table,
     mapping: ColumnMapping,
     *,
-    closed_by: str | None = None,
+    closed_by: Sequence[str] = (),
     group_by: str | None = None,
     first: str | None = None,
     then: str | None = None,
@@ -125,7 +147,7 @@ def compare_groups(
 ) -> Comparison:
     """I confronti chiesti sul log. Le scelte non indicate restano vuote nella risposta.
 
-    ``closed_by`` e' il passo che conclude un caso; senza, l'ultimo passo piu' frequente.
+    ``closed_by`` sono i passi che concludono un caso; senza, l'ultimo passo piu' frequente.
 
     Raises:
         UnknownChoice: una scelta cita un passo o una colonna che il log non ha.
@@ -135,30 +157,37 @@ def compare_groups(
         raise ValueError("Il log non contiene eventi validi: niente da confrontare.")
     cases = log.cases()
     steps = tuple(name for name, _ in Counter(event.activity for event in log.events).most_common())
-    for name in (closed_by, first, then, step):
+    for name in (*closed_by, first, then, step):
         if name is not None and name not in steps:
             raise UnknownChoice(f"Il passo «{name}» non è nel log.")
     columns = _case_columns(cases, table, mapping)
     if group_by is not None and group_by not in columns:
         raise UnknownChoice(f"La colonna «{group_by}» non divide i casi in gruppi confrontabili.")
 
-    closing = closed_by or Counter(events[-1].activity for events in cases.values()).most_common(1)[0][0]
+    endings = {case: _last(events).activity for case, events in cases.items()}
+    closing = tuple(dict.fromkeys(closed_by)) or (Counter(endings.values()).most_common(1)[0][0],)
     names = {case: [event.activity for event in events] for case, events in cases.items()}
-    durations = {case: seconds for case, seconds in case_durations(log).items() if closing in names[case]}
+    durations = {case: seconds for case, seconds in case_durations(log).items() if not set(closing).isdisjoint(names[case])}
     repeated = {case for case, activities in names.items() if len(set(activities)) < len(activities)}
     having = {case for case in durations if step in names[case]} if step else None
-    waits, unfinished = _between(cases, first, then) if first and then else ({}, 0)
+    waits, unfinished, overlapping = _between(cases, first, then) if first and then else ({}, 0, 0)
     groups, other_groups = _groups(columns[group_by], durations, waits, repeated, having) if group_by else ((), 0)
 
     return Comparison(
         cases=len(cases),
         concluded=len(durations),
         closed_by=closing,
+        other_endings=tuple(
+            Ending(activity, count)
+            for activity, count in Counter(
+                activity for case, activity in endings.items() if case not in durations
+            ).most_common(MAX_OTHER_ENDINGS)
+        ),
         steps=steps,
         columns=tuple(columns),
         repeats=_repeats(names),
         repeated_cases=len(repeated),
-        transition=Transition(_spread(list(waits.values())), unfinished) if first and then else None,
+        transition=Transition(_spread(list(waits.values())), unfinished, overlapping) if first and then else None,
         groups=groups,
         other_groups=other_groups,
         effect=_effect(durations, having) if having is not None else None,
@@ -194,20 +223,33 @@ def _case_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> dict[st
     return found
 
 
-def _between(cases: Cases, first: str, then: str) -> tuple[dict[str, float], int]:
-    """Secondi dalla prima esecuzione di ``first`` alla prima di ``then`` che la segue, per caso."""
+def _last(events: list[CanonicalEvent]) -> CanonicalEvent:
+    """L'evento che finisce per ultimo; a pari ora, l'ultimo del caso."""
+    return max(enumerate(events), key=lambda item: (item[1].end, item[0]))[1]
+
+
+def _between(cases: Cases, first: str, then: str) -> tuple[dict[str, float], int, int]:
+    """Secondi dalla prima volta che ``first`` finisce alla prima volta che ``then`` finisce dopo di lui.
+
+    Con gli inizi nel log due passi possono sovrapporsi, e ``then`` finire mentre
+    ``first`` e' in corso. Non e' un'attesa di zero: quei casi si contano a parte.
+    """
     waits: dict[str, float] = {}
-    unfinished = 0
+    unfinished = overlapping = 0
     for case, events in cases.items():
-        begin = next((position for position, event in enumerate(events) if event.activity == first), None)
+        # Ordine di fine; a pari ora, quello del caso.
+        done = sorted(events, key=lambda event: event.end)
+        begin = next((position for position, event in enumerate(done) if event.activity == first), None)
         if begin is None:
             continue
-        after = next((event for event in events[begin + 1:] if event.activity == then), None)
-        if after is None:
-            unfinished += 1
+        after = next((event for event in done[begin + 1:] if event.activity == then), None)
+        if after is not None:
+            waits[case] = (after.end - done[begin].end).total_seconds()
+        elif any(event.activity == then for event in events[events.index(done[begin]) + 1:]):
+            overlapping += 1
         else:
-            waits[case] = max(0.0, (after.end - events[begin].end).total_seconds())
-    return waits, unfinished
+            unfinished += 1
+    return waits, unfinished, overlapping
 
 
 def _repeats(names: dict[str, list[str]]) -> tuple[Repeat, ...]:
@@ -256,6 +298,8 @@ def _effect(durations: dict[str, float], having: set[str]) -> Effect | None:
         cases_without=len(without),
         typical=median(with_step) - median(without),
         average=fmean(with_step) - fmean(without),
+        # Differenza di due medie con varianze diverse (Welch).
+        average_margin=Z_95 * sqrt(variance(with_step) / len(with_step) + variance(without) / len(without)),
     )
 
 
@@ -274,6 +318,7 @@ def _parity(values: dict[str, str], durations: dict[str, float], having: set[str
         cases_without=sum(effect.cases_without for effect in effects),
         typical=sum(effect.typical * effect.cases_with for effect in effects) / weight,
         average=sum(effect.average * effect.cases_with for effect in effects) / weight,
+        average_margin=sqrt(sum((effect.average_margin * effect.cases_with) ** 2 for effect in effects)) / weight,
     )
 
 

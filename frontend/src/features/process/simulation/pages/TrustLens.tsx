@@ -42,7 +42,7 @@ export function TrustLens({ run, selectedEl, onSelect, onDecorations }: {
   });
   const logs = useEventLogs(processId);
   const log = latestMappedLog(logs.data);
-  const analysis = useEventLogAnalysis(log?.id ?? null, Boolean(log));
+  const analysis = useEventLogAnalysis(log ?? null);
   const real = analysis.data?.summary;
   const summary = run.summary as SimulationSummary | null;
 

@@ -4,7 +4,7 @@ processi, e l'azzeramento del workspace.
 
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from backend.agents.chat_mode import assert_write_allowed
 from backend.database import (
@@ -493,17 +493,13 @@ def _purge_process(session, process: WorkspaceProcess) -> list[str]:
                 storage_keys.append(row.storage_key)
             session.delete(row)
 
-    # Gli event log importati: prima il file, poi la riga, con lo stesso flush
-    # che fissa l'ordine degli artefatti di simulazione.
+    # Gli event log importati: prima il file, poi la riga.
     log_ids = list(session.execute(
         select(WorkspaceEventLog.id).where(WorkspaceEventLog.process_id == process.id)
     ).scalars())
     if log_ids:
-        for payload in session.execute(
-            select(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id.in_(log_ids))
-        ).scalars():
-            session.delete(payload)
-        session.flush()
+        # Con un'istruzione: riga per riga ogni file andrebbe prima letto tutto.
+        session.execute(delete(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id.in_(log_ids)))
         for log in session.execute(select(WorkspaceEventLog).where(WorkspaceEventLog.id.in_(log_ids))).scalars():
             session.delete(log)
         session.flush()

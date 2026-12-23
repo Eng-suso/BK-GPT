@@ -15,7 +15,7 @@ MAPPING = ColumnMapping(case_id=("caso",), activity=("passo",), end="fine", time
 Trace = tuple[str, list[tuple[str, float]]]
 
 
-def _compare(traces: list[Trace], **choices: str | None) -> Comparison:
+def _compare(traces: list[Trace], **choices: str | tuple[str, ...] | None) -> Comparison:
     base = datetime(2026, 1, 5)
     rows = tuple(
         (f"c{case}", step, (base + timedelta(days=day)).isoformat(), supplier, f"c{case}")
@@ -73,7 +73,7 @@ def test_open_cases_do_not_shorten_the_durations() -> None:
     open_case: Trace = ("lento", [("Ordine", 0), ("Sblocca", 1)])
     result = _compare([*CONFOUNDED, *[open_case] * 15], group_by="fornitore")
 
-    assert (result.cases, result.concluded, result.closed_by) == (95, 80, "Paga")
+    assert (result.cases, result.concluded, result.closed_by) == (95, 80, ("Paga",))
     assert [(group.value, group.duration.cases, group.duration.typical / DAY) for group in result.groups] == [
         ("lento", 40, 100), ("rapido", 40, 20),
     ]
@@ -119,3 +119,58 @@ def test_unknown_choices_are_refused() -> None:
         _compare(CONFOUNDED, step="Spedisci")
     with pytest.raises(UnknownChoice, match="documento"):
         _compare(CONFOUNDED, group_by="documento")
+
+
+def test_a_process_may_end_in_more_than_one_way() -> None:
+    cancelled: Trace = ("lento", [("Ordine", 0), ("Annulla", 5)])
+    still_open: Trace = ("lento", [("Ordine", 0), ("Sblocca", 1)])
+    traces = [*CONFOUNDED, *[cancelled] * 20, *[still_open] * 3]
+
+    alone = _compare(traces)
+    assert alone.closed_by == ("Paga",)
+    assert [(ending.activity, ending.cases) for ending in alone.other_endings] == [("Annulla", 20), ("Sblocca", 3)]
+
+    both = _compare(traces, closed_by=("Paga", "Annulla"))
+    assert (alone.concluded, both.concluded) == (80, 100)
+    assert [ending.activity for ending in both.other_endings] == ["Sblocca"]
+
+
+def _overlapping(*cases: list[tuple[str, float, float]]) -> Comparison:
+    base = datetime(2026, 1, 5)
+    mapping = ColumnMapping(case_id=("caso",), activity=("passo",), start="inizio", end="fine", timestamps=TimestampFormat(timezone="UTC"))
+    rows = tuple(
+        (f"c{case}", step, (base + timedelta(days=begin)).isoformat(), (base + timedelta(days=end)).isoformat())
+        for case, steps in enumerate(cases) for step, begin, end in steps
+    )
+    table = Table(header=("caso", "passo", "inizio", "fine"), rows=rows)
+    log, _ = apply_mapping(table, mapping)
+    return compare_groups(log, table, mapping, first="A", then="B")
+
+
+def test_overlapping_steps_are_not_a_wait_of_zero() -> None:
+    result = _overlapping(
+        [("A", 0, 2), ("B", 2, 6)],  # uno dopo l'altro
+        [("A", 0, 10), ("B", 1, 4)],  # B dentro A: nessuna attesa
+        [("A", 0, 10), ("B", 1, 4), ("B", 11, 13)],  # vale il B che finisce dopo A
+        [("A", 0, 5), ("B", 3, 9)],  # si sovrappongono, ma B finisce dopo
+        [("B", 0, 1), ("A", 2, 3)],  # B era prima di A
+    ).transition
+
+    assert result is not None and result.spread is not None
+    assert (result.spread.cases, result.overlapping, result.unfinished) == (3, 1, 1)
+    assert (result.spread.typical, result.spread.average) == (4 * DAY, pytest.approx(11 / 3 * DAY))
+
+
+def test_the_last_step_is_the_one_that_ends_last() -> None:
+    result = _overlapping(*[[("A", 0, 10), ("B", 1, 4)]] * 3)
+    assert result.closed_by == ("A",)
+
+
+def test_the_margin_covers_a_difference_that_is_only_noise() -> None:
+    noise = [_order("a", 20 + (number * 7) % 13, block=number % 2 == 0) for number in range(80)]
+    effect = _compare(noise, step="Sblocca").effect
+    assert effect is not None and abs(effect.average) < effect.average_margin < 5 * DAY
+
+    real = [_order("a", 20 + (number * 7) % 13 + (15 if number % 2 == 0 else 0), block=number % 2 == 0) for number in range(80)]
+    effect = _compare(real, step="Sblocca").effect
+    assert effect is not None and effect.average > effect.average_margin

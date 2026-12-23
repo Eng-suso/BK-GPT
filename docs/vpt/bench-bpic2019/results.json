@@ -1,48 +1,26 @@
 {
-  "captured_at": "2026-12-22T18:11:16.863Z",
-  "checks": 87,
-  "same": 87,
+  "captured_at": "2026-12-22T21:18:42.163Z",
+  "checks": 145,
+  "same": 145,
   "seconds": {
-    "cliente, progetto e processo": 4.6,
-    "import del BPMN": 0.7,
-    "caricamento del file": 1.1,
+    "cliente, progetto e processo": 6.2,
+    "import del BPMN": 1.4,
+    "caricamento del file": 2.2,
     "abbinamento e KPI": 0.9,
-    "aderenza al processo": 0.8,
-    "confronti": 2.9,
-    "casi tagliati ai bordi": 1.7,
+    "aderenza al processo": 1.4,
+    "confronti": 5.1,
+    "casi tagliati ai bordi": 1.8,
     "reale contro simulato": 0.1
   },
   "scale": {
-    "10000": {
-      "megabytes": 6,
-      "upload_seconds": 0.8,
-      "analysis_seconds": 2.4,
-      "quality": {
-        "events": "74882",
-        "excluded": "4423",
-        "cases": "10000",
-        "activities": "39",
-        "cycle": "85g",
-        "p90": "134g 2h",
-        "waiting": "Non misurabile",
-        "processing": "Non misurabile",
-        "cost": "Non nel log"
-      },
-      "period": {
-        "far": "15",
-        "from": "2017-03-13",
-        "to": "2019-04-30",
-        "kept": "9985"
-      }
-    },
     "25000": {
       "megabytes": 13.5,
-      "upload_seconds": 2.2,
-      "analysis_seconds": 4.9,
+      "upload_seconds": 2.8,
+      "analysis_seconds": 2.4,
       "quality": {
-        "events": "168219",
-        "excluded": "11308",
-        "cases": "25000",
+        "events": "168.219",
+        "excluded": "11.308",
+        "cases": "25.000",
         "activities": "39",
         "cycle": "89g 20h",
         "p90": "134g 21h",
@@ -53,20 +31,135 @@
       "period": {
         "far": "24",
         "from": "2017-04-27",
-        "to": "2019-04-30"
+        "to": "2019-04-30",
+        "kept": "24.976"
       }
     },
     "50000": {
       "megabytes": 25.5,
-      "upload_seconds": 1.2,
-      "refused": "Il file supera il limite di 25 MB."
+      "upload_seconds": 4,
+      "analysis_seconds": 3.4,
+      "quality": {
+        "events": "317.421",
+        "excluded": "22.903",
+        "cases": "50.000",
+        "activities": "39",
+        "cycle": "87g 12h",
+        "p90": "134g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      },
+      "period": {
+        "far": "45",
+        "from": "2017-06-21",
+        "to": "2019-01-18"
+      }
     },
     "251734": {
       "megabytes": 120.3,
-      "upload_seconds": 0.5,
-      "refused": "Il file supera il limite di 25 MB."
+      "upload_seconds": 10.8,
+      "analysis_seconds": 16.5,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      },
+      "period": {
+        "far": "102",
+        "from": "2017-03-31",
+        "to": "2019-10-03"
+      }
     }
   },
+  "runs": [
+    {
+      "upload_seconds": 10.4,
+      "analysis_seconds": 17.3,
+      "peak_megabytes": 1671,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 11.4,
+      "analysis_seconds": 17.5,
+      "peak_megabytes": 1658,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 11.4,
+      "analysis_seconds": 14.5,
+      "peak_megabytes": 1700,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 12.5,
+      "analysis_seconds": 16.5,
+      "peak_megabytes": 1629,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 11.5,
+      "analysis_seconds": 14.5,
+      "peak_megabytes": 1653,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    }
+  ],
   "rows": [
     {
       "check": "between.Registra consegna → Registra fattura",
@@ -102,6 +195,90 @@
       "check": "cut.open",
       "delir": "48",
       "independent": "48",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra consegna → Registra fattura.average",
+      "delir": "2753341.534758 s",
+      "independent": "2753341.534758 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra consegna → Registra fattura.p90",
+      "delir": "6025920.000000 s",
+      "independent": "6025920.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra consegna → Registra fattura.typical",
+      "delir": "1911900.000000 s",
+      "independent": "1911900.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra fattura → Paga fattura.average",
+      "delir": "3649389.463087 s",
+      "independent": "3649389.463087 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra fattura → Paga fattura.p90",
+      "delir": "6654534.000000 s",
+      "independent": "6654534.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra fattura → Paga fattura.typical",
+      "delir": "3559920.000000 s",
+      "independent": "3559920.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.cycle.average",
+      "delir": "8069279.807412 s",
+      "independent": "8069279.807412 s",
+      "same": true
+    },
+    {
+      "check": "exact.cycle.p90",
+      "delir": "11078904.000000 s",
+      "independent": "11078904.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.all.average",
+      "delir": "2286199.176944 s",
+      "independent": "2286199.176944 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.all.margin",
+      "delir": "276639.102007 s",
+      "independent": "276639.102007 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.all.typical",
+      "delir": "1871940.000000 s",
+      "independent": "1871940.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.parity.average",
+      "delir": "996807.161661 s",
+      "independent": "996807.161661 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.parity.margin",
+      "delir": "265459.733019 s",
+      "independent": "265459.733019 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.parity.typical",
+      "delir": "-46238.646617 s",
+      "independent": "-46238.646617 s",
       "same": true
     },
     {
@@ -370,8 +547,8 @@
     },
     {
       "check": "quality.events",
-      "delir": "19466",
-      "independent": "19466",
+      "delir": "19.466",
+      "independent": "19.466",
       "same": true
     },
     {
@@ -465,63 +642,213 @@
       "same": true
     },
     {
-      "check": "scale.10000.activities",
-      "delir": "39",
-      "independent": "39",
+      "check": "run.1.activities",
+      "delir": "42",
+      "independent": "42",
       "same": true
     },
     {
-      "check": "scale.10000.cases",
-      "delir": "10000",
-      "independent": "10000",
+      "check": "run.1.cases",
+      "delir": "251.734",
+      "independent": "251.734",
       "same": true
     },
     {
-      "check": "scale.10000.cycle",
-      "delir": "85g",
-      "independent": "85g",
+      "check": "run.1.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
       "same": true
     },
     {
-      "check": "scale.10000.events",
-      "delir": "74882",
-      "independent": "74882",
+      "check": "run.1.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
       "same": true
     },
     {
-      "check": "scale.10000.excluded",
-      "delir": "4423",
-      "independent": "4423",
+      "check": "run.1.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
       "same": true
     },
     {
-      "check": "scale.10000.p90",
-      "delir": "134g 2h",
-      "independent": "134g 2h",
+      "check": "run.1.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
       "same": true
     },
     {
-      "check": "scale.10000.period.far",
-      "delir": "15",
-      "independent": "15",
+      "check": "run.1.rows",
+      "delir": "1595923",
+      "independent": "1595923",
       "same": true
     },
     {
-      "check": "scale.10000.period.from",
-      "delir": "2017-03-13",
-      "independent": "2017-03-13",
+      "check": "run.2.activities",
+      "delir": "42",
+      "independent": "42",
       "same": true
     },
     {
-      "check": "scale.10000.period.kept",
-      "delir": "9985",
-      "independent": "9985",
+      "check": "run.2.cases",
+      "delir": "251.734",
+      "independent": "251.734",
       "same": true
     },
     {
-      "check": "scale.10000.period.to",
-      "delir": "2019-04-30",
-      "independent": "2019-04-30",
+      "check": "run.2.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.2.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.2.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.2.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.2.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "run.3.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.3.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.3.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.3.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.3.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.3.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.3.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "run.4.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.4.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.4.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.4.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.4.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.4.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.4.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "run.5.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.5.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.5.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.5.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.5.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.5.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.5.rows",
+      "delir": "1595923",
+      "independent": "1595923",
       "same": true
     },
     {
@@ -532,8 +859,8 @@
     },
     {
       "check": "scale.25000.cases",
-      "delir": "25000",
-      "independent": "25000",
+      "delir": "25.000",
+      "independent": "25.000",
       "same": true
     },
     {
@@ -544,14 +871,14 @@
     },
     {
       "check": "scale.25000.events",
-      "delir": "168219",
-      "independent": "168219",
+      "delir": "168.219",
+      "independent": "168.219",
       "same": true
     },
     {
       "check": "scale.25000.excluded",
-      "delir": "11308",
-      "independent": "11308",
+      "delir": "11.308",
+      "independent": "11.308",
       "same": true
     },
     {
@@ -573,21 +900,135 @@
       "same": true
     },
     {
+      "check": "scale.25000.period.kept",
+      "delir": "24.976",
+      "independent": "24.976",
+      "same": true
+    },
+    {
       "check": "scale.25000.period.to",
       "delir": "2019-04-30",
       "independent": "2019-04-30",
       "same": true
     },
     {
+      "check": "scale.251734.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "scale.251734.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "scale.251734.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "scale.251734.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "scale.251734.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "scale.251734.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "scale.251734.period.far",
+      "delir": "102",
+      "independent": "102",
+      "same": true
+    },
+    {
+      "check": "scale.251734.period.from",
+      "delir": "2017-03-31",
+      "independent": "2017-03-31",
+      "same": true
+    },
+    {
+      "check": "scale.251734.period.to",
+      "delir": "2019-10-03",
+      "independent": "2019-10-03",
+      "same": true
+    },
+    {
+      "check": "scale.50000.activities",
+      "delir": "39",
+      "independent": "39",
+      "same": true
+    },
+    {
+      "check": "scale.50000.cases",
+      "delir": "50.000",
+      "independent": "50.000",
+      "same": true
+    },
+    {
+      "check": "scale.50000.cycle",
+      "delir": "87g 12h",
+      "independent": "87g 12h",
+      "same": true
+    },
+    {
+      "check": "scale.50000.events",
+      "delir": "317.421",
+      "independent": "317.421",
+      "same": true
+    },
+    {
+      "check": "scale.50000.excluded",
+      "delir": "22.903",
+      "independent": "22.903",
+      "same": true
+    },
+    {
+      "check": "scale.50000.p90",
+      "delir": "134g 2h",
+      "independent": "134g 2h",
+      "same": true
+    },
+    {
+      "check": "scale.50000.period.far",
+      "delir": "45",
+      "independent": "45",
+      "same": true
+    },
+    {
+      "check": "scale.50000.period.from",
+      "delir": "2017-06-21",
+      "independent": "2017-06-21",
+      "same": true
+    },
+    {
+      "check": "scale.50000.period.to",
+      "delir": "2019-01-18",
+      "independent": "2019-01-18",
+      "same": true
+    },
+    {
       "check": "weight.A parità di Fornitore",
-      "delir": "12h 50 min in meno | 11g 12h in più",
-      "independent": "12h 50 min in meno | 11g 12h in più",
+      "delir": "12h 50 min in meno | 11g 12h in più ± 3g 1h",
+      "independent": "12h 50 min in meno | 11g 12h in più ± 3g 1h",
       "same": true
     },
     {
       "check": "weight.Tutti i casi",
-      "delir": "21g 15h in più | 26g 11h in più",
-      "independent": "21g 15h in più | 26g 11h in più",
+      "delir": "21g 15h in più | 26g 11h in più ± 3g 4h",
+      "independent": "21g 15h in più | 26g 11h in più ± 3g 4h",
       "same": true
     }
   ]

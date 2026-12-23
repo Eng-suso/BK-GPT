@@ -12,8 +12,12 @@
  * `--demo` e' il file di `demo_acquisti.py --out`: serve a "Reale contro
  * simulato", che ha bisogno di uno scenario gia' simulato nello stesso spazio.
  * `--scale` e' la cartella di `benchmark_bpic2019.py scale`: gli stessi passi con file sempre piu' grandi.
+ * `--runs 5` ripete il file piu' grande da zero 5 volte; con `--server-pid` (Linux) misura anche la memoria del server
+ * e dei processi che ha aperto.
  */
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
@@ -24,6 +28,8 @@ const { values: args } = parseArgs({ options: {
   tenant: { type: "string", default: "local" },
   demo: { type: "string" },
   scale: { type: "string" },
+  runs: { type: "string", default: "0" },
+  "server-pid": { type: "string" },
   out: { type: "string", default: `${root}docs/vpt/bench-bpic2019` },
 } });
 const data = `${root}datasets/bpic2019-demo/`;
@@ -237,6 +243,52 @@ if (args.scale) {
       }
     } else outcome.refused = (await refused.innerText()).trim();
   }
+  if (Number(args.runs)) screen.runs = await repeated(`${args.scale}/${sizes.at(-1)}.csv`, Number(args.runs));
+}
+
+/** Lo stesso file, ogni volta da zero: righe vuote in piu' e log eliminato alla fine, cosi' il server non lo ha gia' letto. */
+async function repeated(file, times) {
+  const folder = mkdtempSync(join(tmpdir(), "prova-"));
+  const runs = [];
+  for (let run = 1; run <= times; run += 1) {
+    const copy = join(folder, `prova-${run}.csv`);
+    copyFileSync(file, copy);
+    appendFileSync(copy, "\n".repeat(run)); // lo stesso contenuto riaprirebbe l'analisi gia' fatta
+    await page.goto(`${processUrl}/simulation?panel=eventLog`);
+    const memory = watchMemory();
+    let start = performance.now();
+    await choose(dock.getByRole("button", { name: "Carica event log" }).first(), copy);
+    await dock.getByRole("button", { name: "Avanti" }).click({ timeout: 240_000 });
+    const upload = Number(((performance.now() - start) / 1000).toFixed(1));
+    start = performance.now();
+    await dock.getByRole("button", { name: "Applica il mapping" }).click();
+    await dock.getByRole("progressbar").first().waitFor();
+    if (run === 1) await shot("12-avanzamento");
+    await results.waitFor({ timeout: 240_000 });
+    runs.push({ upload_seconds: upload, analysis_seconds: Number(((performance.now() - start) / 1000).toFixed(1)), peak_megabytes: memory.peak(), quality: await readQuality() });
+    if (run === 1) await shot("13-file-intero");
+    await dock.getByRole("button", { name: "Torna all'elenco" }).click();
+    await dock.getByRole("button", { name: `Elimina prova-${run}.csv` }).click();
+    await dialog.getByRole("button", { name: "Elimina il log" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    rmSync(copy);
+  }
+  rmSync(folder, { recursive: true });
+  return runs;
+}
+
+/** Il picco di memoria del server e dei processi che ha aperto, in MB. */
+function watchMemory() {
+  let peak = 0;
+  const tree = (pid) => {
+    try {
+      const resident = Number(/VmRSS:\s+(\d+)/.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1] ?? 0);
+      const children = readdirSync(`/proc/${pid}/task`).flatMap((task) => readFileSync(`/proc/${pid}/task/${task}/children`, "utf8").split(" ").filter(Boolean));
+      return children.reduce((total, child) => total + tree(child), resident);
+    } catch { return 0; } // il processo e' finito fra un passo e l'altro
+  };
+  const timer = args["server-pid"] ? setInterval(() => { peak = Math.max(peak, tree(args["server-pid"])); }, 200) : null;
+  return { peak: () => { clearInterval(timer); return timer ? Math.round(peak / 1024) : null; } };
 }
 
 await browser.close();

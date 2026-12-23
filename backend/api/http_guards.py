@@ -9,7 +9,9 @@ intestazioni devono stare anche sulle risposte in streaming della chat.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from starlette.requests import Request
@@ -19,6 +21,19 @@ from backend.api.errors import api_error_response
 
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class BodyLimit:
+    """Un limite proprio per le POST a certi indirizzi (``path`` intero).
+
+    Un limite piu' largo va dato solo a rotte che leggono il corpo **dopo** aver
+    verificato chi chiama: altrimenti chiunque riempie il disco.
+    """
+
+    path: re.Pattern[str]
+    max_bytes: int
+    message: str
 
 
 class BodySizeLimitMiddleware:
@@ -37,19 +52,29 @@ class BodySizeLimitMiddleware:
     avvolgono in un gruppo di eccezioni.
     """
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int, message: str) -> None:
+    def __init__(
+        self, app: ASGIApp, *, max_bytes: int, message: str, exceptions: Sequence[BodyLimit] = ()
+    ) -> None:
         self.app = app
-        self.max_bytes = max_bytes
-        self.message = message
+        self.general = BodyLimit(re.compile(""), max_bytes, message)
+        self.exceptions = tuple(exceptions)
+
+    def _limit(self, scope: Scope) -> BodyLimit:
+        if scope["method"] == "POST":
+            for limit in self.exceptions:
+                if limit.path.fullmatch(scope["path"]):
+                    return limit
+        return self.general
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
+        limit = self._limit(scope)
         declared = _content_length(scope)
-        if declared is not None and declared > self.max_bytes:
-            await self._reject(scope, receive, send)
+        if declared is not None and declared > limit.max_bytes:
+            await self._reject(scope, receive, send, limit)
             return
 
         received = 0
@@ -63,7 +88,7 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
+                if received > limit.max_bytes:
                     exceeded = True
                     return {"type": "http.disconnect"}
             return message
@@ -85,14 +110,14 @@ class BodySizeLimitMiddleware:
                 raise
             logger.debug("richiesta oltre il limite interrotta", exc_info=True)
         if exceeded and not response_started:
-            await self._reject(scope, receive, send)
+            await self._reject(scope, receive, send, limit)
 
-    async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def _reject(self, scope: Scope, receive: Receive, send: Send, limit: BodyLimit) -> None:
         response = api_error_response(
             Request(scope, receive),
             status_code=413,
             code="payload_too_large",
-            message=self.message,
+            message=limit.message,
             headers={"Connection": "close"},
         )
         await response(scope, receive, send)

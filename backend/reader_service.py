@@ -24,6 +24,7 @@ from backend.private_logs import keep_customer_text_out
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.confined import (
     ANSWER_BYTES,
+    LARGE_FILE_BYTES,
     OPTIONS_HEADER,
     REFUSED_STATUS,
     WALL_SECONDS,
@@ -32,7 +33,8 @@ from backend.workspace_services.evidence.confined import (
     read_here,
 )
 
-# Il piu' grande dei due ingressi: un file caricato (25 MB) o la risposta di docling.
+# Il piu' grande degli ingressi usuali: un file caricato (25 MB) o la risposta di docling.
+# Un event log grande ha un limite suo (`LARGE_FILE_BYTES`).
 MAX_PAYLOAD_BYTES = ANSWER_BYTES
 
 
@@ -61,7 +63,7 @@ async def read_file(task: Task, request: Request) -> Response:
     except TimeoutError:
         return Response(status_code=503)
     try:
-        payload = await _received(request)
+        payload = await _received(request, LARGE_FILE_BYTES if task == "large_event_log" else MAX_PAYLOAD_BYTES)
         if payload is None:
             return Response(status_code=413)
         options = json.loads(request.headers.get(OPTIONS_HEADER, "{}"))
@@ -79,11 +81,11 @@ async def read_file(task: Task, request: Request) -> Response:
     )
 
 
-async def _received(request: Request) -> bytes | None:
+async def _received(request: Request, limit: int) -> bytes | None:
     payload = bytearray()
     async for chunk in request.stream():
         payload += chunk
-        if len(payload) > MAX_PAYLOAD_BYTES:
+        if len(payload) > limit:
             return None
     return bytes(payload)
 

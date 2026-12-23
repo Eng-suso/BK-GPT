@@ -24,7 +24,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import IO, Any, Literal
 
@@ -35,7 +35,7 @@ from backend.workspace_services.evidence.canonical import SourceUnreadable
 
 logger = logging.getLogger(__name__)
 
-Task = Literal["check", "needs_ocr", "source", "document", "event_log"]
+Task = Literal["check", "needs_ocr", "source", "document", "event_log", "large_event_log"]
 
 # Le misure che lo giustificano stanno in docs/deployment-and-tenancy.md, "File caricati".
 MEMORY_BYTES: dict[Task, int] = {
@@ -45,10 +45,17 @@ MEMORY_BYTES: dict[Task, int] = {
     "event_log": 384 * 1024 * 1024,
     # docling-core tiene circa 8 KB per ogni cella di tabella.
     "document": 768 * 1024 * 1024,
+    # Fino a 200 MB di CSV: i byte del file piu' le copie di chi ne riconosce la codifica.
+    "large_event_log": 640 * 1024 * 1024,
 }
 CPU_SECONDS = 45
 WALL_SECONDS = 90
 ANSWER_BYTES = 64 * 1024 * 1024
+#: Oltre, un event log ha limiti suoi: la sua risposta e' il file stesso, riscritto in JSON.
+USUAL_FILE_BYTES = 25 * 1024 * 1024
+LARGE_FILE_BYTES = 200 * 1024 * 1024
+LARGE_ANSWER_BYTES = 512 * 1024 * 1024
+_ANSWER_LINES_PER_NOTICE = 20
 
 # Come si parlano l'app e il container dei file (`backend/reader_service.py`).
 OPTIONS_HEADER = "x-delir-options"
@@ -78,8 +85,16 @@ class ReaderInterrupted(RuntimeError):
     """La lettura non e' finita per colpa della macchina, non del file: si puo' riprovare."""
 
 
-def read(task: Task, payload: bytes, **options: str | None) -> Iterator[Any]:
+def answer_limit(task: Task) -> int:
+    return LARGE_ANSWER_BYTES if task == "large_event_log" else ANSWER_BYTES
+
+
+def read(
+    task: Task, payload: bytes, *, on_progress: Callable[[float], None] | None = None, **options: str | None
+) -> Iterator[Any]:
     """Esegue una lettura nel processo a parte e ne restituisce i valori, uno alla volta.
+
+    ``on_progress`` riceve la quota di valori gia' scorsi, da 0 a 1.
 
     Quando ritorna la lettura e' gia' finita: gli errori escono qui, non scorrendo i valori.
 
@@ -91,8 +106,8 @@ def read(task: Task, payload: bytes, **options: str | None) -> Iterator[Any]:
     from backend.settings import settings
 
     if settings.file_reader_url:
-        return _values(_ask_service(settings.file_reader_url, task, payload, options))
-    return _values(read_here(task, payload, options))
+        return _values(_ask_service(settings.file_reader_url, task, payload, options), on_progress)
+    return _values(read_here(task, payload, options), on_progress)
 
 
 def read_here(task: Task, payload: bytes, options: dict[str, str | None]) -> IO[bytes]:
@@ -141,7 +156,7 @@ def _ask_service(
             # Il container ha gia' il suo tetto; se e' compromesso non deve riempire l'app. `iter_raw`:
             # una risposta compressa si espanderebbe in memoria prima di essere misurata.
             for chunk in response.iter_raw():
-                if answer.tell() + len(chunk) > ANSWER_BYTES:
+                if answer.tell() + len(chunk) > answer_limit(task):
                     raise SourceUnreadable(TOO_COMPLEX)
                 answer.write(chunk)
         return answer
@@ -166,10 +181,13 @@ def _reason(response: httpx.Response) -> str:
         return _NOT_READABLE
 
 
-def _values(answer: IO[bytes]) -> Iterator[Any]:
+def _values(answer: IO[bytes], on_progress: Callable[[float], None] | None = None) -> Iterator[Any]:
     with answer:
+        size = answer.seek(0, os.SEEK_END)
         answer.seek(0)
-        for line in answer:
+        for position, line in enumerate(answer):
+            if on_progress is not None and position % _ANSWER_LINES_PER_NOTICE == 0:
+                on_progress(answer.tell() / size)
             yield json.loads(line)
 
 
@@ -187,7 +205,7 @@ def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: 
         )
     except subprocess.TimeoutExpired as exc:
         raise ReaderInterrupted(INTERRUPTED) from exc
-    if done.returncode == 0 and answer.seek(0, os.SEEK_END) <= ANSWER_BYTES:
+    if done.returncode == 0 and answer.seek(0, os.SEEK_END) <= answer_limit(task):
         return
     if done.returncode == EXIT_REFUSED:
         raise SourceUnreadable(_last_word(reason))

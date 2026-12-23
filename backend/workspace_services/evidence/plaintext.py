@@ -13,6 +13,7 @@ da questi file non avrebbe niente da citare (P1.12).
 
 from __future__ import annotations
 
+import codecs
 import csv
 import io
 
@@ -30,10 +31,20 @@ _CONTROL = bytes([*range(0x09), *range(0x0E, 0x20)])
 # Un export vecchio puo' avere qualche carattere di controllo; un programma o un'immagine ne e' pieno.
 _MAX_CONTROL_SHARE = 0.01
 _ALWAYS_TOLERATED = 8
+_DECODE_CHUNK_BYTES = 1024 * 1024
 
 
 def decode_plain_text(payload: bytes) -> str:
     """Il testo di un file, nella prima codifica che lo legge: utf-16, utf-8, cp1252.
+
+    Raises:
+        SourceUnreadable: Il contenuto e' di un altro formato o in una codifica non supportata.
+    """
+    return payload.decode(text_encoding(payload))
+
+
+def text_encoding(payload: bytes) -> str:
+    """La prima codifica che legge tutto il file, senza tenerne il testo intero in memoria.
 
     Raises:
         SourceUnreadable: Il contenuto e' di un altro formato o in una codifica non supportata.
@@ -47,14 +58,24 @@ def decode_plain_text(payload: bytes) -> str:
         except UnicodeDecodeError as exc:
             raise SourceUnreadable(NOT_TEXT) from exc
         _refuse_binary(text.encode("utf-8", "replace"))
-        return text
+        return utf16
     _refuse_binary(payload)
     for encoding in ("utf-8-sig", "cp1252"):
-        try:
-            return payload.decode(encoding)
-        except UnicodeDecodeError:
-            continue
+        if _decodes(payload, encoding):
+            return encoding
     raise SourceUnreadable("Il testo non usa una codifica supportata.")
+
+
+def _decodes(payload: bytes, encoding: str) -> bool:
+    decoder = codecs.getincrementaldecoder(encoding)()
+    view = memoryview(payload)
+    try:
+        for start in range(0, len(view), _DECODE_CHUNK_BYTES):
+            decoder.decode(view[start:start + _DECODE_CHUNK_BYTES])
+        decoder.decode(b"", final=True)
+    except UnicodeDecodeError:
+        return False
+    return True
 
 
 def _utf16(payload: bytes) -> str | None:

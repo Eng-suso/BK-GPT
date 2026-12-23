@@ -1491,9 +1491,9 @@
       "autoRead": "Colonne e separatore vengono riconosciuti dal file.",
       "detectedSeparator": "Separatore rilevato: {{separator}}",
       "correctSeparator": "Il file non si legge correttamente? Correggi il separatore",
-      "fileRows": "{{count}} righe nel file",
+      "fileRows": "{{count, number}} righe nel file",
       "viewAll": "Esplora tutto il file",
-      "rowRange": "Righe {{from}}–{{to}} di {{total}}",
+      "rowRange": "Righe {{from, number}}–{{to, number}} di {{total, number}}",
       "previousPage": "Righe precedenti",
       "nextPage": "Righe successive",
       "mappingHelp": "Abbiamo proposto le colonne riconoscibili. Controlla che ogni scelta descriva davvero i dati del tuo file.",
@@ -1521,11 +1521,13 @@
       "empty": "Nessun event log",
       "emptyHint": "Carica un export CSV o XES per confrontare il processo reale con il modello.",
       "list": "Event log del processo",
-      "rows_one": "{{count}} riga",
-      "rows_other": "{{count}} righe",
+      "rows_one": "{{count, number}} riga",
+      "rows_other": "{{count, number}} righe",
       "status": {
         "uploaded": "da mappare",
-        "mapped": "mappato"
+        "mapped": "mappato",
+        "analysing": "analisi in corso, {{percent}}%",
+        "stopped": "analisi interrotta"
       },
       "delete": "Elimina {{name}}",
       "deleteTitle": "Eliminare {{name}}?",
@@ -1618,9 +1620,9 @@
         "apostrophe": "Apostrofo (')"
       },
       "quality": "Qualità dei dati",
-      "qualityNeedsReview": "{{count}} righe escluse: controlla i motivi prima di usare i risultati",
+      "qualityNeedsReview": "{{count, number}} righe escluse: controlla i motivi prima di usare i risultati",
       "qualityReady": "Dati pronti per l'analisi",
-      "qualitySummary": "Letti {{read}} record; {{used}} eventi utilizzati nell'analisi.",
+      "qualitySummary": "Letti {{read, number}} record; {{used, number}} eventi utilizzati nell'analisi.",
       "issues": "Problemi trovati",
       "noIssues": "Nessun problema nei dati",
       "issueRows": "Prime righe: {{rows}}",
@@ -1653,7 +1655,7 @@
       },
       "kpi": {
         "events": "Eventi validi",
-        "rowsRead": "su {{count}} righe lette",
+        "rowsRead": "su {{count, number}} righe lette",
         "excluded": "Righe escluse",
         "cases": "Casi",
         "activities": "Attività distinte",
@@ -1663,8 +1665,8 @@
         "cost": "Costo totale",
         "notInLog": "Non nel log",
         "notMeasurable": "Non misurabile",
-        "timedCases_one": "su {{count}} caso di {{total}}",
-        "timedCases_other": "su {{count}} casi di {{total}}"
+        "timedCases_one": "su {{count, number}} caso di {{total, number}}",
+        "timedCases_other": "su {{count, number}} casi di {{total, number}}"
       },
       "repeated": {
         "merge": "Sono copie: tienine una",
@@ -1699,8 +1701,8 @@
           "noModel": "Il modello non ha pool o lane a cui abbinare le risorse.",
           "unobserved_one": "{{count}} risorsa del modello non compare nel log",
           "unobserved_other": "{{count}} risorse del modello non compaiono nel log",
-          "without_one": "{{count}} evento non ha risorsa nel log",
-          "without_other": "{{count}} eventi non hanno risorsa nel log"
+          "without_one": "{{count, number}} evento non ha risorsa nel log",
+          "without_other": "{{count, number}} eventi non hanno risorsa nel log"
         }
       },
       "compare": {
@@ -1894,15 +1896,18 @@
           "none": "Nessun caso ha i due passi in quest'ordine.",
           "method": "Dalla fine del primo passo alla fine del secondo, la prima volta che succede.",
           "unfinished_one": "{{value}} caso ha il primo passo ma non il secondo dopo: resta fuori.",
-          "unfinished_other": "{{value}} casi hanno il primo passo ma non il secondo dopo: restano fuori."
+          "unfinished_other": "{{value}} casi hanno il primo passo ma non il secondo dopo: restano fuori.",
+          "overlapping_one": "In {{value}} caso il secondo passo finisce mentre il primo è ancora in corso: non c’è un’attesa da misurare, resta fuori.",
+          "overlapping_other": "In {{value}} casi il secondo passo finisce mentre il primo è ancora in corso: non c’è un’attesa da misurare, restano fuori."
         },
         "repeats": {
-          "title": "Passi ripetuti (rework)",
+          "title": "Passi ripetuti",
           "none": "Nessun passo si ripete nello stesso caso.",
           "summary_one": "{{value}} caso su {{total}} ({{share}}) ripete almeno un passo.",
           "summary_other": "{{value}} casi su {{total}} ({{share}}) ripetono almeno un passo.",
           "cases": "Casi che lo ripetono",
-          "extra": "Volte in più"
+          "extra": "Volte in più",
+          "caution": "Ripetere non è per forza uno spreco: può essere una consegna o una fattura parziale prevista. Chiedi al cliente quali sono rilavorazioni (rework)."
         },
         "weight": {
           "title": "Quanto pesa un passo",
@@ -1923,7 +1928,10 @@
             "mixed": "A parità di «{{column}}» mediana e media dicono cose diverse: non basta per concludere."
           },
           "method_one": "A parità: differenza dentro {{value}} gruppo con almeno 10 casi per parte.",
-          "method_other": "A parità: differenza dentro ognuno dei {{value}} gruppi con almeno 10 casi per parte, pesata sui casi con il passo."
+          "method_other": "A parità: differenza dentro ognuno dei {{value}} gruppi con almeno 10 casi per parte, pesata sui casi con il passo.",
+          "margin": "± margine al 95%",
+          "chance": "La differenza media sta dentro il margine: può essere un caso.",
+          "solid": "La differenza media supera il margine: difficilmente è un caso."
         },
         "groups": {
           "title": "Gruppi di casi a confronto",
@@ -1937,7 +1945,13 @@
           "others_other": "{{value}} altri gruppi non compaiono: hanno meno di 10 casi conclusi, o la tabella è già a 50 gruppi.",
           "betweenHint": "Fra i due passi: da «{{from}}» a «{{to}}».",
           "withStepHint": "Con il passo: casi che hanno «{{step}}»."
-        }
+        },
+        "alsoClosedBy": "Altri finali",
+        "orStep": "oppure «{{step}}»",
+        "dropEnding": "Togli il finale «{{step}}»",
+        "otherEndings": "Gli altri casi si fermano a questi passi. Se per il cliente uno è un finale vero, per esempio un annullamento, contalo.",
+        "addEnding": "È un finale",
+        "addEndingLabel": "«{{step}}» è un finale"
       },
       "coverage": {
         "title": "Scegli il periodo da analizzare",
@@ -1951,7 +1965,21 @@
       "cutCases": {
         "drop": "Togli i casi tagliati",
         "keep": "Tieni i casi tagliati"
-      }
+      },
+      "sending": "Invio di «{{name}}»",
+      "sendingHint": "Un file grande può richiedere qualche minuto: tieni aperta questa pagina fino alla fine dell’invio.",
+      "received": "File arrivato: riconosco colonne e righe…",
+      "tooLarge": "«{{name}}» supera il limite di {{limit}} MB",
+      "tooLargeHint": "Esporta un periodo più breve, oppure solo le colonne che servono: caso, attività, date, risorsa e importo.",
+      "tooLargeXes": "Esporta lo stesso log in CSV: può arrivare a 200 MB.",
+      "analysisStopped": "L’analisi non è finita",
+      "analysing": {
+        "waiting": "In attesa di iniziare",
+        "reading": "1 di 3 · Leggo {{count, number}} righe",
+        "checking": "2 di 3 · Controllo {{count, number}} righe: casi, date e doppioni",
+        "measuring": "3 di 3 · Calcolo tempi e volumi"
+      },
+      "analysingHint": "Puoi chiudere questa pagina: l’analisi continua e la ritrovi qui."
     },
     "queue": {
       "queued": "In coda: posizione {{position}}",

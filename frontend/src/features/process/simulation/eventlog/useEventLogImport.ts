@@ -12,19 +12,28 @@ import {
   saveEventLogTemplate,
   uploadEventLog,
 } from "./eventLogApi";
-import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter } from "./eventLogTypes";
+import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, EventLog } from "./eventLogTypes";
 
 export const eventLogKeys = {
   list: (processId: string) => ["workspace", "event-logs", processId] as const,
   preview: (eventLogId: string, delimiter: Delimiter | null, offset: number, limit: number) => ["workspace", "event-log-preview", eventLogId, delimiter, offset, limit] as const,
-  analysis: (eventLogId: string) => ["workspace", "event-log-analysis", eventLogId] as const,
+  analysis: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-analysis", eventLogId, mappedAt] as const,
   conformance: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-conformance", eventLogId, mappedAt] as const,
   comparison: (eventLogId: string, mappedAt: string | null, choices: ComparisonChoices) => ["workspace", "event-log-comparison", eventLogId, mappedAt, choices] as const,
   templates: ["workspace", "event-log-templates"] as const,
 };
 
+export function isAnalysing(log: EventLog): boolean {
+  return log.job?.status === "running";
+}
+
 export function useEventLogs(processId: string) {
-  return useQuery({ queryKey: eventLogKeys.list(processId), queryFn: () => fetchEventLogs(processId) });
+  return useQuery({
+    queryKey: eventLogKeys.list(processId),
+    queryFn: () => fetchEventLogs(processId),
+    // Finche' un file grande e' in analisi si segue l'avanzamento, da qualunque schermata.
+    refetchInterval: ({ state }) => (state.data?.some(isAnalysing) ? 1000 : false),
+  });
 }
 
 export function useEventLogPreview(eventLogId: string | null, delimiter: Delimiter | null, offset = 0, limit = 20) {
@@ -35,11 +44,12 @@ export function useEventLogPreview(eventLogId: string | null, delimiter: Delimit
   });
 }
 
-export function useEventLogAnalysis(eventLogId: string | null, mapped: boolean) {
+/** `mapped_at` nella chiave: finita un'analisi in sottofondo si legge quella nuova. */
+export function useEventLogAnalysis(log: EventLog | null) {
   return useQuery({
-    queryKey: eventLogKeys.analysis(eventLogId ?? ""),
-    queryFn: () => fetchEventLogAnalysis(eventLogId!),
-    enabled: Boolean(eventLogId) && mapped,
+    queryKey: eventLogKeys.analysis(log?.id ?? "", log?.mapped_at ?? null),
+    queryFn: () => fetchEventLogAnalysis(log!.id),
+    enabled: log?.status === "mapped",
   });
 }
 
@@ -72,7 +82,7 @@ export function useEventLogTemplates() {
 export function useUploadEventLog(processId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, delimiter }: { file: File; delimiter?: Delimiter }) => uploadEventLog(processId, file, delimiter),
+    mutationFn: ({ file, onProgress }: { file: File; onProgress: (share: number) => void }) => uploadEventLog(processId, file, onProgress),
     onSuccess: () => client.invalidateQueries({ queryKey: eventLogKeys.list(processId) }),
   });
 }
@@ -81,8 +91,14 @@ export function useApplyEventLogMapping(processId: string, eventLogId: string | 
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: ApplyMappingInput) => applyEventLogMapping(eventLogId!, input),
-    onSuccess: (analysis) => {
-      client.setQueryData(eventLogKeys.analysis(analysis.event_log.id), analysis);
+    onSuccess: async (applied) => {
+      if ("event_log" in applied) {
+        client.setQueryData(eventLogKeys.analysis(applied.event_log.id, applied.event_log.mapped_at), applied);
+      } else {
+        // Una lista chiesta prima dell'avvio non deve nascondere l'analisi appena partita.
+        await client.cancelQueries({ queryKey: eventLogKeys.list(processId) });
+        client.setQueryData<EventLog[]>(eventLogKeys.list(processId), (logs) => logs?.map((log) => (log.id === applied.id ? applied : log)));
+      }
       void client.invalidateQueries({ queryKey: eventLogKeys.list(processId) });
     },
   });

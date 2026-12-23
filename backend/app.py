@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -15,6 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.http_guards import (
+    BodyLimit,
     BodySizeLimitMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
@@ -36,6 +38,8 @@ from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
 from backend.private_logs import learn_routes
+from backend.eventlog import workbench
+from backend.eventlog.service import EVENT_LOG_TOO_LARGE, MAX_EVENT_LOG_BYTES
 from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
 from backend.security import (
     SUPABASE_PROVIDER,
@@ -337,6 +341,7 @@ async def lifespan(_app: FastAPI):
             await worker_task
         except (asyncio.CancelledError, Exception):  # noqa: BLE001
             pass
+        workbench.close()
 
 
 def api_docs_settings() -> dict[str, str | None]:
@@ -435,6 +440,13 @@ app.add_middleware(
     max_bytes=max_request_body_bytes(),
     # Le uniche richieste cosi' grandi sono upload: lo stesso messaggio delle rotte.
     message=FILE_TOO_LARGE_MESSAGE,
+    exceptions=[
+        BodyLimit(
+            re.compile(r"/v1/workspace/processes/[^/]+/event-logs"),
+            MAX_EVENT_LOG_BYTES + MULTIPART_MARGIN_BYTES,
+            EVENT_LOG_TOO_LARGE,
+        )
+    ],
 )
 app.add_middleware(
     SecurityHeadersMiddleware,
