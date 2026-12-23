@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.bpmn_match import MatchReason
+from backend.eventlog.documents import Outcome as DocumentOutcome
 from backend.eventlog.mapping import ColumnMapping, IssueCode
 
 EventLogStatus = Literal["uploaded", "mapped"]
@@ -352,6 +353,60 @@ class EventLogComparisonResponse(BaseModel):
     other_groups: int
     effect: ComparisonEffectResponse | None
     parity: ComparisonParityResponse | None
+
+
+class DocumentKindResponse(BaseModel):
+    step: str
+    cancelled_by: str | None
+    recorded: int
+    cancelled: int
+    # Annullamenti senza un documento valido prima di loro.
+    stray_cancellations: int
+
+
+class DocumentOutcomeResponse(BaseModel):
+    outcome: DocumentOutcome
+    cases: int
+    firsts: int
+    seconds: int
+
+
+class DocumentPairResponse(BaseModel):
+    first: str
+    second: str
+    # Documenti validi: la somma degli esiti.
+    firsts: int
+    seconds: int
+    outcomes: list[DocumentOutcomeResponse]
+    # ``cases`` qui conta le coppie.
+    wait: ComparisonSpreadResponse | None
+    # Coppie con il documento successivo registrato prima dell'altro.
+    early: int
+    early_cases: int
+    repeated_cases: int
+
+
+class EventLogDocumentsResponse(BaseModel):
+    """Consegne, fatture, pagamenti: ogni documento con il suo successivo, o il motivo per cui non si associa."""
+
+    cases: int
+    steps: list[str]
+    # Vuoto: nessun documento scelto ne' riconosciuto dal nome dei passi.
+    kinds: list[DocumentKindResponse]
+    pairs: list[DocumentPairResponse]
+    references: list[str]
+    reference: str | None
+
+
+class DocumentCaseResponse(BaseModel):
+    case_id: str
+    # Righe del file che provano l'esito.
+    rows: list[int]
+
+
+class DocumentCasesResponse(BaseModel):
+    total: int
+    cases: list[DocumentCaseResponse]
 
 
 DrawingDetail = Literal["essential", "balanced", "detailed"]

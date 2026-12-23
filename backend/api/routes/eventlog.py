@@ -13,6 +13,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from backend.api.route_limits import limited
 from backend.eventlog import drawn_processes, jobs, storage
 from backend.eventlog.comparisons import UnknownChoice
+from backend.eventlog.documents import MAX_KINDS, DocumentKind, Finding
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
@@ -24,6 +25,8 @@ from backend.eventlog.service import (
     clean_filename,
     comparison,
     conformance,
+    document_cases,
+    documents,
     preview_event_log,
     upload_event_log,
 )
@@ -31,12 +34,14 @@ from backend.rate_limits import FILE_SLOTS, UPLOAD
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     Delimiter,
+    DocumentCasesResponse,
     DrawingDetail,
     DrawnProcessResponse,
     DrawProcessRequest,
     EventLogAnalysisResponse,
     EventLogComparisonResponse,
     EventLogConformanceResponse,
+    EventLogDocumentsResponse,
     EventLogPreviewResponse,
     EventLogResponse,
     EventLogSplitResponse,
@@ -265,6 +270,43 @@ def get_event_log_comparison(
     """Tempi fra due passi, passi ripetuti e gruppi di casi a confronto, anche a parita' di gruppo."""
     with _choices_on_log():
         return comparison(event_log_id, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step)
+
+
+def _document_kinds(
+    step: list[str] = Query([], max_length=MAX_KINDS),
+    cancelled_by: list[str] = Query([], max_length=MAX_KINDS, description="Uno per passo, vuoto se non si annulla."),
+) -> list[DocumentKind]:
+    if cancelled_by and len(cancelled_by) != len(step):
+        raise HTTPException(status_code=422, detail="Indica un annullamento per ogni documento, anche vuoto.")
+    return [DocumentKind(name, cancel or None) for name, cancel in zip(step, cancelled_by or [""] * len(step), strict=True)]
+
+
+@router.get("/event-logs/{event_log_id}/documents")
+def get_event_log_documents(
+    event_log_id: str,
+    kinds: list[DocumentKind] = Depends(_document_kinds),
+    reference: str | None = Query(None, max_length=500),
+) -> EventLogDocumentsResponse:
+    """Consegne, fatture e pagamenti associati fra loro. Senza passi scelti, quelli riconosciuti dal nome."""
+    with _choices_on_log():
+        return documents(event_log_id, kinds=kinds, reference=reference)
+
+
+@router.get("/event-logs/{event_log_id}/documents/cases")
+def list_event_log_document_cases(
+    event_log_id: str,
+    finding: Finding,
+    pair: int = Query(ge=0, lt=MAX_KINDS - 1),
+    kinds: list[DocumentKind] = Depends(_document_kinds),
+    reference: str | None = Query(None, max_length=500),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+) -> DocumentCasesResponse:
+    """I casi in cui fra due documenti succede ``finding``, con le righe che lo provano."""
+    with _choices_on_log():
+        return document_cases(
+            event_log_id, kinds=kinds, reference=reference, pair=pair, finding=finding, offset=offset, limit=limit
+        )
 
 
 @router.get("/event-logs/{event_log_id}/groups")
