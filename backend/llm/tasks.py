@@ -37,6 +37,7 @@ class LlmTask(StrEnum):
     SOURCE_RECONCILE = "source_reconcile"
     PLAN_QUALITY = "plan_quality"
     PLAN_UNIFICATION = "plan_unification"
+    PLAN_STRUCTURE = "plan_structure"
     CONFORMANCE_AUDIT = "conformance_audit"
     ENTITY_RESOLUTION = "entity_resolution"
     RETRIEVAL_RERANK = "retrieval_rerank"
@@ -168,6 +169,11 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     ),
     LlmTask.PLAN_UNIFICATION: TaskProfile(
         LlmTask.PLAN_UNIFICATION, reasoning_effort="medium", scales_with_input=True
+    ),
+    # Ruoli e fasi di un processo grande: si legge tutto il piano e si decide come
+    # raccontarlo. E' giudizio, e si paga solo sopra una certa dimensione.
+    LlmTask.PLAN_STRUCTURE: TaskProfile(
+        LlmTask.PLAN_STRUCTURE, reasoning_effort="medium", scales_with_input=True
     ),
     # Il revisore decide se un piano regge contro le fonti: e' giudizio, non
     # forma. Non ha una versione economica (L7: si fa intera o si rimanda).

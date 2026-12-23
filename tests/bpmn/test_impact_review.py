@@ -385,5 +385,8 @@ def test_manual_expanded_subprocess_is_preserved_and_agent_policy_collapses_only
         actual = db.update_bpmn_model(model_id, xml)["xml"]
     regenerated = ET.fromstring(actual)
     assert regenerated.find(f".//{b}userTask[@id='internal']") is not None
-    assert regenerated.find(f".//{bd}BPMNShape[@bpmnElement='internal']") is None
+    top, inside = regenerated.findall(f".//{bd}BPMNPlane")
+    assert top.find(f"{bd}BPMNShape[@bpmnElement='internal']") is None
+    assert inside.get("bpmnElement") == "verify"
+    assert inside.find(f"{bd}BPMNShape[@bpmnElement='internal']") is not None
     assert regenerated.find(f".//{bd}BPMNShape[@bpmnElement='verify']").get("isExpanded") == "false"

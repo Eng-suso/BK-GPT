@@ -1,11 +1,14 @@
 # Dove siamo adesso
 
-## Review BPMN da più fonti (2026-12-23)
+## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
 
-Branch `claude/great-galileo-0k8dlw`, PR aperta verso `main`, da unire dopo la prova con il modello vero. Il piano fuso da più interviste torna a essere un processo solo e le
-domande di collegamento, una volta risposte, ridisegnano il piano. La prima prova con il
-modello vero ha trovato altri difetti, corretti e registrati in `tests/plan/recorded/`. Mancano letture nuove (almeno tre) sulle
-fonti di `tests/golden/acquisti_quattro_fonti`: il tetto di spesa OpenAI è di nuovo raggiunto. Dettagli in LOG.
+Branch `claude/sleepy-galileo-g7a3l5`. Sopra 30 elementi il disegno diventa una vista d'insieme con
+una casella per fase, e ogni fase ha il suo foglio. Le corsie sono i ruoli, non i nomi usati nelle interviste. Dove guardare:
+`backend/agents/plan_structure.py` (ruoli e fasi), `backend/bpmn/phases.py` (divisione), `backend/simulation/unfold.py` (ritorno a un piano solo
+per simulazione e confronto con i dati), `canvas-engine/sheets.ts` e `CanvasSheetBar.tsx` (navigazione).
+
+Resta da fare: una generazione vera con il modello. Il progetto OpenAI risponde 429 per limite di spesa, quindi i prompt di ruoli e fasi
+non sono provati dal vivo; «Integra nel disegno» fallisce allo stesso modo ovunque si usi quel progetto. Limiti nella voce di `LOG.md`.
 
 ## Chat del processo: evidenza riconosciuta e risposta leggibile (2026-12-23)
 
@@ -26,6 +29,13 @@ confermati dai dati e `event_log_links`: rileggere l'ADR su quel punto prima di 
 
 Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione
 (`ProcessExceptionPath.kind` non lo ammette).
+
+## Review BPMN da più fonti (2026-12-23)
+
+Branch `claude/great-galileo-0k8dlw`, PR aperta verso `main`, da unire dopo la prova con il modello vero. Il piano fuso da più interviste torna a essere un processo solo e le
+domande di collegamento, una volta risposte, ridisegnano il piano. La prima prova con il
+modello vero ha trovato altri difetti, corretti e registrati in `tests/plan/recorded/`. Mancano letture nuove (almeno tre) sulle
+fonti di `tests/golden/acquisti_quattro_fonti`: il tetto di spesa OpenAI è di nuovo raggiunto. Dettagli in LOG.
 
 ## Matrice BPI: M5b pronto (2026-12-23)
 

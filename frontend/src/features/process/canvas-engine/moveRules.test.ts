@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMoveElements, moveTarget } from "./moveRules";
+import { canMoveElements, moveTarget, restInLane } from "./moveRules";
 import { businessObject, type CanvasElement } from "./types";
 
 const shape = (id:string,type:string,parent?:CanvasElement):CanvasElement => ({id,type,parent,businessObject:businessObject(type,{id}),x:60,y:20,width:40,height:40});
@@ -59,5 +59,28 @@ describe("subgraph pool adoption",()=>{
   it("keeps process work inside a participant when the diagram root is a collaboration",()=>{
     const {root,pool,a,b,elements}=graph();root.type="bpmn:Collaboration";a.parent=pool;b.parent=pool;
     expect(canMoveElements([a,b],root,elements,{x:0,y:0})).toBe(false);
+  });
+});
+
+describe("a drop across the border of two lanes",()=>{
+  const lane=(id:string,y:number)=>({...shape(id,"bpmn:Lane"),x:0,y,width:600,height:120});
+  const upper=lane("upper",0),lower=lane("lower",120),task={...shape("task","bpmn:Task",upper),x:60,y:20,width:160,height:80},elements=[upper,lower,task];
+  it("rests whole in the lane that holds its middle",()=>{
+    expect(restInLane([task],elements,{x:60,y:30})).toEqual({x:60,y:12});
+    expect(moveTarget([task],upper,elements,{x:60,y:12})).toBe(upper);
+    const below=restInLane([task],elements,{x:60,y:70});
+    expect(below).toEqual({x:60,y:108});
+    expect(moveTarget([task],upper,elements,below)).toBe(lower);
+  });
+  it("stays where it is dropped when it already fits, or falls outside every lane",()=>{
+    expect(restInLane([task],elements,{x:60,y:10})).toEqual({x:60,y:10});
+    expect(restInLane([task],elements,{x:60,y:900})).toEqual({x:60,y:900});
+  });
+  it("leaves groups and notes across the lanes they comment on",()=>{
+    for(const type of ["bpmn:Group","bpmn:TextAnnotation"]) expect(restInLane([{...task,type}],elements,{x:60,y:70})).toEqual({x:60,y:70});
+  });
+  it("does not move twice what it has already put to rest",()=>{
+    const once=restInLane([task],elements,{x:-90,y:30});
+    expect(restInLane([task],elements,once)).toEqual(once);
   });
 });

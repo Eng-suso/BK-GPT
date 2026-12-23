@@ -7,7 +7,7 @@ import { ConnectionMovePreview } from "./ConnectionMovePreview";
 import { laneChildren, partitionResize, validPartitionResize, type Bounds } from "./Partitions";
 import { getMinResizeBounds } from "diagram-js/lib/features/resize/ResizeUtil";
 import { connectionRule, canStartConnection, flowScope } from "./connectionRules";
-import { canMoveElements, moveTarget } from "./moveRules";
+import { canMoveElements, moveTarget, restInLane } from "./moveRules";
 import { DeliROutline } from "./Outline";
 import OutlineModule from "diagram-js/lib/features/outline";
 import OverlaysModule from "diagram-js/lib/features/overlays";
@@ -30,7 +30,8 @@ import CopyPasteModule from "diagram-js/lib/features/copy-paste";
 import { copiedBusinessObject, sourceFragment } from "./clipboard";
 import EditorActionsModule from "diagram-js/lib/features/editor-actions";
 import { DeliRRenderer } from "./Renderer";
-import { BpmnDocument } from "./BpmnDocument";
+import { BpmnDocument, type OffSheetElement } from "./BpmnDocument";
+import type { Sheet } from "./sheets";
 import { businessObject, type Bus, type CanvasElement, type Factory, type Point, type Registry } from "./types";
 import { enterpriseEntries, creationGroup } from "../bpmn/enterprisePalette";
 import { i18n } from "@/lib/i18n";
@@ -135,6 +136,12 @@ export class DeliRCanvas {
             const target = { ...dimensions, ...attrs, id, type, businessObject: bo ?? businessObject(type, { id, name: "", documentation: [], eventDefinitions: typeof attrs.eventDefinitionType === "string" ? [{ $type: attrs.eventDefinitionType }] : [] }) };
             return original(kind, target);
         };
+        // Un doppio clic entra in un sottoprocesso; su tutto il resto cambia il nome.
+        this.on("element.dblclick", event => {
+            const hit = (event as { element?: CanvasElement }).element, element = hit?.labelTarget ?? hit;
+            if (!element || element === this.diagram.get<CanvasService>("canvas").getRootElement()) return;
+            this.diagram.get<Bus>("eventBus").fire(this.opens(element) ? "delir.sheet.open" : "delir.rename", { element });
+        });
         if (this.editable)
             this.configureEditing();
         else if (options.navigation !== false)
@@ -150,11 +157,13 @@ export class DeliRCanvas {
         return this.diagram.get(name);
     }
     on(name: string, callback: (event: unknown) => void) { this.diagram.get<Bus>("eventBus").on(name, callback); }
-    async importXML(xml: string, recover = true) {
-        const document = new BpmnDocument(xml);
+    /** Apre un disegno. Resta sul foglio aperto, se il disegno nuovo lo ha ancora. */
+    async importXML(xml: string, recover = true, sheet = this.document?.sheet ?? null) {
+        const document = new BpmnDocument(xml, sheet);
         if (this.disposed)
             return { warnings: [] };
         const previous = recover && this.document ? this.document.serialize(this.diagram.get<Registry>("elementRegistry").getAll()) : null;
+        const previousSheet = this.document?.sheet ?? null;
         try {
         this.diagram.clear();
         this.document = document;
@@ -221,7 +230,7 @@ export class DeliRCanvas {
         this.diagram.get<Bus>("eventBus").fire("import.done", { warnings: [] });
         return { warnings: [] };
         } catch (error) {
-            if (previous) await this.importXML(previous, false);
+            if (previous) await this.importXML(previous, false, previousSheet);
             else { this.diagram.clear(); this.document = null; }
             throw error;
         }
@@ -230,6 +239,31 @@ export class DeliRCanvas {
         format?: boolean;
     }) { if (!this.document)
         throw new Error("Nessun documento BPMN caricato."); return { xml: this.document.serialize(this.diagram.get<Registry>("elementRegistry").getAll()) }; }
+    /** I fogli del disegno e quello aperto. */
+    get sheets(): { open: string | null; trail: Sheet[]; siblings: Sheet[] } {
+        const sheet = this.document?.sheet ?? null;
+        return { open: sheet, trail: this.document?.sheets.trail(sheet) ?? [], siblings: this.document?.sheets.siblings(sheet) ?? [] };
+    }
+    /** Passa a un altro foglio senza perdere le modifiche fatte su questo. */
+    async openSheet(sheet: string | null) {
+        const { xml } = await this.saveXML();
+        await this.importXML(xml, true, sheet);
+    }
+    /** Il foglio su cui sta un elemento; `undefined` se il disegno non lo ha. */
+    sheetOf(id: string) { return this.document?.sheets.of(id); }
+    /** Chi rappresenta un elemento sul foglio aperto: lui stesso, o la fase chiusa che lo contiene. */
+    shownAs(id: string): string | undefined {
+        const registry = this.diagram.get<Registry>("elementRegistry");
+        if (registry.get(id)) return id;
+        const sheet = this.document?.sheets.of(id);
+        return sheet ? this.document?.sheets.trail(sheet).find(step => registry.get(step.id))?.id : undefined;
+    }
+    /** Quello che sta sui fogli non aperti. */
+    offSheet(): OffSheetElement[] { return this.document?.offSheet() ?? []; }
+    /** Vero per un sottoprocesso il cui flusso si vede su un foglio suo. */
+    private opens(element: CanvasElement | undefined): boolean {
+        return Boolean(element && /SubProcess$|Transaction$/.test(element.type) && element.di?.get("isExpanded") !== "true" && !element.children?.some(child => !child.labelTarget));
+    }
     destroy() { this.disposed = true; this.diagram.destroy(); }
     private configureEditing() {
         const bus = this.diagram.get<Bus>("eventBus"), commands = this.diagram.get<Commands>("commandStack"), modeling = this.diagram.get<Modeling>("modeling");
@@ -275,8 +309,10 @@ export class DeliRCanvas {
         // not a parent, so that validation otherwise rejects an ordinary drag.
         const settleMoveTarget = (value: unknown) => {
             const event = value as { hover?: CanvasElement; dx?: number; dy?: number; context: { shapes: CanvasElement[]; delta?: Point; target?: CanvasElement; canExecute?: boolean } };
-            const delta = event.context.delta ?? { x: event.dx ?? 0, y: event.dy ?? 0 };
-            const target = moveTarget(event.context.shapes, event.hover ?? event.context.target, this.diagram.get<Registry>("elementRegistry").getAll(), delta);
+            const elements = this.diagram.get<Registry>("elementRegistry").getAll();
+            const delta = restInLane(event.context.shapes, elements, event.context.delta ?? { x: event.dx ?? 0, y: event.dy ?? 0 });
+            const target = moveTarget(event.context.shapes, event.hover ?? event.context.target, elements, delta);
+            event.context.delta = delta;
             event.context.target = target;
             event.context.canExecute = Boolean(target);
         };
@@ -361,7 +397,7 @@ export class DeliRCanvas {
             };
         }).context; const shape = (event as {context:{shape?:CanvasElement}}).context.shape;
             if(shape?.type === "bpmn:Lane") return target?.type === "bpmn:Participant" || target?.type === "bpmn:Lane" || target?.type === "bpmn:Process" && laneChildren(target).length>0;
-            if(shape?.type === "bpmn:Participant") return target?.type === "bpmn:Process" || target?.type === "bpmn:Collaboration";
+            if(shape?.type === "bpmn:Participant") return !this.document?.sheet && (target?.type === "bpmn:Process" || target?.type === "bpmn:Collaboration");
             return target && /Process$|Collaboration$|Participant$|Lane$|SubProcess$/.test(target.type) ? true : false; });
         bus.on("commandStack.shape.create.preExecute",2000,event=>{
             const context=(event as {context:{shape:CanvasElement;parent:CanvasElement}}).context;
@@ -424,7 +460,7 @@ export class DeliRCanvas {
         actions.register("removeSelection",()=>this.deleteSelection());
         actions.register("selectAll", () => this.diagram.get<Selection>("selection").select(this.diagram.get<Registry>("elementRegistry").getAll().filter(el => el.id !== this.document?.rootId && !el.labelTarget)));
         // KeyboardBindings registers defaults before the public action above.
-        this.diagram.get<CanvasService>("canvas").getContainer().querySelector("svg")?.addEventListener("keydown", event => { const key = (event as KeyboardEvent); if(key.key === "F2" && !key.defaultPrevented) { const selected=this.diagram.get<Selection>("selection").get(); if(selected.length === 1) { key.preventDefault(); bus.fire("element.dblclick",{element:selected[0]}); } } else if ((key.ctrlKey || key.metaKey) && key.key.toLowerCase() === "a") {
+        this.diagram.get<CanvasService>("canvas").getContainer().querySelector("svg")?.addEventListener("keydown", event => { const key = (event as KeyboardEvent); if(key.key === "F2" && !key.defaultPrevented) { const selected=this.diagram.get<Selection>("selection").get(); if(selected.length === 1) { key.preventDefault(); bus.fire("delir.rename",{element:selected[0]}); } } else if(key.key === "Enter" && !key.defaultPrevented) { const selected=this.diagram.get<Selection>("selection").get(); if(selected.length === 1 && this.opens(selected[0])) { key.preventDefault(); bus.fire("delir.sheet.open",{element:selected[0]}); } } else if ((key.ctrlKey || key.metaKey) && key.key.toLowerCase() === "a") {
             key.preventDefault();
             this.diagram.get<Selection>("selection").select(this.diagram.get<Registry>("elementRegistry").getAll().filter(el => el.id !== this.document?.rootId && !el.labelTarget));
         } });
@@ -480,7 +516,8 @@ export class DeliRCanvas {
         const selected = Array.isArray(selection) ? selection : [selection];
         if (!selected.length)
             return {};
-        const entries: Record<string, CreationTool> = { delete: { id: "delete", title: i18n.t("process:canvas.context.delete") } };
+        const first = selected[0].labelTarget ?? selected[0];
+        const entries: Record<string, CreationTool> = { ...(selected.length === 1 && this.opens(first) ? { open: { id: "open", title: i18n.t("process:canvas.sheets.open") } } : {}), delete: { id: "delete", title: i18n.t("process:canvas.context.delete") } };
         if (selected.length > 1) {
             entries.delete.title=i18n.t("process:canvas.interactions.deleteSelection");
             return entries;
@@ -503,7 +540,7 @@ export class DeliRCanvas {
         const family = /Task$|Activity$|SubProcess$/.test(el.type) ? /Task$|Activity$|SubProcess$/ : /Gateway$/.test(el.type) ? /Gateway$/ : /StartEvent$/.test(el.type) ? /StartEvent$/ : /EndEvent$/.test(el.type) ? /EndEvent$/ : /BoundaryEvent$/.test(el.type) ? /BoundaryEvent$/ : /Intermediate.*Event$/.test(el.type) ? /Intermediate.*Event$/ : null;
         if (family)
             for (const [id, target] of targets)
-                if (family.test(target.type) && (!el.children?.some(child => !child.labelTarget) || target.type === el.type)) {
+                if (family.test(target.type) && (!el.children?.some(child => !child.labelTarget) || target.type === el.type) && (!this.document?.sheets.holdsContent(el.id) || target.type === el.type)) {
                     const action = "replace." + id;
                     entries[action] = { id: action, title: i18n.t(id==="create.task" ? "process:canvas.legend.task" : "process:canvas.tools."+id),checked:target.type===el.type && (target.eventDefinitionType??"")===(el.businessObject.eventDefinitions?.[0]?.$type??"") };
                 }
@@ -517,6 +554,7 @@ export class DeliRCanvas {
         const selection = this.diagram.get<Selection>("selection"), selected = selection.get(), el = selected[0]?.labelTarget ?? selected[0];
         if (!el)
             return;
+        if(id === "open") { this.diagram.get<Bus>("eventBus").fire("delir.sheet.open", { element: el }); return; }
         const modeling = this.diagram.get<Modeling>("modeling"), factory = this.diagram.get<Factory>("elementFactory");
         if(id.startsWith("lane.")) {
             this.diagram.get<Commands>("commandStack").execute("delir.lanes",{element:el,action:id.slice(5)});return;

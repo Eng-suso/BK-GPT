@@ -15,6 +15,7 @@ from backend.eventlog.conformance import SINK, PetriNet, Transition, build_petri
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.drawing import draw, plan_of
 from backend.eventlog.drawn_processes import BPMN_SOURCE
+from backend.simulation.engine import get_engine
 
 
 def shape(block: Block) -> str:
@@ -145,3 +146,12 @@ def test_many_parallel_branches_are_replayed_to_the_end() -> None:
         assert (tally.missing, final) == (0, Counter({SINK: 1}))
     precision = measure_precision(net, [(tuple(drawing.elements[step] for step in "abcdef"), 1)])
     assert precision is not None and precision.allowed == 6 + 5 + 4 + 3 + 2 + 1
+
+
+def test_a_large_process_found_in_the_data_is_drawn_by_phases_and_replays_the_same():
+    """Un disegno grande si legge a fasi; ripassarci sopra i casi da' le stesse attivita'."""
+    steps = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST"
+    drawing = draw(discover(log(steps, steps[:20] + steps[21] + steps[20] + steps[22:])), name="Grande")
+    assert drawing.xml.count("<bpmn:subProcess") > 1
+    net = build_petri_net(get_engine().prepare_bpmn(drawing.xml))
+    assert set(drawing.elements.values()) <= set(net.activities)

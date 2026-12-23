@@ -1,11 +1,16 @@
 /** Minimal structural types over the DeliR services this feature touches. */
 
+import type { DeliRCanvas } from "../canvas-engine/DeliRCanvas";
+
 export type BpmnModeler = {
   importXML: (xml: string) => Promise<unknown>;
   saveXML: (options?: { format?: boolean }) => Promise<{ xml?: string }>;
   destroy: () => void;
   get: (name: string) => unknown;
 };
+
+/** Il canvas su cui si lavora: conosce anche i fogli dei sottoprocessi. */
+export type BpmnSheetModeler = BpmnModeler & Pick<DeliRCanvas, "sheets" | "openSheet" | "sheetOf" | "offSheet">;
 
 export type BpmnConnection = {
   id: string;

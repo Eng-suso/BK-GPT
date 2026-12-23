@@ -18,30 +18,33 @@ Modello:
 
 ---
 
-## 2026-12-23 — Review BPMN da più fonti — fatto sul branch, da provare con il modello vero
+## 2026-12-23 — CANVAS-FASI processi grandi letti a fasi — fatto (PR #290)
 
-- Branch: `claude/great-galileo-0k8dlw`. Skill: `react-ui-patterns`, `ui-ux-designer`, `frontend-dev-guidelines`, `code-review`, `simplify`.
-- Segnalazione di Sohayb: il piano ricostruito da quattro interviste aveva titolo e perimetro dell'ultima fonte, quattro
-  aziende, passaggi inventati, frecce che uscivano dalle fini e difetti tecnici presentati come domande.
-- Causa: ogni fonte descrive il suo pezzo come se fosse l'intero processo, e la fusione li accostava senza ricomporli.
-- Cosa è cambiato: `plan_coherence.py` ricompone il processo (un'azienda, esiti uniti, niente dopo una fine, titolo intero);
-  ciò che nessuna fonte collega diventa una domanda e la risposta ridisegna il piano; la scheda Decisioni contiene solo
-  decisioni, le verifiche sul disegno stanno fra i dettagli per specialisti nella scheda Qualità.
-- Misura: caso sintetico `tests/plan/four_sources.py`, stesso disegno nei 24 ordini di lettura delle fonti, nessuna freccia che
-  le fonti non dicano.
-- Review: 2 rilievi corretti (alternative non più valide dopo un aggancio; agganci persi ricostruendo il piano).
-- Gate UX: `ux/review-quattro-fonti/`, desktop e mobile, componente reale con dati sintetici.
-- `simplify`: tolte le regole scritte due volte (id BPMN, stato della review, aggancio di un pezzo). Corretti due difetti emersi lì:
-  una domanda risposta contava ancora fra le lacune, e un aggancio sovrascriveva un testo corretto a mano.
-- Da valutare a parte: valutazione del piano chiamata con la transazione aperta (tre rotte); domande di collegamento riconosciute
-  dal testo invece che da un campo; due letture del grafo in `plan_coherence` e `plan_consolidation`.
-- Prova con il modello vero, una sintesi completa: lo stesso ruolo con due nomi, due voci verso lo stesso punto, la fine di una
-  voce in mezzo al processo, due approvazioni fuse in una, esiti con due uscite. Corretti, e le risposte vere sono registrate in
-  `tests/plan/recorded/` con `test_four_sources_recorded.py`. Il piano corretto è verificato su quelle risposte, non su letture nuove:
-  la seconda prova si è fermata sul tetto di spesa OpenAI, di nuovo raggiunto.
-- Limiti: la valutazione di qualità del piano corretto non è rifatta con il modello. Una
-  risposta a parole libere entra nella sintesi, non nel disegno.
-- Prossimo passo: alzare il tetto e ripetere almeno tre letture nuove sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill: `react-ui-patterns`, `ui-ux-designer`, `ui-visual-validator`, `code-review`,
+  `simplify`, senza sotto-agenti.
+- Richiesta di Sohayb: dieci interviste davano 154 attività e 50-74 corsie su un foglio solo; spostando le attività le linee
+  restavano al cursore; «Integra nel disegno» falliva.
+- Meta: la dimensione di ciò che si legge non cresce con le interviste → misura su un ciclo passivo sintetico raccontato da dieci
+  voci (`tests/plan/big_process.py`): vista d'insieme di 1508×88 px con sei fasi, aperta intera al 78% su desktop; prima
+  34.000 px di larghezza. Lo stesso processo rifatto due volte dà lo stesso disegno (`tests/bpmn/test_process_phases.py`,
+  `tests/conformance/test_same_sources_same_drawing.py`).
+- Come: 1) i nomi diversi della stessa funzione diventano un ruolo, e la corsia è il ruolo; un sistema non è mai una corsia; 2) sopra
+  30 elementi il processo si divide in fasi, ognuna un sottoprocesso BPMN 2.0 con il suo foglio; le sceglie il modello sul piano
+  intero, e senza risposta il compilatore taglia dove il flusso ha meno fili; 3) il canvas apre la vista d'insieme, da lì si entra
+  in una fase e si passa alla successiva; 4) la simulazione e il confronto con i dati rimettono le fasi su un piano solo; 5) un
+  verdetto già dato sulla stessa domanda si rilegge invece di richiederlo.
+- Decisione da confermare con Sohayb: sottoprocessi e non BPMN Group. Un gruppo è una cornice: gli elementi sul foglio restano tutti.
+- Corretti: trascinamento di più attività (`false` letto come coordinata); attività lasciata fra due corsie; nomi di eventi e
+  decisioni tagliati; riparazione dai rilievi, con l'errore vero al posto di una bozza vecchia data per riuscita; utente e servizio
+  dedotti da chi esegue il passaggio.
+- Review: 3 rilievi corretti (due aziende con un processo ciascuna mescolate nella stessa fase; un passaggio nuovo perdeva la corsia
+  entrando in una fase; gruppi e note spinti dentro una corsia). Dopo la review, la suite ha mostrato che anche i modelli BPMN
+  importati si dividevano in fasi: ora si ridisegnano identici (`drawn_elsewhere`).
+- Gate UX: `ux/canvas-fasi/`, desktop e mobile, dal disegno del compilatore vero.
+- Limiti: ruoli e fasi scelti dal modello **non sono provati dal vivo**, il progetto OpenAI ha raggiunto il limite di spesa (429); il
+  taglio senza modello è provato. Le 27 prove che chiedono Neo4j girano solo in CI. I disegni già salvati cambiano quando si
+  rigenerano. Cambiando foglio la storia di «Annulla» riparte.
+- Prossimo passo: una generazione vera con le dieci interviste, appena il limite di spesa è alzato.
 
 ## 2026-12-23 — Chat del processo, evidenza e forma della risposta — fatto (PR #289)
 
@@ -87,6 +90,34 @@ Modello:
   libero non supera l'XSD.
 - Decisioni: nessuna presa. Proposte in `docs/architecture/adr-002-process-hierarchy.md`.
 - Prossimo passo: conferma di Sohayb, poi F0.
+
+## 2026-12-23 — Review BPMN da più fonti — fatto sul branch, da provare con il modello vero
+
+- Branch: `claude/great-galileo-0k8dlw`. Skill: `react-ui-patterns`, `ui-ux-designer`, `frontend-dev-guidelines`, `code-review`, `simplify`.
+- Segnalazione di Sohayb: il piano ricostruito da quattro interviste aveva titolo e perimetro dell'ultima fonte, quattro
+  aziende, passaggi inventati, frecce che uscivano dalle fini e difetti tecnici presentati come domande.
+- Causa: ogni fonte descrive il suo pezzo come se fosse l'intero processo, e la fusione li accostava senza ricomporli.
+- Cosa è cambiato: `plan_coherence.py` ricompone il processo (un'azienda, esiti uniti, niente dopo una fine, titolo intero);
+  ciò che nessuna fonte collega diventa una domanda e la risposta ridisegna il piano; la scheda Decisioni contiene solo
+  decisioni, le verifiche sul disegno stanno fra i dettagli per specialisti nella scheda Qualità.
+- Misura: caso sintetico `tests/plan/four_sources.py`, stesso disegno nei 24 ordini di lettura delle fonti, nessuna freccia che
+  le fonti non dicano.
+- Review: 2 rilievi corretti (alternative non più valide dopo un aggancio; agganci persi ricostruendo il piano).
+- Gate UX: `ux/review-quattro-fonti/`, desktop e mobile, componente reale con dati sintetici.
+- `simplify`: tolte le regole scritte due volte (id BPMN, stato della review, aggancio di un pezzo). Corretti due difetti emersi lì:
+  una domanda risposta contava ancora fra le lacune, e un aggancio sovrascriveva un testo corretto a mano.
+- Da valutare a parte: valutazione del piano chiamata con la transazione aperta (tre rotte); domande di collegamento riconosciute
+  dal testo invece che da un campo; due letture del grafo in `plan_coherence` e `plan_consolidation`.
+- Prova con il modello vero, una sintesi completa: lo stesso ruolo con due nomi, due voci verso lo stesso punto, la fine di una
+  voce in mezzo al processo, due approvazioni fuse in una, esiti con due uscite. Corretti, e le risposte vere sono registrate in
+  `tests/plan/recorded/` con `test_four_sources_recorded.py`. Il piano corretto è verificato su quelle risposte, non su letture nuove:
+  la seconda prova si è fermata sul tetto di spesa OpenAI, di nuovo raggiunto.
+- Unione con la PR #290 (ruoli e fasi): un piano con i ruoli tornava al compilatore dei percorsi e questo processo perdeva 25 frecce,
+  un inizio e il ramo a catalogo. Ora ruoli e fasi decidono corsie e fogli, i flussi restano quelli del piano. Campione
+  `e2e/fixtures/phases/purchase.bpmn` rigenerato: stesse frecce, corsie e nomi; `process-phases.spec.ts` passa.
+- Limiti: la valutazione di qualità del piano corretto non è rifatta con il modello. Una
+  risposta a parole libere entra nella sintesi, non nel disegno.
+- Prossimo passo: alzare il tetto e ripetere almeno tre letture nuove sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
 
 ## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
 

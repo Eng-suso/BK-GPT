@@ -21,13 +21,17 @@ ARTIFACT_TYPES = frozenset({"dataObjectReference", "dataStoreReference", "textAn
 
 @dataclass(frozen=True)
 class CanvasLayoutPolicy:
-    version: str = "delir-compact-v3"
+    version: str = "delir-compact-v4"
     origin_x: float = 80
     origin_y: float = 80
     pool_label_width: float = 30
     lane_label_width: float = 30
-    padding: float = 28
+    padding: float = 20
+    # Around a row with a named event or gateway: its label hangs below or above.
+    label_padding: float = 28
     column_gap: float = 56
+    # Between two columns of activities alone: no label has to fit in there.
+    activity_gap: float = 48
     row_gap: float = 112
     # The sizes of an element dropped from the canvas palette (`size` in
     # frontend/.../canvas-engine/DeliRCanvas.ts): a drawn element and a placed
