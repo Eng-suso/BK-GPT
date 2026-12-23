@@ -18,7 +18,7 @@ const KEY = "architecture.macro";
 const TOP = "top";
 
 /** Crea un macroprocesso (`macro` null) o cambia nome, responsabile, posto e processi di uno. */
-export function MacroProcessDialog({ clientId, macro, macros, processes, onClose, onSaved }: {
+export function MacroProcessDialog({ clientId, macro, macros: current, processes, onClose, onSaved }: {
   clientId: string;
   macro: MacroProcess | null;
   macros: MacroProcess[];
@@ -27,6 +27,8 @@ export function MacroProcessDialog({ clientId, macro, macros, processes, onClose
   onSaved: (id: string) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
+  // Fermo a quando si e' aperta la finestra: un aggiornamento in sottofondo non sposta le scelte gia' fatte.
+  const [macros] = useState(current);
   const [draft, setDraft] = useState<MacroDraft>(() => {
     const parent = macro?.parent_id ?? null;
     const siblings = siblingsOf(macros, parent, macro);
@@ -41,7 +43,7 @@ export function MacroProcessDialog({ clientId, macro, macros, processes, onClose
 
   const set = (change: Partial<MacroDraft>) => {
     setError(null);
-    setDraft(current => ({ ...current, ...change }));
+    setDraft(before => ({ ...before, ...change }));
   };
   const siblings = siblingsOf(macros, draft.parentId, macro);
   const names = new Map(processes.map(process => [process.id, process.name]));
@@ -105,8 +107,7 @@ export function MacroProcessDialog({ clientId, macro, macros, processes, onClose
             })}
           </ol>}
           {addable.length > 0
-            // La chiave riporta il menu a «Aggiungi…» dopo ogni scelta.
-            ? <VocabularySelect key={draft.processIds.length} value="" aria-label={t(`${KEY}.addProcess`)} placeholder={t(`${KEY}.addProcess`)}
+            ? <VocabularySelect value="" aria-label={t(`${KEY}.addProcess`)} placeholder={t(`${KEY}.addProcess`)}
                 onChange={id => set({ processIds: [...draft.processIds, id] })}
                 options={addable.map(process => ({ value: process.id, label: process.name, meaning: process.processArea || process.projectName || undefined }))} />
             : <p className="text-xs text-muted-foreground">{t(`${KEY}.allAdded`)}</p>}

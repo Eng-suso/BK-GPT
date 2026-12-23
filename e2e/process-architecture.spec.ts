@@ -208,6 +208,7 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
   await placement.getByLabel("Macroprocessi", { exact: true }).fill("Abilitare il lavoro");
   await placement.getByRole("button", { name: "Aggiungi macroprocesso" }).click();
   await placement.getByRole("button", { name: "Salva modifiche", exact: true }).click();
+  await landscape.getByRole("button", { name: "Abilitare il lavoro", exact: true }).click();
   await expect(landscape.getByRole("heading", { name: "Abilitare il lavoro" })).toBeVisible();
   await expect(landscape.getByRole("button", { name: "Processi autonomi", exact: true })).toHaveCount(0);
   await expect(placement).toBeHidden();

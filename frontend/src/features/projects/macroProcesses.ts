@@ -24,7 +24,10 @@ export function parentChoices(macros: MacroProcess[], macro: MacroProcess | null
   return macros.filter(one => !inside.has(one.id));
 }
 
-/** Solo cio' che il consulente ha cambiato: il resto potrebbe averlo cambiato qualcun altro nel frattempo. */
+/**
+ * Solo cio' che il consulente ha cambiato: il resto potrebbe averlo cambiato qualcun altro nel frattempo.
+ * `macros` e' l'elenco letto all'apertura, lo stesso su cui il consulente ha scelto il posto.
+ */
 export function macroChange(draft: MacroDraft, macro: MacroProcess | null, macros: MacroProcess[]): MacroProcessChange {
   const whole = { name: draft.name.trim(), owner: draft.owner.trim(), parent_id: draft.parentId, position: draft.position, process_ids: draft.processIds };
   if (!macro) return whole;
@@ -35,6 +38,6 @@ export function macroChange(draft: MacroDraft, macro: MacroProcess | null, macro
     ...(whole.owner !== macro.owner && { owner: whole.owner }),
     ...(moved && { parent_id: whole.parent_id }),
     ...((moved || whole.position !== place) && { position: whole.position }),
-    ...(JSON.stringify(whole.process_ids) !== JSON.stringify(macro.process_ids) && { process_ids: whole.process_ids }),
+    ...(JSON.stringify(whole.process_ids) !== JSON.stringify(macro.process_ids) && { process_ids: whole.process_ids, previous_process_ids: macro.process_ids }),
   };
 }

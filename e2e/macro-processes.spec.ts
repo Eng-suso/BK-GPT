@@ -48,6 +48,9 @@ test("the consultant builds a macroprocess, puts one inside another and orders t
   const add = async (name: string) => {
     await dialog.getByRole("combobox", { name: "Aggiungi un processo…" }).click();
     await page.getByRole("option", { name }).click();
+    // Con la tastiera si resta sul menu, pronti ad aggiungerne un altro.
+    await expect(dialog.getByRole("combobox", { name: "Aggiungi un processo…" })).toBeFocused();
+    await expect(dialog.getByRole("combobox", { name: "Aggiungi un processo…" })).toHaveText("Aggiungi un processo…");
   };
   await landscape.getByRole("button", { name: "Nuovo macroprocesso" }).click();
   await dialog.getByRole("button", { name: "Crea macroprocesso" }).click();

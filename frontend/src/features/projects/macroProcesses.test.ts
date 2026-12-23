@@ -25,7 +25,7 @@ describe("macroProcesses", () => {
   it("sends only what the consultant changed", () => {
     expect(macroChange(draft, tree[0], tree)).toEqual({});
     expect(macroChange({ ...draft, owner: " Anna " }, tree[0], tree)).toEqual({ owner: "Anna" });
-    expect(macroChange({ ...draft, processIds: ["b", "a"] }, tree[0], tree)).toEqual({ process_ids: ["b", "a"] });
+    expect(macroChange({ ...draft, processIds: ["b", "a"] }, tree[0], tree)).toEqual({ process_ids: ["b", "a"], previous_process_ids: ["a", "b"] });
     expect(macroChange({ ...draft, parentId: "vendite" }, tree[0], tree)).toEqual({ parent_id: "vendite", position: 0 });
     expect(macroChange({ ...draft, position: 1 }, tree[0], tree)).toEqual({ position: 1 });
     expect(macroChange(draft, null, tree)).toEqual({ name: "acquisti", owner: "", parent_id: null, position: 0, process_ids: ["a", "b"] });

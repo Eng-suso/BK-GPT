@@ -110,7 +110,11 @@ export function useMacroProcessesQuery(clientId: string, enabled = true): UseQue
 }
 
 /** Solo i campi che cambiano: quelli assenti restano come sono. */
-export type MacroProcessChange = Partial<Pick<MacroProcess, "name" | "owner" | "parent_id" | "process_ids">> & { position?: number };
+export type MacroProcessChange = Partial<Pick<MacroProcess, "name" | "owner" | "parent_id" | "process_ids">> & {
+  position?: number;
+  /** L'elenco da cui si e' partiti: se intanto un altro l'ha cambiato il server rifiuta invece di perderlo. */
+  previous_process_ids?: string[];
+};
 
 /** Crea un macroprocesso, o cambia quello con questo `id`. */
 export function useSaveMacroProcessMutation(clientId: string): UseMutationResult<MacroProcess, Error, { id?: string; change: MacroProcessChange }> {
