@@ -79,8 +79,20 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-17 upload | **PASS**, su `main` (PR #270) | lettura in un processo a parte con limiti, contenuto verificato per intero, docling senza rete verso i database. Vedi sotto |
 | SEC-18 link cliente | **PASS**, su `main` (PR #272) | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
 | SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
-| SEC-25, 26, 27 egress/log, abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
+| SEC-25 invii, log e tracing | in PR | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
+| SEC-26, 27 abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
+
+**SEC-25, com'è fatto.** Tre livelli:
+1. `backend/private_logs.py`, acceso all'avvio di `app` e `worker` fuori dallo sviluppo: di un'eccezione restano
+   tipo e percorso, di un argomento numeri e id, delle librerie solo chi ha scritto e da dove. Un testo innocuo da
+   tenere va passato in `Plain`. Gli argomenti di log con un nome (fonte, entità) vanno sostituiti con l'id.
+2. `backend/llm/egress.py`: embedding, trascrizione e Mem0 ricevono l'endpoint dal registro; `configure_langsmith_environment`
+   spegne ogni nome del tracing se non è acceso da noi.
+3. `backend/egress_gate.py` e la rete `default` senza uscita: `ops/container_check.sh` lo prova sui container veri.
+
+Da sapere: Supabase, LangSmith o Tavily vanno in `DELIR_EGRESS_ALLOWED_HOSTS`, o non si raggiungono. Un container su
+due reti ha bisogno di `gw_priority: 1` su `outside` (Docker 28). `cloudflared` pure. Il DNS esce ancora: DNS firewall con la VM.
 
 **SEC-15, com'è fatto.** Nessun tool elimina e nessun tool conferma. `delete` (interviste e note) e `forget`
 (memorie) congelano il bersaglio in `pending_action`; la chat mostra l'elenco (`DeletionRequestNotice`) e il

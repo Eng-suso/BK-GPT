@@ -59,6 +59,17 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
+## 2026-12-23 — SEC-25 invii verso l'esterno, log e tracing — in PR
+
+- Trovato provando: con `OPENAI_BASE_URL` gli embedding andavano a un altro host mentre il registro diceva OpenAI; con
+  `LANGSMITH_TRACING_V2` il tracing era acceso e il registro lo dava spento; un errore di Pydantic scriveva nel log il
+  testo di un'intervista; ogni container usciva libero su Internet.
+- Fatto: `private_logs.py`, client fissati sul registro, rete senza uscita più `egress`, log Docker con un tetto,
+  tracce locali per 30 giorni, vocabolario dei token nell'immagine.
+- Trovato dalla prova sui container: con due reti Docker dava a `egress` la via d'uscita chiusa. Serve `gw_priority`.
+- Limite: le richieste DNS escono ancora (DNS firewall, con la VM).
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-26.
+
 ## 2026-12-22 — SEC-21 container e supply chain — su `main` (PR #273)
 
 - Branch: `claude/gifted-mayer-5dtcja`. Provato con Docker vero, stack da un database vuoto: `ops/container_check.sh`.
