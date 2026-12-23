@@ -378,9 +378,9 @@ class Settings(BaseSettings):
     # Oltre i run in corso, quanti ne aspettano il loro turno nella coda su
     # Postgres (P0.3). Una coda piu' lunga di cosi' e' un segnale, non un
     # servizio: oltre, la richiesta riceve 429 con il motivo.
-    simulation_max_queued_runs: int = 50
+    simulation_max_queued_runs: int = 100
     # Di quei posti, quanti ne puo' occupare un solo account.
-    simulation_max_queued_runs_per_account: int = 30
+    simulation_max_queued_runs_per_account: int = 50
     # Ogni quanto un run in corso dice "sono vivo". Un run che tace da tre
     # battiti e' di un processo morto: torna in coda (o fallisce al terzo tentativo).
     simulation_heartbeat_seconds: float = 30.0

@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from backend.local_store import across_tenants
 from backend.schemas.simulation import SimSlaConfig, SimulationQueueView
@@ -101,6 +102,28 @@ def _queued():
 
 def _running():
     return (WorkspaceSimulationRun.status == "pending") & WorkspaceSimulationRun.started_at.is_not(None)
+
+
+def _turns(session: Session) -> list[int]:
+    """I run in coda nell'ordine in cui partiranno, di tutti gli account.
+
+    A turno: un account con trenta run in attesa non fa aspettare chi ne chiede
+    uno. Contano anche i run in corso; a parita', il piu' vecchio. La presa e la
+    posizione mostrata leggono lo stesso ordine. Va chiamata in `across_tenants`.
+    """
+    ahead: Counter[str] = Counter(
+        session.execute(select(WorkspaceSimulationRun.tenant_id).where(_running())).scalars()
+    )
+    waiting = session.execute(
+        select(WorkspaceSimulationRun.id, WorkspaceSimulationRun.tenant_id)
+        .where(_queued())
+        .order_by(WorkspaceSimulationRun.id)
+    ).all()
+    turns: list[tuple[int, int]] = []
+    for run_id, tenant in waiting:
+        turns.append((ahead[tenant], run_id))
+        ahead[tenant] += 1
+    return [run_id for _, run_id in sorted(turns)]
 
 
 def hold_queue(session: Session) -> None:
@@ -191,21 +214,13 @@ def claim_next_run(worker_id: str) -> ClaimedRun | None:
         running = session.execute(select(func.count()).select_from(WorkspaceSimulationRun).where(_running())).scalar_one()
         if running >= settings.simulation_max_concurrent_runs:
             return None
-        # Prima chi ha meno run in corso, poi il piu' vecchio: un account con trenta
-        # run in attesa non fa aspettare chi ne chiede uno.
-        taken = aliased(WorkspaceSimulationRun)
-        in_progress = (
-            select(func.count())
-            .select_from(taken)
-            .where(taken.status == "pending", taken.started_at.is_not(None))
-            .where(taken.tenant_id == WorkspaceSimulationRun.tenant_id)
-            .correlate(WorkspaceSimulationRun)
-            .scalar_subquery()
-        )
+        turns = _turns(session)
+        if not turns:
+            return None
         run = session.execute(
             select(WorkspaceSimulationRun)
+            .where(WorkspaceSimulationRun.id == turns[0])
             .where(_queued())
-            .order_by(in_progress, WorkspaceSimulationRun.id)
             .limit(1)
             .with_for_update(skip_locked=True)
         ).scalars().first()
@@ -270,10 +285,7 @@ def queue_view(session: Session, run: WorkspaceSimulationRun) -> SimulationQueue
     if run.started_at is not None:
         return SimulationQueueView(state="running")
     with across_tenants(session):
-        ahead = session.execute(
-            select(func.count())
-            .select_from(WorkspaceSimulationRun)
-            .where(_queued())
-            .where(WorkspaceSimulationRun.id < run.id)
-        ).scalar_one()
-    return SimulationQueueView(state="queued", position=int(ahead) + 1)
+        turns = _turns(session)
+    # Fuori elenco se un altro l'ha preso in questo istante: e' il prossimo.
+    position = turns.index(run.id) + 1 if run.id in turns else 1
+    return SimulationQueueView(state="queued", position=position)
