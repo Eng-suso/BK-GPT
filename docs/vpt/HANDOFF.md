@@ -1,5 +1,11 @@
 # Dove siamo adesso
 
+## Review BPMN da più fonti (2026-12-23)
+
+Branch `claude/great-galileo-0k8dlw`, nessuna PR aperta. Il piano fuso da più interviste torna a essere un processo solo e le
+domande di collegamento, una volta risposte, ridisegnano il piano. Resta da ripetere la prova con il modello vero sulle fonti di
+`tests/golden/acquisti_quattro_fonti`: il tetto di spesa OpenAI è raggiunto. Dettagli in LOG.
+
 ## Matrice BPI: M5a pronto (2026-12-23)
 
 M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore

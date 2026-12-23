@@ -18,6 +18,23 @@ Modello:
 
 ---
 
+## 2026-12-23 — Review BPMN da più fonti — fatto sul branch, da provare con il modello vero
+
+- Branch: `claude/great-galileo-0k8dlw`. Skill: `react-ui-patterns`, `ui-ux-designer`, `frontend-dev-guidelines`, `code-review`.
+- Segnalazione di Sohayb: il piano ricostruito da quattro interviste aveva titolo e perimetro dell'ultima fonte, quattro
+  aziende, passaggi inventati, frecce che uscivano dalle fini e difetti tecnici presentati come domande.
+- Causa: ogni fonte descrive il suo pezzo come se fosse l'intero processo, e la fusione li accostava senza ricomporli.
+- Cosa è cambiato: `plan_coherence.py` ricompone il processo (un'azienda, esiti uniti, niente dopo una fine, titolo intero);
+  ciò che nessuna fonte collega diventa una domanda e la risposta ridisegna il piano; la scheda Decisioni contiene solo
+  decisioni, le verifiche sul disegno stanno fra i dettagli per specialisti nella scheda Qualità.
+- Misura: caso sintetico `tests/plan/four_sources.py`, stesso disegno nei 24 ordini di lettura delle fonti, nessuna freccia che
+  le fonti non dicano.
+- Review: 2 rilievi corretti (alternative non più valide dopo un aggancio; agganci persi ricostruendo il piano).
+- Gate UX: `ux/review-quattro-fonti/`, desktop e mobile, componente reale con dati sintetici.
+- Limiti: estrazione, unione dei doppioni e valutazione con il modello non provate (tetto di spesa OpenAI raggiunto). Una
+  risposta a parole libere entra nella sintesi, non nel disegno.
+- Prossimo passo: alzare il tetto e ripetere sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
+
 ## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
