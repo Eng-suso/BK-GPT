@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 from dataclasses import dataclass, field
 from enum import StrEnum
 from urllib.parse import urlparse
@@ -39,6 +40,7 @@ from urllib.parse import urlparse
 from backend.llm.providers import Provider
 from backend.llm.tasks import MEM0_TASKS, NON_CHAT_TASKS, LlmTask, profile_for
 from backend.llm_config import MissingProviderKey
+from backend.private_logs import Plain
 from backend.settings import environment_is_open, langsmith_tracing_enabled, settings
 
 logger = logging.getLogger(__name__)
@@ -308,8 +310,26 @@ def allowed_hosts() -> set[str]:
     }
 
 
+def _gate_refuses(item: EgressRoute) -> bool:
+    """Vero se in produzione la rete lo fermerebbe comunque (`backend/egress_gate.py`).
+
+    Il varco apre solo la porta 443 degli host in elenco. Senza questo controllo un
+    indirizzo con un'altra porta passerebbe all'avvio e fallirebbe a ogni chiamata.
+    """
+    if urlparse(os.environ.get("HTTPS_PROXY", "")).hostname != "egress":
+        return False
+    url = urlparse(item.url)
+    if url.scheme in ("http", "ws"):
+        return not item.internal
+    if item.host in os.environ.get("NO_PROXY", "").split(","):
+        return False
+    return item.host not in allowed_hosts() or (url.port or 443) != 443
+
+
 def is_allowed(item: EgressRoute) -> bool:
     """La regola, in un posto solo. Vedi il docstring del modulo."""
+    if _gate_refuses(item):
+        return False
     if item.internal:
         return True
     allowed = allowed_hosts()
@@ -356,7 +376,7 @@ def assert_egress_is_defensible() -> None:
 
     chosen_chat = task_models().get(LlmTask.CHAT_TURN)
     if chosen_chat and chat_model() is None:
-        logger.error("LLM_TASK_MODELS_JSON: %r non e' fra i modelli permessi per la chat: resta quello di default", chosen_chat)
+        logger.error("LLM_TASK_MODELS_JSON: %r non e' fra i modelli permessi per la chat: resta quello di default", Plain(chosen_chat))
     current = routes()
     claude = next(item for item in current if item.destination == Destination.LLM_CLAUDE)
     if claude.tasks and not settings.anthropic_api_key:
@@ -381,7 +401,7 @@ def assert_egress_is_defensible() -> None:
         )
     for item in routes():
         if item.active and not item.internal:
-            logger.info("invio dati esterno attivo: %s -> %s", item.destination.value, item.host)
+            logger.info("invio dati esterno attivo: %s -> %s", item.destination.value, Plain(item.host))
 
 
 def inventory() -> dict:

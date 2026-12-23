@@ -296,3 +296,24 @@ class TestIlDocumentoDeiFornitori:
 
         mancanti = [task.value for task in LlmTask if f"`{task.value}`" not in testo]
         assert not mancanti, f"compiti non documentati: {mancanti}"
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("https://auth.example.com", True),
+        ("https://auth.example.com:8443", False),
+        ("https://10.0.0.5", False),
+        ("http://auth.example.com", False),
+        ("http://docling:5001", True),
+        ("https://altro.example.com", False),
+    ],
+)
+def test_l_avvio_applica_le_regole_del_varco(prod, monkeypatch, url, allowed):
+    """Un indirizzo che la rete rifiuta si scopre all'avvio, non al primo login (SEC-25)."""
+    monkeypatch.setenv("HTTPS_PROXY", "http://egress:3128")
+    monkeypatch.setenv("NO_PROXY", "localhost,docling")
+    monkeypatch.setattr(settings, "delir_egress_allowed_hosts", "auth.example.com")
+    item = egress.EgressRoute(Destination.IDENTITY_PROVIDER, "", url, (), True)
+
+    assert egress.is_allowed(item) is allowed
