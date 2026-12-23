@@ -83,6 +83,8 @@ export function ProjectDetailPage(): React.JSX.Element {
   const [formOpen, setFormOpen] = useState(false);
   // Nuova `key` a ogni apertura: il form riparte dal progetto appena caricato.
   const [formSession, setFormSession] = useState(0);
+  // Della pagina, non della panoramica: cambiare scheda non butta via un caricamento a meta'.
+  const [uploading, setUploading] = useState(false);
   const openForm = useCallback(() => {
     setFormSession((session) => session + 1);
     setFormOpen(true);
@@ -294,6 +296,7 @@ export function ProjectDetailPage(): React.JSX.Element {
               sources={sourcesQ.data ?? []}
               onOpenProcess={openProcess}
               onOpenSources={() => setTab("sources")}
+              onUpload={() => setUploading(true)}
             />
           </TabsContent>
           <TabsContent value="chat" className="min-h-0 flex-1">
@@ -347,6 +350,13 @@ export function ProjectDetailPage(): React.JSX.Element {
         </div>
       </DetailPanel>
 
+      <SourceUploadDialog
+        open={uploading}
+        onOpenChange={setUploading}
+        projectId={project.id}
+        client={{ id: project.clientId, name: project.client }}
+        processes={project.processItems}
+      />
       <ProjectFormDialog
         key={formSession}
         open={formOpen}
@@ -381,6 +391,7 @@ function OverviewTab({
   sources,
   onOpenProcess,
   onOpenSources,
+  onUpload,
 }: {
   project: Project;
   decisions: React.ReactNode;
@@ -388,9 +399,9 @@ function OverviewTab({
   sources: ProjectSource[];
   onOpenProcess: (p: ProjectProcess) => void;
   onOpenSources: () => void;
+  onUpload: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
-  const [uploading, setUploading] = useState(false);
   return (
     <div className="flex flex-col gap-6">
       <div className="ui-surface ui-surface-panel grid gap-x-8 gap-y-5 p-4 md:grid-cols-2 xl:grid-cols-3 panel:grid-cols-2">
@@ -411,7 +422,7 @@ function OverviewTab({
                   {t("detail.sources.seeAll", { count: sources.length })}
                 </Button>
               )}
-              <Button variant="outline" size="sm" onClick={() => setUploading(true)}>
+              <Button variant="outline" size="sm" onClick={onUpload}>
                 <Upload aria-hidden /> {t("detail.sources.add")}
               </Button>
             </div>
@@ -465,13 +476,6 @@ function OverviewTab({
           <ProjectFrame project={project} className="panel:hidden" />
         </div>
       </div>
-      <SourceUploadDialog
-        open={uploading}
-        onOpenChange={setUploading}
-        projectId={project.id}
-        client={{ id: project.clientId, name: project.client }}
-        processes={project.processItems}
-      />
     </div>
   );
 }
