@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Literal
 
@@ -12,6 +13,9 @@ from backend.llm import LlmTask, OperationNotOpen
 from backend.llm import run as llm_run
 from backend.llm.prompts import prompt_version, schema_part
 from backend.settings import settings
+
+
+logger = logging.getLogger(__name__)
 
 
 class ProcessActor(BaseModel):
@@ -754,6 +758,12 @@ _PARTICIPANT_ROLE_IN_THE_MAP = {
 }
 
 
+# Cio' che il consulente legge quando il valutatore non ha risposto.
+QUALITY_NOT_JUDGED = (
+    "Il piano non è ancora stato valutato: la valutazione automatica non ha risposto. "
+    "Il punteggio è prudente e non misura il piano."
+)
+
 # Le categorie che il runtime da' ai rilievi sulla struttura e sul valutatore.
 _TECHNICAL_ISSUE_CATEGORIES = frozenset({"structural_diagnostic", "quality_evaluator"})
 
@@ -788,19 +798,19 @@ def render_process_review(process: ProcessUnderstanding) -> str:
 
     step_by_id = {step.id: step for step in process.steps}
     sequence = process.main_success_path or process.sequence or [step.id for step in process.steps]
-    for index, step_id in enumerate(sequence, start=1):
-        step = step_by_id.get(step_id)
-        if step:
-            actor = _actor_labels(process, step.actor_ids)
-            suffix = f" ({', '.join(actor)})" if actor else ""
-            lines.append(f"{index}. {step.label}{suffix}")
+    # Il percorso contiene anche eventi e decisioni: si contano solo le attivita'.
+    for index, step in enumerate((step_by_id[item] for item in sequence if item in step_by_id), start=1):
+        actor = _actor_labels(process, step.actor_ids)
+        suffix = f" ({', '.join(actor)})" if actor else ""
+        lines.append(f"{index}. {step.label}{suffix}")
 
     if process.decisions:
         lines.extend(["", "Decisioni:"])
         for decision in process.decisions:
             outcome_labels = [item.label for item in decision.outcome_details] or decision.outcomes
             outcomes = f" Esiti: {', '.join(outcome_labels)}." if outcome_labels else ""
-            lines.append(f"- {decision.label}.{outcomes}".replace("..", "."))
+            stop = "" if decision.label.endswith(("?", ".")) else "."
+            lines.append(f"- {decision.label}{stop}{outcomes}".replace("..", "."))
 
     if process.controls:
         actor_labels = {actor.id: actor.label for actor in process.actors}
@@ -834,6 +844,7 @@ def render_process_review(process: ProcessUnderstanding) -> str:
         for item in process.exceptions:
             handling = item.handling or "gestione non definita"
             lines.append(f"- {item.label}: {handling}")
+        lines.extend(f"- {path.label}" for path in process.alternative_paths)
 
     if process.data_objects:
         lines.extend(["", "Documenti e dati:"])
@@ -967,7 +978,7 @@ def quality_report_from_understanding(process: ProcessUnderstanding) -> ProcessU
         raise ValueError("quality report non applicabile: estrazione ProcessUnderstanding fallita.")
     return process.quality_report or conservative_process_quality_report(
         process,
-        reason="Quality report assente nello stato; usato fallback conservativo.",
+        reason=QUALITY_NOT_JUDGED,
     )
 
 
@@ -1020,14 +1031,13 @@ def evaluate_process_understanding_quality(
             # solo di qualita' mediocre invece che non valutato.
             raise
         except Exception as exc:
-            return conservative_process_quality_report(
-                process,
-                reason=f"Quality evaluator LLM non riuscito; usato fallback conservativo: {exc}",
-            )
+            # Il motivo tecnico serve a chi gestisce il servizio, non a chi legge il piano.
+            logger.warning("valutazione del piano non riuscita: %s: %s", type(exc).__name__, exc)
+            return conservative_process_quality_report(process, reason=QUALITY_NOT_JUDGED)
 
     return conservative_process_quality_report(
         process,
-        reason="Quality evaluator LLM non disponibile; usato fallback conservativo.",
+        reason=QUALITY_NOT_JUDGED,
     )
 
 
@@ -1135,7 +1145,7 @@ def conservative_process_quality_report(
             id="Improve_WithQualityEvaluator",
             priority="high",
             target_field="quality_report",
-            action="Far valutare il ProcessUnderstanding dal quality evaluator LLM prima dell'approvazione.",
+            action="Rigenera il piano quando la valutazione automatica torna disponibile, oppure controllalo tu prima di approvarlo.",
         )
     ]
     if not process.quality_report:
@@ -1145,7 +1155,7 @@ def conservative_process_quality_report(
                 severity="warning",
                 category="quality_evaluator",
                 message=reason,
-                recommendation="Rigenerare la review quando il quality evaluator e disponibile.",
+                recommendation="Rigenera il piano quando la valutazione automatica torna disponibile.",
             )
         )
 

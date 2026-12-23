@@ -57,7 +57,7 @@ def review(plan):
         process = wd.create_process(project_id=project["id"], name=PROCESS_NAME)
         yield wd.prepare_bpmn_review(
             bpmn_model_id=process["bpmn_model_id"],
-            process_description="Quattro interviste sull'acquisto: ordine, richiesta, reparto, fattura, urgenza.",
+            process_description="Quattro interviste. La buyer racconta l'urgenza.",
             process_understanding=plan.model_dump(mode="json"),
         )
     finally:

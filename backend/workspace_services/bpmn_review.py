@@ -7,7 +7,7 @@ from backend.agents.evidence_brief import (
     is_catch_all_question,
     question_is_grounded,
 )
-from backend.agents.plan_coherence import link_answered_piece
+from backend.agents.plan_coherence import link_answered_piece, link_question_ids
 from backend.bpmn import (
     BPMNSemanticModel,
     build_bpmn_semantic_model,
@@ -266,6 +266,7 @@ def build_bpmn_review_draft(
     # non nominano, e queste non si chiedono piu' a nessuno. Sono la traccia di
     # una sua decisione, e scartarle la cancellerebbe (L9).
     decided = carry_answered_questions(process_model, answered_questions or [])
+    kept_anyway = decided | link_question_ids(process_model)
     process_model.unknowns, answered_unknowns = partition_answered_unknowns(process_model)
     kept_unknowns, ungrounded_unknowns = partition_grounded_unknowns(
         process_model, source_text
@@ -273,7 +274,7 @@ def build_bpmn_review_draft(
     spared = [
         item
         for item in [*answered_unknowns, *ungrounded_unknowns]
-        if unknown_question_id(item.question) in decided
+        if unknown_question_id(item.question) in kept_anyway
     ]
     answered_unknowns = [item for item in answered_unknowns if item not in spared]
     ungrounded_unknowns = [item for item in ungrounded_unknowns if item not in spared]

@@ -14,7 +14,7 @@ from backend.agents.plan_coherence import STAYS_APART, link_answered_piece
 from backend.agents.process_synthesis import CorpusExtraction, extract_plan_from_sources
 from backend.bpmn import build_bpmn_semantic_model
 from backend.bpmn.graph_mode import plan_is_a_graph
-from backend.process_understanding import ProcessUnderstanding, ProcessUnderstandingResult
+from backend.process_understanding import ProcessUnderstanding, ProcessUnderstandingResult, render_process_review
 from tests.plan.four_sources import PARTIAL_PLANS, PROCESS_NAME, verdict
 
 
@@ -86,6 +86,7 @@ def test_the_company_is_one_pool_with_one_lane_per_role(handoffs):
     labels = [lane.label for lane in topology.lanes]
     assert len(labels) == len(set(labels)) == 6
     assert not {"Buyer", "Acquisti"} <= set(labels), "la buyer e' l'ufficio Acquisti"
+    assert "Buyer" not in {item.label for item in _extract(handoffs=handoffs).process.participants}
     assert not set(topology.out_of_scope_participant_ids) & {"buyer", "acquisti"}
 
 
@@ -166,3 +167,23 @@ def test_steps_told_in_a_row_without_arrows_are_not_broken_into_pieces(monkeypat
     plan = _extract(handoffs=False).process
 
     assert not [event for event in plan.events if "non indicat" in event.label]
+
+
+def test_the_department_request_connects_where_the_buyer_receives_it():
+    plan = _extract(handoffs=False).process
+    request = next(item for item in plan.unknowns if "Esigenza del reparto" in item.question)
+    into = next(option.label for option in request.options if option.label.startswith("Porta a"))
+
+    assert into == "Porta a «Richiesta ricevuta»"
+    linked = link_answered_piece(plan, request.question, into)
+    assert linked is not None
+    assert ("Raccogliere le richieste del reparto", "Richiesta ricevuta") in _drawn(linked)[1]
+
+
+def test_the_summary_counts_the_activities_and_leaves_no_empty_heading():
+    text = render_process_review(_extract(handoffs=True).process)
+    numbers = [int(line.split(".")[0]) for line in text.splitlines() if line[:1].isdigit()]
+
+    assert numbers == list(range(1, len(numbers) + 1))
+    assert "?." not in text
+    assert "Avvio da «Esigenza del reparto»" in text

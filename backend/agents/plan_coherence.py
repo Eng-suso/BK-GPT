@@ -212,12 +212,18 @@ def ends_have_no_way_out(data: PlanData) -> PlanData:
 # --- un'azienda, un pool -----------------------------------------------------------
 
 
-def one_company(data: PlanData) -> PlanData:
+def one_company(data: PlanData, *, unified_actors: Iterable[str] = ()) -> PlanData:
     """I pool che ogni voce ha dato alla propria azienda diventano uno, con una corsia per ruolo.
 
     La regola e' quella con cui il compilatore piega gia' i pool interni nel
     disegno (`resolve_pool_topology`): qui il piano dice la stessa cosa del
     disegno, invece di arrivare al consulente con quattro organizzazioni.
+
+    Args:
+        data: Il piano fuso.
+        unified_actors: Id e nomi degli attori assorbiti in un altro. "Buyer",
+            riconosciuta come l'ufficio Acquisti, non resta fra chi partecipa
+            come un estraneo fuori dal perimetro.
     """
     from backend.bpmn.topology import resolve_pool_topology
 
@@ -262,6 +268,12 @@ def one_company(data: PlanData) -> PlanData:
     folded = set(declared) - {pool.key for pool in resolved.pools}
     company = primary.participant_id
     gone = {declared[key].get("participant_id") for key in folded} - {None, company}
+    same = {_folded(name) for name in unified_actors}
+    gone |= {
+        item["id"]
+        for item in data.get("participants") or []
+        if item["id"] != company and same & {_folded(item["id"]), _folded(item.get("label"))}
+    }
     alias = dict.fromkeys(gone, company)
 
     participants = []
@@ -437,7 +449,11 @@ def _question_text(data: Mapping[str, Any], piece: LoosePiece) -> str:
 
 
 def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | None]:
-    """Dove un pezzo si puo' innestare: dopo le fini del flusso noto, o sul suo primo passaggio."""
+    """Dove un pezzo si puo' innestare: dopo le fini del flusso noto, o dove il flusso aspetta qualcosa.
+
+    "Richiesta ricevuta" e' il punto in cui il lavoro arriva da fuori: prima di
+    offrire il primo passaggio si offre quello.
+    """
     successors = _successors(data)
     known = _reachable(successors, start_id)
     ends = [
@@ -445,6 +461,10 @@ def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | No
         for event in data.get("events") or []
         if event.get("type") == "end" and event["id"] in known and closing_step(data, event["id"])
     ]
+    starts, order = _events_of(data, "start") - {start_id}, _node_labels(data)
+    waiting = next((node for node in order if node in starts and _reachable(successors, node) & known), None)
+    if waiting:
+        return ends, waiting
     steps = {step["id"] for step in data.get("steps") or []}
     first = next(iter(sorted(successors.get(start_id, ()))), None)
     return ends, first if first in steps else None
@@ -467,18 +487,18 @@ def _question(
         options.append(
             {
                 "label": f"Porta a «{labels[first]}»",
-                "implication": f"Il processo puo' partire anche da «{_spoken_name(data, piece.first)}».",
+                "implication": f"Il processo può partire anche da «{_spoken_name(data, piece.first)}».",
             }
         )
     options.append(
-        {"label": STAYS_APART, "implication": "Nel diagramma resta un flusso a se', con il suo inizio e la sua fine."}
+        {"label": STAYS_APART, "implication": "Nel diagramma resta un flusso a sé, con il suo inizio e la sua fine."}
     )
     told_by = " e ".join(voices) or "Una fonte"
     return {
         "question": _question_text(data, piece),
         "affects": "Ordine dei passaggi",
         "severity": "non_blocking",
-        "grounded_in": f"{told_by}: questa parte e' raccontata, ma nessuna fonte dice da dove arriva o dove porta.",
+        "grounded_in": f"{told_by}: questa parte è raccontata, ma nessuna fonte dice da dove arriva o dove porta.",
         "options": options,
     }
 
@@ -495,6 +515,19 @@ def _known_start(data: Mapping[str, Any]) -> str | None:
         (edge["source_id"] for edge in _sequence_edges(data) if edge["target_id"] == path[0] and edge["source_id"] in starts),
         path[0],
     )
+
+
+def link_question_ids(plan: ProcessUnderstanding) -> set[str]:
+    """Gli id delle domande che chiedono dove si innesta un pezzo del piano.
+
+    Nascono dal grafo, non dal modello: chi filtra le domande generiche le lascia
+    passare, perche' la lacuna e' dimostrata.
+    """
+    data = plan.model_dump(mode="json")
+    start_id = _known_start(data)
+    if start_id is None:
+        return set()
+    return {unknown_question_id(_question_text(data, piece)) for piece in _loose_pieces(data, start_id)}
 
 
 def link_answered_piece(
@@ -550,7 +583,11 @@ def link_answered_piece(
         if source is None:
             return None
         alias[piece.last] = source
-        data["events"] = [event for event in data["events"] if event["id"] != piece.last]
+        data["events"] = [
+            {**event, "type": "intermediate"} if event["id"] == first else event
+            for event in data["events"]
+            if event["id"] != piece.last
+        ]
         data["flow_edges"].append(
             {"id": f"answer_{source}_{first}", "source_id": source, "target_id": first, "label": "", "kind": "sequence"}
         )

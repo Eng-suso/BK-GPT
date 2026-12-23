@@ -1454,7 +1454,11 @@ def consolidate_plan(
             ordered["consultant_findings"] = [
                 item for item in ordered["consultant_findings"] if item.get("id") != ORDER_FINDING_ID
             ]
-        ordered = one_company(ordered)
+        absorbed = {ref for item in unified if item.kind == "actor" for ref in item.absorbed_ids}
+        ordered = one_company(
+            ordered,
+            unified_actors=absorbed | {actor.label for actor in plan.actors if actor.id in absorbed},
+        )
         ordered = describe_whole_process(ordered, process_name=process_name, voices=paths, start_id=start_id)
 
     return PlanConsolidation(
