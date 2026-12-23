@@ -46,9 +46,9 @@ Unlinked = Literal[
     "more_second",  # piu' documenti dopo che prima
     "no_second",  # il successivo non c'e'
     "recent",  # il successivo non c'e', ma il file finisce prima che sia tardi
-    "second_cancelled",  # il successivo c'era ed e' stato annullato
+    "second_cancelled",  # i successivi c'erano: annullati, ne lasciano scoperti dei precedenti
     "no_first",  # il precedente non c'e'
-    "first_cancelled",  # il precedente c'era ed e' stato annullato
+    "first_cancelled",  # i precedenti c'erano: annullati, ne lasciano scoperti dei successivi
     "other_reference",  # ci sono da entrambe le parti, con numeri diversi
 ]
 Outcome = Literal[Linked, Unlinked]
@@ -141,6 +141,8 @@ class _Document:
     end: datetime
     row: int | None
     reference: str
+    #: La riga dell'annullamento.
+    cancelled_at: int | None = None
 
 
 @dataclass(slots=True)
@@ -151,13 +153,14 @@ class _Stack:
     cancelled: list[_Document] = field(default_factory=list)
     stray: int = 0
 
-    def cancel(self, reference: str) -> None:
+    def cancel(self, reference: str, row: int | None) -> None:
         same = [document for document in self.valid if reference and document.reference == reference]
         target = (same or self.valid)[-1:]
         if not target:
             self.stray += 1
             return
         self.valid = [document for document in self.valid if document is not target[0]]
+        target[0].cancelled_at = row
         self.cancelled.append(target[0])
 
 
@@ -228,9 +231,10 @@ def document_cases(
         else:
             continue
         if documents:
-            rows.setdefault(case, []).extend(document.row for document in documents if document.row is not None)
+            proof = (row for document in documents for row in (document.row, document.cancelled_at))
+            rows.setdefault(case, []).extend(row for row in proof if row is not None)
     page = list(rows.items())[offset:offset + limit]
-    return len(rows), [FoundCase(case, tuple(sorted(set(proof)))) for case, proof in page]
+    return len(rows), [FoundCase(case, tuple(sorted(set(found)))) for case, found in page]
 
 
 class _Matcher:
@@ -276,7 +280,7 @@ class _Matcher:
             if (stack := records.get(event.activity)) is not None:
                 stack.valid.append(_Document(event.end, event.source_row, self._cell(event, column)))
             elif (stack := cancels.get(event.activity)) is not None:
-                stack.cancel(self._cell(event, column))
+                stack.cancel(self._cell(event, column), event.source_row)
         return stacks
 
     def _reference_columns(self, mapping: ColumnMapping) -> tuple[str, ...]:
@@ -396,16 +400,24 @@ def _match(first: _Stack, second: _Stack) -> Iterator[_Part]:
         return
     outcome: Outcome
     if not seconds:
-        outcome = "second_cancelled" if second.cancelled and not second.valid else "no_second"
+        outcome = "second_cancelled" if _could_be(second.cancelled, firsts) else "no_second"
     elif not firsts:
-        outcome = "first_cancelled" if first.cancelled and not first.valid else "no_first"
+        outcome = "first_cancelled" if _could_be(first.cancelled, seconds) else "no_first"
     elif all(document.reference for document in (*firsts, *seconds)):
         outcome = "other_reference"
     elif len(firsts) == len(seconds):
         outcome = "only" if len(firsts) == 1 else "order"
+    elif (missing := len(firsts) - len(seconds)) > 0:
+        outcome = "second_cancelled" if _could_be(second.cancelled, firsts) >= missing else "more_first"
     else:
-        outcome = "more_first" if len(firsts) > len(seconds) else "more_second"
+        outcome = "first_cancelled" if _could_be(first.cancelled, seconds) >= -missing else "more_second"
     yield _Part(outcome, firsts, seconds)
+
+
+def _could_be(cancelled: list[_Document], uncovered: list[_Document]) -> int:
+    """Quanti annullati possono essere il compagno di un documento rimasto scoperto: numeri diversi li escludono."""
+    numbers = {document.reference for document in uncovered}
+    return sum("" in numbers or document.reference in numbers | {""} for document in cancelled)
 
 
 def _links(part: _Part) -> Iterator[tuple[_Document, _Document]]:

@@ -47,6 +47,10 @@ def _found(pair: PairReport) -> dict[str, tuple[int, int, int]]:
     ([("Fattura", 1)], "no_first", (1, 0, 1)),
     ([("Consegna", 1), ("Fattura", 2), ("Annulla fattura", 3)], "second_cancelled", (1, 1, 0)),
     ([("Consegna", 1), ("Annulla consegna", 2), ("Fattura", 3)], "first_cancelled", (1, 0, 1)),
+    ([("Consegna", 1), ("Consegna", 2), ("Fattura", 3), ("Fattura", 4), ("Annulla consegna", 9)], "first_cancelled", (1, 1, 2)),
+    ([("Consegna", 1), ("Consegna", 2), ("Fattura", 3), ("Fattura", 4), ("Annulla fattura", 9)], "second_cancelled", (1, 2, 1)),
+    # Un annullamento solo non spiega due fatture di troppo.
+    ([("Consegna", 1), ("Consegna", 2), ("Annulla consegna", 3), *[("Fattura", day) for day in (4, 5, 6)]], "more_second", (1, 1, 3)),
 ])
 def test_every_document_gets_an_outcome(steps: list[Step], outcome: str, counts: tuple[int, int, int]) -> None:
     # Il passo che manca in quella prova deve comunque stare nel log, o non si puo' scegliere.
@@ -70,6 +74,23 @@ def test_a_cancellation_removes_the_last_valid_document() -> None:
     assert (invoices.recorded, invoices.cancelled, invoices.stray_cancellations) == (33, 1, 0)
     assert report.kinds[0].stray_cancellations == 1
     assert _found(report.pairs[0])["only"] == (32, 32, 32)
+
+
+def test_the_cancellation_that_explains_the_difference_is_in_the_proof() -> None:
+    log, table = _log({"due": [("Consegna", 1), ("Consegna", 2), ("Fattura", 3), ("Fattura", 4), ("Annulla consegna", 9)], "x": [("Annulla fattura", 0)]})
+    _, page = document_cases(log, table, MAPPING, kinds=KINDS, reference=None, pair=0, finding="first_cancelled", offset=0, limit=5)
+    assert [table.rows[row - 2][1] for row in page[0].rows] == ["Consegna", "Consegna", "Fattura", "Fattura", "Annulla consegna"]
+
+
+def test_a_cancelled_document_with_another_number_explains_nothing() -> None:
+    cases: dict[str, list[Step]] = {
+        f"m{i}": [("Consegna", i, f"A{i}"), ("Consegna", i, f"B{i}"), ("Fattura", i + 1, f"A{i}"), ("Fattura", i + 2, f"C{i}"), ("Annulla fattura", i + 3, f"C{i}")]
+        for i in range(5)
+    }
+    log, table = _log(cases)
+    kinds = (DocumentKind("Consegna"), DocumentKind("Fattura", "Annulla fattura"))
+    pair = match_documents(log, table, MAPPING, kinds=kinds, reference="numero").pairs[0]
+    assert _found(pair) == {"reference": (35, 35, 35), "no_second": (5, 5, 0)}
 
 
 def test_the_number_of_the_document_settles_what_the_order_cannot() -> None:

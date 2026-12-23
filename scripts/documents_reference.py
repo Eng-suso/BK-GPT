@@ -84,7 +84,11 @@ def outcomes(events: list[Event], kinds: tuple[tuple[str, str | None], ...]) -> 
             elif len(one) == len(other):
                 name = "only" if len(one) == 1 else "order"
             else:
-                name = "more_first" if len(one) > len(other) else "more_second"
+                # Se gli annullati bastano a pareggiare i conti, la differenza la spiegano loro.
+                short = right if len(one) > len(other) else left
+                explained = voided[case][short] >= abs(len(one) - len(other))
+                names = ("second_cancelled", "more_first") if short == right else ("first_cancelled", "more_second")
+                name = names[0] if explained else names[1]
             found[f"{left}.{name}.cases"] += 1
             found[f"{left}.{name}.firsts"] += len(one)
             found[f"{left}.{name}.seconds"] += len(other)
