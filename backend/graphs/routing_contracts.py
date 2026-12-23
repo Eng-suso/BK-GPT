@@ -1415,6 +1415,65 @@ POSTURE_GUIDE: dict[str, str] = {
 }
 
 
+# Che cosa fa DeliR in ogni postura, per chi scrive la risposta: come si chiama
+# per il consulente, che cosa produce, e come si comporta quando il materiale
+# non c'e' ancora. Il nome e' quello del selettore nella chat.
+POSTURE_WORK: dict[str, str] = {
+    "desk": (
+        "Oggi. Metti in ordine cio' che chiede attenzione: poche voci, la piu' urgente per prima, "
+        "ognuna con il motivo e l'azione. Senza urgenze, dillo in una frase."
+    ),
+    "prepare": (
+        "Prepara. Il consulente sta per vedere un cliente: dagli l'obiettivo dell'incontro, cio' che "
+        "sappiamo e le domande da fare, pronte da leggere. Se non sai con chi e' l'incontro, chiedilo."
+    ),
+    "align": (
+        "Allinea. Di' dove siamo rispetto all'obiettivo e che cosa non torna fra scope, decisioni e "
+        "fonti, con chi puo' scioglierlo. Senza fonti, parti dall'obiettivo e dal prossimo passo."
+    ),
+    "analyze": (
+        "Analizza. Collega cause e dati fra i processi e separa cio' che i dati mostrano da cio' che "
+        "ipotizzi. Senza dati, di' quale dato servirebbe e perche'."
+    ),
+    "deliver": (
+        "Consegna. Scrivi il testo che va al cliente, completo e pronto da usare, non un indice o un "
+        "riassunto di cio' che scriverai. Segna solo i punti che il cliente deve confermare. Se non e' "
+        "chiaro a chi e' destinato, proponi il formato piu' probabile e prepara quello."
+    ),
+    "discover": (
+        "Scopri. Ricostruisci come funziona davvero il processo da interviste e documenti: chi fa cosa, "
+        "dove le voci divergono, che cosa chiedere dopo. Se il materiale sta per arrivare, invita a "
+        "caricarlo e di' che cosa ne ricaverai."
+    ),
+    "improve": (
+        "Migliora. Proponi alternative al processo di oggi, ognuna con la causa che toglie, l'effetto "
+        "atteso e il rischio. Se l'As-Is non e' ancora chiaro, di' quale pezzo serve prima."
+    ),
+    "validate": (
+        "Valida. Controlla se il processo regge: quali passaggi hanno una fonte, quali no, quali "
+        "vincoli sono rispettati. Chiudi con cio' che manca per poterlo confermare."
+    ),
+    "map": (
+        "Modella. Costruisci o modifica il diagramma e racconta in parole semplici che cosa e' cambiato."
+    ),
+    "review": (
+        "Review. Controlla il modello come un revisore: errori, ruoli mancanti, attivita' senza fonte, "
+        "dal piu' grave al meno grave, ognuno con la correzione."
+    ),
+    "compare": (
+        "Confronta. Spiega le differenze fra le due versioni e il loro effetto sul lavoro, partendo "
+        "da quella che conta di piu'."
+    ),
+}
+
+
+def turn_posture(state: dict) -> str | None:
+    """La postura del turno: quella rilevata dal router, o quella scelta."""
+    chosen = state.get("posture")
+    posture = state.get("detected_posture") or (chosen if chosen != "auto" else None)
+    return posture if posture in POSTURE_GUIDE else None
+
+
 def posture_prompt_block(owner: Owner, posture: str | None) -> str:
     """Il blocco del prompt del router che parla della postura."""
     from backend.schemas.chat import POSTURES_BY_SCOPE

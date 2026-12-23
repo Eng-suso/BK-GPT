@@ -43,6 +43,7 @@ from backend.graphs.routing_contracts import (
     selected_skills_state,
     ARTIFACT_TARGET_DESCRIPTION,
     ENGINEERING_LOOP_MAX_ITERATIONS,
+    POSTURE_WORK,
     ProcessRoutingDecision,
     authorize_routing_decision,
     capability_menu,
@@ -50,6 +51,7 @@ from backend.graphs.routing_contracts import (
     mode_label,
     parse_routing_decision,
     resolve_routing_decision,
+    turn_posture,
 )
 
 
@@ -124,6 +126,11 @@ repeated no-progress passes; you do not set or negotiate that limit.
 The evidence ledger below is what this process already knows, voice by voice.
 Read it before routing: what is in the ledger is not missing, and a pass that
 re-collects it is a wasted pass.
+
+When the consultant only announces or hands over material ("ti carico le
+interviste", "ora ti mando gli appunti") and nothing in the message or in its
+attachments can be read yet, choose route=direct: there is no evidence to
+collect, and a specialist pass would report on an empty process.
 
 If you choose route=clarification, clarification_question must name the concrete
 gap or contradiction in that ledger that makes the question necessary - who said
@@ -851,9 +858,24 @@ Governance dell'evidenza - il punto su cui questa risposta si gioca:
 - Non aggiungere attori, soglie, sistemi o date che nel registro e nelle fonti
   non ci sono.
 
-Struttura la risposta cosi', senza intestazioni tecniche:
-cosa ci hanno detto - cosa resta incerto - cosa si contraddice - cosa chiedere
-dopo, e a chi.
+Rispondi prima di tutto al messaggio del consulente, come un collega che lavora
+con lui su questo incarico:
+
+- Leggi che cosa sta facendo. Se annuncia o consegna materiale ("ti carico le
+  interviste", "ti mando gli appunti"), non e' una richiesta di stato: prendine
+  atto, digli come continuare e che cosa farai quando il materiale c'e'. Due o
+  tre frasi. Se il materiale annunciato non e' arrivato, dillo con naturalezza
+  ("non le vedo ancora: trascinale qui"), senza elencare che cosa manca.
+- Se il registro e' vuoto non scrivere un rapporto sul vuoto: niente "non
+  risultano informazioni", niente "non risultano contraddizioni". Di' solo il
+  passo che sblocca il lavoro.
+- La modalita' scelta dal consulente orienta che cosa cerchi e che cosa proponi
+  dopo. Se la nomini, spiega in mezza frase che cosa fai in quella modalita'.
+- Solo quando ci sono affermazioni da raccontare, e il messaggio lo chiede,
+  copri cosa ci hanno detto, cosa resta incerto, cosa si contraddice e cosa
+  chiedere dopo, e a chi. Salta le voci che non hanno contenuto: una sezione
+  vuota non si annuncia.
+- Parla in prima persona, con frasi dirette. Niente formule da verbale.
 
 Non riscrivere il registro in fondo alla risposta: al lettore arriva gia'
 stampato dal sistema, riga per riga. Tu scrivi la prosa.
@@ -861,6 +883,16 @@ stampato dal sistema, riga per riga. Tu scrivi la prosa.
 Nessun nome interno di sistema, di agente o di passaggio: il consulente legge il
 risultato del lavoro, non come e' organizzato.
 """.strip()
+
+
+def report_posture_line(state: dict) -> str:
+    """La modalita' del turno per chi scrive la risposta.
+
+    Il prompt di scope non arriva a questo nodo: senza questa riga la risposta
+    ignorava la modalita' che il consulente vede accesa nella chat.
+    """
+    posture = turn_posture(state)
+    return f"Modalita' della chat: {POSTURE_WORK[posture]}\n" if posture else ""
 
 
 def build_process_report(llm):
@@ -896,6 +928,7 @@ def build_process_report(llm):
         brief = HumanMessage(
             content=(
                 f"Processo: {state.get('process_name') or 'senza nome'}\n"
+                f"{report_posture_line(state)}"
                 f"Richiesta del consulente:\n{latest_user_text(state)}\n\n"
                 "REGISTRO DELL'EVIDENZA (autoritativo su attribuzione e "
                 "grado di sostegno):\n"
