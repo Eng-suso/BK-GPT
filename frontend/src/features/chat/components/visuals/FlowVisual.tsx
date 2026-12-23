@@ -2,7 +2,7 @@ import React from "react";
 import dagre from "@dagrejs/dagre";
 import { Workflow, type LucideIcon } from "lucide-react";
 
-import type { FlowNode, FlowVisual as FlowSpec } from "../../lib/visualSpec";
+import type { FlowNode, FlowVisual as FlowSpec, VisualTone } from "../../lib/visualSpec";
 
 /**
  * A decision tree or a flow, drawn as DeliR nodes.
@@ -103,6 +103,7 @@ interface LaidEdge {
   label?: string;
   labelAt: Point;
   labelWidth?: number;
+  tone?: VisualTone;
 }
 
 /** An orthogonal polyline with softly rounded corners. */
@@ -203,7 +204,7 @@ function layout(
     const s = byId.get(edge.from)!;
     const t = byId.get(edge.to)!;
     const key = `e${index}`;
-    const endpoints = { from: edge.from, to: edge.to };
+    const endpoints = { from: edge.from, to: edge.to, tone: edge.tone };
     if (interactive && down && t.y - t.height / 2 > s.y + s.height / 2 && s.x !== t.x) {
       const start = { x: s.x, y: s.y + s.height / 2 };
       const end = { x: t.x, y: t.y - t.height / 2 };
@@ -435,6 +436,8 @@ const FlowVisual: React.FC<{
   // scrolls sideways on a phone is hard to follow, an outline is not.
   const outline = available !== null && drawn.width * MIN_SCALE > available;
   const markerId = React.useId().replace(/:/g, "");
+  const markerOf = (tone?: VisualTone) => tone ? `${markerId}-${tone}` : markerId;
+  const edgeTones = [...new Set(spec.edges.map((edge) => edge.tone))];
   const active = focused ?? hovered ?? selectedId ?? null;
   const edgeActive = (edge: LaidEdge) => active === null ? undefined : edge.from === active || edge.to === active;
 
@@ -464,24 +467,29 @@ const FlowVisual: React.FC<{
                 height={drawn.height}
               >
                 <defs>
-                  <marker
-                    id={markerId}
-                    viewBox="0 0 8 8"
-                    refX="7"
-                    refY="4"
-                    markerWidth="7"
-                    markerHeight="7"
-                    orient="auto"
-                  >
-                    <path d="M 0 0 L 8 4 L 0 8 z" />
-                  </marker>
+                  {edgeTones.map((tone) => (
+                    <marker
+                      key={tone ?? ""}
+                      id={markerOf(tone)}
+                      data-tone={tone}
+                      viewBox="0 0 8 8"
+                      refX="7"
+                      refY="4"
+                      markerWidth="7"
+                      markerHeight="7"
+                      orient="auto"
+                    >
+                      <path d="M 0 0 L 8 4 L 0 8 z" />
+                    </marker>
+                  ))}
                 </defs>
                 {drawn.edges.map((edge) => (
                   <path
                     key={edge.key}
                     d={edge.path}
                     data-related={edgeActive(edge)}
-                    markerEnd={`url(#${markerId})`}
+                    data-tone={edge.tone}
+                    markerEnd={`url(#${markerOf(edge.tone)})`}
                   />
                 ))}
               </svg>
@@ -521,6 +529,7 @@ const FlowVisual: React.FC<{
                     key={`${edge.key}-label`}
                     className="visual-flow-edge-label"
                     data-related={edgeActive(edge)}
+                    data-tone={edge.tone}
                     style={{
                       left: edge.labelAt.x,
                       top: edge.labelAt.y,
