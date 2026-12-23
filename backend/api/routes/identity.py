@@ -16,9 +16,10 @@ from __future__ import annotations
 
 from typing import Literal, cast
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 
+from backend.auth.sessions import close_session
 from backend.security import AuthPrincipal, owns_its_workspace, require_principal
 from backend.settings import settings
 
@@ -64,6 +65,18 @@ def get_current_identity(
         has_user_identity=principal.auth_mode == "supabase",
         email=principal.email,
     )
+
+
+class SignOutRequest(BaseModel):
+    #: Chiude anche le sessioni aperte su altri computer e telefoni.
+    everywhere: bool = False
+
+
+@router.post("/auth/sign-out", status_code=status.HTTP_204_NO_CONTENT)
+def sign_out(body: SignOutRequest, principal: AuthPrincipal = Depends(require_principal)) -> None:
+    """Da adesso il token di questa sessione non apre piu' niente, anche se non e' scaduto."""
+    if principal.session_id:
+        close_session(principal.tenant_id, principal.session_id, everywhere=body.everywhere)
 
 
 #: Pubblico per costruzione: serve al browser *prima* di avere credenziali.

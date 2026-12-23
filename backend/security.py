@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from hmac import compare_digest
+from typing import TYPE_CHECKING
 
 from fastapi import Depends, Header, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -16,6 +17,9 @@ from pydantic import BaseModel, Field
 
 from backend import rate_limits
 from backend.settings import environment_is_open, settings
+
+if TYPE_CHECKING:
+    from backend.auth.supabase_jwt import VerifiedIdentity
 
 
 TENANT_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
@@ -38,6 +42,8 @@ class AuthPrincipal(BaseModel):
     auth_mode: str = "local"
     #: L'email della persona, se il token la porta: solo per mostrarla, mai per decidere.
     email: str | None = None
+    #: La sessione di accesso, con un account personale: serve per uscirne.
+    session_id: str | None = None
 
 
 def get_current_tenant_id() -> str:
@@ -187,8 +193,8 @@ _UNAUTHORIZED = HTTPException(
 )
 
 
-def _authenticate_bearer(supplied_token: str | None) -> tuple[str | None, str, str | None]:
-    """Chi prova di essere il portatore del token: `(user_id, auth_mode, email)`.
+def _authenticate_bearer(supplied_token: str | None) -> VerifiedIdentity | None:
+    """Chi prova di essere il portatore del token.
 
     Con il token condiviso l'identita' non esiste (`None`): il token prova solo
     di essere un client autorizzato. Con Supabase l'identita' e' il `sub` del
@@ -218,11 +224,11 @@ def _authenticate_bearer(supplied_token: str | None) -> tuple[str | None, str, s
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Verifica dell'identita' non disponibile.",
             ) from exc
-        return identity.subject, SUPABASE_PROVIDER, identity.email
+        return identity
 
     if not compare_digest(supplied_token, _configured_api_token()):
         raise _UNAUTHORIZED
-    return None, "bearer", None
+    return None
 
 
 def allowed_email_rules() -> set[str]:
@@ -249,24 +255,31 @@ def email_is_allowed(email: str | None) -> bool:
     return normalized in rules or domain in rules
 
 
-def _account_principal(subject: str, email: str | None = None) -> AuthPrincipal:
+def _account_principal(identity: VerifiedIdentity) -> AuthPrincipal:
     """Una persona autenticata: il suo spazio di lavoro e' il suo account.
 
     Raises:
-        HTTPException: 401 se il `sub` non e' un UUID; 403 se la persona non e'
-            fra quelle ammesse in questo ambiente (`DELIR_ALLOWED_EMAILS`).
+        HTTPException: 401 se il `sub` non e' un UUID o la sessione e' finita; 403 se la
+            persona non e' fra quelle ammesse in questo ambiente (`DELIR_ALLOWED_EMAILS`).
     """
-    if not email_is_allowed(email):
+    from backend.auth.sessions import SessionEnded, require_open_session
+
+    if not email_is_allowed(identity.email):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Questo account non e' abilitato in questo ambiente.",
         )
     try:
-        tenant_id = account_tenant_id(subject)
-    except ValueError as exc:
+        tenant_id = account_tenant_id(identity.subject)
+        require_open_session(tenant_id, identity.session_id, identity.issued_at)
+    except (ValueError, SessionEnded) as exc:
         raise _UNAUTHORIZED from exc
     return AuthPrincipal(
-        user_id=subject, tenant_id=tenant_id, auth_mode=SUPABASE_PROVIDER, email=email
+        user_id=identity.subject,
+        tenant_id=tenant_id,
+        auth_mode=SUPABASE_PROVIDER,
+        email=identity.email,
+        session_id=identity.session_id,
     )
 
 
@@ -276,10 +289,10 @@ def _resolve_principal(
     x_delir_user_id: str | None,
 ) -> AuthPrincipal:
     if settings.delir_auth_enabled:
-        subject, auth_mode, email = _authenticate_bearer(_token_from_credentials(credentials))
-        if auth_mode == SUPABASE_PROVIDER and subject:
+        identity = _authenticate_bearer(_token_from_credentials(credentials))
+        if identity is not None:
             # L'header del tenant non conta: chi sei decide anche dove lavori.
-            return _account_principal(subject, email)
+            return _account_principal(identity)
 
     tenant_id = requested_tenant_id(x_delir_tenant_id)
 
@@ -295,7 +308,7 @@ def _resolve_principal(
         user_id=x_delir_user_id or "api-client",
         tenant_id=tenant_id,
         is_admin=not (settings.delir_admin_token or "").strip() and _admin_without_token(),
-        auth_mode=auth_mode,
+        auth_mode="bearer",
     )
 
 
@@ -334,9 +347,9 @@ def verify_bearer(authorization: str) -> None:
         HTTPException: come `require_principal`.
     """
     scheme, _, token = authorization.partition(" ")
-    subject, auth_mode, email = _authenticate_bearer(token.strip() if scheme.lower() == "bearer" else None)
-    if auth_mode == SUPABASE_PROVIDER and subject:
-        _account_principal(subject, email)
+    identity = _authenticate_bearer(token.strip() if scheme.lower() == "bearer" else None)
+    if identity is not None:
+        _account_principal(identity)
 
 
 def owns_its_workspace(principal: AuthPrincipal) -> bool:
@@ -437,11 +450,11 @@ async def authenticate_websocket(websocket: WebSocket) -> AuthPrincipal | None:
 def _websocket_principal(supplied_tenant: str, supplied_token: str) -> AuthPrincipal:
     """Come `_resolve_principal`, con il token nel primo messaggio invece che nell'header."""
     if settings.delir_auth_enabled:
-        subject, auth_mode, email = _authenticate_bearer(supplied_token)
-        if auth_mode == SUPABASE_PROVIDER and subject:
-            return _account_principal(subject, email)
+        identity = _authenticate_bearer(supplied_token)
+        if identity is not None:
+            return _account_principal(identity)
         return AuthPrincipal(
-            user_id="api-client", tenant_id=requested_tenant_id(supplied_tenant), auth_mode=auth_mode
+            user_id="api-client", tenant_id=requested_tenant_id(supplied_tenant), auth_mode="bearer"
         )
     return AuthPrincipal(
         user_id="local-dev", tenant_id=requested_tenant_id(supplied_tenant), is_admin=True
