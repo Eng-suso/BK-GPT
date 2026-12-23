@@ -1,5 +1,20 @@
 # Dove siamo adesso
 
+## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
+
+Branch `claude/upbeat-davinci-w0qcav`, PR da aprire con il via di Sohayb. Nessun punto scientifico del piano aperto o chiuso.
+
+- DeliR aggiorna fase, stato, avanzamento e prossime attività dopo un turno in autonomia Auto, dalle quattro chat
+  (`backend/workspace_services/project_tracking.py`); ciò che il consulente cambia a mano resta fermo finché non lo restituisce.
+- Prossime attività, punti aperti e deliverable hanno una misura (`brief_writing.py`): fuori misura l'agente li riscrive.
+- Ogni sezione della panoramica si modifica dove si legge; le fonti si caricano da lì.
+- Aree, macroprocessi, mappa e catena stanno sulla lavagna (`frontend/src/components/canvas/Board.tsx`), posizioni salvate per cliente.
+- Migrazione workspace `0053_project_tracking`.
+
+**Da fare:** prova con il modello vero (risposta a «ti carico le interviste che ho fatto» in Scopri, e la lettura di fine turno):
+il progetto OpenAI rispondeva 429 `project_spend_limit_exceeded`. La logica è provata con il modello sostituito.
+Su `main` falliscono già 4 prove E2E fuori dalla CI ordinaria: `satin-materials` («remains usable», 2) e `pitch-screenshots` (2).
+
 ## Matrice BPI: M5a pronto (2026-12-23)
 
 M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore
