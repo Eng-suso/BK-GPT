@@ -512,7 +512,7 @@ def graph_retrieve(
             _hydrate(consultant_id, scope, triples, authorized_sources) if triples else []
         )
     except Exception as exc:  # noqa: BLE001 — la lettura non deve mai far fallire il tool
-        degradation_counters.bump("graph_retrieve", "error", detail=str(exc))
+        degradation_counters.bump("graph_retrieve", "error", detail=exc)
         return {"status": "error", "matches": [], "count": 0, "chunks": [], "reason": str(exc)}
 
     if relation_focus:

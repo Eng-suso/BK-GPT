@@ -52,6 +52,7 @@ from pydantic import BaseModel, Field
 
 from backend.agents.process_snapshot import ProcessKnowledgeSnapshot
 from backend.memory.provenance import FoldedText
+from backend.private_logs import Plain
 
 logger = logging.getLogger(__name__)
 
@@ -1203,11 +1204,11 @@ def audit_process_conformance(
             logger.warning("rapporto di conformita' non registrato per %s", process_id, exc_info=True)
     logger.info(
         "conformita' %s per il processo %s (%s): %s rilievi, revisore %s",
-        report.verdict,
+        Plain(report.verdict),
         process_id,
         report.snapshot_label,
         len(report.findings),
-        report.llm_audit,
+        Plain(report.llm_audit),
     )
     return report
 

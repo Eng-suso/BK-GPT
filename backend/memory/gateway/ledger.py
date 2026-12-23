@@ -120,7 +120,7 @@ def claim_ledger(
             )
             divergences = _divergences(session, scope, DIVERGENCE_LIMIT)
     except Exception as exc:  # noqa: BLE001 — la lettura non deve far fallire il tool
-        degradation_counters.bump("claim_ledger", "error", detail=str(exc))
+        degradation_counters.bump("claim_ledger", "error", detail=exc)
         return {"status": "error", "claims": [], "count": 0, "reason": str(exc)}
 
     claims = []

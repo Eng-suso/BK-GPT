@@ -16,8 +16,7 @@ import signal
 from sqlalchemy import create_engine
 
 from backend.llm.egress import assert_egress_is_defensible
-from backend.private_logs import keep_customer_text_out
-from backend.settings import environment_is_open, settings
+from backend.settings import settings
 from backend.workers import heartbeat, supervisor
 
 logger = logging.getLogger(__name__)
@@ -60,6 +59,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    if not environment_is_open():
-        keep_customer_text_out()
     asyncio.run(main())

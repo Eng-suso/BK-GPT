@@ -4,6 +4,8 @@ from pathlib import Path
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from backend.private_logs import keep_customer_text_out
+
 
 class Settings(BaseSettings):
     openai_api_key: str | None = None
@@ -497,6 +499,9 @@ def configure_langsmith_environment() -> None:
 
 
 configure_langsmith_environment()
+
+if not environment_is_open():
+    keep_customer_text_out()
 
 DEFAULT_OPENAI_MODEL = os.getenv("OPENAI_MODEL", settings.openai_model)
 

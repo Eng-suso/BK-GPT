@@ -55,6 +55,7 @@ from backend.llm.usage import (
 from backend.llm.egress import Destination, EgressBlocked, require, route
 from backend.llm.local_tracer import local_callbacks
 from backend.llm_config import MissingProviderKey, chat_openai_kwargs, prompt_cache_body, timeout_for_input
+from backend.private_logs import Plain
 from backend.services import degradation_counters
 from backend.settings import settings
 
@@ -368,7 +369,7 @@ def _run_structured(
         except _BAD_REQUEST_ERRORS:
             # La riga del 400 l'ha gia' lasciata `_run_native_schema`.
             degradation_counters.bump(
-                "llm_structured_output", "native_schema_rejected", detail=key[1] or task.value
+                "llm_structured_output", "native_schema_rejected", detail=Plain(key[1] or task.value)
             )
 
     parsed = _run_free_json(
@@ -550,7 +551,7 @@ def _run_free_json(
                     reasoning_effort=profile.reasoning_effort,
                 )
                 degradation_counters.bump(
-                    "llm_structured_output", "json_object_rejected", detail=profile.model
+                    "llm_structured_output", "json_object_rejected", detail=Plain(profile.model)
                 )
                 # Nemmeno `json_object`: resta il testo, e lo schema nel prompt.
                 runnable = client
@@ -893,7 +894,7 @@ def record_streamed_usage(
         degradation_counters.bump(
             "llm_usage",
             "streamed_usage_without_operation",
-            detail=task.value,
+            detail=Plain(task.value),
         )
         return
 

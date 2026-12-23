@@ -26,6 +26,7 @@ from backend.llm_streaming import (
     INTERNAL_STREAM_METADATA_VALUE,
     TURN_METERED_TAG,
 )
+from backend.private_logs import Plain
 from backend.schemas.api import AgentStreamEvent, ApiError, TraceContext
 from backend.services.agent_progress import (
     DRAFTING,
@@ -209,7 +210,7 @@ def prompt_version_for(task: LlmTask) -> str | None:
         # scrivere.
         from backend.services import degradation_counters
 
-        degradation_counters.bump("llm_usage", "prompt_version_unavailable", detail=task.value)
+        degradation_counters.bump("llm_usage", "prompt_version_unavailable", detail=Plain(task.value))
         return None
 
 

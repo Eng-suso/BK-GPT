@@ -80,7 +80,7 @@ def mirror_evidence(
     except Exception as exc:  # noqa: BLE001
         degradation_counters.bump(
             "kg_mirror", "scope_unresolved",
-            detail=f"{workspace_project_id}: {exc}",
+            detail=exc,
         )
         return {"mirrored": False, "reason": str(exc)}
 
@@ -227,7 +227,7 @@ def mirror_evidence(
         except Exception as exc:  # noqa: BLE001
             degradation_counters.bump(
                 "kg_mirror", "enqueue_failed",
-                detail=f"{workspace_project_id}: {exc}",
+                detail=exc,
             )
             return {"mirrored": False, "reason": str(exc), "scope": scope_out}
         return {"mirrored": True, "queued": True, "job_id": job_id, "scope": scope_out}
@@ -237,7 +237,7 @@ def mirror_evidence(
     except Exception as exc:  # noqa: BLE001
         degradation_counters.bump(
             "kg_mirror", "write_failed",
-            detail=f"{workspace_project_id}: {exc}",
+            detail=exc,
         )
         return {"mirrored": False, "reason": str(exc), "scope": scope_out}
 

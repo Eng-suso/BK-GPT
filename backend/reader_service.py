@@ -12,13 +12,15 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from typing import IO
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from backend.private_logs import keep_customer_text_out
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.confined import (
     ANSWER_BYTES,
@@ -33,7 +35,14 @@ from backend.workspace_services.evidence.confined import (
 # Il piu' grande dei due ingressi: un file caricato (25 MB) o la risposta di docling.
 MAX_PAYLOAD_BYTES = ANSWER_BYTES
 
-app = FastAPI(title="DeliR, lettore dei file", docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    keep_customer_text_out()
+    yield
+
+
+app = FastAPI(lifespan=_lifespan, title="DeliR, lettore dei file", docs_url=None, redoc_url=None, openapi_url=None)
 # Il turno si prende prima di ricevere il file: chi aspetta non occupa memoria qui.
 _READING = asyncio.Semaphore(1)
 _CHECKING = asyncio.Semaphore(1)

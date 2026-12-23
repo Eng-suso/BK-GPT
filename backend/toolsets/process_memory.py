@@ -250,7 +250,7 @@ def _register_evidence_source(
         degradation_counters.bump(
             "evidence_source",
             "not_registered",
-            detail=f"process={process_id} title={clean_title}: {exc}",
+            detail=exc,
         )
         return None
 

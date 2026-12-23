@@ -14,7 +14,7 @@ from collections.abc import Iterator
 import pytest
 from pydantic import BaseModel
 
-from backend.private_logs import Plain, keep_customer_text_out
+from backend.private_logs import Plain, keep_customer_text_out, learn_routes
 
 SECRET = "Il magazziniere Rossi salta il controllo"
 
@@ -57,14 +57,24 @@ def test_an_error_keeps_its_type_and_place_but_not_its_words(log: io.StringIO) -
     assert "ValidationError" in said and "test_private_logs.py:" in said
 
 
+@pytest.mark.parametrize("name", ["Rossi", "rossi", "mario.rossi@azienda.it", "gestione-ordini-rossi-spa", "rossi/spa"])
+def test_a_name_in_one_word_becomes_a_fingerprint(log: io.StringIO, name: str) -> None:
+    ours = logging.getLogger("backend.prova")
+    ours.info("processo %s", name)
+    ours.info("processo %s", name)
+    first, second = log.getvalue().splitlines()
+    assert "rossi" not in first.lower() and "#" in first
+    assert first == second  # si segue lo stesso processo da una riga all'altra
+
+
 def test_ids_and_numbers_stay_and_texts_become_a_length(log: io.StringIO) -> None:
     ours = logging.getLogger("backend.prova")
-    ours.info("fonte %s: %d righe, %.1f s, %r, %s", "src-1:a/b", 3, 1.5, SECRET, [SECRET])
+    ours.info("fonte %s: %d righe, %.1f s, %r, %s", "0b7c1f7e-3f43-4c55-9a53-0f3b1c2d4e5f", 3, 1.5, SECRET, [SECRET])
     ours.info("fasi: %s", Plain("lettura 0.1 s, calcolo 2 s"))
     ours.info("%(chi)s", {"chi": SECRET})
     said = log.getvalue()
     assert "Rossi" not in said
-    assert "fonte src-1:a/b: 3 righe, 1.5 s, " in said and "<1 elementi>" in said
+    assert "fonte 0b7c1f7e-3f43-4c55-9a53-0f3b1c2d4e5f: 3 righe, 1.5 s, " in said and "<1 elementi>" in said
     assert "fasi: lettura 0.1 s, calcolo 2 s" in said
 
 
@@ -88,17 +98,28 @@ def test_a_thread_that_dies_does_not_print_the_error(
     assert "Rossi" not in said and "ValueError" in said
 
 
+def test_a_degradation_keeps_its_cause(log: io.StringIO) -> None:
+    from backend.services import degradation_counters
+
+    degradation_counters.bump("graph_retrieve", "error", detail=TimeoutError(SECRET))
+    assert "degradation graph_retrieve:error (count=" in log.getvalue()
+    assert log.getvalue().strip().endswith("TimeoutError")
+
+
 def test_the_access_log_keeps_the_path_and_drops_the_search(log: io.StringIO) -> None:
+    learn_routes(["/v1/projects/{project_id}/memory"])
     logging.getLogger("uvicorn.access").info(
-        '%s - "%s %s HTTP/%s" %d', "10.0.0.1:5", "GET", "/v1/memory?q=Rossi%20salta", "1.1", 200
+        '%s - "%s %s HTTP/%s" %d', "10.0.0.1:5", "GET", "/v1/projects/rossi-spa/memory?q=Rossi%20salta", "1.1", 200
     )
-    assert log.getvalue().strip() == '10.0.0.1:5 - "GET /v1/memory HTTP/1.1" 200'
+    said = log.getvalue()
+    assert "rossi" not in said.lower()
+    assert '10.0.0.1:5 - "GET /v1/projects/#' in said and '/memory HTTP/1.1" 200' in said
 
 
 @pytest.mark.parametrize(("environment", "protected"), [("prod", True), ("dev", False)])
-def test_the_app_turns_it_on_outside_development(environment: str, protected: bool) -> None:
+def test_every_process_with_settings_has_it_outside_development(environment: str, protected: bool) -> None:
     code = (
-        "import logging, backend.app;"
+        "import logging, backend.settings;"
         "print(logging.getLogRecordFactory().__module__ == 'backend.private_logs')"
     )
     done = subprocess.run(
@@ -107,3 +128,28 @@ def test_the_app_turns_it_on_outside_development(environment: str, protected: bo
     )
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.split()[-1] == str(protected)
+
+
+@pytest.mark.parametrize(
+    ("last_words", "expected"),
+    [
+        ("raise RuntimeError('manca DELIR_X')", "manca DELIR_X"),  # configurazione: si deve leggere
+        ("raise ValueError('Rossi')", "ValueError"),
+        ("try: int('Rossi')\nexcept ValueError as e: raise RuntimeError(str(e)) from e", "RuntimeError"),
+    ],
+)
+def test_a_process_that_dies_does_not_print_the_customer(last_words: str, expected: str) -> None:
+    code = f"from backend.private_logs import keep_customer_text_out\nkeep_customer_text_out()\n{last_words}"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 1
+    # Fuori dal messaggio Python puo' citare la riga di codice: qui e' l'esempio, non un dato.
+    assert expected in done.stderr and "Error: Rossi" not in done.stderr
+
+
+def test_the_file_reader_has_it_too() -> None:
+    code = (
+        "import logging; from fastapi.testclient import TestClient; from backend.reader_service import app\n"
+        "with TestClient(app): print(logging.getLogRecordFactory().__module__)"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert done.stdout.split() == ["backend.private_logs"], done.stderr[-2000:]

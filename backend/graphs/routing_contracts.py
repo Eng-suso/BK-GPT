@@ -14,6 +14,7 @@ from pydantic.json_schema import SkipJsonSchema
 
 from backend.llm.gateway import TRANSIENT_PROVIDER_ERRORS
 from backend.llm_streaming import stream_to_final
+from backend.private_logs import Plain
 from backend.services import degradation_counters
 
 logger = logging.getLogger(__name__)
@@ -826,7 +827,7 @@ def _router_recovery(
     detail: str | None = None,
 ) -> tuple[RoutingDecisionBase, str, str | None]:
     owner = model.model_fields["owner"].default
-    logger.error("router %s: ripiego su direct (%s)", owner, reason)
+    logger.error("router %s: ripiego su direct (%s)", Plain(owner), reason)
     degradation_counters.bump(f"{owner}_router", "router_recovery_direct", detail=detail)
     return router_failure_direct_decision(model, reason), "router_recovery_direct", reason
 

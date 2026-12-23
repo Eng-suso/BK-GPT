@@ -35,7 +35,7 @@ from backend.api.routes.eventlog import router as eventlog_router
 from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
-from backend.private_logs import keep_customer_text_out
+from backend.private_logs import learn_routes
 from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
 from backend.security import (
     SUPABASE_PROVIDER,
@@ -48,9 +48,6 @@ from backend.settings import OPEN_ENVIRONMENTS, current_environment, environment
 from fastapi.staticfiles import StaticFiles
 
 logger = logging.getLogger(__name__)
-
-if not environment_is_open():
-    keep_customer_text_out()
 
 
 #: Lunghezza minima dei token in un ambiente vero. `local_release.py` ne genera
@@ -473,6 +470,7 @@ app.include_router(auth_config_router)
 app.include_router(identity_router)
 app.include_router(chat_router)
 app.include_router(audio_router)
+learn_routes(getattr(route, "path", "") for route in app.routes)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 #: Solo il build. Il sorgente (`frontend/src`) non si pubblica: in sviluppo lo
