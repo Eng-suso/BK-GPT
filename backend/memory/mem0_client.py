@@ -43,7 +43,7 @@ def mem0_user_id(consultant_id: str) -> str:
 
 
 # Self-hosted: niente telemetria verso l'esterno (coerente con la logica B+).
-os.environ.setdefault("MEM0_TELEMETRY", "False")
+os.environ["MEM0_TELEMETRY"] = "False"
 
 # Mem0 di default fa estrarre i fatti all'LLM e tende a tradurli in inglese.
 # DeliR lavora in italiano: la lingua della fonte va preservata.
@@ -74,6 +74,8 @@ def _pg_config() -> dict:
 
 
 def _config() -> dict:
+    from backend.llm.egress import Destination, route
+
     return {
         "version": "v1.1",
         "custom_instructions": _CUSTOM_INSTRUCTIONS,
@@ -83,11 +85,8 @@ def _config() -> dict:
             "config": {
                 "model": settings.mem0_llm_model,
                 "api_key": settings.mem0_llm_api_key or settings.openai_api_key,
-                **(
-                    {"openai_base_url": settings.mem0_llm_base_url}
-                    if settings.mem0_llm_base_url
-                    else {}
-                ),
+                # Gli host autorizzati: senza, Mem0 seguirebbe OPENAI_BASE_URL dell'ambiente.
+                "openai_base_url": route(Destination.MEMORY_EXTRACTION).url,
             },
         },
         "embedder": {
@@ -96,6 +95,7 @@ def _config() -> dict:
                 "model": settings.mem0_embedder_model,
                 "api_key": settings.openai_api_key,
                 "embedding_dims": 1536,
+                "openai_base_url": route(Destination.MEMORY_EMBEDDING).url,
             },
         },
         "history_db_path": settings.mem0_history_db_path,

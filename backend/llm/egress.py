@@ -159,10 +159,15 @@ def _llm_url_for(task: LlmTask) -> str:
     passa a un fornitore diverso.
     """
     if task in _NON_CHAT_TASKS:
-        return OPENAI_API_URL
+        return platform_url()
     if profile_for(task).provider is Provider.ANTHROPIC:
         return ANTHROPIC_API_URL
     return _openai_chat_url()
+
+
+def platform_url() -> str:
+    """L'endpoint di embedding, trascrizione e memoria: OpenAI, mai `openai_base_url`."""
+    return (settings.openai_platform_url or OPENAI_API_URL).rstrip("/")
 
 
 def _openai_chat_url() -> str:
@@ -209,7 +214,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.LLM_EMBEDDING,
             "Embedding dei frammenti di documenti e interviste per la ricerca",
-            OPENAI_API_URL,
+            platform_url(),
             (DataCategory.CUSTOMER_CONTENT,),
             has_key,
             (LlmTask.EMBEDDING,),
@@ -217,7 +222,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.TRANSCRIPTION,
             "Trascrizione dei file audio delle interviste",
-            OPENAI_API_URL,
+            platform_url(),
             (DataCategory.AUDIO, DataCategory.CUSTOMER_CONTENT),
             has_key,
             (LlmTask.TRANSCRIPTION,),
@@ -233,7 +238,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.MEMORY_EXTRACTION,
             "Estrazione dei fatti da ricordare (Mem0)",
-            (settings.mem0_llm_base_url or OPENAI_API_URL).rstrip("/"),
+            (settings.mem0_llm_base_url or platform_url()).rstrip("/"),
             (DataCategory.CUSTOMER_CONTENT,),
             mem0_on,
             (LlmTask.MEMORY_EXTRACTION,),
@@ -241,7 +246,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.MEMORY_EMBEDDING,
             "Embedding delle memorie (Mem0)",
-            OPENAI_API_URL,
+            platform_url(),
             (DataCategory.CUSTOMER_CONTENT,),
             mem0_on,
             (LlmTask.MEMORY_EMBEDDING,),

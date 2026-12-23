@@ -52,7 +52,7 @@ from backend.llm.usage import (
     record,
     tokens_from_usage_metadata,
 )
-from backend.llm.egress import Destination, EgressBlocked, require
+from backend.llm.egress import Destination, EgressBlocked, require, route
 from backend.llm.local_tracer import local_callbacks
 from backend.llm_config import MissingProviderKey, chat_openai_kwargs, prompt_cache_body, timeout_for_input
 from backend.services import degradation_counters
@@ -631,12 +631,14 @@ def _embedding_client() -> Any:
             "OPENAI_API_KEY non configurata: nessun client di embedding puo' "
             "essere costruito."
         )
-    require(Destination.LLM_EMBEDDING)
+    destination = require(Destination.LLM_EMBEDDING)
     from openai import OpenAI
 
     profile = profile_for(LlmTask.EMBEDDING)
     return OpenAI(
         api_key=settings.openai_api_key,
+        # Quello autorizzato: senza, l'SDK seguirebbe OPENAI_BASE_URL dell'ambiente.
+        base_url=destination.url,
         max_retries=_max_retries(profile),
         timeout=timeout_for_input(None),
     )
@@ -735,6 +737,7 @@ def _transcription_client_for(api_key: str) -> Any:
 
         _transcription_client = AsyncOpenAI(
             api_key=api_key,
+            base_url=route(Destination.TRANSCRIPTION).url,
             timeout=settings.openai_transcription_timeout_seconds,
             max_retries=settings.transcription_max_retries,
         )
