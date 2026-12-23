@@ -32,7 +32,6 @@ from backend.workspace_database._common import (
     slugify,
     tenant_id,
     tenant_row,
-    unique_id,
 )
 from backend.workspace_database.registry import (
     DEFAULT_LIST_LIMIT,
@@ -355,7 +354,6 @@ __all__ = [
     "tenant_id",
     "tenant_row",
     "unanswered_questions",
-    "unique_id",
     "update_bpmn_model",
     "update_bpmn_review_brief",
     "update_client",

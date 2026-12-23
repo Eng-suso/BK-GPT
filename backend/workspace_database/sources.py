@@ -19,7 +19,7 @@ from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.security import get_current_user_id
 from backend.workspace_database import plans
-from backend.workspace_database._common import now_iso, slugify, tenant_id, tenant_row, unique_id
+from backend.workspace_database._common import now_iso, slugify, tenant_id, tenant_row, new_id
 from backend.workspace_storage import (
     WorkspaceClient,
     WorkspaceProcess,
@@ -220,7 +220,7 @@ def create_project_source(
             if process is None or process.project_id != project_id:
                 raise ValueError(f"Processo non trovato: {process_id}")
 
-        source_id = unique_id(session, WorkspaceSource, f"src-{slugify(name, 'source')}")
+        source_id = new_id(f"src-{slugify(name, 'source')}")
         source = WorkspaceSource(
             id=source_id,
             tenant_id=current_tenant_id,
@@ -359,7 +359,7 @@ def create_ingested_source(
             return source_to_dict(existing), False
 
         source = WorkspaceSource(
-            id=unique_id(session, WorkspaceSource, f"src-{slugify(name, 'source')}"),
+            id=new_id(f"src-{slugify(name, 'source')}"),
             tenant_id=tenant_id(),
             project_id=project_id,
             client_id=owner_client_id,

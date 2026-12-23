@@ -4,7 +4,7 @@ sulle liste.
 
 from sqlalchemy import Select, func, select
 
-from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, normalize_name, slugify, tenant_id, tenant_row, unique_id
+from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, normalize_name, slugify, tenant_id, tenant_row, new_id
 from backend.workspace_defaults import (
     UNKNOWN_NEXT_STEP,
     UNKNOWN_OWNER,
@@ -272,7 +272,7 @@ def create_client(
             session.flush()
             return client_to_dict(existing_client)
 
-        client_id = unique_id(session, WorkspaceClient, slugify(clean_name, "client"))
+        client_id = new_id(slugify(clean_name, "client"))
         client = WorkspaceClient(
             id=client_id,
             tenant_id=current_tenant_id,
@@ -379,7 +379,7 @@ def create_project(
         if client is None:
             raise ValueError(f"Cliente non trovato: {client_id}")
 
-        project_id = unique_id(session, WorkspaceProject, slugify(clean_name, "project"))
+        project_id = new_id(slugify(clean_name, "project"))
         project = WorkspaceProject(
             id=project_id,
             tenant_id=current_tenant_id,
@@ -677,8 +677,8 @@ def create_process(
         if project is None:
             raise ValueError(f"Progetto non trovato: {project_id}")
 
-        process_id = unique_id(session, WorkspaceProcess, slugify(clean_name, "process"))
-        bpmn_model_id = unique_id(session, WorkspaceBpmnModel, f"{process_id}-bpmn")
+        process_id = new_id(slugify(clean_name, "process"))
+        bpmn_model_id = f"{process_id}-bpmn"
         process = WorkspaceProcess(
             id=process_id,
             tenant_id=current_tenant_id,

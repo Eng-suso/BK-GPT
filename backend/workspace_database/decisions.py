@@ -3,7 +3,7 @@
 
 from sqlalchemy import select
 
-from backend.workspace_database._common import slugify, tenant_id, tenant_row, unique_id
+from backend.workspace_database._common import slugify, tenant_id, tenant_row, new_id
 from backend.workspace_storage import (
     WorkspaceDecision,
     WorkspaceProcess,
@@ -55,7 +55,7 @@ def create_project_decision(
             if process is None or process.project_id != project_id:
                 raise ValueError(f"Processo non trovato: {process_id}")
 
-        decision_id = unique_id(session, WorkspaceDecision, f"dec-{slugify(title, 'decision')}")
+        decision_id = new_id(f"dec-{slugify(title, 'decision')}")
         decision = WorkspaceDecision(
             id=decision_id,
             tenant_id=current_tenant_id,

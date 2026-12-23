@@ -24,6 +24,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 from backend.local_store import ensure_schema
 from backend.security import set_current_tenant_id
@@ -65,6 +66,8 @@ def _existing_process(project_id: str, name: str) -> dict | None:
     return None
 
 
+# Le spec aprono indirizzi scritti a mano: qui gli id restano senza la coda casuale.
+@patch("backend.workspace_database.registry.new_id", lambda readable: readable)
 def seed() -> dict[str, str]:
     """Scrive il workspace di prova e restituisce i suoi id.
 
