@@ -59,12 +59,12 @@ def _read(rows: list[Row]):
     return log, table
 
 
-def _random_rows(dice: random.Random, steps: str, *, cases: int = 60, longest: int = 7) -> list[Row]:
+def _random_rows(dice: random.Random, steps: str, *, cases: int = 60) -> list[Row]:
     """Casi senza regola, con momenti tutti diversi: due passi alla stessa ora hanno prove loro."""
     rows: list[Row] = []
     for case in range(cases):
         group = dice.choice(("nord", "sud", "isole"))
-        moments = sorted(dice.sample(range(300_000), dice.randint(1, longest)))
+        moments = sorted(dice.sample(range(300_000), dice.randint(1, 7)))
         rows += [(f"c{case}", dice.choice(steps), at, group, "") for at in moments]
     dice.shuffle(rows)
     return rows
@@ -166,21 +166,22 @@ def test_m3_rules(dice: random.Random) -> None:
 # M4. Un disegno per gruppo -----------------------------------------------------
 
 
-def test_m4_every_group_and_every_case_is_in_its_drawing(dice: random.Random) -> None:
-    # Log piccoli: per essere certi che il disegno ammetta un caso si prova ogni sua strada.
-    rows = _random_rows(dice, "abcd"[: dice.randint(2, 4)], cases=18, longest=5)
-    log, table = _read(rows)
+def test_m4_every_case_is_in_one_group(dice: random.Random) -> None:
+    rows = _random_rows(dice, "abcd", cases=180)
     cases = _by_case(rows)
 
-    result = split_groups(log, table, MAPPING, column="gruppo", detail="detailed")
+    result = split_groups(*_read(rows), MAPPING, column="gruppo", detail="balanced")
     assert {group.value: group.cases for group in result.groups} == Counter(events[0][3] for events in cases.values())
-    assert sum(group.cases for group in result.groups) + result.ungrouped_cases == len(cases)
+    assert result.ungrouped_cases == result.other_groups == 0
 
-    for value in {group.value for group in result.groups}:
-        traces = Counter(tuple(step for _, step, *_ in events) for events in cases.values() if events[0][3] == value)
-        drawing = draw(discover(traces), name="Prova")
-        net = build_petri_net(drawing.xml, relevant_elements=drawing.elements.values())
-        assert all(_allows(net, [drawing.elements[step] for step in trace]) for trace in traces)
+
+def test_m4_the_full_drawing_admits_every_case(dice: random.Random) -> None:
+    # Pochi percorsi diversi: per essere certi che il disegno ne ammetta uno si prova ogni sua strada.
+    steps = "abcd"[: dice.randint(2, 4)]
+    traces = Counter({tuple(dice.choices(steps, k=dice.randint(1, 6))): dice.randint(1, 50) for _ in range(dice.randint(1, 7))})
+    drawing = draw(discover(traces), name="Prova")
+    net = build_petri_net(drawing.xml, relevant_elements=drawing.elements.values())
+    assert all(_allows(net, [drawing.elements[step] for step in trace]) for trace in traces)
 
 
 # M5. Consegne, fatture e pagamenti ---------------------------------------------
