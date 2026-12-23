@@ -6,8 +6,9 @@ normalizzato, richiesta) e non dipende piu' dal processo che l'ha ricevuto:
 - **ammissione**: oltre ``simulation_max_queued_runs`` run in attesa la richiesta
   riceve 429; sotto, il run aspetta il suo turno invece di essere rifiutato;
 - **presa**: ``claim_next_run`` serializza le prese con un lock advisory, conta i
-  run in corso in tutto il deploy (Prosimos e' uno solo) e prende il piu' vecchio
-  in coda con ``FOR UPDATE SKIP LOCKED``. Due processi non prendono lo stesso run
+  run in corso in tutto il deploy (Prosimos e' uno solo) e prende il
+  prossimo con ``FOR UPDATE SKIP LOCKED``: prima gli account con meno run in corso,
+  poi il piu' vecchio. Due processi non prendono lo stesso run
   e insieme non superano ``simulation_max_concurrent_runs``;
 - **battito**: chi esegue aggiorna ``heartbeat_at``. Un run che tace da tre
   battiti e' di un processo morto: torna in coda, o fallisce dopo ``MAX_ATTEMPTS``
@@ -22,10 +23,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from backend.local_store import across_tenants
 from backend.schemas.simulation import SimSlaConfig, SimulationQueueView
+from backend.security import get_current_tenant_id
 from backend.settings import settings
 from backend.simulation.costs import FixedCosts
 from backend.simulation.models import ProsimosScenario
@@ -119,6 +121,17 @@ def admit(session: Session, runs: int = 1) -> None:
         waiting = session.execute(
             select(func.count()).select_from(WorkspaceSimulationRun).where(_queued())
         ).scalar_one()
+        mine = session.execute(
+            select(func.count())
+            .select_from(WorkspaceSimulationRun)
+            .where(_queued())
+            .where(WorkspaceSimulationRun.tenant_id == get_current_tenant_id())
+        ).scalar_one()
+    if mine + runs > settings.simulation_max_queued_runs_per_account:
+        raise SimulationQueueFull(
+            f"Hai {mine} simulazioni in attesa e ne stai chiedendo {runs}: insieme puoi tenerne "
+            f"{settings.simulation_max_queued_runs_per_account}. Aspetta che ne parta qualcuna, o riduci le ripetizioni."
+        )
     if waiting + runs <= settings.simulation_max_queued_runs:
         return
     if runs == 1:
@@ -171,17 +184,28 @@ def _reap(session: Session) -> list[int]:
 
 
 def claim_next_run(worker_id: str) -> ClaimedRun | None:
-    """Il run piu' vecchio in coda, se c'e' posto nel motore; altrimenti ``None``."""
+    """Il prossimo run in coda, se c'e' posto nel motore; altrimenti ``None``."""
     with workspace_connection() as session, across_tenants(session):
         session.execute(select(func.pg_advisory_xact_lock(_CLAIM_LOCK)))
         reap_stale_runs(session)
         running = session.execute(select(func.count()).select_from(WorkspaceSimulationRun).where(_running())).scalar_one()
         if running >= settings.simulation_max_concurrent_runs:
             return None
+        # Prima chi ha meno run in corso, poi il piu' vecchio: un account con trenta
+        # run in attesa non fa aspettare chi ne chiede uno.
+        taken = aliased(WorkspaceSimulationRun)
+        in_progress = (
+            select(func.count())
+            .select_from(taken)
+            .where(taken.status == "pending", taken.started_at.is_not(None))
+            .where(taken.tenant_id == WorkspaceSimulationRun.tenant_id)
+            .correlate(WorkspaceSimulationRun)
+            .scalar_subquery()
+        )
         run = session.execute(
             select(WorkspaceSimulationRun)
             .where(_queued())
-            .order_by(WorkspaceSimulationRun.id)
+            .order_by(in_progress, WorkspaceSimulationRun.id)
             .limit(1)
             .with_for_update(skip_locked=True)
         ).scalars().first()

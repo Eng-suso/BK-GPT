@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.local_store import across_tenants
 from backend.schemas.simulation import CreateSimulationRunRequest
 from backend.schemas.workspace import BpmnModelResponse
 from backend.settings import settings
@@ -257,3 +258,22 @@ def test_concurrent_admissions_respect_the_queue_limit(model, monkeypatch):
         admitted = list(pool.map(attempt, range(10, 16)))
 
     assert sum(admitted) == 3
+
+
+def test_one_account_cannot_fill_the_queue(model, monkeypatch):
+    monkeypatch.setattr(settings, "simulation_max_queued_runs_per_account", 2)
+    _enqueue(model, 1)
+    _enqueue(model, 2)
+    with pytest.raises(SimulationCapacityError, match="Hai 2 simulazioni in attesa"):
+        _enqueue(model, 3)
+
+
+def test_who_asks_one_run_does_not_wait_behind_who_asked_many(model, monkeypatch):
+    monkeypatch.setattr(settings, "simulation_max_concurrent_runs", 3)
+    many = [_enqueue(model, seed)["id"] for seed in range(1, 4)]
+    one = _enqueue(model, 9)["id"]
+    with workspace_connection() as session, across_tenants(session):
+        session.get(WorkspaceSimulationRun, one).tenant_id = "acct-altro"
+
+    taken = [queue.claim_next_run("w").run_id for _ in range(3)]
+    assert taken == [many[0], one, many[1]]
