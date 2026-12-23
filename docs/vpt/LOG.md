@@ -135,6 +135,8 @@ Modello:
   aperta restava aperta; disegni e scenari dei clienti restavano nel browser; una sessione rifiutata lasciava la pagina piena di errori.
 - Fatto: sessioni chiuse sul server, uscita da tutti i dispositivi, un'ora senza attività, 24 ore dall'accesso, rientro spiegato.
 - Decisione (mia, da rivedere con l'uso vero): un'ora e 24 ore.
+- Code review: 5 rilievi, tutti corretti (richiesta a cavallo dell'uscita, rifiuti in sottofondo mentre si esce, servizio di accesso
+  fermo preso per sessione finita, uscita senza rete lenta, `SESSION_MAX_HOURS` che non arrivava al container).
 - Prova nel browser con due dispositivi dello stesso account. Trovato lì: nella conferma il fuoco andava su «Esci e cancella».
 - Gate UX: `ux/sec-27/`, desktop e mobile.
 - Skill: accessibility-audit, ui-visual-validator, react-ui-patterns, code-review, simplify e security-review a mano sul diff.
