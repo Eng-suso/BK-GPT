@@ -4,9 +4,7 @@ import { useTranslation } from "react-i18next";
 import { InlineNotice } from "@/components/feedback/InlineNotice";
 import { Button } from "@/ui/button";
 
-import { ruleSentence } from "./eventlog/ruleView";
-import { RULE_STATUSES, arrivalShift, useDownstream, useRuleEffects, type DownstreamProcess, type RuleEffect, type RuleEffectStatus } from "./scenarioEffects";
-import { formatDuration } from "./simulationResults";
+import { arrivalShift, byAttention, downstreamWords, ruleWords, shiftNote, useDownstream, useRuleEffects, type DownstreamProcess, type RuleEffect, type RuleEffectStatus } from "./scenarioEffects";
 import type { ScenarioDelta } from "./scenarioWorkspace";
 
 const KEY = "simulation.scenarios.effects";
@@ -27,12 +25,12 @@ export function ScenarioEffects({ bpmnModelId, scenarioId, todayRunId, runId, cy
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
   const locale = i18n.language?.startsWith("it") ? "it" : "en";
-  const rules = useRuleEffects(bpmnModelId, scenarioId, todayRunId, runId);
+  const rules = useRuleEffects({ bpmnModelId, scenarioId, todayRunId, runId });
   const downstream = useDownstream(bpmnModelId);
   const failed = [rules, downstream].filter((query) => query.isError);
   const shift = arrivalShift(cycle);
   // Prima cio' che chiede attenzione; le regole rispettate stanno in una riga sola.
-  const ordered = [...rules.data ?? []].sort((a, b) => RULE_STATUSES.indexOf(a.status) - RULE_STATUSES.indexOf(b.status));
+  const ordered = byAttention(rules.data ?? []);
   const open = ordered.filter((rule) => rule.status !== "kept");
   const kept = ordered.filter((rule) => rule.status === "kept");
 
@@ -64,7 +62,7 @@ export function ScenarioEffects({ bpmnModelId, scenarioId, todayRunId, runId, cy
               <ul className="sim-rules">
                 {downstream.data.map((process) => <DownstreamLine key={process.process_id} process={process} shift={shift} lang={locale} />)}
               </ul>
-              {shift !== null && <p className="text-muted-foreground">{t(`${KEY}.assumption`)}</p>}
+              {shift !== null && <p className="text-muted-foreground">{shiftNote(t, cycle)}</p>}
             </>
           )}
         </section>
@@ -73,46 +71,35 @@ export function ScenarioEffects({ bpmnModelId, scenarioId, todayRunId, runId, cy
   );
 }
 
-function RuleList({ rules, locale }: { rules: RuleEffect[]; locale: string }) {
+function RuleList({ rules, locale }: { rules: RuleEffect[]; locale: "it" | "en" }) {
   return <ul className="sim-rules">{rules.map((rule) => <RuleLine key={rule.id} rule={rule} locale={locale} />)}</ul>;
 }
 
-function RuleLine({ rule, locale }: { rule: RuleEffect; locale: string }) {
+function RuleLine({ rule, locale }: { rule: RuleEffect; locale: "it" | "en" }) {
   const { t } = useTranslation("process");
-  const number = (value: number | null) => (value ?? 0).toLocaleString(locale);
+  const words = ruleWords(t, rule, locale);
   return (
     <li data-status={rule.status}>
       <div className="sim-rule-head">
-        <strong>{ruleSentence(t, rule.rule, locale)}</strong>
-        <span className="sim-rule-status" data-fidelity={TONE[rule.status]}>{t(`${KEY}.status.${rule.status}`)}</span>
+        <strong>{words.sentence}</strong>
+        <span className="sim-rule-status" data-fidelity={TONE[rule.status]}>{words.status}</span>
       </div>
-      <small>{t(`${KEY}.detail.${rule.status}`, {
-        after: number(rule.proposed_violated), cases: number(rule.proposed_cases),
-        before: number(rule.today_violated), casesToday: number(rule.today_cases),
-        column: rule.rule.when?.column ?? "",
-      })}</small>
+      <small>{words.detail}</small>
     </li>
   );
 }
 
 function DownstreamLine({ process, shift, lang }: { process: DownstreamProcess; shift: number | null; lang: "it" | "en" }) {
   const { t } = useTranslation("process");
-  // Chi comincia prima che questo processo finisca non aspetta la sua fine: un anticipo non lo tocca.
-  const none = process.after === 0;
-  const text = shift === null ? t(`${KEY}.shift.unclear`)
-    : none ? t(`${KEY}.shift.none`)
-    : t(`${KEY}.shift.${shift < 0 ? "earlier" : "later"}`, { time: formatDuration(Math.abs(shift), lang) });
+  const words = downstreamWords(t, process, shift, lang);
   return (
     <li>
       <div className="sim-rule-head">
         <strong>{process.name}</strong>
-        {process.steps > 1 && <span className="text-muted-foreground">{t(`${KEY}.after`, { name: process.from_name })}</span>}
+        {words.via && <span className="text-muted-foreground">{words.via}</span>}
       </div>
-      <span>{text}</span>
-      {shift !== null && !none && <small>
-        {t(`${KEY}.reach`, { after: process.after.toLocaleString(lang), linked: process.linked.toLocaleString(lang) })}
-        {process.wait && <> {t(`${KEY}.wait`, { time: formatDuration(process.wait.typical, lang) })}</>}
-      </small>}
+      <span>{words.shift}</span>
+      {words.detail && <small>{words.detail}</small>}
     </li>
   );
 }
