@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { macrosOf } from "./fixtures/macroProcesses";
+
 const api = "http://127.0.0.1:8000";
 const projectId = "architect-acquisti";
 const financeId = "architect-finance";
@@ -113,6 +115,7 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/v1/workspace/clients/demo/processes") return route.fulfill({ json: portfolio });
+    if (path === "/v1/workspace/clients/demo/macro-processes") return route.fulfill({ json: macrosOf(portfolio) });
     if (path === "/v1/workspace/clients/demo/process-links") return route.fulfill({ json: {
       processes: portfolio.map(item => ({ process_id: item.id, state: "no_log", name: null, columns: [], timezone: null })), links: [], separate: [],
     } });
