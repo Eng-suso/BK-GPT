@@ -190,7 +190,7 @@ def drain_once(limit: int = 200) -> int:
                     logger.warning(
                         "mem0_projection_log: %s, passata interrotta a %d righe applicate, "
                         "coda in pausa per %.0fs",
-                        "credito esaurito" if failure.kind == "exhausted" else "rate limit",
+                        failure.kind,
                         done,
                         failure.delay_seconds,
                     )

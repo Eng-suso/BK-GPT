@@ -397,7 +397,7 @@ def _remember_verdict(
         )
     except Exception:  # noqa: BLE001 - il verdetto e' comunque in mano
         logger.warning(
-            "verdetto del revisore non salvato per %s", request.source_name, exc_info=True
+            "verdetto del revisore non salvato per %s", request.source_id, exc_info=True
         )
 
 
@@ -957,7 +957,7 @@ def _audit_sources(
             except OperationNotOpen:
                 raise
             except Exception as exc:  # noqa: BLE001 - una fonte non letta non porta via le altre
-                logger.warning("verifica di conformita' non riuscita su %s", request.source_name, exc_info=True)
+                logger.warning("verifica di conformita' non riuscita su %s", request.source_id, exc_info=True)
                 return _SourceOutcome(findings=[], discarded=0, failed=f"{request.source_name}: {type(exc).__name__}: {exc}")
             if reuse_artifacts:
                 _remember_verdict(keys[index], verdict, request, prompt_version=version, model=profile.model)

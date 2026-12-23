@@ -262,14 +262,11 @@ def write_entity(
             ).first()
             if row is None:
                 logger.warning(
-                    "entity resolution: match %s non piu' attivo, inserisco %r",
-                    match.entity_id, canonical_name,
+                    "entity resolution: match %s non piu' attivo, inserisco il nome nuovo",
+                    match.entity_id,
                 )
             else:
-                logger.info(
-                    "entity resolution: %r -> %r (%s)",
-                    canonical_name, match.canonical_name, match.method,
-                )
+                logger.info("entity resolution: riusata %s (%s)", match.entity_id, match.method)
 
         if row is None:
             row = session.execute(

@@ -619,10 +619,7 @@ def plan_resolution(
             hit = decide(sl, name=uniq[key], entity_type=_OTHER, context=context, llm=model)
             if hit is not None:
                 matches[key] = ResolvedEntity(hit.entity_id, hit.canonical_name, hit.method)
-                logger.info(
-                    "entity resolution: %r -> %r (%s)",
-                    uniq[key], hit.canonical_name, hit.method,
-                )
+                logger.info("entity resolution: riusata %s (%s)", hit.entity_id, hit.method)
     except OperationNotOpen:
         # Anche qui: il rifiuto per operazione mancante non e' un guasto da
         # degradare. Questo `except` e' il piu' largo dei due, e lasciarlo

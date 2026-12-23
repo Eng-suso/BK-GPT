@@ -424,7 +424,7 @@ def _remember_partial_plan(
     except Exception:  # noqa: BLE001 - l'estrazione e' comunque riuscita
         logger.warning(
             "artefatto di estrazione non salvato per la fonte %s",
-            source.get("name") or source.get("id"),
+            source.get("id"),
             exc_info=True,
         )
 
@@ -571,7 +571,9 @@ def extract_plan_from_sources(
             except OperationNotOpen:
                 raise
             except Exception:  # noqa: BLE001 - la correzione mancata non costa la fonte
-                logger.warning("correzione dei riferimenti non riuscita su %s", name, exc_info=True)
+                logger.warning(
+                    "correzione dei riferimenti non riuscita su %s", readable[index].get("id"), exc_info=True
+                )
                 break
             if repaired.status != "success" or repaired.process is None:
                 break
@@ -581,7 +583,7 @@ def extract_plan_from_sources(
         if best_errors:
             unresolved[name] = best_errors
             logger.warning(
-                "riferimenti rotti nel piano parziale di %s: %s", name, "; ".join(best_errors)
+                "riferimenti rotti nel piano parziale di %s: %s", readable[index].get("id"), "; ".join(best_errors)
             )
         return best
 
