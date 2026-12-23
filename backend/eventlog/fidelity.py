@@ -46,16 +46,23 @@ def _twins_the_log_merges(summary: dict, observed: dict[str, str]) -> dict[str, 
     return merged
 
 
-def _simulated_log(run: dict, run_id: int, observed: dict[str, str]) -> EventLog:
+def simulated_log(run: dict, run_id: int, observed: dict[str, str], *, whole: bool = False) -> EventLog:
+    """Il log di un run con gli id del disegno al posto dei nomi.
+
+    ``observed`` = le attivita' del log reale e i loro id: le omonime che lui non distingue stanno insieme.
+    Senza i casi del riscaldamento e fino all'orizzonte, come i KPI del run; con ``whole``
+    tutti i casi dal primo all'ultimo passo.
+    """
     request = run.get("request") or {}
     csv_text = get_simulation_log_csv(run_id)
     if not csv_text:
         raise ValueError(f"Il log della replica #{run_id} non è disponibile.")
     events = parse_prosimos_log(csv_text)
-    if request.get("horizon_days") and request.get("start_date"):
+    if not whole and request.get("horizon_days") and request.get("start_date"):
         end = horizon_end(request["start_date"], int(request["horizon_days"]))
         events, _, _ = within_horizon(events, end, int(request["horizon_days"]))
-    events = after_warmup(events, int(request.get("warmup_cases") or 0))
+    if not whole:
+        events = after_warmup(events, int(request.get("warmup_cases") or 0))
     generated = from_log_events(events)
     summary = run.get("summary") or {}
     merged = _twins_the_log_merges(summary, observed)
@@ -122,7 +129,7 @@ def fidelity_for_runs(event_log_id: str, runs: list[dict]) -> dict:
         analysis.event_log.mapping,
         questions.fidelity,
         labels=observed,
-        replicas=[(run["id"], _simulated_log(run, run["id"], observed)) for run in runs],
+        replicas=[(run["id"], simulated_log(run, run["id"], observed)) for run in runs],
     )
     result = compared.result
     result["quality"] = {

@@ -33,10 +33,33 @@ Modello:
 - Prova con il modello vero: in Scopri «ti carico le interviste che ho fatto» → «Certo, caricale pure. Le leggerò per ricostruire come
   si svolge davvero la richiesta di acquisto…». Ha scoperto tre difetti, corretti: l'evento di fine risposta non era nel contratto e ogni
   turno si chiudeva in errore; la lettura di fine turno perdeva attività ancora valide; un chiarimento ignorava ciò che era stato detto.
-- Unione con M5b: le frecce confermate o smentite dai dati stanno sulla lavagna, con l'elenco delle prove sotto; la migrazione è la 0054.
+- Unione con M5b: le frecce confermate o smentite dai dati stanno sulla lavagna, con l'elenco delle prove sotto; la migrazione è la 0055.
 - Limiti: WebKit non installato nella sessione; 4 prove E2E fallivano già su `main`.
 - Gate UX: `ux/scheda-progetto/`, desktop e mobile.
-- Prossimo passo: M7.
+- Prossimo passo: F1-F3, come nella voce di M7.
+
+## 2026-12-23 — MATRICE M7 To-Be misurato — fatto
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`, `security-review`, senza sotto-agenti.
+- Meta: la modifica disegnata diventa lo scenario simulato, con l'effetto su tempi, costi e processi a valle, e nessuna regola
+  violata senza dirlo → misura: tutti i tempi e tutte le quote di violazione entro l'errore di campionamento di un secondo
+  simulatore (`scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`): oggi 94,55 giorni contro 94,05; controllo automatico
+  84,30 contro 84,19; fattura senza aspettare la merce 91,82 contro 91,65, regola violata nel 12,9% dei casi contro 12,6%.
+- Come: i passi rimasti tengono i valori di oggi, o passano al ruolo in cui li sposta il disegno. Per passi, scelte, ruoli e attese
+  nuovi risponde il consulente: senza risposta lo scenario non nasce. Le regole si ricontrollano sui casi simulati di oggi e della
+  proposta. I processi a valle vengono dai passaggi trovati nei dati (M5b).
+- Iterazioni: 1) un'attesa nuova senza durata valeva zero in silenzio → si chiede; 2) a schermo un codice interno al posto del nome
+  del ramo, il cursore sulla X, le regole violate in fondo → corretti; 3) le ipotesi si leggevano «modificato» → ora con i valori scritti dal consulente.
+- Review: 10 rilievi corretti, con prove. I più seri: il documento per il cliente taceva le regole violate; due passi con lo stesso
+  nome falsavano l'esito di una regola; l'agente in chat non trovava gli scenari To-Be; «1.500» minuti letti come 1,5.
+  Nessun rilievo di sicurezza: processo, scenario e run controllati insieme, altro tenant 404, testi del documento con escape.
+- Gate UX: `ux/M7/`, desktop e mobile, sull'app vera con l'estratto BPI; la schermata 8 (processi a valle) è su dati di prova.
+- Limiti: a valle si assume che l'attesa fra i processi resti quella di oggi e che reggano il nuovo ritmo. Una regola su chi fa il
+  lavoro o su certi importi resta «da verificare», perché la simulazione non conosce quel dato. I valori dei passi nuovi sono
+  stime del consulente. L'effetto su un'azienda intera non è provato: serve un cliente vero.
+- Unione con F0 (PR #288): due passi omonimi ora hanno KPI separati; per una regola contano insieme, salvo che il log reale li distingua.
+- Prossimo passo: F1-F3, poi M6.
 
 ## 2026-12-23 — CANVAS-FASI processi grandi letti a fasi — fatto (PR #290)
 

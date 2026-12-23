@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 
 import { applyScenarioPatch, type ScenarioPatchOp } from "../frontend/src/features/process/simulation/scenarioPatch";
@@ -15,6 +16,11 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmndi:BPMNEdge id="F0_di" bpmnElement="F0"><di:waypoint x="96" y="138" /><di:waypoint x="140" y="138" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="F1_di" bpmnElement="F1"><di:waypoint x="260" y="138" /><di:waypoint x="320" y="138" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="F2_di" bpmnElement="F2"><di:waypoint x="440" y="138" /><di:waypoint x="500" y="138" /></bpmndi:BPMNEdge>
 </bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>`;
 
+/** Il To-Be: un controllo e una scelta nuovi, prima dell'approvazione. */
+const toBeXml = xml
+  .replace('<bpmn:endEvent id="End" />', '<bpmn:task id="T_check" name="Controllo automatico" /><bpmn:exclusiveGateway id="G_limit" name="Sopra soglia?" /><bpmn:endEvent id="End" />')
+  .replace('targetRef="T_approve" />', 'targetRef="T_check" /><bpmn:sequenceFlow id="F3" sourceRef="T_check" targetRef="G_limit" /><bpmn:sequenceFlow id="F4" name="Sì" sourceRef="G_limit" targetRef="T_approve" /><bpmn:sequenceFlow id="F5" name="No" sourceRef="G_limit" targetRef="End" />')
+  .replace("</bpmndi:BPMNPlane>", '<bpmndi:BPMNShape id="T_check_di" bpmnElement="T_check"><dc:Bounds x="140" y="240" width="120" height="80" /></bpmndi:BPMNShape><bpmndi:BPMNShape id="G_limit_di" bpmnElement="G_limit"><dc:Bounds x="355" y="255" width="50" height="50" /></bpmndi:BPMNShape><bpmndi:BPMNEdge id="F3_di" bpmnElement="F3"><di:waypoint x="260" y="280" /><di:waypoint x="355" y="280" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="F4_di" bpmnElement="F4"><di:waypoint x="380" y="255" /><di:waypoint x="380" y="178" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id="F5_di" bpmnElement="F5"><di:waypoint x="405" y="280" /><di:waypoint x="518" y="280" /><di:waypoint x="518" y="156" /></bpmndi:BPMNEdge></bpmndi:BPMNPlane>');
 const tasks = [
   { element_id: "T_receive", name: "Ricevi ordine", type: "task" },
   { element_id: "T_approve", name: "Approva", type: "task" },
@@ -25,6 +31,17 @@ const template = {
   standard_calendar: { id: "delir-calendar-standard", name: "Standard", periods: [{ from_day: "MONDAY", to_day: "FRIDAY", begin: "09:00", end: "17:00" }] },
   gateways: [],
 };
+const toBeTemplate = {
+  ...template,
+  tasks: [...tasks, { element_id: "T_check", name: "Controllo automatico", type: "task" }],
+  gateways: [{ element_id: "G_limit", name: "Sopra soglia?", type: "exclusiveGateway", branches: [
+    { flow_id: "F4", flow_name: "Sì", target_name: "Approva" }, { flow_id: "F5", flow_name: "No", target_name: "" },
+  ] }],
+};
+const proposal = {
+  id: "una-firma", node_id: "T_approve", node_name: "Approva", kind: "candidate", title: "Approva solo sopra soglia", detail: "Sotto soglia basta il controllo automatico.",
+  base_revision: "rev-1", proposal_xml: toBeXml, created_at: "2026-12-22T09:00:00Z", created_by: "Consulente demo",
+};
 const draft = {
   scenarioName: "Situazione attuale", totalCases: 50, arrivalIntervalMinutes: 30, defaultTaskMinutes: 15,
   resources: [{ id: "r1", name: "Ufficio acquisti", costPerHour: 40, amount: 2, parametersConfirmed: true }],
@@ -32,7 +49,7 @@ const draft = {
   gateways: {},
 };
 
-type Scenario = { id: number; kind: "baseline" | "alternative"; label: string; name: string; revision: number; draft?: object; patch: ScenarioPatchOp[]; outcome?: object | null };
+type Scenario = { id: number; kind: "baseline" | "alternative"; label: string; name: string; revision: number; draft?: object; patch: ScenarioPatchOp[]; outcome?: object | null; drawing?: object | null };
 
 /** Un workspace finto con le stesse regole del backend: revisioni, lettere, patch risolte. */
 class Workspace {
@@ -42,14 +59,15 @@ class Workspace {
   private nextId = 1;
   requests: { method: string; path: string; body: unknown }[] = [];
   failNext: number | null = null;
+  drawing = "fp-today";
 
   json() {
     const base = this.baseline?.draft ?? {};
     const view = (s: Scenario) => {
       const { draft: resolved, conflicts } = s.kind === "baseline" ? { draft: base, conflicts: [] } : applyScenarioPatch(base, s.patch);
-      return { id: s.id, kind: s.kind, label: s.label, name: s.name, revision: s.revision, draft: resolved, patch: s.patch, conflicts, created_at: "", updated_at: "", outcome: s.outcome ?? null };
+      return { id: s.id, kind: s.kind, label: s.label, name: s.name, revision: s.revision, draft: resolved, patch: s.patch, conflicts, created_at: "", updated_at: "", outcome: s.outcome ?? null, drawing: s.drawing ?? null };
     };
-    return { bpmn_model_id: "ws-model", seed: this.baseline ? this.seed : null, baseline: this.baseline && view(this.baseline), alternatives: this.alternatives.map(view) };
+    return { bpmn_model_id: "ws-model", bpmn_fingerprint: this.drawing, seed: this.baseline ? this.seed : null, baseline: this.baseline && view(this.baseline), alternatives: this.alternatives.map(view) };
   }
 
   seedWith(baseline: object, ...alternatives: { name: string; patch: ScenarioPatchOp[]; revision?: number }[]) {
@@ -92,7 +110,8 @@ class Workspace {
       }
     } else if (method === "POST") {
       const label = "ABCDE".split("").find((l) => !this.alternatives.some((s) => s.label === l))!;
-      this.alternatives.push({ id: this.nextId++, kind: "alternative", label, name: String(body!.name), revision: 1, patch: (body!.patch as ScenarioPatchOp[]) ?? [] });
+      this.alternatives.push({ id: this.nextId++, kind: "alternative", label, name: String(body!.name), revision: 1, patch: (body!.patch as ScenarioPatchOp[]) ?? [],
+        drawing: body!.proposal_id ? { proposal_id: body!.proposal_id, bpmn_xml: toBeXml, fingerprint: "fp-to-be", base_fingerprint: "fp-today" } : null });
     } else if (method === "PATCH") {
       const scenario = this.alternatives.find((s) => s.id === id)!;
       if (body!.revision !== scenario.revision) return { status: 409, json: {} };
@@ -127,7 +146,7 @@ const replay = {
   flows: {},
 };
 
-async function fixture(page: Page, workspace: Workspace, runs: unknown[] = []) {
+async function fixture(page: Page, workspace: Workspace, runs: unknown[] = [], proposals: unknown[] = []) {
   await page.addInitScript((stored) => {
     Object.assign(window, { DELIR_API_BASE: "http://127.0.0.1:8000" });
     localStorage.setItem("delir-language", "it");
@@ -139,6 +158,12 @@ async function fixture(page: Page, workspace: Workspace, runs: unknown[] = []) {
   await page.route("http://127.0.0.1:8000/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (path.endsWith("/rules")) {
+      const rule = (id: string, step: string, status: string, proposed: number) => ({ id, text: "", rule: { kind: "must_happen", step, other: null, within_days: null, times: null, when: null },
+        status, today_violated: 0, today_cases: 50, proposed_violated: proposed, proposed_cases: 50 });
+      await route.fulfill({ json: { rules: [rule("r1", "Ricevi ordine", "kept", 0), rule("r2", "Approva", "broken", 40)] } });
+      return;
+    }
     if (path.includes("/simulation-scenarios")) {
       const result = workspace.handle(request.method(), path, request.method() === "GET" || request.method() === "DELETE" ? null : request.postDataJSON());
       await route.fulfill({ status: result.status, json: result.json });
@@ -150,7 +175,11 @@ async function fixture(page: Page, workspace: Workspace, runs: unknown[] = []) {
       next_step: "Confrontare gli scenari", milestones: [], open_issues: [], deliverables: [],
       process_items: [{ id: "ws-process", project_id: "ws-project", bpmn_model_id: "ws-model", name: "Ciclo passivo", stage: "AS-IS", status: "Da validare", owner: "Acquisti", readiness: 80 }],
     };
-    else if (path.endsWith("/simulation-template")) data = template;
+    else if (path.endsWith("/simulation-template")) data = String(request.postDataJSON()?.current_bpmn_xml ?? "").includes("T_check") ? toBeTemplate : template;
+    else if (path.endsWith("/impact-review")) data = { process_id: "ws-process", base_revision: "rev-1", xml, plan: null, actions: proposals };
+    else if (path.endsWith("/downstream-processes")) data = { processes: [
+      { process_id: "pay", name: "Pagamenti", from_name: "Ciclo passivo", steps: 1, linked: 200, after: 180, wait: { cases: 180, typical: 172800, average: 180000, p90: 300000 } },
+    ] };
     else if (path.endsWith("/simulation-provenance")) data = { has_discovery: false, elements: [] };
     else if (path.endsWith("/simulation-runs") && request.method() === "POST") data = { ...run(99, 0, 3600), status: "pending", summary: null, request: request.postDataJSON() };
     else if (path.endsWith("/simulation-runs")) data = runs;
@@ -465,4 +494,85 @@ test("an implemented alternative records forecast against observed from the real
 
   await a.getByRole("button", { name: "Togli l'esito di A · +1 approvatore" }).click();
   await expect(a.getByRole("button", { name: "Registra l'implementazione di A · +1 approvatore" })).toBeVisible();
+});
+
+test("a drawn To-Be proposal becomes a simulated scenario, with rules and downstream processes (M7)", async ({ page }, testInfo) => {
+  const workspace = new Workspace().seedWith(draft);
+  const runs: ReturnType<typeof run>[] = [];
+  await fixture(page, workspace, runs, [proposal]);
+  // I run chiesti finiscono subito: l'AS-IS in un'ora, il To-Be in quaranta minuti.
+  const posted: Record<string, unknown>[] = [];
+  await page.route("**/simulation-runs", async (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: runs });
+    const body = route.request().postDataJSON();
+    posted.push(body);
+    const scenario = body.workspace_scenario.id;
+    const done = run(100 + posted.length, scenario, scenario === 1 ? 3600 : 2400, { bpmn_fingerprint: scenario === 1 ? "fp-today" : "fp-to-be", seed: body.seed });
+    runs.unshift(done);
+    return route.fulfill({ json: done });
+  });
+  await page.goto(`${studio}/workspace?panel=scenarios`);
+  const panel = page.locator("[data-sim-scenario-workspace]");
+  await panel.getByRole("button", { name: "Misura l’effetto di «Approva solo sopra soglia»", exact: true }).click();
+
+  // Si chiede solo cio' che oggi non esiste, con le parole del disegno.
+  const dialog = page.getByRole("dialog", { name: "Misura l’effetto di «Approva solo sopra soglia»" });
+  const minutes = dialog.getByLabel("Quanto dura, in minuti");
+  await expect(minutes).toBeFocused();
+  await expect(dialog.getByRole("group")).toHaveCount(2);
+  await expect(dialog).not.toContainText("F5");
+  const create = dialog.getByRole("button", { name: "Crea e simula" });
+  await expect(create).toBeDisabled();
+  const audit = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(audit.violations).toEqual([]);
+  await minutes.fill("1.500");
+  await expect(dialog.getByRole("alert")).toContainText("scrivi 1500, oppure 1,5");
+  await expect(minutes).toHaveAttribute("aria-invalid", "true");
+  await minutes.fill("2,5");
+  await dialog.getByRole("combobox", { name: "Chi lo fa" }).click();
+  await page.getByRole("option", { name: "Ufficio acquisti" }).click();
+  await dialog.getByLabel("«Sì», verso «Approva», %").fill("20");
+  await expect(dialog.getByLabel("«No», %")).toHaveValue("80");
+  await create.click();
+  await expect(dialog).toBeHidden();
+
+  // Nasce lo scenario col suo disegno e partono i due run da confrontare.
+  await expect.poll(() => posted.length).toBe(2);
+  expect(posted.map((body) => (body.workspace_scenario as { id: number }).id).sort()).toEqual([1, 2]);
+  expect(posted.find((body) => (body.workspace_scenario as { id: number }).id === 2)!.current_bpmn_xml).toContain("T_check");
+  expect(posted.find((body) => (body.workspace_scenario as { id: number }).id === 1)!.current_bpmn_xml ?? "").not.toContain("T_check");
+  expect(workspace.requests.find((request) => request.method === "POST")!.body).toMatchObject({ proposal_id: "una-firma" });
+
+  const card = panel.locator('[data-sim-scenario-card="A"]');
+  await expect(card).toContainText("Controllo automatico: Durata media, min: 2,5; Ruolo: Ufficio acquisti (aggiunto)");
+  await expect(card).toContainText("Violata dalla proposta");
+  await expect(card).toContainText("La violano 40 casi simulati su 50. Oggi: 0 su 50.");
+  await expect(card).toContainText("Un’altra regola resta rispettata");
+  await expect(card).toContainText("Pagamenti");
+  await expect(card).toContainText("I casi arrivano in media 20 min prima.");
+  await expect(card).toContainText("Riguarda 180 casi collegati su 200");
+  // Misurata una volta, la proposta non e' piu' nell'elenco di quelle da misurare.
+  await expect(panel.getByRole("button", { name: /^Misura l’effetto/ })).toHaveCount(0);
+  const axe = await new AxeBuilder({ page }).include("[data-sim-scenario-workspace]").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+  // Una finestra alta: la scheda si vede intera, con i processi a valle.
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ ...viewport, height: 2400 });
+  await card.scrollIntoViewIfNeeded();
+  await card.screenshot({ path: testInfo.outputPath("to-be-measured.png"), animations: "disabled" });
+  await page.setViewportSize(viewport);
+
+  // Il documento per il cliente dice le modifiche al disegno e la regola violata, anche fra i rischi.
+  const download = page.waitForEvent("download");
+  await panel.getByRole("button", { name: /^Scarica il decision record/ }).click();
+  const html = readFileSync((await (await download).path())!, "utf8");
+  expect(html).toContain("Controllo automatico");
+  expect(html.split("La violano 40 casi simulati su 50")).toHaveLength(3);
+  expect(html).toContain("Una sola simulazione per parte");
+
+  // Cambiato il processo di oggi, rilanciare non basterebbe: si dice che cosa fare.
+  workspace.drawing = "fp-later";
+  await page.goto(`${studio}/workspace?panel=scenarios`);
+  await expect(panel.locator("[data-sim-workspace-mismatch]")).toContainText("rilanciare non basta");
+  await expect(card).toContainText("rilanciare non basta");
 });

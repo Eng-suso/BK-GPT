@@ -1,5 +1,5 @@
 import React from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -25,6 +25,7 @@ import {
   type ScenarioDraft,
 } from "./simulationScenario";
 import { diffScenario } from "./scenarioPatch";
+import { answeredIds, drawingReference, newElements, seedOnDrawing } from "./proposalScenario";
 import {
   createWorkspaceScenario,
   deleteScenarioOutcome,
@@ -58,8 +59,13 @@ const bootstrapping = new Set<string>();
 
 export type ScenarioLab = {
   bpmnModelId: string;
+  /** Il disegno dello scenario scelto: quello di oggi, o quello della sua proposta To-Be. */
   bpmnXml: string | null;
   template: ScenarioTemplate | null;
+  /** M7: le attivita' e le scelte del disegno di uno scenario; null finche' non arrivano. */
+  templateOf: (scenario: WorkspaceScenario | null) => ScenarioTemplate | null;
+  /** M7: gli elementi che oggi non esistono: il loro valore si cambia, non si toglie. */
+  addedElements: (scenario: WorkspaceScenario) => Set<string>;
   templateLoading: boolean;
   /** SIM-07: le affermazioni dei file proposte come fonte; null finche' non arrivano. */
   claims: SimulationClaims | null;
@@ -83,6 +89,8 @@ export type ScenarioLab = {
   baselineDraft: ScenarioDraft | null;
   isSaving: boolean;
   createScenario: (name: string, from?: WorkspaceScenario) => Promise<WorkspaceScenario | null>;
+  /** M7: lo scenario che simula il disegno di una proposta To-Be. */
+  createFromProposal: (name: string, proposalId: string, patch: WorkspaceScenario["patch"]) => Promise<WorkspaceScenario | null>;
   deleteScenario: (scenario: WorkspaceScenario) => Promise<boolean>;
   /** Toglie una modifica dallo scenario: per quel punto torna come l'AS-IS. */
   revertChange: (scenario: WorkspaceScenario, index: number) => Promise<void>;
@@ -111,7 +119,7 @@ export function useScenarioLab(): ScenarioLab {
   const [params, setParams] = useSearchParams();
 
   const modelQuery = useBpmnModelQuery(bpmnModelId);
-  const bpmnXml = modelQuery.data?.xml ?? null;
+  const asIsXml = modelQuery.data?.xml ?? null;
 
   const [pickedRunId, setPickedRunId] = React.useState<number | null>(null);
   const [polledRun, setPolledRun] = React.useState<SimulationRun | null>(null);
@@ -142,25 +150,24 @@ export function useScenarioLab(): ScenarioLab {
   const templateQuery = useQuery<ScenarioTemplate>({
     queryKey: ["workspace", "simulation-template", bpmnModelId],
     queryFn: () => fetchScenarioTemplate(bpmnModelId, null),
-    enabled: bpmnXml !== null,
+    enabled: asIsXml !== null,
     staleTime: 60_000,
   });
-  const template = templateQuery.data ?? null;
+  const asIsTemplate = templateQuery.data ?? null;
   // SIM-07: proposte di fonti dai file del cliente. Un errore qui non blocca lo scenario.
   const claimsQuery = useQuery<SimulationClaims>({
     queryKey: ["workspace", "simulation-claims", bpmnModelId],
     queryFn: () => fetchSimulationClaims(bpmnModelId, null),
-    enabled: bpmnXml !== null,
+    enabled: asIsXml !== null,
     staleTime: 60_000,
   });
-  const templateLoading = modelQuery.isLoading || (templateQuery.isLoading && bpmnXml !== null);
 
   // --- SIM-14: il workspace degli scenari -----------------------------------
   const workspaceKey = React.useMemo(() => ["workspace", "simulation-scenarios", bpmnModelId], [bpmnModelId]);
   const workspaceQuery = useQuery<ScenarioWorkspace>({
     queryKey: workspaceKey,
     queryFn: () => fetchScenarioWorkspace(bpmnModelId),
-    enabled: bpmnXml !== null,
+    enabled: asIsXml !== null,
     staleTime: 30_000,
   });
   const workspace = workspaceQuery.data ?? null;
@@ -175,6 +182,25 @@ export function useScenarioLab(): ScenarioLab {
   const scenarios = workspaceScenarios(workspace);
   const requestedId = Number(params.get("scenario")) || null;
   const selectedScenario = scenarios.find((s) => s.id === requestedId) ?? workspace?.baseline ?? null;
+
+  // M7: ogni proposta To-Be ha il suo disegno, quindi le sue attivita' e le sue scelte.
+  const drawn = scenarios.filter((scenario) => scenario.drawing);
+  const { templates: drawnTemplates, error: drawingError } = useQueries({
+    queries: drawn.map((scenario) => ({
+      queryKey: ["workspace", "simulation-template", bpmnModelId, scenario.drawing!.fingerprint],
+      queryFn: () => fetchScenarioTemplate(bpmnModelId, scenario.drawing!.bpmn_xml),
+      staleTime: Infinity,
+    })),
+    combine: templatesByKey,
+  });
+  const templateOf = React.useCallback(
+    (scenario: WorkspaceScenario | null) => scenario?.drawing ? drawnTemplates[drawn.findIndex((item) => item.id === scenario.id)] ?? null : asIsTemplate,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` cambia solo con il workspace
+    [asIsTemplate, drawnTemplates, workspace],
+  );
+  const bpmnXml = selectedScenario?.drawing?.bpmn_xml ?? asIsXml;
+  const template = templateOf(selectedScenario);
+  const templateLoading = modelQuery.isLoading || (template === null && !templateQuery.error && !drawingError && asIsXml !== null);
   const selectScenario = React.useCallback((id: number | null) => {
     const next = new URLSearchParams(params);
     if (id == null) next.delete("scenario");
@@ -191,8 +217,8 @@ export function useScenarioLab(): ScenarioLab {
   const [workspaceError, setWorkspaceError] = React.useState<string | null>(null);
 
   const seed = React.useCallback(
-    (value: ScenarioDraft) => (template ? seedDraftFromTemplate(value, template) : value),
-    [template],
+    (value: ScenarioDraft) => (asIsTemplate ? seedDraftFromTemplate(value, asIsTemplate) : value),
+    [asIsTemplate],
   );
   const baselineDraft = React.useMemo(
     () => (workspace?.baseline ? seed(pending[workspace.baseline.id] ?? parseScenarioDraft(workspace.baseline.draft)) : null),
@@ -202,9 +228,11 @@ export function useScenarioLab(): ScenarioLab {
     (scenario: WorkspaceScenario): ScenarioDraft => {
       const edited = pending[scenario.id];
       // Il nome e' quello del workspace (o quello appena scritto nel campo del pannello).
-      return seed({ ...(edited ?? parseScenarioDraft(scenario.draft)), scenarioName: edited?.scenarioName ?? scenario.name });
+      const value = { ...(edited ?? parseScenarioDraft(scenario.draft)), scenarioName: edited?.scenarioName ?? scenario.name };
+      const drawing = scenario.drawing ? templateOf(scenario) : null;
+      return drawing ? seedOnDrawing(value, drawing) : scenario.drawing ? value : seed(value);
     },
-    [pending, seed],
+    [pending, seed, templateOf],
   );
 
   const draft = React.useMemo(
@@ -216,7 +244,7 @@ export function useScenarioLab(): ScenarioLab {
     bpmnModelId,
     draft,
     template,
-    bpmnXml !== null,
+    asIsXml !== null,
   );
 
   const queued = React.useRef<{ id: number; draft: ScenarioDraft } | null>(null);
@@ -235,14 +263,14 @@ export function useScenarioLab(): ScenarioLab {
 
   // L'AS-IS nasce dalla bozza che il consulente aveva gia' nel browser.
   React.useEffect(() => {
-    if (!workspace || workspace.baseline || !template || bootstrapping.has(bpmnModelId)) return;
+    if (!workspace || workspace.baseline || !asIsTemplate || bootstrapping.has(bpmnModelId)) return;
     bootstrapping.add(bpmnModelId);
     const local = seed(loadScenarioDraft(bpmnModelId));
     putScenarioBaseline(bpmnModelId, { name: local.scenarioName.trim() || t("simulation.scenarios.asIsName"), draft: local })
       .then(setWorkspace)
       .catch(readFailure)
       .finally(() => bootstrapping.delete(bpmnModelId));
-  }, [workspace, template, bpmnModelId, seed, setWorkspace, readFailure, t]);
+  }, [workspace, asIsTemplate, bpmnModelId, seed, setWorkspace, readFailure, t]);
 
   const persist = React.useCallback(async (scenarioId: number, next: ScenarioDraft) => {
     const current = workspaceRef.current;
@@ -254,7 +282,10 @@ export function useScenarioLab(): ScenarioLab {
       if (scenario.kind === "baseline") {
         updated = await putScenarioBaseline(bpmnModelId, { name: name || scenario.name, draft: next, revision: scenario.revision });
       } else {
-        const reference = seed(parseScenarioDraft(current.baseline.draft));
+        const asIs = parseScenarioDraft(current.baseline.draft);
+        const drawing = scenario.drawing ? templateOf(scenario) : null;
+        if (scenario.drawing && (!drawing || !asIsTemplate)) return;
+        const reference = drawing && asIsTemplate ? drawingReference(seed(asIs), asIsTemplate, drawing) : seed(asIs);
         // Il nome non e' una differenza dall'AS-IS: si salva a parte.
         const patch = diffScenario(reference, { ...next, scenarioName: reference.scenarioName });
         updated = await updateWorkspaceScenario(bpmnModelId, scenario.id, {
@@ -269,7 +300,7 @@ export function useScenarioLab(): ScenarioLab {
     } catch (err) {
       await readFailure(err, scenarioId);
     }
-  }, [bpmnModelId, seed, setWorkspace, readFailure]);
+  }, [bpmnModelId, seed, asIsTemplate, templateOf, setWorkspace, readFailure]);
 
   // Un salvataggio alla volta: ognuno parte dalla revisione lasciata dal precedente.
   const saveChain = React.useRef<Promise<void>>(Promise.resolve());
@@ -319,13 +350,27 @@ export function useScenarioLab(): ScenarioLab {
     }
   }, [flushSave, setWorkspace, readFailure]);
 
-  const createScenario = React.useCallback(async (name: string, from?: WorkspaceScenario) => {
+  const addScenario = React.useCallback(async (body: Parameters<typeof createWorkspaceScenario>[1]) => {
     const before = new Set(workspaceScenarios(workspaceRef.current).map((s) => s.id));
-    const updated = await mutate(() => createWorkspaceScenario(bpmnModelId, { name, patch: from?.kind === "alternative" ? from.patch : [] }));
+    const updated = await mutate(() => createWorkspaceScenario(bpmnModelId, body));
     const created = updated?.alternatives.find((s) => !before.has(s.id)) ?? null;
     if (created) selectScenario(created.id);
     return created;
   }, [bpmnModelId, mutate, selectScenario]);
+  const createScenario = React.useCallback((name: string, from?: WorkspaceScenario) => addScenario({
+    name,
+    patch: from?.kind === "alternative" ? from.patch : [],
+    ...(from?.drawing ? { proposal_id: from.drawing.proposal_id } : {}),
+  }), [addScenario]);
+  const createFromProposal = React.useCallback(
+    (name: string, proposalId: string, patch: WorkspaceScenario["patch"]) => addScenario({ name, patch, proposal_id: proposalId }),
+    [addScenario],
+  );
+
+  const addedElements = React.useCallback((scenario: WorkspaceScenario) => {
+    const drawing = scenario.drawing ? templateOf(scenario) : null;
+    return drawing && asIsTemplate && baselineDraft ? answeredIds(newElements(asIsTemplate, drawing, baselineDraft)) : new Set<string>();
+  }, [templateOf, asIsTemplate, baselineDraft]);
 
   const deleteScenario = React.useCallback(async (scenario: WorkspaceScenario) => {
     const updated = await mutate(() => deleteWorkspaceScenario(bpmnModelId, scenario.id));
@@ -413,10 +458,10 @@ export function useScenarioLab(): ScenarioLab {
     const latest = scenario ? workspaceScenarios(current).find((s) => s.id === scenario.id) ?? scenario : null;
     const ref = current && latest ? scenarioRef(current, latest) : null;
     return runProsimosSimulation(bpmnModelId, {
-      ...scenarioToInput(latest ? { ...value, scenarioName: scenarioDisplayName(latest) } : value, bpmnXml),
+      ...scenarioToInput(latest ? { ...value, scenarioName: scenarioDisplayName(latest) } : value, latest?.drawing?.bpmn_xml ?? asIsXml),
       ...(ref ? { workspaceScenario: ref, seed: current?.seed ?? undefined } : {}),
     });
-  }, [bpmnModelId, bpmnXml]);
+  }, [bpmnModelId, asIsXml]);
 
   const handleRun = React.useCallback(async () => {
     if (!template || templateLoading || !bpmnXml || !scenarioResourceIssues(draft).ready) {
@@ -475,7 +520,7 @@ export function useScenarioLab(): ScenarioLab {
   }, [draft, bpmnXml, bpmnModelId, template, templateLoading, t, syncSection, pollRun, selectRun, flushSave, selectedScenario]);
 
   const runScenario = React.useCallback(async (scenario: WorkspaceScenario) => {
-    if (!template || !bpmnXml) return false;
+    if (!templateOf(scenario) || !asIsXml) return false;
     const blocker = scenarioBlocker(scenario);
     if (blocker) {
       setWorkspaceError(`${scenarioDisplayName(scenario)}: ${blocker}`);
@@ -491,12 +536,14 @@ export function useScenarioLab(): ScenarioLab {
       setWorkspaceError(`${scenarioDisplayName(scenario)}: ${readError(err)}`);
       return false;
     }
-  }, [template, bpmnXml, scenarioBlocker, flushSave, submit, draftOf, syncSection, t]);
+  }, [templateOf, asIsXml, scenarioBlocker, flushSave, submit, draftOf, syncSection, t]);
 
   return {
     bpmnModelId,
     bpmnXml,
     template,
+    templateOf,
+    addedElements,
     templateLoading,
     claims: claimsQuery.data ?? null,
     draft,
@@ -511,12 +558,13 @@ export function useScenarioLab(): ScenarioLab {
     handleSensitivity,
     workspace,
     // Senza workspace il pannello resta utilizzabile sulla bozza del browser: lo si dice in chiaro.
-    workspaceError: workspaceError ?? (workspaceQuery.error ? t("simulation.scenarios.unavailable") : null),
+    workspaceError: workspaceError ?? (workspaceQuery.error ? t("simulation.scenarios.unavailable") : drawingError ? t("simulation.scenarios.drawingUnavailable") : null),
     selectedScenario,
     selectScenario,
     baselineDraft,
     isSaving,
     createScenario,
+    createFromProposal,
     deleteScenario,
     revertChange,
     recordOutcome,
@@ -525,6 +573,11 @@ export function useScenarioLab(): ScenarioLab {
     scenarioBlocker,
     draftOf,
   };
+}
+
+/** Fuori dal componente: lo stesso risultato finche' le risposte non cambiano. */
+function templatesByKey(results: { data?: ScenarioTemplate; error: unknown }[]): { templates: (ScenarioTemplate | null)[]; error: unknown } {
+  return { templates: results.map((result) => result.data ?? null), error: results.find((result) => result.error)?.error ?? null };
 }
 
 function without<T>(all: Record<number, T>, id: number): Record<number, T> {

@@ -1,0 +1,99 @@
+{
+  "scenarios": {
+    "today": {
+      "name": "As-Is",
+      "delir_days": 94.55416736164497,
+      "reference_days": 94.05109265342688,
+      "margin": 1.937614603818724,
+      "equal": true
+    },
+    "automatic": {
+      "name": "Fattura registrata e controllata in automatico",
+      "delir_days": 84.2997530843744,
+      "reference_days": 84.19411009150183,
+      "margin": 0.9317855267432751,
+      "equal": true,
+      "rules": {
+        "merce-prima-della-fattura": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 4e-06,
+          "equal": true
+        },
+        "merce-prima-del-pagamento": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 4e-06,
+          "equal": true
+        },
+        "ogni-fattura-registrata": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 4e-06,
+          "equal": true
+        },
+        "fattura-prima-del-pagamento": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 4e-06,
+          "equal": true
+        },
+        "sblocco-poi-pagamento": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 1.788854381999832e-05,
+          "equal": true
+        }
+      }
+    },
+    "early": {
+      "name": "Fattura registrata senza aspettare la merce",
+      "delir_days": 91.82244250770664,
+      "reference_days": 91.64492881943666,
+      "margin": 2.8120202278296182,
+      "equal": true,
+      "rules": {
+        "merce-prima-della-fattura": {
+          "status": "broken",
+          "delir": 0.129,
+          "reference": 0.126145,
+          "margin": 0.04199665490964727,
+          "equal": true
+        },
+        "merce-prima-del-pagamento": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 4e-06,
+          "equal": true
+        },
+        "ogni-fattura-registrata": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 4e-06,
+          "equal": true
+        },
+        "fattura-prima-del-pagamento": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 4e-06,
+          "equal": true
+        },
+        "sblocco-poi-pagamento": {
+          "status": "kept",
+          "delir": 0.0,
+          "reference": 0.0,
+          "margin": 7.600114002565064e-06,
+          "equal": true
+        }
+      }
+    }
+  }
+}

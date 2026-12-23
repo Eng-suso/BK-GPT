@@ -53,6 +53,18 @@ describe("decision record (SIM-27)", () => {
     expect(decisionRecordHtml(input(), t, "it")).not.toContain("Testo per il cliente");
   });
 
+  it("says which rules the proposal breaks, also among the risks (M7)", () => {
+    const html = decisionRecordHtml(input({ effects: { rules: ["Regola A. Violata", "Regola B. Rispettata"], broken: ["Regola A. Violata"], downstream: ["Pagamenti: prima"] } }), t, "it");
+    expect(html).toContain("Regole e processi a valle");
+    expect(html.split("Regola A. Violata")).toHaveLength(3);
+    expect(html).toContain("Pagamenti: prima");
+  });
+
+  it("never lets an unverified rule pass for a respected one (M7)", () => {
+    const html = decisionRecordHtml(input({ effects: null }), t, "it");
+    expect(html.split("non sono stati verificati")).toHaveLength(3);
+  });
+
   it("escapes what comes from the client's files", () => {
     const html = decisionRecordHtml(input(), t, "it");
     expect(html).not.toContain("<script>");

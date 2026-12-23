@@ -48,11 +48,11 @@ export function SimulationWorkspace({ embedded = false }: { embedded?: boolean }
   const lang = i18n.language?.startsWith("it") ? "it" : "en";
   const navigate = useNavigate();
 
-  const { projectId, processId, selectedElementId: sharedSelection, selectElement, perspective = "consultant" } = useSimulationSection();
+  const { projectId, processId, bpmnXml, selectedElementId: sharedSelection, selectElement, perspective = "consultant" } = useSimulationSection();
   // SIM-21: Operations legge salute, obiettivi, code e costo; ipotesi e intervalli restano al consulente.
   const operations = perspective === "operations";
   const lab = useScenarioLab();
-  const { bpmnXml, activeRun, isPending } = lab;
+  const { activeRun, isPending } = lab;
 
   const [localSelection, setLocalSelection] = React.useState<string | null>(null);
 

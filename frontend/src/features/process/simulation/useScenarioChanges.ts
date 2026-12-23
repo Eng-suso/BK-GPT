@@ -16,13 +16,14 @@ export function useScenarioChanges(baseline: ScenarioDraft | null, template: Sce
   const names = React.useMemo<ChangeNames>(() => {
     const elements: Record<string, string> = {};
     for (const task of template?.tasks ?? []) elements[task.element_id] = task.name || task.element_id;
+    for (const wait of template?.waits ?? []) elements[wait.element_id] = wait.name || wait.element_id;
     for (const gateway of template?.gateways ?? []) {
       elements[gateway.element_id] = gateway.name || gateway.element_id;
       for (const branch of gateway.branches) {
         elements[branch.flow_id] = t("simulation.scenarios.branchTo", { target: branch.target_name || branch.flow_name || branch.flow_id });
       }
     }
-    const resources = Object.fromEntries((baseline?.resources ?? []).map((r) => [r.id, r.name || r.id]));
+    const resources = Object.fromEntries([...template?.resources ?? [], ...baseline?.resources ?? []].map((r) => [r.id, r.name || r.id]));
     return { elements, resources };
   }, [template, baseline, t]);
 

@@ -2350,7 +2350,8 @@
         "caseAttributes": "Case attributes",
         "casePriorities": "Case priorities",
         "excludedResourceIds": "Excluded resources",
-        "dismissedClaims": "Dismissed sources"
+        "dismissedClaims": "Dismissed sources",
+        "waits": "Waits"
       },
       "branchTo": "Branch to {{target}}",
       "workspace": {
@@ -2409,7 +2410,79 @@
       },
       "legend": "Changed in scenario {{label}}",
       "unavailable": "The scenario workspace is not responding: for now you are editing the draft saved in this browser.",
-      "notSaved": "The scenario was not saved: try again before starting the run."
+      "notSaved": "The scenario was not saved: try again before starting the run.",
+      "proposal": {
+        "list": "To-Be proposals to measure",
+        "listFailed": "The drawn proposals did not load: reload the page.",
+        "stale": "Today's process changed after this proposal: update it under “Process alternatives”, then measure it.",
+        "measure": "Measure the effect",
+        "measureFor": "Measure the effect of “{{name}}”",
+        "title": "Measure the effect of “{{name}}”",
+        "intro": "The steps that stay keep today's values; if the drawing moves them to another role, that role does them. We only need values for what does not exist today: enter your estimate, it stays marked as an assumption and you can change it.",
+        "nothingNew": "The steps that stay keep today's values and the drawing adds no others: it can be simulated right away.",
+        "role": "New role: {{name}}",
+        "amount": "How many people",
+        "cost": "Hourly cost, €",
+        "task": "New step: {{name}}",
+        "minutes": "How long it takes, in minutes",
+        "who": "Who does it",
+        "whoPlaceholder": "Choose the role",
+        "gateway": "New decision: {{name}}",
+        "share": "Cases to “{{target}}”, %",
+        "shareNamed": "“{{name}}”, to “{{target}}”, %",
+        "total": "The shares add up to {{total}}%: they must add up to 100%.",
+        "incomplete": "Fill in the fields to continue.",
+        "submit": "Create and simulate",
+        "assumptions": "Assumptions on new steps and changed values",
+        "wait": "New wait: {{name}}",
+        "hours": "How long the wait usually is, in hours",
+        "shareOnly": "“{{name}}”, %",
+        "shareNumber": "Way {{number}}, %",
+        "thousands": "It is unclear whether the dot or comma separates thousands: write 1500, or 1.5.",
+        "outdated": "Today's process changed after this proposal, so running it again is not enough: update it in “Process alternatives”, then measure it again."
+      },
+      "effects": {
+        "rules": "Process rules",
+        "noRules": "No rules saved for this process. You write them in “Event log”, at the “Rules” step.",
+        "failed": "Rules and downstream processes did not load.",
+        "retry": "Try again",
+        "status": {
+          "broken": "Broken by the proposal",
+          "idle": "No longer checks anything",
+          "condition": "To be checked",
+          "people": "To be checked",
+          "not_drawn": "Cannot be checked",
+          "as_today": "Same as today",
+          "kept": "Respected"
+        },
+        "detail": {
+          "broken": "{{after}} simulated cases out of {{cases}} break it. Today: {{before}} out of {{casesToday}}.",
+          "idle": "In the proposal no case reaches the step to check any more. Today the rule concerns {{casesToday}} simulated cases.",
+          "condition": "It only applies to some cases, based on “{{column}}”, and the simulation does not know that value. Counting every case, {{after}} out of {{cases}} do not respect it; today {{before}} out of {{casesToday}}.",
+          "people": "In {{after}} simulated cases out of {{cases}} the same person does both steps: the drawing does not prevent it. Today: {{before}} out of {{casesToday}}.",
+          "not_drawn": "A step of this rule is not in today's drawing. Match it in “Event log”, at the “Activities” step.",
+          "as_today": "{{after}} simulated cases out of {{cases}} break it; today {{before}} out of {{casesToday}}. The proposal does not make it worse.",
+          "kept": "None of the {{cases}} simulated cases breaks it."
+        },
+        "downstream": "Downstream processes",
+        "noDownstream": "The data show no other process receiving these cases. Connect them from the process map by uploading their logs.",
+        "after": "after “{{name}}”",
+        "shift": {
+          "earlier": "Cases arrive {{time}} earlier on average.",
+          "later": "Cases arrive {{time}} later on average.",
+          "unclear": "No certain shift: the time difference may be chance.",
+          "none": "No shift: its cases start before this process ends."
+        },
+        "reach": "It concerns {{after}} linked cases out of {{linked}}: the others start before this process ends.",
+        "wait": "There are usually {{time}} between the two processes.",
+        "assumption": "Estimate: the wait between processes stays as today and downstream processes keep up with the new pace.",
+        "kept_one": "One other rule is still respected",
+        "kept_other": "{{count}} other rules are still respected",
+        "allKept_one": "The rule is still respected",
+        "allKept_other": "All {{count}} rules are still respected",
+        "singleRun": "One simulation per side: the difference may be chance."
+      },
+      "drawingUnavailable": "A proposal's drawing did not load: reload the page."
     },
     "sensitivity": {
       "title": "Assumption sensitivity",
@@ -2493,7 +2566,10 @@
       "riskReadiness": "Overall readiness {{level}}: the results depend on assumptions still to verify.",
       "footer": "Generated by DeliR from the saved runs and scenario: every number comes from a recorded simulation.",
       "download": "Decision record",
-      "downloadFor": "Download the decision record of {{name}}"
+      "downloadFor": "Download the decision record of {{name}}",
+      "effectsTitle": "Rules and downstream processes",
+      "effectsUnknown": "Process rules and downstream processes were not checked on this scenario: update the simulations and download the document again.",
+      "noRules": "No rules saved for this process."
     },
     "interpretation": {
       "same": "The constraint stays at “{{name}}”.",

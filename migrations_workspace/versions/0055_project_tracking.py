@@ -1,7 +1,7 @@
 """Chi ha deciso stato, fase, avanzamento e prossimo passo; la disposizione della mappa.
 
-Revision ID: 0054_project_tracking
-Revises: 0053_event_log_links
+Revision ID: 0055_project_tracking
+Revises: 0054_scenario_drawing
 Create Date: 2026-12-23
 
 `tracking_json` dice, campo per campo, se il valore l'ha scelto il consulente o
@@ -12,8 +12,8 @@ DeliR e perche': DeliR aggiorna da solo cio' che il consulente non ha fissato.
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0054_project_tracking"
-down_revision = "0053_event_log_links"
+revision = "0055_project_tracking"
+down_revision = "0054_scenario_drawing"
 branch_labels = None
 depends_on = None
 

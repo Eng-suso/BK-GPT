@@ -29,6 +29,7 @@ export function ScenarioTabs({ lab }: { lab: ScenarioLab }): React.JSX.Element |
   if (!workspace?.baseline || !selectedScenario) {
     return workspaceError ? <DisclosureNotice title={t("simulation.scenario.localDraft")}>{workspaceError}</DisclosureNotice> : null;
   }
+  const added = lab.addedElements(selectedScenario);
   const full = workspace.alternatives.length >= MAX_ALTERNATIVES;
   const list = selectedScenario.kind === "alternative" ? changes.read(selectedScenario) : [];
   const conflicts = list.filter((change) => change.conflict).length;
@@ -105,10 +106,11 @@ export function ScenarioTabs({ lab }: { lab: ScenarioLab }): React.JSX.Element |
                     {what}
                     {change.conflict && <small>{t("simulation.scenarios.conflictOp")}</small>}
                   </span>
-                  <Button size="sm" variant="ghost" aria-label={t("simulation.scenarios.revertLabel", { what })} onClick={() => void lab.revertChange(selectedScenario, change.index)}>
+                  {/* Un passo che oggi non esiste non puo' tornare "come oggi": il suo valore si cambia sotto. */}
+                  {!(change.elementId && added.has(change.elementId)) && <Button size="sm" variant="ghost" aria-label={t("simulation.scenarios.revertLabel", { what })} onClick={() => void lab.revertChange(selectedScenario, change.index)}>
                     <Undo2 aria-hidden className="size-3.5" />
                     {t("simulation.scenarios.revert")}
-                  </Button>
+                  </Button>}
                 </li>
               );
             })}
