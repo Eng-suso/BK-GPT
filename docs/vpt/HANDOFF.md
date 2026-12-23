@@ -1,5 +1,16 @@
 # Dove siamo adesso
 
+## Architettura dei processi: F1 pronto (2026-12-23)
+
+I macroprocessi sono oggetti: padre, responsabile, posto e processi in ordine (ADR-002, D1 e D2). Backend in
+`backend/workspace_database/macro_processes.py`, API `/v1/workspace/clients/{id}/macro-processes`, migrazione workspace
+`0055_macro_processes` (le vecchie etichette diventano macroprocessi). A schermo: Panoramica del progetto → Macroprocessi,
+`CompanyProcessLandscape.tsx` e `MacroProcessDialog.tsx`. La scheda del processo continua a scriverli per nome.
+Ogni scrittura passa da `lock_companies`: usarla anche per i collegamenti di F2.
+
+F1 è sul branch `claude/sweet-hopper-l0d8xk`, sopra M7 (PR #291); la sua PR si apre con il via di Sohayb. Prossimo: F2, collegamenti
+salvati e confermabili. Prima di creare tabelle rileggere `event_log_links` (M5b).
+
 ## Matrice BPI: M7 pronto (2026-12-23)
 
 M1-M5b sono su `main` (M5b con la PR #286). M7 «To-Be misurato» è sul branch `claude/sweet-hopper-l0d8xk`, PR da aprire con il
