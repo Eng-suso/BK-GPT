@@ -47,16 +47,30 @@ export function fitCanvas(modeler: Pick<BpmnModeler, "get">): void {
   );
 }
 
-/** Open at the BPMN diagram's own pixel scale; overview is an explicit action. */
-export function frameCanvasForReading(modeler: BpmnModeler): void {
+/** Below this scale the names of the phases stop being readable. */
+const READABLE_OVERVIEW_SCALE = 0.5;
+
+/**
+ * Open at the BPMN diagram's own pixel scale; overview is an explicit action.
+ * The overview of a process divided into phases is there to be seen whole, so
+ * it opens that way whenever its names stay readable.
+ */
+export function frameCanvasForReading(modeler: BpmnModeler, overview = false): void {
   const canvasService = canvas(modeler);
   canvasService.resized?.();
   const elements = (modeler.get("elementRegistry") as BpmnElementRegistry).getAll?.() ?? [];
   const bounds = getDiagramBounds(elements);
   const outer = canvasService.viewbox?.().outer;
   if (!bounds || !outer || !outer.width || !outer.height || !canvasService.viewbox) return;
+  if (overview && opensWhole(bounds, outer)) return fitCanvas(modeler);
   const start = elements.find((element) => element.type === "bpmn:StartEvent");
   canvasService.viewbox(readableViewbox(bounds, outer, start));
+}
+
+/** Whether a drawing wider than the screen can still be read when it is all on it. */
+export function opensWhole(bounds: BpmnCanvasViewbox, outer: { width: number; height: number }): boolean {
+  const scale = outer.width / withViewportPadding(bounds, outer.width / outer.height).width;
+  return scale < 1 && scale >= READABLE_OVERVIEW_SCALE;
 }
 
 export function readableViewbox(

@@ -113,7 +113,7 @@ def compile_graph(
     for step in process.steps:
         node = BPMNFlowNode(
             id=xml_id(step.id, "Task", used_ids),
-            type=c._task_type(step),
+            type=c._task_type(step, []),
             calledElement=step.called_process if step.type == "call_activity" else None,
             name=step.label,
             laneId=lane_for_step(step, process.actors, actor_lane_map),

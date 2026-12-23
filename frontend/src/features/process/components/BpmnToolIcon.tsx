@@ -1,4 +1,4 @@
-import {ArrowUpRight,Hand,MousePointer2,Scan,UnfoldHorizontal,Trash2,Settings2} from "lucide-react";
+import {ArrowUpRight,FolderOpen,Hand,MousePointer2,Scan,UnfoldHorizontal,Trash2,Settings2} from "lucide-react";
 import {bpmnIconClass} from "../bpmn/iconClass";
 import "bpmn-font/dist/css/bpmn.css";
 
@@ -6,6 +6,7 @@ import "bpmn-font/dist/css/bpmn.css";
 export function BpmnToolIcon({id}:{id:string}) {
   const symbol=bpmnIconClass(id);
   if(symbol)return <span aria-hidden="true" data-bpmn-symbol={symbol} className={symbol+" inline-flex size-5 shrink-0 items-center justify-center text-xl leading-none"}/>;
+  if(id==="open")return <FolderOpen aria-hidden/>;
   if(id==="select")return <MousePointer2 aria-hidden/>;
   if(id==="hand-tool")return <Hand aria-hidden/>;
   if(id==="lasso-tool")return <Scan aria-hidden/>;

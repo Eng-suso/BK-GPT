@@ -62,6 +62,22 @@ export function TokenLayer({ viewer, engine }: TokenLayerProps): null {
       return paths.get(key) ?? null;
     };
 
+    // A case working inside a closed phase shows on that phase, and a move
+    // between two steps of the same phase is work in progress there. What
+    // happens on a sheet that is not open is not drawn at all.
+    const onOpenSheet = (token: ReplayToken): ReplayToken[] => {
+      const { at } = token;
+      if (at.kind === "node") {
+        const el = viewer.shownAs(at.el);
+        return el ? [{ ...token, at: { ...at, el } }] : [];
+      }
+      const from = at.from && viewer.shownAs(at.from);
+      const to = at.to && viewer.shownAs(at.to);
+      if (from === undefined || to === undefined) return [];
+      if (from && from === to && at.from !== from && at.to !== to) return [{ ...token, at: { kind: "node", el: from, queued: false } }];
+      return [{ ...token, at: { ...at, from, to } }];
+    };
+
     const ensureDot = (caseId: string): SVGCircleElement => {
       let dot = dots.get(caseId);
       if (!dot) {
@@ -75,7 +91,7 @@ export function TokenLayer({ viewer, engine }: TokenLayerProps): null {
     };
 
     const render = (): void => {
-      const tokens = engine.tokensAt();
+      const tokens = engine.tokensAt().flatMap(onOpenSheet);
       const seen = new Set<string>();
       const live = new Set<string>();
 

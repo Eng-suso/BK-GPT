@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ProcessProvenance } from "@/contracts/workspace";
+import { flowsAcrossPhases } from "../bpmn/phases";
 import { sourceRefsFromDocumentation, splitTraceability } from "../bpmn/provenance";
 
 const stepSchema = z.object({ id: z.string(), label: z.string(), description: z.string().nullable().optional(), actor_ids: z.array(z.string()), inputs: z.array(z.string()), outputs: z.array(z.string()) });
@@ -44,11 +45,9 @@ export function readReviewGraph(xml: string | null): ReviewGraph {
       owner: lanes.find(lane => Array.from(lane.getElementsByTagNameNS(BPMN, "flowNodeRef")).some(ref => ref.textContent === id))?.getAttribute("name") ?? "",
       refs: sourceRefsFromDocumentation(doc), notes: splitTraceability(doc).notes };
   });
-  const edges: ReviewGraph["edges"] = [];
+  // Le dipendenze passano da una fase all'altra: il confine di una fase non le ferma.
+  const edges: ReviewGraph["edges"] = flowsAcrossPhases(document).flows.map(({ source, target }) => ({ source, target, kind: "sequence" }));
   for (const element of elements) {
-    if (element.localName === "sequenceFlow") {
-      edges.push({ source: element.getAttribute("sourceRef") ?? "", target: element.getAttribute("targetRef") ?? "", kind: "sequence" });
-    }
     if (element.localName === "dataInputAssociation" || element.localName === "dataOutputAssociation") {
       const source = element.getElementsByTagNameNS(BPMN, "sourceRef")[0]?.textContent;
       const target = element.getElementsByTagNameNS(BPMN, "targetRef")[0]?.textContent;

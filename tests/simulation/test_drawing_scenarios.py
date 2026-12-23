@@ -3,9 +3,11 @@
 import asyncio
 from types import SimpleNamespace
 from uuid import uuid4
+from xml.etree import ElementTree
 
 import pytest
 
+from backend.bpmn import build_bpmn_semantic_model, semantic_model_to_bpmn_xml
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.schemas.simulation import ScenarioTemplateResponse
 from backend.simulation.draft_request import expected_request_body
@@ -13,7 +15,9 @@ from backend.simulation.drawing_effects import _counted_ids
 from backend.simulation.drawings import new_elements, template_of, unanswered
 from backend.simulation.experiment_runner import ExperimentNotReady, scenario_verdict, start_experiment
 from backend.simulation.models import ProsimosSimulationResult
+from backend.simulation.unfold import BPMN
 from backend.simulation.service import drain_simulation_queue
+from tests.plan.big_process import purchase_to_pay
 from tests.simulation.test_simulation_ir_contract import MINIMAL_BPMN
 from tests.simulation.test_simulation_scenarios import AS_IS, TENANT_B, _url, _with_baseline
 
@@ -233,3 +237,30 @@ def test_the_agent_compares_a_drawn_proposal_with_today(api_client, new_bpmn_mod
     api_client.put(f"/v1/workspace/bpmn-models/{model_id}", json={"xml": edited})
     with pytest.raises(ExperimentNotReady, match="aggiornata la proposta"):
         start_experiment(model_id, scenario["id"], 3)
+
+
+def test_a_step_added_inside_a_phase_is_the_only_new_thing():
+    """Un processo grande e' diviso in fasi: si chiede il passo nuovo, non quello che c'era gia'."""
+    model = build_bpmn_semantic_model(process_id="p", process_name="Acquisti", process=purchase_to_pay())
+    today = semantic_model_to_bpmn_xml(model)
+    drawing = ElementTree.fromstring(today)
+    phases = drawing.findall(f".//{{{BPMN}}}subProcess")
+    assert len(phases) > 1
+    phase = phases[1]
+    tasks = {node.get("id") for node in phase if node.tag.endswith("Task")}
+    flow = next(
+        flow for flow in phase.findall(f"{{{BPMN}}}sequenceFlow") if {flow.get("sourceRef"), flow.get("targetRef")} <= tasks
+    )
+    ElementTree.SubElement(phase, f"{{{BPMN}}}userTask", id="nuovo", name="Controllare il listino")
+    ElementTree.SubElement(
+        phase, f"{{{BPMN}}}sequenceFlow", id="dopo_nuovo", sourceRef="nuovo", targetRef=flow.get("targetRef", "")
+    )
+    flow.set("targetRef", "nuovo")
+    proposed = ElementTree.tostring(drawing, encoding="unicode")
+
+    before, after = template_of(today), template_of(proposed)
+    new = new_elements(before, after)
+    assert len(before.tasks) == 33 and len(after.tasks) == 34
+    assert [task.name for task in new.tasks] == ["Controllare il listino"]
+    assert not new.gateways and not new.waits
+    assert unanswered(new_elements(before, before), {}) == []

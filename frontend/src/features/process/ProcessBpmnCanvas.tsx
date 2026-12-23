@@ -33,6 +33,7 @@ import { provenanceKeys, useProcessProvenanceQuery } from "./api";
 import { EvidenceReviewPanel } from "./components/EvidenceReviewPanel";
 import "./bpmn/canvasIdentity.css";
 import "./bpmn/canvasUi.css";
+import { CanvasSheetBar } from "./components/CanvasSheetBar";
 import { BpmnConnectionControl } from "./components/BpmnConnectionControl";
 
 type ProcessBpmnCanvasProps = {
@@ -158,6 +159,7 @@ export const ProcessBpmnCanvas: React.FC<ProcessBpmnCanvasProps> = ({
     zoomFit,
     zoomReadable,
     focusSourceRef,
+    sheets, openSheet,
     canvasUi, contextMenu,closeContextMenu,selectTool, panTool, prepareTool, setNavigationMode, contextAction, undo, redo, zoomTo,
   } = useBpmnCanvas({
     bpmnModelId,
@@ -236,6 +238,8 @@ export const ProcessBpmnCanvas: React.FC<ProcessBpmnCanvasProps> = ({
         onExport={exportXml}
         onToggleHistory={() => setIsHistoryOpen((prev) => !prev)}
       />
+
+      <CanvasSheetBar sheets={sheets} disabled={!isReady} onOpen={openSheet} />
 
       <div className={`process-bpmn-body ${elementsOpen ? "process-bpmn-body--elements" : ""}`}>
         {elementsOpen && <BpmnElementNavigator elements={elements} selectedId={selectedElement?.id} isReady={isReady} onClose={closeElements} onSelect={(id) => { if (selectElement(id) && shellWidth < 820) closeElements(); }} />}

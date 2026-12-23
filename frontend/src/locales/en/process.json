@@ -3123,6 +3123,20 @@
       "cancel": "Cancel connection",
       "poolHint": "A pool represents a participant and contains its process. Use Manage lanes to divide responsibilities.",
       "laneHint": "A lane divides responsibilities within one pool. Connect the activities inside it, rather than the lane."
+    },
+    "sheets": {
+      "label": "Parts of the process",
+      "overview": "Overview",
+      "open": "Open phase",
+      "choose_one": "Open a phase ({{count}})",
+      "choose_other": "Open a phase ({{count}})",
+      "hint": "Double-click a phase to see its steps.",
+      "previous": "Previous phase: {{name}}",
+      "next": "Next phase: {{name}}",
+      "previousNone": "No previous phase",
+      "nextNone": "No next phase",
+      "unnamed": "Unnamed phase",
+      "openFailed": "This phase could not be opened. The diagram is unchanged."
     }
   },
   "review": {

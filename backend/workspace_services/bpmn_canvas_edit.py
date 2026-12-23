@@ -387,11 +387,12 @@ def connect_bpmn_elements(
     name: str | None = None,
 ) -> tuple[str, dict]:
     root = _parse_bpmn_xml(xml)
-    process = _find_process(root)
+    _find_process(root)
     if _crosses_pools(root, source_id, target_id):
         return _connect_with_message(root, source_id, target_id, flow_id, name)
     source = _find_flow_node(root, source_id)
     target = _find_flow_node(root, target_id)
+    scope = _shared_scope(root, source, target)
     clean_flow_id = _unique_element_id(root, flow_id or f"Flow_{source_id}_to_{target_id}")
 
     flow = ET.Element(
@@ -401,7 +402,7 @@ def connect_bpmn_elements(
     if name and name.strip():
         flow.set("name", name.strip())
 
-    process.append(flow)
+    scope.append(flow)
     _append_reference(source, "outgoing", clean_flow_id)
     _append_reference(target, "incoming", clean_flow_id)
 
@@ -412,6 +413,58 @@ def connect_bpmn_elements(
         "sourceRef": source_id,
         "targetRef": target_id,
     }
+
+
+def _parent_of(root: ET.Element, element: ET.Element) -> ET.Element:
+    return next(parent for parent in root.iter() if element in parent)
+
+
+def _move_into(root: ET.Element, element: ET.Element, scope: ET.Element, other: ET.Element, *, beside: ET.Element) -> None:
+    """Take a step, with the events on its border, from one scope into another.
+
+    It keeps its lane when that lane is drawn in the new scope, and otherwise
+    joins the lane of the step it is connected to.
+    """
+    moved = [element, *(e for e in _boundary_events(root) if e.attrib.get("attachedToRef") == element.attrib.get("id"))]
+    for item in moved:
+        scope.remove(item)
+        other.append(item)
+
+    def lanes_of(container: ET.Element, node: ET.Element) -> list[tuple[ET.Element, ET.Element]]:
+        return [
+            (lane, ref) for lane in container.iter(_bpmn_tag("lane")) for ref in lane.findall(_bpmn_tag("flowNodeRef"))
+            if (ref.text or "").strip() == node.attrib.get("id")
+        ]
+
+    kept = {id(lane) for lane in other.iter(_bpmn_tag("lane"))}
+    beside_lanes = [lane for lane, _ in lanes_of(other, beside)]
+    for item in moved:
+        placed = False
+        for lane, ref in lanes_of(root, item):
+            if id(lane) in kept:
+                placed = True
+            else:
+                lane.remove(ref)
+        if not placed:
+            for lane in beside_lanes:
+                ET.SubElement(lane, _bpmn_tag("flowNodeRef")).text = item.attrib["id"]
+
+
+def _shared_scope(root: ET.Element, source: ET.Element, target: ET.Element) -> ET.Element:
+    """The process or phase both ends belong to: a sequence flow never crosses its border (BPMN 13.3.4).
+
+    A step just added belongs to no phase yet: the first connection takes it
+    into the phase of the step it is joined to.
+    """
+    source_scope, target_scope = _parent_of(root, source), _parent_of(root, target)
+    if source_scope is target_scope:
+        return source_scope
+    joined = {end for flow in _sequence_flows(root) for end in (flow.attrib.get("sourceRef"), flow.attrib.get("targetRef"))}
+    for element, scope, other in ((target, target_scope, source_scope), (source, source_scope, target_scope)):
+        if element.attrib.get("id") not in joined:
+            _move_into(root, element, scope, other, beside=target if element is source else source)
+            return other
+    raise ValueError("I due elementi stanno in fasi diverse: collega le fasi, non i passaggi dentro.")
 
 
 def _pool_of(root: ET.Element, element_id: str) -> str:
@@ -496,6 +549,10 @@ def reconnect_bpmn_flow(
 
     new_source = _find_flow_node(root, new_source_id)
     new_target = _find_flow_node(root, new_target_id)
+    scope = _shared_scope(root, new_source, new_target)
+    if flow not in scope:
+        _remove_element(root, flow)
+        scope.append(flow)
 
     if old_source_id:
         _remove_reference_from_element(root, old_source_id, "outgoing", flow_id)
@@ -585,7 +642,28 @@ def validate_bpmn_layout(xml: str) -> dict:
     Returns:
     	dict: A validation report containing validity, issues, warnings, and layout metrics.
     """
+    from backend.bpmn.canvas_layout import lint_visual_model
+    from backend.bpmn.canvas_layout.views import drawn_views
+
     root = _parse_bpmn_xml(xml)
+    _find_process(root)
+    # A sub-process with a sheet of its own is checked on that sheet: two
+    # elements on different sheets are never next to each other.
+    overview, *sheets = [_sheet_report(view) for view in drawn_views(root)]
+    visual = lint_visual_model(root, manual=True)
+    reports = [overview, *sheets]
+    metrics = {key: sum(report["metrics"][key] for report in reports) for key in overview["metrics"]}
+    issues = list(dict.fromkeys(issue for report in reports for issue in report["issues"]))
+    return {
+        "valid": not issues and not visual["issues"],
+        "issues": [*issues, *visual["issues"]],
+        "warnings": visual["warnings"],
+        "metrics": {**metrics, "bounds": overview["bounds"]},
+    }
+
+
+def _sheet_report(root: ET.Element) -> dict:
+    """What one sheet of the drawing gets wrong, and its counts."""
     process = _find_process(root)
     flow_node_ids = [
         element.attrib["id"]
@@ -606,7 +684,6 @@ def validate_bpmn_layout(xml: str) -> dict:
     shapes = _shape_bounds(root)
     node_shapes = {element_id: shapes[element_id] for element_id in placed_node_ids if element_id in shapes}
     issues = []
-    warnings = []
     missing_shapes = [element_id for element_id in flow_node_ids if element_id not in shapes]
 
     if missing_shapes:
@@ -645,14 +722,9 @@ def validate_bpmn_layout(xml: str) -> dict:
     diagram_bounds = _diagram_bounds(shapes)
     edge_count = sum(1 for element in root.iter() if _namespace(element.tag) == BPMNDI_NS and _local_name(element.tag) == "BPMNEdge")
 
-    from backend.bpmn.canvas_layout import lint_visual_model
-    visual = lint_visual_model(root, manual=True)
-    issues.extend(visual["issues"])
-    warnings.extend(visual["warnings"])
     return {
-        "valid": not issues,
         "issues": issues,
-        "warnings": warnings,
+        "bounds": diagram_bounds,
         "metrics": {
             "flow_nodes": len(flow_node_ids),
             "positioned_flow_nodes": len(node_shapes),
@@ -661,7 +733,6 @@ def validate_bpmn_layout(xml: str) -> dict:
             "edge_shape_crossing_count": len(edge_shape_crossings),
             "edge_edge_crossing_count": len(edge_edge_crossings),
             "edge_count": edge_count,
-            "bounds": diagram_bounds,
         },
     }
 

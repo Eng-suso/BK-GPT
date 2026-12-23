@@ -199,3 +199,22 @@ def test_without_an_admin_token_a_development_machine_keeps_admin_operations(
 
     allowed = client.delete("/v1/consultant-chat/sessions", headers=auth_headers("tenant-admin"))
     assert allowed.status_code == 200
+
+
+def test_an_unexpected_failure_keeps_the_cors_headers(monkeypatch):
+    """Senza intestazioni CORS il browser legge un 500 come «rete irraggiungibile»."""
+    from backend.api.routes import workspace
+    from backend.app import app
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("guasto di prova")
+
+    monkeypatch.setattr(workspace, "generate_verified_bpmn_draft", broken)
+    origin = "http://127.0.0.1:3030"
+    with TestClient(app, raise_server_exceptions=False) as client:
+        answer = client.post("/v1/workspace/processes/p/conformance/repair", headers={"Origin": origin})
+
+    assert answer.status_code == 500
+    assert answer.headers.get("access-control-allow-origin") in {origin, "*"}
+    assert answer.json()["error"]["code"] == "server_error"
+    assert "guasto di prova" not in answer.text
