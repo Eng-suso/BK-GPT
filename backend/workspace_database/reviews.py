@@ -16,7 +16,7 @@ from backend.process_understanding import (
     render_process_review,
     unknown_question_id,
 )
-from backend.workspace_database._common import decode_list, encode_list, now_iso, slugify, tenant_id, tenant_row
+from backend.workspace_database._common import bpmn_process_id, decode_list, encode_list, now_iso, tenant_id, tenant_row
 from backend.workspace_database.bpmn import (
     NO_PRECONDITION,
     _assert_bpmn_not_changed_underneath,
@@ -224,27 +224,31 @@ def _write_answers_into_plan(session: Session, review: WorkspaceBpmnReview) -> N
         model = tenant_row(session, WorkspaceBpmnModel, review.bpmn_model_id)
         if model is None:
             raise ValueError(f"Modello BPMN non trovato: {review.bpmn_model_id}")
+        written_by_hand = None if brief_is_the_plan else review.bpmn_brief
         _store_draft(
             review,
             build_bpmn_review_draft(
-                bpmn_process_id=_bpmn_process_id(model),
+                bpmn_process_id=bpmn_process_id(model.process.name),
                 process_name=model.process.name,
                 source_text=review.source_text,
                 process_understanding=process,
                 answered_questions=answered,
             ),
         )
+        # Un documento corretto a mano dal consulente resta il suo.
+        if written_by_hand is not None:
+            review.bpmn_brief = written_by_hand
         return
+    decided = {unknown_question_id(item.question) for item in answered}
+    still_missing = [
+        item for item in decode_list(review.missing_information_json) if unknown_question_id(item) not in decided
+    ]
+    review.missing_information_json = encode_list(still_missing)
     semantic_model["sourceProcessUnderstanding"] = process.model_dump(mode="json")
     review.bpmn_semantic_model_json = json.dumps(semantic_model, ensure_ascii=False)
     review.process_understanding_json = process.model_dump_json()
-    # Un documento corretto a mano dal consulente resta il suo.
     if brief_is_the_plan:
         review.bpmn_brief = render_process_review(process)
-
-
-def _bpmn_process_id(model: WorkspaceBpmnModel) -> str:
-    return f"Process_{slugify(model.process.name, 'process').replace('-', '_')}"
 
 
 def answer_bpmn_review_question(
@@ -702,9 +706,8 @@ def prepare_bpmn_review(
         if review is not None and getattr(review, "tenant_id", "local") != current_tenant_id:
             review = None
 
-        bpmn_process_id = _bpmn_process_id(model)
         review_draft = build_bpmn_review_draft(
-            bpmn_process_id=bpmn_process_id,
+            bpmn_process_id=bpmn_process_id(model.process.name),
             process_name=model.process.name,
             source_text=clean_text,
             process_understanding=process_understanding,
@@ -739,24 +742,17 @@ def prepare_bpmn_review(
                 updated_at=timestamp,
             )
             session.add(review)
+            _queue_conformance(review)
         else:
             # A new preparation does not erase the previous plan: it becomes the
             # next version, and what it replaced stays readable and comparable.
             review.version = int(getattr(review, "version", 1) or 1) + 1
             review.source_text = review_draft.source_text
-            review.process_understanding_json = review_draft.process_understanding_json()
-            review.bpmn_semantic_model_json = review_draft.bpmn_semantic_model_json()
-            review.bpmn_brief = review_draft.bpmn_brief
-            review.readiness_score = review_draft.readiness_score
-            review.missing_information_json = encode_list(review_draft.missing_information)
+            _store_draft(review, review_draft)
             if not isinstance(evidence_source_set_id, _KeepExistingValue):
                 review.evidence_source_set_id = evidence_source_set_id
-            review.status = "pending"
             review.updated_at = timestamp
 
-        # Il piano e' cambiato: il confronto con le fonti che risultava prima
-        # descrive un altro piano. Va rifatto, e lo fa il worker.
-        _queue_conformance(review)
         _record_review_version(
             session,
             review,
@@ -801,9 +797,8 @@ def revise_bpmn_review(
         if review is None:
             raise ValueError("Nessuna review BPMN da rivedere per questo canvas.")
 
-        bpmn_process_id = _bpmn_process_id(model)
         review_draft = build_bpmn_review_draft(
-            bpmn_process_id=bpmn_process_id,
+            bpmn_process_id=bpmn_process_id(model.process.name),
             process_name=model.process.name,
             source_text=review.source_text,
             process_understanding=process_understanding,

@@ -811,10 +811,9 @@ def render_process_review(process: ProcessUnderstanding) -> str:
             lines.append(f"- {decision.label}{stop}{outcomes}".replace("..", "."))
 
     if process.controls:
-        actor_labels = {actor.id: actor.label for actor in process.actors}
         lines.extend(["", "Controlli e verifiche:"])
         for control in process.controls[:10]:
-            owner = actor_labels.get(control.control_owner_actor_id or "", "responsabile da confermare")
+            owner = ", ".join(_actor_labels(process, [control.control_owner_actor_id or ""])) or "responsabile da confermare"
             lines.append(f"- {control.label}: {control.checked_item} ({owner})")
 
     if process.participants:
@@ -884,7 +883,7 @@ def render_process_review(process: ProcessUnderstanding) -> str:
         lines.extend(["", "Cosa hai deciso:"])
         lines.extend(f"- {item.question} **{item.answer}**" for item in decided)
 
-    still_open = [item for item in process.unknowns if not item.answer]
+    still_open = open_unknowns(process)
     if still_open:
         lines.extend(["", "Cosa mi serve sapere da te:"])
         for item in still_open:
@@ -896,8 +895,13 @@ def render_process_review(process: ProcessUnderstanding) -> str:
     return "\n".join(lines)
 
 
+def open_unknowns(process: ProcessUnderstanding) -> list[ProcessUnknown]:
+    """Le domande che aspettano ancora il consulente: una risposta data non e' piu' una lacuna."""
+    return [item for item in process.unknowns if item.question.strip() and not item.answer]
+
+
 def process_open_questions(process: ProcessUnderstanding) -> list[str]:
-    return [item.question for item in process.unknowns if item.question.strip()]
+    return [item.question for item in open_unknowns(process)]
 
 
 def readiness_from_understanding(process: ProcessUnderstanding) -> int:
@@ -957,8 +961,8 @@ def validation_readiness_from_understanding(process: ProcessUnderstanding) -> di
     blockers = [
         *[
             item.question
-            for item in process.unknowns
-            if item.severity == "blocking" and item.question.strip()
+            for item in open_unknowns(process)
+            if item.severity == "blocking"
         ],
         *[item.message for item in quality.blocking_issues],
     ]

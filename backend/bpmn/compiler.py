@@ -49,6 +49,7 @@ from backend.process_understanding import (
     ProcessPath,
     ProcessStep,
     ProcessUnderstanding,
+    process_open_questions,
 )
 
 _INTERMEDIATE_EVENT_DEFINITION: dict[str, Literal["timer", "message"] | None] = {
@@ -2005,8 +2006,7 @@ def _semantic_warnings(
             + ", ".join(external_actor_names)
             + ". Da trasformare in pool/message flow nella fase successiva."
         )
-    if process.unknowns:
-        warnings.extend(item.question for item in process.unknowns if not item.answer)
+    warnings.extend(process_open_questions(process))
     if not graph and process.decisions and not any(path.sequence for path in process.alternative_paths):
         warnings.append("Decisioni presenti, ma i percorsi alternativi non sono ancora completamente confermati.")
     if process.handoffs and len(lanes) < 2:

@@ -16,15 +16,13 @@ if not settings.workspace_database_url:
     pytest.skip("serve WORKSPACE_DATABASE_URL", allow_module_level=True)
 
 from backend import workspace_database as wd  # noqa: E402
-from backend.agents.process_synthesis import extract_plan_from_sources  # noqa: E402
 from backend.process_understanding import (  # noqa: E402
     ProcessUnderstanding,
-    ProcessUnderstandingResult,
     ProcessUnknown,
     render_process_review,
 )
 from backend.security import reset_current_tenant_id, set_current_tenant_id  # noqa: E402
-from tests.plan.four_sources import PARTIAL_PLANS, PROCESS_NAME, verdict  # noqa: E402
+from tests.plan.four_sources import PROCESS_NAME, extract, install_extractor  # noqa: E402
 
 ORDER_TO_INVOICE = ("Emettere l'ordine nel gestionale", "Fattura ricevuta")
 URGENT = "Chi puo' autorizzare un acquisto urgente fuori catalogo?"
@@ -35,13 +33,8 @@ def plan(monkeypatch) -> ProcessUnderstanding:
     """Il piano da quattro fonti in cui nessuna dice dove si innesta la fattura."""
     monkeypatch.setattr(settings, "openai_api_key", None)
 
-    def _fake(title: str, source_text: str, *, with_quality_report: bool = True):
-        marker = next(marker for marker in PARTIAL_PLANS if marker in source_text)
-        return ProcessUnderstandingResult(status="success", process=PARTIAL_PLANS[marker]())
-
-    monkeypatch.setattr("backend.agents.process_synthesis.build_process_understanding", _fake)
-    sources = [{"id": marker, "name": marker, "content": marker} for marker in PARTIAL_PLANS]
-    process = extract_plan_from_sources(PROCESS_NAME, sources, unifier=lambda _: verdict(handoffs=False)).process
+    install_extractor(monkeypatch)
+    process = extract(handoffs=False).process
     process.unknowns.append(
         ProcessUnknown(question=URGENT, affects="approvazioni", grounded_in="La buyer racconta l'urgenza fuori catalogo.")
     )
@@ -108,6 +101,8 @@ def test_an_answer_in_free_words_is_written_in_the_plan_as_a_decision(review):
     )
 
     assert _arrows(answered) == _arrows(review), "un testo libero non si interpreta"
+    assert URGENT in review["missing_information"]
+    assert URGENT not in answered["missing_information"], "una risposta data non e' piu' una lacuna"
     decided = answered["bpmn_brief"].split("Cosa hai deciso:")[1].split("Cosa mi serve sapere da te:")
     assert "La buyer, con approvazione" in decided[0]
     assert URGENT not in decided[1]
@@ -122,6 +117,11 @@ def test_a_document_corrected_by_hand_is_not_rewritten_by_an_answer(review):
     answered = wd.answer_bpmn_review_question(review["bpmn_model_id"], question=URGENT, answer="La buyer")
 
     assert answered["bpmn_brief"] == "Testo del consulente"
+
+    linked = _answer_where_the_invoice_goes(review)
+
+    assert ORDER_TO_INVOICE in _arrows(linked)
+    assert linked["bpmn_brief"] == "Testo del consulente"
 
 
 def test_only_a_recorded_answer_counts_as_a_decision(review, plan):

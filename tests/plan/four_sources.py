@@ -10,6 +10,7 @@ ultima parla solo della fattura. Le fonti da cui nascono sono in
 from __future__ import annotations
 
 from backend.agents.plan_consolidation import PlanUnificationVerdict, SameElementGroup, VoiceHandoff
+from backend.agents.process_synthesis import CorpusExtraction, extract_plan_from_sources
 from backend.process_understanding import (
     BpmnLaneCandidate,
     BpmnParticipantTopology,
@@ -26,6 +27,7 @@ from backend.process_understanding import (
     ProcessPath,
     ProcessStep,
     ProcessUnderstanding,
+    ProcessUnderstandingResult,
 )
 
 PROCESS_NAME = "Acquisto di materiali e servizi"
@@ -314,3 +316,19 @@ def verdict(*, handoffs: bool = True) -> PlanUnificationVerdict:
         else [],
         process_start_id="start_ricambio",
     )
+
+
+def install_extractor(monkeypatch) -> None:
+    """L'estrattore finto: a ogni fonte il suo piano parziale."""
+
+    def _fake(title: str, source_text: str, *, with_quality_report: bool = True):
+        marker = next(marker for marker in PARTIAL_PLANS if marker in source_text)
+        return ProcessUnderstandingResult(status="success", process=PARTIAL_PLANS[marker]())
+
+    monkeypatch.setattr("backend.agents.process_synthesis.build_process_understanding", _fake)
+
+
+def extract(*, handoffs: bool, order: tuple[str, ...] = tuple(PARTIAL_PLANS)) -> CorpusExtraction:
+    """Il piano delle quattro fonti, dopo `install_extractor`."""
+    sources = [{"id": marker, "name": marker, "content": marker} for marker in order]
+    return extract_plan_from_sources(PROCESS_NAME, sources, unifier=lambda _: verdict(handoffs=handoffs))

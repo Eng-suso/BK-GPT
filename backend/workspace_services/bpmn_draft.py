@@ -306,18 +306,6 @@ def _semantic_model(snapshot: ProcessKnowledgeSnapshot) -> BPMNSemanticModel | N
     return model
 
 
-def _bpmn_process_id(process_name: str) -> str:
-    """L'id BPMN del processo, con la stessa formula di `prepare_bpmn_review`.
-
-    Ricalcolarla qui con un'altra regola produrrebbe un modello con un id
-    diverso a ogni ricompilazione, e le versioni del canvas smetterebbero di
-    essere confrontabili fra loro.
-    """
-    from backend.workspace_database import slugify
-
-    return f"Process_{slugify(process_name, 'process').replace('-', '_')}"
-
-
 def _recompile_from_plan(snapshot: ProcessKnowledgeSnapshot) -> BPMNSemanticModel:
     """La riparazione: ricompila il modello semantico dal piano persistito.
 
@@ -327,9 +315,11 @@ def _recompile_from_plan(snapshot: ProcessKnowledgeSnapshot) -> BPMNSemanticMode
     riferimenti che oggi non chiudono; il `ProcessUnderstanding` da cui nasce e'
     il dato autoritativo, e ricompilarlo e' deterministico.
     """
+    from backend.workspace_database._common import bpmn_process_id
+
     understanding = ProcessUnderstanding.model_validate(snapshot.process_understanding or {})
     return build_bpmn_semantic_model(
-        process_id=_bpmn_process_id(snapshot.process_name or snapshot.process_id),
+        process_id=bpmn_process_id(snapshot.process_name or snapshot.process_id),
         process_name=snapshot.process_name or snapshot.process_id,
         process=understanding,
     )

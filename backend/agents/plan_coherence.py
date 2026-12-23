@@ -530,9 +530,7 @@ def link_question_ids(plan: ProcessUnderstanding) -> set[str]:
     return {unknown_question_id(_question_text(data, piece)) for piece in _loose_pieces(data, start_id)}
 
 
-def link_answered_piece(
-    plan: ProcessUnderstanding | Mapping[str, Any], question: str, answer: str
-) -> ProcessUnderstanding | None:
+def link_answered_piece(plan: ProcessUnderstanding, question: str, answer: str) -> ProcessUnderstanding | None:
     """Il piano con il pezzo agganciato dove dice la risposta.
 
     Args:
@@ -547,8 +545,7 @@ def link_answered_piece(
     """
     from backend.agents.plan_consolidation import derive_path_order, rewrite_references
 
-    model = plan if isinstance(plan, ProcessUnderstanding) else ProcessUnderstanding.model_validate(plan)
-    data = model.model_dump(mode="json")
+    data = plan.model_dump(mode="json")
     labels = _node_labels(data)
     start_id = _known_start(data)
     if start_id is None:
@@ -583,14 +580,7 @@ def link_answered_piece(
         if source is None:
             return None
         alias[piece.last] = source
-        data["events"] = [
-            {**event, "type": "intermediate"} if event["id"] == first else event
-            for event in data["events"]
-            if event["id"] != piece.last
-        ]
-        data["flow_edges"].append(
-            {"id": f"answer_{source}_{first}", "source_id": source, "target_id": first, "label": "", "kind": "sequence"}
-        )
+        data = continue_after(data, end_id=piece.last, source=source, target=first)
     else:
         return None
     data = rewrite_references(data, alias, {})

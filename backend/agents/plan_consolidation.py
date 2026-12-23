@@ -46,6 +46,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from backend.agents.plan_coherence import (
+    _folded,
     close_loose_pieces,
     closing_step,
     describe_whole_process,
@@ -1200,12 +1201,14 @@ def derive_path_order(
     return out, anchor, basis, unordered
 
 
-def _declare_unordered(data: dict[str, Any], unordered: list[str]) -> tuple[dict[str, Any], list[str]]:
+def _declare_unordered(
+    data: dict[str, Any], unordered: list[str], *, asked: bool = False
+) -> tuple[dict[str, Any], list[str]]:
     """Il rilievo sui passaggi del percorso principale che nessuna fonte colloca, e quali restano."""
     path = data.get("main_success_path") or data.get("sequence") or []
     still = [node for node in unordered if node in path]
     findings = [item for item in data.get("consultant_findings") or [] if item.get("id") != ORDER_FINDING_ID]
-    if still:
+    if still and not asked:
         labels = _labels_by_id(data)
         findings.append(_order_finding([labels.get(node, node) for node in still], len(still)))
     return {**data, "consultant_findings": findings}, still
@@ -1231,10 +1234,6 @@ def _declared_start(data: dict[str, Any]) -> set[str]:
             if keys & names:
                 declared.add(entry.get("id"))
     return declared
-
-
-def _folded(value: Any) -> str:
-    return " ".join(str(value or "").split()).casefold()
 
 
 def _boundaries_for_order(
@@ -1448,12 +1447,8 @@ def consolidate_plan(
             ordered, start_id=start_id, source_paths=paths, partial_boundaries=partial_boundaries or {}
         )
         ordered = other_triggers_are_paths(ordered, start_id)
-        ordered, unordered = _declare_unordered(ordered, unordered)
-        if len(ordered["unknowns"]) > questions:
-            # La domanda dice gia' quale pezzo manca di collegamento, e si risponde li'.
-            ordered["consultant_findings"] = [
-                item for item in ordered["consultant_findings"] if item.get("id") != ORDER_FINDING_ID
-            ]
+        # Una domanda dice gia' quale pezzo manca di collegamento, e si risponde li'.
+        ordered, unordered = _declare_unordered(ordered, unordered, asked=len(ordered["unknowns"]) > questions)
         absorbed = {ref for item in unified if item.kind == "actor" for ref in item.absorbed_ids}
         ordered = one_company(
             ordered,
