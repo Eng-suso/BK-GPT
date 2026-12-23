@@ -204,7 +204,7 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
   await placement.getByRole("button", { name: "Salva modifiche", exact: true }).click();
   await expect(landscape.getByRole("heading", { name: "Abilitare il lavoro" })).toBeVisible();
   await expect(landscape.getByRole("button", { name: "Processi autonomi", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Processo «Gestire gli accessi» aggiornato.", { exact: true })).toHaveCount(0);
+  await expect(placement).toBeHidden();
   await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
   const overview = page.getByRole("region", { name: "Mappa delle interdipendenze" });
   await expect(overview).toBeVisible({ timeout: 40_000 });
