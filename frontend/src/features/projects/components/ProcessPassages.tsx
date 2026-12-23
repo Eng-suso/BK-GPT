@@ -50,6 +50,7 @@ export function PassageList({ clientId, passages, indirect, logs }: { clientId: 
               </strong>
               <PassageBadge passage={passage} />
             </div>
+            {passage.events.length > 0 && <p className="text-xs font-medium">{passage.events.join(" · ")}</p>}
             <PassageEvidence clientId={clientId} passage={passage} logs={logs} />
           </li>
         ))}
@@ -86,7 +87,7 @@ export function PassageEvidence({ clientId, passage, logs }: { clientId: string;
           </Button>}
           {reason === "no_data" && missing.map(process => (
             <Button key={process.id} size="sm" variant="outline" asChild>
-              <Link to={ROUTES.projects.simulation(process.projectId, process.id, "workspace?panel=eventLog")}><Database aria-hidden />{t("passages.addData", { name: process.name })}</Link>
+              <Link to={ROUTES.projects.simulation(process.projectId, process.id, "workspace?panel=eventLog")}><Database aria-hidden />{t(logs.get(process.id)?.state === "no_log" ? "passages.addData" : "passages.finishData", { name: process.name })}</Link>
             </Button>
           ))}
         </div>
@@ -148,19 +149,21 @@ function CaseTable({ clientId, from, to, finding, logs }: { clientId: string; fr
   const when = (moment: string | null, process: Passage["from"]) => moment
     ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: logs.get(process.id)?.timezone ?? undefined }).format(new Date(moment)) : null;
   const shown = [finding !== "no_origin" && from, finding !== "not_arrived" && to].filter(process => process !== false);
+  // Quando il codice e' gia' il nome del caso, una colonna in piu' ripete soltanto.
+  const named = cases.every(row => [row.from_case, row.to_case].every(name => name === null || name.toUpperCase() === row.code?.toUpperCase()));
   return (
     <div className="grid gap-2" aria-busy={query.isFetching || undefined}>
       <div className="passage-cases" role="region" tabIndex={0} aria-label={t(`passages.finding.${finding}`, { from: from.name, to: to.name })}>
         <table>
           <thead><tr>
-            <th scope="col">{t("passages.code")}</th>
+            {!named && <th scope="col">{t("passages.code")}</th>}
             {shown.map(process => <th key={process.id} scope="col">{t("passages.caseOf", { name: process.name })}</th>)}
             {finding === "after" && <th scope="col">{t("passages.waited")}</th>}
           </tr></thead>
           <tbody>
             {cases.map(row => (
               <tr key={`${row.from_case}>${row.to_case}`}>
-                <th scope="row">{row.code?.toUpperCase()}</th>
+                {!named && <th scope="row">{row.code?.toUpperCase()}</th>}
                 {shown.map(process => (
                   <td key={process.id}>
                     {process.id === from.id ? row.from_case : row.to_case}

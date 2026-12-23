@@ -402,7 +402,7 @@
   "passages": {
     "title": "Che cosa dicono i dati",
     "hint": "DeliR confronta gli event log dei processi e cerca gli stessi codici, per esempio il numero d’ordine.",
-    "checking": "Controllo delle frecce nei dati in corso…",
+    "checking": "Controllo delle frecce nei dati in corso… La prima volta, con file grandi, può servire un minuto.",
     "failed": "Non è stato possibile controllare le frecce nei dati",
     "retry": "Riprova",
     "state": {
@@ -434,6 +434,7 @@
       "checking": "Controllo nei dati in corso…"
     },
     "addData": "Carica i dati di {{name}}",
+    "finishData": "Completa i dati di {{name}}",
     "details": "Vedi i casi e il codice",
     "close": "Chiudi",
     "findings": "Casi del passaggio",

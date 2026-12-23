@@ -402,7 +402,7 @@
   "passages": {
     "title": "What the data says",
     "hint": "DeliR compares the event logs of the processes and looks for the same codes, such as the order number.",
-    "checking": "Checking the arrows against the data…",
+    "checking": "Checking the arrows against the data… The first time, with large files, it can take a minute.",
     "failed": "The arrows could not be checked against the data",
     "retry": "Retry",
     "state": {
@@ -434,6 +434,7 @@
       "checking": "Checking the data…"
     },
     "addData": "Upload data for {{name}}",
+    "finishData": "Finish the data for {{name}}",
     "details": "See cases and code",
     "close": "Close",
     "findings": "Cases of this handoff",

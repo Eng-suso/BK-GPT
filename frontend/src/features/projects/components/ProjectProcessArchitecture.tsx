@@ -39,10 +39,10 @@ export function ProjectProcessOverview({ project }: { project: Project }) {
         </div>
       </header>
       <Tabs value={view} onValueChange={value => setView(value as typeof view)} className="gap-0">
-        <TabsList variant="line" aria-label={t("architecture.landscape")} className="mx-4">
-          <TabsTrigger value="area">{t("architecture.areas")}</TabsTrigger>
-          <TabsTrigger value="macro">{t("architecture.macros")}</TabsTrigger>
-          <TabsTrigger value="dependencies">{t("architecture.projectDependencies")}</TabsTrigger>
+        <TabsList variant="line" aria-label={t("architecture.landscape")} className="mx-1 gap-0 sm:mx-4 sm:gap-1">
+          <TabsTrigger value="area" className="max-sm:px-2 max-sm:text-xs">{t("architecture.areas")}</TabsTrigger>
+          <TabsTrigger value="macro" className="max-sm:px-2 max-sm:text-xs">{t("architecture.macros")}</TabsTrigger>
+          <TabsTrigger value="dependencies" className="max-sm:px-2 max-sm:text-xs">{t("architecture.projectDependencies")}</TabsTrigger>
         </TabsList>
         {view !== "dependencies" && <TabsContent value={view}><CompanyProcessLandscape clientId={project.clientId} clientName={project.client} view={view} /></TabsContent>}
         <TabsContent value="dependencies"><ProjectDependencies project={project} /></TabsContent>
@@ -73,7 +73,8 @@ function ProjectDependencies({ project }: { project: Project }) {
     })),
     edges: unique.map(({ from, to, events, state, link }) => ({
       from: from.id, to: to.id, tone: PASSAGE_TONES[state],
-      label: [...events, state !== "contradicted" && state !== "unverified" && link?.wait ? formatDuration(link.wait.typical, lang) : ""].filter(Boolean).join(" · ") || undefined,
+      // Vista nei dati: l'attesa. Il nome del passaggio sta nell'elenco sotto, insieme non ci starebbero.
+      label: PASSAGE_TONES[state] === "green" && link?.wait ? formatDuration(link.wait.typical, lang) : events.join(" · ") || undefined,
     })),
   };
   return (

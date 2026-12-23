@@ -16,7 +16,7 @@ import { Surface } from "@/ui/surface";
 import { useClientProcessesQuery } from "../api";
 import { placementKey, processAreaTones } from "../processPlacement";
 import { useProcessBoundaries } from "../processHandoffs";
-import { chainLength, PASSAGE_TONES, usePassages, type Passage } from "../processLinks";
+import { chainSteps, PASSAGE_TONES, usePassages, type Passage } from "../processLinks";
 import { ProcessFormDialog } from "./ProcessFormDialog";
 
 type View = "area" | "macro";
@@ -71,7 +71,7 @@ function AreaNetwork({ groups, links, pick, selected, toneOf, partial }: {
   const { t } = useTranslation("projects");
   const { ref, width } = useElementWidth<HTMLDivElement>();
   // Una catena lunga in un riquadro stretto si legge dall'alto in basso.
-  const direction = width >= 480 && width >= chainLength(links) * 200 - 100 ? "right" : "down";
+  const direction = width >= 480 && width >= Math.max(1, ...chainSteps(links).values()) * 200 - 100 ? "right" : "down";
   const spec: FlowSpec = {
     type: "flow", direction,
     nodes: groups.map(group => ({

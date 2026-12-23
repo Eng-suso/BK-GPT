@@ -29,9 +29,9 @@ const link: ProcessLink = {
 };
 const confirmed: Passage = { from: buy, to: store, events: ["Ordine emesso"], state: "confirmed", reason: null, link, missing: [] };
 
-function show(passage: Passage) {
+function show(passage: Passage, known = logs) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} logs={logs} /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} logs={known} /></MemoryRouter></QueryClientProvider>);
   return userEvent.setup();
 }
 
@@ -56,6 +56,15 @@ describe("PassageList", () => {
     expect(http.mock.calls[0][0]).toBe("/v1/workspace/clients/acme/process-links/buy/store/cases?finding=not_arrived&offset=0&limit=10");
     await user.click(screen.getByRole("button", { name: "Successivi" }));
     await waitFor(() => expect(http.mock.calls.at(-1)![0]).toContain("offset=10"));
+  });
+
+  it("does not repeat the code when it is already the name of the case", async () => {
+    http.mockResolvedValue({ total: 1, cases: [{ code: "po4501", from_case: "PO4501", from_end: "2026-03-02T09:30:00Z", to_case: "PO4501", to_start: "2026-03-01T09:30:00Z" }] });
+    const user = show(confirmed);
+    await user.click(screen.getByRole("button", { name: /Vedi i casi e il codice/ }));
+    await user.click(screen.getByRole("button", { name: /Magazzino parte prima di Acquisti/ }));
+    expect(await screen.findByRole("columnheader", { name: "Caso in Magazzino" })).toBeVisible();
+    expect(screen.queryByRole("columnheader", { name: "Codice" })).toBeNull();
   });
 
   it("saves the shared code in the order of the arrow, even when the data goes the other way", async () => {
@@ -91,8 +100,13 @@ describe("PassageList", () => {
     expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-links/buy/store", { method: "DELETE" });
   });
 
+  it("asks to finish the data when the file is there but not read yet", () => {
+    show({ ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] }, new Map([...logs, ["store", { ...logs.get("store")!, state: "not_mapped" as const }]]));
+    expect(screen.getByRole("link", { name: "Completa i dati di Magazzino" })).toBeVisible();
+  });
+
   it("links to the upload of the process that has no data", () => {
-    show({ ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] });
+    show({ ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] }, new Map([...logs, ["store", { ...logs.get("store")!, state: "no_log" as const }]]));
     expect(screen.getByRole("link", { name: "Carica i dati di Magazzino" })).toHaveAttribute("href", "/projects/p1/processes/store/simulation/workspace?panel=eventLog");
   });
 

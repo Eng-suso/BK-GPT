@@ -65,6 +65,8 @@ export function useProcessLinks(clientId: string) {
     queryKey: linksKey(clientId),
     enabled: Boolean(clientId),
     queryFn: async () => processLinksSchema.parse(await http<unknown>(path(clientId))),
+    // Chi torna dal caricamento di un file vede subito la mappa aggiornata; il server tiene le risposte pronte.
+    staleTime: 0,
     retry: false,
   });
 }
@@ -148,6 +150,9 @@ export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], d
     if (link.through) indirect += 1;
     else passages.push({ from, to, events: [], state: "found", reason: null, link, missing: [] });
   }
+  // Nell'ordine in cui il lavoro passa, lo stesso del disegno.
+  const steps = chainSteps(passages.map(({ from, to }) => ({ from: from.id, to: to.id })));
+  passages.sort((one, other) => steps.get(one.from.id)! - steps.get(other.from.id)! || steps.get(one.to.id)! - steps.get(other.to.id)!);
   return { passages, indirect };
 }
 
@@ -164,12 +169,12 @@ export function usePassages(clientId: string, processes: ProjectProcess[], bound
 /** Il tono di una freccia: continua se i dati la mostrano, rossa se la smentiscono, tratteggiata se e' solo un nome. */
 export const PASSAGE_TONES = { confirmed: "green", found: "green", contradicted: "red", unverified: undefined } as const;
 
-/** Quanti passi ha la catena piu' lunga: dice se il disegno sta in orizzontale. */
-export function chainLength(links: { from: string; to: string }[]): number {
+/** A che passo della catena sta ogni nodo, dal primo in poi. */
+export function chainSteps(links: { from: string; to: string }[]): Map<string, number> {
   const steps = new Map(links.flatMap(link => [[link.from, 1], [link.to, 1]]));
   // Con un giro le frecce non finiscono mai: tanti passaggi quanti i nodi bastano.
   for (let turn = 1; turn < steps.size; turn += 1) {
     for (const link of links) steps.set(link.to, Math.max(steps.get(link.to)!, Math.min(steps.size, steps.get(link.from)! + 1)));
   }
-  return Math.max(1, ...steps.values());
+  return steps;
 }

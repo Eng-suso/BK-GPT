@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ProjectProcess } from "@/contracts/workspace";
-import { chainLength, readPassages, type ProcessLink, type ProcessLinks, type ProcessLog } from "./processLinks";
+import { chainSteps, readPassages, type ProcessLink, type ProcessLinks, type ProcessLog } from "./processLinks";
 
 const process = (id: string) => ({ id, name: id.toUpperCase(), projectId: "p", bpmnModelId: id, owner: "", readiness: 0, stage: "AS-IS", status: "Bozza" }) as ProjectProcess;
 const processes = ["a", "b", "c"].map(process);
@@ -58,15 +58,20 @@ describe("readPassages", () => {
     expect(readPassages(processes, [], answer).passages).toEqual([]);
   });
 
+  it("lists the arrows in the order the work moves", () => {
+    const { passages } = readPassages(processes, [{ from: "b", to: "c", label: "x" }, { from: "a", to: "b", label: "y" }], data());
+    expect(passages.map(item => item.from.id)).toEqual(["a", "b"]);
+  });
+
   it("draws two events between the same processes as one arrow", () => {
     expect(only(data(), [...drawn, { from: "a", to: "b", label: "Ordine urgente" }]).events).toEqual(["Ordine emesso", "Ordine urgente"]);
   });
 });
 
-describe("chainLength", () => {
-  it("counts the steps of the longest chain, and does not hang on a loop", () => {
-    expect(chainLength([])).toBe(1);
-    expect(chainLength([{ from: "b", to: "c" }, { from: "a", to: "b" }, { from: "a", to: "c" }])).toBe(3);
-    expect(chainLength([{ from: "a", to: "b" }, { from: "b", to: "a" }])).toBe(2);
+describe("chainSteps", () => {
+  it("puts each process after the ones it waits for, and does not hang on a loop", () => {
+    expect([...chainSteps([])]).toEqual([]);
+    expect(chainSteps([{ from: "b", to: "c" }, { from: "a", to: "b" }, { from: "a", to: "c" }])).toEqual(new Map([["a", 1], ["b", 2], ["c", 3]]));
+    expect(chainSteps([{ from: "a", to: "b" }, { from: "b", to: "a" }]).size).toBe(2);
   });
 });
