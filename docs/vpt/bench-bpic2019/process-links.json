@@ -1,0 +1,300 @@
+{
+  "checks": 42,
+  "same": 42,
+  "rows": [
+    {
+      "from": "Richieste",
+      "to": "Magazzino",
+      "check": "in comune",
+      "delir": 42858,
+      "independent": 42858
+    },
+    {
+      "from": "Richieste",
+      "to": "Magazzino",
+      "check": "solo prima",
+      "delir": 3734,
+      "independent": 3734
+    },
+    {
+      "from": "Richieste",
+      "to": "Magazzino",
+      "check": "solo dopo",
+      "delir": 192663,
+      "independent": 192663
+    },
+    {
+      "from": "Richieste",
+      "to": "Magazzino",
+      "check": "a processo finito",
+      "delir": 42858,
+      "independent": 42858
+    },
+    {
+      "from": "Richieste",
+      "to": "Magazzino",
+      "check": "in anticipo",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Richieste",
+      "to": "Magazzino",
+      "check": "attesa tipica",
+      "delir": 892860.0,
+      "independent": 892860.0
+    },
+    {
+      "from": "Richieste",
+      "to": "Magazzino",
+      "check": "attesa media",
+      "delir": 1322377.575,
+      "independent": 1322377.575
+    },
+    {
+      "from": "Richieste",
+      "to": "Contabilità",
+      "check": "in comune",
+      "delir": 37160,
+      "independent": 37160
+    },
+    {
+      "from": "Richieste",
+      "to": "Contabilità",
+      "check": "solo prima",
+      "delir": 9432,
+      "independent": 9432
+    },
+    {
+      "from": "Richieste",
+      "to": "Contabilità",
+      "check": "solo dopo",
+      "delir": 175049,
+      "independent": 175049
+    },
+    {
+      "from": "Richieste",
+      "to": "Contabilità",
+      "check": "a processo finito",
+      "delir": 37160,
+      "independent": 37160
+    },
+    {
+      "from": "Richieste",
+      "to": "Contabilità",
+      "check": "in anticipo",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Richieste",
+      "to": "Contabilità",
+      "check": "attesa tipica",
+      "delir": 2219400.0,
+      "independent": 2219400.0
+    },
+    {
+      "from": "Richieste",
+      "to": "Contabilità",
+      "check": "attesa media",
+      "delir": 2545711.142,
+      "independent": 2545711.142
+    },
+    {
+      "from": "Richieste",
+      "to": "Acquisti",
+      "check": "in comune",
+      "delir": 46592,
+      "independent": 46592
+    },
+    {
+      "from": "Richieste",
+      "to": "Acquisti",
+      "check": "solo prima",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Richieste",
+      "to": "Acquisti",
+      "check": "solo dopo",
+      "delir": 205142,
+      "independent": 205142
+    },
+    {
+      "from": "Richieste",
+      "to": "Acquisti",
+      "check": "a processo finito",
+      "delir": 46592,
+      "independent": 46592
+    },
+    {
+      "from": "Richieste",
+      "to": "Acquisti",
+      "check": "in anticipo",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Richieste",
+      "to": "Acquisti",
+      "check": "attesa tipica",
+      "delir": 38940.0,
+      "independent": 38940.0
+    },
+    {
+      "from": "Richieste",
+      "to": "Acquisti",
+      "check": "attesa media",
+      "delir": 80257.897,
+      "independent": 80257.897
+    },
+    {
+      "from": "Magazzino",
+      "to": "Contabilità",
+      "check": "in comune",
+      "delir": 211216,
+      "independent": 211216
+    },
+    {
+      "from": "Magazzino",
+      "to": "Contabilità",
+      "check": "solo prima",
+      "delir": 24305,
+      "independent": 24305
+    },
+    {
+      "from": "Magazzino",
+      "to": "Contabilità",
+      "check": "solo dopo",
+      "delir": 993,
+      "independent": 993
+    },
+    {
+      "from": "Magazzino",
+      "to": "Contabilità",
+      "check": "a processo finito",
+      "delir": 192899,
+      "independent": 192899
+    },
+    {
+      "from": "Magazzino",
+      "to": "Contabilità",
+      "check": "in anticipo",
+      "delir": 16359,
+      "independent": 16359
+    },
+    {
+      "from": "Magazzino",
+      "to": "Contabilità",
+      "check": "attesa tipica",
+      "delir": 985740.0,
+      "independent": 985740.0
+    },
+    {
+      "from": "Magazzino",
+      "to": "Contabilità",
+      "check": "attesa media",
+      "delir": 1804690.183,
+      "independent": 1804690.183
+    },
+    {
+      "from": "Acquisti",
+      "to": "Magazzino",
+      "check": "in comune",
+      "delir": 235521,
+      "independent": 235521
+    },
+    {
+      "from": "Acquisti",
+      "to": "Magazzino",
+      "check": "solo prima",
+      "delir": 16213,
+      "independent": 16213
+    },
+    {
+      "from": "Acquisti",
+      "to": "Magazzino",
+      "check": "solo dopo",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Acquisti",
+      "to": "Magazzino",
+      "check": "a processo finito",
+      "delir": 228119,
+      "independent": 228119
+    },
+    {
+      "from": "Acquisti",
+      "to": "Magazzino",
+      "check": "in anticipo",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Acquisti",
+      "to": "Magazzino",
+      "check": "attesa tipica",
+      "delir": 710640.0,
+      "independent": 710640.0
+    },
+    {
+      "from": "Acquisti",
+      "to": "Magazzino",
+      "check": "attesa media",
+      "delir": 1166039.818,
+      "independent": 1166039.818
+    },
+    {
+      "from": "Acquisti",
+      "to": "Contabilità",
+      "check": "in comune",
+      "delir": 212209,
+      "independent": 212209
+    },
+    {
+      "from": "Acquisti",
+      "to": "Contabilità",
+      "check": "solo prima",
+      "delir": 39525,
+      "independent": 39525
+    },
+    {
+      "from": "Acquisti",
+      "to": "Contabilità",
+      "check": "solo dopo",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Acquisti",
+      "to": "Contabilità",
+      "check": "a processo finito",
+      "delir": 207830,
+      "independent": 207830
+    },
+    {
+      "from": "Acquisti",
+      "to": "Contabilità",
+      "check": "in anticipo",
+      "delir": 0,
+      "independent": 0
+    },
+    {
+      "from": "Acquisti",
+      "to": "Contabilità",
+      "check": "attesa tipica",
+      "delir": 1919220.0,
+      "independent": 1919220.0
+    },
+    {
+      "from": "Acquisti",
+      "to": "Contabilità",
+      "check": "attesa media",
+      "delir": 2732879.09,
+      "independent": 2732879.09
+    }
+  ]
+}
