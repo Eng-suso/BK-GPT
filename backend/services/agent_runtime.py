@@ -66,6 +66,8 @@ except ImportError:  # pragma: no cover - langsmith is provided by LangChain dep
 
 
 THREAD_LOCK_TIMEOUT_SECONDS = 30
+#: L'evento che dice che la risposta e' finita, anche se il turno non lo e' ancora.
+ANSWER_COMPLETE = "answer_complete"
 # Il ciclo di lettura della coda si sveglia per accorgersi che il worker e' morto
 # senza sentinella. Non e' piu' un battito che genera testo: il progresso esce
 # quando cambia la fase, non allo scadere di un timer.
@@ -1164,6 +1166,18 @@ def stream_agent_events(
                         ).model_dump(),
                     )
                 )
+
+            # La risposta e' intera: chi la archivia lo fa adesso, non dopo la
+            # lettura della scheda qui sotto, che dura qualche secondo.
+            enqueue(
+                AgentStreamEvent(
+                    type="trace",
+                    request_id=context.request_id,
+                    trace_id=context.trace_id,
+                    thread_id=thread_id,
+                    payload=trace_event(context, ANSWER_COMPLETE, message="Risposta completa.").model_dump(),
+                )
+            )
 
             # Solo in autonomia Auto: in Chiedi e Manuale nessuno scrive senza un si'.
             if (chat_mode or DEFAULT_CHAT_MODE) == "agent" and not consumer_gone.is_set():
