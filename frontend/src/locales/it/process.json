@@ -2351,7 +2351,8 @@
         "caseAttributes": "Attributi del caso",
         "casePriorities": "Priorità dei casi",
         "excludedResourceIds": "Risorse escluse",
-        "dismissedClaims": "Fonti scartate"
+        "dismissedClaims": "Fonti scartate",
+        "waits": "Attese"
       },
       "branchTo": "Ramo verso {{target}}",
       "workspace": {
@@ -2410,7 +2411,79 @@
       },
       "legend": "Modificato nello scenario {{label}}",
       "unavailable": "Il workspace degli scenari non risponde: per ora modifichi la bozza salvata in questo browser.",
-      "notSaved": "Lo scenario non è stato salvato: riprova prima di avviare il run."
+      "notSaved": "Lo scenario non è stato salvato: riprova prima di avviare il run.",
+      "proposal": {
+        "list": "Proposte To-Be da misurare",
+        "listFailed": "Le proposte disegnate non si sono caricate: ricarica la pagina.",
+        "stale": "Il processo di oggi è cambiato dopo questa proposta: aggiornala in «Alternative di processo», poi misurala.",
+        "measure": "Misura l’effetto",
+        "measureFor": "Misura l’effetto di «{{name}}»",
+        "title": "Misura l’effetto di «{{name}}»",
+        "intro": "I passi rimasti tengono i valori di oggi; se il disegno li sposta a un altro ruolo, li fa quel ruolo. Servono solo i valori di ciò che oggi non esiste: scrivi la tua stima, resta segnata come ipotesi e la puoi cambiare.",
+        "nothingNew": "I passi rimasti tengono i valori di oggi e il disegno non ne aggiunge altri: si può simulare subito.",
+        "role": "Ruolo nuovo: {{name}}",
+        "amount": "Quante persone",
+        "cost": "Costo orario, €",
+        "task": "Passo nuovo: {{name}}",
+        "minutes": "Quanto dura, in minuti",
+        "who": "Chi lo fa",
+        "whoPlaceholder": "Scegli il ruolo",
+        "gateway": "Scelta nuova: {{name}}",
+        "share": "Casi verso «{{target}}», %",
+        "shareNamed": "«{{name}}», verso «{{target}}», %",
+        "total": "Le quote fanno {{total}}%: devono fare 100%.",
+        "incomplete": "Completa i campi per continuare.",
+        "submit": "Crea e simula",
+        "assumptions": "Ipotesi sui passi nuovi e valori cambiati",
+        "wait": "Attesa nuova: {{name}}",
+        "hours": "Quanto si aspetta di solito, in ore",
+        "shareOnly": "«{{name}}», %",
+        "shareNumber": "Strada {{number}}, %",
+        "thousands": "Non è chiaro se il punto o la virgola separa le migliaia: scrivi 1500, oppure 1,5.",
+        "outdated": "Il processo di oggi è cambiato dopo questa proposta, quindi rilanciare non basta: aggiornala in «Alternative di processo», poi misurala di nuovo."
+      },
+      "effects": {
+        "rules": "Regole del processo",
+        "noRules": "Nessuna regola salvata per questo processo. Si scrivono in «Event log», al passo «Regole».",
+        "failed": "Regole e processi a valle non si sono caricati.",
+        "retry": "Riprova",
+        "status": {
+          "broken": "Violata dalla proposta",
+          "idle": "Non controlla più niente",
+          "condition": "Da verificare",
+          "people": "Da verificare",
+          "not_drawn": "Non verificabile",
+          "as_today": "Come oggi",
+          "kept": "Rispettata"
+        },
+        "detail": {
+          "broken": "La violano {{after}} casi simulati su {{cases}}. Oggi: {{before}} su {{casesToday}}.",
+          "idle": "Nella proposta nessun caso arriva più al passo da controllare. Oggi la regola riguarda {{casesToday}} casi simulati.",
+          "condition": "Vale solo per certi casi, secondo «{{column}}», e la simulazione non conosce quel dato. Contando tutti i casi non la rispettano {{after}} su {{cases}}; oggi {{before}} su {{casesToday}}.",
+          "people": "In {{after}} casi simulati su {{cases}} i due passi toccano alla stessa persona: il disegno non lo impedisce. Oggi: {{before}} su {{casesToday}}.",
+          "not_drawn": "Un passo di questa regola non si ritrova nel disegno di oggi. Abbinalo in «Event log», al passo «Attività».",
+          "as_today": "La violano {{after}} casi simulati su {{cases}}; oggi {{before}} su {{casesToday}}. La proposta non la peggiora.",
+          "kept": "Nessuno dei {{cases}} casi simulati la viola."
+        },
+        "downstream": "Processi a valle",
+        "noDownstream": "I dati non mostrano altri processi che ricevono questi casi. Si collegano dalla mappa dei processi, caricando i loro log.",
+        "after": "dopo «{{name}}»",
+        "shift": {
+          "earlier": "I casi arrivano in media {{time}} prima.",
+          "later": "I casi arrivano in media {{time}} dopo.",
+          "unclear": "Nessuno spostamento certo: la differenza di tempo può essere il caso.",
+          "none": "Nessuno spostamento: i suoi casi cominciano prima che questo processo finisca."
+        },
+        "reach": "Riguarda {{after}} casi collegati su {{linked}}: gli altri cominciano prima che questo processo finisca.",
+        "wait": "Fra i due processi di solito passano {{time}}.",
+        "assumption": "Stima: l’attesa fra un processo e l’altro resta quella di oggi e i processi a valle reggono il nuovo ritmo.",
+        "kept_one": "Un’altra regola resta rispettata",
+        "kept_other": "Altre {{count}} regole restano rispettate",
+        "allKept_one": "La regola resta rispettata",
+        "allKept_other": "Tutte le {{count}} regole restano rispettate",
+        "singleRun": "Una sola simulazione per parte: la differenza può essere il caso."
+      },
+      "drawingUnavailable": "Il disegno di una proposta non si è caricato: ricarica la pagina."
     },
     "sensitivity": {
       "title": "Sensitività delle ipotesi",
@@ -2494,7 +2567,10 @@
       "riskReadiness": "Prontezza complessiva {{level}}: i risultati dipendono da ipotesi ancora da verificare.",
       "footer": "Generato da DeliR dai run e dallo scenario salvati: ogni numero viene da una simulazione registrata.",
       "download": "Decision record",
-      "downloadFor": "Scarica il decision record di {{name}}"
+      "downloadFor": "Scarica il decision record di {{name}}",
+      "effectsTitle": "Regole e processi a valle",
+      "effectsUnknown": "Regole del processo e processi a valle non sono stati verificati su questo scenario: aggiorna le simulazioni e scarica di nuovo il documento.",
+      "noRules": "Nessuna regola salvata per questo processo."
     },
     "interpretation": {
       "same": "Il vincolo resta «{{name}}».",

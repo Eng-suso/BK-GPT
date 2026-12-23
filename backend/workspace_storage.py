@@ -364,6 +364,10 @@ class WorkspaceSimulationScenario(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
     # SIM-28: l'alternativa implementata, con la previsione e i KPI osservati prima e dopo.
     outcome_json: Mapped[str | None] = mapped_column(Text)
+    # Una proposta To-Be: il suo disegno, e l'impronta di quello di oggi da cui e' partita.
+    proposal_id: Mapped[str | None] = mapped_column(Text)
+    bpmn_xml: Mapped[str | None] = mapped_column(Text)
+    base_fingerprint: Mapped[str | None] = mapped_column(Text)
 
 
 class WorkspaceEventLog(WorkspaceBase):

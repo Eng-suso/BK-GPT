@@ -35,6 +35,8 @@ export type DecisionRecordInput = {
   reading?: string[];
   /** SIM-24b: lo stesso confronto redatto per il cliente, se il consulente l'ha fatto scrivere. */
   narrative?: string | null;
+  /** M7: regole e processi a valle, gia' in parole; ``null`` = non si sono potuti verificare. */
+  effects?: { rules: string[]; broken: string[]; downstream: string[] } | null;
 };
 
 const escape = (value: string) =>
@@ -112,6 +114,8 @@ export function decisionRecordHtml(input: DecisionRecordInput, t: T, lang: "it" 
   if (input.deltas.mismatch) risks.push(k("mismatch"));
   if (input.alternative.results.status === "stale" || input.asIs.results.status === "stale") risks.push(k("riskStale"));
   if (input.deltas.paired === null && !input.deltas.mismatch) risks.push(k("riskSingle"));
+  risks.push(...input.effects?.broken ?? []);
+  if (input.effects === null) risks.push(k("effectsUnknown"));
   if (input.readiness.overall !== "high") risks.push(k("riskReadiness", { level: t(`simulation.provenance.confidence.${input.readiness.overall}`) }));
   for (const conflict of input.conflicts) {
     risks.push(t("simulation.sourceConflicts.question", {
@@ -155,6 +159,10 @@ ${input.alternative.changes.length ? list(input.alternative.changes) : `<p>${esc
 <p class="note">${escape(method)}</p>
 ${input.reading?.length ? `<p><b>${escape(t("simulation.interpretation.title"))}.</b> ${escape(input.reading.join(" "))}</p>` : ""}
 ${input.narrative ? `<p><b>${escape(t("simulation.narrative.recordTitle"))}.</b> ${escape(input.narrative)}</p><p class="note">${escape(t("simulation.narrative.source"))}</p>` : ""}
+
+${input.effects === undefined ? "" : `<h2>${escape(k("effectsTitle"))}</h2>
+${input.effects === null ? `<p>${escape(k("effectsUnknown"))}</p>` : `${input.effects.rules.length ? list(input.effects.rules) : `<p>${escape(k("noRules"))}</p>`}
+${list(input.effects.downstream)}`}`}
 
 <h2>${escape(k("assumptionsTitle"))}</h2>
 <table><thead><tr><th scope="col">${escape(k("family"))}</th><th scope="col">${escape(k("readiness"))}</th><th scope="col">${escape(k("confidence"))}</th></tr></thead>
