@@ -544,8 +544,10 @@ def _assemble_model(
         preserveNotation=preserve_notation,
     )
     # Un piano che si disegna com'e' tiene ogni elemento e ogni flusso, ma oltre la
-    # misura di una vista si legge a fasi come gli altri.
-    if not preserve_notation or len(nodes) > MAX_ELEMENTS_IN_ONE_VIEW:
+    # misura di una vista si legge a fasi come gli altri. Con piu' processi, uno per
+    # azienda, resta com'e': una fase non puo' stare a cavallo di due.
+    one_process = not any(node.processId for node in nodes)
+    if not preserve_notation or one_process and len(nodes) > MAX_ELEMENTS_IN_ONE_VIEW:
         fold_into_phases(model, process, used_ids)
     model.compilationPlan = build_bpmn_compilation_plan(
         process_id=safe_process_id,

@@ -205,6 +205,8 @@ def test_a_new_step_joins_the_phase_of_the_step_it_is_connected_to():
     xml, _ = connect_bpmn_elements(xml, neighbour, added["id"], flow_id="new_flow")
     inside = next(sub for sub in _phases_of(ET.fromstring(xml)) if sub.get("id") == phase.get("id"))
     assert {added["id"], neighbour, "new_flow"} <= {e.get("id") for e in inside}
+    lanes = [{ref.text for ref in lane.iterfind("b:flowNodeRef", NS)} for lane in inside.iter(f"{{{NS['b']}}}lane")]
+    assert any({added["id"], neighbour} <= members for members in lanes)
     assert validate_bpmn_layout(xml)["valid"], validate_bpmn_layout(xml)["issues"]
     assert apply_enterprise_layout(xml) == xml
 
@@ -238,3 +240,19 @@ def test_the_drawing_the_browser_tests_open_is_the_one_the_compiler_makes():
         process_id="ciclo", process_name="Ciclo passivo", process=purchase_to_pay(),
     )))
     assert xml == Path("e2e/fixtures/phases/purchase.bpmn").read_text(encoding="utf-8")
+
+
+def test_two_companies_with_their_own_process_are_not_cut_into_phases():
+    """Una fase raccoglie lavoro di un processo solo: con due processi disegnati il modello resta com'e'."""
+    process = interviews(4)
+    pools = process.bpmn_topology.pools
+    pools.append(pools[0].model_copy(update={"id": "fornitore", "label": "Fornitore", "rendering": "expanded"}))
+    moved = {actor.id for actor in process.actors if actor.id.startswith("v3_")}
+    pools[0].actor_ids = [actor_id for actor_id in pools[0].actor_ids if actor_id not in moved]
+    pools[1].actor_ids = sorted(moved)
+    for lane in process.bpmn_topology.lanes:
+        if set(lane.actor_ids) <= moved:
+            lane.pool_id = "fornitore"
+    model = compiled(process)
+    assert any(node.processId for node in model.flowNodes)
+    assert not any(node.type == "subProcess" for node in model.flowNodes)

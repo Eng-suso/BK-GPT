@@ -419,6 +419,37 @@ def _parent_of(root: ET.Element, element: ET.Element) -> ET.Element:
     return next(parent for parent in root.iter() if element in parent)
 
 
+def _move_into(root: ET.Element, element: ET.Element, scope: ET.Element, other: ET.Element, *, beside: ET.Element) -> None:
+    """Take a step, with the events on its border, from one scope into another.
+
+    It keeps its lane when that lane is drawn in the new scope, and otherwise
+    joins the lane of the step it is connected to.
+    """
+    moved = [element, *(e for e in _boundary_events(root) if e.attrib.get("attachedToRef") == element.attrib.get("id"))]
+    for item in moved:
+        scope.remove(item)
+        other.append(item)
+
+    def lanes_of(container: ET.Element, node: ET.Element) -> list[tuple[ET.Element, ET.Element]]:
+        return [
+            (lane, ref) for lane in container.iter(_bpmn_tag("lane")) for ref in lane.findall(_bpmn_tag("flowNodeRef"))
+            if (ref.text or "").strip() == node.attrib.get("id")
+        ]
+
+    kept = {id(lane) for lane in other.iter(_bpmn_tag("lane"))}
+    beside_lanes = [lane for lane, _ in lanes_of(other, beside)]
+    for item in moved:
+        placed = False
+        for lane, ref in lanes_of(root, item):
+            if id(lane) in kept:
+                placed = True
+            else:
+                lane.remove(ref)
+        if not placed:
+            for lane in beside_lanes:
+                ET.SubElement(lane, _bpmn_tag("flowNodeRef")).text = item.attrib["id"]
+
+
 def _shared_scope(root: ET.Element, source: ET.Element, target: ET.Element) -> ET.Element:
     """The process or phase both ends belong to: a sequence flow never crosses its border (BPMN 13.3.4).
 
@@ -431,12 +462,7 @@ def _shared_scope(root: ET.Element, source: ET.Element, target: ET.Element) -> E
     joined = {end for flow in _sequence_flows(root) for end in (flow.attrib.get("sourceRef"), flow.attrib.get("targetRef"))}
     for element, scope, other in ((target, target_scope, source_scope), (source, source_scope, target_scope)):
         if element.attrib.get("id") not in joined:
-            scope.remove(element)
-            other.append(element)
-            for lane in root.iter(_bpmn_tag("lane")):
-                for ref in lane.findall(_bpmn_tag("flowNodeRef")):
-                    if (ref.text or "").strip() == element.attrib.get("id"):
-                        lane.remove(ref)
+            _move_into(root, element, scope, other, beside=target if element is source else source)
             return other
     raise ValueError("I due elementi stanno in fasi diverse: collega le fasi, non i passaggi dentro.")
 
