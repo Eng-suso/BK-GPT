@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable
 from functools import lru_cache
 
@@ -120,11 +121,19 @@ def _same_text(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
+def _names(text: str, name: str) -> bool:
+    """Il testo dice questo nome per intero, non una parola che lo contiene."""
+    wanted = _same_text(name)
+    return bool(wanted) and re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", text) is not None
+
+
 def projects_of_turn(scope: ChatScope | None, text: str) -> list[dict]:
     """Gli incarichi di cui parla un turno.
 
     Dentro un progetto, un processo o il canvas e' uno solo. Nella chat del
-    consulente sono quelli nominati per nome, o quelli del cliente nominato.
+    consulente sono quelli nominati per nome, o quelli del cliente nominato. Un
+    incarico che si chiama con una parola comune ("Ordini") conta solo se lo
+    scambio nomina anche il suo cliente.
     """
     project_id = getattr(scope, "project_id", None)
     if project_id:
@@ -132,9 +141,12 @@ def projects_of_turn(scope: ChatScope | None, text: str) -> list[dict]:
         return [project] if project and not project["archived_at"] else []
     spoken = _same_text(text)
     projects = workspace_database.list_projects()
-    named = [project for project in projects if _same_text(project["name"]) in spoken]
-    if not named:
-        named = [project for project in projects if _same_text(project["client"]) in spoken]
+    of_client = [project for project in projects if _names(spoken, project["client"])]
+    named = [
+        project
+        for project in projects
+        if _names(spoken, project["name"]) and (len(project["name"].split()) > 1 or project in of_client)
+    ] or of_client
     # Un cliente con molti incarichi non dice di quale si parla: meglio non toccare.
     return named if len(named) <= MAX_PROJECTS else []
 

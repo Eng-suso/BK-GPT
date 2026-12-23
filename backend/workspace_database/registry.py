@@ -146,7 +146,7 @@ def client_to_dict(client: WorkspaceClient, documents: list[str] | None = None) 
         session = object_session(client)
         documents = _client_documents(session, [client.id])[client.id] if session else []
     current = [project for project in projects if project.status != "Completato"]
-    next_activity = current[0].next_step if current else "Nessuna attivita aperta"
+    next_activity = next((project.next_step for project in current if project.next_step), "Nessuna attività aperta")
 
     return {
         "id": client.id,
@@ -604,7 +604,7 @@ def update_project(
         if progress is not None:
             project.progress = max(0, min(int(progress), 100))
         if next_step is not None:
-            project.next_step = next_step.strip() or UNKNOWN_NEXT_STEP
+            project.next_step = next_step.strip()
         if milestones is not None:
             project.milestones_json = encode_milestones(
                 merge_milestones(decode_milestones(project.milestones_json), milestones)
@@ -620,7 +620,8 @@ def update_project(
             for field in PROJECT_TRACKED_FIELDS:
                 if getattr(project, field) != before[field]:
                     tracking[field] = {
-                        "by": decided_by,
+                        # Cambiarlo a voce in chat non toglie il fermo messo a mano.
+                        "by": "consultant" if field in pinned else decided_by,
                         "reason": (reasons or {}).get(field, ""),
                         "at": datetime.now(UTC).isoformat(timespec="seconds"),
                     }

@@ -90,6 +90,33 @@ def test_what_the_consultant_fixed_stays_until_given_back(project):
     assert apply_assessment(wd.get_project(project["id"]), decision) == ["status"]
 
 
+def test_a_fixed_field_changed_on_request_in_chat_stays_fixed(project):
+    from backend import workspace_database as wd
+
+    wd.update_project(project["id"], status="A rischio", decided_by="consultant")
+    saved = wd.update_project(project["id"], status="In pausa", decided_by="delir")
+    assert (saved["status"], saved["tracking"]["status"]["by"]) == ("In pausa", "consultant")
+
+
+def test_the_consultant_can_empty_the_next_steps(project):
+    from backend import workspace_database as wd
+
+    assert wd.update_project(project["id"], next_step="", decided_by="consultant")["next_step"] == ""
+    client = next(item for item in wd.list_clients() if item["id"] == project["client_id"])
+    assert client["next_activity"] == "Nessuna attività aperta"
+
+
+def test_a_project_with_a_common_name_needs_its_client(project):
+    from backend import workspace_database as wd
+
+    orders = wd.create_project(project["client_id"], "Ordini")
+    named = project_tracking.projects_of_turn
+    scope = ConsultantChatScope(type="consultant")
+    assert named(scope, "gli ordini in ritardo di Beta") == []
+    assert named(scope, "i riordini di Acmeplast") == []
+    assert [item["id"] for item in named(scope, "gli ordini di Acme")] == [orders["id"]]
+
+
 def test_a_form_that_resends_every_field_pins_only_what_changed(project):
     from backend import workspace_database as wd
 
