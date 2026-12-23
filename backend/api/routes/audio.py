@@ -8,7 +8,7 @@ import websockets
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 
 from backend.api.route_limits import limited
-from backend.rate_limits import FILE_SLOTS, TRANSCRIPTION
+from backend.rate_limits import TRANSCRIPTION, TRANSCRIPTION_SLOTS
 from backend.llm import LlmTask, OperationKind, Outcome, operation, profile_for, transcribe
 from backend.llm.usage import record, update_audio_seconds
 from backend.private_logs import Plain
@@ -81,7 +81,7 @@ async def send_ws_event(websocket: WebSocket, event_type: str, **payload) -> Non
     await websocket.send_text(json.dumps({"type": event_type, **payload}, ensure_ascii=False))
 
 
-@router.post("/transcriptions", dependencies=[Depends(limited(TRANSCRIPTION, FILE_SLOTS))])
+@router.post("/transcriptions", dependencies=[Depends(limited(TRANSCRIPTION, TRANSCRIPTION_SLOTS))])
 async def transcribe_audio(
     file: UploadFile = File(...),
     language: str | None = Form(default=None),

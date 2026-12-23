@@ -40,6 +40,8 @@ logger = logging.getLogger(__name__)
 _MAX_KEYS = 10_000
 #: Ogni quanto chi aspetta un posto ricontrolla.
 _SLOT_POLL_SECONDS = 0.1
+#: Un avviso per limite ogni tanto: chi insiste non deve riempire anche i log.
+_LOG_EVERY_SECONDS = 60.0
 
 
 def enabled() -> bool:
@@ -71,6 +73,7 @@ class RateLimit:
     limit: int
     per_seconds: float
     _buckets: dict[str, tuple[float, float]] = field(default_factory=dict, repr=False)
+    _logged_at: float = field(default=-math.inf, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def take(self, key: str) -> float:
@@ -105,8 +108,11 @@ class RateLimit:
             return
         wait = self.take(key)
         if wait > 0:
-            # Il nome del limite, mai la chiave: e' una persona o il suo indirizzo.
-            logger.warning("limite di richieste raggiunto: %s", Plain(self.name))
+            now = time.monotonic()
+            if now - self._logged_at >= _LOG_EVERY_SECONDS:
+                self._logged_at = now
+                # Il nome del limite, mai la chiave: e' una persona o il suo indirizzo.
+                logger.warning("limite di richieste raggiunto: %s", Plain(self.name))
             raise too_many_requests(wait)
 
     def reset(self) -> None:
@@ -174,13 +180,13 @@ CHAT_SLOTS = Slots(
     "chat",
     at_once=4,
     wait_seconds=0,
-    message="Hai gia' quattro risposte in corso. Aspetta che una finisca, poi reinvia.",
+    message="Hai già quattro risposte in corso. Aspetta che una finisca, poi reinvia.",
 )
 AI_ACTION_SLOTS = Slots(
     "azione con il modello",
     at_once=3,
     wait_seconds=0,
-    message="Hai gia' tre elaborazioni in corso. Aspetta che una finisca, poi riprova.",
+    message="Hai già tre elaborazioni in corso. Aspetta che una finisca, poi riprova.",
 )
 #: Un file intero sta in memoria mentre lo si controlla: gli altri aspettano il turno.
 FILE_SLOTS = Slots(
@@ -188,6 +194,14 @@ FILE_SLOTS = Slots(
     at_once=3,
     wait_seconds=60,
     message="Stai caricando troppi file insieme. Aspetta che finiscano, poi riprova.",
+)
+
+#: La trascrizione di un'intervista dura minuti: non deve tenere occupati i posti dei file.
+TRANSCRIPTION_SLOTS = Slots(
+    "trascrizione",
+    at_once=2,
+    wait_seconds=60,
+    message="Hai già due trascrizioni in corso. Aspetta che una finisca, poi riprova.",
 )
 
 ALL_LIMITS = (ACCOUNT, ADDRESS, SHARED_LINK, CHAT, AI_ACTION, TRANSCRIPTION, UPLOAD, SIMULATION)

@@ -49,5 +49,5 @@ def ensure_storage_room(byte_size: int) -> None:
         return
     size = f"{limit / _GB:.1f}".removesuffix(".0").replace(".", ",")
     raise StorageQuotaExceeded(
-        f"Lo spazio per i tuoi file e' finito: sono {size} GB. Elimina le fonti o i dati che non usi piu', poi ricarica il file."
+        f"Lo spazio per i tuoi file è finito: sono {size} GB. Elimina le fonti o i dati che non usi più, poi ricarica il file."
     )
