@@ -19,6 +19,7 @@ from enum import StrEnum
 from functools import lru_cache
 
 from backend.llm.providers import Provider, provider_of
+from backend.private_logs import Plain
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -344,13 +345,13 @@ def _parse_task_models(raw: str) -> dict[LlmTask, str]:
         try:
             task = LlmTask(str(name).strip())
         except ValueError:
-            logger.error("LLM_TASK_MODELS_JSON: compito sconosciuto %r", name)
+            logger.error("LLM_TASK_MODELS_JSON: compito sconosciuto %r", Plain(name))
             continue
         if task in FIXED_MODEL_TASKS:
-            logger.error("LLM_TASK_MODELS_JSON: il modello di %s non si sceglie qui", task.value)
+            logger.error("LLM_TASK_MODELS_JSON: il modello di %s non si sceglie qui", Plain(task.value))
             continue
         if not isinstance(model, str) or not model.strip():
-            logger.error("LLM_TASK_MODELS_JSON: il modello di %s deve essere un nome", task.value)
+            logger.error("LLM_TASK_MODELS_JSON: il modello di %s deve essere un nome", Plain(task.value))
             continue
         chosen[task] = model.strip()
     return chosen

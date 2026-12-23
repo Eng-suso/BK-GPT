@@ -16,24 +16,27 @@ import logging
 import threading
 from collections import Counter
 
+from backend.private_logs import Plain
+
 logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _counts: Counter[str] = Counter()
 
 
-def bump(component: str, outcome: str, *, detail: str | None = None) -> None:
+def bump(component: str, outcome: str, *, detail: object = None) -> None:
     """Registra una degradazione. `component` es. "graph_retrieve", `outcome`
-    es. "error" / "empty" / "not_configured" / "mirror_failed"."""
+    es. "error" / "empty" / "not_configured" / "mirror_failed". `detail`: l'eccezione
+    intera, non il suo testo, cosi' in produzione resta almeno il tipo."""
     key = f"{component}:{outcome}"
     with _lock:
         _counts[key] += 1
         total = _counts[key]
     logger.warning(
-        "degradation %s (count=%d)%s",
-        key,
+        "degradation %s (count=%d) — %s",
+        Plain(key),
         total,
-        f" — {detail}" if detail else "",
+        detail or Plain("nessun dettaglio"),
     )
 
 

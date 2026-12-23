@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, W
 
 from backend.llm import LlmTask, OperationKind, Outcome, operation, profile_for, transcribe
 from backend.llm.usage import record, update_audio_seconds
+from backend.private_logs import Plain
 from backend.schemas.chat_api import TranscriptionResponse
 from backend.llm.egress import Destination, EgressBlocked, require
 from backend.llm.budget import UsageLimitReached, check_audio, follows_live_recording, remaining_audio_seconds
@@ -166,7 +167,7 @@ async def transcribe_audio(
     except Exception as exc:
         # The upstream message can carry request and organization identifiers.
         # It belongs in the log, not in a response body.
-        logger.exception("transcription request failed (model=%s)", settings.openai_transcription_model)
+        logger.exception("transcription request failed (model=%s)", Plain(settings.openai_transcription_model))
         raise HTTPException(status_code=502, detail="Trascrizione non riuscita.") from exc
 
     payload = openai_object_to_dict(transcription)

@@ -33,6 +33,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from backend.llm_config import MissingProviderKey
+from backend.private_logs import Plain
 from backend.settings import settings
 
 _WINDOW = timedelta(hours=24)
@@ -162,9 +163,9 @@ def reset_cache() -> None:
 def log_pause(name: str, *, paused: bool) -> None:
     """Il passaggio fra pausa e ripresa di una coda, detto una volta sola."""
     if paused:
-        logger.warning("%s: in pausa, tetto di spesa dell'installazione raggiunto", name)
+        logger.warning("%s: in pausa, tetto di spesa dell'installazione raggiunto", Plain(name))
     else:
-        logger.info("%s: riprende, la spesa e' tornata sotto il tetto", name)
+        logger.info("%s: riprende, la spesa e' tornata sotto il tetto", Plain(name))
 
 
 def pause_while_tripped(name: str, *, poll_seconds: float = PAUSE_SECONDS) -> None:

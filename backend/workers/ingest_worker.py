@@ -32,6 +32,7 @@ from backend.db import canonical_session
 from backend.llm import OperationKind, operation
 from backend.memory import projection_queues
 from backend.memory.knowledge_graph import canonical, erase
+from backend.private_logs import Plain
 from backend.security import (
     reset_current_tenant_id,
     set_current_tenant_id,
@@ -103,7 +104,7 @@ def _requeue_stuck(consultant: str) -> None:
         # il fix strutturale e' una chiave di idempotenza a livello DB.
         degradation_counters.bump(
             "kg_ingest_worker", "requeued_stuck",
-            detail=f"job ids {[r.id for r in requeued]}",
+            detail=Plain(f"job ids {[r.id for r in requeued]}"),
         )
 
 
@@ -254,7 +255,7 @@ def _drain_consultant(consultant: str, limit: int) -> int:
         if not _mark_done(consultant, job_id, counts, payload):
             degradation_counters.bump(
                 "kg_ingest_worker", "finish_failed",
-                detail=f"job {job_id} scritto ma non marcato done",
+                detail=Plain(f"job {job_id} scritto ma non marcato done"),
             )
         done += 1
     return done

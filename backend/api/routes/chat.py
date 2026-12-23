@@ -100,7 +100,7 @@ def confirm_files_sent(attachments: list) -> None:
     except Exception as exc:  # noqa: BLE001 - la conferma non deve far cadere il turno
         logger.warning("conferma dei file inviati in chat non riuscita", exc_info=True)
         degradation_counters.bump(
-            "chat_attachments", "confirm_failed", detail=f"{type(exc).__name__} sources={len(source_ids)}"
+            "chat_attachments", "confirm_failed", detail=exc
         )
 
 

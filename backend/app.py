@@ -37,6 +37,7 @@ from backend.api.routes.eventlog import router as eventlog_router
 from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
+from backend.private_logs import learn_routes
 from backend.eventlog import workbench
 from backend.eventlog.service import EVENT_LOG_TOO_LARGE, MAX_EVENT_LOG_BYTES
 from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
@@ -481,6 +482,7 @@ app.include_router(auth_config_router)
 app.include_router(identity_router)
 app.include_router(chat_router)
 app.include_router(audio_router)
+learn_routes(getattr(route, "path", "") for route in app.routes)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 #: Solo il build. Il sorgente (`frontend/src`) non si pubblica: in sviluppo lo

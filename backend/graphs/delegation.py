@@ -64,6 +64,7 @@ from backend.graphs.agent_plan import (
 )
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph, message_text
 from backend.graphs.scoped_tools import BOUND_KEYS, bind_scope_tools, scope_refusal
+from backend.private_logs import Plain
 from backend.schemas.chat import ProcessChatScope, ProjectChatScope, chat_scope_key
 from backend.llm_streaming import unstreamed_config
 from backend.toolsets.workspace import enterprise_tool_result
@@ -501,7 +502,7 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         if getattr(active_scope(), "project_id", None):
             assert_project_in_scope(scope["project_id"])
             assert_process_in_scope(scope["process_id"])
-        logger.info("delega a %s %s", target, scope["process_id"] or scope["project_id"])
+        logger.info("delega a %s %s", Plain(target), scope["process_id"] or scope["project_id"])
         # Il budget e' del turno: il delegato parte da quanto il turno ha gia'
         # speso, e restituisce solo cio' che aggiunge (`agent_budget`).
         # Con altre deleghe nello stesso passo (un confronto) il resto del turno

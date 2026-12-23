@@ -28,6 +28,7 @@ from backend.llm import spend_cap
 from backend.llm import OperationKind, operation
 from backend.memory import mem0_client, projection_queues
 from backend.memory.mem0_client import Mem0Disabled
+from backend.private_logs import Plain
 from backend.settings import settings
 from backend.workers import retry
 
@@ -190,7 +191,7 @@ def drain_once(limit: int = 200) -> int:
                     logger.warning(
                         "mem0_projection_log: %s, passata interrotta a %d righe applicate, "
                         "coda in pausa per %.0fs",
-                        "credito esaurito" if failure.kind == "exhausted" else "rate limit",
+                        Plain(failure.kind),
                         done,
                         failure.delay_seconds,
                     )

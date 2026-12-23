@@ -17,6 +17,13 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+    # Porta i backup su S3 da solo: `egress` conosce i fornitori dell'app, non il bucket.
+    networks:
+      default: {}
+      outside: { gw_priority: 1 }
     depends_on:
       postgres:
         condition: service_healthy

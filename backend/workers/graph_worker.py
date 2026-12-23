@@ -38,6 +38,7 @@ from backend.llm import spend_cap
 from backend.memory import projection_queues
 from backend.memory.knowledge_graph import neo4j_store, projection_state, projector
 from backend.memory.knowledge_graph.projector import InvalidGraphPayload
+from backend.private_logs import Plain
 from backend.settings import settings
 from backend.workers import retry
 
@@ -163,7 +164,7 @@ def _handle_failure(conn, row, exc: Exception) -> None:
         else:
             logger.warning(
                 "graph_outbox %s fallita (%s), riprovo fra %.1fs",
-                row.id, failure.kind, failure.delay_seconds, exc_info=True,
+                row.id, Plain(failure.kind), failure.delay_seconds, exc_info=True,
             )
             conn.execute(
                 _RESCHEDULE,

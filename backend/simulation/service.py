@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend.eventlog.export import Exported, to_csv, to_xes
 from backend.eventlog.synthetic import from_log_events, from_prosimos_csv
+from backend.private_logs import Plain
 from backend.schemas.workspace import BpmnModelResponse
 from backend.schemas.simulation import SEED_MAX, CreateSensitivityRequest, CreateSimulationRunRequest, SensitivityMark
 from backend.schemas.simulation_model import CreateSimulationModelRunRequest
@@ -240,7 +241,7 @@ def _check_workspace_draft(request: CreateSimulationRunRequest, bpmn_model: Bpmn
     sent, saved = request.model_dump(exclude=_NOT_FROM_DRAFT), expected.model_dump(exclude=_NOT_FROM_DRAFT)
     differing = sorted(key for key in sent if sent[key] != saved[key])
     if differing:
-        logger.info("Run rifiutato: la richiesta non e' la bozza salvata dello scenario %s (%s)", ref.id, ", ".join(differing))
+        logger.info("Run rifiutato: la richiesta non e' la bozza salvata dello scenario %s (%s)", ref.id, Plain(", ".join(differing)))
         raise ValueError(
             "La richiesta non corrisponde allo scenario salvato nel workspace "
             f"({', '.join(differing)}): ricarica il workspace e avvia di nuovo."
@@ -715,7 +716,7 @@ class _PhaseTimer:
         self._last = now
 
     def report(self) -> None:
-        logger.info("simulazione %s: %s", self.run_id, ", ".join(f"{name} {seconds:.3f} s" for name, seconds in self.phases))
+        logger.info("simulazione %s: %s", self.run_id, Plain(", ".join(f"{name} {seconds:.3f} s" for name, seconds in self.phases)))
 
 
 

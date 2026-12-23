@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from decimal import Decimal, InvalidOperation
 
+from backend.private_logs import Plain
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,7 @@ def _parse(raw: str) -> dict[str, ModelPrice]:
     prices: dict[str, ModelPrice] = {}
     for model, entry in parsed.items():
         if not isinstance(entry, dict):
-            logger.error("LLM_PRICES_JSON: il prezzo di %s non e' un oggetto", model)
+            logger.error("LLM_PRICES_JSON: il prezzo di %s non e' un oggetto", Plain(model))
             continue
         token_in = _decimal(entry.get("input"))
         token_out = _decimal(entry.get("output"))
@@ -109,7 +110,7 @@ def _parse(raw: str) -> dict[str, ModelPrice]:
             token_in = token_in if token_in is not None else Decimal(0)
             token_out = token_out if token_out is not None else Decimal(0)
         if token_in is None or token_out is None:
-            logger.error("LLM_PRICES_JSON: %s deve avere `input` e `output` numerici (o `per_minute`)", model)
+            logger.error("LLM_PRICES_JSON: %s deve avere `input` e `output` numerici (o `per_minute`)", Plain(model))
             continue
         prices[str(model).strip().lower()] = ModelPrice(
             input=token_in,

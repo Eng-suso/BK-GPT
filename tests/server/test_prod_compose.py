@@ -54,7 +54,7 @@ def test_the_whole_stack_fits_in_the_vm():
     assert total <= MEMORY_BUDGET_BYTES, f"{total / 1024**3:.1f} GB su {MEMORY_BUDGET_BYTES / 1024**3:.0f}"
 
 
-@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "file-reader", "app"])
+@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "egress", "file-reader", "app"])
 def test_no_service_is_reachable_from_outside_the_vm(name: str):
     """Il traffico entra dal tunnel; una porta su 0.0.0.0 scavalca tutto."""
     for port in _merged_services()[name].get("ports", []):
@@ -84,6 +84,32 @@ def test_uploaded_files_are_opened_where_there_is_nothing_to_steal():
     # Senza questa riga l'app aprirebbe i file in casa.
     assert services["app"]["environment"]["FILE_READER_URL"] == "http://file-reader:8001"
     assert services["app"]["depends_on"]["file-reader"] == {"condition": "service_healthy"}
+
+
+def test_only_the_gate_and_the_backup_can_leave():
+    """La rete dei database non ha un'uscita; app e worker passano dal varco (SEC-25)."""
+    services = _merged_services()
+    networks = yaml.safe_load(PROD.read_text(encoding="utf-8"))["networks"]
+    assert networks["default"]["driver_opts"] == {"com.docker.network.bridge.enable_ip_masquerade": "false"}
+    assert {n for n, s in services.items() if "outside" in s.get("networks", [])} == {"egress", "backup"}
+    for name in ("egress", "backup"):
+        assert services[name]["networks"]["outside"] == {"gw_priority": 1}, f"{name} prenderebbe la rete chiusa"
+    # Una rete nuova va classificata qui: chiusa, o fra quelle che escono.
+    assert set(networks) == {"default", "outside", "readers", "file_reader"}
+    gate = services["egress"]
+    assert set(gate["environment"]) == {"DELIR_EGRESS_ALLOWED_HOSTS"}
+    assert not {"env_file", "volumes", "ports"} & gate.keys()
+    for name in ("app", "worker"):
+        environment = services[name]["environment"]
+        assert environment["HTTPS_PROXY"] == "http://egress:3128"
+        assert environment["DELIR_EGRESS_ALLOWED_HOSTS"] == gate["environment"]["DELIR_EGRESS_ALLOWED_HOSTS"]
+        assert set(services) - {"app", "worker", "migrate", "egress", "backup"} <= set(environment["NO_PROXY"].split(","))
+
+
+@pytest.mark.parametrize("name", ["migrate", "worker", "egress", "file-reader", "app", "backup"])
+def test_the_logs_of_delir_have_an_end(name: str):
+    options = _merged_services()[name]["logging"]["options"]
+    assert options.keys() == {"max-size", "max-file"}
 
 
 def test_uploads_in_progress_wait_on_disk_and_not_in_the_memory_of_the_app():
@@ -125,7 +151,7 @@ def test_no_container_can_gain_privileges(name: str):
     assert service.get("cap_add", []) == expected
 
 
-@pytest.mark.parametrize("name", ["migrate", "worker", "file-reader", "app"])
+@pytest.mark.parametrize("name", ["migrate", "worker", "egress", "file-reader", "app"])
 def test_the_image_of_delir_cannot_rewrite_itself(name: str):
     assert _merged_services()[name]["read_only"] is True
 

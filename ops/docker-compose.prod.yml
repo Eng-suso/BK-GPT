@@ -10,8 +10,11 @@
 #
 # Niente e' pubblicato oltre 127.0.0.1: il traffico arriva dal tunnel
 # Cloudflare (fase 2), mai da una porta aperta della VM.
+#
+# E niente esce da solo (SEC-25): la rete dei container non ha una via verso Internet. Chi
+# deve chiamare un fornitore passa da `egress`, che conosce solo gli host autorizzati.
 
-# L'immagine e' una sola: `app`, `migrate`, `worker` e `file-reader` la avviano con un comando diverso.
+# L'immagine e' una sola: `app`, `migrate`, `worker`, `file-reader` e `egress` la avviano con un comando diverso.
 x-delir-image: &delir-image
   build:
     context: ..
@@ -23,6 +26,10 @@ x-delir-image: &delir-image
 x-unprivileged: &unprivileged
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
+  # I log hanno una fine: senza, Docker li tiene per sempre e riempiono il disco.
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
 
 # L'immagine di DeliR in piu' non puo' scrivere su se stessa: solo /tmp, in memoria, e i volumi.
 x-sealed: &sealed
@@ -72,7 +79,10 @@ x-delir-env: &delir-env
   # Una destinazione attiva fuori lista blocca l'avvio: accendere LangSmith o
   # Tavily, o spostare un compito su un altro LLM, vuol dire anche aggiungere
   # qui il suo host, dopo averlo registrato.
-  DELIR_EGRESS_ALLOWED_HOSTS: ${DELIR_EGRESS_ALLOWED_HOSTS:-api.openai.com,api.anthropic.com}
+  DELIR_EGRESS_ALLOWED_HOSTS: &egress-hosts ${DELIR_EGRESS_ALLOWED_HOSTS:-api.openai.com,api.anthropic.com}
+  # La stessa lista la fa rispettare la rete: fuori si va solo da `egress`.
+  HTTPS_PROXY: http://egress:3128
+  NO_PROXY: localhost,127.0.0.1,postgres,neo4j,prosimos,docling,file-reader
 
 services:
   postgres:
@@ -89,6 +99,9 @@ services:
     <<: *unprivileged
     # Il suo utente fin dall'inizio: da root resterebbe root il processo che la avvia.
     user: "7474:7474"
+    environment:
+      # Le statistiche d'uso verso Neo4j: la rete le ferma gia', cosi' non ci prova.
+      NEO4J_dbms_usage__report_enabled: "false"
     deploy:
       resources:
         limits:
@@ -171,6 +184,8 @@ services:
         condition: service_completed_successfully
       neo4j:
         condition: service_healthy
+      egress:
+        condition: service_healthy
     environment:
       <<: *delir-env
       CANONICAL_WORKER_URL: postgresql+psycopg://delir_worker:${DELIR_WORKER_PASSWORD}@postgres:5432/delir
@@ -187,6 +202,29 @@ services:
         limits:
           # Misurato: 224 MB appena caricato.
           memory: 384m
+
+  # L'unica via d'uscita di `app` e `worker` (backend/egress_gate.py): inoltra le connessioni
+  # cifrate verso gli host autorizzati e rifiuta le altre. Non ha segreti e non legge niente.
+  egress:
+    <<: [*delir-image, *sealed]
+    command: ["egress"]
+    container_name: delir-egress
+    restart: unless-stopped
+    networks:
+      default: {}
+      # La via d'uscita: con due reti Docker prenderebbe `default`, che non ne ha una.
+      outside: { gw_priority: 1 }
+    environment:
+      DELIR_EGRESS_ALLOWED_HOSTS: *egress-hosts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 3128), 4).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 64m
 
   # Apre i file caricati (Excel, testo, log eventi, PDF, le risposte di docling): un file
   # che sfrutta un difetto di una libreria prende al massimo questo container. Nessun
@@ -227,6 +265,8 @@ services:
       docling:
         condition: service_started
       file-reader:
+        condition: service_healthy
+      egress:
         condition: service_healthy
     environment:
       <<: *delir-env
@@ -276,6 +316,13 @@ services:
           memory: 2g
 
 networks:
+  default:
+    driver_opts:
+      # Senza traduzione degli indirizzi un pacchetto verso Internet non trova la via del
+      # ritorno. Non `internal`: toglierebbe anche la porta 127.0.0.1 dell'app.
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+  # Chi porta fuori: `egress`, il backup e cloudflared (che sta anche su `default`).
+  outside: {}
   readers:
     internal: true
   file_reader:

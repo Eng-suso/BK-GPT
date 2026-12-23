@@ -23,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
 
 from backend.llm import spend_cap
+from backend.private_logs import Plain
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -86,7 +87,7 @@ async def _drain_loop(
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 — una passata storta non ferma il loop
-            logger.exception("%s: passata fallita", name)
+            logger.exception("%s: passata fallita", Plain(name))
             processed = 0
 
         now = loop.time()
@@ -95,20 +96,20 @@ async def _drain_loop(
             try:
                 s = await _run(stats)
                 if s["stuck"]:
-                    logger.warning("%s: %d in coda, %d bloccati (dead-letter)", name, s["pending"], s["stuck"])
+                    logger.warning("%s: %d in coda, %d bloccati (dead-letter)", Plain(name), s["pending"], s["stuck"])
                 elif s["pending"]:
-                    logger.info("%s: %d in coda", name, s["pending"])
+                    logger.info("%s: %d in coda", Plain(name), s["pending"])
             except Exception:  # noqa: BLE001
-                logger.debug("%s: queue_stats fallito", name, exc_info=True)
+                logger.debug("%s: queue_stats fallito", Plain(name), exc_info=True)
 
         if prune is not None and now >= next_prune:
             next_prune = now + _PRUNE_EVERY_SECONDS
             try:
                 removed = await _run(prune)
                 if removed:
-                    logger.info("%s: potate %d righe processate", name, removed)
+                    logger.info("%s: potate %d righe processate", Plain(name), removed)
             except Exception:  # noqa: BLE001
-                logger.debug("%s: prune fallito", name, exc_info=True)
+                logger.debug("%s: prune fallito", Plain(name), exc_info=True)
 
         await asyncio.sleep(0.0 if processed else idle_sleep)
 

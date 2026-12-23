@@ -32,6 +32,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
+from backend.private_logs import Plain
+
 
 logger = logging.getLogger(__name__)
 
@@ -439,8 +441,8 @@ def enforce_language(
         logger.warning(
             "transcription language guard dropped %d off-script parts (expected %s for %r)",
             dropped,
-            expected_script,
-            language,
+            Plain(expected_script),
+            Plain(language),
         )
 
     return LanguageGuardResult(
@@ -466,7 +468,7 @@ def filter_live_transcript(text: str, language: str) -> str:
         return text
 
     if is_off_script(text, expected_script):
-        logger.warning("live transcription guard dropped an off-script item (expected %s)", expected_script)
+        logger.warning("live transcription guard dropped an off-script item (expected %s)", Plain(expected_script))
         return ""
 
     return text

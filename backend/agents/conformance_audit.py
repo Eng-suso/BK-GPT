@@ -52,6 +52,7 @@ from pydantic import BaseModel, Field
 
 from backend.agents.process_snapshot import ProcessKnowledgeSnapshot
 from backend.memory.provenance import FoldedText
+from backend.private_logs import Plain
 
 logger = logging.getLogger(__name__)
 
@@ -397,7 +398,7 @@ def _remember_verdict(
         )
     except Exception:  # noqa: BLE001 - il verdetto e' comunque in mano
         logger.warning(
-            "verdetto del revisore non salvato per %s", request.source_name, exc_info=True
+            "verdetto del revisore non salvato per %s", request.source_id, exc_info=True
         )
 
 
@@ -957,7 +958,7 @@ def _audit_sources(
             except OperationNotOpen:
                 raise
             except Exception as exc:  # noqa: BLE001 - una fonte non letta non porta via le altre
-                logger.warning("verifica di conformita' non riuscita su %s", request.source_name, exc_info=True)
+                logger.warning("verifica di conformita' non riuscita su %s", request.source_id, exc_info=True)
                 return _SourceOutcome(findings=[], discarded=0, failed=f"{request.source_name}: {type(exc).__name__}: {exc}")
             if reuse_artifacts:
                 _remember_verdict(keys[index], verdict, request, prompt_version=version, model=profile.model)
@@ -1203,11 +1204,11 @@ def audit_process_conformance(
             logger.warning("rapporto di conformita' non registrato per %s", process_id, exc_info=True)
     logger.info(
         "conformita' %s per il processo %s (%s): %s rilievi, revisore %s",
-        report.verdict,
+        Plain(report.verdict),
         process_id,
         report.snapshot_label,
         len(report.findings),
-        report.llm_audit,
+        Plain(report.llm_audit),
     )
     return report
 
