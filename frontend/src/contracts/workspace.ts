@@ -454,6 +454,20 @@ export const apiProcessSchema = z.object({
   ...archiveFields,
 });
 
+/** Un macroprocesso: contiene processi e altri macroprocessi (backend: `schemas/macro_processes.py`). */
+export const apiMacroProcessSchema = z.object({
+  id: z.string(),
+  client_id: z.string(),
+  parent_id: z.string().nullable(),
+  level: z.number(),
+  name: z.string(),
+  owner: z.string(),
+  framework_code: z.string().nullable(),
+  process_ids: z.array(z.string()),
+});
+
+export type MacroProcess = z.infer<typeof apiMacroProcessSchema>;
+
 export const apiMilestoneSchema = z.object({
   title: z.string(),
   // Vocabolario del backend, non enum: uno stato sconosciuto non deve far
