@@ -94,6 +94,7 @@ class OperationKind:
     CLAIM_MATCHING = "claim_matching"
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
+    COMPLIANCE_RULE = "compliance_rule"
 
 
 _current: ContextVar[Operation | None] = ContextVar("delir_llm_operation", default=None)

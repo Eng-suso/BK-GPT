@@ -5,6 +5,11 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
+**MATRICE M3 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`), PR da aprire con il via di Sohayb: regole, precision, fitness.**
+187 valori su 187 e 28 esiti su 28 sul dataset intero. Matrice: 9 verdi, 4 mancanti. Migrazione nuova `0049_compliance_rules`.
+Dentro c'è anche la correzione di un errore di `main`: con il modello predefinito dal 2026-12-19 ogni compito strutturato e la memoria
+rispondevano 400. Arriva in produzione solo unendo questo branch. Prossimo blocco: M4.
+
 **MATRICE M2 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`): il dataset intero passa dalle schermate.**
 251.734 casi, 1.595.923 righe, nessuna persa in silenzio; 5 prove, analisi 14-18 s, memoria massima 1,7 GB. 145 valori su 145.
 Corretti anche i rilievi sui confronti di M1 (finali alternativi, passi sovrapposti, margine al 95%). PR #276, unita con il via di Sohayb. Prima del rilascio: il container dell'app passa da 768 MB a 2 GB (`ops/docker-compose.prod.yml`), pensato per la macchina da

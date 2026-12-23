@@ -22,6 +22,7 @@ from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
     ConformanceDeviationResponse,
+    ConformancePrecisionResponse,
     ConformanceStepImpactResponse,
     ConformanceWarningResponse,
     ConformanceVariantResponse,
@@ -33,6 +34,7 @@ from backend.schemas.eventlog import (
     QualityReportResponse,
     ResourceMatchReportResponse,
     UploadedEventLogResponse,
+    UnusedPathResponse,
 )
 from backend.simulation.engine import get_engine
 from backend.simulation.scenario_builder import describe_scenario_template
@@ -221,7 +223,7 @@ def period_summary(event_log_id: str, *, since: date | None = None, before: date
         EventLogNotFound: il log non esiste nel tenant.
         ValueError: il log non e' ancora mappato.
     """
-    log, file, mapping = _mapped(event_log_id)
+    log, file, mapping = mapped_log(event_log_id)
     cases, summary = workbench.run(file, mapping, questions.period, since=since, before=before)
     return PeriodSummary(event_log=log, cases=cases, summary=summary)
 
@@ -230,7 +232,7 @@ def comparison(
     event_log_id: str,
     *,
     closed_by: Sequence[str] = (),
-    group_by: str | None = None,
+    group_by: Sequence[str] = (),
     first: str | None = None,
     then: str | None = None,
     step: str | None = None,
@@ -242,9 +244,9 @@ def comparison(
         UnknownChoice: una scelta cita un passo o una colonna che il log non ha.
         ValueError: il log non e' mappato o non ha eventi validi.
     """
-    _log, file, mapping = _mapped(event_log_id)
+    _log, file, mapping = mapped_log(event_log_id)
     result = workbench.run(
-        file, mapping, questions.compare, closed_by=tuple(closed_by), group_by=group_by, first=first, then=then, step=step
+        file, mapping, questions.compare, closed_by=tuple(closed_by), group_by=tuple(group_by), first=first, then=then, step=step
     )
     return EventLogComparisonResponse.model_validate(asdict(result))
 
@@ -263,6 +265,7 @@ class ConformanceUnavailable(ValueError):
 
 #: Le varianti restituite nella risposta: le piu' frequenti. Il calcolo le usa tutte.
 CONFORMANCE_VARIANTS_IN_RESPONSE = 50
+CONFORMANCE_UNUSED_PATHS_IN_RESPONSE = 10
 
 
 def conformance(event_log_id: str) -> EventLogConformanceResponse:
@@ -293,7 +296,7 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
     if not xml.strip():
         raise ConformanceUnavailable("no_model", "Il processo non ha ancora un BPMN da confrontare con il log.")
 
-    log, file, mapping = _mapped(event_log_id)
+    log, file, mapping = mapped_log(event_log_id)
     matches = {m.activity: m.element_id for m in analysis.activities.matches}
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
@@ -313,6 +316,15 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
         bpmn_version_id=bpmn_version_id,
         mapping_bpmn_version_id=analysis.activities.bpmn_version_id,
         fitness=result.fitness,
+        precision=ConformancePrecisionResponse(
+            value=result.precision.value,
+            allowed=result.precision.allowed,
+            unused=result.precision.unused,
+            unused_paths=[
+                UnusedPathResponse(after=path.after, element_id=path.element_id, name=path.name, cases=path.cases)
+                for path in result.precision.unused_paths[:CONFORMANCE_UNUSED_PATHS_IN_RESPONSE]
+            ],
+        ) if result.precision else None,
         cases=result.cases,
         fitting_cases=result.fitting_cases,
         fitting_share=result.fitting_share,
@@ -383,7 +395,7 @@ def _requested_mapping(request: ApplyEventLogMappingRequest) -> ColumnMapping:
     return template.mapping
 
 
-def _mapped(event_log_id: str) -> tuple[EventLogResponse, workbench.LogFile, ColumnMapping]:
+def mapped_log(event_log_id: str) -> tuple[EventLogResponse, workbench.LogFile, ColumnMapping]:
     """Il log con il suo file e il mapping salvato."""
     log, file = _file(event_log_id, None)
     if log.mapping is None:

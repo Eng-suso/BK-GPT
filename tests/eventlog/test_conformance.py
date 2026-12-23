@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import importlib.util
 from datetime import datetime, timedelta
+from pathlib import Path
 from statistics import median
 
 import pytest
@@ -324,3 +326,90 @@ def test_step_comparison_matches_a_direct_computation_on_mixed_cases():
         assert (impact.cases_with, impact.cases_without) == (len(having), len(lacking))
         assert impact.typical_with == pytest.approx(median(having))
         assert impact.typical_without == pytest.approx(median(lacking))
+
+
+def test_a_repeated_last_step_is_a_token_the_design_never_expected():
+    result = check_conformance(_log(["A", "C", "C"]), PURCHASE, IDENTITY)
+
+    variant = result.variants[0]
+    assert (variant.missing, variant.remaining) == (1, 1)
+    # Il passo rifatto e' «fuori ordine»; nessuna attivita' resta in attesa.
+    assert variant.out_of_order == ("C",)
+    assert variant.waiting == ()
+
+
+def test_a_design_with_two_ends_reached_together_fits():
+    model = _bpmn(
+        '<startEvent id="s"/><parallelGateway id="p"/><task id="A"/><task id="B"/><endEvent id="e1"/><endEvent id="e2"/>'
+        + _flows(("s", "p"), ("p", "A"), ("p", "B"), ("A", "e1"), ("B", "e2"))
+    )
+    result = check_conformance(_log(["A", "B"], ["B", "A"]), model, IDENTITY)
+
+    assert result.fitness == pytest.approx(1.0)
+    assert result.fitting_cases == 2
+
+
+def test_only_the_branch_that_is_really_missing_stays_waiting():
+    model = _bpmn(
+        '<startEvent id="s"/><parallelGateway id="p"/><task id="A"/><task id="B"/><task id="C"/>'
+        '<parallelGateway id="q"/><task id="D"/><endEvent id="e"/>'
+        '<parallelGateway id="p2"/><parallelGateway id="q2"/>'
+        + _flows(("s", "p"), ("p", "p2"), ("p2", "A"), ("p2", "B"), ("A", "q2"), ("B", "q2"), ("q2", "q"),
+                 ("p", "C"), ("C", "q"), ("q", "D"), ("D", "e"))
+    )
+    result = check_conformance(_log(["A", "B", "D"]), model, IDENTITY)
+
+    variant = result.variants[0]
+    # A e B sono finiti: si ricongiungono, e in attesa restano C e il suo incrocio.
+    assert set(variant.waiting) == {"C", "q"}
+    assert variant.remaining == 2
+
+
+def test_precision_counts_what_the_design_allows_and_never_happens():
+    result = check_conformance(_log(["A", "C"], ["A", "C"], ["A", "C"]), PURCHASE, IDENTITY)
+
+    # Ogni caso: A (1 possibile), poi B o C (2 possibili, una mai vista).
+    assert result.precision is not None
+    assert (result.precision.allowed, result.precision.unused) == (9, 3)
+    assert result.precision.value == pytest.approx(2 / 3)
+    [path] = result.precision.unused_paths
+    assert (path.after, path.name, path.cases) == ("Richiesta", "Approvazione CFO", 3)
+
+
+def test_precision_is_full_when_every_choice_is_used():
+    result = check_conformance(_log(["A", "B", "C"], ["A", "C"]), PURCHASE, IDENTITY)
+
+    assert result.precision is not None
+    assert result.precision.value == 1.0
+    assert result.precision.unused_paths == ()
+
+
+def test_precision_looks_only_at_what_follows_a_start_the_design_allows():
+    # C da solo non e' un inizio ammesso: dopo, non si sa che cosa fosse permesso.
+    result = check_conformance(_log(["C", "B"]), PURCHASE, IDENTITY)
+
+    assert result.precision is not None
+    assert (result.precision.allowed, result.precision.unused) == (1, 1)
+
+
+def test_there_is_no_precision_when_no_case_has_a_known_step():
+    result = check_conformance(_log(["Telefonata"]), PURCHASE, {})
+
+    assert result.precision is None
+
+
+def test_fitness_and_precision_match_pm4py_on_the_same_nets():
+    """I valori di PM4Py sono salvati: qui non serve (ne' deve stare nel prodotto)."""
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("pm4py_reference", root / "scripts" / "pm4py_reference.py")
+    assert spec is not None and spec.loader is not None
+    reference = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reference)
+
+    gaps = {name: gap for name, *gap in reference.gaps(Path(__file__).with_name("pm4py_reference.json"))}
+    assert len(gaps) == 35
+    assert gaps["acquisti"] == pytest.approx([0, 0], abs=1e-9)
+    assert max(precision for _, precision in gaps.values()) < 1e-9
+    # Due replay possono scegliere strade silenti diverse: una rete casuale su 35 supera lo scarto, di poco.
+    beyond = {name: fitness for name, (fitness, _) in gaps.items() if fitness > reference.TOLERANCE}
+    assert beyond.keys() == {"casuale-26"} and beyond["casuale-26"] < 0.0015

@@ -1,0 +1,175 @@
+{
+  "cases": 251734,
+  "checks": 28,
+  "same": 28,
+  "rows": [
+    {
+      "check": "rule.ordine.violated",
+      "delir": "958",
+      "independent": "958",
+      "same": true
+    },
+    {
+      "check": "rule.ordine.unknown",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.ordine.respected",
+      "delir": "182.719",
+      "independent": "182.719",
+      "same": true
+    },
+    {
+      "check": "rule.ordine.not_applicable",
+      "delir": "68.057",
+      "independent": "68.057",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.violated",
+      "delir": "6976",
+      "independent": "6976",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.unknown",
+      "delir": "3107",
+      "independent": "3107",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.respected",
+      "delir": "74.319",
+      "independent": "74.319",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.not_applicable",
+      "delir": "167.332",
+      "independent": "167.332",
+      "same": true
+    },
+    {
+      "check": "rule.termine.violated",
+      "delir": "88.760",
+      "independent": "88.760",
+      "same": true
+    },
+    {
+      "check": "rule.termine.unknown",
+      "delir": "57",
+      "independent": "57",
+      "same": true
+    },
+    {
+      "check": "rule.termine.respected",
+      "delir": "122.562",
+      "independent": "122.562",
+      "same": true
+    },
+    {
+      "check": "rule.termine.not_applicable",
+      "delir": "40.355",
+      "independent": "40.355",
+      "same": true
+    },
+    {
+      "check": "rule.volte.violated",
+      "delir": "11.958",
+      "independent": "11.958",
+      "same": true
+    },
+    {
+      "check": "rule.volte.unknown",
+      "delir": "63.649",
+      "independent": "63.649",
+      "same": true
+    },
+    {
+      "check": "rule.volte.respected",
+      "delir": "176.127",
+      "independent": "176.127",
+      "same": true
+    },
+    {
+      "check": "rule.volte.not_applicable",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.persone.violated",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.persone.unknown",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.persone.respected",
+      "delir": "210.370",
+      "independent": "210.370",
+      "same": true
+    },
+    {
+      "check": "rule.persone.not_applicable",
+      "delir": "41.364",
+      "independent": "41.364",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.violated",
+      "delir": "384",
+      "independent": "384",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.unknown",
+      "delir": "39.971",
+      "independent": "39.971",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.respected",
+      "delir": "211.379",
+      "independent": "211.379",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.not_applicable",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.violated",
+      "delir": "11.224",
+      "independent": "11.224",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.unknown",
+      "delir": "65.904",
+      "independent": "65.904",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.respected",
+      "delir": "174.606",
+      "independent": "174.606",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.not_applicable",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    }
+  ]
+}

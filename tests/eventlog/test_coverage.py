@@ -97,3 +97,26 @@ def test_a_process_with_many_endings_has_no_cut_cases() -> None:
 def test_a_period_that_ends_before_it_starts_is_refused() -> None:
     with pytest.raises(ValidationError):
         Period(since=date(2026, 2, 1), until=date(2026, 1, 1))
+
+
+def test_a_case_that_ended_in_another_way_is_not_cut() -> None:
+    cancelled = {f"annullato{i}": [("Ordine", _day(3 * i)), ("Annulla", _day(3 * i + 4))] for i in range(12)}
+    cases = _whole() | cancelled | {
+        "annullato_ora": [("Ordine", _day(82)), ("Annulla", _day(86))],
+        "ancora_aperto": [("Ordine", _day(84)), ("Merce", _day(87))],
+    }
+    log, report = _apply(cases, drop_cut_cases=True)
+
+    # L'annullamento chiude il caso anche se cade vicino al bordo; la merce arrivata no.
+    assert "annullato_ora" in log.cases()
+    assert "ancora_aperto" not in log.cases()
+    assert _counts(report) == {"dropped_cut": 2}
+
+
+def test_a_few_cases_stopped_at_a_step_do_not_make_it_an_ending() -> None:
+    cases = _whole() | {f"raro{i}": [("Ordine", _day(3 * i)), ("Reclamo", _day(3 * i + 4))] for i in range(3)} | {
+        "reclamo_ora": [("Ordine", _day(82)), ("Reclamo", _day(86))],
+    }
+    log, _ = _apply(cases, drop_cut_cases=True)
+
+    assert "reclamo_ora" not in log.cases()

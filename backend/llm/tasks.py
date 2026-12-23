@@ -50,6 +50,7 @@ class LlmTask(StrEnum):
     CLAIM_MATCHING = "claim_matching"
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
+    COMPLIANCE_RULE = "compliance_rule"
     MEMORY_EXTRACTION = "memory_extraction"
     MEMORY_EMBEDDING = "memory_embedding"
     THREAD_SUMMARY = "thread_summary"
@@ -256,6 +257,12 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # un numero suo si rifiuta. E' redazione, non giudizio: niente ragionamento.
     LlmTask.SIMULATION_NARRATIVE: TaskProfile(
         LlmTask.SIMULATION_NARRATIVE, reasoning_effort="none", max_output_tokens=600, scales_with_input=False
+    ),
+    # Una regola di compliance scritta a parole, tradotta in una delle forme che il
+    # codice sa controllare. Come il what-if: id gia' mostrati, schema strict, e il
+    # consulente rilegge e conferma prima di salvare. Il controllo dei casi e' codice.
+    LlmTask.COMPLIANCE_RULE: TaskProfile(
+        LlmTask.COMPLIANCE_RULE, reasoning_effort="low", max_output_tokens=2048, scales_with_input=False
     ),
     # Le chiamate che Mem0 fa da se' (`backend/llm/mem0_meter.py`). Il gateway non
     # le esegue - la libreria ha i suoi client - ma il profilo serve lo stesso:

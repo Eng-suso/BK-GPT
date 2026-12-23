@@ -87,7 +87,7 @@ const GROUP_VALIDATION = { ...VALIDATION, replications: 2, simulatedCases: [280,
 /** Token replay del server (CONF-01): un caso su tre salta l'approvazione. */
 const CONFORMANCE = {
   event_log: ANALYSIS.event_log, bpmn_version_id: 1, mapping_bpmn_version_id: 1,
-  fitness: 0.94, cases: 3, fitting_cases: 2, fitting_share: 2 / 3,
+  fitness: 0.94, precision: { value: 0.9, allowed: 10, unused: 1, unused_paths: [{ after: null, element_id: "B", name: "Approva richiesta", cases: 1 }] }, cases: 3, fitting_cases: 2, fitting_share: 2 / 3,
   deviations: [{ element_id: "B", name: "Approva richiesta", executed_out_of_order: 0, left_waiting: 1, cases_affected: 1 }],
   variants: [
     { activities: ["Verifica documentazione", "Approva richiesta", "Archivia"], cases: 2, fitness: 1, fits: false, out_of_order: [], waiting: [], unmodeled: ["Archivia"] },
@@ -96,10 +96,22 @@ const CONFORMANCE = {
   unmodeled_activities: { Archivia: 3 }, step_impacts: [], unobserved_elements: [], excluded_variants: 0, excluded_cases: 0, warnings: [],
 };
 
+/** Le regole del cliente: la salva il backend finto, i conti sono quelli di tre casi. */
+const RULE = { kind: "before", step: "Approva richiesta", other: "Archivia", within_days: null, times: null, when: null };
+const checkedRules = (rules: { id: string; text: string; rule: unknown }[]) => ({
+  revision: rules.length, cases: 3, concluded: 3, closed_by: ["Archivia"], other_endings: [], steps: ["Verifica documentazione", "Approva richiesta", "Archivia"],
+  rules: rules.map((rule) => ({ ...rule, counts: { violated: 1, respected: 2, unknown: 0, not_applicable: 0 }, reasons: { missing: 1 }, problem: null })),
+});
+const RULE_CASE = { case_id: "P-3", events: [
+  { activity: "Verifica documentazione", start: null, end: "2026-01-07T09:30:00Z", person: "anna", row: 8, details: { Sede: "Milano" } },
+  { activity: "Archivia", start: null, end: "2026-01-07T10:00:00Z", person: "luca", row: 9, details: { Sede: "Milano" } },
+] };
+
 type Fixture = { mappingRequests: Request[] };
 
 async function fixture(page: Page, logs: unknown[], options: { runs?: unknown[]; validation?: unknown } = {}): Promise<Fixture> {
   const state: Fixture = { mappingRequests: [] };
+  let rules: { id: string; text: string; rule: unknown }[] = [];
   await page.addInitScript(() => { Object.assign(window, { DELIR_API_BASE: "http://127.0.0.1:8000" }); localStorage.setItem("delir-language", "it"); });
   await page.route("http://127.0.0.1:8000/**", async (route) => {
     const request = route.request();
@@ -122,6 +134,12 @@ async function fixture(page: Page, logs: unknown[], options: { runs?: unknown[];
     else if (path === "/v1/workspace/event-logs/elog_e2e/analysis") data = ANALYSIS;
     else if (path === "/v1/workspace/event-logs/elog_e2e/validation") data = options.validation ?? VALIDATION;
     else if (path === "/v1/workspace/event-logs/elog_e2e/conformance") data = CONFORMANCE;
+    else if (path === "/v1/workspace/processes/eventlog-process/compliance-rules") { rules = request.postDataJSON().rules; data = { revision: rules.length, closed_by: [], rules }; }
+    else if (path === "/v1/workspace/event-logs/elog_e2e/compliance") data = checkedRules(rules);
+    else if (path.endsWith("/compliance/words")) data = { steps: checkedRules([]).steps, people: true, columns: [] };
+    else if (path.endsWith("/compliance/interpret")) data = { rules: [RULE], not_understood: null };
+    else if (path.endsWith("/compliance/cases")) data = { total: 1, cases: [{ case_id: "P-3", reason: "missing", rows: [9] }] };
+    else if (path === "/v1/workspace/event-logs/elog_e2e/case") data = RULE_CASE;
     else if (path === "/v1/workspace/event-logs/elog_e2e/mapping") { state.mappingRequests.push(request); data = ANALYSIS; }
     await route.fulfill({ json: data });
   });
@@ -278,6 +296,30 @@ test("process conformance: verdict, skipped steps and overlay on the design", as
   if (process.env.DELIR_UX_SHOTS) {
     await page.screenshot({ path: `${process.env.DELIR_UX_SHOTS}/conformance-${testInfo.project.name}.png`, fullPage: false });
   }
+});
+
+test("client rules: a sentence, its confirmation, and the case that breaks it", async ({ page }, testInfo) => {
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Regole$/ }).click();
+
+  const step = dock(page).getByRole("region", { name: "Regole", exact: true });
+  await step.getByLabel("Scrivi una regola").fill("Non si archivia senza approvazione");
+  await step.getByRole("button", { name: "Leggi la regola" }).click();
+  const proposal = step.getByRole("region", { name: "Ho capito così. È giusto?" });
+  await expect(proposal).toContainText("Prima di «Archivia» deve esserci già stato «Approva richiesta».");
+  await proposal.getByRole("button", { name: "Salva e controlla" }).click();
+
+  await expect(step.getByText("Violata", { exact: true })).toBeVisible();
+  await step.getByRole("button", { name: "1 caso la viola" }).click();
+  await step.getByRole("button", { name: /P-3/ }).click();
+  await expect(step.getByRole("region", { name: "Che cosa è successo nel caso P-3" }).getByText("Conta per l'esito")).toBeInViewport();
+  await expectPlainLanguage(step);
+
+  const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await shoot(page, testInfo, "rules");
 });
 
 test("the activity inspector shows the same activity in the real log", async ({ page }) => {

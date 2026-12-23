@@ -1543,6 +1543,7 @@
         "activities": "Activities",
         "resources": "Resources",
         "conformance": "Process conformance",
+        "rules": "Rules",
         "comparisons": "Comparisons",
         "compare": "Real vs simulated"
       },
@@ -1871,13 +1872,32 @@
           "silent_node": "“{{element}}” ({{kind}}) is treated as a pass-through.",
           "mapped_to_non_activity": "Matched to elements that are not activities of the replayed process: {{activities}}.",
           "variants_truncated": "Replayed the {{kept}} most frequent variants; {{dropped}} rare variants excluded."
+        },
+        "precision": {
+          "title": "How much of the design is really used",
+          "none": "Cannot be measured: no case starts the way the design wants.",
+          "reading": {
+            "all": "Everything the design allows really happens.",
+            "close": "The design describes almost only things that really happen.",
+            "calibrate": "The design leaves open some paths no case takes.",
+            "far": "The design leaves open many paths no case takes: it says little about how work is really done."
+          },
+          "share": "Following the cases step by step, {{used}} of the {{allowed}} possibilities the design offers do happen.",
+          "paths": "Paths never taken",
+          "path": "After “{{after}}” the design allows “{{step}}”",
+          "pathAtStart": "At the start the design allows “{{step}}”",
+          "never_one": "Never happened: {{value}} case got there and did something else.",
+          "never_other": "Never happened: {{value}} cases got there and did something else.",
+          "name": "Precision",
+          "method": "Precision method",
+          "methodValue": "Escaping edges (ETC) on the same net"
         }
       },
       "comparison": {
         "intro": "Questions the log data can answer even without a design: how long between two steps, what is repeated, which cases take longer.",
         "failed": "Could not calculate the comparisons",
         "closedBy": "A case is finished when it has the step",
-        "concluded": "{{concluded}} finished cases of {{total}}. Durations count only these: a case still open would look fast.",
+        "concluded": "{{concluded}} finished cases of {{total}}.",
         "chooseStep": "Choose a step",
         "chooseColumn": "Choose a column",
         "step": "Step",
@@ -1909,7 +1929,7 @@
         },
         "weight": {
           "title": "How much a step weighs",
-          "hint": "How much longer cases with that step take. Also choose a column to compare only similar cases.",
+          "hint": "How much longer cases with that step take. Also choose one or more columns to compare only similar cases.",
           "parityOf": "Within the same",
           "tooFew": "At least 10 finished cases with the step and 10 without are needed.",
           "noParity": "No “{{column}}” group has at least 10 cases with the step and 10 without: a like-for-like comparison is not possible.",
@@ -1949,7 +1969,12 @@
         "dropEnding": "Remove the ending “{{step}}”",
         "otherEndings": "The other cases stop at these steps. If one is a real ending for the client, for example a cancellation, count it.",
         "addEnding": "It is an ending",
-        "addEndingLabel": "“{{step}}” is an ending"
+        "addEndingLabel": "“{{step}}” is an ending",
+        "onlyConcluded": "Durations count only these: a case still open would look fast.",
+        "andColumn": "and “{{column}}”",
+        "dropColumn": "Remove “{{column}}”",
+        "togetherWith": "Together with",
+        "addColumn": "Another column"
       },
       "coverage": {
         "title": "Choose the period to analyse",
@@ -1977,7 +2002,147 @@
         "checking": "2 of 3 · Checking {{count, number}} rows: cases, dates and duplicates",
         "measuring": "3 of 3 · Calculating times and volumes"
       },
-      "analysingHint": "You can close this page: the analysis continues and you will find it here."
+      "analysingHint": "You can close this page: the analysis continues and you will find it here.",
+      "rules": {
+        "intro": "Write the rules the client must follow: we check them on every case in the file. No design is needed, and the rules stay ready for the next file.",
+        "failed": "Could not check the rules",
+        "saveFailed": "Rule not saved",
+        "reload": "Reload the rules",
+        "write": "Write a rule",
+        "placeholder": "For example: above 10,000 euros nothing is paid before the goods arrive",
+        "writeHint": "We read it and repeat it back before saving. Only the sentence and the names of steps and columns go to the model, never the file's data.",
+        "read": "Read the rule",
+        "reading": "Reading…",
+        "readFailed": "Sentence not read",
+        "byHand": "Build with choices",
+        "leftOut": "I cannot check: “{{text}}”",
+        "leftOutHint": "The file may have no step or column that says it. Try other words, or build the rule with choices.",
+        "understood": "This is what I understood. Is it right?",
+        "edit": "Edit",
+        "drop": "Remove",
+        "discard": "Discard",
+        "cancel": "Cancel",
+        "confirmEdit": "That is right",
+        "saveEdit": "Save and check again",
+        "save_one": "Save and check",
+        "save_other": "Save and check {{count}} rules",
+        "empty": "No rules yet. Write one above.",
+        "list": "Checked rules",
+        "onlyConcluded": "A missing step is a violation only in finished cases: in the others it can still arrive.",
+        "wrote": "You wrote: “{{text}}”",
+        "outcomes": "Outcomes: open the cases",
+        "delete": "Delete",
+        "deleteTitle": "Delete this rule?",
+        "deleteDescription": "{{sentence}} It will no longer be checked on this process, not even on future files.",
+        "kind": {
+          "before": "One step must come before another",
+          "after": "After one step another must follow",
+          "must_happen": "A step must always happen",
+          "must_not_happen": "A step must never happen",
+          "at_most": "A step happens at most a number of times",
+          "different_people": "Two steps are done by different people"
+        },
+        "form": {
+          "kind": "What kind of rule",
+          "chooseStep": "Choose a step",
+          "chooseValue": "Choose a value",
+          "step": {
+            "before": "Must come first",
+            "after": "After this step",
+            "must_happen": "Required step",
+            "must_not_happen": "Forbidden step",
+            "at_most": "Step",
+            "different_people": "First step"
+          },
+          "other": {
+            "before": "Before this step",
+            "after": "Must follow",
+            "different_people": "Second step"
+          },
+          "withinDays": "Within how many days",
+          "noLimit": "no limit",
+          "times": "At most how many times",
+          "onlyIf": "Applies only if",
+          "allCases": "Applies to all cases",
+          "operator": "Comparison",
+          "value": "Value",
+          "range": "In the file it goes from {{minimum}} to {{maximum}}.",
+          "noPeople": "The file has no column with people: the “different people” rule cannot be checked.",
+          "incomplete": "Complete the choices: the rule appears here."
+        },
+        "operator": {
+          "at_least": "is at least",
+          "more_than": "is more than",
+          "at_most": "is at most",
+          "less_than": "is less than",
+          "is": "is",
+          "is_not": "is not"
+        },
+        "sentence": {
+          "before": "“{{step}}” must already have happened before “{{other}}”",
+          "after": "After “{{step}}”, “{{other}}” must follow",
+          "afterWithin_one": "After “{{step}}”, “{{other}}” must follow within {{value}} day",
+          "afterWithin_other": "After “{{step}}”, “{{other}}” must follow within {{value}} days",
+          "must_happen": "Every case must have “{{step}}”",
+          "must_not_happen": "No case may have “{{step}}”",
+          "at_most_one": "“{{step}}” happens at most {{value}} time per case",
+          "at_most_other": "“{{step}}” happens at most {{value}} times per case",
+          "different_people": "“{{step}}” and “{{other}}” must be done by different people",
+          "when": "only if {{column}} {{operator}} {{value}}"
+        },
+        "status": {
+          "violated": "Violated",
+          "respected": "Respected",
+          "unknown": "Cannot tell",
+          "not_applicable": "Concerns no case",
+          "problem": "Cannot be checked"
+        },
+        "outcome": {
+          "violated_one": "case violates it",
+          "violated_other": "cases violate it",
+          "respected_one": "case respects it",
+          "respected_other": "cases respect it",
+          "unknown_one": "case: cannot tell",
+          "unknown_other": "cases: cannot tell",
+          "not_applicable_one": "case not concerned",
+          "not_applicable_other": "cases not concerned"
+        },
+        "casesOf": {
+          "violated": "Cases violating the rule",
+          "respected": "Cases respecting the rule",
+          "unknown": "Cases where we cannot tell",
+          "not_applicable": "Cases the rule does not concern"
+        },
+        "reason": {
+          "missing": "the required step is not there",
+          "happened": "a forbidden step is there",
+          "wrong_order": "the step is there, but later",
+          "late": "past the deadline",
+          "too_many": "too many times",
+          "same_person": "same person",
+          "still_open": "case still open, it can still happen",
+          "cut_at_start": "case started before the file's data",
+          "same_time": "same time, the order cannot be read",
+          "no_person": "person not recorded",
+          "no_value": "the condition column is empty",
+          "changing_value": "the condition value changes during the case",
+          "not_a_number": "the condition value is not a number"
+        },
+        "problem": {
+          "unknown_step": "This file has no step “{{name}}”. Edit the rule if the step has another name.",
+          "unknown_column": "This file has no column “{{name}}”.",
+          "no_people_column": "This file has no column with people. Set it in the columns, if there is one."
+        },
+        "casesFailed": "Could not read the cases",
+        "caseFailed": "Could not open the case",
+        "timeline": "What happened in case {{case}}",
+        "proof": "Counts for the outcome",
+        "row": "file row {{row}}",
+        "caseData": "Case data",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "{{from}}–{{to}} of {{total}}"
+      }
     },
     "queue": {
       "queued": "Queued: position {{position}}",
