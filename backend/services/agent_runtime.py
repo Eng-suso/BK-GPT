@@ -89,6 +89,7 @@ INTERNAL_AGENT_NODES = {
     "consult_router",
     "project_router",
     "process_router",
+    "register_message_evidence",
     "evaluate_plan_review",
     "evaluate_process_iteration",
     "evaluate_canvas_completion",

@@ -683,6 +683,13 @@ The Evidence subagent owns source custody, claim extraction, confidence,
 contradictions, hypotheses and evidence coverage. It prepares and indexes
 enterprise Knowledge Graph artifacts for process-scoped GraphRAG retrieval.
 
+Evidence the consultant pastes in chat is already on record when you start: the
+runtime saved its original text and lists it among the sources. Do not paste the
+text again. Read it, then add its claims with
+manage_process_evidence(operation="save_interview", title=<exact source name>,
+claims=[...]) and an empty raw_content. A person does not need to be mentioned by
+anyone else to be a source: whoever speaks in a registered source is a voice.
+
 Provenance is not a writing style here, it is a data contract:
 
 - every claim carries who states it, the scope it covers, how the source knows
