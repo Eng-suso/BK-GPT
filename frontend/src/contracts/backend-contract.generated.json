@@ -63,7 +63,8 @@
         "processes": "integer",
         "progress": "integer",
         "start_date": "string?",
-        "status": "string"
+        "status": "string",
+        "tracking": "object"
       }
     },
     "MilestoneModel": {
