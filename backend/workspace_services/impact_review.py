@@ -73,6 +73,19 @@ def read_impact_review(process_id: str) -> ImpactReviewState:
         return _state(session, process_id)
 
 
+def proposal_drawing(process_id: str, proposal_id: str) -> tuple[str, str | None, bool]:
+    """Il disegno di una proposta, quello di oggi, e se la proposta e' ancora partita da quello di oggi.
+
+    Raises:
+        ReviewNotFound: il processo o la proposta non c'e', o la proposta non ha un disegno.
+    """
+    state = read_impact_review(process_id)
+    action = next((item for item in state.actions if item.id == proposal_id), None)
+    if action is None or action.kind != "candidate" or not action.proposal_xml:
+        raise ReviewNotFound("La proposta non esiste più, o non ha un disegno da simulare.")
+    return action.proposal_xml, state.xml, action.base_revision == state.base_revision
+
+
 def create_impact_review_action(process_id: str, payload: CreateImpactReviewAction, created_by: str) -> ImpactReviewAction:
     """Append an idempotent action; reject foreign, removed or stale targets."""
     from backend.agents.chat_mode import active_mode

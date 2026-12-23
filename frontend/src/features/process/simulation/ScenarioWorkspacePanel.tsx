@@ -1,7 +1,8 @@
 import React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Dices, FileText, Pencil, Play, Plus, ScanEye } from "lucide-react";
+import { Dices, FileText, FlaskConical, Pencil, Play, Plus, ScanEye } from "lucide-react";
 
 import { EmptyState } from "@/components/feedback";
 import { Button } from "@/ui/button";
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { formatCurrency, formatDuration } from "./simulationResults";
 import { formatProbability, type ReplicationKpi } from "./replications";
 import {
+  MAX_ALTERNATIVES,
   WORKSPACE_KPIS,
   comparisonCount,
   scenarioDeltas,
@@ -25,7 +27,12 @@ import {
   type ScenarioRuns,
   type WorkspaceScenario,
 } from "./scenarioWorkspace";
-import { decisionRecordHtml } from "./decisionRecord";
+import { useImpactReview } from "../review/api";
+import { reviewProposalChanges } from "../review/reviewProposalChanges";
+import { ProposalScenarioDialog } from "./ProposalScenarioDialog";
+import { ScenarioEffects } from "./ScenarioEffects";
+import { arrivalShift, downstreamQuery, downstreamWords, ruleEffectsQuery, ruleWords, shiftNote, type RuleEffect } from "./scenarioEffects";
+import { decisionRecordHtml, type DecisionRecordInput } from "./decisionRecord";
 import { ScenarioOutcomes } from "./ScenarioOutcome";
 import { interpret, interpretationLines } from "./interpretation";
 import { ClientNarrative } from "./ClientNarrative";
@@ -34,6 +41,7 @@ import { buildTornado, studyMembers } from "./sensitivity";
 import { buildInputConfidence } from "./simulationProvenance";
 import { sourceConflicts } from "./sourceConflicts";
 import { useScenarioChanges } from "./useScenarioChanges";
+import type { ScenarioTemplate } from "./simulationTypes";
 import { useScenarioLab } from "./useScenarioLab";
 import { useRealProcessing } from "./useSourceConflicts";
 import { useSimulationSection } from "./useSimulationSection";
@@ -57,14 +65,33 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
   const lang = i18n.language?.startsWith("it") ? "it" : "en";
   const lab = useScenarioLab();
   const { runs, process, processId } = useSimulationSection();
-  const changes = useScenarioChanges(lab.baselineDraft, lab.template);
+  // I nomi di tutti i disegni, quello di oggi per ultimo: dove un passo c'e' gia', vince il suo nome di oggi.
+  const { templateOf, workspace } = lab;
+  const names = React.useMemo(() => mergedTemplate([...(workspace?.alternatives ?? []).map(templateOf), templateOf(null)]), [templateOf, workspace]);
+  const changes = useScenarioChanges(lab.baselineDraft, names);
   const real = useRealProcessing();
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [starting, setStarting] = React.useState<Set<number>>(new Set());
   // SIM-24b: il testo per il cliente di ogni alternativa, per id dello scenario; finisce anche nel decision record.
   // Vale per i run da cui e' nato: rieseguito l'AS-IS o l'alternativa, i suoi numeri non sono piu' quelli.
   const [narratives, setNarratives] = React.useState<Record<number, { text: string; runs: string }>>({});
-  const { workspace } = lab;
+
+  // M7: le proposte To-Be disegnate, ancora da misurare.
+  const review = useImpactReview(processId, process.bpmnModelId);
+  const asIsXml = review.data?.xml ?? null;
+  const proposals = (review.data?.actions ?? []).filter((action) => action.kind === "candidate" && action.proposal_xml);
+  const measured = new Map((workspace?.alternatives ?? []).flatMap((scenario) => scenario.drawing ? [[scenario.drawing.proposal_id, scenario] as const] : []));
+  const toMeasure = proposals.filter((action) => !measured.has(action.id) && action.base_revision === review.data?.base_revision);
+  const askedId = params.get("proposal");
+  const asked = toMeasure.find((action) => action.id === askedId) ?? null;
+  const askProposal = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set("proposal", id); else next.delete("proposal");
+    setParams(next, { replace: true });
+  };
+  // Lo scenario appena nato parte da solo, appena arriva il suo disegno.
+  const [born, setBorn] = React.useState<number | null>(null);
 
   const rows = React.useMemo(() => {
     if (!workspace) return [];
@@ -112,12 +139,51 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
       setStarting((current) => new Set([...current].filter((id) => !scenarios.some((s) => s.id === id))));
     }
   };
+  /** Il disegno di partenza non e' piu' quello di oggi: rilanciare non basterebbe mai. */
+  const isOutdated = (scenario: WorkspaceScenario) =>
+    Boolean(scenario.drawing && workspace.bpmn_fingerprint && scenario.drawing.base_fingerprint !== workspace.bpmn_fingerprint);
+  /** Le modifiche al disegno di una proposta, in parole. */
+  const drawnChanges = (scenario: WorkspaceScenario): string[] => (scenario.drawing ? reviewProposalChanges(asIsXml, scenario.drawing.bpmn_xml) ?? [] : [])
+    .map((change) => `${t(`review.proposalCompare.${change.kind}`)}: ${change.before && change.after && change.before !== change.after ? `${change.before} → ${change.after}` : change.label}`);
+  const isComparable = (results: ScenarioRuns, comparison: (typeof comparisons)[number] | undefined) =>
+    asIs?.status === "current" && results.status === "current" && Boolean(comparison && !comparison.mismatch);
+  /** M7: regole e valle per il documento; ``null`` se non si possono verificare, e il documento lo dice. */
+  const effectsInWords = async (scenario: WorkspaceScenario, results: ScenarioRuns, comparison: (typeof comparisons)[number] | undefined): Promise<DecisionRecordInput["effects"]> => {
+    const [today, proposed] = [asIs?.completed[0], results.completed[0]];
+    if (!today || !proposed || !comparison || !isComparable(results, comparison)) return null;
+    try {
+      const [rules, downstream] = await Promise.all([
+        queryClient.fetchQuery(ruleEffectsQuery({ bpmnModelId: lab.bpmnModelId, scenarioId: scenario.id, todayRunId: today.id, runId: proposed.id })),
+        queryClient.fetchQuery(downstreamQuery(lab.bpmnModelId)),
+      ]);
+      const cycle = comparison.kpis.cycle;
+      const shift = arrivalShift(cycle);
+      const line = (rule: RuleEffect) => {
+        const words = ruleWords(t, rule, lang);
+        return `${words.sentence} ${words.status}. ${words.detail}`;
+      };
+      const after = downstream.map((process) => {
+        const words = downstreamWords(t, process, shift, lang);
+        return [`${process.name}${words.via ? ` (${words.via})` : ""}:`, words.shift, words.detail].filter(Boolean).join(" ");
+      });
+      return {
+        rules: rules.map(line),
+        broken: rules.filter((rule) => rule.status === "broken").map(line),
+        downstream: after.length && shift !== null ? [...after, shiftNote(t, cycle)] : after,
+      };
+    } catch {
+      // Il documento esce comunque, ma dice che regole e valle non sono verificate.
+      return null;
+    }
+  };
   /** SIM-27: il decision record dell'alternativa, scaricato come pagina HTML da stampare o inoltrare. */
-  const downloadRecord = (scenario: WorkspaceScenario, results: ScenarioRuns, index: number) => {
+  const downloadRecord = async (scenario: WorkspaceScenario, results: ScenarioRuns, index: number) => {
     if (!asIs || !rows[0]) return;
+    const effects = await effectsInWords(scenario, results, comparisons[index - 1]);
     const draft = lab.draftOf(scenario);
-    const confidence = buildInputConfidence(draft, lab.template, lab.provenance);
-    const names = new Map([...(lab.template?.tasks ?? []), ...(lab.template?.gateways ?? [])].map((el) => [el.element_id, el.name || el.element_id]));
+    const template = lab.templateOf(scenario);
+    const confidence = buildInputConfidence(draft, template, lab.provenance);
+    const names = new Map([...(template?.tasks ?? []), ...(template?.gateways ?? [])].map((el) => [el.element_id, el.name || el.element_id]));
     const uncertain = [
       ...Object.entries(confidence.activities),
       ...Object.entries(confidence.gateways),
@@ -131,17 +197,18 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
       generatedAt: new Date(),
       seed: workspace.seed ?? null,
       asIs: { name: scenarioDisplayName(rows[0].scenario), results: asIs },
-      alternative: { name: scenarioDisplayName(scenario), results, changes: changes.read(scenario).map(changes.text) },
+      alternative: { name: scenarioDisplayName(scenario), results, changes: [...drawnChanges(scenario), ...changes.read(scenario).map(changes.text)] },
       deltas: comparisons[index - 1] ?? { kpis: { cycle: null, waiting: null, costPerCase: null, throughput: null }, paired: null, mismatch: false },
       comparisons: comparisonsCount,
       readiness: confidence.readiness,
       uncertain,
-      conflicts: sourceConflicts({ template: lab.template, draft, claims: lab.claims, realProcessing: real.byElement, logName: real.logName, panelLabel: t("simulation.sourceConflicts.panel") }),
+      conflicts: sourceConflicts({ template, draft, claims: lab.claims, realProcessing: real.byElement, logName: real.logName, panelLabel: t("simulation.sourceConflicts.panel") }),
       tornado: members.length ? buildTornado(members, "cycle") : null,
       reading: comparisons[index - 1]
         ? interpretationLines(interpret(asIs, results, comparisons[index - 1]!), t, { duration: (v) => formatDuration(v, lang), currency: (v) => formatCurrency(v, lang) })
         : [],
       narrative: narrativeOf(scenario.id, results),
+      effects,
     }, t, lang);
     const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
     const link = document.createElement("a");
@@ -151,7 +218,16 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
     URL.revokeObjectURL(url);
   };
 
-  const toRun = rows.filter(({ results }) => results.status !== "current" && results.status !== "pending").map(({ scenario }) => scenario);
+  const wantsRun = ({ results }: (typeof rows)[number]) => results.status !== "current" && results.status !== "pending";
+  const toRun = rows.filter(wantsRun).map(({ scenario }) => scenario);
+
+  const newborn = rows.find(({ scenario }) => scenario.id === born);
+  const firstRun = () => {
+    if (!newborn) return;
+    setBorn(null);
+    // Senza un AS-IS aggiornato non ci sarebbe con che cosa confrontarlo.
+    void run([rows[0]!, newborn].filter(wantsRun).map(({ scenario }) => scenario));
+  };
 
   const number = (v: number) => v.toLocaleString(lang === "it" ? "it-IT" : "en-US", { maximumFractionDigits: 2 });
   const format: Record<ReplicationKpi, (v: number) => string> = {
@@ -177,12 +253,33 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
         <Badge variant="secondary">{scenarioDisplayName(rows[0]!.scenario)}</Badge>
         <Button size="sm" variant="outline" onClick={() => openScenario(null)}><Plus aria-hidden />{t("review.proposalCompare.fromBaseline")}</Button>
       </div>
+      {newborn && lab.templateOf(newborn.scenario) && <RunOnce key={newborn.scenario.id} run={firstRun} />}
+      <ProposalScenarioDialog lab={lab} proposal={asked} onClose={() => askProposal(null)}
+        onCreated={(created) => {
+          setBorn(created.id);
+          const next = new URLSearchParams(params);
+          next.delete("proposal");
+          next.delete("scenario");
+          setParams(next, { replace: true });
+        }} />
+      {toMeasure.length > 0 && <section className="grid gap-2" aria-label={t("simulation.scenarios.proposal.list")}>
+        <h4 className="text-xs font-semibold text-foreground">{t("simulation.scenarios.proposal.list")}</h4>
+        <ul className="grid gap-2">
+          {toMeasure.map((action) => <li key={action.id}><Surface variant="inset" className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+            <span className="min-w-0 flex-1 break-words font-medium text-foreground">{action.title}</span>
+            <Button size="sm" disabled={workspace.alternatives.length >= MAX_ALTERNATIVES} aria-label={t("simulation.scenarios.proposal.measureFor", { name: action.title })} onClick={() => askProposal(action.id)}><FlaskConical aria-hidden />{t("simulation.scenarios.proposal.measure")}</Button>
+          </Surface></li>)}
+        </ul>
+        {workspace.alternatives.length >= MAX_ALTERNATIVES && <p className="text-xs text-muted-foreground">{t("simulation.scenarios.full", { count: MAX_ALTERNATIVES })}</p>}
+      </section>}
+      {review.isError && <p role="alert" className="sim-scenario-error">{t("simulation.scenarios.proposal.listFailed")}</p>}
+      {askedId && proposals.some((action) => action.id === askedId) && !asked && !measured.has(askedId) && <p role="alert" className="sim-scenario-error">{t("simulation.scenarios.proposal.stale")}</p>}
       {rows.slice(1).map(({ scenario, results }, index) => {
         const modifications = changes.read(scenario);
         const comparison = comparisons[index];
         const baseline = asIs?.completed[0];
         const alternative = results.completed[0];
-        const comparable = asIs?.status === "current" && results.status === "current" && Boolean(comparison && !comparison.mismatch);
+        const comparable = isComparable(results, comparison);
         const metrics = comparable && asIs ? (["cycle", "costPerCase"] as const).flatMap(kpi => {
           const prior = scenarioValue(asIs, kpi);
           const next = scenarioValue(results, kpi);
@@ -192,13 +289,21 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
             after: format[kpi](next.mean),
           }] : [];
         }) : [];
-        return <Surface key={scenario.id} variant="panel" className="grid min-w-0 gap-2 p-3">
+        const drawn = drawnChanges(scenario);
+        return <Surface key={scenario.id} variant="panel" className="grid min-w-0 gap-2 p-3" data-sim-scenario-card={scenario.label}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h4 className="min-w-0 break-words text-sm font-semibold">{scenarioDisplayName(scenario)}</h4>
             <Badge variant="outline">{t(`simulation.scenarios.workspace.status.${results.status}`)}</Badge>
           </div>
+          {isOutdated(scenario) && <p className="text-xs text-[var(--state-warning-text)]">{t("simulation.scenarios.proposal.outdated")}</p>}
+          {drawn.length > 0 && <details open={drawn.length <= 4} className="text-xs">
+            <summary className="cursor-pointer font-medium">{t("review.proposalCompare.diagramChanges")}</summary>
+            <ul className="mt-1 grid list-disc gap-1 pl-4 text-muted-foreground">
+              {drawn.map((change, position) => <li key={position} className="break-words">{change}</li>)}
+            </ul>
+          </details>}
           {modifications.length > 0 && <details open={modifications.length <= 3} className="text-xs">
-            <summary className="cursor-pointer font-medium">{t("review.proposalCompare.changes")}</summary>
+            <summary className="cursor-pointer font-medium">{t(scenario.drawing ? "simulation.scenarios.proposal.assumptions" : "review.proposalCompare.changes")}</summary>
             <ul className="mt-1 grid list-disc gap-1 pl-4 text-muted-foreground">
               {modifications.map(change => <li key={change.index} className="break-words">{changes.text(change)}</li>)}
             </ul>
@@ -209,6 +314,7 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
               <p className="mt-1 break-words font-semibold tabular-nums">{metric.before} <span aria-hidden>→</span> {metric.after}</p>
             </Surface>)}
           </div>}
+          {comparable && baseline && alternative && <ScenarioEffects bpmnModelId={lab.bpmnModelId} scenarioId={scenario.id} todayRunId={baseline.id} runId={alternative.id} cycle={comparison?.kpis.cycle ?? null} />}
           <div className="flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant="outline" onClick={() => openScenario(scenario.id)}>{t("review.proposalCompare.editAlternative")}</Button>
             {baseline && alternative && <Button size="sm" variant="outline" onClick={() => showOnProcess(results)}>{t("review.proposalCompare.visualResult")}</Button>}
@@ -250,6 +356,7 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
             {rows.map(({ scenario, results }, index) => {
               const name = scenarioDisplayName(scenario);
               const comparison = index === 0 ? null : comparisons[index - 1];
+              const outdated = isOutdated(scenario);
               const busy = starting.has(scenario.id) || results.status === "pending";
               return (
                 <tr key={scenario.id} data-sim-workspace-row={scenario.label}>
@@ -260,8 +367,8 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
                     {results.bpmnChanged && <span className="block text-xs text-muted-foreground" data-sim-workspace-bpmn-changed>{t("simulation.scenarios.workspace.bpmnChanged")}</span>}
                     {/* Sempre montata: quando un run finisce e i due non sono piu' confrontabili, lo screen reader lo annuncia. */}
                     {index > 0 && (
-                      <span role="status" className="block text-xs text-[var(--state-warning-text)]" data-sim-workspace-mismatch={comparison?.mismatch ? "" : undefined}>
-                        {comparison?.mismatch ? t("simulation.scenarios.workspace.deltaMismatch") : null}
+                      <span role="status" className="block text-xs text-[var(--state-warning-text)]" data-sim-workspace-mismatch={outdated || comparison?.mismatch ? "" : undefined}>
+                        {outdated ? t("simulation.scenarios.proposal.outdated") : comparison?.mismatch ? t("simulation.scenarios.workspace.deltaMismatch") : null}
                       </span>
                     )}
                     <span className="sim-workspace-actions">
@@ -279,7 +386,7 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
                             <ScanEye aria-hidden className="size-3.5" />
                             {t("simulation.scenarios.workspace.showOnProcess")}
                           </Button>
-                          <Button size="sm" variant="ghost" aria-label={t("simulation.decisionRecord.downloadFor", { name })} onClick={() => downloadRecord(scenario, results, index)} data-sim-decision-record>
+                          <Button size="sm" variant="ghost" aria-label={t("simulation.decisionRecord.downloadFor", { name })} onClick={() => void downloadRecord(scenario, results, index)} data-sim-decision-record>
                             <FileText aria-hidden className="size-3.5" />
                             {t("simulation.decisionRecord.download")}
                           </Button>
@@ -329,8 +436,8 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
                   : t("simulation.scenarios.workspace.deltaSingle", { delta: signed(kpi, delta.delta) }),
                 reading: lines,
                 names: [
-                  ...(lab.template?.tasks ?? []).map((task) => task.name),
-                  ...(lab.template?.gateways ?? []).map((gateway) => gateway.name),
+                  ...names.tasks.map((task) => task.name),
+                  ...names.gateways.map((gateway) => gateway.name),
                   ...(lab.baselineDraft?.resources ?? []).map((resource) => resource.name),
                 ],
               });
@@ -364,6 +471,22 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
       {comparisonsCount > 1 && (kinds.has("paired") || kinds.has("independent")) && <p className="text-xs text-muted-foreground" data-sim-workspace-method="bonferroni">{t("simulation.scenarios.workspace.method.bonferroni", { count: comparisonsCount })}</p>}
     </section>
   );
+}
+
+/** Fa partire i run una volta sola, quando il disegno dello scenario appena nato e' arrivato. */
+function RunOnce({ run }: { run: () => void }) {
+  const started = React.useRef(false);
+  React.useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    run();
+  }, [run]);
+  return null;
+}
+
+function mergedTemplate(templates: (ScenarioTemplate | null)[]): ScenarioTemplate {
+  const known = templates.filter((template): template is ScenarioTemplate => template !== null);
+  return { ...known[0], tasks: known.flatMap((template) => template.tasks), gateways: known.flatMap((template) => template.gateways), waits: known.flatMap((template) => template.waits ?? []), resources: known.flatMap((template) => template.resources ?? []) };
 }
 
 function DeltaLine({ delta, text }: { delta: ScenarioDelta; text: string }) {

@@ -7,6 +7,7 @@ import { Button } from "@/ui/button";
 import { Surface } from "@/ui/surface";
 import { InlineNotice } from "@/components/feedback/InlineNotice";
 import { ReviewMascot } from "./ReviewMascot";
+import { measureProposal } from "./measureProposal";
 import type { ReviewState, ReviewAction } from "./reviewModel";
 
 export function ReviewHypotheses({ state, projectId, onReturn, onInspect, onPreview, onStart }: {
@@ -32,7 +33,7 @@ export function ReviewHypotheses({ state, projectId, onReturn, onInspect, onPrev
       {candidates.length > 0 && <p className="review-register-summary">{t("review.candidateTaskCount", { count: taskCount })}<span aria-hidden> · </span>{t("review.pendingDecision")}</p>}
       <ul className="review-proposal-list">{candidates.map(item => <li key={item.id}><Surface asChild variant="panel"><article className="review-proposal-record review-proposal-record--designed">
         <span className="review-compare-icon" aria-hidden><GitBranch /></span>
-        <div className="review-proposal-content"><div className="review-proposal-context"><span>{item.node_name}</span><span>{t(`review.kind.${item.kind}`)}</span></div><h3>{item.title}</h3><p className="review-proposal-detail">{item.detail}</p>{item.base_revision !== state.base_revision && <InlineNotice className="mt-3" tone="warning" title={t("review.staleAction")} />}<footer className="review-proposal-footer"><time dateTime={item.created_at}>{date(item.created_at)}</time>{item.proposal_xml && <Button variant="outline" size="sm" onClick={() => onPreview(item)}>{t("review.proposalCompare.title")}</Button>}<Button variant="ghost" size="sm" onClick={() => onInspect(item.node_id)}>{t("review.openTask")}<ArrowUpRight aria-hidden /></Button></footer></div>
+        <div className="review-proposal-content"><div className="review-proposal-context"><span>{item.node_name}</span><span>{t(`review.kind.${item.kind}`)}</span></div><h3>{item.title}</h3><p className="review-proposal-detail">{item.detail}</p>{item.base_revision !== state.base_revision && <InlineNotice className="mt-3" tone="warning" title={t("review.staleAction")} />}<footer className="review-proposal-footer"><time dateTime={item.created_at}>{date(item.created_at)}</time>{item.proposal_xml && <Button variant="outline" size="sm" onClick={() => onPreview(item)}>{t("review.proposalCompare.title")}</Button>}{item.kind === "candidate" && item.proposal_xml && item.base_revision === state.base_revision && <Button size="sm" asChild><Link aria-label={t("simulation.scenarios.proposal.measureFor", { name: item.title })} to={measureProposal(projectId, state.process_id, item.id)}><FlaskConical aria-hidden />{t("simulation.scenarios.proposal.measure")}</Link></Button>}<Button variant="ghost" size="sm" onClick={() => onInspect(item.node_id)}>{t("review.openTask")}<ArrowUpRight aria-hidden /></Button></footer></div>
       </article></Surface></li>)}</ul>
       {!candidates.length && <Surface variant="inset" className="review-register-empty"><ReviewMascot /><div><h3>{t("review.noCandidates")}</h3><p>{t("review.noCandidatesDescription")}</p><Button variant="link" size="sm" onClick={onReturn}>{t("review.startReview")}<ArrowUpRight aria-hidden /></Button></div></Surface>}
       <p className="review-register-note">{t("review.hypothesesDescription")}</p>

@@ -232,6 +232,8 @@ def _check_workspace_draft(request: CreateSimulationRunRequest, bpmn_model: Bpmn
         raise ValueError("Lo scenario e' cambiato nel frattempo: ricarica il workspace e avvia di nuovo.")
     if request.seed != workspace.seed:
         raise ValueError("Il run di uno scenario del workspace usa il seed comune: ricarica il workspace e avvia di nuovo.")
+    if scenario.drawing and bpmn_fingerprint(request.current_bpmn_xml) != scenario.drawing.fingerprint:
+        raise ValueError("Lo scenario simula il disegno della sua proposta, non un altro: ricarica il workspace e avvia di nuovo.")
     name = scenario_run_name(scenario)
     template = scenario_template_for_model(bpmn_model=bpmn_model, current_bpmn_xml=request.current_bpmn_xml)
     expected = CreateSimulationRunRequest.model_validate({
