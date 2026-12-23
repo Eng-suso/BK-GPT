@@ -106,7 +106,11 @@ def test_a_degradation_keeps_its_cause(log: io.StringIO) -> None:
     assert log.getvalue().strip().endswith("TimeoutError")
 
 
-def test_the_access_log_keeps_the_path_and_drops_the_search(log: io.StringIO) -> None:
+def test_the_access_log_keeps_the_path_and_drops_the_search(
+    log: io.StringIO, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Un altro test avvia uvicorn, che stacca questo logger da quello generale.
+    monkeypatch.setattr(logging.getLogger("uvicorn.access"), "propagate", True)
     learn_routes(["/v1/projects/{project_id}/memory"])
     logging.getLogger("uvicorn.access").info(
         '%s - "%s %s HTTP/%s" %d', "10.0.0.1:5", "GET", "/v1/projects/rossi-spa/memory?q=Rossi%20salta", "1.1", 200
