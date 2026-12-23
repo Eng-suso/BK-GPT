@@ -9,8 +9,9 @@ export type BriefItem = { title: string; detail: string | null };
 
 const TITLE_CHARS = 110;
 
+/** Toglie il segno d'elenco ("- ", "2. "), non un numero che fa parte della voce ("12 fatture"). */
 function clean(value: string): string {
-  return value.replace(/\s+/gu, " ").replace(/^[-•*\d]+[.)]?\s+/u, "").trim();
+  return value.replace(/\s+/gu, " ").replace(/^\s*(?:[-•*]+|\d+[.)])\s+/u, "").trim();
 }
 
 function capital(value: string): string {

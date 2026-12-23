@@ -18,6 +18,11 @@ describe("brief", () => {
     expect(briefParts("- Chiama lo sponsor\n2. Carica l'intervista\n")).toEqual(["Chiama lo sponsor", "Carica l'intervista"]);
   });
 
+  it("conserva il numero che fa parte della voce", () => {
+    expect(briefParts("12 fatture da raccogliere\n1) 3 interviste da fissare")).toEqual(["12 fatture da raccogliere", "3 interviste da fissare"]);
+    expect(toBrief("2026 Report vendite.pdf").title).toBe("2026 Report vendite.pdf");
+  });
+
   it("non spezza una frase corta che contiene un punto e virgola", () => {
     expect(briefParts("Chiama Rossi; poi Bianchi")).toEqual(["Chiama Rossi; poi Bianchi"]);
   });
