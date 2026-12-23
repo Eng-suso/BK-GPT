@@ -455,12 +455,18 @@ def observed(screen: dict) -> dict[str, str]:
 
 
 def scale_files(source: Path, target: Path) -> None:
-    """I primi N ordini del dataset, con le colonne che servono all'analisi e l'importo che distingue due righe."""
+    """I primi N ordini del dataset, con le colonne che servono all'analisi e l'importo che distingue due righe.
+
+    `categorie.csv` e' il file intero con le due colonne che dividono gli ordini in gruppi.
+    """
     target.mkdir(parents=True, exist_ok=True)
     handles = {size: (target / f"{size}.csv").open("w", encoding="utf-8", newline="") for size in SCALE}
     writers = {size: csv.writer(handle, lineterminator="\n") for size, handle in handles.items()}
     for writer in writers.values():
         writer.writerow([CASE, ACTIVITY, MOMENT, USER, "Valore EUR"])
+    split = (target / "categorie.csv").open("w", encoding="utf-8", newline="")
+    by_group = csv.writer(split, lineterminator="\n")
+    by_group.writerow([CASE, ACTIVITY, MOMENT, USER, "Valore EUR", "Tipo di controllo", "Fornitore"])
     index = 0
     for _, trace in ElementTree.iterparse(source):
         if not trace.tag.endswith("trace"):
@@ -471,12 +477,14 @@ def scale_files(source: Path, target: Path) -> None:
             if event.tag.endswith("event"):
                 values = {child.get("key"): child.get("value") for child in event}
                 rows.append([case, *(values.get(key, "") for key in ("concept:name", "time:timestamp", "org:resource", "Cumulative net worth (EUR)"))])
+        of_case = {child.get("key"): child.get("value") for child in trace}
+        by_group.writerows([*row, of_case.get("Item Category", ""), of_case.get("Vendor", "")] for row in rows)
         for size, writer in writers.items():
             if index < size:
                 writer.writerows(rows)
         index += 1
         trace.clear()
-    for handle in handles.values():
+    for handle in (*handles.values(), split):
         handle.close()
 
 
