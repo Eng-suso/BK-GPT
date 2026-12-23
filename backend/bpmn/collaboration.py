@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from backend.bpmn._helpers import json_documentation, source_ref_id, xml_id
 from backend.bpmn.models import BPMNFlowNode, BPMNLane, BPMNMessageFlow, BPMNParticipant
-from backend.bpmn.topology import PoolTopology, ResolvedPool, resolve_pool_topology
+from backend.bpmn.topology import PoolTopology, ResolvedPool, by_role, resolve_pool_topology
 from backend.process_understanding import ProcessActor, ProcessStep, ProcessUnderstanding
 
 @dataclass
@@ -61,6 +61,21 @@ def build_collaboration_layer(
         authoritative=authoritative,
         working_actor_ids=frozenset(actor_id for step in process.steps for actor_id in step.actor_ids),
     )
+    roles = process.structure.roles if process.structure and not authoritative else []
+    if roles:
+        resolved = by_role(resolved, roles, process.actors)
+    if roles and resolved.primary_pool is not None and not resolved.is_collaboration:
+        role_lanes, lane_of_actor = _lanes_for_primary_pool(resolved, resolved.primary_pool, process.actors, used_ids)
+        return CollaborationLayer(
+            collaboration_id=None,
+            participants=[],
+            lanes=role_lanes,
+            lane_by_actor_id=lane_of_actor,
+            message_flow_specs=[],
+            pool_id_by_key={},
+            external_actor_ids=set(),
+            warnings=list(resolved.warnings),
+        )
     if not resolved.is_collaboration or resolved.primary_pool is None:
         lanes = build_lanes(process.actors, used_ids)
         return CollaborationLayer(
