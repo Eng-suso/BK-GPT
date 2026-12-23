@@ -28,6 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
+import { noteActivity } from "@/lib/idle";
 import { cn } from "@/lib/utils";
 import { API_BASE } from "../../../lib/api";
 import { websocketAuthMessage } from "../../../lib/security";
@@ -412,6 +413,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     cleanupTimer();
     timerRef.current = window.setInterval(() => {
       if (startedAtRef.current) {
+        // Durante un'intervista nessuno tocca il mouse: la sessione resta aperta.
+        noteActivity();
         setElapsedSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000));
       }
     }, 500);

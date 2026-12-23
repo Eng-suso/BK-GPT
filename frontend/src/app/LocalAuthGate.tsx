@@ -1,14 +1,20 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { fetchIdentity } from "@/features/identity/api";
+import { claimDeviceCopies } from "@/lib/deviceCopies";
+import { isIdle, noteActivity, watchIdle } from "@/lib/idle";
 import { fetchAuthConfig, type AuthConfig } from "@/lib/authConfig";
 import { HttpError } from "@/lib/http";
 import { clearSessionCredentials, setSessionCredentials, setSessionTenant } from "@/lib/security";
+import {
+  forgetEndReason, onRequestRejected, readEndReason, rememberEndReason, type EndReason,
+} from "@/lib/sessionEnd";
 import { restoreSupabaseSession, signInWithSupabase, signOutOfSupabase } from "@/lib/supabaseSession";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Surface } from "@/ui/surface";
+import { IdleWarning } from "./IdleWarning";
 
 type GateState = "checking" | "locked" | "ready" | "unavailable";
 
@@ -40,10 +46,22 @@ async function evaluateGate(): Promise<GateResult> {
     if (config.provider === "supabase" && !(await restoreSupabaseSession(config))) {
       return { config, state: "locked" };
     }
-    await fetchIdentity();
+    if (config.provider === "supabase" && isIdle()) {
+      // Una scheda riaperta dopo ore: la sessione si chiude come se fosse rimasta aperta.
+      await signOutOfSupabase();
+      rememberEndReason("idle");
+      return { config, state: "locked" };
+    }
+    const identity = await fetchIdentity();
+    if (config.provider === "supabase") claimDeviceCopies(identity.callerId);
     return { config, state: "ready" };
   } catch (cause) {
     if (isRejected(cause)) {
+      if (config.provider === "supabase") {
+        // Si toglie anche la sessione salvata: a ogni ricarica verrebbe rifiutata di nuovo.
+        await signOutOfSupabase().catch(clearSessionCredentials);
+        if ((cause as HttpError).status === 401) rememberEndReason("expired");
+      }
       clearSessionCredentials();
       return { config, state: "locked" };
     }
@@ -67,6 +85,43 @@ export function LocalAuthGate({ children }: { children: ReactNode }): React.JSX.
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const [idleWarning, setIdleWarning] = useState(false);
+  const leaving = useRef(false);
+  const personalSession = state === "ready" && config?.provider === "supabase";
+
+  /** La sessione finisce: l'app sparisce subito, poi la ricarica svuota la memoria. */
+  const leave = useCallback(async (reason: EndReason): Promise<void> => {
+    if (leaving.current) return;
+    leaving.current = true;
+    setState("checking");
+    rememberEndReason(reason);
+    await signOutOfSupabase().catch(clearSessionCredentials);
+    window.location.reload();
+  }, []);
+
+  useEffect(() => {
+    if (!personalSession) return;
+    return watchIdle((next) => {
+      setIdleWarning(next === "warning");
+      if (next === "idle") void leave("idle");
+    });
+  }, [personalSession, leave]);
+
+  useEffect(() => {
+    if (!personalSession || !config) return;
+    let checking = false;
+    return onRequestRejected(() => {
+      if (checking) return;
+      checking = true;
+      // Un solo rifiuto puo' essere un token scaduto mentre il computer dormiva: si rinnova e si riprova.
+      restoreSupabaseSession(config)
+        .then((open) => (open ? fetchIdentity().then(() => true) : false))
+        .catch((cause: unknown) => !isRejected(cause))
+        .then((open) => (open ? undefined : leave("expired")))
+        .finally(() => { checking = false; });
+    });
+  }, [personalSession, config, leave]);
 
   function apply(result: GateResult): void {
     setConfig(result.config);
@@ -107,7 +162,9 @@ export function LocalAuthGate({ children }: { children: ReactNode }): React.JSX.
     // Lo spazio di lavoro e' l'account: lo decide il server dal token.
     setSessionTenant("");
     try {
-      await fetchIdentity();
+      claimDeviceCopies((await fetchIdentity()).callerId);
+      noteActivity();
+      forgetEndReason();
       setPassword("");
       setState("ready");
     } catch (cause) {
@@ -131,8 +188,21 @@ export function LocalAuthGate({ children }: { children: ReactNode }): React.JSX.
     }
   }
 
-  if (state === "ready") return <>{children}</>;
+  if (state === "ready") {
+    return (
+      <>
+        {children}
+        {idleWarning && (
+          <IdleWarning
+            onStay={() => { noteActivity(); setIdleWarning(false); }}
+            onLeave={() => void leave("idle")}
+          />
+        )}
+      </>
+    );
+  }
   const personal = config?.provider === "supabase";
+  const endReason = personal && state === "locked" ? readEndReason() : null;
   return (
     <main className="app-material flex min-h-dvh items-center justify-center bg-background p-4">
       <Surface variant="panel" className="w-full max-w-md space-y-5 p-6 sm:p-8">
@@ -142,6 +212,11 @@ export function LocalAuthGate({ children }: { children: ReactNode }): React.JSX.
             {t(personal ? "localAuth.personalDescription" : "localAuth.description")}
           </p>
         </div>
+        {endReason && (
+          <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
+            {t(endReason === "idle" ? "session.endedIdle" : "session.endedExpired")}
+          </p>
+        )}
         {state === "checking" && <p role="status" className="text-sm text-muted-foreground">{t("state.loading")}</p>}
         {state === "unavailable" && (
           <div className="space-y-3">

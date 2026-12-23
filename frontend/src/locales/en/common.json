@@ -57,6 +57,20 @@
     "invalidLogin": "Invalid email or password.",
     "invalidTenant": "Signed in, but this environment does not accept your account. Contact whoever invited you."
   },
+  "session": {
+    "idleTitle": "Are you still working?",
+    "idleBody": "We have seen no activity for almost an hour. To protect your clients' data, we will end the session in two minutes.",
+    "stay": "Keep working",
+    "leaveNow": "Sign out now",
+    "endedIdle": "Your session ended after an hour without activity. Sign in to continue.",
+    "endedExpired": "Your session has ended. Sign in to continue.",
+    "signOutEverywhere": "Sign out of all devices",
+    "everywhereFailed": "We could not close the other sessions. You are still signed in: check your connection and try again.",
+    "unsavedTitle": "Sign out without saving?",
+    "unsavedBody": "You have unsaved changes to a process diagram. Signing out deletes them from this computer.",
+    "unsavedStay": "Go back and save",
+    "unsavedLeave": "Sign out and delete"
+  },
   "home": {
     "description": "At-risk projects and clients needing follow-up come first.",
     "nextSteps": "Next steps",

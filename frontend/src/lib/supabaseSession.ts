@@ -1,7 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AuthConfig } from "./authConfig";
+import { http, HttpError } from "./http";
 import { clearSessionCredentials, setAccessToken } from "./security";
+
+const STORAGE_KEY = "delir:supabase-session";
+/** Uscire non aspetta una rete che non risponde. */
+const SIGN_OUT_TIMEOUT_MS = 5_000;
 
 let client: Promise<SupabaseClient> | null = null;
 
@@ -21,7 +26,7 @@ async function supabaseAuth(config: AuthConfig): Promise<SupabaseClient["auth"]>
     const created = createClient(config.supabaseUrl, config.supabasePublishableKey, {
       auth: {
         storage: window.sessionStorage,
-        storageKey: "delir:supabase-session",
+        storageKey: STORAGE_KEY,
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
@@ -65,11 +70,31 @@ export async function signInWithSupabase(
   }
 }
 
-/** Chiude la sessione in Supabase e dimentica tutto in questa scheda. */
-export async function signOutOfSupabase(): Promise<void> {
+/**
+ * Chiude la sessione su DeliR e in Supabase, e la dimentica in questa scheda.
+ *
+ * Da qui si esce sempre, anche senza rete. Uscire da tutti i dispositivi invece
+ * vale solo se il server lo conferma: se non risponde si resta dentro e l'errore
+ * arriva a chi chiama, invece di far credere chiuse sessioni ancora aperte.
+ */
+export async function signOutOfSupabase(everywhere = false): Promise<void> {
   try {
-    if (client) await (await client).auth.signOut();
+    // Un token scaduto (portatile appena riaperto) si rinnova prima di usarlo per uscire.
+    if (client) await (await client).auth.getSession();
+    await http("/v1/auth/sign-out", {
+      method: "POST",
+      body: { everywhere },
+      signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS),
+    });
+  } catch (cause) {
+    // 401: la sessione era gia' chiusa, ma le altre no.
+    if (everywhere) throw cause;
+    if (!(cause instanceof HttpError)) console.warn("[session] server sign-out failed", cause);
+  }
+  try {
+    if (client) await (await client).auth.signOut({ scope: everywhere ? "global" : "local" });
   } finally {
     clearSessionCredentials();
+    try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* Niente da togliere. */ }
   }
 }
