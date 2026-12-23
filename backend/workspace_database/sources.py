@@ -19,7 +19,7 @@ from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.security import get_current_user_id
 from backend.workspace_database import plans
-from backend.workspace_database._common import now_iso, slugify, tenant_id, tenant_row, new_id
+from backend.workspace_database._common import new_id, now_iso, slugify, tenant_id, tenant_row
 from backend.workspace_storage import (
     WorkspaceClient,
     WorkspaceProcess,

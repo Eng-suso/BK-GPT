@@ -3,7 +3,7 @@
 
 from sqlalchemy import select
 
-from backend.workspace_database._common import slugify, tenant_id, tenant_row, new_id
+from backend.workspace_database._common import new_id, slugify, tenant_id, tenant_row
 from backend.workspace_storage import (
     WorkspaceDecision,
     WorkspaceProcess,

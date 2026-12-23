@@ -4,7 +4,7 @@ sulle liste.
 
 from sqlalchemy import Select, func, select
 
-from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, normalize_name, slugify, tenant_id, tenant_row, new_id
+from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, new_id, normalize_name, slugify, tenant_id, tenant_row
 from backend.workspace_defaults import (
     UNKNOWN_NEXT_STEP,
     UNKNOWN_OWNER,

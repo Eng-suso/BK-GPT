@@ -222,11 +222,20 @@ def _invented(ids: dict) -> dict:
     return {k: 2_000_000_000 if isinstance(v, int) else str(uuid.uuid4()) for k, v in ids.items()}
 
 
+def _without_ids(text: str, ids: dict) -> str:
+    """Il testo senza gli id chiesti, che portano il nome e quindi la parola-spia.
+
+    Un id che e' un numero si toglie solo se sta da solo: togliere ogni "1" romperebbe
+    la parola-spia, e una perdita vera passerebbe inosservata.
+    """
+    for value in sorted((str(v) for v in ids.values()), key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){value}(?!\w)", "<id>", text) if value.isdigit() else text.replace(value, "<id>")
+    return text
+
+
 def _shape(response, ids: dict) -> tuple[int, str]:
     """La risposta senza cio' che cambia a ogni richiesta: l'id chiesto, orari, id di traccia."""
-    text = response.text
-    for value in sorted((str(v) for v in ids.values()), key=len, reverse=True):
-        text = text.replace(value, "<id>")
+    text = _without_ids(response.text, ids)
     text = re.sub(r'"(request_id|trace_id)": ?"[^"]*"', "<traccia>", text)
     text = re.sub(r'"duration_ms": ?\d+', "<durata>", text)
     return response.status_code, re.sub(r"\d{4}-\d\d-\d\dT[\d:.+Z]+", "<ora>", text)
@@ -338,16 +347,18 @@ def _what_the_agent_reads(account: Account, ids: dict) -> str:
         parts = [str(state["attachments"]), build_scope_system_prompt(state)]
         for load in (load_project_context, load_process_context, load_canvas_context):
             parts.append(str(load(dict(state))))
-    text = "\n".join(parts)
-    for value in sorted((str(v) for v in ids.values()), key=len, reverse=True):
-        text = text.replace(value, "<id>")
-    return text
+    return _without_ids("\n".join(parts), ids)
 
 
 def test_the_agent_of_bruno_reads_nothing_of_anna(anna, bruno):
     """La chat accetta uno scope e degli allegati per id: li rilegge nello spazio di chi scrive."""
     assert anna.spy in _what_the_agent_reads(anna, anna.ids)
     assert anna.spy not in _what_the_agent_reads(bruno, anna.ids)
+
+
+def test_removing_the_ids_keeps_the_spy_word():
+    ids = {"version": 1, "client_id": "cliente-zaffiro81c1"}
+    assert _without_ids("zaffiro81c1, cliente-zaffiro81c1, versione 1", ids) == "zaffiro81c1, <id>, versione <id>"
 
 
 def test_lists_and_search_show_only_ones_own(api, anna, bruno):  # noqa: F811
