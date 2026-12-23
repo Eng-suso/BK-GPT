@@ -99,6 +99,8 @@ MAX_INCLUSIVE_BRANCHES = 6
 #: Tetto della ricerca di transizioni silenti, per traccia e per passo.
 MAX_SEARCH_STATES = 4_000
 MAX_SEARCH_DEPTH = 24
+#: Oltre questi stati la strada piu' corta verso la fine non si cerca piu' provando ogni ordine.
+_SHORTEST_STATES = 500
 #: Le varianti piu' frequenti che si riproducono; le altre si contano come escluse.
 DEFAULT_MAX_VARIANTS = 2_000
 #: Sotto questo numero di casi, da una parte o dall'altra, una durata tipica non si confronta.
@@ -145,8 +147,12 @@ class PetriNet:
     silent_by_place: dict[str, list[Transition]] = field(default_factory=dict)
     silent_into: dict[str, list[Transition]] = field(default_factory=dict)
     _before: dict[tuple[str, ...], tuple[dict[str, int], frozenset[str]]] = field(default_factory=dict, repr=False)
-    #: Le attivita' che consumano da ogni posto.
-    consumers_of: dict[str, list[str]] = field(default_factory=dict)
+    #: Le strade silenti gia' cercate: i casi di un log passano quasi sempre dagli stessi punti.
+    paths: dict[tuple[tuple[tuple[str, int], ...], str, frozenset[str]], list[Transition] | None] = field(
+        default_factory=dict, repr=False
+    )
+    #: Per una marcatura gia' vista alla fine di un caso, la strada fino alla fine del disegno.
+    ends: dict[tuple[tuple[str, int], ...], list[Transition] | None] = field(default_factory=dict, repr=False)
     #: Per ogni posto, le attivita' raggiungibili passando solo da transizioni
     #: silenti: dice quale ramo di uno split serve al resto della traccia.
     reachable_activities: dict[str, frozenset[str]] = field(default_factory=dict)
@@ -164,9 +170,6 @@ class PetriNet:
         # inclusivo con due rami arrivati scatta su entrambi, non su uno solo.
         for candidates in self.silent_by_place.values():
             candidates.sort(key=lambda item: -len(item.consume))
-        for element, transitions in self.by_element.items():
-            for place in {place for transition in transitions for place in transition.consume}:
-                self.consumers_of.setdefault(place, []).append(element)
         consumers: dict[str, list[Transition]] = {}
         for transition in self.transitions:
             for place in set(transition.consume):
@@ -539,18 +542,26 @@ def _silent_path(
     goal: Callable[[Marking], bool],
     future: frozenset[str] = frozenset(),
     only: frozenset[str] | None = None,
+    settling: bool = False,
+    states: int = MAX_SEARCH_STATES,
 ) -> list[Transition] | None:
-    """La sequenza piu' corta di transizioni silenti che porta a ``goal``."""
+    """La sequenza piu' corta di transizioni silenti che porta a ``goal``.
+
+    ``settling``: tutti i token devono andare il piu' avanti possibile. Allora uno che ha
+    una strada sola la prende subito, senza provare in quale ordine rispetto agli altri:
+    con dieci rami in parallelo gli ordini sarebbero milioni, e l'esito lo stesso.
+    """
     if goal(marking):
         return []
     start = Counter(marking)
     seen = {_key(start)}
     queue: deque[tuple[Marking, list[Transition]]] = deque([(start, [])])
-    while queue and len(seen) < MAX_SEARCH_STATES:
+    while queue and len(seen) < states:
         current, path = queue.popleft()
-        if len(path) >= MAX_SEARCH_DEPTH:
+        forced = _only_way(net, current, only) if settling else None
+        if forced is None and len(path) >= MAX_SEARCH_DEPTH:
             continue
-        candidates = {
+        candidates = {forced.id: forced} if forced else {
             transition.id: transition
             for place in current
             for transition in net.silent_by_place.get(place, ())
@@ -567,6 +578,18 @@ def _silent_path(
                 if goal(following):
                     return step
                 queue.append((following, step))
+    return None
+
+
+def _only_way(net: PetriNet, marking: Marking, only: frozenset[str] | None) -> Transition | None:
+    """Una transizione pronta che non toglie scelte a nessuno: i suoi posti non hanno altre uscite."""
+    for place in marking:
+        ways = [t for t in net.silent_by_place.get(place, ()) if only is None or t.id in only]
+        if len(ways) == 1 and len(ways[0].produce) == 1 and _enabled(ways[0], marking) and all(
+            sum(1 for t in net.silent_by_place.get(other, ()) if only is None or t.id in only) == 1
+            for other in ways[0].consume
+        ):
+            return ways[0]
     return None
 
 
@@ -589,12 +612,25 @@ def _enables_any(candidates: list[Transition]) -> Callable[[Marking], bool]:
     return goal
 
 
+def _path_to(
+    net: PetriNet, marking: Marking, element: str, future: frozenset[str] = frozenset()
+) -> list[Transition] | None:
+    """Le transizioni silenti che portano a poter fare ``element``."""
+    key = (_key(marking), element, future)
+    if key not in net.paths:
+        candidates = net.by_element[element]
+        # La strada piu' corta non passa mai da transizioni che non portano al passo: si saltano.
+        _, before = net.silent_before(tuple(place for t in candidates for place in t.consume))
+        net.paths[key] = _silent_path(net, marking, _enables_any(candidates), future, only=before)
+    return net.paths[key]
+
+
 def _step(net: PetriNet, marking: Marking, tally: _Tally, element: str, future: frozenset[str]) -> bool:
     """Esegue ``element`` sulla marcatura. ``False`` se il modello non lo consentiva: i token mancanti si aggiungono."""
     candidates = net.by_element[element]
     chosen = next((t for t in candidates if _enabled(t, marking)), None)
     if chosen is None:
-        path = _silent_path(net, marking, _enables_any(candidates), future)
+        path = _path_to(net, marking, element, future)
         if path is not None:
             for transition in path:
                 tally.fire(transition, marking)
@@ -625,6 +661,34 @@ def replay_trace(net: PetriNet, elements: list[str]) -> tuple[_Tally, list[str],
     return tally, out_of_order, marking
 
 
+def _shortest_end(net: PetriNet, marking: Marking, before: frozenset[str]) -> list[Transition] | None:
+    """La strada piu' corta per far arrivare un token alla fine, lasciando fermi gli altri."""
+    def ended(current: Marking) -> bool:
+        return current[SINK] > 0
+
+    key = _key(marking)
+    if key not in net.ends:
+        path = _silent_path(net, marking, ended, only=before, settling=True)
+        if path is not None:
+            # Con molti rami gli ordini possibili sono troppi: allora vale la strada trovata, senza le deviazioni.
+            path = _silent_path(net, marking, ended, only=before, states=_SHORTEST_STATES) or _needed(path)
+        net.ends[key] = path
+    return net.ends[key]
+
+
+def _needed(path: list[Transition]) -> list[Transition]:
+    """Di una strada che arriva alla fine, solo le transizioni che servono ad arrivarci."""
+    wanted: Counter[str] = Counter({SINK: 1})
+    kept: list[Transition] = []
+    for transition in reversed(path):
+        used = [place for place in transition.produce if wanted[place] > 0]
+        if used:
+            wanted.subtract(used)
+            wanted.update(transition.consume)
+            kept.append(transition)
+    return kept[::-1]
+
+
 def _finish(net: PetriNet, marking: Marking, tally: _Tally) -> None:
     """Porta alla fine i token che ci arrivano senza altre attivita'.
 
@@ -636,15 +700,17 @@ def _finish(net: PetriNet, marking: Marking, tally: _Tally) -> None:
     def drained(m: Marking) -> bool:
         return m[SINK] > 0 and all(p == SINK for p, c in m.items() if c)
 
-    whole = _silent_path(net, marking, drained)
-    first = _silent_path(net, marking, lambda m: m[SINK] > 0)
-    if whole is not None:
+    _, before = net.silent_before((SINK,))
+    path = _silent_path(net, marking, drained, only=before, settling=True)
+    if path is not None and tally.missing:
         after = Counter(marking)
-        for transition in whole:
+        for transition in path:
             _fire(transition, after)
-        if not tally.missing or after[SINK] - 1 > tally.missing:
-            first = whole
-    for transition in first or ():
+        if after[SINK] - 1 <= tally.missing:
+            path = None
+    if path is None:
+        path = _shortest_end(net, marking, before)
+    for transition in path or ():
         tally.fire(transition, marking)
     if not marking[SINK]:
         _join_done_branches(net, marking, tally, (SINK,))
@@ -669,24 +735,15 @@ def _join_done_branches(net: PetriNet, marking: Marking, tally: _Tally, towards:
         best = min(best, left(m))
         return False
 
-    _silent_path(net, marking, look, only=before)
-    for transition in _silent_path(net, marking, lambda m: left(m) <= best, only=before) or ():
+    _silent_path(net, marking, look, only=before, settling=True)
+    for transition in _silent_path(net, marking, lambda m: left(m) <= best, only=before, settling=True) or ():
         tally.fire(transition, marking)
 
 
 def _allowed_next(net: PetriNet, marking: Marking) -> frozenset[str]:
     """Le attivita' che il modello permette da qui, passando solo da transizioni silenti."""
-    found: set[str] = set()
-
-    def look(current: Marking) -> bool:
-        found.update(
-            element for place in current for element in net.consumers_of.get(place, ())
-            if element not in found and any(_enabled(t, current) for t in net.by_element[element])
-        )
-        return False
-
-    _silent_path(net, marking, look)
-    return frozenset(found)
+    near = {element for place in marking for element in net.reachable_activities.get(place, ())}
+    return frozenset(element for element in near if _path_to(net, marking, element) is not None)
 
 
 @dataclass(slots=True)
