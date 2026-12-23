@@ -152,6 +152,9 @@ class BpmnDraftResult:
     conformance: "ConformanceReport | None" = None
     # Quante volte il piano e' stato ricostruito sui rilievi del revisore.
     conformance_repairs: int = 0
+    # Perche' il piano non si e' potuto ricostruire sui rilievi. Il disegno
+    # salvato resta quello di prima: chi ha chiesto la riparazione deve saperlo.
+    repair_failure: str = ""
 
     @property
     def ok(self) -> bool:
@@ -746,6 +749,7 @@ def generate_verified_bpmn_draft(
     audit_ms = int((perf_counter() - started) * 1000)
     audit_calls = report.llm_calls if report else 0
     repairs = 0
+    repair_failure = ""
     # Quanti punti c'erano prima della riparazione: e' il numero che dice se la
     # riparazione serve, o se il loop spende chiamate senza chiudere niente.
     findings_before_repair = len(report.findings) if report else 0
@@ -770,6 +774,7 @@ def generate_verified_bpmn_draft(
                 process_id,
                 synthesis.reason,
             )
+            repair_failure = synthesis.reason or "La rilettura delle fonti non e' riuscita."
             break
         redrawn = generate_bpmn_draft(
             process_id,
@@ -800,6 +805,7 @@ def generate_verified_bpmn_draft(
         result,
         conformance=report,
         conformance_repairs=repairs,
+        repair_failure=repair_failure,
         pending_verification=pending,
         metrics=metrics,  # type: ignore[arg-type]
     )
