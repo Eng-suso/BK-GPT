@@ -84,6 +84,26 @@ describe("DocumentsStep", () => {
     expect(calls().at(-1)).toContain("reference=Numero");
   });
 
+  it("starts the open list again when the choices change", async () => {
+    http.mockImplementation(async (path: string) => (path.includes("/documents/cases") ? { total: 45, cases: [{ case_id: "PO-7", rows: [4] }] } : answer(path)));
+    const user = renderStep();
+    await user.click(await screen.findByRole("button", { name: /Più «Paga fattura» che/ }));
+    await user.click(await screen.findByRole("button", { name: "Successivi" }));
+    await vi.waitFor(() => expect(calls().at(-1)).toContain("offset=20"));
+    await user.click(screen.getByRole("button", { name: "Usa «Numero»" }));
+    await vi.waitFor(() => expect(calls().at(-1)).toMatch(/reference=Numero.*offset=0/));
+  });
+
+  it("never says it is late when the file does not show how long it takes", async () => {
+    http.mockImplementation(async (path: string) => {
+      const found = answer(path);
+      return { ...found, pairs: [{ ...found.pairs[0], outcomes: [outcome("no_second", 5, 5, 0)], wait: null }] };
+    });
+    renderStep();
+    expect(await screen.findByText(/può ancora arrivare/)).toBeInTheDocument();
+    expect(screen.queryByText(/È già passato/)).toBeNull();
+  });
+
   it("asks again only when every document has its step", async () => {
     const user = renderStep();
     await user.click(await screen.findByText("Cambia i documenti"));

@@ -2197,7 +2197,8 @@
           "second_cancelled": "C'era, è stato annullato e non è stato registrato di nuovo.",
           "more_first": "Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali.",
           "early": "L'ordine è invertito rispetto a quello scelto.",
-          "recent": "Il file finisce prima che sia in ritardo: non è un problema."
+          "recent": "Il file finisce prima che sia in ritardo: non è un problema.",
+          "no_second_untimed": "Non c'è. Il file non dice quanto ci vuole di solito, quindi può ancora arrivare."
         },
         "how": "Come sono stati abbinati",
         "proof": {

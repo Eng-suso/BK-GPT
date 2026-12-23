@@ -2195,7 +2195,8 @@
           "second_cancelled": "It was there, it was cancelled and never recorded again.",
           "more_first": "One can cover several, like a monthly invoice. The file does not say which.",
           "early": "The order is the reverse of the one chosen.",
-          "recent": "The file ends before it is late: this is not a problem."
+          "recent": "The file ends before it is late: this is not a problem.",
+          "no_second_untimed": "It is not there. The file does not show how long it usually takes, so it may still arrive."
         },
         "how": "How they were matched",
         "proof": {

@@ -114,7 +114,9 @@ function Pair({ log, pair, index, asked }: { log: EventLog; pair: DocumentPair; 
   const { total, proofs } = matched(pair);
   const problems = toCheck(pair);
   const later = waiting(pair);
-  const shown = (item: FoundCases) => <FoundRow key={item.finding} log={log} pair={index} names={names} item={item} asked={asked} />;
+  // Senza una coppia non si sa quanto ci vuole di solito: non si puo' dire che e' tardi.
+  const why = (finding: Finding) => t(`${KEY}.why.${finding === "no_second" && !pair.wait ? "no_second_untimed" : finding}`);
+  const shown = (item: FoundCases) => <FoundRow key={item.finding} log={log} pair={index} names={names} item={item} why={why(item.finding)} asked={asked} />;
   return (
     <div className="sim-comparison-part">
       <h3 className="sim-eventlog-title">{t(`${KEY}.pair`, names)}</h3>
@@ -145,11 +147,12 @@ function Pair({ log, pair, index, asked }: { log: EventLog; pair: DocumentPair; 
   );
 }
 
-function FoundRow({ log, pair, names, item, asked }: {
+function FoundRow({ log, pair, names, item, why, asked }: {
   log: EventLog;
   pair: number;
   names: { first: string; second: string };
   item: FoundCases;
+  why: string;
   asked: DocumentChoices;
 }): React.JSX.Element {
   const { t } = useTranslation("process");
@@ -161,9 +164,9 @@ function FoundRow({ log, pair, names, item, asked }: {
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         <strong>{title}</strong>
         <b>{t("simulation.eventLog.conformance.cases", { count: item.cases, value: formatCount(item.cases, lang) })}</b>
-        <span>{t(`${KEY}.why.${item.finding}`)}</span>
+        <span>{why}</span>
       </button>
-      {open && <FoundCasesList log={log} asked={asked} pair={pair} finding={item.finding} label={title} />}
+      {open && <FoundCasesList key={JSON.stringify(asked)} log={log} asked={asked} pair={pair} finding={item.finding} label={title} />}
     </li>
   );
 }
