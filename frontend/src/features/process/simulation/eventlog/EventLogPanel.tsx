@@ -52,6 +52,7 @@ import {
 import { ComparisonStep } from "./ComparisonStep";
 import { ConformanceStep } from "./ConformanceStep";
 import { CoverageForm } from "./CoverageForm";
+import { DrawingStep } from "./DrawingStep";
 import { RulesStep } from "./RulesStep";
 import { RealVsSimulatedStep } from "./RealVsSimulatedStep";
 import { measuredTimes } from "./realVsSimulated";
@@ -59,7 +60,7 @@ import type { OnLogOverlay } from "./logOverlay";
 import { DATE_FORMATS, detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
 import "./eventLog.css";
 
-const STEPS = ["columns", "formats", "results", "activities", "resources", "conformance", "rules", "comparisons", "compare"] as const;
+const STEPS = ["columns", "formats", "results", "drawings", "activities", "resources", "conformance", "rules", "comparisons", "compare"] as const;
 type Step = (typeof STEPS)[number];
 // Un caso puo' essere tagliato da tutte e due le parti: la scelta e' una sola.
 const CUT_ISSUES = new Set(["cut_at_start", "cut_at_end", "dropped_cut"]);
@@ -317,6 +318,11 @@ function EventLogWizard({ log, onClose, onDecorations }: {
         <strong>{log.name}</strong>
         <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.back")} onClick={onClose}><X aria-hidden className="size-4" /></Button>
       </div>
+      {log.origin && (
+        <p className="sim-eventlog-hint">
+          {log.origin.column ? t("simulation.eventLog.drawing.origin", { column: log.origin.column, value: log.origin.value }) : t("simulation.eventLog.drawing.originAll")}
+        </p>
+      )}
       <nav aria-label={t("simulation.eventLog.steps")}>
         <ol className="sim-eventlog-steps">
           {STEPS.map((name, index) => {
@@ -410,7 +416,15 @@ function EventLogWizard({ log, onClose, onDecorations }: {
       )}
 
       {shown === "results" && result && (
-        <ResultsStep analysis={result} draft={draft} templateId={templateId} columns={columns} pending={busy} onChoice={chooseData} onNext={() => setStep("activities")} />
+        <ResultsStep analysis={result} draft={draft} templateId={templateId} columns={columns} pending={busy} onChoice={chooseData} onNext={() => setStep("drawings")} />
+      )}
+
+      {shown === "drawings" && result && (
+        <DrawingStep
+          key={`drawings-${result.event_log.mapped_at}`}
+          log={result.event_log}
+          onNext={() => setStep("activities")}
+        />
       )}
 
       {shown === "activities" && result && (

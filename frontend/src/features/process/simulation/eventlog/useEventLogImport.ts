@@ -1,18 +1,22 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { projectKeys } from "@/features/projects/api";
+
 import {
   applyEventLogMapping,
+  createProcessFromLog,
   deleteEventLog,
   fetchEventLogAnalysis,
   fetchEventLogComparison,
   fetchEventLogConformance,
   fetchEventLogPreview,
   fetchEventLogs,
+  fetchEventLogSplit,
   fetchEventLogTemplates,
   saveEventLogTemplate,
   uploadEventLog,
 } from "./eventLogApi";
-import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, EventLog } from "./eventLogTypes";
+import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit } from "./eventLogTypes";
 
 export const eventLogKeys = {
   list: (processId: string) => ["workspace", "event-logs", processId] as const,
@@ -20,6 +24,7 @@ export const eventLogKeys = {
   analysis: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-analysis", eventLogId, mappedAt] as const,
   conformance: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-conformance", eventLogId, mappedAt] as const,
   comparison: (eventLogId: string, mappedAt: string | null, choices: ComparisonChoices) => ["workspace", "event-log-comparison", eventLogId, mappedAt, choices] as const,
+  split: (eventLogId: string) => ["workspace", "event-log-split", eventLogId] as const,
   templates: ["workspace", "event-log-templates"] as const,
 };
 
@@ -72,6 +77,29 @@ export function useEventLogComparison(eventLogId: string, mappedAt: string | nul
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     retry: false,
+  });
+}
+
+/** I gruppi di una colonna, con il disegno che ognuno avrebbe. Intanto resta a schermo la risposta di prima. */
+export function useEventLogSplit(eventLogId: string, mappedAt: string | null, column: string | null, detail: DrawingDetail) {
+  return useQuery({
+    queryKey: [...eventLogKeys.split(eventLogId), mappedAt, column, detail] as const,
+    queryFn: (): Promise<EventLogSplit> => fetchEventLogSplit(eventLogId, column, detail),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** Un gruppo di casi diventa un processo dello stesso progetto. */
+export function useCreateProcessFromLog(eventLogId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof createProcessFromLog>[1]) => createProcessFromLog(eventLogId, input),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: eventLogKeys.split(eventLogId) }),
+      client.invalidateQueries({ queryKey: projectKeys.all }),
+    ]),
   });
 }
 

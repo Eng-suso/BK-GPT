@@ -154,3 +154,9 @@
 .sim-rule-timeline li[data-proof] { border-left-color: var(--domain-validation-warning-border); background: var(--domain-validation-warning-surface); }
 .sim-rule-timeline li[data-proof] :is(time, small, em) { color: var(--domain-validation-warning-text); }
 .sim-rule-timeline em { font-style: normal; font-weight: 600; font-size: var(--font-size-75); }
+
+/* Il disegno ricavato dai dati: un processo per gruppo di casi. */
+.sim-drawing-link { display: block; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; min-width: 120px; }
+.sim-drawing-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sim-drawing-steps { display: grid; gap: 2px; font-size: var(--font-size-100); overflow-wrap: anywhere; }
+.sim-drawing-steps span { color: var(--muted-foreground); }
