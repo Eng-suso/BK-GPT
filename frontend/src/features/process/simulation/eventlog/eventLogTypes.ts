@@ -246,7 +246,7 @@ export const conformanceSchema = z.object({
 });
 export type Conformance = z.infer<typeof conformanceSchema>;
 
-const spreadSchema = z.object({ cases: z.number(), typical: z.number(), average: z.number(), p90: z.number() });
+export const spreadSchema = z.object({ cases: z.number(), typical: z.number(), average: z.number(), p90: z.number() });
 const effectSchema = z.object({ cases_with: z.number(), cases_without: z.number(), typical: z.number(), average: z.number(), average_margin: z.number() });
 
 /** Confronti fra gruppi di casi, durate in secondi (backend: EventLogComparisonResponse). */
