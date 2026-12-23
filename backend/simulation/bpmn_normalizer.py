@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ElementTree
 
+from backend.bpmn.unfold import unfold_phases
 from backend.simulation.timers import (
     DELIR_SIM_NS,
     ESCALATION_AFTER,
@@ -107,7 +108,8 @@ def normalize_bpmn_for_prosimos(bpmn_xml: str) -> str:
 
     Per process, in order:
       1. strip decorative elements (lanes, data objects, annotations)
-      2. inline simple embedded sub-processes (SIM-11e); down-cast every
+      2. put the phases of a large process back on one level (`unfold_phases`);
+         inline simple embedded sub-processes (SIM-11e); down-cast every
          activity kind to <task>; the other sub-processes become black boxes
       3. rewrite unsupported gateways to exclusiveGateway
       4. turn interrupting timers on an activity into a decision after it
@@ -135,6 +137,7 @@ def normalize_bpmn_for_prosimos(bpmn_xml: str) -> str:
     for process in root.iter(_q(BPMN_MODEL_NS, "process")):
         changed |= _strip_noise(process)
         changed |= _drop_event_started_activities(process)
+        changed |= unfold_phases(process)
         changed |= _expand_subprocesses(process)
         changed |= _downcast_activities(process)
         changed |= _rewrite_gateways(process)
