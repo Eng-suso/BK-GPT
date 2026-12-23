@@ -154,3 +154,39 @@ describe("compareRealToSimulated", () => {
     expect(row).toMatchObject({ realCount: 0, realWait: null, realProcessing: null, processingGap: null, fidelity: null });
   });
 });
+
+describe("activities with the same name", () => {
+  const twins = [activity("T1", "Approva", 100, 1000, 30), activity("T2", "Approva (2)", 500, 200, 10)];
+  const sameNameActivities = [{ name: "Approva", els: ["T1", "T2"] }];
+
+  it("compares the one that ran when the log's own never did", () => {
+    const { activities, notSimulated } = compareRealToSimulated(
+      real({ byActivity: [activity("T1", "Approva", 0, 200)] } as Partial<EventLogSummary>),
+      simulated({ byActivity: [twins[1]], sameNameActivities } as unknown as Partial<SimulationSummary>));
+
+    expect(activities).toHaveLength(1);
+    expect(activities[0]).toMatchObject({ el: "T1", simulatedCount: 10, simulatedProcessing: 200 });
+    expect(notSimulated).toEqual([]);
+  });
+
+
+  it("compares both with a log that has one name for them", () => {
+    const { activities, unobservedSimulated } = compareRealToSimulated(
+      real({ byActivity: [activity("T1", "APPROVA", 200, 800, 40)] } as Partial<EventLogSummary>), simulated({ byActivity: twins, sameNameActivities } as unknown as Partial<SimulationSummary>));
+
+    expect(activities).toHaveLength(1);
+    expect(activities[0]).toMatchObject({ el: "T1", simulatedCount: 40, simulatedWait: 200, simulatedProcessing: 800, processingGap: 0 });
+    expect(unobservedSimulated).toEqual([]);
+  });
+
+  it.each([
+    ["maps each of them", [activity("T1", "Approva", 0, 1000), activity("T2", "Approva pagamento", 0, 200)], []],
+    ["has its own name for one of them", [activity("T1", "Approva richiesta", 0, 1000)], ["Approva (2)"]],
+  ])("keeps them apart when the log %s", (_case, byActivity, unobserved) => {
+    const result = compareRealToSimulated(
+      real({ byActivity } as Partial<EventLogSummary>), simulated({ byActivity: twins, sameNameActivities } as unknown as Partial<SimulationSummary>));
+
+    expect(result.activities.find((row) => row.el === "T1")?.simulatedProcessing).toBe(1000);
+    expect(result.unobservedSimulated).toEqual(unobserved);
+  });
+});

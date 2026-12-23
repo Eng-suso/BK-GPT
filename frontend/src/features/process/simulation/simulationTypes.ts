@@ -54,6 +54,8 @@ export const simulationSummarySchema = z
       })).optional(),
     }).nullable().optional(),
     throughputPerHour: z.number(),
+    // Attivita' con lo stesso nome nel disegno: servono al confronto con un log reale.
+    sameNameActivities: z.array(z.object({ name: z.string(), els: z.array(z.string()) })).optional(),
     byActivity: z.array(z.record(z.string(), z.unknown())),
     byResource: z.array(z.record(z.string(), z.unknown())),
     bottleneck: z.record(z.string(), z.unknown()).nullable(),

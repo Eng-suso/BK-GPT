@@ -153,6 +153,35 @@ function gapRow(key: KpiGap["key"], format: GapFormat, real: number | null, simu
   return { key, format, real, simulated, gap, fidelity: fidelityOf(gap) };
 }
 
+/** Come `normalize` in `bpmn_match.py`: maiuscole, accenti, spazi e punteggiatura non contano. */
+function sameName(a: unknown, b: unknown): boolean {
+  const plain = (value: unknown) =>
+    String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return plain(a) === plain(b);
+}
+
+/**
+ * Due attivita' omonime del disegno hanno KPI separati; un log reale che scrive
+ * lo stesso nome per tutte e due ne riconosce una sola. Contro quel log si
+ * confrontano insieme (stessa regola di `_twins_the_log_merges` in `fidelity.py`).
+ */
+function mergeTwins(simulated: SimulationSummary, real: Row[]): Row[] {
+  let merged = rows(simulated);
+  for (const { name, els } of simulated.sameNameActivities ?? []) {
+    const inGroup = (row: Row) => typeof row.el === "string" && els.includes(row.el);
+    const observed = real.filter(inGroup);
+    const twins = merged.filter(inGroup);
+    const oneElement = new Set(observed.map((row) => row.el)).size === 1;
+    if (!twins.length || !oneElement || !observed.some((row) => sameName(row.name, name))) continue;
+    const countOf = (row: Row) => num(row.count) ?? 0;
+    const count = twins.reduce((sum, row) => sum + countOf(row), 0);
+    const mean = (key: string) => (count > 0 ? twins.reduce((sum, row) => sum + (at(row, key, "avg") ?? 0) * countOf(row), 0) / count : 0);
+    const together: Row = { el: observed[0].el, name, count, wait: { avg: mean("wait") }, processing: { avg: mean("processing") } };
+    merged = [...merged.filter((row) => !inGroup(row)), together];
+  }
+  return merged;
+}
+
 export function compareRealToSimulated(real: EventLogSummary, simulated: SimulationSummary): RealVsSimulated {
   // Con il solo completamento l'attesa non si separa dalla lavorazione: il log
   // mette tutto in lavorazione, quindi nessuno dei due si confronta.
@@ -171,7 +200,7 @@ export function compareRealToSimulated(real: EventLogSummary, simulated: Simulat
   ];
 
   const simulatedByEl = new Map<string, Row>();
-  for (const row of rows(simulated)) if (typeof row.el === "string") simulatedByEl.set(row.el, row);
+  for (const row of mergeTwins(simulated, rows(real))) if (typeof row.el === "string") simulatedByEl.set(row.el, row);
 
   // Piu' attivita' del log possono finire sullo stesso elemento del modello:
   // si confrontano una volta sola, con medie pesate sulle esecuzioni.

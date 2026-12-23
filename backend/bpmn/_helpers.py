@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import zlib
 from html import escape
 
 from backend.bpmn.models import ProcessUnderstandingRef
@@ -34,6 +35,24 @@ def xml_id(value: str, prefix: str, used: set[str]) -> str:
         suffix += 1
     used.add(candidate)
     return candidate
+
+
+# XML NameStartChar without the colon, and what NameChar adds to it (basic plane).
+_NAME_START = r"A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u2C00-\u2FEF\u3001-\uD7FF"
+_NAME = _NAME_START + r"0-9.\-\u00B7\u0300-\u036F"
+
+
+def called_element_ref(called_process: str) -> str:
+    """The ``calledElement`` that names a called process: BPMN wants a QName, the plan has a title.
+
+    A name that is already valid (an imported id) is kept; any other becomes
+    readable text plus a checksum, so that two titles never share a reference.
+    The title itself stays in the step documentation.
+    """
+    if re.fullmatch(rf"[{_NAME_START}][{_NAME}]*", called_process):
+        return called_process
+    readable = re.sub(rf"[^{_NAME}]+", "_", called_process).strip("_")
+    return f"Process_{readable}_{zlib.crc32(called_process.encode()):08x}"
 
 
 def source_ref(field: str, item_id: str | None, label: str | None = None) -> ProcessUnderstandingRef:
@@ -158,6 +177,7 @@ def step_documentation(step: ProcessStep, actors: list[ProcessActor]) -> str:
             "inputs": step.inputs,
             "outputs": step.outputs,
             "source_evidence": step.source_evidence,
+            **({"called_process": step.called_process} if step.type == "call_activity" and step.called_process else {}),
         },
     )
 
