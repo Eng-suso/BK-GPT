@@ -179,5 +179,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":  # pragma: no cover - parte in un processo a parte
+    try:
+        code = main()
+    except MemoryError:
+        # A memoria finita puo' mancare anche quella per gestire l'errore dentro `main`:
+        # resta un file troppo grande, non un guasto da riprovare.
+        code = EXIT_LIMIT
     # Subito, senza la chiusura di Python: riproverebbe a scrivere cio' che non e' entrato.
-    os._exit(main())
+    os._exit(code)

@@ -75,6 +75,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `source_reconcile` | `llm_chat` | Affermazioni di due fonti | Confronto fra fonti |
 | `plan_quality` | `llm_chat` | Piano di processo estratto | |
 | `plan_unification` | `llm_chat` | Piani di più fonti | |
+| `plan_structure` | `llm_chat` | Ruoli e attività del piano | Solo per i processi grandi: quante corsie e quali fasi |
 | `conformance_audit` | `llm_chat` | Piano + estratti delle fonti | |
 | `entity_resolution` | `llm_chat` | Nomi di entità (persone, ruoli, sistemi) | Solo i casi che il codice non chiude |
 | `retrieval_rerank` | `llm_chat` | Frammenti recuperati + domanda | |

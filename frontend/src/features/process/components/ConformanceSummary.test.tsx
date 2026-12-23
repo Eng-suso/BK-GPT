@@ -206,6 +206,23 @@ describe("ConformanceSummary", () => {
     );
   });
 
+  it("says the points were not integrated when the command answers with a failure", async () => {
+    http.mockImplementation((path: string, options?: { method?: string }) =>
+      Promise.resolve(
+        options?.method === "POST" && path.endsWith("/conformance/repair")
+          ? { status: "failed", reason: "Fonti non lette: Intervista Paolo" }
+          : status(report("not_conformant", [finding("source_coverage", "Paolo dice altro.")])),
+      ),
+    );
+    renderSummary();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole("button", { name: "Integra nel disegno 1 punto" }, LOADED));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Fonti non lette: Intervista Paolo"));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("shows a drawing that follows the sources as good, with the points to clarify", async () => {
     http.mockResolvedValue(
       status(

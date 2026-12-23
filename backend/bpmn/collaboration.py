@@ -8,13 +8,8 @@ from dataclasses import dataclass, field
 
 from backend.bpmn._helpers import json_documentation, source_ref_id, xml_id
 from backend.bpmn.models import BPMNFlowNode, BPMNLane, BPMNMessageFlow, BPMNParticipant
-from backend.bpmn.topology import PoolTopology, ResolvedPool, resolve_pool_topology
+from backend.bpmn.topology import PoolTopology, ResolvedPool, by_role, resolve_pool_topology
 from backend.process_understanding import ProcessActor, ProcessStep, ProcessUnderstanding
-
-# Upper bound on lanes rendered in the primary pool. Kept identical across every
-# lane-building path so `actor_lane_map` never points at a lane that was dropped.
-_MAX_LANES = 8
-
 
 @dataclass
 class MessageFlowSpec:
@@ -66,6 +61,21 @@ def build_collaboration_layer(
         authoritative=authoritative,
         working_actor_ids=frozenset(actor_id for step in process.steps for actor_id in step.actor_ids),
     )
+    roles = process.structure.roles if process.structure and not authoritative else []
+    if roles:
+        resolved = by_role(resolved, roles, process.actors)
+    if roles and resolved.primary_pool is not None and not resolved.is_collaboration:
+        role_lanes, lane_of_actor = _lanes_for_primary_pool(resolved, resolved.primary_pool, process.actors, used_ids)
+        return CollaborationLayer(
+            collaboration_id=None,
+            participants=[],
+            lanes=role_lanes,
+            lane_by_actor_id=lane_of_actor,
+            message_flow_specs=[],
+            pool_id_by_key={},
+            external_actor_ids=set(),
+            warnings=list(resolved.warnings),
+        )
     if not resolved.is_collaboration or resolved.primary_pool is None:
         lanes = build_lanes(process.actors, used_ids)
         return CollaborationLayer(
@@ -195,8 +205,6 @@ def _lanes_for_primary_pool(
         label = actor_labels.get(actor_id, actor_id)
         if not label.strip():
             continue
-        if len(lanes) >= _MAX_LANES:
-            break
         lane_id = xml_id(actor_id or label, "Lane", used_ids)
         lanes.append(BPMNLane(id=lane_id, name=label, sourceRefs=[source_ref_id("actors", actor_id)]))
         actor_lane_map[actor_id] = lane_id
@@ -240,8 +248,6 @@ def _add_lanes_for_unplaced_performers(
         actor = actors[actor_id]
         if actor_id in actor_lane_map:
             continue
-        if len(lanes) >= _MAX_LANES:
-            return
         lane_id = xml_id(actor_id, "Lane", used_ids)
         lanes.append(BPMNLane(id=lane_id, name=actor.label, sourceRefs=[source_ref_id("actors", actor_id)]))
         actor_lane_map[actor_id] = lane_id
@@ -255,7 +261,8 @@ def build_lanes(actors: list[ProcessActor], used_ids: set[str]) -> list[BPMNLane
         used_ids: Set of already-allocated IDs.
 
     Returns:
-        A list of BPMNLane instances, capped at the maximum lane count.
+        A list of BPMNLane instances, one per named actor (`bound_lanes` in
+        `phases.py` keeps each drawing readable).
     """
     return [
         BPMNLane(
@@ -265,7 +272,7 @@ def build_lanes(actors: list[ProcessActor], used_ids: set[str]) -> list[BPMNLane
         )
         for actor in actors
         if actor.label.strip()
-    ][:_MAX_LANES]
+    ]
 
 
 def lane_by_actor_id(actors: list[ProcessActor], lanes: list[BPMNLane]) -> dict[str, str]:

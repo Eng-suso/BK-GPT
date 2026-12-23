@@ -1,6 +1,6 @@
 """Graph ranks determine X; semantic ownership determines lane bands and Y."""
 from collections import defaultdict
-from itertools import permutations
+from itertools import permutations, zip_longest
 from math import ceil
 from textwrap import wrap
 from dataclasses import dataclass
@@ -66,10 +66,10 @@ def semantic_connections(root, *, expanded_subprocesses=()):
 _DOCUMENT_ROW = 120
 
 
-def layout_process(process, top: float, connections, *, ranks=None, column_widths=None, authored_lanes: bool = False):
+def layout_process(process, top: float, connections, *, ranks=None, columns=None, authored_lanes: bool = False):
     """Boxes, lanes and pool boundary of one process.
 
-    `ranks` and `column_widths`, when given, are the columns shared by every
+    `ranks` and `columns`, when given, are the columns shared by every
     pool of a collaboration (`shared_columns`), so that a message drops
     straight from its sender to its receiver.
     """
@@ -112,13 +112,16 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
     row_of = {flow.get("id", ""): flow.get("sourceRef", "") for flow in process.findall(tag("sequenceFlow"))}
     arches: dict[str, float] = {}
     sizes = {node_id: _size(node) for node_id, node in ordinary.items()}
-    if column_widths is None:
-        column_widths = _column_widths(ordinary, ranks)
+    if columns is None:
+        columns = _columns(ordinary, ranks)
     centers, x = {}, p.origin_x + p.pool_label_width + p.lane_label_width + p.padding
-    for rank in sorted(column_widths):
-        centers[rank] = x + column_widths[rank] / 2
-        x += column_widths[rank] + p.column_gap
-    right = x - p.column_gap + p.padding if centers else x + p.task_width
+    right = x + p.task_width
+    for rank, following in zip_longest(sorted(columns), sorted(columns)[1:]):
+        column = columns[rank]
+        centers[rank] = x + column.width / 2
+        right = x + column.width + p.padding
+        roomy = column.labelled or following is not None and columns[following].labelled
+        x += column.width + (p.column_gap if roomy else p.activity_gap)
     boxes, lane_boxes = {}, {}
     artifacts = {e.get("id"): e for e in process if local_name(e) in ARTIFACT_TYPES and e.get("id")}
     artifact_owner, artifact_neighbor = {}, {}
@@ -136,7 +139,8 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
                 grouped[ranks[node_id]].append(node_id)
         band_tracks = [tracks[i] for group in grouped.values() for i in group] or [0]
         first_track = min(band_tracks)
-        content_height = max((sizes[i][1] + (52 if nodes[i].get("name") and (local_name(nodes[i]).endswith("Event") or local_name(nodes[i]).endswith("Gateway")) else 0) for group in grouped.values() for i in group), default=p.task_height)
+        content_height = max((sizes[i][1] + (52 if _hangs_a_label(nodes[i]) else 0) for group in grouped.values() for i in group), default=p.task_height)
+        margin = p.label_padding if any(_hangs_a_label(nodes[i]) for group in grouped.values() for i in group) else p.padding
         row_pitch = max(p.row_gap, content_height + max(p.padding, p.min_node_gap))
         # A boundary event's label hangs below its host (`boundary_label_area`).
         # The row beneath that host - an urgent
@@ -163,18 +167,18 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
             hanging = hanging_at.get(track, 0)
             labels_below = p.boundary_label_gap + (hanging - 1) * p.boundary_label_step + p.boundary_label_height
             offset += max(row_pitch, content_height + labels_below + p.route_clearance) if hanging else row_pitch
-        main_height = row_offset[last_track] + content_height + p.padding * 2
+        main_height = row_offset[last_track] + content_height + margin * 2
         if not grouped:
-            main_height = p.padding * 2  # Retain a real but unused role as a compact band.
+            main_height = p.label_padding * 2  # Retain a real but unused role as a compact band.
         # Return flows run back over the top of the row they leave: a channel
         # above it keeps the loop and its label inside the lane.
         channel: float = 48 if any(e.get("id") in feedback and owner.get(source) == band for e, source, _ in connections) else 0
-        channel = max(channel, above[first_track] - p.padding)
+        channel = max(channel, above[first_track] - margin)
         main_height += channel
         for rank, group in sorted(grouped.items()):
             for node_id in group:
                 width, height = sizes[node_id]
-                cy = top + channel + p.padding + content_height / 2 + row_offset[tracks[node_id]]
+                cy = top + channel + margin + content_height / 2 + row_offset[tracks[node_id]]
                 boxes[node_id] = Box(centers[rank] - width / 2, cy - height / 2, width, height)
         for flow_id, (height, _) in heights.items():
             if owner.get(row_of[flow_id]) == band:
@@ -317,14 +321,29 @@ def _shelve(documents: list[tuple[int, str]], centers: dict) -> dict[str, tuple[
     return placed
 
 
-def _column_widths(ordinary: dict, ranks: dict) -> dict:
-    """The width of every column: its widest node, and room for an event or gateway label."""
+def _hangs_a_label(node) -> bool:
+    """Whether the name is written under the symbol instead of inside it."""
+    return bool(node.get("name")) and local_name(node).endswith(("Event", "Gateway"))
+
+
+@dataclass(frozen=True)
+class Column:
+    """A rank of the drawing: how wide it is, and whether text hangs beside its symbols."""
+
+    width: float
+    labelled: bool
+
+
+def _columns(ordinary: dict, ranks: dict) -> dict[int, Column]:
+    """Every column: as wide as its widest node, with room for an event or gateway label."""
     p = ENTERPRISE_POLICY
-    widths: defaultdict[int, float] = defaultdict(lambda: p.event_size)
+    held: defaultdict[int, list] = defaultdict(list)
     for node_id, node in ordinary.items():
-        labelled = node.get("name") and (local_name(node).endswith("Event") or local_name(node).endswith("Gateway"))
-        widths[ranks[node_id]] = max(widths[ranks[node_id]], _size(node)[0], 160 if labelled else 0)
-    return widths
+        held[ranks[node_id]].append(node)
+    return {rank: Column(
+        width=max(max(_size(node)[0], 160 if _hangs_a_label(node) else p.event_size) for node in nodes),
+        labelled=any(local_name(node).endswith(("Event", "Gateway")) for node in nodes),
+    ) for rank, nodes in held.items()}
 
 
 def shared_columns(processes, root) -> tuple[dict, dict]:
@@ -343,7 +362,7 @@ def shared_columns(processes, root) -> tuple[dict, dict]:
         nodes = {e.get("id"): e for e in process if local_name(e) in FLOW_TYPES and e.tag.startswith("{" + BPMN + "}")}
         ranks.update(rank_process(process, nodes)[0])
         ordinary.update({node_id: node for node_id, node in nodes.items() if local_name(node) != "boundaryEvent"})
-    return ranks, _column_widths(ordinary, ranks)
+    return ranks, _columns(ordinary, ranks)
 
 
 def _size(node):

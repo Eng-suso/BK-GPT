@@ -7,9 +7,21 @@ from .labels import _crosses_lane_border
 from .policy import ARTIFACT_TYPES, BPMN, BPMNDI, CONTAINER_TYPES, DC, DI, FLOW_TYPES, local_name, tag
 from .router import _cross, segment_hits_box
 from .router import _overlap as _segments_overlap
+from .views import drawn_views
 
 
 def lint_visual_model(root, *, manual: bool = False) -> dict:
+    """Every diagram of the document on its own: two levels never share a sheet."""
+    reports = [_lint_view(view, manual=manual) for view in drawn_views(root)]
+    return {
+        "valid": all(report["valid"] for report in reports),
+        "issues": sorted({issue for report in reports for issue in report["issues"]}),
+        "warnings": list(dict.fromkeys(warning for report in reports for warning in report["warnings"])),
+        "metrics": {key: sum(report["metrics"][key] for report in reports) for key in reports[0]["metrics"]},
+    }
+
+
+def _lint_view(root, *, manual: bool) -> dict:
     elements = {e.get("id"): e for e in root.iter() if e.get("id")}
 
     def is_gateway(node_id):

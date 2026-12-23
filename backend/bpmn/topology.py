@@ -18,13 +18,14 @@ No id allocation, no XML, no side effects: the compiler turns the result into
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from backend.process_understanding import (
     BpmnParticipantTopology,
     ProcessActor,
     ProcessParticipant,
+    ProcessRole,
 )
 
 PoolRendering = Literal["expanded", "black_box", "out_of_scope"]
@@ -122,6 +123,61 @@ def resolve_pool_topology(
     if any(_participant_is_pool(item) for item in participants):
         return _resolve_from_participants(participants, actors, actor_ids)
     return _resolve_from_actors(actors, actor_ids)
+
+
+def by_role(resolved: PoolTopology, roles: list[ProcessRole], actors: list[ProcessActor]) -> PoolTopology:
+    """The same topology read by role: one lane per internal role, one pool per outside party.
+
+    The roles are decided once on the whole plan (`agents/plan_structure.py`);
+    the pools and lanes each voice described only say how that voice names them.
+    A system is never a role, so it never becomes a lane.
+    """
+    known = {actor.id for actor in actors}
+    internal = {role.id: tuple(a for a in role.actor_ids if a in known) for role in roles if not role.external}
+    outside = {role.id: tuple(a for a in role.actor_ids if a in known) for role in roles if role.external}
+    label = {role.id: role.label for role in roles}
+    primary = resolved.primary_pool or ResolvedPool(
+        key="__primary__", label="Processo interno", actor_ids=(), is_primary=True, is_external=False, rendering="expanded",
+    )
+    primary = replace(primary, actor_ids=tuple(actor for members in internal.values() for actor in members))
+    lanes = tuple(
+        ResolvedLane(key=role, label=label[role], pool_key=primary.key, actor_ids=members)
+        for role, members in internal.items() if members
+    )
+    placed = set(primary.actor_ids) | {actor for members in outside.values() for actor in members}
+    pools = [primary]
+    pools += [
+        ResolvedPool(
+            key=role, label=label[role], actor_ids=members, is_primary=False, is_external=True, rendering="black_box",
+        )
+        for role, members in outside.items() if members
+    ]
+    # A pool that names no actor of any role (an outside system, a company the
+    # roles do not cover) stays as declared.
+    pools += [
+        pool for pool in resolved.pools
+        if not pool.is_primary and pool.is_external and not placed & set(pool.actor_ids)
+    ]
+    actor_to_pool = _actor_pool_index(pools)
+    kept = {pool.key for pool in pools}
+    moved = {
+        pool.key: next((actor_to_pool[actor] for actor in pool.actor_ids if actor in actor_to_pool), primary.key)
+        for pool in resolved.pools if pool.key not in kept
+    }
+
+    def new_key(key: str | None) -> str | None:
+        return moved.get(key, key) if key is not None else None
+
+    return replace(
+        resolved,
+        pools=tuple(pools),
+        lanes=lanes,
+        actor_to_pool=actor_to_pool,
+        message_flows=tuple(
+            replace(flow, from_pool_key=new_key(flow.from_pool_key), to_pool_key=new_key(flow.to_pool_key))
+            for flow in resolved.message_flows
+        ),
+    )
 
 
 # --- topology-driven -------------------------------------------------------

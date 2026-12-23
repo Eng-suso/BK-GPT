@@ -8,6 +8,9 @@ import "@/features/process/canvas-engine/canvas.css";
 
 import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
+import { CanvasSheetBar } from "../../components/CanvasSheetBar";
+import { isPhase, type PhaseCandidate } from "../../bpmn/provenance";
+import { useViewerSheets } from "../../canvas-engine/useViewerSheets";
 import { useDiagramNavigation } from "./useDiagramNavigation";
 
 import {
@@ -90,6 +93,20 @@ export function SimulationCanvas({
 
   useDiagramNavigation(containerRef, viewerRef, sharedCanvas && ready);
 
+  const { sheets, refresh: refreshSheets, openSheet, reveal, listen } = useViewerSheets({
+    getViewer: () => viewerRef.current,
+    // Changing sheet clears overlays and tokens, exactly like an import.
+    onLeave: () => { onReadyRef.current?.(null); setReady(false); },
+    onOpened: () => {
+      const viewer = viewerRef.current;
+      if (!viewer) return;
+      fitCanvas(viewer);
+      setReady(true);
+      onReadyRef.current?.(viewer);
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : t("simulation.diagram.loadError")),
+  });
+
   // -- viewer lifecycle ------------------------------------------------
   React.useEffect(() => {
     if (!containerRef.current) return;
@@ -100,9 +117,11 @@ export function SimulationCanvas({
     }) as unknown as BpmnViewer;
     viewerRef.current = viewer;
 
+    listen(viewer);
     viewer.on("element.click", (event: unknown) => {
-      const el = (event as { element?: { id?: string; type?: string } }).element;
-      if (!el?.id || el.type === "bpmn:Process" || el.type === "label") {
+      const el = (event as { element?: PhaseCandidate & { id?: string; type?: string } }).element;
+      // A phase is a way of reading the diagram, not a step with its own numbers.
+      if (!el?.id || el.type === "bpmn:Process" || el.type === "label" || isPhase(el)) {
         onSelectRef.current?.(null);
         return;
       }
@@ -115,7 +134,7 @@ export function SimulationCanvas({
       viewerRef.current = null;
       setReady(false);
     };
-  }, [sharedCanvas]);
+  }, [sharedCanvas, listen]);
 
   // -- import ------------------------------------------------------
   React.useEffect(() => {
@@ -131,6 +150,7 @@ export function SimulationCanvas({
       .importXML(bpmnXml)
       .then(() => {
         if (cancelled) return;
+        refreshSheets();
         fitCanvas(viewer);
         window.requestAnimationFrame(() => !cancelled && fitCanvas(viewer));
         window.setTimeout(() => !cancelled && fitCanvas(viewer), 150);
@@ -145,7 +165,7 @@ export function SimulationCanvas({
     return () => {
       cancelled = true;
     };
-  }, [bpmnXml, t]);
+  }, [bpmnXml, t, refreshSheets]);
 
   // -- keep fitted on resize ----------------------------------------
   React.useEffect(() => {
@@ -186,8 +206,13 @@ export function SimulationCanvas({
     markedRef.current = [];
 
     let badgeIndex = 0;
+    const phases = new Map<string, Set<string>>();
     for (const item of decorations) {
-      if (!registry.get(item.elementId)) continue;
+      if (!registry.get(item.elementId)) {
+        const phase = viewer.shownAs(item.elementId);
+        if (phase) phases.set(phase, new Set([...(phases.get(phase) ?? []), ...(item.markers ?? [])]));
+        continue;
+      }
       for (const marker of item.markers ?? []) canvas.addMarker(item.elementId, marker);
       markedRef.current.push(item.elementId);
 
@@ -204,12 +229,23 @@ export function SimulationCanvas({
         badgeIndex += 1;
       }
     }
+    // A closed phase shows the worst of what happens inside it, so the
+    // overview still says where to look. Numbers stay on the steps they measure.
+    for (const [phase, inside] of phases) {
+      for (const scale of WORST_LAST) {
+        const worst = scale.filter((marker) => inside.has(marker)).at(-1);
+        if (worst) canvas.addMarker(phase, worst);
+      }
+      markedRef.current.push(phase);
+    }
   }, [decorations, ready]);
 
   // -- selection highlight ---------------------------------------
   React.useEffect(() => {
     const viewer = viewerRef.current;
-    if (!viewer || !ready || !selectedElementId) return;
+    if (!viewer || !ready) return;
+    reveal(selectedElementId ?? null);
+    if (!selectedElementId) return;
     const canvas = svc<BpmnCanvas>(viewer, "canvas");
     const registry = svc<BpmnElementRegistry>(viewer, "elementRegistry");
     if (!canvas || !registry?.get(selectedElementId)) return;
@@ -222,7 +258,7 @@ export function SimulationCanvas({
         /* ignore */
       }
     };
-  }, [selectedElementId, ready, sharedCanvas]);
+  }, [selectedElementId, ready, sharedCanvas, reveal]);
 
   function nudgeZoom(factor: number): void {
     const canvas = svc<BpmnCanvas>(viewerRef.current, "canvas");
@@ -272,6 +308,7 @@ export function SimulationCanvas({
         </div>
       </div>}
 
+      <CanvasSheetBar sheets={sheets} disabled={!ready} onOpen={(sheet) => { onSelectElement?.(null); void openSheet(sheet); }} />
       <div ref={containerRef} tabIndex={sharedCanvas ? 0 : undefined} role={sharedCanvas ? "region" : undefined} aria-label={sharedCanvas ? t("simulation.diagram.title") : undefined} className="min-h-0 w-full flex-1 overflow-hidden bg-card" />
 
       {!bpmnXml && <p role="status" className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted-foreground">{t("simulation.diagram.noModel")}</p>}
@@ -286,6 +323,13 @@ export function SimulationCanvas({
     </div>
   );
 }
+
+/** Markers that grade a step, each scale from the mildest to the most severe. */
+const WORST_LAST = [
+  ["sim-heat-0", "sim-heat-1", "sim-heat-2", "sim-heat-3", "sim-heat-4"],
+  ["sim-pressure-building", "sim-pressure-high", "sim-pressure-saturated"],
+  ["sim-node-bottleneck"],
+];
 
 const KNOWN_MARKERS = [
   "sim-heat-0",

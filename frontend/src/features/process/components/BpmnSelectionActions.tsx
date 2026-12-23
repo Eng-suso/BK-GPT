@@ -1,4 +1,4 @@
-import { MoreHorizontal, Plus, Trash2, X, ChevronDown, PanelTopOpen, PanelBottomOpen } from "lucide-react";
+import { FolderOpen, MoreHorizontal, Plus, Trash2, X, ChevronDown, PanelTopOpen, PanelBottomOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CanvasToolButton, CanvasToolGroup } from "@/components/canvas/CanvasTools";
 import { Button } from "@/ui/button";
@@ -26,7 +26,7 @@ export function BpmnSelectionActions({ host, geometryKey, actions, count, multip
   const insert = actions.filter(action=>action.id === "lane.add-above" || action.id === "lane.add-below");
   const replacements = actions.filter(action=>action.id.startsWith("replace."));
   const destructive=actions.filter(action=>action.id === "delete");
-  const secondary = actions.filter(action=>action.id !== "delete" && !action.id.startsWith("append.") && !action.id.startsWith("replace.") && !insert.includes(action) && !["connect","replace"].includes(action.id));
+  const secondary = actions.filter(action=>action.id !== "delete" && !action.id.startsWith("append.") && !action.id.startsWith("replace.") && !insert.includes(action) && !["connect","replace","open"].includes(action.id));
   const item = (action:CreationTool) => <DropdownMenuItem key={action.id} onSelect={event=>{actionTaken.current=true;onAction(action.id,event);}} className={action.id === "delete" ? "text-destructive" : undefined}><BpmnToolIcon id={action.id}/>{action.title}</DropdownMenuItem>;
   const closeMenu = (event:Event) => {if(actionTaken.current){event.preventDefault();actionTaken.current=false;host.current?.querySelector<SVGSVGElement>(".djs-container > svg")?.focus();}};
   const menu = (label:string,icon:ReactNode,children:ReactNode) => <DropdownMenu><DropdownMenuTrigger asChild><CanvasToolButton label={label}>{icon}</CanvasToolButton></DropdownMenuTrigger><DropdownMenuContent tabIndex={0} align="start" onCloseAutoFocus={closeMenu}>{children}</DropdownMenuContent></DropdownMenu>;
@@ -36,6 +36,7 @@ export function BpmnSelectionActions({ host, geometryKey, actions, count, multip
       {actions.some(action=>action.id === "delete") && <CanvasToolButton label={t("canvas.interactions.deleteSelection")} onClick={event=>onAction("delete",event.nativeEvent)}><Trash2 aria-hidden/></CanvasToolButton>}
       <CanvasToolButton label={t("canvas.interactions.clearSelection")} onClick={onClear}><X aria-hidden/></CanvasToolButton>
     </> : <>
+      {actions.some(action=>action.id === "open") && <Button variant="ghost" className="min-h-11 gap-2" onClick={event=>onAction("open",event.nativeEvent)}><FolderOpen aria-hidden className="size-4"/>{t("canvas.sheets.open")}</Button>}
       {replacements.length>0&&menu(t("canvas.interactions.replace"),<><BpmnToolIcon id={replacements.find(action=>action.checked)?.id??"replace"}/><ChevronDown aria-hidden className="size-3"/></>,<BpmnTypeOptions actions={replacements} onAction={(id,event)=>{actionTaken.current=true;onAction(id,event);}}/>)}
       {append.length > 0 && menu(t("canvas.interactions.append"),<Plus aria-hidden/>,append.map(item))}
       {insert.map(action=><CanvasToolButton key={action.id} label={action.title} onClick={event=>onAction(action.id,event.nativeEvent)}>{action.id === "lane.add-above" ? <PanelTopOpen aria-hidden/> : <PanelBottomOpen aria-hidden/>}</CanvasToolButton>)}
