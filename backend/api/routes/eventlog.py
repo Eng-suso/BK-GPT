@@ -2,14 +2,15 @@
 
 import gzip
 import zlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import cast, get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
-from backend.eventlog import jobs, storage
+from backend.eventlog import drawn_processes, jobs, storage
 from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
 from backend.eventlog.mapping import MappingError
@@ -28,11 +29,15 @@ from backend.eventlog.service import (
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     Delimiter,
+    DrawingDetail,
+    DrawnProcessResponse,
+    DrawProcessRequest,
     EventLogAnalysisResponse,
     EventLogComparisonResponse,
     EventLogConformanceResponse,
     EventLogPreviewResponse,
     EventLogResponse,
+    EventLogSplitResponse,
     EventLogTemplateResponse,
     SaveEventLogTemplateRequest,
     UploadedEventLogResponse,
@@ -232,6 +237,19 @@ def get_event_log_conformance(event_log_id: str) -> EventLogConformanceResponse:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@contextmanager
+def _choices_on_log() -> Iterator[None]:
+    """Gli errori comuni a chi fa una scelta su un log: non c'e', la scelta non esiste, non e' ancora mappato."""
+    try:
+        yield
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except (EventLogFileError, MappingError, UnknownChoice) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @router.get("/event-logs/{event_log_id}/comparison")
 def get_event_log_comparison(
     event_log_id: str,
@@ -242,14 +260,26 @@ def get_event_log_comparison(
     step: str | None = Query(None),
 ) -> EventLogComparisonResponse:
     """Tempi fra due passi, passi ripetuti e gruppi di casi a confronto, anche a parita' di gruppo."""
-    try:
+    with _choices_on_log():
         return comparison(event_log_id, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step)
-    except EventLogNotFound as exc:
-        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
-    except (EventLogFileError, MappingError, UnknownChoice) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/event-logs/{event_log_id}/groups")
+def get_event_log_groups(
+    event_log_id: str,
+    column: str | None = Query(None, max_length=500),
+    detail: DrawingDetail = Query("balanced"),
+) -> EventLogSplitResponse:
+    """I gruppi di casi che una colonna distingue, con i passi del disegno che ognuno avrebbe."""
+    with _choices_on_log():
+        return drawn_processes.groups(event_log_id, column=column, detail=detail)
+
+
+@router.post("/event-logs/{event_log_id}/processes", status_code=201)
+def create_process_from_event_log(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessResponse:
+    """Un gruppo di casi diventa un processo dello stesso progetto, con disegno e log."""
+    with _choices_on_log():
+        return drawn_processes.create(event_log_id, request)
 
 
 @router.delete("/event-logs/{event_log_id}", status_code=204)

@@ -165,7 +165,7 @@ def compare_groups(
     for name in (*closed_by, first, then, step):
         if name is not None and name not in steps:
             raise UnknownChoice(f"Il passo «{name}» non è nel log.")
-    columns = _case_columns(cases, table, mapping)
+    columns = case_columns(cases, table, mapping)
     for column in group_by:
         if column not in columns:
             raise UnknownChoice(f"La colonna «{column}» non divide i casi in gruppi confrontabili.")
@@ -202,7 +202,7 @@ def compare_groups(
     )
 
 
-def _case_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> dict[str, dict[str, str]]:
+def case_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> dict[str, dict[str, str]]:
     """Le colonne del file che dividono i casi in gruppi, con il valore di ogni caso.
 
     Si leggono dal file: il consulente non deve abbinarle prima. Restano fuori quelle
