@@ -131,8 +131,10 @@ def cut_out(
         if not cases or not value:
             raise UnknownChoice(f"Nella colonna «{column}» non c'è il valore «{value}».")
     delimiter = table.delimiter or ","
-    out = io.StringIO()
-    writer = csv.writer(out, delimiter=delimiter, lineterminator="\n")
+    out = io.BytesIO()
+    # Direttamente in byte: un testo intero in memoria ne occuperebbe quattro volte tanti.
+    text = io.TextIOWrapper(out, encoding="utf-8", newline="", write_through=True)
+    writer = csv.writer(text, delimiter=delimiter, lineterminator="\n")
     writer.writerow(table.header)
     positions = [table.header.index(name) for name in mapping.case_id]
     rows = 0
@@ -141,7 +143,8 @@ def cut_out(
         if mapping.joiner.join(row[position].strip() for position in positions) in cases:
             writer.writerow(row)
             rows += 1
-    return Part(out.getvalue().encode("utf-8"), delimiter, rows, _sketch(log, cases, detail))
+    text.flush()
+    return Part(out.getvalue(), delimiter, rows, _sketch(log, cases, detail))
 
 
 def _values(found: dict[str, dict[str, str]], column: str) -> dict[str, str]:
