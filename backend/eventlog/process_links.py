@@ -50,29 +50,33 @@ class _Used:
     file: workbench.LogFile
 
 
-class _Kept:
-    """I codici degli ultimi log letti: la mappa si riapre senza rileggere i file."""
+type _Key = tuple[object, ...]
 
-    def __init__(self) -> None:
+
+class _Kept[T]:
+    """Le ultime risposte gia' calcolate, finche' stanno sotto ``limit``: la mappa si riapre senza rileggere i file."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
         self._lock = threading.Lock()
-        self._items: OrderedDict[tuple[object, ...], tuple[int, LogCodes]] = OrderedDict()
+        self._items: OrderedDict[_Key, tuple[int, T]] = OrderedDict()
 
-    def get(self, key: tuple[object, ...]) -> LogCodes | None:
+    def get(self, key: _Key) -> T | None:
         with self._lock:
             if key not in self._items:
                 return None
             self._items.move_to_end(key)
             return self._items[key][1]
 
-    def put(self, key: tuple[object, ...], codes: LogCodes) -> None:
-        size = len(codes.cases) + sum(map(len, codes.columns.values()))
+    def put(self, key: _Key, value: T, *, size: int = 1) -> None:
         with self._lock:
-            self._items[key] = size, codes
-            while sum(kept for kept, _ in self._items.values()) > MAX_KEPT and len(self._items) > 1:
+            self._items[key] = size, value
+            while sum(kept for kept, _ in self._items.values()) > self._limit and self._items:
                 self._items.popitem(last=False)
 
 
-_kept = _Kept()
+_codes_kept: _Kept[LogCodes] = _Kept(MAX_KEPT)
+_links_kept: _Kept[tuple[tuple[Link, bool] | None]] = _Kept(1_000)
 
 
 def company_links(client_id: str) -> ProcessLinksResponse:
@@ -83,43 +87,57 @@ def company_links(client_id: str) -> ProcessLinksResponse:
     processes = [process["id"] for process in list_client_processes(client_id)]
     logs = storage.logs_in_use(processes)
     choices = storage.link_choices([log.id for log, _ in logs.values()])
-    states: dict[str, ProcessLogResponse] = {}
-    read: list[tuple[_Used, LogCodes]] = []
-    for process_id in processes:
-        if process_id not in logs:
-            states[process_id] = ProcessLogResponse(process_id=process_id, state="no_log")
-            continue
-        used = _Used(process_id, *logs[process_id])
-        described = ProcessLogResponse(
-            process_id=process_id, state="not_mapped", event_log_id=used.log.id, name=used.log.name, columns=used.log.columns
-        )
-        states[process_id] = described
-        if used.log.mapping is None:
-            continue
-        try:
-            read.append((used, _codes(used, choices)))
-            described.state = "ready"
-        except (ValueError, RuntimeError):
-            logger.warning("event log %s non letto per la mappa", used.log.id, exc_info=True)
-            described.state = "failed"
+    described = {process_id: _described(process_id, logs.get(process_id)) for process_id in processes}
+    readable = [_Used(process_id, *logs[process_id]) for process_id, item in described.items() if item.state == "ready"]
+    read: dict[str, LogCodes | None] = {}
+
+    def codes_of(used: _Used) -> LogCodes | None:
+        # Un log si legge solo per una coppia mai vista, e una volta sola.
+        if used.process_id not in read:
+            try:
+                read[used.process_id] = _codes(used, choices)
+            except (ValueError, RuntimeError):
+                logger.warning("event log %s non letto per la mappa", used.log.id, exc_info=True)
+                read[used.process_id] = None
+                described[used.process_id].state = "failed"
+        return read[used.process_id]
 
     found: list[ProcessLinkResponse] = []
     separate: list[SeparateProcessesResponse] = []
-    for (one, codes), (other, other_codes) in combinations(read, 2):
+    for one, other in combinations(readable, 2):
         if _same_cases(one, other):
             continue
         chosen, columns = _choice(one.log, other.log, choices)
         if chosen and columns is None:
             separate.append(SeparateProcessesResponse(process_id=one.process_id, other_process_id=other.process_id))
             continue
-        if (joined := links.find_link(codes, other_codes, columns=columns)) is not None:
-            link, swapped = joined
+        key = _key(one), _key(other), columns
+        kept = _links_kept.get(key)
+        if kept is None:
+            codes, other_codes = codes_of(one), codes_of(other)
+            if codes is None or other_codes is None:
+                continue
+            kept = (links.find_link(codes, other_codes, columns=columns),)
+            _links_kept.put(key, kept)
+        if kept[0] is not None:
+            link, swapped = kept[0]
             ends = (other.process_id, one.process_id) if swapped else (one.process_id, other.process_id)
             found.append(ProcessLinkResponse(
                 from_process_id=ends[0], to_process_id=ends[1], chosen=chosen, **_fields(link)
             ))
     _mark_indirect(found)
-    return ProcessLinksResponse(processes=list(states.values()), links=found, separate=separate)
+    return ProcessLinksResponse(processes=list(described.values()), links=found, separate=separate)
+
+
+def _described(process_id: str, used: tuple[EventLogResponse, workbench.LogFile] | None) -> ProcessLogResponse:
+    if used is None:
+        return ProcessLogResponse(process_id=process_id, state="no_log")
+    log, _ = used
+    return ProcessLogResponse(
+        process_id=process_id, state="not_mapped" if log.mapping is None else "ready",
+        event_log_id=log.id, name=log.name, columns=log.columns,
+        timezone=log.mapping.timestamps.timezone if log.mapping else None,
+    )
 
 
 def choose(client_id: str, process_id: str, other_id: str, request: ChooseLinkRequest) -> None:
@@ -203,12 +221,18 @@ def _codes(used: _Used, choices: dict[tuple[str, str], storage.LinkChoice]) -> L
     wanted = tuple(sorted({
         columns[pair.index(log.id)] for pair, columns in choices.items() if columns is not None and log.id in pair
     } & set(log.columns)))
-    key = (file.name, file.content_hash, file.delimiter, log.mapping.model_dump_json(), wanted)
-    codes = _kept.get(key)
+    key = *_key(used), wanted
+    codes = _codes_kept.get(key)
     if codes is None:
         codes = workbench.run(file, log.mapping, questions.read_codes, wanted=wanted)
-        _kept.put(key, codes)
+        _codes_kept.put(key, codes, size=len(codes.cases) + sum(map(len, codes.columns.values())))
     return codes
+
+
+def _key(used: _Used) -> _Key:
+    """Lo stesso file letto allo stesso modo da' gli stessi casi."""
+    mapping = used.log.mapping
+    return used.file.name, used.file.content_hash, used.file.delimiter, mapping.model_dump_json() if mapping else None
 
 
 def _same_cases(one: _Used, other: _Used) -> bool:

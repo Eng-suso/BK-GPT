@@ -488,6 +488,8 @@ class ProcessLogResponse(BaseModel):
     event_log_id: str | None = None
     name: str | None = None
     columns: list[str] = Field(default_factory=list)
+    # Il fuso con cui si leggono le date del file.
+    timezone: str | None = None
 
 
 class LinkSideResponse(BaseModel):

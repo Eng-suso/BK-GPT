@@ -187,3 +187,23 @@ def test_a_process_of_another_client_is_refused(client, chain):
     stranger.log(theirs, "Bolla", "Ordine", [(f"DDT-{n}0", n + 5, n + 6, f"PO{4500 + n}") for n in range(30)])
     assert client.put(f"{company.url}/{buy}/{theirs}", json={}, headers=company.headers).status_code == 404
     assert len(company.links()["links"]) == 3
+
+
+def test_the_map_opens_again_without_reading_the_files(chain, monkeypatch):
+    company, buy, *_ = chain
+    first = company.links()
+
+    def unreadable(*_args, **_kwargs):
+        raise RuntimeError("file non leggibile")
+
+    monkeypatch.setattr("backend.eventlog.process_links.workbench.run", unreadable)
+    assert company.links() == first
+    # Un processo nuovo con un file che non si legge non toglie gli altri dalla mappa.
+    late = company.process("Resi")
+    company_log = [(f"RESO-{n}0", n + 20, n + 21, f"PO{4500 + n}") for n in range(9)]
+    monkeypatch.undo()
+    company.log(late, "Reso", "Ordine", company_log)
+    monkeypatch.setattr("backend.eventlog.process_links.workbench.run", unreadable)
+    body = company.links()
+    assert {item["process_id"]: item["state"] for item in body["processes"]}[late] == "failed"
+    assert body["links"] == first["links"]
