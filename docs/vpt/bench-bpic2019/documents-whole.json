@@ -1,0 +1,226 @@
+{
+  "checks": 44,
+  "same": 44,
+  "rows": [
+    {
+      "check": "0.early",
+      "delir": 15397,
+      "independent": 15397
+    },
+    {
+      "check": "0.first_cancelled.cases",
+      "delir": 91,
+      "independent": 91
+    },
+    {
+      "check": "0.first_cancelled.seconds",
+      "delir": 94,
+      "independent": 94
+    },
+    {
+      "check": "0.more_first.cases",
+      "delir": 4114,
+      "independent": 4114
+    },
+    {
+      "check": "0.more_first.firsts",
+      "delir": 22603,
+      "independent": 22603
+    },
+    {
+      "check": "0.more_first.seconds",
+      "delir": 7674,
+      "independent": 7674
+    },
+    {
+      "check": "0.more_second.cases",
+      "delir": 1617,
+      "independent": 1617
+    },
+    {
+      "check": "0.more_second.firsts",
+      "delir": 2895,
+      "independent": 2895
+    },
+    {
+      "check": "0.more_second.seconds",
+      "delir": 4859,
+      "independent": 4859
+    },
+    {
+      "check": "0.no_first.cases",
+      "delir": 883,
+      "independent": 883
+    },
+    {
+      "check": "0.no_first.seconds",
+      "delir": 886,
+      "independent": 886
+    },
+    {
+      "check": "0.no_second.cases",
+      "delir": 17945,
+      "independent": 17945
+    },
+    {
+      "check": "0.no_second.firsts",
+      "delir": 27131,
+      "independent": 27131
+    },
+    {
+      "check": "0.only.cases",
+      "delir": 199998,
+      "independent": 199998
+    },
+    {
+      "check": "0.only.firsts",
+      "delir": 199998,
+      "independent": 199998
+    },
+    {
+      "check": "0.only.seconds",
+      "delir": 199998,
+      "independent": 199998
+    },
+    {
+      "check": "0.order.cases",
+      "delir": 3482,
+      "independent": 3482
+    },
+    {
+      "check": "0.order.firsts",
+      "delir": 8963,
+      "independent": 8963
+    },
+    {
+      "check": "0.order.seconds",
+      "delir": 8963,
+      "independent": 8963
+    },
+    {
+      "check": "0.recent.cases",
+      "delir": 5977,
+      "independent": 5977
+    },
+    {
+      "check": "0.recent.firsts",
+      "delir": 6858,
+      "independent": 6858
+    },
+    {
+      "check": "0.second_cancelled.cases",
+      "delir": 1013,
+      "independent": 1013
+    },
+    {
+      "check": "0.second_cancelled.firsts",
+      "delir": 1112,
+      "independent": 1112
+    },
+    {
+      "check": "1.early",
+      "delir": 172,
+      "independent": 172
+    },
+    {
+      "check": "1.first_cancelled.cases",
+      "delir": 1141,
+      "independent": 1141
+    },
+    {
+      "check": "1.first_cancelled.seconds",
+      "delir": 1511,
+      "independent": 1511
+    },
+    {
+      "check": "1.more_first.cases",
+      "delir": 3448,
+      "independent": 3448
+    },
+    {
+      "check": "1.more_first.firsts",
+      "delir": 12888,
+      "independent": 12888
+    },
+    {
+      "check": "1.more_first.seconds",
+      "delir": 5929,
+      "independent": 5929
+    },
+    {
+      "check": "1.more_second.cases",
+      "delir": 4275,
+      "independent": 4275
+    },
+    {
+      "check": "1.more_second.firsts",
+      "delir": 4585,
+      "independent": 4585
+    },
+    {
+      "check": "1.more_second.seconds",
+      "delir": 9497,
+      "independent": 9497
+    },
+    {
+      "check": "1.no_first.cases",
+      "delir": 384,
+      "independent": 384
+    },
+    {
+      "check": "1.no_first.seconds",
+      "delir": 384,
+      "independent": 384
+    },
+    {
+      "check": "1.no_second.cases",
+      "delir": 1887,
+      "independent": 1887
+    },
+    {
+      "check": "1.no_second.firsts",
+      "delir": 1889,
+      "independent": 1889
+    },
+    {
+      "check": "1.only.cases",
+      "delir": 172908,
+      "independent": 172908
+    },
+    {
+      "check": "1.only.firsts",
+      "delir": 172908,
+      "independent": 172908
+    },
+    {
+      "check": "1.only.seconds",
+      "delir": 172908,
+      "independent": 172908
+    },
+    {
+      "check": "1.order.cases",
+      "delir": 1521,
+      "independent": 1521
+    },
+    {
+      "check": "1.order.firsts",
+      "delir": 3580,
+      "independent": 3580
+    },
+    {
+      "check": "1.order.seconds",
+      "delir": 3580,
+      "independent": 3580
+    },
+    {
+      "check": "1.recent.cases",
+      "delir": 26153,
+      "independent": 26153
+    },
+    {
+      "check": "1.recent.firsts",
+      "delir": 26624,
+      "independent": 26624
+    }
+  ]
+}
