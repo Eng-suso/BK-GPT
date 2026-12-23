@@ -6,15 +6,15 @@ from collections.abc import AsyncIterator, Callable
 
 from fastapi import Depends
 
-from backend.rate_limits import RateLimit, Slots, enabled
+from backend.rate_limits import RateLimit, Slots, current_place, enabled
 from backend.security import AuthPrincipal, require_principal
 
 
 def limited(rate: RateLimit, slots: Slots | None = None) -> Callable[..., AsyncIterator[None]]:
     """La dipendenza di una rotta che costa: il suo ritmo e, se serve, i suoi posti.
 
-    Il posto si libera quando la risposta e' finita, anche se era in streaming o
-    se il client se n'e' andato.
+    Il posto si libera quando la risposta e' finita, anche in streaming, e quando
+    ha finito il lavoro che ha avviato (`Place`).
     """
 
     async def dependency(principal: AuthPrincipal = Depends(require_principal)) -> AsyncIterator[None]:
@@ -25,10 +25,11 @@ def limited(rate: RateLimit, slots: Slots | None = None) -> Callable[..., AsyncI
         if slots is None:
             yield
             return
-        await slots.enter(principal.tenant_id)
+        place = await slots.enter(principal.tenant_id)
+        current_place.set(place)
         try:
             yield
         finally:
-            slots.leave(principal.tenant_id)
+            place.release()
 
     return dependency

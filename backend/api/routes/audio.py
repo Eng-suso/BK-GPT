@@ -8,7 +8,7 @@ import websockets
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 
 from backend.api.route_limits import limited
-from backend.rate_limits import TRANSCRIPTION, TRANSCRIPTION_SLOTS
+from backend.rate_limits import LIVE_RECORDING, TRANSCRIPTION, TRANSCRIPTION_SLOTS
 from backend.llm import LlmTask, OperationKind, Outcome, operation, profile_for, transcribe
 from backend.llm.usage import record, update_audio_seconds
 from backend.private_logs import Plain
@@ -288,7 +288,7 @@ async def live_audio_transcription(websocket: WebSocket):
         return
 
     try:
-        TRANSCRIPTION.check(principal.tenant_id)
+        LIVE_RECORDING.check(principal.tenant_id)
     except HTTPException as exc:
         # Il codice su cui il browser spegne subito il microfono.
         await send_ws_event(websocket, "error", detail=str(exc.detail), code="usage_limit_reached")

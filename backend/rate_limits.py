@@ -26,6 +26,7 @@ import logging
 import math
 import threading
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from fastapi import HTTPException
@@ -120,6 +121,36 @@ class RateLimit:
             self._buckets.clear()
 
 
+class Place:
+    """Un posto preso. Si libera quando l'ultimo che ci lavora ha finito.
+
+    La richiesta puo' chiudersi prima del lavoro che ha avviato: chi stacca la
+    connessione a meta' di un turno non deve liberare il posto, altrimenti ne
+    aprirebbe quanti ne vuole. Chi avvia un thread chiama `hold`, e alla fine `release`.
+    """
+
+    def __init__(self, slots: Slots, key: str) -> None:
+        self._slots = slots
+        self._key = key
+        self._workers = 1
+        self._lock = threading.Lock()
+
+    def hold(self) -> None:
+        with self._lock:
+            self._workers += 1
+
+    def release(self) -> None:
+        with self._lock:
+            self._workers -= 1
+            last = self._workers == 0
+        if last:
+            self._slots.leave(self._key)
+
+
+#: Il posto della richiesta in corso, per chi avvia un thread che le sopravvive.
+current_place: ContextVar[Place | None] = ContextVar("current_place", default=None)
+
+
 @dataclass
 class Slots:
     """Quante operazioni lente insieme per chiave; le altre aspettano, poi 429."""
@@ -147,7 +178,7 @@ class Slots:
             else:
                 self._busy.pop(key, None)
 
-    async def enter(self, key: str) -> None:
+    async def enter(self, key: str) -> Place:
         """Prende un posto, aspettando nell'event loop: chi aspetta non occupa un thread."""
         deadline = time.monotonic() + self.wait_seconds
         while not self.try_enter(key):
@@ -155,6 +186,7 @@ class Slots:
                 logger.warning("troppe operazioni insieme: %s", Plain(self.name))
                 raise HTTPException(status_code=429, detail=self.message, headers={"Retry-After": "10"})
             await asyncio.sleep(_SLOT_POLL_SECONDS)
+        return Place(self, key)
 
 
 # --- i limiti ----------------------------------------------------------------
@@ -171,7 +203,10 @@ SHARED_LINK = RateLimit("link condiviso", limit=60, per_seconds=60)
 
 CHAT = RateLimit("chat", limit=20, per_seconds=60)
 AI_ACTION = RateLimit("azione con il modello", limit=20, per_seconds=60)
-TRANSCRIPTION = RateLimit("trascrizione", limit=20, per_seconds=600)
+#: Ogni registrazione dal vivo finisce con una trascrizione del file: due conti separati,
+#: e il secondo piu' largo, o si perderebbe un'intervista gia' registrata.
+LIVE_RECORDING = RateLimit("registrazione dal vivo", limit=20, per_seconds=600)
+TRANSCRIPTION = RateLimit("trascrizione", limit=40, per_seconds=600)
 UPLOAD = RateLimit("caricamento", limit=120, per_seconds=600)
 SIMULATION = RateLimit("simulazione", limit=60, per_seconds=600)
 
@@ -204,7 +239,7 @@ TRANSCRIPTION_SLOTS = Slots(
     message="Hai già due trascrizioni in corso. Aspetta che una finisca, poi riprova.",
 )
 
-ALL_LIMITS = (ACCOUNT, ADDRESS, SHARED_LINK, CHAT, AI_ACTION, TRANSCRIPTION, UPLOAD, SIMULATION)
+ALL_LIMITS = (ACCOUNT, ADDRESS, SHARED_LINK, CHAT, AI_ACTION, LIVE_RECORDING, TRANSCRIPTION, UPLOAD, SIMULATION)
 
 
 # --- chi chiama, visto dalla rete --------------------------------------------

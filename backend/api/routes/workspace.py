@@ -825,7 +825,7 @@ def _ingest_upload(
         if project_id is not None:
             validate_source_scopes(project_id, scope_values)
         upload = inspect_upload(source_name, payload)
-        ensure_storage_room(upload.byte_size)
+        ensure_storage_room(upload.byte_size, content_hash=upload.content_hash)
         storage_key = store_original(upload, payload)
         source, created = create_ingested_source(
             project_id=project_id,
