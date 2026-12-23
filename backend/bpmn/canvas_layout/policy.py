@@ -21,7 +21,7 @@ ARTIFACT_TYPES = frozenset({"dataObjectReference", "dataStoreReference", "textAn
 
 @dataclass(frozen=True)
 class CanvasLayoutPolicy:
-    version: str = "delir-compact-v2"
+    version: str = "delir-compact-v3"
     origin_x: float = 80
     origin_y: float = 80
     pool_label_width: float = 30
@@ -29,10 +29,17 @@ class CanvasLayoutPolicy:
     padding: float = 28
     column_gap: float = 56
     row_gap: float = 112
-    task_width: float = 144
-    task_height: float = 64
+    # The sizes of an element dropped from the canvas palette (`size` in
+    # frontend/.../canvas-engine/DeliRCanvas.ts): a drawn element and a placed
+    # one look the same. `tests/bpmn/test_canvas_element_sizes.py` holds them together.
+    task_width: float = 160
+    task_height: float = 88
     event_size: float = 36
     gateway_size: float = 50
+    document_width: float = 50
+    document_height: float = 64
+    annotation_width: float = 160
+    annotation_height: float = 88
     # Vertical gap the visual validator requires between stacked nodes.
     min_node_gap: float = 48
     route_clearance: float = 12

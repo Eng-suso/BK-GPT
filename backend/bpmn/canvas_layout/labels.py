@@ -8,8 +8,11 @@ from .router import segment_hits_box
 
 
 def label_size(name):
-    """Width and height a label needs: one line up to 22 characters, two beyond."""
-    return min(140, max(44, len(name) * 6)), 30 if len(name) <= 22 else 44
+    """Width and height a label needs: a single word stays on one line, up to 22 characters take two, more take three."""
+    width = min(140, max(44, len(name) * 6))
+    if len(name.split()) <= 1 and len(name) * 6 <= width:
+        return width, 16
+    return width, 30 if len(name) <= 22 else 44
 
 
 def branch_label(points, name, boxes, labels, routes, container=None, lane_boundaries=(), stubs=()):

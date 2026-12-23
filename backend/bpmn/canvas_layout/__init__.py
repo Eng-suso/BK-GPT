@@ -27,7 +27,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     root = normalize_semantics(process_model, process_name, preserve=preserve)
     connections = semantic_connections(root)
     p = ENTERPRISE_POLICY
-    boxes, containers, ranks, feedback = {}, {}, {}, set()
+    boxes, containers, ranks, feedback, arches = {}, {}, {}, set(), {}
     top = p.origin_y
     participants = list(root.iter(tag("participant")))
     # Pools stack in the order the model lists its participants.
@@ -35,13 +35,14 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
     processes = sorted(root.findall(tag("process")), key=lambda e: (order.get(e.get("id"), len(order)), e.get("id")))
     shared_ranks, shared_widths = shared_columns(processes, root) if len(processes) > 1 else (None, None)
     for process in processes:
-        placed, lanes, process_ranks, loops, boundary, bottom = layout_process(
+        placed, lanes, process_ranks, loops, process_arches, boundary, bottom = layout_process(
             process, top, connections, ranks=shared_ranks, column_widths=shared_widths, authored_lanes=preserve
         )
         boxes.update(placed)
         containers.update(lanes)
         ranks.update(process_ranks)
         feedback.update(loops)
+        arches.update(process_arches)
         participant = next((e for e in participants if e.get("processRef") == process.get("id")), None)
         if participant is not None:
             containers[participant.get("id")] = boundary
@@ -148,7 +149,7 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
         others = [route for route in previous if pair is None or (route[0] != pair[0].point and route[-1] != pair[1].point)]
         points = orthogonal_route(source, target, obstacle_boxes, labels, others,
                                   downward=local_name(elements[source]) == "boundaryEvent",
-                                  ports=pair)
+                                  ports=pair, over=arches.get(connection.get("id")))
         edge = ET.SubElement(plane, f"{{{BPMNDI}}}BPMNEdge", {"id": allocate(f"{connection.get('id')}_di"), "bpmnElement": connection.get("id")})
         for x, y in points:
             ET.SubElement(edge, f"{{{DI}}}waypoint", {"x": _number(x), "y": _number(y)})

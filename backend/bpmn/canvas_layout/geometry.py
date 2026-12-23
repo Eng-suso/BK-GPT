@@ -1,6 +1,7 @@
 """Graph ranks determine X; semantic ownership determines lane bands and Y."""
 from collections import defaultdict
 from itertools import permutations
+from math import ceil
 from textwrap import wrap
 from dataclasses import dataclass
 
@@ -60,7 +61,7 @@ def semantic_connections(root, *, expanded_subprocesses=()):
     return sorted(result, key=lambda item: (local_name(item[0]) != "sequenceFlow", item[0].get("id")))
 
 
-# A data object or store (54), its label underneath and a corridor for the
+# A data object or store (64), its label underneath and a corridor for the
 # association to the artifact stacked below it.
 _DOCUMENT_ROW = 120
 
@@ -105,6 +106,11 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
     if any(node_id not in owner for node_id in ordinary) or not bands:
         bands.append(None)  # Unassigned work stays unassigned; never invent a role.
     tracks = assign_tracks(process, nodes, ranks, feedback, owner)
+    from .arches import arch_heights  # The labels it measures are placed on this module's boxes.
+
+    heights = arch_heights(process, nodes, ranks, tracks, feedback, owner)
+    row_of = {flow.get("id", ""): flow.get("sourceRef", "") for flow in process.findall(tag("sequenceFlow"))}
+    arches: dict[str, float] = {}
     sizes = {node_id: _size(node) for node_id, node in ordinary.items()}
     if column_widths is None:
         column_widths = _column_widths(ordinary, ranks)
@@ -143,8 +149,16 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
             for host in group:
                 count = sum(node.get("attachedToRef") == host for node in nodes.values())
                 hanging_at[tracks[host]] = max(hanging_at[tracks[host]], count)
+        # Room for the flows that pass over each row, labels included.
+        above: dict[int, float] = defaultdict(float)
+        for flow_id, (_, reach) in heights.items():
+            if owner.get(row_of[flow_id]) == band:
+                track = tracks[row_of[flow_id]]
+                above[track] = max(above[track], reach + p.route_clearance / 2)
         offset, row_offset = 0.0, {}
         for track in range(first_track, last_track + 1):
+            if track > first_track:
+                offset += max(0.0, above[track] - (p.route_clearance if hanging_at.get(track - 1) else row_pitch - content_height))
             row_offset[track] = offset
             hanging = hanging_at.get(track, 0)
             labels_below = p.boundary_label_gap + (hanging - 1) * p.boundary_label_step + p.boundary_label_height
@@ -154,13 +168,18 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
             main_height = p.padding * 2  # Retain a real but unused role as a compact band.
         # Return flows run back over the top of the row they leave: a channel
         # above it keeps the loop and its label inside the lane.
-        channel = 48 if any(e.get("id") in feedback and owner.get(source) == band for e, source, _ in connections) else 0
+        channel: float = 48 if any(e.get("id") in feedback and owner.get(source) == band for e, source, _ in connections) else 0
+        channel = max(channel, above[first_track] - p.padding)
         main_height += channel
         for rank, group in sorted(grouped.items()):
             for node_id in group:
                 width, height = sizes[node_id]
                 cy = top + channel + p.padding + content_height / 2 + row_offset[tracks[node_id]]
                 boxes[node_id] = Box(centers[rank] - width / 2, cy - height / 2, width, height)
+        for flow_id, (height, _) in heights.items():
+            if owner.get(row_of[flow_id]) == band:
+                track = tracks[row_of[flow_id]]
+                arches[flow_id] = min(boxes[i].y for group in grouped.values() for i in group if tracks[i] == track) - height
         documents = sorted((rank, artifact_id) for artifact_id, (doc_band, rank) in artifact_owner.items() if doc_band == band)
         beside = _under_their_activity(
             documents, artifact_neighbor, boxes, band=band, bands=bands, owner=owner, tracks=tracks,
@@ -180,7 +199,7 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         if band is not None:
             lane_boxes[band] = Box(p.origin_x + p.pool_label_width, top, right - p.origin_x - p.pool_label_width, band_height)
         for artifact_id, (cx, row) in shelf.items():
-            width, height = (160, 60) if local_name(artifacts[artifact_id]) == "textAnnotation" else (64, 54)
+            width, height = (p.annotation_width, p.annotation_height) if local_name(artifacts[artifact_id]) == "textAnnotation" else (p.document_width, p.document_height)
             boxes[artifact_id] = Box(cx - width / 2, top + main_height + boundary_space + p.padding + row * _DOCUMENT_ROW, width, height)
         top += band_height
     for node_id, node in nodes.items():
@@ -193,7 +212,7 @@ def layout_process(process, top: float, connections, *, ranks=None, column_width
         index = siblings.index(node_id)
         cx = host.center[0] + (index - (len(siblings) - 1) / 2) * 48
         boxes[node_id] = Box(cx - 18, host.bottom - 18, 36, 36)
-    return boxes, lane_boxes, ranks, feedback, Box(p.origin_x, initial_top, right - p.origin_x, top - initial_top), top
+    return boxes, lane_boxes, ranks, feedback, arches, Box(p.origin_x, initial_top, right - p.origin_x, top - initial_top), top
 
 
 def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, tracks, nodes, connections, floor) -> dict:
@@ -224,6 +243,7 @@ def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, 
             local_name(node).endswith("Event") or local_name(node).endswith("Gateway")
         ):
             lane_boxes.append(Box(box.center[0] - 70, box.bottom + 4, 140, 52))
+    p = ENTERPRISE_POLICY
     documents_ids = {document_id for _, document_id in documents}
     for _, document_id in documents:
         activity = neighbor_of.get(document_id)
@@ -248,9 +268,9 @@ def _under_their_activity(documents, neighbor_of, boxes, *, band, bands, owner, 
             continue
         cx = host.center[0]
         for slot in range(2):
-            box = Box(cx - 32 + slot * 80, host.bottom + 28, 64, 54)
+            box = Box(cx - p.document_width / 2 + slot * 80, host.bottom + 28, p.document_width, p.document_height)
             # The document and its label underneath, up to 140 px wide.
-            zone = Box(box.center[0] - 75, box.y, 150, 54 + 50)
+            zone = Box(box.center[0] - 75, box.y, 150, p.document_height + 50)
             if zone.bottom > floor:
                 break
             if any(_overlap(zone, other) for other in [*lane_boxes, *placed.values()]):
@@ -334,11 +354,11 @@ def _size(node):
     if kind.endswith("Gateway"):
         return p.gateway_size, p.gateway_size
     name = node.get("name", "")
-    width = p.task_width if len(name) <= 48 else 200
-    # Reserve real label space instead of clipping a verbose NLP activity name.
-    # A conservative 7px glyph measure includes wide capitals at the UI's 13px.
-    lines = sum(max(1, len(wrap(line, width=int((width - 32) / 7)))) for line in name.splitlines())
-    return width, max(p.task_height, 28 + lines * 18)
+    # Every activity has the size of one dropped by hand: the canvas picks the
+    # largest text that fits it. It grows only when the name would be cut even
+    # at the smallest text (11 px, `fittingTaskFont` in Renderer.ts).
+    lines = sum(max(1, len(wrap(line, width=int((p.task_width - 24) / (11 * .51))))) for line in name.splitlines())
+    return p.task_width, max(p.task_height, 24 + ceil(lines * 11 * 1.3))
 
 
 def _order_lanes(lanes: list, owner: dict, connections) -> list:
