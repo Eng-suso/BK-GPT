@@ -78,6 +78,8 @@ class PutScenarioBaselineRequest(BaseModel):
 class CreateScenarioRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     patch: list[ScenarioPatchOp] = Field(default_factory=list, max_length=MAX_PATCH_OPS)
+    # Una proposta To-Be del processo: lo scenario simula il suo disegno.
+    proposal_id: str | None = Field(default=None, min_length=1, max_length=64)
 
     _patch_size = field_validator("patch")(_check_patch_size)
 
@@ -152,6 +154,16 @@ class ScenarioOutcomeResponse(BaseModel):
     kpis: list[ScenarioOutcomeKpi]
 
 
+class ScenarioDrawingResponse(BaseModel):
+    """Il disegno proprio di uno scenario nato da una proposta To-Be."""
+
+    proposal_id: str
+    bpmn_xml: str
+    fingerprint: str
+    # Il disegno di oggi da cui la proposta e' partita: si confronta solo con quello.
+    base_fingerprint: str
+
+
 class SimulationScenarioResponse(BaseModel):
     id: int
     kind: Literal["baseline", "alternative"]
@@ -168,6 +180,8 @@ class SimulationScenarioResponse(BaseModel):
     updated_at: str
     # SIM-28: l'alternativa implementata, con quanto aveva ragione la previsione.
     outcome: ScenarioOutcomeResponse | None = None
+    # Assente: lo scenario simula il disegno di oggi.
+    drawing: ScenarioDrawingResponse | None = None
 
 
 class SimulationScenarioWorkspaceResponse(BaseModel):

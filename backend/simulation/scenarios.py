@@ -25,6 +25,7 @@ from backend.schemas.simulation_scenarios import (
     WORKSPACE_SEED_MAX,
     CreateScenarioRequest,
     PutScenarioBaselineRequest,
+    ScenarioDrawingResponse,
     ScenarioOutcomeResponse,
     SimulationScenarioResponse,
     SimulationScenarioWorkspaceResponse,
@@ -97,6 +98,16 @@ def _to_response(row: WorkspaceSimulationScenario, baseline_draft: dict[str, Any
         created_at=row.created_at,
         updated_at=row.updated_at,
         outcome=ScenarioOutcomeResponse.model_validate_json(row.outcome_json) if row.outcome_json else None,
+        drawing=_drawing(row),
+    )
+
+
+def _drawing(row: WorkspaceSimulationScenario) -> ScenarioDrawingResponse | None:
+    fingerprint = bpmn_fingerprint(row.bpmn_xml)
+    if row.bpmn_xml is None or fingerprint is None or row.proposal_id is None or row.base_fingerprint is None:
+        return None
+    return ScenarioDrawingResponse(
+        proposal_id=row.proposal_id, bpmn_xml=row.bpmn_xml, fingerprint=fingerprint, base_fingerprint=row.base_fingerprint,
     )
 
 
@@ -156,7 +167,10 @@ def put_scenario_baseline(bpmn_model_id: str, request: PutScenarioBaselineReques
         raise ScenarioRevisionConflict("L'AS-IS e' appena stato creato: ricarica il workspace.") from exc
 
 
-def create_scenario(bpmn_model_id: str, request: CreateScenarioRequest) -> SimulationScenarioWorkspaceResponse:
+def create_scenario(
+    bpmn_model_id: str, request: CreateScenarioRequest, *, bpmn_xml: str | None = None, base_fingerprint: str | None = None,
+) -> SimulationScenarioWorkspaceResponse:
+    """Aggiunge un'alternativa; con ``bpmn_xml`` simula il disegno della proposta (``drawings``)."""
     try:
         with workspace_connection() as session:
             rows = _rows(session, bpmn_model_id, lock=True)
@@ -177,6 +191,9 @@ def create_scenario(bpmn_model_id: str, request: CreateScenarioRequest) -> Simul
                 revision=1,
                 created_at=now,
                 updated_at=now,
+                proposal_id=request.proposal_id if bpmn_xml else None,
+                bpmn_xml=bpmn_xml,
+                base_fingerprint=base_fingerprint if bpmn_xml else None,
             )
             session.add(row)
             session.flush()
