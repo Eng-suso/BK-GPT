@@ -7,7 +7,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { Surface } from "@/ui/surface";
 import type { OwnerDashboardData } from "@/features/process/handover/dashboardContract";
 import { OwnerDashboardView } from "@/features/process/handover/OwnerDashboardView";
-import { sendFeedback, InvalidShareLink, fetchSharedDashboard, tokenFromHash } from "./fetchSharedDashboard";
+import { sendFeedback, InvalidShareLink, ShareLinkBusy, fetchSharedDashboard, tokenFromHash } from "./fetchSharedDashboard";
 
 // Una richiesta per codice e tentativo: se React ripete l'effetto (in sviluppo
 // lo fa apposta) riusa quella partita, e il server conta una visita sola.
@@ -22,6 +22,7 @@ type State =
   | { kind: "loading" }
   | { kind: "ready"; data: OwnerDashboardData }
   | { kind: "invalid" }
+  | { kind: "busy" }
   | { kind: "error" };
 
 /** La pagina che il responsabile del processo apre dal link del consulente. */
@@ -37,7 +38,7 @@ export function SharedDashboardApp(): React.JSX.Element {
     let current = true;
     load(token, attempt)
       .then((data) => { if (!current) return; document.title = `${data.processName} · ${t("handover.dashboard.title")}`; setState({ kind: "ready", data }); })
-      .catch((error: unknown) => { if (current) setState({ kind: error instanceof InvalidShareLink ? "invalid" : "error" }); });
+      .catch((error: unknown) => { if (current) setState({ kind: error instanceof InvalidShareLink ? "invalid" : error instanceof ShareLinkBusy ? "busy" : "error" }); });
     return () => { current = false; };
   }, [attempt, t, token]);
 
@@ -68,7 +69,7 @@ export function SharedDashboardApp(): React.JSX.Element {
       <main className="owner-dashboard-page">
         <Surface variant="panel" className="owner-dashboard-status" role={invalid ? "status" : "alert"}>
           <h1 className="inline-flex items-center gap-2 text-base font-semibold">{invalid ? <Link2Off aria-hidden className="size-4" /> : <RefreshCw aria-hidden className="size-4" />}{t(invalid ? "handover.dashboard.share.invalidTitle" : "handover.dashboard.share.errorTitle")}</h1>
-          <p>{t(invalid ? "handover.dashboard.share.invalidBody" : "handover.dashboard.share.errorBody")}</p>
+          <p>{t(invalid ? "handover.dashboard.share.invalidBody" : state.kind === "busy" ? "handover.dashboard.share.busyBody" : "handover.dashboard.share.errorBody")}</p>
           {!invalid && <div><Button size="sm" variant="outline" onClick={retry}>{t("handover.dashboard.share.retry")}</Button></div>}
         </Surface>
       </main>

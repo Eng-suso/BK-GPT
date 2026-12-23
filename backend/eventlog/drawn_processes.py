@@ -28,6 +28,7 @@ from backend.schemas.eventlog import (
     SplitGroupResponse,
 )
 from backend.workspace_database import create_process, delete_process, get_process, update_bpmn_model
+from backend.workspace_database.storage_quota import ensure_storage_room
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,7 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
         EventLogNotFound: il log non esiste nel tenant.
         UnknownChoice: la colonna o il valore non ci sono.
         ValueError: il log non e' mappato, o il processo non si puo' creare.
+        StorageQuotaExceeded: lo spazio dell'account e' finito.
     """
     log, file, mapping = mapped_log(event_log_id)
     source = get_process(log.process_id)
@@ -90,12 +92,14 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
     process = create_process(source["project_id"], request.name)
     try:
         update_bpmn_model(process["bpmn_model_id"], drawing.xml, "Disegno ricavato dai dati", BPMN_SOURCE)
+        content_hash = hashlib.sha256(part.payload).hexdigest()
+        ensure_storage_room(len(part.payload), content_hash=content_hash, log_of_process=process["id"])
         stored = storage.store_event_log(storage.NewEventLog(
             process_id=process["id"],
             name=_file_name(log, request.value),
             format="csv",
             delimiter=part.delimiter,
-            content_hash=hashlib.sha256(part.payload).hexdigest(),
+            content_hash=content_hash,
             payload=part.payload,
             columns=tuple(log.columns),
             row_count=part.rows,

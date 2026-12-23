@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.eventlog import drawn_processes
+from backend.settings import settings
 from tests.eventlog.test_eventlog_api import _process, _tenant, _upload
 
 HEADER = ["Ordine", "Passo", "Quando", "Tipo", "Nota"]
@@ -123,6 +124,19 @@ def test_choices_that_do_not_exist_leave_nothing_behind(client, monkeypatch):
     # Se qualcosa va storto a meta', il processo gia' creato sparisce.
     monkeypatch.setattr(drawn_processes.storage, "store_event_log", lambda _upload: None)
     assert _create(client, headers, log_id, name="X").status_code == 404
+    assert client.get(processes, headers=headers).json() == before
+
+
+def test_a_full_account_gets_told_and_no_half_process(client, monkeypatch):
+    headers = _tenant()
+    _, log_id = _mapped(client, headers)
+    project_id = client.get("/v1/workspace/projects", headers=headers).json()[0]["id"]
+    processes = f"/v1/workspace/projects/{project_id}/processes"
+    before = client.get(processes, headers=headers).json()
+
+    monkeypatch.setattr(settings, "account_storage_max_bytes", len(_csv()) + 10)
+    refused = _create(client, headers, log_id, name="Merci", column="Tipo", value="Merci")
+    assert refused.status_code == 413 and "spazio" in refused.text
     assert client.get(processes, headers=headers).json() == before
 
 

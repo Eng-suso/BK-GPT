@@ -22,7 +22,9 @@ from backend.schemas.compliance import (
     SaveComplianceRulesRequest,
 )
 from backend.security import require_principal
+from backend.api.route_limits import limited
 from backend.llm.budget import require_usage_available
+from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS
 
 router = APIRouter(prefix="/v1/workspace", tags=["event-logs"], dependencies=[Depends(require_principal)])
 
@@ -87,7 +89,7 @@ def open_event_log_case(event_log_id: str, case_id: str = Query(min_length=1, ma
         return compliance.open_case(event_log_id, case_id)
 
 
-@router.post("/event-logs/{event_log_id}/compliance/interpret", dependencies=[Depends(require_usage_available)])
+@router.post("/event-logs/{event_log_id}/compliance/interpret", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS)), Depends(require_usage_available)])
 def interpret_compliance_rule(event_log_id: str, request: InterpretRuleRequest) -> InterpretRuleResponse:
     """Una frase come regole da rileggere e confermare: non salva nulla."""
     log = get_event_log(event_log_id)

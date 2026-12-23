@@ -36,6 +36,8 @@ def process_to_dict(process: WorkspaceProcess) -> dict:
         "stage": process.stage,
         "status": process.status,
         "owner": process.owner,
+        "process_area": process.process_area or "",
+        "macro_processes": decode_list(process.macro_processes_json or "[]"),
         "readiness": process.readiness,
         "archived_at": process.archived_at,
         "archive_reason": process.archive_reason,
@@ -595,6 +597,40 @@ def list_project_processes(project_id: str, include_archived: bool = False) -> l
         return [process_to_dict(process) for process in processes]
 
 
+def list_client_processes(client_id: str) -> list[dict]:
+    """List active processes across active engagements for one tenant-owned client."""
+    with workspace_connection() as session:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None or client.archived_at is not None:
+            return []
+        current_tenant = tenant_id()
+        statement = (
+            select(WorkspaceProcess, WorkspaceProject.name)
+            .join(WorkspaceProject, WorkspaceProcess.project_id == WorkspaceProject.id)
+            .where(
+                WorkspaceProject.client_id == client_id,
+                WorkspaceProject.tenant_id == current_tenant,
+                WorkspaceProcess.tenant_id == current_tenant,
+                WorkspaceProject.archived_at.is_(None),
+                WorkspaceProcess.archived_at.is_(None),
+            )
+            .order_by(WorkspaceProcess.name, WorkspaceProcess.id)
+        )
+        return [
+            {**process_to_dict(process), "project_name": project_name}
+            for process, project_name in session.execute(statement)
+        ]
+
+
+def _macro_process_labels(values: list[str]) -> list[str]:
+    labels: dict[str, str] = {}
+    for value in values:
+        label = " ".join(value.split())
+        if label:
+            labels.setdefault(normalize_name(label), label)
+    return list(labels.values())
+
+
 def create_process(
     project_id: str,
     name: str,
@@ -602,6 +638,8 @@ def create_process(
     status: str | None = None,
     owner: str | None = None,
     readiness: int = 0,
+    process_area: str | None = None,
+    macro_processes: list[str] | None = None,
 ) -> dict:
     """Create a tenant-scoped process and its associated empty BPMN model.
     
@@ -651,6 +689,8 @@ def create_process(
             status=resolve_process_status(status),
             owner=(owner or "").strip() or UNKNOWN_OWNER,
             readiness=max(0, min(int(readiness), 100)),
+            process_area=" ".join((process_area or "").split()) or None,
+            macro_processes_json=encode_list(_macro_process_labels(macro_processes or [])),
         )
         session.add(process)
         session.add(
@@ -679,6 +719,8 @@ def update_process(
     status: str | None = None,
     owner: str | None = None,
     readiness: int | None = None,
+    process_area: str | None = None,
+    macro_processes: list[str] | None = None,
 ) -> dict:
     """Update selected fields of a tenant-owned process and persist the changes.
     
@@ -726,6 +768,10 @@ def update_process(
             process.owner = owner.strip() or UNKNOWN_OWNER
         if readiness is not None:
             process.readiness = max(0, min(int(readiness), 100))
+        if process_area is not None:
+            process.process_area = " ".join(process_area.split()) or None
+        if macro_processes is not None:
+            process.macro_processes_json = encode_list(_macro_process_labels(macro_processes))
 
         session.flush()
         return process_to_dict(process)

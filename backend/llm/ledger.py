@@ -255,6 +255,21 @@ def totale(
     return _somma(righe)
 
 
+def per_tenant(inizio: str, fine: str) -> dict[str, tuple[Totale, Totale]]:
+    """Il consumo di ogni account in un periodo: `(modelli, audio)`, come `per_finestre`."""
+    with _registro(None) as session:
+        righe = session.execute(
+            select(WorkspaceLlmUsage.tenant_id, WorkspaceLlmUsage.task, *_COLONNE).where(
+                *_condizioni(inizio, fine, None)
+            )
+        ).all()
+    gruppi: dict[str, tuple[list, list]] = {}
+    for riga in righe:
+        modelli, audio = gruppi.setdefault(riga.tenant_id, ([], []))
+        (audio if riga.task in COMPITI_AUDIO and (riga.audio_seconds or 0) > 0 else modelli).append(riga)
+    return {tenant: (_somma(modelli), _somma(audio)) for tenant, (modelli, audio) in gruppi.items()}
+
+
 def per_finestre(
     inizi: dict[str, str],
     *,

@@ -138,6 +138,12 @@ def setup_api_error_handlers(app: FastAPI) -> None:
             detail=f"window={exc.window}",
         )
 
+    from backend.workspace_database.storage_quota import StorageQuotaExceeded
+
+    @app.exception_handler(StorageQuotaExceeded)
+    async def storage_quota_handler(request: Request, exc: StorageQuotaExceeded):
+        return api_error_response(request, status_code=413, code="storage_full", message=str(exc))
+
     from backend.eventlog.service import ConformanceUnavailable
     from backend.eventlog.workbench import WorkbenchLost
     from backend.database import ChatSessionBusy, ChatSessionNotAvailable

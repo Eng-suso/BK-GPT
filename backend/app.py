@@ -16,8 +16,10 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.http_guards import (
+    AddressRateLimitMiddleware,
     BodyLimit,
     BodySizeLimitMiddleware,
+    IdentityBeforeBodyMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
     origin_of,
@@ -47,6 +49,7 @@ from backend.security import (
     requested_tenant_id,
     reset_current_tenant_id,
     set_current_tenant_id,
+    verify_bearer,
 )
 from backend.settings import OPEN_ENVIRONMENTS, current_environment, environment_is_open, settings
 
@@ -436,6 +439,21 @@ def max_request_body_bytes() -> int:
     return settings.delir_max_request_body_bytes or MAX_FILE_BYTES + MULTIPART_MARGIN_BYTES
 
 
+#: Quanto corpo si legge prima di sapere chi chiama: basta per un messaggio di chat.
+MAX_ANONYMOUS_BODY_BYTES = 1024 * 1024
+
+
+def verify_large_body_sender(authorization: str) -> None:
+    """Con l'autenticazione spenta (sviluppo) non c'e' niente da verificare."""
+    if settings.delir_auth_enabled:
+        verify_bearer(authorization)
+
+
+app.add_middleware(
+    IdentityBeforeBodyMiddleware,
+    max_anonymous_bytes=MAX_ANONYMOUS_BODY_BYTES,
+    verify=verify_large_body_sender,
+)
 app.add_middleware(
     BodySizeLimitMiddleware,
     max_bytes=max_request_body_bytes(),
@@ -449,6 +467,7 @@ app.add_middleware(
         )
     ],
 )
+app.add_middleware(AddressRateLimitMiddleware)
 app.add_middleware(
     SecurityHeadersMiddleware,
     headers=security_headers(enforce_https=not environment_is_open()),
@@ -467,7 +486,7 @@ app.add_middleware(
     # Senza questa riga il browser vede le intestazioni ma non le lascia
     # leggere al codice della pagina: l'elenco saprebbe di essere tagliato e
     # non potrebbe dirlo.
-    expose_headers=["X-DeliR-Total", "X-DeliR-Returned", "X-DeliR-Limit", "X-Request-ID"],
+    expose_headers=["Retry-After", "X-DeliR-Total", "X-DeliR-Returned", "X-DeliR-Limit", "X-Request-ID"],
 )
 
 

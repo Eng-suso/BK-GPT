@@ -286,6 +286,15 @@ def test_production_gives_every_person_an_account_and_a_spending_limit():
     assert prod["USAGE_LIMITS_ENABLED"] == "${USAGE_LIMITS_ENABLED:-true}"
 
 
+def test_production_counts_the_address_cloudflare_writes_and_never_turns_the_limits_off():
+    """SEC-26: l'indirizzo non lo sceglie chi chiama; i limiti seguono l'ambiente, accesi."""
+    text = PROD.read_text(encoding="utf-8")
+    prod = yaml.safe_load(text)["services"]["app"]["environment"]
+    assert prod["DELIR_CLIENT_IP_HEADER"] == "${DELIR_CLIENT_IP_HEADER:-CF-Connecting-IP}"
+    assert "DELIR_RATE_LIMITS_ENABLED" not in text
+    assert int(prod["ACCOUNT_STORAGE_MAX_BYTES"].split(":-")[1].rstrip("}")) == 5 * 1024**3
+
+
 def test_local_stacks_keep_the_shared_token_unless_told_otherwise():
     """STAGING e PROD-SIM locali non hanno un progetto Supabase: restano col token."""
     staging_path = PROD.with_name("docker-compose.staging.yml")

@@ -58,6 +58,7 @@ import { MilestoneTracker } from "../components/MilestoneTracker";
 import { SourcesPanel } from "../components/SourcesPanel";
 import { ProcessFormDialog } from "../components/ProcessFormDialog";
 import { ProjectFormDialog } from "../components/ProjectFormDialog";
+import { ProjectProcessArchitecture, ProjectProcessOverview } from "../components/ProjectProcessArchitecture";
 import {
   PROJECT_TABS,
   PROJECT_TAB_IDS,
@@ -225,15 +226,17 @@ export function ProjectDetailPage(): React.JSX.Element {
                 variant="outline"
                 size="sm"
                 onClick={openForm}
+                aria-label={t("detail.actions.edit")}
               >
-                <Pencil /> {t("detail.actions.edit")}
+                <Pencil aria-hidden /><span className="hidden sm:inline">{t("detail.actions.edit")}</span>
               </Button>
               {tab !== "chat" && <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setTab("chat")}
+                aria-label={t("detail.actions.openChat")}
               >
-                <MessageSquare /> {t("detail.actions.openChat")}
+                <MessageSquare aria-hidden /><span className="hidden sm:inline">{t("detail.actions.openChat")}</span>
               </Button>}
               {project.processItems.length > 1 ? (
                 <DropdownMenu>
@@ -267,7 +270,7 @@ export function ProjectDetailPage(): React.JSX.Element {
           className={cn("flex min-w-0 flex-col gap-4", tab === "chat" && "min-h-0 flex-1")}
         >
           <ProjectTabStrip tab={tab} flush={tab !== "chat"}>
-            <TabsList variant="line" className="group-data-[orientation=horizontal]/tabs:h-auto w-full flex-wrap justify-start gap-y-2 sm:w-fit">
+            <TabsList variant="line" className="w-max shrink-0 flex-nowrap justify-start">
               {PROJECT_TABS.map((tabDef) => (
                 <TabsTrigger key={tabDef.id} value={tabDef.id} className="h-8 max-sm:px-1 max-sm:text-xs">
                   {tabDef.id === "chat" ? (
@@ -304,6 +307,9 @@ export function ProjectDetailPage(): React.JSX.Element {
               onLifecycle={openProcessLifecycle}
               tCommon={tCommon}
             />
+          </TabsContent>
+          <TabsContent value="architecture">
+            <ProjectProcessArchitecture key={project.id} project={project} />
           </TabsContent>
           <TabsContent value="sources">
             <SourcesPanel
@@ -463,6 +469,7 @@ function OverviewTab({
   const { t } = useTranslation("projects");
   return (
     <div className="flex flex-col gap-6">
+      <ProjectProcessOverview project={project} />
       <section className="ui-surface ui-surface-panel flex flex-col gap-3 p-4 [overflow-wrap:anywhere]">
         <div>
           <h2 className="eyebrow">{t("detail.panel.nextStep")}</h2>

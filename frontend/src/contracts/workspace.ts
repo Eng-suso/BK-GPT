@@ -31,6 +31,9 @@ export type ProjectProcess = ArchiveState & {
   status: ProcessStatus;
   owner: string;
   readiness: number;
+  processArea?: string;
+  macroProcesses?: string[];
+  projectName?: string | null;
 };
 
 /* ── Vocabolari condivisi col backend ──────────────────────────────
@@ -148,6 +151,8 @@ export type ProcessDraft = {
   status: ProcessStatus;
   owner: string;
   readiness: number;
+  processArea?: string;
+  macroProcesses?: string[];
 };
 
 export type ProjectDraft = {
@@ -198,6 +203,8 @@ export type ProjectSource = {
   /** L'estrazione delle affermazioni: `null` finche' nessuno l'ha chiesta. */
   claimsStatus: SourceClaimsStatus | null;
   claimsError: string | null;
+  /** In coda ma ferma: quota del giorno raggiunta, riparte da sola. */
+  claimsPaused?: boolean;
   /** Il confronto con gli altri file del processo: `null` finche' non parte. */
   reconcileStatus: SourceClaimsStatus | null;
 };
@@ -441,6 +448,9 @@ export const apiProcessSchema = z.object({
   status: z.string(),
   owner: z.string(),
   readiness: z.number(),
+  process_area: z.string().default(""),
+  macro_processes: z.array(z.string()).default([]),
+  project_name: z.string().nullable().optional(),
   ...archiveFields,
 });
 
@@ -505,6 +515,7 @@ export const apiProjectSourceSchema = z.object({
   acquisition_error: z.string().nullable().default(null),
   claims_status: z.enum(["pending", "done", "failed"]).nullable().default(null),
   claims_error: z.string().nullable().default(null),
+  claims_paused: z.boolean().default(false),
   reconcile_status: z.enum(["pending", "done", "failed"]).nullable().default(null),
 });
 
@@ -628,6 +639,9 @@ export function toProcess(process: z.infer<typeof apiProcessSchema>): ProjectPro
       : "Bozza") as ProjectProcess["status"],
     owner: process.owner,
     readiness: process.readiness,
+    processArea: process.process_area,
+    macroProcesses: process.macro_processes,
+    projectName: process.project_name,
     ...toArchiveState(process),
   };
 }
@@ -731,6 +745,8 @@ export function toApiProcessPayload(draft: ProcessDraft): Record<string, unknown
     status: draft.status,
     owner: draft.owner.trim(),
     readiness: draft.readiness,
+    ...(draft.processArea === undefined ? {} : { process_area: draft.processArea.trim() }),
+    ...(draft.macroProcesses === undefined ? {} : { macro_processes: draft.macroProcesses }),
   };
 }
 
@@ -784,6 +800,7 @@ export function toProjectSource(source: z.infer<typeof apiProjectSourceSchema>):
     acquisitionError: source.acquisition_error,
     claimsStatus: source.claims_status,
     claimsError: source.claims_error,
+    claimsPaused: source.claims_paused,
     reconcileStatus: source.reconcile_status,
   };
 }

@@ -10,6 +10,7 @@ from typing import cast, get_args
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from backend.api.route_limits import limited
 from backend.eventlog import drawn_processes, jobs, storage
 from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
@@ -26,6 +27,7 @@ from backend.eventlog.service import (
     preview_event_log,
     upload_event_log,
 )
+from backend.rate_limits import FILE_SLOTS, UPLOAD
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     Delimiter,
@@ -129,6 +131,7 @@ def validate_event_log(event_log_id: str, run_ids: list[int] = Query(...)) -> di
     "/processes/{process_id}/event-logs",
     response_model=UploadedEventLogResponse,
     status_code=201,
+    dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))],
     openapi_extra=_UPLOAD_BODY,
 )
 def upload_process_event_log(
@@ -275,7 +278,9 @@ def get_event_log_groups(
         return drawn_processes.groups(event_log_id, column=column, detail=detail)
 
 
-@router.post("/event-logs/{event_log_id}/processes", status_code=201)
+@router.post(
+    "/event-logs/{event_log_id}/processes", status_code=201, dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))]
+)
 def create_process_from_event_log(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessResponse:
     """Un gruppo di casi diventa un processo dello stesso progetto, con disegno e log."""
     with _choices_on_log():

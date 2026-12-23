@@ -1,15 +1,15 @@
 """Un log ricavato da una parte di un altro ricorda da quale.
 
-Revision ID: 0050_event_log_origin
-Revises: 0049_compliance_rules
+Revision ID: 0051_event_log_origin
+Revises: 0050_process_placement
 Create Date: 2026-12-23
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0050_event_log_origin"
-down_revision = "0049_compliance_rules"
+revision = "0051_event_log_origin"
+down_revision = "0050_process_placement"
 branch_labels = None
 depends_on = None
 

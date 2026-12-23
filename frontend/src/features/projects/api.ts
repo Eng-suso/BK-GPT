@@ -6,6 +6,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import { z } from "zod";
 
 import {
   toApiMilestonePayload,
@@ -50,6 +51,7 @@ export const projectKeys = {
   sources: (id: string) => [...projectKeys.all, id, "sources"] as const,
   // Sotto `projects` e finisce in `sources`: `invalidateEverySourcesList` la vede.
   clientSources: (clientId: string) => [...projectKeys.all, "client", clientId, "sources"] as const,
+  clientProcesses: (clientId: string) => [...projectKeys.all, "client", clientId, "processes"] as const,
   sourceClaims: (sourceId: string) => [...projectKeys.all, "source", sourceId, "claims"] as const,
   sourceRelations: (sourceId: string) => [...projectKeys.all, "source", sourceId, "relations"] as const,
   sourceDocument: (sourceId: string) =>
@@ -81,6 +83,17 @@ export function useProjectsQuery(): UseQueryResult<Project[]> {
 /** Come sopra, ma con il conteggio: serve a dire che l'elenco e' tagliato. */
 export function useProjectsPageQuery(): UseQueryResult<ProjectsPage> {
   return useQuery(projectsPageOptions());
+}
+
+export function useClientProcessesQuery(clientId: string, enabled = true): UseQueryResult<ProjectProcess[]> {
+  return useQuery({
+    queryKey: projectKeys.clientProcesses(clientId),
+    enabled: Boolean(clientId) && enabled,
+    queryFn: async () => {
+      const raw = await http<unknown>(`/v1/workspace/clients/${encodeURIComponent(clientId)}/processes`);
+      return z.array(apiProcessSchema).parse(raw).map(toProcess);
+    },
+  });
 }
 
 /**

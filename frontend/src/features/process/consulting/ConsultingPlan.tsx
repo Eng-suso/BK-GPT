@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Flag } from "lucide-react";
 import { http, HttpError } from "@/lib/http";
 import type { ProjectProcess } from "@/contracts/workspace";
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
+import { Surface } from "@/ui/surface";
 import { BusinessCase } from "./BusinessCase";
 import { PlanItems } from "./PlanItems";
 import { MAX_REPLIES, recordSchema, type Plan } from "./plan";
@@ -14,8 +15,9 @@ import { MAX_REPLIES, recordSchema, type Plan } from "./plan";
 const sections = ["discovery", "business", "feedback", "actions"] as const;
 type Section = typeof sections[number];
 
-export function ConsultingPlan({ process, start = "discovery", compact = false }: {
+export function ConsultingPlan({ process, start = "discovery", compact = false, pilot }: {
   process: ProjectProcess; start?: Section; compact?: boolean;
+  pilot?: { name: string; baseline: number; alternative: number; metrics?: { label: string; before: string; after: string }[] };
 }) {
   const { t, i18n } = useTranslation("process");
   const [open, setOpen] = useState(false);
@@ -41,7 +43,9 @@ export function ConsultingPlan({ process, start = "discovery", compact = false }
     if (plan) setDraft({ ...plan, ...patch });
   };
   const invalid = plan && [...plan.actions, ...plan.discovery].some((item) => !item.title.trim());
-  const title = t("plan.title");
+  const title = pilot ? t("review.proposalCompare.pilot") : t("plan.title");
+  const pilotTitle = pilot ? t("review.proposalCompare.pilotTask", { name: pilot.name }) : "";
+  const pilotAdded = pilot && plan?.baseline === pilot.baseline && plan.alternative === pilot.alternative && plan.actions.some(item => item.title === pilotTitle);
   return (
     <Dialog open={open} onOpenChange={(next) => {
       if (save.isPending || (!next && draft && !window.confirm(t("plan.discard")))) return;
@@ -74,6 +78,29 @@ export function ConsultingPlan({ process, start = "discovery", compact = false }
                 </TabsList>
                 {(["discovery", "actions"] as const).map((key) => (
                   <TabsContent key={key} value={key}>
+                    {pilot && key === "actions" && (
+                      <Surface variant="inset" className="mb-4 grid gap-3 p-3 text-sm sm:p-4">
+                        <div className="flex items-start gap-3">
+                          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-primary"><Flag aria-hidden className="size-4" /></span>
+                          <div><p className="font-semibold">{pilot.name}</p><p className="mt-0.5 text-muted-foreground">{t("review.proposalCompare.pilotHint")}</p></div>
+                        </div>
+                        {pilot.metrics?.length ? <dl className="grid gap-2 sm:grid-cols-2">{pilot.metrics.map(metric => (
+                          <Surface key={metric.label} variant="panel" className="grid gap-1 p-2.5">
+                            <dt className="text-xs text-muted-foreground">{metric.label}</dt>
+                            <dd className="font-medium tabular-nums"><span className="text-muted-foreground">{metric.before}</span> <span aria-hidden>→</span> <span className="font-semibold text-primary">{metric.after}</span></dd>
+                          </Surface>
+                        ))}</dl> : null}
+                        <Button type="button" size="sm" variant="outline" className="w-fit" disabled={pilotAdded} onClick={() => {
+                          change({
+                            baseline: pilot.baseline,
+                            alternative: pilot.alternative,
+                            actions: plan.actions.some(item => item.title === pilotTitle) ? plan.actions : [...plan.actions, {
+                              title: pilotTitle, role: process.owner, due: null, status: "todo", note: t("review.proposalCompare.pilotNote"),
+                            }],
+                          });
+                        }}>{t(pilotAdded ? "review.proposalCompare.pilotAdded" : "review.proposalCompare.addPilot")}</Button>
+                      </Surface>
+                    )}
                     <PlanItems section={key} items={plan[key]} change={(items) => change({ [key]: items })} />
                   </TabsContent>
                 ))}

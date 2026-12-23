@@ -1,12 +1,34 @@
 # Dove siamo adesso
 
+## Interdipendenze tra aree aziendali (2026-12-22)
+
+In Panoramica, «Aree aziendali» apre il grafo direzionale dell'azienda. Selezionare un'area mostra processi, ingressi e consegne. «Macroprocessi» raggruppa processi trasversali alle aree e riusa lo stesso modello anche in più gruppi. Le frecce tratteggiate sono suggerimenti generati dai nomi degli eventi BPMN, da verificare.
+
+Percorso Acquisti eseguito con fixture sintetiche. Schermate DeliR in `docs/vpt/ux/TO-BE-workspace/architettura-aziendale/`. La migration workspace `0050_process_placement` segue la revisione 0049 di main. La prova PostgreSQL è affidata alla CI. Nessun punto scientifico chiuso.
+
+## Flusso Acquisti nel frontend DeliR (2026-12-22)
+
+Prima integrazione verificata in locale su `feat/agent-voice`. La Panoramica apre la mappa interattiva delle interdipendenze; Mappa e catena portano al canvas e al To-Be. Confronto strutturale con ingressi/uscite, lista delle modifiche e percorsi evidenziati. Un confronto di simulazioni correnti apre la preparazione del pilota nel piano di lavoro. I passaggi tra modelli sono suggeriti per nome di evento e segnati da verificare. La proposta BPMN strutturale e lo scenario parametrico restano due oggetti del prodotto con i rispettivi risultati.
+
+Playwright: percorso Acquisti desktop e mobile (2 verdi) e tre regressioni su Review e Scenari. Schermate della PWA in `docs/vpt/ux/TO-BE-workspace/`, su fixture sintetica; aperte e lette le viste principali. Modifiche locali, nessun rilascio o punto scientifico chiuso. L'ultima replica di `origin/main` vista all'avvio divergeva dal branch di lavoro; la riconciliazione resta da fare prima dell'integrazione.
+
+## Audit UX delle alternative To-Be (2026-12-22)
+
+Analisi di prodotto richiesta da Sohay, senza punto di implementazione aperto. Il pannello Scenari ha già alternative rispetto all'AS-IS, variazioni dei parametri e scheda decisionale. Il confronto delle esecuzioni è in un pannello distinto e l'overlay delle attese si disattiva tra ID di modello BPMN diversi. Proposta da discutere: ingresso «Alternative di processo» dalla diagnosi, lista delle modifiche collegata ai diagrammi, impatto stimato e passaggio al pilota. Evidenza: codice e schermate UX-SIM già archiviate; percorso proposto da validare con consulenti. Vedi la voce del 2026-12-22 in LOG.
+
+Integrazione Twiggy: valutare la bozza To-Be precompilata con contesto ereditato e una richiesta mirata quando una regola, un controllo o un dato deve essere confermato. DeliR Review lega già alcuni controlli ai passaggi per ID; resta da verificare la continuità con le alternative.
+
+Priorità confermate da Sohay: mappa, catene, flussi e dipendenze devono dare contesto al percorso To-Be. La sezione «Alternative di processo» resta centrale, dalla proposta guidata al confronto grafico e testuale con l'As-Is, alla stima di impatto e alla scelta per il pilota. Nel caso guida acquisti, la stessa alternativa deve spiegare cosa cambia nel flusso e quali effetti a valle sono stimati o ancora da verificare. Il disegno resta da validare.
+
+Prototipo standalone «DeliR-Acquisti.html» nella cartella delle visualizzazioni Codex della sessione 2026-12-22. Percorso cliccabile Mappa → Catena → Flusso → Alternative → Pilota. Playwright su Chrome a 1366 e 390 px ha verificato il passaggio a Ordini, i due modi di confronto e la scelta del pilota; schermate aperte e lette. Numeri illustrativi e conferma in memoria per la sessione. Nessuna integrazione nel prodotto o misura con un consulente.
+
 Aggiornato: 2026-12-23 (MATRICE M4); prima 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
 
 **MATRICE M4 fatto sul branch (2026-12-23, `claude/sweet-hopper-l0d8xk`), PR da aprire con il via di Sohayb: un disegno per categoria.**
-Passo nuovo «Disegno dai dati» nell'event log. Matrice: 10 verdi, 3 mancanti. Migrazione nuova `0050_event_log_origin`. Tocca anche
+Passo nuovo «Disegno dai dati» nell'event log. Matrice: 10 verdi, 3 mancanti. Migrazione nuova `0051_event_log_origin`. Tocca anche
 l'impaginazione di **tutti** i disegni generati: misure uguali a quelle del canvas (attività 160×88) e archi ognuno alla sua altezza; i
 disegni già salvati non cambiano finché non si reimpaginano. Prossimo blocco: M5 (consegne, fatture e pagamenti multipli).
 
@@ -91,9 +113,28 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-17 upload | **PASS**, su `main` (PR #270) | lettura in un processo a parte con limiti, contenuto verificato per intero, docling senza rete verso i database. Vedi sotto |
 | SEC-18 link cliente | **PASS**, su `main` (PR #272) | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
 | SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
-| SEC-25 invii, log e tracing | in PR | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
-| SEC-26, 27 abuso, sessione | da fare | leggere la review, poi un blocco ciascuno |
+| SEC-25 invii, log e tracing | **PASS**, su `main` (PR #277) | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
+| SEC-26 abuso e limiti | **PASS** nel codice, PR da fare | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
+| SEC-27 sessione | da fare | leggere la review, poi un blocco |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
+
+**SEC-26, com'è fatto.** I numeri stanno tutti in `backend/rate_limits.py`. Accesi ovunque tranne in sviluppo
+(per provarli lì: `DELIR_RATE_LIMITS_ENABLED=true`).
+1. Per indirizzo, prima di sapere chi chiama (`AddressRateLimitMiddleware`): 1.800 richieste al minuto, 60 per il link
+   del cliente. L'indirizzo è quello scritto dal proxy, `DELIR_CLIENT_IP_HEADER`.
+2. Per account, dentro `require_principal`: 600 al minuto. Una rotta nuova è già coperta. Le rotte che costano hanno anche
+   `Depends(limited(...))`; un test elenca quelle che lo devono avere.
+3. Lavori insieme per account: 4 risposte di chat, 3 elaborazioni, 3 file, 2 trascrizioni. File e trascrizioni aspettano il turno.
+   Il posto resta preso finché l'agente lavora, anche se il client chiude (`Place.hold`, per ogni thread che sopravvive alla richiesta).
+4. Un corpo oltre 1 MB si legge solo dopo aver verificato chi lo manda (`IdentityBeforeBodyMiddleware`).
+5. 5 GB di file per account; 50 simulazioni in attesa per account (100 in tutto), a turno fra gli account; la posizione mostrata segue lo stesso ordine.
+6. Un account che ha usato metà del tetto giornaliero dell'installazione tiene in attesa il suo lavoro in background
+   (lettura del significato dei file, grafo, piano, confronto), se anche altri usano DeliR: la chat di tutti resta accesa e la fonte
+   dice «In attesa». Piano e confronto in attesa non lo dicono ancora. Vedi `CONTATORE.md`.
+
+Da sapere: i conteggi sono in memoria, valgono con un solo processo dell'app e un riavvio li azzera. **Su AWS, se davanti
+c'è un bilanciatore e non Cloudflare, `DELIR_CLIENT_IP_HEADER=X-Forwarded-For`**: altrimenti chiunque si inventa un
+indirizzo. Il traffico che satura la rete lo ferma il proxy, non l'app.
 
 **SEC-25, com'è fatto.** Tre livelli:
 1. `backend/private_logs.py`, acceso da `backend.settings` fuori dallo sviluppo (e dal lettore dei file): di
@@ -211,7 +252,7 @@ veri: è la prova del controllo, e gira in CI (job «Container images»). Doclin
 - Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
   motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
 
-**Prossimo, in codice:** SEC-26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Prossimo, in codice:** SEC-27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01
