@@ -3049,6 +3049,20 @@
       "cancel": "Annulla collegamento",
       "poolHint": "La pool rappresenta un partecipante e contiene il suo processo. Usa «Gestisci lane» per suddividere le responsabilità.",
       "laneHint": "La lane suddivide le responsabilità nella stessa pool. Collega le attività al suo interno, non la lane."
+    },
+    "sheets": {
+      "label": "Parti del processo",
+      "overview": "Vista d'insieme",
+      "open": "Apri la fase",
+      "choose_one": "Apri una fase ({{count}})",
+      "choose_other": "Apri una fase ({{count}})",
+      "hint": "Doppio clic su una fase per vederne i passaggi.",
+      "previous": "Fase precedente: {{name}}",
+      "next": "Fase successiva: {{name}}",
+      "previousNone": "Nessuna fase precedente",
+      "nextNone": "Nessuna fase successiva",
+      "unnamed": "Fase senza nome",
+      "openFailed": "Non riesco ad aprire questa fase. Il disegno è rimasto com'era."
     }
   },
   "review": {
