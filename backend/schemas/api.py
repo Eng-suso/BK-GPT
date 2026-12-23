@@ -12,6 +12,10 @@ TraceEventType = Literal[
     "tool_result",
     "route",
     "first_token",
+    # La risposta e' intera, anche se il turno sta ancora rileggendo la scheda.
+    "answer_complete",
+    # DeliR ha aggiornato la scheda degli incarichi di cui ha parlato il turno.
+    "project_tracking",
     "usage",
     # La postura con cui il router ha letto la richiesta; la UI la mostra.
     "posture",

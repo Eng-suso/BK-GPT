@@ -109,3 +109,35 @@ def test_the_turn_ledger_row_carries_the_last_context_fingerprint(monkeypatch):
     assert recorded[LlmTask.CHAT_TURN]["context_fingerprint"] == "2" * 64
     # L'instradamento non riceve il contesto di scope: niente impronta.
     assert recorded[LlmTask.CONTEXT_ROUTING]["context_fingerprint"] is None
+
+
+def test_a_real_turn_tells_the_answer_is_complete_then_what_changed_in_the_project(monkeypatch):
+    """Ogni evento passa dal contratto vero: uno non previsto chiudeva il turno con un errore."""
+    from backend.services import agent_runtime
+
+    class _Chunk:
+        type = "AIMessageChunk"
+        content = "Ho letto le interviste."
+        usage_metadata = None
+
+    class _Agent:
+        def stream(self, _input, *, config, stream_mode, subgraphs=False):
+            yield _Chunk(), {"langgraph_node": "consult_macro_agent", "tags": []}
+
+    monkeypatch.setattr(agent_runtime, "get_agent", lambda *_a, **_k: _Agent())
+    monkeypatch.setattr(agent_runtime, "langsmith_tracing_enabled", lambda: False)
+    monkeypatch.setattr(agent_runtime, "track_turn", lambda *_a, **_k: {"acquisti": ["phase"]})
+
+    events = list(
+        agent_runtime.stream_agent_events(
+            thread_id="thread-tracking",
+            model_name="gpt-6-luna",
+            messages=[{"role": "user", "content": "ti carico le interviste"}],
+            scope=None,
+            chat_mode="agent",
+        )
+    )
+
+    assert not [event for event in events if event.type == "error"]
+    kinds = [event.payload.get("event_type") for event in events if event.type == "trace"]
+    assert kinds[-3:] == ["answer_complete", "project_tracking", "request_end"]
