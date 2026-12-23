@@ -69,3 +69,31 @@ def test_validation_route_identifies_initial_activity_after_bpmn_mapping(monkeyp
     result = route.validate_event_log("elog-1", [80])
 
     assert result["initialActivities"] == ["Task_A"]
+
+
+@pytest.mark.parametrize(("observed", "expected"), [
+    ({"APPROVA": "T1"}, ["T1", "T1"]),
+    ({"Approva": "T1", "Approva pagamento": "T2"}, ["T1", "T2"]),
+    ({"Approva richiesta": "T1"}, ["T1", "T2"]),
+])
+def test_twins_are_compared_together_only_when_the_log_has_one_name_for_them(monkeypatch, observed, expected):
+    monkeypatch.setattr(fidelity, "get_simulation_log_csv", lambda _: "csv")
+    monkeypatch.setattr(fidelity, "parse_prosimos_log", lambda _: [
+        LogEvent("1", "Approva", 0, 1, 2, "r"), LogEvent("1", "Approva (2)", 2, 3, 4, "r")])
+    run = {"summary": {
+        "byActivity": [{"name": "Approva", "el": "T1"}, {"name": "Approva (2)", "el": "T2"}],
+        "sameNameActivities": [{"name": "Approva", "els": ["T1", "T2"]}],
+    }}
+
+    assert [event.activity for event in fidelity._simulated_log(run, 1, observed).events] == expected
+
+
+def test_a_twin_is_recognized_even_when_the_one_the_log_matched_never_ran(monkeypatch):
+    monkeypatch.setattr(fidelity, "get_simulation_log_csv", lambda _: "csv")
+    monkeypatch.setattr(fidelity, "parse_prosimos_log", lambda _: [LogEvent("1", "Approva (2)", 2, 3, 4, "r")])
+    run = {"summary": {
+        "byActivity": [{"name": "Approva (2)", "el": "T2"}],
+        "sameNameActivities": [{"name": "Approva", "els": ["T1", "T2"]}],
+    }}
+
+    assert [event.activity for event in fidelity._simulated_log(run, 1, {"Approva": "T1"}).events] == ["T1"]
