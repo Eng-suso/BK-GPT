@@ -76,7 +76,7 @@ export function MacroProcessDialog({ clientId, macro, macros, processes, onClose
         <Field label={t(`${KEY}.owner`)} hint={t(`${KEY}.ownerHint`)}>
           {props => <Input {...props} value={draft.owner} maxLength={120} placeholder={t(`${KEY}.ownerPlaceholder`)} onChange={event => set({ owner: event.target.value })} />}
         </Field>
-        {(macros.length > 1 || (!macro && macros.length > 0)) && <div className="grid gap-5 sm:grid-cols-2">
+        {(macros.length > 1 || (!macro && macros.length > 0)) && <div className={`grid gap-5 ${siblings.length ? "sm:grid-cols-2" : ""}`}>
           <Field label={t(`${KEY}.parent`)} hint={t(`${KEY}.parentHint`)}>
             {props => <VocabularySelect {...props} value={draft.parentId ?? TOP}
               onChange={value => {
@@ -112,7 +112,7 @@ export function MacroProcessDialog({ clientId, macro, macros, processes, onClose
             : <p className="text-xs text-muted-foreground">{t(`${KEY}.allAdded`)}</p>}
           <p className="text-xs text-muted-foreground">{t(`${KEY}.processesHint`)}</p>
         </section>
-        {macro && <Button type="button" variant="ghost" className="justify-self-start text-destructive" onClick={() => setDeleting(true)}><Trash2 aria-hidden />{t(`${KEY}.delete`)}</Button>}
+        {macro && <Button type="button" variant="ghost" className="self-start text-destructive" onClick={() => setDeleting(true)}><Trash2 aria-hidden />{t(`${KEY}.delete`)}</Button>}
       </FormDialog>
       {macro && <ConfirmDialog open={deleting} onOpenChange={setDeleting} destructive
         title={t(`${KEY}.deleteTitle`, { name: macro.name })} description={t(`${KEY}.deleteDescription`)} confirmLabel={t(`${KEY}.delete`)}
