@@ -267,6 +267,7 @@
   transform: rotate(180deg);
 }
 .answer-sources > div {
+  margin-top: var(--space-200);
   padding-left: var(--space-400);
   border-left: 2px solid var(--color-border-subtle);
   color: var(--color-text-secondary);
