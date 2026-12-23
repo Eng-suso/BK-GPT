@@ -5,7 +5,7 @@ sulle liste.
 from sqlalchemy import Select, func, select
 
 from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, normalize_name, slugify, tenant_id, tenant_row, unique_id
-from backend.workspace_database.macro_processes import macro_process_names, place_in_macro_processes
+from backend.workspace_database.macro_processes import lock_companies, macro_process_names, place_in_macro_processes
 from backend.workspace_defaults import (
     UNKNOWN_NEXT_STEP,
     UNKNOWN_OWNER,
@@ -511,6 +511,10 @@ def update_project(
 
         if project is None:
             raise ValueError(f"Progetto non trovato: {project_id}")
+
+        if client_id is not None and client_id != project.client_id:
+            # Prima di toccare il progetto: i suoi processi escono dai macroprocessi di un'azienda ed entrano nell'altra.
+            lock_companies(session, project.client_id, client_id)
 
         if name is not None:
             clean_name = name.strip()

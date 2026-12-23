@@ -28,6 +28,8 @@ class CreateMacroProcessRequest(_MacroProcessFields):
 class UpdateMacroProcessRequest(_MacroProcessFields):
     # Patch parziale: un campo non dichiarato resta com'e'.
     name: Name = ""
+    #: L'elenco da cui e' partito chi manda ``process_ids``: se intanto e' cambiato, 409.
+    previous_process_ids: list[str] | None = None
 
 
 class MacroProcessResponse(BaseModel):

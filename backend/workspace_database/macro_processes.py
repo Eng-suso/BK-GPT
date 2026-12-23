@@ -41,7 +41,9 @@ def list_macro_processes(client_id: str) -> list[dict[str, Any]]:
     ``process_ids`` sono i processi attivi, nel loro ordine.
     """
     with workspace_connection() as session:
-        if tenant_row(session, WorkspaceClient, client_id) is None:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        # Come `list_client_processes`: un'azienda archiviata non mostra i suoi processi.
+        if client is None or client.archived_at is not None:
             return []
         return _tree(session, client_id)
 
@@ -55,7 +57,7 @@ def create_macro_process(client_id: str, name: str, **fields: Any) -> dict[str, 
         ValueError: il nome manca, o un processo e' ripetuto, archiviato o di un'altra azienda.
     """
     with workspace_connection() as session:
-        _lock_client(session, client_id)
+        lock_companies(session, client_id)
         macros = _macros_of(session, client_id)
         macro = _new_macro(client_id, _free_name(name, macros), position=_next_position(macros.values()))
         session.add(macro)
@@ -68,11 +70,13 @@ def update_macro_process(macro_id: str, **fields: Any) -> dict[str, Any]:
     """Cambia solo i campi dichiarati; ``parent_id=None`` lo porta al primo livello.
 
     ``position`` e' il posto fra i macroprocessi con lo stesso padre, da zero; ``process_ids`` i
-    processi che contiene, nel loro ordine.
+    processi che contiene, nel loro ordine. Con ``previous_process_ids``, l'elenco da cui e' partito
+    chi scrive, un processo aggiunto o tolto da altri nel frattempo non si perde: si rifiuta.
 
     Raises:
         MacroProcessNotFound: il macroprocesso o il nuovo padre non c'e'.
-        MacroProcessConflict: nome gia' preso, o il padre sta dentro questo macroprocesso.
+        MacroProcessConflict: nome gia' preso, il padre sta dentro questo macroprocesso, o i
+            processi non sono piu' quelli di ``previous_process_ids``.
         ValueError: il nome manca, o un processo e' ripetuto, archiviato o di un'altra azienda.
     """
     with workspace_connection() as session:
@@ -114,7 +118,9 @@ def place_in_macro_processes(session: Session, process: WorkspaceProcess, client
     for name in map(_clean, names):
         if name:
             wanted.setdefault(normalize_name(name), name)
-    _lock_client(session, client_id)
+    lock_companies(session, client_id)
+    # Riletti dopo il blocco: intanto un altro puo' averlo messo o tolto.
+    session.refresh(process, ["macro_memberships"])
     macros = {macro.name_key: macro for macro in _macros_of(session, client_id).values()}
     for key, name in wanted.items():
         if key not in macros:
@@ -138,10 +144,15 @@ def place_in_macro_processes(session: Session, process: WorkspaceProcess, client
 # --------------------------------------------------------------------------- #
 
 
-def _lock_client(session: Session, client_id: str) -> None:
-    owned = select(WorkspaceClient.id).where(WorkspaceClient.id == client_id, WorkspaceClient.tenant_id == tenant_id())
-    if session.scalar(owned.with_for_update()) is None:
-        raise MacroProcessNotFound(f"Cliente non trovato: {client_id}")
+def lock_companies(session: Session, *client_ids: str) -> None:
+    """Un solo scrittore per volta sui macroprocessi di queste aziende, prese sempre nello stesso ordine.
+
+    ``key_share``: chi intanto aggiunge un progetto all'azienda non aspetta e non blocca.
+    """
+    for client_id in sorted(set(client_ids)):
+        owned = select(WorkspaceClient.id).where(WorkspaceClient.id == client_id, WorkspaceClient.tenant_id == tenant_id())
+        if session.scalar(owned.with_for_update(key_share=True)) is None:
+            raise MacroProcessNotFound(f"Cliente non trovato: {client_id}")
 
 
 def _locked(session: Session, macro_id: str) -> tuple[WorkspaceMacroProcess, dict[str, WorkspaceMacroProcess]]:
@@ -149,7 +160,7 @@ def _locked(session: Session, macro_id: str) -> tuple[WorkspaceMacroProcess, dic
     found = tenant_row(session, WorkspaceMacroProcess, macro_id)
     if found is None:
         raise MacroProcessNotFound("Macroprocesso non trovato.")
-    _lock_client(session, found.client_id)
+    lock_companies(session, found.client_id)
     session.expire_all()
     macros = _macros_of(session, found.client_id)
     if macro_id not in macros:
@@ -237,10 +248,12 @@ def _apply(
             one.position = place
     if fields.get("process_ids") is not None:
         session.flush()
-        _place_processes(session, macro, fields["process_ids"])
+        _place_processes(session, macro, fields["process_ids"], fields.get("previous_process_ids"))
 
 
-def _place_processes(session: Session, macro: WorkspaceMacroProcess, process_ids: list[str]) -> None:
+def _place_processes(
+    session: Session, macro: WorkspaceMacroProcess, process_ids: list[str], previous: list[str] | None
+) -> None:
     """Mette questi processi, in quest'ordine. Quelli archiviati chi ordina non li vede: restano, in fondo."""
     if len(set(process_ids)) != len(process_ids):
         raise ValueError("Un processo compare due volte nello stesso macroprocesso.")
@@ -250,6 +263,10 @@ def _place_processes(session: Session, macro: WorkspaceMacroProcess, process_ids
     ))
     if not active.issuperset(process_ids):
         raise ValueError("Uno dei processi non è fra quelli attivi di questa azienda.")
+    if previous is not None and previous != [process_id for process_id in members if process_id in active]:
+        raise MacroProcessConflict(
+            f"I processi di «{macro.name}» sono cambiati nel frattempo. Chiudi e riapri la finestra per vederli."
+        )
     for process_id in active.intersection(members).difference(process_ids):
         session.delete(members[process_id])
     hidden = [process_id for process_id in members if process_id not in active]

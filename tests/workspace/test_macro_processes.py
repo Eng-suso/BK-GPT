@@ -128,6 +128,61 @@ def test_two_moves_at_the_same_time_cannot_close_a_loop(company):
         assert {one, other} <= {macro["id"] for macro in company.tree()}
 
 
+def _together(*calls) -> list[int]:
+    with ThreadPoolExecutor(len(calls)) as pool:
+        return [answer.result().status_code for answer in [pool.submit(company.answer, *call) for company, *call in calls]]
+
+
+def test_the_same_process_placed_from_both_sides_at_once(company):
+    order = company.process("Ordinare")
+    for attempt in range(12):
+        name = f"Acquisti {attempt}"
+        macro = company.macro(name)
+        assert _together(
+            (company, "patch", f"/processes/{order}", {"macro_processes": [name]}),
+            (company, "patch", f"/macro-processes/{macro}", {"process_ids": [order]}),
+        ) == [200, 200]
+        assert company.labels(order) == [name]
+
+
+def test_projects_moved_at_the_same_time_never_block_each_other(company, client):
+    sister = Company(client, company.headers)
+    projects = [company.call("post", "/projects", {"client_id": company.id, "name": f"Progetto {n}"})["id"] for n in range(2)]
+    orders = [company.call("post", f"/projects/{project}/processes", {"name": "Ordinare"})["id"] for project in projects]
+    pay = company.macro("Dalla richiesta al pagamento")
+    for attempt in range(8):
+        here, there = (company, sister) if attempt % 2 == 0 else (sister, company)
+        pay = next(macro["id"] for macro in here.tree() if macro["name"] == "Dalla richiesta al pagamento")
+        here.call("patch", f"/macro-processes/{pay}", {"process_ids": orders})
+        *moved, sorted_ = _together(
+            *((company, "patch", f"/projects/{project}", {"client_id": there.id}) for project in projects),
+            (company, "patch", f"/macro-processes/{pay}", {"process_ids": orders[::-1]}),
+        )
+        # Il riordino passa, o trova i processi gia' nell'altra azienda.
+        assert moved == [200, 200] and sorted_ in (200, 422)
+        assert here.tree()[0]["process_ids"] == []
+        assert sorted(there.tree()[0]["process_ids"]) == sorted(orders)
+
+
+def test_a_list_read_before_a_colleague_changed_it_is_refused(company):
+    order, invoice = company.process("Ordinare"), company.process("Registrare la fattura")
+    pay = company.macro("Dalla richiesta al pagamento", process_ids=[order, invoice])
+    supplier = company.process("Verificare il fornitore", macro_processes=["Dalla richiesta al pagamento"])
+
+    change = {"process_ids": [invoice, order], "previous_process_ids": [order, invoice]}
+    refused = company.answer("patch", f"/macro-processes/{pay}", change)
+    assert refused.status_code == 409 and "nel frattempo" in refused.json()["error"]["message"]
+    assert company.tree()[0]["process_ids"] == [order, invoice, supplier]
+    company.call("patch", f"/macro-processes/{pay}", {**change, "previous_process_ids": [order, invoice, supplier]})
+    assert company.tree()[0]["process_ids"] == [invoice, order]
+
+
+def test_an_archived_company_lists_no_macroprocesses(company):
+    company.macro("Acquisti", process_ids=[company.process("Ordinare")])
+    company.call("post", f"/clients/{company.id}/archive", {})
+    assert company.tree() == []
+
+
 def test_the_same_name_twice_is_one_macroprocess(company):
     company.macro("Dalla richiesta al pagamento")
     assert company.answer(
