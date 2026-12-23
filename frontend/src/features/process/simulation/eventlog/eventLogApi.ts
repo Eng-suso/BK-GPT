@@ -5,8 +5,10 @@ import { http, httpUpload } from "@/lib/http";
 import {
   comparisonSchema,
   conformanceSchema,
+  drawnProcessResponseSchema,
   eventLogAnalysisSchema,
   eventLogListSchema,
+  eventLogSplitSchema,
   eventLogPreviewSchema,
   eventLogSchema,
   eventLogTemplateListSchema,
@@ -18,6 +20,8 @@ import {
   type ComparisonChoices,
   type Conformance,
   type Delimiter,
+  type DrawingDetail,
+  type EventLogSplit,
   type EventLog,
   type EventLogAnalysis,
   type EventLogPreview,
@@ -104,6 +108,24 @@ export async function fetchEventLogComparison(eventLogId: string, choices: Compa
   for (const [name, value] of Object.entries(wanted)) if (value) query.set(name, value);
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/comparison?${query}`);
   return comparisonSchema.parse(raw);
+}
+
+export async function fetchEventLogSplit(eventLogId: string, column: string | null, detail: DrawingDetail): Promise<EventLogSplit> {
+  const query = new URLSearchParams({ detail });
+  if (column !== null) query.set("column", column);
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/groups?${query}`);
+  return eventLogSplitSchema.parse(raw);
+}
+
+export async function createProcessFromLog(
+  eventLogId: string,
+  input: { name: string; column: string | null; value: string | null; detail: DrawingDetail },
+) {
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/processes`, {
+    method: "POST",
+    body: input,
+  });
+  return drawnProcessResponseSchema.parse(raw);
 }
 
 export async function deleteEventLog(eventLogId: string): Promise<void> {

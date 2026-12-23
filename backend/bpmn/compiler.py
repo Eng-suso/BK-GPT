@@ -150,10 +150,10 @@ def build_bpmn_semantic_model(
         ),
     ]
     warnings = _semantic_warnings(
-        process, lanes, collaboration_built=collaboration.collaboration_id is not None
+        process, lanes, collaboration_built=collaboration.collaboration_id is not None, graph=graph
     )
     warnings.extend(collaboration.warnings)
-    if process.steps and not (process.main_success_path or process.sequence):
+    if not graph and process.steps and not (process.main_success_path or process.sequence):
         # Senza un percorso dichiarato i passaggi si incatenano nell'ordine in
         # cui il piano li elenca, e quell'ordine e' un'abitudine di chi scrive,
         # non un'affermazione di una fonte: la fine del percorso normale finisce
@@ -1984,6 +1984,7 @@ def _semantic_warnings(
     lanes: list[BPMNLane],
     *,
     collaboration_built: bool = False,
+    graph: bool = False,
 ) -> list[str]:
     """Generate semantic warnings about the compiled BPMN model.
 
@@ -1991,6 +1992,7 @@ def _semantic_warnings(
         process: The source ProcessUnderstanding.
         lanes: List of compiled BPMN lanes.
         collaboration_built: Whether a collaboration structure was built.
+        graph: Whether the plan already connects every element, so its paths are all declared.
 
     Returns:
         A list of warning messages about semantic concerns.
@@ -2005,7 +2007,7 @@ def _semantic_warnings(
         )
     if process.unknowns:
         warnings.extend(item.question for item in process.unknowns)
-    if process.decisions and not any(path.sequence for path in process.alternative_paths):
+    if not graph and process.decisions and not any(path.sequence for path in process.alternative_paths):
         warnings.append("Decisioni presenti, ma i percorsi alternativi non sono ancora completamente confermati.")
     if process.handoffs and len(lanes) < 2:
         warnings.append("Handoff presenti, ma le lane rilevate non bastano a rappresentare il passaggio di responsabilita.")

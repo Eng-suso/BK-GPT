@@ -74,6 +74,8 @@ export const eventLogSchema = z.object({
   created_at: z.string(),
   mapped_at: z.string().nullable(),
   job: eventLogJobSchema.nullable().optional(),
+  /** Da quale parte di un altro log viene, se il processo e' nato da un file diviso. */
+  origin: z.object({ event_log_id: z.string(), column: z.string().nullable(), value: z.string().nullable() }).nullable().optional(),
 });
 export type EventLog = z.infer<typeof eventLogSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);
@@ -270,6 +272,28 @@ export const comparisonSchema = z.object({
   parity: effectSchema.extend({ groups: z.number() }).nullable(),
 });
 export type Comparison = z.infer<typeof comparisonSchema>;
+
+export const DRAWING_DETAILS = ["essential", "balanced", "detailed"] as const;
+export type DrawingDetail = (typeof DRAWING_DETAILS)[number];
+const drawnProcessSchema = z.object({ id: z.string(), name: z.string() });
+export const eventLogSplitSchema = z.object({
+  columns: z.array(z.object({ name: z.string(), groups: z.number() })),
+  column: z.string().nullable(),
+  detail: z.enum(DRAWING_DETAILS),
+  groups: z.array(z.object({
+    value: z.string().nullable(),
+    cases: z.number(),
+    events: z.number(),
+    steps: z.array(z.string()),
+    left_out: z.array(z.object({ activity: z.string(), cases: z.number() })),
+    processes: z.array(drawnProcessSchema),
+  })),
+  other_groups: z.number(),
+  ungrouped_cases: z.number(),
+});
+export type EventLogSplit = z.infer<typeof eventLogSplitSchema>;
+export type SplitGroup = EventLogSplit["groups"][number];
+export const drawnProcessResponseSchema = z.object({ process: drawnProcessSchema, event_log: eventLogSchema });
 
 /** Le scelte del consulente; vuoto = non ancora scelto. */
 export type ComparisonChoices = { closedBy: string[]; groupBy: string[]; first: string; then: string; step: string };

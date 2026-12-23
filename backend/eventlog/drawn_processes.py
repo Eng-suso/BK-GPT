@@ -1,0 +1,142 @@
+"""I gruppi di un log che diventano processi: il disegno, il file con le sole righe del gruppo, l'abbinamento.
+
+Il processo creato e' un processo come gli altri: il consulente corregge il disegno nel
+canvas, e aderenza, regole, confronti e simulazione funzionano sul suo log.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from dataclasses import asdict
+from pathlib import PurePath
+
+from backend.eventlog import jobs, questions, storage, workbench
+from backend.eventlog.drawing import draw
+from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
+from backend.eventlog.split import Detail
+from backend.schemas.eventlog import (
+    ApplyEventLogMappingRequest,
+    ComparisonEndingResponse,
+    DrawnProcessRef,
+    DrawnProcessResponse,
+    DrawProcessRequest,
+    EventLogOrigin,
+    EventLogResponse,
+    EventLogSplitResponse,
+    SplitColumnResponse,
+    SplitGroupResponse,
+)
+from backend.workspace_database import create_process, delete_process, get_process, update_bpmn_model
+from backend.workspace_database.storage_quota import ensure_storage_room
+
+logger = logging.getLogger(__name__)
+
+#: Origine della versione BPMN: il disegno non l'ha fatto ne' una persona ne' un agente.
+BPMN_SOURCE = "event_log"
+
+
+def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLogSplitResponse:
+    """I gruppi di casi del log, con i passi che starebbero nel disegno di ognuno.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        UnknownChoice: la colonna non divide i casi in gruppi.
+        ValueError: il log non e' mappato o non ha eventi validi.
+    """
+    _log, file, mapping = mapped_log(event_log_id)
+    found = workbench.run(file, mapping, questions.split_groups, column=column, detail=detail)
+    drawn = storage.processes_drawn_from(event_log_id)
+    return EventLogSplitResponse(
+        columns=[SplitColumnResponse(name=name, groups=count) for name, count in found.columns],
+        column=column,
+        detail=detail,
+        groups=[
+            SplitGroupResponse(
+                value=group.value,
+                cases=group.cases,
+                events=group.events,
+                steps=list(group.sketch.steps),
+                left_out=[ComparisonEndingResponse(**asdict(step)) for step in group.sketch.left_out],
+                processes=[
+                    DrawnProcessRef(id=process_id, name=name)
+                    for process_id, name in drawn.get(_origin(event_log_id, column, group.value), [])
+                ],
+            )
+            for group in found.groups
+        ],
+        other_groups=found.other_groups,
+        ungrouped_cases=found.ungrouped_cases,
+    )
+
+
+def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessResponse:
+    """Crea nello stesso progetto il processo di un gruppo, con il disegno ricavato dai suoi casi.
+
+    Se il file del gruppo e' grande la sua analisi continua in sottofondo (``EventLogResponse.job``).
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        UnknownChoice: la colonna o il valore non ci sono.
+        ValueError: il log non e' mappato, o il processo non si puo' creare.
+        StorageQuotaExceeded: lo spazio dell'account e' finito.
+    """
+    log, file, mapping = mapped_log(event_log_id)
+    source = get_process(log.process_id)
+    if source is None:
+        raise EventLogNotFound(event_log_id)
+    part = workbench.run(
+        file, mapping, questions.cut_out, column=request.column, value=request.value, detail=request.detail
+    )
+    drawing = draw(part.sketch.block, name=request.name)
+    process = create_process(source["project_id"], request.name)
+    try:
+        update_bpmn_model(process["bpmn_model_id"], drawing.xml, "Disegno ricavato dai dati", BPMN_SOURCE)
+        content_hash = hashlib.sha256(part.payload).hexdigest()
+        ensure_storage_room(len(part.payload), content_hash=content_hash, log_of_process=process["id"])
+        stored = storage.store_event_log(storage.NewEventLog(
+            process_id=process["id"],
+            name=_file_name(log, request.value),
+            format="csv",
+            delimiter=part.delimiter,
+            content_hash=content_hash,
+            payload=part.payload,
+            columns=tuple(log.columns),
+            row_count=part.rows,
+            origin=_origin(event_log_id, request.column, request.value),
+        ))
+        if stored is None:
+            raise EventLogNotFound(event_log_id)
+        new_log, _ = stored
+        # Periodo e casi tagliati sono gia' stati scelti: rifarli sul gruppo ne toglierebbe altri.
+        applied = jobs.apply_mapping(new_log.id, ApplyEventLogMappingRequest(
+            mapping=mapping.model_copy(update={"period": None, "drop_cut_cases": False}),
+            activity_matches={
+                **dict.fromkeys((step.activity for step in part.sketch.left_out), None), **drawing.elements,
+            },
+        ))
+    except BaseException:
+        # Un processo a meta' resterebbe nel progetto senza che nessuno lo abbia voluto.
+        _undo(process["id"])
+        raise
+    return DrawnProcessResponse(
+        process=DrawnProcessRef(id=process["id"], name=process["name"]),
+        event_log=applied if isinstance(applied, EventLogResponse) else applied.event_log,
+    )
+
+
+def _undo(process_id: str) -> None:
+    try:
+        delete_process(process_id)
+    except Exception:  # noqa: BLE001 - conta l'errore di prima, che sta gia' salendo
+        logger.warning("processo %s creato a meta' e non tolto", process_id, exc_info=True)
+
+
+def _origin(event_log_id: str, column: str | None, value: str | None) -> EventLogOrigin:
+    return EventLogOrigin(event_log_id=event_log_id, column=column, value=value)
+
+
+def _file_name(log: EventLogResponse, value: str | None) -> str:
+    stem = PurePath(log.name).stem
+    part = value.replace("/", "-").replace("\\", "-") if value else None
+    return clean_filename(f"{(f'{stem} - {part}' if part else stem)[:200]}.csv")

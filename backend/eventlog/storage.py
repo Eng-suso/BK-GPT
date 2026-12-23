@@ -22,6 +22,7 @@ from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     EventLogAnalysisResponse,
     EventLogJobResponse,
+    EventLogOrigin,
     EventLogResponse,
     EventLogTemplateRef,
     EventLogTemplateResponse,
@@ -54,6 +55,7 @@ class NewEventLog:
     row_count: int
     # True se il separatore l'ha indicato il consulente, non il riconoscimento.
     delimiter_chosen: bool = False
+    origin: EventLogOrigin | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +104,7 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
                 row_count=upload.row_count,
                 columns_json=json.dumps(list(upload.columns)),
                 status="uploaded",
+                origin_json=upload.origin.model_dump_json() if upload.origin else None,
                 created_at=now_iso(),
             )
             session.add(row)
@@ -131,6 +134,26 @@ def list_event_logs(process_id: str) -> list[EventLogResponse] | None:
             .order_by(WorkspaceEventLog.created_at.desc(), WorkspaceEventLog.id)
         ).scalars().all()
         return [_log_response(session, row) for row in rows]
+
+
+def processes_drawn_from(event_log_id: str) -> dict[EventLogOrigin, list[tuple[str, str]]]:
+    """I processi (id, nome) creati dalle parti di un log, i piu' vecchi prima."""
+    with workspace_connection() as session:
+        rows = session.execute(
+            select(WorkspaceEventLog.origin_json, WorkspaceProcess.id, WorkspaceProcess.name)
+            .join(WorkspaceProcess, WorkspaceProcess.id == WorkspaceEventLog.process_id)
+            .where(WorkspaceEventLog.tenant_id == tenant_id())
+            .where(WorkspaceProcess.tenant_id == tenant_id())
+            .where(WorkspaceProcess.archived_at.is_(None))
+            .where(WorkspaceEventLog.origin_json.is_not(None))
+            .order_by(WorkspaceEventLog.created_at, WorkspaceProcess.id)
+        ).all()
+    drawn: dict[EventLogOrigin, list[tuple[str, str]]] = {}
+    for raw, process_id, name in rows:
+        origin = EventLogOrigin.model_validate_json(raw)
+        if origin.event_log_id == event_log_id:
+            drawn.setdefault(origin, []).append((process_id, name))
+    return drawn
 
 
 def get_event_log(event_log_id: str) -> EventLogResponse | None:
@@ -420,6 +443,7 @@ def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
         created_at=row.created_at,
         mapped_at=row.mapped_at,
         job=_job_response(row.job_json),
+        origin=EventLogOrigin.model_validate_json(row.origin_json) if row.origin_json else None,
     )
 
 

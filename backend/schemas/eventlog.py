@@ -40,6 +40,16 @@ class EventLogJobResponse(BaseModel):
     error: str | None = None
 
 
+class EventLogOrigin(BaseModel):
+    """Da quale log viene una parte: i casi in cui ``column`` vale ``value``, o tutti."""
+
+    model_config = ConfigDict(frozen=True)
+
+    event_log_id: str
+    column: str | None
+    value: str | None
+
+
 class EventLogResponse(BaseModel):
     id: str
     process_id: str
@@ -55,6 +65,7 @@ class EventLogResponse(BaseModel):
     created_at: str
     mapped_at: str | None
     job: EventLogJobResponse | None = None
+    origin: EventLogOrigin | None = None
 
 
 class EventLogPreviewResponse(BaseModel):
@@ -341,6 +352,65 @@ class EventLogComparisonResponse(BaseModel):
     other_groups: int
     effect: ComparisonEffectResponse | None
     parity: ComparisonParityResponse | None
+
+
+DrawingDetail = Literal["essential", "balanced", "detailed"]
+
+
+class SplitColumnResponse(BaseModel):
+    name: str
+    groups: int
+
+
+class DrawnProcessRef(BaseModel):
+    id: str
+    name: str
+
+
+class SplitGroupResponse(BaseModel):
+    """Un gruppo di casi e il disegno che se ne ricaverebbe."""
+
+    # None: tutti i casi del file, senza dividerli.
+    value: str | None
+    cases: int
+    events: int
+    steps: list[str]
+    # I passi troppo rari per stare nel disegno, con i casi in cui compaiono.
+    left_out: list[ComparisonEndingResponse]
+    # I processi gia' creati da questo gruppo.
+    processes: list[DrawnProcessRef]
+
+
+class EventLogSplitResponse(BaseModel):
+    columns: list[SplitColumnResponse]
+    column: str | None
+    detail: DrawingDetail
+    groups: list[SplitGroupResponse]
+    other_groups: int
+    # Casi senza un valore, o con due valori diversi: non stanno in nessun gruppo.
+    ungrouped_cases: int
+
+
+class DrawProcessRequest(BaseModel):
+    """Un gruppo del log che diventa un processo, con il suo disegno e il suo file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    column: str | None = Field(default=None, max_length=500)
+    value: str | None = Field(default=None, max_length=1000)
+    detail: DrawingDetail = "balanced"
+
+    @model_validator(mode="after")
+    def _column_with_value(self):
+        if (self.column is None) != (self.value is None):
+            raise ValueError("indica la colonna e il suo valore, o nessuno dei due")
+        return self
+
+
+class DrawnProcessResponse(BaseModel):
+    process: DrawnProcessRef
+    event_log: EventLogResponse
 
 
 class EventLogTemplateResponse(BaseModel):

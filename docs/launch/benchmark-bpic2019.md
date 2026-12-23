@@ -134,6 +134,27 @@ Nel file intero ci sono date sbagliate, la più vecchia del 1948. DeliR segnala 
 ordini che le contengono e propone il periodo giusto; il consulente decide
 ([schermata](../vpt/bench-bpic2019/11-date-fuori-periodo.jpg)).
 
+## Un disegno per ogni tipo di acquisto
+
+Il dataset mescola quattro modi di comprare. Un disegno solo li descriverebbe male tutti. Nel passo «Disegno dai dati»
+si sceglie la colonna che li distingue, e DeliR crea quattro processi: ognuno con il disegno BPMN 2.0
+ricavato dai suoi casi e i suoi dati già collegati. Tutti e quattro in 48 secondi. Poi si correggono nel canvas.
+
+| Tipo di acquisto | Ordini | Seguono il disegno, a schermo | Fitness | Precision |
+|---|---|---|---|---|
+| [Fattura prima della merce](../vpt/bench-bpic2019/19-disegno-fattura-prima-della-merce.jpg) | 221.010 | 154.679 su 214.913 controllati | 0,986 | 1,000 |
+| [Fattura dopo la merce](../vpt/bench-bpic2019/20-disegno-fattura-dopo-la-merce.jpg) | 15.182 | 6.839 su 13.494 controllati | 0,969 | 0,485 |
+| [Conto deposito](../vpt/bench-bpic2019/21-disegno-conto-deposito.jpg) | 14.498 | 11.739 su 14.498 | 0,987 | 0,994 |
+| [Senza controllo della consegna](../vpt/bench-bpic2019/22-disegno-senza-consegna.jpg) | 1.044 | 1.007 su 1.044 | 1,000 | 0,845 |
+
+- **A schermo si controllano i 2.000 percorsi più frequenti**, e DeliR scrive quanti ordini restano fuori: 6.097 nella prima riga,
+  1.688 nella seconda.
+- **Verificato con PM4Py su tutti gli ordini**, togliendo quel limite: seguono il disegno 154.688, 7.634, 11.739 e 1.007 ordini,
+  gli stessi numeri per DeliR e per PM4Py.
+- **Il disegno tiene i passi che compaiono in almeno 1 caso su 20**, al massimo 60. Gli altri si elencano, con i casi in cui compaiono.
+- **La seconda riga è la più debole.** Lì consegne, fatture e pagamenti arrivano in quasi ogni ordine: il disegno
+  li permette tutti, e metà delle strade che apre non la prende nessuno. Il numero lo dice; il disegno va corretto con il cliente.
+
 ## Cosa DeliR oggi non fa
 
 - **Non dice la causa.** I 22 giorni in più con "Sblocca pagamento" sono un legame,
@@ -190,6 +211,17 @@ uv run python scripts/benchmark_bpic2019.py rules scala/251734.csv
 ```
 
 Il primo comando chiede la chiave del modello, per leggere le frasi delle regole.
+
+I disegni per tipo di acquisto: il comando `scale` scrive anche `categorie.csv`. DeliR ricava i disegni, PM4Py
+conta i casi che ognuno ammette (in un ambiente a parte; per la seconda categoria servono circa 15 minuti):
+
+```bash
+uv run python scripts/pm4py_reference.py export-groups scala/categorie.csv "Tipo di controllo" gruppi.json
+```
+
+```bash
+uv run --no-project --python 3.12 --with pm4py==2.7.23.18 python scripts/pm4py_reference.py fits gruppi.json --seconds 3600
+```
 
 Impronte SHA-256 dei file usati:
 `acquisti-imballaggi.csv` `c18f607821412947384427f662123831a6c0cf40f00f94eb963d79359869904a`,

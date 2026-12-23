@@ -1,19 +1,23 @@
 # Compact DeliR canvas
 
-AI-generated diagrams use the global `delir-compact-v2` policy. Product geometry
+AI-generated diagrams use the global `delir-compact-v3` policy. Product geometry
 is compulsory for every agent write; consultant geometry remains preserved and
 validated. These changes do not grant an agent control over presentation.
 
 ## Density and readable text
 
-Activity defaults are 144×64, with 56-unit column gaps and 28-unit content
+Every generated element has the size of the same element dropped by hand from
+the palette: activities 160×88, events 36, gateways 50, documents and stores
+50×64 (`tests/bpmn/test_canvas_element_sizes.py`). Rows are spaced with 56-unit column gaps and 28-unit content
 padding. Lane height follows its actual nodes, labels, documents, boundary
 events and loop channels. An explicitly modelled but unused role is retained as
 a 56-unit band. External black-box participants use 64-unit bands. No roles,
 tasks, documents or participant relationships are deleted to make a drawing fit.
 
-Verbose NLP activity names grow the task height; sibling tracks reserve that
-height before placement. Branch labels search nearby positions along their
+An activity grows in height only when its name would be cut even at the smallest
+text; sibling tracks reserve that height before placement. Flows that pass over a
+row (skips and returns) each run at a height of their own, the shorter one lower,
+with room for its label (`canvas_layout/arches.py`). Branch labels search nearby positions along their
 route when the midpoint is occupied, with the same collision and containment
 checks. The facility golden case exercises this dense placement regression.
 Branch labels prefer nearby clear placements and cannot touch lane dividers;
