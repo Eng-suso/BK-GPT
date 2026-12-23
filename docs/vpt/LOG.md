@@ -18,6 +18,29 @@ Modello:
 
 ---
 
+## 2026-12-22 — Interdipendenze tra aree aziendali — implementazione locale
+
+- La Panoramica ora aggrega le consegne tra processi in una rete di aree, con frecce nominate e selezione sincronizzata con l'elenco dei processi e delle consegne. Le aree senza consegne rilevate conservano i loro processi. Un processo può stare in più macroprocessi trasversali e conserva un unico BPMN.
+- Osservazione con REA di riferimenti pubblici. La navigazione per livelli riprende [SAP Signavio](https://learning.sap.com/courses/managing-business-processes-with-sap-signavio-solutions/explaining-process-architecture-and-lifecycle_eded7a9c-509a-4424-b275-b537550fe36d). La lettura delle consegne fra funzioni si ispira a [Twiggy](https://twiggymodeller.com/help/journeys). I riferimenti per la vista delle relazioni sono [ARIS](https://docs.aris.com/latest/yaa-architect/en-us/428386-business-architecture.html) e [Celonis](https://www.celonis.com/platform/analyze).
+- Playwright su Chrome desktop e mobile con fixture degli acquisti. Schermate in `docs/vpt/ux/TO-BE-workspace/architettura-aziendale/`. Test di persistenza workspace bloccato perché PostgreSQL di test non era in ascolto e Docker non era disponibile. Il controllo della testa Alembic locale vede `0050_process_placement`.
+- Skill applicate: `delir-enterprise-delivery`, `ui-ux-pro-max`, `frontend-developer`, `react-ui-patterns`, `tailwind-design-system`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+
+## 2026-12-22 — Mappa delle interdipendenze e alternative To-Be nella PWA
+
+- Implementazione locale. La Panoramica usa il visual di DeliR per mostrare processi, responsabili e frecce direzionali con il nome del passaggio. I nodi aprono la catena del processo; i passaggi provengono dai nomi degli ingressi e delle uscite sul BPMN salvato e sono indicati come suggerimenti. Il movimento dei collegamenti rispetta la preferenza di movimento ridotto.
+- Il registro To-Be parte da un'attività. L'anteprima usa il canvas DeliR per mostrare As-Is e variante con percorsi cambiati evidenziati e descritti a parole. Il workspace di simulazione espone la modifica, i KPI essenziali, le azioni di confronto e il pilota. Il piano memorizza la coppia di esecuzioni scelta dopo conferma esplicita, senza pubblicare la consegna.
+- REA, sola osservazione delle pagine pubbliche: [catena Twiggy](https://twiggymodeller.com/help/process-chain), [simulazione SAP Signavio](https://learning.sap.com/courses/managing-business-processes-with-sap-signavio-solutions/basic-simulation_fbe67690-eb99-4861-9773-2b05c0144e79), [Celonis](https://www.celonis.com/platform/analyze). Applicati passaggi nominati, confronto vicino al flusso e lettura delle relazioni tra processi.
+- Verifica: 2 percorsi Playwright su Chrome desktop e mobile con fixture degli acquisti, 3 regressioni esistenti su review e scenari, typecheck e lint mirato. Schermate aperte e lette in `docs/vpt/ux/TO-BE-workspace/`. Nessuna misura con log cliente o rilascio. Il progetto locale non lega automaticamente una proposta BPMN strutturale a un run parametrico.
+- Skill: frontend DeliR, `ui-ux-pro-max`, `frontend-developer`, `react-ui-patterns`, `tailwind-design-system`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`; REA come strumento di osservazione.
+
+## 2026-12-22 — Alternative To-Be — audit di prodotto
+
+- Verificati percorso d'ingresso, pannello Scenari, Confronto, piano economico e consegna su codice e schermate UX-SIM desktop/mobile archiviate. Il pannello Scenari ha già una baseline e le revisioni delle alternative. Il confronto generico sceglie esecuzioni e l'overlay delle attese è limitato allo stesso ID di modello. Nessuna misura UX nuova.
+- Confronto su documentazione pubblica: [ProcessMind](https://processmind.com/resources/docs/analyzing-processes/comparing-data), [Apromore](https://documentation.apromore.org/modeling/comparemodels.html), [SAP Signavio](https://learning.sap.com/courses/managing-business-processes-with-sap-signavio-solutions/basic-simulation_fbe67690-eb99-4861-9773-2b05c0144e79).
+- Proposta: partire da un collo di bottiglia, confrontare struttura e impatto con riferimenti espliciti, spiegare assunzioni e vincoli, passare la variante scelta al pilota. Caso guida proposto: una firma sotto soglia contro lo smistamento automatico, con eccezioni umane. Da discutere prima di aprire un punto di piano.
+- Skill: `delir-enterprise-delivery`, `personal-operating-brain`, `pwa-enterprise-delivery`, `ui-ux-pro-max`, `competitive-landscape`.
+- Integrazione richiesta da Sohay: [Twiggy collega i passaggi a registri condivisi](https://twiggymodeller.com/help/metamodel), [manda in review le domande aperte](https://twiggymodeller.com/tour) e [rende navigabile il confronto tra versioni](https://twiggymodeller.com/help/compare). Proposta per DeliR: bozza con ruoli, controlli e regole ereditati quando disponibili, richiesta mirata alla persona competente e confronto delle modifiche collegato alla simulazione. DeliR Review lega già alcuni controlli a passaggi per ID. Continuità con il To-Be da verificare.
+- Prototipo standalone del caso Acquisti con cinque viste navigabili, confronto As-Is/To-Be in diagramma ed elenco, stime illustrative e scelta del pilota. Percorso e schermate verificati con Playwright a 1366 e 390 px. Skill del prototipo: `ui-ux-pro-max`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`. Nessuna integrazione o chiusura di un punto di piano.
 ## 2026-12-22 — MATRICE M3 regole, precision e fitness — fatto (PR da aprire)
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `react-state-management`, `ui-ux-designer`, `ui-visual-validator`,

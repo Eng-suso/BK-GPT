@@ -86,6 +86,8 @@ class WorkspaceProject(WorkspaceBase):
 class WorkspaceProcess(WorkspaceBase):
     __tablename__ = "workspace_processes"
 
+    process_area: Mapped[str | None] = mapped_column(Text)
+    macro_processes_json: Mapped[str | None] = mapped_column(Text)
     delivery_run_id: Mapped[int | None] = mapped_column(Integer)
     consulting_plan_json: Mapped[str | None] = mapped_column(Text)
     client_replies_json: Mapped[str | None] = mapped_column(Text)

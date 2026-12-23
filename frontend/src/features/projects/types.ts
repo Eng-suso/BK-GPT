@@ -13,6 +13,7 @@ export const PROJECT_TABS: ProjectTab[] = [
   { id: "overview", labelKey: "detail.tabs.overview" },
   { id: "chat", labelKey: "detail.tabs.chat" },
   { id: "processes", labelKey: "detail.tabs.processes" },
+  { id: "architecture", labelKey: "architecture.tab" },
   { id: "sources", labelKey: "detail.tabs.sources" },
   { id: "decisions", labelKey: "detail.tabs.decisions" },
 ];

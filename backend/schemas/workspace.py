@@ -111,6 +111,8 @@ class CreateProcessRequest(BaseModel):
     status: str | None = None
     owner: str | None = None
     readiness: int = 0
+    process_area: str | None = Field(default=None, max_length=120)
+    macro_processes: list[Annotated[str, Field(max_length=120)]] | None = Field(default=None, max_length=30)
 
 
 class UpdateProcessRequest(BaseModel):
@@ -120,6 +122,8 @@ class UpdateProcessRequest(BaseModel):
     status: str | None = None
     owner: str | None = None
     readiness: int | None = None
+    process_area: str | None = Field(default=None, max_length=120)
+    macro_processes: list[Annotated[str, Field(max_length=120)]] | None = Field(default=None, max_length=30)
 
 
 class CreateProjectSourceRequest(BaseModel):
@@ -182,6 +186,9 @@ class ClientResponse(BaseModel):
 
 
 class ProjectProcessResponse(BaseModel):
+    process_area: str = ""
+    macro_processes: list[str] = Field(default_factory=list)
+    project_name: str | None = None
     id: str
     project_id: str
     bpmn_model_id: str

@@ -1,5 +1,27 @@
 # Dove siamo adesso
 
+## Interdipendenze tra aree aziendali (2026-12-22)
+
+In Panoramica, «Aree aziendali» apre il grafo direzionale dell'azienda. Selezionare un'area mostra processi, ingressi e consegne. «Macroprocessi» raggruppa processi trasversali alle aree e riusa lo stesso modello anche in più gruppi. Le frecce tratteggiate sono suggerimenti generati dai nomi degli eventi BPMN, da verificare.
+
+Percorso Acquisti eseguito con fixture sintetiche. Schermate DeliR in `docs/vpt/ux/TO-BE-workspace/architettura-aziendale/`. La migration workspace `0050_process_placement` segue la revisione 0049 di main. La prova PostgreSQL è affidata alla CI. Nessun punto scientifico chiuso.
+
+## Flusso Acquisti nel frontend DeliR (2026-12-22)
+
+Prima integrazione verificata in locale su `feat/agent-voice`. La Panoramica apre la mappa interattiva delle interdipendenze; Mappa e catena portano al canvas e al To-Be. Confronto strutturale con ingressi/uscite, lista delle modifiche e percorsi evidenziati. Un confronto di simulazioni correnti apre la preparazione del pilota nel piano di lavoro. I passaggi tra modelli sono suggeriti per nome di evento e segnati da verificare. La proposta BPMN strutturale e lo scenario parametrico restano due oggetti del prodotto con i rispettivi risultati.
+
+Playwright: percorso Acquisti desktop e mobile (2 verdi) e tre regressioni su Review e Scenari. Schermate della PWA in `docs/vpt/ux/TO-BE-workspace/`, su fixture sintetica; aperte e lette le viste principali. Modifiche locali, nessun rilascio o punto scientifico chiuso. L'ultima replica di `origin/main` vista all'avvio divergeva dal branch di lavoro; la riconciliazione resta da fare prima dell'integrazione.
+
+## Audit UX delle alternative To-Be (2026-12-22)
+
+Analisi di prodotto richiesta da Sohay, senza punto di implementazione aperto. Il pannello Scenari ha già alternative rispetto all'AS-IS, variazioni dei parametri e scheda decisionale. Il confronto delle esecuzioni è in un pannello distinto e l'overlay delle attese si disattiva tra ID di modello BPMN diversi. Proposta da discutere: ingresso «Alternative di processo» dalla diagnosi, lista delle modifiche collegata ai diagrammi, impatto stimato e passaggio al pilota. Evidenza: codice e schermate UX-SIM già archiviate; percorso proposto da validare con consulenti. Vedi la voce del 2026-12-22 in LOG.
+
+Integrazione Twiggy: valutare la bozza To-Be precompilata con contesto ereditato e una richiesta mirata quando una regola, un controllo o un dato deve essere confermato. DeliR Review lega già alcuni controlli ai passaggi per ID; resta da verificare la continuità con le alternative.
+
+Priorità confermate da Sohay: mappa, catene, flussi e dipendenze devono dare contesto al percorso To-Be. La sezione «Alternative di processo» resta centrale, dalla proposta guidata al confronto grafico e testuale con l'As-Is, alla stima di impatto e alla scelta per il pilota. Nel caso guida acquisti, la stessa alternativa deve spiegare cosa cambia nel flusso e quali effetti a valle sono stimati o ancora da verificare. Il disegno resta da validare.
+
+Prototipo standalone «DeliR-Acquisti.html» nella cartella delle visualizzazioni Codex della sessione 2026-12-22. Percorso cliccabile Mappa → Catena → Flusso → Alternative → Pilota. Playwright su Chrome a 1366 e 390 px ha verificato il passaggio a Ordini, i due modi di confronto e la scelta del pilota; schermate aperte e lette. Numeri illustrativi e conferma in memoria per la sessione. Nessuna integrazione nel prodotto o misura con un consulente.
+
 Aggiornato: 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
