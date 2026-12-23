@@ -182,10 +182,12 @@ def test_no_api_route_escapes_the_limits():
             continue
         if route.path not in OPEN_ROUTES:
             assert "require_principal" in calls, f"{route.path} non passa dal limite per account"
-        if "POST" in getattr(route, "methods", ()) and COSTLY.search(route.path):
+        # Chi chiede il permesso di spendere chiama un modello, anche se manca dall'elenco.
+        spends = "require_usage_available" in calls
+        if "POST" in getattr(route, "methods", ()) and (spends or COSTLY.search(route.path)):
             seen += 1
             assert any("limited" in call for call in calls), f"{route.path} costa e non ha un ritmo suo"
-    assert seen >= 17
+    assert seen >= 18
 
 
 # --- un corpo grande senza credenziali ------------------------------------------
@@ -403,7 +405,7 @@ def test_an_account_cannot_fill_the_disk(monkeypatch):
     first = api_client.post(url, data=form, files={"file": ("a.txt", one, "text/plain")})
     assert first.status_code == 201, first.text
     assert used_storage_bytes() == before + 80
-    second = api_client.post(url, data=form, files={"file": ("b.txt", uuid.uuid4().bytes * 5, "text/plain")})
+    second = api_client.post(url, data=form, files={"file": ("b.txt", uuid.uuid4().hex.encode() * 2 + b"b" * 16, "text/plain")})
     assert second.status_code == 413
     assert second.json()["error"]["code"] == "storage_full"
     assert "elimina un progetto" in second.json()["error"]["message"]
