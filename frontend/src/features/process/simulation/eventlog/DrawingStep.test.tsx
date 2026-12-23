@@ -65,8 +65,8 @@ describe("DrawingStep", () => {
     await user.selectOptions(screen.getByLabelText("Dividi i casi per"), "Tipo");
     await user.click(await screen.findByRole("button", { name: "Crea tutti (2)" }));
 
-    expect(await screen.findByRole("link", { name: "Acquisti – Merci" })).toHaveAttribute("href", "/projects/p1/processes/new_Merci_0");
-    expect(await screen.findByRole("link", { name: "Acquisti – Servizi" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Apri il disegno di Acquisti – Merci" })).toHaveAttribute("href", "/projects/p1/processes/new_Merci_0?view=canvas");
+    expect(await screen.findByRole("link", { name: "Apri il disegno di Acquisti – Servizi" })).toBeInTheDocument();
     expect(made).toEqual([
       { name: "Acquisti – Merci", column: "Tipo", value: "Merci", detail: "balanced" },
       { name: "Acquisti – Servizi", column: "Tipo", value: "Servizi", detail: "balanced" },

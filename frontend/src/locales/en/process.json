@@ -2189,7 +2189,9 @@
         "ungrouped_other": "{{value}} cases are in no group: they have no value in “{{column}}”, or two different ones.",
         "origin": "Data taken from another file: cases with {{column}} = “{{value}}”.",
         "originAll": "Data taken from the file of another process: all cases.",
-        "method": "Method: Inductive Miner (IMf). The percentages on the paths are the share of passages observed."
+        "method": "Method: Inductive Miner (IMf). The percentages on the paths are the share of passages observed.",
+        "open": "Open the drawing",
+        "openLabel": "Open the drawing of {{name}}"
       }
     },
     "queue": {

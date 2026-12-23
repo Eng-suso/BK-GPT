@@ -60,7 +60,7 @@ export function DrawingStep({ log, onNext }: { log: EventLog; onNext: () => void
   return (
     <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.drawings")} aria-busy={split.isFetching || undefined}>
       <p className="sim-eventlog-hint">{t(`${KEY}.intro`)}</p>
-      <div className="sim-comparison-choices">
+      <div className="sim-drawing-choices">
         <label className="sim-field">
           <span>{t(`${KEY}.splitBy`)}</span>
           <select value={column ?? ""} disabled={!result || progress !== null} onChange={(event) => { setColumn(event.target.value || null); setFinished(false); }}>
@@ -138,7 +138,9 @@ function GroupTable({ result, busy, onCreate }: { result: EventLogSplit; busy: b
                 </td>
                 <td>
                   {group.processes.map((drawn) => (
-                    <Link key={drawn.id} className="sim-drawing-link" to={ROUTES.projects.process(projectId, drawn.id)}>{drawn.name}</Link>
+                    <Link key={drawn.id} className="sim-drawing-link" aria-label={t(`${KEY}.openLabel`, { name: drawn.name })} to={`${ROUTES.projects.process(projectId, drawn.id)}?view=canvas`}>
+                      {group.processes.length > 1 ? drawn.name : t(`${KEY}.open`)}
+                    </Link>
                   ))}
                   {group.processes.length === 0 && (
                     <Button size="sm" variant="outline" disabled={busy} aria-label={t(`${KEY}.createLabel`, { group: name })} onClick={() => onCreate(group)}>

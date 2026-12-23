@@ -2191,7 +2191,9 @@
         "ungrouped_other": "{{value}} casi non stanno in nessun gruppo: in «{{column}}» non hanno un valore, o ne hanno due diversi.",
         "origin": "Dati ricavati da un altro file: casi con {{column}} = «{{value}}».",
         "originAll": "Dati ricavati dal file di un altro processo: tutti i casi.",
-        "method": "Metodo: Inductive Miner (IMf). Le percentuali sulle strade del disegno sono la quota di passaggi osservati."
+        "method": "Metodo: Inductive Miner (IMf). Le percentuali sulle strade del disegno sono la quota di passaggi osservati.",
+        "open": "Apri il disegno",
+        "openLabel": "Apri il disegno di {{name}}"
       }
     },
     "queue": {
