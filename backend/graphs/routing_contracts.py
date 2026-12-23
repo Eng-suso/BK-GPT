@@ -140,6 +140,31 @@ class ProjectRoutingDecision(RoutingDecisionBase):
         return self
 
 
+class MessageEvidence(BaseModel):
+    """Un'evidenza che il consulente ha portato dentro un messaggio di chat.
+
+    Il router dice che cosa e' e dove sta; il testo lo ritaglia il runtime dal
+    messaggio (`graphs/process/evidence_intake.py`), mai il modello.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    kind: Literal["interview", "workshop", "call", "document", "observation", "statement"] = Field(
+        description="statement: un fatto sul processo che il consulente riferisce con parole sue."
+    )
+    title: str = Field(
+        min_length=1,
+        description="Nome leggibile, es. 'Intervista Davide Serra, delegato approvazioni (7 dicembre 2026)'.",
+    )
+    speakers: list[str] = Field(
+        default_factory=list,
+        description="Chi porta l'informazione, nome e cognome. Non chi fa le domande.",
+    )
+    occurred_on: str | None = Field(default=None, description="Data AAAA-MM-GG, se dichiarata.")
+    starts_with: str = Field(description="Le prime 6-12 parole dell'evidenza, copiate dal messaggio.")
+    ends_with: str = Field(default="", description="Le ultime 6-12 parole dell'evidenza, copiate dal messaggio.")
+
+
 class ProcessRoutingDecision(RoutingDecisionBase):
     owner: Literal["process"] = "process"
     route: Literal["direct", "discovery", "evidence", "modeling", "delegate_canvas", "clarification"] = "direct"
@@ -149,6 +174,10 @@ class ProcessRoutingDecision(RoutingDecisionBase):
     # Il piano e il disegno sono due artefatti, e l'intento dell'utente decide
     # quale si tocca. Vedi ARTIFACT_TARGET_DESCRIPTION.
     target_artifact: ArtifactTarget = "none"
+    evidence_in_message: list[MessageEvidence] = Field(
+        default_factory=list,
+        description="Le evidenze portate dal consulente e non ancora fra le fonti; vuoto se non ce ne sono.",
+    )
     # The engineering-loop budget is deliberately NOT a field here. CODE_QUALITY.md
     # ("Runtime MUST own arithmetic, limits, deadlines, budgets") puts limits on the
     # runtime side of the boundary, and a model-set ceiling broke that both ways: a
