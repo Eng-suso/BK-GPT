@@ -15,12 +15,13 @@ import { Skeleton } from "@/ui/skeleton";
 import { Surface } from "@/ui/surface";
 import { useClientProcessesQuery } from "../api";
 import { placementKey, processAreaTones } from "../processPlacement";
-import { processHandoffs, useProcessBoundaries } from "../processHandoffs";
+import { useProcessBoundaries } from "../processHandoffs";
+import { chainSteps, PASSAGE_TONES, usePassages, type Passage } from "../processLinks";
 import { ProcessFormDialog } from "./ProcessFormDialog";
 
 type View = "area" | "macro";
 type Group = { id: string; label: string; processes: ProjectProcess[] };
-type AreaLink = { from: string; to: string; handoffs: string[] };
+type AreaLink = { from: string; to: string; handoffs: string[]; state: Passage["state"] };
 
 function groupByPlacement(processes: ProjectProcess[], view: View, unplaced: string): Group[] {
   const groups = new Map<string, Group>();
@@ -39,17 +40,25 @@ function groupByPlacement(processes: ProjectProcess[], view: View, unplaced: str
   return loose.processes.length ? [...placed, loose] : placed;
 }
 
-function areaHandoffs(processes: ProjectProcess[], handoffs: ReturnType<typeof processHandoffs>, groups: Group[]): AreaLink[] {
+/** Una freccia fra aree ne riassume tante: smentita se una lo e', vista nei dati solo se lo sono tutte. */
+function areaState(one: Passage["state"], other: Passage["state"]): Passage["state"] {
+  const order: Passage["state"][] = ["contradicted", "unverified", "found", "confirmed"];
+  return order[Math.min(order.indexOf(one), order.indexOf(other))];
+}
+
+function areaHandoffs(passages: Passage[], groups: Group[], found: string): AreaLink[] {
   const areas = new Set(groups.map(group => group.id));
-  const placement = new Map(processes.map(process => [process.id, placementKey(process.processArea ?? "")]));
   const groupsByLink = new Map<string, AreaLink>();
-  for (const handoff of handoffs) {
-    const from = placement.get(handoff.from);
-    const to = placement.get(handoff.to);
+  for (const passage of passages) {
+    const from = placementKey(passage.from.processArea ?? "");
+    const to = placementKey(passage.to.processArea ?? "");
     if (!from || !to || from === to || !areas.has(from) || !areas.has(to)) continue;
     const key = JSON.stringify([from, to]);
-    const link = groupsByLink.get(key) ?? { from, to, handoffs: [] };
-    if (!link.handoffs.some(label => placementKey(label) === placementKey(handoff.label))) link.handoffs.push(handoff.label);
+    const link = groupsByLink.get(key) ?? { from, to, handoffs: [], state: passage.state };
+    link.state = areaState(link.state, passage.state);
+    for (const name of passage.events.length ? passage.events : [found]) {
+      if (!link.handoffs.some(label => placementKey(label) === placementKey(name))) link.handoffs.push(name);
+    }
     groupsByLink.set(key, link);
   }
   return [...groupsByLink.values()];
@@ -61,7 +70,8 @@ function AreaNetwork({ groups, links, pick, selected, toneOf, partial }: {
 }) {
   const { t } = useTranslation("projects");
   const { ref, width } = useElementWidth<HTMLDivElement>();
-  const direction = width >= 480 ? "right" : "down";
+  // Una catena lunga in un riquadro stretto si legge dall'alto in basso.
+  const direction = width >= 480 && width >= Math.max(1, ...chainSteps(links).values()) * 200 - 100 ? "right" : "down";
   const spec: FlowSpec = {
     type: "flow", direction,
     nodes: groups.map(group => ({
@@ -70,7 +80,7 @@ function AreaNetwork({ groups, links, pick, selected, toneOf, partial }: {
       detail: t("architecture.processCount", { count: group.processes.length }),
     })),
     edges: links.map(link => ({
-      from: link.from, to: link.to,
+      from: link.from, to: link.to, tone: PASSAGE_TONES[link.state],
       label: link.handoffs.length === 1 ? link.handoffs[0] : t("architecture.linkCount", { count: link.handoffs.length }),
     })),
   };
@@ -84,7 +94,11 @@ function AreaNetwork({ groups, links, pick, selected, toneOf, partial }: {
         <FlowVisual spec={spec} edgeGutter={direction === "right" ? 114 : 54} selectedId={selected} nodeIcon={Box} onNodeSelect={pick} />
       </div>
       <footer className="architecture-overview-footer px-3 py-2 text-xs text-muted-foreground">
-        <p className="flex items-center gap-2"><span className="architecture-legend-line" aria-hidden="true" />{t("architecture.suggestedLegend")}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {links.some(link => PASSAGE_TONES[link.state] === "green") && <span className="flex items-center gap-2"><span className="architecture-legend-line" data-tone="green" aria-hidden="true" />{t("passages.legend.seen")}</span>}
+          {links.some(link => link.state === "contradicted") && <span className="flex items-center gap-2"><span className="architecture-legend-line" data-tone="red" aria-hidden="true" />{t("passages.legend.contradicted")}</span>}
+          {links.some(link => link.state === "unverified") && <span className="flex items-center gap-2"><span className="architecture-legend-line" aria-hidden="true" />{t("architecture.suggestedLegend")}</span>}
+        </div>
         {partial && <p className="mt-1">{t("architecture.partial")}</p>}
       </footer>
     </section></Surface>
@@ -99,6 +113,7 @@ export function CompanyProcessLandscape({ clientId, clientName, view }: { client
   const [picked, setPicked] = useState<Record<View, string | undefined>>({ area: undefined, macro: undefined });
   const processes = query.data ?? [];
   const { boundaries, busy, failed } = useProcessBoundaries(view === "area" ? processes : []);
+  const { passages } = usePassages(view === "area" ? clientId : "", processes, boundaries);
   const areas = groupByPlacement(processes.filter(process => process.processArea), "area", "");
   const macros = groupByPlacement(processes.filter(process => process.macroProcesses?.length), "macro", "");
   const options = { areas: areas.map(group => group.label), macroProcesses: macros.map(group => group.label) };
@@ -111,7 +126,7 @@ export function CompanyProcessLandscape({ clientId, clientName, view }: { client
   const Icon = view === "area" ? Box : Layers;
   const areaTone = processAreaTones(processes);
   const toneOf = (group: Group) => group.id && view === "macro" ? "blue" : areaTone(group.id);
-  const links = view === "area" ? areaHandoffs(processes, processHandoffs(boundaries), groups) : [];
+  const links = view === "area" ? areaHandoffs(passages, groups, t("passages.state.found")) : [];
   const pick = (id: string) => setPicked(current => ({ ...current, [view]: id }));
   const connected = links.length > 0;
   const related = active ? links.filter(link => link.from === active.id || link.to === active.id) : [];

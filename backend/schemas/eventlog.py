@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.bpmn_match import MatchReason
 from backend.eventlog.documents import Outcome as DocumentOutcome
+from backend.eventlog.links import Order as LinkOrder
 from backend.eventlog.mapping import ColumnMapping, IssueCode
 
 EventLogStatus = Literal["uploaded", "mapped"]
@@ -476,3 +477,88 @@ class EventLogTemplateResponse(BaseModel):
     mapping: ColumnMapping
     columns: list[str]
     created_at: str
+
+
+class ProcessLogResponse(BaseModel):
+    """Il log con cui un processo entra nella mappa: l'ultimo mappato."""
+
+    process_id: str
+    # ``no_log``: nessun file. ``not_mapped``: il file c'e', le colonne non sono confermate. ``failed``: non si legge.
+    state: Literal["ready", "no_log", "not_mapped", "failed"]
+    event_log_id: str | None = None
+    name: str | None = None
+    columns: list[str] = Field(default_factory=list)
+    # Il fuso con cui si leggono le date del file.
+    timezone: str | None = None
+
+
+class LinkSideResponse(BaseModel):
+    """I casi di un processo: ``linked + missing + outside + uncoded = cases``."""
+
+    cases: int
+    linked: int
+    missing: int
+    outside: int
+    uncoded: int
+
+
+class ProcessLinkResponse(BaseModel):
+    """Un passaggio fra due processi visto nei dati."""
+
+    from_process_id: str
+    to_process_id: str
+    from_column: str
+    to_column: str
+    # Le colonne le ha scelte il consulente.
+    chosen: bool
+    order: LinkOrder
+    codes: int
+    sent: LinkSideResponse
+    received: LinkSideResponse
+    after: int
+    during: int
+    before: int
+    wait: ComparisonSpreadResponse | None
+    # Il processo attraverso cui passa: il collegamento c'e', ma non e' diretto.
+    through: str | None = None
+
+
+class SeparateProcessesResponse(BaseModel):
+    """Due processi che il consulente ha detto non collegati."""
+
+    process_id: str
+    other_process_id: str
+
+
+class ProcessLinksResponse(BaseModel):
+    processes: list[ProcessLogResponse]
+    links: list[ProcessLinkResponse]
+    separate: list[SeparateProcessesResponse]
+
+
+class ChooseLinkRequest(BaseModel):
+    """Le due colonne con lo stesso codice; tutte e due vuote = i processi non sono collegati."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    column: str | None = Field(default=None, max_length=500)
+    other_column: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _both_or_none(self):
+        if bool(self.column) != bool(self.other_column):
+            raise ValueError("indica una colonna per ognuno dei due file, o nessuna")
+        return self
+
+
+class LinkedCaseResponse(BaseModel):
+    code: str | None
+    from_case: str | None
+    from_end: datetime | None
+    to_case: str | None
+    to_start: datetime | None
+
+
+class LinkedCasesResponse(BaseModel):
+    total: int
+    cases: list[LinkedCaseResponse]

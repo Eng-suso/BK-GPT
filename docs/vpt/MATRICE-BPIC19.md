@@ -19,7 +19,7 @@ qualsiasi processo: niente è costruito su questo dataset.
 | Precision | verde | escaping edges, spiegata come "strade previste che nessuno prende"; uguale a PM4Py su 347 reti su 347 | già raggiunto | M3 fatto |
 | Tempi di ciclo | verde | durata totale e tempo fra due passi scelti: mediana, media, P90 | già raggiunto; dettagli in `bench-bpic2019/` | M1 fatto |
 | Fatture multiple | verde | passo «Consegne e fatture»: ogni consegna, fattura e pagamento è abbinato, con la forza della prova, oppure segnalato con il motivo; ogni segnale apre i casi sulle righe che lo provano | già raggiunto: 47 valori su 47 uguali al calcolo indipendente sui 251.734 casi. Il dataset non ha il numero di fattura: gli abbinamenti sono dedotti e lo si dichiara; con il numero diventano certi | M5a fatto |
-| Dipendenze fra processi | manca | mappa di aree e macroprocessi (PR #279); le frecce nascono da nomi di evento uguali | ogni freccia confermata o smentita dai dati, con quanti casi e quanto si aspetta fra un processo e l'altro | M5b |
+| Dipendenze fra processi | verde | ogni freccia della mappa è confermata, smentita, da verificare con il motivo, oppure trovata solo nei dati; con quanti casi passano, quanto si aspetta e i casi che lo provano. Il codice comune lo riconosce DeliR, il consulente può cambiarlo | già raggiunto sul calcolo: 42 valori su 42 uguali a quello indipendente sui 251.734 ordini, divisi in quattro file come se fossero quattro uffici. È un dataset solo: su un'azienda intera la prova serve ancora, con un cliente vero | M5b fatto |
 | To-Be misurato | parziale | la proposta disegnata e lo scenario simulato sono due oggetti separati | la modifica disegnata diventa lo scenario: effetto su tempi, costi, regole e processi a valle | M7 |
 | Regole di compliance | verde | sei forme di regola scritte a parole o composte con le scelte, rilette e confermate; quattro esiti con il motivo; ogni violazione apre il caso sulla riga che la prova | già raggiunto; 7 regole e 28 esiti uguali al calcolo indipendente, sull'estratto e sui 251.734 casi | M3 fatto |
 | Fornitori e rework | verde | gruppi per qualunque colonna del file, passi ripetuti, quota di casi con un passo scelto (anche un annullamento), confronto "a parità di" | già raggiunto | M1 fatto |
@@ -28,7 +28,7 @@ qualsiasi processo: niente è costruito su questo dataset.
 | Simulazione To-Be | verde | tre scenari; 91 giorni reali contro 95 simulati su mesi mai usati | già raggiunto sull'estratto; le ipotesi restano dichiarate | — |
 | ROI realizzato dal cliente | manca | — | **non si ottiene col codice:** serve un cliente vero, con misura prima e dopo l'intervento | V1 |
 
-Verdi 11, parziali 1, mancanti 3. Le due righe su dipendenze e To-Be sono state aggiunte il 2026-12-23
+Verdi 12, parziali 1, mancanti 2. Le due righe su dipendenze e To-Be sono state aggiunte il 2026-12-23
 (decisione di Sohayb): il BPI Challenge contiene solo acquisti, quindi non bastano i suoi dati per provarle.
 
 ## Ordine
@@ -40,7 +40,7 @@ Verdi 11, parziali 1, mancanti 3. Le due righe su dipendenze e To-Be sono state 
    insieme, e finali alternativi nell'avviso dei casi tagliati ai bordi.
 4. **M4 Un disegno per categoria, ricavato dal log. Fatto il 2026-12-23.**
 5. **M5a Consegne, fatture e pagamenti. Fatto il 2026-12-23.**
-6. **M5b Le frecce della mappa confermate dai dati.** Un log solo non può confermare una freccia fra due processi: servono
+6. **M5b Le frecce della mappa confermate dai dati. Fatto il 2026-12-23.** Un log solo non può confermare una freccia fra due processi: servono
    più log della stessa azienda, collegati da un codice comune. Dentro ci sono anche l'attesa fra un processo e l'altro e i
    processi creati dal log (M4) che entrano nella mappa con area, macroprocesso e collegamenti.
 7. **M7 To-Be misurato.** La modifica disegnata diventa lo scenario simulato: effetto su tempi, costi e processi a valle, e
@@ -71,7 +71,8 @@ Un blocco si chiude solo con tutte e tre (richiesta di Sohayb, 2026-12-23):
 | M3 | `test_rules.py`, `test_conformance.py` | `test_compliance_api.py` | fatte |
 | M4 | `test_split.py`, `test_discovery.py` | `test_split_api.py` | fatte |
 | M5a | `test_documents.py` | `test_documents_api.py` | fatte |
-| M5b, M7, M6 | da fare con il blocco | da fare con il blocco | da fare con il blocco |
+| M5b | `test_links.py` | `test_process_links_api.py` | fatte |
+| M7, M6 | da fare con il blocco | da fare con il blocco | da fare con il blocco |
 
 ## Cosa non diremo
 

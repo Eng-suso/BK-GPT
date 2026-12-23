@@ -4,18 +4,22 @@
 
 Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è sul branch
 `claude/charming-curie-n0h52e`, senza PR: le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
-sempre un QName valido. Prossimo: PR di F0, poi l'ordine della matrice: M5b, M7, F1-F3, M6.
+sempre un QName valido. Prossimo: PR di F0, poi l'ordine della matrice: M7, F1-F3, M6. F2 parte da M5b, che ha già passaggi
+confermati dai dati e `event_log_links`: rileggere l'ADR su quel punto prima di creare `process_links`.
 
 Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione
 (`ProcessExceptionPath.kind` non lo ammette).
 
-## Matrice BPI: M5a pronto (2026-12-23)
+## Matrice BPI: M5b pronto (2026-12-23)
 
-M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore
-`backend/eventlog/documents.py`, API `/documents` e `/documents/cases`, passo nel pannello Event log. 47 valori su 47 uguali al
-calcolo indipendente sul dataset intero. La PR comprende la riparazione delle
-due migrazioni 0051 parallele (PR #283). Prossimi, nell'ordine: M5b (frecce della mappa confermate dai dati), M7 (To-Be
-misurato), F1-F3 (processi collegati), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi `MATRICE-BPIC19.md`.
+M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate dai dati» è sul branch
+`claude/sweet-hopper-l0d8xk`, PR da aprire con il via di Sohayb. Motore `backend/eventlog/links.py` (due log) e
+`process_links.py` (tutta l'azienda), API `/clients/{id}/process-links`, migrazione workspace `0053_event_log_links`. A schermo:
+`projects/processLinks.ts` e `components/ProcessPassages.tsx`, in Panoramica (aree e interdipendenze) e in «Mappa e catena».
+42 valori su 42 uguali al calcolo indipendente. Limiti nella voce M5b di `LOG.md`.
+
+Prossimi, nell'ordine: M7 (To-Be misurato), F1-F3 (processi collegati), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
+`MATRICE-BPIC19.md`. M7 può partire dai passaggi di M5b per dire l'effetto sui processi a valle.
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
 
