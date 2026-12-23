@@ -71,7 +71,11 @@ class _Experiment:
         """Le ripetizioni dell'ultimo gruppo dello scenario sulle revisioni di oggi."""
         from backend.simulation.storage import latest_group
 
-        return latest_group(self.runs, lambda run: _is_current(run, scenario, self.baseline.revision, self.fingerprint))
+        return latest_group(self.runs, lambda run: _is_current(run, scenario, self.baseline.revision, self.fingerprint_of(scenario)))
+
+    def fingerprint_of(self, scenario: SimulationScenarioResponse) -> str | None:
+        """Il disegno che lo scenario simula: quello della sua proposta To-Be, o quello di oggi."""
+        return scenario.drawing.fingerprint if scenario.drawing else self.fingerprint
 
 
 def _load(bpmn_model_id: str, scenario_id: int) -> _Experiment:
@@ -94,12 +98,18 @@ def _load(bpmn_model_id: str, scenario_id: int) -> _Experiment:
             f"Alcune modifiche di «{scenario_run_name(alternative)}» non si applicano piu' all'AS-IS di oggi: "
             "vanno riviste nel workspace prima di confrontarla."
         )
+    fingerprint = bpmn_fingerprint(model.xml)
+    if alternative.drawing and alternative.drawing.base_fingerprint != fingerprint:
+        raise ExperimentNotReady(
+            f"Il processo di oggi e' cambiato dopo la proposta di «{scenario_run_name(alternative)}»: "
+            "va aggiornata la proposta e misurata di nuovo."
+        )
     return _Experiment(
         model=model,
         workspace=workspace,
         baseline=baseline,
         alternative=alternative,
-        fingerprint=bpmn_fingerprint(model.xml),
+        fingerprint=fingerprint,
         runs=list_simulation_runs(bpmn_model_id, limit=GROUP_RUNS_READ),
     )
 
@@ -170,6 +180,7 @@ def _request(
         raise ExperimentNotReady(f"«{name}» non si puo' simulare cosi' com'e' salvato: {exc}") from exc
     return CreateSimulationRunRequest.model_validate({
         **body,
+        "current_bpmn_xml": scenario.drawing.bpmn_xml if scenario.drawing else None,
         "seed": experiment.workspace.seed,
         "replications": replications,
         "workspace_scenario": {
@@ -204,7 +215,6 @@ def start_experiment(bpmn_model_id: str, scenario_id: int, replications: int = D
         raise ExperimentNotReady("Il workspace degli scenari non ha un seed comune: va salvato di nuovo l'AS-IS.")
 
     seeds = list(range(seed, seed + replications))
-    template = None
     sides: list[list[dict]] = []
     queued = False
     try:
@@ -215,8 +225,9 @@ def start_experiment(bpmn_model_id: str, scenario_id: int, replications: int = D
             ):
                 sides.append(group)
                 continue
-            if template is None:
-                template = scenario_template_for_model(bpmn_model=experiment.model, current_bpmn_xml=None)
+            template = scenario_template_for_model(
+                bpmn_model=experiment.model, current_bpmn_xml=scenario.drawing.bpmn_xml if scenario.drawing else None,
+            )
             prepared = prepare_simulation_runs(
                 bpmn_model=experiment.model, request=_request(experiment, scenario, template, replications)
             )

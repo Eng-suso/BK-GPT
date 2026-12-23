@@ -1,5 +1,6 @@
 """M7: una proposta To-Be disegnata diventa uno scenario simulato, con le regole ricontrollate. Via API."""
 
+import asyncio
 from uuid import uuid4
 
 import pytest
@@ -8,7 +9,9 @@ from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.schemas.simulation import ScenarioTemplateResponse
 from backend.simulation.draft_request import expected_request_body
 from backend.simulation.drawings import new_elements, template_of, unanswered
+from backend.simulation.experiment_runner import ExperimentNotReady, scenario_verdict, start_experiment
 from backend.simulation.models import ProsimosSimulationResult
+from backend.simulation.service import drain_simulation_queue
 from tests.simulation.test_simulation_ir_contract import MINIMAL_BPMN
 from tests.simulation.test_simulation_scenarios import AS_IS, TENANT_B, _url, _with_baseline
 
@@ -179,3 +182,45 @@ def test_the_rules_are_checked_again_on_the_simulated_cases(api_client, new_bpmn
 def test_a_process_with_no_linked_data_has_nothing_downstream(api_client, new_bpmn_model):
     model_id, _ = _model(api_client, new_bpmn_model)
     assert api_client.get(f"/v1/workspace/bpmn-models/{model_id}/downstream-processes").json() == {"processes": []}
+
+
+def test_two_steps_with_the_same_name_count_together_in_a_rule(api_client, new_bpmn_model, engine):
+    """Il log simulato scrive nomi: il doppione disegnato prima dell'originale non deve nascondere il passo di oggi."""
+    twin = MINIMAL_BPMN.replace('<bpmn:task id="Task_A"', '<bpmn:task id="Task_0" name="Ricevi richiesta" /><bpmn:task id="Task_A"')
+    twin = twin.replace('targetRef="Task_A"', 'targetRef="Task_0"').replace(
+        "</bpmn:process>", '<bpmn:sequenceFlow id="Flow_0" sourceRef="Task_0" targetRef="Task_A" /></bpmn:process>')
+    model_id, process_id = _model(api_client, new_bpmn_model)
+    answer = {**CHECK, "path": ["tasks", "Task_0"]}
+    [scenario] = _create(api_client, model_id, _propose(api_client, process_id, xml=apply_enterprise_layout(twin)), patch=(answer,)).json()["alternatives"]
+    baseline = api_client.get(_url(model_id)).json()["baseline"]
+    ask = {
+        "today_run_id": _run(api_client, model_id, baseline, MINIMAL_BPMN).json()["id"],
+        "run_id": _run(api_client, model_id, scenario, scenario["drawing"]["bpmn_xml"]).json()["id"],
+    }
+    api_client.put(f"/v1/workspace/processes/{process_id}/compliance-rules", json={"revision": 0, "rules": [
+        {"id": "always", "rule": {"kind": "must_happen", "step": "Ricevi richiesta"}},
+        {"id": "never", "rule": {"kind": "must_not_happen", "step": "Ricevi richiesta"}},
+    ]})
+
+    found = {rule["id"]: rule for rule in api_client.get(_url(model_id, f"/{scenario['id']}/rules"), params=ask).json()["rules"]}
+
+    assert (found["always"]["status"], found["always"]["proposed_violated"]) == ("kept", 0)
+    assert (found["never"]["status"], found["never"]["proposed_violated"]) == ("as_today", 40)
+
+
+def test_the_agent_compares_a_drawn_proposal_with_today(api_client, new_bpmn_model, engine):
+    model_id, process_id = _model(api_client, new_bpmn_model)
+    [scenario] = _create(api_client, model_id, _propose(api_client, process_id)).json()["alternatives"]
+
+    started = start_experiment(model_id, scenario["id"], 3)
+    asyncio.run(drain_simulation_queue())
+    verdict = scenario_verdict(model_id, scenario["id"])
+
+    assert len(started.baseline_run_ids) == len(started.alternative_run_ids) == 3
+    assert ["Task_D" in request.bpmn_xml for request in engine].count(True) == 3
+    assert (verdict.scenario_id, verdict.comparisons, verdict.method) == (scenario["id"], 1, "coppie")
+
+    edited = MINIMAL_BPMN.replace('name="Approva"', 'name="Approva la richiesta"')
+    api_client.put(f"/v1/workspace/bpmn-models/{model_id}", json={"xml": edited})
+    with pytest.raises(ExperimentNotReady, match="aggiornata la proposta"):
+        start_experiment(model_id, scenario["id"], 3)
