@@ -416,8 +416,8 @@
       "contradicted": "Smentito dai dati"
     },
     "summary": "{{seen}} frecce su {{total}} hanno la prova nei dati.",
-    "indirect_one": "Un altro collegamento passa da un processo già sulla mappa: non è disegnato.",
-    "indirect_other": "Altri {{count}} collegamenti passano da un processo già sulla mappa: non sono disegnati.",
+    "indirect_one": "Un altro collegamento passa da un processo in mezzo: non è disegnato.",
+    "indirect_other": "Altri {{count}} collegamenti passano da un processo in mezzo: non sono disegnati.",
     "pair": "{{from}} → {{to}}",
     "passed": "{{linked}} casi di {{to}} su {{cases}} arrivano da {{from}}.",
     "wait": "Di solito si aspettano {{typical}} fra la fine dell’uno e l’inizio dell’altro; in un caso su dieci più di {{p90}}.",
@@ -433,6 +433,7 @@
       "failed": "Il file di uno dei due processi non si legge.",
       "checking": "Controllo nei dati in corso…"
     },
+    "setAside": "Hai indicato che {{one}} e {{other}} non sono collegati.",
     "addData": "Carica i dati di {{name}}",
     "finishData": "Completa i dati di {{name}}",
     "details": "Vedi i casi e il codice",

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProjectProcess } from "@/contracts/workspace";
 import { i18n } from "@/lib/i18n";
-import type { Passage, ProcessLink, ProcessLog } from "../processLinks";
+import type { Passage, ProcessLink, ProcessLog, SetAside } from "../processLinks";
 
 const http = vi.fn();
 vi.mock("@/lib/http", async () => {
@@ -29,9 +29,9 @@ const link: ProcessLink = {
 };
 const confirmed: Passage = { from: buy, to: store, events: ["Ordine emesso"], state: "confirmed", reason: null, link, missing: [] };
 
-function show(passage: Passage, known = logs) {
+function show(passage: Passage, known = logs, setAside: SetAside = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} logs={known} /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} setAside={setAside} logs={known} /></MemoryRouter></QueryClientProvider>);
   return userEvent.setup();
 }
 
@@ -103,6 +103,14 @@ describe("PassageList", () => {
   it("asks to finish the data when the file is there but not read yet", () => {
     show({ ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] }, new Map([...logs, ["store", { ...logs.get("store")!, state: "not_mapped" as const }]]));
     expect(screen.getByRole("link", { name: "Completa i dati di Magazzino" })).toBeVisible();
+  });
+
+  it("puts back a found arrow that was removed", async () => {
+    http.mockResolvedValue(undefined);
+    const user = show(confirmed, logs, [[buy, process("pay", "Pagamenti")]]);
+    expect(screen.getByText(/Hai indicato che Acquisti e Pagamenti non sono collegati/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /Torna al riconoscimento automatico: Acquisti, Pagamenti/ }));
+    expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-links/buy/pay", { method: "DELETE" });
   });
 
   it("links to the upload of the process that has no data", () => {

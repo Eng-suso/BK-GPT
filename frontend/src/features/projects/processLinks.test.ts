@@ -63,6 +63,14 @@ describe("readPassages", () => {
     expect(passages.map(item => item.from.id)).toEqual(["a", "b"]);
   });
 
+  it("keeps a way back for a found arrow the consultant removed or gave a wrong code", () => {
+    const removed = readPassages(processes, [], data({ separate: [{ process_id: "a", other_process_id: "b" }] }));
+    expect(removed.passages).toEqual([]);
+    expect(removed.setAside.map(pair => pair.map(item => item.id))).toEqual([["a", "b"]]);
+    expect(readPassages(processes, drawn, data({ separate: [{ process_id: "b", other_process_id: "a" }] })).setAside).toEqual([]);
+    expect(only(data({ links: [link("a", "b", { chosen: true, order: "none", codes: 0, wait: null })] }), [])).toMatchObject({ state: "contradicted", reason: "no_cases" });
+  });
+
   it("draws two events between the same processes as one arrow", () => {
     expect(only(data(), [...drawn, { from: "a", to: "b", label: "Ordine urgente" }]).events).toEqual(["Ordine emesso", "Ordine urgente"]);
   });

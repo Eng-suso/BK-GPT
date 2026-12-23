@@ -81,7 +81,7 @@ test("the arrows of the map say what the data shows", async ({ page }, info) => 
   const list = page.getByRole("region", { name: "Che cosa dicono i dati" });
   await expect(list.getByRole("listitem").filter({ hasText: "Richieste" }).first()).toContainText("Confermato dai dati");
   await expect(list).toContainText("2 frecce su 4 hanno la prova nei dati.");
-  await expect(list).toContainText("Un altro collegamento passa da un processo già sulla mappa");
+  await expect(list).toContainText("Un altro collegamento passa da un processo in mezzo");
   await expect(list.locator("li", { hasText: "Trovato nei dati" })).toContainText("Nessuno l’aveva disegnato");
   await expect(list.locator("li", { hasText: "Smentito dai dati" })).toContainText("di solito Fatture comincia prima di Ricezione");
   await expect(list.getByRole("link", { name: "Carica i dati di Verifica fornitori" })).toBeVisible();

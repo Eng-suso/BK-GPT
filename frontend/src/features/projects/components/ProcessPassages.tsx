@@ -13,7 +13,7 @@ import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import {
   LINKED_CASES_PER_PAGE, useChooseLink, useLinkedCases,
-  type LinkFinding, type Passage, type ProcessLink, type ProcessLog,
+  type LinkFinding, type Passage, type ProcessLink, type ProcessLog, type SetAside,
 } from "../processLinks";
 
 /** Prima cio' che puo' costare di piu'; i casi regolari in fondo. */
@@ -31,7 +31,7 @@ export function PassageBadge({ passage }: { passage: Passage }) {
 }
 
 /** Le frecce una per una, a parole: lo stato, quanti casi, quanto si aspetta. */
-export function PassageList({ clientId, passages, indirect, logs }: { clientId: string; passages: Passage[]; indirect: number; logs: Logs }) {
+export function PassageList({ clientId, passages, indirect, setAside, logs }: { clientId: string; passages: Passage[]; indirect: number; setAside: SetAside; logs: Logs }) {
   const { t } = useTranslation("projects");
   const title = useId();
   const seen = passages.filter(passage => passage.state === "confirmed" || passage.state === "found").length;
@@ -56,7 +56,22 @@ export function PassageList({ clientId, passages, indirect, logs }: { clientId: 
         ))}
       </ul>
       {indirect > 0 && <p className="text-xs text-muted-foreground">{t("passages.indirect", { count: indirect })}</p>}
+      {setAside.map(([one, other]) => <SetAsidePair key={`${one.id}>${other.id}`} clientId={clientId} one={one} other={other} />)}
     </section>
+  );
+}
+
+function SetAsidePair({ clientId, one, other }: { clientId: string; one: Passage["from"]; other: Passage["from"] }) {
+  const { t } = useTranslation("projects");
+  const choose = useChooseLink(clientId, one.id, other.id);
+  return (
+    <div className="grid gap-2">
+      <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {t("passages.setAside", { one: one.name, other: other.name })}
+        <Button size="sm" variant="ghost" disabled={choose.isPending} aria-label={`${t("passages.auto")}: ${one.name}, ${other.name}`} onClick={() => choose.mutate("auto")}>{t("passages.auto")}</Button>
+      </p>
+      {choose.isError && <InlineNotice tone="error" title={t("passages.saveFailed")}>{httpErrorMessage(choose.error, t("passages.saveFailed"))}</InlineNotice>}
+    </div>
   );
 }
 

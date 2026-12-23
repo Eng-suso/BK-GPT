@@ -416,8 +416,8 @@
       "contradicted": "Contradicted by data"
     },
     "summary": "{{seen}} of {{total}} arrows are backed by data.",
-    "indirect_one": "One more link goes through a process already on the map, so it is not drawn.",
-    "indirect_other": "{{count}} more links go through a process already on the map, so they are not drawn.",
+    "indirect_one": "One more link goes through a process in between, so it is not drawn.",
+    "indirect_other": "{{count}} more links go through a process in between, so they are not drawn.",
     "pair": "{{from}} → {{to}}",
     "passed": "{{linked}} of {{cases}} cases in {{to}} come from {{from}}.",
     "wait": "The usual wait between the end of one and the start of the other is {{typical}}; in one case out of ten it is more than {{p90}}.",
@@ -433,6 +433,7 @@
       "failed": "The file of one of the two processes cannot be read.",
       "checking": "Checking the data…"
     },
+    "setAside": "You said {{one}} and {{other}} are not linked.",
     "addData": "Upload data for {{name}}",
     "finishData": "Finish the data for {{name}}",
     "details": "See cases and code",

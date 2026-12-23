@@ -64,7 +64,7 @@ function ProjectDependencies({ project }: { project: Project }) {
   const focusPath = (id: string) => ROUTES.projects.detail(processes.find(process => process.id === id)?.projectId ?? project.id)
     + "?" + new URLSearchParams({ tab: "architecture", process: id, scope });
   const lang = useLang();
-  const { passages: unique, indirect, logs, query: links } = usePassages(project.clientId, processes, boundaries);
+  const { passages: unique, indirect, setAside, logs, query: links } = usePassages(project.clientId, processes, boundaries);
   const has = (...states: Passage["state"][]) => unique.some(passage => states.includes(passage.state));
   const spec: FlowSpec = {
     type: "flow", direction: width >= 580 ? "right" : "down",
@@ -121,7 +121,7 @@ function ProjectDependencies({ project }: { project: Project }) {
       </div>
       {links.isPending && <p role="status" className="px-4 pb-3 text-xs text-muted-foreground sm:px-5">{t("passages.checking")}</p>}
       {links.isError && <LinksError retry={() => void links.refetch()} />}
-      {links.data && unique.length > 0 && <PassageList clientId={project.clientId} passages={unique} indirect={indirect} logs={logs} />}
+      {links.data && unique.length + setAside.length > 0 && <PassageList clientId={project.clientId} passages={unique} indirect={indirect} setAside={setAside} logs={logs} />}
     </section>
   );
 }

@@ -109,11 +109,13 @@ export type Passage = {
   missing: ProjectProcess[];
 };
 
+export type SetAside = (readonly [ProjectProcess, ProjectProcess])[];
+
 /**
  * Le frecce della mappa: quelle suggerite dai nomi, con quello che ne dicono i dati, e quelle che si vedono
  * solo nei dati. Un collegamento che passa da un altro processo non e' una freccia in piu': si conta soltanto.
  */
-export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], data: ProcessLinks | undefined): { passages: Passage[]; indirect: number } {
+export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], data: ProcessLinks | undefined): { passages: Passage[]; indirect: number; setAside: SetAside } {
   const byId = new Map(processes.map(process => [process.id, process]));
   const pair = (from: string, to: string) => JSON.stringify([from, to]);
   const events = new Map<string, { from: string; to: string; events: string[] }>();
@@ -126,6 +128,15 @@ export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], d
   const separate = new Set((data?.separate ?? []).flatMap(item => [pair(item.process_id, item.other_process_id), pair(item.other_process_id, item.process_id)]));
   const logs = new Map((data?.processes ?? []).map(log => [log.process_id, log]));
 
+  let indirect = 0;
+  for (const link of data?.links ?? []) {
+    const { from_process_id: from, to_process_id: to } = link;
+    if (!byId.has(from) || !byId.has(to) || events.has(pair(from, to)) || events.has(pair(to, from))) continue;
+    // Un codice scelto dal consulente resta in vista anche se non collega niente: da qui si corregge.
+    if (link.chosen || (link.order === "clear" && !link.through)) events.set(pair(from, to), { from, to, events: [] });
+    else if (link.order === "clear") indirect += 1;
+  }
+
   const passages: Passage[] = [];
   for (const item of events.values()) {
     const from = byId.get(item.from);
@@ -137,23 +148,21 @@ export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], d
     const told = (state: PassageState, reason: PassageReason): Passage => ({ from, to, events: item.events, state, reason, link, missing: data ? missing : [] });
     if (!data) passages.push(told("unverified", "checking"));
     else if (separate.has(pair(from.id, to.id))) passages.push(told("contradicted", "separate"));
-    else if (link?.order === "clear") passages.push(link.from_process_id === from.id ? told("confirmed", null) : told("contradicted", "reversed"));
+    else if (link?.order === "clear") passages.push(link.from_process_id === from.id ? told(item.events.length ? "confirmed" : "found", null) : told("contradicted", "reversed"));
     else if (link) passages.push(link.order === "none" ? told("contradicted", "no_cases") : told("unverified", "mixed"));
     else if (states.includes("failed")) passages.push(told("unverified", "failed"));
     else passages.push(told("unverified", missing.length ? "no_data" : "no_code"));
   }
-  let indirect = 0;
-  for (const [key, link] of links) {
-    const from = byId.get(link.from_process_id);
-    const to = byId.get(link.to_process_id);
-    if (!from || !to || link.order !== "clear" || events.has(key) || events.has(pair(to.id, from.id))) continue;
-    if (link.through) indirect += 1;
-    else passages.push({ from, to, events: [], state: "found", reason: null, link, missing: [] });
-  }
+  // Una freccia che nessuno ha disegnato e che il consulente ha tolto: non si disegna, ma si puo' rimettere.
+  const setAside = (data?.separate ?? []).flatMap(item => {
+    const [one, other] = [byId.get(item.process_id), byId.get(item.other_process_id)];
+    const drawn = events.has(pair(item.process_id, item.other_process_id)) || events.has(pair(item.other_process_id, item.process_id));
+    return one && other && !drawn ? [[one, other] as const] : [];
+  });
   // Nell'ordine in cui il lavoro passa, lo stesso del disegno.
   const steps = chainSteps(passages.map(({ from, to }) => ({ from: from.id, to: to.id })));
   passages.sort((one, other) => steps.get(one.from.id)! - steps.get(other.from.id)! || steps.get(one.to.id)! - steps.get(other.to.id)!);
-  return { passages, indirect };
+  return { passages, indirect, setAside };
 }
 
 /** Le frecce fra i processi in vista, con quello che ne dicono i dati dell'azienda. */
