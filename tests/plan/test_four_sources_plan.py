@@ -112,8 +112,10 @@ def test_the_same_outcome_told_by_two_voices_is_one_way_out():
 
 
 def test_what_no_source_connects_becomes_a_question_in_work_language():
-    questions = _extract(handoffs=False).process.unknowns
+    plan = _extract(handoffs=False).process
+    questions = plan.unknowns
 
+    assert plan.consultant_findings == [], "la domanda basta: il rilievo la ripeterebbe"
     assert len(questions) == 2
     for question in questions:
         assert question.question.startswith("Come si collega al resto del processo")
@@ -149,3 +151,18 @@ def test_the_order_in_which_sources_are_read_does_not_change_the_process():
     }
 
     assert len(drawings) == 1
+
+
+def test_steps_told_in_a_row_without_arrows_are_not_broken_into_pieces(monkeypatch):
+    # Seen on the Esaote case: the source told the order as a list, and closing
+    # each step on its own drew four "start not stated" events.
+    def _told_in_a_row(title: str, source_text: str, *, with_quality_report: bool = True):
+        plan = PARTIAL_PLANS["MECNOVA"]().model_copy(update={"flow_edges": []}, deep=True)
+        plan.main_success_path = ["confrontare_fattura", "registrare_fattura"]
+        return ProcessUnderstandingResult(status="success", process=plan)
+
+    monkeypatch.setattr("backend.agents.process_synthesis.build_process_understanding", _told_in_a_row)
+
+    plan = _extract(handoffs=False).process
+
+    assert not [event for event in plan.events if "non indicat" in event.label]

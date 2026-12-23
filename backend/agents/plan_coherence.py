@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 from backend.process_understanding import (
@@ -382,8 +383,16 @@ def close_loose_pieces(
                 return (partial_boundaries.get(name) or {}).get(key)
         return None
 
-    loose = {node for piece in _loose_pieces(out, start_id) for node in piece.nodes}
-    if not loose:
+    if not _loose_pieces(out, start_id):
+        return data
+    told = [
+        [node for node in path if node in steps]
+        for path in [*source_paths.values(), *((item.get("sequence") or []) for item in out.get("alternative_paths") or [])]
+    ]
+    if any(before not in sources or after not in targets for path in told for before, after in pairwise(path)):
+        # Una voce ha raccontato questi passaggi in fila, senza le frecce: l'ordine
+        # c'e', e spezzarlo in pezzi butterebbe via il suo racconto. Lo ricuce il
+        # compilatore dei percorsi.
         return data
     for step in out.get("steps") or []:
         for missing, kind, key, unstated in (
@@ -399,8 +408,6 @@ def close_loose_pieces(
                 {"id": f"edge_{event_id}", "source_id": source, "target_id": target, "label": "", "kind": "sequence"}
             )
     if not plan_is_a_graph(ProcessUnderstanding.model_validate(out)):
-        # Le fonti danno i passaggi in fila senza le frecce: lo ricuce il
-        # compilatore dei percorsi, e il rilievo sull'ordine lo dichiara.
         return data
 
     known = {item.get("question") for item in out.get("unknowns") or []}
@@ -412,11 +419,21 @@ def close_loose_pieces(
     return out
 
 
-def _question_text(labels: Mapping[str, str], piece: LoosePiece) -> str:
-    return (
-        f"Come si collega al resto del processo la parte che va da «{labels[piece.first]}» "
-        f"a «{labels[piece.last]}»?"
-    )
+def _spoken_name(data: Mapping[str, Any], node: str) -> str:
+    """Il nome di un capo del pezzo: quello del passaggio, quando l'evento lo ha messo il runtime."""
+    labels = _node_labels(data)
+    if labels[node] == UNSTATED_START:
+        return labels[next(edge["target_id"] for edge in _sequence_edges(data) if edge["source_id"] == node)]
+    if labels[node] == UNSTATED_END:
+        return labels[next(edge["source_id"] for edge in _sequence_edges(data) if edge["target_id"] == node)]
+    return labels[node]
+
+
+def _question_text(data: Mapping[str, Any], piece: LoosePiece) -> str:
+    first, last = _spoken_name(data, piece.first), _spoken_name(data, piece.last)
+    if first == last:
+        return f"Come si collega al resto del processo «{first}»?"
+    return f"Come si collega al resto del processo la parte che va da «{first}» a «{last}»?"
 
 
 def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | None]:
@@ -442,7 +459,7 @@ def _question(
     options = [
         {
             "label": f"Viene dopo «{labels[end]}»",
-            "implication": f"Dopo «{labels[end]}» il processo prosegue con «{labels[piece.first]}».",
+            "implication": f"Dopo «{labels[end]}» il processo prosegue con «{_spoken_name(data, piece.first)}».",
         }
         for end in ends[:2]
     ]
@@ -450,7 +467,7 @@ def _question(
         options.append(
             {
                 "label": f"Porta a «{labels[first]}»",
-                "implication": f"Il processo puo' partire anche da «{labels[piece.first]}».",
+                "implication": f"Il processo puo' partire anche da «{_spoken_name(data, piece.first)}».",
             }
         )
     options.append(
@@ -458,7 +475,7 @@ def _question(
     )
     told_by = " e ".join(voices) or "Una fonte"
     return {
-        "question": _question_text(labels, piece),
+        "question": _question_text(data, piece),
         "affects": "Ordine dei passaggi",
         "severity": "non_blocking",
         "grounded_in": f"{told_by}: questa parte e' raccontata, ma nessuna fonte dice da dove arriva o dove porta.",
@@ -507,7 +524,7 @@ def link_answered_piece(
         (
             item
             for item in _loose_pieces(data, start_id)
-            if unknown_question_id(_question_text(labels, item)) == unknown_question_id(question)
+            if unknown_question_id(_question_text(data, item)) == unknown_question_id(question)
         ),
         None,
     )
@@ -521,7 +538,13 @@ def link_answered_piece(
         source = closing_step(data, after)
         assert source is not None  # _joints offre solo fini con un passaggio che le chiude
         alias[after] = source
-        data = continue_after(data, end_id=after, source=source, target=piece.first)
+        target = piece.first
+        if labels[target] == UNSTATED_START:
+            # Adesso l'inizio si sa: il segnaposto lascia il posto al passaggio.
+            target = next(edge["target_id"] for edge in _sequence_edges(data) if edge["source_id"] == piece.first)
+            data["events"] = [event for event in data["events"] if event["id"] != piece.first]
+            data["flow_edges"] = [edge for edge in data["flow_edges"] if edge["source_id"] != piece.first]
+        data = continue_after(data, end_id=after, source=source, target=target)
     elif first and answer.strip() == f"Porta a «{labels[first]}»":
         source = closing_step(data, piece.last)
         if source is None:

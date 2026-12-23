@@ -1443,11 +1443,17 @@ def consolidate_plan(
     if boundaries:
         ordered["boundaries"] = boundaries
     if len(paths) > 1:
+        questions = len(ordered.get("unknowns") or [])
         ordered = close_loose_pieces(
             ordered, start_id=start_id, source_paths=paths, partial_boundaries=partial_boundaries or {}
         )
         ordered = other_triggers_are_paths(ordered, start_id)
         ordered, unordered = _declare_unordered(ordered, unordered)
+        if len(ordered["unknowns"]) > questions:
+            # La domanda dice gia' quale pezzo manca di collegamento, e si risponde li'.
+            ordered["consultant_findings"] = [
+                item for item in ordered["consultant_findings"] if item.get("id") != ORDER_FINDING_ID
+            ]
         ordered = one_company(ordered)
         ordered = describe_whole_process(ordered, process_name=process_name, voices=paths, start_id=start_id)
 
