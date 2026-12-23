@@ -26,6 +26,7 @@ import { SimulationStudio } from "./SimulationStudio";
 import { SimulationActions } from "./SimulationActions";
 import { ReplaySession } from "./replay/ReplaySession";
 import { listProsimosSimulationRuns } from "./simulationApi";
+import { fetchScenarioWorkspace, runDrawing } from "./scenarioWorkspace";
 import { formatRunOption, SimulationSectionContext, type SimulationPanel, type AnalysisView } from "./useSimulationSection";
 import { panelInPerspective, parsePerspective, PERSPECTIVE_PARAM, type Perspective } from "./perspective";
 import { PerspectiveSwitch } from "./PerspectiveSwitch";
@@ -59,6 +60,13 @@ export function SimulationLayout(): React.JSX.Element {
     refetchInterval: (query) => query.state.data?.some((run) => run.status === "pending") ? 2000 : false,
   });
   const runs = React.useMemo(() => runsQ.data ?? [], [runsQ.data]);
+
+  const scenariosQ = useQuery({
+    queryKey: ["workspace", "simulation-scenarios", process?.bpmnModelId],
+    queryFn: () => fetchScenarioWorkspace(process!.bpmnModelId),
+    enabled: Boolean(process?.bpmnModelId && modelQ.data?.xml),
+    staleTime: 30_000,
+  });
 
   const parts = location.pathname.split("/").filter(Boolean);
   const index = parts.indexOf("simulation");
@@ -149,12 +157,17 @@ export function SimulationLayout(): React.JSX.Element {
     );
   }
 
+  // M7: una proposta To-Be ha il suo disegno. Si vede quello dello scenario che si modifica, o del run che si guarda.
+  const shownRun = analysisView === "compare" ? params.get(params.get("compareMode") === "a" ? "a" : "b") ?? activeRunId : activeRunId;
+  const edited = panel === "scenario" ? scenariosQ.data?.alternatives.find((scenario) => String(scenario.id) === params.get("scenario")) : undefined;
+  const toBeXml = panel === "scenario" ? edited?.drawing?.bpmn_xml : runDrawing(scenariosQ.data, runs.find((run) => String(run.id) === String(shownRun)));
+
   const contextValue = {
     projectId,
     processId,
     project,
     process,
-    bpmnXml: modelQ.data?.xml ?? null,
+    bpmnXml: toBeXml ?? modelQ.data?.xml ?? null,
     runs,
     runsLoading: runsQ.isLoading,
     refetchRuns: () => void runsQ.refetch(),
