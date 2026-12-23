@@ -543,12 +543,11 @@ def _assemble_model(
         sourceProcessUnderstanding=process.model_dump(mode="json"),
         preserveNotation=preserve_notation,
     )
-    # Un modello che qualcuno ha gia' disegnato si riproduce identico, quanto grande
-    # sia. Un piano che DeliR ha ricostruito dalle fonti (`structure`) si legge a
-    # fasi anche quando dice tutti i suoi flussi. Con un processo per azienda resta
-    # com'e': una fase non puo' stare a cavallo di due.
-    from_sources = process.structure is not None and not any(node.processId for node in nodes)
-    if not preserve_notation or from_sources and len(nodes) > MAX_ELEMENTS_IN_ONE_VIEW:
+    # Un processo grande si legge a fasi anche quando il piano dice tutti i suoi
+    # flussi. Restano com'erano i modelli che qualcuno ha gia' disegnato e quelli con
+    # un processo per azienda: una fase non puo' stare a cavallo di due.
+    foldable = not process.drawn_elsewhere and not any(node.processId for node in nodes)
+    if not preserve_notation or foldable and len(nodes) > MAX_ELEMENTS_IN_ONE_VIEW:
         fold_into_phases(model, process, used_ids)
     model.compilationPlan = build_bpmn_compilation_plan(
         process_id=safe_process_id,

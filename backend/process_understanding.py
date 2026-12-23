@@ -579,6 +579,9 @@ class ProcessUnderstanding(BaseModel):
     # Ruoli e fasi del processo (`plan_structure`): scritti dal runtime dopo il
     # consolidamento, quindi fuori dallo schema dell'estrattore.
     structure: SkipJsonSchema[ProcessStructure | None] = None
+    # Il piano ricopia un modello BPMN gia' disegnato (`bpmn/plan_import`): si
+    # ridisegna identico, senza dividerlo.
+    drawn_elsewhere: SkipJsonSchema[bool] = False
     # I rilievi del revisore gia' portati nel piano, per id di fonte. Una nuova
     # ricostruzione li ritrova: senza, integrare un punto farebbe cadere quelli
     # integrati prima.

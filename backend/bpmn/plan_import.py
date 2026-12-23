@@ -338,6 +338,7 @@ def plan_from_bpmn(xml: str, *, title: str | None = None) -> ProcessUnderstandin
         )
 
     return ProcessUnderstanding(
+        drawn_elsewhere=True,
         title=title or _process_title(root, participants, process_owner),
         actors=actors,
         events=events,

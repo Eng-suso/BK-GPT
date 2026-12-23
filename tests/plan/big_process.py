@@ -38,8 +38,6 @@ def interviews(voices: int, steps_each: int = 15, roles_each: int = 5) -> Proces
         path += [*ids[:-1], decision, ids[-1]]
     events = [{"id": "inizio", "label": "Fabbisogno rilevato", "type": "start"}, {"id": "fine", "label": "Fornitore pagato", "type": "end"}]
     return ProcessUnderstanding.model_validate({
-        # Come la sintesi: c'e' una struttura, anche quando non si e' deciso niente.
-        "structure": {},
         "title": "P2P", "actors": actors, "events": events, "flow_edges": _edges(["inizio", *path, "fine"], decisions), "steps": steps, "decisions": decisions, "main_success_path": path,
         "bpmn_topology": {
             "pools": [{"id": "azienda", "label": "Mecnova", "actor_ids": [actor["id"] for actor in actors]}],
