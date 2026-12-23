@@ -37,7 +37,6 @@
     "partial": "Alcuni flussi non sono disponibili. I passaggi mostrati coprono solo i modelli letti.",
     "input": "Riceve",
     "output": "Consegna",
-    "suggested": "Da verificare",
     "openChain": "Apri catena",
     "openFlow": "Apri flusso",
     "design": "Progetta il To-Be",
@@ -399,5 +398,75 @@
       "createDescription": "Crea il record del processo e il suo modello BPMN vuoto. Non disegna nulla.",
       "editDescription": "Nome, stato e responsabile. Il diagramma resta com’è."
     }
+  },
+  "passages": {
+    "title": "Che cosa dicono i dati",
+    "hint": "DeliR confronta gli event log dei processi e cerca gli stessi codici, per esempio il numero d’ordine.",
+    "checking": "Controllo delle frecce nei dati in corso… La prima volta, con file grandi, può servire un minuto.",
+    "failed": "Non è stato possibile controllare le frecce nei dati",
+    "retry": "Riprova",
+    "state": {
+      "confirmed": "Confermato dai dati",
+      "found": "Trovato nei dati",
+      "contradicted": "Smentito dai dati",
+      "unverified": "Da verificare"
+    },
+    "legend": {
+      "seen": "Visto nei dati",
+      "contradicted": "Smentito dai dati"
+    },
+    "summary": "Frecce con la prova nei dati: {{seen}} su {{total}}.",
+    "indirect_one": "Un altro collegamento passa da un processo in mezzo: non è disegnato.",
+    "indirect_other": "Altri {{count}} collegamenti passano da un processo in mezzo: non sono disegnati.",
+    "pair": "{{from}} → {{to}}",
+    "passed": "{{linked}} casi di {{to}} su {{cases}} arrivano da {{from}}.",
+    "wait": "Di solito si aspettano {{typical}} fra la fine dell’uno e l’inizio dell’altro; in un caso su dieci più di {{p90}}.",
+    "noWait": "{{to}} comincia sempre prima che {{from}} finisca: non c’è un’attesa da misurare.",
+    "notDrawn": "Nessuno l’aveva disegnato: la fine e l’inizio dei due flussi hanno nomi diversi.",
+    "reason": {
+      "reversed": "I dati vanno nel verso opposto: di solito {{to}} comincia prima di {{from}}.",
+      "no_cases": "Con le colonne che hai scelto, nessun caso passa da {{from}} a {{to}}.",
+      "mixed": "I due processi hanno gli stessi codici, ma nessuno dei due viene sempre prima.",
+      "no_code": "I due file non hanno un codice in comune che DeliR riconosca. Se c’è, indicalo tu.",
+      "separate": "Hai indicato che i due processi non sono collegati.",
+      "no_data": "Per verificarlo servono i dati di: {{names}}.",
+      "failed": "Il file di uno dei due processi non si legge.",
+      "checking": "Controllo nei dati in corso…"
+    },
+    "setAside": "Hai indicato che {{one}} e {{other}} non sono collegati.",
+    "addData": "Carica i dati di {{name}}",
+    "finishData": "Completa i dati di {{name}}",
+    "details": "Vedi i casi e il codice",
+    "close": "Chiudi",
+    "findings": "Casi del passaggio",
+    "finding": {
+      "before": "{{to}} parte prima di {{from}}",
+      "not_arrived": "Finiti in {{from}}, mai arrivati a {{to}}",
+      "no_origin": "Presenti in {{to}}, senza origine in {{from}}",
+      "during": "{{to}} parte mentre {{from}} è in corso",
+      "after": "{{to}} parte a {{from}} finito"
+    },
+    "signals": "Sono segnali da verificare, non errori accertati.",
+    "unknown_one": "{{value}} caso non si può giudicare: è fuori dal periodo dell’altro file, o non ha un codice.",
+    "unknown_other": "{{value}} casi non si possono giudicare: sono fuori dal periodo dell’altro file, o non hanno un codice.",
+    "code": "Codice",
+    "caseOf": "Caso in {{name}}",
+    "endOf": "Fine",
+    "startOf": "Inizio",
+    "waited": "Attesa",
+    "previous": "Precedenti",
+    "next": "Successivi",
+    "page": "{{from}}–{{to}} di {{total}}",
+    "casesFailed": "Impossibile leggere i casi",
+    "recognised": "Codice riconosciuto dai valori: «{{from}}» in {{fromName}}, «{{to}}» in {{toName}}.",
+    "picked": "Codice scelto da te: «{{from}}» in {{fromName}}, «{{to}}» in {{toName}}.",
+    "change": "Cambia codice",
+    "choose": "Indica il codice comune",
+    "columnOf": "Colonna in {{name}}",
+    "pick": "Scegli una colonna",
+    "save": "Usa queste colonne",
+    "separate": "Non sono collegati",
+    "auto": "Torna al riconoscimento automatico",
+    "saveFailed": "La scelta non è stata salvata"
   }
 }

@@ -7,10 +7,12 @@ import { groupKey, itemKey, type BoardLink, type Boxes } from "@/components/canv
 import type { ProjectProcess } from "@/contracts/workspace";
 import { Skeleton } from "@/ui/skeleton";
 import { useMapLayout, usePatchProcessMutation, useRenameProcessGroupMutation, type MapView } from "../api";
+import { formatDuration } from "@/features/process/simulation/simulationResults";
+import { useLang } from "@/features/process/simulation/eventlog/useLang";
+import { PASSAGE_TONES, weakestState, type Passage } from "../processLinks";
 import { placementKey, processAreaTones } from "../processPlacement";
 import { ProcessFormDialog } from "./ProcessFormDialog";
 
-type Handoff = { from: string; to: string; label: string };
 type Grouping = "area" | "macro" | null;
 
 type ProcessBoardProps = {
@@ -19,7 +21,7 @@ type ProcessBoardProps = {
   label: string;
   processes: ProjectProcess[];
   grouping: Grouping;
-  handoffs: Handoff[];
+  passages: Passage[];
   /** I passaggi si disegnano fra le aree invece che fra i processi. */
   betweenGroups?: boolean;
   hrefOf: (process: ProjectProcess) => string;
@@ -52,7 +54,7 @@ export function ProcessBoard({
   label,
   processes,
   grouping,
-  handoffs,
+  passages,
   betweenGroups = false,
   hrefOf,
   focusId,
@@ -63,6 +65,7 @@ export function ProcessBoard({
   footer,
 }: ProcessBoardProps): React.JSX.Element {
   const { t } = useTranslation("projects");
+  const lang = useLang();
   const { ready, saved, save } = useMapLayout(clientId, view);
   const patch = usePatchProcessMutation();
   const rename = useRenameProcessGroupMutation(clientId);
@@ -98,21 +101,26 @@ export function ProcessBoard({
 
     const keysOf = new Map<string, string[]>();
     for (const item of items) keysOf.set(item.id, [...(keysOf.get(item.id) ?? []), item.key]);
-    const links = new Map<string, BoardLink>();
-    for (const handoff of handoffs) {
-      const [from, to] = [handoff.from, handoff.to].map((id) => {
-        const process = byId.get(id);
-        const area = placementKey(process?.processArea ?? "");
-        return betweenGroups ? (area ? groupKey(area) : undefined) : keysOf.get(id)?.[0];
+    const joined = new Map<string, { from: string; to: string; state: Passage["state"]; labels: string[] }>();
+    for (const { from: source, to: target, events, state, link } of passages) {
+      const [from, to] = [source, target].map((process) => {
+        const area = placementKey(process.processArea ?? "");
+        return betweenGroups ? (area ? groupKey(area) : undefined) : keysOf.get(process.id)?.[0];
       });
       if (!from || !to || from === to) continue;
       const key = `${from}→${to}`;
-      const labels = links.get(key)?.label.split(" · ") ?? [];
-      if (!labels.some((known) => placementKey(known) === placementKey(handoff.label))) labels.push(handoff.label);
-      links.set(key, { from, to, label: labels.join(" · ") });
+      const known = joined.get(key) ?? { from, to, state, labels: [] };
+      known.state = weakestState(known.state, state);
+      // Nella rete dei processi una freccia vista nei dati dice l'attesa: il nome del passaggio sta nell'elenco sotto.
+      const waited = view === "dependencies" && PASSAGE_TONES[state] === "green" && link?.wait ? [formatDuration(link.wait.typical, lang)] : null;
+      for (const name of waited ?? (events.length ? events : [t("passages.state.found")])) {
+        if (!known.labels.some((label) => placementKey(label) === placementKey(name))) known.labels.push(name);
+      }
+      joined.set(key, known);
     }
-    return { groups, items, links: [...links.values()] };
-  }, [processes, byId, grouping, handoffs, betweenGroups, hrefOf, focusId, t]);
+    const links = [...joined.values()].map(({ from, to, state, labels }): BoardLink => ({ from, to, label: labels.join(" · "), tone: PASSAGE_TONES[state] }));
+    return { groups, items, links };
+  }, [processes, grouping, passages, betweenGroups, hrefOf, focusId, view, lang, t]);
 
   const options = useMemo(() => {
     const unique = (labels: string[]) => [...new Map(labels.filter(Boolean).map((name) => [placementKey(name), name])).values()].sort();

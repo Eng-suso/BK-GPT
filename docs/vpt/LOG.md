@@ -18,11 +18,11 @@ Modello:
 
 ---
 
-## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto, prova con il modello vero da fare
+## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
 
 - Branch: `claude/upbeat-davinci-w0qcav`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-flow-node-ts`, `code-review`,
   `simplify`, `security-review`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
-- Meta: i dieci punti del riscontro nel prodotto, verificati a schermo → frontend 1044 prove su 1044; backend verde a gruppi;
+- Meta: i dieci punti del riscontro nel prodotto, verificati a schermo → frontend 1070 prove su 1070; backend verde a gruppi;
   E2E 141 superate fra desktop e mobile su Chromium, con le prove di accessibilità.
 - Cosa è cambiato: DeliR tiene aggiornata la scheda dell'incarico; voci brevi; sezioni modificabili; lavagna per aree, mappa e
   catena; modalità spiegate con un esempio; risposta che parte dal messaggio; 8.000/16.000/32.000 token per Rapido, Medio, Profondo.
@@ -30,9 +30,34 @@ Modello:
   risposta intera segnata come interrotta, attività non svuotabili, quattro sulla lavagna). Sicurezza: nessun rilievo; le rotte nuove
   leggono solo righe del proprio spazio di lavoro.
 - Iterazioni: un pulsante nel pannello Dettagli chiuso risultava fuori schermo su mobile → il pannello chiuso non occupa più spazio.
-- Limiti: modello vero non provato (tetto di spesa OpenAI raggiunto); WebKit non installato nella sessione; 4 prove E2E fallivano già su `main`.
+- Prova con il modello vero: in Scopri «ti carico le interviste che ho fatto» → «Certo, caricale pure. Le leggerò per ricostruire come
+  si svolge davvero la richiesta di acquisto…». Ha scoperto tre difetti, corretti: l'evento di fine risposta non era nel contratto e ogni
+  turno si chiudeva in errore; la lettura di fine turno perdeva attività ancora valide; un chiarimento ignorava ciò che era stato detto.
+- Unione con M5b: le frecce confermate o smentite dai dati stanno sulla lavagna, con l'elenco delle prove sotto; la migrazione è la 0054.
+- Limiti: WebKit non installato nella sessione; 4 prove E2E fallivano già su `main`.
 - Gate UX: `ux/scheda-progetto/`, desktop e mobile.
-- Prossimo passo: prova con il modello vero, poi M5b.
+- Prossimo passo: M7.
+
+## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`, `security-review`, senza sotto-agenti.
+- Meta: ogni freccia confermata o smentita dai dati, con quanti casi e quanto si aspetta → misura: 42 valori su 42 uguali al
+  calcolo indipendente sui 251.734 ordini divisi in quattro file (`python -m scripts.links_reference`,
+  `bench-bpic2019/process-links.json`); gli stessi numeri letti a schermo.
+- Come: DeliR riconosce il codice comune dai valori delle colonne, poi guarda chi viene prima, quanto si aspetta, chi non arriva e
+  chi arriva senza origine. Un caso fuori dal periodo dell'altro file non si giudica. Un collegamento che passa da un processo in
+  mezzo non si disegna. Un processo ricavato dal log prende area e macroprocesso da quello di partenza.
+- Iterazioni: 1) una colonna scelta per una coppia cambiava il riconoscimento delle altre → vale solo per la sua; 2) quattro file
+  interi: 15-25 s la prima volta, poi 0,02 s perché le risposte restano pronte; 3) a schermo: catena lunga in verticale,
+  etichette che coprivano i riquadri, frecce nell'ordine del lavoro, codice ripetuto tolto, telefono allineato.
+- Review: 2 rilievi corretti (una freccia trovata nei dati e tolta dal consulente non si poteva rimettere; «un processo già sulla
+  mappa» detto anche di uno in un altro progetto). Nessun rilievo di sicurezza: azienda e RLS controllati, con prova.
+- Gate UX: `ux/M5b/`, desktop e mobile, sui quattro file interi.
+- Limiti: i quattro file vengono da un solo dataset di acquisti: provano il calcolo, non un'azienda intera. I disegni e i nomi
+  degli eventi nelle schermate sono scritti a mano; «Reclami» non ha dati apposta. Due processi che non hanno né un nome in comune né
+  un codice riconosciuto non compaiono nell'elenco: lì il codice non si può indicare. La prima apertura su file grandi si aspetta.
+- Prossimo passo: M7.
 
 ## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto
 

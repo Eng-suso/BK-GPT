@@ -4,15 +4,18 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ROUTES } from "@/app/routes";
 import type { Project, ProjectProcess } from "@/contracts/workspace";
-import { EmptyState, ErrorState } from "@/components/feedback";
+import { EmptyState, ErrorState, InlineNotice } from "@/components/feedback";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Surface } from "@/ui/surface";
 import { SegmentedControl } from "@/ui/segmented-control";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { useClientProcessesQuery } from "../api";
-import { matchProcessBoundaries, processHandoffs, useProcessBoundaries } from "../processHandoffs";
+import { boundaryKey } from "@/features/process/bpmn/processBoundaries";
+import { useProcessBoundaries } from "../processHandoffs";
+import { usePassages } from "../processLinks";
 import { CompanyProcessLandscape } from "./CompanyProcessLandscape";
+import { PassageLegend, PassageList } from "./ProcessPassages";
 import { ProcessBoard } from "./ProcessBoard";
 import "./ProjectProcessArchitecture.css";
 
@@ -25,11 +28,15 @@ function useScopedProcesses(project: Project, scope: Scope) {
   const query = useClientProcessesQuery(project.clientId, company);
   const processes = company ? (query.data ?? NONE) : project.processItems;
   const { boundaries, busy, failed } = useProcessBoundaries(processes);
-  const handoffs = useMemo(() => processHandoffs(boundaries), [boundaries]);
+  const { passages, indirect, setAside, logs, query: links } = usePassages(project.clientId, processes, boundaries);
   return {
     processes,
     boundaries,
-    handoffs,
+    passages,
+    indirect,
+    setAside,
+    logs,
+    links,
     failed,
     busy: busy || (company && query.isPending),
     missing: company && query.isError,
@@ -47,10 +54,29 @@ function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (scope: Scop
   );
 }
 
-function flowNote(state: { busy: boolean; failed: boolean; handoffs: unknown[] }) {
-  if (state.busy) return "architecture.loading";
-  if (state.failed) return "architecture.partial";
-  return state.handoffs.length ? "architecture.suggestedLegend" : "architecture.emptyLinks";
+type ScopedProcesses = ReturnType<typeof useScopedProcesses>;
+
+/** Sotto la lavagna: che cosa vogliono dire le frecce che si vedono. */
+function FlowNote({ state, empty, hint }: { state: ScopedProcesses; empty: string; hint?: string }) {
+  const { t } = useTranslation("projects");
+  if (state.busy) return <span role="status">{t("architecture.loading")}</span>;
+  return (
+    <>
+      {state.failed ? <span>{t("architecture.partial")}</span> : null}
+      {state.passages.length ? <PassageLegend passages={state.passages} /> : <span>{t(empty)}</span>}
+      {hint && state.passages.length ? <span>{t(hint)}</span> : null}
+    </>
+  );
+}
+
+/** Che cosa dicono i dati, freccia per freccia. */
+function PassageProof({ clientId, state }: { clientId: string; state: ScopedProcesses }) {
+  const { t } = useTranslation("projects");
+  const { links, passages, setAside } = state;
+  if (links.isPending) return passages.length ? <p role="status" className="px-4 py-3 text-xs text-muted-foreground">{t("passages.checking")}</p> : null;
+  if (links.isError) return <InlineNotice tone="error" className="m-3" title={t("passages.failed")} action={<Button size="sm" variant="outline" onClick={() => void links.refetch()}>{t("passages.retry")}</Button>} />;
+  if (!passages.length && !setAside.length) return null;
+  return <PassageList clientId={clientId} passages={passages} indirect={state.indirect} setAside={setAside} logs={state.logs} />;
 }
 
 export function ProjectProcessOverview({ project }: { project: Project }) {
@@ -92,22 +118,25 @@ function ProjectDependencies({ project }: { project: Project }) {
   if (state.missing) return <div className="p-4"><ErrorState description={t("architecture.landscapeError")} onRetry={state.retry} /></div>;
   if (!state.processes.length && !state.busy) return <div className="p-4"><EmptyState variant="inline" title={t("architecture.empty")} /></div>;
   return (
-    <ProcessBoard
-      clientId={project.clientId}
-      view="dependencies"
-      label={t("architecture.overview")}
-      processes={state.processes}
-      grouping={null}
-      handoffs={state.handoffs}
-      hrefOf={chainOf}
-      toolbar={<ScopeSwitch value={scope} onChange={setScope} />}
-      footer={
-        <span className="flex flex-wrap items-center gap-2">
-          <span role={state.busy ? "status" : undefined}>{t(flowNote(state))}</span>
-          <Button size="sm" variant="outline" asChild><Link to={ROUTES.projects.detail(project.id) + "?tab=architecture"}>{t("architecture.tab")}<ArrowRight aria-hidden /></Link></Button>
-        </span>
-      }
-    />
+    <>
+      <ProcessBoard
+        clientId={project.clientId}
+        view="dependencies"
+        label={t("architecture.overview")}
+        processes={state.processes}
+        grouping={null}
+        passages={state.passages}
+        hrefOf={chainOf}
+        toolbar={<ScopeSwitch value={scope} onChange={setScope} />}
+        footer={
+          <span className="flex flex-wrap items-center gap-2">
+            <FlowNote state={state} empty="architecture.emptyLinks" />
+            <Button size="sm" variant="outline" asChild><Link to={ROUTES.projects.detail(project.id) + "?tab=architecture"}>{t("architecture.tab")}<ArrowRight aria-hidden /></Link></Button>
+          </span>
+        }
+      />
+      <PassageProof clientId={project.clientId} state={state} />
+    </>
   );
 }
 
@@ -122,14 +151,14 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
   const processes = state.processes.length ? state.processes : project.processItems;
   const process = processes.find((item) => item.id === picked) ?? processes[0];
   const chain = useMemo(() => {
-    const handoffs = state.handoffs.filter((link) => link.from === process?.id || link.to === process?.id);
-    const around = new Set([process?.id, ...handoffs.flatMap((link) => [link.from, link.to])]);
-    return { handoffs, processes: processes.filter((item) => around.has(item.id)) };
-  }, [state.handoffs, processes, process?.id]);
+    const passages = state.passages.filter(({ from, to }) => from.id === process?.id || to.id === process?.id);
+    const around = new Set([process?.id, ...passages.flatMap(({ from, to }) => [from.id, to.id])]);
+    const setAside = state.setAside.filter((pair) => pair.some(({ id }) => id === process?.id));
+    return { ...state, passages, setAside, indirect: 0, processes: processes.filter((item) => around.has(item.id)) };
+  }, [state, processes, process?.id]);
   if (!process) return <EmptyState variant="inline" title={t("architecture.empty")} />;
 
   const ports = state.boundaries.find((item) => item.process.id === process.id)?.ports ?? [];
-  const neighborsOf = matchProcessBoundaries(state.boundaries);
   const common = {
     clientId: project.clientId,
     hrefOf: flowOf,
@@ -151,11 +180,12 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
             <TabsTrigger value="chain"><GitBranch aria-hidden />{t("architecture.chain")}</TabsTrigger>
           </TabsList>
           <TabsContent value="map">
-            <ProcessBoard {...common} view="map" label={t("architecture.map")} processes={processes} grouping="area" handoffs={state.handoffs} footer={<span role={state.busy ? "status" : undefined}>{t(flowNote(state))}</span>} />
+            <ProcessBoard {...common} view="map" label={t("architecture.map")} processes={processes} grouping="area" passages={state.passages} footer={<span className="flex flex-wrap items-center gap-2"><FlowNote state={state} empty="architecture.emptyLinks" /></span>} />
           </TabsContent>
           <TabsContent value="chain">
             <h3 className="px-4 py-2 text-sm font-semibold">{t("architecture.chainFocus", { process: process.name })}</h3>
-            <ProcessBoard {...common} view="chain" focusId={process.id} label={t("architecture.chain")} processes={chain.processes} grouping={null} handoffs={chain.handoffs} footer={<span role={state.busy ? "status" : undefined}>{t(state.busy ? "architecture.loading" : chain.handoffs.length ? "architecture.chainHint" : "architecture.noNeighbors")}</span>} />
+            <ProcessBoard {...common} view="chain" focusId={process.id} label={t("architecture.chain")} processes={chain.processes} grouping={null} passages={chain.passages} footer={<span className="flex flex-wrap items-center gap-2"><FlowNote state={chain} empty="architecture.noNeighbors" hint="architecture.chainHint" /></span>} />
+            <PassageProof clientId={project.clientId} state={chain} />
           </TabsContent>
         </Tabs>
       </Surface>
@@ -172,11 +202,14 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
               <div key={direction} className="border-t border-border pt-3">
                 <dt className="text-xs text-muted-foreground">{t(`architecture.${direction}`)}</dt>
                 {rows.length ? rows.map((port) => {
-                  const others = neighborsOf(process.id, port);
+                  const others = chain.passages.filter((passage) => (direction === "input" ? passage.to : passage.from).id === process.id && passage.events.some((event) => boundaryKey(event) === boundaryKey(port.label)));
                   return (
                     <dd key={port.id} className="mt-1 break-words">
                       <span className="block">{port.label}</span>
-                      {others.length ? <span className="block text-xs text-muted-foreground">{others.map((item) => item.name).join(" · ")} · {t("architecture.suggested").toLowerCase()}</span> : null}
+                      {others.map((passage) => {
+                        const other = direction === "input" ? passage.from : passage.to;
+                        return <span key={other.id} className="block text-xs text-muted-foreground">{other.name} · {t(`passages.state.${passage.state}`).toLowerCase()}</span>;
+                      })}
                     </dd>
                   );
                 }) : <dd className="mt-1">—</dd>}

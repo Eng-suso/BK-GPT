@@ -9,19 +9,20 @@ Branch `claude/upbeat-davinci-w0qcav`, PR da aprire con il via di Sohayb. Nessun
 - Prossime attività, punti aperti e deliverable hanno una misura (`brief_writing.py`): fuori misura l'agente li riscrive.
 - Ogni sezione della panoramica si modifica dove si legge; le fonti si caricano da lì.
 - Aree, macroprocessi, mappa e catena stanno sulla lavagna (`frontend/src/components/canvas/Board.tsx`), posizioni salvate per cliente.
-- Migrazione workspace `0053_project_tracking`.
+- Migrazione workspace `0054_project_tracking`.
 
-**Da fare:** prova con il modello vero (risposta a «ti carico le interviste che ho fatto» in Scopri, e la lettura di fine turno):
-il progetto OpenAI rispondeva 429 `project_spend_limit_exceeded`. La logica è provata con il modello sostituito.
+Provato con il modello vero (chat di consulente, progetto e processo). Le frecce di M5b stanno sulla lavagna: `ProcessBoard.tsx` riceve i `Passage`.
 Su `main` falliscono già 4 prove E2E fuori dalla CI ordinaria: `satin-materials` («remains usable», 2) e `pitch-screenshots` (2).
+## Matrice BPI: M5b pronto (2026-12-23)
 
-## Matrice BPI: M5a pronto (2026-12-23)
+M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate dai dati» è sul branch
+`claude/sweet-hopper-l0d8xk`, PR da aprire con il via di Sohayb. Motore `backend/eventlog/links.py` (due log) e
+`process_links.py` (tutta l'azienda), API `/clients/{id}/process-links`, migrazione workspace `0053_event_log_links`. A schermo:
+`projects/processLinks.ts` e `components/ProcessPassages.tsx`, in Panoramica (aree e interdipendenze) e in «Mappa e catena».
+42 valori su 42 uguali al calcolo indipendente. Limiti nella voce M5b di `LOG.md`.
 
-M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore
-`backend/eventlog/documents.py`, API `/documents` e `/documents/cases`, passo nel pannello Event log. 47 valori su 47 uguali al
-calcolo indipendente sul dataset intero. La PR comprende la riparazione delle
-due migrazioni 0051 parallele (PR #283). Prossimi, nell'ordine: M5b (frecce della mappa confermate dai dati), M7 (To-Be
-misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi `MATRICE-BPIC19.md`.
+Prossimi, nell'ordine: M7 (To-Be misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
+`MATRICE-BPIC19.md`. M7 può partire dai passaggi di M5b per dire l'effetto sui processi a valle.
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
 

@@ -37,7 +37,6 @@
     "partial": "Some flows are unavailable. The handoffs shown cover only models that could be read.",
     "input": "Receives",
     "output": "Hands over",
-    "suggested": "Needs verification",
     "openChain": "Open chain",
     "openFlow": "Open flow",
     "design": "Design the To-Be",
@@ -399,5 +398,75 @@
       "createDescription": "Creates the process record and its empty BPMN model. It draws nothing.",
       "editDescription": "Name, status and owner. The diagram stays as it is."
     }
+  },
+  "passages": {
+    "title": "What the data says",
+    "hint": "DeliR compares the event logs of the processes and looks for the same codes, such as the order number.",
+    "checking": "Checking the arrows against the data… The first time, with large files, it can take a minute.",
+    "failed": "The arrows could not be checked against the data",
+    "retry": "Retry",
+    "state": {
+      "confirmed": "Confirmed by data",
+      "found": "Found in data",
+      "contradicted": "Contradicted by data",
+      "unverified": "Needs checking"
+    },
+    "legend": {
+      "seen": "Seen in data",
+      "contradicted": "Contradicted by data"
+    },
+    "summary": "Arrows backed by data: {{seen}} of {{total}}.",
+    "indirect_one": "One more link goes through a process in between, so it is not drawn.",
+    "indirect_other": "{{count}} more links go through a process in between, so they are not drawn.",
+    "pair": "{{from}} → {{to}}",
+    "passed": "{{linked}} of {{cases}} cases in {{to}} come from {{from}}.",
+    "wait": "The usual wait between the end of one and the start of the other is {{typical}}; in one case out of ten it is more than {{p90}}.",
+    "noWait": "{{to}} always starts before {{from}} ends, so there is no wait to measure.",
+    "notDrawn": "Nobody had drawn it: the end and the start of the two flows have different names.",
+    "reason": {
+      "reversed": "The data goes the other way: {{to}} usually starts before {{from}}.",
+      "no_cases": "With the columns you chose, no case goes from {{from}} to {{to}}.",
+      "mixed": "The two processes share the same codes, but neither always comes first.",
+      "no_code": "The two files have no shared code that DeliR recognises. If there is one, point it out.",
+      "separate": "You said these two processes are not linked.",
+      "no_data": "To check it, data is needed for: {{names}}.",
+      "failed": "The file of one of the two processes cannot be read.",
+      "checking": "Checking the data…"
+    },
+    "setAside": "You said {{one}} and {{other}} are not linked.",
+    "addData": "Upload data for {{name}}",
+    "finishData": "Finish the data for {{name}}",
+    "details": "See cases and code",
+    "close": "Close",
+    "findings": "Cases of this handoff",
+    "finding": {
+      "before": "{{to}} starts before {{from}}",
+      "not_arrived": "Finished in {{from}}, never reached {{to}}",
+      "no_origin": "In {{to}}, with no origin in {{from}}",
+      "during": "{{to}} starts while {{from}} is still running",
+      "after": "{{to}} starts once {{from}} has finished"
+    },
+    "signals": "These are signals to check, not confirmed errors.",
+    "unknown_one": "{{value}} case cannot be judged: it is outside the period of the other file, or has no code.",
+    "unknown_other": "{{value}} cases cannot be judged: they are outside the period of the other file, or have no code.",
+    "code": "Code",
+    "caseOf": "Case in {{name}}",
+    "endOf": "End",
+    "startOf": "Start",
+    "waited": "Wait",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "{{from}}–{{to}} of {{total}}",
+    "casesFailed": "The cases could not be read",
+    "recognised": "Code recognised from the values: “{{from}}” in {{fromName}}, “{{to}}” in {{toName}}.",
+    "picked": "Code you chose: “{{from}}” in {{fromName}}, “{{to}}” in {{toName}}.",
+    "change": "Change code",
+    "choose": "Point out the shared code",
+    "columnOf": "Column in {{name}}",
+    "pick": "Choose a column",
+    "save": "Use these columns",
+    "separate": "They are not linked",
+    "auto": "Back to automatic recognition",
+    "saveFailed": "The choice was not saved"
   }
 }

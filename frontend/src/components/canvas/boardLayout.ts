@@ -9,7 +9,8 @@ import dagre from "@dagrejs/dagre";
  */
 export type Box = { x: number; y: number; w: number; h: number };
 export type Boxes = Record<string, Box>;
-export type BoardLink = { from: string; to: string; label: string };
+/** Senza tono il collegamento e' solo suggerito: tratteggiato. */
+export type BoardLink = { from: string; to: string; label: string; tone?: "green" | "red" };
 
 export const groupKey = (groupId: string) => `g:${groupId}`;
 export const itemKey = (groupId: string | null, itemId: string) => `i:${groupId ?? ""}|${itemId}`;

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -10,7 +10,9 @@ import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { useClientProcessesQuery } from "../api";
 import { placementKey } from "../processPlacement";
-import { processHandoffs, useProcessBoundaries } from "../processHandoffs";
+import { useProcessBoundaries } from "../processHandoffs";
+import { usePassages } from "../processLinks";
+import { PassageLegend } from "./ProcessPassages";
 import { ProcessBoard } from "./ProcessBoard";
 
 type View = "area" | "macro";
@@ -23,7 +25,7 @@ export function CompanyProcessLandscape({ clientId, view }: { clientId: string; 
   const [filter, setFilter] = useState("");
   const processes = query.data ?? NONE;
   const { boundaries, busy, failed } = useProcessBoundaries(view === "area" ? processes : NONE);
-  const handoffs = useMemo(() => processHandoffs(boundaries), [boundaries]);
+  const { passages } = usePassages(view === "area" ? clientId : "", processes, boundaries);
   const flowOf = useCallback((process: ProjectProcess) => ROUTES.projects.process(process.projectId, process.id) + "?view=canvas", []);
 
   if (query.isPending) {
@@ -41,11 +43,11 @@ export function CompanyProcessLandscape({ clientId, view }: { clientId: string; 
     [process.name, process.processArea, process.projectName, process.owner, ...(process.macroProcesses ?? [])].some(
       (value) => value && placementKey(value).includes(needle),
     );
-  const crossing = handoffs.some(({ from, to }) => {
-    const area = (id: string) => placementKey(processes.find((process) => process.id === id)?.processArea ?? "");
-    return area(from) && area(to) && area(from) !== area(to);
+  const crossing = passages.filter(({ from, to }) => {
+    const [source, target] = [from, to].map((process) => placementKey(process.processArea ?? ""));
+    return source && target && source !== target;
   });
-  const note = view === "macro" ? null : busy ? "loading" : failed ? "partial" : crossing ? "suggestedLegend" : null;
+  const note = view === "macro" ? null : busy ? "loading" : failed ? "partial" : null;
 
   return (
     <ProcessBoard
@@ -55,7 +57,7 @@ export function CompanyProcessLandscape({ clientId, view }: { clientId: string; 
       label={t(view === "area" ? "architecture.areas" : "architecture.macros")}
       processes={processes}
       grouping={view}
-      handoffs={handoffs}
+      passages={passages}
       betweenGroups
       hrefOf={flowOf}
       matches={needle ? matches : undefined}
@@ -71,6 +73,7 @@ export function CompanyProcessLandscape({ clientId, view }: { clientId: string; 
       footer={
         <span className="flex flex-wrap items-center gap-2">
           {note ? <span role={note === "loading" ? "status" : undefined}>{t(`architecture.${note}`)}</span> : null}
+          <PassageLegend passages={crossing} />
           <Badge variant="outline">{t("architecture.processCount", { count: processes.length })}</Badge>
         </span>
       }

@@ -126,6 +126,9 @@ test("the project map connects saved flows, a To-Be proposal and the simulation 
       for (const process of portfolio) if (process.process_area === current) process.process_area = label;
       return route.fulfill({ json: { changed: 1 } });
     }
+    if (path === "/v1/workspace/clients/demo/process-links") return route.fulfill({ json: {
+      processes: portfolio.map(item => ({ process_id: item.id, state: "no_log", name: null, columns: [], timezone: null })), links: [], separate: [],
+    } });
     if (path === "/v1/workspace/processes/accessi" && request.method() === "PATCH") {
       const item = portfolio.find(process => process.id === "accessi")!;
       Object.assign(item, request.postDataJSON());

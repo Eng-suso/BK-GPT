@@ -458,6 +458,27 @@ class WorkspaceComplianceRules(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
+class WorkspaceEventLogLink(WorkspaceBase):
+    """Il codice comune fra due log scelto dal consulente (`eventlog.links`), al posto di quello riconosciuto.
+
+    I due log stanno in ordine di id, cosi' la coppia ha una riga sola. Colonne vuote =
+    i due processi non sono collegati, qualunque cosa sembri dai valori.
+    """
+
+    __tablename__ = "workspace_event_log_links"
+
+    first_log_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_event_logs.id", ondelete="CASCADE"), primary_key=True
+    )
+    second_log_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_event_logs.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    first_column: Mapped[str | None] = mapped_column(Text)
+    second_column: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceLoginSession(WorkspaceBase):
     """Una sessione di accesso di una persona (`backend/auth/sessions.py`)."""
 

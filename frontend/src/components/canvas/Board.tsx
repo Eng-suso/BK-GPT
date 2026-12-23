@@ -178,6 +178,7 @@ function BoardSurface({
 }: BoardProps & { height: number | null; expanded: boolean; onToggleExpanded: () => void }): React.JSX.Element {
   const { t } = useTranslation("common");
   const arrow = useId();
+  const arrowOf = (tone?: string) => (tone ? `${arrow}-${tone}` : arrow);
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View | null>(null);
@@ -414,9 +415,11 @@ function BoardSurface({
           })}
           <svg className="board-links" aria-hidden="true">
             <defs>
-              <marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0.5 L7.5,4 L0,7.5 z" /></marker>
+              {[undefined, "green", "red"].map((tone) => (
+                <marker key={tone ?? ""} id={arrowOf(tone)} data-tone={tone} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0.5 L7.5,4 L0,7.5 z" /></marker>
+              ))}
             </defs>
-            {drawn.map((link) => <path key={link.id} className="board-link" data-related={link.related} d={link.path} markerEnd={`url(#${arrow})`} />)}
+            {drawn.map((link) => <path key={link.id} className="board-link" data-related={link.related} data-tone={link.tone} d={link.path} markerEnd={`url(#${arrowOf(link.tone)})`} />)}
           </svg>
           {items.map((item) => (
             <div
