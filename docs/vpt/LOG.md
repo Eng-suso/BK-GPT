@@ -18,6 +18,22 @@ Modello:
 
 ---
 
+## 2026-12-23 — ARCH-02 F0: omonime e processo richiamato — fatto (in attesa di PR)
+
+- Branch: `claude/charming-curie-n0h52e`. Skill: `code-review` (due passate), `simplify`.
+  Skill frontend non caricate: nel frontend cambia solo il calcolo del confronto, nessun componente.
+- Meta: due attività omonime hanno KPI distinti; un disegno con processo richiamato si salva.
+- Misura (motore vero, 200 casi, «Approva» → «Ordina» → «Approva»): prima una riga con 400 esecuzioni, ora due con 200 ciascuna
+  e lavorazione media 1.754 s e 348 s. Sei titoli di processo richiamato, anche con spazi e simboli, superano l'XSD OMG che il
+  salvataggio dell'agente controlla. Il salvataggio dalla schermata non è stato provato.
+- Iterazioni: la review ha trovato sei difetti, tutti corretti: titolo perso sui rami alternativi, riferimenti uguali per titoli
+  diversi, id importati riscritti, confronto con un log reale peggiorato dalle omonime separate, omonima mai partita nella replica.
+- Cosa è cambiato: `ir/activity_names.py` dà nomi distinti solo al BPMN del motore; contro un log con un nome solo le omonime si
+  confrontano insieme, nel backend e nel frontend; il titolo del processo richiamato resta nella documentazione del passo.
+- UX: `docs/vpt/ux/ARCH-02-F0/` (Heatmap desktop e mobile, fixture sintetica), aperte e lette.
+- Decisioni di Sohayb: le tre dell'ADR-002, confermate. F1-F3 al posto di M6.
+- Prossimo passo: PR di F0.
+
 ## 2026-12-23 — Gerarchia dei processi: gap analysis e spike — in corso (attende decisioni)
 
 - Branch: `claude/charming-curie-n0h52e`. Nessuna skill frontend: nessuna schermata toccata.

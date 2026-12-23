@@ -1,11 +1,13 @@
 # Dove siamo adesso
 
-## Architettura dei processi: progetto da confermare (2026-12-23)
+## Architettura dei processi: F0 fatto (2026-12-23)
 
-Gap analysis e disegno in `docs/architecture/adr-002-process-hierarchy.md`, branch `claude/charming-curie-n0h52e`. Nessun codice
-di prodotto cambiato e nessun punto del piano aperto. Lo spike dice che la simulazione integrata di più processi passa dal
-motore attuale; servono collegamenti confermati e risorse condivise. Prossimo: le tre decisioni di Sohayb in fondo all'ADR, poi F0
-(attività omonime nel log simulato, `calledElement` valido).
+Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è sul branch
+`claude/charming-curie-n0h52e`, senza PR: le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
+sempre un QName valido. Prossimo: PR di F0, poi l'ordine della matrice: M5b, M7, F1-F3, M6.
+
+Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione
+(`ProcessExceptionPath.kind` non lo ammette).
 
 ## Matrice BPI: M5a pronto (2026-12-23)
 
@@ -13,7 +15,7 @@ M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul bran
 `backend/eventlog/documents.py`, API `/documents` e `/documents/cases`, passo nel pannello Event log. 47 valori su 47 uguali al
 calcolo indipendente sul dataset intero. La PR comprende la riparazione delle
 due migrazioni 0051 parallele (PR #283). Prossimi, nell'ordine: M5b (frecce della mappa confermate dai dati), M7 (To-Be
-misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi `MATRICE-BPIC19.md`.
+misurato), F1-F3 (processi collegati), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi `MATRICE-BPIC19.md`.
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
 
