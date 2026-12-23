@@ -41,6 +41,7 @@ from backend.bpmn.models import (
     BPMNSemanticModel,
     BPMNSequenceFlow,
 )
+from backend.bpmn.phases import fold_into_phases
 from backend.process_understanding import (
     ProcessActor,
     ProcessDecision,
@@ -493,6 +494,8 @@ def _assemble_model(
     safe_process_id = process_id
     if not preserve_notation:
         nodes = _drop_unreached_ends(nodes, flows, warnings)
+        kept = {node.id for node in nodes}
+        flows = [flow for flow in flows if {flow.sourceRef, flow.targetRef} <= kept]
         _place_events_and_gateways_in_lanes(nodes, flows, {lane.id for lane in lanes})
     populate_lane_refs(lanes, nodes)
     message_flows = finalize_message_flows(
@@ -535,6 +538,8 @@ def _assemble_model(
         sourceProcessUnderstanding=process.model_dump(mode="json"),
         preserveNotation=preserve_notation,
     )
+    if not preserve_notation:
+        fold_into_phases(model, process, used_ids)
     model.compilationPlan = build_bpmn_compilation_plan(
         process_id=safe_process_id,
         process_name=process_name,

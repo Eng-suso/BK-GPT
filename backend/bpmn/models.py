@@ -84,6 +84,9 @@ class BPMNFlowNode(BaseModel):
     # Il processo che contiene il nodo, quando il modello ne ha piu' di uno (un
     # pool espanso per partecipante). None: il processo principale.
     processId: str | None = None
+    # Il sottoprocesso che contiene il nodo (una fase, `phases.py`). None: il
+    # livello del processo.
+    parentId: str | None = None
     owner: str | None = None
     eventDefinition: EventDefinitionKind | None = None
     eventConditionExpression: str | None = None
@@ -118,6 +121,9 @@ class BPMNFlowNode(BaseModel):
     # `eventSubProcessStart` is the start event inside it that names the trigger.
     triggeredByEvent: bool = False
     eventSubProcessStart: BPMNFlowNode | None = None
+    # A phase's end event: the flows of the overview it hands the work to
+    # (`unfold.py` reads them to put the process back on one level).
+    continues: list[str] = Field(default_factory=list)
     documentation: str | None = None
     sourceRefs: list[str] = Field(default_factory=list)
 
@@ -175,6 +181,8 @@ class BPMNSequenceFlow(BaseModel):
     # dice lui quali flussi hanno un nome.
     visibleName: bool = False
     conditionExpression: str | None = None
+    # The first flow inside a phase: the flows of the overview that lead here.
+    continues: list[str] = Field(default_factory=list)
     documentation: str | None = None
     sourceRefs: list[str] = Field(default_factory=list)
 
@@ -184,6 +192,8 @@ class BPMNLane(BaseModel):
     name: str
     # Il processo della corsia, come per i nodi. None: il processo principale.
     processId: str | None = None
+    # Il sottoprocesso di cui la corsia divide il lavoro. None: il processo.
+    parentId: str | None = None
     flowNodeRefs: list[str] = Field(default_factory=list)
     sourceRefs: list[str] = Field(default_factory=list)
 
@@ -195,6 +205,7 @@ class BPMNDataObject(BaseModel):
     # The dataObject this reference shows: several references, one beside each
     # activity that uses the document, share it (BPMN 2.0 §10.4.1).
     dataObjectRef: str | None = None
+    parentId: str | None = None
     sourceNodeRef: str | None = None
     documentation: str | None = None
     sourceRefs: list[str] = Field(default_factory=list)
@@ -203,6 +214,7 @@ class BPMNDataObject(BaseModel):
 class BPMNDataStore(BaseModel):
     id: str
     name: str
+    parentId: str | None = None
     sourceNodeRef: str | None = None
     documentation: str | None = None
     sourceRefs: list[str] = Field(default_factory=list)

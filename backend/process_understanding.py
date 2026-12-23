@@ -511,6 +511,34 @@ class UnifiedElement(BaseModel):
     reason: str = ""
 
 
+class ProcessRole(BaseModel):
+    """Un ruolo del processo: la responsabilita' che riunisce chi le fonti nominano in modi diversi.
+
+    E' la corsia del disegno. Gli attori restano nel piano con il nome che ogni
+    voce ha dato loro: il ruolo dice solo chi sta insieme a chi.
+    """
+
+    id: str
+    label: str
+    actor_ids: list[str] = Field(default_factory=list)
+    external: bool = False
+
+
+class ProcessPhase(BaseModel):
+    """Una fase del processo: nel disegno, un sottoprocesso che si apre."""
+
+    id: str
+    label: str
+    step_ids: list[str] = Field(default_factory=list)
+
+
+class ProcessStructure(BaseModel):
+    """Come si legge un processo grande: per ruoli e per fasi."""
+
+    roles: list[ProcessRole] = Field(default_factory=list)
+    phases: list[ProcessPhase] = Field(default_factory=list)
+
+
 class ProcessUnderstanding(BaseModel):
     schema_version: str = "process_understanding.v1"
     language: Literal["it", "en"] = "it"
@@ -548,6 +576,13 @@ class ProcessUnderstanding(BaseModel):
     # dallo schema che il modello vede, perche' un alias inventato renderebbe
     # "raggiungibile" un id che nessuna fonte ha mai prodotto.
     unified_elements: SkipJsonSchema[list[UnifiedElement]] = Field(default_factory=list)
+    # Ruoli e fasi del processo (`plan_structure`): scritti dal runtime dopo il
+    # consolidamento, quindi fuori dallo schema dell'estrattore.
+    structure: SkipJsonSchema[ProcessStructure | None] = None
+    # I rilievi del revisore gia' portati nel piano, per id di fonte. Una nuova
+    # ricostruzione li ritrova: senza, integrare un punto farebbe cadere quelli
+    # integrati prima.
+    integrated_notes: SkipJsonSchema[dict[str, list[str]]] = Field(default_factory=dict)
     quality_report: ProcessUnderstandingQualityReport | None = None
     confidence: ProcessConfidence | None = None
 
