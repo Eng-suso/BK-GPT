@@ -91,7 +91,7 @@ class ThreadLock:
             connection = _engine().connect()
         except Exception as exc:  # noqa: BLE001 - il turno non si blocca per il lock distribuito
             logger.warning("lock del thread solo nel processo: Postgres non risponde", exc_info=True)
-            degradation_counters.bump("thread_lock", "database_unavailable", detail=type(exc).__name__)
+            degradation_counters.bump("thread_lock", "database_unavailable", detail=exc)
             return True
         try:
             while True:
@@ -103,7 +103,7 @@ class ThreadLock:
                 time.sleep(_POLL_SECONDS)
         except Exception as exc:  # noqa: BLE001 - come sopra
             logger.warning("lock del thread solo nel processo: advisory lock fallito", exc_info=True)
-            degradation_counters.bump("thread_lock", "advisory_failed", detail=type(exc).__name__)
+            degradation_counters.bump("thread_lock", "advisory_failed", detail=exc)
             connection.close()
             return True
         connection.close()

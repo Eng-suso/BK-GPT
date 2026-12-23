@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
+from backend.private_logs import Plain
 from backend.schemas.simulation import CreateSimulationRunRequest
 from backend.schemas.simulation_model import CreateSimulationModelRunRequest
 from backend.security import get_current_tenant_id
@@ -391,7 +392,7 @@ def _update_simulation_run(
             logger.warning(
                 "risultato tardivo per la simulazione %s, gia' %s: scartato",
                 run_id,
-                run.status,
+                Plain(run.status),
             )
             return simulation_run_to_dict(run, summary=_summary_for(session, run_id))
 

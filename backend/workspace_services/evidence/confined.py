@@ -30,6 +30,7 @@ from typing import IO, Any, Literal
 
 import httpx
 
+from backend.private_logs import Plain
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 
 logger = logging.getLogger(__name__)
@@ -150,7 +151,7 @@ def _ask_service(
             if response.status_code == REFUSED_STATUS:
                 raise SourceUnreadable(_reason(response))
             if response.status_code != 200:
-                logger.warning("container dei file: %s risponde %s", task, response.status_code)
+                logger.warning("container dei file: %s risponde %s", Plain(task), response.status_code)
                 raise ReaderInterrupted(INTERRUPTED)
             # Il container ha gia' il suo tetto; se e' compromesso non deve riempire l'app. `iter_raw`:
             # una risposta compressa si espanderebbe in memoria prima di essere misurata.
@@ -161,7 +162,7 @@ def _ask_service(
         return answer
     except httpx.HTTPError as exc:
         answer.close()
-        logger.warning("container dei file: %s non risponde (%s)", task, type(exc).__name__)
+        logger.warning("container dei file: %s non risponde (%s)", Plain(task), type(exc).__name__)
         raise ReaderInterrupted(INTERRUPTED) from exc
     except BaseException:
         answer.close()
@@ -215,7 +216,7 @@ def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: 
     # caso stderr puo' citare il contenuto, e nel log va solo il codice di uscita.
     logger.warning(
         "lettore isolato %s: uscita %s %s",
-        task, done.returncode, _last_word(reason) if broken else "",
+        Plain(task), done.returncode, _last_word(reason) if broken else "",
     )
     if broken or (done.returncode < 0 and -done.returncode != _signal("SIGKILL")):
         # Un errore della libreria, o una sua caduta: succederebbe di nuovo.

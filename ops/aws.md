@@ -11,7 +11,7 @@ macchina, Docker Compose, traffico solo dal tunnel Cloudflare. Qui c'è cosa cre
 | Macchina | EC2 arm64 con **16 GB** (`t4g.xlarge`) | i container chiedono fino a 13,2 GB: 8 non bastano. L'immagine è già `linux/arm64` |
 | Regione | nell'UE, la stessa per macchina e bucket | dati dei clienti. Da scrivere anche in `docs/compliance/fornitori-e-invii-dati.md` |
 | Disco | EBS `gp3`, 100 GB, cifrato | prima di creare la macchina: EC2 → Settings → *Always encrypt new EBS volumes* |
-| Rete | security group **senza regole in ingresso**, uscita libera | entra solo `cloudflared`, che apre lui la connessione |
+| Rete | security group **senza regole in ingresso**, uscita libera: la limita `egress`, dentro Docker (SEC-25) | entra solo `cloudflared`, che apre lui la connessione |
 | Accesso | Session Manager, ruolo con la sola `AmazonSSMManagedInstanceCore`, nessuna chiave SSH | niente porta 22 e ogni accesso resta registrato |
 | Metadati | IMDSv2 `required`, hop limit **1** | un container compromesso non può prendere le credenziali della macchina |
 | Backup | bucket S3 privato, con versioni | un backup sovrascritto o cancellato si recupera |

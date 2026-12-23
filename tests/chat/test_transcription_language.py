@@ -396,6 +396,7 @@ def test_async_transcription_client_is_reused_until_the_api_key_changes(monkeypa
     assert len(created) == 1
     assert first.options == {
         "api_key": "first-key",
+        "base_url": "https://api.openai.com/v1",
         "timeout": 123.0,
         "max_retries": 4,
     }

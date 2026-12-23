@@ -4,6 +4,8 @@ from pathlib import Path
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from backend.private_logs import keep_customer_text_out
+
 
 class Settings(BaseSettings):
     openai_api_key: str | None = None
@@ -14,6 +16,9 @@ class Settings(BaseSettings):
     # chat. In produzione resta vuoto: lo impostano i test che girano su un
     # modello gratuito o economico (Gemini, Ollama), vedi `tests/live_llm.py`.
     openai_base_url: str | None = None
+    # Dove vanno embedding, trascrizione e memoria, che non seguono `openai_base_url`.
+    # Vuoto = OpenAI. Lo imposta solo il test di carico, verso il suo modello finto.
+    openai_platform_url: str = ""
     # `prompt_cache_key` di OpenAI per compito (backend/llm_config.py): alza il
     # riuso della cache dei prompt fra persone diverse. Spento da solo quando
     # OPENAI_BASE_URL punta a un altro fornitore.
@@ -427,12 +432,14 @@ def truthy_env(name: str) -> bool:
     return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+#: I quattro nomi con cui la libreria LangSmith si accende da sola, senza chiederlo a noi.
+LANGSMITH_SWITCHES = (
+    "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING", "LANGCHAIN_TRACING",
+)
+
+
 def langsmith_tracing_enabled() -> bool:
-    return (
-        settings.langsmith_tracing
-        or truthy_env("LANGSMITH_TRACING")
-        or truthy_env("LANGCHAIN_TRACING_V2")
-    )
+    return settings.langsmith_tracing or any(truthy_env(name) for name in LANGSMITH_SWITCHES)
 
 
 def effective_langsmith_model_name(model_name: str | None = None) -> str:
@@ -462,12 +469,21 @@ def langsmith_tags(*extra_tags: str | None) -> list[str]:
     return tags
 
 
-def configure_langsmith_environment() -> None:
-    if not langsmith_tracing_enabled():
-        return
+#: Variabili con cui una libreria manda i dati a un host che l'inventario delle
+#: destinazioni non vede: LangChain e Mem0 a un altro endpoint, LangSmith a piu' d'uno.
+_SIDE_DOORS = (
+    "OPENAI_API_BASE", "OPENROUTER_API_KEY", "LANGSMITH_RUNS_ENDPOINTS", "LANGCHAIN_RUNS_ENDPOINTS",
+)
 
-    os.environ["LANGSMITH_TRACING"] = "true"
-    os.environ["LANGCHAIN_TRACING_V2"] = "true"
+
+def configure_langsmith_environment() -> None:
+    for name in _SIDE_DOORS:
+        os.environ.pop(name, None)
+    enabled = langsmith_tracing_enabled()
+    for name in LANGSMITH_SWITCHES:
+        os.environ[name] = "true" if enabled else "false"
+    if not enabled:
+        return
 
     if settings.langsmith_api_key:
         os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key
@@ -483,6 +499,9 @@ def configure_langsmith_environment() -> None:
 
 
 configure_langsmith_environment()
+
+if not environment_is_open():
+    keep_customer_text_out()
 
 DEFAULT_OPENAI_MODEL = os.getenv("OPENAI_MODEL", settings.openai_model)
 

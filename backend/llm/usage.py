@@ -149,7 +149,7 @@ def record(
     except Exception as exc:  # noqa: BLE001
         # Il registro non fa cadere il lavoro. Ma non perde una riga di nascosto:
         # il contatore di degradazione e' il posto dove questo si vede.
-        degradation_counters.bump("llm_usage", "ledger_write_failed", detail=str(exc))
+        degradation_counters.bump("llm_usage", "ledger_write_failed", detail=exc)
         logger.warning("registro dei consumi: evento perso (%s)", type(exc).__name__, exc_info=True)
         return None
     return row_id
@@ -175,7 +175,7 @@ def update_audio_seconds(row_id: str | None, seconds: int) -> None:
             cost = estimate_cost(row.model, input_tokens=0, output_tokens=0, audio_seconds=row.audio_seconds)
             row.cost_estimate = str(cost) if cost is not None else None
     except Exception as exc:  # noqa: BLE001
-        degradation_counters.bump("llm_usage", "ledger_update_failed", detail=str(exc))
+        degradation_counters.bump("llm_usage", "ledger_update_failed", detail=exc)
         logger.warning("registro dei consumi: secondi non aggiornati (%s)", type(exc).__name__, exc_info=True)
 
 

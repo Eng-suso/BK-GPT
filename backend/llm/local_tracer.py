@@ -33,7 +33,7 @@ from __future__ import annotations
 import json
 import os
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -42,6 +42,9 @@ from uuid import UUID
 #: Quanto testo si tiene di un prompt o di una risposta. Abbastanza per
 #: riconoscere cosa e' successo, non abbastanza per archiviare un'intervista.
 MAX_PAYLOAD_CHARS = 2000
+
+#: Fuori dallo sviluppo le tracce portano tempi, token e progetto: dopo un mese non servono.
+KEEP_DAYS = 30
 
 _GUARD = threading.Lock()
 _AVVII: dict[str, float] = {}
@@ -99,7 +102,21 @@ def percorso_del_giorno() -> Path:
     """Il file di oggi. Un file per giorno: si cancella per data, non si pota."""
     cartella = Path(os.environ.get("DELIR_LOCAL_TRACE_DIR", "data/traces"))
     cartella.mkdir(parents=True, exist_ok=True)
-    return cartella / f"{datetime.now(UTC):%Y-%m-%d}.jsonl"
+    oggi = cartella / f"{datetime.now(UTC):%Y-%m-%d}.jsonl"
+    if not oggi.exists():
+        _togli_le_vecchie(cartella)
+    return oggi
+
+
+def _togli_le_vecchie(cartella: Path) -> None:
+    from backend.settings import environment_is_open
+
+    if environment_is_open():
+        return
+    limite = f"{datetime.now(UTC) - timedelta(days=KEEP_DAYS):%Y-%m-%d}.jsonl"
+    for vecchia in cartella.glob("????-??-??.jsonl"):
+        if vecchia.name < limite:
+            vecchia.unlink(missing_ok=True)
 
 
 def _tronca(valore: object) -> str:

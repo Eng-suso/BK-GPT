@@ -360,7 +360,7 @@ def compose_command(mode: str) -> list[str]:
 
 def assert_isolated_config(config: dict, mode: str) -> None:
     stack, prefix, expected_ports = MODES[mode]
-    services = {"postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "file-reader", "app"}
+    services = {"postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "egress", "file-reader", "app"}
     if config.get("name") != stack or set(config.get("services", {})) != services:
         raise ValueError("project name o servizi Compose non isolati")
     for name, service in config["services"].items():
@@ -375,7 +375,8 @@ def assert_isolated_config(config: dict, mode: str) -> None:
     if any(item.get("external", False) for item in volumes.values()):
         raise ValueError("volume esterno non ammesso")
     networks = config.get("networks", {})
-    if {item.get("name") for item in networks.values()} != {f"{stack}_default", f"{stack}_readers", f"{stack}_file_reader"}:
+    expected_networks = {f"{stack}_{suffix}" for suffix in ("default", "outside", "readers", "file_reader")}
+    if {item.get("name") for item in networks.values()} != expected_networks:
         raise ValueError("rete Compose non isolata")
     if any(item.get("external", False) for item in networks.values()):
         raise ValueError("rete esterna non ammessa")

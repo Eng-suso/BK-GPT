@@ -21,6 +21,7 @@ from backend.schemas.chat import (
     ChatScope,
     chat_scope_key,
 )
+from backend.private_logs import Plain
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -637,7 +638,7 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
                  if not (isinstance(part, ContextBlock) and part.name == "mappa canvas locale")]
         lines.append("Mappa canvas non inclusa per intero nel budget: usa il tool map prima di modificare.")
         assembled = assemble(lines, settings.agent_scope_context_budget_tokens)
-    logger.info("contesto di scope %s: %s", scope_type, assembled.report.as_log())
+    logger.info("contesto di scope %s: %s", Plain(scope_type), Plain(assembled.report.as_log()))
     note_context_fingerprint(assembled.report.fingerprint)
     return assembled.text
 

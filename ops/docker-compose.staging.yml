@@ -51,6 +51,10 @@ services:
     deploy:
       replicas: 0
 
+  egress:
+    container_name: ${DELIR_LOCAL_STACK}-egress
+    image: delir:${DELIR_LOCAL_STACK}
+
   file-reader:
     container_name: ${DELIR_LOCAL_STACK}-file-reader
     image: delir:${DELIR_LOCAL_STACK}

@@ -3,7 +3,7 @@
 #   docker buildx build --platform linux/arm64 -t delir:dev .      # produzione (EC2 arm64)
 #   docker build -t delir:dev .                                    # macchina locale
 #
-# Avvio: ops/docker/entrypoint.sh, un ruolo per container (migrate, worker, reader, app).
+# Avvio: ops/docker/entrypoint.sh, un ruolo per container (migrate, worker, reader, egress, app).
 # Configurazione solo da variabili d'ambiente: nell'immagine non c'e' nessun
 # segreto e nessun .env.
 
@@ -26,6 +26,9 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-install-project
+# Il vocabolario che conta i token: a runtime la rete non lo farebbe scaricare (SEC-25).
+ENV TIKTOKEN_CACHE_DIR=/opt/tiktoken
+RUN /opt/venv/bin/python -c "import tiktoken; tiktoken.get_encoding('o200k_base')"
 
 # --- 3. Runtime: solo cio' che serve per girare ------------------------------
 FROM python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS runtime
@@ -35,7 +38,8 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONPATH=/app \
     RUN_MIGRATIONS_ON_STARTUP=false \
     DELIR_ENVIRONMENT=prod \
-    OPENBLAS_NUM_THREADS=1
+    OPENBLAS_NUM_THREADS=1 \
+    TIKTOKEN_CACHE_DIR=/opt/tiktoken
 # Mem0 crea la sua cartella sotto HOME (/app, di root): senza questa, in
 # container la memoria si spegneva con "Permission denied: '/app/.mem0'".
 ENV MEM0_DIR=/app/data/.mem0
@@ -46,6 +50,7 @@ RUN useradd --system --uid 10001 --home-dir /app delir \
     && chown delir /app/data
 
 COPY --from=deps /opt/venv /opt/venv
+COPY --from=deps /opt/tiktoken /opt/tiktoken
 COPY backend/ backend/
 COPY migrations/ migrations/
 COPY migrations_workspace/ migrations_workspace/

@@ -127,6 +127,17 @@ a memoria.
   (Claude Haiku 5.5 per i compiti piccoli, con `LLM_TASK_MODELS_JSON`);
   `ops/docker-compose.staging.yml` solo `api.openai.com`. Accendere LangSmith o
   Tavily vuol dire anche aggiungere il loro host, dopo averli registrati qui.
+- **La stessa lista vale per la rete (SEC-25).** In produzione i container non hanno
+  una via verso Internet: si esce solo dal servizio `egress`, che apre gli host della
+  lista e rifiuta gli altri. Vale quindi anche per le librerie e per codice non nostro.
+- **I client vanno dove dice il registro.** Embedding, trascrizione e Mem0 ricevono
+  l'endpoint dal registro: una variabile come `OPENAI_BASE_URL` non li sposta più.
+  LangSmith è acceso solo se il registro lo dice; altrimenti viene spento.
+- **I log non sono un'uscita.** Fuori dallo sviluppo non contengono testi dei clienti:
+  di un errore restano il tipo e la riga di codice (`backend/private_logs.py`).
+- **Limite noto:** le richieste DNS escono ancora dalla macchina. Chi eseguisse codice
+  in un container potrebbe codificarci poche informazioni: si chiude col DNS firewall
+  della rete, quando c'è la VM.
 - Mem0 e la ricerca web, se bloccati, **si spengono** invece di uscire.
 
 ## 5. Aggiungere un LLM o un fornitore alla pipeline
