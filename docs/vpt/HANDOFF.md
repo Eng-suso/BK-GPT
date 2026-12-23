@@ -2,9 +2,9 @@
 
 ## Architettura dei processi: F0 fatto (2026-12-23)
 
-Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è sul branch
-`claude/charming-curie-n0h52e`, senza PR: le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
-sempre un QName valido. Prossimo: PR di F0, poi l'ordine della matrice: M7, F1-F3, M6. F2 parte da M5b, che ha già passaggi
+Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è su `main`
+(PR #288): le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
+sempre un QName valido. Prossimo, nell'ordine della matrice: M7, F1-F3, M6. F2 parte da M5b, che ha già passaggi
 confermati dai dati e `event_log_links`: rileggere l'ADR su quel punto prima di creare `process_links`.
 
 Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione

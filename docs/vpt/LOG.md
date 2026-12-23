@@ -18,7 +18,7 @@ Modello:
 
 ---
 
-## 2026-12-23 — ARCH-02 F0: omonime e processo richiamato — fatto (in attesa di PR)
+## 2026-12-23 — ARCH-02 F0: omonime e processo richiamato — fatto (PR #288)
 
 - Branch: `claude/charming-curie-n0h52e`. Skill: `code-review` (due passate), `simplify`.
   Skill frontend non caricate: nel frontend cambia solo il calcolo del confronto, nessun componente.
@@ -32,7 +32,7 @@ Modello:
   confrontano insieme, nel backend e nel frontend; il titolo del processo richiamato resta nella documentazione del passo.
 - UX: `docs/vpt/ux/ARCH-02-F0/` (Heatmap desktop e mobile, fixture sintetica), aperte e lette.
 - Decisioni di Sohayb: le tre dell'ADR-002, confermate. F1-F3 al posto di M6.
-- Prossimo passo: PR di F0.
+- Prossimo passo: M7, poi F1.
 
 ## 2026-12-23 — Gerarchia dei processi: gap analysis e spike — in corso (attende decisioni)
 
