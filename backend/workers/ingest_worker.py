@@ -30,7 +30,9 @@ from sqlalchemy import create_engine, text
 from backend.llm import spend_cap
 from backend.db import canonical_session
 from backend.llm import OperationKind, operation
-from backend.memory.knowledge_graph import canonical
+from backend.memory import projection_queues
+from backend.memory.knowledge_graph import canonical, erase
+from backend.private_logs import Plain
 from backend.security import (
     reset_current_tenant_id,
     set_current_tenant_id,
@@ -41,7 +43,7 @@ from backend.settings import settings
 
 logger = logging.getLogger(__name__)
 
-_MAX_ATTEMPTS = 5
+_MAX_ATTEMPTS = projection_queues.MAX_ATTEMPTS
 _STUCK_MINUTES = 30
 
 
@@ -102,7 +104,7 @@ def _requeue_stuck(consultant: str) -> None:
         # il fix strutturale e' una chiave di idempotenza a livello DB.
         degradation_counters.bump(
             "kg_ingest_worker", "requeued_stuck",
-            detail=f"job ids {[r.id for r in requeued]}",
+            detail=Plain(f"job ids {[r.id for r in requeued]}"),
         )
 
 
@@ -122,17 +124,22 @@ def _claim(consultant: str, limit: int) -> list:
         ).all()
 
 
-def _finish(consultant: str, job_id: int, counts: dict) -> None:
+def _finish(consultant: str, job_id: int, counts: dict) -> bool:
+    """Segna il job fatto e ne toglie il testo, che ora sta nel grafo.
+
+    `False` se la riga non c'e' piu': l'intervista e' stata eliminata.
+    """
     with canonical_session(consultant) as session:
-        session.execute(
+        found = session.execute(
             text(
-                "UPDATE kg_ingest_queue SET status = 'done', "
+                "UPDATE kg_ingest_queue SET status = 'done', payload = '{}'::jsonb, "
                 "  result = CAST(:r AS jsonb), processed_at = now(), updated_at = now(), "
                 "  last_error = NULL "
-                "WHERE id = :i"
+                "WHERE id = :i RETURNING id"
             ),
             {"r": json.dumps(counts), "i": job_id},
-        )
+        ).first()
+    return found is not None
 
 
 def _requeue(consultant: str, job_id: int, error: str) -> None:
@@ -245,19 +252,23 @@ def _drain_consultant(consultant: str, limit: int) -> int:
         # ripassare questo job. Se il mark 'done' non riesce, ritenta qualche
         # volta e poi lascia la riga 'processing' (verra' segnalata come stuck,
         # non riprocessata alla cieca).
-        if not _mark_done(consultant, job_id, counts):
+        if not _mark_done(consultant, job_id, counts, payload):
             degradation_counters.bump(
                 "kg_ingest_worker", "finish_failed",
-                detail=f"job {job_id} scritto ma non marcato done",
+                detail=Plain(f"job {job_id} scritto ma non marcato done"),
             )
         done += 1
     return done
 
 
-def _mark_done(consultant: str, job_id: int, counts: dict, *, tries: int = 3) -> bool:
+def _mark_done(
+    consultant: str, job_id: int, counts: dict, payload: dict, *, tries: int = 3
+) -> bool:
     for attempt in range(tries):
         try:
-            _finish(consultant, job_id, counts)
+            if not _finish(consultant, job_id, counts):
+                # Eliminata mentre la leggevamo: l'abbiamo appena riscritta (SEC-04).
+                erase.erase_chat_text(payload["client_id"], payload.get("source_text") or "")
             return True
         except Exception:  # noqa: BLE001
             logger.warning(
@@ -269,25 +280,17 @@ def _mark_done(consultant: str, job_id: int, counts: dict, *, tries: int = 3) ->
 
 def queue_stats() -> dict[str, int]:
     """`pending` = da processare, `stuck` = falliti troppe volte (dead-letter)."""
-    sql = text(
-        "SELECT "
-        "  count(*) FILTER (WHERE status IN ('pending','processing') AND attempts < :m) AS pending, "
-        "  count(*) FILTER (WHERE status = 'failed') AS stuck "
-        "FROM kg_ingest_queue"
-    )
     if not settings.canonical_database_url:
         return {"pending": 0, "stuck": 0}
     if settings.canonical_worker_url:
         # Il worker vede stato e tentativi di tutti i job (0020): un conteggio solo.
         with _owners_engine().connect() as conn:
-            row = conn.execute(sql, {"m": _MAX_ATTEMPTS}).one()
-        return {"pending": int(row.pending), "stuck": int(row.stuck)}
+            return projection_queues.ingest_stats(conn)
     totals = {"pending": 0, "stuck": 0}
     for consultant in _consultants(("pending", "processing", "failed")):
         with canonical_session(consultant) as session:
-            row = session.execute(sql, {"m": _MAX_ATTEMPTS}).one()
-        totals["pending"] += int(row.pending)
-        totals["stuck"] += int(row.stuck)
+            for name, count in projection_queues.ingest_stats(session).items():
+                totals[name] += count
     return totals
 
 

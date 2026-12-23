@@ -650,7 +650,7 @@ export function simpleCase(lang: Lang) {
     project_name: t.project, client_name: CLIENT, consultant_name: CONSULTANT, xml: bpmnXml,
     changes: impactReview.actions.map(({ id, node_id, node_name, title, detail, created_at }) => ({ id, node_id, node_name: node_name ?? "", title, detail, created_at })),
     open_points: [],
-    versions: versions.map((version) => ({ id: version.id, change_summary: version.change_summary, created_at: version.created_at })),
+    versions: versions.map((version) => ({ id: version.id, created_at: version.created_at })),
     results: { scenario_name: runs.to_be.name, completed_at: "2026-10-14T10:14:00Z", cycle_avg_seconds: toBe.cycle.avg, waiting_avg_seconds: toBe.waiting.avg, cost_per_case: toBe.cost.perCase },
     generated_at: "2026-10-15T11:00:00Z",
   };

@@ -17,6 +17,7 @@ from backend.memory.knowledge_graph.models import (
 )
 from backend.services import degradation_counters
 from backend.settings import settings
+from backend.toolsets.deletion_proposal import propose_evidence_deletion
 from backend.toolsets.workspace import enterprise_tool_result
 from backend.workspace_defaults import evidence_type_label
 
@@ -106,8 +107,6 @@ class ManageProcessEvidenceInput(BaseModel):
         default_factory=list,
         description="For provenance: specific claim_ids returned by a previous ledger call.",
     )
-    confirm_destructive_action: bool = Field(default=False, description="Required for hard delete. Prefer archive for ordinary removal.")
-    delete_raw_source: bool = Field(default=False, description="Also delete local raw source file during confirmed hard delete.")
 
 
 def _require_process(project_id: str, process_id: str) -> dict:
@@ -251,7 +250,7 @@ def _register_evidence_source(
         degradation_counters.bump(
             "evidence_source",
             "not_registered",
-            detail=f"process={process_id} title={clean_title}: {exc}",
+            detail=exc,
         )
         return None
 
@@ -388,7 +387,7 @@ def _process_evidence_or_scope_error(
     if evidence is None:
         return None, "Process evidence not found."
     if evidence.get("project") != project_id:
-        return evidence, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
+        return None, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
     stored_process = evidence.get("process_id")
     # Colonna se c'e', altrimenti il tag degli episodi anteriori alla 0007.
     belongs = (
@@ -397,7 +396,7 @@ def _process_evidence_or_scope_error(
         else f"process:{process_id}" in episodic_store.normalize_list(evidence.get("tags"))
     )
     if not belongs:
-        return evidence, f"Evidence {evidence.get('episode_id')} does not belong to process {process_id}."
+        return None, f"Evidence {evidence.get('episode_id')} does not belong to process {process_id}."
     return evidence, None
 
 
@@ -429,14 +428,13 @@ def manage_process_evidence(
     limit: int = 10,
     include_source_text: bool = False,
     claim_ids: list[str] | None = None,
-    confirm_destructive_action: bool = False,
-    delete_raw_source: bool = False,
 ) -> str:
     """
     Manage process-scoped evidence through one lifecycle facade. Use this instead
     of separate CRUD-style tools when the Process Agent or Evidence subagent needs
-    to list, inspect, save, update, archive, restore or explicitly delete process
-    interviews/episodes. Saves preserve the existing enterprise KG indexing path.
+    to list, inspect, save, update, archive, restore or propose deleting process
+    interviews/episodes (delete never deletes: the consultant answers with a
+    button in the chat). Saves preserve the existing enterprise KG indexing path.
 
     Two read operations answer for the evidence rather than about it: `ledger`
     returns every recorded claim with who states it, the scope it covers and a
@@ -591,16 +589,12 @@ def manage_process_evidence(
                 summary=error,
                 payload={"operation": normalized_operation, "evidence": evidence},
             )
+        if normalized_operation == "delete":
+            return propose_evidence_deletion("manage_process_evidence", "process_evidence", evidence, reason)
         if normalized_operation == "archive":
             result = episodic_store.archive_episode_memory(episode_id=episode_id or "", reason=reason)
-        elif normalized_operation == "restore":
-            result = episodic_store.restore_episode_memory(episode_id=episode_id or "")
         else:
-            result = episodic_store.delete_episode_memory(
-                episode_id=episode_id or "",
-                confirm_destructive_action=confirm_destructive_action,
-                delete_raw_source=delete_raw_source,
-            )
+            result = episodic_store.restore_episode_memory(episode_id=episode_id or "")
         return enterprise_tool_result(
             status=result["status"],
             action="manage_process_evidence",

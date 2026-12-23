@@ -235,3 +235,132 @@ def test_the_installation_cap_is_on_by_default():
     from backend.settings import Settings
 
     assert Settings.model_fields["usage_hard_cap_daily_tokens"].default > 0
+
+
+# --- la quota per account (SEC-26) ---------------------------------------------
+
+
+@pytest.fixture
+def two_accounts(monkeypatch):
+    """Un account ha usato 600 token delle ultime 24 ore, l'altro 100, su un tetto di 1000."""
+    from backend.security import acting_as
+
+    greedy, quiet = (f"acct-{uuid.uuid4()}" for _ in range(2))
+    now = datetime.now(UTC)
+    with acting_as(greedy):
+        _row(now - timedelta(hours=1), None, tokens=600)
+        _row(now - timedelta(hours=30), None, tokens=5_000)
+    with acting_as(quiet):
+        _row(now - timedelta(hours=1), None, tokens=100)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 0)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 1_000)
+    monkeypatch.setattr(settings, "usage_hard_cap_account_share", 0.5)
+    return greedy, quiet
+
+
+def test_only_the_account_over_its_share_waits(two_accounts, monkeypatch):
+    greedy, quiet = two_accounts
+    over = spend_cap.accounts_over_share()
+    assert greedy in over and quiet not in over
+
+    spend_cap.reset_cache()
+    monkeypatch.setattr(settings, "usage_hard_cap_account_share", 1.0)
+    assert spend_cap.accounts_over_share() == frozenset()
+
+
+def _shares(monkeypatch, totals: dict[str, tuple[int, str, str]]) -> frozenset[str]:
+    """`{account: (token dei modelli, dollari dei modelli, dollari dell'audio)}`"""
+    from backend.llm import ledger
+
+    monkeypatch.setattr(settings, "usage_hard_cap_account_share", 0.5)
+    monkeypatch.setattr(
+        ledger,
+        "per_tenant",
+        lambda *_: {
+            tenant: (ledger.Totale(input=tokens, costo_noto=Decimal(usd)), ledger.Totale(costo_noto=Decimal(audio)))
+            for tenant, (tokens, usd, audio) in totals.items()
+        },
+    )
+    spend_cap.reset_cache()
+    return spend_cap.accounts_over_share()
+
+
+def test_who_works_alone_uses_the_whole_cap(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 0)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 1_000)
+    assert _shares(monkeypatch, {"a": (900, "0", "0")}) == frozenset()
+    assert _shares(monkeypatch, {"a": (900, "0", "0"), "b": (1, "0", "0")}) == {"a"}
+
+
+def test_the_audio_counts_in_the_share_of_the_dollars(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 15)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 0)
+    assert _shares(monkeypatch, {"a": (0, "3", "9"), "b": (0, "1", "1")}) == {"a"}
+
+
+def test_a_source_that_waits_for_the_share_says_so(two_accounts):
+    from backend import workspace_database as wd
+    from backend.security import acting_as
+    from backend.workspace_database.sources import source_to_dict
+    from backend.workspace_storage import WorkspaceSource
+
+    greedy, quiet = two_accounts
+    for tenant, paused in ((greedy, True), (quiet, False)):
+        with acting_as(tenant):
+            client_id = wd.create_client(name=f"Attesa {uuid.uuid4().hex[:8]}")["id"]
+            row = WorkspaceSource(
+                id=f"src-{tenant}", tenant_id=tenant, client_id=client_id, name="f.txt", type="file", meta="",
+                status="approved", claims_status="pending",
+            )
+            assert source_to_dict(row)["claims_paused"] is paused
+
+
+def test_the_queues_skip_that_account_and_keep_its_work(two_accounts):
+    from backend import workspace_database as wd
+    from backend.security import acting_as
+    from backend.workspace_storage import WorkspaceSource
+
+    greedy, quiet = two_accounts
+    due = "2000-01-01T00:00:00+00:00"
+    queues = {
+        "claims": wd.due_source_claims,
+        "reconcile": wd.due_source_reconcile,
+        "graph": wd.due_source_graph,
+    }
+    for tenant in two_accounts:
+        with acting_as(tenant):
+            client_id = wd.create_client(name=f"Quota {uuid.uuid4().hex[:8]}")["id"]
+        with acting_as(tenant), workspace_connection() as session:
+            session.add(
+                WorkspaceSource(
+                    id=f"src-{tenant}", tenant_id=tenant, client_id=client_id, name="f.txt", type="file", meta="", status="approved",
+                    **{f"{name}_status": "pending" for name in queues},
+                    **{f"{name}_next_attempt_at": due for name in queues},
+                )
+            )
+    for take in queues.values():
+        assert take(5, only_tenant_id=greedy) == []
+        assert [row["id"] for row in take(5, only_tenant_id=quiet)] == [f"src-{quiet}"]
+    with acting_as(greedy), workspace_connection() as session:
+        row = session.get(WorkspaceSource, f"src-{greedy}")
+        assert (row.claims_status, row.claims_attempts) == ("pending", 0)
+
+
+@pytest.mark.parametrize(
+    ("module", "name"),
+    [
+        ("evidence", "due_source_claims"),
+        ("evidence", "due_source_reconcile"),
+        ("evidence", "due_source_graph"),
+        ("plans", "due_plan_materializations"),
+        ("conformance", "due_conformance_checks"),
+    ],
+)
+def test_every_queue_that_calls_a_model_asks_for_the_share(module, name, monkeypatch):
+    import importlib
+
+    owner = importlib.import_module(f"backend.workspace_database.{module}")
+    asked = []
+    monkeypatch.setattr(owner, "accounts_over_share", lambda: asked.append(1) or frozenset())
+    getattr(owner, name)(1, only_tenant_id=f"acct-{uuid.uuid4()}")
+    assert asked

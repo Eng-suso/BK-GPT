@@ -16,15 +16,17 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
-from backend.eventlog.readers import Table
+from backend.eventlog.readers import PROGRESS_ROWS, OnProgress, Table
 
 AttributeType = Literal["number", "text", "category", "date"]
 _START_WORDS = {"start", "begin", "started", "inizio", "avvio"}
@@ -71,6 +73,19 @@ class NumberFormat(_Spec):
         return self
 
 
+class Period(_Spec):
+    """Le date, comprese, dentro cui un caso deve stare per intero. Vuota = senza limite."""
+
+    since: date | None = None
+    until: date | None = None
+
+    @model_validator(mode="after")
+    def _in_order(self):
+        if self.since and self.until and self.since > self.until:
+            raise ValueError("la data di inizio del periodo viene dopo quella di fine")
+        return self
+
+
 class ColumnMapping(_Spec):
     """Che cosa significa ogni colonna della tabella."""
 
@@ -91,6 +106,11 @@ class ColumnMapping(_Spec):
     numbers: NumberFormat = NumberFormat()
     # Separatore quando caso o attivita' vengono da piu' colonne.
     joiner: str = Field(default=" · ", max_length=5)
+    # Gli eventi uguali per caso, attivita', momento e risorsa sono copie: lo decide il consulente.
+    merge_repeated: bool = False
+    # Quali casi entrano nell'analisi: il periodo e i casi tagliati ai bordi li sceglie il consulente.
+    period: Period | None = None
+    drop_cut_cases: bool = False
 
     @model_validator(mode="after")
     def _one_time_shape(self):
@@ -107,6 +127,11 @@ class ColumnMapping(_Spec):
         if duplicated:
             raise ValueError(f"attributi con lo stesso nome: {', '.join(duplicated)}")
         return self
+
+    def structure(self) -> set[str]:
+        """Le colonne che dicono quale caso, quale passo e quando: non descrivono il caso."""
+        times = (self.start, self.enable, self.end, self.timestamp, self.lifecycle)
+        return {*self.case_id, *self.activity, *(column for column in times if column)}
 
     def columns(self) -> set[str]:
         used = {*self.case_id, *self.activity}
@@ -126,11 +151,18 @@ IssueCode = Literal[
     "unreadable_timestamp",
     "end_before_start",
     "duplicate_event",
+    "possible_duplicate",
+    "merged_duplicate",
     "unpaired_start",
     "unknown_lifecycle",
     "unreadable_number",
     "unreadable_date",
     "case_attribute_conflict",
+    "date_outside_period",
+    "dropped_outside_period",
+    "cut_at_start",
+    "cut_at_end",
+    "dropped_cut",
 ]
 
 _MESSAGES: dict[IssueCode, str] = {
@@ -139,16 +171,24 @@ _MESSAGES: dict[IssueCode, str] = {
     "missing_timestamp": "Righe senza timestamp di fine: escluse.",
     "unreadable_timestamp": "Timestamp non leggibili con il formato indicato: righe escluse.",
     "end_before_start": "Fine precedente all'inizio: righe escluse.",
-    "duplicate_event": "Eventi identici ripetuti: tenuto uno solo.",
+    "duplicate_event": "Righe uguali in ogni colonna: tenuta una sola.",
+    "possible_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa, ma altri dati diversi: tenuti tutti.",
+    "merged_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, per scelta del consulente.",
     "unpaired_start": "Inizi senza completamento: esecuzioni non concluse, escluse.",
     "unknown_lifecycle": "Valori del ciclo di vita diversi da inizio/completamento: righe escluse.",
     "unreadable_number": "Numeri non leggibili: valore lasciato vuoto.",
     "unreadable_date": "Date negli attributi non leggibili: valore lasciato vuoto.",
     "case_attribute_conflict": "Attributo del caso con valori diversi nello stesso caso: tenuto il primo.",
+    "date_outside_period": "Casi con una data lontana dal resto del log: tenuti.",
+    "dropped_outside_period": "Righe dei casi con date fuori dal periodo scelto: escluse, per scelta del consulente.",
+    "cut_at_start": "Casi probabilmente già iniziati prima dell'estrazione: tenuti.",
+    "cut_at_end": "Casi probabilmente ancora aperti alla fine dell'estrazione: tenuti.",
+    "dropped_cut": "Righe dei casi tagliati ai bordi: escluse, per scelta del consulente.",
 }
 _EXCLUDING: set[IssueCode] = {
     "missing_case_id", "missing_activity", "missing_timestamp", "unreadable_timestamp",
-    "end_before_start", "unpaired_start", "unknown_lifecycle",
+    "end_before_start", "duplicate_event", "merged_duplicate", "unpaired_start", "unknown_lifecycle",
+    "dropped_outside_period", "dropped_cut",
 }
 
 
@@ -172,6 +212,9 @@ class QualityReport:
     period_end: datetime | None
     events_without_start: int
     issues: list[Issue]
+    #: Prima e ultima data senza quelle isolate: il periodo da proporre al consulente.
+    usual_start: datetime | None = None
+    usual_end: datetime | None = None
 
     @property
     def rows_excluded(self) -> int:
@@ -203,15 +246,21 @@ class MappingError(ValueError):
     """Il mapping non si applica a questa tabella (colonne assenti)."""
 
 
+def check_columns(mapping: ColumnMapping, columns: Iterable[str]) -> None:
+    """Raises: MappingError se il mapping cita colonne che il file non ha."""
+    missing = sorted(mapping.columns() - set(columns))
+    if missing:
+        raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
+
+
 def apply_mapping(
     table: Table,
     mapping: ColumnMapping,
     *,
     source_name: str | None = None,
+    on_progress: OnProgress | None = None,
 ) -> tuple[EventLog, QualityReport]:
-    missing = sorted(mapping.columns() - set(table.header))
-    if missing:
-        raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
+    check_columns(mapping, table.header)
     index = {name: position for position, name in enumerate(table.header)}
     zone = ZoneInfo(mapping.timestamps.timezone)
     issues = _Issues()
@@ -223,11 +272,22 @@ def apply_mapping(
         parts = [cell(row, column) for column in columns]
         return mapping.joiner.join(parts) if all(parts) else ""
 
+    # La stessa data scritta uguale torna su molte righe: si legge una volta.
+    moments: dict[str, datetime | None] = {}
+
+    def moment(value: str) -> datetime | None:
+        if value not in moments:
+            moments[value] = _parse_time(value, mapping.timestamps.pattern, zone)
+        return moments[value]
+
     raw: list[tuple[int, CanonicalEvent, str | None]] = []  # (riga, evento, transizione)
     case_attributes: dict[str, dict[str, AttributeValue]] = defaultdict(dict)
+    seen: set[tuple[str, ...]] = set()
 
     for position, row in enumerate(table.rows):
         line = position + 2  # 1 = intestazione
+        if on_progress is not None and position % PROGRESS_ROWS == 0:
+            on_progress(position / len(table.rows))
         case_id = joined(row, mapping.case_id)
         activity = joined(row, mapping.activity)
         if not case_id:
@@ -242,13 +302,13 @@ def apply_mapping(
         if not raw_time:
             issues.add("missing_timestamp", line)
             continue
-        when = _parse_time(raw_time, mapping.timestamps.pattern, zone)
+        when = moment(raw_time)
         if when is None:
             issues.add("unreadable_timestamp", line)
             continue
         start = None
         if mapping.start and cell(row, mapping.start):
-            start = _parse_time(cell(row, mapping.start), mapping.timestamps.pattern, zone)
+            start = moment(cell(row, mapping.start))
             if start is None:
                 issues.add("unreadable_timestamp", line)
                 continue
@@ -258,7 +318,7 @@ def apply_mapping(
 
         enabled = None
         if mapping.enable and cell(row, mapping.enable):
-            enabled = _parse_time(cell(row, mapping.enable), mapping.timestamps.pattern, zone)
+            enabled = moment(cell(row, mapping.enable))
             if enabled is None:
                 issues.add("unreadable_timestamp", line)
                 continue
@@ -274,9 +334,16 @@ def apply_mapping(
                 issues.add("unknown_lifecycle", line)
                 continue
 
+        # Una riga e' una copia solo se e' uguale in tutte le colonne del file, anche in
+        # quelle non mappate: due consegne registrate insieme differiscono magari solo li'.
+        if row in seen:
+            issues.add("duplicate_event", line)
+            continue
+        seen.add(row)
+
         cost = None
         if mapping.cost and cell(row, mapping.cost):
-            cost = _parse_number(cell(row, mapping.cost), mapping.numbers)
+            cost = parse_number(cell(row, mapping.cost), mapping.numbers)
             if cost is None:
                 issues.add("unreadable_number", line)
 
@@ -306,14 +373,50 @@ def apply_mapping(
         ))
 
     events = _pair_transitions(raw, issues) if mapping.lifecycle else [event for _, event, _ in raw]
-    events = _deduplicate(events, issues)
+    events = _repeated_events(events, issues, merge=mapping.merge_repeated)
+    events, usual = _covered_events(events, mapping, zone, issues)
+    kept = {event.case_id for event in events}
     log = EventLog(
         origin="real",
         events=tuple(events),
-        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in {e.case_id for e in events}},
+        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in kept},
         source_name=source_name,
     )
-    return log, _report(table, log, issues)
+    return log, _report(table, log, issues, usual)
+
+
+def _covered_events(
+    events: list[CanonicalEvent], mapping: ColumnMapping, zone: ZoneInfo, issues: _Issues
+) -> tuple[list[CanonicalEvent], tuple[datetime, datetime] | None]:
+    """Segnala date isolate e casi tagliati ai bordi, o li toglie se il consulente lo ha scelto."""
+    usual = usual_period(events)
+
+    def cases() -> dict[str, list[CanonicalEvent]]:
+        return EventLog(origin="real", events=tuple(events)).cases()
+
+    def without(dropped: set[str], code: IssueCode) -> list[CanonicalEvent]:
+        for event in events:
+            if event.case_id in dropped:
+                issues.add(code, event.source_row or 0)
+        return [event for event in events if event.case_id not in dropped]
+
+    if mapping.period is not None:
+        events = without(outside_dates(cases(), mapping.period.since, mapping.period.until, zone), "dropped_outside_period")
+    elif usual is not None:
+        for event in outside_usual(cases(), usual).values():
+            issues.add("date_outside_period", event.source_row or 0)
+
+    kept = cases()
+    # Dopo aver scelto un periodo il bordo e' quello dei casi rimasti.
+    at_start, at_end = cut_cases(kept, usual_period(events) if mapping.period else usual)
+    if mapping.drop_cut_cases:
+        return without(at_start | at_end, "dropped_cut"), usual
+    for case in kept:
+        if case in at_start:
+            issues.add("cut_at_start", kept[case][0].source_row or 0)
+        if case in at_end:
+            issues.add("cut_at_end", kept[case][-1].source_row or 0)
+    return events, usual
 
 
 def _pair_transitions(raw: list[tuple[int, CanonicalEvent, str | None]], issues: _Issues) -> list[CanonicalEvent]:
@@ -351,14 +454,16 @@ def _with_start(event: CanonicalEvent, start: datetime, *, merge: CanonicalEvent
     )
 
 
-def _deduplicate(events: list[CanonicalEvent], issues: _Issues) -> list[CanonicalEvent]:
+def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bool) -> list[CanonicalEvent]:
+    """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``."""
     seen: set[tuple] = set()
     kept: list[CanonicalEvent] = []
     for event in events:
         key = (event.case_id, event.activity, event.start, event.end, event.resource)
         if key in seen:
-            issues.add("duplicate_event", event.source_row or 0)
-            continue
+            issues.add("merged_duplicate" if merge else "possible_duplicate", event.source_row or 0)
+            if merge:
+                continue
         seen.add(key)
         kept.append(event)
     return kept
@@ -371,7 +476,7 @@ def _attributes(row, columns, cell, mapping: ColumnMapping, zone: ZoneInfo, issu
         if not raw:
             continue
         if attribute.type == "number":
-            number = _parse_number(raw, mapping.numbers)
+            number = parse_number(raw, mapping.numbers)
             if number is None:
                 issues.add("unreadable_number", line)
                 continue
@@ -395,11 +500,15 @@ def _parse_time(raw: str, pattern: str | None, zone: ZoneInfo) -> datetime | Non
     return moment if moment.tzinfo else moment.replace(tzinfo=zone)
 
 
-_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?$")
+#: Anche con l'esponente: Excel e molti gestionali scrivono 28 milioni «2.8E7».
+_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?([eE][+-]?\d{1,2})?$")
 
 
-def _parse_number(raw: str, numbers: NumberFormat) -> float | None:
+def parse_number(raw: str, numbers: NumberFormat) -> float | None:
+    """Il numero scritto nel formato del file, o ``None`` se non e' un numero."""
     text = raw.replace(" ", " ").strip()
+    if numbers.thousands and numbers.thousands in text and "e" in text.casefold():
+        return None  # con l'esponente le migliaia non si separano: «2.8E7» qui diventerebbe 280 milioni
     if numbers.thousands:
         text = text.replace(numbers.thousands, "")
     if numbers.decimal == ",":
@@ -408,7 +517,7 @@ def _parse_number(raw: str, numbers: NumberFormat) -> float | None:
     return float(text) if _NUMBER.match(text) else None
 
 
-def _report(table: Table, log: EventLog, issues: _Issues) -> QualityReport:
+def _report(table: Table, log: EventLog, issues: _Issues, usual: tuple[datetime, datetime] | None) -> QualityReport:
     starts = [event.start for event in log.events if event.start]
     ends = [event.end for event in log.events]
     return QualityReport(
@@ -421,4 +530,6 @@ def _report(table: Table, log: EventLog, issues: _Issues) -> QualityReport:
         period_end=max(ends) if ends else None,
         events_without_start=sum(1 for event in log.events if event.start is None),
         issues=issues.all(),
+        usual_start=usual[0] if usual else None,
+        usual_end=usual[1] if usual else None,
     )

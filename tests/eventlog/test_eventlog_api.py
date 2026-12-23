@@ -172,7 +172,7 @@ def test_mapping_returns_quality_matches_and_kpis_and_is_saved(client):
     body = response.json()
     assert body["event_log"]["status"] == "mapped"
     assert body["quality"]["events"] == 5
-    assert body["quality"]["rows_excluded"] == 3
+    assert body["quality"]["rows_excluded"] == 4
     codes = {issue["code"] for issue in body["quality"]["issues"]}
     assert {"missing_case_id", "unreadable_timestamp", "end_before_start", "duplicate_event"} <= codes
     matches = {m["activity"]: m["element_id"] for m in body["activities"]["matches"]}
@@ -435,6 +435,8 @@ def test_conformance_replays_the_cases_on_the_process_model(client):
     assert body["cases"] == 2
     assert body["fitting_cases"] == 1
     assert 0 < body["fitness"] < 1
+    # Il disegno e' una strada sola e nessuno salta l'inizio: niente di permesso resta inutilizzato.
+    assert body["precision"] == {"value": 1.0, "allowed": 5, "unused": 0, "unused_paths": []}
     deviations = {d["element_id"]: d for d in body["deviations"]}
     assert deviations["T3"]["executed_out_of_order"] == 1
     assert deviations["T2"]["left_waiting"] == 1
@@ -442,6 +444,8 @@ def test_conformance_replays_the_cases_on_the_process_model(client):
     assert deviations["T2"]["cases_affected"] == 1
     assert body["bpmn_version_id"] == body["mapping_bpmn_version_id"]
     assert body["warnings"] == []
+    # Due casi non bastano per dire una durata tipica.
+    assert body["step_impacts"] == []
 
 
 def test_conformance_of_another_tenant_log_is_not_found(client):
@@ -452,3 +456,19 @@ def test_conformance_of_another_tenant_log_is_not_found(client):
     response = client.get(f"/v1/workspace/event-logs/{log_id}/conformance", headers=_tenant())
 
     assert response.status_code == 404
+
+
+def test_comparison_reads_the_mapped_log_and_explains_bad_choices(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log_id = _upload(client, headers, process_id).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/comparison"
+
+    assert client.get(url, headers=headers).status_code == 409
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers)
+
+    body = client.get(url, params={"first": "Ricevi richiesta", "then": "Paga fornitore"}, headers=headers).json()
+    assert body["cases"] >= body["concluded"] > 0
+    assert body["transition"]["spread"]["typical"] > 0
+    assert client.get(url, params={"step": "Inventato"}, headers=headers).status_code == 422
+    assert client.get(url, headers=_tenant()).status_code == 404

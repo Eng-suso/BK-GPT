@@ -4,6 +4,8 @@ import asyncio
 import json
 import re
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from hmac import compare_digest
 
@@ -12,6 +14,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from backend import rate_limits
 from backend.settings import environment_is_open, settings
 
 
@@ -47,6 +50,16 @@ def set_current_tenant_id(tenant_id: str) -> Token[str | None]:
 
 def reset_current_tenant_id(token: Token[str | None]) -> None:
     _tenant_id.reset(token)
+
+
+@contextmanager
+def acting_as(tenant_id: str) -> Iterator[None]:
+    """Il blocco lavora in questo spazio, qualunque sia quello della richiesta."""
+    token = set_current_tenant_id(tenant_id)
+    try:
+        yield
+    finally:
+        reset_current_tenant_id(token)
 
 
 def account_tenant_id(subject: str) -> str:
@@ -304,9 +317,26 @@ async def require_principal(
     principal = await run_in_threadpool(
         _resolve_principal, credentials, x_delir_tenant_id, x_delir_user_id
     )
+    # Qui e non rotta per rotta: una rotta nuova e' limitata senza ricordarsene.
+    rate_limits.ACCOUNT.check(principal.tenant_id)
     _bind_principal(principal)
     request.state.auth_principal = principal
     return principal
+
+
+def verify_bearer(authorization: str) -> None:
+    """Solo la prova dell'identita', da un'intestazione `Authorization` intera.
+
+    Serve a chi deve sapere se vale la pena leggere il corpo di una richiesta
+    prima che la rotta la prenda in mano (`api/http_guards.py`).
+
+    Raises:
+        HTTPException: come `require_principal`.
+    """
+    scheme, _, token = authorization.partition(" ")
+    subject, auth_mode, email = _authenticate_bearer(token.strip() if scheme.lower() == "bearer" else None)
+    if auth_mode == SUPABASE_PROVIDER and subject:
+        _account_principal(subject, email)
 
 
 def owns_its_workspace(principal: AuthPrincipal) -> bool:

@@ -503,7 +503,7 @@ def graph_retrieve(
         # Una proiezione non verificata fresca non si serve: ne' quella indietro
         # ne' quella di cui non si sa. Si legge la verita' su Postgres, con
         # meno archi ma nessuno falso.
-        projection = projection_report(scope.client_id)
+        projection = projection_report(consultant_id, scope.client_id)
         expand = _expand if projection.readable else _expand_canonical_for(consultant_id)
         triples, truncated = expand(
             client_id, seeds, process_id, max_hops, limit, allowed_nodes
@@ -512,7 +512,7 @@ def graph_retrieve(
             _hydrate(consultant_id, scope, triples, authorized_sources) if triples else []
         )
     except Exception as exc:  # noqa: BLE001 — la lettura non deve mai far fallire il tool
-        degradation_counters.bump("graph_retrieve", "error", detail=str(exc))
+        degradation_counters.bump("graph_retrieve", "error", detail=exc)
         return {"status": "error", "matches": [], "count": 0, "chunks": [], "reason": str(exc)}
 
     if relation_focus:

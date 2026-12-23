@@ -396,7 +396,7 @@ def adjudicate(
         # merge fuzzy saltato: si crea una nuova entita', il merge mancato si
         # recupera con lo sweep. Ma va reso visibile: un LLM giu' = il grafo
         # accumula duplicati in silenzio.
-        degradation_counters.bump("entity_resolution", "llm_failed", detail=str(exc))
+        degradation_counters.bump("entity_resolution", "llm_failed", detail=exc)
         return None
 
     verdict = _coerce_verdict(raw)
@@ -581,7 +581,7 @@ def plan_resolution(
             }
     except Exception as exc:  # noqa: BLE001 — best-effort, come il ramo largo qui sotto
         # Nessun match, ma i nomi nuovi entrano comunque con il loro vettore.
-        degradation_counters.bump("entity_resolution", "plan_failed", detail=str(exc))
+        degradation_counters.bump("entity_resolution", "plan_failed", detail=exc)
         vec_by_display = _embed_names(list(uniq.values()))
         return ResolutionPlan(
             matches={},
@@ -619,10 +619,7 @@ def plan_resolution(
             hit = decide(sl, name=uniq[key], entity_type=_OTHER, context=context, llm=model)
             if hit is not None:
                 matches[key] = ResolvedEntity(hit.entity_id, hit.canonical_name, hit.method)
-                logger.info(
-                    "entity resolution: %r -> %r (%s)",
-                    uniq[key], hit.canonical_name, hit.method,
-                )
+                logger.info("entity resolution: riusata %s (%s)", hit.entity_id, hit.method)
     except OperationNotOpen:
         # Anche qui: il rifiuto per operazione mancante non e' un guasto da
         # degradare. Questo `except` e' il piu' largo dei due, e lasciarlo
@@ -632,7 +629,7 @@ def plan_resolution(
         # La resolution e' best-effort (INV: merge mancato -> sweep). Un suo
         # errore (pg_trgm assente, DB, embedder) NON deve far perdere l'intero
         # pacchetto di evidenza: si degrada a "nessun match", il write procede.
-        degradation_counters.bump("entity_resolution", "plan_failed", detail=str(exc))
+        degradation_counters.bump("entity_resolution", "plan_failed", detail=exc)
         return ResolutionPlan(matches={}, name_vectors=name_vectors)
 
     return ResolutionPlan(matches=matches, name_vectors=name_vectors)

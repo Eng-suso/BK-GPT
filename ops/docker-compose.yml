@@ -4,7 +4,7 @@
 #   cp .env.example .env      # e cambia le password
 #   docker compose up -d
 #
-# Niente e' esposto oltre 127.0.0.1. Sulla Oracle Free VM questi servizi
+# Niente e' esposto oltre 127.0.0.1. Sulla macchina di produzione questi servizi
 # restano sulla rete docker interna, mai sulla :443; l'accesso passa solo
 # dal gateway applicativo (INV-9).
 #
@@ -13,7 +13,7 @@
 
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     container_name: delir-postgres
     restart: unless-stopped
     environment:
@@ -25,19 +25,22 @@ services:
       DELIR_WORKER_PASSWORD: ${DELIR_WORKER_PASSWORD:?serve DELIR_WORKER_PASSWORD}
       DELIR_MEM0_PASSWORD: ${DELIR_MEM0_PASSWORD:?serve DELIR_MEM0_PASSWORD}
       DELIR_WORKSPACE_PASSWORD: ${DELIR_WORKSPACE_PASSWORD:?serve DELIR_WORKSPACE_PASSWORD}
+      DELIR_WORKSPACE_APP_PASSWORD: ${DELIR_WORKSPACE_APP_PASSWORD:-}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - delir_pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U delir_super -d delir"]
+      # Via TCP: al primo avvio l'init gira su un server che ascolta solo sul socket,
+      # e chi aspetta "healthy" (il servizio `migrate`) partirebbe troppo presto.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U delir_super -d delir"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   neo4j:
-    image: neo4j:5-community
+    image: neo4j:5-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
     container_name: delir-neo4j
     restart: unless-stopped
     environment:
@@ -63,7 +66,7 @@ services:
   # torch e i modelli; il backend chiama la sua API asincrona e riceve il
   # DoclingDocument JSON (backend/workspace_services/evidence/documents.py).
   docling:
-    image: quay.io/docling-project/docling-serve-cpu:${DOCLING_SERVE_TAG:-v1.35.0}
+    image: ghcr.io/docling-project/docling-serve-cpu:v1.35.0@sha256:79e5fcd19ab227ed36323fa5fa31820d14d53efc4f073417ba37be7931c7af0a
     container_name: delir-docling
     restart: unless-stopped
     environment:

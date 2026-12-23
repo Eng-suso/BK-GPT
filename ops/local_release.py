@@ -42,6 +42,7 @@ SECRET_KEYS = (
     "DELIR_WORKER_PASSWORD",
     "DELIR_MEM0_PASSWORD",
     "DELIR_WORKSPACE_PASSWORD",
+    "DELIR_WORKSPACE_APP_PASSWORD",
     "NEO4J_PASSWORD",
     "DELIR_API_TOKEN",
     "DELIR_ADMIN_TOKEN",
@@ -66,7 +67,6 @@ COMPOSE_ENV_KEYS = (
     "SUPABASE_URL",
     "SUPABASE_PUBLISHABLE_KEY",
     "DELIR_IMAGE_TAG",
-    "DOCLING_SERVE_TAG",
     "PROSIMOS_WORKERS",
     "DELIR_IMAGE",
 )
@@ -105,6 +105,7 @@ class LocalReleaseSettings(Settings):
     DELIR_WORKER_PASSWORD: SecretStr
     DELIR_MEM0_PASSWORD: SecretStr
     DELIR_WORKSPACE_PASSWORD: SecretStr
+    DELIR_WORKSPACE_APP_PASSWORD: SecretStr
     neo4j_password: SecretStr
     delir_api_token: SecretStr
     delir_admin_token: SecretStr
@@ -120,6 +121,7 @@ class LocalReleaseSettings(Settings):
         "DELIR_WORKER_PASSWORD",
         "DELIR_MEM0_PASSWORD",
         "DELIR_WORKSPACE_PASSWORD",
+        "DELIR_WORKSPACE_APP_PASSWORD",
         "neo4j_password",
         "delir_api_token",
         "delir_admin_token",
@@ -140,6 +142,9 @@ class LocalReleaseSettings(Settings):
         ]
         if not allowed or any(not TENANT_PATTERN.fullmatch(item) for item in allowed):
             raise ValueError("allowlist tenant non valida")
+        if len(allowed) > 1:
+            # Come l'app (SEC-02): il token condiviso li aprirebbe tutti.
+            raise ValueError("un solo tenant con il token condiviso")
         if self.delir_default_tenant_id not in allowed:
             raise ValueError("tenant di default assente dalla allowlist")
         if self.DELIR_PUBLIC_ORIGIN != f"http://127.0.0.1:{self.APP_PORT}":
@@ -355,7 +360,7 @@ def compose_command(mode: str) -> list[str]:
 
 def assert_isolated_config(config: dict, mode: str) -> None:
     stack, prefix, expected_ports = MODES[mode]
-    services = {"postgres", "neo4j", "docling", "prosimos", "app"}
+    services = {"postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "egress", "file-reader", "app"}
     if config.get("name") != stack or set(config.get("services", {})) != services:
         raise ValueError("project name o servizi Compose non isolati")
     for name, service in config["services"].items():
@@ -370,7 +375,8 @@ def assert_isolated_config(config: dict, mode: str) -> None:
     if any(item.get("external", False) for item in volumes.values()):
         raise ValueError("volume esterno non ammesso")
     networks = config.get("networks", {})
-    if {item.get("name") for item in networks.values()} != {f"{stack}_default"}:
+    expected_networks = {f"{stack}_{suffix}" for suffix in ("default", "outside", "readers", "file_reader")}
+    if {item.get("name") for item in networks.values()} != expected_networks:
         raise ValueError("rete Compose non isolata")
     if any(item.get("external", False) for item in networks.values()):
         raise ValueError("rete esterna non ammessa")

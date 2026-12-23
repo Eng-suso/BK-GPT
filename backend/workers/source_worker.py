@@ -43,7 +43,7 @@ def _work_one(row: dict) -> bool:
     Returns:
         `True` se la fonte e' stata letta, `False` se no.
     """
-    from backend.workspace_services.evidence.documents import DocumentServiceUnavailable
+    from backend.workspace_services.evidence.confined import ReaderInterrupted
     from backend.workspace_services.source_ingestion import (
         SourceFileError,
         parse_source_file,
@@ -63,9 +63,9 @@ def _work_one(row: dict) -> bool:
         except SourceFileError as exc:
             wd.fail_source_acquisition(row["id"], error=str(exc), permanent=True)
             return False
-        except DocumentServiceUnavailable as exc:
+        except ReaderInterrupted as exc:
             wd.fail_source_acquisition(row["id"], error=str(exc), permanent=False)
-            logger.warning("fonte %s: lettore dei documenti non disponibile, si riprova", row["id"])
+            logger.warning("fonte %s: lettura interrotta (%s), si riprova", row["id"], type(exc).__name__)
             return False
         except Exception as exc:  # noqa: BLE001 - un guasto inatteso non ferma la coda
             logger.exception("fonte %s: lettura fallita", row["id"])
@@ -93,14 +93,19 @@ def acquire_in_request(source_id: str, name: str, payload: bytes) -> dict | None
     nello stesso istante, la legge una seconda volta e scrive lo stesso esito.
 
     Returns:
-        La fonte aggiornata, o `None` se nel frattempo e' sparita.
+        La fonte aggiornata, o `None` se nel frattempo e' sparita o la lettura e'
+        stata interrotta: resta in coda, e la riprende il worker.
     """
+    from backend.workspace_services.evidence.confined import ReaderInterrupted
     from backend.workspace_services.source_ingestion import SourceFileError, parse_source_file
 
     try:
         parsed = parse_source_file(name, payload, None)
     except SourceFileError as exc:
         return wd.fail_source_acquisition(source_id, error=str(exc), permanent=True)
+    except ReaderInterrupted:
+        logger.warning("fonte %s: lettura interrotta nella richiesta, la riprende il worker", source_id)
+        return None
     return wd.complete_source_acquisition(source_id, parsed)
 
 

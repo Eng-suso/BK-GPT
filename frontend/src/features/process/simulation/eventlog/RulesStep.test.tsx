@@ -1,0 +1,142 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { HttpError } from "@/lib/http";
+import { i18n } from "@/lib/i18n";
+
+import { CONFORMANCE } from "./conformanceFixture";
+import type { SavedRule } from "./rulesApi";
+
+const http = vi.fn();
+vi.mock("@/lib/http", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/http")>("@/lib/http");
+  return { ...actual, http: (path: string, options?: unknown) => http(path, options) };
+});
+
+const { RulesStep } = await import("./RulesStep");
+
+const BEFORE = { kind: "before", step: "Merce", other: "Paga", within_days: null, times: null, when: null };
+const SAVED = { id: "r1", text: "niente pagamento senza merce", rule: BEFORE } as SavedRule;
+const WORDS = { steps: ["Ordine", "Merce", "Paga"], people: true, columns: [{ name: "Importo", number: true, minimum: 1, maximum: 90_000, values: [] }] };
+
+/** Un backend finto con le sue regole: chi salva una versione vecchia riceve 409. */
+let server: { revision: number; closed_by: string[]; rules: SavedRule[] };
+let interpreted: { rules: unknown[]; not_understood: string | null };
+
+function backend(path: string, options?: { method?: string; body?: { revision: number; closed_by: string[] | null; rules: SavedRule[] } }): unknown {
+  if (options?.method === "PUT" && options.body) {
+    if (options.body.revision !== server.revision) throw new HttpError(409, "Regole cambiate da un collega.");
+    server = { revision: server.revision + 1, closed_by: options.body.closed_by ?? server.closed_by, rules: options.body.rules };
+    return server;
+  }
+  if (path.endsWith("/interpret")) return interpreted;
+  if (path.endsWith("/words")) return WORDS;
+  if (path.includes("/compliance/cases")) return { total: 1, cases: [{ case_id: "PO-7", reason: "missing", rows: [9] }] };
+  if (path.includes("/case?")) {
+    return { case_id: "PO-7", events: [
+      { activity: "Ordine", start: null, end: "2026-01-01T09:00:00Z", person: "anna", row: 8, details: { Importo: "120" } },
+      { activity: "Paga", start: null, end: "2026-01-03T09:00:00Z", person: null, row: 9, details: { Importo: "120" } },
+    ] };
+  }
+  return {
+    ...server, cases: 100, concluded: 90, closed_by: server.closed_by.length ? server.closed_by : ["Paga"], other_endings: [{ activity: "Annulla", cases: 4 }], steps: WORDS.steps,
+    rules: server.rules.map((rule) => ({ ...rule, counts: { violated: 1, respected: 89, unknown: 10, not_applicable: 0 }, reasons: { missing: 1, still_open: 10 }, problem: null })),
+  };
+}
+
+function renderStep() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RulesStep log={CONFORMANCE.event_log} onNext={vi.fn()} /></QueryClientProvider>);
+  return userEvent.setup();
+}
+
+describe("RulesStep", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("it");
+    server = { revision: 0, closed_by: [], rules: [] };
+    interpreted = { rules: [BEFORE], not_understood: null };
+    http.mockReset();
+    http.mockImplementation(async (path: string, options?: { method?: string }) => backend(path, options));
+  });
+
+  it("repeats the rule back before saving it, then says who breaks it", async () => {
+    const user = renderStep();
+    await user.type(await screen.findByLabelText("Scrivi una regola"), "niente pagamento senza merce");
+    await user.click(screen.getByRole("button", { name: "Leggi la regola" }));
+
+    const proposal = within(await screen.findByRole("region", { name: "Ho capito così. È giusto?" }));
+    expect(proposal.getByText("Prima di «Paga» deve esserci già stato «Merce».")).toBeInTheDocument();
+    expect(server.rules).toEqual([]);
+
+    await user.click(proposal.getByRole("button", { name: "Salva e controlla" }));
+    expect(await screen.findByText("Violata")).toBeInTheDocument();
+    expect(screen.getByText("Hai scritto: «niente pagamento senza merce»")).toBeInTheDocument();
+    expect(screen.getByText("10 casi: caso ancora aperto, può ancora succedere")).toBeInTheDocument();
+    expect(screen.getByLabelText("Scrivi una regola")).toHaveValue("");
+  });
+
+  it("says which part of the sentence cannot be checked", async () => {
+    interpreted = { rules: [], not_understood: "firmato dal direttore" };
+    const user = renderStep();
+    await user.type(await screen.findByLabelText("Scrivi una regola"), "firmato dal direttore{Enter}");
+    expect(await screen.findByText("Non so controllare: «firmato dal direttore»")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salva e controlla" })).toBeNull();
+  });
+
+  it("opens the case that proves the violation", async () => {
+    server = { revision: 1, closed_by: [], rules: [SAVED] };
+    const user = renderStep();
+    await user.click(await screen.findByRole("button", { name: "1 caso la viola" }));
+    expect(screen.getByRole("button", { name: /non riguardati/ })).toBeDisabled();
+    await user.click(await screen.findByRole("button", { name: /PO-7/ }));
+
+    const timeline = within(await screen.findByRole("region", { name: "Che cosa è successo nel caso PO-7" }));
+    expect(timeline.getAllByRole("listitem")).toHaveLength(2);
+    expect(timeline.getByText("Conta per l'esito").closest("li")).toHaveTextContent("Paga");
+    expect(timeline.queryByText(/Importo/)).toBeNull();
+    expect(screen.getByText("Dati del caso")).toBeInTheDocument();
+  });
+
+  it("builds a rule with choices, without the model", async () => {
+    const user = renderStep();
+    await user.click(await screen.findByRole("button", { name: "Componi con le scelte" }));
+    const form = within(screen.getByRole("region", { name: "Componi con le scelte" }));
+    expect(form.getByRole("button", { name: "Salva e controlla" })).toBeDisabled();
+    await user.selectOptions(form.getByLabelText("Che tipo di regola"), "must_happen");
+    await user.selectOptions(form.getByLabelText("Passo obbligatorio"), "Merce");
+    await user.selectOptions(form.getByLabelText("Vale solo se"), "Importo");
+    await user.type(form.getByLabelText("Valore"), "10000");
+    expect(form.getByText("In ogni caso deve esserci «Merce», solo se Importo è almeno 10.000.")).toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Salva e controlla" }));
+
+    expect(await screen.findByText("Violata")).toBeInTheDocument();
+    expect(server.rules[0]?.rule).toMatchObject({ kind: "must_happen", step: "Merce", when: { column: "Importo", operator: "at_least", number: 10_000 } });
+    expect(http).not.toHaveBeenCalledWith(expect.stringContaining("interpret"), expect.anything());
+  });
+
+  it("lets the consultant say which other step ends a case", async () => {
+    server = { revision: 1, closed_by: [], rules: [SAVED] };
+    const user = renderStep();
+    await user.click(await screen.findByRole("button", { name: "«Annulla» è un finale" }));
+    expect(await screen.findByText("oppure «Annulla»")).toBeInTheDocument();
+    expect(server).toMatchObject({ closed_by: ["Paga", "Annulla"], rules: [{ id: "r1" }] });
+  });
+
+  it("does not overwrite a colleague and offers to reload", async () => {
+    server = { revision: 1, closed_by: [], rules: [SAVED] };
+    const user = renderStep();
+    await screen.findByText("Violata");
+    server.revision = 5;
+    await user.click(screen.getByRole("button", { name: "Elimina" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Elimina" }));
+    expect((await screen.findAllByText("Regole cambiate da un collega.")).length).toBeGreaterThan(0);
+    expect(server.rules).toHaveLength(1);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annulla" }));
+    await user.click(screen.getByRole("button", { name: "Ricarica le regole" }));
+    await user.click(await screen.findByRole("button", { name: "Elimina" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Elimina" }));
+    expect(await screen.findByText(/Ancora nessuna regola/)).toBeInTheDocument();
+  });
+});

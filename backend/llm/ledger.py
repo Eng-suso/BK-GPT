@@ -25,15 +25,20 @@ colonna e' quella forma li'.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
+from backend.local_store import across_tenants
 from backend.llm.operation import OperationKind
 from backend.llm.prices import estimate_cost
 from backend.llm.tasks import LlmTask
+from backend.security import acting_as
 from backend.workspace_storage import WorkspaceLlmUsage, workspace_connection
 
 # `cache_hit` non e' una chiamata: e' una chiamata **evitata**. Tenerla dentro le
@@ -137,6 +142,17 @@ def _finestra(giorni: int | None, since: str | None, until: str | None) -> tuple
     return inizio, fine
 
 
+@contextmanager
+def _registro(tenant_id: str | None) -> Iterator[Session]:
+    """Il registro di uno spazio di lavoro; di tutti solo se la domanda non ne nomina uno."""
+    if tenant_id is None:
+        with workspace_connection() as session, across_tenants(session):
+            yield session
+    else:
+        with acting_as(tenant_id), workspace_connection() as session:
+            yield session
+
+
 def _condizioni(inizio: str, fine: str, tenant_id: str | None, user_id: str | None = None):
     where = [WorkspaceLlmUsage.created_at >= inizio, WorkspaceLlmUsage.created_at < fine]
     if tenant_id is not None:
@@ -232,11 +248,26 @@ def totale(
 ) -> Totale:
     """Il consumo complessivo di una finestra, di tutti o di un solo consulente."""
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = session.execute(
             select(*_COLONNE).where(*_condizioni(inizio, fine, tenant_id, user_id))
         ).all()
     return _somma(righe)
+
+
+def per_tenant(inizio: str, fine: str) -> dict[str, tuple[Totale, Totale]]:
+    """Il consumo di ogni account in un periodo: `(modelli, audio)`, come `per_finestre`."""
+    with _registro(None) as session:
+        righe = session.execute(
+            select(WorkspaceLlmUsage.tenant_id, WorkspaceLlmUsage.task, *_COLONNE).where(
+                *_condizioni(inizio, fine, None)
+            )
+        ).all()
+    gruppi: dict[str, tuple[list, list]] = {}
+    for riga in righe:
+        modelli, audio = gruppi.setdefault(riga.tenant_id, ([], []))
+        (audio if riga.task in COMPITI_AUDIO and (riga.audio_seconds or 0) > 0 else modelli).append(riga)
+    return {tenant: (_somma(modelli), _somma(audio)) for tenant, (modelli, audio) in gruppi.items()}
 
 
 def per_finestre(
@@ -263,7 +294,7 @@ def per_finestre(
     """
     if not inizi:
         return {}, {}
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = session.execute(
             select(
                 WorkspaceLlmUsage.created_at, WorkspaceLlmUsage.task, WorkspaceLlmUsage.operation_kind, *_COLONNE
@@ -312,7 +343,7 @@ def per(
     colonna = DIMENSIONI[dimensione]
     inizio, fine = _finestra(giorni, since, until)
 
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = session.execute(
             select(colonna.label("chiave"), *_COLONNE).where(
                 *_condizioni(inizio, fine, tenant_id, user_id)
@@ -341,7 +372,7 @@ def per_giorno(
     ieri era normale, e la domanda da cui e' nato tutto era proprio quella.
     """
     inizio, fine = _finestra(giorni, None, None)
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = session.execute(
             select(
                 func.substr(WorkspaceLlmUsage.created_at, 1, 10).label("chiave"), *_COLONNE
@@ -382,7 +413,7 @@ def costo_dei_retry(
     """«Quanto costano i retry» come query, che e' il motivo per cui `attempt`
     e' una colonna e non un dettaglio del log."""
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = session.execute(
             select(WorkspaceLlmUsage.attempt, *_COLONNE).where(
                 *_condizioni(inizio, fine, tenant_id)
@@ -437,7 +468,7 @@ def peso_del_ragionamento(
 ) -> list[PesoDelRagionamento]:
     """Quanto ragionamento paga ogni compito, dal piu' pesante."""
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = session.execute(
             select(
                 WorkspaceLlmUsage.task,
@@ -522,7 +553,7 @@ def costo_per_as_is_validato(
 
     inizio, fine = _finestra(giorni, since, until)
 
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         where_validazioni = [
             WorkspaceBpmnReviewVersion.status == "approved",
             WorkspaceBpmnReviewVersion.created_at >= inizio,
@@ -616,7 +647,7 @@ def modelli_da_prezzare(
     from backend.llm.prices import price_for
 
     inizio, fine = _finestra(giorni, since, until)
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = session.execute(
             select(
                 WorkspaceLlmUsage.model,
@@ -695,7 +726,7 @@ def ricalcola_costi_mancanti(
     esaminate = valorizzate = ancora = 0
     recuperato = Decimal(0)
 
-    with workspace_connection() as session:
+    with _registro(tenant_id) as session:
         righe = (
             session.query(WorkspaceLlmUsage)
             .filter(

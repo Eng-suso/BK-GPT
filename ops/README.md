@@ -4,7 +4,7 @@ Un solo `docker-compose` (INV-3): **Postgres** (canonical, INV-1) + **Neo4j
 Community** (projection grafo tipizzato). **Mem0 OSS** non è un servizio: è una
 libreria in-process nel backend, col vector store nel database `mem0`.
 
-Tutto su `127.0.0.1`. Sulla Oracle Free VM resta sulla rete docker interna,
+Tutto su `127.0.0.1`. Sulla macchina di produzione ([aws.md](aws.md)) resta sulla rete docker interna,
 mai sulla `:443`; l'accesso passa dal gateway applicativo (INV-9).
 
 ## Avvio
@@ -23,9 +23,12 @@ Al primo avvio del volume Postgres girano, come superuser:
 - `postgres/init/02-workspace.sh` — ruolo `delir_workspace`, database
   `workspace` che possiede (stato operativo: clienti/progetti/processi/BPMN/
   simulazioni + cronologia chat + indice memoria episodica + checkpoint
-  LangGraph)
+  LangGraph); con `DELIR_WORKSPACE_APP_PASSWORD` anche `delir_workspace_app`, il
+  ruolo dell'app in produzione: legge e scrive righe, non può togliere la RLS
 
-Gli script di inizializzazione girano solo alla creazione del volume. Non
+Gli script di inizializzazione girano solo alla creazione del volume: su un volume nato prima di `delir_workspace_app`
+il ruolo va creato a mano con l'SQL di `postgres/init/02-workspace.sh`, più, per le tabelle che ci sono già,
+`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public` e `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public` a quel ruolo. Non
 eliminare il volume DEV per rieseguirli: prima serve un piano di migrazione o
 di ripristino dei dati.
 
@@ -52,11 +55,11 @@ In sviluppo i worker delle code sono spenti (`WORKERS_IN_PROCESS=false` nel
 | Ruolo | Uso | Privilegi |
 |---|---|---|
 | `delir_super` | solo entrypoint + bootstrap | superuser (mai usato dall'app) |
-| `delir_migrator` | Alembic | owner schema `public`, `NOCREATEROLE` |
-| `delir_app` | backend | solo DML, `NOBYPASSRLS`, non-owner; su `graph_outbox`/`mem0_projection_log` solo `INSERT` |
-| `delir_worker` | worker outbox | solo `SELECT/UPDATE` sulle due code |
+| `delir_migrator` | Alembic e script di riparazione; in produzione solo il servizio `migrate` | owner schema `public`, `NOCREATEROLE` |
+| `delir_app` | backend | solo DML, `NOBYPASSRLS`, non-owner; su `graph_outbox`/`mem0_projection_log` solo `INSERT`; lo stato delle proprie code dalle viste `v_app_*` (0021), mai il payload |
+| `delir_worker` | worker delle code; in produzione solo il servizio `worker` | solo `SELECT/UPDATE` sulle due code |
 | `delir_mem0` | Mem0 OSS | owner del database `mem0` (isolato dallo schema canonical) |
-| `delir_workspace` | stato operativo | owner del database `workspace` (isolato: churn alto, niente RLS) |
+| `delir_workspace` | stato operativo | owner del database `workspace` (isolato: churn alto; RLS per spazio di lavoro, 0047) |
 
 `delir_app` non possiede le tabelle → `FORCE ROW LEVEL SECURITY` (0005) vale anche per lui.
 
@@ -175,7 +178,8 @@ FastAPI avvia tre task di background (`backend/workers/supervisor.py`) —
 ingest + graph + mem0 — che drenano le code, loggano il backlog ogni ~2 min e
 potano le righe processate > 14 giorni ogni ora. Nessun processo separato.
 
-Per scalare / isolarli: `WORKERS_IN_PROCESS=false` + service dedicati.
+In produzione girano nel servizio `worker` (`python -m backend.workers.canonical_worker`): l'app non ha la password
+di `delir_worker` (SEC-11).
 `FOR UPDATE SKIP LOCKED` rende sicuro anche farli girare in parallelo.
 
 ```bash
@@ -400,11 +404,17 @@ curl -s http://127.0.0.1:8000/health/ready
 
 | Cosa | Dove |
 |---|---|
-| Migrazioni | `ops/docker/entrypoint.sh` → `python -m scripts.migrate` (entrambe le tracce, sotto advisory lock), poi uvicorn. L'app non migra (`RUN_MIGRATIONS_ON_STARTUP=false`) |
+| Migrazioni | servizio `migrate`: `python -m scripts.migrate` (entrambe le tracce, sotto advisory lock), poi esce. `app` e `worker` partono solo se e' andato bene; `docker compose logs migrate` dice perche' no. L'app non migra (`RUN_MIGRATIONS_ON_STARTUP=false`) |
+| Password del database | `delir_migrator` solo in `migrate`, `delir_worker` solo in `worker` (SEC-11). `delir_app` e `delir_mem0` in `app` e `worker`; `delir_workspace` in tutti e tre: se l'app e' compromessa si cambiano queste tre. `queue_admin` e `kg_reproject` si lanciano a mano, mai dal container dell'app |
+| Code del canonical | servizio `worker` (ingestion, Neo4j, Mem0). Fermo o bloccato: `docker compose ps` lo dice `unhealthy`, il pannello Stato mostra `canonical_worker:stopped` o `stalled`. Il pannello conta solo le code di chi guarda: per tutti, `queue_admin list` |
 | Processi | un solo worker uvicorn: i lock dei turni di chat sono in memoria (B4) |
 | File caricati | volume `delir_appdata` → `/app/data`. Va nel backup insieme ai tre database |
+| Lettura dei file | `file-reader`: apre i file dei clienti senza segreti e senza rete verso i database (SEC-21). Prova: `ops/container_check.sh` |
+| Uscita verso Internet | la rete `default` non ne ha una. `app` e `worker` passano da `egress`, che apre solo gli host di `DELIR_EGRESS_ALLOWED_HOSTS` (SEC-25); il backup sta su `outside` per S3. Un rifiuto si legge in `docker compose logs egress`. `cloudflared`, se gira in un container, va messo su **entrambe** le reti: `default` per l'app, `outside` per Cloudflare, con `gw_priority: 1` su questa. Serve Docker 28 o piu' recente |
+| Limiti di richieste | per account e per indirizzo (`backend/rate_limits.py`, SEC-26), sempre accesi in produzione. Contano l'indirizzo di `DELIR_CLIENT_IP_HEADER`: `CF-Connecting-IP` con Cloudflare, `X-Forwarded-For` con un bilanciatore AWS. Un limite raggiunto si legge nei log dell'app: "limite di richieste raggiunto" |
+| Log | senza testi dei clienti (`backend/private_logs.py`): di un errore resta il tipo e la riga di codice. Al massimo 50 MB per servizio, poi Docker toglie i piu' vecchi. Le tracce locali (tempi e token) durano 30 giorni |
 | Simulazioni | `prosimos` (runner di `ops/prosimos/runner`), 2 worker, solo rete interna |
-| Memoria | ogni servizio ha un tetto, totale 11 GB su 12 (`tests/server/test_prod_compose.py`) |
+| Memoria | ogni servizio ha un tetto, totale 13,2 GB su 16, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
 | Salute | `/health` = processo vivo; `/health/ready` = database raggiungibili e a head |
 | Tenant | `DELIR_TENANT_ID` e' sia il default sia l'unico ammesso: un altro tenant riceve 403 |
 

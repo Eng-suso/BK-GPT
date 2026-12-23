@@ -105,6 +105,7 @@
   }
   .ui-inline-notice {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: 12px;
     padding: 14px 16px;
@@ -118,9 +119,10 @@
   .ui-inline-notice-icon { margin-top: 2px; color: var(--primary); }
   .ui-inline-notice[data-tone="warning"] .ui-inline-notice-icon { color: var(--amber-700); }
   .ui-inline-notice[data-tone="error"] .ui-inline-notice-icon { color: var(--color-status-danger); }
+  /* Se i bottoni non lasciano spazio al testo vanno a capo loro, non il testo a una lettera per riga. */
+  .ui-inline-notice-copy { min-width: 0; flex: 1 1 min(14rem, calc(100% - 28px)); }
   .ui-inline-notice-action { flex: none; align-self: center; }
   @media (max-width: 540px) {
-    .ui-inline-notice { flex-wrap: wrap; }
     .ui-inline-notice-action { margin-left: 28px; }
   }
   .ui-surface-floating {

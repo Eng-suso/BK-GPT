@@ -1,9 +1,56 @@
 # Dove siamo adesso
 
+## Interdipendenze tra aree aziendali (2026-12-22)
+
+In Panoramica, «Aree aziendali» apre il grafo direzionale dell'azienda. Selezionare un'area mostra processi, ingressi e consegne. «Macroprocessi» raggruppa processi trasversali alle aree e riusa lo stesso modello anche in più gruppi. Le frecce tratteggiate sono suggerimenti generati dai nomi degli eventi BPMN, da verificare.
+
+Percorso Acquisti eseguito con fixture sintetiche. Schermate DeliR in `docs/vpt/ux/TO-BE-workspace/architettura-aziendale/`. La migration workspace `0050_process_placement` segue la revisione 0049 di main. La prova PostgreSQL è affidata alla CI. Nessun punto scientifico chiuso.
+
+## Flusso Acquisti nel frontend DeliR (2026-12-22)
+
+Prima integrazione verificata in locale su `feat/agent-voice`. La Panoramica apre la mappa interattiva delle interdipendenze; Mappa e catena portano al canvas e al To-Be. Confronto strutturale con ingressi/uscite, lista delle modifiche e percorsi evidenziati. Un confronto di simulazioni correnti apre la preparazione del pilota nel piano di lavoro. I passaggi tra modelli sono suggeriti per nome di evento e segnati da verificare. La proposta BPMN strutturale e lo scenario parametrico restano due oggetti del prodotto con i rispettivi risultati.
+
+Playwright: percorso Acquisti desktop e mobile (2 verdi) e tre regressioni su Review e Scenari. Schermate della PWA in `docs/vpt/ux/TO-BE-workspace/`, su fixture sintetica; aperte e lette le viste principali. Modifiche locali, nessun rilascio o punto scientifico chiuso. L'ultima replica di `origin/main` vista all'avvio divergeva dal branch di lavoro; la riconciliazione resta da fare prima dell'integrazione.
+
+## Audit UX delle alternative To-Be (2026-12-22)
+
+Analisi di prodotto richiesta da Sohay, senza punto di implementazione aperto. Il pannello Scenari ha già alternative rispetto all'AS-IS, variazioni dei parametri e scheda decisionale. Il confronto delle esecuzioni è in un pannello distinto e l'overlay delle attese si disattiva tra ID di modello BPMN diversi. Proposta da discutere: ingresso «Alternative di processo» dalla diagnosi, lista delle modifiche collegata ai diagrammi, impatto stimato e passaggio al pilota. Evidenza: codice e schermate UX-SIM già archiviate; percorso proposto da validare con consulenti. Vedi la voce del 2026-12-22 in LOG.
+
+Integrazione Twiggy: valutare la bozza To-Be precompilata con contesto ereditato e una richiesta mirata quando una regola, un controllo o un dato deve essere confermato. DeliR Review lega già alcuni controlli ai passaggi per ID; resta da verificare la continuità con le alternative.
+
+Priorità confermate da Sohay: mappa, catene, flussi e dipendenze devono dare contesto al percorso To-Be. La sezione «Alternative di processo» resta centrale, dalla proposta guidata al confronto grafico e testuale con l'As-Is, alla stima di impatto e alla scelta per il pilota. Nel caso guida acquisti, la stessa alternativa deve spiegare cosa cambia nel flusso e quali effetti a valle sono stimati o ancora da verificare. Il disegno resta da validare.
+
+Prototipo standalone «DeliR-Acquisti.html» nella cartella delle visualizzazioni Codex della sessione 2026-12-22. Percorso cliccabile Mappa → Catena → Flusso → Alternative → Pilota. Playwright su Chrome a 1366 e 390 px ha verificato il passaggio a Ordini, i due modi di confronto e la scelta del pilota; schermate aperte e lette. Numeri illustrativi e conferma in memoria per la sessione. Nessuna integrazione nel prodotto o misura con un consulente.
+
 Aggiornato: 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
 ## Punti attivi
+
+**MATRICE M3 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`), PR da aprire con il via di Sohayb: regole, precision, fitness.**
+187 valori su 187 e 28 esiti su 28 sul dataset intero. Matrice: 9 verdi, 4 mancanti. Migrazione nuova `0049_compliance_rules`.
+Dentro c'è anche la correzione di un errore di `main`: con il modello predefinito dal 2026-12-19 ogni compito strutturato e la memoria
+rispondevano 400. Arriva in produzione solo unendo questo branch. Prossimo blocco: M4.
+
+**MATRICE M2 fatto sul branch (2026-12-22, `claude/sweet-hopper-l0d8xk`): il dataset intero passa dalle schermate.**
+251.734 casi, 1.595.923 righe, nessuna persa in silenzio; 5 prove, analisi 14-18 s, memoria massima 1,7 GB. 145 valori su 145.
+Corretti anche i rilievi sui confronti di M1 (finali alternativi, passi sovrapposti, margine al 95%). PR #276, unita con il via di Sohayb. Prima del rilascio: il container dell'app passa da 768 MB a 2 GB (`ops/docker-compose.prod.yml`), pensato per la macchina da
+16 GB. Unito `main` con SEC-17: anche i log grandi si aprono nel lettore isolato (container `file-reader`). Prossimo blocco: M3.
+
+**MATRICE M1 fatto (2026-12-22, `claude/sweet-hopper-l0d8xk`): confronti, tempi fra due passi, date fuori periodo e casi tagliati.**
+87 valori su 87 letti a schermo coincidono col calcolo indipendente. Matrice: 5 verdi, 2 parziali, 6 mancanti. Code review fatta.
+Code review e `simplify` applicati. Unito con la PR #271.
+
+**BENCH-01 fatto (2026-12-22, PR #269): 40 valori su 40 letti nel prodotto coincidono col calcolo indipendente.**
+Report in `docs/launch/benchmark-bpic2019.md`. Code review fatta.
+
+**UX-KPI fatto (2026-12-22, PR #268): analisi sulla tela come domande, più la demo acquisti.**
+
+**LOG-02 fatto (2026-12-22, PR #266): quanto pesano i passi fuori dal disegno.**
+
+**LOG-01 fatto (2026-12-22, PR #263): tempi e doppioni dei log importati.** Dettagli e misure in `LOG.md`.
+
+**SEC in corso (2026-12-22, `claude/gifted-mayer-5dtcja`): i 27 controlli della security review a PASS.** Sezione `## SEC` qui sotto.
 
 **B3.1 in corso (2026-12-17, `ccr-9d2a9271-ssadgn`): C4 misurata in `validation_complete`, NO-GO.**
 AED, NGD, CED senza sconfitte; CAR vince 10/23 e perde su BPIC_2012_W; W1 e RED perdono su 4 log
@@ -38,6 +85,173 @@ cambiarla); i 7 e2e rossi anche su `main` vanno guardati a parte.
 Nessuno in corso: G3b è fatto (12 schede NO-GO, sezione `## G3b`). Liberi, con dipendenze
 chiuse: **B3.1**, **B3.2**, **B3.3**, **RAD-02** (tutti dopo G3b), **LIC-01**
 (P0), **ANA-01**, **GT-01**. ENG-02 dopo LIC-01.
+
+## SEC (in corso dal 2026-12-22, `claude/gifted-mayer-5dtcja`): 27 controlli a PASS
+
+Meta decisa da Sohayb il 2026-12-22: tutti i controlli della Security Architecture Review (commit
+`8d9dd4f`) a PASS, ognuno con una prova ripetibile. A ogni correzione si aggiorna anche la pagina
+«DeliR security review» (tracker privato di Sohayb). Un controllo passa a PASS solo quando è su `main` con
+CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
+
+| Controllo | Oggi | Cosa manca |
+| --- | --- | --- |
+| SEC-01 episodi | PASS, su `main` (PR #259) | — |
+| SEC-02 token condiviso | **PASS**, su `main` (PR #260) | la produzione parte solo con Supabase; il token resta per `staging` e `prod-sim`, con un tenant |
+| SEC-03 checkpoint | **PASS**, su `main` (PR #260) | tenant sempre nella chiave, `0046_checkpoint_owner` rinomina quelli esistenti |
+| SEC-04 cancellazione | **PASS**, su `main` (PR #260) | chat e checkpoint in una transazione, anche eliminando processo, progetto o cliente; svuotare lo spazio toglie anche interviste ed evidenze |
+| SEC-05 token admin | **PASS**, su `main` (PR #260) | nessun token admin o `VITE_` nel frontend; bundle costruito con token canary: 0 occorrenze |
+| SEC-06 workspace | **PASS**, su `main` (PR #262) | `0047_workspace_rls`: RLS su ogni tabella con `tenant_id`; `backend/local_store.py` imposta il tenant a ogni transazione, `across_tenants` per code e link pubblici. scelta confermata da Sohayb il 2026-12-22 |
+| SEC-07, 08, 09, 10, 12, 16 | PASS | — |
+| SEC-11 ruoli DB | **PASS**, su `main` (PR #265) | ogni password del database in un solo servizio: `migrate`, `worker`, `app` |
+| SEC-13 Neo4j, SEC-14 Mem0 | **PASS**, su `main` (PR #267) | `forget` tocca solo memorie del consulente; canary con due account su ogni lettura (`test_recall_two_accounts.py`, `test_gateway.py`: quello su Neo4j gira solo in CI) |
+| SEC-28 percorsi dei file | su `main` (PR #264 e #267) | scrittura su `main` (PR #264); ora anche lettura e cancellazione solo nella cartella dello spazio di lavoro |
+| SEC-30 ruolo unico del workspace | su `main` (PR #267) | l'app usa `delir_workspace_app`: righe e basta, non può togliere la RLS. Vedi sotto |
+| Cancellazione completa (P0) | su `main` (PR #267) | eliminare un'intervista la toglie da memoria, Mem0, code, grafo e Fonti. Vedi sotto |
+| SEC-15 tool distruttivi | **su `main`** (PR #261) | l'agente propone, la persona elimina col bottone (`backend/memory/person_confirmed.py`); vedi sotto cosa resta |
+| SEC-17 upload | **PASS**, su `main` (PR #270) | lettura in un processo a parte con limiti, contenuto verificato per intero, docling senza rete verso i database. Vedi sotto |
+| SEC-18 link cliente | **PASS**, su `main` (PR #272) | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
+| SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
+| SEC-25 invii, log e tracing | **PASS**, su `main` (PR #277) | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
+| SEC-26 abuso e limiti | **PASS** nel codice, PR da fare | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
+| SEC-27 sessione | da fare | leggere la review, poi un blocco |
+| SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
+
+**SEC-26, com'è fatto.** I numeri stanno tutti in `backend/rate_limits.py`. Accesi ovunque tranne in sviluppo
+(per provarli lì: `DELIR_RATE_LIMITS_ENABLED=true`).
+1. Per indirizzo, prima di sapere chi chiama (`AddressRateLimitMiddleware`): 1.800 richieste al minuto, 60 per il link
+   del cliente. L'indirizzo è quello scritto dal proxy, `DELIR_CLIENT_IP_HEADER`.
+2. Per account, dentro `require_principal`: 600 al minuto. Una rotta nuova è già coperta. Le rotte che costano hanno anche
+   `Depends(limited(...))`; un test elenca quelle che lo devono avere.
+3. Lavori insieme per account: 4 risposte di chat, 3 elaborazioni, 3 file, 2 trascrizioni. File e trascrizioni aspettano il turno.
+   Il posto resta preso finché l'agente lavora, anche se il client chiude (`Place.hold`, per ogni thread che sopravvive alla richiesta).
+4. Un corpo oltre 1 MB si legge solo dopo aver verificato chi lo manda (`IdentityBeforeBodyMiddleware`).
+5. 5 GB di file per account; 50 simulazioni in attesa per account (100 in tutto), a turno fra gli account; la posizione mostrata segue lo stesso ordine.
+6. Un account che ha usato metà del tetto giornaliero dell'installazione tiene in attesa il suo lavoro in background
+   (lettura del significato dei file, grafo, piano, confronto), se anche altri usano DeliR: la chat di tutti resta accesa e la fonte
+   dice «In attesa». Piano e confronto in attesa non lo dicono ancora. Vedi `CONTATORE.md`.
+
+Da sapere: i conteggi sono in memoria, valgono con un solo processo dell'app e un riavvio li azzera. **Su AWS, se davanti
+c'è un bilanciatore e non Cloudflare, `DELIR_CLIENT_IP_HEADER=X-Forwarded-For`**: altrimenti chiunque si inventa un
+indirizzo. Il traffico che satura la rete lo ferma il proxy, non l'app.
+
+**SEC-25, com'è fatto.** Tre livelli:
+1. `backend/private_logs.py`, acceso da `backend.settings` fuori dallo sviluppo (e dal lettore dei file): di
+   un'eccezione restano tipo e percorso, di un argomento numeri, UUID e nomi del codice, delle librerie solo chi ha
+   scritto e da dove. Un nome o l'id di un progetto diventa `#` + i primi 12 caratteri del suo SHA-256: per trovare
+   un progetto nei log, `printf %s <id> | sha256sum`. Un testo innocuo da tenere va passato in `Plain`.
+2. `backend/llm/egress.py`: embedding, trascrizione e Mem0 ricevono l'endpoint dal registro; `configure_langsmith_environment`
+   spegne ogni nome del tracing se non è acceso da noi.
+3. `backend/egress_gate.py` e la rete `default` senza uscita: `ops/container_check.sh` lo prova sui container veri.
+
+Da sapere: Supabase, LangSmith o Tavily vanno in `DELIR_EGRESS_ALLOWED_HOSTS`, o non si raggiungono. Un container su
+due reti ha bisogno di `gw_priority: 1` su `outside` (Docker 28). `cloudflared` pure. Il DNS esce ancora: DNS firewall con la VM.
+
+**SEC-15, com'è fatto.** Nessun tool elimina e nessun tool conferma. `delete` (interviste e note) e `forget`
+(memorie) congelano il bersaglio in `pending_action`; la chat mostra l'elenco (`DeletionRequestNotice`) e il
+bottone chiama `POST /v1/consultant-chat/sessions/{thread}/deletion-request/{id}/confirm`. L'id è quello
+dell'elenco mostrato: se nel frattempo è cambiato, 409 e niente è eliminato. Schermate in `ux/sec-15/`.
+
+Resta fuori, da sapere:
+
+- `confirm_workspace_write` (crea clienti e progetti in «Chiedi approvazione») e i metodi (`confirm_save`) li
+  conferma ancora il modello dopo il sì scritto. Creano, non cancellano; stessa strada se si vuole chiudere anche lì.
+
+**Cancellazione completa, com'è fatta.** `erase.erase_episode` è l'unica strada per un'intervista. Un trigger (0023)
+mette in coda la cancellazione da Mem0 per ogni riga di memoria che sparisce, da qualunque strada; il worker riprova. La
+coda di ingestion perde il testo a lavoro finito. Prova: `tests/evidence/test_episode_delete_erases_evidence.py`. Resta:
+- quello già scritto nelle chat e nelle versioni salvate del processo: l'avviso alla persona lo dice;
+- una contraddizione che cita l'intervista con parole diverse da affermazione e citazione salvate non si riconosce;
+- un file già confermato come fonte si elimina solo con il processo o il progetto (`SourceNotDiscardable`): da decidere
+  se serve un'eliminazione da sola, con la sua schermata;
+- se Mem0 rifiuta troppe volte, la cancellazione finisce fra i falliti e il pannello Stato la conta.
+
+**SEC-06, cosa sapere.** Una tabella nuova con `tenant_id` e senza policy fa fallire
+`tests/workspace/test_workspace_rls.py`. Un id scelto dal browser può essere già di un altro spazio e il database lo
+nasconde: chi inserisce lo cerca con `across_tenants` (vedi `unique_id`, `create_chat_session`). Le tabelle dei
+checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
+
+**Seconda review (2026-12-22, commit `2494f27`), su `main` (PR #264).** Due rischi nuovi e due buchi della CI:
+- SEC-28 (P1): `occurred_at`, scritto dall'agente, finiva intero nel nome del file (`episodic_store.py`); con `../`
+  usciva dalla cartella. Corretto: solo un giorno valido, o oggi. I test falliscono senza la correzione.
+- SEC-29, **chiuso il 2026-12-22**: Sohayb ha confermato che il pilota parte da un database vuoto. Varrebbe solo
+  riusando un database con episodi precedenti alla 0045: il proprietario viene dal progetto di oggi, e
+  progetti e processi non hanno una data di creazione che smentisca un id riusato. Nessuna migrazione puo'
+  dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7).
+- Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
+- `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
+Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).
+
+**Terza review (2026-12-22, commit `6bbcd27c`).** Conferma RLS, backup e percorsi in scrittura; non vede ancora SEC-11.
+I due residui che indicava (SEC-28 in lettura e cancellazione, SEC-30) sono corretti; resta la lista delle prove su AWS.
+- SEC-29: chiuso, il pilota parte da un database vuoto.
+
+**SEC-30, cosa sapere.** `delir_workspace` possiede le tabelle e lo usa solo `migrate` (`WORKSPACE_MIGRATOR_URL`); l'app e
+il worker usano `delir_workspace_app` (`WORKSPACE_DATABASE_URL`). I permessi sulle tabelle future vengono da
+`ops/postgres/init/02-workspace.sh`. Le tabelle dei checkpoint le crea la migrazione, non più l'app.
+- Lo script gira solo su un volume nuovo. Un `.env` di prima vuole `DELIR_WORKSPACE_APP_PASSWORD`, e il ruolo va creato a
+  mano (`ops/README.md`), oppure si riparte da un volume vuoto.
+- In sviluppo senza quella password l'app resta il proprietario, come prima.
+- `app.across_tenants` resta un'impostazione: chi esegue SQL arbitrario potrebbe comunque scegliersi il tenant, quindi un
+  ruolo a parte per le letture fra spazi non aggiunge una difesa.
+
+**Il pilota parte su AWS** (Sohayb, 2026-12-22), non sulla VM Oracle. Si configura dopo: prima il prodotto. Cosa creare e come dimostrarlo: `ops/aws.md`.
+- Una EC2 arm64 da 16 GB, nessuna porta in ingresso, dischi cifrati, backup su S3 con una chiave che sa solo scrivere.
+- `ops/aws_check.py`, da AWS CloudShell, è la prova per SEC-19, 20 e 23: scritto e provato con risposte finte, mai
+  ancora su un account vero.
+- Il backup non legge né cancella dal bucket: provato con rclone contro un S3 finto (solo PUT e POST).
+
+**SEC-11, cosa sapere.** In produzione l'immagine ha quattro ruoli (`ops/docker/entrypoint.sh`): `reader` apre i file (SEC-21), `migrate` ha la password
+di `delir_migrator` ed esce, `worker` ha quella di `delir_worker` e lavora ingestion, Neo4j e Mem0, `app` non ha nessuna
+delle due. L'app legge le sue code dalle viste `v_app_*` (`0021_app_queue_views`, `backend/memory/projection_queues.py`).
+- Trovato lavorandoci: `graph_outbox_dead_letter` era leggibile e scrivibile dall'app per tutti i consulenti, payload
+  compresi. Chiuso nella 0021; un test fallisce se una tabella canonical nasce leggibile dall'app senza RLS.
+- Memoria: app 768 MB, worker 384, migrate 128 (prima 1280 alla sola app). Misurati a riposo 347, 224 e 76 MB. Con
+  Neo4j e Mem0 collegati e fonti vere va rimisurato sulla VM.
+- Il worker scrive ogni 30 s in `worker_status` (0022) i suoi contatori e se un giro è fermo; l'app li somma ai suoi e
+  mostra `canonical_worker:stopped` o `stalled`. Docker guarda un file toccato dallo stesso segnale.
+- `restore.sh --live` ora si rifiuta con connessioni aperte e ripristina ogni database in una transazione, anche sopra
+  uno schema più nuovo del backup.
+- Mem0: la potatura cancellava dopo 14 giorni l'unico id della copia, e una cancellazione chiesta dopo diceva "ok" senza
+  cancellarla. Ora toglie il testo e tiene l'id.
+
+**SEC-17, cosa sapere.** Ogni file caricato si legge in un figlio (`evidence/confined.py`), senza password e con un tetto
+di memoria, processore, tempo e risposta: anche PDFium, i log eventi e la risposta di docling. Misure e limiti in
+`docs/deployment-and-tenancy.md`, «File caricati».
+- Tre esiti: file da rifiutare, file troppo complesso (entrambi definitivi, con il motivo), guasto della macchina (503, o la
+  coda riprova). Un codice di uscita sconosciuto conta come guasto della macchina.
+- Un parser nuovo va dentro `confined_child.py`, mai chiamato dall'app. `parse_xlsx` e `read_table` diretti sono per i test.
+- In produzione quel figlio gira in un container a parte (SEC-21, qui sotto); in sviluppo, senza `FILE_READER_URL`, resta
+  accanto all'app.
+- Mai provato con Docker vero: la rete `readers` è verificata sulla configurazione. Al primo avvio della produzione
+  controllare che docling parta senza Internet e che `docker exec delir-docling` non raggiunga `postgres`.
+- Memoria: app 2 GB per i log grandi (M2), `file-reader` 1 GB (totale 13,2 GB sui 16 della macchina).
+
+**SEC-18, cosa sapere.** Il link era già a posto su codice (256 bit, solo l'impronta nel database), revoca e un solo link
+attivo. Corretti tre residui in `workspace_services/owner_dashboard.py`:
+- del disegno passa solo l'elenco `_PUBLIC_*`, cioè ciò che legge `plainProcess.ts`. Se la pagina del cliente deve mostrare
+  altro, va aggiunto lì: prima uscivano script, assegnatari e i passi interni dei sotto-processi;
+- le versioni portano solo la data, una per giorno: il testo di ogni salvataggio lo scrive l'agente e nessuno lo rilegge;
+- il link dura 30 giorni invece di 180: chi lo invia legge chi può aprirlo e fino a quando, e quando scade lo vede nella
+  pagina di consegna (`expired_at`).
+Restano scelte di prodotto: il cruscotto segue il lavoro in corso (non è una copia fissata all'invio), e senza una scelta
+del consulente mostra l'ultima simulazione conclusa. L'anteprima mostra sempre ciò che vede il cliente.
+
+**SEC-21, cosa sapere.** `ops/container_check.sh` accende lo stack `staging` da un database vuoto e guarda i container
+veri: è la prova del controllo, e gira in CI (job «Container images»). Docling resta fuori dalla prova: pesa troppo.
+- **Trovato lavorandoci: il primo avvio in produzione non partiva.** Su un database vuoto `migrate` cercava l'indirizzo
+  dell'app, che non ha (SEC-11), e poi finiva i 128 MB. Corretti `scripts/migrate.py` e il limite (320 MB, misurati 180).
+- `file-reader` (`backend/reader_service.py`) apre i file caricati: nessun segreto, nessun volume, una rete dove c'è solo
+  l'app. Non deve importare `backend.settings`: un test lo controlla.
+- Tutti i container: `cap_drop: ALL`, `no-new-privileges`, utente non root. Postgres parte da root per i permessi del
+  volume e poi scende. L'immagine di DeliR è in sola lettura, con `/tmp` in memoria; i file in arrivo
+  dell'app si appoggiano sul volume (`TMPDIR`).
+- Immagini e action fissate per impronta. Le aggiorna Dependabot (`.github/dependabot.yml`), una PR a settimana per gruppo.
+  Aggiornando `ops/prosimos/runner/requirements.txt` va rigenerato `requirements.lock` (il comando è in testa al file).
+- Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
+  motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
+
+**Prossimo, in codice:** SEC-27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+contratti con i fornitori).
 
 ## DRIFT-01
 

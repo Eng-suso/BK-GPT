@@ -34,6 +34,9 @@ export const columnMappingSchema = z.object({
   timestamps: z.object({ pattern: z.string().nullable().optional(), timezone: z.string() }),
   numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
   joiner: z.string().optional(),
+  merge_repeated: z.boolean().optional(),
+  period: z.object({ since: z.string().nullable().optional(), until: z.string().nullable().optional() }).nullable().optional(),
+  drop_cut_cases: z.boolean().optional(),
 });
 export type ColumnMapping = z.infer<typeof columnMappingSchema>;
 export type AttributeColumn = z.infer<typeof attributeColumnSchema>;
@@ -44,6 +47,17 @@ const templateRefSchema = z.object({
   version: z.number(),
   name: z.string(),
 });
+
+export const JOB_STAGES = ["waiting", "reading", "checking", "measuring"] as const;
+
+/** L'analisi in sottofondo di un file grande: in corso, o fermata con il suo perche'. */
+const eventLogJobSchema = z.object({
+  status: z.enum(["running", "failed"]),
+  stage: z.enum(JOB_STAGES),
+  share: z.number(),
+  error: z.string().nullable(),
+});
+export type EventLogJob = z.infer<typeof eventLogJobSchema>;
 
 export const eventLogSchema = z.object({
   id: z.string(),
@@ -59,6 +73,7 @@ export const eventLogSchema = z.object({
   template: templateRefSchema.nullable(),
   created_at: z.string(),
   mapped_at: z.string().nullable(),
+  job: eventLogJobSchema.nullable().optional(),
 });
 export type EventLog = z.infer<typeof eventLogSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);
@@ -97,6 +112,9 @@ export const qualityReportSchema = z.object({
     rows: z.array(z.number()),
     excludes_rows: z.boolean(),
   })),
+  // Il periodo senza le date isolate; manca nei report salvati prima che si calcolasse.
+  usual_start: z.string().nullable().optional(),
+  usual_end: z.string().nullable().optional(),
 });
 export type QualityReport = z.infer<typeof qualityReportSchema>;
 
@@ -130,14 +148,16 @@ export type ResourceReport = z.infer<typeof resourceReportSchema>;
 
 /**
  * I KPI del log reale: lo stesso calcolo dei run simulati, ma un log reale puo'
- * non sapere il costo (`cost: null`) ne' l'inizio delle attivita' (`timing`).
+ * non sapere il costo (`cost: null`) ne' l'inizio delle attivita' (`timing`): allora
+ * attesa e lavorazione mancano, o valgono solo sui casi completi (`timedCases`).
  */
 export const eventLogSummarySchema = z
   .object({
     casesCompleted: z.number(),
     cycle: z.object({ avg: z.number(), p50: z.number(), p90: z.number() }).loose(),
-    waiting: z.object({ avg: z.number() }).loose(),
-    processing: z.object({ avg: z.number() }).loose(),
+    waiting: z.object({ avg: z.number() }).loose().nullable(),
+    processing: z.object({ avg: z.number() }).loose().nullable(),
+    timedCases: z.number().optional(),
     throughputPerHour: z.number(),
     cost: z.object({ total: z.number(), perCase: z.number().nullable() }).loose().nullable(),
     timing: z.enum(["start_and_end", "complete_only", "mixed"]),
@@ -182,6 +202,13 @@ export const conformanceSchema = z.object({
   bpmn_version_id: z.number().nullable(),
   mapping_bpmn_version_id: z.number().nullable(),
   fitness: z.number(),
+  // Quanto di cio' che il disegno permette succede davvero; null se nessun caso comincia come vuole il disegno.
+  precision: z.object({
+    value: z.number(),
+    allowed: z.number(),
+    unused: z.number(),
+    unused_paths: z.array(z.object({ after: z.string().nullable(), element_id: z.string(), name: z.string(), cases: z.number() })),
+  }).nullable(),
   cases: z.number(),
   fitting_cases: z.number(),
   fitting_share: z.number(),
@@ -202,9 +229,49 @@ export const conformanceSchema = z.object({
     unmodeled: z.array(z.string()),
   })),
   unmodeled_activities: z.record(z.string(), z.number()),
+  // Durata mediana (secondi) dei casi conclusi con e senza un passo che il disegno non ha.
+  step_impacts: z.array(z.object({
+    activity: z.string(),
+    cases_with: z.number(),
+    cases_without: z.number(),
+    typical_with: z.number(),
+    typical_without: z.number(),
+  })).default([]),
   unobserved_elements: z.array(z.object({ element_id: z.string(), name: z.string() })),
   excluded_variants: z.number(),
   excluded_cases: z.number(),
   warnings: z.array(z.object({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number()])) })),
 });
 export type Conformance = z.infer<typeof conformanceSchema>;
+
+const spreadSchema = z.object({ cases: z.number(), typical: z.number(), average: z.number(), p90: z.number() });
+const effectSchema = z.object({ cases_with: z.number(), cases_without: z.number(), typical: z.number(), average: z.number(), average_margin: z.number() });
+
+/** Confronti fra gruppi di casi, durate in secondi (backend: EventLogComparisonResponse). */
+export const comparisonSchema = z.object({
+  cases: z.number(),
+  concluded: z.number(),
+  closed_by: z.array(z.string()),
+  other_endings: z.array(z.object({ activity: z.string(), cases: z.number() })),
+  steps: z.array(z.string()),
+  columns: z.array(z.string()),
+  repeats: z.array(z.object({ activity: z.string(), cases: z.number(), extra: z.number() })),
+  repeated_cases: z.number(),
+  transition: z.object({ spread: spreadSchema.nullable(), unfinished: z.number(), overlapping: z.number() }).nullable(),
+  groups: z.array(z.object({
+    value: z.string(),
+    duration: spreadSchema,
+    transition: spreadSchema.nullable(),
+    repeated_share: z.number(),
+    step_share: z.number().nullable(),
+  })),
+  other_groups: z.number(),
+  effect: effectSchema.nullable(),
+  parity: effectSchema.extend({ groups: z.number() }).nullable(),
+});
+export type Comparison = z.infer<typeof comparisonSchema>;
+
+/** Le scelte del consulente; vuoto = non ancora scelto. */
+export type ComparisonChoices = { closedBy: string[]; groupBy: string[]; first: string; then: string; step: string };
+/** Una risposta con le scelte a cui risponde: le etichette non anticipano mai i numeri. */
+export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };

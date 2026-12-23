@@ -1,5 +1,7 @@
 import json
 
+from backend.api.route_limits import limited
+from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS, FILE_SLOTS, UPLOAD
 from backend.schemas.consulting_plan import ConsultingPlan, ConsultingRecord
 from backend.schemas.impact_review import CreateImpactReviewAction, ImpactReviewAction, ImpactReviewState
 from backend.schemas.owner_dashboard import OwnerDashboard, OwnerLinkCreated, OwnerLinkStatus
@@ -86,6 +88,7 @@ from backend.workspace_database import (
     list_archive,
     list_bpmn_versions,
     list_clients,
+    list_client_processes,
     list_project_decisions,
     list_project_processes,
     list_project_sources,
@@ -659,6 +662,11 @@ def update_workspace_project(project_id: str, request: UpdateProjectRequest) -> 
         raise _edit_error(exc) from exc
 
 
+@router.get("/clients/{client_id}/processes")
+def get_workspace_client_processes(client_id: str) -> list[ProjectProcessResponse]:
+    return [ProjectProcessResponse(**process) for process in list_client_processes(client_id)]
+
+
 @router.get("/projects/{project_id}/processes")
 def get_workspace_project_processes(project_id: str) -> list[ProjectProcessResponse]:
     """List the processes associated with a project.
@@ -718,6 +726,7 @@ def create_workspace_project_source(
     "/projects/{project_id}/sources/upload",
     response_model=UploadedSourceResponse,
     status_code=201,
+    dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))],
 )
 def upload_workspace_project_source(
     project_id: str,
@@ -748,6 +757,7 @@ def list_workspace_client_sources(client_id: str) -> list[ProjectSourceResponse]
     "/clients/{client_id}/sources/upload",
     response_model=UploadedSourceResponse,
     status_code=201,
+    dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))],
 )
 def upload_workspace_client_source(
     client_id: str,
@@ -773,6 +783,7 @@ def _ingest_upload(
     client_id: str | None,
 ) -> UploadedSourceResponse:
     """Il caricamento, per un progetto o per il cliente: stesse regole, stessa coda."""
+    from backend.workspace_database.storage_quota import ensure_storage_room
     from backend.workspace_services.source_ingestion import (
         MAX_FILE_BYTES,
         SourceFileError,
@@ -820,6 +831,7 @@ def _ingest_upload(
         if project_id is not None:
             validate_source_scopes(project_id, scope_values)
         upload = inspect_upload(source_name, payload)
+        ensure_storage_room(upload.byte_size, content_hash=upload.content_hash)
         storage_key = store_original(upload, payload)
         source, created = create_ingested_source(
             project_id=project_id,
@@ -1176,7 +1188,7 @@ def review_workspace_process_element(
     )
 
 
-@router.post("/processes/{process_id}/bpmn-draft", dependencies=[Depends(require_usage_available)])
+@router.post("/processes/{process_id}/bpmn-draft", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS)), Depends(require_usage_available)])
 def generate_workspace_bpmn_draft(process_id: str) -> BpmnDraftResponse:
     """Genera la bozza BPMN di un processo dal piano gia' materializzato.
 
@@ -1275,7 +1287,7 @@ def get_workspace_process_conformance(process_id: str) -> ConformanceStatusRespo
     )
 
 
-@router.post("/processes/{process_id}/conformance/repair", dependencies=[Depends(require_usage_available)])
+@router.post("/processes/{process_id}/conformance/repair", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS)), Depends(require_usage_available)])
 def repair_workspace_process_from_conformance(process_id: str) -> BpmnDraftResponse:
     """Riporta nel piano i punti che le fonti dicono e il disegno non mostra.
 
@@ -1316,7 +1328,10 @@ def repair_workspace_process_from_conformance(process_id: str) -> BpmnDraftRespo
     )
 
 
-@router.post("/processes/{process_id}/conformance-audit")
+@router.post(
+    "/processes/{process_id}/conformance-audit",
+    dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS)), Depends(require_usage_available)],
+)
 def run_workspace_process_conformance_audit(process_id: str) -> ConformanceStatusResponse:
     """Esegue adesso la verifica disegno-piano-fonti sul canvas salvato.
 

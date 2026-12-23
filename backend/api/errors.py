@@ -138,10 +138,26 @@ def setup_api_error_handlers(app: FastAPI) -> None:
             detail=f"window={exc.window}",
         )
 
+    from backend.workspace_database.storage_quota import StorageQuotaExceeded
+
+    @app.exception_handler(StorageQuotaExceeded)
+    async def storage_quota_handler(request: Request, exc: StorageQuotaExceeded):
+        return api_error_response(request, status_code=413, code="storage_full", message=str(exc))
+
     from backend.eventlog.service import ConformanceUnavailable
-    from backend.database import ChatSessionNotAvailable
+    from backend.eventlog.workbench import WorkbenchLost
+    from backend.database import ChatSessionBusy, ChatSessionNotAvailable
+    from backend.memory.person_confirmed import ProposalGone
     from backend.simulation.ir.soundness import UnsoundProcessError
     from backend.workspace_database import UnreadableReviewError
+    from backend.workspace_services.evidence.confined import ReaderInterrupted
+
+    @app.exception_handler(ReaderInterrupted)
+    async def reader_interrupted_handler(request: Request, exc: ReaderInterrupted):
+        """Il file caricato puo' essere a posto: la lettura e' stata fermata, si riprova."""
+        return api_error_response(
+            request, status_code=503, code="service_unavailable", message=str(exc), retryable=True
+        )
 
     @app.exception_handler(UnsoundProcessError)
     async def unsound_process_handler(request: Request, exc: UnsoundProcessError):
@@ -162,6 +178,27 @@ def setup_api_error_handlers(app: FastAPI) -> None:
         """La conversazione di un altro account: si risponde come se non esistesse."""
         return api_error_response(
             request, status_code=404, code="not_found", message="Conversazione non trovata."
+        )
+
+    @app.exception_handler(ChatSessionBusy)
+    async def chat_session_busy_handler(request: Request, exc: ChatSessionBusy):
+        """Un agente sta rispondendo: la cancellazione si riprova fra poco."""
+        return api_error_response(
+            request, status_code=409, code="agent_thread_busy", message=str(exc), retryable=True
+        )
+
+    @app.exception_handler(ProposalGone)
+    async def proposal_gone_handler(request: Request, exc: ProposalGone):
+        """Scaduta, gia' risolta o cambiata da quando la pagina l'ha mostrata."""
+        return api_error_response(
+            request, status_code=409, code="deletion_request_gone", message=str(exc)
+        )
+
+    @app.exception_handler(WorkbenchLost)
+    async def workbench_lost_handler(request: Request, exc: WorkbenchLost):
+        """Il calcolo di un log grande si e' fermato; il server no."""
+        return api_error_response(
+            request, status_code=503, code="event_log_too_heavy", message=str(exc), retryable=True
         )
 
     @app.exception_handler(ConformanceUnavailable)

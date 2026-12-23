@@ -19,6 +19,7 @@ from enum import StrEnum
 from functools import lru_cache
 
 from backend.llm.providers import Provider, provider_of
+from backend.private_logs import Plain
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,7 @@ class LlmTask(StrEnum):
     CLAIM_MATCHING = "claim_matching"
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
+    COMPLIANCE_RULE = "compliance_rule"
     MEMORY_EXTRACTION = "memory_extraction"
     MEMORY_EMBEDDING = "memory_embedding"
     THREAD_SUMMARY = "thread_summary"
@@ -256,6 +258,12 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     LlmTask.SIMULATION_NARRATIVE: TaskProfile(
         LlmTask.SIMULATION_NARRATIVE, reasoning_effort="none", max_output_tokens=600, scales_with_input=False
     ),
+    # Una regola di compliance scritta a parole, tradotta in una delle forme che il
+    # codice sa controllare. Come il what-if: id gia' mostrati, schema strict, e il
+    # consulente rilegge e conferma prima di salvare. Il controllo dei casi e' codice.
+    LlmTask.COMPLIANCE_RULE: TaskProfile(
+        LlmTask.COMPLIANCE_RULE, reasoning_effort="low", max_output_tokens=2048, scales_with_input=False
+    ),
     # Le chiamate che Mem0 fa da se' (`backend/llm/mem0_meter.py`). Il gateway non
     # le esegue - la libreria ha i suoi client - ma il profilo serve lo stesso:
     # dice quale modello scrivere nel registro quando la risposta non lo porta.
@@ -344,13 +352,13 @@ def _parse_task_models(raw: str) -> dict[LlmTask, str]:
         try:
             task = LlmTask(str(name).strip())
         except ValueError:
-            logger.error("LLM_TASK_MODELS_JSON: compito sconosciuto %r", name)
+            logger.error("LLM_TASK_MODELS_JSON: compito sconosciuto %r", Plain(name))
             continue
         if task in FIXED_MODEL_TASKS:
-            logger.error("LLM_TASK_MODELS_JSON: il modello di %s non si sceglie qui", task.value)
+            logger.error("LLM_TASK_MODELS_JSON: il modello di %s non si sceglie qui", Plain(task.value))
             continue
         if not isinstance(model, str) or not model.strip():
-            logger.error("LLM_TASK_MODELS_JSON: il modello di %s deve essere un nome", task.value)
+            logger.error("LLM_TASK_MODELS_JSON: il modello di %s deve essere un nome", Plain(task.value))
             continue
         chosen[task] = model.strip()
     return chosen

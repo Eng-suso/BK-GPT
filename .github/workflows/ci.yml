@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main, master, develop]
 
+# Il token dei job legge il codice e basta (SEC-21).
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -23,7 +27,8 @@ jobs:
       POSTGRES_PORT: "5432"
       NEO4J_BOLT_PORT: "7687"
       NEO4J_HTTP_PORT: "7474"
-      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:5432/workspace
+      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace_app:ci-workspace-app@127.0.0.1:5432/workspace
+      WORKSPACE_MIGRATOR_URL: postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:5432/workspace
       CANONICAL_DATABASE_URL: postgresql+psycopg://delir_app:ci-app@127.0.0.1:5432/delir
       CANONICAL_MIGRATOR_URL: postgresql+psycopg://delir_migrator:ci-migrator@127.0.0.1:5432/delir
       CANONICAL_WORKER_URL: postgresql+psycopg://delir_worker:ci-worker@127.0.0.1:5432/delir
@@ -32,15 +37,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           enable-cache: true
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version-file: .python-version
 
@@ -56,9 +61,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq age rclone
           # pg_dump/pg_restore della versione del server (Postgres 16 nel compose):
-          # quelli del runner sono piu' nuovi e il ripristino li rifiuta.
-          sudo apt-get install -y -qq postgresql-client-16 || \
-            echo "postgresql-client-16 non disponibile: la prova di ripristino verra' saltata"
+          # quelli del runner sono piu' nuovi e il ripristino li rifiuta. Il pacchetto
+          # sta nel repository di PostgreSQL. Se manca il job si ferma: un backup mai
+          # ripristinato non e' provato.
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-16
 
       - name: Ruff check
         run: uv run ruff check backend tests
@@ -85,6 +93,7 @@ jobs:
           DELIR_WORKER_PASSWORD=ci-worker
           DELIR_MEM0_PASSWORD=ci-mem0
           DELIR_WORKSPACE_PASSWORD=ci-workspace
+          DELIR_WORKSPACE_APP_PASSWORD=ci-workspace-app
           NEO4J_PASSWORD=ci-neo4j
           NEO4J_HTTP_PORT=7474
           NEO4J_BOLT_PORT=7687
@@ -108,7 +117,7 @@ jobs:
         run: docker compose -f ops/docker-compose.yml down -v
 
       - name: Upload pytest report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: pytest-results
@@ -125,10 +134,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "npm"
@@ -147,7 +156,7 @@ jobs:
         run: npm run test:coverage
 
       - name: Upload Vitest coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: vitest-coverage
@@ -168,7 +177,7 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=4096"
 
       - name: Upload Storybook build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: storybook-static
@@ -204,12 +213,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "npm"
@@ -257,7 +266,7 @@ jobs:
         run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4 --reporter=html,list
 
       - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
@@ -265,7 +274,7 @@ jobs:
           retention-days: 14
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: playwright-test-results-${{ matrix.project }}-${{ matrix.shard }}
@@ -282,7 +291,8 @@ jobs:
     # backend e Postgres insieme, su un workspace scritto dal seed.
     env:
       POSTGRES_PORT: "5432"
-      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:5432/workspace
+      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace_app:ci-workspace-app@127.0.0.1:5432/workspace
+      WORKSPACE_MIGRATOR_URL: postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:5432/workspace
       # Nessuna chiamata al modello, in nessun ramo: lo stub deterministico
       # risponde al posto suo (invariante L6, docs/llm-spend-status.md).
       DELIR_FAKE_LLM: "1"
@@ -294,15 +304,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           enable-cache: true
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version-file: .python-version
 
@@ -310,7 +320,7 @@ jobs:
         run: uv sync --locked
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "npm"
@@ -342,6 +352,7 @@ jobs:
           DELIR_WORKER_PASSWORD=ci-worker
           DELIR_MEM0_PASSWORD=ci-mem0
           DELIR_WORKSPACE_PASSWORD=ci-workspace
+          DELIR_WORKSPACE_APP_PASSWORD=ci-workspace-app
           NEO4J_PASSWORD=ci-neo4j
           NEO4J_HTTP_PORT=7474
           NEO4J_BOLT_PORT=7687
@@ -359,7 +370,7 @@ jobs:
         run: npm run test:e2e:fullstack
 
       - name: Upload report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: playwright-report-fullstack
@@ -379,7 +390,8 @@ jobs:
     # Nessun progetto Supabase cloud: CI usa solo lo stack locale.
     env:
       POSTGRES_PORT: "5432"
-      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:5432/workspace
+      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace_app:ci-workspace-app@127.0.0.1:5432/workspace
+      WORKSPACE_MIGRATOR_URL: postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:5432/workspace
       DELIR_FAKE_LLM: "1"
       OPENAI_API_KEY: ""
       TAVILY_API_KEY: ""
@@ -389,15 +401,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           enable-cache: true
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version-file: .python-version
 
@@ -405,7 +417,7 @@ jobs:
         run: uv sync --locked
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "npm"
@@ -437,6 +449,7 @@ jobs:
           DELIR_WORKER_PASSWORD=ci-worker
           DELIR_MEM0_PASSWORD=ci-mem0
           DELIR_WORKSPACE_PASSWORD=ci-workspace
+          DELIR_WORKSPACE_APP_PASSWORD=ci-workspace-app
           NEO4J_PASSWORD=ci-neo4j
           NEO4J_HTTP_PORT=7474
           NEO4J_BOLT_PORT=7687
@@ -444,8 +457,12 @@ jobs:
           docker compose -f ops/docker-compose.yml up -d --wait --wait-timeout 240 postgres
 
       # Chiave ES256 generata qui e buttata con il runner: mai una chiave fissa.
+      # Le sue porte (54320-54329) stanno fra quelle che Linux da' alle connessioni
+      # in uscita: senza riservarle, a volte una e' gia' occupata e lo stack non parte.
       - name: Start local Supabase (auth only)
-        run: npm run supabase:start
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          npm run supabase:start
 
       - name: Seed the workspace
         run: npm run seed:e2e
@@ -456,7 +473,7 @@ jobs:
         run: npm run test:e2e:auth
 
       - name: Upload report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: playwright-report-auth
@@ -480,17 +497,20 @@ jobs:
     # nel checkout della CI non c'e' nessun `.env` da proteggere.
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: ops/prosimos/runner/requirements*.txt
+          cache-dependency-path: ops/prosimos/runner/requirements*
 
       - name: Install runner dependencies
-        run: pip install -r ops/prosimos/runner/requirements-test.txt
+        run: |
+          # Le stesse versioni dell'immagine, poi cio' che serve ai soli test.
+          pip install --require-hashes -r ops/prosimos/runner/requirements.lock
+          pip install -r ops/prosimos/runner/requirements-test.txt
 
       - name: Runner contract tests
         run: python -m pytest ops/prosimos/runner -q
@@ -515,10 +535,63 @@ jobs:
           /tmp/gt01/bin/pip install simpy==4.1.1 pytest==9.1.1
           /tmp/gt01/bin/python -m pytest --noconftest tests/simulation/benchmark/ground_truth -q
 
+  containers:
+    name: Container images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Le immagini che vanno in produzione (SEC-21): si costruiscono, si cercano le
+    # vulnerabilita' gravi gia' corrette da chi le ha pubblicate, e si accende lo stack
+    # da un database vuoto per vedere che nessun container abbia privilegi.
+    env:
+      TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build images
+        run: |
+          docker build -q -t delir:delir-staging . & app=$!
+          docker build -q -t delir-prosimos-runner:staging -f ops/prosimos/runner/Dockerfile ops/prosimos & runner=$!
+          docker build -q -t delir-backup:staging ops/backup & backup=$!
+          wait $app; wait $runner; wait $backup
+
+      # Un avviso si accetta solo in .trivyignore.yaml, con motivo e scadenza.
+      - name: Scan dependencies and images
+        run: |
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo:ro" -v /tmp/trivy:/root/.cache -w /repo "$TRIVY" \
+              "$1" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --exit-code 1 --quiet "$2"
+          }
+          failed=0
+          trivy fs . || failed=1
+          for image in delir:delir-staging delir-prosimos-runner:staging delir-backup:staging; do
+            trivy image "$image" || failed=1
+          done
+          exit $failed
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Backup runs without root
+        run: test "$(docker run --rm --entrypoint id delir-backup:staging -u)" = 10001
+
+      - name: Run the stack and check its isolation
+        run: ops/container_check.sh
+
   ci-success:
     name: All CI checks passed
     runs-on: ubuntu-latest
-    needs: [backend-quality, frontend-quality, playwright, e2e-fullstack, e2e-auth, prosimos-runner]
+    needs: [backend-quality, frontend-quality, playwright, e2e-fullstack, e2e-auth, prosimos-runner, containers]
     if: always()
     steps:
       - name: Check all jobs status
@@ -545,6 +618,10 @@ jobs:
           fi
           if [[ "${{ needs.prosimos-runner.result }}" != "success" ]]; then
             echo "prosimos-runner failed"
+            exit 1
+          fi
+          if [[ "${{ needs.containers.result }}" != "success" ]]; then
+            echo "containers failed"
             exit 1
           fi
           echo "All CI jobs passed"

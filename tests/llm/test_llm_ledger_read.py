@@ -19,6 +19,7 @@ from decimal import Decimal
 import pytest
 
 from backend.llm import ledger
+from backend.local_store import across_tenants
 from backend.workspace_storage import (
     WorkspaceBpmnReviewVersion,
     WorkspaceLlmUsage,
@@ -85,7 +86,7 @@ def _riga(
 
 
 def _scrivi(*righe) -> None:
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         for riga in righe:
             session.add(riga)
 
@@ -178,7 +179,7 @@ class TestLaFinestraTemporale:
             _riga(tenant, created_at=OGGI, cost_estimate="0.0300"),
         )
 
-        with workspace_connection() as session:
+        with workspace_connection() as session, across_tenants(session):
             righe = session.query(WorkspaceLlmUsage).filter_by(tenant_id=tenant).count()
         assert righe == 3
 
@@ -290,7 +291,7 @@ class TestIlKpiCostoPerAsIsValidato:
             _riga(tenant, process_id=f"{tenant}-p1", created_at=IERI, cost_estimate="0.1000"),
             _riga(tenant, process_id=f"{tenant}-p1", created_at=OGGI, cost_estimate="0.2000"),
         )
-        with workspace_connection() as session:
+        with workspace_connection() as session, across_tenants(session):
             session.add(_validazione(tenant, process_id=f"{tenant}-p1", quando=DOMANI))
 
         k = ledger.costo_per_as_is_validato(since=DA, until="2026-09-23T00:00:00+00:00", tenant_id=tenant)
@@ -306,7 +307,7 @@ class TestIlKpiCostoPerAsIsValidato:
             _riga(tenant, process_id=f"{tenant}-p2", created_at=IERI, cost_estimate="0.1000"),
             _riga(tenant, process_id=f"{tenant}-p2", created_at=DOMANI, cost_estimate="5.0000"),
         )
-        with workspace_connection() as session:
+        with workspace_connection() as session, across_tenants(session):
             session.add(_validazione(tenant, process_id=f"{tenant}-p2", quando=OGGI))
 
         k = ledger.costo_per_as_is_validato(since=DA, until="2026-09-23T00:00:00+00:00", tenant_id=tenant)
@@ -316,7 +317,7 @@ class TestIlKpiCostoPerAsIsValidato:
 
     def test_due_approvazioni_dello_stesso_processo_contano_una_volta(self, tenant):
         _scrivi(_riga(tenant, process_id=f"{tenant}-p3", created_at=IERI, cost_estimate="0.1000"))
-        with workspace_connection() as session:
+        with workspace_connection() as session, across_tenants(session):
             session.add(_validazione(tenant, process_id=f"{tenant}-p3", quando=OGGI, versione=1))
             session.add(_validazione(tenant, process_id=f"{tenant}-p3", quando=DOMANI, versione=2))
 
@@ -331,7 +332,7 @@ class TestIlKpiCostoPerAsIsValidato:
             _riga(tenant, process_id=f"{tenant}-p4", created_at=IERI, cost_estimate="0.1000"),
             _riga(tenant, process_id=None, created_at=IERI, cost_estimate="9.0000"),
         )
-        with workspace_connection() as session:
+        with workspace_connection() as session, across_tenants(session):
             session.add(_validazione(tenant, process_id=f"{tenant}-p4", quando=OGGI))
 
         k = ledger.costo_per_as_is_validato(since=DA, until="2026-09-23T00:00:00+00:00", tenant_id=tenant)
@@ -401,7 +402,7 @@ class TestLaVersioneDelPromptSiLegge:
         prima = prompt_version("plan_extraction", "istruzioni corte")
         dopo = prompt_version("plan_extraction", "istruzioni molto piu' lunghe e dettagliate")
 
-        with workspace_connection() as session:
+        with workspace_connection() as session, across_tenants(session):
             riga_prima = _riga(tenant, input_tokens=100, output_tokens=10, cost_estimate="0.0100")
             riga_prima.prompt_version = prima
             riga_dopo = _riga(tenant, input_tokens=400, output_tokens=40, cost_estimate="0.0400")
@@ -534,3 +535,15 @@ class TestQuotaInCache:
 
     def test_senza_input_la_quota_non_si_inventa(self):
         assert ledger.Totale().quota_in_cache is None
+
+
+def test_il_conto_di_uno_spazio_non_vede_gli_altri_nemmeno_senza_filtro(tenant, monkeypatch):
+    """Se una query perde la condizione sul tenant, il database tiene comunque separati i conti."""
+    _scrivi(
+        _riga(tenant, cost_estimate="0.0100", input_tokens=10, output_tokens=5),
+        _riga(f"{tenant}-altro", cost_estimate="9.0000", input_tokens=10, output_tokens=5),
+    )
+    filtro = ledger._condizioni
+    monkeypatch.setattr(ledger, "_condizioni", lambda inizio, fine, *_: filtro(inizio, fine, None))
+
+    assert ledger.totale(since=DA, until=A, tenant_id=tenant).costo_noto == Decimal("0.0100")

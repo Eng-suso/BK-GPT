@@ -1,10 +1,11 @@
 """Le regole del deploy di produzione, controllate a ogni modifica del compose.
 
-La VM e' una sola (Oracle A1, 2 OCPU / 12 GB garantiti): un limite di memoria
+La macchina e' una sola (EC2 da 16 GB, ops/aws.md): un limite di memoria
 alzato per sbaglio, o una porta pubblicata su 0.0.0.0, non si vedono finche'
 la macchina non va in OOM o qualcuno non entra. Qui si vedono prima del merge.
 """
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -15,8 +16,8 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: 12 GB della VM meno ~1 GB per il sistema e cloudflared.
-MEMORY_BUDGET_BYTES = 11 * 1024**3
+#: Su 16 GB ne restano quasi 3 a sistema, cloudflared e cache.
+MEMORY_BUDGET_BYTES = int(13.25 * 1024**3)
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
 
@@ -45,23 +46,210 @@ def test_every_service_has_a_memory_limit():
 
 
 def test_the_whole_stack_fits_in_the_vm():
-    total = sum(_bytes(_memory_limit(service)) for service in _merged_services().values())
+    services = _merged_services()
+    # `migrate` esce prima che partano app e worker: usa la memoria che sara' loro.
+    migrate = _bytes(_memory_limit(services.pop("migrate")))
+    assert migrate <= _bytes(_memory_limit(services["app"]))
+    total = sum(_bytes(_memory_limit(service)) for service in services.values())
     assert total <= MEMORY_BUDGET_BYTES, f"{total / 1024**3:.1f} GB su {MEMORY_BUDGET_BYTES / 1024**3:.0f}"
 
 
-@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "app"])
+@pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "egress", "file-reader", "app"])
 def test_no_service_is_reachable_from_outside_the_vm(name: str):
     """Il traffico entra dal tunnel; una porta su 0.0.0.0 scavalca tutto."""
     for port in _merged_services()[name].get("ports", []):
         assert str(port).startswith("127.0.0.1:"), f"{name} pubblica {port}"
 
 
+def test_the_document_reader_sees_neither_the_databases_nor_the_internet():
+    """Docling apre i file dei clienti: se un file lo prende, da li' non si va da nessuna parte (SEC-17)."""
+    services = _merged_services()
+    assert services["docling"]["networks"] == ["readers"]
+    assert yaml.safe_load(PROD.read_text(encoding="utf-8"))["networks"]["readers"] == {"internal": True}
+    neighbours = {name for name, service in services.items() if "readers" in service.get("networks", [])}
+    assert neighbours == {"docling", "app"}
+    assert "default" in services["app"]["networks"]
+
+
+def test_uploaded_files_are_opened_where_there_is_nothing_to_steal():
+    """Chi prende il container dei file non trova segreti, volumi, database o Internet (SEC-21)."""
+    services = _merged_services()
+    reader = services["file-reader"]
+    assert reader["command"] == ["reader"]
+    assert reader["networks"] == ["file_reader"]
+    assert not {"environment", "env_file", "volumes", "ports"} & reader.keys()
+    assert yaml.safe_load(PROD.read_text(encoding="utf-8"))["networks"]["file_reader"] == {"internal": True}
+    neighbours = {name for name, service in services.items() if "file_reader" in service.get("networks", [])}
+    assert neighbours == {"file-reader", "app"}
+    # Senza questa riga l'app aprirebbe i file in casa.
+    assert services["app"]["environment"]["FILE_READER_URL"] == "http://file-reader:8001"
+    assert services["app"]["depends_on"]["file-reader"] == {"condition": "service_healthy"}
+
+
+def test_only_the_gate_and_the_backup_can_leave():
+    """La rete dei database non ha un'uscita; app e worker passano dal varco (SEC-25)."""
+    services = _merged_services()
+    networks = yaml.safe_load(PROD.read_text(encoding="utf-8"))["networks"]
+    assert networks["default"]["driver_opts"] == {"com.docker.network.bridge.enable_ip_masquerade": "false"}
+    assert {n for n, s in services.items() if "outside" in s.get("networks", [])} == {"egress", "backup"}
+    for name in ("egress", "backup"):
+        assert services[name]["networks"]["outside"] == {"gw_priority": 1}, f"{name} prenderebbe la rete chiusa"
+    # Una rete nuova va classificata qui: chiusa, o fra quelle che escono.
+    assert set(networks) == {"default", "outside", "readers", "file_reader"}
+    gate = services["egress"]
+    assert set(gate["environment"]) == {"DELIR_EGRESS_ALLOWED_HOSTS"}
+    assert not {"env_file", "volumes", "ports"} & gate.keys()
+    for name in ("app", "worker"):
+        environment = services[name]["environment"]
+        assert environment["HTTPS_PROXY"] == "http://egress:3128"
+        assert environment["DELIR_EGRESS_ALLOWED_HOSTS"] == gate["environment"]["DELIR_EGRESS_ALLOWED_HOSTS"]
+        assert set(services) - {"app", "worker", "migrate", "egress", "backup"} <= set(environment["NO_PROXY"].split(","))
+
+
+@pytest.mark.parametrize("name", ["migrate", "worker", "egress", "file-reader", "app", "backup"])
+def test_the_logs_of_delir_have_an_end(name: str):
+    options = _merged_services()[name]["logging"]["options"]
+    assert options.keys() == {"max-size", "max-file"}
+
+
+def test_uploads_in_progress_wait_on_disk_and_not_in_the_memory_of_the_app():
+    app = _merged_services()["app"]
+    volume = next(v.split(":")[1] for v in app["volumes"] if v.startswith("delir_appdata:"))
+    assert app["environment"]["TMPDIR"].startswith(f"{volume}/")
+
+
+def test_large_answers_wait_on_the_disk_of_the_file_reader():
+    """La risposta di un log grande supera la /tmp in memoria del container."""
+    entrypoint = (ROOT / "ops" / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
+    folder = re.search(r"= reader \]; then\n\s+export TMPDIR=(\S+)", entrypoint)
+    volume = re.search(r'^VOLUME \["(\S+)"\]', (ROOT / "Dockerfile").read_text(encoding="utf-8"), re.MULTILINE)
+    assert folder and volume and folder[1].startswith(f"{volume[1]}/")
+
+
+def test_the_file_reader_takes_the_largest_event_log():
+    from backend.eventlog.service import MAX_EVENT_LOG_BYTES
+    from backend.workspace_services.evidence.confined import LARGE_FILE_BYTES
+
+    assert LARGE_FILE_BYTES == MAX_EVENT_LOG_BYTES
+
+
+def test_the_file_reader_has_room_for_one_reading():
+    from backend.workspace_services.evidence.confined import MEMORY_BYTES
+
+    service_and_file = 160 * 1024**2
+    assert _bytes(_memory_limit(_merged_services()["file-reader"])) >= service_and_file + max(MEMORY_BYTES.values())
+
+
+@pytest.mark.parametrize("name", sorted(_merged_services()))
+def test_no_container_can_gain_privileges(name: str):
+    service = _merged_services()[name]
+    assert service["cap_drop"] == ["ALL"]
+    assert service["security_opt"] == ["no-new-privileges:true"]
+    assert not service.get("privileged")
+    # Solo Postgres parte da root, per passare al suo utente.
+    expected = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"] if name == "postgres" else []
+    assert service.get("cap_add", []) == expected
+
+
+@pytest.mark.parametrize("name", ["migrate", "worker", "egress", "file-reader", "app"])
+def test_the_image_of_delir_cannot_rewrite_itself(name: str):
+    assert _merged_services()[name]["read_only"] is True
+
+
+@pytest.mark.parametrize("dockerfile", ["Dockerfile", "ops/backup/Dockerfile", "ops/prosimos/runner/Dockerfile"])
+def test_our_images_do_not_run_as_root(dockerfile: str):
+    users = re.findall(r"^USER (\S+)", (ROOT / dockerfile).read_text(encoding="utf-8"), re.MULTILINE)
+    assert users and users[-1] not in ("root", "0")
+
+
+def test_every_image_and_action_is_pinned_by_its_fingerprint():
+    """Un tag si puo' riscrivere: chi lo fa mette il suo codice nella nostra produzione (SEC-21)."""
+    images = [
+        line.split()[-1]
+        for path in (*ROOT.glob("ops/docker-compose*.yml"),)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if re.match(r"\s+image:", line) and not re.search(r"image: (delir|\$\{DELIR_IMAGE)", line)
+    ]
+    for path in (ROOT / "Dockerfile", ROOT / "ops/backup/Dockerfile", ROOT / "ops/prosimos/runner/Dockerfile"):
+        text = path.read_text(encoding="utf-8")
+        images += re.findall(r"^FROM (?:--platform=\S+ )?(\S+)", text, re.MULTILINE)
+        images += [source for source in re.findall(r"--from=(\S+)", text) if "/" in source]
+    assert len(images) >= 10
+    assert [image for image in images if not re.search(r"@sha256:[0-9a-f]{64}$", image)] == []
+
+    actions = [
+        action
+        for path in (ROOT / ".github" / "workflows").glob("*.yml")
+        for action in re.findall(r"uses:\s*(\S+)", path.read_text(encoding="utf-8"))
+    ]
+    assert actions
+    assert [action for action in actions if not re.search(r"@[0-9a-f]{40}$", action)] == []
+
+
+def test_the_simulator_installs_the_locked_versions():
+    runner = ROOT / "ops" / "prosimos" / "runner"
+    lock = (runner / "requirements.lock").read_text(encoding="utf-8")
+    wanted = re.findall(r"^\S+==\S+", (runner / "requirements.txt").read_text(encoding="utf-8"), re.MULTILINE)
+    assert wanted
+    assert [pin for pin in wanted if f"\n{pin} " not in lock] == []
+    assert "--require-hashes" in (runner / "Dockerfile").read_text(encoding="utf-8")
+
+
+def test_the_document_reader_has_the_limits_of_the_app():
+    from backend.settings import settings
+    from backend.workspace_services.evidence.pdf import MAX_PDF_PAGES
+    from backend.workspace_services.source_ingestion import MAX_FILE_BYTES
+
+    limits = yaml.safe_load(PROD.read_text(encoding="utf-8"))["services"]["docling"]["environment"]
+    assert int(limits["DOCLING_SERVE_MAX_NUM_PAGES"]) == MAX_PDF_PAGES
+    assert int(limits["DOCLING_SERVE_MAX_FILE_SIZE"]) == MAX_FILE_BYTES
+    assert int(limits["DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT"]) == settings.docling_timeout_seconds
+
+
 def test_in_production_the_app_does_not_migrate_by_itself():
-    """Lo schema lo porta a head l'entrypoint, sotto lock (scripts/migrate.py)."""
+    """Lo schema lo porta a head il servizio `migrate`, sotto lock (scripts/migrate.py)."""
     environment = _merged_services()["app"]["environment"]
     assert environment["RUN_MIGRATIONS_ON_STARTUP"] == "false"
     assert environment["DELIR_ENVIRONMENT"] == "prod"
     assert environment["DELIR_AUTH_ENABLED"] == "true"
+
+
+def test_each_database_password_lives_in_one_service():
+    """Chi entra nell'app non trova le chiavi dello schema ne' delle code di tutti (SEC-11)."""
+    services = _merged_services()
+    app_services = ("app", "migrate", "worker")
+    holders = {
+        role: {name for name in app_services if role in str(services[name].get("environment", {}))}
+        for role in (
+            "delir_migrator", "delir_worker", "MIGRATOR", "WORKER_PASSWORD",
+            # Chi possiede le tabelle puo' togliere la RLS fra gli spazi (SEC-30).
+            "delir_workspace:", "WORKSPACE_PASSWORD",
+        )
+    }
+    assert holders == {
+        "delir_migrator": {"migrate"},
+        "MIGRATOR": {"migrate"},
+        "delir_worker": {"worker"},
+        "WORKER_PASSWORD": {"worker"},
+        "delir_workspace:": {"migrate"},
+        "WORKSPACE_PASSWORD": {"migrate"},
+    }
+    assert not any("env_file" in services[name] for name in app_services)
+
+
+def test_nothing_starts_before_the_schema_is_ready():
+    services = _merged_services()
+    for name in ("app", "worker"):
+        assert services[name]["depends_on"]["migrate"] == {"condition": "service_completed_successfully"}
+    assert services["migrate"]["restart"] == "no"
+    assert [services[n]["command"] for n in ("migrate", "worker", "app")] == [["migrate"], ["worker"], ["app"]]
+
+
+def test_an_unknown_role_does_not_start_the_app():
+    entrypoint = ROOT / "ops" / "docker" / "entrypoint.sh"
+    refused = subprocess.run(["sh", str(entrypoint), "altro"], capture_output=True, text=True, check=False)
+    assert refused.returncode == 64
+    assert "ruolo sconosciuto" in refused.stderr
 
 
 def test_the_app_runs_a_single_process():
@@ -96,6 +284,15 @@ def test_production_gives_every_person_an_account_and_a_spending_limit():
     prod = yaml.safe_load(PROD.read_text(encoding="utf-8"))["services"]["app"]["environment"]
     assert prod["DELIR_AUTH_PROVIDER"] == "${DELIR_AUTH_PROVIDER:-supabase}"
     assert prod["USAGE_LIMITS_ENABLED"] == "${USAGE_LIMITS_ENABLED:-true}"
+
+
+def test_production_counts_the_address_cloudflare_writes_and_never_turns_the_limits_off():
+    """SEC-26: l'indirizzo non lo sceglie chi chiama; i limiti seguono l'ambiente, accesi."""
+    text = PROD.read_text(encoding="utf-8")
+    prod = yaml.safe_load(text)["services"]["app"]["environment"]
+    assert prod["DELIR_CLIENT_IP_HEADER"] == "${DELIR_CLIENT_IP_HEADER:-CF-Connecting-IP}"
+    assert "DELIR_RATE_LIMITS_ENABLED" not in text
+    assert int(prod["ACCOUNT_STORAGE_MAX_BYTES"].split(":-")[1].rstrip("}")) == 5 * 1024**3
 
 
 def test_local_stacks_keep_the_shared_token_unless_told_otherwise():

@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm
 
+from backend.security import acting_as
 from backend.settings import settings
 
 pytestmark = pytest.mark.skipif(
@@ -194,7 +195,7 @@ def test_conversations_belong_to_whoever_started_them(anna, bruno):
 def test_the_agent_memory_of_one_thread_is_keyed_by_its_account(anna, bruno):
     """Il checkpointer LangGraph conosce solo una chiave: porta l'account."""
     from backend.security import reset_current_tenant_id, set_current_tenant_id
-    from backend.services.agent_runtime import agent_checkpoint_thread_id
+    from backend.agent_checkpoint import agent_checkpoint_thread_id
 
     keys = []
     for person in (anna, bruno):
@@ -258,7 +259,7 @@ def test_spending_is_counted_per_person(anna, bruno, monkeypatch):
         assert person.get("/v1/usage/me").json()["blocking"] is None
         budget.status(person.id, tenant_id=person.tenant, open_session=True)
 
-    with workspace_connection() as session:
+    with acting_as(anna.tenant), workspace_connection() as session:
         session.add(
             WorkspaceLlmUsage(
                 id=uuid.uuid4().hex,

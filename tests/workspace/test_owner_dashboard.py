@@ -199,14 +199,15 @@ def test_the_dashboard_carries_only_what_the_owner_should_read(process):
     assert [change.title for change in dashboard.changes] == ["Togliere la seconda firma sotto 5.000 €"]
     assert dashboard.changes[0].detail == "Due firme anche per importi bassi."
     assert sorted(point.kind for point in dashboard.open_points) == ["clarification", "deferred"]
-    assert [version.change_summary for version in dashboard.versions] == ["Nuova approvazione"]
+    # Delle versioni arriva solo quando: il testo di ogni salvataggio lo scrive l'agente e nessuno lo rilegge.
+    assert [version.created_at for version in dashboard.versions] == ["2026-10-06T09:00:00+00:00"]
     # L'ultima simulazione conclusa, non la prima.
     assert dashboard.results is not None
     assert (dashboard.results.scenario_name, dashboard.results.cost_per_case) == ("Scenario 45", 45.0)
 
     serialized = dashboard.model_dump_json()
     for private in ("Dettaglio interno", "Motivo interno", "Correzione del disegno", "Nota del consulente", "traceability",
-                    "riservato", "nota interna", "segreto", "Da non mostrare", "amount &gt;", "BPMNDiagram", "consulente"):
+                    "riservato", "nota interna", "segreto", "Nuova approvazione", "Da non mostrare", "amount &gt;", "BPMNDiagram", "consulente"):
         assert private not in serialized, private
 
 
@@ -217,14 +218,55 @@ def test_the_public_diagram_keeps_the_process_and_drops_internal_notes():
         assert kept in public, kept
     for dropped in ("documentation", "extensionElements", "textAnnotation", "association", "conditionExpression", "BPMNDiagram", "delir:", "segreto"):
         assert dropped not in public, dropped
+    assert public_process_xml("<b:definitions xmlns:b='urn:altro'><b:nota>x</b:nota></b:definitions>") is not None
     assert public_process_xml(None) is None
     assert public_process_xml("<broken") is None
+
+
+def test_the_public_diagram_lets_through_only_what_the_page_reads():
+    """Cio' che nessuno ha previsto resta dentro DeliR: passa solo l'elenco delle parti lette dal cliente."""
+    public = public_process_xml("""<b:definitions xmlns:b="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:d="urn:d" exporter="interno">
+<b:collaboration id="c"><b:participant id="pa" name="Pool interno" processRef="P"/></b:collaboration>
+<b:process id="P"><b:laneSet id="ls"><b:lane id="l" name="Acquisti"><b:flowNodeRef>s</b:flowNodeRef></b:lane></b:laneSet>
+<b:scriptTask id="s" name="Calcolare"><b:script>password=1</b:script></b:scriptTask>
+<b:userTask id="t" name="Firmare"><b:potentialOwner><b:formalExpression>mario@cliente.example</b:formalExpression></b:potentialOwner><d:nota>da tacere</d:nota></b:userTask>
+<b:subProcess id="sp" name="Verifica">testo libero<b:userTask id="z" name="dettaglio interno"/></b:subProcess>
+<b:adHocSubProcess id="ah" name="Raccogliere documenti"><b:userTask id="y" name="dettaglio interno"/></b:adHocSubProcess>
+<d:userTask id="x" name="non BPMN"/>
+</b:process></b:definitions>""")
+    assert public is not None
+    for kept in ("Acquisti", ">s<", "Calcolare", "Firmare", "Verifica", "Raccogliere documenti"):
+        assert kept in public, kept
+    for private in ("password", "mario@", "da tacere", "dettaglio interno", "testo libero", "non BPMN", "Pool interno", "exporter"):
+        assert private not in public, private
+
+
+def test_the_owner_sees_the_last_version_of_each_day(process):
+    with workspace_connection() as session:
+        model_id = session.get(WorkspaceProcess, process).bpmn_model_id
+        rows = [
+            WorkspaceBpmnVersion(tenant_id=f"owner-dashboard-{process}", bpmn_model_id=model_id, process_id=process, xml=XML,
+                                 change_summary="interno", source="canvas", created_at=at)
+            for at in ("2026-10-07T09:00:00+00:00", "2026-10-07T17:00:00+00:00", "2026-10-08T08:00:00+00:00")
+        ]
+        session.add_all(rows)
+        session.flush()
+        last = rows[-1].id
+    versions = build_owner_dashboard(process).versions
+    assert [version.created_at[:16] for version in versions] == ["2026-10-08T08:00", "2026-10-07T17:00", "2026-10-06T09:00"]
+    assert versions[0].id == last
+
+
+def test_a_link_lasts_thirty_days(process):
+    created = create_owner_link(process, "consulente")
+    assert datetime.fromisoformat(created.expires_at) - datetime.fromisoformat(created.created_at) == timedelta(days=30)
 
 
 def test_link_lifecycle_one_active_link_hash_only_and_view_tracking(process):
     assert owner_link_status(process).active is False
     first = create_owner_link(process, "consulente")
     second = create_owner_link(process, "consulente")
+    assert (first.replaced, second.replaced) == (False, True)
 
     with workspace_connection() as session:
         rows = session.scalars(select(WorkspaceOwnerDashboardLink).where(WorkspaceOwnerDashboardLink.process_id == process)).all()
@@ -241,7 +283,8 @@ def test_link_lifecycle_one_active_link_hash_only_and_view_tracking(process):
     assert status.active and status.view_count == 2 and status.last_viewed_at
 
     revoke_owner_link(process)
-    assert owner_link_status(process).active is False
+    status = owner_link_status(process)
+    assert status.active is False and status.expired_at is None
     with pytest.raises(DashboardNotFound):
         open_shared_dashboard(second.token)
 
@@ -253,9 +296,12 @@ def test_expired_archived_foreign_or_malformed_links_do_not_open(process):
                         .values(expires_at=(datetime.now(UTC) - timedelta(seconds=1)).isoformat()))
     with pytest.raises(DashboardNotFound):
         open_shared_dashboard(created.token)
-    assert owner_link_status(process).active is False
+    # Il consulente deve sapere che il cliente non puo' piu' aprirlo.
+    status = owner_link_status(process)
+    assert status.active is False and status.expired_at
 
     created = create_owner_link(process, "consulente")
+    assert created.replaced is False and owner_link_status(process).expired_at is None
     with workspace_connection() as session:
         session.execute(update(WorkspaceProcess).where(WorkspaceProcess.id == process).values(archived_at="2026-10-10T00:00:00+00:00"))
     with pytest.raises(DashboardNotFound):

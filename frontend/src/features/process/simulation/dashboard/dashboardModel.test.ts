@@ -30,10 +30,10 @@ describe("dashboard configuration", () => {
   it("moves widgets between sections without mutating the saved configuration", () => {
     const layout = defaultLayout();
     layout.groups.push({ id: "second", title: "Second", widgets: [] });
-    const moved = moveWidget(layout, "default-0", "second");
-    expect(moved.groups[1].widgets[0].id).toBe("default-0");
+    const moved = moveWidget(layout, "default-5", "second");
+    expect(moved.groups[1].widgets[0].id).toBe("default-5");
     expect(moved.groups.flatMap((group) => group.widgets)).toHaveLength(6);
-    expect(layout.groups[0].widgets[0].id).toBe("default-0");
+    expect(layout.groups[0].widgets[0].id).toBe("default-5");
   });
 });
 

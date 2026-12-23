@@ -15,6 +15,8 @@ from backend.eventlog.bpmn_match import MatchReason
 from backend.eventlog.mapping import ColumnMapping, IssueCode
 
 EventLogStatus = Literal["uploaded", "mapped"]
+JobStatus = Literal["running", "failed"]
+JobStage = Literal["waiting", "reading", "checking", "measuring"]
 EventLogFormat = Literal["csv", "xes"]
 # Gli stessi di `readers.CANDIDATE_DELIMITERS`.
 Delimiter = Literal[",", ";", "\t", "|"]
@@ -25,6 +27,17 @@ class EventLogTemplateRef(BaseModel):
     template_key: str
     version: int
     name: str
+
+
+class EventLogJobResponse(BaseModel):
+    """L'analisi in sottofondo di un file grande. Finita bene, non c'e' piu'."""
+
+    status: JobStatus
+    stage: JobStage
+    # Quota di lavoro fatta, da 0 a 1.
+    share: float
+    # Perche' si e' fermata, detto al consulente.
+    error: str | None = None
 
 
 class EventLogResponse(BaseModel):
@@ -41,6 +54,7 @@ class EventLogResponse(BaseModel):
     template: EventLogTemplateRef | None
     created_at: str
     mapped_at: str | None
+    job: EventLogJobResponse | None = None
 
 
 class EventLogPreviewResponse(BaseModel):
@@ -98,6 +112,9 @@ class QualityReportResponse(BaseModel):
     period_end: datetime | None
     events_without_start: int
     issues: list[QualityIssueResponse]
+    # Il periodo senza le date isolate; assente nei report salvati prima che si calcolasse.
+    usual_start: datetime | None = None
+    usual_end: datetime | None = None
 
 
 class ActivityMatchResponse(BaseModel):
@@ -175,11 +192,40 @@ class ConformanceVariantResponse(BaseModel):
     unmodeled: list[str]
 
 
+class ConformanceStepImpactResponse(BaseModel):
+    """Durata mediana, in secondi, dei casi conclusi con e senza un'attivita' fuori dal modello."""
+
+    activity: str
+    cases_with: int
+    cases_without: int
+    typical_with: float
+    typical_without: float
+
+
 class ConformanceWarningResponse(BaseModel):
     """Codice stabile e parametri: il testo lo scrive il client nella sua lingua."""
 
     code: str
     params: dict[str, str | int]
+
+
+class UnusedPathResponse(BaseModel):
+    """Una strada che il disegno permette e che nessun caso ha preso. Senza ``after`` e' l'inizio del caso."""
+
+    after: str | None
+    element_id: str
+    name: str
+    cases: int
+
+
+class ConformancePrecisionResponse(BaseModel):
+    """Quanto di cio' che il disegno permette succede davvero (ETC precision)."""
+
+    value: float
+    # Il conto dietro al numero: possibilita' offerte dal disegno, passo per passo, e quelle mai prese.
+    allowed: int
+    unused: int
+    unused_paths: list[UnusedPathResponse]
 
 
 class EventLogConformanceResponse(BaseModel):
@@ -191,12 +237,15 @@ class EventLogConformanceResponse(BaseModel):
     bpmn_version_id: int | None
     mapping_bpmn_version_id: int | None
     fitness: float
+    # None se nessun caso comincia come vuole il disegno.
+    precision: ConformancePrecisionResponse | None
     cases: int
     fitting_cases: int
     fitting_share: float
     deviations: list[ConformanceDeviationResponse]
     variants: list[ConformanceVariantResponse]
     unmodeled_activities: dict[str, int]
+    step_impacts: list[ConformanceStepImpactResponse]
     unobserved_elements: list[ModelElementResponse]
     excluded_variants: int
     excluded_cases: int
@@ -219,6 +268,79 @@ class SaveEventLogTemplateRequest(BaseModel):
         if missing:
             raise ValueError(f"il mapping usa colonne che il template non ha: {', '.join(missing)}")
         return self
+
+
+class ComparisonSpreadResponse(BaseModel):
+    """Durate in secondi: mediana, media e il valore entro cui stanno 9 casi su 10."""
+
+    cases: int
+    typical: float
+    average: float
+    p90: float
+
+
+class ComparisonRepeatResponse(BaseModel):
+    activity: str
+    cases: int
+    # Esecuzioni oltre la prima, su tutti i casi.
+    extra: int
+
+
+class ComparisonTransitionResponse(BaseModel):
+    # None se nessun caso ha i due passi in quest'ordine.
+    spread: ComparisonSpreadResponse | None
+    unfinished: int
+    # Casi in cui il secondo passo finisce mentre il primo e' in corso.
+    overlapping: int
+
+
+class ComparisonEndingResponse(BaseModel):
+    activity: str
+    cases: int
+
+
+class ComparisonGroupResponse(BaseModel):
+    value: str
+    duration: ComparisonSpreadResponse
+    transition: ComparisonSpreadResponse | None
+    repeated_share: float
+    # Casi del gruppo con il passo scelto; None se non se ne e' scelto uno.
+    step_share: float | None
+
+
+class ComparisonEffectResponse(BaseModel):
+    """Differenza di durata, in secondi, fra i casi con e senza un passo."""
+
+    cases_with: int
+    cases_without: int
+    typical: float
+    average: float
+    # Meta' dell'intervallo di confidenza al 95% della media.
+    average_margin: float
+
+
+class ComparisonParityResponse(ComparisonEffectResponse):
+    # Gruppi con abbastanza casi da tutte e due le parti.
+    groups: int
+
+
+class EventLogComparisonResponse(BaseModel):
+    """Confronti fra gruppi di casi del log: non serve un BPMN."""
+
+    cases: int
+    concluded: int
+    closed_by: list[str]
+    # Con quale passo finiscono i casi non conclusi, i piu' frequenti.
+    other_endings: list[ComparisonEndingResponse]
+    steps: list[str]
+    columns: list[str]
+    repeats: list[ComparisonRepeatResponse]
+    repeated_cases: int
+    transition: ComparisonTransitionResponse | None
+    groups: list[ComparisonGroupResponse]
+    other_groups: int
+    effect: ComparisonEffectResponse | None
+    parity: ComparisonParityResponse | None
 
 
 class EventLogTemplateResponse(BaseModel):

@@ -39,6 +39,7 @@ configurazione la accende; una destinazione spenta resta elencata.
 | `tracing` | LangSmith (LangChain Inc.) | `api.smith.langchain.com` | **Prompt e risposte interi** di ogni chiamata al modello | `LANGSMITH_TRACING=true` | Tutti quelli che passano da LangChain |
 | `web_search` | Tavily | `api.tavily.com` | Query di ricerca generate dall'agente (possono citare il cliente) | `TAVILY_API_KEY` impostata | — (strumento dell'agente) |
 | `document_reader` | docling-serve, **self-hosted** | `docling` / `127.0.0.1` | PDF, DOCX e PPTX caricati, interi | sempre | — |
+| `file_reader` | DeliR, container isolato, **self-hosted** | `file-reader` | Ogni file caricato, intero, e le risposte di docling | sempre in produzione | — |
 | `simulation_engine` | Prosimos, **self-hosted** | `prosimos` / `127.0.0.1` | Modelli BPMN e scenari (nomi di attività e ruoli) | sempre | — |
 | `identity_provider` | Supabase Auth (cloud), o la CLI locale in dev/prod-sim | `<ref>.supabase.co` | Email e identificativo dei consulenti; il backend legge solo le chiavi pubbliche (JWKS), il browser fa il login | `DELIR_AUTH_ENABLED=true` + `DELIR_AUTH_PROVIDER=supabase` | — |
 
@@ -86,6 +87,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `claim_matching` | `llm_chat` | Affermazioni + nomi delle attività | |
 | `simulation_what_if` | `llm_chat` | Frase del consulente + id dello scenario | |
 | `simulation_narrative` | `llm_chat` | KPI già calcolati (segnaposti) | Non scrive cifre proprie |
+| `compliance_rule` | `llm_chat` | Frase del consulente + nomi dei passi e delle colonne del log | Nessun valore del file: né casi, né persone, né importi |
 | `embedding` | `llm_embedding` | Frammenti di testo | |
 | `transcription` | `transcription` | Audio | |
 | `live_transcription` | `transcription_live` | Audio dal microfono | WebSocket diretto, non passa dal gateway |
@@ -102,12 +104,13 @@ a memoria.
 | Anthropic | Subresponsabile, se acceso | Contenuti del cliente dei compiti assegnati a Claude | `llm_claude` | Da verificare (US di default) | Da firmare | API: niente training di default; conservazione da verificare, Zero Data Retention da richiedere | Sì, se US: SCC + valutazione | NOT VALIDATED (spento senza `ANTHROPIC_API_KEY`) |
 | LangChain Inc. (LangSmith) | Subresponsabile, se acceso | Prompt e risposte interi | `tracing` | Da verificare (esiste un endpoint UE) | Da firmare | Conservazione delle tracce da configurare | Da verificare | NOT VALIDATED (spento in prod di default) |
 | Tavily | Subresponsabile, se acceso | Query di ricerca | `web_search` | Da verificare | Da verificare | Da verificare | Da verificare | NOT VALIDATED (spento senza chiave) |
-| Oracle (OCI) | Hosting | Tutto, a riposo | VM, Postgres, Neo4j, volumi | Da verificare (regione della VM) | Da verificare | — | Da verificare | NOT VALIDATED |
+| Amazon Web Services (EC2, S3) | Hosting e backup cifrati | Tutto, a riposo | VM, Postgres, Neo4j, volumi | Da verificare (regione della VM) | Da verificare | — | Da verificare | NOT VALIDATED |
 | Cloudflare | Rete (Tunnel, Access) | Traffico in transito (TLS terminato al bordo) | Ingresso API | Globale | Da verificare | — | Sì | NOT VALIDATED (previsto, A1) |
 | Vercel | Hosting del frontend | Frontend statico; nessun dato cliente previsto | — | Da verificare | Da verificare | — | Da verificare | NOT VALIDATED (previsto) |
 | Supabase | Identità (Track B) | Email e identità degli utenti | `identity_provider` | UE (Frankfurt) prevista | Da verificare | — | Da verificare | NOT VALIDATED (verifier B1 pronto, progetti cloud da creare) |
 | GitHub (GHCR, Actions) | Codice e immagini | Codice; **nessun dato cliente** ammesso | CI, registry | US | Da verificare | — | Sì | NOT VALIDATED |
 | docling-serve | Self-hosted | Documenti | `document_reader` | Sulla VM | — | — | No | Interno |
+| `file-reader` (DeliR) | Self-hosted | Documenti | `file_reader` | Sulla VM | — | — | No | Interno |
 | Prosimos | Self-hosted | Modelli di processo | `simulation_engine` | Sulla VM | — | — | No | Interno |
 
 ## 4. La regola nel codice
@@ -124,6 +127,17 @@ a memoria.
   (Claude Haiku 5.5 per i compiti piccoli, con `LLM_TASK_MODELS_JSON`);
   `ops/docker-compose.staging.yml` solo `api.openai.com`. Accendere LangSmith o
   Tavily vuol dire anche aggiungere il loro host, dopo averli registrati qui.
+- **La stessa lista vale per la rete (SEC-25).** In produzione i container non hanno
+  una via verso Internet: si esce solo dal servizio `egress`, che apre gli host della
+  lista e rifiuta gli altri. Vale quindi anche per le librerie e per codice non nostro.
+- **I client vanno dove dice il registro.** Embedding, trascrizione e Mem0 ricevono
+  l'endpoint dal registro: una variabile come `OPENAI_BASE_URL` non li sposta più.
+  LangSmith è acceso solo se il registro lo dice; altrimenti viene spento.
+- **I log non sono un'uscita.** Fuori dallo sviluppo non contengono testi dei clienti:
+  di un errore restano il tipo e la riga di codice (`backend/private_logs.py`).
+- **Limite noto:** le richieste DNS escono ancora dalla macchina. Chi eseguisse codice
+  in un container potrebbe codificarci poche informazioni: si chiude col DNS firewall
+  della rete, quando c'è la VM.
 - Mem0 e la ricerca web, se bloccati, **si spengono** invece di uscire.
 
 ## 5. Aggiungere un LLM o un fornitore alla pipeline

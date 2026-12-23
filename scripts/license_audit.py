@@ -164,7 +164,7 @@ IMAGES: dict[str, tuple[str, str, str, str]] = {
         "va accompagnato dal sorgente o dall'offerta del sorgente; alternativa: Neo4j Enterprise con licenza commerciale",
     ),
     "pgvector/pgvector": ("PostgreSQL", "permissiva", "si'", "tenere"),
-    "quay.io/docling-project/docling-serve-cpu": ("MIT", "permissiva", "si'", "tenere"),
+    "ghcr.io/docling-project/docling-serve-cpu": ("MIT", "permissiva", "si'", "tenere"),
 }
 COMPOSE_FILES = ("ops/docker-compose*.yml", "docker-compose*.yml")
 
@@ -180,6 +180,7 @@ def compose_images(root: Path) -> list[tuple[str, str, list[str]]]:
                 image = re.sub(
                     r"\$\{[^}:]+:-([^}]*)\}", r"\1", image
                 )  # ${VAR:-default} -> default
+                image = image.split("@")[0]  # l'impronta non dice la versione
                 name, _, tag = (
                     image.rpartition(":")
                     if ":" in image.split("/")[-1]

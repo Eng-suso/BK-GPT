@@ -22,9 +22,10 @@ type CanvasService = {
 type Registry = { getGraphics: (id: string) => SVGElement | undefined; get: (id: string) => unknown };
 
 /** Read-only viewer: reviewing cannot dispatch modeling commands or save XML. */
-export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, documents, focusImpact, onSelect, renderAgent }: {
+export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, documents, focusImpact, onSelect, renderAgent, comparison }: {
   xml: string; nodes: ReviewNode[]; selected: ReviewNode | null; upstream: string[]; downstream: string[]; documents: string[];
   focusImpact: boolean; onSelect: (id: string) => void; renderAgent?: (anchor: { left: number; top: number } | null) => React.ReactNode;
+  comparison?: { ids: string[]; tone: "before" | "after"; focused?: string };
 }) {
   const { t } = useTranslation("process");
   const host = React.useRef<HTMLDivElement>(null);
@@ -84,10 +85,14 @@ export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, docum
     const canvas = viewer.current.get("canvas") as CanvasService;
     const registry = viewer.current.get("elementRegistry") as Registry;
     const marks: Array<[string[], string]> = [[selected ? [selected.id] : [], "review-selected"], [focusImpact ? upstream : [], "review-upstream"], [focusImpact ? downstream : [], "review-downstream"], [focusImpact ? documents : [], "review-document"]];
+    if (comparison) {
+      marks.push([comparison.ids, `review-proposal-${comparison.tone}`]);
+      if (comparison.focused) marks.push([[comparison.focused], "review-proposal-focus"]);
+    }
     for (const [ids, marker] of marks) for (const id of ids) if (registry.get(id)) canvas.addMarker(id, marker);
     measure();
     return () => { for (const [ids, marker] of marks) for (const id of ids) if (registry.get(id)) canvas.removeMarker(id, marker); };
-  }, [selected, upstream, downstream, documents, focusImpact, ready, measure]);
+  }, [selected, upstream, downstream, documents, focusImpact, ready, measure, comparison]);
 
   const zoom = (delta: number) => { const canvas = viewer.current?.get("canvas") as CanvasService | undefined; if (canvas) canvas.zoom(Math.min(3, Math.max(0.2, canvas.zoom() + delta))); };
   return <div className="review-canvas-stage delir-canvas--colours">

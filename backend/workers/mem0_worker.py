@@ -26,14 +26,15 @@ from sqlalchemy import create_engine, text
 
 from backend.llm import spend_cap
 from backend.llm import OperationKind, operation
-from backend.memory import mem0_client
+from backend.memory import mem0_client, projection_queues
 from backend.memory.mem0_client import Mem0Disabled
+from backend.private_logs import Plain
 from backend.settings import settings
 from backend.workers import retry
 
 logger = logging.getLogger(__name__)
 
-_MAX_ATTEMPTS = 5
+_MAX_ATTEMPTS = projection_queues.MAX_ATTEMPTS
 
 # Quando il provider rifiuta per banda o per credito, il rifiuto vale per tutta
 # la coda, non per la riga che l'ha preso: fino a qui non si sonda di nuovo.
@@ -90,30 +91,67 @@ def _apply(memory, op: str, payload: dict) -> str | None:
         if mid:
             memory.update(memory_id=mid, data=payload["text"])
         return mid
-    if op == "delete":
-        mid = payload.get("mem0_memory_id")
-        if mid:
-            memory.delete(memory_id=mid)
-        return mid
     raise UnsupportedMem0Op(f"op mem0_projection_log non riconosciuta: {op!r}")
+
+
+def _erase_deleted(memory, limit: int) -> int:
+    """Toglie da Mem0 e dalla coda le memorie cancellate (migration 0023).
+
+    Va prima delle aggiunte: una memoria cancellata mentre era in coda non deve arrivarci.
+    """
+    done = 0
+    with _engine().begin() as conn:
+        orders = conn.execute(
+            text(
+                "SELECT id, memory_id, attempts, throttled_count FROM mem0_projection_log "
+                "WHERE op = 'delete' AND applied_at IS NULL AND attempts < :maxa "
+                "  AND next_attempt_at <= now() "
+                "ORDER BY id FOR UPDATE SKIP LOCKED LIMIT :lim"
+            ),
+            {"maxa": _MAX_ATTEMPTS, "lim": limit},
+        ).all()
+        for order in orders:
+            savepoint = conn.begin_nested()
+            try:
+                copies = conn.execute(
+                    text(
+                        "SELECT mem0_memory_id FROM mem0_projection_log "
+                        "WHERE memory_id = :m FOR UPDATE"
+                    ),
+                    {"m": order.memory_id},
+                ).scalars()
+                for mem0_id in {copy for copy in copies if copy}:
+                    if memory.get(mem0_id):
+                        memory.delete(memory_id=mem0_id)
+                conn.execute(
+                    text("DELETE FROM mem0_projection_log WHERE memory_id = :m"),
+                    {"m": order.memory_id},
+                )
+                savepoint.commit()
+                done += 1
+            except Exception as exc:  # noqa: BLE001
+                savepoint.rollback()
+                _reschedule(conn, order, exc)
+    return done
 
 
 def drain_once(limit: int = 200) -> int:
     global _paused_until
-    if time.monotonic() < _paused_until:
-        return 0
     memory = mem0_client.get_memory()
     if isinstance(memory, Mem0Disabled):
         logger.warning("Mem0 non configurato: mem0_worker non fa nulla (%s).", memory.reason)
         return 0
 
-    done = 0
+    # Cancellare non costa credito: si fa anche con la coda in pausa.
+    done = _erase_deleted(memory, limit)
+    if time.monotonic() < _paused_until:
+        return done
     with _engine().begin() as conn:
         rows = conn.execute(
             text(
                 "SELECT id, op, mem0_payload, attempts, throttled_count "
                 "FROM mem0_projection_log "
-                "WHERE applied_at IS NULL AND attempts < :maxa "
+                "WHERE op <> 'delete' AND applied_at IS NULL AND attempts < :maxa "
                 "  AND next_attempt_at <= now() "
                 "ORDER BY id FOR UPDATE SKIP LOCKED LIMIT :lim"
             ),
@@ -153,7 +191,7 @@ def drain_once(limit: int = 200) -> int:
                     logger.warning(
                         "mem0_projection_log: %s, passata interrotta a %d righe applicate, "
                         "coda in pausa per %.0fs",
-                        "credito esaurito" if failure.kind == "exhausted" else "rate limit",
+                        Plain(failure.kind),
                         done,
                         failure.delay_seconds,
                     )
@@ -213,32 +251,31 @@ def _reschedule(conn, row, exc: Exception) -> retry.Failure:
 
 
 def prune(older_than_days: int = 14) -> int:
-    """Cancella le righe gia' applicate piu' vecchie di N giorni. Ritorna
-    quante ne ha tolte."""
+    """Toglie il testo dalle righe applicate da piu' di N giorni. Ritorna quante.
+
+    La riga resta se porta l'id della copia Mem0: e' l'unico posto che lo sa, e senza
+    una cancellazione chiesta dopo lascerebbe la copia dov'e' (SEC-04).
+    """
+    old = "applied_at < now() - make_interval(days => :d)"
     with _engine().begin() as conn:
-        return conn.execute(
+        removed = conn.execute(
+            text(f"DELETE FROM mem0_projection_log WHERE {old} AND mem0_memory_id IS NULL"),
+            {"d": older_than_days},
+        ).rowcount
+        emptied = conn.execute(
             text(
-                "DELETE FROM mem0_projection_log "
-                "WHERE applied_at IS NOT NULL "
-                "  AND applied_at < now() - make_interval(days => :d)"
+                "UPDATE mem0_projection_log SET mem0_payload = '{}'::jsonb "
+                f"WHERE {old} AND mem0_payload <> '{{}}'::jsonb"
             ),
             {"d": older_than_days},
         ).rowcount
+        return removed + emptied
 
 
 def queue_stats() -> dict[str, int]:
     """`pending` = da applicare, `stuck` = falliti troppe volte (dead-letter)."""
     with _engine().begin() as conn:
-        row = conn.execute(
-            text(
-                "SELECT "
-                "  count(*) FILTER (WHERE applied_at IS NULL AND attempts < :m) AS pending, "
-                "  count(*) FILTER (WHERE applied_at IS NULL AND attempts >= :m) AS stuck "
-                "FROM mem0_projection_log"
-            ),
-            {"m": _MAX_ATTEMPTS},
-        ).one()
-    return {"pending": int(row.pending), "stuck": int(row.stuck)}
+        return projection_queues.mem0_stats(conn)
 
 
 def run_forever(idle_sleep: float = 3.0) -> None:

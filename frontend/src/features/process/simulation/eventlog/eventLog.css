@@ -2,6 +2,7 @@
 .sim-eventlog { display: grid; gap: 14px; min-width: 0; }
 .sim-eventlog-hint { font-size: var(--font-size-100); line-height: 1.55; color: var(--muted-foreground); }
 .sim-eventlog-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.sim-eventlog-progress { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card); font-size: var(--font-size-200); }
 .sim-eventlog-list { display: grid; gap: 6px; }
 .sim-eventlog-list li { display: flex; align-items: center; gap: 4px; }
 .sim-eventlog-item { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card); font-size: var(--font-size-200); }
@@ -95,7 +96,61 @@
 .sim-conformance-details dt { color: var(--muted-foreground); }
 .sim-conformance-details dd { font-variant-numeric: tabular-nums; font-weight: 600; }
 
+/* Confronti fra gruppi di casi: una domanda per blocco. */
+.sim-comparison-part { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.sim-comparison-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); align-items: end; gap: 8px; margin-block: 4px; }
+.sim-comparison-columns { display: grid; gap: 6px; min-width: 0; }
+.sim-comparison-choices:has(.sim-comparison-columns) { align-items: start; }
+.sim-comparison-endings { display: grid; gap: 4px; }
+.sim-comparison-endings li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-comparison-endings small { display: block; color: var(--muted-foreground); }
+.sim-comparison-scroll { max-height: min(54vh, 480px); overflow: auto; }
+/* Le parole delle intestazioni non si spezzano: se serve la tabella scorre. */
+.sim-comparison-scroll th, .sim-comparison-scroll td { overflow-wrap: normal; }
+.sim-comparison-scroll .sim-gap-table { table-layout: auto; }
+.sim-comparison-scroll tbody th { overflow-wrap: anywhere; min-width: 96px; }
+.sim-comparison-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
 /* UX-01: i dettagli statistici restano un livello sotto, aperti su richiesta. */
 .sim-validation-details { display: grid; gap: 8px; margin-top: 4px; }
 .sim-validation-details > summary { cursor: pointer; font-size: var(--font-size-100); font-weight: 500; padding-block: 6px; }
 .sim-validation-details > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Regole di compliance: la frase, i quattro esiti, i casi che li provano. */
+.sim-rule-form { display: grid; gap: 8px; min-width: 0; }
+.sim-rule-preview { padding: 8px 10px; border-radius: var(--radius-control); background: var(--muted); font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-rule-proposal { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--ring); border-radius: var(--radius-control); background: var(--card); font-size: var(--font-size-200); }
+.sim-rule-proposal > ul { display: grid; gap: 8px; }
+.sim-rule-proposal li { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.sim-rules { display: grid; gap: 10px; }
+.sim-rules > li { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card); font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-rules > li > small { color: var(--muted-foreground); font-size: var(--font-size-100); }
+.sim-rule-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 6px 10px; }
+.sim-rule-head strong { flex: 1 1 200px; min-width: 0; font-weight: 600; }
+.sim-rule-status { padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--font-size-100); font-weight: 600; color: var(--muted-foreground); }
+.sim-rule-status[data-fidelity="close"] { border-color: var(--domain-validation-pass-border); background: var(--domain-validation-pass-surface); color: var(--domain-validation-pass-text); }
+.sim-rule-status[data-fidelity="calibrate"] { border-color: var(--domain-validation-warning-border); background: var(--domain-validation-warning-surface); color: var(--domain-validation-warning-text); }
+.sim-rule-status[data-fidelity="far"] { border-color: var(--domain-validation-fail-border); background: var(--domain-validation-fail-surface); color: var(--domain-validation-fail-text); }
+.sim-rule-outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sim-rule-outcomes button { display: grid; gap: 1px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-control); text-align: left; font-size: var(--font-size-100); }
+.sim-rule-outcomes b { font-size: var(--font-size-200); font-variant-numeric: tabular-nums; }
+.sim-rule-outcomes span { color: var(--muted-foreground); }
+.sim-rule-outcomes button:not(:disabled):hover, .sim-rule-outcomes button[aria-pressed="true"] { border-color: var(--ring); background: var(--secondary); }
+.sim-rule-outcomes button:disabled { cursor: default; background: var(--muted); }
+.sim-rule-outcomes button:focus-visible, .sim-rule-cases button:focus-visible, .sim-rule-timeline:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sim-rule-reasons { display: grid; gap: 2px; font-size: var(--font-size-100); color: var(--muted-foreground); }
+.sim-rule-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -8px; }
+.sim-rule-cases { display: grid; gap: 8px; min-width: 0; }
+.sim-rule-cases > ul { display: grid; gap: 4px; }
+.sim-rule-cases > ul > li { display: grid; gap: 6px; min-width: 0; }
+.sim-rule-cases > ul > li > button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-control); text-align: left; font-size: var(--font-size-100); }
+.sim-rule-cases > ul > li > button:hover, .sim-rule-cases > ul > li > button[aria-expanded="true"] { border-color: var(--ring); }
+.sim-rule-cases > ul > li > button span { color: var(--muted-foreground); }
+.sim-rule-case { display: grid; gap: 8px; min-width: 0; padding-left: 8px; }
+.sim-rule-timeline { max-height: min(54vh, 480px); overflow: auto; }
+.sim-rule-timeline ol { display: grid; }
+.sim-rule-timeline li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 8px; border-left: 2px solid var(--border); font-size: var(--font-size-100); }
+.sim-rule-timeline time, .sim-rule-timeline small { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--font-size-75); }
+.sim-rule-timeline li[data-proof] { border-left-color: var(--domain-validation-warning-border); background: var(--domain-validation-warning-surface); }
+.sim-rule-timeline li[data-proof] :is(time, small, em) { color: var(--domain-validation-warning-text); }
+.sim-rule-timeline em { font-style: normal; font-weight: 600; font-size: var(--font-size-75); }

@@ -18,6 +18,309 @@ Modello:
 
 ---
 
+## 2026-12-22 — Interdipendenze tra aree aziendali — implementazione locale
+
+- La Panoramica ora aggrega le consegne tra processi in una rete di aree, con frecce nominate e selezione sincronizzata con l'elenco dei processi e delle consegne. Le aree senza consegne rilevate conservano i loro processi. Un processo può stare in più macroprocessi trasversali e conserva un unico BPMN.
+- Osservazione con REA di riferimenti pubblici. La navigazione per livelli riprende [SAP Signavio](https://learning.sap.com/courses/managing-business-processes-with-sap-signavio-solutions/explaining-process-architecture-and-lifecycle_eded7a9c-509a-4424-b275-b537550fe36d). La lettura delle consegne fra funzioni si ispira a [Twiggy](https://twiggymodeller.com/help/journeys). I riferimenti per la vista delle relazioni sono [ARIS](https://docs.aris.com/latest/yaa-architect/en-us/428386-business-architecture.html) e [Celonis](https://www.celonis.com/platform/analyze).
+- Playwright su Chrome desktop e mobile con fixture degli acquisti. Schermate in `docs/vpt/ux/TO-BE-workspace/architettura-aziendale/`. Test di persistenza workspace bloccato perché PostgreSQL di test non era in ascolto e Docker non era disponibile. Il controllo della testa Alembic locale vede `0050_process_placement`.
+- Skill applicate: `delir-enterprise-delivery`, `ui-ux-pro-max`, `frontend-developer`, `react-ui-patterns`, `tailwind-design-system`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+
+## 2026-12-22 — Mappa delle interdipendenze e alternative To-Be nella PWA
+
+- Implementazione locale. La Panoramica usa il visual di DeliR per mostrare processi, responsabili e frecce direzionali con il nome del passaggio. I nodi aprono la catena del processo; i passaggi provengono dai nomi degli ingressi e delle uscite sul BPMN salvato e sono indicati come suggerimenti. Il movimento dei collegamenti rispetta la preferenza di movimento ridotto.
+- Il registro To-Be parte da un'attività. L'anteprima usa il canvas DeliR per mostrare As-Is e variante con percorsi cambiati evidenziati e descritti a parole. Il workspace di simulazione espone la modifica, i KPI essenziali, le azioni di confronto e il pilota. Il piano memorizza la coppia di esecuzioni scelta dopo conferma esplicita, senza pubblicare la consegna.
+- REA, sola osservazione delle pagine pubbliche: [catena Twiggy](https://twiggymodeller.com/help/process-chain), [simulazione SAP Signavio](https://learning.sap.com/courses/managing-business-processes-with-sap-signavio-solutions/basic-simulation_fbe67690-eb99-4861-9773-2b05c0144e79), [Celonis](https://www.celonis.com/platform/analyze). Applicati passaggi nominati, confronto vicino al flusso e lettura delle relazioni tra processi.
+- Verifica: 2 percorsi Playwright su Chrome desktop e mobile con fixture degli acquisti, 3 regressioni esistenti su review e scenari, typecheck e lint mirato. Schermate aperte e lette in `docs/vpt/ux/TO-BE-workspace/`. Nessuna misura con log cliente o rilascio. Il progetto locale non lega automaticamente una proposta BPMN strutturale a un run parametrico.
+- Skill: frontend DeliR, `ui-ux-pro-max`, `frontend-developer`, `react-ui-patterns`, `tailwind-design-system`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`; REA come strumento di osservazione.
+
+## 2026-12-22 — Alternative To-Be — audit di prodotto
+
+- Verificati percorso d'ingresso, pannello Scenari, Confronto, piano economico e consegna su codice e schermate UX-SIM desktop/mobile archiviate. Il pannello Scenari ha già una baseline e le revisioni delle alternative. Il confronto generico sceglie esecuzioni e l'overlay delle attese è limitato allo stesso ID di modello. Nessuna misura UX nuova.
+- Confronto su documentazione pubblica: [ProcessMind](https://processmind.com/resources/docs/analyzing-processes/comparing-data), [Apromore](https://documentation.apromore.org/modeling/comparemodels.html), [SAP Signavio](https://learning.sap.com/courses/managing-business-processes-with-sap-signavio-solutions/basic-simulation_fbe67690-eb99-4861-9773-2b05c0144e79).
+- Proposta: partire da un collo di bottiglia, confrontare struttura e impatto con riferimenti espliciti, spiegare assunzioni e vincoli, passare la variante scelta al pilota. Caso guida proposto: una firma sotto soglia contro lo smistamento automatico, con eccezioni umane. Da discutere prima di aprire un punto di piano.
+- Skill: `delir-enterprise-delivery`, `personal-operating-brain`, `pwa-enterprise-delivery`, `ui-ux-pro-max`, `competitive-landscape`.
+- Integrazione richiesta da Sohay: [Twiggy collega i passaggi a registri condivisi](https://twiggymodeller.com/help/metamodel), [manda in review le domande aperte](https://twiggymodeller.com/tour) e [rende navigabile il confronto tra versioni](https://twiggymodeller.com/help/compare). Proposta per DeliR: bozza con ruoli, controlli e regole ereditati quando disponibili, richiesta mirata alla persona competente e confronto delle modifiche collegato alla simulazione. DeliR Review lega già alcuni controlli a passaggi per ID. Continuità con il To-Be da verificare.
+- Prototipo standalone del caso Acquisti con cinque viste navigabili, confronto As-Is/To-Be in diagramma ed elenco, stime illustrative e scelta del pilota. Percorso e schermate verificati con Playwright a 1366 e 390 px. Skill del prototipo: `ui-ux-pro-max`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`. Nessuna integrazione o chiusura di un punto di piano.
+## 2026-12-22 — MATRICE M3 regole, precision e fitness — fatto (PR da aprire)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `react-state-management`, `ui-ux-designer`, `ui-visual-validator`,
+  `accessibility-compliance-accessibility-audit`, `code-review`, `simplify`, `security-review` (nessun rilievo). Revisione fatta senza sotto-agenti.
+- Meta: precision spiegata a parole; fitness e precision uguali a PM4Py entro 0,001 a parità di rete; regole a parole, quattro esiti, ogni
+  violazione apre il caso → misura: 187 valori su 187 (comando: `scripts/benchmark_bpic2019_screen.mjs --demo ... --scale ... --runs 5`,
+  poi `benchmark_bpic2019.py compare --scale`); 28 esiti su 28 su 251.734 casi (`benchmark_bpic2019.py rules`). Processo di acquisto:
+  fitness 0,984 e precision 1,000, come PM4Py. 347 reti: precision uguale su tutte; fitness entro 0,001 su 340, scarto massimo 0,005.
+- I 28 esiti sul dataset intero vengono dalla funzione che risponde alle schermate, non letti a schermo; quelli sull'estratto sì.
+- Iterazioni nate dalla prova: 1) «si registra solo dopo la consegna» letta come obbligo, non come divieto → corretta la traduzione;
+  2) tre ordini cambiano valore durante il caso: «non si può sapere» era giusto, sbagliava il calcolo indipendente; 3) i numeri con
+  l'esponente (`2.8E7`) non si leggevano, nemmeno nei costi → corretto; 4) sul telefono la prova della violazione restava sotto il bordo.
+- Chiusi i due limiti di M2: «a parità di» fino a tre colonne insieme, e più finali nell'avviso dei casi tagliati (48 → 43).
+- Risultato che cambia il racconto: a parità di fornitore **e** categoria, «Sblocca pagamento» pesa in media 13 giorni (± 3 e mezzo),
+  meno di 2 di solito.
+- Errore di `main` trovato qui: con il modello predefinito dal 2026-12-19 ogni compito strutturato e Mem0 rispondevano 400. Corretto,
+  provato con chiamate vere.
+- Gate UX: `ux/M3/`, desktop e mobile; nessuna violazione WCAG A/AA nel pannello.
+- Tempi sul dataset intero: 7 regole in circa 5 s, l'elenco dei casi in 2 s, un caso subito.
+- Limiti: le regole confrontano passi e colonne del log, non importi fra due documenti (M5); la frase passa dal modello, che può sbagliare:
+  per questo si rilegge e si conferma, e senza chiave si compone con le scelte; la frase si traduce, il controllo lo fa il codice.
+- Prossimo passo: M4.
+
+## 2026-12-22 — MATRICE M2 dataset intero — fatto (PR #276)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-state-management`, `react-ui-patterns`, `ui-ux-designer`, `code-review`,
+  `simplify`; isolamento fra tenant e limiti di invio controllati a mano e con test.
+- Meta: 251.734 casi e 1.595.923 eventi dalle schermate, zero persi senza avviso, 5 prove con tempo e memoria → misura: 1.463.175
+  usati + 132.748 doppi indicati = 1.595.923; analisi 14,5-17,5 s; memoria massima 1,63-1,70 GB; 145 valori su 145
+  (comando: `scripts/benchmark_bpic2019_screen.mjs --scale ... --runs 5 --server-pid ...`, poi `benchmark_bpic2019.py compare --scale`).
+- Iterazioni: 1) letture e calcoli più rapidi; 2) processo a parte, uno solo, che tiene pronto l'ultimo log; 3) memoria che cresceva a
+  ogni prova (1.853 → 2.877 MB): le connessioni a Postgres trattenevano il file → si chiudono dopo l'uso; 4) ancora 1,4 GB a riposo:
+  eliminare un log rileggeva tutto il file → cancellazione diretta, 450 MB a riposo e nessuna crescita;
+  5) unito SEC-17 da `main`: il file si apre nel lettore isolato, il processo di calcolo riceve solo righe di testo (2-3 s in più al
+  caricamento, misura rifatta da capo);
+  6) unito SEC-21: apre i file il container `file-reader`, 663 MB al massimo col file da 199 MB; misura finale rifatta così.
+- Rilievi di Sohayb sui confronti, tutti fondati: più passi possono concludere un caso, e gli altri finali si mostrano; i passi
+  sovrapposti si contano a parte e non valgono più un'attesa di zero; margine al 95% sulla media; una ripetizione non è chiamata
+  spreco; il benchmark confronta anche i secondi interi; "40 su 40" corretto nel report.
+- Risultato che cambia il racconto: contando "Cancella ordine" come finale, il peso medio di "Sblocca pagamento" a parità di
+  fornitore passa da 11 a 18 giorni.
+- Gate UX: `ux/M2/`, desktop e mobile. Corretti l'avanzamento fuori vista sul telefono e i numeri grandi senza punti.
+- Limiti: un file grande alla volta, gli altri aspettano; "a parità di" su una sola colonna; l'avviso dei casi tagliati assume un
+  solo finale (M3); XES fino a 25 MB.
+- Rilascio: l'app passa a 2 GB di memoria (i file li apre `file-reader`, SEC-21), 13,2 GB in tutto sui 16 della macchina.
+- Prossimo passo: M3.
+
+## 2026-12-22 — MATRICE M1 confronti, tempi fra i passi e qualità ai bordi — fatto
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `code-review` (4 rilievi, tutti corretti), `simplify`
+  (percentili, periodo solito e lettura del log mappato in un punto solo). Isolamento fra tenant controllato a mano e con un test.
+- Meta: righe "Tempi di ciclo", "Fornitori e rework" e "Qualità dei dati" ottenute dalle schermate e uguali al calcolo
+  indipendente → misura: 87 valori su 87 (comando: `scripts/benchmark_bpic2019_screen.mjs`, poi `benchmark_bpic2019.py compare --scale`).
+- Iterazioni: 1) 66 su 66 sull'estratto; 2) 86 su 87 con i file grandi: lo script leggeva prima della fine del ricalcolo → 87 su 87.
+- Cosa è cambiato: passo "Confronti" nel percorso del log (non serve un disegno); scelta del periodo e dei casi tagliati nella
+  qualità dei dati, valida per tutte le analisi del file e mai salvata nei template.
+- Risultato che corregge il nostro racconto: i 21 giorni in più di "Sblocca pagamento" a parità di fornitore spariscono nella
+  mediana; in media ne restano 11.
+- Gate UX: schermate desktop e mobile aperte e lette, in `ux/M1/`. Corrette le intestazioni spezzate e una frase che affermava una causa.
+- Limite: i casi tagliati si riconoscono solo se almeno metà dei casi apre o chiude con lo stesso passo.
+- Prossimo passo: M2.
+
+## 2026-12-22 — BENCH-01 benchmark pubblico BPIC 2019 — fatto (PR #269)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `code-review` (5 rilievi, tutti corretti). Nessuna schermata cambiata; quelle del percorso sono state aperte e lette.
+- Meta: ogni valore letto a schermo uguale al calcolo indipendente → misura: 40 su 40 (28 sull'estratto della demo,
+  12 su 10.000 e 25.000 ordini del dataset originale).
+- Iterazioni: 1) 20 su 28: gli 8 scarti erano di un'ora, perché il calcolo indipendente arrotondava e l'interfaccia
+  taglia i minuti; allineata la regola di scrittura nel calcolo, non i numeri → 28 su 28; 2) prova di scala → 40 su 40.
+- Decisione di Sohayb: conta solo ciò che si prova nel prodotto. Il percorso passa dalle schermate, senza API.
+- Limiti trovati: file oltre 25 MB rifiutati (50.000 ordini e dataset intero); nessun confronto "a parità di" fornitore.
+- Prossimo passo: PR.
+
+## 2026-12-22 — UX-KPI analisi sulla tela come domande — fatto (PR #268)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `dataviz`, `ui-ux-designer`, `react-ui-patterns`, `ui-visual-validator`,
+  `code-review`.
+- Origine: per Sohayb i KPI sulla tela erano poco intuitivi da configurare e da leggere, assi compresi. ProcessMind,
+  Signavio e Celonis chiedono di scegliere metrica, grafico e dimensioni; qui si sceglie una domanda.
+- Decisione di Sohayb: a prova di principiante, ma con il tenore ingegneristico. Ogni domanda porta il termine tecnico
+  (cycle time, WIP, throughput) e "Come è calcolato"; nei risultati finali ci sono P50, P90 e P95.
+- Un'unità leggibile per grafico (minuti, ore o giorni), date tonde sull'asse, zero sempre in vista, soglia ed esito
+  se c'è un obiettivo. La tela iniziale lascia fuori le analisi che per quel processo sarebbero vuote.
+- Confronti: i ritmi di una riga usano la stessa unità (prima "27 all'ora" accanto a "0,54 a settimana").
+- Review: un vecchio indicatore non perdeva più il suo obiettivo; corretto con un test.
+- Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
+- Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
+
+## 2026-12-23 — SEC-26 abuso e limiti — in PR
+
+- Trovato provando: un anonimo faceva leggere all'app 28 MB a richiesta prima del 401; nessun limite di richieste, 300
+  tentativi di fila sul link del cliente; un account poteva occupare tutti i 64 posti dell'app con la chat, tutta la coda
+  delle simulazioni, il disco, e il tetto giornaliero di tutti caricando file. «Confronta ora» e la memoria non
+  guardavano il limite di spesa.
+- Fatto: `rate_limits.py` (ritmo e posti), identità prima del corpo, spazio dei file, code eque, quota per account.
+- Decisione (mia, da rivedere con l'uso vero): i numeri. Sono larghi per una persona e stretti per uno script.
+- Code review: 9 rilievi, tutti corretti (lunghezza dichiarata falsa che riapriva la lettura anonima, posto in chat liberato
+  chiudendo la connessione, posizione in coda sbagliata, stesso file rifiutato a disco pieno, messaggio che consigliava una
+  cosa impossibile, attesa senza spiegazione, due scenari da 20 ripetizioni rifiutati, registrazione persa, audio fuori quota).
+- Limite: conteggi in memoria, per un solo processo. Piano e confronto in attesa per la quota non lo dicono ancora.
+- Gate UX: `ux/sec-26/`, desktop e mobile.
+- Skill: ui-visual-validator, react-ui-patterns, code-review, simplify e security-review a mano sul diff. Prossimo: SEC-27.
+
+## 2026-12-23 — SEC-25 invii verso l'esterno, log e tracing — su `main` (PR #277)
+
+- Trovato provando: con `OPENAI_BASE_URL` gli embedding andavano a un altro host mentre il registro diceva OpenAI; con
+  `LANGSMITH_TRACING_V2` il tracing era acceso e il registro lo dava spento; un errore di Pydantic scriveva nel log il
+  testo di un'intervista; ogni container usciva libero su Internet.
+- Fatto: `private_logs.py`, client fissati sul registro, rete senza uscita più `egress`, log Docker con un tetto,
+  tracce locali per 30 giorni, vocabolario dei token nell'immagine.
+- Trovato dalla prova sui container: con due reti Docker dava a `egress` la via d'uscita chiusa. Serve `gw_priority`.
+- Code review: 5 rilievi, tutti corretti (nomi di una parola e id dei progetti nei log, processi senza filtro,
+  causa persa nelle degradazioni, percorsi nel log degli accessi, avvio più permissivo del varco).
+- Limite: le richieste DNS escono ancora (DNS firewall, con la VM).
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-26.
+
+## 2026-12-22 — SEC-21 container e supply chain — su `main` (PR #273)
+
+- Branch: `claude/gifted-mayer-5dtcja`. Provato con Docker vero, stack da un database vuoto: `ops/container_check.sh`.
+- Due errori che fermavano il primo avvio in produzione: `migrate` senza l'indirizzo dell'app e con troppa poca memoria.
+- I file caricati si aprono in `file-reader`, che non ha segreti e non raggiunge database, motori né Internet.
+- `transformers` 5.18 → 5.25 (vulnerabilità grave già corretta). Pacchetti di Prosimos bloccati per impronta.
+- Code review: 4 rilievi, tutti corretti (file in arrivo nella memoria dell'app, salti di versione proposti da Dependabot,
+  risposta compressa del lettore, lettore assente dal registro delle destinazioni).
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-25.
+
+## 2026-12-22 — SEC-18 link del cliente — su `main` (PR #272)
+
+- Branch: `claude/gifted-mayer-5dtcja`. Provato su un disegno finto: al cliente arrivavano il testo di uno script, l'email di
+  un assegnatario e i passi interni di un sotto-processo, più la descrizione automatica di ogni salvataggio.
+- Ora il disegno passa per un elenco di parti ammesse, le versioni portano solo la data e il link dura 30 giorni (prima 180).
+- L'invio dice chi può aprire il link e fino a quando; tolto un avviso falso («il link di prima smette di funzionare») che
+  compariva anche al primo link.
+- Code review: 3 rilievi, tutti corretti (il sotto-processo ad hoc spariva dalla pagina, l'avviso di sostituzione poteva
+  mancare, il link scaduto non si vedeva).
+- Gate UX: invio, link scaduto e pagina del cliente letti su desktop e mobile, `ux/sec-18/`.
+- Skill: react-ui-patterns, code-review, simplify e security-review a mano sul diff. Prossimo: SEC-21.
+
+## 2026-12-22 — SEC-17 file caricati — su `main` (PR #270)
+
+- Branch: `claude/gifted-mayer-5dtcja`. Un Excel di 180 KB portava l'app a 2,5 GB, un log di 400 KB oltre 3 GB; un DOCTYPE
+  dopo un commento o in UTF-16 passava, come un file con l'estensione sbagliata.
+- Ora i parser girano in un processo con limiti e senza password, il contenuto si controlla per intero e docling sta su una
+  rete senza uscita.
+- Iterazioni sulla memoria: 1) 384 MB → un Excel onesto da 100.000 celle rifiutato; 2) risposta a righe, una sola copia del
+  foglio, un solo thread numpy → 150.000 celle con formule in 229 MB; 3) la risposta di docling costava 830 MB all'app →
+  anche lei nel figlio, con 768 MB: 200 pagine da 300 celle l'una.
+- Code review: 9 rilievi, tutti corretti (spazi prima del DOCTYPE, file onesti rifiutati, guasti della macchina attribuiti
+  al file, UTF-16 senza BOM). Trovato anche un controllo quadratico sulle colonne dei log.
+- Gate UX: rifiuto letto su desktop e mobile, `ux/sec-17/`.
+- Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-18.
+
+## 2026-12-22 — SEC-13, 14, 28, 30 e cancellazione completa — su `main` (PR #267)
+
+- Branch: `claude/gifted-mayer-5dtcja`. Eliminare un'intervista lasciava riassunto, copia Mem0, affermazioni nel grafo,
+  voce tra le Fonti e testo nelle code. Ora sparisce da ognuno di questi posti (migrazione 0023).
+- SEC-30: l'app non possiede più le tabelle del workspace; un test prova che non può togliere la RLS.
+- SEC-13 e 14: canary con due account su ogni lettura della memoria e del grafo.
+- Code review: 4 rilievi, 3 corretti (intervista eliminata durante la lettura, contraddizioni che la citavano, nota
+  breve che toglieva altre interviste dalla coda) e uno smentito dal test.
+- Gate UX: avviso di eliminazione riletto su desktop e mobile, `ux/sec-15/`.
+- Decisione di Sohayb: AWS si configura dopo. Pronti `ops/aws.md` e `ops/aws_check.py`, mai usati su un account vero.
+- Skill: code-review, react-ui-patterns, simplify e security-review a mano sul diff. Prossimo: SEC-17.
+
+## 2026-12-22 — LOG-02 quanto pesano i passi fuori dal disegno — fatto (PR #266)
+
+- Branch: `claude/sweet-hopper-l0d8xk`, dopo la PR #263. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
+- Origine: nella demo servivano numeri che DeliR non mostrava. Decisione di Sohayb: in demo solo ciò che c'è nel prodotto.
+- Per ogni attività del log che il disegno non ha: durata mediana dei casi arrivati alla fine del disegno, con e senza
+  quel passo. Servono almeno 10 casi per parte; altrimenti il passo resta elencato senza confronto. La schermata dice
+  che è un legame, non una causa.
+- Misura sull'estratto BPIC 2019 imballaggi (3.427 casi): "Sblocca pagamento" 106 giorni contro 84; "Annulla fattura
+  registrata" 175 contro 90.
+- Test: 88 backend (eventlog), 44 frontend, 18 e2e su desktop e mobile. Schermate lette in `ux/steps-outside-design`.
+- Code review: rilievi corretti (fra cui la lentezza con migliaia di nomi di passo diversi). `simplify` non eseguita come skill.
+- Demo: `docs/launch/demo-acquisti.md` e `scripts/demo_acquisti.py`, sull'estratto `datasets/bpic2019-demo`.
+- Prossimo passo proposto: la stessa lettura per fornitore o categoria (attributi già importabili, non ancora usati).
+
+## 2026-12-22 — SEC-11 ogni password del database in un solo servizio — unito (PR #265)
+
+- Branch: `claude/gifted-mayer-5dtcja`. Prima il container dell'app aveva anche le password di chi possiede lo schema e
+  di chi legge le code di tutti. Ora stanno in `migrate` e `worker`.
+- Il test sulle viste ha trovato un buco vero: i payload messi da parte erano leggibili dall'app per ogni consulente.
+- Misure: worker vero avviato e fermato con SIGTERM in 1 s, 185 MB; compose risolto, ogni password in un servizio solo.
+- Code review: 7 rilievi importanti e uno di sicurezza già presente, tutti corretti (stato del grafo letto per il
+  consulente sbagliato, segnale di vita del worker, ripristino sopra uno schema più nuovo, id Mem0 persi).
+- Gate UX: non applicabile (stessa forma dei dati; il pannello Stato conta ora solo le proprie code).
+- Skill: code-review, security-review a mano sul diff. Prossimo: SEC-13 e SEC-14.
+
+## 2026-12-22 — LOG-01 tempi e doppioni dei log importati — fatto, PR #263
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `react-ui-patterns`, `ui-visual-validator`, `code-review`.
+- Origine: prova di BPIC 2019 come caso reale (richiesta di Sohayb). Regole generali, niente di specifico del dataset.
+- Tempi: senza l'ora di inizio attesa e lavorazione sono assenti ("Non misurabile"), non più 0 e tutto il ciclo. Con
+  gli inizi solo su una parte degli eventi si misurano sugli eventi che li hanno (per attività) e sui casi completi (per
+  il processo, `timedCases`). Le analisi miste salvate prima risultano non misurabili finché non si riapplica il mapping.
+- Doppioni: si toglie una riga solo se è uguale in ogni colonna del file, e conta fra le escluse. Gli eventi uguali per
+  caso, attività, momento e risorsa ma con altri dati diversi restano; il consulente può unirli con un pulsante
+  (`merge_repeated`, salvato con il mapping).
+- Misura: BPIC 2012 W, Pharmacy, Procure to Pay e Insurance Claims con inizio e fine danno gli stessi numeri di prima.
+  Estratto di BPIC 2019 (312.554 righe): eventi tenuti da 135.019 a 182.995; 129.559 righe uguali in tutte le colonne
+  dell'estratto restano tolte, e dai dati non si sa se sono copie o registrazioni vere.
+- Test: 937 backend (eventlog e simulazione), 459 frontend, 16 e2e su desktop e mobile. Schermate lette in
+  `ux/log-times-duplicates`.
+- Code review: 3 rilievi, tutti corretti. `simplify` non eseguita come skill.
+- Decisione aperta: BPIC 2019 come demo di acquisti. Limite noto: file fino a 25 MB.
+
+## 2026-12-22 — SEC-28, SEC-29 e CI, dalla seconda review — unito (PR #264)
+
+- Branch: `claude/gifted-mayer-5dtcja`. SEC-28 riprodotto (3 percorsi su 5 uscivano dalla cartella) e corretto.
+- SEC-29: provata una migrazione che confrontava le date, scartata: progetti e processi non ne hanno una.
+  Resta il controllo a mano nel runbook.
+- CI: prova di ripristino non piu' saltabile, porte di Supabase riservate.
+- Gate UX: non applicabile. Prossimo: SEC-11.
+
+## 2026-12-22 — SEC-06 il database separa gli spazi — unito (PR #262)
+
+- Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #261.
+- Prima l'isolamento del database `workspace` stava solo nei filtri scritti in Python, salvo `episodes` e `sources`.
+- Ora `0047_workspace_rls` mette la policy su ogni tabella con `tenant_id`, e ogni transazione dice di chi è.
+  Code, link pubblici, registro dei consumi e migration dichiarano quando guardano fra tutti.
+- Trovato dai test: scegliere un id nuovo richiede di vedere anche quelli occupati altrove (`unique_id`, chat, azioni
+  di review), altrimenti il salvataggio falliva.
+- `code-review`: tre rilievi, corretti. L'import dei vecchi SQLite perdeva le righe degli altri spazi e azzerava i
+  contatori degli id; i conti di un solo spazio leggevano il registro di tutti. `security-review` senza rilievi.
+- Migration provata avanti e indietro (0047, 0046, 0044) su un database temporaneo.
+- Misura: suite backend 4.280 superati, 51 saltati. mypy e ruff puliti.
+- Sohayb ha confermato la scelta (B7 di `deployment-and-tenancy.md`).
+- Prossimo passo: SEC-11.
+
+## 2026-12-22 — SEC-15 cancella solo la persona — su `main` (PR #261)
+
+- Branch: `claude/gifted-mayer-5dtcja`, dopo la PR #260. Skill: `react-ui-patterns`, `code-review`,
+  `security-review`, `simplify`.
+- Prima: `delete` passava con `confirm_destructive_action=True` scritto dal modello, e `forget` si poteva
+  confermare nello stesso turno. Bastava un documento con istruzioni nascoste.
+- Ora i tool propongono e la persona elimina dalla chat. Il test ostile chiama ogni tool di evidenza con ogni
+  conferma inventata: non sparisce niente. Una richiesta cambiata dopo essere stata mostrata è rifiutata.
+- Più interviste chieste insieme finiscono in un elenco solo; eliminare toglie anche il file originale, che prima
+  restava su disco.
+- Misura: suite backend 4.269 superati, 51 saltati; frontend 932; 36 E2E Chromium.
+- Gate UX: `ux/sec-15/`, desktop e mobile letti. Il primo giro mobile mostrava il testo una lettera per riga: era
+  l'avviso condiviso `InlineNotice`, corretto per tutti gli usi.
+- `code-review` ha trovato tre difetti, corretti: le proposte fatte nello stesso messaggio si scontravano (ora una
+  transazione con un blocco per conversazione); l'agente poteva rinominare un'intervista prima di proporla (ora si
+  legge anche il nome di salvataggio); l'avviso prometteva più di quello che elimina.
+- Prossimo passo: SEC-06.
+
+## 2026-12-22 — SEC-02…05 accesso, checkpoint, cancellazione, token — chiuso, PR #260
+
+- Branch: `claude/gifted-mayer-5dtcja`, dopo la PR di SEC-01.
+- Misura: suite backend 4.261 superati, 51 saltati; frontend 927 superati, typecheck e lint puliti. Bundle
+  costruito con `VITE_DELIR_ADMIN_TOKEN` e `VITE_DELIR_API_TOKEN` canary: 0 file li contengono.
+- SEC-02: con `DELIR_AUTH_PROVIDER=token` l'app parte solo in `staging` e `prod-sim`, e con un solo tenant.
+- SEC-03: la chiave dei checkpoint porta sempre lo spazio di lavoro; `0046_checkpoint_owner` rinomina quelli
+  esistenti dal proprietario scritto in `chat_sessions`.
+- SEC-04: più ampio della review. Eliminare un processo, un progetto o un cliente lasciava le sue chat, e gli id
+  si riusano: un processo ricreato con lo stesso nome le ritrovava. Ora chat e checkpoint si tolgono insieme; se
+  un agente sta rispondendo la cancellazione risponde 409 e non toglie niente.
+- SEC-05: via il token admin e i token `VITE_` dal frontend.
+- Review: `code-review` (2 rilievi corretti: la cancellazione non vedeva un turno in corso in un altro scope dello
+  stesso thread; `DELETE /v1/workspace` lasciava interviste ed evidenze), `security-review` e `simplify` a mano sul
+  diff, senza agenti: nessuna modifica. `.ast-grep-rules/`: un rilievo gia' presente su `main` in `agent_runtime.py`.
+- Prossimo passo: SEC-15, scheda in `HANDOFF.md` § SEC.
+
+## 2026-12-22 — SEC-01 episodi per spazio di lavoro — fatto, PR #259
+
+- Branch: `claude/gifted-mayer-5dtcja`. Skill: `code-review`, `security-review`, `simplify`.
+- Meta: letture, ricerche, modifiche e cancellazioni incrociate degli episodi bloccate. Prima: 12 test su 14
+  falliti, difetto riprodotto anche dal tool dell'agente. Dopo: 14/14; suite intera 4.246 superati, 51 saltati
+  (senza Neo4j in locale).
+- Cosa è cambiato: `tenant_id` su `episodes`, filtro in ogni query, RLS con FORCE su `episodes` e `sources`
+  (`0045_episode_tenant`), cartelle dei testi per tenant. Gli episodi senza proprietario dimostrato restano in
+  quarantena (`tenant_id` NULL): come assegnarli in `docs/deployment-and-tenancy.md`, B7.
+- Trovato dalla code review: il rifiuto dei tool di progetto e processo conteneva l'intervista rifiutata.
+  Corretto, 12/12 test (12/12 falliti senza la correzione).
+- Security review: nessuna vulnerabilità nuova nel diff. Il backup legge dal superuser, la RLS non lo svuota.
+- Decisioni: tutti i 27 controlli devono arrivare a PASS (Sohayb).
+- Prossimo passo: SEC-02…05, tabella in `HANDOFF.md` § SEC.
+
 ## 2026-12-18 — DRIFT-01 benchmark del drift — fatto
 
 - Branch: `ccr-f1117eef-2iqafa`. Codice in `tests/simulation/benchmark/drift/` (solo ricerca).
@@ -1163,7 +1466,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   estremo), corretto. Test: `test_protocol.py` 124 → 144, `test_radar_inventory.py` 22.
 - Prossimo passo: G3b (percorso critico), poi RAD-02 sui log di sviluppo del §10; GT-01 è libero.
 
-
 ## 2026-11-25 — Code review di RAD-00: login Supabase e host di Mannheim — fatto
 
 - Branch / PR: `claude/delir-dataset-research-1a7xd5`.
@@ -2064,7 +2366,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo passo: E1.1, con il giro completo dei 18 compiti.
 
-
 ## 2026-12-07 — E1.1 difetti del banco — in corso (meta non raggiunta)
 
 - Branch: `claude/enterprise-agents-analysis-9e2508`. Punto E1.1 di
@@ -2113,7 +2414,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   scritta solo se cambia, documentazione VPT), `simplify` (regole a icona duplicate unificate).
 - Skill: web-design-guidelines, ui-visual-validator, code-review, simplify.
 
-
 ## 2026-12-11 — H1.4 instradamento unico e ragionamento con i tool — fatto
 
 - Branch: `claude/great-sagan-tf9mz7`, PR #229. Punto H1.4 di
@@ -2139,7 +2439,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Unito su main (#229, `02bb40d`). Aperto per Sohayb: i controlli di risposta di tre compiti del banco.
 - Prossimo: E3 (banco sul lavoro vero) o P2 (latenza della delega).
-
 
 ## 2026-12-13 — P2 latenza della delega, prima parte — unita, punto aperto
 
@@ -2170,7 +2469,6 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
 - Skill: code-review, simplify.
 - Prossimo: misura ripetuta (3 giri, 6 compiti, main e branch) quando la spesa e' rialzata;
   se la meta resta lontana, domande in sola lettura dal router dritte allo specialista.
-
 
 ## 2026-12-15 — P2 latenza della delega, seconda parte — unita, punto aperto
 

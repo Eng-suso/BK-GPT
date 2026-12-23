@@ -1,15 +1,21 @@
-import { http } from "@/lib/http";
+import { z } from "zod";
+
+import { http, httpUpload } from "@/lib/http";
 
 import {
+  comparisonSchema,
   conformanceSchema,
   eventLogAnalysisSchema,
   eventLogListSchema,
   eventLogPreviewSchema,
+  eventLogSchema,
   eventLogTemplateListSchema,
   eventLogTemplateSchema,
   uploadedEventLogSchema,
   type ApplyMappingInput,
   type ColumnMapping,
+  type Comparison,
+  type ComparisonChoices,
   type Conformance,
   type Delimiter,
   type EventLog,
@@ -20,19 +26,36 @@ import {
 } from "./eventLogTypes";
 
 const BASE = "/v1/workspace";
+const MB = 1024 * 1024;
 
-export function eventLogUploadForm(file: File, delimiter?: Delimiter): FormData {
+/** Sotto questa misura comprimere non fa guadagnare tempo. */
+const COMPRESSED_FROM_MB = 4;
+
+/** Un log grande parte compresso: pesa un decimo e passa dai proxy che fermano gli invii oltre 100 MB. */
+export async function eventLogUploadForm(file: File): Promise<FormData> {
   const body = new FormData();
-  body.append("file", file);
-  if (delimiter) body.append("delimiter", delimiter);
+  if (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined") {
+    const packed = await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    body.append("compression", "gzip");
+    body.append("file", packed, file.name);
+  } else {
+    body.append("file", file);
+  }
   return body;
 }
 
-export async function uploadEventLog(processId: string, file: File, delimiter?: Delimiter): Promise<UploadedEventLog> {
-  const raw = await http<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, {
-    method: "POST",
-    body: eventLogUploadForm(file, delimiter),
-  });
+/** Gli stessi limiti di `backend/eventlog/service.py`: un file troppo grande si ferma prima di spedirlo. */
+const MAX_LOG_MB = 200;
+const MAX_XES_MB = 25;
+
+/** Il limite superato dal file, in MB, o null se si puo' caricare. */
+export function exceededLimit(file: Pick<File, "name" | "size">): number | null {
+  const limit = file.name.toLowerCase().endsWith(".xes") ? MAX_XES_MB : MAX_LOG_MB;
+  return file.size > limit * MB ? limit : null;
+}
+
+export async function uploadEventLog(processId: string, file: File, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
+  const raw = await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, await eventLogUploadForm(file), onProgress);
   return uploadedEventLogSchema.parse(raw);
 }
 
@@ -48,7 +71,8 @@ export async function fetchEventLogPreview(eventLogId: string, delimiter?: Delim
   return eventLogPreviewSchema.parse(raw);
 }
 
-export async function applyEventLogMapping(eventLogId: string, input: ApplyMappingInput): Promise<EventLogAnalysis> {
+/** L'analisi pronta, oppure - per un file grande - il log con la sua analisi avviata (`job`). */
+export async function applyEventLogMapping(eventLogId: string, input: ApplyMappingInput): Promise<EventLogAnalysis | EventLog> {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/mapping`, {
     method: "POST",
     body: {
@@ -59,7 +83,7 @@ export async function applyEventLogMapping(eventLogId: string, input: ApplyMappi
       resource_matches: input.resourceMatches,
     },
   });
-  return eventLogAnalysisSchema.parse(raw);
+  return z.union([eventLogAnalysisSchema, eventLogSchema]).parse(raw);
 }
 
 export async function fetchEventLogAnalysis(eventLogId: string): Promise<EventLogAnalysis> {
@@ -70,6 +94,16 @@ export async function fetchEventLogAnalysis(eventLogId: string): Promise<EventLo
 export async function fetchEventLogConformance(eventLogId: string): Promise<Conformance> {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/conformance`);
   return conformanceSchema.parse(raw);
+}
+
+export async function fetchEventLogComparison(eventLogId: string, choices: ComparisonChoices): Promise<Comparison> {
+  const query = new URLSearchParams();
+  for (const step of choices.closedBy) query.append("closed_by", step);
+  for (const column of choices.groupBy) query.append("group_by", column);
+  const wanted = { first: choices.first, then: choices.then, step: choices.step };
+  for (const [name, value] of Object.entries(wanted)) if (value) query.set(name, value);
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/comparison?${query}`);
+  return comparisonSchema.parse(raw);
 }
 
 export async function deleteEventLog(eventLogId: string): Promise<void> {

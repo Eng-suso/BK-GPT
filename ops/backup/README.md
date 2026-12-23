@@ -1,7 +1,7 @@
 # Backup e ripristino di DeliR
 
 Ogni notte la produzione salva i tre database Postgres e i file caricati dai
-consulenti, li cifra e li porta su OCI Object Storage, fuori dalla VM. Il
+consulenti, li cifra e li porta su Amazon S3, fuori dalla VM. Il
 ripristino è provato da uno script, non presunto.
 
 | | |
@@ -11,7 +11,7 @@ ripristino è provato da uno script, non presunto.
 | **Quando** | Ogni giorno alle `BACKUP_AT` (UTC, default 02:30), e all'avvio del servizio |
 | **Quanto si può perdere (RPO)** | Al massimo 24 ore di lavoro |
 | **Quanto si impiega a ripartire (RTO)** | Misurato il 2026-11-28: 13 s per ripristinare 300.000 righe su un cluster nuovo. Con la VM da rifare servono anche il provisioning e il pull delle immagini, quindi va dichiarata un'ora. |
-| **Conservazione** | 30 giorni (`BACKUP_RETENTION_DAYS`) |
+| **Conservazione** | 35 giorni (lifecycle del bucket) |
 | **Cifratura** | age, verso una chiave **pubblica**: la VM cifra e non sa decifrare |
 
 ## Preparazione (una volta, da Sohayb)
@@ -22,22 +22,14 @@ ripristino è provato da uno script, non presunto.
    ```
    Conserva `delir-backup-key.txt` in un password manager e in una seconda copia
    offline. **Senza questo file nessun backup si può aprire, nemmeno da noi.**
-2. **Il bucket** in OCI Object Storage:
-   - privato;
-   - nella stessa regione della VM, o in un'altra per sopravvivere alla regione;
-   - con una lifecycle rule che cancella oltre 35 giorni, come rete di sicurezza
-     della conservazione dello script.
-3. **La chiave di accesso:** una *Customer Secret Key* dell'utente OCI che scrive
-   nel bucket (API compatibile S3). Dagli il permesso di scrivere solo in quel
-   bucket.
-4. **Nel `.env` della VM** (vedi `ops/.env.example`):
+2. **Il bucket e la chiave** che sa solo scrivere: [../aws.md](../aws.md) § Il bucket dei backup.
+3. **Nel `.env` della macchina** (vedi `ops/.env.example`):
    ```bash
    BACKUP_AGE_RECIPIENT=age1...                 # la chiave PUBBLICA
-   BACKUP_REMOTE=oci:delir-backup/prod          # <bucket>/<cartella>
-   OCI_S3_ENDPOINT=https://<namespace>.compat.objectstorage.<regione>.oraclecloud.com
-   OCI_S3_REGION=<regione>                      # es. eu-frankfurt-1
-   OCI_S3_ACCESS_KEY=...
-   OCI_S3_SECRET_KEY=...
+   BACKUP_REMOTE=s3:<bucket>/prod
+   BACKUP_S3_REGION=<regione>
+   BACKUP_S3_ACCESS_KEY=...
+   BACKUP_S3_SECRET_KEY=...
    ```
 
 ## Avvio e controllo
@@ -67,7 +59,8 @@ tabelle e regole ai ruoli `delir_*`.
 ```bash
 export PGHOST=... PGPORT=5432 PGUSER=delir_super PGPASSWORD=...
 export BACKUP_AGE_IDENTITY=~/delir-backup-key.txt
-export BACKUP_REMOTE=oci:delir-backup/prod RCLONE_CONFIG_OCI_TYPE=s3 ...   # come sopra
+export BACKUP_REMOTE=s3:<bucket>/prod RCLONE_CONFIG_S3_TYPE=s3 RCLONE_CONFIG_S3_PROVIDER=AWS
+export RCLONE_CONFIG_S3_REGION=<regione> RCLONE_CONFIG_S3_ENV_AUTH=true   # con un tuo accesso AWS che legge il bucket
 ops/backup/restore.sh --check latest
 ```
 
@@ -83,20 +76,27 @@ data ed esito qui sotto.
 1. VM nuova (o la stessa con il volume perso): stack dei dati su con
    `docker compose ... up -d postgres neo4j docling`. L'init del volume crea
    ruoli e database vuoti.
-2. **App ferma.** Ripristino:
+2. **`app` e `worker` fermi** (`docker compose ... stop app worker`): con una
+   connessione aperta lo script si rifiuta. Ripristino:
    ```bash
    cd ops
    docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.backup.yml \
      run --rm --no-deps \
      -v ~/delir-backup-key.txt:/key.txt:ro -e BACKUP_AGE_IDENTITY=/key.txt \
      -v delir_appdata:/restore-appdata -e BACKUP_APPDATA_DIR=/restore-appdata \
+     -e RCLONE_CONFIG_S3_ACCESS_KEY_ID="$LETTURA_KEY" -e RCLONE_CONFIG_S3_SECRET_ACCESS_KEY="$LETTURA_SECRET" \
      backup restore --live --yes latest
    ```
+   Il container gira come utente 10001: prima, `sudo chown 10001 ~/delir-backup-key.txt`
+   (permessi `400`), o non può leggere la chiave.
+   La chiave del servizio non sa leggere: `LETTURA_KEY` e `LETTURA_SECRET` sono di un
+   accesso AWS che legge il bucket, creato per l'occasione e poi revocato.
    Il servizio monta i file caricati in sola lettura su `/appdata`: per
    riscriverli si monta lo stesso volume, scrivibile, su `/restore-appdata`.
    Lo script verifica l'integrità del file (sha256 del manifesto), sovrascrive i
-   database, confronta le righe con il manifesto e rimette i file caricati.
-3. Avvio dell'app. Le migrazioni sono già a head: il dump le contiene.
+   database (ognuno in una transazione: o tutto o niente), confronta le righe con il manifesto e rimette i file caricati.
+3. `docker compose ... up -d`: `migrate` porta a head un backup più vecchio
+   del codice, poi partono `app` e `worker`.
 4. Ricostruire il grafo: `python -m scripts.kg_reproject --client <uuid> --apply`
    per ogni cliente.
 5. Togliere la chiave privata dalla VM.

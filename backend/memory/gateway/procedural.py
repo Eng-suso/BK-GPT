@@ -67,7 +67,7 @@ def procedural_retrieve(
                 {"kinds": wanted},
             ).all()
     except Exception as exc:  # noqa: BLE001 — la lettura non deve far fallire il tool
-        degradation_counters.bump("procedural_retrieve", "error", detail=str(exc))
+        degradation_counters.bump("procedural_retrieve", "error", detail=exc)
         return {"status": "error", "playbooks": [], "count": 0, "reason": str(exc)}
 
     ranked = _rank_playbooks(rows, task_text)[: max(1, limit)]

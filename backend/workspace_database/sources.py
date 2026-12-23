@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import and_, delete, func, or_, select
 
+from backend.llm.spend_cap import accounts_over_share
+from backend.local_store import across_tenants
 from backend.security import get_current_user_id
 from backend.workspace_database import plans
 from backend.workspace_database._common import now_iso, slugify, tenant_id, tenant_row, unique_id
@@ -23,7 +25,9 @@ from backend.workspace_storage import (
     WorkspaceProcess,
     WorkspaceProject,
     WorkspaceEvidenceSegment,
+    WorkspacePlanExtraction,
     WorkspaceSource,
+    WorkspaceSourceAudit,
     WorkspaceSourceEvidence,
     workspace_connection,
 )
@@ -65,6 +69,7 @@ def source_to_dict(source: WorkspaceSource) -> dict:
         "acquisition_error": source.acquisition_error,
         "claims_status": source.claims_status,
         "claims_error": source.claims_error,
+        "claims_paused": source.claims_status == "pending" and source.tenant_id in accounts_over_share(),
         "reconcile_status": source.reconcile_status,
     }
 
@@ -406,7 +411,7 @@ def due_source_acquisitions(limit: int = 2, *, only_tenant_id: str | None = None
     lease_until = (
         datetime.now(UTC) + timedelta(seconds=ACQUISITION_LEASE_SECONDS)
     ).isoformat(timespec="seconds")
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspaceSource)
             .where(WorkspaceSource.acquisition_status == "pending")
@@ -710,9 +715,46 @@ def discard_uploaded_source(source_id: str) -> bool:
     return True
 
 
+def delete_chat_source(project_id: str, process_id: str | None, name: str) -> bool:
+    """Toglie la voce Fonti nata da un'intervista della chat, e cio' che se ne e' ricavato.
+
+    Un file caricato con lo stesso nome non e' l'intervista: resta.
+
+    Returns:
+        `False` se quella voce non c'e'.
+    """
+    with workspace_connection() as session:
+        source = session.execute(
+            select(WorkspaceSource)
+            .where(WorkspaceSource.tenant_id == tenant_id())
+            .where(WorkspaceSource.project_id == project_id)
+            .where(WorkspaceSource.process_id == process_id)
+            .where(WorkspaceSource.storage_key.is_(None))
+            .where(func.lower(WorkspaceSource.name) == " ".join(name.split()).lower())
+        ).scalars().first()
+        if source is None:
+            return False
+        for derived in (WorkspacePlanExtraction, WorkspaceSourceAudit):
+            session.execute(
+                delete(derived)
+                .where(derived.tenant_id == source.tenant_id)
+                .where(derived.source_id == source.id)
+            )
+        session.delete(source)
+        session.flush()
+        _enqueue_plans_touched_by_source(
+            session,
+            project_id=project_id,
+            process_id=process_id,
+            tenant=tenant_id(),
+            reason="fonte eliminata",
+        )
+    return True
+
+
 def source_acquisition_stats() -> dict[str, int]:
     """Quante fonti aspettano di essere lette e quante hanno smesso di riprovare."""
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         rows = session.execute(
             select(WorkspaceSource.acquisition_status, func.count())
             .where(WorkspaceSource.acquisition_status.is_not(None))

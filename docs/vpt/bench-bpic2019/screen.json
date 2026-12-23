@@ -1,0 +1,558 @@
+{
+  "captured_at": "2026-12-22T23:47:15.128Z",
+  "screen": {
+    "recognized": {
+      "case": [
+        "ID ordine"
+      ],
+      "activity": [
+        "Attività"
+      ],
+      "timestamp": "Data ora",
+      "resource": "Utente"
+    },
+    "quality": {
+      "events": "19.466",
+      "excluded": "10",
+      "cases": "3427",
+      "activities": "20",
+      "cycle": "93g 9h",
+      "p90": "128g 5h",
+      "waiting": "Non misurabile",
+      "processing": "Non misurabile",
+      "cost": "Non nel log"
+    },
+    "conformance": {
+      "sentence": "1907 casi su 3427 seguono il disegno (56%).",
+      "impacts": {
+        "Sblocca pagamento\n859 casi": [
+          "105g 16h su 851 casi",
+          "84g su 2427 casi"
+        ],
+        "Modifica quantità\n394 casi": [
+          "96g 18h su 383 casi",
+          "86g su 2895 casi"
+        ],
+        "Modifica prezzo\n205 casi": [
+          "118g 20h su 197 casi",
+          "86g 20h su 3081 casi"
+        ],
+        "Crea richiesta d'acquisto\n128 casi": [
+          "73g 10h su 111 casi",
+          "90g 19h su 3167 casi"
+        ],
+        "Modifica indicatore di consegna\n97 casi": [
+          "97g 9h su 86 casi",
+          "90g 1h su 3192 casi"
+        ],
+        "Annulla fattura registrata\n87 casi": [
+          "174g 18h su 80 casi",
+          "89g 23h su 3198 casi"
+        ],
+        "Il fornitore emette nota di debito\n62 casi": [
+          "134g 18h su 58 casi",
+          "90g 2h su 3220 casi"
+        ],
+        "Modifica approvazione dell'ordine\n23 casi": [
+          "96g 17h su 22 casi",
+          "90g 18h su 3256 casi"
+        ]
+      },
+      "unused": "Tutto quello che il disegno permette succede davvero.",
+      "fitness": "0.984",
+      "precision": "1.000"
+    },
+    "rules": {
+      "ordine": {
+        "sentence": "Non si paga una fattura se la merce non è ancora arrivata",
+        "understood": "Prima di «Paga fattura» deve esserci già stato «Registra consegna».",
+        "counts": {
+          "violated": "0",
+          "respected": "3278",
+          "unknown": "0",
+          "not_applicable": "149"
+        }
+      },
+      "condizione": {
+        "sentence": "Sopra i 1000 euro la fattura si registra solo dopo la consegna",
+        "understood": "Prima di «Registra fattura» deve esserci già stato «Registra consegna», solo se Valore ordine EUR è più di 1000.",
+        "counts": {
+          "violated": "0",
+          "respected": "892",
+          "unknown": "3",
+          "not_applicable": "2532"
+        }
+      },
+      "termine": {
+        "sentence": "Dopo che la fattura è registrata il pagamento deve arrivare entro 60 giorni",
+        "understood": "Dopo «Registra fattura» deve arrivare «Paga fattura» entro 60 giorni.",
+        "counts": {
+          "violated": "949",
+          "respected": "2346",
+          "unknown": "28",
+          "not_applicable": "104"
+        }
+      },
+      "volte": {
+        "sentence": "La consegna si registra al massimo una volta",
+        "understood": "«Registra consegna» si fa al massimo 1 volta per caso.",
+        "counts": {
+          "violated": "150",
+          "respected": "3129",
+          "unknown": "148",
+          "not_applicable": "0"
+        }
+      },
+      "persone": {
+        "sentence": "Chi registra la consegna non può essere chi registra la fattura",
+        "understood": "«Registra consegna» e «Registra fattura» devono farli persone diverse.",
+        "counts": {
+          "violated": "0",
+          "respected": "3323",
+          "unknown": "0",
+          "not_applicable": "104"
+        }
+      },
+      "obbligo": {
+        "sentence": "In ogni ordine la fattura deve essere registrata",
+        "understood": "In ogni caso deve esserci «Registra fattura».",
+        "counts": {
+          "violated": "0",
+          "respected": "3323",
+          "unknown": "104",
+          "not_applicable": "0"
+        }
+      },
+      "divieto": {
+        "sentence": "Il prezzo non si modifica mai",
+        "understood": "In nessun caso deve esserci «Modifica prezzo».",
+        "counts": {
+          "violated": "205",
+          "respected": "3081",
+          "unknown": "141",
+          "not_applicable": "0"
+        }
+      }
+    },
+    "opened": {
+      "case": "4507001099_00070",
+      "steps": [
+        "Crea ordine",
+        "Modifica prezzo",
+        "Registra consegna",
+        "Il fornitore emette fattura",
+        "Registra fattura",
+        "Paga fattura"
+      ]
+    },
+    "comparisons": {
+      "between": {
+        "Registra consegna → Registra fattura": [
+          "22g 3h",
+          "31g 20h",
+          "69g 17h",
+          "3323"
+        ],
+        "Registra fattura → Paga fattura": [
+          "41g 4h",
+          "42g 5h",
+          "77g",
+          "3278"
+        ]
+      },
+      "repeats": {
+        "Registra fattura": [
+          "200",
+          "244"
+        ],
+        "Registra consegna": [
+          "150",
+          "164"
+        ],
+        "Il fornitore emette fattura": [
+          "145",
+          "154"
+        ],
+        "Paga fattura": [
+          "120",
+          "153"
+        ],
+        "Modifica quantità": [
+          "61",
+          "66"
+        ],
+        "Sblocca pagamento": [
+          "28",
+          "29"
+        ],
+        "Annulla fattura registrata": [
+          "12",
+          "19"
+        ],
+        "Modifica indicatore di consegna": [
+          "9",
+          "11"
+        ],
+        "Modifica prezzo": [
+          "2",
+          "2"
+        ],
+        "Il fornitore emette nota di debito": [
+          "2",
+          "2"
+        ],
+        "Modifica indicatore di rifiuto": [
+          "1",
+          "1"
+        ]
+      },
+      "weight": {
+        "A parità di Fornitore · Categoria": [
+          "1g 23h in più",
+          "13g 8h in più ± 3g 10h"
+        ],
+        "Tutti i casi": [
+          "21g 15h in più",
+          "26g 11h in più ± 3g 4h"
+        ],
+        "A parità di Fornitore": [
+          "12h 50 min in meno",
+          "11g 12h in più ± 3g 1h"
+        ]
+      },
+      "groups": {
+        "vendorID_0264": [
+          "92g 20h media 96g 10h",
+          "48g 18h media 45g 18h",
+          "11%",
+          "22%"
+        ],
+        "vendorID_0165": [
+          "63g 1h media 65g 6h",
+          "24g 2h media 29g 11h",
+          "2%",
+          "3%"
+        ],
+        "vendorID_0524": [
+          "80g 12h media 89g 21h",
+          "51g 19h media 50g 1h",
+          "13%",
+          "72%"
+        ],
+        "vendorID_0263": [
+          "92g 20h media 97g 20h",
+          "58g 4h media 56g 12h",
+          "12%",
+          "22%"
+        ],
+        "vendorID_0167": [
+          "120g 22h media 121g 18h",
+          "44g 1h media 42g 7h",
+          "11%",
+          "75%"
+        ],
+        "vendorID_0468": [
+          "135g 23h media 150g 14h",
+          "10g 1h media 29g 2h",
+          "1%",
+          "90%"
+        ],
+        "vendorID_0175": [
+          "94g 2h media 96g 21h",
+          "60g 15h media 47g 12h",
+          "11%",
+          "14%"
+        ],
+        "vendorID_0499": [
+          "91g 21h media 91g 11h",
+          "31g 5h media 36g 10h",
+          "4%",
+          "0%"
+        ],
+        "vendorID_0120": [
+          "115g 2h media 117g 10h",
+          "77g 23h media 76g 15h",
+          "1%",
+          "14%"
+        ],
+        "vendorID_0710": [
+          "80g 12h media 83g 19h",
+          "32g 14h media 33g 4h",
+          "8%",
+          "3%"
+        ],
+        "vendorID_0583": [
+          "121g 18h media 126g 9h",
+          "46g 9h media 52g 19h",
+          "4%",
+          "4%"
+        ],
+        "vendorID_0522": [
+          "90g 17h media 97g 1h",
+          "55g 18h media 50g 21h",
+          "25%",
+          "20%"
+        ],
+        "vendorID_0195": [
+          "77g 21h media 89g 7h",
+          "30g 2h media 37g 4h",
+          "5%",
+          "38%"
+        ],
+        "vendorID_0136": [
+          "121g 17h media 122g 9h",
+          "87g media 80g 18h",
+          "2%",
+          "40%"
+        ],
+        "vendorID_0125": [
+          "72g 10h media 72g 2h",
+          "21g 23h media 23g 12h",
+          "8%",
+          "24%"
+        ],
+        "vendorID_0525": [
+          "98g 17h media 124g 9h",
+          "6g 23h media 13g 8h",
+          "18%",
+          "18%"
+        ],
+        "vendorID_0221": [
+          "98g 2h media 108g 15h",
+          "24g 4h media 30g 10h",
+          "15%",
+          "21%"
+        ],
+        "vendorID_0481": [
+          "65g 18h media 82g 17h",
+          "21g 2h media 21g 8h",
+          "5%",
+          "30%"
+        ],
+        "vendorID_0568": [
+          "94g 12h media 98g 21h",
+          "31g 1h media 40g 3h",
+          "11%",
+          "16%"
+        ],
+        "vendorID_1052": [
+          "102g 22h media 104g 17h",
+          "46g 15h media 48g 13h",
+          "11%",
+          "0%"
+        ],
+        "vendorID_0523": [
+          "90g media 86g 3h",
+          "19g 13h media 21g 14h",
+          "0%",
+          "0%"
+        ],
+        "vendorID_0703": [
+          "107g media 102g 9h",
+          "50g 19h media 42g",
+          "0%",
+          "80%"
+        ]
+      }
+    },
+    "cut": {
+      "open": "43",
+      "cases": "3384",
+      "cycle": "92g 20h"
+    },
+    "holdout": {
+      "Durata media di un caso": [
+        "91g 4h",
+        "94g 16h",
+        "— il log non dice quando il caso è pronto"
+      ],
+      "9 casi su 10 si chiudono entro": [
+        "125g 20h",
+        "132g 14h",
+        "— il log non dice quando il caso è pronto"
+      ]
+    },
+    "scale": {
+      "10000": {
+        "megabytes": 6,
+        "upload_seconds": 1.3,
+        "analysis_seconds": 1.4,
+        "quality": {
+          "events": "74.882",
+          "excluded": "4423",
+          "cases": "10.000",
+          "activities": "39",
+          "cycle": "85g",
+          "p90": "134g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        },
+        "period": {
+          "far": "15",
+          "from": "2017-03-13",
+          "to": "2019-04-30",
+          "kept": "9985"
+        }
+      },
+      "25000": {
+        "megabytes": 13.5,
+        "upload_seconds": 1.9,
+        "analysis_seconds": 2.4,
+        "quality": {
+          "events": "168.219",
+          "excluded": "11.308",
+          "cases": "25.000",
+          "activities": "39",
+          "cycle": "89g 20h",
+          "p90": "134g 21h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        },
+        "period": {
+          "far": "24",
+          "from": "2017-04-27",
+          "to": "2019-04-30"
+        }
+      },
+      "50000": {
+        "megabytes": 25.5,
+        "upload_seconds": 2.3,
+        "analysis_seconds": 3.4,
+        "quality": {
+          "events": "317.421",
+          "excluded": "22.903",
+          "cases": "50.000",
+          "activities": "39",
+          "cycle": "87g 12h",
+          "p90": "134g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        },
+        "period": {
+          "far": "45",
+          "from": "2017-06-21",
+          "to": "2019-01-18"
+        }
+      },
+      "251734": {
+        "megabytes": 120.3,
+        "upload_seconds": 7.9,
+        "analysis_seconds": 12.4,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        },
+        "period": {
+          "far": "102",
+          "from": "2017-03-31",
+          "to": "2019-10-03"
+        }
+      }
+    },
+    "runs": [
+      {
+        "upload_seconds": 8.4,
+        "analysis_seconds": 13.2,
+        "peak_megabytes": 1898,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 8.4,
+        "analysis_seconds": 13.4,
+        "peak_megabytes": 1778,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 8.4,
+        "analysis_seconds": 12.5,
+        "peak_megabytes": 1822,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 8.4,
+        "analysis_seconds": 12.4,
+        "peak_megabytes": 1814,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      },
+      {
+        "upload_seconds": 8.3,
+        "analysis_seconds": 12.4,
+        "peak_megabytes": 1885,
+        "quality": {
+          "events": "1.463.175",
+          "excluded": "132.748",
+          "cases": "251.734",
+          "activities": "42",
+          "cycle": "71g 12h",
+          "p90": "126g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        }
+      }
+    ]
+  },
+  "seconds": {
+    "cliente, progetto e processo": 4,
+    "import del BPMN": 0.7,
+    "caricamento del file": 1.2,
+    "abbinamento e KPI": 1.4,
+    "aderenza al processo": 0.8,
+    "regole a parole": 23.9,
+    "caso di una violazione": 1.7,
+    "confronti": 5.9,
+    "casi tagliati ai bordi": 1.7,
+    "reale contro simulato": 0.1
+  },
+  "errors": []
+}

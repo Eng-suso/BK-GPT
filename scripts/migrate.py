@@ -2,7 +2,7 @@
 
     uv run python -m scripts.migrate
 
-E' il primo comando del container di produzione, prima dell'app (che li' gira
+E' il servizio `migrate` di produzione: finisce prima che l'app parta (che li' gira
 con `RUN_MIGRATIONS_ON_STARTUP=false`). Due tracce Alembic: il canonical
 (`alembic.ini`, ruolo `delir_migrator`) e il database operativo
 (`alembic_workspace.ini`, ruolo `delir_workspace`).
@@ -46,9 +46,12 @@ def migration_lock() -> Iterator[None]:
     Il lock vive nel database `workspace`, l'unico sempre presente. Se il
     processo muore, Postgres chiude la connessione e libera il lock.
     """
-    if not settings.workspace_database_url:
-        raise RuntimeError("WORKSPACE_DATABASE_URL non configurata: non c'e' niente da migrare.")
-    with psycopg.connect(psycopg_url(settings.workspace_database_url), autocommit=True) as connection:
+    url = settings.workspace_owner_url
+    if not url:
+        raise RuntimeError(
+            "WORKSPACE_MIGRATOR_URL e WORKSPACE_DATABASE_URL non configurate: niente da migrare."
+        )
+    with psycopg.connect(psycopg_url(url), autocommit=True) as connection:
         logger.info("migrazioni: in attesa del lock")
         connection.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_LOCK_KEY,))
         try:
@@ -76,6 +79,15 @@ def run_migrations() -> None:
     logger.info("migrazioni: entrambi i database a head")
 
 
+def use_the_owner_role() -> None:
+    """Il servizio `migrate` non ha l'indirizzo dell'app (SEC-11), ma su un database vuoto
+    le migrazioni importano i modelli dell'app, che lo cercano: gli si da' quello del proprietario.
+    """
+    if not settings.workspace_database_url:
+        settings.workspace_database_url = settings.workspace_owner_url
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    use_the_owner_role()
     run_migrations()

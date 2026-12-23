@@ -8,6 +8,7 @@ from backend.memory import scope as canonical_scope
 from backend.memory.episodic import episodic_store
 from backend.memory.knowledge_graph import mirror as knowledge_graph_mirror
 from backend.memory.semantic import semantic_store
+from backend.toolsets.deletion_proposal import propose_evidence_deletion
 from backend.toolsets.workspace import enterprise_tool_result
 
 
@@ -42,8 +43,6 @@ class ManageProjectEvidenceInput(BaseModel):
     reason: str = Field(default="", description="Why this lifecycle action is being taken, especially archive/delete.")
     limit: int = Field(default=10, ge=1, le=50, description="Maximum evidence records to return.")
     include_source_text: bool = Field(default=False, description="For inspect: include raw source text when needed.")
-    confirm_destructive_action: bool = Field(default=False, description="Required for hard delete. Prefer archive for ordinary removal.")
-    delete_raw_source: bool = Field(default=False, description="Also delete local raw source file during confirmed hard delete.")
 
 
 class RetrieveProjectGraphContextInput(BaseModel):
@@ -418,7 +417,7 @@ def _project_evidence_or_scope_error(
     if evidence is None:
         return None, "Project evidence not found."
     if evidence.get("project") != project_id:
-        return evidence, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
+        return None, f"Evidence {evidence.get('episode_id')} does not belong to project {project_id}."
     return evidence, None
 
 
@@ -447,13 +446,12 @@ def manage_project_evidence(
     reason: str = "",
     limit: int = 10,
     include_source_text: bool = False,
-    confirm_destructive_action: bool = False,
-    delete_raw_source: bool = False,
 ) -> str:
     """
     Manage project-scoped evidence through one lifecycle facade. Use this instead
     of separate CRUD-style tools when the Project Agent needs to list, inspect,
-    save, update, archive, restore or explicitly delete interviews/episodes.
+    save, update, archive, restore or propose deleting interviews/episodes.
+    delete never deletes: the consultant answers with a button in the chat.
     Saves can include graph relationships, gaps, inconsistencies and ROI impacts;
     the existing project KG indexing path is preserved.
     """
@@ -576,16 +574,12 @@ def manage_project_evidence(
                 summary=error,
                 payload={"operation": normalized_operation, "evidence": evidence},
             )
+        if normalized_operation == "delete":
+            return propose_evidence_deletion("manage_project_evidence", "project_evidence", evidence, reason)
         if normalized_operation == "archive":
             result = episodic_store.archive_episode_memory(episode_id=episode_id or "", reason=reason)
-        elif normalized_operation == "restore":
-            result = episodic_store.restore_episode_memory(episode_id=episode_id or "")
         else:
-            result = episodic_store.delete_episode_memory(
-                episode_id=episode_id or "",
-                confirm_destructive_action=confirm_destructive_action,
-                delete_raw_source=delete_raw_source,
-            )
+            result = episodic_store.restore_episode_memory(episode_id=episode_id or "")
         return enterprise_tool_result(
             status=result["status"],
             action="manage_project_evidence",

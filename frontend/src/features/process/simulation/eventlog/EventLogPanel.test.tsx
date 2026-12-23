@@ -13,7 +13,11 @@ const http = vi.fn();
 
 vi.mock("@/lib/http", async () => {
   const actual = await vi.importActual<typeof import("@/lib/http")>("@/lib/http");
-  return { ...actual, http: (path: string, options?: unknown) => http(path, options) };
+  return {
+    ...actual,
+    http: (path: string, options?: unknown) => http(path, options),
+    httpUpload: (path: string, body: FormData, onProgress?: (share: number) => void) => http(path, { method: "POST", body, onProgress }),
+  };
 });
 
 const { EventLogPanel } = await import("./EventLogPanel");
@@ -228,8 +232,80 @@ describe("EventLogPanel", () => {
     expect(sent.template_id).toBeUndefined();
 
     expect(await screen.findByText(/righe senza identificativo del caso/)).toBeInTheDocument();
-    expect(screen.getByText(/solo i completamenti/)).toBeInTheDocument();
+    expect(screen.getByText(/non quando è iniziata/)).toBeInTheDocument();
+    // Attesa e lavorazione non si sanno: mai "0", anche se l'analisi salvata lo dice ancora.
+    expect(screen.getAllByText("Non misurabile")).toHaveLength(2);
     expect(screen.getByText("Non nel log")).toBeInTheDocument();
+  });
+
+  it("says on how many cases the times are measured when only some activities have a start", async () => {
+    routes({
+      "POST /v1/workspace/event-logs/elog_1/mapping": {
+        ...ANALYSIS,
+        summary: { ...ANALYSIS.summary, casesCompleted: 12, waiting: { avg: 600 }, processing: { avg: 1200 }, timing: "mixed", timedCases: 9 },
+      },
+    });
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    expect(await screen.findAllByText("su 9 casi di 12")).toHaveLength(2);
+    expect(screen.queryByText("Non misurabile")).toBeNull();
+  });
+
+  it("lets the consultant keep one of each repeated event, and go back", async () => {
+    const withIssue = (code: string) => ({ ...ANALYSIS, quality: { ...ANALYSIS.quality, issues: [{ code, message: "", count: 2, rows: [3], excludes_rows: code === "merged_duplicate" }] } });
+    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("possible_duplicate") };
+    routes(overrides);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    const sent = () => calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { mapping: unknown } }).body.mapping);
+    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("merged_duplicate");
+    await user.click(await screen.findByRole("button", { name: "Sono copie: tienine una" }));
+    await user.click(await screen.findByRole("button", { name: "Sono distinte: tienile tutte" }));
+
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    expect(sent()).toEqual([MAPPING, { ...MAPPING, merge_repeated: true }, MAPPING]);
+  });
+
+  it("lets the consultant choose the period and leave out the cases cut at the edges", async () => {
+    const issues = ["date_outside_period", "cut_at_end"].map((code) => ({ code, message: "", count: 2, rows: [3], excludes_rows: false }));
+    routes({
+      "GET /v1/workspace/processes/acquisti/event-logs": [ANALYSIS.event_log],
+      "GET /v1/workspace/event-logs/elog_1/analysis": { ...ANALYSIS, quality: { ...ANALYSIS.quality, issues, usual_start: "2025-12-31T23:30:00Z", usual_end: "2026-01-09T17:00:00Z" } },
+      "POST /v1/workspace/event-logs/elog_1/mapping": ANALYSIS,
+    });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+
+    // Il giorno e' quello del fuso del log: in UTC sarebbe ancora il 31 dicembre.
+    expect(await screen.findByLabelText("Dal giorno")).toHaveValue("2026-01-01");
+    await user.click(screen.getByRole("button", { name: "Togli i casi tagliati" }));
+    await waitFor(() => expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(1));
+    expect((calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0][1] as { body: { mapping: unknown } }).body.mapping).toMatchObject({ drop_cut_cases: true });
+  });
+
+  it("lets the consultant go back when the chosen period leaves no case", async () => {
+    const empty = { ...ANALYSIS, event_log: { ...ANALYSIS.event_log, mapping: { ...MAPPING, period: { since: "2030-01-01", until: null } } }, summary: null, quality: { ...ANALYSIS.quality, events: 0, cases: 0, period_start: null, period_end: null } };
+    routes({
+      "GET /v1/workspace/processes/acquisti/event-logs": [empty.event_log],
+      "GET /v1/workspace/event-logs/elog_1/analysis": empty,
+      "POST /v1/workspace/event-logs/elog_1/mapping": ANALYSIS,
+    });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Torna a tutte le date" }));
+    await waitFor(() => expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(1));
+    expect((calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0][1] as { body: { mapping: unknown } }).body.mapping).toEqual(MAPPING);
   });
 
   it("does not apply an incomplete mapping and says what is missing", async () => {
@@ -387,5 +463,63 @@ describe("EventLogPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a leggere il report");
     await user.click(screen.getByRole("button", { name: "Rivedi le colonne" }));
     expect(await screen.findByRole("region", { name: "Righe dell'event log" })).toBeInTheDocument();
+  });
+
+  it("follows a large file while it is analysed and then shows the results", async () => {
+    // I browser recenti restituiscono una Promise, che un effetto di React non deve restituire a sua volta.
+    const scrollIntoView = vi.fn(() => Promise.resolve());
+    Object.defineProperty(Element.prototype, "scrollIntoView", { value: scrollIntoView, configurable: true });
+    let logs: unknown[] = [LOG];
+    routes({ "GET /v1/workspace/event-logs/elog_1/analysis": ANALYSIS });
+    const others = http.getMockImplementation()!;
+    const job = (stage: string, share: number) => ({ ...LOG, job: { status: "running", stage, share, error: null } });
+    http.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path.endsWith("/processes/acquisti/event-logs")) return logs;
+      if (path.endsWith("/mapping")) {
+        logs = [job("checking", 0.42)];
+        return job("waiting", 0);
+      }
+      return others(path, options);
+    });
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: /Formati$/ }));
+    await user.click(await screen.findByRole("button", { name: "Applica il mapping" }));
+
+    expect(await screen.findByRole("progressbar", { name: /Controllo 3 righe/ })).toHaveAttribute("aria-valuenow", "42");
+    expect(screen.getByText(/Puoi chiudere questa pagina/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Risultati|Qualità/ })).toBeDisabled();
+
+    logs = [ANALYSIS.event_log];
+    expect(await screen.findByRole("region", { name: "Qualità e KPI" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(scrollIntoView).toHaveBeenCalled();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("says why an analysis stopped and lets the consultant run it again", async () => {
+    const error = "L'analisi si è interrotta prima di finire. Riprova.";
+    routes({ "GET /v1/workspace/processes/acquisti/event-logs": [{ ...LOG, job: { status: "failed", stage: "waiting", share: 0, error } }] });
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv.*analisi interrotta/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(error);
+    expect(screen.getByRole("button", { name: /Formati$/ })).toBeEnabled();
+  });
+
+  it("stops a file over the limit before sending it", async () => {
+    routes();
+    const user = userEvent.setup();
+    renderPanel();
+    const file = new File(["<log/>"], "erp.xes");
+    Object.defineProperty(file, "size", { value: 26 * 1024 * 1024 });
+    await user.upload(await screen.findByLabelText("File dell'event log"), file);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("supera il limite di 25 MB");
+    expect(screen.getByRole("alert")).toHaveTextContent("CSV");
+    expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs")).toHaveLength(0);
   });
 });

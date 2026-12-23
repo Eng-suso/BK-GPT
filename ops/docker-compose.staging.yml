@@ -34,6 +34,33 @@ services:
         limits:
           memory: 1g
 
+  migrate:
+    container_name: ${DELIR_LOCAL_STACK}-migrate
+    image: delir:${DELIR_LOCAL_STACK}
+    environment:
+      DELIR_ENVIRONMENT: ${DELIR_LOCAL_ENVIRONMENT:?serve DELIR_LOCAL_ENVIRONMENT}
+
+  # Spento come i worker dell'app: negli stack locali nessuna chiamata LLM.
+  worker:
+    container_name: ${DELIR_LOCAL_STACK}-worker
+    image: delir:${DELIR_LOCAL_STACK}
+    environment:
+      DELIR_ENVIRONMENT: ${DELIR_LOCAL_ENVIRONMENT:?serve DELIR_LOCAL_ENVIRONMENT}
+      LANGSMITH_TRACING: "false"
+      LANGSMITH_API_KEY: ""
+    deploy:
+      replicas: 0
+
+  egress:
+    container_name: ${DELIR_LOCAL_STACK}-egress
+    image: delir:${DELIR_LOCAL_STACK}
+
+  file-reader:
+    container_name: ${DELIR_LOCAL_STACK}-file-reader
+    image: delir:${DELIR_LOCAL_STACK}
+    environment:
+      DELIR_ENVIRONMENT: ${DELIR_LOCAL_ENVIRONMENT:?serve DELIR_LOCAL_ENVIRONMENT}
+
   app:
     container_name: ${DELIR_LOCAL_STACK}-app
     image: delir:${DELIR_LOCAL_STACK}

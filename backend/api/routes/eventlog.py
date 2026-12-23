@@ -1,17 +1,28 @@
 """Import degli event log reali sui processi (SIM-15) e template di mapping."""
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+import gzip
+import zlib
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from typing import cast, get_args
 
-from backend.eventlog import storage
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
+from starlette.datastructures import UploadFile as StarletteUploadFile
+
+from backend.api.route_limits import limited
+from backend.rate_limits import FILE_SLOTS, UPLOAD
+from backend.eventlog import jobs, storage
+from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
     EventLogNotFound,
+    MAX_EVENT_LOG_BYTES,
     EventLogTooLarge,
     TemplateNotFound,
-    apply_mapping,
     clean_filename,
+    comparison,
     conformance,
     preview_event_log,
     upload_event_log,
@@ -20,6 +31,7 @@ from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     Delimiter,
     EventLogAnalysisResponse,
+    EventLogComparisonResponse,
     EventLogConformanceResponse,
     EventLogPreviewResponse,
     EventLogResponse,
@@ -28,7 +40,6 @@ from backend.schemas.eventlog import (
     UploadedEventLogResponse,
 )
 from backend.security import require_principal
-from backend.workspace_services.source_ingestion import MAX_FILE_BYTES
 
 router = APIRouter(
     prefix="/v1/workspace",
@@ -39,6 +50,65 @@ router = APIRouter(
 _LOG_NOT_FOUND = "Event log non trovato."
 _PROCESS_NOT_FOUND = "Processo non trovato."
 _TEMPLATE_NOT_FOUND = "Template di mapping non trovato."
+
+
+@dataclass(frozen=True, slots=True)
+class _UploadForm:
+    file: UploadFile
+    delimiter: Delimiter | None
+    compressed: bool
+
+    def payload(self) -> bytes:
+        """Il file com'era sul computer di chi lo carica, al piu' un byte oltre il limite.
+
+        Il browser comprime i log grandi: pesano un decimo, e passano dai proxy che
+        fermano gli invii oltre 100 MB. Si apre solo fin dove si accetta: un archivio
+        fatto per esplodere si ferma li'.
+        """
+        if not self.compressed:
+            return self.file.file.read(MAX_EVENT_LOG_BYTES + 1)
+        try:
+            with gzip.GzipFile(fileobj=self.file.file, mode="rb") as opened:
+                return opened.read(MAX_EVENT_LOG_BYTES + 1)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise HTTPException(status_code=422, detail="Il file è arrivato incompleto: caricalo di nuovo.") from exc
+
+
+async def _upload_form(request: Request) -> AsyncIterator[_UploadForm]:
+    """Il modulo del caricamento, letto a mano.
+
+    Dichiarato come parametro, FastAPI scriverebbe il file su disco prima di
+    verificare chi chiama. Qui ``require_principal`` del router e' gia' passato.
+    """
+    async with request.form(max_files=1, max_fields=2) as form:
+        file, delimiter = form.get("file"), form.get("delimiter") or None
+        if not isinstance(file, StarletteUploadFile):
+            raise HTTPException(status_code=422, detail="Scegli il file da caricare.")
+        if delimiter is not None and delimiter not in get_args(Delimiter):
+            raise HTTPException(status_code=422, detail="Separatore non riconosciuto.")
+        yield _UploadForm(
+            cast(UploadFile, file), cast(Delimiter | None, delimiter), compressed=form.get("compression") == "gzip"
+        )
+
+
+_UPLOAD_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["file"],
+                    "properties": {
+                        "file": {"type": "string", "format": "binary"},
+                        "compression": {"type": "string", "enum": ["gzip"]},
+                        "delimiter": {"type": "string", "enum": list(get_args(Delimiter))},
+                    },
+                }
+            }
+        },
+    }
+}
 
 
 @router.get("/event-logs/{event_log_id}/validation")
@@ -56,17 +126,18 @@ def validate_event_log(event_log_id: str, run_ids: list[int] = Query(...)) -> di
     "/processes/{process_id}/event-logs",
     response_model=UploadedEventLogResponse,
     status_code=201,
+    dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))],
+    openapi_extra=_UPLOAD_BODY,
 )
 def upload_process_event_log(
     process_id: str,
     response: Response,
-    file: UploadFile = File(...),
-    delimiter: Delimiter | None = Form(None),
+    form: _UploadForm = Depends(_upload_form),
 ) -> UploadedEventLogResponse:
     """Carica un CSV o XES: lo conserva e restituisce colonne, separatore e prime righe."""
-    payload = file.file.read(MAX_FILE_BYTES + 1)
+    payload = form.payload()
     try:
-        uploaded = upload_event_log(process_id, clean_filename(file.filename), payload, delimiter)
+        uploaded = upload_event_log(process_id, clean_filename(form.file.filename), payload, form.delimiter)
     except EventLogTooLarge as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
     except EventLogFileError as exc:
@@ -110,13 +181,21 @@ def get_event_log_preview(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.post("/event-logs/{event_log_id}/mapping")
+@router.post("/event-logs/{event_log_id}/mapping", responses={202: {"model": EventLogResponse}})
 def apply_event_log_mapping(
-    event_log_id: str, request: ApplyEventLogMappingRequest
-) -> EventLogAnalysisResponse:
-    """Applica il mapping: report di qualita', abbinamento al BPMN e KPI, salvati sul log."""
+    event_log_id: str, request: ApplyEventLogMappingRequest, response: Response
+) -> EventLogAnalysisResponse | EventLogResponse:
+    """Applica il mapping: report di qualita', abbinamento al BPMN e KPI, salvati sul log.
+
+    Un file grande risponde 202 con il log: l'avanzamento sta in ``job``, l'esito in ``/analysis``.
+    """
     try:
-        return apply_mapping(event_log_id, request)
+        applied = jobs.apply_mapping(event_log_id, request)
+        if isinstance(applied, EventLogResponse):
+            response.status_code = 202
+        return applied
+    except storage.JobRunning as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except EventLogNotFound as exc:
         raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
     except TemplateNotFound as exc:
@@ -154,6 +233,26 @@ def get_event_log_conformance(event_log_id: str) -> EventLogConformanceResponse:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MappingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/event-logs/{event_log_id}/comparison")
+def get_event_log_comparison(
+    event_log_id: str,
+    closed_by: list[str] = Query([]),
+    group_by: list[str] = Query([], max_length=3),
+    first: str | None = Query(None),
+    then: str | None = Query(None),
+    step: str | None = Query(None),
+) -> EventLogComparisonResponse:
+    """Tempi fra due passi, passi ripetuti e gruppi di casi a confronto, anche a parita' di gruppo."""
+    try:
+        return comparison(event_log_id, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step)
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except (EventLogFileError, MappingError, UnknownChoice) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.delete("/event-logs/{event_log_id}", status_code=204)

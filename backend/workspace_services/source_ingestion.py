@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import csv
 import hashlib
-import io
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -17,20 +15,23 @@ from backend.workspace_services.blob_store import (
     source_blob_store,
     source_key,
 )
-from backend.workspace_services.evidence import documents, plaintext
-from backend.workspace_services.evidence.canonical import CanonicalSource
-from backend.workspace_services.evidence.xlsx import WorkbookUnreadable, check_ooxml_archive, parse_xlsx
-from backend.workspace_services.evidence.xlsx import render_text as render_workbook_text
+from backend.workspace_services.evidence import confined, documents, plaintext
+from backend.workspace_services.evidence.canonical import (
+    MAX_EXTRACTED_CHARACTERS,
+    TOO_MUCH_TEXT,
+    CanonicalSource,
+    SourceUnreadable,
+)
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
 FILE_TOO_LARGE_MESSAGE = f"Il file supera il limite di {MAX_FILE_BYTES // (1024 * 1024)} MB."
-MAX_EXTRACTED_CHARACTERS = 5_000_000
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".csv", ".txt", ".md", ".pptx"}
+_PLAIN_TEXT = {".txt", ".md", ".csv"}
 # Testo semplice: leggerlo costa millisecondi, e mandarlo in coda costerebbe al
 # consulente secondi di attesa (lease, giro della lista) per niente. Si legge
 # dentro la richiesta e la fonte risponde gia' "pronta". PDF, Office ed Excel
 # restano al worker.
-READ_IN_REQUEST = {".txt", ".md", ".csv"}
+READ_IN_REQUEST = _PLAIN_TEXT
 MIME_BY_EXTENSION = {
     ".pdf": "application/pdf",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -93,20 +94,6 @@ class ParsedSource:
     evidence: CanonicalSource | None = None
 
 
-def decode_plain_text(payload: bytes) -> str:
-    """Il testo di un file, nella prima codifica che lo legge: utf-8 (con o senza BOM), poi cp1252.
-
-    Raises:
-        SourceFileError: Nessuna delle codifiche supportate legge il file.
-    """
-    for encoding in ("utf-8-sig", "utf-8", "cp1252"):
-        try:
-            return payload.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    raise SourceFileError("Il testo non usa una codifica supportata.")
-
-
 @dataclass(frozen=True)
 class UploadedFile:
     """Cio' che si sa di un file appena arrivato, prima di leggerlo."""
@@ -118,14 +105,16 @@ class UploadedFile:
 
 
 def inspect_upload(filename: str, payload: bytes) -> UploadedFile:
-    """I controlli che costano millisecondi, fatti dentro la richiesta.
+    """I controlli brevi, fatti dentro la richiesta.
 
-    Formato, dimensione, PDF integro e non cifrato, archivio Office senza XML
-    pericoloso: un file che non passa qui non entra nemmeno in coda. La lettura
-    vera - layout, tabelle, OCR - la fa il worker con `parse_source_file`.
+    Formato, dimensione, contenuto che e' davvero quello dell'estensione, PDF integro
+    e non cifrato, archivio Office senza XML pericoloso: un file che non passa qui non
+    entra nemmeno in coda. La lettura vera - layout, tabelle, OCR - la fa il worker con
+    `parse_source_file`.
 
     Raises:
         SourceFileError: Il file va rifiutato, con il motivo.
+        confined.ReaderInterrupted: Il controllo non e' finito; si puo' riprovare.
     """
     extension = Path(filename).suffix.lower()
     if extension not in SUPPORTED_EXTENSIONS:
@@ -135,13 +124,11 @@ def inspect_upload(filename: str, payload: bytes) -> UploadedFile:
     if len(payload) > MAX_FILE_BYTES:
         raise SourceFileTooLarge(FILE_TOO_LARGE_MESSAGE)
     try:
-        if extension == ".pdf":
-            documents.check_pdf(payload)
-        elif extension in {".docx", ".pptx"}:
-            check_ooxml_archive(payload, "Office")
-        elif extension == ".xlsx":
-            check_ooxml_archive(payload, "Excel")
-    except (documents.DocumentUnreadable, WorkbookUnreadable) as exc:
+        if extension in _PLAIN_TEXT:
+            plaintext.decode_plain_text(payload)
+        else:
+            confined.read("check", payload, extension=extension)
+    except SourceUnreadable as exc:
         raise SourceFileError(str(exc)) from exc
     return UploadedFile(
         content_hash=hashlib.sha256(payload).hexdigest(),
@@ -156,59 +143,37 @@ def parse_source_file(filename: str, payload: bytes, _declared_mime: str | None)
 
     Raises:
         SourceFileError: Il file non e' leggibile; riprovare non cambia l'esito.
-        documents.DocumentServiceUnavailable: Il lettore dei documenti non
-            risponde; riprovare piu' tardi puo' riuscire.
+        confined.ReaderInterrupted: Il lettore dei documenti non risponde, o la
+            lettura e' stata fermata; riprovare piu' tardi puo' riuscire.
     """
     upload = inspect_upload(filename, payload)
     extension = upload.extension
 
-    evidence: CanonicalSource | None = None
-    if extension in documents.FORMATS:
-        try:
+    try:
+        if extension in documents.FORMATS:
             # DOCX e PPTX hanno gia' il testo; un PDF solo se non e' una scansione.
-            ocr = extension == ".pdf" and documents.needs_ocr(payload)
-            document, service_errors = documents.convert(filename, payload, do_ocr=ocr)
-        except documents.DocumentUnreadable as exc:
-            raise SourceFileError(str(exc)) from exc
-        evidence = documents.evidence_from(
-            document, format=documents.FORMATS[extension], service_errors=service_errors
-        )
-        text = documents.render_text(document)
-        parser = evidence.parser
-    elif extension == ".xlsx":
-        try:
-            evidence = parse_xlsx(payload)
-        except WorkbookUnreadable as exc:
-            raise SourceFileError(str(exc)) from exc
-        text = render_workbook_text(evidence)
-        parser = evidence.parser
-    else:
-        text = decode_plain_text(payload)
-        if extension == ".csv":
-            try:
-                rows = list(csv.reader(io.StringIO(text)))
-            except csv.Error as exc:
-                # Virgolette non chiuse o un campo oltre il limite del lettore:
-                # e' il file a non essere un CSV valido, non il server a rompersi.
-                raise SourceFileError("Il CSV non è valido: controlla virgolette e separatori.") from exc
-            text = "\n".join("\t".join(cell.strip() for cell in row) for row in rows)
-            evidence = plaintext.csv_rows(rows)
+            ocr = extension == ".pdf" and next(confined.read("needs_ocr", payload))
+            converted = documents.convert(filename, payload, do_ocr=ocr)
+            answer = confined.read("document", converted, format=documents.FORMATS[extension])
         else:
-            evidence = plaintext.paragraphs(text.replace("\x00", ""), format=extension.lstrip("."))
-        parser = evidence.parser
+            answer = confined.read("source", payload, extension=extension)
+    except SourceUnreadable as exc:
+        raise SourceFileError(str(exc)) from exc
 
+    text, head = next(answer), next(answer)
+    evidence = CanonicalSource.from_dicts(head, answer)
     cleaned = text.replace("\x00", "").strip()
     if not cleaned:
         raise SourceFileError("Il file non contiene testo leggibile.")
     if len(cleaned) > MAX_EXTRACTED_CHARACTERS:
-        raise SourceFileError("Il testo estratto è troppo grande.")
+        raise SourceFileError(TOO_MUCH_TEXT)
     return ParsedSource(
         content_hash=upload.content_hash,
         byte_size=upload.byte_size,
         mime_type=upload.mime_type,
         extension=extension,
         text=cleaned,
-        parser=parser,
+        parser=evidence.parser,
         evidence=evidence,
     )
 

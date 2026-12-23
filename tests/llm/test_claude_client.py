@@ -305,6 +305,24 @@ def test_il_client_openai_decide_i_parametri_sul_modello_del_compito(monkeypatch
     assert "reasoning_effort" not in kwargs
 
 
+@pytest.mark.parametrize(("effort", "sends_temperature"), [("none", True), ("low", False), ("medium", False)])
+def test_gpt_6_riceve_il_ragionamento_e_la_temperatura_solo_se_non_ragiona(monkeypatch, effort, sends_temperature):
+    """Misurato su OpenAI: con il ragionamento acceso `temperature=0` torna 400 e il compito fallisce."""
+    monkeypatch.setattr(settings, "openai_api_key", "sk-test-non-usata")
+    kwargs = chat_openai_kwargs(model="gpt-6-luna", reasoning_effort=effort)
+    assert kwargs["reasoning_effort"] == effort
+    assert ("temperature" in kwargs) is sends_temperature
+
+
+def test_la_memoria_dice_a_mem0_che_il_modello_ragiona(monkeypatch):
+    """Mem0 lo riconosce solo dal nome `gpt-5*`: a gpt-6-luna manderebbe `max_tokens`, rifiutato."""
+    from backend.memory.mem0_client import _config
+
+    monkeypatch.setattr(settings, "mem0_llm_model", "gpt-6-luna")
+    assert _config()["llm"]["config"]["is_reasoning_model"] is True
+    monkeypatch.setattr(settings, "mem0_llm_model", "gpt-4.1-mini")
+    assert "is_reasoning_model" not in _config()["llm"]["config"]
+
 
 class TestLaChatSuClaudeTieneLeDestinazioni:
     """Le destinazioni dei dati e la configurazione, con la chat su Claude."""

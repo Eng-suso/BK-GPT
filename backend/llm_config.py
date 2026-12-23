@@ -24,7 +24,7 @@ class MissingProviderKey(RuntimeError):
 
 
 def supports_reasoning_controls(model: str) -> bool:
-    return model.lower().startswith(("gpt-5", "o1", "o3", "o4"))
+    return model.lower().startswith(("gpt-5", "gpt-6", "o1", "o3", "o4"))
 
 
 def timeout_for_input(characters: int | None) -> int:
@@ -120,4 +120,8 @@ def chat_openai_kwargs(
     if supports_reasoning_controls(kwargs["model"]):
         kwargs["reasoning_effort"] = reasoning_effort
         kwargs["verbosity"] = verbosity
+        if reasoning_effort != "none":
+            # Un modello che ragiona accetta solo la temperatura di default: con 0
+            # OpenAI risponde 400. LangChain la toglie da se', ma solo ai `gpt-5*`.
+            del kwargs["temperature"]
     return kwargs

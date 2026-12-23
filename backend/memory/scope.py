@@ -22,6 +22,7 @@ from sqlalchemy import text
 
 from backend import workspace_database
 from backend.db import canonical_session
+from backend.private_logs import Plain
 from backend.settings import settings
 from backend.security import get_current_consultant_id
 
@@ -68,7 +69,7 @@ def _upsert(session, table: str, workspace_id: str, name: str, extra_cols: dict)
         if detached:
             logger.warning(
                 "scope: %s %r era di un altro %s, staccato dallo slug",
-                table, workspace_id, owner.removesuffix("_id"),
+                Plain(table), workspace_id, Plain(owner.removesuffix("_id")),
             )
     row = session.execute(
         text(

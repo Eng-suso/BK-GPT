@@ -104,6 +104,9 @@ def test_dev_staging_and_prod_sim_have_disjoint_resources(
     )
     assert staging["services"]["app"]["environment"]["WORKERS_IN_PROCESS"] == "false"
     assert staging["services"]["app"]["environment"]["LANGSMITH_TRACING"] == "false"
+    assert staging["services"]["worker"]["deploy"]["replicas"] == 0
+    assert "CANONICAL_MIGRATOR_URL" not in staging["services"]["app"]["environment"]
+    assert "CANONICAL_WORKER_URL" not in staging["services"]["app"]["environment"]
     assert staging["services"]["app"]["environment"]["LANGSMITH_API_KEY"] == ""
     # L'overlay non svuota piu' la chiave admin: l'app la richiede per partire.
     assert staging["services"]["app"]["environment"]["DELIR_ADMIN_TOKEN"]
@@ -148,13 +151,17 @@ def test_validation_rejects_missing_colliding_and_invalid_configuration(
     assert "variabile mancante: DELIR_API_TOKEN" in errors
 
 
-def test_pydantic_settings_mask_secrets_and_allow_multiple_tenants(
+def test_pydantic_settings_mask_secrets_and_refuse_a_second_tenant(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ):
     monkeypatch.setattr(local_release, "OPS", tmp_path)
     staging = local_release.generate("staging")
     values = local_release.read_env(staging)
+    settings = local_release.LocalReleaseSettings(_env_file=staging)
+    assert str(settings.neo4j_password) == "**********"
+    assert values["NEO4J_PASSWORD"] not in repr(settings)
+
     staging.write_text(
         staging.read_text(encoding="utf-8").replace(
             "DELIR_ALLOWED_TENANT_IDS=staging",
@@ -162,15 +169,8 @@ def test_pydantic_settings_mask_secrets_and_allow_multiple_tenants(
         ),
         encoding="utf-8",
     )
-    assert local_release.validate("staging", dev_path=tmp_path / "missing-dev") == []
-    settings = local_release.LocalReleaseSettings(_env_file=staging)
-    assert str(settings.neo4j_password) == "**********"
-    assert values["NEO4J_PASSWORD"] not in repr(settings)
-    config = _config(COMPOSE, staging)
-    assert (
-        config["services"]["app"]["environment"]["DELIR_ALLOWED_TENANT_IDS"]
-        == "staging,second_tenant"
-    )
+    errors = local_release.validate("staging", dev_path=tmp_path / "missing-dev")
+    assert "campo non valido: TENANT_ORIGIN" in errors
 
 
 def test_shell_override_is_rejected_without_showing_value(

@@ -6,9 +6,12 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
+from backend.api.route_limits import limited
+from backend.rate_limits import CHAT, CHAT_SLOTS
 from backend.agents.product_language import internal_language_leaks
 from backend.agents.visual_output import visual_block_problems
 from backend.database import (
+    agent_conversation_keys,
     append_chat_message,
     create_chat_session,
     delete_all_chat_sessions,
@@ -27,9 +30,13 @@ from backend.schemas.chat_api import (
     ChatSessionSummary,
     CreateSessionRequest,
     CreateSessionResponse,
+    DeletionOutcome,
+    DeletionRequest,
+    OpenDeletionRequest,
     SendMessageRequest,
 )
 from backend.llm.budget import require_usage_available
+from backend.memory import person_confirmed
 from backend.security import AuthPrincipal, require_admin_principal, require_principal
 from backend.services import degradation_counters
 from backend.services.agent_runtime import (
@@ -95,7 +102,7 @@ def confirm_files_sent(attachments: list) -> None:
     except Exception as exc:  # noqa: BLE001 - la conferma non deve far cadere il turno
         logger.warning("conferma dei file inviati in chat non riuscita", exc_info=True)
         degradation_counters.bump(
-            "chat_attachments", "confirm_failed", detail=f"{type(exc).__name__} sources={len(source_ids)}"
+            "chat_attachments", "confirm_failed", detail=exc
         )
 
 
@@ -193,7 +200,7 @@ def ndjson_event(event_type: str, **payload) -> str:
     return json.dumps({"type": event_type, **payload}, ensure_ascii=False) + "\n"
 
 
-@router.post("/chat", dependencies=[Depends(require_usage_available)])
+@router.post("/chat", dependencies=[Depends(limited(CHAT, CHAT_SLOTS)), Depends(require_usage_available)])
 def chat(request: ChatRequest) -> ChatResponse:
     """Generate a chat response for the requested thread and conversation context.
     
@@ -310,7 +317,38 @@ def remove_consultant_chat_session(
     return {"status": "ok"}
 
 
-@router.post("/v1/consultant-chat/sessions/{thread_id}/messages", dependencies=[Depends(require_usage_available)])
+@router.get("/v1/consultant-chat/sessions/{thread_id}/deletion-request")
+def get_deletion_request(thread_id: str) -> OpenDeletionRequest:
+    """La cancellazione proposta dall'agente che aspetta una risposta, se c'e'."""
+    action = person_confirmed.open_proposal(agent_conversation_keys(thread_id))
+    if action is None:
+        return OpenDeletionRequest(request=None)
+    return OpenDeletionRequest(
+        request=DeletionRequest(
+            id=action["id"],
+            kind=action["action"],
+            items=[target["label"] for target in action["params"]["targets"]],
+        )
+    )
+
+
+@router.post("/v1/consultant-chat/sessions/{thread_id}/deletion-request/{request_id}/confirm")
+def confirm_deletion_request(
+    thread_id: str,
+    request_id: str,
+    _principal: AuthPrincipal = Depends(require_admin_principal),
+) -> DeletionOutcome:
+    """Elimina quello che la persona ha appena letto. L'agente non arriva qui (SEC-15)."""
+    return DeletionOutcome(**person_confirmed.execute(agent_conversation_keys(thread_id), request_id))
+
+
+@router.post("/v1/consultant-chat/sessions/{thread_id}/deletion-request/{request_id}/cancel")
+def cancel_deletion_request(thread_id: str, request_id: str) -> OpenDeletionRequest:
+    person_confirmed.cancel(agent_conversation_keys(thread_id), request_id)
+    return OpenDeletionRequest(request=None)
+
+
+@router.post("/v1/consultant-chat/sessions/{thread_id}/messages", dependencies=[Depends(limited(CHAT, CHAT_SLOTS)), Depends(require_usage_available)])
 def send_consultant_chat_message(
     thread_id: str,
     request: SendMessageRequest,
@@ -385,7 +423,7 @@ def send_consultant_chat_message(
     )
 
 
-@router.post("/v1/consultant-chat/sessions/{thread_id}/messages/stream")
+@router.post("/v1/consultant-chat/sessions/{thread_id}/messages/stream", dependencies=[Depends(limited(CHAT, CHAT_SLOTS))])
 def stream_consultant_chat_message(
     thread_id: str,
     request: SendMessageRequest,

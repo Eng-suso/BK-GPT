@@ -9,6 +9,7 @@ if not settings.workspace_database_url:  # l'import di episodic_store richiede l
 
     pytest.skip("serve WORKSPACE_DATABASE_URL", allow_module_level=True)
 
+from backend.memory.episodic import episodic_store  # noqa: E402
 from backend.memory.episodic.episodic_store import (  # noqa: E402
     EpisodeSource,
     episode_to_dict,
@@ -49,8 +50,9 @@ def test_episode_to_dict_omits_content():
     assert d["path"] == "/x.md"
 
 
-def test_falls_back_to_disk_when_no_content(tmp_path):
-    f = tmp_path / "s.md"
+def test_falls_back_to_disk_when_no_content(tmp_path, monkeypatch):
+    monkeypatch.setattr(episodic_store, "SOURCES_DIR", tmp_path)
+    f = episodic_store.source_directory("note") / "s.md"
     f.write_text("testo dal disco", encoding="utf-8")
     assert read_source_text({"content": None, "path": str(f)}) == "testo dal disco"
 

@@ -7,6 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, or_, select
 
+from backend.llm.spend_cap import accounts_over_share
+from backend.local_store import across_tenants
 from backend.settings import settings
 from backend.workspace_database._common import now_iso, parse_iso, tenant_id
 from backend.workspace_storage import (
@@ -371,7 +373,7 @@ def due_plan_materializations(limit: int = 5, *, only_tenant_id: str | None = No
     moment = datetime.now(UTC)
     now = moment.isoformat()
     lease_until = (moment + timedelta(seconds=MATERIALIZATION_LEASE_SECONDS)).isoformat()
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = (
             select(WorkspacePlanMaterialization)
             .where(WorkspacePlanMaterialization.status == "pending")
@@ -382,6 +384,7 @@ def due_plan_materializations(limit: int = 5, *, only_tenant_id: str | None = No
                     WorkspacePlanMaterialization.leased_until <= now,
                 )
             )
+            .where(WorkspacePlanMaterialization.tenant_id.not_in(accounts_over_share()))
             .order_by(WorkspacePlanMaterialization.next_attempt_at)
             .limit(max(1, int(limit)))
             .with_for_update(skip_locked=True)
@@ -507,7 +510,7 @@ def plan_materialization_for(process_id: str) -> dict | None:
 
 def plan_materialization_stats() -> dict[str, int]:
     """Quante richieste sono in attesa e quante hanno smesso di riprovare."""
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         rows = session.execute(
             select(WorkspacePlanMaterialization.status, func.count())
             .group_by(WorkspacePlanMaterialization.status)
@@ -552,7 +555,7 @@ def enqueue_stale_plan_materializations(
     from backend.graphs.process.nodes import source_set_identity
     from backend.security import reset_current_tenant_id, set_current_tenant_id
 
-    with workspace_connection() as session:
+    with workspace_connection() as session, across_tenants(session):
         statement = select(WorkspaceProcess).where(WorkspaceProcess.archived_at.is_(None))
         if only_tenant_id:
             statement = statement.where(WorkspaceProcess.tenant_id == only_tenant_id)

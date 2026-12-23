@@ -86,6 +86,8 @@ class WorkspaceProject(WorkspaceBase):
 class WorkspaceProcess(WorkspaceBase):
     __tablename__ = "workspace_processes"
 
+    process_area: Mapped[str | None] = mapped_column(Text)
+    macro_processes_json: Mapped[str | None] = mapped_column(Text)
     delivery_run_id: Mapped[int | None] = mapped_column(Integer)
     consulting_plan_json: Mapped[str | None] = mapped_column(Text)
     client_replies_json: Mapped[str | None] = mapped_column(Text)
@@ -412,6 +414,8 @@ class WorkspaceEventLog(WorkspaceBase):
     summary_json: Mapped[str | None] = mapped_column(Text)
     match_json: Mapped[str | None] = mapped_column(Text)
     resource_match_json: Mapped[str | None] = mapped_column(Text)
+    # L'analisi in corso di un file grande, o perche' l'ultima non e' finita (`eventlog.jobs`).
+    job_json: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(String, nullable=False)
     mapped_at: Mapped[str | None] = mapped_column(String)
 
@@ -427,6 +431,24 @@ class WorkspaceEventLogPayload(WorkspaceBase):
     )
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
     payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class WorkspaceComplianceRules(WorkspaceBase):
+    """Le regole di compliance di un processo (`eventlog.rules`), tutte insieme.
+
+    `revision` cresce a ogni salvataggio: chi salva partendo da una versione
+    vecchia si ferma, invece di cancellare le regole di un collega.
+    """
+
+    __tablename__ = "workspace_compliance_rules"
+
+    process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    rules_json: Mapped[str] = mapped_column(Text, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class WorkspaceEventLogTemplate(WorkspaceBase):

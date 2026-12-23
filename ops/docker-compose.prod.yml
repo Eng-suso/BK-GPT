@@ -5,27 +5,119 @@
 #   cp .env.example .env          # TUTTE le variabili, password comprese
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
-# Regola di progetto (deployment-and-tenancy.md): la PROD deve reggere a
-# 2 OCPU / 12 GB. I limiti qui sotto sommano 11 GB e lasciano il resto al
-# sistema; tests/server/test_prod_compose.py lo controlla a ogni modifica.
+# La macchina ha 16 GB (ops/aws.md). I limiti qui sotto sommano 13,2 GB, `migrate` esclusa, e lasciano
+# il resto al sistema; tests/server/test_prod_compose.py lo controlla a ogni modifica.
 #
 # Niente e' pubblicato oltre 127.0.0.1: il traffico arriva dal tunnel
 # Cloudflare (fase 2), mai da una porta aperta della VM.
+#
+# E niente esce da solo (SEC-25): la rete dei container non ha una via verso Internet. Chi
+# deve chiamare un fornitore passa da `egress`, che conosce solo gli host autorizzati.
+
+# L'immagine e' una sola: `app`, `migrate`, `worker`, `file-reader` e `egress` la avviano con un comando diverso.
+x-delir-image: &delir-image
+  build:
+    context: ..
+    dockerfile: Dockerfile
+  image: ${DELIR_IMAGE:-delir:pilot}
+
+# Nessun privilegio oltre quelli di un utente qualunque (SEC-21): niente capability del
+# kernel, e un programma non puo' prendersene altre.
+x-unprivileged: &unprivileged
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # I log hanno una fine: senza, Docker li tiene per sempre e riempiono il disco.
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+# L'immagine di DeliR in piu' non puo' scrivere su se stessa: solo /tmp, in memoria, e i volumi.
+x-sealed: &sealed
+  <<: *unprivileged
+  read_only: true
+  tmpfs: ["/tmp:size=192m,mode=1777"]
+
+# Cio' che serve sia all'app sia al worker. Mai le password di `delir_migrator` e
+# `delir_worker`: ognuna sta in un solo servizio (SEC-11).
+x-delir-env: &delir-env
+  DELIR_ENVIRONMENT: prod
+  # Il limite di spesa per persona (docs/usage-limits/CONTATORE.md). Le
+  # soglie sono in dollari stimati dal listino LLM_PRICES_JSON; un modello
+  # senza prezzo si conta alto di proposito.
+  USAGE_LIMITS_ENABLED: ${USAGE_LIMITS_ENABLED:-true}
+  LLM_PRICES_JSON: ${LLM_PRICES_JSON:-}
+  USAGE_SESSION_HOURS: ${USAGE_SESSION_HOURS:-5}
+  USAGE_SESSION_BUDGET_USD: ${USAGE_SESSION_BUDGET_USD:-1.20}
+  USAGE_WEEK_BUDGET_USD: ${USAGE_WEEK_BUDGET_USD:-5.00}
+  USAGE_TRIAL_BUDGET_USD: ${USAGE_TRIAL_BUDGET_USD:-10.00}
+  USAGE_TRIAL_DAYS: ${USAGE_TRIAL_DAYS:-14}
+  USAGE_WEEK_AUDIO_HOURS: ${USAGE_WEEK_AUDIO_HOURS:-6}
+  USAGE_TRIAL_AUDIO_HOURS: ${USAGE_TRIAL_AUDIO_HOURS:-10}
+  # Il tetto dell'installazione in token sulle 24 ore (il piano gratuito
+  # del fornitore). 0 = spento.
+  USAGE_HARD_CAP_DAILY_TOKENS: ${USAGE_HARD_CAP_DAILY_TOKENS:-2500000}
+  # Compatibilita' col pilota a tenant singolo. Un deploy multi-tenant puo'
+  # configurare default e allowlist separatamente.
+  DELIR_DEFAULT_TENANT_ID: ${DELIR_DEFAULT_TENANT_ID:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_DEFAULT_TENANT_ID}}
+  DELIR_ALLOWED_TENANT_IDS: ${DELIR_ALLOWED_TENANT_IDS:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_ALLOWED_TENANT_IDS}}
+  # Le password finiscono dentro un URL: solo lettere e cifre.
+  WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace_app:${DELIR_WORKSPACE_APP_PASSWORD:?serve DELIR_WORKSPACE_APP_PASSWORD}@postgres:5432/workspace
+  CANONICAL_DATABASE_URL: postgresql+psycopg://delir_app:${DELIR_APP_PASSWORD}@postgres:5432/delir
+  MEM0_DATABASE_URL: postgresql://delir_mem0:${DELIR_MEM0_PASSWORD}@postgres:5432/mem0
+  NEO4J_URL: bolt://neo4j:7687
+  NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:?serve OPENAI_API_KEY}
+  # GPT-6 Luna per la chat e i compiti lunghi, Claude Haiku 5.5 per i compiti
+  # piccoli (LLM_TASK_MODELS_JSON). Ogni modello va anche in LLM_PRICES_JSON.
+  OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+  MEM0_LLM_MODEL: ${MEM0_LLM_MODEL:-gpt-6-luna}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  LLM_TASK_MODELS_JSON: ${LLM_TASK_MODELS_JSON:-}
+  LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+  LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+  # I fornitori esterni registrati (docs/compliance/fornitori-e-invii-dati.md).
+  # Una destinazione attiva fuori lista blocca l'avvio: accendere LangSmith o
+  # Tavily, o spostare un compito su un altro LLM, vuol dire anche aggiungere
+  # qui il suo host, dopo averlo registrato.
+  DELIR_EGRESS_ALLOWED_HOSTS: &egress-hosts ${DELIR_EGRESS_ALLOWED_HOSTS:-api.openai.com,api.anthropic.com}
+  # La stessa lista la fa rispettare la rete: fuori si va solo da `egress`.
+  HTTPS_PROXY: http://egress:3128
+  NO_PROXY: localhost,127.0.0.1,postgres,neo4j,prosimos,docling,file-reader
 
 services:
   postgres:
+    # L'immagine parte da root, sistema i permessi del volume e passa al suo utente:
+    # le servono solo queste.
+    <<: *unprivileged
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     deploy:
       resources:
         limits:
           memory: 2g
 
   neo4j:
+    <<: *unprivileged
+    # Il suo utente fin dall'inizio: da root resterebbe root il processo che la avvia.
+    user: "7474:7474"
+    environment:
+      # Le statistiche d'uso verso Neo4j: la rete le ferma gia', cosi' non ci prova.
+      NEO4J_dbms_usage__report_enabled: "false"
     deploy:
       resources:
         limits:
           memory: 2560m
 
   docling:
+    <<: *unprivileged
+    # Apre i file dei clienti con librerie che non controlliamo: sta su una rete sua,
+    # senza uscita. Non vede i database e non puo' mandare niente fuori (SEC-17). Su
+    # una rete interna Docker non pubblica porte: quella del compose di base resta chiusa.
+    networks: [readers]
+    environment:
+      DOCLING_SERVE_MAX_NUM_PAGES: "1000"
+      DOCLING_SERVE_MAX_FILE_SIZE: "26214400"
+      # Come `docling_timeout_seconds` dell'app: oltre, nessuno aspetta piu' la risposta.
+      DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: "900"
     deploy:
       resources:
         limits:
@@ -33,6 +125,7 @@ services:
 
   # Il motore delle simulazioni. Solo sulla rete interna: lo chiama l'app.
   prosimos:
+    <<: *unprivileged
     build:
       context: ./prosimos
       dockerfile: runner/Dockerfile
@@ -56,24 +149,127 @@ services:
         limits:
           memory: 2g
 
-  app:
-    build:
-      context: ..
-      dockerfile: Dockerfile
-    image: ${DELIR_IMAGE:-delir:pilot}
-    container_name: delir-app
-    restart: unless-stopped
+  # Porta i due database a head ed esce. L'unico con la password di chi possiede lo
+  # schema: l'app parte solo se qui e' andato tutto bene.
+  migrate:
+    <<: [*delir-image, *sealed]
+    command: ["migrate"]
+    container_name: delir-migrate
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
+    environment:
+      DELIR_ENVIRONMENT: prod
+      WORKSPACE_MIGRATOR_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
+      CANONICAL_MIGRATOR_URL: postgresql+psycopg://delir_migrator:${DELIR_MIGRATOR_PASSWORD}@postgres:5432/delir
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits:
+          # Misurato: 180 MB su un database vuoto (con 128 il primo avvio si fermava), 76 se
+          # non c'e' niente da fare. Finisce prima che partano app e worker.
+          memory: 320m
+
+  # Le code del canonical (ingestion, Neo4j, Mem0). L'unico con la password di
+  # `delir_worker`, che legge le code di tutti i consulenti. Nessuna porta.
+  worker:
+    <<: [*delir-image, *sealed]
+    command: ["worker"]
+    container_name: delir-worker
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      neo4j:
+        condition: service_healthy
+      egress:
+        condition: service_healthy
+    environment:
+      <<: *delir-env
+      CANONICAL_WORKER_URL: postgresql+psycopg://delir_worker:${DELIR_WORKER_PASSWORD}@postgres:5432/delir
+    healthcheck:
+      # Il file lo tocca il worker ogni 30 s, se il database risponde e nessun giro e'
+      # fermo (backend/workers/heartbeat.py).
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/delir-worker-alive -mmin -2)\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          # Misurato: 224 MB appena caricato.
+          memory: 384m
+
+  # L'unica via d'uscita di `app` e `worker` (backend/egress_gate.py): inoltra le connessioni
+  # cifrate verso gli host autorizzati e rifiuta le altre. Non ha segreti e non legge niente.
+  egress:
+    <<: [*delir-image, *sealed]
+    command: ["egress"]
+    container_name: delir-egress
+    restart: unless-stopped
+    networks:
+      default: {}
+      # La via d'uscita: con due reti Docker prenderebbe `default`, che non ne ha una.
+      outside: { gw_priority: 1 }
+    environment:
+      DELIR_EGRESS_ALLOWED_HOSTS: *egress-hosts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 3128), 4).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+  # Apre i file caricati (Excel, testo, log eventi, PDF, le risposte di docling): un file
+  # che sfrutta un difetto di una libreria prende al massimo questo container. Nessun
+  # segreto, nessun volume, e una rete sua dove c'e' solo l'app (SEC-21).
+  file-reader:
+    <<: [*delir-image, *sealed]
+    command: ["reader"]
+    container_name: delir-file-reader
+    restart: unless-stopped
+    networks: [file_reader]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          # Una lettura (768 MB al massimo, evidence/confined.py), il servizio e il file.
+          memory: 1g
+
+  app:
+    <<: [*delir-image, *sealed]
+    command: ["app"]
+    container_name: delir-app
+    restart: unless-stopped
+    # L'unico che parla con docling e col container dei file.
+    networks: [default, readers, file_reader]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       neo4j:
         condition: service_healthy
       prosimos:
         condition: service_healthy
       docling:
         condition: service_started
+      file-reader:
+        condition: service_healthy
+      egress:
+        condition: service_healthy
     environment:
-      DELIR_ENVIRONMENT: prod
+      <<: *delir-env
       DELIR_AUTH_ENABLED: "true"
       DELIR_API_TOKEN: ${DELIR_API_TOKEN:?serve DELIR_API_TOKEN}
       # Chiave distinta dal token API per le cancellazioni: senza, l'app non parte.
@@ -89,58 +285,27 @@ services:
       # Le persone ammesse: email esatte o domini (`@studio.it`). Vuota = l'app
       # non parte con gli account personali.
       DELIR_ALLOWED_EMAILS: ${DELIR_ALLOWED_EMAILS:-}
-      # Il limite di spesa per persona (docs/usage-limits/CONTATORE.md). Le
-      # soglie sono in dollari stimati dal listino LLM_PRICES_JSON; un modello
-      # senza prezzo si conta alto di proposito.
-      USAGE_LIMITS_ENABLED: ${USAGE_LIMITS_ENABLED:-true}
-      LLM_PRICES_JSON: ${LLM_PRICES_JSON:-}
-      USAGE_SESSION_HOURS: ${USAGE_SESSION_HOURS:-5}
-      USAGE_SESSION_BUDGET_USD: ${USAGE_SESSION_BUDGET_USD:-1.20}
-      USAGE_WEEK_BUDGET_USD: ${USAGE_WEEK_BUDGET_USD:-5.00}
-      USAGE_TRIAL_BUDGET_USD: ${USAGE_TRIAL_BUDGET_USD:-10.00}
-      USAGE_TRIAL_DAYS: ${USAGE_TRIAL_DAYS:-14}
-      USAGE_WEEK_AUDIO_HOURS: ${USAGE_WEEK_AUDIO_HOURS:-6}
-      USAGE_TRIAL_AUDIO_HOURS: ${USAGE_TRIAL_AUDIO_HOURS:-10}
-      # Il tetto dell'installazione in token sulle 24 ore (il piano gratuito
-      # del fornitore). 0 = spento.
-      USAGE_HARD_CAP_DAILY_TOKENS: ${USAGE_HARD_CAP_DAILY_TOKENS:-2500000}
-      # Compatibilita' col pilota a tenant singolo. Un deploy multi-tenant puo'
-      # configurare default e allowlist separatamente.
-      DELIR_DEFAULT_TENANT_ID: ${DELIR_DEFAULT_TENANT_ID:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_DEFAULT_TENANT_ID}}
-      DELIR_ALLOWED_TENANT_IDS: ${DELIR_ALLOWED_TENANT_IDS:-${DELIR_TENANT_ID:?serve DELIR_TENANT_ID o DELIR_ALLOWED_TENANT_IDS}}
       DELIR_CORS_ORIGINS: ${DELIR_PUBLIC_ORIGIN:?serve DELIR_PUBLIC_ORIGIN}
       RUN_MIGRATIONS_ON_STARTUP: "false"
-      # Le password finiscono dentro un URL: solo lettere e cifre.
-      WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace:${DELIR_WORKSPACE_PASSWORD}@postgres:5432/workspace
-      CANONICAL_DATABASE_URL: postgresql+psycopg://delir_app:${DELIR_APP_PASSWORD}@postgres:5432/delir
-      CANONICAL_MIGRATOR_URL: postgresql+psycopg://delir_migrator:${DELIR_MIGRATOR_PASSWORD}@postgres:5432/delir
-      CANONICAL_WORKER_URL: postgresql+psycopg://delir_worker:${DELIR_WORKER_PASSWORD}@postgres:5432/delir
-      MEM0_DATABASE_URL: postgresql://delir_mem0:${DELIR_MEM0_PASSWORD}@postgres:5432/mem0
-      NEO4J_URL: bolt://neo4j:7687
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
       PROSIMOS_BASE_URL: http://prosimos:5000
       PROSIMOS_API_TOKEN: ${PROSIMOS_API_TOKEN:?serve PROSIMOS_API_TOKEN}
       DOCLING_SERVE_URL: http://docling:5001
+      FILE_READER_URL: http://file-reader:8001
       SOURCE_STORAGE_ROOT: /app/data
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?serve OPENAI_API_KEY}
-      # GPT-6 Luna per la chat e i compiti lunghi, Claude Haiku 5.5 per i compiti
-      # piccoli (LLM_TASK_MODELS_JSON). Ogni modello va anche in LLM_PRICES_JSON.
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
-      MEM0_LLM_MODEL: ${MEM0_LLM_MODEL:-gpt-6-luna}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      LLM_TASK_MODELS_JSON: ${LLM_TASK_MODELS_JSON:-}
+      # I file in arrivo si appoggiano sul disco del volume: in /tmp, che sta in memoria,
+      # pochi caricamenti insieme basterebbero a fermare l'app.
+      TMPDIR: /app/data/tmp
       OPENAI_TRANSCRIPTION_MODEL: ${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-transcribe-diarize}
       OPENAI_LIVE_TRANSCRIPTION_MODEL: ${OPENAI_LIVE_TRANSCRIPTION_MODEL:-gpt-realtime-whisper}
-      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
-      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
-      # I fornitori esterni registrati (docs/compliance/fornitori-e-invii-dati.md).
-      # Una destinazione attiva fuori lista blocca l'avvio: accendere LangSmith o
-      # Tavily, o spostare un compito su un altro LLM, vuol dire anche aggiungere
-      # qui il suo host, dopo averlo registrato.
-      DELIR_EGRESS_ALLOWED_HOSTS: ${DELIR_EGRESS_ALLOWED_HOSTS:-api.openai.com,api.anthropic.com}
       # Davanti c'e' cloudflared sulla stessa rete docker: l'IP del client
       # vero arriva negli header inoltrati.
       FORWARDED_ALLOW_IPS: "*"
+      # Chi si conta nei limiti per indirizzo (SEC-26). Cloudflare riscrive sempre
+      # questa intestazione. Con un bilanciatore AWS al suo posto: X-Forwarded-For.
+      # Se il proxy non la riscrive, chiunque si inventa un indirizzo.
+      DELIR_CLIENT_IP_HEADER: ${DELIR_CLIENT_IP_HEADER:-CF-Connecting-IP}
+      # I file di un account: fonti ed event log (5 GB).
+      ACCOUNT_STORAGE_MAX_BYTES: ${ACCOUNT_STORAGE_MAX_BYTES:-5368709120}
     volumes:
       - delir_appdata:/app/data
     ports:
@@ -149,8 +314,25 @@ services:
       resources:
         limits:
           # Misurato: sotto i 600 MB con 20 persone insieme (docs/load-test/).
-          # 256 MB sono passati al servizio di backup (docker-compose.backup.yml).
-          memory: 1280m
+          # 256 MB sono passati al servizio di backup (docker-compose.backup.yml), 512 a
+          # `worker` e `migrate`: a riposo l'app ne usa 350. I file li apre `file-reader`.
+          # Un log grande si calcola in un processo a parte (eventlog/workbench.py): con 1,6
+          # milioni di righe il picco e' 1,7 GB (docs/launch/benchmark-bpic2019.md). Oltre il
+          # tetto cade quello, non l'app.
+          memory: 2g
+
+networks:
+  default:
+    driver_opts:
+      # Senza traduzione degli indirizzi un pacchetto verso Internet non trova la via del
+      # ritorno. Non `internal`: toglierebbe anche la porta 127.0.0.1 dell'app.
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+  # Chi porta fuori: `egress`, il backup e cloudflared (che sta anche su `default`).
+  outside: {}
+  readers:
+    internal: true
+  file_reader:
+    internal: true
 
 volumes:
   delir_appdata:

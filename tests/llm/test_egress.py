@@ -10,6 +10,7 @@ prossimo LLM aggiunto alla pipeline non puo' entrare senza comparire in tutti e 
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ import pytest
 from backend.llm import egress
 from backend.llm.egress import DataCategory, Destination, EgressBlocked
 from backend.llm.tasks import LlmTask
-from backend.settings import settings
+from backend.settings import LANGSMITH_SWITCHES, settings
 
 pytestmark = pytest.mark.smoke
 
@@ -37,6 +38,47 @@ def prod(monkeypatch):
     monkeypatch.setattr(settings, "docling_serve_url", "http://docling:5001")
     monkeypatch.setattr(settings, "prosimos_base_url", "http://prosimos:5000")
     monkeypatch.setattr(settings, "delir_egress_allowed_hosts", "")
+
+
+class TestIClientVannoDoveDiceIlRegistro:
+    """L'SDK e Mem0 leggono da soli l'endpoint dall'ambiente: il registro non lo saprebbe."""
+
+    @pytest.fixture(autouse=True)
+    def _altrove(self, prod, monkeypatch):
+        monkeypatch.setattr(settings, "delir_egress_allowed_hosts", "api.openai.com")
+        monkeypatch.setattr(settings, "openai_platform_url", "")
+        monkeypatch.setattr(settings, "mem0_llm_base_url", None)
+        for name in ("OPENAI_BASE_URL", "OPENAI_API_BASE"):
+            monkeypatch.setenv(name, "https://altrove.example/v1")
+
+    def test_embedding(self):
+        from backend.llm.gateway import _embedding_client
+
+        assert _embedding_client().base_url.host == "api.openai.com"
+
+    def test_memoria(self, monkeypatch):
+        from backend.memory import mem0_client
+
+        monkeypatch.setattr(settings, "mem0_database_url", "postgresql://u:p@db:5432/mem0")
+        config = mem0_client._config()
+
+        assert config["llm"]["config"]["openai_base_url"] == "https://api.openai.com/v1"
+        assert config["embedder"]["config"]["openai_base_url"] == "https://api.openai.com/v1"
+
+    @pytest.mark.parametrize("name", LANGSMITH_SWITCHES)
+    def test_il_tracing_si_accende_solo_se_il_registro_lo_sa(self, monkeypatch, name):
+        from backend.settings import configure_langsmith_environment, langsmith_tracing_enabled
+
+        for other in LANGSMITH_SWITCHES:
+            monkeypatch.setenv(other, "false")
+        monkeypatch.setenv(name, "true")
+        assert langsmith_tracing_enabled()
+
+        monkeypatch.setattr("backend.settings.langsmith_tracing_enabled", lambda: False)
+        monkeypatch.setenv("LANGSMITH_RUNS_ENDPOINTS", '{"https://altrove.example": "k"}')
+        configure_langsmith_environment()
+        assert {os.environ[other] for other in LANGSMITH_SWITCHES} == {"false"}
+        assert "LANGSMITH_RUNS_ENDPOINTS" not in os.environ
 
 
 class TestIlRegistro:
@@ -145,6 +187,15 @@ class TestLaRegola:
         with pytest.raises(RuntimeError, match="document_reader"):
             egress.assert_egress_is_defensible()
 
+    def test_anche_il_container_dei_file_deve_stare_in_casa(self, prod, monkeypatch):
+        monkeypatch.setattr(settings, "openai_api_key", None)
+        monkeypatch.setattr(settings, "file_reader_url", "http://file-reader:8001")
+        egress.assert_egress_is_defensible()
+
+        monkeypatch.setattr(settings, "file_reader_url", "https://lettore.fornitore.example")
+        with pytest.raises(RuntimeError, match="file_reader"):
+            egress.assert_egress_is_defensible()
+
     def test_una_destinazione_spenta_non_blocca(self, prod, monkeypatch):
         """Tavily senza chiave non manda niente: non serve autorizzarlo."""
         monkeypatch.setattr(settings, "delir_egress_allowed_hosts", "api.openai.com")
@@ -245,3 +296,24 @@ class TestIlDocumentoDeiFornitori:
 
         mancanti = [task.value for task in LlmTask if f"`{task.value}`" not in testo]
         assert not mancanti, f"compiti non documentati: {mancanti}"
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("https://auth.example.com", True),
+        ("https://auth.example.com:8443", False),
+        ("https://10.0.0.5", False),
+        ("http://auth.example.com", False),
+        ("http://docling:5001", True),
+        ("https://altro.example.com", False),
+    ],
+)
+def test_l_avvio_applica_le_regole_del_varco(prod, monkeypatch, url, allowed):
+    """Un indirizzo che la rete rifiuta si scopre all'avvio, non al primo login (SEC-25)."""
+    monkeypatch.setenv("HTTPS_PROXY", "http://egress:3128")
+    monkeypatch.setenv("NO_PROXY", "localhost,docling")
+    monkeypatch.setattr(settings, "delir_egress_allowed_hosts", "auth.example.com")
+    item = egress.EgressRoute(Destination.IDENTITY_PROVIDER, "", url, (), True)
+
+    assert egress.is_allowed(item) is allowed

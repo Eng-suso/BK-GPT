@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -15,7 +16,10 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.http_guards import (
+    AddressRateLimitMiddleware,
+    BodyLimit,
     BodySizeLimitMiddleware,
+    IdentityBeforeBodyMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
     origin_of,
@@ -31,16 +35,21 @@ from backend.api.routes.usage import router as usage_router
 from backend.api.routes.observability import router as observability_router
 from backend.api.routes.simulation import router as simulation_router
 from backend.api.routes.simulation_scenarios import router as simulation_scenarios_router
+from backend.api.routes.compliance import router as compliance_router
 from backend.api.routes.eventlog import router as eventlog_router
 from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
+from backend.private_logs import learn_routes
+from backend.eventlog import workbench
+from backend.eventlog.service import EVENT_LOG_TOO_LARGE, MAX_EVENT_LOG_BYTES
 from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
 from backend.security import (
     SUPABASE_PROVIDER,
     requested_tenant_id,
     reset_current_tenant_id,
     set_current_tenant_id,
+    verify_bearer,
 )
 from backend.settings import OPEN_ENVIRONMENTS, current_environment, environment_is_open, settings
 
@@ -60,6 +69,10 @@ def _allowed_tenants() -> list[str]:
 
 
 AUTH_PROVIDERS = ("token", "supabase")
+
+#: Gli stack di prova dove il token condiviso e' ancora ammesso, con un solo
+#: spazio di lavoro (SEC-02). Come `OPEN_ENVIRONMENTS`, dice dove e' lecito.
+SHARED_TOKEN_ENVIRONMENTS = frozenset({"staging", "prod-sim"})
 
 
 def _identity_provider_problems() -> list[str]:
@@ -171,6 +184,13 @@ def auth_configuration_problems() -> list[str]:
             "con `python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
         )
 
+    if uses_shared_token and environment not in SHARED_TOKEN_ENVIRONMENTS:
+        problems.append(
+            "DELIR_AUTH_PROVIDER=token non e' ammesso qui: chi ha il token condiviso non "
+            "ha un'identita' ne' uno spazio suo. Usa DELIR_AUTH_PROVIDER=supabase. Il token "
+            f"resta per gli stack di prova ({', '.join(sorted(SHARED_TOKEN_ENVIRONMENTS))})."
+        )
+
     if not admin_token:
         problems.append(
             "DELIR_ADMIN_TOKEN mancante: cancellare clienti, progetti, processi o "
@@ -198,6 +218,11 @@ def auth_configuration_problems() -> list[str]:
         problems.append(
             "DELIR_ALLOWED_TENANT_IDS vuota: il tenant lo sceglierebbe il client "
             "con un header, senza nessun limite."
+        )
+    elif len(allowed) > 1:
+        problems.append(
+            "DELIR_ALLOWED_TENANT_IDS con piu' di uno spazio di lavoro: chiunque abbia il "
+            "token condiviso li aprirebbe tutti. Lasciane uno."
         )
     elif settings.delir_default_tenant_id.strip() not in allowed:
         problems.append("DELIR_DEFAULT_TENANT_ID non compare in DELIR_ALLOWED_TENANT_IDS.")
@@ -320,6 +345,7 @@ async def lifespan(_app: FastAPI):
             await worker_task
         except (asyncio.CancelledError, Exception):  # noqa: BLE001
             pass
+        workbench.close()
 
 
 def api_docs_settings() -> dict[str, str | None]:
@@ -413,12 +439,35 @@ def max_request_body_bytes() -> int:
     return settings.delir_max_request_body_bytes or MAX_FILE_BYTES + MULTIPART_MARGIN_BYTES
 
 
+#: Quanto corpo si legge prima di sapere chi chiama: basta per un messaggio di chat.
+MAX_ANONYMOUS_BODY_BYTES = 1024 * 1024
+
+
+def verify_large_body_sender(authorization: str) -> None:
+    """Con l'autenticazione spenta (sviluppo) non c'e' niente da verificare."""
+    if settings.delir_auth_enabled:
+        verify_bearer(authorization)
+
+
+app.add_middleware(
+    IdentityBeforeBodyMiddleware,
+    max_anonymous_bytes=MAX_ANONYMOUS_BODY_BYTES,
+    verify=verify_large_body_sender,
+)
 app.add_middleware(
     BodySizeLimitMiddleware,
     max_bytes=max_request_body_bytes(),
     # Le uniche richieste cosi' grandi sono upload: lo stesso messaggio delle rotte.
     message=FILE_TOO_LARGE_MESSAGE,
+    exceptions=[
+        BodyLimit(
+            re.compile(r"/v1/workspace/processes/[^/]+/event-logs"),
+            MAX_EVENT_LOG_BYTES + MULTIPART_MARGIN_BYTES,
+            EVENT_LOG_TOO_LARGE,
+        )
+    ],
 )
+app.add_middleware(AddressRateLimitMiddleware)
 app.add_middleware(
     SecurityHeadersMiddleware,
     headers=security_headers(enforce_https=not environment_is_open()),
@@ -437,7 +486,7 @@ app.add_middleware(
     # Senza questa riga il browser vede le intestazioni ma non le lascia
     # leggere al codice della pagina: l'elenco saprebbe di essere tagliato e
     # non potrebbe dirlo.
-    expose_headers=["X-DeliR-Total", "X-DeliR-Returned", "X-DeliR-Limit", "X-Request-ID"],
+    expose_headers=["Retry-After", "X-DeliR-Total", "X-DeliR-Returned", "X-DeliR-Limit", "X-Request-ID"],
 )
 
 
@@ -446,6 +495,7 @@ app.include_router(shared_router)
 app.include_router(simulation_router)
 app.include_router(simulation_scenarios_router)
 app.include_router(eventlog_router)
+app.include_router(compliance_router)
 app.include_router(memory_router)
 app.include_router(usage_router)
 app.include_router(observability_router)
@@ -453,6 +503,7 @@ app.include_router(auth_config_router)
 app.include_router(identity_router)
 app.include_router(chat_router)
 app.include_router(audio_router)
+learn_routes(getattr(route, "path", "") for route in app.routes)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 #: Solo il build. Il sorgente (`frontend/src`) non si pubblica: in sviluppo lo

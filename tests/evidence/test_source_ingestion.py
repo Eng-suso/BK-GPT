@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import app
+from backend.security import acting_as
 from backend.settings import settings
 
 
@@ -340,7 +341,7 @@ def test_an_unreadable_file_fails_once_a_service_outage_is_retried(http: TestCli
     from backend.workspace_database import workspace_connection
     from backend.workspace_storage import WorkspaceSource
 
-    with workspace_connection() as session:
+    with acting_as(tenant), workspace_connection() as session:
         session.get(WorkspaceSource, created["id"]).acquisition_next_attempt_at = "1970-01-01T00:00:00+00:00"
     _drain(source_worker, tenant)
 
@@ -348,7 +349,9 @@ def test_an_unreadable_file_fails_once_a_service_outage_is_retried(http: TestCli
     assert listed[created["id"]]["acquisition_status"] == "failed"
 
     # Ricaricare lo stesso file e' il "riprova": la fonte fallita torna in coda.
-    monkeypatch.setattr(documents, "convert", lambda filename, payload, **_options: (_one_paragraph(), []))
+    from tests.evidence.test_document_evidence import service_answer
+
+    monkeypatch.setattr(documents, "convert", lambda filename, payload, **_options: service_answer(_one_paragraph()))
     retried = http.post(
         f"/v1/workspace/projects/{project['id']}/sources/upload",
         data=fields,
@@ -387,7 +390,7 @@ def test_a_file_that_kills_the_worker_does_not_come_back_forever(http: TestClien
         claimed = wd.due_source_acquisitions(10, only_tenant_id=tenant)
         assert [row["id"] for row in claimed] == [created["id"]]
         # il worker muore qui: nessun esito, solo il lease che scade
-        with wd.workspace_connection() as session:
+        with acting_as(tenant), wd.workspace_connection() as session:
             session.get(WorkspaceSource, created["id"]).acquisition_next_attempt_at = (
                 "1970-01-01T00:00:00+00:00"
             )

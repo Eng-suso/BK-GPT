@@ -4,6 +4,8 @@ from pathlib import Path
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from backend.private_logs import keep_customer_text_out
+
 
 class Settings(BaseSettings):
     openai_api_key: str | None = None
@@ -14,6 +16,9 @@ class Settings(BaseSettings):
     # chat. In produzione resta vuoto: lo impostano i test che girano su un
     # modello gratuito o economico (Gemini, Ollama), vedi `tests/live_llm.py`.
     openai_base_url: str | None = None
+    # Dove vanno embedding, trascrizione e memoria, che non seguono `openai_base_url`.
+    # Vuoto = OpenAI. Lo imposta solo il test di carico, verso il suo modello finto.
+    openai_platform_url: str = ""
     # `prompt_cache_key` di OpenAI per compito (backend/llm_config.py): alza il
     # riuso della cache dei prompt fra persone diverse. Spento da solo quando
     # OPENAI_BASE_URL punta a un altro fornitore.
@@ -85,9 +90,12 @@ class Settings(BaseSettings):
     memory_verbatim_facts: bool = True
 
     # --- stato operativo su Postgres (workspace / chat / checkpoint / episodic) --
-    # DSN come ruolo delir_workspace (owner del database `workspace`).
+    # DSN come ruolo delir_workspace_app (solo righe, non puo' togliere la RLS).
     # OBBLIGATORIA: senza, l'app non parte. Niente fallback SQLite.
     workspace_database_url: str | None = None
+    # DSN come ruolo delir_workspace (owner del database `workspace`). Usata solo dalle
+    # migrazioni; vuota in sviluppo, dove `workspace_database_url` e' gia' l'owner.
+    workspace_migrator_url: str | None = None
     # Dove stanno i file originali delle fonti. Vuoto: `data/` nella radice
     # del progetto, qualunque sia la cartella da cui parte il processo
     # (backend/workspace_services/blob_store.py).
@@ -214,6 +222,10 @@ class Settings(BaseSettings):
     # 5.000.000 token sono ~90 turni di chat al giorno. 0 = spento, ma va
     # scritto: spegnerlo e' una scelta, non un dimenticarsi.
     usage_hard_cap_daily_tokens: int = 5_000_000
+    # La quota del tetto delle 24 ore oltre la quale il lavoro in background di un
+    # singolo account aspetta: cento file caricati da uno non devono spegnere la
+    # chat di tutti. La sua chat continua, la governa il limite per persona.
+    usage_hard_cap_account_share: float = Field(default=0.5, gt=0, le=1)
     # La sessione parte dal primo uso e dura queste ore (come Claude e Codex).
     usage_session_hours: float = 5.0
     usage_session_budget_usd: float = 1.5
@@ -299,6 +311,17 @@ class Settings(BaseSettings):
     # del multipart (`backend/app.py::max_request_body_bytes`).
     delir_max_request_body_bytes: int | None = None
 
+    # I limiti di ritmo per account e per indirizzo (`backend/rate_limits.py`).
+    # Vuoto: accesi ovunque tranne in sviluppo.
+    delir_rate_limits_enabled: bool | None = None
+    # L'intestazione in cui il proxy davanti all'app scrive l'indirizzo vero del
+    # client. Solo una che il proxy sovrascrive o completa: `CF-Connecting-IP`
+    # con Cloudflare, `X-Forwarded-For` con un bilanciatore AWS. Vuota: quello
+    # della connessione.
+    delir_client_ip_header: str = ""
+    # Quanti byte di file (fonti ed event log) puo' tenere un account. 0 = nessun tetto.
+    account_storage_max_bytes: int = 5 * 1024 * 1024 * 1024
+
     # Chi porta lo schema a head. In sviluppo l'app, a ogni avvio: comodo. In
     # un deploy due container possono partire insieme e migrare in parallelo lo
     # stesso schema; li' lo fa un solo comando prima dell'app
@@ -355,7 +378,9 @@ class Settings(BaseSettings):
     # Oltre i run in corso, quanti ne aspettano il loro turno nella coda su
     # Postgres (P0.3). Una coda piu' lunga di cosi' e' un segnale, non un
     # servizio: oltre, la richiesta riceve 429 con il motivo.
-    simulation_max_queued_runs: int = 50
+    simulation_max_queued_runs: int = 100
+    # Di quei posti, quanti ne puo' occupare un solo account.
+    simulation_max_queued_runs_per_account: int = 50
     # Ogni quanto un run in corso dice "sono vivo". Un run che tace da tre
     # battiti e' di un processo morto: torna in coda (o fallisce al terzo tentativo).
     simulation_heartbeat_seconds: float = 30.0
@@ -373,6 +398,9 @@ class Settings(BaseSettings):
     # costa minuti: il timeout copre la conversione intera, non la connessione.
     docling_serve_url: str = "http://127.0.0.1:5001"
     docling_timeout_seconds: float = 900.0
+    # Il container che apre i file caricati (backend/reader_service.py): senza segreti
+    # e senza rete verso i database. Vuoto, in sviluppo, li apre un figlio dell'app.
+    file_reader_url: str = ""
 
     # --- simulation replay artifact (Phase 1) -------------------------------
     # KPIs are always computed from the full Prosimos event log; these bound the
@@ -390,6 +418,11 @@ class Settings(BaseSettings):
         # devono passare l'avvio e poi far cadere ogni richiesta nel ramo del
         # token condiviso.
         return value.strip().lower() if isinstance(value, str) else value
+
+    @property
+    def workspace_owner_url(self) -> str | None:
+        """Chi puo' cambiare lo schema del database `workspace`."""
+        return self.workspace_migrator_url or self.workspace_database_url
 
 
 settings = Settings()
@@ -416,12 +449,14 @@ def truthy_env(name: str) -> bool:
     return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+#: I quattro nomi con cui la libreria LangSmith si accende da sola, senza chiederlo a noi.
+LANGSMITH_SWITCHES = (
+    "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING", "LANGCHAIN_TRACING",
+)
+
+
 def langsmith_tracing_enabled() -> bool:
-    return (
-        settings.langsmith_tracing
-        or truthy_env("LANGSMITH_TRACING")
-        or truthy_env("LANGCHAIN_TRACING_V2")
-    )
+    return settings.langsmith_tracing or any(truthy_env(name) for name in LANGSMITH_SWITCHES)
 
 
 def effective_langsmith_model_name(model_name: str | None = None) -> str:
@@ -451,12 +486,21 @@ def langsmith_tags(*extra_tags: str | None) -> list[str]:
     return tags
 
 
-def configure_langsmith_environment() -> None:
-    if not langsmith_tracing_enabled():
-        return
+#: Variabili con cui una libreria manda i dati a un host che l'inventario delle
+#: destinazioni non vede: LangChain e Mem0 a un altro endpoint, LangSmith a piu' d'uno.
+_SIDE_DOORS = (
+    "OPENAI_API_BASE", "OPENROUTER_API_KEY", "LANGSMITH_RUNS_ENDPOINTS", "LANGCHAIN_RUNS_ENDPOINTS",
+)
 
-    os.environ["LANGSMITH_TRACING"] = "true"
-    os.environ["LANGCHAIN_TRACING_V2"] = "true"
+
+def configure_langsmith_environment() -> None:
+    for name in _SIDE_DOORS:
+        os.environ.pop(name, None)
+    enabled = langsmith_tracing_enabled()
+    for name in LANGSMITH_SWITCHES:
+        os.environ[name] = "true" if enabled else "false"
+    if not enabled:
+        return
 
     if settings.langsmith_api_key:
         os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key
@@ -472,6 +516,9 @@ def configure_langsmith_environment() -> None:
 
 
 configure_langsmith_environment()
+
+if not environment_is_open():
+    keep_customer_text_out()
 
 DEFAULT_OPENAI_MODEL = os.getenv("OPENAI_MODEL", settings.openai_model)
 

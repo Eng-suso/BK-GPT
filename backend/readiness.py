@@ -15,6 +15,7 @@ import psycopg
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from backend.private_logs import Plain
 from backend.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -38,7 +39,7 @@ def _database_check(url: str, ini: str) -> Check:
             row = connection.execute("SELECT version_num FROM alembic_version").fetchone()
     except psycopg.Error as exc:
         # Nel log si', nella risposta no.
-        logger.warning("readiness: database %s non raggiungibile: %s", ini, exc.__class__.__name__)
+        logger.warning("readiness: database %s non raggiungibile: %s", Plain(ini), exc.__class__.__name__)
         return "down"
     current = row[0] if row else None
     return "ok" if current == expected_head(ini) else "behind"

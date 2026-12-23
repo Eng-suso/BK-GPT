@@ -162,20 +162,24 @@ def write_episodic_memory(
     confidence: float = 0.5,
     source_ids: list[str] | None = None,
     already_applied_mem0_id: str | None = None,
+    episode_id: str | None = None,
 ) -> str:
+    """`episode_id`: l'episodio di cui questa riga e' la copia. Diventa il suo id, cosi'
+    cancellare l'episodio trova la copia senza cercarla per titolo."""
     with canonical_session(consultant_id, client_id) as session:
         memory_id = str(
             session.execute(
                 text(
                     "INSERT INTO episodic_memory "
-                    "(consultant_id, client_id, project_id, process_id, scope, "
+                    "(id, consultant_id, client_id, project_id, process_id, scope, "
                     " episode_type, title, summary, occurred_at, participants, "
                     " raw_source_id, confidence, source_ids, created_by) "
-                    "VALUES (:c,:cl,:p,:pr,:sc,:et,:t,:sum,:occ,"
+                    "VALUES (COALESCE(CAST(:id AS uuid), gen_random_uuid()),:c,:cl,:p,:pr,:sc,:et,:t,:sum,:occ,"
                     "        CAST(:part AS text[]),:rsid,:conf,CAST(:src AS uuid[]),'agent') "
                     "RETURNING id"
                 ),
                 {
+                    "id": episode_id,
                     "c": str(consultant_id),
                     "cl": str(client_id) if client_id else None,
                     "p": str(project_id) if project_id else None,

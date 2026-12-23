@@ -4,9 +4,14 @@ processi, e l'azzeramento del workspace.
 
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from backend.agents.chat_mode import assert_write_allowed
+from backend.database import (
+    delete_chat_sessions_of_process,
+    delete_chat_sessions_of_projects,
+    delete_chat_sessions_of_workspace,
+)
 from backend.workspace_database._common import now_iso, tenant_id, tenant_row
 from backend.workspace_database.registry import client_to_dict, process_to_dict, project_to_dict
 from backend.workspace_storage import (
@@ -16,6 +21,7 @@ from backend.workspace_storage import (
     WorkspaceBpmnVersion,
     WorkspaceClient,
     WorkspaceDecision,
+    WorkspaceComplianceRules,
     WorkspaceEventLog,
     WorkspaceEventLogPayload,
     WorkspaceProcess,
@@ -315,6 +321,7 @@ def delete_client(client_id: str) -> dict:
         )
     from backend.memory.knowledge_graph import erase
 
+    delete_chat_sessions_of_projects(project_ids)
     erase.erase_client_sources(client_name, client_source_ids)
     erase.erase_client(client_name, project_ids)
 
@@ -373,6 +380,7 @@ def delete_project(project_id: str) -> dict:
             return _already_deleted(project_id)
     from backend.memory.knowledge_graph import erase
 
+    delete_chat_sessions_of_projects([project_id])
     erase.erase_project(project_id)
 
     with workspace_connection() as session:
@@ -393,7 +401,9 @@ def delete_project(project_id: str) -> dict:
 def delete_process(process_id: str) -> dict:
     """Elimina un processo, il suo modello BPMN e le fonti che vi puntavano.
 
-    Prima l'evidenza nel cervello (GR-13, `knowledge_graph.erase`), poi il
+    Prima le sue chat, con la memoria dell'agente: gli id si riusano, e una
+    chat rimasta tornerebbe nel processo nuovo con lo stesso nome. Poi
+    l'evidenza nel cervello (GR-13, `knowledge_graph.erase`), infine il
     workspace: se la prima parte fallisce il processo resta e si puo' riprovare.
     Nell'ordine opposto l'evidenza resterebbe senza processo, pronta a tornare
     quando qualcuno ricrea un processo con lo stesso nome.
@@ -408,6 +418,7 @@ def delete_process(process_id: str) -> dict:
         project_id = found.project_id
     from backend.memory.knowledge_graph import erase
 
+    delete_chat_sessions_of_process(process_id)
     erase.erase_process(project_id, process_id)
 
     with workspace_connection() as session:
@@ -483,17 +494,14 @@ def _purge_process(session, process: WorkspaceProcess) -> list[str]:
                 storage_keys.append(row.storage_key)
             session.delete(row)
 
-    # Gli event log importati: prima il file, poi la riga, con lo stesso flush
-    # che fissa l'ordine degli artefatti di simulazione.
+    session.execute(delete(WorkspaceComplianceRules).where(WorkspaceComplianceRules.process_id == process.id))
+    # Gli event log importati: prima il file, poi la riga.
     log_ids = list(session.execute(
         select(WorkspaceEventLog.id).where(WorkspaceEventLog.process_id == process.id)
     ).scalars())
     if log_ids:
-        for payload in session.execute(
-            select(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id.in_(log_ids))
-        ).scalars():
-            session.delete(payload)
-        session.flush()
+        # Con un'istruzione: riga per riga ogni file andrebbe prima letto tutto.
+        session.execute(delete(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id.in_(log_ids)))
         for log in session.execute(select(WorkspaceEventLog).where(WorkspaceEventLog.id.in_(log_ids))).scalars():
             session.delete(log)
         session.flush()
@@ -577,6 +585,26 @@ def list_archive() -> dict:
 
 
 def reset_workspace() -> None:
+    """Svuota lo spazio di lavoro del tenant corrente.
+
+    I clienti escono dalla stessa strada di `delete_client`, che toglie anche
+    interviste, affermazioni e memorie: gli id si riusano, e quello che resta
+    tornerebbe nel primo progetto con lo stesso nome.
+    """
+    delete_chat_sessions_of_workspace()
+    with workspace_connection() as session:
+        client_ids = list(
+            session.execute(
+                select(WorkspaceClient.id).where(WorkspaceClient.tenant_id == tenant_id())
+            ).scalars()
+        )
+    for client_id in client_ids:
+        delete_client(client_id)
+    from backend.memory.knowledge_graph import erase
+
+    erase.erase_remaining_episodes()
+
+    # Quello che non sta sotto nessun cliente.
     storage_keys: list[str] = []
     with workspace_connection() as session:
         current_tenant_id = tenant_id()

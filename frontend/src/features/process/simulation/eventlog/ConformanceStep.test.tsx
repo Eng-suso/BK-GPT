@@ -39,6 +39,11 @@ describe("ConformanceStep", () => {
     expect(table).toHaveTextContent("Approvazione CFO");
     expect(table).not.toHaveTextContent("Gateway_1");
     expect(screen.getByText("Manca: Approvazione CFO")).toBeInTheDocument();
+    // La precision a parole: quale strada il disegno prevede e nessuno prende.
+    expect(screen.getByText(/delle 40 possibilità offerte dal disegno ne succedono 30/)).toBeInTheDocument();
+    expect(screen.getByText("Dopo «Richiesta» il disegno permette «Rifiuto»")).toBeInTheDocument();
+    expect(screen.getByText("Mai successo: 10 casi sono arrivati lì e hanno fatto altro.")).toBeInTheDocument();
+    expect(screen.getByText("0.750")).not.toBeVisible();
     // Il gergo resta nei dettagli.
     expect(screen.getByText("Fitness")).not.toBeVisible();
 
@@ -49,6 +54,23 @@ describe("ConformanceStep", () => {
     });
     await userEvent.click(screen.getByRole("button", { name: "Avanti" }));
     expect(onNext).toHaveBeenCalled();
+  });
+
+  it("compares how long finished cases take with and without a step the design lacks", async () => {
+    await i18n.changeLanguage("it");
+    http.mockResolvedValueOnce({
+      ...CONFORMANCE,
+      unmodeled_activities: { "Sblocca pagamento": 1859, "Riattiva ordine": 2 },
+      step_impacts: [{ activity: "Sblocca pagamento", cases_with: 1851, cases_without: 2427, typical_with: 105 * 86400, typical_without: 84 * 86400 }],
+    });
+    renderStep();
+
+    const row = (await screen.findByRole("rowheader", { name: /Sblocca pagamento/ })).closest("tr")!;
+    expect(row).toHaveTextContent("Sblocca pagamento1859 casi105gsu 1851 casi84gsu 2427 casi");
+    expect(screen.getByText("È un legame, non la prova che il passo causi la differenza.")).toBeInTheDocument();
+    // Chi ha pochi casi resta elencato, senza una durata inventata.
+    expect(screen.getByText("Riattiva ordine · 2 casi")).toBeInTheDocument();
+    expect(screen.queryByText("Sblocca pagamento · 1859 casi")).toBeNull();
   });
 
   it("explains why conformance is unavailable instead of failing", async () => {

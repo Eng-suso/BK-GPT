@@ -16,9 +16,11 @@ import type { ChatScope } from "./chatScope";
 import { titleForScope } from "./chatScope";
 import { ChatShell } from "./ChatShell";
 import { transcribeAudio } from "./api";
+import { DeletionRequestNotice } from "./components/DeletionRequestNotice";
 import { useBpmnReview } from "./hooks/useBpmnReview";
 import { useChatSessions } from "./hooks/useChatSessions";
 import { useChatStream } from "./hooks/useChatStream";
+import { useDeletionRequest } from "./hooks/useDeletionRequest";
 import { HistorySearchDialog } from "./navigation/HistorySearchDialog";
 import { BpmnReviewSheet } from "./review/BpmnReviewCard";
 import { ModelingWorkspaceBar } from "./review/ModelingWorkspaceBar";
@@ -104,6 +106,8 @@ export const ChatExperience: React.FC<ChatExperienceProps> = ({
     commitTranscript: sessions.commitTranscript,
     onSettled: () => void review.reload(),
   });
+  const deletion = useDeletionRequest(sessions.currentThreadId, stream.isBusy, showToast);
+  const showDeletion = Boolean(deletion.request) || deletion.isUnreadable;
 
   const showLive =
     stream.liveThreadId != null &&
@@ -214,8 +218,9 @@ export const ChatExperience: React.FC<ChatExperienceProps> = ({
         }}
         onAttach={() => showToast(t("toast.attachHint"))}
         onVoice={() => showToast(t("toast.voiceReady"))}
-        workspaceSlot={turnError || historyUnavailable || showModelingSurface ? (
+        workspaceSlot={turnError || historyUnavailable || showModelingSurface || showDeletion ? (
           <>
+            {showDeletion ? <DeletionRequestNotice deletion={deletion} /> : null}
             {turnError ? (
               <InlineNotice
                 className="chat-service-notice"

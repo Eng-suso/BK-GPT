@@ -69,6 +69,13 @@ describe("SourceClaimsSection", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("provider giu'");
   });
 
+  it("ferma per la quota del giorno: dice quando riprende, senza la rotella", () => {
+    claimsQuery.mockReturnValue({ isLoading: false, data: undefined });
+    const { container } = render(<SourceClaimsSection source={{ ...SOURCE, claimsStatus: "pending", claimsPaused: true }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Riprende da solo entro 24 ore");
+    expect(container.querySelector(".animate-spin")).toBeNull();
+  });
+
   it("estrazione finita: caricamento, nessuna affermazione, lettura fallita e avviso di documento lungo", () => {
     claimsQuery.mockReturnValue({ isLoading: true, isError: false, data: undefined });
     const { rerender } = render(<SourceClaimsSection source={SOURCE} />);

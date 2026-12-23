@@ -93,7 +93,7 @@ def memory_search(
             threshold=settings.memory_recall_threshold,
         )
     except Exception as exc:  # noqa: BLE001 — la lettura non deve far fallire il tool
-        degradation_counters.bump("memory_search", "error", detail=str(exc))
+        degradation_counters.bump("memory_search", "error", detail=exc)
         return {"status": "error", "matches": [], "count": 0, "reason": str(exc)}
 
     forgotten_ids, forgotten_hashes = forget.tombstones(consultant_id, client_id)

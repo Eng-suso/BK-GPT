@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs" targetNamespace="http://delir.ai/demo">
+  <bpmn:process id="AcquistoImballaggi" name="Acquisto imballaggi" isExecutable="false">
+    <bpmn:startEvent id="Inizio" name="Serve merce" />
+    <bpmn:userTask id="Ordine" name="Crea ordine" />
+    <bpmn:parallelGateway id="Apri" />
+    <bpmn:userTask id="Consegna" name="Registra consegna" />
+    <bpmn:task id="Emissione" name="Il fornitore emette fattura" />
+    <bpmn:parallelGateway id="Chiudi" />
+    <bpmn:userTask id="Fattura" name="Registra fattura" />
+    <bpmn:userTask id="Pagamento" name="Paga fattura" />
+    <bpmn:endEvent id="Fine" name="Fattura pagata" />
+    <bpmn:sequenceFlow id="Flusso_0" sourceRef="Inizio" targetRef="Ordine" />
+    <bpmn:sequenceFlow id="Flusso_1" sourceRef="Ordine" targetRef="Apri" />
+    <bpmn:sequenceFlow id="Flusso_2" sourceRef="Apri" targetRef="Consegna" />
+    <bpmn:sequenceFlow id="Flusso_3" sourceRef="Apri" targetRef="Emissione" />
+    <bpmn:sequenceFlow id="Flusso_4" sourceRef="Consegna" targetRef="Chiudi" />
+    <bpmn:sequenceFlow id="Flusso_5" sourceRef="Emissione" targetRef="Chiudi" />
+    <bpmn:sequenceFlow id="Flusso_6" sourceRef="Chiudi" targetRef="Fattura" />
+    <bpmn:sequenceFlow id="Flusso_7" sourceRef="Fattura" targetRef="Pagamento" />
+    <bpmn:sequenceFlow id="Flusso_8" sourceRef="Pagamento" targetRef="Fine" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagramma"><bpmndi:BPMNPlane id="Piano" bpmnElement="AcquistoImballaggi">
+    <bpmndi:BPMNShape id="Inizio_di" bpmnElement="Inizio"><dc:Bounds x="120" y="200" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Ordine_di" bpmnElement="Ordine"><dc:Bounds x="210" y="178" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Apri_di" bpmnElement="Apri"><dc:Bounds x="385" y="193" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Consegna_di" bpmnElement="Consegna"><dc:Bounds x="490" y="98" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Emissione_di" bpmnElement="Emissione"><dc:Bounds x="490" y="258" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Chiudi_di" bpmnElement="Chiudi"><dc:Bounds x="665" y="193" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Fattura_di" bpmnElement="Fattura"><dc:Bounds x="770" y="178" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Pagamento_di" bpmnElement="Pagamento"><dc:Bounds x="945" y="178" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Fine_di" bpmnElement="Fine"><dc:Bounds x="1120" y="200" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="Flusso_0_di" bpmnElement="Flusso_0"><di:waypoint x="156" y="218" /><di:waypoint x="210" y="218" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_1_di" bpmnElement="Flusso_1"><di:waypoint x="330" y="218" /><di:waypoint x="385" y="218" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_2_di" bpmnElement="Flusso_2"><di:waypoint x="410" y="193" /><di:waypoint x="410" y="138" /><di:waypoint x="490" y="138" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_3_di" bpmnElement="Flusso_3"><di:waypoint x="410" y="243" /><di:waypoint x="410" y="298" /><di:waypoint x="490" y="298" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_4_di" bpmnElement="Flusso_4"><di:waypoint x="610" y="138" /><di:waypoint x="690" y="138" /><di:waypoint x="690" y="193" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_5_di" bpmnElement="Flusso_5"><di:waypoint x="610" y="298" /><di:waypoint x="690" y="298" /><di:waypoint x="690" y="243" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_6_di" bpmnElement="Flusso_6"><di:waypoint x="715" y="218" /><di:waypoint x="770" y="218" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_7_di" bpmnElement="Flusso_7"><di:waypoint x="890" y="218" /><di:waypoint x="945" y="218" /></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flusso_8_di" bpmnElement="Flusso_8"><di:waypoint x="1065" y="218" /><di:waypoint x="1120" y="218" /></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

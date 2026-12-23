@@ -13,6 +13,7 @@ from uuid import UUID
 from langchain_core.callbacks import BaseCallbackHandler
 
 from backend.agent import NODE_TASKS, SUMMARY_NODE, TURN_CONTEXT_NODE, get_agent, normalize_model_name
+from backend.agent_checkpoint import agent_checkpoint_thread_id
 from backend.agents.context_budget import collect_context_fingerprints, latest_context_fingerprint
 from backend.agents.chat_mode import bind_active_mode
 from backend.agents.primary_scope import agent_scope_state
@@ -25,6 +26,8 @@ from backend.llm_streaming import (
     INTERNAL_STREAM_METADATA_VALUE,
     TURN_METERED_TAG,
 )
+from backend.private_logs import Plain
+from backend.rate_limits import current_place
 from backend.schemas.api import AgentStreamEvent, ApiError, TraceContext
 from backend.services.agent_progress import (
     DRAFTING,
@@ -208,7 +211,7 @@ def prompt_version_for(task: LlmTask) -> str | None:
         # scrivere.
         from backend.services import degradation_counters
 
-        degradation_counters.bump("llm_usage", "prompt_version_unavailable", detail=task.value)
+        degradation_counters.bump("llm_usage", "prompt_version_unavailable", detail=Plain(task.value))
         return None
 
 
@@ -483,21 +486,6 @@ def tool_calls_in_update(update: Any) -> list[dict]:
 
     walk(update)
     return found
-
-
-def agent_checkpoint_thread_id(thread_id: str, scope_key: str | None) -> str:
-    """La chiave della conversazione nel checkpointer LangGraph.
-
-    Il checkpointer conosce solo questa chiave: in un account personale porta
-    anche lo spazio di lavoro, cosi' l'id di un thread di un'altra persona non
-    ricarica la sua conversazione. Gli spazi condivisi restano com'erano, e le
-    conversazioni gia' salvate si ritrovano.
-    """
-    from backend.security import get_current_tenant_id, is_account_tenant
-
-    key = f"{scope_key or 'consultant'}:{thread_id}"
-    tenant_id = get_current_tenant_id()
-    return f"{tenant_id}:{key}" if is_account_tenant(tenant_id) else key
 
 
 class ChatScopeFields(TypedDict):
@@ -1241,14 +1229,22 @@ def stream_agent_events(
     def run_agent_stream_in_turn() -> None:
         # Il raccoglitore delle impronte del contesto vive quanto il turno: la
         # riga di consumo, scritta alla fine, porta l'ultima.
-        with adopt(turn), collect_context_fingerprints():
-            run_agent_stream()
+        try:
+            with adopt(turn), collect_context_fingerprints():
+                run_agent_stream()
+        finally:
+            if place is not None:
+                place.release()
 
     worker = Thread(
         target=run_agent_stream_in_turn,
         name=f"delir-agent-stream-{context.request_id}",
         daemon=True,
     )
+    # Il posto dell'account resta preso finche' l'agente lavora, anche se il client chiude.
+    place = current_place.get()
+    if place is not None:
+        place.hold()
     worker.start()
 
     if emit_activity:

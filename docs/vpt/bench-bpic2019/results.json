@@ -1,0 +1,1310 @@
+{
+  "captured_at": "2026-12-22T23:47:15.128Z",
+  "checks": 187,
+  "same": 187,
+  "seconds": {
+    "cliente, progetto e processo": 4,
+    "import del BPMN": 0.7,
+    "caricamento del file": 1.2,
+    "abbinamento e KPI": 1.4,
+    "aderenza al processo": 0.8,
+    "regole a parole": 23.9,
+    "caso di una violazione": 1.7,
+    "confronti": 5.9,
+    "casi tagliati ai bordi": 1.7,
+    "reale contro simulato": 0.1
+  },
+  "scale": {
+    "10000": {
+      "megabytes": 6,
+      "upload_seconds": 1.3,
+      "analysis_seconds": 1.4,
+      "quality": {
+        "events": "74.882",
+        "excluded": "4423",
+        "cases": "10.000",
+        "activities": "39",
+        "cycle": "85g",
+        "p90": "134g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      },
+      "period": {
+        "far": "15",
+        "from": "2017-03-13",
+        "to": "2019-04-30",
+        "kept": "9985"
+      }
+    },
+    "25000": {
+      "megabytes": 13.5,
+      "upload_seconds": 1.9,
+      "analysis_seconds": 2.4,
+      "quality": {
+        "events": "168.219",
+        "excluded": "11.308",
+        "cases": "25.000",
+        "activities": "39",
+        "cycle": "89g 20h",
+        "p90": "134g 21h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      },
+      "period": {
+        "far": "24",
+        "from": "2017-04-27",
+        "to": "2019-04-30"
+      }
+    },
+    "50000": {
+      "megabytes": 25.5,
+      "upload_seconds": 2.3,
+      "analysis_seconds": 3.4,
+      "quality": {
+        "events": "317.421",
+        "excluded": "22.903",
+        "cases": "50.000",
+        "activities": "39",
+        "cycle": "87g 12h",
+        "p90": "134g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      },
+      "period": {
+        "far": "45",
+        "from": "2017-06-21",
+        "to": "2019-01-18"
+      }
+    },
+    "251734": {
+      "megabytes": 120.3,
+      "upload_seconds": 7.9,
+      "analysis_seconds": 12.4,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      },
+      "period": {
+        "far": "102",
+        "from": "2017-03-31",
+        "to": "2019-10-03"
+      }
+    }
+  },
+  "runs": [
+    {
+      "upload_seconds": 8.4,
+      "analysis_seconds": 13.2,
+      "peak_megabytes": 1898,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 8.4,
+      "analysis_seconds": 13.4,
+      "peak_megabytes": 1778,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 8.4,
+      "analysis_seconds": 12.5,
+      "peak_megabytes": 1822,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 8.4,
+      "analysis_seconds": 12.4,
+      "peak_megabytes": 1814,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    },
+    {
+      "upload_seconds": 8.3,
+      "analysis_seconds": 12.4,
+      "peak_megabytes": 1885,
+      "quality": {
+        "events": "1.463.175",
+        "excluded": "132.748",
+        "cases": "251.734",
+        "activities": "42",
+        "cycle": "71g 12h",
+        "p90": "126g 2h",
+        "waiting": "Non misurabile",
+        "processing": "Non misurabile",
+        "cost": "Non nel log"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "check": "between.Registra consegna → Registra fattura",
+      "delir": "22g 3h | 31g 20h | 69g 17h | 3323",
+      "independent": "22g 3h | 31g 20h | 69g 17h | 3323",
+      "same": true
+    },
+    {
+      "check": "between.Registra fattura → Paga fattura",
+      "delir": "41g 4h | 42g 5h | 77g | 3278",
+      "independent": "41g 4h | 42g 5h | 77g | 3278",
+      "same": true
+    },
+    {
+      "check": "conformance.fitness",
+      "delir": "0.984",
+      "independent": "0.984",
+      "same": true
+    },
+    {
+      "check": "conformance.precision",
+      "delir": "1.000",
+      "independent": "1.000",
+      "same": true
+    },
+    {
+      "check": "conformance.sentence",
+      "delir": "1907 casi su 3427 seguono il disegno (56%).",
+      "independent": "1907 casi su 3427 seguono il disegno (56%).",
+      "same": true
+    },
+    {
+      "check": "cut.cases",
+      "delir": "3384",
+      "independent": "3384",
+      "same": true
+    },
+    {
+      "check": "cut.cycle",
+      "delir": "92g 20h",
+      "independent": "92g 20h",
+      "same": true
+    },
+    {
+      "check": "cut.open",
+      "delir": "43",
+      "independent": "43",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra consegna → Registra fattura.average",
+      "delir": "2753341.534758 s",
+      "independent": "2753341.534758 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra consegna → Registra fattura.p90",
+      "delir": "6025920.000000 s",
+      "independent": "6025920.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra consegna → Registra fattura.typical",
+      "delir": "1911900.000000 s",
+      "independent": "1911900.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra fattura → Paga fattura.average",
+      "delir": "3649389.463087 s",
+      "independent": "3649389.463087 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra fattura → Paga fattura.p90",
+      "delir": "6654534.000000 s",
+      "independent": "6654534.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.between.Registra fattura → Paga fattura.typical",
+      "delir": "3559920.000000 s",
+      "independent": "3559920.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.cycle.average",
+      "delir": "8069279.807412 s",
+      "independent": "8069279.807412 s",
+      "same": true
+    },
+    {
+      "check": "exact.cycle.p90",
+      "delir": "11078904.000000 s",
+      "independent": "11078904.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.all.average",
+      "delir": "2286199.176944 s",
+      "independent": "2286199.176944 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.all.margin",
+      "delir": "276639.102007 s",
+      "independent": "276639.102007 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.all.typical",
+      "delir": "1871940.000000 s",
+      "independent": "1871940.000000 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.parity.average",
+      "delir": "996807.161661 s",
+      "independent": "996807.161661 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.parity.margin",
+      "delir": "265459.733019 s",
+      "independent": "265459.733019 s",
+      "same": true
+    },
+    {
+      "check": "exact.weight.parity.typical",
+      "delir": "-46238.646617 s",
+      "independent": "-46238.646617 s",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0120",
+      "delir": "115g 2h media 117g 10h | 77g 23h media 76g 15h | 1% | 14%",
+      "independent": "115g 2h media 117g 10h | 77g 23h media 76g 15h | 1% | 14%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0125",
+      "delir": "72g 10h media 72g 2h | 21g 23h media 23g 12h | 8% | 24%",
+      "independent": "72g 10h media 72g 2h | 21g 23h media 23g 12h | 8% | 24%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0136",
+      "delir": "121g 17h media 122g 9h | 87g media 80g 18h | 2% | 40%",
+      "independent": "121g 17h media 122g 9h | 87g media 80g 18h | 2% | 40%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0165",
+      "delir": "63g 1h media 65g 6h | 24g 2h media 29g 11h | 2% | 3%",
+      "independent": "63g 1h media 65g 6h | 24g 2h media 29g 11h | 2% | 3%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0167",
+      "delir": "120g 22h media 121g 18h | 44g 1h media 42g 7h | 11% | 75%",
+      "independent": "120g 22h media 121g 18h | 44g 1h media 42g 7h | 11% | 75%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0175",
+      "delir": "94g 2h media 96g 21h | 60g 15h media 47g 12h | 11% | 14%",
+      "independent": "94g 2h media 96g 21h | 60g 15h media 47g 12h | 11% | 14%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0195",
+      "delir": "77g 21h media 89g 7h | 30g 2h media 37g 4h | 5% | 38%",
+      "independent": "77g 21h media 89g 7h | 30g 2h media 37g 4h | 5% | 38%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0221",
+      "delir": "98g 2h media 108g 15h | 24g 4h media 30g 10h | 15% | 21%",
+      "independent": "98g 2h media 108g 15h | 24g 4h media 30g 10h | 15% | 21%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0263",
+      "delir": "92g 20h media 97g 20h | 58g 4h media 56g 12h | 12% | 22%",
+      "independent": "92g 20h media 97g 20h | 58g 4h media 56g 12h | 12% | 22%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0264",
+      "delir": "92g 20h media 96g 10h | 48g 18h media 45g 18h | 11% | 22%",
+      "independent": "92g 20h media 96g 10h | 48g 18h media 45g 18h | 11% | 22%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0468",
+      "delir": "135g 23h media 150g 14h | 10g 1h media 29g 2h | 1% | 90%",
+      "independent": "135g 23h media 150g 14h | 10g 1h media 29g 2h | 1% | 90%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0481",
+      "delir": "65g 18h media 82g 17h | 21g 2h media 21g 8h | 5% | 30%",
+      "independent": "65g 18h media 82g 17h | 21g 2h media 21g 8h | 5% | 30%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0499",
+      "delir": "91g 21h media 91g 11h | 31g 5h media 36g 10h | 4% | 0%",
+      "independent": "91g 21h media 91g 11h | 31g 5h media 36g 10h | 4% | 0%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0522",
+      "delir": "90g 17h media 97g 1h | 55g 18h media 50g 21h | 25% | 20%",
+      "independent": "90g 17h media 97g 1h | 55g 18h media 50g 21h | 25% | 20%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0523",
+      "delir": "90g media 86g 3h | 19g 13h media 21g 14h | 0% | 0%",
+      "independent": "90g media 86g 3h | 19g 13h media 21g 14h | 0% | 0%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0524",
+      "delir": "80g 12h media 89g 21h | 51g 19h media 50g 1h | 13% | 72%",
+      "independent": "80g 12h media 89g 21h | 51g 19h media 50g 1h | 13% | 72%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0525",
+      "delir": "98g 17h media 124g 9h | 6g 23h media 13g 8h | 18% | 18%",
+      "independent": "98g 17h media 124g 9h | 6g 23h media 13g 8h | 18% | 18%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0568",
+      "delir": "94g 12h media 98g 21h | 31g 1h media 40g 3h | 11% | 16%",
+      "independent": "94g 12h media 98g 21h | 31g 1h media 40g 3h | 11% | 16%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0583",
+      "delir": "121g 18h media 126g 9h | 46g 9h media 52g 19h | 4% | 4%",
+      "independent": "121g 18h media 126g 9h | 46g 9h media 52g 19h | 4% | 4%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0703",
+      "delir": "107g media 102g 9h | 50g 19h media 42g | 0% | 80%",
+      "independent": "107g media 102g 9h | 50g 19h media 42g | 0% | 80%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_0710",
+      "delir": "80g 12h media 83g 19h | 32g 14h media 33g 4h | 8% | 3%",
+      "independent": "80g 12h media 83g 19h | 32g 14h media 33g 4h | 8% | 3%",
+      "same": true
+    },
+    {
+      "check": "group.vendorID_1052",
+      "delir": "102g 22h media 104g 17h | 46g 15h media 48g 13h | 11% | 0%",
+      "independent": "102g 22h media 104g 17h | 46g 15h media 48g 13h | 11% | 0%",
+      "same": true
+    },
+    {
+      "check": "holdout.mean.real",
+      "delir": "91g 4h",
+      "independent": "91g 4h",
+      "same": true
+    },
+    {
+      "check": "holdout.p90.real",
+      "delir": "125g 20h",
+      "independent": "125g 20h",
+      "same": true
+    },
+    {
+      "check": "impact.Annulla fattura registrata.with",
+      "delir": "174g 18h su 80 casi",
+      "independent": "174g 18h su 80 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Annulla fattura registrata.without",
+      "delir": "89g 23h su 3198 casi",
+      "independent": "89g 23h su 3198 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Crea richiesta d'acquisto.with",
+      "delir": "73g 10h su 111 casi",
+      "independent": "73g 10h su 111 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Crea richiesta d'acquisto.without",
+      "delir": "90g 19h su 3167 casi",
+      "independent": "90g 19h su 3167 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Il fornitore emette nota di debito.with",
+      "delir": "134g 18h su 58 casi",
+      "independent": "134g 18h su 58 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Il fornitore emette nota di debito.without",
+      "delir": "90g 2h su 3220 casi",
+      "independent": "90g 2h su 3220 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica approvazione dell'ordine.with",
+      "delir": "96g 17h su 22 casi",
+      "independent": "96g 17h su 22 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica approvazione dell'ordine.without",
+      "delir": "90g 18h su 3256 casi",
+      "independent": "90g 18h su 3256 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica indicatore di consegna.with",
+      "delir": "97g 9h su 86 casi",
+      "independent": "97g 9h su 86 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica indicatore di consegna.without",
+      "delir": "90g 1h su 3192 casi",
+      "independent": "90g 1h su 3192 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica prezzo.with",
+      "delir": "118g 20h su 197 casi",
+      "independent": "118g 20h su 197 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica prezzo.without",
+      "delir": "86g 20h su 3081 casi",
+      "independent": "86g 20h su 3081 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica quantità.with",
+      "delir": "96g 18h su 383 casi",
+      "independent": "96g 18h su 383 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Modifica quantità.without",
+      "delir": "86g su 2895 casi",
+      "independent": "86g su 2895 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Sblocca pagamento.with",
+      "delir": "105g 16h su 851 casi",
+      "independent": "105g 16h su 851 casi",
+      "same": true
+    },
+    {
+      "check": "impact.Sblocca pagamento.without",
+      "delir": "84g su 2427 casi",
+      "independent": "84g su 2427 casi",
+      "same": true
+    },
+    {
+      "check": "opened.proof",
+      "delir": "pagamento oltre 60 giorni",
+      "independent": "pagamento oltre 60 giorni",
+      "same": true
+    },
+    {
+      "check": "opened.steps",
+      "delir": "Crea ordine → Modifica prezzo → Registra consegna → Il fornitore emette fattura → Registra fattura → Paga fattura",
+      "independent": "Crea ordine → Modifica prezzo → Registra consegna → Il fornitore emette fattura → Registra fattura → Paga fattura",
+      "same": true
+    },
+    {
+      "check": "quality.activities",
+      "delir": "20",
+      "independent": "20",
+      "same": true
+    },
+    {
+      "check": "quality.cases",
+      "delir": "3427",
+      "independent": "3427",
+      "same": true
+    },
+    {
+      "check": "quality.cost",
+      "delir": "Non nel log",
+      "independent": "Non nel log",
+      "same": true
+    },
+    {
+      "check": "quality.cycle",
+      "delir": "93g 9h",
+      "independent": "93g 9h",
+      "same": true
+    },
+    {
+      "check": "quality.events",
+      "delir": "19.466",
+      "independent": "19.466",
+      "same": true
+    },
+    {
+      "check": "quality.excluded",
+      "delir": "10",
+      "independent": "10",
+      "same": true
+    },
+    {
+      "check": "quality.p90",
+      "delir": "128g 5h",
+      "independent": "128g 5h",
+      "same": true
+    },
+    {
+      "check": "quality.processing",
+      "delir": "Non misurabile",
+      "independent": "Non misurabile",
+      "same": true
+    },
+    {
+      "check": "quality.waiting",
+      "delir": "Non misurabile",
+      "independent": "Non misurabile",
+      "same": true
+    },
+    {
+      "check": "repeats.Annulla fattura registrata",
+      "delir": "12 | 19",
+      "independent": "12 | 19",
+      "same": true
+    },
+    {
+      "check": "repeats.Il fornitore emette fattura",
+      "delir": "145 | 154",
+      "independent": "145 | 154",
+      "same": true
+    },
+    {
+      "check": "repeats.Il fornitore emette nota di debito",
+      "delir": "2 | 2",
+      "independent": "2 | 2",
+      "same": true
+    },
+    {
+      "check": "repeats.Modifica indicatore di consegna",
+      "delir": "9 | 11",
+      "independent": "9 | 11",
+      "same": true
+    },
+    {
+      "check": "repeats.Modifica indicatore di rifiuto",
+      "delir": "1 | 1",
+      "independent": "1 | 1",
+      "same": true
+    },
+    {
+      "check": "repeats.Modifica prezzo",
+      "delir": "2 | 2",
+      "independent": "2 | 2",
+      "same": true
+    },
+    {
+      "check": "repeats.Modifica quantità",
+      "delir": "61 | 66",
+      "independent": "61 | 66",
+      "same": true
+    },
+    {
+      "check": "repeats.Paga fattura",
+      "delir": "120 | 153",
+      "independent": "120 | 153",
+      "same": true
+    },
+    {
+      "check": "repeats.Registra consegna",
+      "delir": "150 | 164",
+      "independent": "150 | 164",
+      "same": true
+    },
+    {
+      "check": "repeats.Registra fattura",
+      "delir": "200 | 244",
+      "independent": "200 | 244",
+      "same": true
+    },
+    {
+      "check": "repeats.Sblocca pagamento",
+      "delir": "28 | 29",
+      "independent": "28 | 29",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.not_applicable",
+      "delir": "2532",
+      "independent": "2532",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.respected",
+      "delir": "892",
+      "independent": "892",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.unknown",
+      "delir": "3",
+      "independent": "3",
+      "same": true
+    },
+    {
+      "check": "rule.condizione.violated",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.not_applicable",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.respected",
+      "delir": "3081",
+      "independent": "3081",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.unknown",
+      "delir": "141",
+      "independent": "141",
+      "same": true
+    },
+    {
+      "check": "rule.divieto.violated",
+      "delir": "205",
+      "independent": "205",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.not_applicable",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.respected",
+      "delir": "3323",
+      "independent": "3323",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.unknown",
+      "delir": "104",
+      "independent": "104",
+      "same": true
+    },
+    {
+      "check": "rule.obbligo.violated",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.ordine.not_applicable",
+      "delir": "149",
+      "independent": "149",
+      "same": true
+    },
+    {
+      "check": "rule.ordine.respected",
+      "delir": "3278",
+      "independent": "3278",
+      "same": true
+    },
+    {
+      "check": "rule.ordine.unknown",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.ordine.violated",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.persone.not_applicable",
+      "delir": "104",
+      "independent": "104",
+      "same": true
+    },
+    {
+      "check": "rule.persone.respected",
+      "delir": "3323",
+      "independent": "3323",
+      "same": true
+    },
+    {
+      "check": "rule.persone.unknown",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.persone.violated",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.termine.not_applicable",
+      "delir": "104",
+      "independent": "104",
+      "same": true
+    },
+    {
+      "check": "rule.termine.respected",
+      "delir": "2346",
+      "independent": "2346",
+      "same": true
+    },
+    {
+      "check": "rule.termine.unknown",
+      "delir": "28",
+      "independent": "28",
+      "same": true
+    },
+    {
+      "check": "rule.termine.violated",
+      "delir": "949",
+      "independent": "949",
+      "same": true
+    },
+    {
+      "check": "rule.volte.not_applicable",
+      "delir": "0",
+      "independent": "0",
+      "same": true
+    },
+    {
+      "check": "rule.volte.respected",
+      "delir": "3129",
+      "independent": "3129",
+      "same": true
+    },
+    {
+      "check": "rule.volte.unknown",
+      "delir": "148",
+      "independent": "148",
+      "same": true
+    },
+    {
+      "check": "rule.volte.violated",
+      "delir": "150",
+      "independent": "150",
+      "same": true
+    },
+    {
+      "check": "run.1.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.1.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.1.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.1.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.1.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.1.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.1.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "run.2.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.2.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.2.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.2.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.2.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.2.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.2.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "run.3.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.3.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.3.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.3.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.3.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.3.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.3.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "run.4.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.4.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.4.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.4.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.4.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.4.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.4.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "run.5.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "run.5.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "run.5.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "run.5.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "run.5.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "run.5.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "run.5.rows",
+      "delir": "1595923",
+      "independent": "1595923",
+      "same": true
+    },
+    {
+      "check": "scale.10000.activities",
+      "delir": "39",
+      "independent": "39",
+      "same": true
+    },
+    {
+      "check": "scale.10000.cases",
+      "delir": "10.000",
+      "independent": "10.000",
+      "same": true
+    },
+    {
+      "check": "scale.10000.cycle",
+      "delir": "85g",
+      "independent": "85g",
+      "same": true
+    },
+    {
+      "check": "scale.10000.events",
+      "delir": "74.882",
+      "independent": "74.882",
+      "same": true
+    },
+    {
+      "check": "scale.10000.excluded",
+      "delir": "4423",
+      "independent": "4423",
+      "same": true
+    },
+    {
+      "check": "scale.10000.p90",
+      "delir": "134g 2h",
+      "independent": "134g 2h",
+      "same": true
+    },
+    {
+      "check": "scale.10000.period.far",
+      "delir": "15",
+      "independent": "15",
+      "same": true
+    },
+    {
+      "check": "scale.10000.period.from",
+      "delir": "2017-03-13",
+      "independent": "2017-03-13",
+      "same": true
+    },
+    {
+      "check": "scale.10000.period.kept",
+      "delir": "9985",
+      "independent": "9985",
+      "same": true
+    },
+    {
+      "check": "scale.10000.period.to",
+      "delir": "2019-04-30",
+      "independent": "2019-04-30",
+      "same": true
+    },
+    {
+      "check": "scale.25000.activities",
+      "delir": "39",
+      "independent": "39",
+      "same": true
+    },
+    {
+      "check": "scale.25000.cases",
+      "delir": "25.000",
+      "independent": "25.000",
+      "same": true
+    },
+    {
+      "check": "scale.25000.cycle",
+      "delir": "89g 20h",
+      "independent": "89g 20h",
+      "same": true
+    },
+    {
+      "check": "scale.25000.events",
+      "delir": "168.219",
+      "independent": "168.219",
+      "same": true
+    },
+    {
+      "check": "scale.25000.excluded",
+      "delir": "11.308",
+      "independent": "11.308",
+      "same": true
+    },
+    {
+      "check": "scale.25000.p90",
+      "delir": "134g 21h",
+      "independent": "134g 21h",
+      "same": true
+    },
+    {
+      "check": "scale.25000.period.far",
+      "delir": "24",
+      "independent": "24",
+      "same": true
+    },
+    {
+      "check": "scale.25000.period.from",
+      "delir": "2017-04-27",
+      "independent": "2017-04-27",
+      "same": true
+    },
+    {
+      "check": "scale.25000.period.to",
+      "delir": "2019-04-30",
+      "independent": "2019-04-30",
+      "same": true
+    },
+    {
+      "check": "scale.251734.activities",
+      "delir": "42",
+      "independent": "42",
+      "same": true
+    },
+    {
+      "check": "scale.251734.cases",
+      "delir": "251.734",
+      "independent": "251.734",
+      "same": true
+    },
+    {
+      "check": "scale.251734.cycle",
+      "delir": "71g 12h",
+      "independent": "71g 12h",
+      "same": true
+    },
+    {
+      "check": "scale.251734.events",
+      "delir": "1.463.175",
+      "independent": "1.463.175",
+      "same": true
+    },
+    {
+      "check": "scale.251734.excluded",
+      "delir": "132.748",
+      "independent": "132.748",
+      "same": true
+    },
+    {
+      "check": "scale.251734.p90",
+      "delir": "126g 2h",
+      "independent": "126g 2h",
+      "same": true
+    },
+    {
+      "check": "scale.251734.period.far",
+      "delir": "102",
+      "independent": "102",
+      "same": true
+    },
+    {
+      "check": "scale.251734.period.from",
+      "delir": "2017-03-31",
+      "independent": "2017-03-31",
+      "same": true
+    },
+    {
+      "check": "scale.251734.period.to",
+      "delir": "2019-10-03",
+      "independent": "2019-10-03",
+      "same": true
+    },
+    {
+      "check": "scale.50000.activities",
+      "delir": "39",
+      "independent": "39",
+      "same": true
+    },
+    {
+      "check": "scale.50000.cases",
+      "delir": "50.000",
+      "independent": "50.000",
+      "same": true
+    },
+    {
+      "check": "scale.50000.cycle",
+      "delir": "87g 12h",
+      "independent": "87g 12h",
+      "same": true
+    },
+    {
+      "check": "scale.50000.events",
+      "delir": "317.421",
+      "independent": "317.421",
+      "same": true
+    },
+    {
+      "check": "scale.50000.excluded",
+      "delir": "22.903",
+      "independent": "22.903",
+      "same": true
+    },
+    {
+      "check": "scale.50000.p90",
+      "delir": "134g 2h",
+      "independent": "134g 2h",
+      "same": true
+    },
+    {
+      "check": "scale.50000.period.far",
+      "delir": "45",
+      "independent": "45",
+      "same": true
+    },
+    {
+      "check": "scale.50000.period.from",
+      "delir": "2017-06-21",
+      "independent": "2017-06-21",
+      "same": true
+    },
+    {
+      "check": "scale.50000.period.to",
+      "delir": "2019-01-18",
+      "independent": "2019-01-18",
+      "same": true
+    },
+    {
+      "check": "weight.A parità di Fornitore",
+      "delir": "12h 50 min in meno | 11g 12h in più ± 3g 1h",
+      "independent": "12h 50 min in meno | 11g 12h in più ± 3g 1h",
+      "same": true
+    },
+    {
+      "check": "weight.A parità di Fornitore · Categoria",
+      "delir": "1g 23h in più | 13g 8h in più ± 3g 10h",
+      "independent": "1g 23h in più | 13g 8h in più ± 3g 10h",
+      "same": true
+    },
+    {
+      "check": "weight.Tutti i casi",
+      "delir": "21g 15h in più | 26g 11h in più ± 3g 4h",
+      "independent": "21g 15h in più | 26g 11h in più ± 3g 4h",
+      "same": true
+    }
+  ]
+}

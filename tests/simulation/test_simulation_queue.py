@@ -7,11 +7,13 @@ esclusivo, batte finche' gira, e un run il cui esecutore muore torna in coda.
 
 import asyncio
 import contextlib
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
+from backend.local_store import across_tenants
 from backend.schemas.simulation import CreateSimulationRunRequest
 from backend.schemas.workspace import BpmnModelResponse
 from backend.settings import settings
@@ -257,3 +259,48 @@ def test_concurrent_admissions_respect_the_queue_limit(model, monkeypatch):
         admitted = list(pool.map(attempt, range(10, 16)))
 
     assert sum(admitted) == 3
+
+
+def test_one_account_cannot_fill_the_queue(model, monkeypatch):
+    monkeypatch.setattr(settings, "simulation_max_queued_runs_per_account", 2)
+    _enqueue(model, 1)
+    _enqueue(model, 2)
+    with pytest.raises(SimulationCapacityError, match="Hai 2 simulazioni in attesa"):
+        _enqueue(model, 3)
+
+
+@pytest.fixture()
+def give_away() -> Iterator[Callable[[int], None]]:
+    """Mette un run nelle mani di un altro account, e alla fine lo toglie dalla coda."""
+    moved: list[int] = []
+
+    def move(run_id: int) -> None:
+        with workspace_connection() as session, across_tenants(session):
+            session.get(WorkspaceSimulationRun, run_id).tenant_id = "acct-altro"
+        moved.append(run_id)
+
+    yield move
+    with workspace_connection() as session, across_tenants(session):
+        for run_id in moved:
+            session.delete(session.get(WorkspaceSimulationRun, run_id))
+
+
+def test_who_asks_one_run_does_not_wait_behind_who_asked_many(model, monkeypatch, give_away):
+    monkeypatch.setattr(settings, "simulation_max_concurrent_runs", 3)
+    many = [_enqueue(model, seed)["id"] for seed in range(1, 4)]
+    one = _enqueue(model, 9)["id"]
+    give_away(one)
+
+    # La posizione mostrata e' quella vera: il secondo di `many` parte per terzo.
+    assert [get_simulation_run(run)["queue"]["position"] for run in many] == [1, 3, 4]
+    taken = [queue.claim_next_run("w").run_id for _ in range(3)]
+    assert taken == [many[0], one, many[1]]
+    assert get_simulation_run(many[2])["queue"]["position"] == 1
+
+
+def test_two_scenarios_with_twenty_repetitions_fit_in_the_queue():
+    from backend.settings import Settings
+
+    fields = Settings.model_fields
+    alone = fields["simulation_max_queued_runs_per_account"].default
+    assert 40 <= alone < fields["simulation_max_queued_runs"].default

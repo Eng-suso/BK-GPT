@@ -135,3 +135,39 @@
 .sim-widget-legend li > span:first-child { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
 .sim-widget-legend li > span:nth-child(2) { overflow-wrap: anywhere; }
 .sim-widget-legend strong { margin-left: auto; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* A chart answers first with its number, then with its shape. */
+.sim-widget-headline { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; min-width:0; }
+.sim-widget-headline strong { font-size:var(--font-size-700); font-weight:650; letter-spacing:-.02em; line-height:1.2; font-variant-numeric:tabular-nums; }
+.sim-widget-headline > span { font-size:var(--font-size-100); color:var(--muted-foreground); min-width:0; overflow-wrap:anywhere; }
+.sim-goal-verdict { display:inline-flex; align-items:center; gap:5px; margin-left:auto; font-size:var(--font-size-75); font-weight:600; color:var(--foreground); }
+.sim-goal-verdict svg { flex-shrink:0; }
+.sim-goal-verdict.is-met svg { color:var(--color-status-success, #15803d); }
+.sim-goal-verdict.is-missed svg { color:var(--sim-warning); }
+.sim-widget-kpi .sim-goal-verdict { margin-left:0; }
+.sim-axis-title { margin-top:8px; font-size:var(--font-size-75); color:var(--muted-foreground); }
+.sim-widget-empty.is-note { min-height:120px; padding:16px; }
+.sim-widget-empty.is-note p { max-width:34ch; margin-inline:auto; line-height:1.6; }
+.sim-widget-empty.is-note strong { font-size:var(--font-size-700); font-weight:600; }
+.sim-bars { display:grid; gap:7px; margin-block:12px; list-style:none; }
+.sim-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 10px; font-size:var(--font-size-100); }
+.sim-bar-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sim-bars strong { grid-column:2; font-weight:600; font-variant-numeric:tabular-nums; }
+.sim-bar-track { position:relative; grid-column:1 / -1; height:6px; border-radius:3px; background:var(--muted); }
+.sim-bar-track > span { display:block; height:100%; min-width:2px; border-radius:4px; }
+.sim-bar-track > i { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--foreground); }
+.sim-bars-more { margin-bottom:6px; }
+.sim-widget-choices { padding:4px 16px 16px; border-bottom:1px solid var(--color-border-subtle); }
+.sim-inspector-fields .sim-widget-choices { padding:0; border:0; margin:0; }
+.sim-view-choice { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
+.sim-view-choice button { display:flex; align-items:center; gap:8px; min-height:40px; padding:6px 10px; text-align:left; font-size:var(--font-size-100); font-weight:500; border:1px solid var(--border); border-radius:var(--radius-control); cursor:pointer; }
+.sim-view-choice button:hover { background:var(--muted); }
+.sim-view-choice button[data-state="on"] { border-color:var(--primary); background:var(--material-selected); font-weight:600; }
+.sim-view-choice button:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.sim-goal-input { display:flex; align-items:center; gap:10px; }
+.sim-goal-input input { flex:1; }
+.sim-goal-input > span { color:var(--muted-foreground); white-space:nowrap; }
+.sim-term { font-weight:600; color:var(--foreground); text-decoration:none; }
+abbr.sim-term { cursor:help; }
+.sim-percentiles { display:flex; flex-wrap:wrap; gap:2px 14px; width:100%; font-size:var(--font-size-75); color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+.sim-widget-headline .sim-percentiles strong, .sim-percentiles strong { font-size:inherit; font-weight:600; letter-spacing:0; color:var(--foreground); }

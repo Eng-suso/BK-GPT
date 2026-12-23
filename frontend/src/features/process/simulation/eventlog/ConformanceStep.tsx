@@ -8,9 +8,10 @@ import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
 import type { NodeDecoration } from "../canvas/SimulationCanvas";
-import { formatCount, formatPercent } from "../simulationResults";
-import { adherence, deviationLevel, deviationRows, offPathVariants } from "./conformanceView";
+import { formatCount, formatDuration, formatPercent } from "../simulationResults";
+import { adherence, designUse, deviationLevel, deviationRows, offPathVariants, stepsOutsideDesign } from "./conformanceView";
 import { FIDELITY_BADGE_TONE, type OnLogOverlay } from "./logOverlay";
+import type { Conformance } from "./eventLogTypes";
 import { useEventLogConformance } from "./useEventLogImport";
 
 const LEGEND = { label: "simulation.eventLog.conformance.legend", levels: "simulation.eventLog.conformance.legendLevel" };
@@ -36,6 +37,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
   const result = query.data ?? null;
   const rows = React.useMemo(() => (result ? deviationRows(result) : []), [result]);
   const variants = React.useMemo(() => (result ? offPathVariants(result) : []), [result]);
+  const outside = React.useMemo(() => (result ? stepsOutsideDesign(result) : { compared: [], others: [] }), [result]);
   const decorations = React.useMemo<NodeDecoration[]>(
     () => rows.map((row) => {
       const tone = deviationLevel(row.share);
@@ -125,9 +127,36 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
             </>
           )}
 
-          {Object.keys(result.unmodeled_activities).length > 0 && (
-            <InlineNotice tone="warning" title={t("simulation.eventLog.conformance.unmodeled")} action={reviewButton}>
-              <ul>{Object.entries(result.unmodeled_activities).map(([name, count]) => <li key={name}>{name} · {cases(count)}</li>)}</ul>
+          {outside.compared.length > 0 && (
+            <>
+              <h3 className="sim-eventlog-title">{t("simulation.eventLog.conformance.impact.title")}</h3>
+              <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.impact.hint")}</p>
+              <table className="sim-gap-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("simulation.eventLog.conformance.step")}</th>
+                    <th scope="col">{t("simulation.eventLog.conformance.impact.with")}</th>
+                    <th scope="col">{t("simulation.eventLog.conformance.impact.without")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {outside.compared.map((step) => (
+                    <tr key={step.activity}>
+                      <th scope="row">{step.activity}<small>{cases(step.cases)}</small></th>
+                      <td>{formatDuration(step.typical_with, lang)}<small>{t("simulation.eventLog.conformance.impact.on", { count: step.cases_with, value: formatCount(step.cases_with, lang) })}</small></td>
+                      <td>{formatDuration(step.typical_without, lang)}<small>{t("simulation.eventLog.conformance.impact.on", { count: step.cases_without, value: formatCount(step.cases_without, lang) })}</small></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.impact.caution")}</p>
+              {outside.others.length === 0 && <div className="sim-eventlog-actions">{reviewButton}</div>}
+            </>
+          )}
+
+          {outside.others.length > 0 && (
+            <InlineNotice tone="warning" title={t(outside.compared.length > 0 ? "simulation.eventLog.conformance.impact.others" : "simulation.eventLog.conformance.unmodeled")} action={reviewButton}>
+              <ul>{outside.others.map((step) => <li key={step.activity}>{step.activity} · {cases(step.cases)}</li>)}</ul>
             </InlineNotice>
           )}
           {result.unobserved_elements.length > 0 && (
@@ -136,11 +165,15 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
             </p>
           )}
 
+          <UnusedPaths precision={result.precision} />
+
           <details className="sim-eventlog-advanced">
             <summary>{t("simulation.eventLog.conformance.details")}</summary>
             <dl className="sim-conformance-details">
               <div><dt>{t("simulation.eventLog.conformance.fitness")}</dt><dd>{result.fitness.toFixed(3)}</dd></div>
+              <div><dt>{t("simulation.eventLog.conformance.precision.name")}</dt><dd>{result.precision ? result.precision.value.toFixed(3) : "—"}</dd></div>
               <div><dt>{t("simulation.eventLog.conformance.method")}</dt><dd>{t("simulation.eventLog.conformance.methodValue")}</dd></div>
+              <div><dt>{t("simulation.eventLog.conformance.precision.method")}</dt><dd>{t("simulation.eventLog.conformance.precision.methodValue")}</dd></div>
               {result.excluded_cases > 0 && (
                 <div><dt>{t("simulation.eventLog.conformance.excluded")}</dt><dd>{formatCount(result.excluded_cases, lang)}</dd></div>
               )}
@@ -158,6 +191,36 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
         </>
       )}
     </section>
+  );
+}
+
+/** La precision detta a parole: quanto di cio' che il disegno permette succede davvero, e che cosa non succede mai. */
+function UnusedPaths({ precision }: { precision: Conformance["precision"] }): React.JSX.Element {
+  const { t, i18n } = useTranslation("process");
+  const lang = i18n.language?.startsWith("it") ? "it" : "en";
+  const KEY = "simulation.eventLog.conformance.precision";
+  return (
+    <>
+      <h3 className="sim-eventlog-title">{t(`${KEY}.title`)}</h3>
+      {!precision ? <p className="sim-eventlog-hint">{t(`${KEY}.none`)}</p> : (
+        <>
+          <p className="sim-eventlog-hint">
+            {t(`${KEY}.reading.${precision.unused === 0 ? "all" : designUse(precision.value)}`)}{" "}
+            {precision.unused > 0 && t(`${KEY}.share`, { used: formatCount(precision.allowed - precision.unused, lang), allowed: formatCount(precision.allowed, lang) })}
+          </p>
+          {precision.unused_paths.length > 0 && (
+            <ul className="sim-conformance-paths" aria-label={t(`${KEY}.paths`)}>
+              {precision.unused_paths.map((path) => (
+                <li key={`${path.after}-${path.element_id}`}>
+                  <span>{path.after === null ? t(`${KEY}.pathAtStart`, { step: path.name }) : t(`${KEY}.path`, { after: path.after, step: path.name })}</span>
+                  <small>{t(`${KEY}.never`, { count: path.cases, value: formatCount(path.cases, lang) })}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </>
   );
 }
 

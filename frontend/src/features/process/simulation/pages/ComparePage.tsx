@@ -228,13 +228,14 @@ function KpiDeltaTable({ runA, runB }: { runA: SimulationRun; runB: SimulationRu
     [runA, runB],
   );
 
-  const fmt = (value: number, kind: string) => {
+  // Both runs and their difference read in one unit: a pace per hour against one per week says nothing.
+  const fmt = (value: number, kind: string, peak = value) => {
     if (!Number.isFinite(value)) return "—";
     if (kind === "duration") return formatDuration(value, lang);
     if (kind === "currency") return formatCurrency(value, lang);
     if (kind === "percent") return `${Math.round(value)}%`;
     if (kind === "rate")
-      return formatMetric(value, "rate", lang);
+      return formatMetric(value, "rate", lang, peak);
     return String(Math.round(value));
   };
 
@@ -255,10 +256,10 @@ function KpiDeltaTable({ runA, runB }: { runA: SimulationRun; runB: SimulationRu
               {t(`simulation.compare.kpi.${row.labelKey}`)}
             </TableCell>
             <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-              {fmt(row.a, row.format)}
+              {fmt(row.a, row.format, Math.max(row.a, row.b))}
             </TableCell>
             <TableCell className="text-right text-xs tabular-nums text-foreground">
-              {fmt(row.b, row.format)}
+              {fmt(row.b, row.format, Math.max(row.a, row.b))}
             </TableCell>
             <TableCell className="py-2 text-right text-xs tabular-nums">
               <DeltaCell
@@ -266,7 +267,7 @@ function KpiDeltaTable({ runA, runB }: { runA: SimulationRun; runB: SimulationRu
                 rising={row.delta > 0}
                 value={
                   (row.delta > 0 ? "+" : row.delta < 0 ? "−" : "") +
-                  fmt(Math.abs(row.delta), row.format)
+                  fmt(Math.abs(row.delta), row.format, Math.max(row.a, row.b))
                 }
                 pct={
                   row.deltaPct != null

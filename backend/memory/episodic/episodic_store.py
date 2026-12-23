@@ -1,13 +1,29 @@
+"""L'archivio degli episodi (interviste, note, decisioni) e del loro testo grezzo.
+
+Ogni episodio appartiene a uno spazio di lavoro (`tenant_id`). Lo garantiscono
+due livelli indipendenti: le query di questo modulo filtrano sul tenant della
+richiesta, e le policy RLS della migration 0045 nascondono comunque le righe
+altrui a chi dimenticasse il filtro. Per questo l'unico accesso al database e'
+`episodic_connection`: senza il tenant che imposta li', non si vede nessuna riga.
+"""
+
 import hashlib
 import json
 import re
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import ForeignKey, Index, String, Text, func, select
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    Session,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
 
 from backend.local_store import local_engine
 from backend.memory import scope as canonical_scope
@@ -17,6 +33,7 @@ from backend.memory.semantic.semantic_store import (
     mirror_episodic_to_canonical,
     search_consultant_memory,
 )
+from backend.security import get_current_tenant_id
 
 
 DATA_DIR = Path("data") / "episodic"
@@ -32,9 +49,14 @@ class Episode(Base):
     __table_args__ = (
         Index("idx_episodes_type_project_date", "episode_type", "project", "occurred_at"),
         Index("ix_episodes_project_process", "project", "process_id"),
+        Index("ix_episodes_tenant_id", "tenant_id"),
     )
 
     episode_id: Mapped[str] = mapped_column(String, primary_key=True)
+    # Lo spazio di lavoro proprietario. NULL solo per gli episodi anteriori alla
+    # migration 0045 di cui non si e' potuto dimostrare il proprietario: sono in
+    # quarantena, nessun tenant li vede. Le fonti lo ereditano dall'episodio.
+    tenant_id: Mapped[str | None] = mapped_column(String)
     episode_type: Mapped[str] = mapped_column(String, nullable=False)
     title: Mapped[str] = mapped_column(String, nullable=False)
     occurred_at: Mapped[str | None] = mapped_column(String)
@@ -96,6 +118,11 @@ def utc_now() -> str:
 
 @contextmanager
 def episodic_connection():
+    """Una transazione legata al tenant della richiesta: le policy RLS leggono quello.
+
+    `set_config(..., true)` vale fino al commit, quindi il tenant non resta sulla
+    connessione quando torna nel pool.
+    """
     session = SessionLocal()
 
     try:
@@ -106,6 +133,18 @@ def episodic_connection():
         raise
     finally:
         session.close()
+
+
+def _is_mine():
+    """La condizione di proprieta', in ogni query di questo modulo."""
+    return Episode.tenant_id == get_current_tenant_id()
+
+
+def _owned_episode(session: Session, episode_id: str) -> Episode | None:
+    """L'episodio, se e' del tenant corrente. Quello di un altro "non esiste"."""
+    return session.execute(
+        select(Episode).where(Episode.episode_id == episode_id, _is_mine())
+    ).scalar_one_or_none()
 
 
 def normalize_list(value: str | list[str] | None) -> list[str]:
@@ -123,10 +162,37 @@ def slugify(value: str) -> str:
     return slug[:60] or "episode"
 
 
+def _tenant_directory() -> Path:
+    # Il tenant puo' contenere ":" (non valido in un percorso Windows): una sua
+    # impronta separa le cartelle senza che due tenant possano coincidere.
+    owner = hashlib.sha256(get_current_tenant_id().encode("utf-8")).hexdigest()[:16]
+    return SOURCES_DIR / owner
+
+
+def _own_file(path: str) -> Path | None:
+    """Il file di una fonte, se sta nella cartella di questo spazio di lavoro (SEC-28).
+
+    Il percorso arriva dal database: leggerlo o cancellarlo cosi' com'e' vorrebbe
+    dire fidarsi di quella riga per qualunque file del server. `resolve` segue anche
+    i collegamenti simbolici.
+    """
+    resolved = Path(path).resolve()
+    return resolved if resolved.is_relative_to(_tenant_directory().resolve()) else None
+
+
 def source_directory(episode_type: str) -> Path:
-    directory = SOURCES_DIR / f"{slugify(episode_type)}s"
+    directory = _tenant_directory() / f"{slugify(episode_type)}s"
     directory.mkdir(parents=True, exist_ok=True)
     return directory
+
+
+def _file_date(occurred_at: str | None) -> str:
+    """Il giorno per il nome del file. `occurred_at` lo scrive l'agente: se non e' una data,
+    vale oggi. Mai il testo cosi' com'e': con `../` uscirebbe dalla cartella (SEC-28)."""
+    try:
+        return date.fromisoformat((occurred_at or "").strip()[:10]).isoformat()
+    except ValueError:
+        return utc_now()[:10]
 
 
 def save_raw_source(
@@ -137,8 +203,7 @@ def save_raw_source(
     occurred_at: str | None,
 ) -> dict:
     source_id = str(uuid4())
-    date_prefix = (occurred_at or utc_now()).split("T")[0]
-    filename = f"{date_prefix}_{slugify(title)}_{source_id[:8]}.md"
+    filename = f"{_file_date(occurred_at)}_{slugify(title)}_{source_id[:8]}.md"
     path = source_directory(episode_type) / filename
     normalized_content = raw_content.strip()
 
@@ -257,6 +322,7 @@ def save_episode_memory(
         session.add(
             Episode(
                 episode_id=episode["episode_id"],
+                tenant_id=get_current_tenant_id(),
                 episode_type=episode["episode_type"],
                 title=episode["title"],
                 occurred_at=episode["occurred_at"],
@@ -307,6 +373,7 @@ def save_episode_memory(
         process_id=episode["process_id"],
     )
     mirror_episodic_to_canonical(
+        episode_id=episode_id,
         episode_type=kind,
         title=heading,
         summary=gist or heading,
@@ -322,6 +389,31 @@ def save_episode_memory(
     )
 
 
+def _others(episode_id: str, *conditions) -> list[dict]:
+    statement = (
+        select(Episode, EpisodeSource)
+        .join(EpisodeSource, EpisodeSource.source_id == Episode.source_id)
+        .where(_is_mine(), Episode.episode_id != episode_id, *conditions)
+    )
+    with episodic_connection() as session:
+        return [episode_to_dict(episode, source) for episode, source in session.execute(statement)]
+
+
+def others_with_same_text(episode: dict) -> list[dict]:
+    """Gli altri episodi con lo stesso testo: dicono se nel grafo serve ancora."""
+    return _others(episode["episode_id"], EpisodeSource.content_hash == episode["content_hash"])
+
+
+def others_with_same_name(episode: dict) -> list[dict]:
+    """Gli altri episodi che condividono la voce Fonti: stesso titolo, progetto e processo."""
+    return _others(
+        episode["episode_id"],
+        Episode.project == episode["project"],
+        Episode.process_id == episode["process_id"],
+        func.lower(EpisodeSource.title) == episode["source_title"].lower(),
+    )
+
+
 def local_episode_matches(
     query: str,
     episode_type: str | None = None,
@@ -333,6 +425,7 @@ def local_episode_matches(
     statement = (
         select(Episode, EpisodeSource)
         .join(EpisodeSource, EpisodeSource.source_id == Episode.source_id, isouter=True)
+        .where(_is_mine())
         .order_by(func.coalesce(Episode.occurred_at, Episode.created_at).desc())
         .limit(max(limit * 10, 20))
     )
@@ -384,6 +477,8 @@ def episode_to_dict(episode: Episode, source: EpisodeSource | None) -> dict:
         "archived_at": episode.archived_at,
         "archive_reason": episode.archive_reason,
         "source_id": source.source_id if source else episode.source_id,
+        # Il titolo dato al salvataggio: `update_episode_metadata` non lo cambia.
+        "source_title": source.title if source else "",
         "path": source.path if source else "",
         "content_hash": source.content_hash if source else "",
         "created_at": episode.created_at,
@@ -402,7 +497,8 @@ def read_source_text(source: "EpisodeSource | dict | None") -> str:
     if not path:
         return ""
     try:
-        return Path(path).read_text(encoding="utf-8")
+        own = _own_file(path)
+        return own.read_text(encoding="utf-8") if own else ""
     except OSError:
         return ""
 
@@ -546,7 +642,7 @@ def _episode_statement(episode_id: str | None = None, source_id: str | None = No
         EpisodeSource,
         EpisodeSource.source_id == Episode.source_id,
         isouter=True,
-    )
+    ).where(_is_mine())
     if episode_id:
         return statement.where(Episode.episode_id == episode_id)
     if source_id:
@@ -590,6 +686,7 @@ def list_episode_memory(
     statement = (
         select(Episode, EpisodeSource)
         .join(EpisodeSource, EpisodeSource.source_id == Episode.source_id, isouter=True)
+        .where(_is_mine())
         .order_by(func.coalesce(Episode.occurred_at, Episode.created_at).desc())
     )
     if project:
@@ -651,7 +748,7 @@ def update_episode_metadata(
         return {"status": "error", "message": "episode_id mancante."}
 
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
 
@@ -687,7 +784,7 @@ def archive_episode_memory(episode_id: str, reason: str = "") -> dict:
 
     now = utc_now()
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
         episode.status = "archived"
@@ -710,7 +807,7 @@ def restore_episode_memory(episode_id: str) -> dict:
 
     now = utc_now()
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
         episode.status = "active"
@@ -725,25 +822,19 @@ def restore_episode_memory(episode_id: str) -> dict:
     }
 
 
-def delete_episode_memory(
-    episode_id: str,
-    *,
-    confirm_destructive_action: bool = False,
-    delete_raw_source: bool = False,
-) -> dict:
+def delete_episode_memory(episode_id: str) -> dict:
+    """Elimina un episodio, le sue fonti e i file grezzi. Non si torna indietro.
+
+    Nessun tool dell'agente la chiama: chi conferma e' una persona
+    (`backend.memory.person_confirmed`) o la cancellazione del suo contenitore.
+    """
     normalized_episode_id = episode_id.strip()
     if not normalized_episode_id:
         return {"status": "error", "message": "episode_id mancante."}
-    if not confirm_destructive_action:
-        return {
-            "status": "blocked",
-            "episode_id": normalized_episode_id,
-            "message": "Hard delete bloccato: serve confirm_destructive_action=True.",
-        }
 
     source_paths = []
     with episodic_connection() as session:
-        episode = session.get(Episode, normalized_episode_id)
+        episode = _owned_episode(session, normalized_episode_id)
         if episode is None:
             return {"status": "not_found", "message": f"Episodio non trovato: {normalized_episode_id}"}
         source_paths = [source.path for source in episode.sources if source.path]
@@ -751,20 +842,17 @@ def delete_episode_memory(
 
     deleted_paths = []
     skipped_paths = []
-    if delete_raw_source:
-        source_root = SOURCES_DIR.resolve()
-        for source_path in source_paths:
-            path = Path(source_path)
-            try:
-                resolved = path.resolve()
-                if not resolved.is_relative_to(source_root):
-                    skipped_paths.append(str(path))
-                    continue
-                if resolved.exists():
-                    resolved.unlink()
-                    deleted_paths.append(str(resolved))
-            except OSError:
-                skipped_paths.append(str(path))
+    for source_path in source_paths:
+        try:
+            resolved = _own_file(source_path)
+            if resolved is None:
+                skipped_paths.append(source_path)
+                continue
+            if resolved.exists():
+                resolved.unlink()
+                deleted_paths.append(str(resolved))
+        except OSError:
+            skipped_paths.append(source_path)
 
     return {
         "status": "deleted",

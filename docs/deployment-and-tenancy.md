@@ -51,7 +51,10 @@ disgiunti: A tocca `ops/`, `.github/`, `Dockerfile`, `.kamal/`; B tocca
 
 ## ③ Blocker (decisioni di Sohayb — bloccano l'inizio)
 
-1. **VM Oracle A1 — UNKNOWN.**
+> **Deciso il 2026-12-22: il pilota parte su AWS.** Macchina, rete, backup e prove: `ops/aws.md`. Dove sotto si legge
+> Oracle o OCI vale quel documento.
+
+1. **VM Oracle A1 — superato.**
    Va guardata la console OCI. *Always Free* garantisce solo **2 OCPU / 12 GB**
    totali di Ampere A1; i 4 OCPU / 24 GB possono essere temporanei (crediti
    trial). **Regola di progetto: PROD deve reggere a 2 OCPU / 12 GB.**
@@ -172,7 +175,7 @@ origine privata, nessuna porta inbound sulla VM.
   niente emulazione) e lo serve il backend: un dominio solo, niente CORS fra
   domini, una sola regola Cloudflare Access. Vercel resta un'opzione per dopo.
   Migratore unico: `python -m scripts.migrate` (advisory lock nel db
-  `workspace`), primo comando di `ops/docker/entrypoint.sh`; l'immagine ha
+  `workspace`), dal 2026-12-22 nel servizio `migrate` che finisce prima dell'app (SEC-11); l'immagine ha
   `RUN_MIGRATIONS_ON_STARTUP=false`. Un solo worker uvicorn (B4). Provata in
   `linux/arm64` (QEMU): primo avvio migra 19 + 13 revisioni, secondo avvio
   no-op, container `healthy`. Sotto emulazione Python parte in ~1 s: per questo
@@ -484,7 +487,7 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   sub, non sull'email).
 - **Note:** _(vuoto)_
 
-### B7 — RLS sul workspace DB  ⬜
+### B7 — RLS sul workspace DB  🟡
 - **Cosa:** oggi le tabelle `workspace_*` + `chat_*` hanno già la colonna
   `tenant_id` (default `"local"`, indicizzata) e `backend/database.py` filtra
   per `get_current_tenant_id()` in ogni query — ma (a) `tenant_id` viene
@@ -494,14 +497,46 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   pattern del canonical, `backend/db/session.py:82`): un solo punto di
   enforcement. Il `tenant_id`/`organization_id` viene dall'`AuthPrincipal`.
   "Workspace niente RLS" era una scelta da single-tenant — multi-tenant la
-  ribalta. **Fork architetturale — confermare con Sohayb prima di implementare.**
+  ribalta. **Confermato da Sohayb il 2026-12-22.**
 - **File:** migration `migrations_workspace/`, `backend/local_store.py` /
   nuovo `workspace_session()` che imposta il GUC, `backend/database.py` +
   `backend/workspace_storage.py` (rimuovere i filtri a mano ridondanti dopo RLS).
 - **Accettazione:** una query workspace senza GUC impostato → 0 righe (non
   errore silenzioso che ritorna tutto); test cross-tenant come
   `tests/evals/l0_deterministic/test_canonical_rls.py`.
-- **Note:** _(vuoto)_
+- **Note:** primo passo il 2026-12-22 (SEC-01): `episodes` e `sources` hanno RLS
+  (migration `0045_episode_tenant`), GUC `app.current_tenant_id` impostata da
+  `episodic_connection`.
+  Secondo passo, stesso giorno (SEC-06, `0047_workspace_rls`): RLS con FORCE su ogni tabella
+  con `tenant_id`. Il tenant lo imposta `backend/local_store.py` all'inizio di ogni transazione.
+  Chi guarda fra tutti (code, link pubblici, registro dei consumi, migration) lo dichiara con
+  `across_tenants(session)`. I filtri in Python restano: sono due livelli. Fuori: le tabelle dei
+  checkpoint LangGraph, che non hanno `tenant_id` e portano il tenant nella chiave.
+  Terzo passo (SEC-30): l'app usa `delir_workspace_app`, che legge e scrive righe ma non puo' togliere la
+  RLS; `delir_workspace` possiede le tabelle e lo usa solo la migrazione. La RLS resta una difesa da un filtro
+  dimenticato: chi esegue SQL arbitrario puo' ancora impostarsi il tenant.
+  Gli episodi senza proprietario dimostrabile hanno `tenant_id` NULL e non li vede
+  nessuno. Per elencarli e assegnarli, a mano e solo a proprietario accertato, dal
+  superuser del cluster (l'unico ruolo che passa la RLS):
+  `SELECT episode_id, title, project, created_at FROM episodes WHERE tenant_id IS NULL;`
+  `UPDATE episodes SET tenant_id = '<tenant>' WHERE episode_id = '<id>';`
+  **Prima di dati reali su un database che aveva gia' episodi (SEC-29):** la 0045 li ha dati al
+  proprietario di oggi del loro progetto. Se dopo il 2026-11-27 un progetto e' stato cancellato e il suo
+  id riusato da un altro account, quel proprietario e' sbagliato, e il database non puo' accorgersene
+  (progetti e processi non hanno una data di creazione). Una persona rilegge la lista, sempre dal superuser:
+  `SELECT tenant_id, project, process_id, episode_id, title, created_at FROM episodes WHERE tenant_id LIKE 'acct-%' AND created_at < '<giorno del deploy della 0045>' ORDER BY 1, 2;`
+  Nel dubbio `tenant_id = NULL`: torna in quarantena. Un database nato dopo la 0045 non ha il problema.
+  La cancellazione di un progetto non tocca gli episodi in quarantena: si tolgono a
+  mano (`DELETE FROM episodes WHERE episode_id = '<id>'`, le fonti cadono con loro).
+  Tornare all'immagine precedente richiede anche il downgrade: a `0046_checkpoint_owner`
+  per un'immagine senza SEC-06, a `0044_plan_pending_since` per una senza SEC-01. Il codice
+  vecchio non imposta il tenant, quindi non vedrebbe nessuna riga e non riuscirebbe a salvare.
+  Memoria dell'agente (SEC-03, SEC-04, `0046_checkpoint_owner`): la chiave dei checkpoint porta
+  sempre il tenant e si cancella con la chat. Le memorie di chat cancellate prima restano
+  irraggiungibili; si contano con
+  `SELECT count(DISTINCT c.thread_id) FROM checkpoints c WHERE NOT EXISTS (SELECT 1 FROM chat_sessions s WHERE starts_with(c.thread_id, s.tenant_id || ':') AND right(c.thread_id, length(s.thread_id) + 1) = ':' || s.thread_id);`
+  e si tolgono con la stessa condizione da `checkpoint_writes`, `checkpoint_blobs` e
+  `checkpoints`, dopo un backup.
 
 ### B8 — Mem0: isolamento tenant  ⬜
 - **Perché è critico:** il recall Mem0 entra nel **prompt dell'LLM**. Un leak
@@ -530,8 +565,8 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   5. **Semantica vs episodica:** oggi la semantica è consultant-level, solo
      l'episodica è client-scoped (INV-13). Con org reali, ridefinire lo scope
      (consultant / org / client) — documentare qui la scelta.
-  6. **Schema `mem0` self-managed** dalla lib (non Alembic): l'entrypoint
-     migrations non lo tocca, Mem0 crea la sua collection al primo uso. Il
+  6. **Schema `mem0` self-managed** dalla lib (non Alembic): il servizio
+     `migrate` non lo tocca, Mem0 crea la sua collection al primo uso. Il
      backup (A8) fa `pg_dump` del db `mem0` comunque.
   7. **Dipendenza hard da OpenAI** (LLM extraction + embedder): OpenAI giù → Mem0
      `add`/`search` degradano. Già best-effort nel codice (`Mem0Disabled`,
@@ -560,7 +595,9 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
   (costruzione URL SSE), setup Vercel.
 - **Accettazione:** `grep -r VITE_DELIR .*TOKEN frontend/` → nessun risultato;
   il bundle buildato non contiene token; SSE autenticata via header.
-- **Note:** _(vuoto)_
+- **Note:** token API e admin tolti dal frontend il 2026-12-22 (SEC-05). Una build con
+  `VITE_DELIR_ADMIN_TOKEN` e `VITE_DELIR_API_TOKEN` valorizzate non li contiene. Resta la
+  parte Vercel.
 
 ### B10 — GDPR: runbook cancellazione + regione  ⬜
 - **Cosa:** right-to-erasure ora tocca 3 sistemi. Runbook "delete user":
@@ -573,6 +610,26 @@ pgvector). Mem0 è il più sensibile: il recall entra nel prompt LLM.
 - **Accettazione:** eseguito su un utente di test, non restano righe né su
   Supabase né su Oracle né su Neo4j né nella collection Mem0.
 - **Note:** _(vuoto)_
+
+### File caricati (SEC-17)
+
+Ogni file si legge in un processo a parte (`backend/workspace_services/evidence/confined.py`), uno alla volta, con 45 s di
+processore, 90 s in tutto e 64 MB di risposta (512 MB per i log oltre 25 MB). La memoria, misurata il 2026-12-22 su Linux x86:
+
+| File | Memoria del lettore | Tetto |
+|---|---|---|
+| Excel, 150.000 celle | 212 MB | 384 MB |
+| Excel, 150.000 celle, un quinto formule | 229 MB | 384 MB |
+| CSV di eventi, 200.000 × 30 | 214 MB | 384 MB |
+| XES da 24 MB | 309 MB | 384 MB |
+| CSV di eventi da 120 MB, 1,6 milioni di righe | 260 MB | 640 MB |
+| CSV di eventi da 199 MB, 2,6 milioni di righe | 417 MB | 640 MB |
+| PDF letto da docling, 200 pagine da 300 celle | circa 760 MB | 768 MB |
+
+Un Excel oltre 150.000 celle si legge in parte e lo dice; oltre la memoria si rifiuta e si chiede di dividerlo. Il
+container `file-reader` ha 1 GB: il lettore più grande, il servizio e il file. L'app ha
+2 GB: 1,7 misurati con il log più grande in analisi (`eventlog/workbench.py`). Se cambia un tetto, cambia anche quello
+(`tests/server/test_prod_compose.py` lo controlla).
 
 ### Track B — decisioni già prese
 - Supabase **solo Auth**, non database applicativo. Piano Free (50k MAU); pausa

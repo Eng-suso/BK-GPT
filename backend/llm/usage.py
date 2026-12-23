@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 
 from backend.llm.operation import Operation
 from backend.llm.prices import estimate_cost
+from backend.security import acting_as
 from backend.services import degradation_counters
 
 logger = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ def record(
     try:
         from backend.workspace_storage import WorkspaceLlmUsage, workspace_connection
 
-        with workspace_connection() as session:
+        with acting_as(operation.tenant_id), workspace_connection() as session:
             session.add(
                 WorkspaceLlmUsage(
                     id=row_id,
@@ -148,7 +149,7 @@ def record(
     except Exception as exc:  # noqa: BLE001
         # Il registro non fa cadere il lavoro. Ma non perde una riga di nascosto:
         # il contatore di degradazione e' il posto dove questo si vede.
-        degradation_counters.bump("llm_usage", "ledger_write_failed", detail=str(exc))
+        degradation_counters.bump("llm_usage", "ledger_write_failed", detail=exc)
         logger.warning("registro dei consumi: evento perso (%s)", type(exc).__name__, exc_info=True)
         return None
     return row_id
@@ -174,7 +175,7 @@ def update_audio_seconds(row_id: str | None, seconds: int) -> None:
             cost = estimate_cost(row.model, input_tokens=0, output_tokens=0, audio_seconds=row.audio_seconds)
             row.cost_estimate = str(cost) if cost is not None else None
     except Exception as exc:  # noqa: BLE001
-        degradation_counters.bump("llm_usage", "ledger_update_failed", detail=str(exc))
+        degradation_counters.bump("llm_usage", "ledger_update_failed", detail=exc)
         logger.warning("registro dei consumi: secondi non aggiornati (%s)", type(exc).__name__, exc_info=True)
 
 

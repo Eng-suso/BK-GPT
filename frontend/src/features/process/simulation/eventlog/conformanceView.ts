@@ -24,6 +24,16 @@ export function deviationLevel(share: number): Fidelity {
   return share <= DEVIATION_CALIBRATE ? "calibrate" : "far";
 }
 
+/** Sotto queste quote il disegno lascia aperte alcune, o molte, strade che nessuno prende. */
+export const PRECISION_CLOSE = 0.9;
+export const PRECISION_CALIBRATE = 0.6;
+
+/** Quanto il disegno somiglia a cio' che succede, dalla precision. */
+export function designUse(precision: number): Fidelity {
+  if (precision >= PRECISION_CLOSE) return "close";
+  return precision >= PRECISION_CALIBRATE ? "calibrate" : "far";
+}
+
 export type DeviationRow = {
   elementId: string;
   name: string;
@@ -78,4 +88,12 @@ export function offPathVariants(result: Conformance, limit = 5): OffPathVariant[
       early: named(variant.out_of_order),
       unmodeled: variant.unmodeled,
     }));
+}
+
+/** I passi reali che il disegno non ha: quelli confrontabili sulla durata, e gli altri con i loro casi. */
+export function stepsOutsideDesign(result: Conformance) {
+  const compared = result.step_impacts.map((impact) => ({ ...impact, cases: result.unmodeled_activities[impact.activity] ?? impact.cases_with }));
+  const names = new Set(compared.map((step) => step.activity));
+  const others = Object.entries(result.unmodeled_activities).filter(([name]) => !names.has(name)).map(([activity, cases]) => ({ activity, cases }));
+  return { compared, others };
 }

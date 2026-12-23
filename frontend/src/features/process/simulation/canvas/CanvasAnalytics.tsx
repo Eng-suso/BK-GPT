@@ -8,9 +8,10 @@ import { Button } from "@/ui/button";
 import type { SimulationSummary } from "../simulationTypes";
 import type { ReplayEngine, ReplayFrame } from "../replay/replayEngine";
 import { useSimulationSection } from "../useSimulationSection";
-import { KINDS, METRICS, createWidget, widgetSchema, defaultLayout, type DashboardWidget } from "../dashboard/dashboardModel";
+import { createWidget, widgetSchema, defaultLayout, type DashboardWidget } from "../dashboard/dashboardModel";
 import { WidgetInspector } from "../dashboard/WidgetInspector";
 import { WidgetView } from "../dashboard/WidgetView";
+import { WidgetSettings } from "../dashboard/WidgetSettings";
 import { svc, type BpmnViewer, type BpmnOverlays, type BpmnElementRegistry } from "./bpmnViewer";
 
 const pinsSchema = z.array(z.object({
@@ -59,12 +60,8 @@ function PinnedWidget({ pin, viewer, engine, frame, onChange, onRemove, onConfig
     <WidgetView widget={pin.widget} engine={engine} frame={frame} activityId={pin.elementId} summary={summary} />
     {!onConfigure && <details className="sim-canvas-settings"><summary>{t("simulation.studio.settings")}</summary>
       <label className="sim-field"><span>{t("simulation.studio.title")}</span><input aria-label={t("simulation.studio.title")} value={pin.widget.title} maxLength={120} onChange={(event) => patchWidget({ title: event.target.value })} /></label>
-      <label className="sim-field"><span>{t("simulation.studio.type")}</span><select aria-label={t("simulation.studio.type")} value={pin.widget.kind} onChange={(event) => patchWidget({ kind: event.target.value as DashboardWidget["kind"] })}>{KINDS.map((kind) => <option value={kind} key={kind}>{t(`simulation.studio.kind.${kind}`)}</option>)}</select></label>
-      <label className="sim-field"><span>{t("simulation.studio.metricLabel")}</span><select aria-label={t("simulation.studio.metricLabel")} value={pin.widget.metric} onChange={(event) => patchWidget({ metric: event.target.value as DashboardWidget["metric"] })}>{METRICS.map((metric) => <option value={metric} key={metric}>{t(`simulation.studio.metric.${metric}`)}</option>)}</select></label>
-      <label className="sim-field"><span>{t("simulation.studio.metricExpression")}</span><input aria-label={t("simulation.studio.metricExpression")} value={pin.widget.metricExpression} maxLength={512} onChange={(event) => patchWidget({ metricExpression: event.target.value })} /></label>
-      <p className="sim-help">{t("simulation.studio.metricExpressionHelp")}</p>
+      <WidgetSettings widget={pin.widget} engine={engine} onChange={patchWidget} />
       {pin.widget.kind === "text" && <label className="sim-field"><span>{t("simulation.studio.text")}</span><textarea aria-label={t("simulation.studio.text")} rows={3} maxLength={4000} value={pin.widget.text} onChange={(event) => patchWidget({ text: event.target.value })} /></label>}
-      {pin.widget.kind === "gauge" && <label className="sim-field"><span>{t("simulation.studio.targetLabel")}</span><input aria-label={t("simulation.studio.targetLabel")} type="number" min="0.01" value={pin.widget.target} onChange={(event) => { const target = Number(event.target.value); if (Number.isFinite(target) && target > 0) patchWidget({ target }); }} /></label>}
       <div className="flex items-center justify-between"><span className="sim-help">{t("simulation.studio.width")}</span><div className="flex gap-1"><Button size="icon" variant="outline" disabled={pin.width <= 220} onClick={() => onChange({ width: Math.max(220, pin.width - 40) })} aria-label={t("simulation.studio.narrowWidget")}><Minus aria-hidden className="size-4" /></Button><Button size="icon" variant="outline" disabled={pin.width >= 440} onClick={() => onChange({ width: Math.min(440, pin.width + 40) })} aria-label={t("simulation.studio.widenWidget")}><Plus aria-hidden className="size-4" /></Button></div></div>
       <p className="sim-help">{t("simulation.studio.moveCanvasHelp")}</p>
     </details>}

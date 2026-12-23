@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 from dataclasses import dataclass, field
 from enum import StrEnum
 from urllib.parse import urlparse
@@ -39,6 +40,7 @@ from urllib.parse import urlparse
 from backend.llm.providers import Provider
 from backend.llm.tasks import MEM0_TASKS, NON_CHAT_TASKS, LlmTask, profile_for
 from backend.llm_config import MissingProviderKey
+from backend.private_logs import Plain
 from backend.settings import environment_is_open, langsmith_tracing_enabled, settings
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,7 @@ class Destination(StrEnum):
     TRACING = "tracing"
     WEB_SEARCH = "web_search"
     DOCUMENT_READER = "document_reader"
+    FILE_READER = "file_reader"
     SIMULATION_ENGINE = "simulation_engine"
     IDENTITY_PROVIDER = "identity_provider"
 
@@ -158,10 +161,15 @@ def _llm_url_for(task: LlmTask) -> str:
     passa a un fornitore diverso.
     """
     if task in _NON_CHAT_TASKS:
-        return OPENAI_API_URL
+        return platform_url()
     if profile_for(task).provider is Provider.ANTHROPIC:
         return ANTHROPIC_API_URL
     return _openai_chat_url()
+
+
+def platform_url() -> str:
+    """L'endpoint di embedding, trascrizione e memoria: OpenAI, mai `openai_base_url`."""
+    return (settings.openai_platform_url or OPENAI_API_URL).rstrip("/")
 
 
 def _openai_chat_url() -> str:
@@ -208,7 +216,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.LLM_EMBEDDING,
             "Embedding dei frammenti di documenti e interviste per la ricerca",
-            OPENAI_API_URL,
+            platform_url(),
             (DataCategory.CUSTOMER_CONTENT,),
             has_key,
             (LlmTask.EMBEDDING,),
@@ -216,7 +224,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.TRANSCRIPTION,
             "Trascrizione dei file audio delle interviste",
-            OPENAI_API_URL,
+            platform_url(),
             (DataCategory.AUDIO, DataCategory.CUSTOMER_CONTENT),
             has_key,
             (LlmTask.TRANSCRIPTION,),
@@ -232,7 +240,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.MEMORY_EXTRACTION,
             "Estrazione dei fatti da ricordare (Mem0)",
-            (settings.mem0_llm_base_url or OPENAI_API_URL).rstrip("/"),
+            (settings.mem0_llm_base_url or platform_url()).rstrip("/"),
             (DataCategory.CUSTOMER_CONTENT,),
             mem0_on,
             (LlmTask.MEMORY_EXTRACTION,),
@@ -240,7 +248,7 @@ def routes() -> list[EgressRoute]:
         EgressRoute(
             Destination.MEMORY_EMBEDDING,
             "Embedding delle memorie (Mem0)",
-            OPENAI_API_URL,
+            platform_url(),
             (DataCategory.CUSTOMER_CONTENT,),
             mem0_on,
             (LlmTask.MEMORY_EMBEDDING,),
@@ -265,6 +273,13 @@ def routes() -> list[EgressRoute]:
             settings.docling_serve_url,
             (DataCategory.CUSTOMER_CONTENT,),
             True,
+        ),
+        EgressRoute(
+            Destination.FILE_READER,
+            "Apertura dei file caricati, in un container isolato",
+            settings.file_reader_url or "http://localhost",
+            (DataCategory.CUSTOMER_CONTENT,),
+            bool(settings.file_reader_url),
         ),
         EgressRoute(
             Destination.SIMULATION_ENGINE,
@@ -295,8 +310,26 @@ def allowed_hosts() -> set[str]:
     }
 
 
+def _gate_refuses(item: EgressRoute) -> bool:
+    """Vero se in produzione la rete lo fermerebbe comunque (`backend/egress_gate.py`).
+
+    Il varco apre solo la porta 443 degli host in elenco. Senza questo controllo un
+    indirizzo con un'altra porta passerebbe all'avvio e fallirebbe a ogni chiamata.
+    """
+    if urlparse(os.environ.get("HTTPS_PROXY", "")).hostname != "egress":
+        return False
+    url = urlparse(item.url)
+    if url.scheme in ("http", "ws"):
+        return not item.internal
+    if item.host in os.environ.get("NO_PROXY", "").split(","):
+        return False
+    return item.host not in allowed_hosts() or (url.port or 443) != 443
+
+
 def is_allowed(item: EgressRoute) -> bool:
     """La regola, in un posto solo. Vedi il docstring del modulo."""
+    if _gate_refuses(item):
+        return False
     if item.internal:
         return True
     allowed = allowed_hosts()
@@ -343,7 +376,7 @@ def assert_egress_is_defensible() -> None:
 
     chosen_chat = task_models().get(LlmTask.CHAT_TURN)
     if chosen_chat and chat_model() is None:
-        logger.error("LLM_TASK_MODELS_JSON: %r non e' fra i modelli permessi per la chat: resta quello di default", chosen_chat)
+        logger.error("LLM_TASK_MODELS_JSON: %r non e' fra i modelli permessi per la chat: resta quello di default", Plain(chosen_chat))
     current = routes()
     claude = next(item for item in current if item.destination == Destination.LLM_CLAUDE)
     if claude.tasks and not settings.anthropic_api_key:
@@ -368,7 +401,7 @@ def assert_egress_is_defensible() -> None:
         )
     for item in routes():
         if item.active and not item.internal:
-            logger.info("invio dati esterno attivo: %s -> %s", item.destination.value, item.host)
+            logger.info("invio dati esterno attivo: %s -> %s", item.destination.value, Plain(item.host))
 
 
 def inventory() -> dict:

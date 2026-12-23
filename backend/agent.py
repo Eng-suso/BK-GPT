@@ -541,7 +541,7 @@ def summarize_history(state: dict, summarize: Callable[[str, list], str]) -> dic
         # Il riassunto e' manutenzione: un guasto del provider non fa cadere il
         # turno. Solo quello: un difetto nostro si propaga.
         logger.error("riassunto del thread fallito: ripiego su un estratto", exc_info=True)
-        degradation_counters.bump("thread_summary", "fallback_extract", detail=type(exc).__name__)
+        degradation_counters.bump("thread_summary", "fallback_extract", detail=exc)
         summary_text = _extract_summary(existing, messages_to_summarize)
     else:
         # L'uscita del modello e' non fidata: entra nello stato solo come
@@ -689,7 +689,7 @@ def build_agent(
             # Best-effort, ma non muto: senza traccia un playbook rotto
             # sparirebbe dai turni senza che nessuno se ne accorga.
             logger.error("contesto dei playbook non disponibile in questo turno", exc_info=True)
-            degradation_counters.bump("playbook_context", "error", detail=type(exc).__name__)
+            degradation_counters.bump("playbook_context", "error", detail=exc)
         return result
 
     def route_scope(state: ConsultantState):

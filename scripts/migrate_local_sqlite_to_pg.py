@@ -2,7 +2,8 @@
 
 One-shot. Legge i file SQLite legacy in `data/_legacy_sqlite/` (`workspace.db`,
 `chat_history.db`, `episodic_memory.db`) e inserisce le righe nel Postgres
-puntato da `WORKSPACE_DATABASE_URL` (che deve essere configurata).
+puntato da `WORKSPACE_MIGRATOR_URL` o, in sviluppo, da `WORKSPACE_DATABASE_URL`: serve il
+proprietario delle tabelle, per svuotarle e riallineare le sequenze.
 
 Le tabelle di destinazione le crea l'app all'import (`create_all`); questo
 script assume che esistano gia' e siano vuote (o passa `--truncate`).
@@ -25,8 +26,9 @@ import sys
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
+from backend.security import get_current_tenant_id
 from backend.settings import settings
 
 DATA = Path("data") / "_legacy_sqlite"
@@ -62,6 +64,11 @@ PLAN = [
 ]
 
 
+def _see_every_workspace(conn: Connection) -> None:
+    """L'import copia le righe di tutti: senza, le policy RLS (0045, 0047) le nascondono."""
+    conn.execute(text("SELECT set_config('app.across_tenants', 'on', true)"))
+
+
 def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[int, int]:
     """Ritorna (righe inserite, righe saltate). Insert riga-per-riga con
     savepoint: una riga corrotta (FK orfana, tipo strano) viene saltata, non
@@ -73,6 +80,11 @@ def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[in
     if not rows or dry_run:
         return len(rows), 0
 
+    if table == "episodes":
+        # I file legacy sono di una sola installazione: lo spazio di default.
+        for row in rows:
+            row["tenant_id"] = get_current_tenant_id()
+
     cols = list(rows[0].keys())
     placeholders = ", ".join(f":{c}" for c in cols)
     stmt = text(
@@ -81,6 +93,7 @@ def _copy_table(src: Engine, dst: Engine, table: str, dry_run: bool) -> tuple[in
     )
     inserted = skipped = 0
     with dst.begin() as dconn:
+        _see_every_workspace(dconn)
         for row in rows:
             sp = dconn.begin_nested()
             try:
@@ -101,6 +114,7 @@ def _backfill_episode_content(dst: Engine, dry_run: bool) -> int:
         return 0
     filled = 0
     with dst.begin() as conn:
+        _see_every_workspace(conn)
         pending = conn.execute(
             text("SELECT source_id, path FROM sources WHERE content IS NULL AND path <> ''")
         ).all()
@@ -129,6 +143,7 @@ def _table_names(engine: Engine) -> set[str]:
 
 def _reset_sequence(dst: Engine, table: str, id_col: str) -> None:
     with dst.begin() as conn:
+        _see_every_workspace(conn)
         conn.execute(
             text(
                 f"SELECT setval(pg_get_serial_sequence('{table}', '{id_col}'), "
@@ -143,11 +158,11 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="conta soltanto, non scrive")
     args = parser.parse_args()
 
-    if not settings.workspace_database_url:
+    if not settings.workspace_owner_url:
         print("WORKSPACE_DATABASE_URL non configurata", file=sys.stderr)
         return 2
 
-    dst = create_engine(settings.workspace_database_url, future=True)
+    dst = create_engine(settings.workspace_owner_url, future=True)
 
     # lo schema di destinazione lo porta a head Alembic (migrations_workspace)
     from backend.local_store import ensure_schema

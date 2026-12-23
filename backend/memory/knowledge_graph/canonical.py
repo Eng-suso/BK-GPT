@@ -262,14 +262,11 @@ def write_entity(
             ).first()
             if row is None:
                 logger.warning(
-                    "entity resolution: match %s non piu' attivo, inserisco %r",
-                    match.entity_id, canonical_name,
+                    "entity resolution: match %s non piu' attivo, inserisco il nome nuovo",
+                    match.entity_id,
                 )
             else:
-                logger.info(
-                    "entity resolution: %r -> %r (%s)",
-                    canonical_name, match.canonical_name, match.method,
-                )
+                logger.info("entity resolution: riusata %s (%s)", match.entity_id, match.method)
 
         if row is None:
             row = session.execute(
@@ -802,11 +799,11 @@ def _chunk_text(content: str) -> list[str]:
     return chunks
 
 
-def _content_hash(text_value: str) -> str:
+def content_hash_of(text_value: str) -> str:
     return hashlib.sha256(text_value.encode("utf-8")).hexdigest()
 
 
-def _indexed_source(session: Session, consultant_id: str, client_id: str, content_hash: str) -> str | None:
+def indexed_source(session: Session, consultant_id: str, client_id: str, content_hash: str) -> str | None:
     """L'id della `kg_source` con questo contenuto, se c'e' gia' (con o senza vettori)."""
     row = session.execute(
         text(
@@ -831,7 +828,7 @@ def source_already_indexed(consultant_id: str, client_id: str, content: str) -> 
     if not text_value:
         return False
     with canonical_session(consultant_id, client_id) as session:
-        source_id = _indexed_source(session, consultant_id, client_id, _content_hash(text_value))
+        source_id = indexed_source(session, consultant_id, client_id, content_hash_of(text_value))
         if source_id is None:
             return False
         # Una sorgente scritta quando l'embedding non c'era ha i chunk senza
@@ -894,7 +891,7 @@ def write_source_chunks(
     if not text_value:
         return None, 0
     kind = _enum(kind, _SOURCE_KINDS, "note")
-    content_hash = _content_hash(text_value)
+    content_hash = content_hash_of(text_value)
 
     # Si embedda solo una sorgente nuova, e mai con una sessione aperta: la
     # chiamata all'embedder e' di rete. Senza una transazione del chiamante il
@@ -903,7 +900,7 @@ def write_source_chunks(
         _, prepared = prepare_source_if_new(consultant_id, client_id, text_value)
 
     with _open(consultant_id, client_id, tx) as session:
-        existing = _indexed_source(session, consultant_id, client_id, content_hash)
+        existing = indexed_source(session, consultant_id, client_id, content_hash)
         if existing:
             return existing, 0
         # Resta un caso solo in cui si embedda qui dentro: `write_evidence` ha
@@ -1422,8 +1419,7 @@ def write_evidence(
                 # entity resolution ha mappato entrambi gli estremi sulla stessa
                 # entita': kg_relation ha CHECK source <> target, sarebbe un errore.
                 logger.info(
-                    "relazione %r saltata: estremi risolti alla stessa entita' %s",
-                    rel.get("relation"), src,
+                    "relazione saltata: estremi risolti alla stessa entita' %s", src,
                 )
                 continue
             try:
