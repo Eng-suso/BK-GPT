@@ -26,7 +26,8 @@ beforeEach(() => Object.assign(answers, { rules: { rules: [] }, downstream: { pr
 
 describe("ScenarioEffects (M7)", () => {
   it("puts a broken rule first and never calls an unknown one respected", async () => {
-    answers.rules = { rules: [rule("a", "Ricevi", "kept"), rule("b", "Fattura", "condition", 4), rule("c", "Approva", "broken", 30)] };
+    // Nell'ordine del server: le peggiori prima (`drawing_effects.STATUSES`).
+    answers.rules = { rules: [rule("c", "Approva", "broken", 30), rule("b", "Fattura", "condition", 4), rule("a", "Ricevi", "kept")] };
     show(single(-60));
     await screen.findByText("Violata dalla proposta");
     const lines = [...document.querySelectorAll("[data-status]")].map((line) => line.getAttribute("data-status"));
