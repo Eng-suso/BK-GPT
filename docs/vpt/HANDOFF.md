@@ -114,9 +114,24 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-18 link cliente | **PASS**, su `main` (PR #272) | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
 | SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
 | SEC-25 invii, log e tracing | **PASS**, su `main` (PR #277) | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
-| SEC-26 abuso e limiti | **PASS** nel codice, PR da fare | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
-| SEC-27 sessione | da fare | leggere la review, poi un blocco |
+| SEC-26 abuso e limiti | **PASS**, su `main` (PR #280) | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
+| SEC-27 sessione | **PASS** nel codice, PR in corso | uscire chiude la sessione sul server; un'ora senza attività o 24 ore dall'accesso e si rientra. Vedi sotto |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
+
+**SEC-27, com'è fatto.**
+1. `backend/auth/sessions.py`, chiamato da `_account_principal` (richieste, WebSocket, file grandi): ogni sessione di Supabase ha una
+   riga in `workspace_login_sessions` (inizio e uscita, nessun token). Uscita, o più di `SESSION_MAX_HOURS` (24): 401.
+   `POST /v1/auth/sign-out` chiude questa sessione o, con `everywhere`, tutte.
+2. `LocalAuthGate` conta l'ora senza attività (`frontend/src/lib/idle.ts`), avvisa due minuti prima, toglie l'app dalla pagina ed
+   esce. Una registrazione in corso conta come attività.
+3. `deviceCopies.ts`: chi esce non lascia nel browser disegni e scenari (se un disegno non è salvato, lo si chiede prima). Se la
+   sessione scade restano per il rientro, e si cancellano se entra un'altra persona. Una copia nuova va aggiunta lì.
+
+Da sapere: l'esito si ricorda 30 secondi, quindi con più processi dell'app un'uscita vale negli altri entro quel tempo. L'ora senza
+attività la conta il browser; sul server vale il limite di 24 ore. Una registrazione già aperta finisce anche se si esce altrove.
+Restano nel browser la disposizione delle dashboard e i segni sul canvas. **Ruoli:** oggi un account è un solo spazio e ne è
+padrone (`owns_its_workspace`), non ci sono colleghi a cui dare permessi diversi. Quando arriveranno, il ruolo entra in
+`AuthPrincipal` da `_account_principal`, l'unico punto che decide chi è una persona.
 
 **SEC-26, com'è fatto.** I numeri stanno tutti in `backend/rate_limits.py`. Accesi ovunque tranne in sviluppo
 (per provarli lì: `DELIR_RATE_LIMITS_ENABLED=true`).

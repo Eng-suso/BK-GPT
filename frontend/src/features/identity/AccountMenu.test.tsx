@@ -11,8 +11,8 @@ const http = vi.fn<(path: string) => Promise<unknown>>();
 
 vi.mock("@/lib/http", () => ({ http: (path: string) => http(path) }));
 
-const signOutOfSupabase = vi.fn<() => Promise<void>>();
-vi.mock("@/lib/supabaseSession", () => ({ signOutOfSupabase: () => signOutOfSupabase() }));
+const signOutOfSupabase = vi.fn<(everywhere?: boolean) => Promise<void>>();
+vi.mock("@/lib/supabaseSession", () => ({ signOutOfSupabase: (everywhere?: boolean) => signOutOfSupabase(everywhere) }));
 
 const { AccountMenu } = await import("./AccountMenu");
 
@@ -115,6 +115,63 @@ describe("AccountMenu", () => {
     expect(signOutOfSupabase).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
     vi.unstubAllGlobals();
+  });
+
+  describe("uscire", () => {
+    const reload = vi.fn();
+    const DRAFT = "workspace:bpmn-draft:7";
+
+    async function choose(item: string) {
+      http.mockResolvedValue(identity({ auth_mode: "supabase", has_user_identity: true }));
+      vi.stubGlobal("location", { ...window.location, reload });
+      const user = setupUser();
+      renderMenu();
+      await user.click(await screen.findByRole("button", { name: /Spazio di lavoro/ }, { timeout: 5000 }));
+      await user.click(await screen.findByRole("menuitem", { name: item }));
+      return user;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      window.localStorage.clear();
+    });
+
+    it("toglie dal computer le copie di lavoro e lascia le preferenze", async () => {
+      window.localStorage.setItem("delir-sim-scenario:7", "{}");
+      window.localStorage.setItem("delir-language", "it");
+      signOutOfSupabase.mockResolvedValue();
+      await choose("Esci");
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(signOutOfSupabase).toHaveBeenCalledWith(false);
+      expect(window.localStorage.getItem("delir-sim-scenario:7")).toBeNull();
+      expect(window.localStorage.getItem("delir-language")).toBe("it");
+    });
+
+    it("con un disegno non salvato chiede prima, e si puo' tornare indietro", async () => {
+      window.localStorage.setItem(DRAFT, "<xml/>");
+      signOutOfSupabase.mockResolvedValue();
+      const user = await choose("Esci");
+      await user.click(await screen.findByRole("button", { name: "Torna a salvare" }));
+      expect(signOutOfSupabase).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem(DRAFT)).not.toBeNull();
+    });
+
+    it("chi conferma esce e il disegno non resta", async () => {
+      window.localStorage.setItem(DRAFT, "<xml/>");
+      signOutOfSupabase.mockResolvedValue();
+      const user = await choose("Esci da tutti i dispositivi");
+      await user.click(await screen.findByRole("button", { name: "Esci e cancella" }));
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(signOutOfSupabase).toHaveBeenCalledWith(true);
+      expect(window.localStorage.getItem(DRAFT)).toBeNull();
+    });
+
+    it("se gli altri dispositivi non si chiudono resta dentro", async () => {
+      signOutOfSupabase.mockRejectedValue(new TypeError("Failed to fetch"));
+      await choose("Esci da tutti i dispositivi");
+      await vi.waitFor(() => expect(signOutOfSupabase).toHaveBeenCalledWith(true));
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 
   it("with the shared token there is no sign-out to offer", async () => {

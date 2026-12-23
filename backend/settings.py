@@ -359,6 +359,9 @@ class Settings(BaseSettings):
     # Se Supabase non risponde si usano le chiavi gia' lette per al massimo
     # questo tempo; poi ogni richiesta autenticata viene rifiutata (fail closed).
     supabase_jwks_max_stale_seconds: int = 3600
+    # Dopo quante ore dall'accesso si rientra con la password, anche lavorando di
+    # continuo. L'ora senza attivita' la conta il browser (`frontend/src/lib/idle.ts`).
+    session_max_hours: int = Field(default=24, ge=1)
     # Gli host esterni a cui l'app puo' mandare dati, separati da virgola (es.
     # `api.openai.com,api.smith.langchain.com`). In staging e prod e' la lista
     # dei fornitori registrati: una destinazione attiva fuori lista blocca

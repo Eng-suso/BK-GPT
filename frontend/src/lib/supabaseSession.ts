@@ -1,7 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AuthConfig } from "./authConfig";
+import { http, HttpError } from "./http";
 import { clearSessionCredentials, setAccessToken } from "./security";
+import { whileLeaving } from "./sessionEnd";
+
+const STORAGE_KEY = "delir:supabase-session";
+/** Uscire non aspetta una rete che non risponde. */
+const SIGN_OUT_TIMEOUT_MS = 5_000;
 
 let client: Promise<SupabaseClient> | null = null;
 
@@ -21,7 +27,7 @@ async function supabaseAuth(config: AuthConfig): Promise<SupabaseClient["auth"]>
     const created = createClient(config.supabaseUrl, config.supabasePublishableKey, {
       auth: {
         storage: window.sessionStorage,
-        storageKey: "delir:supabase-session",
+        storageKey: STORAGE_KEY,
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
@@ -35,9 +41,14 @@ async function supabaseAuth(config: AuthConfig): Promise<SupabaseClient["auth"]>
   return (await client).auth;
 }
 
-/** Recupera la sessione gia' aperta in questa scheda, se c'e'. */
+/**
+ * Recupera la sessione gia' aperta in questa scheda, se c'e'.
+ *
+ * Lancia se Supabase non risponde: non sapere non e' una sessione finita.
+ */
 export async function restoreSupabaseSession(config: AuthConfig): Promise<boolean> {
-  const { data } = await (await supabaseAuth(config)).getSession();
+  const { data, error } = await (await supabaseAuth(config)).getSession();
+  if (error?.name === "AuthRetryableFetchError") throw error;
   setAccessToken(data.session?.access_token ?? null);
   return Boolean(data.session);
 }
@@ -65,11 +76,44 @@ export async function signInWithSupabase(
   }
 }
 
-/** Chiude la sessione in Supabase e dimentica tutto in questa scheda. */
-export async function signOutOfSupabase(): Promise<void> {
-  try {
-    if (client) await (await client).auth.signOut();
-  } finally {
-    clearSessionCredentials();
-  }
+/**
+ * Chiude la sessione su DeliR e in Supabase, e la dimentica in questa scheda.
+ *
+ * Da qui si esce sempre, anche senza rete. Uscire da tutti i dispositivi invece
+ * vale solo se il server lo conferma: se non risponde si resta dentro e l'errore
+ * arriva a chi chiama, invece di far credere chiuse sessioni ancora aperte.
+ */
+export function signOutOfSupabase(everywhere = false): Promise<void> {
+  return whileLeaving(async () => {
+    try {
+      await inTime(async (signal) => {
+        // Un token scaduto (portatile appena riaperto) si rinnova prima di usarlo per uscire.
+        if (client) await (await client).auth.getSession();
+        await http("/v1/auth/sign-out", { method: "POST", body: { everywhere }, signal });
+      });
+    } catch (cause) {
+      // 401: la sessione era gia' chiusa, ma le altre no.
+      if (everywhere) throw cause;
+      if (!(cause instanceof HttpError)) console.warn("[session] server sign-out failed", cause);
+    }
+    try {
+      await inTime(async () => {
+        if (client) await (await client).auth.signOut({ scope: everywhere ? "global" : "local" });
+      });
+    } catch (cause) {
+      console.warn("[session] supabase sign-out failed", cause);
+    } finally {
+      clearSessionCredentials();
+      try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* Niente da togliere. */ }
+    }
+  });
+}
+
+/** Il passo, o un errore se non finisce in tempo: la libreria Supabase riprova da sola a lungo. */
+function inTime(step: (signal: AbortSignal) => Promise<void>): Promise<void> {
+  const signal = AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS);
+  return new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new Error("sign-out timed out")));
+    step(signal).then(resolve, reject);
+  });
 }

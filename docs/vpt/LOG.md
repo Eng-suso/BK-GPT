@@ -151,7 +151,20 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-23 — SEC-26 abuso e limiti — in PR
+## 2026-12-23 — SEC-27 sessione — PR in corso
+
+- Trovato: dopo «Esci» il token restava valido fino alla scadenza e una sessione copiata si rinnovava per sempre; una scheda
+  aperta restava aperta; disegni e scenari dei clienti restavano nel browser; una sessione rifiutata lasciava la pagina piena di errori.
+- Fatto: sessioni chiuse sul server, uscita da tutti i dispositivi, un'ora senza attività, 24 ore dall'accesso, rientro spiegato.
+- Decisione (mia, da rivedere con l'uso vero): un'ora e 24 ore.
+- Code review: 5 rilievi, tutti corretti (richiesta a cavallo dell'uscita, rifiuti in sottofondo mentre si esce, servizio di accesso
+  fermo preso per sessione finita, uscita senza rete lenta, `SESSION_MAX_HOURS` che non arrivava al container).
+- Prova nel browser con due dispositivi dello stesso account. Trovato lì: nella conferma il fuoco andava su «Esci e cancella».
+- Gate UX: `ux/sec-27/`, desktop e mobile.
+- Skill: accessibility-audit, ui-visual-validator, react-ui-patterns, code-review, simplify e security-review a mano sul diff.
+  Prossimo: prova da cima a fondo con due account.
+
+## 2026-12-23 — SEC-26 abuso e limiti — su `main` (PR #280)
 
 - Trovato provando: un anonimo faceva leggere all'app 28 MB a richiesta prima del 401; nessun limite di richieste, 300
   tentativi di fila sul link del cliente; un account poteva occupare tutti i 64 posti dell'app con la chat, tutta la coda
