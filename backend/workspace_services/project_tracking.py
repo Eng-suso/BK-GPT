@@ -63,10 +63,13 @@ La maggior parte degli scambi non cambia niente, ed e' la risposta giusta.
   Conta il lavoro avvenuto, non quello annunciato o proposto.
 - next_step: che cosa fa adesso il consulente. Al massimo {MAX_STEPS} azioni, una per riga, ognuna di
   al massimo {STEP_CHARS} caratteri, che comincia con un verbo e nomina la persona o il documento.
-  Cambialo quando un'azione e' stata fatta o lo scambio ne rende un'altra piu' urgente.
+  Cambialo quando un'azione e' stata fatta o lo scambio ne rende un'altra piu' urgente. Riscrivi la lista
+  intera: togli solo cio' che risulta fatto o superato e tieni, accorciate se serve, tutte le altre azioni
+  che erano gia' nella scheda.
 - resolved_issues: i numeri dei punti aperti a cui lo scambio ha risposto.
 - new_issues: domande nuove che bloccano il lavoro, ognuna di al massimo {ISSUE_CHARS} caratteri e a cui
-  una persona sola saprebbe rispondere. Niente cautele di metodo, niente doppioni.
+  una persona sola, dal cliente, saprebbe rispondere. Niente cautele di metodo, niente doppioni, e mai cio'
+  che DeliR ha chiesto al consulente per proseguire la chat.
 - reason: per ogni campo cambiato, il fatto dello scambio che lo giustifica, in una frase breve che il
   consulente capisce.
 
