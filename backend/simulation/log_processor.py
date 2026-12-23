@@ -23,10 +23,15 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from xml.etree import ElementTree
 
+from defusedxml.ElementTree import fromstring as safe_fromstring
+
+from backend.eventlog.bpmn_match import normalize
 from backend.settings import settings
 from backend.simulation.engine import EngineLogError, LogEvent, after_warmup
 from backend.simulation.horizon import within_horizon
+from backend.simulation.timers import MODEL_NAME
 
 EXPECTED_LOG_HEADER = [
     "case_id",
@@ -93,7 +98,8 @@ def parse_prosimos_log(csv_text: str) -> list[LogEvent]:
 
 def activity_name_to_element_id(normalized_bpmn_xml: str) -> dict[str, str]:
     """Map the activity *name* Prosimos writes in the log to its BPMN element id.
-    First occurrence wins for duplicate names (they can't be disambiguated)."""
+    Different activities never share a name here (``ir.activity_names``); the
+    copies of one activity do, and the first occurrence is the activity itself."""
     from backend.simulation.scenario_builder import parse_bpmn_for_simulation
 
     mapping: dict[str, str] = {}
@@ -102,8 +108,26 @@ def activity_name_to_element_id(normalized_bpmn_xml: str) -> dict[str, str]:
     except ValueError:
         return mapping
     for task in tasks:
-        mapping.setdefault(task.name, task.id)
+        mapping.setdefault(task.name.strip(), task.id)
     return mapping
+
+
+def _same_name_activities(engine_bpmn_xml: str, name_to_element_id: dict[str, str]) -> list[dict]:
+    """Le attivita' che nel disegno hanno lo stesso nome, anche se nel run non sono mai partite.
+
+    Il motore le ha avute con nomi distinti (``ir.activity_names``); un log reale
+    con un nome solo per tutte va confrontato con loro insieme.
+    """
+    try:
+        root = safe_fromstring(engine_bpmn_xml)
+    except ElementTree.ParseError:
+        return []
+    drawn = {task.get("name"): task.attrib[MODEL_NAME] for task in root.iter() if MODEL_NAME in task.attrib}
+    groups: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for name, element_id in name_to_element_id.items():
+        # Stesso criterio con cui si abbina un log reale: «Approva» e «approva» sono omonime.
+        groups[normalize(drawn.get(name, name))].append((name, element_id))
+    return [{"name": twins[0][0], "els": [el for _, el in twins]} for twins in groups.values() if len(twins) > 1]
 
 
 # --------------------------------------------------------------------------- #
@@ -288,6 +312,8 @@ def process_prosimos_log(
             all_events, measured, warmup_cases,
             name_to_element_id=name_to_element_id, prosimos_stats=prosimos_stats, pools=pools,
         )
+    if same_name := _same_name_activities(normalized_bpmn_xml, name_to_element_id):
+        summary["sameNameActivities"] = same_name
     if period is not None:
         summary["horizon"] = {
             "days": period.days,

@@ -1190,6 +1190,7 @@ def _add_alternative_paths(
                     laneId=lane_id,
                     owner=actor_label(actors, source_step.actor_ids),
                     loopCharacteristics=_loop_characteristics(source_step),
+                    documentation=step_documentation(source_step, actors),
                 )
                 nodes.append(branch_node)
                 registry.map(source_step.id, branch_node.id)

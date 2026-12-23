@@ -1,14 +1,24 @@
 # Dove siamo adesso
 
-## Processi grandi letti a fasi: CANVAS-FASI pronto (2026-12-23)
+## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
 
-Branch `claude/sleepy-galileo-g7a3l5`, PR da aprire con il via di Sohayb. Sopra 30 elementi il disegno diventa una vista d'insieme con
+Branch `claude/sleepy-galileo-g7a3l5`. Sopra 30 elementi il disegno diventa una vista d'insieme con
 una casella per fase, e ogni fase ha il suo foglio. Le corsie sono i ruoli, non i nomi usati nelle interviste. Dove guardare:
 `backend/agents/plan_structure.py` (ruoli e fasi), `backend/bpmn/phases.py` (divisione), `backend/simulation/unfold.py` (ritorno a un piano solo
 per simulazione e confronto con i dati), `canvas-engine/sheets.ts` e `CanvasSheetBar.tsx` (navigazione).
 
 Resta da fare: una generazione vera con il modello. Il progetto OpenAI risponde 429 per limite di spesa, quindi i prompt di ruoli e fasi
 non sono provati dal vivo; «Integra nel disegno» fallisce allo stesso modo ovunque si usi quel progetto. Limiti nella voce di `LOG.md`.
+
+## Architettura dei processi: F0 fatto (2026-12-23)
+
+Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è sul branch
+`claude/charming-curie-n0h52e`, senza PR: le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
+sempre un QName valido. Prossimo: PR di F0, poi l'ordine della matrice: M7, F1-F3, M6. F2 parte da M5b, che ha già passaggi
+confermati dai dati e `event_log_links`: rileggere l'ADR su quel punto prima di creare `process_links`.
+
+Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione
+(`ProcessExceptionPath.kind` non lo ammette).
 
 ## Matrice BPI: M5b pronto (2026-12-23)
 
@@ -18,7 +28,7 @@ M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate 
 `projects/processLinks.ts` e `components/ProcessPassages.tsx`, in Panoramica (aree e interdipendenze) e in «Mappa e catena».
 42 valori su 42 uguali al calcolo indipendente. Limiti nella voce M5b di `LOG.md`.
 
-Prossimi, nell'ordine: M7 (To-Be misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
+Prossimi, nell'ordine: M7 (To-Be misurato), F1-F3 (processi collegati), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
 `MATRICE-BPIC19.md`. M7 può partire dai passaggi di M5b per dire l'effetto sui processi a valle.
 
 ## Interdipendenze tra aree aziendali (2026-12-22)

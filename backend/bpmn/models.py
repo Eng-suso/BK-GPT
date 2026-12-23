@@ -115,7 +115,8 @@ class BPMNFlowNode(BaseModel):
     # Activity that undoes a completed one; reached only from a compensation
     # boundary event through an association (OMG BPMN 2.0, 10.6).
     isForCompensation: bool = False
-    # callActivity: the process (or global task) it invokes.
+    # callActivity: the process (or global task) it invokes, as the plan names it;
+    # the serializer turns it into the QName that BPMN requires.
     calledElement: str | None = None
     # subProcess run by an event rather than by the flow (an event sub-process):
     # `eventSubProcessStart` is the start event inside it that names the trigger.

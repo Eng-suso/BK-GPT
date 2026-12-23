@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from html import escape
 
-from backend.bpmn._helpers import documentation_xml, element_documentation
+from backend.bpmn._helpers import called_element_ref, documentation_xml, element_documentation
 from backend.simulation.unfold import CONTINUES_XML_ATTRIBUTE, PHASES_NAMESPACE, PHASES_PREFIX
 from backend.bpmn.models import (
     ACTIVITY_NODE_TYPES as _ACTIVITY_NODE_TYPES,
@@ -294,7 +294,7 @@ def _flow_elements_xml(
         if node.isForCompensation:
             attrs += ' isForCompensation="true"'
         if node.calledElement:
-            attrs += f' calledElement="{escape(node.calledElement)}"'
+            attrs += f' calledElement="{called_element_ref(node.calledElement)}"'
         if node.triggeredByEvent:
             attrs += ' triggeredByEvent="true"'
         if node.type == "eventBasedGateway" and node.instantiate:
