@@ -68,6 +68,22 @@ def test_leaving_everywhere_closes_every_device(person):
     assert person.status("nuova") == 200
 
 
+def test_a_request_that_was_reading_does_not_reopen_the_session(person, monkeypatch):
+    """L'uscita arriva mentre un'altra richiesta ha gia' letto "aperta"."""
+    assert person.status("portatile") == 200
+    sessions.forget_checks()
+    read = sessions._check
+
+    def read_then_leave(*args):
+        read(*args)
+        sessions.close_session(person.tenant, "portatile")
+
+    monkeypatch.setattr(sessions, "_check", read_then_leave)
+    assert person.status("portatile") == 200
+    monkeypatch.setattr(sessions, "_check", read)
+    assert person.status("portatile") == 401
+
+
 def test_one_person_cannot_close_the_session_of_another(person, client, signing_key):  # noqa: F811
     assert person.status("condivisa") == 200
     stranger = _headers(_token(signing_key[0], sub=str(uuid.uuid4()), session_id="condivisa"))

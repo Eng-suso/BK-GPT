@@ -30,6 +30,8 @@ _MAX_REMEMBERED = 10_000
 _EVERYWHERE = "*"
 
 _seen: dict[tuple[str, str], float] = {}
+#: Quante uscite ha visto questo processo: una lettura fatta a cavallo di una non si ricorda.
+_closures = 0
 _lock = threading.Lock()
 
 
@@ -53,13 +55,15 @@ def require_open_session(tenant_id: str, session_id: str | None, issued_at: int)
     clock = time.monotonic()
     with _lock:
         checked = _seen.get(key)
+        closures = _closures
     if checked is not None and clock - checked < _RECHECK_SECONDS:
         return
     _check(tenant_id, session_id, issued_at)
     with _lock:
+        if closures != _closures:
+            return
         if len(_seen) >= _MAX_REMEMBERED:
             _seen.clear()
-        # L'ora di prima della lettura: un'uscita arrivata nel frattempo si rilegge presto.
         _seen[key] = clock
 
 
@@ -96,6 +100,7 @@ def _check(tenant_id: str, session_id: str, issued_at: int) -> None:
 
 def close_session(tenant_id: str, session_id: str, *, everywhere: bool = False) -> None:
     """La persona esce, da qui o da tutti i dispositivi."""
+    global _closures
     now = _now().isoformat()
     with acting_as(tenant_id), workspace_connection() as session:
         closing = (
@@ -116,6 +121,7 @@ def close_session(tenant_id: str, session_id: str, *, everywhere: bool = False) 
             closing = closing.where(WorkspaceLoginSession.session_id == session_id)
         session.execute(closing)
     with _lock:
+        _closures += 1
         for key in [k for k in _seen if k[0] == tenant_id and (everywhere or k[1] == session_id)]:
             del _seen[key]
 
