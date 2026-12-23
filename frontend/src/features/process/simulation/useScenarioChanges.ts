@@ -23,7 +23,7 @@ export function useScenarioChanges(baseline: ScenarioDraft | null, template: Sce
         elements[branch.flow_id] = t("simulation.scenarios.branchTo", { target: branch.target_name || branch.flow_name || branch.flow_id });
       }
     }
-    const resources = Object.fromEntries((baseline?.resources ?? []).map((r) => [r.id, r.name || r.id]));
+    const resources = Object.fromEntries([...template?.resources ?? [], ...baseline?.resources ?? []].map((r) => [r.id, r.name || r.id]));
     return { elements, resources };
   }, [template, baseline, t]);
 

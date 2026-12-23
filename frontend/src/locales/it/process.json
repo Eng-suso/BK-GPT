@@ -2436,7 +2436,9 @@
         "submit": "Crea e simula",
         "assumptions": "Ipotesi sui passi nuovi e valori cambiati",
         "wait": "Attesa nuova: {{name}}",
-        "hours": "Quanto si aspetta di solito, in ore"
+        "hours": "Quanto si aspetta di solito, in ore",
+        "shareOnly": "«{{name}}», %",
+        "shareNumber": "Strada {{number}}, %"
       },
       "effects": {
         "rules": "Regole del processo",
@@ -2472,7 +2474,11 @@
         },
         "reach": "Riguarda {{after}} casi collegati su {{linked}}: gli altri cominciano prima che questo processo finisca.",
         "wait": "Fra i due processi di solito passano {{time}}.",
-        "assumption": "Stima: l’attesa fra un processo e l’altro resta quella di oggi e i processi a valle reggono il nuovo ritmo."
+        "assumption": "Stima: l’attesa fra un processo e l’altro resta quella di oggi e i processi a valle reggono il nuovo ritmo.",
+        "kept_one": "Un’altra regola resta rispettata",
+        "kept_other": "Altre {{count}} regole restano rispettate",
+        "allKept_one": "La regola resta rispettata",
+        "allKept_other": "Tutte le {{count}} regole restano rispettate"
       }
     },
     "sensitivity": {

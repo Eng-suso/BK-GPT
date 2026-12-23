@@ -59,8 +59,21 @@ function format(value: unknown, key: string, labels: ChangeLabels, names: Names)
   if (typeof value === "number") return labels.number(value);
   if (typeof value === "boolean") return value ? labels.yes : labels.no;
   if (typeof value === "string") return key === "resourceId" ? names.resources[value] ?? value : labels.text(key, value);
+  const written = readable(value, labels, names);
+  if (written) return written;
   if (typeof value === "object" && value && "name" in value && typeof (value as { name: unknown }).name === "string") return (value as { name: string }).name;
   return labels.complex;
+}
+
+/** I valori che il consulente ha scritto, dentro un elemento aggiunto intero. */
+const SHOWN_FIELDS = ["amount", "costPerHour", "meanMinutes", "resourceId"];
+
+function readable(value: unknown, labels: ChangeLabels, names: Names): string {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  return Object.entries(value)
+    .filter(([key, field]) => (SHOWN_FIELDS.includes(key) || key in names.elements) && (typeof field === "number" || typeof field === "string"))
+    .map(([key, field]) => `${names.elements[key] ?? labels.field(key)} ${format(field, key, labels, names)}`)
+    .join(", ");
 }
 
 function itemName(section: string, step: { id: string }, baseline: unknown, value: unknown, names: Names): string {

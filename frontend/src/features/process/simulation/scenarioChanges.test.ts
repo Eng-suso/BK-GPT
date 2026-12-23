@@ -72,4 +72,15 @@ describe("describeChanges", () => {
     expect(changes[2]).toMatchObject({ subject: "sezione:resources", field: "", kind: "reordered" });
     expect(changes[3]).toMatchObject({ elementId: "T9", subject: "T9", kind: "added", conflict: true });
   });
+
+  it("di un elemento nuovo dice i valori scritti, non «modificato»", () => {
+    const [task, gateway, role] = describeChanges([
+      { op: "set", path: ["tasks", "T1"], value: { meanMinutes: 5, distribution: "fixed", resourceId: "ap", assignmentSource: "manual" } },
+      { op: "set", path: ["gateways", "G1"], value: { f1: 95 } },
+      { op: "set", path: ["resources", { id: "bot" }], value: { id: "bot", name: "Bot", amount: 2, costPerHour: 3 } },
+    ], [], {}, { elements: { T1: "Controllo", G1: "Entro soglia?", f1: "Ramo verso Paga" }, resources: { ap: "Approvatore" } }, LABELS);
+    expect(task).toMatchObject({ subject: "Controllo", to: "campo:meanMinutes 5, campo:resourceId Approvatore" });
+    expect(gateway).toMatchObject({ subject: "Entro soglia?", to: "Ramo verso Paga 95" });
+    expect(role).toMatchObject({ subject: "Bot", to: "campo:amount 2, campo:costPerHour 3" });
+  });
 });

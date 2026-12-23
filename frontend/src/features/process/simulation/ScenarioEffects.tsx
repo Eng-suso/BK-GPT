@@ -5,7 +5,7 @@ import { InlineNotice } from "@/components/feedback/InlineNotice";
 import { Button } from "@/ui/button";
 
 import { ruleSentence } from "./eventlog/ruleView";
-import { arrivalShift, useDownstream, useRuleEffects, type DownstreamProcess, type RuleEffect, type RuleEffectStatus } from "./scenarioEffects";
+import { RULE_STATUSES, arrivalShift, useDownstream, useRuleEffects, type DownstreamProcess, type RuleEffect, type RuleEffectStatus } from "./scenarioEffects";
 import { formatDuration } from "./simulationResults";
 import type { ScenarioDelta } from "./scenarioWorkspace";
 
@@ -31,6 +31,10 @@ export function ScenarioEffects({ bpmnModelId, scenarioId, todayRunId, runId, cy
   const downstream = useDownstream(bpmnModelId);
   const failed = [rules, downstream].filter((query) => query.isError);
   const shift = arrivalShift(cycle);
+  // Prima cio' che chiede attenzione; le regole rispettate stanno in una riga sola.
+  const ordered = [...rules.data ?? []].sort((a, b) => RULE_STATUSES.indexOf(a.status) - RULE_STATUSES.indexOf(b.status));
+  const open = ordered.filter((rule) => rule.status !== "kept");
+  const kept = ordered.filter((rule) => rule.status === "kept");
 
   return (
     <div className="grid gap-3 text-xs" data-sim-scenario-effects>
@@ -42,9 +46,13 @@ export function ScenarioEffects({ bpmnModelId, scenarioId, todayRunId, runId, cy
         <section className="grid gap-1.5" aria-label={t(`${KEY}.rules`)}>
           <h5 className="font-semibold text-foreground">{t(`${KEY}.rules`)}</h5>
           {rules.data.length === 0 ? <p className="text-muted-foreground">{t(`${KEY}.noRules`)}</p> : (
-            <ul className="sim-rules">
-              {rules.data.map((rule) => <RuleLine key={rule.id} rule={rule} locale={locale} />)}
-            </ul>
+            <>
+              {open.length > 0 && <RuleList rules={open} locale={locale} />}
+              {kept.length > 0 && <details>
+                <summary className="cursor-pointer font-medium">{t(open.length ? `${KEY}.kept` : `${KEY}.allKept`, { count: kept.length })}</summary>
+                <div className="mt-1.5"><RuleList rules={kept} locale={locale} /></div>
+              </details>}
+            </>
           )}
         </section>
       )}
@@ -63,6 +71,10 @@ export function ScenarioEffects({ bpmnModelId, scenarioId, todayRunId, runId, cy
       )}
     </div>
   );
+}
+
+function RuleList({ rules, locale }: { rules: RuleEffect[]; locale: string }) {
+  return <ul className="sim-rules">{rules.map((rule) => <RuleLine key={rule.id} rule={rule} locale={locale} />)}</ul>;
 }
 
 function RuleLine({ rule, locale }: { rule: RuleEffect; locale: string }) {

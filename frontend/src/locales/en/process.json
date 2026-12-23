@@ -2434,7 +2434,9 @@
         "submit": "Create and simulate",
         "assumptions": "Assumptions on new steps and changed values",
         "wait": "New wait: {{name}}",
-        "hours": "How long the wait usually is, in hours"
+        "hours": "How long the wait usually is, in hours",
+        "shareOnly": "“{{name}}”, %",
+        "shareNumber": "Way {{number}}, %"
       },
       "effects": {
         "rules": "Process rules",
@@ -2470,7 +2472,11 @@
         },
         "reach": "It concerns {{after}} linked cases out of {{linked}}: the others start before this process ends.",
         "wait": "There are usually {{time}} between the two processes.",
-        "assumption": "Estimate: the wait between processes stays as today and downstream processes keep up with the new pace."
+        "assumption": "Estimate: the wait between processes stays as today and downstream processes keep up with the new pace.",
+        "kept_one": "One other rule is still respected",
+        "kept_other": "{{count}} other rules are still respected",
+        "allKept_one": "The rule is still respected",
+        "allKept_other": "All {{count}} rules are still respected"
       }
     },
     "sensitivity": {

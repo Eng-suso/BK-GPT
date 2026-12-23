@@ -1,5 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { InlineNotice } from "@/components/feedback/InlineNotice";
@@ -38,7 +39,7 @@ export function ProposalScenarioDialog({ lab, proposal, onClose, onCreated }: {
   return (
     <Dialog open={proposal !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="sm:max-w-lg">
-        <DialogTitle>{t(`${KEY}.title`, { name: proposal?.title ?? "" })}</DialogTitle>
+        <DialogTitle className="pr-10 leading-snug">{t(`${KEY}.title`, { name: proposal?.title ?? "" })}</DialogTitle>
         {proposal && drawing.data && today && lab.baselineDraft ? (
           <ProposalForm key={proposal.id} lab={lab} proposal={proposal} today={today} drawing={drawing.data} asIs={lab.baselineDraft} onClose={onClose} onCreated={onCreated} />
         ) : (
@@ -66,6 +67,10 @@ function ProposalForm({ lab, proposal, today, drawing, asIs, onClose, onCreated 
   const patch = proposalPatch(asIs, today, drawing, answers);
   const nothingNew = !added.tasks.length && !added.gateways.length && !added.resources.length && !added.waits.length;
 
+  // Il modulo arriva dopo il disegno: il cursore va alla prima domanda, non resta sulla X.
+  const form = React.useRef<HTMLFormElement>(null);
+  React.useEffect(() => form.current?.querySelector<HTMLElement>("input, button")?.focus(), []);
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!patch || busy) return;
@@ -79,9 +84,9 @@ function ProposalForm({ lab, proposal, today, drawing, asIs, onClose, onCreated 
   };
 
   return (
-    <form onSubmit={submit} className="grid min-h-0 gap-4">
+    <form ref={form} onSubmit={submit} className="grid min-h-0 gap-4">
       <DialogDescription>{t(nothingNew ? `${KEY}.nothingNew` : `${KEY}.intro`)}</DialogDescription>
-      {!nothingNew && <div className="ui-scrollbar grid max-h-[55vh] gap-4 overflow-y-auto p-1">
+      {!nothingNew && <div className="ui-scrollbar grid -mx-1 max-h-[55vh] gap-4 overflow-y-auto p-1">
         {added.resources.map((role) => {
           const answer = answers.resources[role.id]!;
           const change = (next: Partial<typeof answer>) => setAnswers((all) => ({ ...all, resources: { ...all.resources, [role.id]: { ...answer, ...next } } }));
@@ -113,8 +118,8 @@ function ProposalForm({ lab, proposal, today, drawing, asIs, onClose, onCreated 
           const total = sharesTotal(shares);
           return (
             <Question key={gateway.element_id} title={t(`${KEY}.gateway`, { name: gateway.name || gateway.element_id })}>
-              {gateway.branches.map((branch) => (
-                <Field key={branch.flow_id} label={t(branch.flow_name ? `${KEY}.shareNamed` : `${KEY}.share`, { name: branch.flow_name, target: branch.target_name || branch.flow_id })}>
+              {gateway.branches.map((branch, index) => (
+                <Field key={branch.flow_id} label={shareLabel(t, branch, index)}>
                   <Input inputMode="decimal" value={shares[branch.flow_id] ?? ""}
                     onChange={(e) => setAnswers((all) => ({ ...all, gateways: { ...all.gateways, [gateway.element_id]: withShare(shares, branch.flow_id, e.target.value) } }))} />
                 </Field>
@@ -132,6 +137,13 @@ function ProposalForm({ lab, proposal, today, drawing, asIs, onClose, onCreated 
       </DialogFooter>
     </form>
   );
+}
+
+/** La strada col nome che si legge sul disegno; mai un codice interno. */
+function shareLabel(t: TFunction<"process">, branch: ScenarioTemplate["gateways"][number]["branches"][number], index: number): string {
+  const [name, target] = [branch.flow_name, branch.target_name];
+  if (name) return t(target ? `${KEY}.shareNamed` : `${KEY}.shareOnly`, { name, target });
+  return target ? t(`${KEY}.share`, { target }) : t(`${KEY}.shareNumber`, { number: index + 1 });
 }
 
 function Question({ title, children }: { title: string; children: React.ReactNode }) {
