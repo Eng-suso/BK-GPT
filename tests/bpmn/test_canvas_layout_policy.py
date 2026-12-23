@@ -154,7 +154,8 @@ def test_collapsed_subprocess_keeps_its_work_in_a_diagram_of_its_own():
     assert inside.get("bpmnElement") == "verify"
     assert {shape.get("bpmnElement") for shape in inside.findall("bd:BPMNShape", NS)} == {"innerStart", "innerCheck", "innerEnd"}
     from backend.workspace_services.bpmn_canvas_edit import validate_bpmn_layout
-    assert validate_bpmn_layout(laid_out)["valid"]
+    report = validate_bpmn_layout(laid_out)
+    assert report["valid"], report
     assert apply_enterprise_layout(laid_out) == laid_out
     with pytest.raises(ValueError, match="inner2"):
         apply_enterprise_layout(xml.replace('targetRef="innerEnd"', 'targetRef="missing"'))

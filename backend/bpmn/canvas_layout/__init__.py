@@ -55,10 +55,10 @@ def _draw(root: ET.Element, *, authored_lanes: bool, taken: set[str | None] | No
     # Pools stack in the order the model lists its participants.
     order = {participant.get("processRef"): index for index, participant in enumerate(participants)}
     processes = sorted(root.findall(tag("process")), key=lambda e: (order.get(e.get("id"), len(order)), e.get("id")))
-    shared_ranks, shared_widths = shared_columns(processes, root) if len(processes) > 1 else (None, None)
+    shared_ranks, shared_grid = shared_columns(processes, root) if len(processes) > 1 else (None, None)
     for process in processes:
         placed, lanes, process_ranks, loops, process_arches, boundary, bottom = layout_process(
-            process, top, connections, ranks=shared_ranks, column_widths=shared_widths, authored_lanes=authored_lanes
+            process, top, connections, ranks=shared_ranks, columns=shared_grid, authored_lanes=authored_lanes
         )
         boxes.update(placed)
         containers.update(lanes)

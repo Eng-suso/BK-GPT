@@ -1,6 +1,6 @@
 # Compact DeliR canvas
 
-AI-generated diagrams use the global `delir-compact-v3` policy. Product geometry
+AI-generated diagrams use the global `delir-compact-v4` policy. Product geometry
 is compulsory for every agent write; consultant geometry remains preserved and
 validated. These changes do not grant an agent control over presentation.
 
