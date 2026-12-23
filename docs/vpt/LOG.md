@@ -129,7 +129,7 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-23 — SEC-26 abuso e limiti — in PR
+## 2026-12-23 — SEC-26 abuso e limiti — su `main` (PR #280)
 
 - Trovato provando: un anonimo faceva leggere all'app 28 MB a richiesta prima del 401; nessun limite di richieste, 300
   tentativi di fila sul link del cliente; un account poteva occupare tutti i 64 posti dell'app con la chat, tutta la coda

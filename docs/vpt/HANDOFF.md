@@ -112,7 +112,7 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-18 link cliente | **PASS**, su `main` (PR #272) | 30 giorni, un link attivo, revoca; contenuto a elenco chiuso. Vedi sotto |
 | SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
 | SEC-25 invii, log e tracing | **PASS**, su `main` (PR #277) | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
-| SEC-26 abuso e limiti | **PASS** nel codice, PR da fare | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
+| SEC-26 abuso e limiti | **PASS**, su `main` (PR #280) | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
 | SEC-27 sessione | da fare | leggere la review, poi un blocco |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
 
