@@ -2175,7 +2175,7 @@
         "inside": "Nel disegno",
         "outside": "Esclusi perché rari",
         "outsideStep": "{{activity}} ({{cases}})",
-        "outsideNote": "I passi esclusi restano nei dati: l'aderenza li conta come attività fuori dal modello.",
+        "outsideNote": "Un disegno tiene al massimo i 60 passi più frequenti. I passi esclusi restano nei dati: l'aderenza li conta come attività fuori dal modello.",
         "create": "Crea il processo",
         "createLabel": "Crea il processo per {{group}}",
         "createAll": "Crea tutti ({{count}})",

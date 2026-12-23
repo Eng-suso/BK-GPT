@@ -41,6 +41,10 @@ _LEVELS: dict[Detail, _Level] = {
 }
 
 
+#: Oltre, il disegno non si legge piu' e impaginarlo dura minuti: restano i passi piu' frequenti.
+MAX_STEPS = 60
+
+
 @dataclass(frozen=True, slots=True)
 class StepCases:
     activity: str
@@ -173,16 +177,14 @@ def _sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
         for step in set(trace):
             having[step] += times
     enough = variants.total() * level.step_share
-    kept = {step for step, count in having.items() if count >= enough}
-    if not kept:
-        # Tanti passi, tutti rari: meglio il piu' frequente che un foglio vuoto.
-        kept = {max(sorted(having), key=lambda step: having[step])}
+    ordered = sorted(having.items(), key=lambda item: (-item[1], item[0]))
+    # Tanti passi, tutti rari: meglio il piu' frequente che un foglio vuoto.
+    kept = {step for step, count in ordered[:MAX_STEPS] if count >= enough} or {ordered[0][0]}
     visible: Counter[tuple[str, ...]] = Counter()
     for trace, times in variants.items():
         visible[tuple(step for step in trace if step in kept)] += times
     block = discover(visible, rare=level.rare)
     drawn = block.steps()
-    ordered = sorted(having.items(), key=lambda item: (-item[1], item[0]))
     return Sketch(
         block=block,
         steps=tuple(step for step, _ in ordered if step in drawn),

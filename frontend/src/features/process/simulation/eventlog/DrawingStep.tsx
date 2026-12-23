@@ -38,7 +38,11 @@ export function DrawingStep({ log, onNext }: { log: EventLog; onNext: () => void
   const busy = progress !== null || split.isPlaceholderData;
   const missing = result?.groups.filter((group) => group.processes.length === 0) ?? [];
 
-  const nameOf = (group: SplitGroup) => `${process.name} – ${group.value ?? t(`${KEY}.all`)}`.slice(0, NAME_LENGTH);
+  // Se il nome e' troppo lungo si accorcia quello del processo: il gruppo distingue l'uno dall'altro.
+  const nameOf = (group: SplitGroup) => {
+    const which = ` – ${group.value ?? t(`${KEY}.all`)}`.slice(0, NAME_LENGTH / 2);
+    return process.name.slice(0, NAME_LENGTH - which.length) + which;
+  };
   const createAll = async (groups: SplitGroup[], from: EventLogSplit) => {
     setFailed(null);
     setFinished(false);

@@ -2173,7 +2173,7 @@
         "inside": "In the drawing",
         "outside": "Left out because rare",
         "outsideStep": "{{activity}} ({{cases}})",
-        "outsideNote": "Steps left out stay in the data: conformance counts them as activities outside the model.",
+        "outsideNote": "A drawing holds at most the 60 most frequent steps. Steps left out stay in the data: conformance counts them as activities outside the model.",
         "create": "Create the process",
         "createLabel": "Create the process for {{group}}",
         "createAll": "Create all ({{count}})",
