@@ -1,5 +1,6 @@
 import React from "react";
 import dagre from "@dagrejs/dagre";
+import { Workflow, type LucideIcon } from "lucide-react";
 
 import type { FlowNode, FlowVisual as FlowSpec } from "../../lib/visualSpec";
 
@@ -96,9 +97,12 @@ interface LaidNode extends FlowNode {
 
 interface LaidEdge {
   key: string;
+  from: string;
+  to: string;
   path: string;
   label?: string;
   labelAt: Point;
+  labelWidth?: number;
 }
 
 /** An orthogonal polyline with softly rounded corners. */
@@ -150,6 +154,8 @@ function siblingOrder(spec: FlowSpec): { left: string; right: string }[] {
 function layout(
   spec: FlowSpec,
   compact: boolean,
+  edgeGutter?: number,
+  interactive = false,
 ): {
   nodes: LaidNode[];
   edges: LaidEdge[];
@@ -161,14 +167,16 @@ function layout(
   graph.setGraph({
     rankdir: down ? "TB" : "LR",
     nodesep: compact ? 12 : down ? 24 : 18,
-    ranksep: compact ? 40 : down ? 46 : 56,
+    ranksep: edgeGutter ?? (compact ? 40 : down ? 46 : 56),
     edgesep: 12,
     marginx: 2,
     marginy: 2,
   });
   graph.setDefaultEdgeLabel(() => ({}));
-  for (const node of spec.nodes)
-    graph.setNode(node.id, nodeSize(node, compact));
+  for (const node of spec.nodes) {
+    const size = nodeSize(node, compact);
+    graph.setNode(node.id, { ...size, height: size.height + (interactive ? 20 : 0) });
+  }
   spec.edges.forEach((edge, index) =>
     graph.setEdge(edge.from, edge.to, {}, `e${index}`),
   );
@@ -195,6 +203,21 @@ function layout(
     const s = byId.get(edge.from)!;
     const t = byId.get(edge.to)!;
     const key = `e${index}`;
+    const endpoints = { from: edge.from, to: edge.to };
+    if (interactive && down && t.y - t.height / 2 > s.y + s.height / 2 && s.x !== t.x) {
+      const start = { x: s.x, y: s.y + s.height / 2 };
+      const end = { x: t.x, y: t.y - t.height / 2 };
+      const gap = end.y - start.y;
+      return { key, ...endpoints, path: `M ${start.x} ${start.y} C ${start.x} ${start.y + gap * .65} ${end.x} ${end.y - gap * .4} ${end.x} ${end.y}`,
+        label: edge.label, labelAt: { x: end.x, y: start.y + gap * .57 }, labelWidth: t.width };
+    }
+    if (interactive && !down && t.x - t.width / 2 > s.x + s.width / 2 && s.y !== t.y) {
+      const start = { x: s.x + s.width / 2, y: s.y };
+      const end = { x: t.x - t.width / 2, y: t.y };
+      const bend = (start.x + end.x) / 2;
+      return { key, ...endpoints, path: `M ${start.x} ${start.y} C ${bend} ${start.y} ${bend} ${end.y} ${end.x} ${end.y}`,
+        label: edge.label, labelAt: { x: bend, y: (start.y + end.y) / 2 } };
+    }
     if (down && t.y - t.height / 2 > s.y + s.height / 2) {
       const start = { x: s.x, y: s.y + s.height / 2 };
       const end = { x: t.x, y: t.y - t.height / 2 };
@@ -211,7 +234,7 @@ function layout(
             : // Same height for every sibling: just under the shared bus.
               bus + Math.min(12, (end.y - bus) / 2),
       };
-      return { key, path: roundedPath(points), label: edge.label, labelAt };
+      return { key, ...endpoints, path: roundedPath(points), label: edge.label, labelAt };
     }
     if (!down && t.x - t.width / 2 > s.x + s.width / 2) {
       const start = { x: s.x + s.width / 2, y: s.y };
@@ -228,7 +251,7 @@ function layout(
             : bus + Math.min(28, (end.x - bus) / 2),
         y: end.y,
       };
-      return { key, path: roundedPath(points), label: edge.label, labelAt };
+      return { key, ...endpoints, path: roundedPath(points), label: edge.label, labelAt };
     }
     // A loop back: follow dagre's own route.
     const route =
@@ -241,6 +264,7 @@ function layout(
         ];
     return {
       key,
+      ...endpoints,
       path: roundedPath(points, 10),
       label: edge.label,
       labelAt: points[Math.floor(points.length / 2)],
@@ -298,7 +322,7 @@ function nodeTone(node: FlowSpec["nodes"][number]): string {
  * each question once, its branches as rows that lead to an outcome or to the
  * number of the next question. Reads top to bottom, never sideways.
  */
-function FlowOutline({ spec }: { spec: FlowSpec }) {
+function FlowOutline({ spec, onNodeSelect, selectedId }: { spec: FlowSpec; onNodeSelect?: (id: string) => void; selectedId?: string }) {
   const outgoing = new Map<string, FlowSpec["edges"]>();
   for (const edge of spec.edges) {
     outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge]);
@@ -316,7 +340,7 @@ function FlowOutline({ spec }: { spec: FlowSpec }) {
     queue.forEach((id) => seen.add(id));
     while (queue.length) {
       const id = queue.shift()!;
-      if (outgoing.has(id)) order.push(id);
+      if (outgoing.has(id) || !incoming.has(id)) order.push(id);
       for (const edge of outgoing.get(id) ?? []) {
         if (!seen.has(edge.to)) {
           seen.add(edge.to);
@@ -341,7 +365,7 @@ function FlowOutline({ spec }: { spec: FlowSpec }) {
               {number.get(id)}
             </span>
             <div className="visual-outline-body">
-              <p className="visual-outline-label">{node.label}</p>
+              {onNodeSelect ? <button type="button" className="visual-outline-label" aria-pressed={selectedId === undefined ? undefined : selectedId === node.id} onClick={() => onNodeSelect(node.id)}>{node.label}</button> : <p className="visual-outline-label">{node.label}</p>}
               {node.detail ? (
                 <p className="visual-outline-detail">{node.detail}</p>
               ) : null}
@@ -360,11 +384,11 @@ function FlowOutline({ spec }: { spec: FlowSpec }) {
                         →
                       </span>
                       {next !== undefined ? (
-                        <span className="visual-outline-goto">
-                          {next}. {target.label}
-                        </span>
+                        onNodeSelect
+                          ? <button type="button" className="visual-outline-goto" aria-label={target.label} aria-pressed={selectedId === undefined ? undefined : selectedId === target.id} onClick={() => onNodeSelect(target.id)}>{next}. {target.label}</button>
+                          : <span className="visual-outline-goto">{next}. {target.label}</span>
                       ) : (
-                        <span
+                        onNodeSelect ? <button type="button" className="visual-outline-outcome" data-tone={nodeTone(target)} aria-pressed={selectedId === undefined ? undefined : selectedId === target.id} onClick={() => onNodeSelect(target.id)}>{target.label}</button> : <span
                           className="visual-outline-outcome"
                           data-tone={nodeTone(target)}
                         >
@@ -384,13 +408,23 @@ function FlowOutline({ spec }: { spec: FlowSpec }) {
   );
 }
 
-const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
+const FlowVisual: React.FC<{
+  spec: FlowSpec;
+  edgeGutter?: number;
+  onNodeSelect?: (id: string) => void;
+  selectedId?: string;
+  nodeIcon?: LucideIcon;
+}> = ({ spec, edgeGutter, onNodeSelect, selectedId, nodeIcon: NodeIcon = Workflow }) => {
   const [frameRef, available] = useAvailableWidth();
-  const roomy = React.useMemo(() => layout(spec, false), [spec]);
+  const [hovered, setHovered] = React.useState<string | null>(null);
+  const [focused, setFocused] = React.useState<string | null>(null);
+  const interactive = Boolean(onNodeSelect);
+  const NodeTag = interactive ? "button" : "div";
+  const roomy = React.useMemo(() => layout(spec, false, edgeGutter, interactive), [spec, edgeGutter, interactive]);
   const narrow = available !== null && roomy.width > available;
   const compact = React.useMemo(
-    () => (narrow ? layout(spec, true) : null),
-    [spec, narrow],
+    () => (narrow ? layout(spec, true, edgeGutter, interactive) : null),
+    [spec, narrow, edgeGutter, interactive],
   );
   const drawn = compact ?? roomy;
   const scale =
@@ -401,12 +435,14 @@ const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
   // scrolls sideways on a phone is hard to follow, an outline is not.
   const outline = available !== null && drawn.width * MIN_SCALE > available;
   const markerId = React.useId().replace(/:/g, "");
+  const active = focused ?? hovered ?? selectedId ?? null;
+  const edgeActive = (edge: LaidEdge) => active === null ? undefined : edge.from === active || edge.to === active;
 
   return (
     <>
       <div className="visual-flow-scroll" ref={frameRef}>
         {outline ? (
-          <FlowOutline spec={spec} />
+          <FlowOutline spec={spec} onNodeSelect={onNodeSelect} selectedId={selectedId} />
         ) : (
           <div
             className="visual-flow-sizer"
@@ -419,10 +455,11 @@ const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
                 height: drawn.height,
                 transform: scale < 1 ? `scale(${scale})` : undefined,
               }}
-              aria-hidden="true"
+              aria-hidden={!interactive || undefined}
             >
               <svg
                 className="visual-flow-edges"
+                aria-hidden="true"
                 width={drawn.width}
                 height={drawn.height}
               >
@@ -443,14 +480,25 @@ const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
                   <path
                     key={edge.key}
                     d={edge.path}
+                    data-related={edgeActive(edge)}
                     markerEnd={`url(#${markerId})`}
                   />
                 ))}
               </svg>
               {drawn.nodes.map((node) => (
-                <div
+                <NodeTag
                   key={node.id}
                   className="visual-flow-node"
+                  {...(onNodeSelect ? {
+                    type: "button" as const,
+                    "aria-label": node.label,
+                    "aria-pressed": selectedId === undefined ? undefined : selectedId === node.id,
+                    onClick: () => onNodeSelect(node.id),
+                    onPointerEnter: () => setHovered(node.id),
+                    onPointerLeave: () => setHovered(null),
+                    onFocus: () => setFocused(node.id),
+                    onBlur: () => setFocused(null),
+                  } : {})}
                   data-kind={node.kind}
                   data-tone={nodeTone(node)}
                   style={{
@@ -460,21 +508,27 @@ const FlowVisual: React.FC<{ spec: FlowSpec }> = ({ spec }) => {
                     height: node.height,
                   }}
                 >
+                  {interactive && <span className="visual-flow-node-glyph" aria-hidden><NodeIcon className="size-3.5" /></span>}
                   <span className="visual-flow-label">{node.label}</span>
                   {node.detail ? (
                     <span className="visual-flow-detail">{node.detail}</span>
                   ) : null}
-                </div>
+                </NodeTag>
               ))}
               {drawn.edges.map((edge) =>
                 edge.label ? (
                   <span
                     key={`${edge.key}-label`}
                     className="visual-flow-edge-label"
+                    data-related={edgeActive(edge)}
                     style={{
                       left: edge.labelAt.x,
                       top: edge.labelAt.y,
                       lineHeight: `${EDGE_LABEL_LINE}px`,
+                      width: edge.labelWidth ? "max-content" : undefined,
+                      maxWidth: edge.labelWidth,
+                      overflow: edge.labelWidth ? "hidden" : undefined,
+                      textOverflow: edge.labelWidth ? "ellipsis" : undefined,
                     }}
                   >
                     {edge.label}

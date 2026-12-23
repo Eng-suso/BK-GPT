@@ -1,11 +1,14 @@
 import React from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Dices, FileText, Pencil, Play, ScanEye } from "lucide-react";
+import { Dices, FileText, Pencil, Play, Plus, ScanEye } from "lucide-react";
 
 import { EmptyState } from "@/components/feedback";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
+import { Badge } from "@/ui/badge";
+import { Surface } from "@/ui/surface";
+import { ConsultingPlan } from "../consulting/ConsultingPlan";
 import { cn } from "@/lib/utils";
 
 import { formatCurrency, formatDuration } from "./simulationResults";
@@ -167,8 +170,52 @@ export function ScenarioWorkspacePanel(): React.JSX.Element {
     <section className="sim-workspace grid gap-3" data-sim-scenario-workspace aria-labelledby="sim-workspace-title">
       <div className="grid gap-1">
         <h3 id="sim-workspace-title" className="text-sm font-semibold text-foreground">{t("simulation.scenarios.workspace.title")}</h3>
-        <p className="text-xs text-muted-foreground">{t("simulation.scenarios.workspace.intro")}</p>
+        <p className="text-xs text-muted-foreground">{t("review.proposalCompare.simulationHint")}</p>
       </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="secondary">{scenarioDisplayName(rows[0]!.scenario)}</Badge>
+        <Button size="sm" variant="outline" onClick={() => openScenario(null)}><Plus aria-hidden />{t("review.proposalCompare.fromBaseline")}</Button>
+      </div>
+      {rows.slice(1).map(({ scenario, results }, index) => {
+        const modifications = changes.read(scenario);
+        const comparison = comparisons[index];
+        const baseline = asIs?.completed[0];
+        const alternative = results.completed[0];
+        const comparable = asIs?.status === "current" && results.status === "current" && Boolean(comparison && !comparison.mismatch);
+        const metrics = comparable && asIs ? (["cycle", "costPerCase"] as const).flatMap(kpi => {
+          const prior = scenarioValue(asIs, kpi);
+          const next = scenarioValue(results, kpi);
+          return prior && next ? [{
+            label: t(`simulation.results.replicationKpi.${kpi}`),
+            before: format[kpi](prior.mean),
+            after: format[kpi](next.mean),
+          }] : [];
+        }) : [];
+        return <Surface key={scenario.id} variant="panel" className="grid min-w-0 gap-2 p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h4 className="min-w-0 break-words text-sm font-semibold">{scenarioDisplayName(scenario)}</h4>
+            <Badge variant="outline">{t(`simulation.scenarios.workspace.status.${results.status}`)}</Badge>
+          </div>
+          {modifications.length > 0 && <details open={modifications.length <= 3} className="text-xs">
+            <summary className="cursor-pointer font-medium">{t("review.proposalCompare.changes")}</summary>
+            <ul className="mt-1 grid list-disc gap-1 pl-4 text-muted-foreground">
+              {modifications.map(change => <li key={change.index} className="break-words">{changes.text(change)}</li>)}
+            </ul>
+          </details>}
+          {metrics.length > 0 && <div className="grid grid-cols-2 gap-2">
+            {metrics.map(metric => <Surface key={metric.label} variant="inset" className="min-w-0 p-2 text-xs">
+              <p className="text-muted-foreground">{metric.label}</p>
+              <p className="mt-1 break-words font-semibold tabular-nums">{metric.before} <span aria-hidden>→</span> {metric.after}</p>
+            </Surface>)}
+          </div>}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button size="sm" variant="outline" onClick={() => openScenario(scenario.id)}>{t("review.proposalCompare.editAlternative")}</Button>
+            {baseline && alternative && <Button size="sm" variant="outline" onClick={() => showOnProcess(results)}>{t("review.proposalCompare.visualResult")}</Button>}
+            {baseline && alternative && comparable && <ConsultingPlan process={process} start="actions" pilot={{ name: scenario.name, baseline: baseline.id, alternative: alternative.id, metrics }} />}
+          </div>
+        </Surface>;
+      })}
 
       <div className="sim-workspace-seed ui-surface ui-surface-inset">
         <div className="min-w-0">

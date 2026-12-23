@@ -60,6 +60,42 @@ def test_workspace_round_trip_and_tenant_isolation():
         reset_current_tenant_id(tok)
 
 
+def test_company_process_landscape_reuses_processes_across_macroprocesses():
+    tenant = f"t-{uuid.uuid4().hex[:8]}"
+    token = set_current_tenant_id(tenant)
+    try:
+        company = wd.create_client(name="Company landscape")
+        other = wd.create_client(name="Other company")
+        procurement = wd.create_project(client_id=company["id"], name="Procurement")
+        finance = wd.create_project(client_id=company["id"], name="Finance")
+        other_project = wd.create_project(client_id=other["id"], name="Other")
+        supplier = wd.create_process(
+            procurement["id"], "Verify supplier", process_area=" Procurement ",
+            macro_processes=["Procure to pay", "Supplier onboarding", " procure to pay "],
+        )
+        invoice = wd.create_process(finance["id"], "Register invoice", process_area="Finance", macro_processes=["Procure to pay"])
+        intake = wd.create_process(procurement["id"], "Receive request")
+        wd.create_process(other_project["id"], "Other company process", process_area="Finance")
+        result = {item["id"]: item for item in wd.list_client_processes(company["id"])}
+        assert set(result) == {supplier["id"], invoice["id"], intake["id"]}
+        assert result[supplier["id"]]["macro_processes"] == ["Procure to pay", "Supplier onboarding"]
+        assert result[invoice["id"]]["project_name"] == "Finance"
+        assert result[intake["id"]]["process_area"] == ""
+        wd.update_process(supplier["id"], name="Confirm supplier")
+        assert len(wd.get_process(supplier["id"])["macro_processes"]) == 2
+        wd.update_process(supplier["id"], process_area="", macro_processes=[])
+        assert wd.get_process(supplier["id"])["macro_processes"] == []
+        assert wd.get_process(supplier["id"])["bpmn_model_id"] == supplier["bpmn_model_id"]
+        foreign = set_current_tenant_id(f"t-{uuid.uuid4().hex[:8]}")
+        try:
+            assert wd.list_client_processes(company["id"]) == []
+        finally:
+            reset_current_tenant_id(foreign)
+    finally:
+        wd.reset_workspace()
+        reset_current_tenant_id(token)
+
+
 def test_langgraph_checkpointer_is_postgres():
     from backend.agent_checkpoint import create_checkpoint_tables, get_checkpointer
 

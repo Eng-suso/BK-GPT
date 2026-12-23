@@ -31,6 +31,9 @@ export type ProjectProcess = ArchiveState & {
   status: ProcessStatus;
   owner: string;
   readiness: number;
+  processArea?: string;
+  macroProcesses?: string[];
+  projectName?: string | null;
 };
 
 /* ── Vocabolari condivisi col backend ──────────────────────────────
@@ -148,6 +151,8 @@ export type ProcessDraft = {
   status: ProcessStatus;
   owner: string;
   readiness: number;
+  processArea?: string;
+  macroProcesses?: string[];
 };
 
 export type ProjectDraft = {
@@ -441,6 +446,9 @@ export const apiProcessSchema = z.object({
   status: z.string(),
   owner: z.string(),
   readiness: z.number(),
+  process_area: z.string().default(""),
+  macro_processes: z.array(z.string()).default([]),
+  project_name: z.string().nullable().optional(),
   ...archiveFields,
 });
 
@@ -628,6 +636,9 @@ export function toProcess(process: z.infer<typeof apiProcessSchema>): ProjectPro
       : "Bozza") as ProjectProcess["status"],
     owner: process.owner,
     readiness: process.readiness,
+    processArea: process.process_area,
+    macroProcesses: process.macro_processes,
+    projectName: process.project_name,
     ...toArchiveState(process),
   };
 }
@@ -731,6 +742,8 @@ export function toApiProcessPayload(draft: ProcessDraft): Record<string, unknown
     status: draft.status,
     owner: draft.owner.trim(),
     readiness: draft.readiness,
+    ...(draft.processArea === undefined ? {} : { process_area: draft.processArea.trim() }),
+    ...(draft.macroProcesses === undefined ? {} : { macro_processes: draft.macroProcesses }),
   };
 }
 

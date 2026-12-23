@@ -86,6 +86,7 @@ from backend.workspace_database import (
     list_archive,
     list_bpmn_versions,
     list_clients,
+    list_client_processes,
     list_project_decisions,
     list_project_processes,
     list_project_sources,
@@ -657,6 +658,11 @@ def update_workspace_project(project_id: str, request: UpdateProjectRequest) -> 
         return ProjectResponse(**update_project(project_id, **request.model_dump(exclude_unset=True)))
     except ValueError as exc:
         raise _edit_error(exc) from exc
+
+
+@router.get("/clients/{client_id}/processes")
+def get_workspace_client_processes(client_id: str) -> list[ProjectProcessResponse]:
+    return [ProjectProcessResponse(**process) for process in list_client_processes(client_id)]
 
 
 @router.get("/projects/{project_id}/processes")

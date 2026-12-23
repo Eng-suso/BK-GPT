@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Field, FormDialog, VocabularySelect } from "@/components/form";
 import { Input } from "@/ui/input";
+import { Badge } from "@/ui/badge";
+import { Button } from "@/ui/button";
 import { Meter } from "@/components/data";
 import {
   PROCESS_STAGES,
@@ -36,6 +39,8 @@ function draftFrom(process: ProjectProcess | null): ProcessDraft {
     status: process.status,
     owner: process.owner,
     readiness: process.readiness,
+    processArea: process.processArea ?? "",
+    macroProcesses: process.macroProcesses ?? [],
   };
 }
 
@@ -46,6 +51,7 @@ type ProcessFormDialogProps = {
   projectId: string;
   /** `null` crea, un processo modifica quel record. */
   process: ProjectProcess | null;
+  architectureOptions?: { areas: string[]; macroProcesses: string[] };
 };
 
 /**
@@ -62,10 +68,14 @@ export function ProcessFormDialog({
   onOpenChange,
   projectId,
   process,
+  architectureOptions,
 }: ProcessFormDialogProps): React.JSX.Element {
   const { t } = useTranslation("projects");
   const [draft, setDraft] = useState<ProcessDraft>(() => draftFrom(process));
   const [error, setError] = useState<string | null>(null);
+  const [macroInput, setMacroInput] = useState("");
+  const areaList = useId();
+  const macroList = useId();
 
   const create = useCreateProcessMutation(projectId);
   const update = useUpdateProcessMutation();
@@ -73,6 +83,16 @@ export function ProcessFormDialog({
 
   const set = <K extends keyof ProcessDraft>(key: K, value: ProcessDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
+  const macros = draft.macroProcesses ?? [];
+  const mergedMacros = () => {
+    const label = macroInput.trim().replace(/\s+/gu, " ");
+    return label && !macros.some(existing => existing.toLowerCase() === label.toLowerCase()) ? [...macros, label] : macros;
+  };
+  const addMacro = () => {
+    if (macros.length >= 30) return;
+    set("macroProcesses", mergedMacros());
+    setMacroInput("");
+  };
 
   const submit = () => {
     if (!draft.name.trim()) {
@@ -92,10 +112,16 @@ export function ProcessFormDialog({
       onOpenChange(false);
     };
 
+    const labels = mergedMacros();
+    const next = {
+      ...draft,
+      processArea: draft.processArea === (process?.processArea ?? "") ? undefined : draft.processArea,
+      macroProcesses: JSON.stringify(labels) === JSON.stringify(process?.macroProcesses ?? []) ? undefined : labels,
+    };
     if (process) {
-      update.mutate({ id: process.id, draft }, { onSuccess, onError });
+      update.mutate({ id: process.id, draft: next }, { onSuccess, onError });
     } else {
-      create.mutate(draft, { onSuccess, onError });
+      create.mutate(next, { onSuccess, onError });
     }
   };
 
@@ -172,6 +198,31 @@ export function ProcessFormDialog({
           />
         )}
       </Field>
+
+      <details className="rounded-lg border border-border p-3" open={architectureOptions ? true : undefined}>
+        <summary className="cursor-pointer text-sm font-medium">{t("architecture.placement")}</summary>
+        <div className="mt-3 grid gap-3">
+          <Field label={t("architecture.area")} hint={t("architecture.areaHint")}>
+            {props => <Input {...props} list={areaList} value={draft.processArea ?? ""} maxLength={120} onChange={event => set("processArea", event.target.value)} />}
+          </Field>
+          <datalist id={areaList}>{architectureOptions?.areas.map(label => <option key={label} value={label} />)}</datalist>
+          <Field label={t("architecture.macros")} hint={t("architecture.macroHint")}>
+            {props => <div className="flex items-center gap-2">
+              <Input {...props} list={macroList} value={macroInput} maxLength={120} disabled={macros.length >= 30} onChange={event => setMacroInput(event.target.value)} onKeyDown={event => {
+                if (event.key === "Enter") { event.preventDefault(); addMacro(); }
+              }} />
+              <Button type="button" variant="outline" size="icon" aria-label={t("architecture.addMacro")} onClick={addMacro} disabled={!macroInput.trim() || macros.length >= 30}><Plus aria-hidden /></Button>
+            </div>}
+          </Field>
+          <datalist id={macroList}>{architectureOptions?.macroProcesses.map(label => <option key={label} value={label} />)}</datalist>
+          {macros.length > 0 && <div className="flex flex-wrap gap-1">
+            {macros.map(label => <Badge key={label} variant="secondary" className="max-w-full gap-1 whitespace-normal">
+              <span className="break-all">{label}</span>
+              <Button type="button" size="icon-sm" variant="ghost" aria-label={t("architecture.removeMacro", { name: label })} onClick={() => set("macroProcesses", macros.filter(item => item !== label))}><X aria-hidden /></Button>
+            </Badge>)}
+          </div>}
+        </div>
+      </details>
 
       <Field
         label={t("process.form.fields.readiness")}

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/dropdown-menu";
-import { ChevronDown, Database, Download, FileJson2, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Database, Download, FileJson2, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/ui/dialog";
 import { ROUTES } from "@/app/routes";
 import { runWaitTitle } from "../runQueue";
@@ -320,7 +320,11 @@ export function ScenarioBuilderPage({ embedded = false, onDecorations }: { embed
           <SimulationConfigRail
             embedded
             workspace
-            intro={<ScenarioTabs lab={lab} />}
+            intro={<><ScenarioTabs lab={lab} />{lab.selectedScenario?.kind === "alternative" && (
+              <Button size="sm" variant="outline" className="self-start" onClick={event => openReference("whatIf", event.currentTarget)}>
+                <Sparkles aria-hidden />{t("review.proposalCompare.describeChange")}
+              </Button>
+            )}</>}
             navigationActions={<div className="sim-scenario-nav-actions"><Button type="button" size="sm" variant="outline" onClick={() => setSourceOpen(true)}><SlidersHorizontal aria-hidden className="size-4" />{t("simulation.scenario.chooseSource")}</Button><DropdownMenu><DropdownMenuTrigger asChild><Button ref={toolsTrigger} size="sm" variant="outline">{t("simulation.scenario.tools")}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={event => { if (menuOpensReference.current) { event.preventDefault(); menuOpensReference.current = false; } }}>
               <DropdownMenuItem onSelect={() => { menuOpensReference.current = true; openReference("whatIf", toolsTrigger.current); }}>{t("simulation.whatIf.title")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => { menuOpensReference.current = true; openReference("readiness", toolsTrigger.current); }}>{t("simulation.workspace.assumptions")}</DropdownMenuItem>

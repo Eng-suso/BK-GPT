@@ -39,6 +39,7 @@ export function ProcessReviewWorkspace({ projectId, processName, processId, bpmn
   const [preview, setPreview] = React.useState<ReviewAction | null>(null);
   const [saved, setSaved] = React.useState(false);
   const [listOpen, setListOpen] = React.useState(false);
+  const [draftNext, setDraftNext] = React.useState(false);
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const lastSelection = React.useRef<HTMLButtonElement | null>(null);
   const tasksButton = React.useRef<HTMLButtonElement | null>(null);
@@ -72,12 +73,12 @@ export function ProcessReviewWorkspace({ projectId, processName, processId, bpmn
   const askAgent = (prompt: string) => { setInspectorOpen(false); setAgentRequest({ id: Date.now(), prompt }); };
   const filteredTasks = allTasks.filter(node => node.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
 
-  if (mode === "tobe") return <div ref={ref} className="process-review-workspace"><ReviewHypotheses state={state} onReturn={() => onModeChange("review")} onPreview={setPreview} onInspect={id => { selectNode(id); setInspectorOpen(true); setTab("actions"); onModeChange("review"); }} />{preview && <ReviewProposalViewer action={preview} baseline={state.xml} onClose={() => setPreview(null)} />}</div>;
+  if (mode === "tobe") return <div ref={ref} className="process-review-workspace"><ReviewHypotheses state={state} projectId={projectId} onReturn={() => onModeChange("review")} onStart={() => { setDraftNext(true); setListOpen(true); onModeChange("review"); }} onPreview={setPreview} onInspect={id => { selectNode(id); setInspectorOpen(true); setTab("actions"); onModeChange("review"); }} />{preview && <ReviewProposalViewer key={preview.id} action={preview} baseline={state.xml} onClose={() => setPreview(null)} />}</div>;
 
   return <div ref={ref} className="process-review-workspace">
     <CanvasWorkspaceShell label={t("review.title")} bodyClassName={compact && inspectorOpen && selected ? "review-body-compact" : ""} commands={<WorkspaceCommandBar material="toolbar" label={t("review.commands")} className={compact ? "review-commands-compact" : undefined}>
       <div className="review-command-context mr-auto flex min-w-0 items-center gap-2 text-muted-foreground"><LockKeyhole aria-hidden className="size-3.5" /><span className="text-xs">{t("review.asIsReadOnly")}</span></div>
-      <Button ref={tasksButton} variant="ghost" size="sm" aria-pressed={listOpen} onClick={() => setListOpen(value => !value)}><ListFilter aria-hidden />{t("review.tasks")} <span className="tabular-nums">{allTasks.length}</span></Button>
+      <Button ref={tasksButton} variant="ghost" size="sm" aria-pressed={listOpen} onClick={() => { setDraftNext(false); setListOpen(value => !value); }}><ListFilter aria-hidden />{t("review.tasks")} <span className="tabular-nums">{allTasks.length}</span></Button>
       <Button variant="ghost" size={compact ? "icon" : "sm"} aria-label={t("review.focusImpact")} title={t("review.focusImpact")} aria-pressed={focusImpact} onClick={() => setFocusImpact(value => !value)}><GitBranch aria-hidden /><span className="review-command-label">{t("review.focusImpact")}</span></Button>
       <WorkspaceDisclosure label={t(compact ? "review.more" : "review.processFindings")}>
         <p className="mb-3 text-xs text-muted-foreground">{t("review.findingsScope")}</p>{state.plan?.consultant_findings.length ? state.plan.consultant_findings.map(finding => <div key={finding.id} className="mb-3 border-b border-border pb-3 text-xs leading-relaxed"><p className="font-medium">{finding.finding}</p>{finding.recommendation && <p className="mt-1 text-muted-foreground">{finding.recommendation}</p>}</div>) : <p className="text-xs text-muted-foreground">{t("review.noFindings")}</p>}
@@ -92,8 +93,17 @@ export function ProcessReviewWorkspace({ projectId, processName, processId, bpmn
 
         {graph && allTasks.length > 0 && !selected && <Surface variant="floating" className="review-start-hint"><Focus aria-hidden className="size-4 text-primary" /><p className="text-xs">{t("review.selectHint")}</p></Surface>}
         {listOpen && <Surface variant="floating" className="review-task-list ui-scrollbar" role="region" aria-label={t("review.taskList")}>
+          {draftNext && <p className="mb-2 text-sm font-medium">{t("review.proposalCompare.new")}</p>}
           <div className="mb-3 flex items-center gap-2"><Search aria-hidden className="size-4 text-muted-foreground" /><Input value={search} onChange={event => setSearch(event.target.value)} placeholder={t("review.searchTasks")} aria-label={t("review.searchTasks")} className="h-9" /></div>
-          <div className="space-y-1">{filteredTasks.map(node => <Button key={node.id} variant="ghost" className="h-auto min-h-11 w-full justify-start whitespace-normal py-2 text-left text-xs" aria-pressed={node.id === selectedId} onClick={event => { lastSelection.current = event.currentTarget; selectNode(node.id); setListOpen(false); }}><span>{node.name}</span>{node.id === selectedId && <Check aria-hidden className="ml-auto shrink-0" />}</Button>)}{!filteredTasks.length && <p className="text-xs text-muted-foreground">{t("review.noSearchResults")}</p>}</div>
+          <div className="space-y-1">{filteredTasks.map(node => <Button key={node.id} variant="ghost" className="h-auto min-h-11 w-full justify-start whitespace-normal py-2 text-left text-xs" aria-pressed={node.id === selectedId} onClick={event => {
+            lastSelection.current = event.currentTarget;
+            selectNode(node.id);
+            setListOpen(false);
+            if (draftNext) {
+              setDraftNext(false);
+              setAction({ kind: "candidate", node, revision: state.base_revision });
+            }
+          }}><span>{node.name}</span>{node.id === selectedId && <Check aria-hidden className="ml-auto shrink-0" />}</Button>)}{!filteredTasks.length && <p className="text-xs text-muted-foreground">{t("review.noSearchResults")}</p>}</div>
         </Surface>}
         {selected && focusImpact && <div className="review-impact-legend" role="group" aria-label={t("review.impactLegend")}><span><i className="review-legend-upstream" aria-hidden />{t("review.upstream")}</span><span><i className="review-legend-selected" aria-hidden />{t("review.selected")}</span><span><i className="review-legend-downstream" aria-hidden />{t("review.downstream")}</span></div>}
       </div>
