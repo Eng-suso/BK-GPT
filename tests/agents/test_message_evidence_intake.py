@@ -272,3 +272,91 @@ def test_only_the_claims_the_answer_uses_are_printed_under_it():
     assert "Sara Conti" in section
     assert "1.500" not in section
     assert provenance.render_answer_sources("Buongiorno.", ledger) == ""
+
+
+def test_every_voice_the_answer_uses_gets_a_place_among_the_sources():
+    """Chi parla di piu' riempiva la sezione e le altre voci sparivano."""
+    topics = ["magazzino", "fattura", "ordine", "catalogo", "fornitore", "centro", "budget", "reparto", "modulo"]
+    ledger = provenance.build_ledger(
+        [_claim("Elena Riva", f"Elena controlla {topic} ogni mattina.") for topic in topics]
+        + [_claim("Sara Conti", "Il ricambio urgente resta fermo.")]
+    )
+    answer = " ".join(entry.claim.statement for entry in ledger)
+
+    section = provenance.render_answer_sources(answer, ledger)
+
+    assert "**Sara Conti**" in section
+    assert section.count("\n- ") == provenance.ANSWER_SOURCES_LIMIT
+
+
+def test_a_colleague_described_through_someone_is_not_named_by_that_name():
+    ledger = provenance.build_ledger(
+        [
+            _claim("Elena Riva", "La coda e' sulle approvazioni."),
+            _claim("Collega di Elena, posizione riportata da Elena Riva", "La coda e' sui fornitori."),
+        ]
+    )
+
+    assert not provenance.audit_answer("L'intervista con Elena Riva e' fra le fonti: concordano i tempi.", ledger)
+
+
+# --- cio' che e' nuovo -----------------------------------------------------
+
+THRESHOLD = [
+    _claim("Elena Riva", "La finanza interviene oltre 1.500 euro."),
+    _claim("Marco Bellini", "Dal primo settembre la finanza approva da 1.000 euro."),
+]
+MARCO_REGISTERED = [
+    {"title": "Intervista Marco Bellini", "kind": "interview", "speakers": ["Marco Bellini"], "status": "registered"}
+]
+
+
+def test_what_just_arrived_is_shown_apart_from_what_was_known():
+    _, seen = _report(
+        [AIMessage(content="Fatto.")],
+        evidence_ledger={**SNAPSHOT, "claims": THRESHOLD},
+        message_evidence=MARCO_REGISTERED,
+    )
+
+    before, after = seen[0][1].content.split("COSA DICE LA FONTE ARRIVATA ADESSO")
+    assert "1.500 euro" in before and "1.000 euro" not in before.split("COSA SI SAPEVA PRIMA")[1]
+    assert "1.000 euro" in after
+
+
+def test_the_answer_waits_for_the_claims_of_the_new_source(monkeypatch: pytest.MonkeyPatch):
+    loads = iter([SNAPSHOT, SNAPSHOT, {**SNAPSHOT, "claims": THRESHOLD}])
+    monkeypatch.setattr(report, "load_evidence_ledger", lambda *a, **k: next(loads))
+    monkeypatch.setattr(report.time, "sleep", lambda _: None)
+
+    _, seen = _report(
+        [AIMessage(content="Fatto.")], project_id="p", process_id="q", message_evidence=MARCO_REGISTERED
+    )
+
+    assert "1.000 euro" in seen[0][1].content
+
+
+def test_the_wait_for_the_claims_has_an_end(monkeypatch: pytest.MonkeyPatch):
+    naps: list[float] = []
+    monkeypatch.setattr(report, "load_evidence_ledger", lambda *a, **k: SNAPSHOT)
+    monkeypatch.setattr(report.time, "sleep", naps.append)
+
+    answer, _ = _report(
+        [AIMessage(content="Fatto.")], project_id="p", process_id="q", message_evidence=MARCO_REGISTERED
+    )
+
+    assert answer == "Fatto."
+    assert sum(naps) == report.CLAIMS_WAIT_SECONDS
+
+
+def test_a_correction_that_drops_the_rest_of_the_answer_is_not_delivered():
+    draft = (
+        "Elena Riva e Marco Bellini concordano sulla ricerca del fornitore. "
+        "Il delegato approva ogni richiesta. Il magazzino registra la ricezione della merce."
+    )
+    answer, _ = _report(
+        [AIMessage(content=draft), AIMessage(content="La soglia e' una.")],
+        evidence_ledger={**SNAPSHOT, "claims": THRESHOLD},
+    )
+
+    assert answer.startswith(draft)
+    assert "Precisazione sull'attribuzione" in answer
