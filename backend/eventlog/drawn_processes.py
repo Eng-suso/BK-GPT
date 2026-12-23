@@ -89,7 +89,11 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
         file, mapping, questions.cut_out, column=request.column, value=request.value, detail=request.detail
     )
     drawing = draw(part.sketch.block, name=request.name)
-    process = create_process(source["project_id"], request.name)
+    # Sulla mappa sta dove sta il processo da cui viene.
+    process = create_process(
+        source["project_id"], request.name,
+        process_area=source["process_area"], macro_processes=source["macro_processes"],
+    )
     try:
         update_bpmn_model(process["bpmn_model_id"], drawing.xml, "Disegno ricavato dai dati", BPMN_SOURCE)
         content_hash = hashlib.sha256(part.payload).hexdigest()
