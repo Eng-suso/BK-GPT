@@ -163,3 +163,13 @@ export function usePassages(clientId: string, processes: ProjectProcess[], bound
 
 /** Il tono di una freccia: continua se i dati la mostrano, rossa se la smentiscono, tratteggiata se e' solo un nome. */
 export const PASSAGE_TONES = { confirmed: "green", found: "green", contradicted: "red", unverified: undefined } as const;
+
+/** Quanti passi ha la catena piu' lunga: dice se il disegno sta in orizzontale. */
+export function chainLength(links: { from: string; to: string }[]): number {
+  const steps = new Map(links.flatMap(link => [[link.from, 1], [link.to, 1]]));
+  // Con un giro le frecce non finiscono mai: tanti passaggi quanti i nodi bastano.
+  for (let turn = 1; turn < steps.size; turn += 1) {
+    for (const link of links) steps.set(link.to, Math.max(steps.get(link.to)!, Math.min(steps.size, steps.get(link.from)! + 1)));
+  }
+  return Math.max(1, ...steps.values());
+}

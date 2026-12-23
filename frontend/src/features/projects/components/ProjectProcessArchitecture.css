@@ -72,11 +72,11 @@
 
 .architecture-overview [data-tone],
 .architecture-overview-board [data-tone] { --architecture-tone: var(--primary); }
-.architecture-overview [data-tone="violet"] { --architecture-tone: var(--violet-700, #6945af); }
-.architecture-overview [data-tone="green"] { --architecture-tone: var(--teal-700, #17736c); }
-.architecture-overview [data-tone="amber"] { --architecture-tone: var(--amber-700, #905a18); }
-.architecture-overview [data-tone="red"] { --architecture-tone: var(--rose-700, #a63358); }
-.architecture-overview [data-tone="neutral"] { --architecture-tone: var(--color-text-secondary); }
+:is(.architecture-overview, .architecture-overview-board, .architecture-overview-footer) [data-tone="violet"] { --architecture-tone: var(--violet-700, #6945af); }
+:is(.architecture-overview, .architecture-overview-board, .architecture-overview-footer) [data-tone="green"] { --architecture-tone: var(--teal-700, #17736c); }
+:is(.architecture-overview, .architecture-overview-board, .architecture-overview-footer) [data-tone="amber"] { --architecture-tone: var(--amber-700, #905a18); }
+:is(.architecture-overview, .architecture-overview-board, .architecture-overview-footer) [data-tone="red"] { --architecture-tone: var(--rose-700, #a63358); }
+:is(.architecture-overview, .architecture-overview-board, .architecture-overview-footer) [data-tone="neutral"] { --architecture-tone: var(--color-text-secondary); }
 
 .architecture-overview-board .visual-flow-node {
   border: 1px solid color-mix(in srgb, var(--architecture-tone) 30%, var(--border));
@@ -126,6 +126,14 @@
 .architecture-overview-board .visual-flow-edges > path[data-tone="green"] { stroke-dasharray: none; stroke-width: 1.8px; }
 .architecture-overview-board .visual-flow-edges marker[data-tone] path { fill: var(--architecture-tone); }
 .architecture-overview-board .visual-flow-edge-label[data-tone] { border-color: color-mix(in srgb, var(--architecture-tone) 38%, var(--border)); }
+/* Troppo largo per lo schermo: lo stesso disegno diventa un elenco. */
+.architecture-overview-board .visual-outline { display: grid; gap: .75rem; }
+.architecture-overview-board .visual-outline-item { display: flex; gap: .75rem; align-items: flex-start; }
+.architecture-overview-board .visual-outline-label { padding: 0; text-align: left; font-size: .875rem; font-weight: 600; }
+.architecture-overview-board .visual-outline-detail { font-size: .75rem; color: var(--color-text-secondary); }
+.architecture-overview-board .visual-outline-branches { display: grid; gap: .4rem; margin-top: .4rem; }
+.architecture-overview-board .visual-outline-branches li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .8125rem; }
+.architecture-overview-board .visual-outline-when[data-tone] { color: var(--architecture-tone); border-color: currentColor; }
 .architecture-overview-board .visual-flow-edges > path[data-related="true"] { stroke-width: 2px; }
 .architecture-overview-board .visual-flow-edges > path[data-related="false"] { opacity: .43; }
 .architecture-overview-board .visual-flow-edge-label[data-related="true"] {

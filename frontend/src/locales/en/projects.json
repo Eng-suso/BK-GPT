@@ -438,7 +438,7 @@
     "close": "Close",
     "findings": "Cases of this handoff",
     "finding": {
-      "before": "{{to}} starts early, before {{from}}",
+      "before": "{{to}} starts before {{from}}",
       "not_arrived": "Finished in {{from}}, never reached {{to}}",
       "no_origin": "In {{to}}, with no origin in {{from}}",
       "during": "{{to}} starts while {{from}} is still running",

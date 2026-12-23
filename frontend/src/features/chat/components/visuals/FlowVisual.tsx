@@ -377,7 +377,7 @@ function FlowOutline({ spec, onNodeSelect, selectedId }: { spec: FlowSpec; onNod
                   return (
                     <li key={index}>
                       {edge.label ? (
-                        <span className="visual-outline-when">
+                        <span className="visual-outline-when" data-tone={edge.tone}>
                           {edge.label}
                         </span>
                       ) : null}

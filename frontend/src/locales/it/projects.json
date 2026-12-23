@@ -438,7 +438,7 @@
     "close": "Chiudi",
     "findings": "Casi del passaggio",
     "finding": {
-      "before": "{{to}} parte in anticipo, prima di {{from}}",
+      "before": "{{to}} parte prima di {{from}}",
       "not_arrived": "Finiti in {{from}}, mai arrivati a {{to}}",
       "no_origin": "Presenti in {{to}}, senza origine in {{from}}",
       "during": "{{to}} parte mentre {{from}} è in corso",
