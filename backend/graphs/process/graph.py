@@ -5,14 +5,12 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import START, END, StateGraph
 
 from backend.graphs.agent_budget import DELEGATED_BUDGET_KEYS, TURN_BUDGET_KEYS
-from backend.llm_streaming import unstreamed_config
 from backend.graphs.common import (
     artifact_field,
     artifact_for_prompt,
     artifact_is_present,
     build_tool_chat_subgraph,
     latest_user_text,
-    message_text,
     recent_conversation_digest,
 )
 from backend.agents.evidence_brief import (
@@ -26,9 +24,10 @@ from backend.agents.evidence_brief import (
 )
 from backend.agents.process_snapshot import build_process_snapshot
 from backend.agents.process_synthesis import ensure_process_plan
-from backend.memory import provenance
 from backend.graphs.consulting.skill_context import load_markdown_skills, tool_prompt_block
+from backend.graphs.process.evidence_intake import register_message_evidence
 from backend.graphs.process.nodes import load_process_context
+from backend.graphs.process.report import build_process_report
 from backend.graphs.process.state import ProcessState
 from backend.graphs.process.subgraphs.discovery import build_discovery_subgraph, discovery_tools
 from backend.graphs.process.subgraphs.evidence import build_evidence_subgraph, evidence_tools
@@ -124,6 +123,21 @@ repeated no-progress passes; you do not set or negotiate that limit.
 The evidence ledger below is what this process already knows, voice by voice.
 Read it before routing: what is in the ledger is not missing, and a pass that
 re-collects it is a wasted pass.
+
+evidence_in_message: before routing, ask what the consultant just handed you.
+Evidence is content about how the process works, from whoever knows it: an
+interview, a workshop, a call, meeting notes, an excerpt of a document, or a fact
+the consultant states in their own words ("in magazzino registrano a fine turno").
+Recognize it by what it is. The consultant will not call it "evidence", will not
+say it is the second or third interview, and earlier interviews will not mention
+the new person: none of that makes it less an interview. List one item per
+source, copying its first and last words so the runtime can cut the original text.
+Not evidence: a request, an opinion on your answer, an instruction or a decision
+on how to work ("non ho altre interviste", "partiamo dagli acquisti"),
+your own previous answers pasted back, or a source already listed in the ledger.
+When the consultant points back to an interview pasted in an earlier message that
+is not among the sources, list that one, with its first words from that message.
+The runtime saves what you list; you do not need to ask permission for it.
 
 If you choose route=clarification, clarification_question must name the concrete
 gap or contradiction in that ledger that makes the question necessary - who said
@@ -417,6 +431,7 @@ def process_routing_state(
 
     return {
         "detected_posture": getattr(decision, "posture", None),
+        "routed_evidence": [item.model_dump(mode="json") for item in decision.evidence_in_message],
         **selected_skills_state(decision),
         "process_route": route,
         "process_mode": process_mode,
@@ -801,165 +816,6 @@ def specialist_findings_digest(state: dict, limit: int = 6) -> str:
     return "\n".join(lines) or "nessuna passata conclusa in questo turno"
 
 
-PROCESS_REPORT_PROMPT = """
-Scrivi la risposta che il consulente legge alla fine di questo giro di lavoro.
-
-Gli specialisti hanno gia' lavorato: quello che hanno concluso e' qui sotto. Non
-e' un testo da consegnare, e' materiale. Tu scrivi UNA risposta sola, in prosa,
-che tiene insieme le loro passate senza ripeterle: se due passate dicono la
-stessa cosa, la dici una volta.
-
-Sopra alle passate c'e' il REGISTRO DELL'EVIDENZA: le affermazioni raccolte,
-ognuna con chi la dice, l'ambito che copre e un grado di sostegno gia'
-calcolato. Il registro vince sulle passate. Dove le due cose divergono, vale il
-registro - e' l'unico posto dove la provenance e' verificata.
-
-Governance dell'evidenza - il punto su cui questa risposta si gioca:
-
-- Attribuisci ogni affermazione alla voce che il registro le assegna, e a
-  nessun'altra. Se il registro dice "Laura Conti", non puoi scrivere "secondo
-  Paolo". Se una voce non c'e', dillo, non sceglierne una plausibile.
-- Il grado di sostegno non lo decidi tu: e' nel registro.
-  "riferito da una sola fonte" -> scrivi "X riferisce che...", "secondo X".
-  "corroborato da piu' fonti" -> puoi dire che piu' fonti concordano, e citarle.
-  "inferenza" -> dichiaralo come tua deduzione.
-  "la fonte dichiara di non saperlo" -> e' un'informazione su quella persona,
-  non una lacuna del processo.
-  "Confermato" vale solo per cio' che il registro dichiara corroborato: non
-  promuovere mai una fonte sola.
-- Rispetta l'ambito (`scope_label`). Cio' che vale per un reparto vale per quel
-  reparto: non estenderlo al processo intero. Due persone che, ciascuna per il
-  proprio pezzo, dicono di non avere un dato non dimostrano che il processo non
-  ce l'abbia: dicono che loro non ce l'hanno, e va scritto cosi'.
-- Una frase attribuita a piu' voci puo' contenere SOLO cio' che tutte quelle
-  voci reggono. Il registro lo dice riga per riga: cio' che segue "solo <voce>"
-  e' di quella voce e non entra in una frase condivisa. Se serve dirlo, si dice
-  a parte: "entrambi riferiscono X; <voce> aggiunge Y".
-- Non rafforzare il testo originale. Se la fonte dice "puo' essere necessario
-  chiedere conferma", non scrivere "deve confermare". Quando la citazione c'e',
-  la tua frase non puo' dire piu' di quella.
-- Fra virgolette ci va solo cio' che il registro riporta come "parole
-  originali". Una riga marcata "nessuna citazione riscontrata" e' una
-  riformulazione: raccontala, non citarla.
-- Le divergenze sono gia' classificate. Chiama contraddizione solo cio' che il
-  registro marca come incompatibilita' vera; una differenza di ambito, un
-  diverso grado di formalizzazione o un "non lo so" si raccontano per quello
-  che sono. Una contraddizione vera si dichiara e resta aperta: non la risolvi
-  tu scegliendo la versione piu' plausibile.
-- Non dichiarare mancante cio' che il registro contiene. Se c'e' ma lo dice una
-  sola voce, e' evidenza non ancora corroborata, non un buco.
-- Non aggiungere attori, soglie, sistemi o date che nel registro e nelle fonti
-  non ci sono.
-
-Struttura la risposta cosi', senza intestazioni tecniche:
-cosa ci hanno detto - cosa resta incerto - cosa si contraddice - cosa chiedere
-dopo, e a chi.
-
-Non riscrivere il registro in fondo alla risposta: al lettore arriva gia'
-stampato dal sistema, riga per riga. Tu scrivi la prosa.
-
-Nessun nome interno di sistema, di agente o di passaggio: il consulente legge il
-risultato del lavoro, non come e' organizzato.
-""".strip()
-
-
-def build_process_report(llm):
-    """Il nodo che parla al consulente, uno solo per turno.
-
-    Il giro di lavoro puo' durare piu' passate, e ogni specialista ne concludeva
-    una in chat: il consulente si ritrovava quattro o cinque sintesi quasi
-    identiche una dietro l'altra. Ora le passate lavorano in silenzio e qui si
-    scrive la risposta, una volta, su quello che hanno prodotto.
-
-    La prosa la scrive il modello; la tracciabilita' no. La sezione "Da dove
-    viene" viene stampata dal runtime dal registro dell'evidenza: e' l'unica
-    parte della risposta che non puo' essere riscritta piu' forte di quanto la
-    fonte dica, e da' al consulente una riga da verificare per ogni
-    affermazione.
-    """
-
-    def write_process_report(state: ProcessState, config: RunnableConfig) -> dict:
-        findings = state.get("specialist_findings") or []
-        if not findings:
-            # Nessuno ha concluso niente: non c'e' una risposta da scrivere, e
-            # inventarne una sarebbe peggio del silenzio.
-            return {}
-
-        dossier = "\n\n".join(
-            f"[passata {index}] {item.get('finding', '')}".strip()
-            for index, item in enumerate(findings, start=1)
-            if str(item.get("finding") or "").strip()
-        )
-        divergences = recorded_divergences(state)
-        ledger = turn_evidence_ledger(state, divergences)
-        summary = provenance.summarize_ledger(ledger)
-        brief = HumanMessage(
-            content=(
-                f"Processo: {state.get('process_name') or 'senza nome'}\n"
-                f"Richiesta del consulente:\n{latest_user_text(state)}\n\n"
-                "REGISTRO DELL'EVIDENZA (autoritativo su attribuzione e "
-                "grado di sostegno):\n"
-                f"{render_ledger_lines(ledger)}\n\n"
-                f"Voci sentite finora: {', '.join(summary.voices) or 'nessuna'}\n"
-                f"Divergenze registrate:\n{render_divergences(state, divergences)}\n\n"
-                f"Cosa manca ancora: {state.get('missing_information') or []}\n\n"
-                f"Conclusioni delle passate di lavoro:\n{dossier}"
-            )
-        )
-        messages = [SystemMessage(content=PROCESS_REPORT_PROMPT), brief]
-        # La prima stesura puo' essere riscritta dal controllo delle fonti qui
-        # sotto: al consulente arriva solo quella finale, a fine nodo.
-        report_config = unstreamed_config(config)
-        response = llm.invoke(messages, config=report_config)
-
-        # Il controllo di composizione viveva solo dentro il tool di sintesi,
-        # che l'agente puo' non chiamare: la frase multi-fonte tornava a
-        # formarsi qui, all'ultimo passaggio, dove nessuno la guardava.
-        # Una correzione sola, poi si dice come stanno le cose.
-        violations = provenance.audit_answer(message_text(response), ledger)
-        if violations:
-            response = llm.invoke(
-                [
-                    *messages,
-                    response,
-                    HumanMessage(content=_attribution_correction(violations)),
-                ],
-                config=report_config,
-            )
-            violations = provenance.audit_answer(message_text(response), ledger)
-
-        parts = [
-            message_text(response),
-            provenance.render_attribution_notice(violations),
-            provenance.render_provenance_section(ledger),
-        ]
-        response.content = "\n\n".join(part for part in parts if part.strip())
-        return {"messages": [response]}
-
-    return write_process_report
-
-
-def _attribution_correction(violations: list[provenance.AnswerViolation]) -> str:
-    """Cosa si chiede al modello quando ha fuso due fonti in una frase.
-
-    Non "riscrivi tutto": si nomina la frase, l'attributo e il suo proprietario.
-    La parte condivisa resta corroborata, l'attributo torna a chi lo ha detto.
-    """
-    lines = [
-        "Una o piu' frasi attribuiscono a piu' fonti qualcosa che dice una sola "
-        "voce. Riscrivi SOLO quelle frasi, tenendo il resto com'e':",
-        "",
-    ]
-    lines += [f"- {item.as_dict()['message']}" for item in violations]
-    lines += [
-        "",
-        "La parte che tutte le fonti reggono resta come accordo; cio' che "
-        "aggiunge una sola voce si dice a parte, attribuito a lei. Non "
-        "aggiungere nulla che non sia nel registro.",
-    ]
-    return "\n".join(lines)
-
-
 def selected_process_loop_transition(state: ProcessState) -> str:
     """Selects the next process-graph transition from the loop continuation flag.
     
@@ -1236,6 +1092,7 @@ def build_process_subgraph(
     workflow = StateGraph(ProcessState)
     workflow.add_node("load_process_context", load_process_context)
     workflow.add_node("process_router", build_process_router(router_llm))
+    workflow.add_node("register_message_evidence", register_message_evidence)
     workflow.add_node("process_macro_agent", process_macro_agent)
     workflow.add_node(
         "discovery_subgraph",
@@ -1266,8 +1123,9 @@ def build_process_subgraph(
 
     workflow.add_edge(START, "load_process_context")
     workflow.add_edge("load_process_context", "process_router")
+    workflow.add_edge("process_router", "register_message_evidence")
     workflow.add_conditional_edges(
-        "process_router",
+        "register_message_evidence",
         selected_process_route,
         {
             "direct": "process_macro_agent",

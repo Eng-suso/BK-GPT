@@ -1270,7 +1270,8 @@ def test_the_answer_the_consultant_reads_carries_the_provenance(three_interviews
     """L'ultimo miglio: la risposta porta il registro stampato dal runtime.
 
     La prosa la scrive il modello; la sezione "Da dove viene" no - e' l'unica
-    parte che non puo' diventare piu' forte di quanto la fonte dica.
+    parte che non puo' diventare piu' forte di quanto la fonte dica. Porta solo
+    cio' che la risposta usa, non tutto il registro.
     """
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
     from langchain_core.messages import AIMessage, HumanMessage
@@ -1281,8 +1282,11 @@ def test_the_answer_the_consultant_reads_carries_the_provenance(three_interviews
     with _bind_process_chat(three_interviews["project"], three_interviews["process"]):
         context = load_process_context({"process_id": three_interviews["process"]})
 
+    # Una risposta che usa un'affermazione per voce: sotto ci vanno quelle.
+    used = {claim["attributed_to"]: claim for claim in _ledger(three_interviews)}
+    prose = "\n".join(f"{voice}: {claim['statement']}" for voice, claim in used.items())
     report = build_process_report(
-        GenericFakeChatModel(messages=iter([AIMessage(content="Ecco cosa e' emerso.")]))
+        GenericFakeChatModel(messages=iter([AIMessage(content=prose)] * 2))
     )
     result = report(
         {
@@ -1298,11 +1302,11 @@ def test_the_answer_the_consultant_reads_carries_the_provenance(three_interviews
     )
     answer = result["messages"][0].content
 
-    assert "Da dove viene" in answer
+    _, sources = answer.split(provenance.ANSWER_SOURCES_MARKER)
+    assert "Da dove viene" in sources
     for voice in (TECH_LEAD, MAINTENANCE_LEAD, PURCHASING):
-        assert voice in answer
-    assert provenance.SUPPORT_LABEL_IT["corroborated"] in answer
-    assert provenance.SUPPORT_LABEL_IT["single_source"] in answer
+        assert f"**{voice}**" in sources
+    assert sources.count("\n- ") <= provenance.ANSWER_SOURCES_LIMIT
 
 
 # --- 9. V3 residuo: fondere due voci non le mette d'accordo ----------------
