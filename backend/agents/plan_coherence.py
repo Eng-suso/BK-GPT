@@ -1,0 +1,623 @@
+"""Il piano fuso torna a essere un processo solo.
+
+Ogni fonte descrive il suo pezzo come se fosse l'intero processo: il suo titolo,
+la sua azienda, il suo inizio, la sua fine. Sull'acquisto raccontato da quattro
+fonti (2026-12-23) il piano prendeva titolo e perimetro dall'ultima letta,
+disegnava un pool per voce, faceva partire frecce dalle fini e, dove due voci non
+si agganciavano, incollava i passaggi in fila inventando i collegamenti. Il
+consulente lo leggeva come una lista di difetti tecnici da risolvere lui.
+
+Qui ogni regola e' aritmetica sul grafo che il piano dichiara, senza modello:
+
+- lo stesso esito raccontato da due voci e' un'uscita sola del gateway;
+- da una fine non parte niente: "se ne presenta una nuova" e' un altro caso;
+- l'azienda e' un pool solo, con una corsia per chi lavora;
+- un pezzo che nessuna fonte aggancia resta staccato, con il suo inizio e la sua
+  fine, e diventa una domanda in parole di lavoro. La risposta lo aggancia.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from backend.process_understanding import (
+    BpmnParticipantTopology,
+    ProcessActor,
+    ProcessParticipant,
+    ProcessUnderstanding,
+    unknown_question_id,
+)
+
+UNSTATED_START = "Inizio non indicato dalle fonti"
+UNSTATED_END = "Fine non indicata dalle fonti"
+
+STAYS_APART = "Resta separata"
+
+PlanData = dict[str, Any]
+
+
+# --- il grafo dichiarato ------------------------------------------------------
+
+
+def _node_labels(data: Mapping[str, Any]) -> dict[str, str]:
+    return {
+        entry["id"]: str(entry.get("label") or entry["id"])
+        for key in ("events", "steps", "decisions")
+        for entry in data.get(key) or []
+        if entry.get("id")
+    }
+
+
+def _sequence_edges(data: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [edge for edge in data.get("flow_edges") or [] if edge.get("kind", "sequence") == "sequence"]
+
+
+def _successors(data: Mapping[str, Any]) -> dict[str, set[str]]:
+    successors: dict[str, set[str]] = {}
+    for edge in _sequence_edges(data):
+        successors.setdefault(edge["source_id"], set()).add(edge["target_id"])
+    for decision in data.get("decisions") or []:
+        for outcome in decision.get("outcome_details") or []:
+            if outcome.get("target_ref"):
+                successors.setdefault(decision["id"], set()).add(outcome["target_ref"])
+    return successors
+
+
+def _reachable(successors: Mapping[str, set[str]], start: str, *, without: str | None = None) -> set[str]:
+    """Cio' che si raggiunge da `start`, senza passare da `without`."""
+    seen = {start}
+    frontier = [start]
+    while frontier:
+        for target in successors.get(frontier.pop(), ()):
+            if target not in seen and target != without:
+                seen.add(target)
+                frontier.append(target)
+    return seen
+
+
+def _events_of(data: Mapping[str, Any], kind: str) -> set[str]:
+    return {event["id"] for event in data.get("events") or [] if event.get("type") == kind}
+
+
+def closing_step(data: Mapping[str, Any], end_id: str) -> str | None:
+    """Il passaggio che porta a questa fine, quando e' uno solo.
+
+    Una fine raggiunta da una decisione e' un esito ("respinta"): il lavoro li'
+    si ferma, e nessun'altra voce lo puo' riprendere.
+    """
+    before = {edge["source_id"] for edge in _sequence_edges(data) if edge["target_id"] == end_id}
+    steps = {step["id"] for step in data.get("steps") or []}
+    return next(iter(before)) if len(before) == 1 and before <= steps else None
+
+
+# --- esiti raccontati due volte -------------------------------------------------
+
+
+def _folded(value: Any) -> str:
+    return " ".join(str(value or "").split()).casefold()
+
+
+def merge_told_twice(data: PlanData, same_outcomes: Mapping[str, list[list[str]]]) -> PlanData:
+    """Un esito detto da due voci diventa un'uscita sola della decisione.
+
+    Le due voci possono portarlo in due punti diversi: chi non vede l'ordine
+    racconta "approvata, poi arriva la merce". Resta la destinazione da cui si
+    arriva anche all'altra, cioe' quella di chi racconta i passaggi in mezzo. Se
+    nessuna precede l'altra le voci non concordano su cosa succede dopo: restano
+    tutte e due, perche' scegliere butterebbe via il racconto di una.
+
+    Args:
+        data: Il piano fuso.
+        same_outcomes: Per ogni decisione unificata, i gruppi di nomi con cui le
+            voci chiamano lo stesso esito. Un nome uguale vale da solo.
+    """
+    out: PlanData = json.loads(json.dumps(data))
+    for decision_id, declared in same_outcomes.items():
+        decision = next((item for item in out.get("decisions") or [] if item["id"] == decision_id), None)
+        if decision is None:
+            continue
+        groups = [{_folded(name) for name in group} for group in declared]
+        named = set().union(*groups) if groups else set()
+        groups += [{_folded(item["label"])} for item in decision["outcome_details"] if _folded(item["label"]) not in named]
+        for group in groups:
+            out = _one_way_out(out, decision_id, group)
+    return out
+
+
+def _one_way_out(data: PlanData, decision_id: str, names: set[str]) -> PlanData:
+    decision = next(item for item in data["decisions"] if item["id"] == decision_id)
+    members = [item for item in decision["outcome_details"] if _folded(item["label"]) in names]
+    exits = [
+        edge
+        for edge in _sequence_edges(data)
+        if edge["source_id"] == decision_id and names & {_folded(edge.get("label")), _folded(edge.get("condition"))}
+    ]
+    targets = list(
+        dict.fromkeys(
+            target
+            for target in [*(item.get("target_ref") for item in members), *(edge["target_id"] for edge in exits)]
+            if target
+        )
+    )
+    if not members or (len(members) < 2 and len(targets) < 2):
+        return data
+    kept = dict(members[0])
+    dropped: set[str] = set()
+    if targets:
+        successors = _successors(data)
+        reach = {target: _reachable(successors, target, without=decision_id) for target in targets}
+        ends = _events_of(data, "end")
+        chosen = targets[0] if set(targets) <= ends else next((t for t in targets if set(targets) <= reach[t]), None)
+        if chosen is None:
+            return data
+        dropped = set(targets) - {chosen}
+        told = next((item for item in members if item.get("target_ref") == chosen), members[0])
+        kept = {**told, "target_ref": chosen}
+    others = {_folded(item["label"]) for item in members} - {_folded(kept["label"])}
+    decision["outcome_details"] = [
+        kept if item is members[0] else item
+        for item in decision["outcome_details"]
+        if item is members[0] or item not in members
+    ]
+    decision["outcomes"] = [name for name in decision.get("outcomes") or [] if _folded(name) not in others]
+    data["flow_edges"] = [
+        edge
+        for edge in data["flow_edges"]
+        if not (edge["source_id"] == decision_id and edge["target_id"] in dropped and edge in exits)
+    ]
+    return _without_unreached_ends(data, dropped & _events_of(data, "end"), kept.get("target_ref") or "")
+
+
+def _without_unreached_ends(data: PlanData, ends: set[str], replacement: str) -> PlanData:
+    """Toglie le fini che nessuna freccia raggiunge piu', e porta altrove chi le cita."""
+    from backend.agents.plan_consolidation import rewrite_references
+
+    still_reached = {edge["target_id"] for edge in _sequence_edges(data)}
+    gone = ends - still_reached
+    if not gone:
+        return data
+    data["events"] = [event for event in data["events"] if event["id"] not in gone]
+    data["flow_edges"] = [edge for edge in data["flow_edges"] if edge["source_id"] not in gone]
+    return rewrite_references(data, {end: replacement for end in gone}, {})
+
+
+# --- le fini sono fini -----------------------------------------------------------
+
+
+def ends_have_no_way_out(data: PlanData) -> PlanData:
+    """Toglie le frecce che partono da una fine, e tiene cio' che dicevano come regola.
+
+    "Se viene rifiutata ne presento una nuova" descrive un altro caso, che parte
+    dal suo inizio. Come freccia farebbe ripartire un processo gia' finito.
+    """
+    ends = _events_of(data, "end")
+    leaving = [edge for edge in data.get("flow_edges") or [] if edge["source_id"] in ends]
+    if not leaving:
+        return data
+    labels = _node_labels(data)
+    out = {**data, "flow_edges": [edge for edge in data["flow_edges"] if edge["source_id"] not in ends]}
+    rules = list(data.get("business_rules") or [])
+    for edge in leaving:
+        note = str(edge.get("label") or "").strip()
+        if note:
+            rules.append(f"Dopo «{labels.get(edge['source_id'], edge['source_id'])}» parte un nuovo caso: {note}.")
+    out["business_rules"] = list(dict.fromkeys(rules))
+    return out
+
+
+# --- un'azienda, un pool -----------------------------------------------------------
+
+
+def one_company(data: PlanData) -> PlanData:
+    """I pool che ogni voce ha dato alla propria azienda diventano uno, con una corsia per ruolo.
+
+    La regola e' quella con cui il compilatore piega gia' i pool interni nel
+    disegno (`resolve_pool_topology`): qui il piano dice la stessa cosa del
+    disegno, invece di arrivare al consulente con quattro organizzazioni.
+    """
+    from backend.bpmn.topology import resolve_pool_topology
+
+    if not data.get("bpmn_topology"):
+        return data
+    working = list(
+        dict.fromkeys(
+            actor
+            for key in ("steps", "decisions", "events")
+            for entry in data.get(key) or []
+            for actor in entry.get("actor_ids") or []
+        )
+    )
+    resolved = resolve_pool_topology(
+        topology=BpmnParticipantTopology.model_validate(data["bpmn_topology"]),
+        participants=[ProcessParticipant.model_validate(item) for item in data.get("participants") or []],
+        actors=[ProcessActor.model_validate(item) for item in data.get("actors") or []],
+        working_actor_ids=frozenset(working),
+    )
+    primary = resolved.primary_pool
+    if primary is None:
+        return data
+
+    labels = {actor["id"]: actor.get("label") or actor["id"] for actor in data.get("actors") or []}
+    outside = {actor for pool in resolved.pools if pool.key != primary.key for actor in pool.actor_ids}
+    lanes: list[dict[str, Any]] = []
+    placed: set[str] = set()
+    for lane in resolved.lanes:
+        own = [actor for actor in lane.actor_ids if actor in working and actor not in placed | outside]
+        if lane.pool_key != primary.key or not own:
+            continue
+        placed.update(own)
+        lanes.append({"id": lane.key, "label": labels[own[0]] if len(own) == 1 else lane.label, "pool_id": primary.key, "actor_ids": own})
+    lanes.extend(
+        {"id": f"lane_{actor}", "label": labels[actor], "pool_id": primary.key, "actor_ids": [actor]}
+        for actor in working
+        if actor in labels and actor not in placed | outside
+    )
+    placed = {actor for lane in lanes for actor in lane["actor_ids"]}
+
+    declared = {pool["id"]: pool for pool in data["bpmn_topology"].get("pools") or []}
+    folded = set(declared) - {pool.key for pool in resolved.pools}
+    company = primary.participant_id
+    gone = {declared[key].get("participant_id") for key in folded} - {None, company}
+    alias = dict.fromkeys(gone, company)
+
+    participants = []
+    for item in data.get("participants") or []:
+        if item["id"] in gone:
+            continue
+        actor = item.get("actor_id") or next(
+            (key for key in placed if labels[key].casefold() == str(item.get("label") or "").casefold()), None
+        )
+        if actor in placed and item["id"] != company:
+            # Chi svolge un passaggio e' nel processo, anche se una fonte che non
+            # ne vede il lavoro lo ha messo fuori dal suo perimetro.
+            item = {**item, "actor_id": actor, "bpmn_container": "lane", "parent_pool_id": primary.key}
+        participants.append(item)
+    inside = {item["id"] for item in participants if item.get("bpmn_container") == "lane"} | gone
+
+    topology = {
+        **data["bpmn_topology"],
+        "pools": [
+            {**declared[pool.key], "actor_ids": [a for a in pool.actor_ids if pool.key != primary.key or a not in outside]}
+            for pool in resolved.pools
+        ],
+        "lanes": lanes,
+        "message_flows": [
+            {
+                **flow,
+                "from_participant_id": alias.get(flow.get("from_participant_id"), flow.get("from_participant_id")),
+                "to_participant_id": alias.get(flow.get("to_participant_id"), flow.get("to_participant_id")),
+            }
+            for flow in data["bpmn_topology"].get("message_flows") or []
+        ],
+        **{
+            key: [item for item in data["bpmn_topology"].get(key) or [] if item not in inside]
+            for key in ("black_box_participant_ids", "out_of_scope_participant_ids")
+        },
+    }
+    return {**data, "participants": participants, "bpmn_topology": topology}
+
+
+# --- i pezzi che nessuna fonte aggancia ------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LoosePiece:
+    """Una parte del processo che le fonti raccontano senza dire dove si innesta."""
+
+    nodes: frozenset[str]
+    first: str
+    last: str
+
+
+def _loose_pieces(data: Mapping[str, Any], start_id: str) -> list[LoosePiece]:
+    """I pezzi che non toccano il flusso che parte da `start_id`, in ordine di piano.
+
+    Un secondo innesco che confluisce nel processo ne fa gia' parte: si guarda il
+    collegamento, non la direzione.
+    """
+    neighbours: dict[str, set[str]] = {}
+    for source, targets in _successors(data).items():
+        for target in targets:
+            neighbours.setdefault(source, set()).add(target)
+            neighbours.setdefault(target, set()).add(source)
+    for exception in data.get("exceptions") or []:
+        host = exception.get("attached_to_step_id")
+        if host:
+            neighbours.setdefault(host, set()).add(exception["id"])
+            neighbours.setdefault(exception["id"], set()).add(host)
+    order = list(_node_labels(data))
+    starts, ends = _events_of(data, "start"), _events_of(data, "end")
+    steps = {step["id"] for step in data.get("steps") or []}
+    seen = _reachable(neighbours, start_id)
+    pieces: list[LoosePiece] = []
+    for node in order:
+        if node in seen:
+            continue
+        nodes = _reachable(neighbours, node)
+        seen |= nodes
+        told = [item for item in order if item in nodes]
+        if steps & nodes:
+            first = next((item for item in told if item in starts), told[0])
+            last = next(
+                (item for item in told if item in ends and closing_step(data, item)),
+                next((item for item in told if item in ends), told[-1]),
+            )
+            pieces.append(LoosePiece(nodes=frozenset(nodes), first=first, last=last))
+    return pieces
+
+
+def close_loose_pieces(
+    data: PlanData,
+    *,
+    start_id: str | None,
+    source_paths: Mapping[str, list[str]],
+    partial_boundaries: Mapping[str, Mapping[str, Any]],
+) -> PlanData:
+    """Da' a ogni pezzo staccato il suo inizio e la sua fine, e chiede dove si innesta.
+
+    Senza inizio e fine il compilatore ricuce i pezzi nell'ordine in cui li legge,
+    e il disegno afferma passaggi che nessuno ha raccontato. L'inizio e la fine
+    sono quelli che la voce dichiara; dove tace, il disegno lo dice.
+    """
+    from backend.bpmn.graph_mode import plan_is_a_graph
+
+    if not start_id or not data.get("flow_edges"):
+        return data
+    out: PlanData = json.loads(json.dumps(data))
+    edges = _sequence_edges(out)
+    sources = {edge["source_id"] for edge in edges}
+    targets = {edge["target_id"] for edge in edges}
+
+    steps = {step["id"] for step in out.get("steps") or []}
+
+    def declared(step_id: str, key: str) -> str | None:
+        """Il confine della voce che comincia, o finisce, proprio con questo passaggio."""
+        position = 0 if key == "start_event" else -1
+        for name, path in source_paths.items():
+            own = [node for node in path if node in steps]
+            if own and own[position] == step_id:
+                return (partial_boundaries.get(name) or {}).get(key)
+        return None
+
+    loose = {node for piece in _loose_pieces(out, start_id) for node in piece.nodes}
+    if not loose:
+        return data
+    for step in out.get("steps") or []:
+        for missing, kind, key, unstated in (
+            (step["id"] not in targets, "start", "start_event", UNSTATED_START),
+            (step["id"] not in sources, "end", "success_end", UNSTATED_END),
+        ):
+            if not missing:
+                continue
+            event_id = f"{kind}_{step['id']}"
+            out["events"].append({"id": event_id, "label": declared(step["id"], key) or unstated, "type": kind})
+            source, target = (event_id, step["id"]) if kind == "start" else (step["id"], event_id)
+            out["flow_edges"].append(
+                {"id": f"edge_{event_id}", "source_id": source, "target_id": target, "label": "", "kind": "sequence"}
+            )
+    if not plan_is_a_graph(ProcessUnderstanding.model_validate(out)):
+        # Le fonti danno i passaggi in fila senza le frecce: lo ricuce il
+        # compilatore dei percorsi, e il rilievo sull'ordine lo dichiara.
+        return data
+
+    known = {item.get("question") for item in out.get("unknowns") or []}
+    out.setdefault("unknowns", []).extend(
+        question
+        for question in (_question(out, piece, start_id, source_paths) for piece in _loose_pieces(out, start_id))
+        if question["question"] not in known
+    )
+    return out
+
+
+def _question_text(labels: Mapping[str, str], piece: LoosePiece) -> str:
+    return (
+        f"Come si collega al resto del processo la parte che va da «{labels[piece.first]}» "
+        f"a «{labels[piece.last]}»?"
+    )
+
+
+def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | None]:
+    """Dove un pezzo si puo' innestare: dopo le fini del flusso noto, o sul suo primo passaggio."""
+    successors = _successors(data)
+    known = _reachable(successors, start_id)
+    ends = [
+        event["id"]
+        for event in data.get("events") or []
+        if event.get("type") == "end" and event["id"] in known and closing_step(data, event["id"])
+    ]
+    steps = {step["id"] for step in data.get("steps") or []}
+    first = next(iter(sorted(successors.get(start_id, ()))), None)
+    return ends, first if first in steps else None
+
+
+def _question(
+    data: Mapping[str, Any], piece: LoosePiece, start_id: str, source_paths: Mapping[str, list[str]]
+) -> dict[str, Any]:
+    labels = _node_labels(data)
+    voices = [name for name, path in source_paths.items() if piece.nodes & set(path)]
+    ends, first = _joints(data, start_id)
+    options = [
+        {
+            "label": f"Viene dopo «{labels[end]}»",
+            "implication": f"Dopo «{labels[end]}» il processo prosegue con «{labels[piece.first]}».",
+        }
+        for end in ends[:2]
+    ]
+    if first and closing_step(data, piece.last):
+        options.append(
+            {
+                "label": f"Porta a «{labels[first]}»",
+                "implication": f"Il processo puo' partire anche da «{labels[piece.first]}».",
+            }
+        )
+    options.append(
+        {"label": STAYS_APART, "implication": "Nel diagramma resta un flusso a se', con il suo inizio e la sua fine."}
+    )
+    told_by = " e ".join(voices) or "Una fonte"
+    return {
+        "question": _question_text(labels, piece),
+        "affects": "Ordine dei passaggi",
+        "severity": "non_blocking",
+        "grounded_in": f"{told_by}: questa parte e' raccontata, ma nessuna fonte dice da dove arriva o dove porta.",
+        "options": options,
+    }
+
+
+def _known_start(data: Mapping[str, Any]) -> str | None:
+    """L'inizio del flusso noto: il primo elemento del percorso, o l'evento che lo innesca."""
+    path = data.get("main_success_path") or data.get("sequence") or []
+    if not path:
+        return None
+    starts = _events_of(data, "start")
+    if path[0] in starts:
+        return path[0]
+    return next(
+        (edge["source_id"] for edge in _sequence_edges(data) if edge["target_id"] == path[0] and edge["source_id"] in starts),
+        path[0],
+    )
+
+
+def link_answered_piece(
+    plan: ProcessUnderstanding | Mapping[str, Any], question: str, answer: str
+) -> ProcessUnderstanding | None:
+    """Il piano con il pezzo agganciato dove dice la risposta.
+
+    Args:
+        plan: Il piano che ha posto la domanda.
+        question: La domanda a cui il consulente ha risposto.
+        answer: La risposta, com'e' scritta nell'alternativa scelta.
+
+    Returns:
+        Il piano nuovo, o ``None`` quando la domanda non riguarda un aggancio o la
+        risposta non e' una delle alternative: un testo libero resta registrato e
+        non si interpreta qui.
+    """
+    from backend.agents.plan_consolidation import derive_path_order, rewrite_references
+
+    model = plan if isinstance(plan, ProcessUnderstanding) else ProcessUnderstanding.model_validate(plan)
+    data = model.model_dump(mode="json")
+    labels = _node_labels(data)
+    start_id = _known_start(data)
+    if start_id is None:
+        return None
+    piece = next(
+        (
+            item
+            for item in _loose_pieces(data, start_id)
+            if unknown_question_id(_question_text(labels, item)) == unknown_question_id(question)
+        ),
+        None,
+    )
+    if piece is None:
+        return None
+
+    ends, first = _joints(data, start_id)
+    after = next((end for end in ends if answer.strip() == f"Viene dopo «{labels[end]}»"), None)
+    alias: dict[str, str] = {}
+    if after is not None:
+        source = closing_step(data, after)
+        assert source is not None  # _joints offre solo fini con un passaggio che le chiude
+        alias[after] = source
+        data = continue_after(data, end_id=after, source=source, target=piece.first)
+    elif first and answer.strip() == f"Porta a «{labels[first]}»":
+        source = closing_step(data, piece.last)
+        if source is None:
+            return None
+        alias[piece.last] = source
+        data["events"] = [event for event in data["events"] if event["id"] != piece.last]
+        data["flow_edges"].append(
+            {"id": f"answer_{source}_{first}", "source_id": source, "target_id": first, "label": "", "kind": "sequence"}
+        )
+    else:
+        return None
+    data = rewrite_references(data, alias, {})
+    if data.get("boundaries") and after is not None:
+        data["boundaries"]["success_end"] = labels[piece.last]
+    ordered, *_ = derive_path_order(data, start_id=start_id, start_basis="agent")
+    ordered["quality_report"] = None
+    return ProcessUnderstanding.model_validate(ordered)
+
+
+def continue_after(data: PlanData, *, end_id: str, source: str, target: str) -> PlanData:
+    """La fine di una voce e' il punto in cui un'altra riprende: il flusso prosegue.
+
+    La fine sparisce nel passaggio che la chiudeva. L'inizio dell'altra voce
+    diventa un evento in mezzo al flusso: "Fattura ricevuta" e' un'attesa vera.
+    Chi chiama riscrive i riferimenti a `end_id` su `source`.
+    """
+    starts = _events_of(data, "start")
+    return {
+        **data,
+        "events": [
+            {**event, "type": "intermediate"} if event["id"] == target and target in starts else event
+            for event in data["events"]
+            if event["id"] != end_id
+        ],
+        "flow_edges": [
+            *(data.get("flow_edges") or []),
+            {"id": f"handoff_{source}_{target}", "source_id": source, "target_id": target, "label": "", "kind": "sequence"},
+        ],
+    }
+
+
+def other_triggers_are_paths(data: PlanData, start_id: str | None) -> PlanData:
+    """Un secondo innesco che confluisce nel processo e' un percorso alternativo, non la coda.
+
+    "La delegata raccoglie le richieste del reparto" porta alla stessa verifica
+    della richiesta del tecnico: elencarla dopo la fattura racconterebbe un
+    ordine falso.
+    """
+    from backend.bpmn.graph_mode import plan_is_a_graph
+
+    if not start_id or not plan_is_a_graph(ProcessUnderstanding.model_validate(data)):
+        return data
+    successors, labels = _successors(data), _node_labels(data)
+    main = _reachable(successors, start_id)
+    steps = {step["id"] for step in data["steps"]}
+    paths = list(data.get("alternative_paths") or [])
+    moved: set[str] = set()
+    for trigger in [event["id"] for event in data["events"] if event["type"] == "start" and event["id"] not in main]:
+        reached = _reachable(successors, trigger)
+        own = reached - main
+        rejoins = next((t for node in labels if node in own for t in sorted(successors.get(node, ())) if t in main), None)
+        if rejoins is None:
+            continue
+        moved |= own
+        order = [node for node in data.get("main_success_path") or [] if node in own & steps]
+        paths.append(
+            {
+                "id": f"path_{trigger}",
+                "label": f"Avvio da «{labels[trigger]}»",
+                "trigger_or_condition": labels[trigger],
+                "sequence": order or [node for node in labels if node in own & steps],
+                "rejoins_at": rejoins,
+            }
+        )
+    if not moved:
+        return data
+    return {
+        **data,
+        "alternative_paths": paths,
+        **{key: [node for node in data.get(key) or [] if node not in moved] for key in ("main_success_path", "sequence")},
+    }
+
+
+# --- di cosa parla il piano ---------------------------------------------------------------
+
+
+def describe_whole_process(
+    data: PlanData, *, process_name: str, voices: Iterable[str], start_id: str | None
+) -> PlanData:
+    """Titolo e perimetro del processo intero, non quelli dell'ultima fonte letta."""
+    names = list(voices)
+    if len(names) < 2:
+        return data
+    labels = _node_labels(data)
+    boundaries = data.get("boundaries") or {}
+    first = labels.get(start_id or "") or boundaries.get("start_event")
+    last = boundaries.get("success_end")
+    span = f"Da «{first}» a «{labels.get(last, last)}». " if first and last else ""
+    return {**data, "title": process_name, "scope": f"{span}Ricostruito da {len(names)} fonti: {', '.join(names)}."}

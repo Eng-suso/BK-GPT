@@ -45,6 +45,15 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from backend.agents.plan_coherence import (
+    close_loose_pieces,
+    closing_step,
+    describe_whole_process,
+    ends_have_no_way_out,
+    merge_told_twice,
+    one_company,
+    other_triggers_are_paths,
+)
 from backend.agents.plan_provenance import content_stems
 from backend.process_understanding import (
     ProcessUnderstanding,
@@ -92,6 +101,13 @@ class SameElementGroup(BaseModel):
         description="Gli id degli elementi che sono la stessa cosa: almeno due, tutti dello stesso tipo."
     )
     reason: str = Field(description="Perche' sono lo stesso elemento, in una frase, in italiano.")
+    same_outcomes: list[list[str]] = Field(
+        default_factory=list,
+        description=(
+            "Solo per le decisioni: gli esiti che le voci chiamano in modo diverso ma sono lo stesso esito, "
+            "come [\"Approvata\", \"Richiesta approvata\"]. Le etichette copiate da esiti."
+        ),
+    )
 
 
 class VoiceHandoff(BaseModel):
@@ -99,7 +115,10 @@ class VoiceHandoff(BaseModel):
 
     from_id: str = Field(description="L'id del passaggio, raccontato da una voce, dopo cui il lavoro passa di mano.")
     to_id: str = Field(
-        description="Fra i candidati_inizio, l'id del punto in cui un'altra voce entra in scena e riprende il lavoro."
+        description=(
+            "L'id del punto in cui un'altra voce riprende il lavoro: di norma uno dei candidati_inizio, "
+            "oppure il passaggio a cui quella voce salta senza vedere cio' che c'e' in mezzo."
+        )
     )
     reason: str = Field(description="Perche' il lavoro passa da li', in una frase, in italiano.")
 
@@ -151,6 +170,8 @@ etichette, quindi lo stesso passaggio raccontato da due voci compare due volte.
    manutenzione"). Se e' lo stesso momento del processo, e' lo stesso passaggio.
    Quando due voci non concordano davvero su chi lo fa o su quando avviene, non
    raggruppare: il disaccordo va mostrato, non nascosto.
+   Per due decisioni uguali indica in same_outcomes gli esiti che coincidono
+   anche se detti con parole diverse ("Respinta", "Richiesta rifiutata").
    Una persona e il ruolo o l'ufficio con cui le fonti la presentano ("Francesca
    Neri (Ufficio Acquisti)", "Laura Conti, Responsabile Ufficio Tecnico") sono
    lo stesso attore: raggruppali, anche se li nomina una voce sola. Il processo
@@ -161,6 +182,12 @@ etichette, quindi lo stesso passaggio raccontato da due voci compare due volte.
    scena, indica in from_id il passaggio di un'ALTRA voce dopo cui il lavoro le
    arriva ("assegno la segnalazione al tecnico"), e in to_id quel candidato. Solo
    quando le fonti dicono che il lavoro passa da li'; altrimenti niente.
+   from_id puo' essere la fine di una voce ("ordine inviato") se un'altra
+   racconta cosa succede dopo ("arriva la fattura"): la fine di una voce non e'
+   la fine del processo. Una fine negativa ("richiesta respinta") resta una fine.
+   Se una voce salta dei passaggi che un'altra racconta ("approvata, poi arriva
+   la merce" mentre gli acquisti in mezzo emettono l'ordine), indica in from_id
+   l'ultimo dei passaggi saltati e in to_id quello a cui la voce salta.
 3. process_start_id: fra i candidati_inizio, l'elemento da cui parte l'intero
    processo - il fabbisogno o l'evento che lo innesca - e non il punto in cui una
    singola voce entra in scena. null se le fonti non lo dicono.
@@ -478,7 +505,7 @@ def _fuse(survivor: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
     return fused
 
 
-def _named_together(entries: list[dict[str, Any]]) -> bool:
+def _named_together(entries: list[dict[str, Any]], source_texts: Iterable[str] = ()) -> bool:
     """Ogni coppia di attori e' detta la stessa da una citazione: "Laura Conti (Facility Manager)".
 
     Una persona e il suo ruolo non condividono parole, ma la fonte li lega da
@@ -490,8 +517,11 @@ def _named_together(entries: list[dict[str, Any]]) -> bool:
     labels = [str(entry.get("label") or "").strip().casefold() for entry in entries]
     if not all(labels):
         return False
+    # Oltre alle citazioni degli attori si legge la fonte: "Sara Fontana (Buyer,
+    # Ufficio Acquisti)" sta nell'intestazione, che nessun estrattore cita.
+    texts = [str(text).casefold() for text in source_texts]
     quotes = [
-        [str(text).casefold() for text in entry.get("source_evidence") or []]
+        [str(text).casefold() for text in entry.get("source_evidence") or []] + texts
         for entry in entries
     ]
 
@@ -540,6 +570,7 @@ def _validate_group(
     actor_alias: dict[str, str],
     linked: set[frozenset],
     origins: dict[str, list[str]],
+    source_texts: tuple[str, ...] = (),
 ) -> tuple[list[str] | None, str]:
     """Il gruppo regge? Ritorna i membri in ordine di piano, o il motivo del rifiuto."""
     kind_field = _KIND_FIELD[group.kind]
@@ -564,7 +595,9 @@ def _validate_group(
     # Una voce che dice "Paolo Marchetti (Capo Manutenzione)" sta dicendo lei
     # stessa che sono lo stesso attore: per loro non servono parole in comune
     # ne' una seconda voce.
-    appositive = group.kind == "actor" and _named_together([by_id[item] for item in members])
+    appositive = group.kind == "actor" and _named_together(
+        [by_id[item] for item in members], source_texts
+    )
     if not appositive and not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
         return None, "etichette senza parole in comune"
 
@@ -623,6 +656,8 @@ def _elements_for_request(
                 item["domanda"] = entry["question"]
             if entry.get("type"):
                 item["natura"] = entry["type"]
+            if entry.get("outcome_details") or entry.get("outcomes"):
+                item["esiti"] = [outcome["label"] for outcome in entry.get("outcome_details") or []] or entry["outcomes"]
             if entry.get("actor_ids"):
                 item["attori"] = [actor_labels.get(actor, actor) for actor in entry["actor_ids"]]
             evidence = [str(text)[:EVIDENCE_PREVIEW_CHARS] for text in (entry.get("source_evidence") or [])[:2]]
@@ -678,6 +713,7 @@ def _unify(
     *,
     origins: dict[str, list[str]],
     source_paths: dict[str, list[str]],
+    source_texts: tuple[str, ...] = (),
 ) -> tuple[dict[str, Any], dict[str, str], list[UnifiedElement], list[DiscardedGroup]]:
     """Applica i gruppi che reggono, e non dichiara riuscita una riscrittura che non si rilegge."""
     linked = _linked_pairs(data, source_paths)
@@ -697,6 +733,7 @@ def _unify(
             actor_alias=actor_alias,
             linked=linked,
             origins=origins,
+            source_texts=source_texts,
         )
         if members is None:
             discarded.append(DiscardedGroup(group.kind, tuple(group.element_ids), why))
@@ -737,6 +774,63 @@ def _unify(
     return rewritten, node_alias, unified, discarded
 
 
+def _skips_ahead(data: dict[str, Any], source: str, target: str, kind_of: dict[str, str]) -> bool:
+    """Una voce arriva a `target` saltando dei passaggi che un'altra racconta fino a `source`.
+
+    Vale solo se chi porta a `target` porta anche a `source`, e se `target` non
+    viene gia' prima: altrimenti il legame inventerebbe un ordine o un ciclo.
+    """
+    if kind_of.get(target) != "step":
+        return False
+    graph = _build_graph(data, [], {})
+    if source not in graph.predecessors or source in _reach(graph, target):
+        return False
+    before = graph.predecessors[target]
+    return bool(before) and all(source in _reach(graph, node) for node in before)
+
+
+def _same_exit(data: dict[str, Any], source: str, target: str, same_outcomes: dict[str, list[list[str]]]) -> bool:
+    """Vero quando due voci fanno seguire `source` e `target` allo stesso esito.
+
+    "Se e' incompleta la rimando" e "se e' incompleta la integro" sono la stessa
+    uscita vista dalle due parti: prima l'uno, poi l'altro.
+    """
+    for decision_id, groups in same_outcomes.items():
+        for group in groups:
+            names = {_folded(name) for name in group}
+            reached = {
+                edge["target_id"]
+                for edge in data.get("flow_edges") or []
+                if edge["source_id"] == decision_id and names & {_folded(edge.get("label")), _folded(edge.get("condition"))}
+            } | {
+                outcome.get("target_ref")
+                for decision in data.get("decisions") or []
+                if decision["id"] == decision_id
+                for outcome in decision.get("outcome_details") or []
+                if _folded(outcome.get("label")) in names
+            }
+            if {source, target} <= reached:
+                return True
+    return False
+
+
+def _shortcuts(data: dict[str, Any], source: str, target: str) -> set[tuple[str, str]]:
+    """Le frecce di `source` verso cio' che ora si raggiunge passando da `target`.
+
+    Da un passaggio parte un seguito solo: "la rimando, poi la ricontrollo"
+    salta l'integrazione che l'altra voce racconta in mezzo.
+    """
+    graph = _build_graph({**data, "flow_edges": [e for e in data.get("flow_edges") or [] if e["source_id"] != source]}, [], {})
+    if target not in graph.predecessors:
+        return set()
+    beyond = _reach(graph, target) - {target, source}
+    return {
+        (source, edge["target_id"])
+        for edge in data.get("flow_edges") or []
+        if edge["source_id"] == source and edge["target_id"] in beyond
+    }
+
+
 def _link_voices(
     data: dict[str, Any],
     handoffs: list[VoiceHandoff],
@@ -744,6 +838,7 @@ def _link_voices(
     entries: list[str],
     start: str | None,
     origins: dict[str, list[str]],
+    same_outcomes: dict[str, list[list[str]]],
 ) -> tuple[dict[str, Any], dict[str, str], list[dict[str, str]], list[DiscardedGroup]]:
     """Lega il punto in cui una voce entra in scena al passaggio dell'altra voce che glielo passa.
 
@@ -766,23 +861,31 @@ def _link_voices(
     start_events = {
         entry.get("id") for entry in data.get("events") or [] if entry.get("type") == "start"
     }
+    end_events = {entry.get("id") for entry in data.get("events") or [] if entry.get("type") == "end"}
     alias: dict[str, str] = {}
     edges: list[dict[str, Any]] = []
     linked: list[dict[str, str]] = []
     discarded: list[DiscardedGroup] = []
+    waited: set[str] = set()
+    shortcuts: set[tuple[str, str]] = set()
     for handoff in handoffs:
         pair = (handoff.from_id, handoff.to_id)
         missing = [item for item in pair if item not in kind_of]
         # Un inizio gia' assorbito vale il passaggio in cui e' stato assorbito.
         source = alias.get(handoff.from_id, handoff.from_id)
+        # La fine di una voce, quando un'altra riprende da li', e' il passaggio
+        # che la chiudeva. Un esito di decisione ("respinta") resta una fine.
+        closed_by = closing_step(data, source) if source in end_events else None
         why = ""
         if missing:
             why = "elementi non presenti nel piano: " + ", ".join(missing)
-        elif kind_of.get(source) != "step":
-            # Da una fine o da una decisione non parte lavoro: una fine con un
-            # flusso in uscita non e' piu' una fine.
-            why = "il lavoro passa di mano dopo un passaggio, non dopo una fine o una decisione"
-        elif handoff.to_id not in entries or handoff.to_id == start:
+        elif closed_by is None and kind_of.get(source) != "step":
+            why = "il lavoro passa di mano dopo un passaggio, non dopo una decisione o un suo esito"
+        elif handoff.to_id == start or (
+            handoff.to_id not in entries
+            and not _skips_ahead(data, closed_by or source, handoff.to_id, kind_of)
+            and not _same_exit(data, source, handoff.to_id, same_outcomes)
+        ):
             why = "il punto di arrivo non e' un punto in cui una voce entra in scena"
         elif handoff.to_id in {item["to_id"] for item in linked}:
             why = "punto di arrivo gia' legato"
@@ -793,8 +896,14 @@ def _link_voices(
         if why:
             discarded.append(DiscardedGroup("handoff", pair, why))
             continue
+        if closed_by is not None:
+            alias[source] = closed_by
+            source = closed_by
+            if handoff.to_id in start_events:
+                waited.add(handoff.to_id)
         linked.append({"from_id": source, "to_id": handoff.to_id, "reason": handoff.reason})
-        if handoff.to_id in start_events:
+        shortcuts |= _shortcuts(data, source, handoff.to_id)
+        if handoff.to_id in start_events and handoff.to_id not in waited:
             alias[handoff.to_id] = source
         else:
             edges.append(
@@ -810,8 +919,17 @@ def _link_voices(
         return data, {}, [], discarded
 
     out = json.loads(json.dumps(data))
-    out["events"] = [entry for entry in out.get("events") or [] if entry.get("id") not in alias]
-    out["flow_edges"] = [*(out.get("flow_edges") or []), *edges]
+    # Fra la fine di una voce e l'inizio di un'altra c'e' un'attesa vera ("fattura
+    # ricevuta"): l'evento resta, in mezzo al flusso.
+    out["events"] = [
+        {**entry, "type": "intermediate"} if entry.get("id") in waited else entry
+        for entry in out.get("events") or []
+        if entry.get("id") not in alias
+    ]
+    out["flow_edges"] = [
+        *(edge for edge in out.get("flow_edges") or [] if (edge["source_id"], edge["target_id"]) not in shortcuts),
+        *edges,
+    ]
     out = rewrite_references(out, alias, {})
     leftovers = _leftover_references(out, set(alias))
     before = process_understanding_diagnostics(ProcessUnderstanding.model_validate(data)).blocking
@@ -1078,12 +1196,19 @@ def derive_path_order(
     reached = _reach(graph, anchor) if anchor else set()
     unordered = [node for node in out.get("main_success_path") or out.get("sequence") or [] if node not in reached]
 
-    findings = [item for item in out.get("consultant_findings") or [] if item.get("id") != ORDER_FINDING_ID]
-    if unordered:
-        labels = _labels_by_id(out)
-        findings.append(_order_finding([labels.get(node, node) for node in unordered], len(unordered)))
-    out["consultant_findings"] = findings
+    out, unordered = _declare_unordered(out, unordered)
     return out, anchor, basis, unordered
+
+
+def _declare_unordered(data: dict[str, Any], unordered: list[str]) -> tuple[dict[str, Any], list[str]]:
+    """Il rilievo sui passaggi del percorso principale che nessuna fonte colloca, e quali restano."""
+    path = data.get("main_success_path") or data.get("sequence") or []
+    still = [node for node in unordered if node in path]
+    findings = [item for item in data.get("consultant_findings") or [] if item.get("id") != ORDER_FINDING_ID]
+    if still:
+        labels = _labels_by_id(data)
+        findings.append(_order_finding([labels.get(node, node) for node in still], len(still)))
+    return {**data, "consultant_findings": findings}, still
 
 
 def _declared_start(data: dict[str, Any]) -> set[str]:
@@ -1117,6 +1242,9 @@ def _boundaries_for_order(
     start_id: str | None,
     source_paths: dict[str, list[str]],
     partial_boundaries: dict[str, dict[str, Any]],
+    *,
+    loose: set[str],
+    merged_ends: set[str],
 ) -> dict[str, Any] | None:
     """L'inizio e la fine dichiarati dalle voci che li raccontano.
 
@@ -1131,6 +1259,13 @@ def _boundaries_for_order(
     merged = dict(data.get("boundaries") or {})
     labels = _labels_by_id(data)
     changed = False
+
+    for key in ("failure_ends", "terminating_ends", "in_scope", "out_of_scope"):
+        told = _dedupe(item for boundaries in partial_boundaries.values() for item in boundaries.get(key) or [])
+        told = [item for item in told if _folded(item) not in merged_ends]
+        if told != (merged.get(key) or []):
+            merged[key] = told
+            changed = True
 
     if start_id:
         keys = {_folded(start_id), _folded(labels.get(start_id))}
@@ -1151,7 +1286,9 @@ def _boundaries_for_order(
                 merged[key] = declared[key]
                 changed = True
 
-    path = data.get("main_success_path") or data.get("sequence") or []
+    # La fine del processo e' quella del flusso che parte dall'inizio, non quella
+    # di un pezzo che nessuna fonte gli aggancia.
+    path = [node for node in data.get("main_success_path") or data.get("sequence") or [] if node not in loose]
     if path:
         voice = next(
             (name for name, told in source_paths.items() if told and told[-1] == path[-1]),
@@ -1167,6 +1304,24 @@ def _boundaries_for_order(
     return merged if changed else None
 
 
+def _end_names(data: dict[str, Any]) -> set[str]:
+    return {_folded(event[key]) for event in data.get("events") or [] if event.get("type") == "end" for key in ("id", "label")}
+
+
+def _outcomes_of_unified_decisions(
+    verdict: PlanUnificationVerdict, unified: list[UnifiedElement]
+) -> dict[str, list[list[str]]]:
+    """Per ogni decisione unificata, gli esiti che le voci chiamano in modo diverso."""
+    outcomes: dict[str, list[list[str]]] = {}
+    for item in unified:
+        if item.kind == "decision":
+            members = {item.id, *item.absorbed_ids}
+            outcomes[item.id] = next(
+                (g.same_outcomes for g in verdict.groups if g.kind == "decision" and set(g.element_ids) == members), []
+            )
+    return outcomes
+
+
 # --- ingresso ----------------------------------------------------------------
 
 
@@ -1179,6 +1334,7 @@ def consolidate_plan(
     partial_boundaries: dict[str, dict[str, Any]] | None = None,
     unifier: PlanUnifier | None = None,
     skip_note: str = "",
+    source_texts: tuple[str, ...] = (),
 ) -> PlanConsolidation:
     """Unifica i doppioni e deduce l'ordine del percorso principale.
 
@@ -1192,6 +1348,8 @@ def consolidate_plan(
             rapporto lo dice.
         skip_note: Perche' `unifier` manca, quando chi chiama lo sa: "modello
             non configurato" e "fonti non lette" sono due guasti diversi.
+        source_texts: Il testo delle fonti: vi si cerca se due nomi di attore
+            sono presentati come la stessa persona o lo stesso ruolo.
 
     Returns:
         Il piano consolidato, con cio' che e' stato unito, scartato e ordinato.
@@ -1210,6 +1368,7 @@ def consolidate_plan(
     discarded: list[DiscardedGroup] = []
     handoffs: list[dict[str, str]] = []
     agent_start: str | None = None
+    same_outcomes: dict[str, list[list[str]]] = {}
 
     if unifier is not None:
         members = _dedupe([*(data.get("main_success_path") or []), *(data.get("sequence") or [])])
@@ -1233,9 +1392,10 @@ def consolidate_plan(
         else:
             status, note = "done", ""
             data, node_alias, unified, discarded = _unify(
-                data, verdict, origins=origins, source_paths=paths
+                data, verdict, origins=origins, source_paths=paths, source_texts=source_texts
             )
             paths = {name: _remap_list(path, node_alias) for name, path in paths.items()}
+            same_outcomes = _outcomes_of_unified_decisions(verdict, unified)
             chosen = verdict.process_start_id
             if chosen and chosen in candidates:
                 agent_start = node_alias.get(chosen, chosen)
@@ -1257,19 +1417,39 @@ def consolidate_plan(
                 entries=[node_alias.get(item, item) for item in candidates],
                 start=agent_start,
                 origins=origins,
+                same_outcomes=same_outcomes,
             )
             discarded.extend(link_discarded)
             paths = {name: _remap_list(path, link_alias) for name, path in paths.items()}
 
+    told_ends = _end_names(data)
+    data = ends_have_no_way_out(merge_told_twice(data, same_outcomes))
+    drawn = {entry["id"] for kind in _NODE_KINDS for entry in data[_KIND_FIELD[kind]]}
+    paths = {name: [node for node in path if node in drawn] for name, path in paths.items()}
     ordered, start_id, basis, unordered = derive_path_order(
         data,
         source_paths=paths,
         start_id=agent_start,
         start_basis="agent" if agent_start else "none",
     )
-    boundaries = _boundaries_for_order(ordered, start_id, paths, partial_boundaries or {})
+    boundaries = _boundaries_for_order(
+        ordered,
+        start_id,
+        paths,
+        partial_boundaries or {},
+        loose=set(unordered),
+        merged_ends=told_ends - _end_names(data),
+    )
     if boundaries:
         ordered["boundaries"] = boundaries
+    if len(paths) > 1:
+        ordered = close_loose_pieces(
+            ordered, start_id=start_id, source_paths=paths, partial_boundaries=partial_boundaries or {}
+        )
+        ordered = other_triggers_are_paths(ordered, start_id)
+        ordered, unordered = _declare_unordered(ordered, unordered)
+        ordered = one_company(ordered)
+        ordered = describe_whole_process(ordered, process_name=process_name, voices=paths, start_id=start_id)
 
     return PlanConsolidation(
         process=ProcessUnderstanding.model_validate(ordered),
