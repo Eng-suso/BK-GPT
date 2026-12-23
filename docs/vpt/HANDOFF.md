@@ -1,15 +1,15 @@
 # Dove siamo adesso
 
-## Matrice BPI: M5b pronto (2026-12-23)
+## Matrice BPI: M7 pronto (2026-12-23)
 
-M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate dai dati» è sul branch
-`claude/sweet-hopper-l0d8xk`, PR da aprire con il via di Sohayb. Motore `backend/eventlog/links.py` (due log) e
-`process_links.py` (tutta l'azienda), API `/clients/{id}/process-links`, migrazione workspace `0053_event_log_links`. A schermo:
-`projects/processLinks.ts` e `components/ProcessPassages.tsx`, in Panoramica (aree e interdipendenze) e in «Mappa e catena».
-42 valori su 42 uguali al calcolo indipendente. Limiti nella voce M5b di `LOG.md`.
+M1-M5b sono su `main` (M5b con la PR #286). M7 «To-Be misurato» è sul branch `claude/sweet-hopper-l0d8xk`, PR da aprire con il
+via di Sohayb. Una proposta disegnata si apre con «Misura l'effetto» dalla review o dal pannello Scenari: DeliR chiede solo i
+valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backend/simulation/drawings.py` (scenario dal disegno) e
+`drawing_effects.py` (regole e processi a valle), migrazione workspace `0054_scenario_drawing`. A schermo
+`ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
+Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
 
-Prossimi, nell'ordine: M7 (To-Be misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
-`MATRICE-BPIC19.md`. M7 può partire dai passaggi di M5b per dire l'effetto sui processi a valle.
+Prossimo: M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
 
