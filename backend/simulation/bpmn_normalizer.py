@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ElementTree
 
-from backend.bpmn.unfold import unfold_phases
+from backend.simulation.unfold import unfold_phases
 from backend.simulation.timers import (
     DELIR_SIM_NS,
     ESCALATION_AFTER,

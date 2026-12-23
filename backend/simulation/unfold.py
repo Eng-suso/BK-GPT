@@ -1,6 +1,6 @@
 """Rimette su un piano solo un processo disegnato per fasi.
 
-La divisione in fasi (`phases.py`) serve a chi legge. Chi esegue - la
+La divisione in fasi (`bpmn/phases.py`) serve a chi legge. Chi esegue - la
 simulazione - ha bisogno dei passaggi uno dopo l'altro, con i loro rami. Ogni
 fine e ogni inizio di fase dicono quale collegamento della vista d'insieme
 continuano (`continues`): seguendoli si torna al processo di partenza, senza

@@ -122,7 +122,7 @@ class BPMNFlowNode(BaseModel):
     triggeredByEvent: bool = False
     eventSubProcessStart: BPMNFlowNode | None = None
     # A phase's end event: the flows of the overview it hands the work to
-    # (`unfold.py` reads them to put the process back on one level).
+    # (`simulation/unfold.py` reads them to put the process back on one level).
     continues: list[str] = Field(default_factory=list)
     documentation: str | None = None
     sourceRefs: list[str] = Field(default_factory=list)

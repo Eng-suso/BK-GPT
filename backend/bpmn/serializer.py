@@ -6,7 +6,7 @@ import json
 from html import escape
 
 from backend.bpmn._helpers import documentation_xml, element_documentation
-from backend.bpmn.unfold import CONTINUES_XML_ATTRIBUTE, PHASES_NAMESPACE, PHASES_PREFIX
+from backend.simulation.unfold import CONTINUES_XML_ATTRIBUTE, PHASES_NAMESPACE, PHASES_PREFIX
 from backend.bpmn.models import (
     ACTIVITY_NODE_TYPES as _ACTIVITY_NODE_TYPES,
     BPMNSemanticModel,
