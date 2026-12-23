@@ -11,10 +11,14 @@ import { Skeleton } from "@/ui/skeleton";
 
 import { formatCount, formatDuration, formatPercent } from "../simulationResults";
 import { crossesZero, parityReading } from "./comparisonView";
+import { Choice, ConcludedCases } from "./ConcludedCases";
+import { useLang } from "./useLang";
 import type { ComparisonAnswer, ComparisonChoices } from "./eventLogTypes";
 import { useEventLogComparison } from "./useEventLogImport";
 
 const KEY = "simulation.eventLog.comparison";
+/** Come il backend: con piu' colonne i gruppi diventano troppo piccoli per dire qualcosa. */
+const MAX_COLUMNS = 3;
 
 /**
  * Confronti che non hanno bisogno del disegno: tempo fra due passi, passi ripetuti,
@@ -27,7 +31,7 @@ export function ComparisonStep({ eventLogId, mappedAt, onNext }: {
   onNext: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("process");
-  const [choices, setChoices] = React.useState<ComparisonChoices>({ closedBy: [], groupBy: "", first: "", then: "", step: "" });
+  const [choices, setChoices] = React.useState<ComparisonChoices>({ closedBy: [], groupBy: [], first: "", then: "", step: "" });
   const query = useEventLogComparison(eventLogId, mappedAt, choices);
   const pick = (patch: Partial<ComparisonChoices>) => setChoices((current) => ({ ...current, ...patch }));
   const result = query.data ?? null;
@@ -44,7 +48,7 @@ export function ComparisonStep({ eventLogId, mappedAt, onNext }: {
       {!result && !query.isError && <Skeleton className="h-24 w-full" />}
       {result && (
         <>
-          <ConcludedCases result={result} choices={choices} onPick={pick} />
+          <ConcludedCases report={result} note={t(`${KEY}.onlyConcluded`)} onChange={(closedBy) => pick({ closedBy })} />
           <BetweenSteps result={result} choices={choices} onPick={pick} />
           <RepeatedSteps result={result} />
           <StepWeight result={result} choices={choices} onPick={pick} />
@@ -57,70 +61,6 @@ export function ComparisonStep({ eventLogId, mappedAt, onNext }: {
 }
 
 type PartProps = { result: ComparisonAnswer; choices: ComparisonChoices; onPick: (patch: Partial<ComparisonChoices>) => void };
-
-function useLang(): "it" | "en" {
-  return useTranslation("process").i18n.language?.startsWith("it") ? "it" : "en";
-}
-
-function Choice({ label, value, options, empty, onChange }: {
-  label: string;
-  value: string;
-  options: string[];
-  empty?: string;
-  onChange: (value: string) => void;
-}): React.JSX.Element {
-  return (
-    <label className="sim-field">
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {empty !== undefined && <option value="">{empty}</option>}
-        {options.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
-    </label>
-  );
-}
-
-/** Che cosa vuol dire "concluso": un processo puo' finire in piu' modi, e lo sa il consulente. */
-function ConcludedCases({ result, onPick }: PartProps): React.JSX.Element {
-  const { t } = useTranslation("process");
-  const lang = useLang();
-  const [main, ...others] = result.closed_by;
-  return (
-    <div className="sim-comparison-part">
-      <Choice label={t(`${KEY}.closedBy`)} value={main} options={result.steps} onChange={(step) => onPick({ closedBy: [step, ...others.filter((other) => other !== step)] })} />
-      {others.length > 0 && (
-        <ul className="sim-comparison-endings" aria-label={t(`${KEY}.alsoClosedBy`)}>
-          {others.map((step) => (
-            <li key={step}>
-              <span>{t(`${KEY}.orStep`, { step })}</span>
-              <Button size="icon" variant="ghost" aria-label={t(`${KEY}.dropEnding`, { step })} onClick={() => onPick({ closedBy: result.closed_by.filter((other) => other !== step) })}>
-                <X aria-hidden className="size-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="sim-eventlog-hint">
-        {t(`${KEY}.concluded`, { concluded: formatCount(result.concluded, lang), total: formatCount(result.cases, lang) })}
-      </p>
-      {result.other_endings.length > 0 && (
-        <>
-          <p className="sim-eventlog-hint">{t(`${KEY}.otherEndings`)}</p>
-          <ul className="sim-comparison-endings">
-            {result.other_endings.map((ending) => (
-              <li key={ending.activity}>
-                <span>{ending.activity}<small>{t("simulation.eventLog.conformance.cases", { count: ending.cases, value: formatCount(ending.cases, lang) })}</small></span>
-                <Button size="sm" variant="outline" aria-label={t(`${KEY}.addEndingLabel`, { step: ending.activity })} onClick={() => onPick({ closedBy: [...result.closed_by, ending.activity] })}>
-                  {t(`${KEY}.addEnding`)}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  );
-}
 
 function BetweenSteps({ result, choices, onPick }: PartProps): React.JSX.Element {
   const { t } = useTranslation("process");
@@ -194,15 +134,38 @@ function RepeatedSteps({ result }: { result: ComparisonAnswer }): React.JSX.Elem
 
 function GroupChoice({ result, choices, onPick, label }: PartProps & { label: string }): React.JSX.Element {
   const { t } = useTranslation("process");
+  const [first = "", ...others] = choices.groupBy;
+  const left = result.columns.filter((column) => !choices.groupBy.includes(column));
   return result.columns.length === 0
     ? <p className="sim-eventlog-hint">{t(`${KEY}.noColumns`)}</p>
-    : <Choice label={label} value={choices.groupBy} options={result.columns} empty={t(`${KEY}.chooseColumn`)} onChange={(groupBy) => onPick({ groupBy })} />;
+    : (
+      <div className="sim-comparison-columns">
+        <Choice label={label} value={first} options={result.columns} empty={t(`${KEY}.chooseColumn`)}
+          onChange={(column) => onPick({ groupBy: column ? [column, ...others.filter((other) => other !== column)] : [] })} />
+        {others.length > 0 && (
+          <ul className="sim-comparison-endings">
+            {others.map((column) => (
+              <li key={column}>
+                <span>{t(`${KEY}.andColumn`, { column })}</span>
+                <Button size="icon" variant="ghost" aria-label={t(`${KEY}.dropColumn`, { column })} onClick={() => onPick({ groupBy: choices.groupBy.filter((other) => other !== column) })}>
+                  <X aria-hidden className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {first && choices.groupBy.length < MAX_COLUMNS && left.length > 0 && (
+          <Choice label={t(`${KEY}.togetherWith`)} value="" options={left} empty={t(`${KEY}.addColumn`)} onChange={(column) => onPick({ groupBy: [...choices.groupBy, column] })} />
+        )}
+      </div>
+    );
 }
 
 function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
   const { t } = useTranslation("process");
   const lang = useLang();
   const { asked, effect, parity } = result;
+  const column = asked.groupBy.join(" · ");
   const difference = (seconds: number) => t(`${KEY}.weight.${seconds < 0 ? "less" : "more"}`, { value: formatDuration(Math.abs(seconds), lang) });
   const margin = (seconds: number) => `± ${formatDuration(seconds, lang)}`;
   const on = (sides: { cases_with: number; cases_without: number }) =>
@@ -218,9 +181,9 @@ function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
       {asked.step && !effect && <InlineNotice title={t(`${KEY}.weight.tooFew`)} />}
       {effect && (
         <>
-          {asked.groupBy && (parity
-            ? <InlineNotice title={t(`${KEY}.weight.reading.${parityReading(effect, parity)}`, { column: asked.groupBy })} />
-            : <InlineNotice tone="warning" title={t(`${KEY}.weight.noParity`, { column: asked.groupBy })} />)}
+          {column && (parity
+            ? <InlineNotice title={t(`${KEY}.weight.reading.${parityReading(effect, parity)}`, { column })} />
+            : <InlineNotice tone="warning" title={t(`${KEY}.weight.noParity`, { column })} />)}
           <table className="sim-gap-table">
             <thead>
               <tr>
@@ -237,7 +200,7 @@ function StepWeight({ result, choices, onPick }: PartProps): React.JSX.Element {
               </tr>
               {parity && (
                 <tr>
-                  <th scope="row">{t(`${KEY}.weight.parity`, { column: asked.groupBy })}<small>{on(parity)}</small></th>
+                  <th scope="row">{t(`${KEY}.weight.parity`, { column })}<small>{on(parity)}</small></th>
                   <td>{difference(parity.typical)}</td>
                   <td>{difference(parity.average)}<small>{margin(parity.average_margin)}</small></td>
                 </tr>
@@ -277,7 +240,7 @@ function CaseGroups({ result, choices, onPick }: PartProps): React.JSX.Element {
             <table className="sim-gap-table">
               <thead>
                 <tr>
-                  <th scope="col">{asked.groupBy}</th>
+                  <th scope="col">{asked.groupBy.join(" · ")}</th>
                   <th scope="col">{t(`${KEY}.groups.duration`)}<small>{t(`${KEY}.median`)}</small></th>
                   {between && <th scope="col">{t(`${KEY}.groups.between`)}<small>{t(`${KEY}.median`)}</small></th>}
                   <th scope="col">{t(`${KEY}.groups.repeated`)}</th>

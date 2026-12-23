@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from urllib.parse import urlparse
 
+from backend.llm_config import supports_reasoning_controls
 from backend.settings import settings
 
 def mem0_user_id(consultant_id: str) -> str:
@@ -87,6 +88,13 @@ def _config() -> dict:
                 "api_key": settings.mem0_llm_api_key or settings.openai_api_key,
                 # Gli host autorizzati: senza, Mem0 seguirebbe OPENAI_BASE_URL dell'ambiente.
                 "openai_base_url": route(Destination.MEMORY_EXTRACTION).url,
+                # Mem0 riconosce da se' solo i `gpt-5*`: agli altri modelli che ragionano
+                # manderebbe `max_tokens` e una temperatura che OpenAI rifiuta con 400.
+                **(
+                    {"is_reasoning_model": True, "reasoning_effort": "none"}
+                    if supports_reasoning_controls(settings.mem0_llm_model)
+                    else {}
+                ),
             },
         },
         "embedder": {

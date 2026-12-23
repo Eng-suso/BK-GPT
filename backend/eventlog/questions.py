@@ -10,9 +10,9 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
-from backend.eventlog import analysis, comparisons, conformance
+from backend.eventlog import analysis, comparisons, conformance, rules
 from backend.eventlog.kpi import summarize
-from backend.eventlog.model import EventLog
+from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.periods import cases_started
 from backend.eventlog.validation import validate
 from backend.eventlog.workbench import Prepared
@@ -35,6 +35,44 @@ def compare(prepared: Prepared, **choices: Any) -> comparisons.Comparison:
 def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]) -> conformance.ConformanceResult:
     log, _, _ = prepared.mapped()
     return conformance.check_conformance(log, bpmn_xml, matches)
+
+
+def check_rules(prepared: Prepared, **choices: Any) -> rules.RulesReport:
+    log, mapping, _ = prepared.mapped()
+    return rules.check_rules(log, prepared.table, mapping, **choices)
+
+
+def rule_cases(prepared: Prepared, **choices: Any) -> tuple[int, list[rules.CaseVerdict]]:
+    log, mapping, _ = prepared.mapped()
+    return rules.rule_cases(log, prepared.table, mapping, **choices)
+
+
+def rule_words(prepared: Prepared) -> tuple[list[str], tuple[rules.ColumnChoice, ...]]:
+    """I passi e le colonne con cui si puo' scrivere una regola."""
+    log, mapping, _ = prepared.mapped()
+    return log.activities(), rules.condition_columns(log, prepared.table, mapping)
+
+
+@dataclass(frozen=True, slots=True)
+class OpenedCase:
+    events: tuple[CanonicalEvent, ...]
+    #: Le altre colonne del file, evento per evento.
+    details: tuple[dict[str, str], ...]
+
+
+def open_case(prepared: Prepared, *, case_id: str) -> OpenedCase | None:
+    """Tutto quello che il file dice di un caso, in ordine di tempo."""
+    log, mapping, _ = prepared.mapped()
+    events = log.cases().get(case_id)
+    if events is None:
+        return None
+    shown = mapping.structure() | {mapping.resource}
+    rest = [(position, name) for position, name in enumerate(prepared.table.header) if name not in shown]
+    return OpenedCase(tuple(events), tuple(
+        {name: value for position, name in rest if (value := prepared.table.rows[event.source_row - 2][position].strip())}
+        if event.source_row else {}
+        for event in events
+    ))
 
 
 def period(prepared: Prepared, *, since: date | None, before: date | None) -> tuple[int, dict | None]:

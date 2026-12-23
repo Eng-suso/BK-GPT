@@ -21,6 +21,7 @@ from backend.workspace_storage import (
     WorkspaceBpmnVersion,
     WorkspaceClient,
     WorkspaceDecision,
+    WorkspaceComplianceRules,
     WorkspaceEventLog,
     WorkspaceEventLogPayload,
     WorkspaceProcess,
@@ -493,6 +494,7 @@ def _purge_process(session, process: WorkspaceProcess) -> list[str]:
                 storage_keys.append(row.storage_key)
             session.delete(row)
 
+    session.execute(delete(WorkspaceComplianceRules).where(WorkspaceComplianceRules.process_id == process.id))
     # Gli event log importati: prima il file, poi la riga.
     log_ids = list(session.execute(
         select(WorkspaceEventLog.id).where(WorkspaceEventLog.process_id == process.id)

@@ -15,7 +15,7 @@ MAPPING = ColumnMapping(case_id=("caso",), activity=("passo",), end="fine", time
 Trace = tuple[str, list[tuple[str, float]]]
 
 
-def _compare(traces: list[Trace], **choices: str | tuple[str, ...] | None) -> Comparison:
+def _compare(traces: list[Trace], **choices: str | list[str] | tuple[str, ...] | None) -> Comparison:
     base = datetime(2026, 1, 5)
     rows = tuple(
         (f"c{case}", step, (base + timedelta(days=day)).isoformat(), supplier, f"c{case}")
@@ -40,7 +40,7 @@ CONFOUNDED = (
 
 
 def test_a_difference_that_comes_from_the_supplier_disappears_at_parity() -> None:
-    result = _compare(CONFOUNDED, step="Sblocca", group_by="fornitore")
+    result = _compare(CONFOUNDED, step="Sblocca", group_by=["fornitore"])
 
     assert result.effect is not None and result.parity is not None
     assert result.effect.typical == 80 * DAY
@@ -55,7 +55,7 @@ def test_a_real_difference_stays_at_parity() -> None:
         for block in (True, False)
         for _ in range(12)
     ]
-    result = _compare(traces, step="Sblocca", group_by="fornitore")
+    result = _compare(traces, step="Sblocca", group_by=["fornitore"])
 
     assert result.parity is not None
     assert result.parity.typical == pytest.approx(15 * DAY)
@@ -63,7 +63,7 @@ def test_a_real_difference_stays_at_parity() -> None:
 
 def test_no_parity_when_no_group_has_enough_cases_on_both_sides() -> None:
     traces = [_order("lento", 100, block=True)] * 20 + [_order("rapido", 20)] * 20
-    result = _compare(traces, step="Sblocca", group_by="fornitore")
+    result = _compare(traces, step="Sblocca", group_by=["fornitore"])
 
     assert result.effect is not None
     assert result.parity is None
@@ -71,7 +71,7 @@ def test_no_parity_when_no_group_has_enough_cases_on_both_sides() -> None:
 
 def test_open_cases_do_not_shorten_the_durations() -> None:
     open_case: Trace = ("lento", [("Ordine", 0), ("Sblocca", 1)])
-    result = _compare([*CONFOUNDED, *[open_case] * 15], group_by="fornitore")
+    result = _compare([*CONFOUNDED, *[open_case] * 15], group_by=["fornitore"])
 
     assert (result.cases, result.concluded, result.closed_by) == (95, 80, ("Paga",))
     assert [(group.value, group.duration.cases, group.duration.typical / DAY) for group in result.groups] == [
@@ -80,7 +80,7 @@ def test_open_cases_do_not_shorten_the_durations() -> None:
 
 
 def test_groups_tell_how_often_the_chosen_step_happens() -> None:
-    result = _compare(CONFOUNDED, step="Sblocca", group_by="fornitore")
+    result = _compare(CONFOUNDED, step="Sblocca", group_by=["fornitore"])
     assert {group.value: group.step_share for group in result.groups} == {"lento": 0.75, "rapido": 0.25}
 
 
@@ -118,7 +118,7 @@ def test_unknown_choices_are_refused() -> None:
     with pytest.raises(UnknownChoice, match="Spedisci"):
         _compare(CONFOUNDED, step="Spedisci")
     with pytest.raises(UnknownChoice, match="documento"):
-        _compare(CONFOUNDED, group_by="documento")
+        _compare(CONFOUNDED, group_by=["documento"])
 
 
 def test_a_process_may_end_in_more_than_one_way() -> None:
@@ -174,3 +174,28 @@ def test_the_margin_covers_a_difference_that_is_only_noise() -> None:
     real = [_order("a", 20 + (number * 7) % 13 + (15 if number % 2 == 0 else 0), block=number % 2 == 0) for number in range(80)]
     effect = _compare(real, step="Sblocca").effect
     assert effect is not None and effect.average > effect.average_margin
+
+
+def test_parity_can_hold_two_columns_at_once() -> None:
+    # La durata dipende da fornitore E sede: con una colonna sola resta una differenza che non viene dal passo.
+    days = {("a", "nord"): 10, ("a", "sud"): 60, ("b", "nord"): 30, ("b", "sud"): 120}
+    many = {("a", "nord"): (10, 30), ("a", "sud"): (30, 10), ("b", "nord"): (10, 30), ("b", "sud"): (30, 10)}
+    base = datetime(2026, 1, 5)
+    rows = []
+    for (supplier, site), (having, lacking) in many.items():
+        for number in range(having + lacking):
+            case = f"{supplier}-{site}-{number}"
+            steps = [("Ordine", 0), *([("Sblocca", 1)] if number < having else []), ("Paga", days[supplier, site])]
+            rows += [(case, step, (base + timedelta(days=day)).isoformat(), supplier, site) for step, day in steps]
+    table = Table(header=("caso", "passo", "fine", "fornitore", "sede"), rows=tuple(rows))
+    log, _ = apply_mapping(table, MAPPING)
+
+    def average(*columns: str) -> float:
+        parity = compare_groups(log, table, MAPPING, step="Sblocca", group_by=columns).parity
+        assert parity is not None
+        return parity.average
+
+    assert average("fornitore") > DAY
+    assert average("fornitore", "sede") == pytest.approx(0)
+    groups = compare_groups(log, table, MAPPING, group_by=("fornitore", "sede")).groups
+    assert {group.value for group in groups} == {"a · nord", "a · sud", "b · nord", "b · sud"}

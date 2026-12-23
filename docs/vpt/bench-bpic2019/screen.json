@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-22T21:18:42.163Z",
+  "captured_at": "2026-12-22T23:47:15.128Z",
   "screen": {
     "recognized": {
       "case": [
@@ -57,7 +57,93 @@
           "96g 17h su 22 casi",
           "90g 18h su 3256 casi"
         ]
+      },
+      "unused": "Tutto quello che il disegno permette succede davvero.",
+      "fitness": "0.984",
+      "precision": "1.000"
+    },
+    "rules": {
+      "ordine": {
+        "sentence": "Non si paga una fattura se la merce non è ancora arrivata",
+        "understood": "Prima di «Paga fattura» deve esserci già stato «Registra consegna».",
+        "counts": {
+          "violated": "0",
+          "respected": "3278",
+          "unknown": "0",
+          "not_applicable": "149"
+        }
+      },
+      "condizione": {
+        "sentence": "Sopra i 1000 euro la fattura si registra solo dopo la consegna",
+        "understood": "Prima di «Registra fattura» deve esserci già stato «Registra consegna», solo se Valore ordine EUR è più di 1000.",
+        "counts": {
+          "violated": "0",
+          "respected": "892",
+          "unknown": "3",
+          "not_applicable": "2532"
+        }
+      },
+      "termine": {
+        "sentence": "Dopo che la fattura è registrata il pagamento deve arrivare entro 60 giorni",
+        "understood": "Dopo «Registra fattura» deve arrivare «Paga fattura» entro 60 giorni.",
+        "counts": {
+          "violated": "949",
+          "respected": "2346",
+          "unknown": "28",
+          "not_applicable": "104"
+        }
+      },
+      "volte": {
+        "sentence": "La consegna si registra al massimo una volta",
+        "understood": "«Registra consegna» si fa al massimo 1 volta per caso.",
+        "counts": {
+          "violated": "150",
+          "respected": "3129",
+          "unknown": "148",
+          "not_applicable": "0"
+        }
+      },
+      "persone": {
+        "sentence": "Chi registra la consegna non può essere chi registra la fattura",
+        "understood": "«Registra consegna» e «Registra fattura» devono farli persone diverse.",
+        "counts": {
+          "violated": "0",
+          "respected": "3323",
+          "unknown": "0",
+          "not_applicable": "104"
+        }
+      },
+      "obbligo": {
+        "sentence": "In ogni ordine la fattura deve essere registrata",
+        "understood": "In ogni caso deve esserci «Registra fattura».",
+        "counts": {
+          "violated": "0",
+          "respected": "3323",
+          "unknown": "104",
+          "not_applicable": "0"
+        }
+      },
+      "divieto": {
+        "sentence": "Il prezzo non si modifica mai",
+        "understood": "In nessun caso deve esserci «Modifica prezzo».",
+        "counts": {
+          "violated": "205",
+          "respected": "3081",
+          "unknown": "141",
+          "not_applicable": "0"
+        }
       }
+    },
+    "opened": {
+      "case": "4507001099_00070",
+      "steps": [
+        "Crea ordine",
+        "Modifica prezzo",
+        "Registra consegna",
+        "Il fornitore emette fattura",
+        "Registra fattura",
+        "Paga fattura"
+      ]
     },
     "comparisons": {
       "between": {
@@ -121,6 +207,10 @@
         ]
       },
       "weight": {
+        "A parità di Fornitore · Categoria": [
+          "1g 23h in più",
+          "13g 8h in più ± 3g 10h"
+        ],
         "Tutti i casi": [
           "21g 15h in più",
           "26g 11h in più ± 3g 4h"
@@ -266,9 +356,9 @@
       }
     },
     "cut": {
-      "open": "48",
-      "cases": "3379",
-      "cycle": "92g 19h"
+      "open": "43",
+      "cases": "3384",
+      "cycle": "92g 20h"
     },
     "holdout": {
       "Durata media di un caso": [
@@ -283,9 +373,31 @@
       ]
     },
     "scale": {
+      "10000": {
+        "megabytes": 6,
+        "upload_seconds": 1.3,
+        "analysis_seconds": 1.4,
+        "quality": {
+          "events": "74.882",
+          "excluded": "4423",
+          "cases": "10.000",
+          "activities": "39",
+          "cycle": "85g",
+          "p90": "134g 2h",
+          "waiting": "Non misurabile",
+          "processing": "Non misurabile",
+          "cost": "Non nel log"
+        },
+        "period": {
+          "far": "15",
+          "from": "2017-03-13",
+          "to": "2019-04-30",
+          "kept": "9985"
+        }
+      },
       "25000": {
         "megabytes": 13.5,
-        "upload_seconds": 2.8,
+        "upload_seconds": 1.9,
         "analysis_seconds": 2.4,
         "quality": {
           "events": "168.219",
@@ -301,13 +413,12 @@
         "period": {
           "far": "24",
           "from": "2017-04-27",
-          "to": "2019-04-30",
-          "kept": "24.976"
+          "to": "2019-04-30"
         }
       },
       "50000": {
         "megabytes": 25.5,
-        "upload_seconds": 4,
+        "upload_seconds": 2.3,
         "analysis_seconds": 3.4,
         "quality": {
           "events": "317.421",
@@ -328,8 +439,8 @@
       },
       "251734": {
         "megabytes": 120.3,
-        "upload_seconds": 10.8,
-        "analysis_seconds": 16.5,
+        "upload_seconds": 7.9,
+        "analysis_seconds": 12.4,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -350,9 +461,9 @@
     },
     "runs": [
       {
-        "upload_seconds": 10.4,
-        "analysis_seconds": 17.3,
-        "peak_megabytes": 1671,
+        "upload_seconds": 8.4,
+        "analysis_seconds": 13.2,
+        "peak_megabytes": 1898,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -366,9 +477,9 @@
         }
       },
       {
-        "upload_seconds": 11.4,
-        "analysis_seconds": 17.5,
-        "peak_megabytes": 1658,
+        "upload_seconds": 8.4,
+        "analysis_seconds": 13.4,
+        "peak_megabytes": 1778,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -382,9 +493,9 @@
         }
       },
       {
-        "upload_seconds": 11.4,
-        "analysis_seconds": 14.5,
-        "peak_megabytes": 1700,
+        "upload_seconds": 8.4,
+        "analysis_seconds": 12.5,
+        "peak_megabytes": 1822,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -398,9 +509,9 @@
         }
       },
       {
-        "upload_seconds": 12.5,
-        "analysis_seconds": 16.5,
-        "peak_megabytes": 1629,
+        "upload_seconds": 8.4,
+        "analysis_seconds": 12.4,
+        "peak_megabytes": 1814,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -414,9 +525,9 @@
         }
       },
       {
-        "upload_seconds": 11.5,
-        "analysis_seconds": 14.5,
-        "peak_megabytes": 1653,
+        "upload_seconds": 8.3,
+        "analysis_seconds": 12.4,
+        "peak_megabytes": 1885,
         "quality": {
           "events": "1.463.175",
           "excluded": "132.748",
@@ -432,13 +543,15 @@
     ]
   },
   "seconds": {
-    "cliente, progetto e processo": 6.2,
-    "import del BPMN": 1.4,
-    "caricamento del file": 2.2,
-    "abbinamento e KPI": 0.9,
-    "aderenza al processo": 1.4,
-    "confronti": 5.1,
-    "casi tagliati ai bordi": 1.8,
+    "cliente, progetto e processo": 4,
+    "import del BPMN": 0.7,
+    "caricamento del file": 1.2,
+    "abbinamento e KPI": 1.4,
+    "aderenza al processo": 0.8,
+    "regole a parole": 23.9,
+    "caso di una violazione": 1.7,
+    "confronti": 5.9,
+    "casi tagliati ai bordi": 1.7,
     "reale contro simulato": 0.1
   },
   "errors": []

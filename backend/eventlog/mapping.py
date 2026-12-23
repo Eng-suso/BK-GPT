@@ -128,6 +128,11 @@ class ColumnMapping(_Spec):
             raise ValueError(f"attributi con lo stesso nome: {', '.join(duplicated)}")
         return self
 
+    def structure(self) -> set[str]:
+        """Le colonne che dicono quale caso, quale passo e quando: non descrivono il caso."""
+        times = (self.start, self.enable, self.end, self.timestamp, self.lifecycle)
+        return {*self.case_id, *self.activity, *(column for column in times if column)}
+
     def columns(self) -> set[str]:
         used = {*self.case_id, *self.activity}
         used |= {c for c in (self.start, self.enable, self.end, self.timestamp, self.lifecycle, self.resource, self.role, self.cost) if c}
@@ -338,7 +343,7 @@ def apply_mapping(
 
         cost = None
         if mapping.cost and cell(row, mapping.cost):
-            cost = _parse_number(cell(row, mapping.cost), mapping.numbers)
+            cost = parse_number(cell(row, mapping.cost), mapping.numbers)
             if cost is None:
                 issues.add("unreadable_number", line)
 
@@ -471,7 +476,7 @@ def _attributes(row, columns, cell, mapping: ColumnMapping, zone: ZoneInfo, issu
         if not raw:
             continue
         if attribute.type == "number":
-            number = _parse_number(raw, mapping.numbers)
+            number = parse_number(raw, mapping.numbers)
             if number is None:
                 issues.add("unreadable_number", line)
                 continue
@@ -495,11 +500,15 @@ def _parse_time(raw: str, pattern: str | None, zone: ZoneInfo) -> datetime | Non
     return moment if moment.tzinfo else moment.replace(tzinfo=zone)
 
 
-_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?$")
+#: Anche con l'esponente: Excel e molti gestionali scrivono 28 milioni «2.8E7».
+_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?([eE][+-]?\d{1,2})?$")
 
 
-def _parse_number(raw: str, numbers: NumberFormat) -> float | None:
+def parse_number(raw: str, numbers: NumberFormat) -> float | None:
+    """Il numero scritto nel formato del file, o ``None`` se non e' un numero."""
     text = raw.replace(" ", " ").strip()
+    if numbers.thousands and numbers.thousands in text and "e" in text.casefold():
+        return None  # con l'esponente le migliaia non si separano: «2.8E7» qui diventerebbe 280 milioni
     if numbers.thousands:
         text = text.replace(numbers.thousands, "")
     if numbers.decimal == ",":

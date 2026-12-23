@@ -202,6 +202,13 @@ export const conformanceSchema = z.object({
   bpmn_version_id: z.number().nullable(),
   mapping_bpmn_version_id: z.number().nullable(),
   fitness: z.number(),
+  // Quanto di cio' che il disegno permette succede davvero; null se nessun caso comincia come vuole il disegno.
+  precision: z.object({
+    value: z.number(),
+    allowed: z.number(),
+    unused: z.number(),
+    unused_paths: z.array(z.object({ after: z.string().nullable(), element_id: z.string(), name: z.string(), cases: z.number() })),
+  }).nullable(),
   cases: z.number(),
   fitting_cases: z.number(),
   fitting_share: z.number(),
@@ -265,6 +272,6 @@ export const comparisonSchema = z.object({
 export type Comparison = z.infer<typeof comparisonSchema>;
 
 /** Le scelte del consulente; vuoto = non ancora scelto. */
-export type ComparisonChoices = { closedBy: string[]; groupBy: string; first: string; then: string; step: string };
+export type ComparisonChoices = { closedBy: string[]; groupBy: string[]; first: string; then: string; step: string };
 /** Una risposta con le scelte a cui risponde: le etichette non anticipano mai i numeri. */
 export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };

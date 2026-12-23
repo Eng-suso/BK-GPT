@@ -152,6 +152,64 @@ const impacts = conformance.getByRole("table", { name: /Quanto pesano/ }).or(con
 for (const row of await impacts.locator("tbody tr").all())
   screen.conformance.impacts[(await row.getByRole("rowheader").innerText()).trim()] = (await row.getByRole("cell").allInnerTexts()).map((cell) => cell.replace(/\s+/g, " ").trim());
 await shot("5-passi-fuori", impacts);
+const unusedTitle = conformance.getByRole("heading", { name: "Quanto del disegno si usa davvero" });
+screen.conformance.unused = (await unusedTitle.locator("xpath=following-sibling::p[1]").innerText()).trim();
+await conformance.getByText("Dettagli per specialisti").click();
+const details = await conformance.innerText();
+screen.conformance.fitness = after(details, "Fitness");
+screen.conformance.precision = after(details, "Precision");
+await shot("14-fitness-precision", unusedTitle);
+
+/** Le regole come le scriverebbe il consulente: una frase, poi si rilegge, si conferma e si contano i casi. */
+const RULES = {
+  ordine: "Non si paga una fattura se la merce non è ancora arrivata",
+  condizione: "Sopra i 1000 euro la fattura si registra solo dopo la consegna",
+  termine: "Dopo che la fattura è registrata il pagamento deve arrivare entro 60 giorni",
+  volte: "La consegna si registra al massimo una volta",
+  persone: "Chi registra la consegna non può essere chi registra la fattura",
+  obbligo: "In ogni ordine la fattura deve essere registrata",
+  divieto: "Il prezzo non si modifica mai",
+};
+const OUTCOMES = { violated: /la viola(no)?$/, respected: /la rispetta(no)?$/, unknown: /non si può sapere$/, not_applicable: /non riguardat[oi]$/ };
+const rules = dock.getByRole("region", { name: "Regole", exact: true });
+const checked = () => dock.locator('section[aria-label="Regole"]:not([aria-busy])').waitFor();
+const cards = rules.locator(".sim-rules > li");
+screen.rules = {};
+await step("regole a parole", async () => {
+  await dock.getByRole("button", { name: /Regole$/ }).click();
+  let known = 0;
+  for (const [rule, sentence] of Object.entries(RULES)) {
+    await rules.getByLabel("Scrivi una regola").fill(sentence);
+    await rules.getByRole("button", { name: "Leggi la regola" }).click();
+    const proposal = rules.getByRole("region", { name: "Ho capito così. È giusto?" });
+    await proposal.waitFor();
+    if (rule === "condizione") await shot("15-regola-capita", proposal);
+    const understood = (await proposal.getByRole("listitem").allInnerTexts()).map((text) => text.split("\n")[0].trim());
+    if (understood.length !== 1) throw new Error(`«${sentence}» letta come ${understood.length} regole: ${understood.join(" / ")}`);
+    await proposal.getByRole("button", { name: "Salva e controlla" }).click();
+    known += 1;
+    await cards.nth(known - 1).waitFor();
+    await checked();
+    screen.rules[rule] = { sentence, understood: understood[0] };
+  }
+  for (const [index, rule] of Object.keys(RULES).entries()) {
+    const counts = {};
+    for (const [outcome, label] of Object.entries(OUTCOMES))
+      counts[outcome] = (await cards.nth(index).getByRole("button", { name: label }).locator("b").innerText()).trim();
+    screen.rules[rule].counts = counts;
+  }
+});
+await shot("16-regole", cards.first());
+await step("caso di una violazione", async () => {
+  const card = cards.nth(Object.keys(RULES).indexOf("termine"));
+  await card.getByRole("button", { name: OUTCOMES.violated }).click();
+  const first = card.getByRole("list", { name: "Casi che violano la regola" }).getByRole("button").first();
+  await first.click();
+  const timeline = card.locator(".sim-rule-timeline");
+  await timeline.waitFor();
+  screen.opened = { case: (await first.locator("strong").innerText()).trim(), steps: (await timeline.locator("li > strong").allInnerTexts()).map((text) => text.trim()) };
+});
+await shot("17-caso-aperto", rules.locator(".sim-rule-timeline"));
 
 const comparisons = dock.getByRole("region", { name: "Confronti" });
 const settled = () => dock.locator('section[aria-label="Confronti"]:not([aria-busy])').waitFor();
@@ -170,6 +228,12 @@ await step("confronti", async () => {
   }
   await comparisons.getByRole("combobox", { name: "Passo", exact: true }).selectOption("Sblocca pagamento");
   await comparisons.getByRole("combobox", { name: "A parità di" }).selectOption("Fornitore");
+  await comparisons.getByRole("combobox", { name: "Insieme a" }).first().selectOption("Categoria");
+  await comparisons.getByRole("rowheader", { name: /^A parità di Fornitore · Categoria/ }).waitFor();
+  read.weight["A parità di Fornitore · Categoria"] = await cellsOf(comparisons.locator("table").nth(1).locator("tbody tr").nth(1));
+  await shot("18-a-parita-di-due", comparisons.getByRole("combobox", { name: "A parità di" }));
+  await comparisons.getByRole("button", { name: "Togli «Categoria»" }).first().click();
+  await comparisons.getByRole("rowheader", { name: /^A parità di Fornitore(?! ·)/ }).waitFor();
   await settled();
   const tables = comparisons.locator("table");
   for (const row of await tables.nth(0).locator("tbody tr").all()) read.repeats[await headOf(row)] = await cellsOf(row);

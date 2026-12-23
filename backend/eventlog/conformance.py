@@ -27,6 +27,16 @@ che non e' successo (un'approvazione saltata, un ramo parallelo non chiuso).
 
     fitness = 1/2 (1 - mancanti/consumati) + 1/2 (1 - rimanenti/prodotti)
 
+La fitness dice quanto i casi stanno nel disegno. La **precision** guarda dall'altra
+parte: quanto di cio' che il disegno permette succede davvero. Un disegno che ammette
+qualunque cosa ha fitness 1 e non spiega niente. Si misura sui prefissi delle tracce
+(ETC precision, Munoz-Gama e Carmona, 2010): a ogni passo, quante delle attivita'
+permesse si sono viste, dopo lo stesso inizio, in almeno un caso.
+
+I due numeri si confrontano con PM4Py a parita' di rete (`scripts/pm4py_reference.py`,
+`tests/eventlog/test_conformance.py`): stessa precision, fitness entro 0,001 salvo
+quando i due replay scelgono strade silenti diverse.
+
 Limiti dichiarati, da non nascondere a chi legge il risultato:
 
 - e' controllo del flusso, non dei dati: «ordini sopra 30.000 EUR passano dal
@@ -133,6 +143,10 @@ class PetriNet:
     warnings: list[ConformanceWarning] = field(default_factory=list)
     by_element: dict[str, list[Transition]] = field(default_factory=dict)
     silent_by_place: dict[str, list[Transition]] = field(default_factory=dict)
+    silent_into: dict[str, list[Transition]] = field(default_factory=dict)
+    _before: dict[tuple[str, ...], tuple[dict[str, int], frozenset[str]]] = field(default_factory=dict, repr=False)
+    #: Le attivita' che consumano da ogni posto.
+    consumers_of: dict[str, list[str]] = field(default_factory=dict)
     #: Per ogni posto, le attivita' raggiungibili passando solo da transizioni
     #: silenti: dice quale ramo di uno split serve al resto della traccia.
     reachable_activities: dict[str, frozenset[str]] = field(default_factory=dict)
@@ -144,10 +158,15 @@ class PetriNet:
                 continue
             for place in set(transition.consume):
                 self.silent_by_place.setdefault(place, []).append(transition)
+            for place in set(transition.produce):
+                self.silent_into.setdefault(place, []).append(transition)
         # A parita' di profondita' la BFS prova prima chi consuma di piu': un join
         # inclusivo con due rami arrivati scatta su entrambi, non su uno solo.
         for candidates in self.silent_by_place.values():
             candidates.sort(key=lambda item: -len(item.consume))
+        for element, transitions in self.by_element.items():
+            for place in {place for transition in transitions for place in transition.consume}:
+                self.consumers_of.setdefault(place, []).append(element)
         consumers: dict[str, list[Transition]] = {}
         for transition in self.transitions:
             for place in set(transition.consume):
@@ -184,6 +203,27 @@ class PetriNet:
     @property
     def activities(self) -> list[str]:
         return sorted(self.by_element)
+
+    def silent_before(self, places: tuple[str, ...]) -> tuple[dict[str, int], frozenset[str]]:
+        """La strada silente verso ``places``: a quanti passi sta ogni posto, e quali transizioni la fanno."""
+        if places not in self._before:
+            steps = dict.fromkeys(places, 0)
+            found: set[str] = set()
+            pending = deque(places)
+            while pending:
+                place = pending.popleft()
+                for transition in self.silent_into.get(place, ()):
+                    found.add(transition.id)
+                    for earlier in transition.consume:
+                        if earlier not in steps:
+                            steps[earlier] = steps[place] + 1
+                            pending.append(earlier)
+            self._before[places] = steps, frozenset(found)
+        return self._before[places]
+
+    def leads_to_end(self, place: str) -> bool:
+        """Se un token in ``place`` arriva alla fine senza altre attivita'."""
+        return _silent_path(self, Counter({place: 1}), lambda m: m[SINK] > 0) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,8 +276,40 @@ class StepImpact:
 
 
 @dataclass(frozen=True, slots=True)
+class UnusedPath:
+    """Un passaggio che il disegno permette e che nessun caso ha mai preso."""
+
+    #: L'elemento appena eseguito; ``None`` all'inizio del caso.
+    after_id: str | None
+    after: str | None
+    element_id: str
+    name: str
+    #: I casi arrivati in quel punto, che avrebbero potuto prenderlo.
+    cases: int
+
+
+@dataclass(frozen=True, slots=True)
+class Precision:
+    """Quanto di cio' che il disegno permette succede davvero (ETC precision).
+
+    A ogni passo di ogni caso si guardano le attivita' che il disegno permetteva e
+    quelle che, dopo lo stesso inizio, si sono viste davvero.
+    """
+
+    allowed: int
+    unused: int
+    unused_paths: tuple[UnusedPath, ...]
+
+    @property
+    def value(self) -> float:
+        return 1 - self.unused / self.allowed
+
+
+@dataclass(frozen=True, slots=True)
 class ConformanceResult:
     fitness: float
+    #: ``None`` se nessun caso comincia come vuole il disegno: non c'e' niente da misurare.
+    precision: Precision | None
     cases: int
     fitting_cases: int
     variants: tuple[VariantConformance, ...]
@@ -466,6 +538,7 @@ def _silent_path(
     marking: Marking,
     goal: Callable[[Marking], bool],
     future: frozenset[str] = frozenset(),
+    only: frozenset[str] | None = None,
 ) -> list[Transition] | None:
     """La sequenza piu' corta di transizioni silenti che porta a ``goal``."""
     if goal(marking):
@@ -481,7 +554,7 @@ def _silent_path(
             transition.id: transition
             for place in current
             for transition in net.silent_by_place.get(place, ())
-            if _enabled(transition, current)
+            if (only is None or transition.id in only) and _enabled(transition, current)
         }
         for transition in net.ranked(list(candidates.values()), future):
                 following = Counter(current)
@@ -516,43 +589,167 @@ def _enables_any(candidates: list[Transition]) -> Callable[[Marking], bool]:
     return goal
 
 
+def _step(net: PetriNet, marking: Marking, tally: _Tally, element: str, future: frozenset[str]) -> bool:
+    """Esegue ``element`` sulla marcatura. ``False`` se il modello non lo consentiva: i token mancanti si aggiungono."""
+    candidates = net.by_element[element]
+    chosen = next((t for t in candidates if _enabled(t, marking)), None)
+    if chosen is None:
+        path = _silent_path(net, marking, _enables_any(candidates), future)
+        if path is not None:
+            for transition in path:
+                tally.fire(transition, marking)
+            chosen = next(t for t in candidates if _enabled(t, marking))
+    allowed = chosen is not None
+    if chosen is None:
+        chosen = candidates[0]
+        _join_done_branches(net, marking, tally, chosen.consume)
+        for place, count in Counter(chosen.consume).items():
+            lacking = count - marking[place]
+            if lacking > 0:
+                tally.missing += lacking
+                marking[place] += lacking
+    tally.fire(chosen, marking)
+    return allowed
+
+
 def replay_trace(net: PetriNet, elements: list[str]) -> tuple[_Tally, list[str], Marking]:
     """Riproduce una sequenza di ``element_id``. Restituisce conteggi, elementi
     eseguiti fuori ordine e la marcatura finale (prima del consumo della fine)."""
     marking: Marking = Counter(net.initial)
     tally = _Tally(produced=sum(net.initial.values()))
-    out_of_order: list[str] = []
+    out_of_order = [
+        element for index, element in enumerate(elements)
+        if not _step(net, marking, tally, element, frozenset(elements[index:]))
+    ]
+    _finish(net, marking, tally)
+    return tally, out_of_order, marking
 
-    for index, element in enumerate(elements):
-        candidates = net.by_element[element]
-        chosen = next((t for t in candidates if _enabled(t, marking)), None)
-        if chosen is None:
-            path = _silent_path(
-                net, marking, _enables_any(candidates), frozenset(elements[index:])
-            )
-            if path is not None:
-                for transition in path:
-                    tally.fire(transition, marking)
-                chosen = next(t for t in candidates if _enabled(t, marking))
-        if chosen is None:
-            chosen = candidates[0]
-            for place, count in Counter(chosen.consume).items():
-                lacking = count - marking[place]
-                if lacking > 0:
-                    tally.missing += lacking
-                    marking[place] += lacking
-            out_of_order.append(element)
-        tally.fire(chosen, marking)
 
-    def only_sink(m: Marking) -> bool:
+def _finish(net: PetriNet, marking: Marking, tally: _Tally) -> None:
+    """Porta alla fine i token che ci arrivano senza altre attivita'.
+
+    Un disegno puo' finire in piu' punti insieme, e allora arrivano alla fine piu'
+    token, tutti regolari. Se pero' il replay ha dovuto aggiungere token (un passo
+    rifatto), altrettanti ne avanzano: quelli il disegno non li ha mai previsti, e
+    si fermano dove sono.
+    """
+    def drained(m: Marking) -> bool:
         return m[SINK] > 0 and all(p == SINK for p, c in m.items() if c)
 
-    path = _silent_path(net, marking, only_sink)
-    if path is None:
-        path = _silent_path(net, marking, lambda m: m[SINK] > 0) or []
-    for transition in path:
+    whole = _silent_path(net, marking, drained)
+    first = _silent_path(net, marking, lambda m: m[SINK] > 0)
+    if whole is not None:
+        after = Counter(marking)
+        for transition in whole:
+            _fire(transition, after)
+        if not tally.missing or after[SINK] - 1 > tally.missing:
+            first = whole
+    for transition in first or ():
         tally.fire(transition, marking)
-    return tally, out_of_order, marking
+    if not marking[SINK]:
+        _join_done_branches(net, marking, tally, (SINK,))
+
+
+def _join_done_branches(net: PetriNet, marking: Marking, tally: _Tally, towards: Iterable[str]) -> None:
+    """Porta i token piu' vicino possibile a ``towards``, ricongiungendo i rami paralleli gia' conclusi.
+
+    Se la strada si ferma perche' un ramo manca, resta in attesa solo quel ramo, non
+    anche quelli finiti.
+    """
+    steps, before = net.silent_before(tuple(towards))
+    farthest = len(steps) + 1
+
+    def left(m: Marking) -> tuple[int, int]:
+        return m.total(), sum(steps.get(place, farthest) * count for place, count in m.items())
+
+    best = left(marking)
+
+    def look(m: Marking) -> bool:
+        nonlocal best
+        best = min(best, left(m))
+        return False
+
+    _silent_path(net, marking, look, only=before)
+    for transition in _silent_path(net, marking, lambda m: left(m) <= best, only=before) or ():
+        tally.fire(transition, marking)
+
+
+def _allowed_next(net: PetriNet, marking: Marking) -> frozenset[str]:
+    """Le attivita' che il modello permette da qui, passando solo da transizioni silenti."""
+    found: set[str] = set()
+
+    def look(current: Marking) -> bool:
+        found.update(
+            element for place in current for element in net.consumers_of.get(place, ())
+            if element not in found and any(_enabled(t, current) for t in net.by_element[element])
+        )
+        return False
+
+    _silent_path(net, marking, look)
+    return frozenset(found)
+
+
+@dataclass(slots=True)
+class _Prefix:
+    """Un inizio comune a piu' casi: quanti vanno avanti, e con quale attivita'."""
+
+    continuing: int = 0
+    then: dict[str, _Prefix] = field(default_factory=dict)
+
+
+def measure_precision(net: PetriNet, traces: Iterable[tuple[tuple[str, ...], int]]) -> Precision | None:
+    """ETC precision (Munoz-Gama e Carmona, 2010) sui prefissi delle tracce, con lo stesso replay della fitness.
+
+    Un prefisso conta per i casi che lo proseguono, e solo se il modello lo consente:
+    fuori dal modello non si puo' dire che cosa fosse permesso.
+    """
+    root = _Prefix()
+    for elements, cases in traces:
+        node = root
+        for element in elements:
+            node.continuing += cases
+            node = node.then.setdefault(element, _Prefix())
+
+    allowed = unused = 0
+    seen: set[tuple[str | None, str]] = set()
+    missed: Counter[tuple[str | None, str]] = Counter()
+    options: dict[tuple[tuple[str, int], ...], frozenset[str]] = {}
+    pending: list[tuple[_Prefix, str | None, Marking]] = [(root, None, Counter(net.initial))]
+    while pending:
+        node, last, marking = pending.pop()
+        if not node.then:
+            continue
+        key = _key(marking)
+        if key not in options:
+            options[key] = _allowed_next(net, marking)
+        never = options[key] - node.then.keys()
+        allowed += node.continuing * len(options[key])
+        unused += node.continuing * len(never)
+        for element in never:
+            missed[last, element] += node.continuing
+        for element, following in node.then.items():
+            seen.add((last, element))
+            after = Counter(marking)
+            if _step(net, after, _Tally(), element, frozenset({element, *_beyond(following)})):
+                pending.append((following, element, after))
+    if not allowed:
+        return None
+    return Precision(allowed, unused, tuple(
+        UnusedPath(last, net.names.get(last, last) if last else None, element, net.names.get(element, element), cases)
+        for (last, element), cases in sorted(missed.items(), key=lambda item: (-item[1], str(item[0])))
+        if (last, element) not in seen
+    ))
+
+
+def _beyond(prefix: _Prefix) -> set[str]:
+    """Tutte le attivita' che si vedono dopo un prefisso."""
+    found: set[str] = set()
+    pending = [prefix]
+    while pending:
+        for element, following in pending.pop().then.items():
+            found.add(element)
+            pending.append(following)
+    return found
 
 
 def _fitness(produced: int, consumed: int, missing: int, remaining: int) -> float:
@@ -641,6 +838,7 @@ def check_conformance(
     waiting_cases: Counter[str] = Counter()
     affected_cases: Counter[str] = Counter()
     observed: set[str] = set()
+    replayed: Counter[tuple[str, ...]] = Counter()
     finished: set[tuple[str, ...]] = set()
     totals = [0, 0, 0, 0]
     fitting = 0
@@ -659,14 +857,21 @@ def check_conformance(
             elif activity not in unmodeled:
                 unmodeled.append(activity)
         observed.update(elements)
+        replayed[tuple(elements)] += cases
         tally, out_of_order, final = replay_trace(net, elements)
-        consumed = tally.consumed + max(final[SINK], 1)
+        # Alla fine arriva un token per ogni punto in cui il disegno finisce; quelli in
+        # piu' vengono da un passo rifatto e non sono previsti: restano.
+        surplus = min(tally.missing, max(final[SINK] - 1, 0))
+        consumed = tally.consumed + max(final[SINK] - surplus, 1)
         missing = tally.missing + (0 if final[SINK] else 1)
         if final[SINK]:
             finished.add(activities)
         remaining_places = [p for p, c in final.items() if c and p != SINK for _ in range(c)]
-        remaining = len(remaining_places)
-        waiting_elements = tuple(dict.fromkeys(net.waiting_element.get(p, p) for p in remaining_places))
+        remaining = len(remaining_places) + surplus
+        # Un token che puo' ancora arrivare alla fine da solo non aspetta nessuna attivita'.
+        waiting_elements = tuple(dict.fromkeys(
+            net.waiting_element.get(p, p) for p in remaining_places if not (final[SINK] and net.leads_to_end(p))
+        ))
 
         variant = VariantConformance(
             activities=activities,
@@ -714,6 +919,7 @@ def check_conformance(
         warnings.append(ConformanceWarning("variants_truncated", {"kept": len(kept), "dropped": len(dropped)}))
     return ConformanceResult(
         fitness=_fitness(*totals),
+        precision=measure_precision(net, replayed.items()),
         cases=replayed_cases,
         fitting_cases=fitting,
         variants=tuple(results),
