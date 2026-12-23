@@ -92,9 +92,12 @@
         "archived_at": "string?",
         "bpmn_model_id": "string",
         "id": "string",
+        "macro_processes": "string[]",
         "name": "string",
         "owner": "string",
+        "process_area": "string",
         "project_id": "string",
+        "project_name": "string?",
         "readiness": "integer",
         "stage": "string",
         "status": "string"
