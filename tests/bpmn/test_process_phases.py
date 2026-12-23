@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.bpmn import build_bpmn_semantic_model, phases, semantic_model_to_bpmn_xml
+from backend.bpmn import build_bpmn_semantic_model, compiler, phases, semantic_model_to_bpmn_xml
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.bpmn.soundness import analyze_control_flow
 from backend.process_understanding import (
@@ -24,7 +24,7 @@ from backend.workspace_services.bpmn_canvas_edit import (
     connect_bpmn_elements,
     validate_bpmn_layout,
 )
-from tests.plan.big_process import interviews
+from tests.plan.big_process import interviews, purchase_to_pay
 
 NS = {
     "b": "http://www.omg.org/spec/BPMN/20100524/MODEL",
@@ -182,7 +182,7 @@ def test_a_role_that_works_in_several_phases_is_one_resource():
     for step in process.steps:
         step.actor_ids = ["v0_" + step.actor_ids[0].split("_")[1]]
     model = compiled(process)
-    tasks = {node.id for node in model.flowNodes if node.type == "userTask"}
+    tasks = {node.id for node in model.flowNodes if node.type in {"task", "userTask"}}
     resources = describe_bpmn_resources(semantic_model_to_bpmn_xml(model), tasks)
     assert len({lane.parentId for lane in model.lanes}) > 1
     assert sorted(resource.name for resource in resources) == [f"Ruolo {role} voce 0" for role in range(5)]
@@ -214,3 +214,27 @@ def test_steps_of_two_phases_are_never_joined_directly():
     first, second = _phases_of(ET.fromstring(xml))[:2]
     with pytest.raises(ValueError, match="fasi diverse"):
         connect_bpmn_elements(xml, _steps_of(first)[0], _steps_of(second)[0])
+
+
+def _followers(model) -> set[tuple[str, str]]:
+    """Quale passaggio segue quale, attraversando gateway, inizi, fini e bordi delle fasi."""
+    xml = semantic_model_to_bpmn_xml(model)
+    return _paths(normalize_bpmn_for_prosimos(xml))
+
+
+@pytest.mark.parametrize("process", [purchase_to_pay(), interviews(4)], ids=["ciclo passivo", "quattro voci"])
+def test_a_plan_that_says_every_flow_is_divided_too_and_no_flow_changes(process, monkeypatch):
+    """Con decisioni e ritorni, e anche quando il piano si disegna com'e' (graph_mode)."""
+    divided = compiled(process)
+    assert sum(node.type == "subProcess" for node in divided.flowNodes) >= 3
+    assert len(phases.views_of(divided.flowNodes)[None]) <= phases.MAX_ELEMENTS_IN_ONE_VIEW
+    monkeypatch.setattr(phases, "MAX_ELEMENTS_IN_ONE_VIEW", 10_000)
+    monkeypatch.setattr(compiler, "MAX_ELEMENTS_IN_ONE_VIEW", 10_000)
+    assert _followers(divided) == _followers(compiled(process))
+
+
+def test_the_drawing_the_browser_tests_open_is_the_one_the_compiler_makes():
+    xml = apply_enterprise_layout(semantic_model_to_bpmn_xml(build_bpmn_semantic_model(
+        process_id="ciclo", process_name="Ciclo passivo", process=purchase_to_pay(),
+    )))
+    assert xml == Path("e2e/fixtures/phases/purchase.bpmn").read_text(encoding="utf-8")

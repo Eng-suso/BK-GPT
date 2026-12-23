@@ -34,9 +34,10 @@ from backend.bpmn.models import (
 )
 from backend.process_understanding import ProcessPhase, ProcessUnderstanding
 
-# Oltre 50 elementi un modello va scomposto (Mendling, Reijers, van der Aalst,
-# "Seven process modeling guidelines", G7).
-MAX_ELEMENTS_IN_ONE_VIEW = 50
+# Un modello va scomposto prima dei 50 elementi (Mendling, Reijers, van der Aalst,
+# "Seven process modeling guidelines", G7). DeliR si ferma a 30: un ciclo passivo
+# di 40 elementi e' gia' largo sei schermi, e il consulente lo legge a fasi.
+MAX_ELEMENTS_IN_ONE_VIEW = 30
 # Un disegno resta leggibile con poche corsie: oltre, i ruoli che lavorano meno
 # condividono l'ultima, e il nome di chi fa ogni passaggio resta sul passaggio.
 MAX_LANES_IN_ONE_VIEW = 8
@@ -54,7 +55,7 @@ _WORDS = {
         "goes_to": "Prosegue in «{phase}»",
         "comes_from": "Arriva da «{phase}»",
         "first_time": "Prima volta",
-        "begin": "Inizio della fase",
+        "begin": "Inizio fase",
         "others": "Altri ruoli",
         "and_more": "{names} e altri {count}",
     },
@@ -67,7 +68,7 @@ _WORDS = {
         "goes_to": "Continues in “{phase}”",
         "comes_from": "Coming from “{phase}”",
         "first_time": "First time",
-        "begin": "Start of the phase",
+        "begin": "Phase start",
         "others": "Other roles",
         "and_more": "{names} and {count} more",
     },

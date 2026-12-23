@@ -41,7 +41,7 @@ from backend.bpmn.models import (
     BPMNSemanticModel,
     BPMNSequenceFlow,
 )
-from backend.bpmn.phases import fold_into_phases
+from backend.bpmn.phases import MAX_ELEMENTS_IN_ONE_VIEW, fold_into_phases
 from backend.process_understanding import (
     ProcessActor,
     ProcessDecision,
@@ -543,7 +543,9 @@ def _assemble_model(
         sourceProcessUnderstanding=process.model_dump(mode="json"),
         preserveNotation=preserve_notation,
     )
-    if not preserve_notation:
+    # Un piano che si disegna com'e' tiene ogni elemento e ogni flusso, ma oltre la
+    # misura di una vista si legge a fasi come gli altri.
+    if not preserve_notation or len(nodes) > MAX_ELEMENTS_IN_ONE_VIEW:
         fold_into_phases(model, process, used_ids)
     model.compilationPlan = build_bpmn_compilation_plan(
         process_id=safe_process_id,
