@@ -76,6 +76,9 @@ describe("a drop across the border of two lanes",()=>{
     expect(restInLane([task],elements,{x:60,y:10})).toEqual({x:60,y:10});
     expect(restInLane([task],elements,{x:60,y:900})).toEqual({x:60,y:900});
   });
+  it("leaves groups and notes across the lanes they comment on",()=>{
+    for(const type of ["bpmn:Group","bpmn:TextAnnotation"]) expect(restInLane([{...task,type}],elements,{x:60,y:70})).toEqual({x:60,y:70});
+  });
   it("does not move twice what it has already put to rest",()=>{
     const once=restInLane([task],elements,{x:-90,y:30});
     expect(restInLane([task],elements,once)).toEqual(once);

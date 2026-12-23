@@ -60,6 +60,8 @@ export function moveTarget(shapes: CanvasElement[], hover: CanvasElement | undef
 }
 
 const LANE_MARGIN = 8;
+/** What somebody does. Groups, notes and documents may lie across lanes. */
+const WORK = /Task$|Activity$|SubProcess$|Transaction$|Gateway$|(?:Start|End|Catch|Throw)Event$/;
 
 /**
  * Where a drop comes to rest: work dropped across the border of two lanes goes
@@ -68,7 +70,7 @@ const LANE_MARGIN = 8;
  */
 export function restInLane(shapes: CanvasElement[], elements: CanvasElement[], delta: Point): Point {
   const roots = shapes.filter(shape => !shape.labelTarget && !shape.waypoints);
-  if (!roots.length || roots.some(shape => /Participant$|Lane$|BoundaryEvent$/.test(shape.type))) return delta;
+  if (!roots.length || !roots.every(shape => WORK.test(shape.type))) return delta;
   const left = Math.min(...roots.map(shape => shape.x)) + delta.x, right = Math.max(...roots.map(shape => shape.x + shape.width)) + delta.x;
   const top = Math.min(...roots.map(shape => shape.y)) + delta.y, bottom = Math.max(...roots.map(shape => shape.y + shape.height)) + delta.y;
   const x = (left + right) / 2, y = (top + bottom) / 2;
