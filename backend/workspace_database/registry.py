@@ -249,6 +249,9 @@ def create_client(
 
     with workspace_connection() as session:
         current_tenant_id = tenant_id()
+        # Due richieste insieme con lo stesso nome: la seconda aspetta e trova il cliente.
+        same_name = f"client:{current_tenant_id}:{normalize_name(clean_name)}"
+        session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(same_name, 0))))
         existing_clients = session.execute(
             select(WorkspaceClient).where(WorkspaceClient.tenant_id == current_tenant_id)
         ).scalars().all()
