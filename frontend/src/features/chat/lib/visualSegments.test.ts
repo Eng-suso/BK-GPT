@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitChatContent } from "./visualSegments";
+import { copyableText, splitChatContent } from "./visualSegments";
 
 const SPEC = '{"type":"steps","items":[{"title":"Analisi"},{"title":"Disegno"}]}';
 
@@ -30,5 +30,29 @@ describe("splitChatContent", () => {
     const segments = splitChatContent("```python\nprint(1)\n```");
     expect(segments).toHaveLength(1);
     expect(segments[0].kind).toBe("markdown");
+  });
+});
+
+describe("sources of an answer", () => {
+  const answer = "Risposta.\n\n<!-- delir:sources -->\n\n**Da dove viene**\n\n**Sara Conti**\n\n- Limite 2.000 €";
+
+  it("separates them from the prose and drops the title the control already shows", () => {
+    expect(splitChatContent(answer)).toEqual([
+      { kind: "markdown", source: "Risposta." },
+      { kind: "sources", source: "**Sara Conti**\n\n- Limite 2.000 €" },
+    ]);
+  });
+
+  it("keeps them last when the answer also carries a visual", () => {
+    const segments = splitChatContent(`Ecco:\n\n\`\`\`delir-visual\n${SPEC}\n\`\`\`\n\n${answer}`);
+    expect(segments.map((s) => s.kind)).toEqual(["markdown", "visual", "markdown", "sources"]);
+  });
+
+  it("shows nothing while only the marker has arrived", () => {
+    expect(splitChatContent("Risposta.\n\n<!-- delir:sources -->")).toEqual([{ kind: "markdown", source: "Risposta." }]);
+  });
+
+  it("copies the text without the marker", () => {
+    expect(copyableText(answer)).toBe("Risposta.\n\n**Da dove viene**\n\n**Sara Conti**\n\n- Limite 2.000 €");
   });
 });

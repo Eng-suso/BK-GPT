@@ -332,8 +332,8 @@ def test_a_clean_answer_is_delivered_untouched():
         AUTHORISATION,
     )
 
+    assert answer.startswith("Entrambi riferiscono che un passaggio autorizzativo esiste.")
     assert "Precisazione sull'attribuzione" not in answer
-    assert "Da dove viene" in answer
 
 
 def test_a_singular_attribution_is_not_read_as_an_agreement():
