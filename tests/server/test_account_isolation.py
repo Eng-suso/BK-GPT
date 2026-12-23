@@ -80,6 +80,7 @@ class Person:
                 "sub": self.id,
                 "role": "authenticated",
                 "is_anonymous": False,
+                "session_id": f"sessione-{self.id}",
                 "iat": now,
                 "exp": now + 1800,
             },

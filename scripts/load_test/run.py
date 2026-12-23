@@ -77,7 +77,7 @@ def token_for(key, supabase_url: str, subject: str, email: str) -> str:
     now = int(time.time())
     return jwt.encode(
         {"iss": f"{supabase_url}/auth/v1", "aud": "authenticated", "sub": subject,
-         "role": "authenticated", "is_anonymous": False, "email": email,
+         "role": "authenticated", "is_anonymous": False, "email": email, "session_id": f"load-{subject}",
          "iat": now, "exp": now + 4 * 3600},
         key, algorithm="ES256", headers={"kid": "load-1"},
     )
