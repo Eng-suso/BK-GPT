@@ -8,6 +8,8 @@ import { InlineNotice } from "@/components/feedback/InlineNotice";
 import type { BpmnViewer } from "../simulation/canvas/bpmnViewer";
 import { fitCanvas } from "../bpmn/viewport";
 import { readCanvasElements } from "../bpmn/elements";
+import { CanvasSheetBar } from "../components/CanvasSheetBar";
+import { useViewerSheets } from "../canvas-engine/useViewerSheets";
 import type { ReviewNode } from "./reviewModel";
 
 import "diagram-js/assets/diagram-js.css";
@@ -52,6 +54,17 @@ export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, docum
     setAnchor({ left, top });
   }, []);
 
+  const { sheets, refresh, openSheet, reveal, listen } = useViewerSheets({
+    getViewer: () => viewer.current,
+    onLeave: () => { setReady(false); setAnchor(null); },
+    onOpened: () => {
+      if (!viewer.current) return;
+      readCanvasElements(viewer.current);
+      fitCanvas(viewer.current); setReady(true); measure();
+    },
+    onError: () => setError(true),
+  });
+
   React.useEffect(() => {
     if (!host.current) return;
     let mounted = true;
@@ -60,6 +73,7 @@ export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, docum
     const instance = new NavigatedViewer({ container: host.current,  }) as BpmnViewer;
     viewer.current = instance;
     const canvas = instance.get("canvas") as CanvasService;
+    listen(instance);
     instance.on("element.click", (event: unknown) => {
       const id = (event as { element?: { id?: string } }).element?.id;
       if (id && nodesRef.current.some(node => node.id === id)) selectRef.current(id);
@@ -74,11 +88,16 @@ export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, docum
       if (mounted) return instance.importXML(xml);
     }).then(() => {
       if (!mounted) return;
+      refresh();
       readCanvasElements(instance);
       fitCanvas(instance); setReady(true); measure();
     }).catch(() => { if (mounted) setError(true); });
     return () => { mounted = false; observer.disconnect(); instance.destroy(); if (viewer.current === instance) viewer.current = null; };
-  }, [xml, retry, measure]);
+  }, [xml, retry, measure, refresh, listen]);
+
+  // Chi sceglie un passo dall'elenco lo vede, anche quando sta dentro una fase.
+  const shownId = comparison?.focused ?? selected?.id ?? null;
+  React.useEffect(() => { if (ready) reveal(shownId); }, [ready, shownId, reveal]);
 
   React.useLayoutEffect(() => {
     if (!ready || !viewer.current) return;
@@ -96,6 +115,7 @@ export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, docum
 
   const zoom = (delta: number) => { const canvas = viewer.current?.get("canvas") as CanvasService | undefined; if (canvas) canvas.zoom(Math.min(3, Math.max(0.2, canvas.zoom() + delta))); };
   return <div className="review-canvas-stage delir-canvas--colours">
+    <CanvasSheetBar sheets={sheets} disabled={!ready} onOpen={(sheet) => void openSheet(sheet)} />
     <div ref={host} className="review-canvas" role="region" aria-label={t("review.canvasLabel")} />
     {error && <div className="review-canvas-error"><InlineNotice tone="error" title={t("review.diagramError")} action={<Button size="sm" variant="outline" onClick={() => setRetry(value => value + 1)}>{t("review.retry")}</Button>} /></div>}
     {ready && renderAgent?.(anchor)}

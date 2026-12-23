@@ -41,6 +41,7 @@ from backend.bpmn.models import (
     BPMNSemanticModel,
     BPMNSequenceFlow,
 )
+from backend.bpmn.phases import MAX_ELEMENTS_IN_ONE_VIEW, fold_into_phases
 from backend.process_understanding import (
     ProcessActor,
     ProcessDecision,
@@ -127,7 +128,10 @@ def build_bpmn_semantic_model(
     """
     used_ids: set[str] = set()
     safe_process_id = xml_id(process_id, "Process", used_ids)
-    graph = plan_is_a_graph(process)
+    # Un piano a cui DeliR ha dato ruoli o fasi si disegna con quelli, anche
+    # quando i suoi flussi basterebbero a disegnarlo com'e'.
+    shaped = process.structure is not None and bool(process.structure.roles or process.structure.phases)
+    graph = plan_is_a_graph(process) and not shaped
     if not graph:
         process = _floating_event_paths_as_event_subprocesses(process)
     collaboration = build_collaboration_layer(process, safe_process_id, used_ids, authoritative=graph)
@@ -255,7 +259,7 @@ def build_bpmn_semantic_model(
             )
         task = BPMNFlowNode(
             id=xml_id(step.id or f"Task_{index}", "Task", used_ids),
-            type=_task_type(step),
+            type=_task_type(step, process.actors),
             calledElement=step.called_process if step.type == "call_activity" else None,
             name=step.label,
             laneId=lane_id,
@@ -493,6 +497,10 @@ def _assemble_model(
     safe_process_id = process_id
     if not preserve_notation:
         nodes = _drop_unreached_ends(nodes, flows, warnings)
+        kept = {node.id for node in nodes}
+        flows = [flow for flow in flows if {flow.sourceRef, flow.targetRef} <= kept]
+        if process.structure and process.structure.roles:
+            _place_unowned_activities(nodes, flows)
         _place_events_and_gateways_in_lanes(nodes, flows, {lane.id for lane in lanes})
     populate_lane_refs(lanes, nodes)
     message_flows = finalize_message_flows(
@@ -535,6 +543,12 @@ def _assemble_model(
         sourceProcessUnderstanding=process.model_dump(mode="json"),
         preserveNotation=preserve_notation,
     )
+    # Un processo grande si legge a fasi anche quando il piano dice tutti i suoi
+    # flussi. Restano com'erano i modelli che qualcuno ha gia' disegnato e quelli con
+    # un processo per azienda: una fase non puo' stare a cavallo di due.
+    foldable = not process.drawn_elsewhere and not any(node.processId for node in nodes)
+    if not preserve_notation or foldable and len(nodes) > MAX_ELEMENTS_IN_ONE_VIEW:
+        fold_into_phases(model, process, used_ids)
     model.compilationPlan = build_bpmn_compilation_plan(
         process_id=safe_process_id,
         process_name=process_name,
@@ -547,18 +561,41 @@ def _assemble_model(
         )
     return model
 
-def _task_type(step: ProcessStep) -> str:
+def _place_unowned_activities(nodes: list[BPMNFlowNode], flows: list[BPMNSequenceFlow]) -> None:
+    """An activity only a system carries out sits in the lane of the work it follows, or else precedes."""
+    by_id = {node.id: node for node in nodes}
+    for source, target in (("sourceRef", "targetRef"), ("targetRef", "sourceRef")):
+        near: dict[str, list[str]] = {}
+        for flow in flows:
+            near.setdefault(getattr(flow, target), []).append(getattr(flow, source))
+        for node in nodes:
+            if node.laneId or node.type.endswith(("Event", "Gateway")):
+                continue
+            seen, queue = {node.id}, list(near.get(node.id, []))
+            while queue:
+                other = by_id.get(queue.pop(0))
+                if other is None or other.id in seen:
+                    continue
+                if other.laneId:
+                    node.laneId = other.laneId
+                    break
+                seen.add(other.id)
+                queue.extend(near.get(other.id, []))
+
+
+def _task_type(step: ProcessStep, actors: list[ProcessActor]) -> str:
     """Map a process step to its corresponding BPMN task type.
-    
-    Args:
-        step: The process step to classify.
-    
-    Returns:
-        The mapped BPMN task type, or the abstract ``"task"`` when the step
-        type is unrecognized: a type the sources do not state is not invented.
+
+    A step the sources only call an activity takes the type of who performs it:
+    a person, a role or an office does a user task, a system alone a service
+    task. Without a performer it stays the abstract ``"task"``.
     """
+    if step.type == "task":
+        kinds = {actor.kind for actor in actors if actor.id in step.actor_ids}
+        if not kinds:
+            return "task"
+        return "serviceTask" if kinds == {"system"} else "userTask"
     return {
-        "task": "task",
         "user_task": "userTask",
         "manual_task": "manualTask",
         "service_task": "serviceTask",
@@ -911,7 +948,7 @@ def _add_detached_activities(
             continue
         handler = BPMNFlowNode(
             id=xml_id(step.id, "Task", used_ids),
-            type=_task_type(step),
+            type=_task_type(step, process.actors),
             name=step.label,
             laneId=lane_id,
             owner=actor_label(process.actors, step.actor_ids),
@@ -1147,7 +1184,7 @@ def _add_alternative_paths(
                 lane_id = lane_for_step(source_step, actors, actor_lane_map)
                 branch_node = BPMNFlowNode(
                     id=xml_id(f"{path.id}_{source_step.id or branch_index}", "Task", used_ids),
-                    type=_task_type(source_step),
+                    type=_task_type(source_step, actors),
                     calledElement=source_step.called_process if source_step.type == "call_activity" else None,
                     name=source_step.label,
                     laneId=lane_id,
@@ -1634,7 +1671,7 @@ def _exception_rejoin_node(
         if recovery_step is not None:
             recovery = BPMNFlowNode(
                 id=xml_id(recovery_step.id or "RecoveryTask", "Task", used_ids),
-                type=_task_type(recovery_step),
+                type=_task_type(recovery_step, actors),
                 name=recovery_step.label,
                 laneId=lane_for_step(recovery_step, actors, actor_lane_map),
                 owner=actor_label(actors, recovery_step.actor_ids),

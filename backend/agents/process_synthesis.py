@@ -37,20 +37,32 @@ import logging
 from dataclasses import dataclass, field
 from typing import Literal
 
+from pydantic import ValidationError
+
 from backend.agents.plan_consolidation import (
     PlanConsolidation,
     PlanUnifier,
     consolidate_plan,
     llm_plan_unifier,
 )
+from backend.agents.plan_structure import (
+    PlanStructurer,
+    decide_phases,
+    decide_roles,
+    llm_plan_structurer,
+    needs_phases,
+    role_of_actor,
+)
 from backend.agents.process_snapshot import (
     ProcessKnowledgeSnapshot,
     build_process_snapshot,
     plan_ignores_evidence,
 )
+from backend.agents.verdicts import VerdictMemory
 from backend.llm import inherit_operation
 from backend.process_understanding import (
     ExtractionFailure,
+    ProcessStructure,
     ProcessUnderstanding,
     ProcessUnderstandingExtractionError,
     ProcessUnderstandingResult,
@@ -429,12 +441,24 @@ def _remember_partial_plan(
         )
 
 
+def _distinct_sources(sources: list[dict]) -> list[dict]:
+    """Le fonti con un testo, ognuna una volta: la stessa intervista caricata due volte e' una voce sola."""
+    distinct: dict[str, dict] = {}
+    for source in sources:
+        text = " ".join(str(source.get("content") or "").split())
+        if text:
+            distinct.setdefault(text, source)
+    return list(distinct.values())
+
+
 def extract_plan_from_sources(
     process_name: str,
     sources: list[dict],
     reviewer_notes: dict[str, list[str]] | None = None,
     *,
     unifier: PlanUnifier | None = None,
+    structurer: PlanStructurer | None = None,
+    decided: ProcessStructure | None = None,
     reuse_artifacts: bool = False,
 ) -> CorpusExtraction:
     """Una estrazione per fonte, a testo intero, poi un merge e un consolidamento.
@@ -477,6 +501,9 @@ def extract_plan_from_sources(
             correggendo.
         unifier: Il giudizio sui doppioni. ``None`` lascia i doppioni come sono,
             e il consolidamento lo dichiara.
+        structurer: Il giudizio su ruoli e fasi di un processo grande. ``None``
+            lascia quelli gia' decisi.
+        decided: I ruoli e le fasi del piano di prima, che restano.
         reuse_artifacts: Se guardare in magazzino prima di estrarre, e depositare
             cio' che si estrae. Il riuso si chiede invece di essere il default
             perche' porta con se' due dipendenze - il database e un'operazione
@@ -506,7 +533,7 @@ def extract_plan_from_sources(
         plan_reference_errors,
     )
 
-    readable = [source for source in sources if str(source.get("content") or "").strip()]
+    readable = _distinct_sources(sources)
     if not readable:
         return CorpusExtraction(process=None, llm_calls=0, sources_read=0)
 
@@ -728,6 +755,10 @@ def extract_plan_from_sources(
 
     consolidation = None
     if merged is not None:
+        # Un piano con una fonte persa non verra' salvato: come per i doppioni,
+        # il giudizio su ruoli e fasi si darebbe a vuoto.
+        judge = structurer if not failures else None
+        roles = decide_roles(merged, process_name=process_name, structurer=judge, decided=decided)
         consolidation = consolidate_plan(
             merged,
             process_name=process_name,
@@ -743,8 +774,13 @@ def extract_plan_from_sources(
                 if failures and unifier is not None
                 else ""
             ),
+            role_of=role_of_actor(roles),
         )
         merged = consolidation.process
+        merged.structure = ProcessStructure(roles=roles)
+        merged.structure.phases = decide_phases(
+            merged, process_name=process_name, structurer=judge, decided=decided
+        )
 
     return CorpusExtraction(
         process=merged,
@@ -764,6 +800,58 @@ def extract_plan_from_sources(
         reference_repairs=len(repairs),
         unresolved_references=dict(unresolved),
     )
+
+
+def _previous_plan(review: dict | None) -> ProcessUnderstanding | None:
+    """Il piano che questa sintesi sostituisce, se c'e' e si legge."""
+    stored = (review or {}).get("process_understanding")
+    if not stored:
+        return None
+    try:
+        return ProcessUnderstanding.model_validate(stored)
+    except ValidationError:
+        logger.warning("piano precedente non leggibile: si riparte dalle fonti", exc_info=True)
+        return None
+
+
+def _all_notes(before: dict[str, list[str]], now: dict[str, list[str]]) -> dict[str, list[str]]:
+    """I rilievi di ogni fonte, i vecchi prima dei nuovi, ognuno una volta."""
+    return {
+        source_id: list(dict.fromkeys([*before.get(source_id, []), *now.get(source_id, [])]))
+        for source_id in dict.fromkeys([*before, *now])
+    }
+
+
+def structure_existing_plan(process_id: str) -> bool:
+    """Da' ruoli e fasi a un piano grande nato prima che DeliR li decidesse.
+
+    Il piano non si ricostruisce: restano i passaggi e le risposte del consulente,
+    si aggiunge solo come leggerli.
+
+    Returns:
+        Se il piano e' stato riscritto. `False` quando non serve, o quando il
+        modello non ha deciso niente: il disegno si divide comunque da solo.
+    """
+    from backend import workspace_database
+
+    process = workspace_database.get_process(process_id)
+    model_id = str((process or {}).get("bpmn_model_id") or "")
+    review = workspace_database.get_bpmn_review(model_id, include_approved=True) if model_id else None
+    plan = _previous_plan(review)
+    if process is None or plan is None or (plan.structure and plan.structure.phases) or not needs_phases(plan):
+        return False
+    judge = llm_plan_structurer(VerdictMemory())
+    if judge is None:
+        return False
+    roles = decide_roles(plan, process_name=process["name"], structurer=judge, decided=plan.structure)
+    plan.structure = ProcessStructure(roles=roles)
+    plan.structure.phases = decide_phases(plan, process_name=process["name"], structurer=judge)
+    if not plan.structure.phases:
+        return False
+    workspace_database.revise_bpmn_review(
+        model_id, plan.model_dump(mode="json"), change_summary="Processo diviso in fasi e ruoli"
+    )
+    return True
 
 
 def synthesize_process_plan(
@@ -813,6 +901,15 @@ def synthesize_process_plan(
         )
 
     corpus = evidence_corpus(ledger)
+    previous = workspace_database.get_bpmn_review(
+        process["bpmn_model_id"], include_approved=True
+    )
+    before = _previous_plan(previous)
+    # Cio' che il consulente ha gia' fatto integrare resta segnalato a ogni
+    # rilettura: portare solo i punti di adesso farebbe sparire quelli di prima,
+    # e il disegno oscillerebbe fra due versioni.
+    notes = _all_notes(before.integrated_notes if before else {}, reviewer_notes or {})
+    verdicts = VerdictMemory()
     # Una estrazione per fonte, a testo intero. Il corpus resta il testo della
     # review - e' il materiale contro cui si giudica se una domanda del piano e'
     # ancorata all'evidenza - ma non e' piu' cio' su cui si estrae: li' le fonti
@@ -820,14 +917,16 @@ def synthesize_process_plan(
     extraction = extract_plan_from_sources(
         process["name"],
         ledger.get("sources") or [],
-        reviewer_notes=reviewer_notes,
-        unifier=llm_plan_unifier(),
+        reviewer_notes=notes,
+        unifier=llm_plan_unifier(verdicts),
+        structurer=llm_plan_structurer(verdicts),
+        decided=before.structure if before else None,
         # Il percorso del prodotto: qui l'operazione e' aperta e il magazzino
         # e' quello del tenant, quindi una fonte che non e' cambiata dalla
         # sintesi precedente non si rilegge.
         reuse_artifacts=True,
     )
-    llm_calls = extraction.llm_calls
+    llm_calls = extraction.llm_calls - verdicts.avoided
     understanding = extraction.process
     consolidation = (
         extraction.consolidation.as_log_entry() if extraction.consolidation else {}
@@ -886,6 +985,7 @@ def synthesize_process_plan(
             llm_calls=llm_calls,
         )
 
+    understanding.integrated_notes = notes
     result = ProcessUnderstandingResult(status="success", process=understanding)
 
     # La regola del confine vale anche per la sintesi: un piano senza attori,
@@ -904,9 +1004,6 @@ def synthesize_process_plan(
             llm_calls=llm_calls,
         )
 
-    previous = workspace_database.get_bpmn_review(
-        process["bpmn_model_id"], include_approved=True
-    )
     previous_version = int((previous or {}).get("version") or 0)
 
     try:

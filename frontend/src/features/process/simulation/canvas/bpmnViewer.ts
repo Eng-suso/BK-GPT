@@ -1,7 +1,9 @@
 /** Minimal structural types for the DeliR read-only viewer services the
  * simulation canvas + token layer touch. Kept here so both share one contract. */
 
-export type BpmnViewer = {
+import type { DeliRCanvas } from "../../canvas-engine/DeliRCanvas";
+
+export type BpmnViewer = Pick<DeliRCanvas, "sheets" | "openSheet" | "sheetOf" | "shownAs"> & {
   importXML: (xml: string) => Promise<{ warnings?: unknown[] }>;
   destroy: () => void;
   get: (name: string) => unknown;

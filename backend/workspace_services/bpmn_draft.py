@@ -45,6 +45,7 @@ from backend.bpmn import (
     build_bpmn_semantic_model,
     semantic_model_to_bpmn_xml,
 )
+from backend.bpmn.phases import MAX_ELEMENTS_IN_ONE_VIEW
 from backend.process_understanding import ProcessUnderstanding
 from backend.workspace_services.bpmn_canvas_edit import (
     clean_bpmn_visual_metadata_artifacts,
@@ -152,6 +153,9 @@ class BpmnDraftResult:
     conformance: "ConformanceReport | None" = None
     # Quante volte il piano e' stato ricostruito sui rilievi del revisore.
     conformance_repairs: int = 0
+    # Perche' il piano non si e' potuto ricostruire sui rilievi. Il disegno
+    # salvato resta quello di prima: chi ha chiesto la riparazione deve saperlo.
+    repair_failure: str = ""
 
     @property
     def ok(self) -> bool:
@@ -318,6 +322,13 @@ def _bpmn_process_id(process_name: str) -> str:
     return f"Process_{slugify(process_name, 'process').replace('-', '_')}"
 
 
+def _is_too_large_to_read(model: BPMNSemanticModel) -> bool:
+    """Un disegno grande senza fasi scelte: piatto, o diviso dal compilatore senza nomi veri."""
+    source = ProcessUnderstanding.model_validate(model.sourceProcessUnderstanding or {})
+    chosen = source.structure is not None and bool(source.structure.phases)
+    return len(model.flowNodes) > MAX_ELEMENTS_IN_ONE_VIEW and not chosen
+
+
 def _recompile_from_plan(snapshot: ProcessKnowledgeSnapshot) -> BPMNSemanticModel:
     """La riparazione: ricompila il modello semantico dal piano persistito.
 
@@ -448,6 +459,15 @@ def generate_bpmn_draft(
                     issues=synthesis.blockers
                     or [synthesis.reason or "sintesi del piano non riuscita"],
                 )
+
+    if semantic_model is not None and synthesize_missing_plan and _is_too_large_to_read(semantic_model):
+        from backend.agents.process_synthesis import structure_existing_plan
+
+        started = perf_counter()
+        if structure_existing_plan(process_id):
+            snapshot = build_process_snapshot(process_id) or snapshot
+            semantic_model = _semantic_model(snapshot)
+        watch.mark("plan_synthesis", started)
 
     if semantic_model is not None:
         refused = _plan_cannot_describe_evidence(snapshot)
@@ -746,6 +766,7 @@ def generate_verified_bpmn_draft(
     audit_ms = int((perf_counter() - started) * 1000)
     audit_calls = report.llm_calls if report else 0
     repairs = 0
+    repair_failure = ""
     # Quanti punti c'erano prima della riparazione: e' il numero che dice se la
     # riparazione serve, o se il loop spende chiamate senza chiudere niente.
     findings_before_repair = len(report.findings) if report else 0
@@ -770,6 +791,7 @@ def generate_verified_bpmn_draft(
                 process_id,
                 synthesis.reason,
             )
+            repair_failure = synthesis.reason or "La rilettura delle fonti non e' riuscita."
             break
         redrawn = generate_bpmn_draft(
             process_id,
@@ -800,6 +822,7 @@ def generate_verified_bpmn_draft(
         result,
         conformance=report,
         conformance_repairs=repairs,
+        repair_failure=repair_failure,
         pending_verification=pending,
         metrics=metrics,  # type: ignore[arg-type]
     )

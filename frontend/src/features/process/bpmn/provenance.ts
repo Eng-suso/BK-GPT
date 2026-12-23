@@ -1,4 +1,5 @@
 import type { ProvenanceMarkStatus } from "@/contracts/workspace";
+import type { OffSheetElement } from "../canvas-engine/BpmnDocument";
 import type { BpmnModeler } from "./types";
 
 /**
@@ -14,6 +15,9 @@ import type { BpmnModeler } from "./types";
  */
 
 const TRACEABILITY_MARKER = "DeliR traceability:";
+
+/** Quello che il compilatore scrive per se' nella documentazione di un elemento. */
+const COMPILER_BLOCK = /DeliR (?:traceability|phase context):/;
 
 /** I segni che il canvas mostra. `verified` e `paraphrased` non ne hanno: un
  * nodo che le fonti reggono non ha bisogno di attenzione, e segnarlo sarebbe
@@ -45,6 +49,12 @@ type RegistryElement = {
   type?: string;
   businessObject?: BusinessObject;
 };
+
+export type PhaseCandidate = Pick<RegistryElement, "businessObject">;
+
+/** Una fase: un sottoprocesso con cui DeliR ha diviso un processo grande. */
+export const isPhase = (element: PhaseCandidate): boolean =>
+  Boolean(element.businessObject?.documentation?.[0]?.text?.includes("DeliR phase context:"));
 
 /** Il riferimento di tracciabilita' scritto nella documentazione di un nodo. */
 export function sourceRefsFromDocumentation(text: string | undefined): string[] {
@@ -94,7 +104,7 @@ function services(modeler: BpmnModeler): Services {
  *   rappresentano: un passaggio del piano puo' comparire in piu' punti (un ramo
  *   e il percorso principale).
  */
-export function applyProvenanceMarkers(modeler: BpmnModeler): Map<string, string[]> {
+export function applyProvenanceMarkers(modeler: BpmnModeler, offSheet: OffSheetElement[] = []): Map<string, string[]> {
   const { registry, canvas } = services(modeler);
   const index = new Map<string, string[]>();
   for (const element of registry.getAll()) {
@@ -110,6 +120,19 @@ export function applyProvenanceMarkers(modeler: BpmnModeler): Map<string, string
       index.set(ref, [...(index.get(ref) ?? []), element.id]);
     }
   }
+  // Un passaggio dentro una fase chiusa si trova lo stesso, e quello che resta
+  // da confermare la' dentro si vede sulla fase: senza, la vista d'insieme
+  // direbbe che non c'e' niente da guardare.
+  const attention = new Map<string, ProvenanceMarkStatus>();
+  for (const element of offSheet) {
+    const status = provenanceOf(element);
+    if (element.shownIn && (status === "unverified" || status === "label_grounded" && !attention.has(element.shownIn)))
+      attention.set(element.shownIn, status);
+    for (const ref of sourceRefsFromDocumentation(element.businessObject.documentation[0]?.text)) {
+      index.set(ref, [element.id, ...(index.get(ref) ?? [])]);
+    }
+  }
+  for (const [phase, status] of attention) canvas.addMarker(phase, markerClass(status));
   return index;
 }
 
@@ -126,7 +149,7 @@ export function splitTraceability(text: string | undefined): {
   traceability: string;
 } {
   const value = text ?? "";
-  const at = value.indexOf(TRACEABILITY_MARKER);
+  const at = value.search(COMPILER_BLOCK);
   if (at === -1) return { notes: value, traceability: "" };
   return {
     notes: value.slice(0, at).trimEnd(),

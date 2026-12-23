@@ -18,6 +18,34 @@ Modello:
 
 ---
 
+## 2026-12-23 — CANVAS-FASI processi grandi letti a fasi — fatto (PR #290)
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill: `react-ui-patterns`, `ui-ux-designer`, `ui-visual-validator`, `code-review`,
+  `simplify`, senza sotto-agenti.
+- Richiesta di Sohayb: dieci interviste davano 154 attività e 50-74 corsie su un foglio solo; spostando le attività le linee
+  restavano al cursore; «Integra nel disegno» falliva.
+- Meta: la dimensione di ciò che si legge non cresce con le interviste → misura su un ciclo passivo sintetico raccontato da dieci
+  voci (`tests/plan/big_process.py`): vista d'insieme di 1508×88 px con sei fasi, aperta intera al 78% su desktop; prima
+  34.000 px di larghezza. Lo stesso processo rifatto due volte dà lo stesso disegno (`tests/bpmn/test_process_phases.py`,
+  `tests/conformance/test_same_sources_same_drawing.py`).
+- Come: 1) i nomi diversi della stessa funzione diventano un ruolo, e la corsia è il ruolo; un sistema non è mai una corsia; 2) sopra
+  30 elementi il processo si divide in fasi, ognuna un sottoprocesso BPMN 2.0 con il suo foglio; le sceglie il modello sul piano
+  intero, e senza risposta il compilatore taglia dove il flusso ha meno fili; 3) il canvas apre la vista d'insieme, da lì si entra
+  in una fase e si passa alla successiva; 4) la simulazione e il confronto con i dati rimettono le fasi su un piano solo; 5) un
+  verdetto già dato sulla stessa domanda si rilegge invece di richiederlo.
+- Decisione da confermare con Sohayb: sottoprocessi e non BPMN Group. Un gruppo è una cornice: gli elementi sul foglio restano tutti.
+- Corretti: trascinamento di più attività (`false` letto come coordinata); attività lasciata fra due corsie; nomi di eventi e
+  decisioni tagliati; riparazione dai rilievi, con l'errore vero al posto di una bozza vecchia data per riuscita; utente e servizio
+  dedotti da chi esegue il passaggio.
+- Review: 3 rilievi corretti (due aziende con un processo ciascuna mescolate nella stessa fase; un passaggio nuovo perdeva la corsia
+  entrando in una fase; gruppi e note spinti dentro una corsia). Dopo la review, la suite ha mostrato che anche i modelli BPMN
+  importati si dividevano in fasi: ora si ridisegnano identici (`drawn_elsewhere`).
+- Gate UX: `ux/canvas-fasi/`, desktop e mobile, dal disegno del compilatore vero.
+- Limiti: ruoli e fasi scelti dal modello **non sono provati dal vivo**, il progetto OpenAI ha raggiunto il limite di spesa (429); il
+  taglio senza modello è provato. Le 27 prove che chiedono Neo4j girano solo in CI. I disegni già salvati cambiano quando si
+  rigenerano. Cambiando foglio la storia di «Annulla» riparte.
+- Prossimo passo: una generazione vera con le dieci interviste, appena il limite di spesa è alzato.
+
 ## 2026-12-23 — Chat del processo, evidenza e forma della risposta — fatto (PR #289)
 
 - Branch: `claude/pensive-ritchie-tk9cdh`. Fuori da PLAN: richiesta di Sohayb su una conversazione reale.

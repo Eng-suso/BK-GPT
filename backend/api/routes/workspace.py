@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 from backend.api.route_limits import limited
 from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS, FILE_SLOTS, UPLOAD
@@ -53,6 +54,7 @@ from backend.schemas.workspace import (
     WorkspaceNotificationsResponse,
     WorkspaceSearchHit,
 )
+from backend.llm import OperationKind, operation
 from backend.llm.budget import require_usage_available
 from backend.security import AuthPrincipal, require_admin_principal, require_principal
 from backend.workspace_services.bpmn_draft import (
@@ -1220,7 +1222,10 @@ def generate_workspace_bpmn_draft(process_id: str) -> BpmnDraftResponse:
     # scrittura del canvas e gira nel worker, cosi' chi ha premuto il
     # bottone vede il processo in pochi secondi invece di aspettare una
     # chiamata per fonte.
-    result = generate_bpmn_draft(process_id)
+    # Se le fonti sono cambiate il piano si rilegge col modello: quella spesa
+    # appartiene a questo comando.
+    with operation(OperationKind.BPMN_DRAFT, process_id=process_id):
+        result = generate_bpmn_draft(process_id)
 
     if result.reason_code in {"process_not_found", "missing_bpmn_model", "model_disappeared"}:
         raise HTTPException(status_code=404, detail=result.reason)
@@ -1308,7 +1313,12 @@ def repair_workspace_process_from_conformance(process_id: str) -> BpmnDraftRespo
     Side effects:
         Nuova versione del piano e del canvas; chiamate al modello.
     """
-    result = generate_verified_bpmn_draft(process_id)
+    with operation(OperationKind.BPMN_DRAFT, process_id=process_id):
+        result = generate_verified_bpmn_draft(process_id)
+    if result.repair_failure:
+        # Il disegno c'e' ancora, ma e' quello di prima: dirlo riuscito farebbe
+        # cercare al consulente dei punti che nessuno ha integrato.
+        result = replace(result, status="failed", reason_code="plan_synthesis_failed", reason=result.repair_failure)
     if result.reason_code in {"process_not_found", "missing_bpmn_model", "model_disappeared"}:
         raise HTTPException(status_code=404, detail=result.reason)
     model = get_bpmn_model(result.bpmn_model_id) if result.ok else None
@@ -1342,7 +1352,8 @@ def run_workspace_process_conformance_audit(process_id: str) -> ConformanceStatu
 
     # Richiesto a mano: si rifa' anche se quello registrato descrive gia' questo
     # stato. E' il bottone «Confronta ora», e deve confrontare.
-    report = audit_process_conformance(process_id, force=True)
+    with operation(OperationKind.CONFORMANCE_AUDIT, process_id=process_id):
+        report = audit_process_conformance(process_id, force=True)
     if report is None:
         raise HTTPException(status_code=404, detail=f"Processo non trovato: {process_id}")
     return ConformanceStatusResponse(

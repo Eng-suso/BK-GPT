@@ -1,5 +1,6 @@
 import { businessObject, NS, type BusinessObject, type CanvasElement, type Point } from "./types";
 import { enterpriseFields } from "../bpmn/enterprise";
+import { CONTAINER, Sheets } from "./sheets";
 const all = (node: ParentNode, ns: string, name: string) => Array.from((node as Document).getElementsByTagNameNS(ns, name));
 const direct = (node: Element, ns: string, name: string) => Array.from(node.children).filter(child => child.namespaceURI === ns && child.localName === name);
 const localType = (type: string) => { const name = type.replace(/^bpmn:/, ""); return name[0].toLowerCase() + name.slice(1); };
@@ -26,6 +27,8 @@ export type ShapeRecord = {
         get: (key: string) => string | null;
     };
 };
+/** Un elemento disegnato su un foglio non aperto: non ha grafica, solo contenuto. */
+export type OffSheetElement = { id: string; sheet: string | null; /** Il sottoprocesso del foglio aperto che lo racchiude. */ shownIn?: string; businessObject: { documentation: Array<{ text?: string }>; $attrs: Record<string, unknown> } };
 /** The imported DOM remains the document of record. Unknown namespaces, extensions
  * and DI are retained; the editor projects only explicit modeling changes. */
 export class BpmnDocument {
@@ -33,23 +36,35 @@ export class BpmnDocument {
     readonly records: ShapeRecord[] = [];
     readonly rootId: string;
     readonly rootType: string;
-    private readonly planeId: string | null;
+    readonly sheets: Sheets;
+    /** Il sottoprocesso di cui si vede il foglio; `null` per la vista d'insieme. */
+    readonly sheet: string | null;
+    private readonly planeIndex: number;
     private baseline = "";
     private readonly originalIds = new Set<string>();
-    constructor(readonly source: string) {
+    constructor(readonly source: string, sheet: string | null = null) {
         this.document = new DOMParser().parseFromString(source, "application/xml");
         if (this.document.querySelector("parsererror") || this.document.documentElement.namespaceURI !== NS.bpmn || this.document.documentElement.localName !== "definitions")
             throw new Error("XML BPMN non valido.");
         const semantic = all(this.document, NS.bpmn, "*");
         const byId = new Map(semantic.filter(el => el.id).map(el => [el.id, el]));
         const planes = all(this.document, NS.bpmndi, "BPMNPlane");
-        const activePlane = planes.find(plane => all(plane, NS.bpmndi, "BPMNShape").length + all(plane, NS.bpmndi, "BPMNEdge").length > 0) ?? planes[0];
-        this.planeId = activePlane?.id ?? null;
-        const root = byId.get(activePlane?.getAttribute("bpmnElement") ?? "") ?? all(this.document, NS.bpmn, "collaboration")[0] ?? all(this.document, NS.bpmn, "process")[0];
+        this.sheets = new Sheets(this.document);
+        this.sheet = this.sheets.has(sheet) ? sheet : null;
+        const drawn = (plane: Element) => all(plane, NS.bpmndi, "BPMNShape").length + all(plane, NS.bpmndi, "BPMNEdge").length > 0;
+        const subject = (plane: Element) => plane.getAttribute("bpmnElement") ?? "";
+        // Il foglio di un sottoprocesso non e' mai la vista d'insieme, neanche
+        // quando un altro strumento lo scrive per primo.
+        const overview = planes.filter(plane => !CONTAINER.test(byId.get(subject(plane))?.localName ?? ""));
+        const activePlane = this.sheet ? planes.find(plane => subject(plane) === this.sheet) : overview.find(drawn) ?? overview[0] ?? planes[0];
+        this.planeIndex = activePlane ? planes.indexOf(activePlane) : -1;
+        const root = byId.get(this.sheet ?? (activePlane ? subject(activePlane) : "")) ?? all(this.document, NS.bpmn, "collaboration")[0] ?? all(this.document, NS.bpmn, "process")[0];
         if (!root)
             throw new Error("Il documento non contiene un processo BPMN.");
         this.rootId = root.id || "DeliR_Process";
-        this.rootType = "bpmn:" + root.localName[0].toUpperCase() + root.localName.slice(1);
+        // Il foglio di un sottoprocesso si disegna con le regole di un processo:
+        // corsie, collegamenti e spostamenti valgono allo stesso modo.
+        this.rootType = this.sheet ? "bpmn:Process" : "bpmn:" + root.localName[0].toUpperCase() + root.localName.slice(1);
         const poolByProcess = new Map(all(this.document, NS.bpmn, "participant").map(el => [el.getAttribute("processRef"), el.id]));
         const laneByNode = new Map<string, string>();
         for (const lane of all(this.document, NS.bpmn, "lane"))
@@ -101,7 +116,7 @@ export class BpmnDocument {
         // such files a deterministic first view rather than an empty canvas.
         // The original XML remains untouched until the consultant edits it.
         if (graphical.length === 0) {
-            const participants = all(this.document, NS.bpmn, "participant");
+            const participants = this.sheet ? [] : all(this.document, NS.bpmn, "participant");
             const processNodes = all(this.document, NS.bpmn, "process");
             const visible = (owner: Element) => Array.from(owner.children).filter(child => child.namespaceURI === NS.bpmn && child.id && /^(?:.*task|callActivity|subProcess|.*Event|.*Gateway|dataObjectReference|dataStoreReference|textAnnotation|group)$/i.test(child.localName));
             const synthetic = (el: Element, x: number, y: number, width: number, height: number, parentId: string) => {
@@ -117,7 +132,7 @@ export class BpmnDocument {
                 nodes.forEach((node, index) => synthetic(node, 140 + index * 190, y + 70, /Event$/.test(node.localName) ? 36 : /Gateway$/.test(node.localName) ? 50 : 160, /Event$/.test(node.localName) ? 36 : /Gateway$/.test(node.localName) ? 50 : 88, participant.id));
             }
             if (!participants.length) {
-                const process = root.localName === "process" ? root : processNodes[0];
+                const process = this.sheet || root.localName === "process" ? root : processNodes[0];
                 if (process) visible(process).forEach((node, index) => synthetic(node, 100 + index * 190, 170, /Event$/.test(node.localName) ? 36 : /Gateway$/.test(node.localName) ? 50 : 160, /Event$/.test(node.localName) ? 36 : /Gateway$/.test(node.localName) ? 50 : 88, this.rootId));
             }
             const visibleShapes = new Map(this.records.map(record => [record.id, record]));
@@ -151,12 +166,22 @@ export class BpmnDocument {
         if (new Set(ids).size !== ids.length || ids.includes(this.rootId))
             throw new Error("Il diagramma contiene identificativi duplicati.");
     }
+    /** Quello che il documento contiene e il foglio aperto non mostra. */
+    offSheet(): OffSheetElement[] {
+        return all(this.document, NS.bpmn, "*").filter(node => node.id && !this.originalIds.has(node.id)).flatMap(node => {
+            const sheet = this.sheets.of(node.id) ?? null;
+            return sheet === this.sheet ? [] : [{ id: node.id, sheet, shownIn: this.sheets.trail(sheet).find(step => this.originalIds.has(step.id))?.id, businessObject: {
+                documentation: direct(node, NS.bpmn, "documentation").map(doc => ({ text: doc.textContent ?? "" })),
+                $attrs: Object.fromEntries(Array.from(node.attributes).filter(attr => attr.prefix && attr.prefix !== "xmlns").map(attr => [attr.name, attr.value])),
+            } }];
+        });
+    }
     setBaseline(elements: CanvasElement[]) { this.baseline = this.project(elements); }
     serialize(elements: CanvasElement[]) { const xml = this.project(elements); return xml === this.baseline ? this.source : xml; }
     private project(elements: CanvasElement[]): string {
         const doc = this.document.cloneNode(true) as Document, definitions = doc.documentElement;
         const nodes = new Map(all(doc, NS.bpmn, "*").filter(el => el.id).map(el => [el.id, el]));
-        const activePlane = all(doc, NS.bpmndi, "BPMNPlane").find(plane => plane.id === this.planeId);
+        const activePlane = all(doc, NS.bpmndi, "BPMNPlane")[this.planeIndex];
         const shapes = new Map(activePlane ? [...all(activePlane, NS.bpmndi, "BPMNShape"), ...all(activePlane, NS.bpmndi, "BPMNEdge")].map(el => [el.getAttribute("bpmnElement"), el]) : []);
         const live = elements.filter(el => !el.labelTarget && el.type !== "label" && el.type.startsWith("bpmn:") && el.id !== this.rootId);
         const liveIds = new Set(live.map(el => el.id));
@@ -165,10 +190,15 @@ export class BpmnDocument {
         // objects without DI and vendor extensions are not pruned.
         for (const id of this.originalIds)
             if (!liveIds.has(id)) {
+                // Un sottoprocesso eliminato porta con se' il suo foglio.
+                const gone = new Set([id, ...this.sheets.within(id).map(node => node.id)].filter(item => !liveIds.has(item)));
                 nodes.get(id)?.remove();
                 for (const di of [...all(doc, NS.bpmndi, "BPMNShape"), ...all(doc, NS.bpmndi, "BPMNEdge")])
-                    if (di.getAttribute("bpmnElement") === id)
+                    if (gone.has(di.getAttribute("bpmnElement") ?? ""))
                         di.remove();
+                for (const plane of all(doc, NS.bpmndi, "BPMNPlane"))
+                    if (plane !== activePlane && gone.has(plane.getAttribute("bpmnElement") ?? ""))
+                        (plane.parentElement ?? plane).remove();
             }
         const make = (ns: string, name: string) => doc.createElementNS(ns, name);
         const appendRoot = (node:Element) => definitions.insertBefore(node,Array.from(definitions.children).find(child=>child.namespaceURI === NS.bpmndi || child.localName === "relationship") ?? null);
@@ -178,7 +208,7 @@ export class BpmnDocument {
         }
         else if (el.getAttribute(name) !== String(value))
             el.setAttribute(name, String(value)); };
-        let process = nodes.get(this.rootId)?.localName === "process" ? nodes.get(this.rootId)! : all(doc, NS.bpmn, "process")[0];
+        let process = this.sheet || nodes.get(this.rootId)?.localName === "process" ? nodes.get(this.rootId)! : all(doc, NS.bpmn, "process")[0];
         if (!process) {
             process = make(NS.bpmn, "bpmn:process");
             process.id = "DeliR_Process";
@@ -187,9 +217,10 @@ export class BpmnDocument {
         let plane = activePlane;
         if (!plane) {
             const diagram = make(NS.bpmndi, "bpmndi:BPMNDiagram");
-            diagram.id = "DeliR_Diagram";
+            const suffix = this.sheet ? "_" + this.sheet : "";
+            diagram.id = "DeliR_Diagram" + suffix;
             plane = make(NS.bpmndi, "bpmndi:BPMNPlane");
-            plane.id = "DeliR_Plane";
+            plane.id = "DeliR_Plane" + suffix;
             plane.setAttribute("bpmnElement", this.rootId);
             diagram.append(plane);
             definitions.append(diagram);
