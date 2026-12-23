@@ -37,6 +37,7 @@ from backend.schemas.eventlog import (
 from backend.simulation.engine import get_engine
 from backend.simulation.scenario_builder import describe_scenario_template
 from backend.workspace_database import get_bpmn_model, get_process
+from backend.workspace_database.storage_quota import ensure_storage_room
 
 _MB = 1024 * 1024
 #: Un anno di ordini di una multinazionale (1,6 milioni di righe) sono 120 MB.
@@ -76,6 +77,7 @@ def upload_event_log(
     Raises:
         EventLogTooLarge: oltre il limite dei file caricati.
         EventLogFileError: il file non si legge come event log.
+        StorageQuotaExceeded: lo spazio dell'account e' finito.
     """
     if len(payload) > MAX_EVENT_LOG_BYTES:
         raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
@@ -87,6 +89,7 @@ def upload_event_log(
         raise EventLogFileError("Formato non supportato: servono CSV o XES.")
     if delimiter is not None and filename.lower().endswith(".xes"):
         raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    ensure_storage_room(len(payload))
     content_hash = hashlib.sha256(payload).hexdigest()
     file = workbench.LogFile(filename, content_hash, len(payload), delimiter, load=lambda: payload)
     first = workbench.run(file, None, questions.preview)
