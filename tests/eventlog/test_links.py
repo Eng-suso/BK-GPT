@@ -85,7 +85,7 @@ def test_who_starts_early_or_during_has_its_own_outcome():
     one, other = _log(_orders()), _log(deliveries)
     link, _ = find_link(one, other)
     assert (link.after, link.during, link.before) == (18, 1, 1)
-    _, [early] = link_cases(one, other, columns=None, finding="before", offset=0, limit=10)
+    [early] = link_cases(one, other, columns=None, finding="before")
     assert (early.code, early.first_case, early.second_case) == ("po4503", "ACQ-0003", "MAG-ANTICIPO")
 
 
@@ -97,8 +97,8 @@ def test_a_case_that_does_not_arrive_is_reported_only_if_the_other_file_covers_i
     link, _ = find_link(one, other)
     # PO4519 finisce il giorno 21 e l'attesa e' di tre: il magazzino si ferma al 23.
     assert (link.sent.cases, link.sent.linked, link.sent.missing, link.sent.outside, link.sent.uncoded) == (21, 18, 1, 1, 1)
-    total, [lost] = link_cases(one, other, columns=None, finding="not_arrived", offset=0, limit=10)
-    assert total == 1 and lost.first_case == "ACQ-0005" and lost.second_case is None
+    [lost] = link_cases(one, other, columns=None, finding="not_arrived")
+    assert lost.first_case == "ACQ-0005" and lost.second_case is None
 
 
 def test_a_case_without_origin_is_reported_only_if_the_other_file_covers_it():
@@ -106,7 +106,7 @@ def test_a_case_without_origin_is_reported_only_if_the_other_file_covers_it():
     one, other = _log(_orders()), _log(deliveries)
     link, _ = find_link(one, other)
     assert (link.received.linked, link.received.missing, link.received.outside) == (20, 1, 1)
-    _, [unknown] = link_cases(one, other, columns=None, finding="no_origin", offset=0, limit=10)
+    [unknown] = link_cases(one, other, columns=None, finding="no_origin")
     assert unknown.second_case == "MAG-IGNOTA" and unknown.first_case is None
 
 

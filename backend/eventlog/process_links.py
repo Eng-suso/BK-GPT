@@ -16,7 +16,7 @@ from itertools import combinations
 
 from backend.eventlog import links, questions, storage, workbench
 from backend.eventlog.comparisons import UnknownChoice
-from backend.eventlog.links import Finding, Link, LogCodes
+from backend.eventlog.links import Finding, Link, LinkedCase, LogCodes
 from backend.schemas.eventlog import (
     ChooseLinkRequest,
     EventLogResponse,
@@ -77,6 +77,7 @@ class _Kept[T]:
 
 _codes_kept: _Kept[LogCodes] = _Kept(MAX_KEPT)
 _links_kept: _Kept[tuple[tuple[Link, bool] | None]] = _Kept(1_000)
+_cases_kept: _Kept[list[LinkedCase]] = _Kept(MAX_KEPT)
 
 
 def company_links(client_id: str) -> ProcessLinksResponse:
@@ -177,15 +178,18 @@ def cases(
     chosen, columns = _choice(one.log, other.log, choices)
     if (chosen and columns is None) or _same_cases(one, other):
         return LinkedCasesResponse(total=0, cases=[])
-    total, page = links.link_cases(
-        _codes(one, choices), _codes(other, choices), columns=columns, finding=finding, offset=offset, limit=limit
-    )
-    return LinkedCasesResponse(total=total, cases=[
+    # Girare pagina non ricalcola niente.
+    key = _key(one), _key(other), columns, finding
+    found = _cases_kept.get(key)
+    if found is None:
+        found = links.link_cases(_codes(one, choices), _codes(other, choices), columns=columns, finding=finding)
+        _cases_kept.put(key, found, size=len(found) + 1)
+    return LinkedCasesResponse(total=len(found), cases=[
         LinkedCaseResponse(
             code=case.code, from_case=case.first_case, from_end=_moment(case.first_end),
             to_case=case.second_case, to_start=_moment(case.second_start),
         )
-        for case in page
+        for case in found[offset:offset + limit]
     ])
 
 

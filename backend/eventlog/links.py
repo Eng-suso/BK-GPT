@@ -149,15 +149,10 @@ def find_link(one: LogCodes, other: LogCodes, *, columns: Columns | None = None)
     return joined.link(), joined.swapped
 
 
-def link_cases(
-    one: LogCodes, other: LogCodes, *, columns: Columns | None, finding: Finding, offset: int, limit: int
-) -> tuple[int, list[LinkedCase]]:
-    """Quanti casi hanno quell'esito, e una pagina di loro: prima le attese piu' lunghe."""
+def link_cases(one: LogCodes, other: LogCodes, *, columns: Columns | None, finding: Finding) -> list[LinkedCase]:
+    """I casi con quell'esito: prima le attese piu' lunghe."""
     chosen = _columns(one, other, columns)
-    if chosen is None:
-        return 0, []
-    found = _join(one, other, chosen).found(finding)
-    return len(found), found[offset:offset + limit]
+    return [] if chosen is None else _join(one, other, chosen).found(finding)
 
 
 # --------------------------------------------------------------------------- #

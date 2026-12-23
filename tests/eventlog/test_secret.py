@@ -261,12 +261,12 @@ def test_m5b_the_passage_between_two_logs(dice: random.Random) -> None:
     for side in (link.sent, link.received):
         assert side.linked + side.missing + side.outside + side.uncoded == side.cases
     for finding in ("after", "during", "before"):
-        total, rows = link_cases(one, other, columns=None, finding=finding, offset=0, limit=1_000)
-        assert total == kinds[finding]
+        rows = link_cases(one, other, columns=None, finding=finding)
+        assert len(rows) == kinds[finding]
         assert {(row.second_case, row.first_case) for row in rows} == {
             (case, origin) for case, (kind, origin) in truth.items() if kind == finding
         }
-    _, lost = link_cases(one, other, columns=None, finding="not_arrived", offset=0, limit=1_000)
+    lost = link_cases(one, other, columns=None, finding="not_arrived")
     assert not {row.first_case for row in lost} & {origin for _, origin in truth.values()}
 
 
