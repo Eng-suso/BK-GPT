@@ -198,7 +198,7 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
 Ancora chiesto dalla review: le prove sulla VM (SEC-19, 20, 22, 23, 24).
 
-**Prova con due account (2026-12-23), PR in corso.** Tre livelli:
+**Prova con due account (2026-12-23), PR #285 in corso.** Tre livelli:
 - `tests/server/test_two_accounts_every_route.py`: legge le rotte dall'app e, per ognuna con un id, chiede con l'accesso
   di Bruno la cosa di Anna e una inventata. Le due risposte devono essere uguali e i dati di Anna restare com'erano.
   **Una rotta nuova con un id entra da sola:** se chiede un corpo, aggiungilo a `BODIES`; se usa un id nuovo, a `Account.fill`.
@@ -206,6 +206,8 @@ Ancora chiesto dalla review: le prove sulla VM (SEC-19, 20, 22, 23, 24).
 - `e2e-auth/two-accounts.spec.ts`: due persone col login vero di Supabase, anche una dopo l'altra sullo stesso computer (CI).
 - Trovato e corretto: gli id numerati (`lavazza-2`) dicevano a un consulente che un altro segue già quel cliente. Ora ogni
   id ha una coda casuale (`new_id`). Quelli già salvati restano. Il seed degli e2e la toglie: le spec aprono indirizzi fissi.
+- Resta: simulazioni, scenari, versioni e modelli di colonne hanno un numero progressivo comune a tutti. Dice quanto lavora
+  la piattaforma nel suo insieme, non chi né su cosa.
 
 **Terza review (2026-12-22, commit `6bbcd27c`).** Conferma RLS, backup e percorsi in scrittura; non vede ancora SEC-11.
 I due residui che indicava (SEC-28 in lettura e cancellazione, SEC-30) sono corretti; resta la lista delle prove su AWS.
