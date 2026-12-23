@@ -163,7 +163,10 @@ def main() -> int:
         return EXIT_REFUSED
     except ReaderInterrupted:
         return _EXIT_MACHINE
-    except (MemoryError, RecursionError):
+    # Due clausole e non una tupla: costruirla chiede memoria, e qui puo' non essercene piu'.
+    except MemoryError:
+        return EXIT_LIMIT
+    except RecursionError:
         return EXIT_LIMIT
     except _AnswerNotWritten as exc:
         too_big = isinstance(exc.__cause__, OSError) and exc.__cause__.errno == errno.EFBIG
