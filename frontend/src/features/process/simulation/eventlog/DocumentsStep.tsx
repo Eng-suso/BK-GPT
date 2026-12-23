@@ -59,6 +59,7 @@ function ChosenDocuments({ result, onChange }: { result: Documents; onChange: (c
   const [draft, setDraft] = React.useState<DocumentKind[] | null>(null);
   const recognised = kindsOf(result);
   const kinds = draft ?? (recognised.length ? recognised : Array.from({ length: MIN_KINDS }, () => ({ step: "", cancelledBy: "" })));
+  const cancelled = result.kinds.reduce((sum, kind) => sum + kind.cancelled, 0);
   const edit = (next: DocumentKind[]) => {
     setDraft(next);
     // Un numero vale per i documenti con cui e' stato trovato.
@@ -95,9 +96,7 @@ function ChosenDocuments({ result, onChange }: { result: Documents; onChange: (c
           <Choice label={t(`${KEY}.reference`)} value={result.reference ?? ""} options={result.references} empty={t(`${KEY}.noReference`)} onChange={setReference} />
         )}
       </details>
-      {result.kinds.filter((kind) => kind.cancelled > 0).map((kind) => (
-        <p key={kind.step} className="sim-eventlog-hint">{t(`${KEY}.cancelled`, { count: kind.cancelled, value: formatCount(kind.cancelled, lang), step: kind.step })}</p>
-      ))}
+      {cancelled > 0 && <p className="sim-eventlog-hint">{t(`${KEY}.cancelled`, { count: cancelled, value: formatCount(cancelled, lang) })}</p>}
       {recognised.length > 0 && !result.reference && (result.references.length > 0 ? (
         <InlineNotice title={t(`${KEY}.referenceFound`)}
           action={<Button size="sm" onClick={() => setReference(result.references[0])}>{t(`${KEY}.useReference`, { column: result.references[0] })}</Button>}>
@@ -120,9 +119,8 @@ function Pair({ log, pair, index, asked }: { log: EventLog; pair: DocumentPair; 
     <div className="sim-comparison-part">
       <h3 className="sim-eventlog-title">{t(`${KEY}.pair`, names)}</h3>
       <div className="sim-eventlog-tiles">
-        <StatTile label={t(`${KEY}.matched`)} value={pair.firsts ? formatPercent(total / pair.firsts) : "—"} hint={t(`${KEY}.matchedOf`, { value: formatCount(total, lang), total: formatCount(pair.firsts, lang), first: pair.first })} />
-        {pair.wait && <StatTile label={t(`${KEY}.wait`)} value={formatDuration(pair.wait.typical, lang)} hint={t(`${KEY}.median`)} />}
-        {pair.wait && <StatTile label={t(`${KEY}.nineInTen`)} value={formatDuration(pair.wait.p90, lang)} hint="P90" />}
+        <StatTile label={t(`${KEY}.matched`)} value={pair.firsts ? formatPercent(total / pair.firsts) : "—"} hint={t(`${KEY}.matchedOf`, { value: formatCount(total, lang), total: formatCount(pair.firsts, lang) })} />
+        {pair.wait && <StatTile label={t(`${KEY}.wait`)} value={formatDuration(pair.wait.typical, lang)} hint={t(`${KEY}.nineInTen`, { value: formatDuration(pair.wait.p90, lang) })} />}
       </div>
       <h4 className="sim-documents-subtitle">{t(`${KEY}.check`)}</h4>
       {problems.length === 0 ? <p className="sim-eventlog-hint">{t(`${KEY}.allGood`)}</p> : (

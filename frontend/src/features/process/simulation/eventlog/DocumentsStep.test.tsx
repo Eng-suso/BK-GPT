@@ -63,7 +63,7 @@ describe("DocumentsStep", () => {
   it("answers without choosing anything, the costly problems first", async () => {
     renderStep();
     expect(await screen.findByRole("heading", { name: "Da «Registra fattura» a «Paga fattura»" })).toBeInTheDocument();
-    expect(screen.getByText("90 di 100 «Registra fattura»")).toBeInTheDocument();
+    expect(screen.getByText("90 di 100")).toBeInTheDocument();
     const found = screen.getAllByRole("button", { expanded: false }).map((button) => within(button).getByRole("strong").textContent);
     expect(found).toEqual(["Più «Paga fattura» che «Registra fattura»", "«Registra fattura» senza «Paga fattura»", "«Registra fattura» ancora in attesa"]);
     expect(screen.getByText("Sono segnali da verificare con il cliente, non errori accertati.")).toBeInTheDocument();
