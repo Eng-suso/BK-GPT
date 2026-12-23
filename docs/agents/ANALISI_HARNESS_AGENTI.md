@@ -338,6 +338,7 @@ poi gli specialisti: un agente forte sopra un harness corto resta corto.
 | **P1** | Latenza e throughput: estrazione del piano e turno di chat | Piano pronto entro 2 min dall'ultima fonte; nessuna fonte già letta riestratta; soglia del turno fissata dai numeri di E1 | E1 |
 | **E3** | Il banco misura il lavoro, non solo le domande: costruire il piano dalle fonti, generare il BPMN, lanciare un esperimento su un'alternativa salvata e leggerne il verdetto. Ogni compito che scrive gira su una copia del processo fatta senza modello (fonti, evidenze, piano, disegno, scenari), cosi' l'azienda di prova resta quella e un giro non sporca il successivo | 4 compiti di lavoro con criterio di successo scritto e controllo deterministico dell'artefatto (piano valido, BPMN che passa la validazione, verdetto del codice riportato senza promuoverlo); copia del processo provata in L0; prima misura sul modello vero | E1 |
 | **P2** | Latenza della delega verso gli specialisti (gemello AS-IS, Experiment Runner, Processo dal Consulente): oggi 18-76 s, 5-7 chiamate e ~120.000 token in ingresso per compito, perche' lo specialista riparte con il suo contesto di scope intero | Sul banco i compiti con delega dimezzano i secondi e i token in ingresso senza perdere compiti superati — **in corso**: prima parte unita il 2026-12-13 (-33% secondi, -40% token, nessun compito perso, un giro); manca la misura ripetuta e l'ultima leva | H1.4 |
+| **U1** | La voce degli agenti: un collega, non un modulo da compilare. Ogni difetto corretto negli ultimi mesi ha aggiunto una regola al prompt comune a tutte le chat (tre mosse fisse, frasi pronte, "cosa non torna" a ogni turno, schema obbligatorio, piano oltre due azioni, "Output Standard" degli skill): il modello le legge come una griglia e la riempie a ogni messaggio. Emerso il 2026-12-19 su un brief incollato a puntate: stesse avvertenze in tre turni, domande gia' risolte dal brief, un obiettivo vecchio del progetto riproposto, piano e schema per un "ricevuto". Una sezione unica su come si parla in testa alle regole; le strutture fisse diventano condizioni | Conversazione a puntate del banco (`fixtures/conversations/`, misure deterministiche in `tests/evals/conversation_metrics.py`, verificate in L0 su una trascrizione cattiva e una buona): 0 frasi ripetute da un turno precedente, 0 richieste su cio' che il consulente ha gia' detto, nei turni di consegna ≤ 150 parole, nessuno schema, nessun piano e al massimo una domanda; 3 giri su 3 sul modello di produzione. Banco E1 senza compiti persi | H1.1 |
 | **S1-S4** | Sistema multi-agente di simulazione | vedi [`SIMULAZIONE_MULTI_AGENTE.md`](./SIMULAZIONE_MULTI_AGENTE.md) | H1.1, H1.3 |
 
 ## 7. Decisioni che servono a Sohayb
@@ -407,3 +408,12 @@ E1.1 (2026-12-11): decisioni 1 e 2 di Sohayb applicate (registro intero nel prom
 id dello scope messi dal runtime), controllo dello scope fail-closed su argomenti malformati e
 id annidati, test sui nomi dei tool nei prompt, giri ripetuti del banco
 (`DELIR_BENCH_REPEATS`). Meta da misurare con il modello vero; decisione 3 aperta.
+
+U1 (2026-12-19): sezione "How You Talk" in testa a `how_to_act.md` (vale per ogni chat);
+tre mosse solo per le domande di stato, schema non piu' obbligatorio, postura `align` senza
+"cosa non torna" fisso, piano solo per lavoro vero, "Output Standard" degli skill di progetto e
+processo solo per lo stato. Conversazione a puntate sul modello di produzione: da 0/3 a 3/3,
+consegne da 160 a 63 parole, nessuno schema nelle consegne, nessuna richiesta su temi gia' dati,
+tempo per conversazione dimezzato. Banco E1 senza compiti
+persi (i quattro compiti instabili: main 4/12, U1 7/12 su 3 giri). **Meta raggiunta.** Rapporto in
+[`bench/2026-12-19-u1-voce.md`](./bench/2026-12-19-u1-voce.md).

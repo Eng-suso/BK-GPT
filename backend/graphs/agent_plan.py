@@ -95,8 +95,10 @@ def plan_problems(steps: list[PlanStep]) -> list[str]:
 def plan_update(steps: list[PlanStep], tool_call_id: Annotated[str, InjectedToolCallId] = "") -> Command:
     """Scrive o aggiorna il piano del compito, visibile al consulente.
 
-    Usalo quando il compito chiede piu' di due azioni: prima di cominciare
-    scrivi i passi, poi aggiorna gli stati mentre lavori (un solo passo
+    Usalo per un lavoro vero di piu' passi con i tool (leggere piu' fonti,
+    poi scrivere, poi verificare); ricevere materiale dal consulente,
+    salvarlo e rispondere non e' un compito. Prima di cominciare scrivi i
+    passi, poi aggiorna gli stati mentre lavori (un solo passo
     in_progress alla volta). Chiudi il compito solo con ogni passo done, o
     blocked con il motivo nella nota. Il runtime controlla il piano prima che
     tu chiuda.
