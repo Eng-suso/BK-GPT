@@ -22,6 +22,8 @@ ESCALATION_INTERRUPTING = f"{{{DELIR_SIM_NS}}}escalationInterrupting"
 # SIM-11g: l'attesa che fa partire il ramo di un timer non interrompente; non e'
 # un'attesa del caso, quindi il pannello non la elenca fra le Attese.
 TIMER_OF = f"{{{DELIR_SIM_NS}}}timerOf"
+# Il nome che un'attivita' ha nel disegno, quando per il motore e' diventato un altro.
+MODEL_NAME = f"{{{DELIR_SIM_NS}}}modelName"
 # SIM-11f: un'attivita' multi-istanza con un numero fisso di istanze; il
 # normalizer lo lascia qui prima di ridurla a un task.
 INSTANCES = f"{{{DELIR_SIM_NS}}}instances"
