@@ -6,7 +6,7 @@ import { CircleHelp, Package, Pencil, Pin, Sparkles } from "lucide-react";
 import { BriefList, ProgressBar } from "@/components/data";
 import { Field, ListField, VocabularySelect } from "@/components/form";
 import { StatusIndicator } from "@/components/status";
-import { PROJECT_PHASES, PROJECT_STATUSES, type Milestone, type ProjectTrackedField } from "@/contracts/workspace";
+import { PROJECT_PHASES, PROJECT_STATUSES, toApiMilestonePayload, type Milestone, type ProjectTrackedField } from "@/contracts/workspace";
 import { briefParts } from "@/lib/brief";
 import { formatDateRange } from "@/lib/date";
 import { httpErrorMessage } from "@/lib/http";
@@ -295,9 +295,7 @@ export function Milestones({ project, className }: { project: Project; className
       className={className}
       start={(): Milestone[] => (project.milestones.length ? project.milestones : [blankMilestone("")])}
       toFields={(draft) => ({
-        milestones: draft
-          .filter((milestone) => milestone.title.trim())
-          .map((milestone) => ({ title: milestone.title.trim(), status: milestone.status, completed_at: milestone.completedAt })),
+        milestones: toApiMilestonePayload(draft.map((milestone) => ({ ...milestone, title: milestone.title.trim() })).filter((milestone) => milestone.title)),
       })}
       form={(draft, set) => (
         <Entries
