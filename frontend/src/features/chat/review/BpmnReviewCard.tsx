@@ -33,8 +33,27 @@ import {
 import { cn } from "@/lib/utils";
 import { renderMarkdown } from "../lib/markdown";
 import { ReviewQuestionsCard } from "./ReviewQuestionsCard";
-import { namedHandoffs, reviewFindings, type NamedHandoff, type ReviewFindings } from "./reviewFindings";
+import {
+  namedHandoffs,
+  reviewFindings,
+  reviewState,
+  type NamedHandoff,
+  type ReviewFindings,
+  type ReviewState,
+} from "./reviewFindings";
 import type { BpmnReview, BpmnReviewVersion, ReviewOpenQuestion } from "../types";
+
+const STATUS_LABEL = {
+  ready: "review.readyShort",
+  questions: "review.needsAnswers",
+  check: "review.needsCheck",
+} as const satisfies Record<ReviewState, string>;
+
+const SUMMARY_TITLE = {
+  ready: "review.summaryReady",
+  questions: "review.summaryPending",
+  check: "review.summaryCheck",
+} as const satisfies Record<ReviewState, string>;
 
 type BpmnReviewCardProps = {
   review: BpmnReview;
@@ -71,9 +90,8 @@ export function BpmnReviewCard({
   isStale = false,
 }: BpmnReviewCardProps) {
   const { t } = useTranslation("chat");
-  const qualityReport = review.quality_report || {};
-  const isReady = qualityReport.approval_recommendation === "ready_to_generate";
-  const hasOpenQuestions = (review.open_questions ?? []).some((item) => !item.answer);
+  const state = reviewState(review);
+  const isReady = state === "ready";
 
   return (
     <section
@@ -105,7 +123,7 @@ export function BpmnReviewCard({
             {t("review.open")}
             <ArrowUpRight aria-hidden="true" />
           </Button>
-          <span>{isReady ? t("review.ready") : hasOpenQuestions ? t("review.needsAnswers") : t("review.needsCheck")}</span>
+          <span>{t(isReady ? "review.ready" : STATUS_LABEL[state])}</span>
         </div>
       </div>
       <span className="bpmn-review-card-dot" aria-hidden="true" />
@@ -164,7 +182,8 @@ export function BpmnReviewSheet({
   const lanes = semanticModel.lanes || [];
   const flowNodes = semanticModel.flowNodes || [];
   const sequenceFlows = semanticModel.sequenceFlows || [];
-  const isReady = qualityReport.approval_recommendation === "ready_to_generate";
+  const state = reviewState(review);
+  const isReady = state === "ready";
   const findings = reviewFindings(review);
   const hasUnsavedPlan = draftMarkdown !== review.bpmn_brief;
   const openQuestions = review.open_questions ?? [];
@@ -236,7 +255,7 @@ export function BpmnReviewSheet({
         <div className="bpmn-review-sheet-statusbar">
           <span><span className={cn("bpmn-review-live-dot", hasUnsavedPlan && "is-unsaved")} aria-hidden="true" /> {hasUnsavedPlan ? t("review.unsaved") : t("review.saved")}</span>
           <span className={cn("bpmn-review-status", isReady ? "is-ready" : "is-attention")}>
-            {isReady ? t("review.readyShort") : unansweredCount > 0 ? t("review.needsAnswers") : t("review.needsCheck")}
+            {t(STATUS_LABEL[state])}
           </span>
         </div>
 
@@ -258,8 +277,7 @@ export function BpmnReviewSheet({
               lanes={lanes}
               flowNodes={flowNodes}
               sequenceFlows={sequenceFlows}
-              isReady={isReady}
-              hasOpenQuestions={unansweredCount > 0}
+              state={state}
               markdown={draftMarkdown}
               isEditing={isEditing}
               onMarkdownChange={setDraftMarkdown}
@@ -308,8 +326,7 @@ function OverviewSection({
   lanes,
   flowNodes,
   sequenceFlows,
-  isReady,
-  hasOpenQuestions,
+  state,
   markdown,
   isEditing,
   onMarkdownChange,
@@ -319,8 +336,7 @@ function OverviewSection({
   lanes: NonNullable<BpmnReview["bpmn_semantic_model"]>["lanes"];
   flowNodes: NonNullable<BpmnReview["bpmn_semantic_model"]>["flowNodes"];
   sequenceFlows: NonNullable<BpmnReview["bpmn_semantic_model"]>["sequenceFlows"];
-  isReady: boolean;
-  hasOpenQuestions: boolean;
+  state: ReviewState;
   markdown: string;
   isEditing: boolean;
   onMarkdownChange: (value: string) => void;
@@ -331,7 +347,7 @@ function OverviewSection({
       <Surface asChild variant="inset"><section className="bpmn-review-overview-hero">
         <div>
           <span className="bpmn-review-overview-label">{t("modeling.planVersion", { version: review.version })}</span>
-          <h3>{t(isReady ? "review.summaryReady" : hasOpenQuestions ? "review.summaryPending" : "review.summaryCheck")}</h3>
+          <h3>{t(SUMMARY_TITLE[state])}</h3>
           <p>{t("review.summaryDescription")}</p>
         </div>
         <div className="bpmn-review-summary-metric">

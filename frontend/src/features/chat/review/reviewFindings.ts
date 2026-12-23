@@ -54,14 +54,21 @@ export function reviewFindings(review: BpmnReview): ReviewFindings {
   return { toFix, technical };
 }
 
-export type NamedHandoff = { id: string; from?: string; to?: string; what?: string };
+export type ReviewState = "ready" | "questions" | "check";
+
+/** A che punto è la review: pronta, in attesa di risposte, o da controllare. */
+export function reviewState(review: BpmnReview): ReviewState {
+  if (review.quality_report?.approval_recommendation === "ready_to_generate") return "ready";
+  return (review.open_questions ?? []).some((item) => !item.answer) ? "questions" : "check";
+}
+
+export type NamedHandoff = { from?: string; to?: string; what?: string };
 
 /** I passaggi di mano con i nomi che il piano dà a ruoli e documenti, mai con gli id. */
 export function namedHandoffs(understanding: ProcessUnderstandingSummary): NamedHandoff[] {
   const actors = new Map((understanding.actors ?? []).map((item) => [item.id, item.label]));
   const documents = new Map((understanding.data_objects ?? []).map((item) => [item.id, item.label]));
   return (understanding.handoffs ?? []).map((item) => ({
-    id: item.id,
     from: actors.get(item.from_actor_id ?? ""),
     to: actors.get(item.to_actor_id ?? ""),
     what: (item.artifact && (documents.get(item.artifact) ?? item.artifact)) || item.trigger || undefined,
