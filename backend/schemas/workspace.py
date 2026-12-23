@@ -437,6 +437,8 @@ class ProjectSourceResponse(BaseModel):
     # L'estrazione delle affermazioni (P1.12): `None` finche' nessuno l'ha chiesta.
     claims_status: Literal["pending", "done", "failed"] | None = None
     claims_error: str | None = None
+    # In coda ma ferma: l'account ha usato la sua quota del giorno (SEC-26).
+    claims_paused: bool = False
     # Il confronto con gli altri file del processo (P1.13).
     reconcile_status: Literal["pending", "done", "failed"] | None = None
 

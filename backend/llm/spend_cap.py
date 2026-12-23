@@ -182,10 +182,13 @@ def accounts_over_share(now: datetime | None = None) -> frozenset[str]:
         return _over_share[1] if _over_share is not None else frozenset()
     over = frozenset(
         tenant
-        for tenant, total in totals.items()
-        if (limit is not None and usd_of(total) >= limit * share)
-        or (token_limit is not None and int(total.input) + int(total.output) >= token_limit * share)
+        for tenant, (models, audio) in totals.items()
+        if (limit is not None and usd_of(models) + audio.costo_noto >= limit * share)
+        or (token_limit is not None and int(models.input) + int(models.output) >= token_limit * share)
     )
+    if len(totals) < 2:
+        # Nessun altro sta usando DeliR: non c'e' nessuno a cui lasciare la meta'.
+        over = frozenset()
     if over:
         logger.info("quota per account raggiunta: il lavoro in background di %d account aspetta", len(over))
     _over_share = (clock, over)

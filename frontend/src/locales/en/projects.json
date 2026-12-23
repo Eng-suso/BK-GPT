@@ -151,6 +151,7 @@
       "claims": {
         "heading": "Claims",
         "notRequested": "Claims are extracted when you use the file as evidence, or send it in chat.",
+        "paused": "On hold: DeliR has already done a lot of work for you today. It resumes on its own within 24 hours.",
         "pending": "DeliR is extracting the claims…",
         "failed": "Extraction failed: {{reason}}",
         "loading": "Loading claims…",

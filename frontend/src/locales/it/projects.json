@@ -151,6 +151,7 @@
       "claims": {
         "heading": "Affermazioni",
         "notRequested": "Le affermazioni si estraggono quando usi il file come evidenza, o lo mandi in chat.",
+        "paused": "In attesa: oggi DeliR ha già lavorato molto per te. Riprende da solo entro 24 ore.",
         "pending": "DeliR sta estraendo le affermazioni…",
         "failed": "Estrazione non riuscita: {{reason}}",
         "loading": "Carico le affermazioni…",

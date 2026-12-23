@@ -268,6 +268,53 @@ def test_only_the_account_over_its_share_waits(two_accounts, monkeypatch):
     assert spend_cap.accounts_over_share() == frozenset()
 
 
+def _shares(monkeypatch, totals: dict[str, tuple[int, str, str]]) -> frozenset[str]:
+    """`{account: (token dei modelli, dollari dei modelli, dollari dell'audio)}`"""
+    from backend.llm import ledger
+
+    monkeypatch.setattr(settings, "usage_hard_cap_account_share", 0.5)
+    monkeypatch.setattr(
+        ledger,
+        "per_tenant",
+        lambda *_: {
+            tenant: (ledger.Totale(input=tokens, costo_noto=Decimal(usd)), ledger.Totale(costo_noto=Decimal(audio)))
+            for tenant, (tokens, usd, audio) in totals.items()
+        },
+    )
+    spend_cap.reset_cache()
+    return spend_cap.accounts_over_share()
+
+
+def test_who_works_alone_uses_the_whole_cap(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 0)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 1_000)
+    assert _shares(monkeypatch, {"a": (900, "0", "0")}) == frozenset()
+    assert _shares(monkeypatch, {"a": (900, "0", "0"), "b": (1, "0", "0")}) == {"a"}
+
+
+def test_the_audio_counts_in_the_share_of_the_dollars(monkeypatch):
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_usd", 15)
+    monkeypatch.setattr(settings, "usage_hard_cap_daily_tokens", 0)
+    assert _shares(monkeypatch, {"a": (0, "3", "9"), "b": (0, "1", "1")}) == {"a"}
+
+
+def test_a_source_that_waits_for_the_share_says_so(two_accounts):
+    from backend import workspace_database as wd
+    from backend.security import acting_as
+    from backend.workspace_database.sources import source_to_dict
+    from backend.workspace_storage import WorkspaceSource
+
+    greedy, quiet = two_accounts
+    for tenant, paused in ((greedy, True), (quiet, False)):
+        with acting_as(tenant):
+            client_id = wd.create_client(name=f"Attesa {uuid.uuid4().hex[:8]}")["id"]
+            row = WorkspaceSource(
+                id=f"src-{tenant}", tenant_id=tenant, client_id=client_id, name="f.txt", type="file", meta="",
+                status="approved", claims_status="pending",
+            )
+            assert source_to_dict(row)["claims_paused"] is paused
+
+
 def test_the_queues_skip_that_account_and_keep_its_work(two_accounts):
     from backend import workspace_database as wd
     from backend.security import acting_as
