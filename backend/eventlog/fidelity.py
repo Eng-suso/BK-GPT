@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from backend.eventlog import questions, storage, workbench
+from backend.eventlog.bpmn_match import normalize
 from backend.eventlog.model import EventLog
 from backend.eventlog.synthetic import from_log_events
 from backend.simulation.engine import LogEvent, after_warmup, get_engine
@@ -31,7 +32,21 @@ def parse_prosimos_log(csv_text: str) -> list[LogEvent]:
     return get_engine().read_log(csv_text)
 
 
-def _simulated_log(run: dict, run_id: int) -> EventLog:
+def _twins_the_log_merges(summary: dict, observed: dict[str, str]) -> dict[str, str]:
+    """Le attivita' omonime che il log reale non distingue, tutte sull'unica che ha riconosciuto.
+
+    Il motore le tiene separate; un log che scrive «Approva» per tutte e due no,
+    e contro quello si confrontano insieme.
+    """
+    merged: dict[str, str] = {}
+    for group in summary.get("sameNameActivities") or []:
+        activities = {activity: el for activity, el in observed.items() if el in group["els"]}
+        if len(set(activities.values())) == 1 and normalize(group["name"]) in map(normalize, activities):
+            merged.update(dict.fromkeys(group["els"], next(iter(activities.values()))))
+    return merged
+
+
+def _simulated_log(run: dict, run_id: int, observed: dict[str, str]) -> EventLog:
     request = run.get("request") or {}
     csv_text = get_simulation_log_csv(run_id)
     if not csv_text:
@@ -42,9 +57,11 @@ def _simulated_log(run: dict, run_id: int) -> EventLog:
         events, _, _ = within_horizon(events, end, int(request["horizon_days"]))
     events = after_warmup(events, int(request.get("warmup_cases") or 0))
     generated = from_log_events(events)
+    summary = run.get("summary") or {}
+    merged = _twins_the_log_merges(summary, observed)
     labels = {
-        row["name"]: row["el"]
-        for row in (run.get("summary") or {}).get("byActivity", [])
+        row["name"]: merged.get(row["el"], row["el"])
+        for row in summary.get("byActivity", [])
         if isinstance(row.get("name"), str) and isinstance(row.get("el"), str)
     }
     return EventLog(
@@ -99,12 +116,13 @@ def fidelity_for_runs(event_log_id: str, runs: list[dict]) -> dict:
         if run["process_id"] != source.process_id or run["status"] != "completed":
             raise ValueError(f"La replica #{run['id']} non appartiene al processo o non è completa.")
     _check_same_group(runs)
+    observed = {item.activity: item.element_id for item in analysis.activities.matches if item.element_id}
     compared = workbench.run(
         file,
         analysis.event_log.mapping,
         questions.fidelity,
-        labels={item.activity: item.element_id for item in analysis.activities.matches if item.element_id},
-        replicas=[(run["id"], _simulated_log(run, run["id"])) for run in runs],
+        labels=observed,
+        replicas=[(run["id"], _simulated_log(run, run["id"], observed)) for run in runs],
     )
     result = compared.result
     result["quality"] = {

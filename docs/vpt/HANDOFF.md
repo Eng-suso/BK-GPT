@@ -2,7 +2,7 @@
 
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
 
-Branch `claude/upbeat-davinci-w0qcav`, PR da aprire con il via di Sohayb. Nessun punto scientifico del piano aperto o chiuso.
+Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del piano aperto o chiuso.
 
 - DeliR aggiorna fase, stato, avanzamento e prossime attività dopo un turno in autonomia Auto, dalle quattro chat
   (`backend/workspace_services/project_tracking.py`); ciò che il consulente cambia a mano resta fermo finché non lo restituisce.
@@ -13,6 +13,17 @@ Branch `claude/upbeat-davinci-w0qcav`, PR da aprire con il via di Sohayb. Nessun
 
 Provato con il modello vero (chat di consulente, progetto e processo). Le frecce di M5b stanno sulla lavagna: `ProcessBoard.tsx` riceve i `Passage`.
 Su `main` falliscono già 4 prove E2E fuori dalla CI ordinaria: `satin-materials` («remains usable», 2) e `pitch-screenshots` (2).
+
+## Architettura dei processi: F0 fatto (2026-12-23)
+
+Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è sul branch
+`claude/charming-curie-n0h52e`, senza PR: le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
+sempre un QName valido. Prossimo: PR di F0, poi l'ordine della matrice: M7, F1-F3, M6. F2 parte da M5b, che ha già passaggi
+confermati dai dati e `event_log_links`: rileggere l'ADR su quel punto prima di creare `process_links`.
+
+Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione
+(`ProcessExceptionPath.kind` non lo ammette).
+
 ## Matrice BPI: M5b pronto (2026-12-23)
 
 M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate dai dati» è sul branch
@@ -21,7 +32,7 @@ M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate 
 `projects/processLinks.ts` e `components/ProcessPassages.tsx`, in Panoramica (aree e interdipendenze) e in «Mappa e catena».
 42 valori su 42 uguali al calcolo indipendente. Limiti nella voce M5b di `LOG.md`.
 
-Prossimi, nell'ordine: M7 (To-Be misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
+Prossimi, nell'ordine: M7 (To-Be misurato), F1-F3 (processi collegati), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
 `MATRICE-BPIC19.md`. M7 può partire dai passaggi di M5b per dire l'effetto sui processi a valle.
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
