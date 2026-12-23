@@ -147,7 +147,7 @@ export function ProcessBoard({
   return (
     <>
       <Board
-        key={focusId}
+        focusKey={focusId}
         name={view}
         label={label}
         groups={groups}

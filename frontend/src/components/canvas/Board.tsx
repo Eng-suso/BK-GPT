@@ -57,6 +57,8 @@ type BoardProps = {
   /** Quando c'e' una ricerca, i processi che non c'entrano si attenuano. */
   matches?: (item: BoardItem) => boolean;
   /** Cosa sta a sinistra dei comandi: ricerca, ambito. */
+  /** Cambia quando la lavagna mostra altro: l'inquadratura riparte, il tutto schermo resta. */
+  focusKey?: string;
   toolbar?: React.ReactNode;
   footer?: React.ReactNode;
 };
@@ -109,7 +111,7 @@ export function Board(props: BoardProps): React.JSX.Element {
         <div className="board-placeholder" style={{ height: 160 }} />
       ) : (
         <>
-          <BoardSurface {...props} height={height} expanded={false} onToggleExpanded={() => setExpanded(true)} />
+          <BoardSurface key={props.focusKey} {...props} height={height} expanded={false} onToggleExpanded={() => setExpanded(true)} />
           <div
             role="separator"
             tabIndex={0}
@@ -139,11 +141,15 @@ export function Board(props: BoardProps): React.JSX.Element {
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent
           showCloseButton={false}
+          // Esc durante una rinomina annulla il nome, non chiude la lavagna.
+          onEscapeKeyDown={(event) => {
+            if ((event.target as HTMLElement).closest(".board-rename")) event.preventDefault();
+          }}
           className="board-dialog flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100vw-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
         >
           <DialogTitle className="sr-only">{props.label}</DialogTitle>
           <DialogDescription className="sr-only">{t("board.hint")}</DialogDescription>
-          <BoardSurface {...props} height={null} expanded onToggleExpanded={() => setExpanded(false)} />
+          <BoardSurface key={props.focusKey} {...props} height={null} expanded onToggleExpanded={() => setExpanded(false)} />
         </DialogContent>
       </Dialog>
     </>
@@ -235,9 +241,13 @@ function BoardSurface({
     return over && over.id && over.id !== item.groupId ? over : null;
   }, [drag, itemOf, groups, rest, applied, onMoveItem]);
 
+  const shownView = view ?? fitView(boundsOf(Object.values(rest)), size, READABLE_ZOOM);
+
   const finish = (kind: "move" | "resize", key: string, dx: number, dy: number, into: BoardGroup | null) => {
     const next = applied(kind, key, dx, dy);
     const item = itemOf.get(key);
+    // L'inquadratura si ferma: senza, la lavagna si ricentrerebbe a ogni gesto.
+    setView(shownView);
     if (item && into && onMoveItem) {
       next[itemKey(into.id, item.id)] = next[key];
       delete next[key];
@@ -259,7 +269,6 @@ function BoardSurface({
     onLayoutChange(next);
   };
 
-  const shownView = view ?? fitView(boundsOf(Object.values(rest)), size, READABLE_ZOOM);
   const zoomTo = (zoom: number, at = { x: size.w / 2, y: size.h / 2 }) => {
     const next = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
     const ratio = next / shownView.zoom;

@@ -102,6 +102,28 @@ describe("Board", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("stays full screen when a rename is cancelled or the focus changes", async () => {
+    const props = { name: "prova", label: "Aree aziendali", groups, items: [order], links: [], saved, onLayoutChange: vi.fn(), onRenameGroup: vi.fn() };
+    const ui = (focusKey: string) => <MemoryRouter><Board {...props} focusKey={focusKey} /></MemoryRouter>;
+    const { rerender } = render(ui("a"));
+    await userEvent.click(screen.getByRole("button", { name: "Apri a tutto schermo" }));
+    await userEvent.dblClick(screen.getByRole("button", { name: "Acquisti" }));
+    await userEvent.keyboard("Spese{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Acquisti" })).toBeInTheDocument();
+    expect(props.onRenameGroup).not.toHaveBeenCalled();
+    rerender(ui("b"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("keeps the view still after a drop", () => {
+    mount();
+    const layer = document.querySelector<HTMLElement>(".board-layer")!;
+    const before = layer.style.transform;
+    drag(screen.getByRole("button", { name: "Logistica" }), 400, 0);
+    expect(layer.style.transform).toBe(before);
+  });
+
   it("reads the handoffs aloud", () => {
     mount({ links: [{ from: groupKey("acquisti"), to: groupKey("logistica"), label: "Ordine emesso" }] });
     expect(screen.getByText("Acquisti consegna a Logistica: Ordine emesso")).toBeInTheDocument();

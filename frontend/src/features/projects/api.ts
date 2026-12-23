@@ -309,7 +309,9 @@ export function usePatchProcessMutation() {
         (project) => project && { ...project, processItems: project.processItems.map((process) => withPatch(process, id, patch)) },
       );
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+    // La disposizione si salva a parte nello stesso gesto: rileggerla qui potrebbe
+    // riportare quella di prima.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: projectKeys.all, predicate: (query) => query.queryKey.at(-1) !== "map-layout" }),
   });
 }
 
