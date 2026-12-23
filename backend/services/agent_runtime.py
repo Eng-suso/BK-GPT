@@ -31,6 +31,7 @@ from backend.rate_limits import current_place
 from backend.schemas.api import AgentStreamEvent, ApiError, TraceContext
 from backend.services.agent_progress import (
     DRAFTING,
+    RECORDING,
     UNDERSTANDING,
     ProgressNarrator,
     ProgressPhase,
@@ -49,6 +50,7 @@ from backend.schemas.chat import (
 )
 from backend.services.thread_lock import get_thread_lock
 from backend.services.trace_recorder import elapsed_ms, new_trace_context, trace_event
+from backend.workspace_services.project_tracking import track_turn
 from backend.settings import (
     effective_langsmith_model_name,
     langsmith_metadata,
@@ -685,6 +687,14 @@ def plan_in_update(update: Any) -> list[dict] | None:
     return None
 
 
+def _question_text(messages: list[dict]) -> str:
+    """L'ultimo messaggio del consulente in questo turno."""
+    for message in reversed(messages):
+        if message.get("role") == "user":
+            return message_content_to_text(message.get("content", ""))
+    return ""
+
+
 def stream_agent_events(
     *,
     thread_id: str,
@@ -900,6 +910,7 @@ def stream_agent_events(
         """
         nonlocal last_node, first_token_recorded, usage_totals, usage_by_node
         started_at = time.monotonic()
+        answer: list[str] = []
         tracing_context = (
             ls.tracing_context(
                 enabled=True,
@@ -1126,6 +1137,7 @@ def stream_agent_events(
                         )
 
                     if content:
+                        answer.append(content)
                         enqueue(
                             AgentStreamEvent(
                                 type="delta",
@@ -1152,6 +1164,30 @@ def stream_agent_events(
                         ).model_dump(),
                     )
                 )
+
+            # Solo in autonomia Auto: in Chiedi e Manuale nessuno scrive senza un si'.
+            if (chat_mode or DEFAULT_CHAT_MODE) == "agent" and not consumer_gone.is_set():
+                updated_projects = track_turn(
+                    scope,
+                    _question_text(messages),
+                    "".join(answer),
+                    on_start=lambda: announce_phase(RECORDING),
+                )
+                if updated_projects:
+                    enqueue(
+                        AgentStreamEvent(
+                            type="trace",
+                            request_id=context.request_id,
+                            trace_id=context.trace_id,
+                            thread_id=thread_id,
+                            payload=trace_event(
+                                context,
+                                "project_tracking",
+                                message="Scheda dell'incarico aggiornata.",
+                                payload={"projects": updated_projects},
+                            ).model_dump(),
+                        )
+                    )
 
             enqueue(
                 AgentStreamEvent(
