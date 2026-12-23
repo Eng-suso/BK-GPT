@@ -1,0 +1,67 @@
+import type { BpmnReview, ProcessUnderstandingSummary } from "../types";
+
+/** Le categorie che il runtime dà ai rilievi sulla struttura e sul valutatore. */
+const TECHNICAL_CATEGORIES = new Set(["structural_diagnostic", "quality_evaluator"]);
+
+const folded = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+
+const distinct = (messages: string[], except: string[] = []) => {
+  const seen = new Set(except.map(folded));
+  return messages.filter((message) => {
+    const key = folded(message);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+export type ReviewFindings = {
+  /** Cosa manca al racconto del processo, in parole di lavoro. */
+  toFix: string[];
+  /** Le verifiche sulla forma del disegno, per chi conosce la notazione. */
+  technical: string[];
+};
+
+/**
+ * Divide i rilievi fra ciò che legge il consulente e ciò che serve a chi disegna.
+ *
+ * La stessa frase arriva da più parti (informazioni mancanti, blocchi, avvisi):
+ * qui compare una volta sola, e le domande restano nella scheda Decisioni.
+ */
+export function reviewFindings(review: BpmnReview): ReviewFindings {
+  const issues = [
+    ...(review.quality_report?.blocking_issues ?? []),
+    ...(review.quality_report?.warnings ?? []),
+  ];
+  const isTechnical = (category?: string) => TECHNICAL_CATEGORIES.has(category ?? "");
+  const questions = [
+    ...(review.open_questions ?? []).map((item) => item.question),
+    ...(review.process_understanding?.unknowns ?? []).map((item) => item.question),
+  ];
+  const toFix = distinct(
+    issues.filter((item) => !isTechnical(item.category)).map((item) => item.message),
+    questions,
+  );
+  const technical = distinct(
+    [
+      ...issues.filter((item) => isTechnical(item.category)).map((item) => item.message),
+      ...(review.missing_information ?? []),
+    ],
+    [...questions, ...toFix],
+  );
+  return { toFix, technical };
+}
+
+export type NamedHandoff = { id: string; from?: string; to?: string; what?: string };
+
+/** I passaggi di mano con i nomi che il piano dà a ruoli e documenti, mai con gli id. */
+export function namedHandoffs(understanding: ProcessUnderstandingSummary): NamedHandoff[] {
+  const actors = new Map((understanding.actors ?? []).map((item) => [item.id, item.label]));
+  const documents = new Map((understanding.data_objects ?? []).map((item) => [item.id, item.label]));
+  return (understanding.handoffs ?? []).map((item) => ({
+    id: item.id,
+    from: actors.get(item.from_actor_id ?? ""),
+    to: actors.get(item.to_actor_id ?? ""),
+    what: (item.artifact && (documents.get(item.artifact) ?? item.artifact)) || item.trigger || undefined,
+  }));
+}

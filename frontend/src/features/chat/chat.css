@@ -1742,9 +1742,12 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.bpmn-review-issues {
+.bpmn-review-technical {
   display: grid;
-  gap: var(--space-200);
+  gap: var(--space-150);
+  margin: 0;
+  padding-left: var(--space-400);
+  overflow-wrap: anywhere;
 }
 
 .bpmn-review-empty-state {
