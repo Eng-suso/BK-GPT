@@ -67,6 +67,8 @@ Modello:
 - Fatto: `private_logs.py`, client fissati sul registro, rete senza uscita più `egress`, log Docker con un tetto,
   tracce locali per 30 giorni, vocabolario dei token nell'immagine.
 - Trovato dalla prova sui container: con due reti Docker dava a `egress` la via d'uscita chiusa. Serve `gw_priority`.
+- Code review: 5 rilievi, tutti corretti (nomi di una parola e id dei progetti nei log, processi senza filtro,
+  causa persa nelle degradazioni, percorsi nel log degli accessi, avvio più permissivo del varco).
 - Limite: le richieste DNS escono ancora (DNS firewall, con la VM).
 - Skill: code-review, simplify e security-review a mano sul diff. Prossimo: SEC-26.
 

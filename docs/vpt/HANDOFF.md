@@ -84,9 +84,10 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
 
 **SEC-25, com'è fatto.** Tre livelli:
-1. `backend/private_logs.py`, acceso all'avvio di `app` e `worker` fuori dallo sviluppo: di un'eccezione restano
-   tipo e percorso, di un argomento numeri e id, delle librerie solo chi ha scritto e da dove. Un testo innocuo da
-   tenere va passato in `Plain`. Gli argomenti di log con un nome (fonte, entità) vanno sostituiti con l'id.
+1. `backend/private_logs.py`, acceso da `backend.settings` fuori dallo sviluppo (e dal lettore dei file): di
+   un'eccezione restano tipo e percorso, di un argomento numeri, UUID e nomi del codice, delle librerie solo chi ha
+   scritto e da dove. Un nome o l'id di un progetto diventa `#` + i primi 12 caratteri del suo SHA-256: per trovare
+   un progetto nei log, `printf %s <id> | sha256sum`. Un testo innocuo da tenere va passato in `Plain`.
 2. `backend/llm/egress.py`: embedding, trascrizione e Mem0 ricevono l'endpoint dal registro; `configure_langsmith_environment`
    spegne ogni nome del tracing se non è acceso da noi.
 3. `backend/egress_gate.py` e la rete `default` senza uscita: `ops/container_check.sh` lo prova sui container veri.
