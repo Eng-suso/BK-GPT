@@ -38,7 +38,35 @@ Modello:
 - Limiti: a valle si assume che l'attesa fra i processi resti quella di oggi e che reggano il nuovo ritmo. Una regola su chi fa il
   lavoro o su certi importi resta «da verificare», perché la simulazione non conosce quel dato. I valori dei passi nuovi sono
   stime del consulente. L'effetto su un'azienda intera non è provato: serve un cliente vero.
-- Prossimo passo: M6.
+- Unione con F0 (PR #288): due passi omonimi ora hanno KPI separati; per una regola contano insieme, salvo che il log reale li distingua.
+- Prossimo passo: F1-F3, poi M6.
+
+## 2026-12-23 — ARCH-02 F0: omonime e processo richiamato — fatto (in attesa di PR)
+
+- Branch: `claude/charming-curie-n0h52e`. Skill: `code-review` (due passate), `simplify`.
+  Skill frontend non caricate: nel frontend cambia solo il calcolo del confronto, nessun componente.
+- Meta: due attività omonime hanno KPI distinti; un disegno con processo richiamato si salva.
+- Misura (motore vero, 200 casi, «Approva» → «Ordina» → «Approva»): prima una riga con 400 esecuzioni, ora due con 200 ciascuna
+  e lavorazione media 1.754 s e 348 s. Sei titoli di processo richiamato, anche con spazi e simboli, superano l'XSD OMG che il
+  salvataggio dell'agente controlla. Il salvataggio dalla schermata non è stato provato.
+- Iterazioni: la review ha trovato sei difetti, tutti corretti: titolo perso sui rami alternativi, riferimenti uguali per titoli
+  diversi, id importati riscritti, confronto con un log reale peggiorato dalle omonime separate, omonima mai partita nella replica.
+- Cosa è cambiato: `ir/activity_names.py` dà nomi distinti solo al BPMN del motore; contro un log con un nome solo le omonime si
+  confrontano insieme, nel backend e nel frontend; il titolo del processo richiamato resta nella documentazione del passo.
+- UX: `docs/vpt/ux/ARCH-02-F0/` (Heatmap desktop e mobile, fixture sintetica), aperte e lette.
+- Decisioni di Sohayb: le tre dell'ADR-002, confermate. F1-F3 al posto di M6.
+- Prossimo passo: PR di F0.
+
+## 2026-12-23 — Gerarchia dei processi: gap analysis e spike — in corso (attende decisioni)
+
+- Branch: `claude/charming-curie-n0h52e`. Nessuna skill frontend: nessuna schermata toccata.
+- Meta: nessuna in `PLAN.md`; richiesta di Sohayb dopo il test MecNova. Il dataset MecNova non è nel repo.
+- Misura (dati sintetici, 10 semi, `ops/prosimos/spike/process_composition/`): dall'arrivo all'approvazione 4,0 ± 0,4 h simulando il
+  processo da solo, 29,3 ± 5,3 h nella catena con gli stessi responsabili. Con +40% di responsabili l'Ufficio acquisti va da 84% a 91%.
+- Difetti trovati, non corretti: attività omonime perdono i KPI; un figlio con due esiti non si srotola; `calledElement` con un nome
+  libero non supera l'XSD.
+- Decisioni: nessuna presa. Proposte in `docs/architecture/adr-002-process-hierarchy.md`.
+- Prossimo passo: conferma di Sohayb, poi F0.
 
 ## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
 

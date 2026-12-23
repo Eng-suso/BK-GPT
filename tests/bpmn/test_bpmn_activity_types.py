@@ -4,13 +4,22 @@ Call activity, transaction with its cancel boundary, ad-hoc sub-process, event
 sub-process and compensation, on a travel booking.
 """
 
+import pytest
+
 from backend.bpmn import build_bpmn_semantic_model, semantic_model_to_bpmn_xml
+from backend.bpmn._helpers import called_element_ref
+from backend.bpmn.omg_conformance import omg_xsd_issues
+from backend.bpmn.plan_import import plan_from_bpmn
 from backend.bpmn.soundness import analyze_control_flow
 from backend.bpmn.validation import validate_bpmn_semantic_model
 from backend.process_understanding import (
     ProcessActor,
     ProcessBoundaries,
+    ProcessDecision,
+    ProcessDecisionOutcome,
     ProcessExceptionPath,
+    ProcessFlowEdge,
+    ProcessPath,
     ProcessStep,
     ProcessUnderstanding,
 )
@@ -58,8 +67,64 @@ def test_each_activity_takes_the_bpmn_type_the_plan_names():
     assert (call.type, call.calledElement) == ("callActivity", "Processo incassi")
     assert _node(model, "Raccogli i documenti").type == "adHocSubProcess"
     xml = semantic_model_to_bpmn_xml(model, include_di=False)
-    assert '<bpmn:callActivity id="paga" name="Incassa il pagamento" calledElement="Processo incassi">' in xml
+    assert '<bpmn:callActivity id="paga" name="Incassa il pagamento" calledElement="Process_Processo_incassi_44b88736">' in xml
     assert "<bpmn:transaction " in xml and "<bpmn:adHocSubProcess " in xml
+
+
+@pytest.mark.parametrize(("called", "written"), [
+    ("Processo incassi", "Process_Processo_incassi_44b88736"),
+    ("Verifica qualità", "Process_Verifica_qualità_e79dc866"),
+    ("3 - Pagamenti & incassi", "Process_3_-_Pagamenti_incassi_267837d5"),
+    ("Vendite:Incassi", "Process_Vendite_Incassi_a2e3b340"),
+    ("Process-1.a", "Process-1.a"),
+    ("審査", "審査"),
+])
+def test_a_called_process_is_a_valid_reference_and_keeps_its_name(called, written):
+    process = _simple_booking()
+    next(step for step in process.steps if step.type == "call_activity").called_process = called
+
+    model = _compile(process)
+    xml = semantic_model_to_bpmn_xml(model, include_di=True)
+
+    assert f'calledElement="{written}"' in xml
+    assert omg_xsd_issues(xml) == []
+    assert _called_by(plan_from_bpmn(xml)) == [called]
+
+
+def _simple_booking(**overrides) -> ProcessUnderstanding:
+    """Senza la compensazione, che ``plan_from_bpmn`` non sa rileggere."""
+    return _booking(steps=[step for step in _booking().steps if step.id != "storno"], **overrides)
+
+
+def _called_by(process: ProcessUnderstanding) -> list[str | None]:
+    return [step.called_process for step in process.steps if step.type == "call_activity"]
+
+
+def test_two_called_processes_never_share_a_reference():
+    titles = ["審査", "支払", "Vendite:Incassi", "Acquisti:Incassi", "3 pagamenti", "Process 3 pagamenti", "A B", "A_B", "A & B", "A / B", "x" * 80 + "1", "x" * 80 + "2", "&", "/"]
+    assert len({called_element_ref(title) for title in titles}) == len(titles)
+
+
+def test_a_reference_changed_by_hand_wins_over_the_old_title():
+    xml = semantic_model_to_bpmn_xml(_compile(_simple_booking()), include_di=True)
+
+    assert _called_by(plan_from_bpmn(xml.replace(called_element_ref("Processo incassi"), "Process_7"))) == ["Process_7"]
+    assert _called_by(plan_from_bpmn(xml.replace(called_element_ref("Processo incassi"), "ns:Process_7"))) == ["Process_7"]
+
+
+def test_a_process_called_on_an_alternative_path_keeps_its_name():
+    process = _simple_booking(
+        decisions=[ProcessDecision(id="d", label="Pagamento anticipato?", outcome_details=[
+            ProcessDecisionOutcome(id="si", label="Sì", target_path_id="anticipo"),
+            ProcessDecisionOutcome(id="no", label="No", target_ref="documenti", is_default=True)])],
+        alternative_paths=[ProcessPath(id="anticipo", label="Con anticipo", sequence=["paga"], rejoins_at="documenti")],
+        flow_edges=[ProcessFlowEdge(id="e", source_id="prenota", target_id="d", label="")],
+        main_success_path=["prenota", "documenti", "conferma"],
+    )
+
+    xml = semantic_model_to_bpmn_xml(_compile(process), include_di=True)
+
+    assert _called_by(plan_from_bpmn(xml)) == ["Processo incassi"]
 
 
 def test_an_event_sub_process_runs_on_its_trigger_outside_the_flow():

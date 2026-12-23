@@ -1,6 +1,7 @@
 """M7: una proposta To-Be disegnata diventa uno scenario simulato, con le regole ricontrollate. Via API."""
 
 import asyncio
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.schemas.simulation import ScenarioTemplateResponse
 from backend.simulation.draft_request import expected_request_body
+from backend.simulation.drawing_effects import _counted_ids
 from backend.simulation.drawings import new_elements, template_of, unanswered
 from backend.simulation.experiment_runner import ExperimentNotReady, scenario_verdict, start_experiment
 from backend.simulation.models import ProsimosSimulationResult
@@ -185,7 +187,7 @@ def test_a_process_with_no_linked_data_has_nothing_downstream(api_client, new_bp
 
 
 def test_two_steps_with_the_same_name_count_together_in_a_rule(api_client, new_bpmn_model, engine):
-    """Il log simulato scrive nomi: il doppione disegnato prima dell'originale non deve nascondere il passo di oggi."""
+    """Una regola chiama i passi per nome: il doppione disegnato prima dell'originale non deve nascondere il passo di oggi."""
     twin = MINIMAL_BPMN.replace('<bpmn:task id="Task_A"', '<bpmn:task id="Task_0" name="Ricevi richiesta" /><bpmn:task id="Task_A"')
     twin = twin.replace('targetRef="Task_A"', 'targetRef="Task_0"').replace(
         "</bpmn:process>", '<bpmn:sequenceFlow id="Flow_0" sourceRef="Task_0" targetRef="Task_A" /></bpmn:process>')
@@ -206,6 +208,13 @@ def test_two_steps_with_the_same_name_count_together_in_a_rule(api_client, new_b
 
     assert (found["always"]["status"], found["always"]["proposed_violated"]) == ("kept", 0)
     assert (found["never"]["status"], found["never"]["proposed_violated"]) == ("as_today", 40)
+
+
+def test_same_name_steps_stay_apart_only_when_the_real_log_tells_them_apart():
+    drawn = SimpleNamespace(tasks=[SimpleNamespace(name="Approva", element_id=element) for element in ("A", "B")])
+
+    assert _counted_ids(drawn, set()) == _counted_ids(drawn, {"B"}) == {"A": "A", "B": "A"}
+    assert _counted_ids(drawn, {"A", "B"}) == {"A": "A", "B": "B"}
 
 
 def test_the_agent_compares_a_drawn_proposal_with_today(api_client, new_bpmn_model, engine):

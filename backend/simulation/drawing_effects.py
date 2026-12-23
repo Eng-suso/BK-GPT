@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from backend.eventlog import compliance, process_links, storage
@@ -161,17 +161,21 @@ def scenario_rules(model: dict[str, Any], scenario_id: int, *, today_run_id: int
     today = _log_of(model, workspace.baseline.id, today_run_id, today_xml)
     proposed = _log_of(model, scenario.id, run_id, proposed_xml)
     today_steps, proposed_steps = template_of(today_xml), template_of(proposed_xml)
-    drawn = _step_ids(model["process_id"], today_steps)
+    matched = _matched_ids(model["process_id"])
+    drawn = _step_ids(matched, today_steps)
     kept = _kept_ids(today_steps, proposed_steps)
-    logged_today, logged_proposed = _logged_ids(today_steps), _logged_ids(proposed_steps)
+    apart = {element for element in matched.values() if element}
+    counted_today = _counted_ids(today_steps, apart)
+    counted_proposed = _counted_ids(proposed_steps, {kept[element] for element in apart if element in kept})
+    today, proposed = _relabelled(today, counted_today), _relabelled(proposed, counted_proposed)
 
     def in_today(step: str) -> str | None:
         element = drawn(step)
-        return logged_today[element] if element else None
+        return counted_today[element] if element else None
 
     def in_proposed(step: str) -> str | None:
         element = kept.get(drawn(step) or "")
-        return logged_proposed[element] if element else None
+        return counted_proposed[element] if element else None
 
     effects = [(rule, rule_effect(rule.rule, today, proposed, in_today=in_today, in_proposed=in_proposed)) for rule in saved.rules]
     effects.sort(key=lambda item: STATUSES.index(item[1].status))
@@ -195,18 +199,22 @@ def _log_of(model: dict[str, Any], scenario_id: int, run_id: int, xml: str) -> E
         raise ValueError("La simulazione non è ancora finita.")
     if request.get("bpmn_fingerprint") != bpmn_fingerprint(xml):
         raise ValueError("La simulazione è di un altro disegno: rilanciala.")
-    return simulated_log(run, run_id, whole=True)
+    return simulated_log(run, run_id, {}, whole=True)
 
 
-def _step_ids(process_id: str, today: ScenarioTemplateResponse) -> StepNames:
+def _matched_ids(process_id: str) -> dict[str, str | None]:
+    """Le attivita' del log reale in uso e i loro id nel disegno, come le ha abbinate il consulente."""
+    used = storage.logs_in_use([process_id]).get(process_id)
+    analysis = storage.get_analysis(used[0].id) if used else None
+    return {match.activity: match.element_id for match in analysis.activities.matches} if analysis else {}
+
+
+def _step_ids(matched: Mapping[str, str | None], today: ScenarioTemplateResponse) -> StepNames:
     """Il passo del log e l'attivita' del disegno: come li ha abbinati il consulente, altrimenti per nome uguale."""
     elements = {task.element_id for task in today.tasks}
     named: dict[str, str] = {}
     for task in today.tasks:
         named.setdefault(normalize(task.name), task.element_id)
-    used = storage.logs_in_use([process_id]).get(process_id)
-    analysis = storage.get_analysis(used[0].id) if used else None
-    matched = {match.activity: match.element_id for match in analysis.activities.matches} if analysis else {}
 
     def element_of(step: str) -> str | None:
         element = matched.get(step)
@@ -227,14 +235,23 @@ def _kept_ids(today: ScenarioTemplateResponse, proposed: ScenarioTemplateRespons
     }
 
 
-def _logged_ids(template: ScenarioTemplateResponse) -> dict[str, str]:
-    """L'id con cui il log simulato chiama ogni attivita'.
+def _counted_ids(template: ScenarioTemplateResponse, apart: set[str]) -> dict[str, str]:
+    """L'id con cui una regola conta ogni attivita'.
 
-    Il motore scrive i nomi, quindi le attivita' con lo stesso nome nel log sono una sola:
-    prendono tutte l'id della prima (``log_processor.activity_name_to_element_id``).
+    Una regola chiama un passo per nome: le omonime contano insieme, con l'id della prima.
+    Restano separate se il log reale le distingue (``apart``: gli id che ha abbinato).
     """
-    first: dict[str, str] = {}
-    return {task.element_id: first.setdefault(task.name, task.element_id) for task in template.tasks}
+    twins: dict[str, list[str]] = {}
+    for task in template.tasks:
+        twins.setdefault(normalize(task.name), []).append(task.element_id)
+    return {
+        element: element if len(apart.intersection(ids)) > 1 else ids[0]
+        for ids in twins.values() for element in ids
+    }
+
+
+def _relabelled(log: EventLog, ids: Mapping[str, str]) -> EventLog:
+    return replace(log, events=tuple(replace(event, activity=ids.get(event.activity, event.activity)) for event in log.events))
 
 
 def process_downstream(process_id: str) -> DownstreamResponse:

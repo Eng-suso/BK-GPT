@@ -9,7 +9,17 @@ valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backe
 `ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
 Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
 
-Prossimo: M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+Prossimi, nell'ordine: F1-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+
+## Architettura dei processi: F0 fatto (2026-12-23)
+
+Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è su `main`
+(PR #288): le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
+sempre un QName valido. Prossimi: F1-F3, poi M6. F2 parte da M5b, che ha già passaggi
+confermati dai dati e `event_log_links`: rileggere l'ADR su quel punto prima di creare `process_links`.
+
+Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione
+(`ProcessExceptionPath.kind` non lo ammette).
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
 
