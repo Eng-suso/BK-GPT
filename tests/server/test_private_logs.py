@@ -106,18 +106,17 @@ def test_a_degradation_keeps_its_cause(log: io.StringIO) -> None:
     assert log.getvalue().strip().endswith("TimeoutError")
 
 
-def test_the_access_log_keeps_the_path_and_drops_the_search(
-    log: io.StringIO, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Un altro test avvia uvicorn, che stacca questo logger da quello generale.
-    monkeypatch.setattr(logging.getLogger("uvicorn.access"), "propagate", True)
+@pytest.mark.usefixtures("log")
+def test_the_access_log_keeps_the_path_and_drops_the_search() -> None:
     learn_routes(["/v1/projects/{project_id}/memory"])
-    logging.getLogger("uvicorn.access").info(
-        '%s - "%s %s HTTP/%s" %d', "10.0.0.1:5", "GET", "/v1/projects/rossi-spa/memory?q=Rossi%20salta", "1.1", 200
+    # La riga, non dove finisce: uvicorn, se un altro test l'ha avviato, ha cambiato i suoi logger.
+    record = logging.getLogger("uvicorn.access").makeRecord(
+        "uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
+        ("10.0.0.1:5", "GET", "/v1/projects/rossi-spa/memory?q=Rossi%20salta", "1.1", 200), None,
     )
-    said = log.getvalue()
+    said = record.getMessage()
     assert "rossi" not in said.lower()
-    assert '10.0.0.1:5 - "GET /v1/projects/#' in said and '/memory HTTP/1.1" 200' in said
+    assert said.startswith('10.0.0.1:5 - "GET /v1/projects/#') and said.endswith('/memory HTTP/1.1" 200')
 
 
 @pytest.mark.parametrize(("environment", "protected"), [("prod", True), ("dev", False)])
