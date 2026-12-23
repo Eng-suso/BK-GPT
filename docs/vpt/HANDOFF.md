@@ -1,5 +1,12 @@
 # Dove siamo adesso
 
+## Architettura dei processi: progetto da confermare (2026-12-23)
+
+Gap analysis e disegno in `docs/architecture/adr-002-process-hierarchy.md`, branch `claude/charming-curie-n0h52e`. Nessun codice
+di prodotto cambiato e nessun punto del piano aperto. Lo spike dice che la simulazione integrata di più processi passa dal
+motore attuale; servono collegamenti confermati e risorse condivise. Prossimo: le tre decisioni di Sohayb in fondo all'ADR, poi F0
+(attività omonime nel log simulato, `calledElement` valido).
+
 ## Matrice BPI: M5a pronto (2026-12-23)
 
 M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore

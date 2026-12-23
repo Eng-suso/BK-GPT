@@ -18,6 +18,17 @@ Modello:
 
 ---
 
+## 2026-12-23 — Gerarchia dei processi: gap analysis e spike — in corso (attende decisioni)
+
+- Branch: `claude/charming-curie-n0h52e`. Nessuna skill frontend: nessuna schermata toccata.
+- Meta: nessuna in `PLAN.md`; richiesta di Sohayb dopo il test MecNova. Il dataset MecNova non è nel repo.
+- Misura (dati sintetici, 10 semi, `ops/prosimos/spike/process_composition/`): dall'arrivo all'approvazione 4,0 ± 0,4 h simulando il
+  processo da solo, 29,3 ± 5,3 h nella catena con gli stessi responsabili. Con +40% di responsabili l'Ufficio acquisti va da 84% a 91%.
+- Difetti trovati, non corretti: attività omonime perdono i KPI; un figlio con due esiti non si srotola; `calledElement` con un nome
+  libero non supera l'XSD.
+- Decisioni: nessuna presa. Proposte in `docs/architecture/adr-002-process-hierarchy.md`.
+- Prossimo passo: conferma di Sohayb, poi F0.
+
 ## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
