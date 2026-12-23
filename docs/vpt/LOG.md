@@ -30,7 +30,7 @@ Modello:
   nuovi risponde il consulente: senza risposta lo scenario non nasce. Le regole si ricontrollano sui casi simulati di oggi e della
   proposta. I processi a valle vengono dai passaggi trovati nei dati (M5b).
 - Iterazioni: 1) un'attesa nuova senza durata valeva zero in silenzio → si chiede; 2) a schermo un codice interno al posto del nome
-  del ramo, il cursore sulla X, le regole violate in fondo → corretti; 3) la bozza si apriva senza dire che le ipotesi sono tali.
+  del ramo, il cursore sulla X, le regole violate in fondo → corretti; 3) le ipotesi si leggevano «modificato» → ora con i valori scritti dal consulente.
 - Review: 10 rilievi corretti, con prove. I più seri: il documento per il cliente taceva le regole violate; due passi con lo stesso
   nome falsavano l'esito di una regola; l'agente in chat non trovava gli scenari To-Be; «1.500» minuti letti come 1,5.
   Nessun rilievo di sicurezza: processo, scenario e run controllati insieme, altro tenant 404, testi del documento con escape.
