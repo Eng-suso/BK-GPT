@@ -2410,7 +2410,67 @@
       },
       "legend": "Modificato nello scenario {{label}}",
       "unavailable": "Il workspace degli scenari non risponde: per ora modifichi la bozza salvata in questo browser.",
-      "notSaved": "Lo scenario non è stato salvato: riprova prima di avviare il run."
+      "notSaved": "Lo scenario non è stato salvato: riprova prima di avviare il run.",
+      "proposal": {
+        "list": "Proposte To-Be da misurare",
+        "listFailed": "Le proposte disegnate non si sono caricate: ricarica la pagina.",
+        "stale": "Il processo di oggi è cambiato dopo questa proposta: aggiornala in «Alternative di processo», poi misurala.",
+        "measure": "Misura l’effetto",
+        "measureFor": "Misura l’effetto di «{{name}}»",
+        "title": "Misura l’effetto di «{{name}}»",
+        "intro": "I passi rimasti tengono tempi, persone e costi di oggi. Servono solo i valori di ciò che oggi non esiste: scrivi la tua stima, resta segnata come ipotesi e la puoi cambiare.",
+        "nothingNew": "I passi rimasti tengono tempi, persone e costi di oggi, e il disegno non ne aggiunge altri: si può simulare subito.",
+        "role": "Ruolo nuovo: {{name}}",
+        "amount": "Quante persone",
+        "cost": "Costo orario, €",
+        "task": "Passo nuovo: {{name}}",
+        "minutes": "Quanto dura, in minuti",
+        "who": "Chi lo fa",
+        "whoPlaceholder": "Scegli il ruolo",
+        "gateway": "Scelta nuova: {{name}}",
+        "share": "Casi verso «{{target}}», %",
+        "shareNamed": "«{{name}}», verso «{{target}}», %",
+        "total": "Le quote fanno {{total}}%: devono fare 100%.",
+        "incomplete": "Completa i campi per continuare.",
+        "submit": "Crea e simula",
+        "assumptions": "Ipotesi sui passi nuovi e valori cambiati"
+      },
+      "effects": {
+        "rules": "Regole del processo",
+        "noRules": "Nessuna regola salvata per questo processo. Si scrivono in «Event log», al passo «Regole».",
+        "failed": "Regole e processi a valle non si sono caricati.",
+        "retry": "Riprova",
+        "status": {
+          "broken": "Violata dalla proposta",
+          "idle": "Non controlla più niente",
+          "condition": "Da verificare",
+          "people": "Da verificare",
+          "not_drawn": "Non verificabile",
+          "as_today": "Come oggi",
+          "kept": "Rispettata"
+        },
+        "detail": {
+          "broken": "La violano {{after}} casi simulati su {{cases}}. Oggi: {{before}} su {{casesToday}}.",
+          "idle": "Nella proposta nessun caso arriva più al passo da controllare. Oggi la regola riguarda {{casesToday}} casi simulati.",
+          "condition": "Vale solo per certi casi, secondo «{{column}}», e la simulazione non conosce quel dato. Contando tutti i casi non la rispettano {{after}} su {{cases}}; oggi {{before}} su {{casesToday}}.",
+          "people": "In {{after}} casi simulati su {{cases}} i due passi toccano alla stessa persona: il disegno non lo impedisce. Oggi: {{before}} su {{casesToday}}.",
+          "not_drawn": "Un passo di questa regola non si ritrova nel disegno di oggi. Abbinalo in «Event log», al passo «Attività».",
+          "as_today": "La violano {{after}} casi simulati su {{cases}}; oggi {{before}} su {{casesToday}}. La proposta non la peggiora.",
+          "kept": "Nessuno dei {{cases}} casi simulati la viola."
+        },
+        "downstream": "Processi a valle",
+        "noDownstream": "I dati non mostrano altri processi che ricevono questi casi. Si collegano dalla mappa dei processi, caricando i loro log.",
+        "after": "dopo «{{name}}»",
+        "shift": {
+          "earlier": "I casi arrivano in media {{time}} prima.",
+          "later": "I casi arrivano in media {{time}} dopo.",
+          "unclear": "Nessuno spostamento certo: la differenza di tempo può essere il caso.",
+          "none": "Nessuno spostamento: i suoi casi cominciano prima che questo processo finisca."
+        },
+        "reach": "Riguarda {{after}} casi collegati su {{linked}}: gli altri cominciano prima che questo processo finisca.",
+        "wait": "Fra i due processi di solito passano {{time}}.",
+        "assumption": "Stima: l’attesa fra un processo e l’altro resta quella di oggi e i processi a valle reggono il nuovo ritmo."
+      }
     },
     "sensitivity": {
       "title": "Sensitività delle ipotesi",
