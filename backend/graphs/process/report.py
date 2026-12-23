@@ -154,9 +154,17 @@ def _new_source_names(state: ProcessState) -> set[str]:
 
 
 def _claims_on_the_way(state: ProcessState, snapshot: dict) -> bool:
-    """Una fonte di questo turno non ha ancora nessuna affermazione nel registro."""
+    """Una fonte letta in questo turno non ha ancora nessuna affermazione nel registro.
+
+    Un fatto detto dal consulente non passa da una lettura: aspettarne le
+    affermazioni sarebbe tempo perso a ogni messaggio.
+    """
     with_claims = {provenance.normalize(claim.get("source_name")) for claim in snapshot.get("claims") or []}
-    return bool(_new_source_names(state) - with_claims)
+    return any(
+        provenance.normalize(record["title"]) not in with_claims
+        for record in state.get("message_evidence") or []
+        if record["status"] == "registered" and record["kind"] != "statement"
+    )
 
 
 def _ledger_blocks(ledger: list[provenance.LedgerEntry], new_sources: set[str]) -> list[str]:

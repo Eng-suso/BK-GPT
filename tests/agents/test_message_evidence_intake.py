@@ -360,3 +360,17 @@ def test_a_correction_that_drops_the_rest_of_the_answer_is_not_delivered():
 
     assert answer.startswith(draft)
     assert "Precisazione sull'attribuzione" in answer
+
+
+def test_a_fact_told_in_chat_does_not_make_the_answer_wait(monkeypatch: pytest.MonkeyPatch):
+    naps: list[float] = []
+    monkeypatch.setattr(report, "load_evidence_ledger", lambda *a, **k: SNAPSHOT)
+    monkeypatch.setattr(report.time, "sleep", naps.append)
+
+    _report(
+        [AIMessage(content="Fatto.")],
+        project_id="p", process_id="q",
+        message_evidence=[{**MARCO_REGISTERED[0], "kind": "statement"}],
+    )
+
+    assert naps == []
