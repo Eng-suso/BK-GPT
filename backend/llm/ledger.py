@@ -255,6 +255,20 @@ def totale(
     return _somma(righe)
 
 
+def per_tenant(inizio: str, fine: str) -> dict[str, Totale]:
+    """Il consumo dei modelli di ogni account in un periodo, audio escluso."""
+    with _registro(None) as session:
+        righe = session.execute(
+            select(WorkspaceLlmUsage.tenant_id, *_COLONNE).where(
+                *_condizioni(inizio, fine, None), WorkspaceLlmUsage.task.not_in(COMPITI_AUDIO)
+            )
+        ).all()
+    gruppi: dict[str, list] = {}
+    for riga in righe:
+        gruppi.setdefault(riga.tenant_id, []).append(riga)
+    return {tenant: _somma(gruppo) for tenant, gruppo in gruppi.items()}
+
+
 def per_finestre(
     inizi: dict[str, str],
     *,

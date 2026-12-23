@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import and_, func, or_, select
 
+from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.workspace_database._common import now_iso, tenant_row
 from backend.workspace_storage import (
@@ -270,6 +271,7 @@ def due_conformance_checks(limit: int = 3, *, only_tenant_id: str | None = None)
                     ),
                 )
             )
+            .where(WorkspaceBpmnReview.tenant_id.not_in(accounts_over_share()))
             .order_by(WorkspaceBpmnReview.updated_at)
             .limit(max(1, int(limit)))
             .with_for_update(skip_locked=True)

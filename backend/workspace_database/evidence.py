@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, delete, or_, select
 
+from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.workspace_database._common import now_iso, tenant_id, tenant_row
 from backend.workspace_storage import (
@@ -54,6 +55,7 @@ def due_source_claims(limit: int = 1, *, only_tenant_id: str | None = None) -> l
             select(WorkspaceSource)
             .where(WorkspaceSource.claims_status == "pending")
             .where(WorkspaceSource.claims_next_attempt_at <= now)
+            .where(WorkspaceSource.tenant_id.not_in(accounts_over_share()))
             .order_by(WorkspaceSource.claims_next_attempt_at)
             .limit(max(1, int(limit)))
             .with_for_update(skip_locked=True)
@@ -179,6 +181,7 @@ def due_source_reconcile(limit: int = 1, *, only_tenant_id: str | None = None) -
             select(WorkspaceSource)
             .where(WorkspaceSource.reconcile_status == "pending")
             .where(WorkspaceSource.reconcile_next_attempt_at <= now)
+            .where(WorkspaceSource.tenant_id.not_in(accounts_over_share()))
             .order_by(WorkspaceSource.reconcile_next_attempt_at)
             .limit(max(1, int(limit)))
             .with_for_update(skip_locked=True)
@@ -469,6 +472,7 @@ def due_source_graph(limit: int = 1, *, only_tenant_id: str | None = None) -> li
             select(WorkspaceSource)
             .where(WorkspaceSource.graph_status == "pending")
             .where(WorkspaceSource.graph_next_attempt_at <= now)
+            .where(WorkspaceSource.tenant_id.not_in(accounts_over_share()))
             .order_by(WorkspaceSource.graph_next_attempt_at)
             .limit(max(1, int(limit)))
             .with_for_update(skip_locked=True)
