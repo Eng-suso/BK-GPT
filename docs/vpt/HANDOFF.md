@@ -2,17 +2,20 @@
 
 ## Review BPMN da più fonti (2026-12-23)
 
-Branch `claude/great-galileo-0k8dlw`, nessuna PR aperta. Il piano fuso da più interviste torna a essere un processo solo e le
+Branch `claude/great-galileo-0k8dlw`, PR aperta verso `main`, da unire dopo la prova con il modello vero. Il piano fuso da più interviste torna a essere un processo solo e le
 domande di collegamento, una volta risposte, ridisegnano il piano. Resta da ripetere la prova con il modello vero sulle fonti di
 `tests/golden/acquisti_quattro_fonti`: il tetto di spesa OpenAI è raggiunto. Dettagli in LOG.
 
-## Matrice BPI: M5a pronto (2026-12-23)
+## Matrice BPI: M5b pronto (2026-12-23)
 
-M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore
-`backend/eventlog/documents.py`, API `/documents` e `/documents/cases`, passo nel pannello Event log. 47 valori su 47 uguali al
-calcolo indipendente sul dataset intero. La PR comprende la riparazione delle
-due migrazioni 0051 parallele (PR #283). Prossimi, nell'ordine: M5b (frecce della mappa confermate dai dati), M7 (To-Be
-misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi `MATRICE-BPIC19.md`.
+M1-M5a sono su `main` (M5a con la PR #284). M5b «frecce della mappa confermate dai dati» è sul branch
+`claude/sweet-hopper-l0d8xk`, PR da aprire con il via di Sohayb. Motore `backend/eventlog/links.py` (due log) e
+`process_links.py` (tutta l'azienda), API `/clients/{id}/process-links`, migrazione workspace `0053_event_log_links`. A schermo:
+`projects/processLinks.ts` e `components/ProcessPassages.tsx`, in Panoramica (aree e interdipendenze) e in «Mappa e catena».
+42 valori su 42 uguali al calcolo indipendente. Limiti nella voce M5b di `LOG.md`.
+
+Prossimi, nell'ordine: M7 (To-Be misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi
+`MATRICE-BPIC19.md`. M7 può partire dai passaggi di M5b per dire l'effetto sui processi a valle.
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
 

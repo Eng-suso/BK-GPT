@@ -24,6 +24,7 @@ export interface FlowEdge {
   from: string;
   to: string;
   label?: string;
+  tone?: VisualTone;
 }
 
 interface VisualBase {

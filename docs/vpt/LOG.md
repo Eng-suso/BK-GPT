@@ -34,6 +34,26 @@ Modello:
 - Limiti: estrazione, unione dei doppioni e valutazione con il modello non provate (tetto di spesa OpenAI raggiunto). Una
   risposta a parole libere entra nella sintesi, non nel disegno.
 - Prossimo passo: alzare il tetto e ripetere sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
+## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`, `security-review`, senza sotto-agenti.
+- Meta: ogni freccia confermata o smentita dai dati, con quanti casi e quanto si aspetta → misura: 42 valori su 42 uguali al
+  calcolo indipendente sui 251.734 ordini divisi in quattro file (`python -m scripts.links_reference`,
+  `bench-bpic2019/process-links.json`); gli stessi numeri letti a schermo.
+- Come: DeliR riconosce il codice comune dai valori delle colonne, poi guarda chi viene prima, quanto si aspetta, chi non arriva e
+  chi arriva senza origine. Un caso fuori dal periodo dell'altro file non si giudica. Un collegamento che passa da un processo in
+  mezzo non si disegna. Un processo ricavato dal log prende area e macroprocesso da quello di partenza.
+- Iterazioni: 1) una colonna scelta per una coppia cambiava il riconoscimento delle altre → vale solo per la sua; 2) quattro file
+  interi: 15-25 s la prima volta, poi 0,02 s perché le risposte restano pronte; 3) a schermo: catena lunga in verticale,
+  etichette che coprivano i riquadri, frecce nell'ordine del lavoro, codice ripetuto tolto, telefono allineato.
+- Review: 2 rilievi corretti (una freccia trovata nei dati e tolta dal consulente non si poteva rimettere; «un processo già sulla
+  mappa» detto anche di uno in un altro progetto). Nessun rilievo di sicurezza: azienda e RLS controllati, con prova.
+- Gate UX: `ux/M5b/`, desktop e mobile, sui quattro file interi.
+- Limiti: i quattro file vengono da un solo dataset di acquisti: provano il calcolo, non un'azienda intera. I disegni e i nomi
+  degli eventi nelle schermate sono scritti a mano; «Reclami» non ha dati apposta. Due processi che non hanno né un nome in comune né
+  un codice riconosciuto non compaiono nell'elenco: lì il codice non si può indicare. La prima apertura su file grandi si aspetta.
+- Prossimo passo: M7.
 
 ## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto
 
