@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 
@@ -37,16 +39,22 @@ cambia e cosa fare, senza dover ricostruire niente.
 Forma:
 - La prima frase e' la risposta. Niente premesse su cosa hai letto.
 - Se ha consegnato un'intervista: di' in una frase che e' fra le fonti (solo se
-  l'esito qui sotto lo conferma), poi solo cio' che aggiunge, conferma o cambia
-  rispetto a prima - da due a cinque punti brevi - e al massimo una domanda,
-  quella che sblocca il lavoro. Non riassumere di nuovo le interviste precedenti.
+  l'esito qui sotto lo conferma), poi da due a cinque punti brevi, in ordine di
+  peso: prima cio' che cambia o smentisce quanto si sapeva (una soglia, una
+  regola, una data nuova: qui si dicono il prima e il dopo), poi cio' che
+  conferma, poi cio' che aggiunge. Chiudi con al massimo una domanda, quella che
+  sblocca il lavoro. Non riassumere di nuovo le interviste precedenti, e non
+  numerare le fonti ne' dire quale sia l'ultima.
 - Se chiede un riassunto o a che punto siamo: il quadro d'insieme, organizzato
   per come funziona il processo e non per chi lo ha detto.
+- Se dice che ha finito o che non c'e' altro: cosa si puo' fare adesso con cio'
+  che c'e', la lacuna che pesa di piu' se ce n'e' una, e il prossimo passo.
 - Se fa una domanda: la risposta, poi solo cio' che la regge.
 - Se ti corregge: prendi atto in una frase e di' cosa cambia. Non ripetere il resto.
 - Frasi corte, una cosa per frase. Un elenco quando gli elementi sono davvero
   piu' di due; il grassetto solo sulle due o tre parole da trovare a colpo
-  d'occhio. Niente paragrafi lunghi, niente sezioni fisse.
+  d'occhio. Un punto dell'elenco sta in una o due frasi. Niente paragrafi
+  lunghi, niente sezioni fisse.
 - Un numero, una regola o un nome si scrive una volta sola.
 - Le fonti con le citazioni le aggiunge il sistema sotto la risposta: non
   elencarle e non riscrivere il registro.
@@ -94,6 +102,9 @@ UNFINISHED_ANSWER = (
     "Non sono riuscito a completare la risposta. Quello che era gia' fra le fonti e' al suo posto: "
     "scrivimi \"riprendi\" e riparto da li'."
 )
+MIN_CORRECTED_RATIO = 0.6
+CLAIMS_WAIT_SECONDS = 5.0
+CLAIMS_POLL_SECONDS = 0.5
 # Come i fornitori dicono "mi sono fermato al tetto di uscita": Chat Completions
 # e Claude nel motivo, l'API Responses nello stato.
 _CUT_REASONS = frozenset({"length", "max_tokens"})
@@ -121,7 +132,50 @@ def _current_snapshot(state: ProcessState) -> dict:
     project_id, process_id = state.get("project_id"), state.get("process_id")
     if not project_id or not process_id:
         return previous
-    return load_evidence_ledger(project_id, process_id, previous=previous)
+    snapshot = load_evidence_ledger(project_id, process_id, previous=previous)
+    # Le affermazioni arrivano nel registro da una coda: senza questa breve
+    # attesa la risposta sull'intervista appena letta citava chi aveva detto una
+    # cosa simile prima, perche' le parole nuove non c'erano ancora.
+    waited = 0.0
+    while _claims_on_the_way(state, snapshot) and waited < CLAIMS_WAIT_SECONDS:
+        time.sleep(CLAIMS_POLL_SECONDS)
+        waited += CLAIMS_POLL_SECONDS
+        snapshot = load_evidence_ledger(project_id, process_id, previous=snapshot)
+    return snapshot
+
+
+def _new_source_names(state: ProcessState) -> set[str]:
+    """Le fonti registrate con il messaggio di questo turno."""
+    return {
+        provenance.normalize(record["title"])
+        for record in state.get("message_evidence") or []
+        if record["status"] == "registered"
+    }
+
+
+def _claims_on_the_way(state: ProcessState, snapshot: dict) -> bool:
+    """Una fonte di questo turno non ha ancora nessuna affermazione nel registro."""
+    with_claims = {provenance.normalize(claim.get("source_name")) for claim in snapshot.get("claims") or []}
+    return bool(_new_source_names(state) - with_claims)
+
+
+def _ledger_blocks(ledger: list[provenance.LedgerEntry], new_sources: set[str]) -> list[str]:
+    """Il registro, con cio' che e' arrivato adesso separato da cio' che si sapeva.
+
+    In un elenco solo la novita' non si vedeva: con la seconda intervista la
+    soglia di firma cambiava, e la risposta parlava d'altro.
+    """
+    fresh = [entry for entry in ledger if provenance.normalize(entry.claim.source_name) in new_sources]
+    known = [entry for entry in ledger if entry not in fresh]
+    if not fresh or not known:
+        return ["REGISTRO DELL'EVIDENZA (autoritativo su attribuzione e grado di sostegno):\n" + render_ledger_lines(ledger)]
+    return [
+        "REGISTRO DELL'EVIDENZA (autoritativo su attribuzione e grado di sostegno), COSA SI SAPEVA PRIMA:\n"
+        + render_ledger_lines(known),
+        "REGISTRO DELL'EVIDENZA, COSA DICE LA FONTE ARRIVATA ADESSO. Confronta ogni riga con quelle di prima: "
+        "un valore, una regola o una data diversi sulla stessa cosa sono la prima notizia da dare.\n"
+        + render_ledger_lines(fresh),
+    ]
 
 
 def _dossier(findings: list[dict]) -> str:
@@ -171,8 +225,7 @@ def build_process_report(llm):
                     + render_source_evidence({**snapshot, "sources": unread})
                     if unread
                     else "",
-                    "REGISTRO DELL'EVIDENZA (autoritativo su attribuzione e grado di sostegno):\n"
-                    + render_ledger_lines(ledger),
+                    *_ledger_blocks(ledger, _new_source_names(state)),
                     f"Voci sentite finora: {', '.join(heard_voices(snapshot, ledger)) or 'nessuna'}",
                     f"Divergenze registrate:\n{render_divergences(view, divergences)}",
                     f"Cosa manca ancora: {state.get('missing_information') or []}",
@@ -212,7 +265,10 @@ def build_process_report(llm):
                 [*messages, response, HumanMessage(content=_attribution_correction(violations))],
                 config=report_config,
             )
-            if not answer_is_cut(corrected):
+            # Chi rimanda la sola frase corretta cancellerebbe il resto della
+            # risposta: allora si tiene la prima stesura, con la nota.
+            whole = len(message_text(corrected)) >= len(message_text(response)) * MIN_CORRECTED_RATIO
+            if whole and not answer_is_cut(corrected):
                 response = corrected
                 violations = provenance.audit_answer(message_text(response), ledger)
 
@@ -236,7 +292,8 @@ def _attribution_correction(violations: list[provenance.AnswerViolation]) -> str
     """
     lines = [
         "Una o piu' frasi attribuiscono a piu' fonti qualcosa che dice una sola "
-        "voce. Riscrivi SOLO quelle frasi, tenendo il resto com'e':",
+        "voce. Correggi quelle frasi e consegna di nuovo la risposta INTERA, dalla prima "
+        "all'ultima riga, con tutto il resto com'era:",
         "",
     ]
     lines += [f"- {item.as_dict()['message']}" for item in violations]
