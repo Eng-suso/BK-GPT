@@ -204,7 +204,7 @@ veri: è la prova del controllo, e gira in CI (job «Container images»). Doclin
 - Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
   motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
 
-**Prossimo, in codice:** SEC-25, 26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Prossimo, in codice:** SEC-26, 27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01
