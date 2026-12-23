@@ -31,6 +31,7 @@ import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from typing import Any, Iterable, Literal
 
 # --- vocabolario ----------------------------------------------------------
@@ -1164,14 +1165,22 @@ def _named_voices(sentence: str, voices: Iterable[str]) -> tuple[str, ...]:
     Anche per solo nome o solo cognome: la prosa dice "Paolo", il registro dice
     "Paolo Marchetti", e trattarli come due cose diverse renderebbe il
     controllo inutile proprio dove serve.
+
+    Una voce definita attraverso un'altra ("un collega di Elena") non e' nominata
+    da una frase che dice solo "Elena": contano le parole che non sono gia' di
+    una voce piu' breve nominata dalla stessa frase.
     """
-    haystack = _loose(sentence)
-    named: list[str] = []
-    for voice in voices:
-        parts = [p for p in _loose(voice).split() if len(p) > 2]
-        if parts and any(f" {part} " in f" {haystack} " for part in parts):
-            named.append(voice)
-    return tuple(named)
+    words = set(_loose(sentence).split())
+    found = {
+        voice: parts
+        for voice in voices
+        if (parts := {part for part in _loose(voice).split() if len(part) > 2}) & words
+    }
+    return tuple(
+        voice
+        for voice, parts in found.items()
+        if not any(other < parts and not (parts - other) & words for other in found.values())
+    )
 
 
 def audit_answer(text: str, entries: Iterable[LedgerEntry]) -> list[AnswerViolation]:
@@ -1360,12 +1369,21 @@ def render_answer_sources(answer: str, entries: Iterable[LedgerEntry]) -> str:
     letto. Il grado di sostegno si scrive quando non e' il caso normale (una
     voce che riferisce): ripeterlo su ogni riga lo rendeva invisibile.
     """
-    used = entries_used_by(answer, entries)[:ANSWER_SOURCES_LIMIT]
-    if not used:
+    all_by_voice: dict[str, list[LedgerEntry]] = {}
+    for entry in entries_used_by(answer, entries):
+        all_by_voice.setdefault(entry.claim.voice or "Fonte non dichiarata", []).append(entry)
+    if not all_by_voice:
         return ""
+    # Una affermazione per voce a giro: con un taglio secco, chi parla di piu'
+    # riempiva la sezione e le altre voci usate non comparivano.
+    rounds = [
+        (voice, entry)
+        for group in zip_longest(*([(v, e) for e in items] for v, items in all_by_voice.items()))
+        for voice, entry in filter(None, group)
+    ]
     by_voice: dict[str, list[LedgerEntry]] = {}
-    for entry in used:
-        by_voice.setdefault(entry.claim.voice or "Fonte non dichiarata", []).append(entry)
+    for voice, entry in rounds[:ANSWER_SOURCES_LIMIT]:
+        by_voice.setdefault(voice, []).append(entry)
 
     lines = [ANSWER_SOURCES_MARKER, "", "**Da dove viene**"]
     for voice, items in by_voice.items():
