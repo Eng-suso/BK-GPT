@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0045_process_placement"
-down_revision = "0044_plan_pending_since"
+revision = "0050_process_placement"
+down_revision = "0049_compliance_rules"
 branch_labels = None
 depends_on = None
 

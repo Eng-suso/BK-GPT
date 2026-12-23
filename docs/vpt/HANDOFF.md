@@ -4,7 +4,7 @@
 
 In Panoramica, «Aree aziendali» apre il grafo direzionale dell'azienda. Selezionare un'area mostra processi, ingressi e consegne. «Macroprocessi» raggruppa processi trasversali alle aree e riusa lo stesso modello anche in più gruppi. Le frecce tratteggiate sono suggerimenti generati dai nomi degli eventi BPMN, da verificare.
 
-Percorso Acquisti eseguito con fixture sintetiche. Schermate DeliR in `docs/vpt/ux/TO-BE-workspace/architettura-aziendale/`. La migration workspace `0045_process_placement` resta da verificare su PostgreSQL e riconciliare con la catena Alembic di main. Nessun rilascio o punto scientifico chiuso.
+Percorso Acquisti eseguito con fixture sintetiche. Schermate DeliR in `docs/vpt/ux/TO-BE-workspace/architettura-aziendale/`. La migration workspace `0050_process_placement` segue la revisione 0049 di main. La prova PostgreSQL è affidata alla CI. Nessun punto scientifico chiuso.
 
 ## Flusso Acquisti nel frontend DeliR (2026-12-22)
 
