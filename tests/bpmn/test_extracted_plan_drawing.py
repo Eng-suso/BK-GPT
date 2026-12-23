@@ -7,7 +7,7 @@ disegno deve reggerli:
 
 - un evento di fine ha almeno un flusso in entrata (BPMN 2.0);
 - ogni documento disegnato e' collegato a un'attivita';
-- con le corsie, ogni elemento del flusso sta in una corsia;
+- dove ci sono corsie, nel processo o in una sua fase, ogni elemento sta in una corsia;
 - i documenti non sono piu' dei passi: il disegno mostra il lavoro;
 - "Centra" lo mostra almeno al 20% su uno schermo di 1600x860.
 """
@@ -46,11 +46,12 @@ def test_an_extracted_plan_draws_readable(path: Path) -> None:
     root = _drawing(path)
     flows = [(flow.get("sourceRef"), flow.get("targetRef")) for flow in root.iter(f"{BPMN}sequenceFlow")]
     reached = {target for _, target in flows}
-    for process in root.iter(f"{BPMN}process"):
-        nodes = [e for e in process if e.get("id") and _kind(e).endswith(FLOW_NODE_SUFFIXES) and _kind(e) != "boundaryEvent"]
+    # Un processo grande e' diviso in fasi: ogni livello ha i suoi elementi e le sue corsie.
+    for scope in (e for e in root.iter() if _kind(e) in {"process", "subProcess"}):
+        nodes = [e for e in scope if e.get("id") and _kind(e).endswith(FLOW_NODE_SUFFIXES) and _kind(e) != "boundaryEvent"]
         ends = [e for e in nodes if _kind(e) == "endEvent"]
         assert all(end.get("id") in reached for end in ends), "un evento di fine senza flussi in entrata"
-        lanes = list(process.iter(f"{BPMN}lane"))
+        lanes = [lane for lane_set in scope.findall(f"{BPMN}laneSet") for lane in lane_set.iter(f"{BPMN}lane")]
         if lanes:
             in_lanes = {ref.text for lane in lanes for ref in lane.findall(f"{BPMN}flowNodeRef")}
             outside = [e.get("name") or e.get("id") for e in nodes if e.get("id") not in in_lanes]
