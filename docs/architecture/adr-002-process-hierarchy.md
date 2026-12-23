@@ -1,7 +1,7 @@
 # ADR-002: dal singolo processo all'architettura dei processi
 
 Data: 23 dicembre 2026
-Stato: **proposta, da confermare da Sohayb**. Nessun codice di prodotto è cambiato.
+Stato: **confermata da Sohayb il 23 dicembre 2026**, con le tre decisioni del § 7. F0 è fatto; F1-F7 da fare.
 
 ## In breve
 
@@ -154,9 +154,9 @@ Le forme del canvas non cambiano. Si riusano `ProjectProcessArchitecture` e `Com
 
 ## 5. Ordine di realizzazione
 
-| Fase | Contenuto | Priorità | Si chiude quando (*proposta*) |
+| Fase | Contenuto | Priorità | Si chiude quando |
 |---|---|---|---|
-| F0 | nomi duplicati nel log; `calledElement` valido | P0, prima della beta | due attività omonime hanno KPI distinti; un disegno con processo richiamato si salva |
+| F0 (fatto 2026-12-23) | nomi duplicati nel log; `calledElement` valido | P0, prima della beta | due attività omonime hanno KPI distinti; un disegno con processo richiamato si salva |
 | F1 | macroprocessi e membri | P0 | processo in due macroprocessi, tre livelli, ciclo rifiutato e isolamento fra tenant provati su PostgreSQL |
 | F2 | collegamenti salvati e confermabili | P0 (era P1) | conferma e rifiuto restano dopo il ricaricamento; togliere l'evento riporta il collegamento da verificare |
 | F3 | pagina del macroprocesso e drill-down | P0 | gate UX desktop e mobile; da macroprocesso a canvas e ritorno senza perdere il punto |
@@ -173,12 +173,18 @@ della stessa azienda con un codice comune.
 - Usare **Purchase Requisition & Approval** nella configurazione attuale. La beta non aspetta F1-F7.
 - Prima del test chiedere se gli approvatori lavorano anche su altri processi. In quel caso inserire la **capacità
   disponibile per questo processo**, non l'organico intero.
-- Dare nomi diversi alle attività finché F0 non è chiuso.
+- Le attività omonime ora hanno KPI separati; nomi diversi restano più chiari per chi legge.
 - Tenere il P2P intero come benchmark di F4 e F5, e annotarne confini e consegne attese **prima** di far girare l'AI.
 
-## 7. Decisioni per Sohayb
+## 7. Decisioni di Sohayb (23 dicembre 2026: confermate tutte)
 
-1. Confermare D1: consegne come collegamento principale, `callActivity` solo per i processi richiamati.
-2. Confermare il nuovo ordine: collegamenti a P0, simulazione integrata a P1.
-3. Scegliere quando aprire F1: `PLAN.md` dice di non aprire un filone nuovo finché quelli aperti non chiudono. Proposta: F0
-   subito, F1-F3 al posto di M6 (previsioni) nell'ordine della matrice.
+1. D1: consegne come collegamento principale, `callActivity` solo per i processi richiamati.
+2. Nuovo ordine: collegamenti a P0, simulazione integrata a P1.
+3. F0 subito; F1-F3 al posto di M6 (previsioni) nell'ordine della matrice. M6 viene dopo.
+
+## 8. Lasciato da F0 alle fasi successive
+
+- **F2**: il titolo del processo richiamato sta nella documentazione del passo e `calledElement` è un nome tecnico ricavato da
+  quello. Con `process_links` la tabella diventa la verità e questa lettura si toglie.
+- **F5**: il log del motore identifica ancora le attività per nome, reso unico da `ir/activity_names.py`. Il compositore può usare
+  l'id dell'elemento come nome per il motore; non va aggiunto un secondo schema di suffissi.

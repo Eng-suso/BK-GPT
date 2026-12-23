@@ -45,7 +45,9 @@ Verdi 11, parziali 1, mancanti 3. Le due righe su dipendenze e To-Be sono state 
    processi creati dal log (M4) che entrano nella mappa con area, macroprocesso e collegamenti.
 7. **M7 To-Be misurato.** La modifica disegnata diventa lo scenario simulato: effetto su tempi, costi e processi a valle, e
    nessuna regola di M3 violata senza dirlo.
-8. **M6 Previsioni.** Ultimo: vale poco se i passi prima non sono solidi. Comprende l'effetto a valle di un ritardo.
+8. **F1-F3 Gerarchia, collegamenti e navigazione fra processi** (decisione di Sohayb, 2026-12-23: al posto di M6). Vedi
+   `docs/architecture/adr-002-process-hierarchy.md`.
+9. **M6 Previsioni.** Ultimo: vale poco se i passi prima non sono solidi. Comprende l'effetto a valle di un ritardo.
 
 Per provare M5b e M7 su un'azienda intera serve un cliente vero, come per V1: finché non c'è, si dichiara.
 
