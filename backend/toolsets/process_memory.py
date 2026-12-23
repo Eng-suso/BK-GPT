@@ -299,6 +299,22 @@ def _episode_holding(episodes: list[dict], *, title: str, text: str) -> dict | N
     return next((item for item in episodes if provenance.normalize(item.get("title")) == wanted), None)
 
 
+def _episode_for_claims(episodes: list[dict], *, title: str, text: str) -> dict | None:
+    """L'episodio a cui aggiungere le affermazioni, invece di salvarne un altro.
+
+    La copia messa dal runtime si riconosce dal testo o dal titolo: chi la
+    ricopia puo' riassumerla, e la copia buona resta l'originale. Per le altre lo
+    stesso testo con un altro nome resta una scelta di chi salva.
+    """
+    same_text = _episode_holding(episodes, title=title, text=text)
+    same_title = _episode_holding(episodes, title=title, text="")
+    if same_text and (same_text is same_title or CHAT_INTAKE_TAG in _episode_tags(same_text)):
+        return same_text
+    if same_title and CHAT_INTAKE_TAG in _episode_tags(same_title):
+        return same_title
+    return None
+
+
 def register_process_source_text(
     *,
     project_id: str,
@@ -395,12 +411,7 @@ def _save_process_episode_payload(
     process = _require_process(project_id, process_id)
     # L'evidenza arrivata in chat e' gia' agli atti con il suo testo originale:
     # chi la legge ci aggiunge le affermazioni, non ne salva una seconda copia.
-    stored = _episode_holding(_stored_episodes(project_id, process_id), title=title, text=raw_content)
-    if stored and provenance.normalize(stored["title"]) != provenance.normalize(title):
-        # Lo stesso testo salvato con un altro nome resta una scelta di chi salva,
-        # tranne quando la prima copia l'ha messa il runtime in questo percorso.
-        if CHAT_INTAKE_TAG not in _episode_tags(stored):
-            stored = None
+    stored = _episode_for_claims(_stored_episodes(project_id, process_id), title=title, text=raw_content)
     if stored:
         title, raw_content = str(stored["title"]), str(stored.get("source_text") or raw_content)
         # Il nome della fonte e' uno: lo stesso sul claim e nel pannello Fonti.

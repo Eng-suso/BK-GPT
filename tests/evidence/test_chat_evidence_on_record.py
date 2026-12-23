@@ -92,7 +92,8 @@ def _add_claims(place: Place, title: str, raw_content: str = "") -> dict:
 
 @pytest.mark.parametrize(
     ("title", "raw_content"),
-    [("Marco", ""), ("Marco", INTERVIEWS["Marco Bellini"]), ("Un altro nome", INTERVIEWS["Marco Bellini"])],
+    [("Marco", ""), ("Marco", INTERVIEWS["Marco Bellini"]), ("Un altro nome", INTERVIEWS["Marco Bellini"]),
+     ("Marco", "Marco dice, in breve, che guarda il centro di costo.")],
 )
 def test_claims_join_the_registered_interview(place: Place, title: str, raw_content: str) -> None:
     _register(place, "Marco", INTERVIEWS["Marco Bellini"])
