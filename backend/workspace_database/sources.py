@@ -63,6 +63,7 @@ def source_to_dict(source: WorkspaceSource) -> dict:
         # Stringa vuota e non `None`: chi legge confronta impronte, e un `None`
         # fra due confronti si comporta in modo diverso da un testo assente.
         "content_hash": getattr(source, "content_hash", None) or "",
+        "extract_of": source.extract_of,
         "byte_size": source.byte_size,
         "mime_type": source.mime_type,
         "acquisition_status": source.acquisition_status,

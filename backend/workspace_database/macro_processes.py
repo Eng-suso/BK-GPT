@@ -142,6 +142,36 @@ def place_in_macro_processes(session: Session, process: WorkspaceProcess, client
     session.refresh(process, ["macro_memberships"])
 
 
+def place_parts_in_macro_process(
+    session: Session, origin: WorkspaceProcess, macro_id: str | None, part_ids: list[str]
+) -> WorkspaceMacroProcess:
+    """Il macroprocesso che raccoglie le parti di un processo diviso, nell'ordine in cui si svolgono.
+
+    E' quello scelto la volta prima, se c'e' ancora; altrimenti quello che porta il nome del
+    processo, che nasce dentro il macroprocesso in cui il processo stava. Chi chiama ha gia'
+    preso il blocco sull'azienda.
+    """
+    client_id = origin.project.client_id
+    macros = _macros_of(session, client_id)
+    macro = macros.get(macro_id or "") or next(
+        (one for one in macros.values() if one.name_key == normalize_name(origin.name)), None
+    )
+    if macro is None:
+        macro = _new_macro(client_id, _clean(origin.name), position=_next_position(macros.values()))
+        macro.parent_id = next((member.macro_process_id for member in origin.macro_memberships), None)
+        session.add(macro)
+        session.flush()
+    members = {member.process_id: member for member in _members_of(session, [macro.id])}
+    others = [process_id for process_id in members if process_id not in part_ids]
+    for position, process_id in enumerate([*others, *part_ids]):
+        if process_id in members:
+            members[process_id].position = position
+        else:
+            session.add(_new_member(macro.id, process_id, position))
+    session.flush()
+    return macro
+
+
 def name_macro_process(client_id: str, current: str, label: str) -> int:
     """Rinomina il macroprocesso con questo nome; senza nome, raccoglie i processi che non stanno in nessuno.
 

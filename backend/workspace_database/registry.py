@@ -39,6 +39,18 @@ from backend.workspace_storage import (
 )
 
 
+def split_to_dict(process: WorkspaceProcess) -> dict | None:
+    """La scelta su come dividere questo processo: ``process_ids`` sono i processi che ne vengono, in ordine."""
+    if not process.split_json:
+        return None
+    split = json.loads(process.split_json)
+    return {
+        "choice": split["choice"],
+        "detail": split["detail"],
+        "process_ids": [part["process_id"] for part in split["parts"]],
+    }
+
+
 def process_to_dict(process: WorkspaceProcess) -> dict:
     return {
         "id": process.id,
@@ -53,6 +65,7 @@ def process_to_dict(process: WorkspaceProcess) -> dict:
         "readiness": process.readiness,
         "archived_at": process.archived_at,
         "archive_reason": process.archive_reason,
+        "split": split_to_dict(process),
     }
 
 
@@ -785,6 +798,39 @@ def list_client_processes(client_id: str) -> list[dict]:
         ]
 
 
+def add_process(
+    session: Session,
+    project: WorkspaceProject,
+    name: str,
+    *,
+    stage: str | None = None,
+    status: str | None = None,
+    owner: str | None = None,
+    readiness: int = 0,
+    process_area: str | None = None,
+) -> WorkspaceProcess:
+    """Il processo e il suo canvas vuoto, dentro la transazione di chi chiama."""
+    process_id = new_id(slugify(name, "process"))
+    process = WorkspaceProcess(
+        id=process_id,
+        tenant_id=tenant_id(),
+        project_id=project.id,
+        bpmn_model_id=f"{process_id}-bpmn",
+        name=name,
+        stage=resolve_process_stage(stage),
+        status=resolve_process_status(status),
+        owner=(owner or "").strip() or UNKNOWN_OWNER,
+        readiness=max(0, min(int(readiness), 100)),
+        process_area=" ".join((process_area or "").split()) or None,
+    )
+    session.add(process)
+    session.add(WorkspaceBpmnModel(
+        id=process.bpmn_model_id, tenant_id=tenant_id(), process_id=process_id, name=f"{name} BPMN", xml=None,
+    ))
+    session.flush()
+    return process
+
+
 def create_process(
     project_id: str,
     name: str,
@@ -831,31 +877,9 @@ def create_process(
         if project is None:
             raise ValueError(f"Progetto non trovato: {project_id}")
 
-        process_id = new_id(slugify(clean_name, "process"))
-        bpmn_model_id = f"{process_id}-bpmn"
-        process = WorkspaceProcess(
-            id=process_id,
-            tenant_id=current_tenant_id,
-            project_id=project_id,
-            bpmn_model_id=bpmn_model_id,
-            name=clean_name,
-            stage=resolve_process_stage(stage),
-            status=resolve_process_status(status),
-            owner=(owner or "").strip() or UNKNOWN_OWNER,
-            readiness=max(0, min(int(readiness), 100)),
-            process_area=" ".join((process_area or "").split()) or None,
+        process = add_process(
+            session, project, clean_name, stage=stage, status=status, owner=owner, readiness=readiness, process_area=process_area
         )
-        session.add(process)
-        session.add(
-            WorkspaceBpmnModel(
-                id=bpmn_model_id,
-                tenant_id=current_tenant_id,
-                process_id=process_id,
-                name=f"{process.name} BPMN",
-                xml=None,
-            )
-        )
-        session.flush()
         if macro_processes:
             place_in_macro_processes(session, process, project.client_id, macro_processes)
         project.process_count = session.scalar(
