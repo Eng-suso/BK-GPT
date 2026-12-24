@@ -19,6 +19,7 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
+from backend.eventlog.model import CanonicalEvent
 from backend.workspace_services.evidence import confined
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.plaintext import text_encoding
@@ -27,6 +28,8 @@ CANDIDATE_DELIMITERS = ",;\t|"
 _SNIFFED_LINES = 20
 #: Ogni quante righe si dice a che punto e' la lettura.
 PROGRESS_ROWS = 20_000
+#: La riga 1 del file e' l'intestazione.
+FIRST_ROW = 2
 
 #: Riceve la quota di lavoro fatta, da 0 a 1.
 OnProgress = Callable[[float], None]
@@ -42,6 +45,18 @@ class Table:
     rows: tuple[tuple[str, ...], ...]
     delimiter: str | None = None
     format: str = "csv"
+
+    def row_of(self, event: CanonicalEvent) -> tuple[str, ...] | None:
+        """La riga da cui viene l'evento. Chi vuole un dato non mappato passa da qui: nessun altro conta le righe del file."""
+        return self.rows[event.source_row - FIRST_ROW] if event.source_row else None
+
+    def cell(self, event: CanonicalEvent, position: int) -> str:
+        row = self.row_of(event)
+        return row[position].strip() if row is not None else ""
+
+    def values(self, events: Iterable[CanonicalEvent], position: int) -> set[str]:
+        """I valori diversi di una colonna negli eventi, senza quelli vuoti."""
+        return {self.cell(event, position) for event in events} - {""}
 
 
 def read_csv(payload: bytes, delimiter: str | None = None) -> Table:

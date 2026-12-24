@@ -217,7 +217,7 @@ def case_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> dict[str
         values: dict[str, str] = {}
         changing = 0
         for case, events in cases.items():
-            seen = {table.rows[event.source_row - 2][position].strip() for event in events if event.source_row} - {""}
+            seen = table.values(events, position)
             changing += len(seen) > 1
             if changing > len(cases) * MAX_CHANGING_SHARE:
                 break

@@ -140,8 +140,7 @@ def open_case(prepared: Prepared, *, case_id: str) -> OpenedCase | None:
     shown = mapping.structure() | {mapping.resource}
     rest = [(position, name) for position, name in enumerate(prepared.table.header) if name not in shown]
     return OpenedCase(tuple(events), tuple(
-        {name: value for position, name in rest if (value := prepared.table.rows[event.source_row - 2][position].strip())}
-        if event.source_row else {}
+        {name: value for position, name in rest if (value := prepared.table.cell(event, position))}
         for event in events
     ))
 

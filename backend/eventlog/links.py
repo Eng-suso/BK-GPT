@@ -123,7 +123,7 @@ def read_codes(log: EventLog, table: Table, mapping: ColumnMapping, *, wanted: S
     found: dict[str, dict[str, list[int]]] = {name: defaultdict(list) for name in positions}
     cases = log.cases()
     for index, events in enumerate(cases.values()):
-        rows = [table.rows[event.source_row - 2] for event in events if event.source_row]
+        rows = [row for event in events if (row := table.row_of(event)) is not None]
         for name, position in positions.items():
             for code in {_code(row[position]) for row in rows}:
                 if code:
