@@ -366,7 +366,7 @@ export function useRenameProcessGroupMutation(clientId: string) {
   });
 }
 
-export type MapView = "area" | "macro" | "dependencies" | "map" | "chain";
+export type MapView = "area" | "macro" | "dependencies" | "map" | "chain" | "inside";
 type MapViews = Partial<Record<MapView, Boxes>>;
 
 const boxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
