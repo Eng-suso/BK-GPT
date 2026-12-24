@@ -14,7 +14,8 @@ comuni nei processi veri, e una quota fissa per i percorsi rari ne sbaglia una q
 - **gruppi di passi insieme dentro un ciclo**: diventano un nodo solo del percorso.
 - **quanto raro e' un errore dipende dal log.** Si provano piu' quote e si tiene il disegno
   che riconosce meglio casi mai usati per farlo dagli stessi casi alterati - un passo
-  tolto, spostato o ripetuto (``_told_apart``).
+  tolto, spostato o ripetuto (``Trial.worth``);
+- **la stessa attivita' in due punti**: si prova a disegnarla in due riquadri (``roles``).
 """
 
 from __future__ import annotations
@@ -26,7 +27,6 @@ from functools import cached_property
 from itertools import pairwise
 from math import lgamma
 
-from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import (
     Block,
     Follows,
@@ -40,8 +40,9 @@ from backend.eventlog.discovery import (
     split_together,
     tidy,
 )
-from backend.eventlog.habits import learn
-from backend.eventlog.trial import held_out
+from backend.eventlog.paths import Paths
+from backend.eventlog.roles import Role, likely_roles, role_of, together
+from backend.eventlog.trial import Trial, held_out
 
 #: Le quote provate: sotto, un passaggio e' un errore di registrazione.
 SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
@@ -50,17 +51,29 @@ SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
 _ORDERED = 5.5
 #: Due passi stanno insieme solo se i loro due ordini sono almeno questa quota delle volte che succedono.
 _TOGETHER_SHARE = 0.05
-#: Un quarto del confronto basta a scartare i disegni peggiori; questi restano per il confronto intero.
-_FINALISTS = 3
+#: Distinguere un'attivita' in piu' deve far salire il giudizio almeno di tanto; oltre ``_GOOD`` (il massimo e' 1,1) non si cerca.
+_GAIN, _GOOD = 0.01, 1.08
+#: Quanto conta la precision nel giudizio.
+_PRECISE = 0.1
+#: Quanto puo' scendere il giudizio quando il disegno si rifa' su tutti i casi.
+_WORSE = 0.02
 
 
 def discover_adaptive(variants: Variants) -> Block:
-    """I blocchi del processo, con la quota di percorsi rari scelta sul log stesso.
+    """I blocchi del processo, con la quota di percorsi rari e le attivita' ripetute in piu' punti scelte sul log stesso.
 
     Lo stesso log da' sempre lo stesso disegno.
     """
     log = Counter(dict(sorted((trace, times) for trace, times in variants.items() if times)))
-    return adaptive_with(log, _best_share(log))
+    trial = held_out(log)
+    if trial is None:
+        return adaptive_with(log, SHARES[0])
+    found = _apart(_best_share(trial, trial.used, ()), trial)
+    for role in found.roles:
+        log = role.apart(log)
+    drawing = together(adaptive_with(log, found.share))
+    # Con i casi tenuti da parte di nuovo nel log il disegno puo' cambiare forma: se peggiora vale quello provato.
+    return drawing if trial.worth(Paths(drawing).admits) >= found.distinguishes - _WORSE else found.block
 
 
 def adaptive_with(log: Counter[Trace], share: float) -> Block:
@@ -69,45 +82,65 @@ def adaptive_with(log: Counter[Trace], share: float) -> Block:
 
 
 # --------------------------------------------------------------------------- #
-# Quale quota
+# Quale quota, e quali attivita' stanno in piu' punti
 # --------------------------------------------------------------------------- #
 
 
-def _best_share(log: Counter[Trace]) -> float:
-    used, pairs = held_out(log)
-    if not pairs:
-        return SHARES[0]
-    # Un caso insolito si riconosce anche se il disegno lo ammette: al disegno restano gli altri.
-    habits = learn(used)
-    trial = [(case, altered, habits.unusual(case), habits.unusual(altered)) for case, altered in pairs]
+@dataclass(frozen=True, slots=True)
+class _Found:
+    #: Quanto distingue i casi veri tenuti da parte dagli alterati.
+    distinguishes: float
+    precision: float
+    share: float
+    block: Block
+    roles: tuple[Role, ...]
+    #: Il log da cui viene, con i punti distinti.
+    log: Counter[Trace]
+
+    @property
+    def worth(self) -> float:
+        """Un caso alterato cambia un passo: da solo non vede che un disegno permette di saltare mezzo processo."""
+        return self.distinguishes + _PRECISE * self.precision
+
+
+def _best_share(trial: Trial, log: Counter[Trace], roles: tuple[Role, ...], shares: Sequence[float] = SHARES) -> _Found:
     # Quote vicine danno spesso lo stesso disegno, che si giudica una volta. Vale quella in mezzo:
     # ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare.
     drawings: dict[Block, list[float]] = {}
-    for share in SHARES:
-        drawings.setdefault(adaptive_with(used, share), []).append(share)
-    finalists = list(drawings)
-    if len(finalists) > _FINALISTS:
-        first = {block: _told_apart(block, trial[::4]) for block in finalists}
-        finalists.sort(key=lambda block: (first[block], drawings[block]))
-        finalists = finalists[-_FINALISTS:]
-    if len(finalists) > 1:
-        finalists.sort(key=lambda block: (_told_apart(block, trial), drawings[block]))
-    shares = drawings[finalists[-1]]
-    return shares[len(shares) // 2]
+    for share in shares:
+        drawings.setdefault(together(adaptive_with(log, share)), []).append(share)
+    distinguishes, _, block = max(
+        ((trial.worth(Paths(block).admits), -min(same), block) for block, same in drawings.items()), key=lambda one: one[:2]
+    )
+    same = drawings[block]
+    return _Found(distinguishes, Paths(block).precision(trial.used), same[len(same) // 2], block, roles, log)
 
 
-def _told_apart(block: Block, trial: Sequence[tuple[Trace, Trace, bool, bool]]) -> float:
-    """Quanto il disegno e le abitudini riconoscono i casi veri dagli alterati, fra 0 e 1.
+def _apart(plain: _Found, trial: Trial) -> _Found:
+    """Il disegno migliore dopo aver distinto le attivita' che stanno in due punti, se ce ne sono.
 
-    Media armonica dei casi veri ammessi e degli alterati rifiutati. I primi scendono se si toglie
-    comportamento vero, i secondi se si tengono gli errori.
+    Si distinguono una sull'altra, dalla piu' probabile: due attivita' ripetute negli stessi due punti
+    migliorano il disegno solo insieme. Poi si tolgono quelle che non servivano.
     """
-    corrections = Corrections(block)
-    admitted = refused = 0
-    for case, altered, unusual, altered_unusual in trial:
-        admitted += not unusual and corrections.of(case) == 0
-        refused += altered_unusual or corrections.of(altered) > 0
-    return 2 * admitted * refused / ((admitted + refused) * len(trial)) if admitted + refused else 0.0
+    if plain.worth >= _GOOD:
+        return plain
+    best = last = plain
+    for step in likely_roles(trial.used):
+        role = role_of(last.log, step)
+        if role is None:
+            continue
+        last = _best_share(trial, role.apart(last.log), (*last.roles, role))
+        if last.worth >= best.worth + _GAIN * (len(last.roles) - len(best.roles)):
+            best = last
+    for role in best.roles[:-1]:
+        fewer = tuple(other for other in best.roles if other is not role)
+        log = trial.used
+        for other in fewer:
+            log = other.apart(log)
+        without = _best_share(trial, log, fewer, (best.share,))
+        if without.worth >= best.worth - _GAIN:
+            best = without
+    return best
 
 
 # --------------------------------------------------------------------------- #
