@@ -1,0 +1,120 @@
+{
+  "captured_at": "2026-12-24T13:08:37.872Z",
+  "process": "http://127.0.0.1:3030/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-88",
+  "screen": {
+    "models": [
+      {
+        "group": "3-way match, invoice before GR · Standard PO",
+        "cells": [
+          "220.180",
+          "9 19 escluse",
+          "Apri il disegno"
+        ],
+        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-before-gr-standard-po?view=canvas",
+        "conformance": {
+          "sentence": "154.436 casi su 214.124 seguono il disegno (72%).",
+          "fitness": "0.986",
+          "precision": "1.000"
+        }
+      },
+      {
+        "group": "Consignment · Standard PO",
+        "cells": [
+          "14.498",
+          "5 10 escluse",
+          "Apri il disegno"
+        ],
+        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-consignment-standard-po?view=canvas",
+        "conformance": {
+          "sentence": "11.735 casi su 14.498 seguono il disegno (81%).",
+          "fitness": "0.987",
+          "precision": "0.994"
+        }
+      },
+      {
+        "group": "3-way match, invoice after GR · Standard PO",
+        "cells": [
+          "14.077",
+          "10 15 escluse",
+          "Apri il disegno"
+        ],
+        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-after-gr-standard-po?view=canvas",
+        "conformance": {
+          "sentence": "6853 casi su 12.425 seguono il disegno (55%).",
+          "fitness": "0.992",
+          "precision": "0.363"
+        }
+      },
+      {
+        "group": "2-way match · Framework order",
+        "cells": [
+          "1044",
+          "5 6 escluse",
+          "Apri il disegno"
+        ],
+        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-2-way-match-framework-order?view=canvas",
+        "conformance": {
+          "sentence": "1007 casi su 1044 seguono il disegno (96%).",
+          "fitness": "1.000",
+          "precision": "0.845"
+        }
+      },
+      {
+        "group": "3-way match, invoice before GR · EC Purchase order",
+        "cells": [
+          "829",
+          "12 15 escluse",
+          "Apri il disegno"
+        ],
+        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-before-gr-ec-purchase-order?view=canvas",
+        "conformance": {
+          "sentence": "392 casi su 829 seguono il disegno (47%).",
+          "fitness": "0.961",
+          "precision": "1.000"
+        }
+      },
+      {
+        "group": "3-way match, invoice after GR · EC Purchase order",
+        "cells": [
+          "611",
+          "16 10 escluse",
+          "Apri il disegno"
+        ],
+        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-after-gr-ec-purchase-order?view=canvas",
+        "conformance": {
+          "sentence": "299 casi su 611 seguono il disegno (49%).",
+          "fitness": "0.983",
+          "precision": "0.409"
+        }
+      },
+      {
+        "group": "3-way match, invoice after GR · Framework order",
+        "cells": [
+          "494",
+          "8 8 escluse",
+          "Apri il disegno"
+        ],
+        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-after-gr-framework-order?view=canvas",
+        "conformance": {
+          "sentence": "175 casi su 494 seguono il disegno (35%).",
+          "fitness": "0.995",
+          "precision": "0.313"
+        }
+      }
+    ]
+  },
+  "seconds": {
+    "segmentazione": 37.5,
+    "crea i processi": 0,
+    "conformità 3-way match, invoice before GR · Standard PO": 23.2,
+    "conformità Consignment · Standard PO": 5.4,
+    "conformità 3-way match, invoice after GR · Standard PO": 35.3,
+    "conformità 2-way match · Framework order": 4.7,
+    "conformità 3-way match, invoice before GR · EC Purchase order": 4.5,
+    "conformità 3-way match, invoice after GR · EC Purchase order": 5.6,
+    "conformità 3-way match, invoice after GR · Framework order": 7.5
+  },
+  "errors": [
+    "400 /v1/workspace/bpmn-models/purchase-to-pay-88-bpmn/simulation-template"
+  ]
+}
