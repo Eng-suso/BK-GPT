@@ -155,6 +155,7 @@ def test_m3_rules(dice: random.Random) -> None:
         Rule(kind="before", step="a", other="b", each=True),
         Rule(kind="must_happen", step="a", when=RuleCondition(column="gruppo", operator="is", value="nord"),
              also=(RuleCondition(column="numero", operator="is_not", value="1"),)),
+        Rule(kind="not_together", step="a", other="b"), Rule(kind="right_after", step="a", other="b"),
     ]
     want: list[Counter[str]] = [Counter() for _ in asked]
     for events in _by_case(rows).values():
@@ -169,6 +170,10 @@ def test_m3_rules(dice: random.Random) -> None:
         want[5]["not_applicable" if not when["b"] else "respected" if covered else "violated"] += 1
         mine = events[0][3] == "nord" and events[0][4] != "1"
         want[6]["not_applicable" if not mine else "respected" if when["a"] else "violated"] += 1
+        want[7]["violated" if when["a"] and when["b"] else "respected" if when["a"] or when["b"] else "not_applicable"] += 1
+        names = [name for _, name, *_ in events]
+        nexts = [following for name, following in zip(names, names[1:], strict=False) if name == "a"]
+        want[8]["not_applicable" if not nexts else "respected" if set(nexts) == {"b"} else "violated"] += 1
 
     report = check_rules(*_read(rows), MAPPING, rules=asked, closed_by=("paga",))
     assert [Counter({key: n for key, n in result.counts.items() if n}) for result in report.results] == want

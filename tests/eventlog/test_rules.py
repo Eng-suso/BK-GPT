@@ -260,3 +260,33 @@ def test_a_new_rule_does_not_check_the_known_ones_again(monkeypatch: pytest.Monk
     # Altri finali possono cambiare gli esiti: si ricontrolla.
     check_rules(log, table, MAPPING, [first], closed_by=("Merce",), known=known)
     assert checked == ["before", "must_happen", "before"]
+
+
+@pytest.mark.parametrize(("steps", "outcome", "reason"), [
+    ([("Ordine", 1), ("Merce", 2), ("Paga", 9)], "respected", None),
+    ([("Ordine", 1), ("Fattura", 2), ("Merce", 3), ("Paga", 9)], "violated", "not_next"),
+    # Alla stessa ora: Merce potrebbe essere la prima o la seconda.
+    ([("Ordine", 1), ("Fattura", 2), ("Merce", 2), ("Paga", 9)], "unknown", "same_time"),
+    ([("Ordine", 1), ("Merce", 1), ("Paga", 9)], "unknown", "same_time"),
+    # Qualunque sia l'ordine, Merce non segue subito.
+    ([("Ordine", 1), ("Fattura", 1), ("Paga", 9)], "violated", "not_next"),
+    ([("Paga", 1), ("Ordine", 5)], "violated", "missing"),
+    ([("Ordine", 5)], "unknown", "still_open"),
+    ([("Paga", 1)], "not_applicable", None),
+])
+def test_the_next_event(steps: list, outcome: str, reason: str | None) -> None:
+    log, table = _log({"caso": steps, "altro": [("Ordine", 1), ("Merce", 2), ("Fattura", 3), ("Paga", 30)]})
+    checker = rules_module._Checker(log, table, MAPPING, ("Paga",))
+    verdict = dict(checker.verdicts(Rule(kind="right_after", step="Ordine", other="Merce")))["caso"]
+    assert (verdict.outcome, verdict.reason) == (outcome, reason)
+
+
+def test_activities_that_exclude_each_other() -> None:
+    log, table = _log({
+        "due": [("Merce", 30), ("Fattura", 32)], "uno": [("Merce", 30), ("Paga", 35)], "aperto": [("Merce", 30)], "nessuno": [("Ordine", 30)],
+    })
+    checker = rules_module._Checker(log, table, MAPPING, ("Paga",))
+    found = dict(checker.verdicts(Rule(kind="not_together", step="Merce", other="Fattura")))
+    assert {case: verdict.outcome for case, verdict in found.items()} == {
+        "due": "violated", "uno": "respected", "aperto": "unknown", "nessuno": "not_applicable",
+    }
