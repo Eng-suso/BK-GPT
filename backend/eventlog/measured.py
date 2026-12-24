@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from statistics import median
@@ -126,7 +126,7 @@ def measure(
 
     return [
         *_arrival(log, calendar, local, since, until),
-        *_durations(log, matches, calendar, local),
+        *activity_durations(log, matches, calendar, local),
         *_people(log, matches, roles, local),
         *_branches(log, bpmn_xml, matches),
     ]
@@ -150,7 +150,10 @@ def _arrival(log, calendar, local, since, until) -> list[Measured]:
     return [Measured("arrival", None, None, worked / (len(starts) - 1) / 60, len(starts), _reasons(len(starts)))]
 
 
-def _durations(log, matches, calendar, local) -> list[Measured]:
+def activity_durations(
+    log: EventLog, matches: Mapping[str, str | None], calendar: WorkingTime, local: Callable[[datetime], datetime]
+) -> list[Measured]:
+    """Quanto dura in media ogni elemento a cui ``matches`` abbina un'attivita' del log."""
     clock: dict[str, list[float]] = defaultdict(list)
     worked: dict[str, float] = defaultdict(float)
     outside: Counter[str] = Counter()

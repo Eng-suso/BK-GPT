@@ -231,6 +231,7 @@ BODIES: dict[str, Body] = {
     "POST /event-logs/{event_log_id}/processes": lambda a: {"json": {"name": "Intruso"}},
     "POST /event-logs/{event_log_id}/mapping": lambda a: {"json": {"mapping": MAPPING}},
     "PUT /processes/{process_id}/compliance-rules": lambda a: {"json": {"revision": 1, "rules": []}},
+    "PUT /processes/{process_id}/financial-impact": lambda a: {"json": {"revision": 0, "items": []}},
     "GET /event-logs/{event_log_id}/compliance/cases": lambda a: {"params": {"rule_id": "r1"}},
     "GET /event-logs/{event_log_id}/documents/cases": lambda a: {"params": {
         "step": ["Ricevi richiesta", f"Paga {a.spy}"], "pair": 0, "finding": "more_second"}},

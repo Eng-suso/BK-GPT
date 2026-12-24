@@ -1,5 +1,10 @@
 # Dove siamo adesso
 
+## CORE-M10 impatto economico (in corso dal 2026-12-24)
+
+Branch `claude/ecstatic-ptolemy-pxypk3`. Ordine deciso da Sohayb: M10, CORE-FONTI (interviste, documenti, event log), M11, M9. M8 è suo.
+Tabella e mete: [`CORE-ROADMAP.md`](./CORE-ROADMAP.md), «Dopo M7». Unione autorizzata a CI verde.
+
 ## F3: pagina del macroprocesso (2026-12-24, fatto)
 
 Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 11. Nessuna migrazione.

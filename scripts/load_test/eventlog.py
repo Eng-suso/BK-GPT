@@ -6,7 +6,7 @@ Ogni azienda ha un file suo, generato con violazioni, passi saltati e importi no
 non basta che la risposta arrivi, deve essere quella giusta e del file giusto. All'inizio ognuna
 manda **insieme** le richieste che per sbaglio si ripetono: lo stesso file due volte, lo stesso processo
 tre volte e, con ``--simulate``, la stessa simulazione a lotti (M7) tre volte; ne deve restare uno.
-Poi ripete tutte le letture, da M1 a M6, in ordine casuale fino alla fine del tempo.
+Poi ripete tutte le letture, da M1 a M6 e M10, in ordine casuale fino alla fine del tempo.
 
 ``--cases`` grande e ``--users 1`` fanno da misura delle prestazioni. Esce con 1 se c'e' un errore, una
 risposta sbagliata, un doppione, o una lettura oltre ``--budget`` secondi al 95esimo percentile.
@@ -146,6 +146,8 @@ class Company:
         await self.ready(self.drawn["event_log"]["id"])
         rule = {"id": "r1", "text": "", "rule": {"kind": "before", "step": "Verifica", "other": "Chiudi"}}
         await self.ask("regole", "PUT", f"/processes/{process}/compliance-rules", json={"revision": 0, "closed_by": None, "rules": [rule]})
+        item = {"id": "a", "name": "Note rifatte", "occurrences": {"value": 1000}, "work_minutes": {"value": 30}, "hourly_cost": {"value": 30}}
+        await self.ask("impatto economico", "PUT", f"/processes/{process}/financial-impact", json={"revision": 0, "items": [item]})
 
     async def models(self) -> None:
         body = await self.ask("M1 gruppi", "GET", f"/event-logs/{self.log}/groups", params={"column": "sede"})
@@ -174,6 +176,14 @@ class Company:
         body = await self.ask("M6 diagnosi", "GET", f"/event-logs/{self.log}/diagnostics")
         self.expect("M6 diagnosi", body["cases"], self.truth.cases)
 
+    async def impact(self) -> None:
+        body = await self.ask("M10 inefficienze", "GET", f"/processes/{self.process}/financial-impact/event-log")
+        repeated = sum(row["observed"] for row, item in zip(body["evidence"], body["items"], strict=True) if item["kind"] == "repeated")
+        # Ogni nota oltre la prima ripete «Emetti nota» e «Salda nota».
+        self.expect("M10 ripetizioni", repeated, 2 * (self.truth.documents - self.truth.cases))
+        saved = await self.ask("M10 calcolo", "GET", f"/processes/{self.process}/financial-impact")
+        self.expect("M10 calcolo", saved["totals"]["cost"]["value"], 1000 * 0.5 * 30)
+
     async def simulate(self) -> None:
         model = (await self.ask("processi", "GET", f"/processes/{self.drawn['process']['id']}"))["bpmn_model_id"]
         draft = await self.ask("M7 bozza", "POST", f"/bpmn-models/{model}/simulation-template", json={})
@@ -195,7 +205,7 @@ class Company:
             await self.setup()
             if self.args.simulate:
                 await self.simulate()
-            reads = [self.models, self.conformance, self.rules, self.times, self.documents, self.diagnostics]
+            reads = [self.models, self.conformance, self.rules, self.times, self.documents, self.diagnostics, self.impact]
             until = time.monotonic() + seconds
             while True:
                 for read in self.dice.sample(reads, len(reads)):

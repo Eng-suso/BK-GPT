@@ -59,7 +59,7 @@ export function SimulationStudio(): React.JSX.Element {
   const showLogOverlay = React.useCallback((next: LogOverlay | null) => {
     setLogOverlay(next);
     if (next) setEventLogLayout(current => current === "full" ? "auto" : current);
-  }, []);
+  }, [setEventLogLayout]);
   // SIM-14: con il pannello Scenario aperto su un'alternativa, cio' che cambia rispetto all'AS-IS.
   const [scenarioDecorations, setScenarioDecorations] = React.useState<NodeDecoration[] | null>(null);
   const scenarioOverlay = panel === "scenario" && scenarioDecorations ? scenarioDecorations : null;

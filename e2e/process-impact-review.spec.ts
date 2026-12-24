@@ -180,7 +180,7 @@ test("floating agent, contextual conversation, knowledge and product screenshots
   expect(state.turns[0]).toMatchObject({ autonomy: "manual", posture: "review", scope: { review_node_id: "verify", review_base_revision: BASE } });
   expect(await page.locator(".review-canvas .viewport").getAttribute("transform")).toBe(camera);
   const chatBounds = (await chat.boundingBox())!;
-  const zoomBounds = (await page.getByRole("button", { name: "Centra", exact: true }).boundingBox())!;
+  const zoomBounds = (await page.getByRole("button", { name: "Adatta il disegno al riquadro", exact: true }).boundingBox())!;
   expect(chatBounds.y + chatBounds.height).toBeLessThan(zoomBounds.y);
   expect((await new AxeBuilder({ page }).include(".process-review-workspace").analyze()).violations).toEqual([]);
   await page.screenshot({ path: info.outputPath("review-agent-chat.png") });
