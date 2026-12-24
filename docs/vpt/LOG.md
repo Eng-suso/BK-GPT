@@ -30,8 +30,9 @@ Modello:
 - Cause: nessun prompt diceva la data di oggi; la scrittura delle affermazioni aggiungeva sempre; la coda non seguiva l'ordine di arrivo.
 - Review: due rilievi, corretti (domanda «Quale vale?» fra due file complementari; fatti diversi con la stessa citazione breve).
 - Limiti: una riformulazione che aggiunge un dettaglio («a volte») resta come seconda affermazione, per non perderla.
-- Trovato, non corretto: un salvataggio rifiutato perché lo specialista scrive «omesso» al posto dell'id del progetto.
-- Prossimo passo: far sì che un id mancante prenda quello della chat, invece di perdere le affermazioni.
+- Trovato e corretto: lo specialista scriveva «omesso» al posto dell'id del progetto, il salvataggio veniva rifiutato e le affermazioni
+  si perdevano (1 conversazione su 3). I segnaposto valgono come campo mancante; un id sbagliato si rifiuta come prima.
+- Prossimo passo: F1-F3, come nella voce di M7.
 
 ## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
 

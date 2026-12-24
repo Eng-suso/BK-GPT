@@ -9,8 +9,8 @@ Branch `claude/upbeat-davinci-w0qcav`. Nessun punto scientifico del piano aperto
 - La stessa intervista salvata due volte non raddoppia le affermazioni (`provenance.restates_claim`, `canonical.write_evidence`).
   Subito dopo un salvataggio il registro dice «in lavorazione» con i titoli in coda, non «vuoto».
 - Provato sul modello vero, 3 conversazioni su 3: soglia in vigore corretta, nessuna affermazione doppia anche con la coda ferma.
-- **Difetto trovato, non corretto**: a volte lo specialista scrive «omesso» al posto dell'id del progetto; il salvataggio viene
-  rifiutato e non sempre riprova. L'intervista resta fra le fonti, ma senza affermazioni nel registro (1 conversazione su 3).
+- Se il modello scrive «omesso» al posto dell'id del progetto vale quello della chat (`scoped_tools.written_id`); un id sbagliato
+  si rifiuta come prima.
 - Per provare in locale usare `WORKERS_IN_PROCESS=false`: la coda dei piani contiene i processi creati dai test e spende credito.
 
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
