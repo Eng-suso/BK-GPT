@@ -1,6 +1,7 @@
 """SIM-37: il contratto di run sull'IR - patch, baseline, validazione sul BPMN, API."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
 import pytest
@@ -26,6 +27,7 @@ from backend.simulation.ir.model import (
     SimulationModel,
 )
 from backend.simulation.ir.patch import ModelPatch, apply_patch
+from backend.workspace_storage import WorkspaceSimulationRun, workspace_connection
 
 OFFICE = Calendar(
     id="office",
@@ -441,6 +443,19 @@ def test_the_same_simulation_sent_many_times_at_once_is_one_run(client, monkeypa
         answers = list(people.map(send, range(6)))
     assert [answer.status_code for answer in answers] == [200] * 6
     assert len({answer.json()["id"] for answer in answers}) == 1
+
+
+@pytest.mark.parametrize(("seconds", "runs"), [(1, 1), (60, 2)])
+def test_a_run_just_finished_answers_the_same_submission_not_a_later_one(client, monkeypatch, seconds, runs):
+    monkeypatch.setattr("backend.api.routes.simulation.drain_simulation_queue", lambda: None)
+    monkeypatch.setattr("backend.api.routes.simulation.wake_simulation_worker", lambda: None)
+    url = _runs_url(_bpmn_model_id(client))
+    body = {"total_cases": 5, "seed": 5, "current_bpmn_xml": MINIMAL_BPMN}
+    first = client.post(url, json=body).json()["id"]
+    with workspace_connection() as session:
+        run = session.get(WorkspaceSimulationRun, first)
+        run.status, run.created_at = "completed", (datetime.now(UTC) - timedelta(seconds=seconds)).isoformat()
+    assert len({first, client.post(url, json=body).json()["id"]}) == runs
 
 
 @pytest.mark.parametrize(
