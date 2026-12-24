@@ -519,7 +519,7 @@ def _save_process_episode_payload(
         next_actions=[
             {
                 "owner": "evidence_subgraph",
-                "action": "Synthesize evidence coverage, contradictions and modeling blockers.",
+                "action": "Record the real divergences between sources, if any. Synthesize coverage only before modeling.",
             },
             {
                 "owner": "modeling_subgraph",

@@ -169,7 +169,9 @@ def _claims_on_the_way(state: ProcessState, snapshot: dict) -> bool:
     Un fatto detto dal consulente non passa da una lettura: aspettarne le
     affermazioni sarebbe tempo perso a ogni messaggio.
     """
-    with_claims = {provenance.normalize(claim.get("source_name")) for claim in snapshot.get("claims") or []}
+    # Quelle salvate in questo turno le porta gia' lo stato: la coda non serve.
+    at_hand = [*(snapshot.get("claims") or []), *(state.get("process_claims") or [])]
+    with_claims = {provenance.normalize(claim.get("source_name")) for claim in at_hand}
     return any(
         provenance.normalize(record["title"]) not in with_claims
         for record in state.get("message_evidence") or []
