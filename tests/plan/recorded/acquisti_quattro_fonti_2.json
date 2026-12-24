@@ -1,0 +1,4561 @@
+{
+ "sources": {
+  "c1_davide_rota_manutenzione.md": {
+   "schema_version": "1.0",
+   "language": "it",
+   "title": "Gestione acquisto materiali indiretti e servizi",
+   "objective": "Gestire una richiesta di acquisto di un ricambio non disponibile a magazzino fino al ritiro da parte del tecnico.",
+   "scope": "Percorso descritto dalla richiesta del tecnico alla ricezione e al ritiro del pezzo; la gestione intermedia dell'acquisto non è descritta dalla fonte.",
+   "actors": [
+    {
+     "id": "tecnico_manutenzione",
+     "label": "Tecnico di manutenzione",
+     "kind": "role",
+     "source_evidence": [
+      "Davide Rota (Tecnico di manutenzione)",
+      "Compilo il modulo Excel di richiesta con il codice dell'articolo, la quantita' e l'importo stimato, e lo mando via email ad Acquisti."
+     ]
+    },
+    {
+     "id": "acquisti",
+     "label": "Acquisti",
+     "kind": "role",
+     "source_evidence": [
+      "lo mando via email ad Acquisti.",
+      "Acquisti me la rimanda indietro"
+     ]
+    },
+    {
+     "id": "responsabile",
+     "label": "Responsabile",
+     "kind": "role",
+     "source_evidence": [
+      "Mi arriva una mail del responsabile che dice se e' approvata."
+     ]
+    },
+    {
+     "id": "magazzino",
+     "label": "Magazzino",
+     "kind": "role",
+     "source_evidence": [
+      "La riceve il magazzino, che registra la ricezione nel gestionale e mi avvisa."
+     ]
+    },
+    {
+     "id": "gestionale",
+     "label": "Gestionale",
+     "kind": "system",
+     "source_evidence": [
+      "registra la ricezione nel gestionale"
+     ]
+    }
+   ],
+   "events": [
+    {
+     "id": "inizio_assenza_ricambio",
+     "label": "Ricambio non disponibile in magazzino",
+     "type": "start",
+     "direction": "catch",
+     "timing": null,
+     "definition": "conditional",
+     "condition": "Il tecnico non trova in magazzino il ricambio necessario.",
+     "actor_ids": [
+      "tecnico_manutenzione"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "Parte da me quando in magazzino non trovo un ricambio."
+     ]
+    },
+    {
+     "id": "attesa_esito_responsabile",
+     "label": "Attendere l'email di esito",
+     "type": "message",
+     "direction": "catch",
+     "timing": null,
+     "definition": "message",
+     "condition": null,
+     "actor_ids": [
+      "tecnico_manutenzione",
+      "responsabile"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "Poi aspetto. Mi arriva una mail del responsabile che dice se e' approvata."
+     ]
+    },
+    {
+     "id": "fine_ritiro",
+     "label": "Pezzo ritirato dal tecnico",
+     "type": "end",
+     "direction": "throw",
+     "timing": null,
+     "definition": null,
+     "condition": null,
+     "actor_ids": [
+      "tecnico_manutenzione"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "Io a quel punto ritiro il pezzo e per me e' finita."
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "id": "compilare_inviare_richiesta",
+     "label": "Compilare e inviare la richiesta",
+     "description": "Compilare il modulo Excel indicando codice dell'articolo, quantità e importo stimato, quindi inviarlo via email ad Acquisti.",
+     "actor_ids": [
+      "tecnico_manutenzione"
+     ],
+     "type": "user_task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": true,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [],
+     "outputs": [
+      "modulo_richiesta"
+     ],
+     "source_evidence": [
+      "Compilo il modulo Excel di richiesta con il codice dell'articolo, la quantita' e l'importo stimato, e lo mando via email ad Acquisti."
+     ]
+    },
+    {
+     "id": "verificare_richiesta",
+     "label": "Verificare codice e importo",
+     "description": "Controllare che la richiesta riporti il codice dell'articolo e l'importo; se manca uno dei due, rimandarla al tecnico per integrazione.",
+     "actor_ids": [
+      "acquisti"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": true,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "modulo_richiesta"
+     ],
+     "outputs": [
+      "esito_verifica_richiesta"
+     ],
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "integrare_richiesta",
+     "label": "Integrare la richiesta",
+     "description": "Integrare la richiesta restituita da Acquisti quando manca l'importo o il codice.",
+     "actor_ids": [
+      "tecnico_manutenzione"
+     ],
+     "type": "user_task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": true,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "modulo_richiesta"
+     ],
+     "outputs": [
+      "modulo_richiesta"
+     ],
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "ricevere_esito_approvazione",
+     "label": "Ricevere l'esito di approvazione",
+     "description": "Attendere l'email del responsabile che comunica se la richiesta è approvata.",
+     "actor_ids": [
+      "tecnico_manutenzione"
+     ],
+     "type": "receive_task",
+     "called_process": null,
+     "event_trigger": "message",
+     "event_condition": "Arriva l'email del responsabile con l'esito della richiesta.",
+     "interrupting": true,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [],
+     "outputs": [
+      "email_esito_approvazione"
+     ],
+     "source_evidence": [
+      "Poi aspetto. Mi arriva una mail del responsabile che dice se e' approvata."
+     ]
+    },
+    {
+     "id": "registrare_ricezione_avvisare",
+     "label": "Registrare la ricezione e avvisare il tecnico",
+     "description": "Il magazzino riceve la merce, registra la ricezione nel gestionale e avvisa il tecnico.",
+     "actor_ids": [
+      "magazzino"
+     ],
+     "type": "user_task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": true,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [],
+     "outputs": [
+      "registrazione_ricezione"
+     ],
+     "source_evidence": [
+      "La riceve il magazzino, che registra la ricezione nel gestionale e mi avvisa."
+     ]
+    },
+    {
+     "id": "ritirare_pezzo",
+     "label": "Ritirare il pezzo",
+     "description": "Il tecnico ritira il pezzo dopo l'avviso del magazzino.",
+     "actor_ids": [
+      "tecnico_manutenzione"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": true,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "avviso_magazzino"
+     ],
+     "outputs": [
+      "pezzo_ritirato"
+     ],
+     "source_evidence": [
+      "Io a quel punto ritiro il pezzo e per me e' finita."
+     ]
+    }
+   ],
+   "sequence": [
+    "inizio_assenza_ricambio",
+    "compilare_inviare_richiesta",
+    "verificare_richiesta",
+    "ricevere_esito_approvazione",
+    "registrare_ricezione_avvisare",
+    "ritirare_pezzo",
+    "fine_ritiro"
+   ],
+   "decisions": [
+    {
+     "id": "richiesta_completa",
+     "label": "Verifica completezza della richiesta",
+     "question": "La richiesta contiene sia il codice dell'articolo sia l'importo?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "acquisti"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "Codice e importo presenti",
+      "Manca il codice o l'importo"
+     ],
+     "outcome_details": [
+      {
+       "id": "completa",
+       "label": "Codice e importo presenti",
+       "condition": "Sono presenti entrambi i dati richiesti.",
+       "target_ref": "ricevere_esito_approvazione",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+       ]
+      },
+      {
+       "id": "incompleta",
+       "label": "Manca il codice o l'importo",
+       "condition": "Manca almeno uno tra codice dell'articolo e importo.",
+       "target_ref": "integrare_richiesta",
+       "target_path_id": "correzione_richiesta",
+       "rejoins_at": "verificare_richiesta",
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+       ]
+      }
+     ],
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "esito_approvazione",
+     "label": "Esito della richiesta",
+     "question": "Il responsabile approva la richiesta?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "responsabile"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "Approvata",
+      "Rifiutata perché non giustificata"
+     ],
+     "outcome_details": [
+      {
+       "id": "approvata",
+       "label": "Approvata",
+       "condition": "Il responsabile comunica l'approvazione.",
+       "target_ref": "registrare_ricezione_avvisare",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Mi arriva una mail del responsabile che dice se e' approvata."
+       ]
+      },
+      {
+       "id": "rifiutata",
+       "label": "Rifiutata perché non giustificata",
+       "condition": "Il responsabile rifiuta la richiesta perché non è giustificata.",
+       "target_ref": "compilare_inviare_richiesta",
+       "target_path_id": "nuova_richiesta_dopo_rifiuto",
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se la rifiuta perche' non e' giustificata, devo presentare una nuova richiesta, non posso correggere quella vecchia."
+       ]
+      }
+     ],
+     "source_evidence": [
+      "Se la rifiuta perche' non e' giustificata, devo presentare una nuova richiesta, non posso correggere quella vecchia."
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "id": "handoff_richiesta_acquisti",
+     "from_actor_id": "tecnico_manutenzione",
+     "to_actor_id": "acquisti",
+     "artifact": "modulo_richiesta",
+     "trigger": "Invio della richiesta via email.",
+     "source_evidence": [
+      "lo mando via email ad Acquisti."
+     ]
+    },
+    {
+     "id": "handoff_richiesta_restituita",
+     "from_actor_id": "acquisti",
+     "to_actor_id": "tecnico_manutenzione",
+     "artifact": "modulo_richiesta",
+     "trigger": "Manca l'importo o il codice.",
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "handoff_esito",
+     "from_actor_id": "responsabile",
+     "to_actor_id": "tecnico_manutenzione",
+     "artifact": "email_esito_approvazione",
+     "trigger": "Comunicazione dell'esito della richiesta.",
+     "source_evidence": [
+      "Mi arriva una mail del responsabile che dice se e' approvata."
+     ]
+    },
+    {
+     "id": "handoff_avviso_magazzino",
+     "from_actor_id": "magazzino",
+     "to_actor_id": "tecnico_manutenzione",
+     "artifact": "avviso_magazzino",
+     "trigger": "Ricezione della merce e registrazione nel gestionale.",
+     "source_evidence": [
+      "La riceve il magazzino, che registra la ricezione nel gestionale e mi avvisa."
+     ]
+    }
+   ],
+   "data_objects": [
+    {
+     "id": "modulo_richiesta",
+     "label": "Modulo Excel di richiesta",
+     "kind": "form",
+     "source_evidence": [
+      "Compilo il modulo Excel di richiesta con il codice dell'articolo, la quantita' e l'importo stimato"
+     ]
+    },
+    {
+     "id": "email_esito_approvazione",
+     "label": "Email di esito dell'approvazione",
+     "kind": "notification",
+     "source_evidence": [
+      "Mi arriva una mail del responsabile che dice se e' approvata."
+     ]
+    },
+    {
+     "id": "registrazione_ricezione",
+     "label": "Registrazione della ricezione nel gestionale",
+     "kind": "record",
+     "source_evidence": [
+      "registra la ricezione nel gestionale"
+     ]
+    }
+   ],
+   "participants": [
+    {
+     "id": "organizzazione",
+     "label": "Organizzazione richiedente",
+     "actor_id": null,
+     "kind": "organization",
+     "responsibility": "other",
+     "bpmn_container": "pool",
+     "parent_pool_id": null,
+     "rationale": "Pool interno che raccoglie i ruoli citati dalla fonte.",
+     "source_evidence": []
+    },
+    {
+     "id": "partecipante_tecnico",
+     "label": "Tecnico di manutenzione",
+     "actor_id": "tecnico_manutenzione",
+     "kind": "role",
+     "responsibility": "initiator",
+     "bpmn_container": "lane",
+     "parent_pool_id": "organizzazione",
+     "rationale": null,
+     "source_evidence": [
+      "Davide Rota (Tecnico di manutenzione)"
+     ]
+    },
+    {
+     "id": "partecipante_acquisti",
+     "label": "Acquisti",
+     "actor_id": "acquisti",
+     "kind": "role",
+     "responsibility": "executor",
+     "bpmn_container": "lane",
+     "parent_pool_id": "organizzazione",
+     "rationale": null,
+     "source_evidence": [
+      "ad Acquisti"
+     ]
+    },
+    {
+     "id": "partecipante_responsabile",
+     "label": "Responsabile",
+     "actor_id": "responsabile",
+     "kind": "role",
+     "responsibility": "decision_owner",
+     "bpmn_container": "lane",
+     "parent_pool_id": "organizzazione",
+     "rationale": null,
+     "source_evidence": [
+      "del responsabile"
+     ]
+    },
+    {
+     "id": "partecipante_magazzino",
+     "label": "Magazzino",
+     "actor_id": "magazzino",
+     "kind": "role",
+     "responsibility": "executor",
+     "bpmn_container": "lane",
+     "parent_pool_id": "organizzazione",
+     "rationale": null,
+     "source_evidence": [
+      "La riceve il magazzino"
+     ]
+    },
+    {
+     "id": "partecipante_gestionale",
+     "label": "Gestionale",
+     "actor_id": "gestionale",
+     "kind": "system",
+     "responsibility": "system_of_record",
+     "bpmn_container": "lane",
+     "parent_pool_id": "organizzazione",
+     "rationale": "Il sistema è citato come supporto alla registrazione; la fonte non descrive attività autonome del sistema.",
+     "source_evidence": [
+      "registra la ricezione nel gestionale"
+     ]
+    }
+   ],
+   "bpmn_topology": {
+    "pools": [
+     {
+      "id": "pool_organizzazione",
+      "label": "Organizzazione",
+      "participant_id": "organizzazione",
+      "actor_ids": [
+       "tecnico_manutenzione",
+       "acquisti",
+       "responsabile",
+       "magazzino",
+       "gestionale"
+      ],
+      "is_external": false,
+      "rendering_intent": "expanded",
+      "rationale": "I ruoli citati sono trattati come interni; la fonte non indica organizzazioni esterne."
+     }
+    ],
+    "lanes": [
+     {
+      "id": "lane_tecnico",
+      "label": "Tecnico di manutenzione",
+      "pool_id": "pool_organizzazione",
+      "participant_id": "partecipante_tecnico",
+      "actor_ids": [
+       "tecnico_manutenzione"
+      ],
+      "role": "Richiedente e destinatario dell'avviso",
+      "rationale": null
+     },
+     {
+      "id": "lane_acquisti",
+      "label": "Acquisti",
+      "pool_id": "pool_organizzazione",
+      "participant_id": "partecipante_acquisti",
+      "actor_ids": [
+       "acquisti"
+      ],
+      "role": "Verifica della richiesta",
+      "rationale": null
+     },
+     {
+      "id": "lane_responsabile",
+      "label": "Responsabile",
+      "pool_id": "pool_organizzazione",
+      "participant_id": "partecipante_responsabile",
+      "actor_ids": [
+       "responsabile"
+      ],
+      "role": "Comunicazione dell'esito",
+      "rationale": null
+     },
+     {
+      "id": "lane_magazzino",
+      "label": "Magazzino",
+      "pool_id": "pool_organizzazione",
+      "participant_id": "partecipante_magazzino",
+      "actor_ids": [
+       "magazzino"
+      ],
+      "role": "Ricezione e registrazione della merce",
+      "rationale": null
+     },
+     {
+      "id": "lane_gestionale",
+      "label": "Gestionale",
+      "pool_id": "pool_organizzazione",
+      "participant_id": "partecipante_gestionale",
+      "actor_ids": [
+       "gestionale"
+      ],
+      "role": "Sistema usato per registrare la ricezione",
+      "rationale": null
+     }
+    ],
+    "message_flows": [
+     {
+      "id": "message_flow_richiesta",
+      "label": "Invio del modulo di richiesta via email",
+      "from_participant_id": "partecipante_tecnico",
+      "to_participant_id": "partecipante_acquisti",
+      "from_actor_id": "tecnico_manutenzione",
+      "to_actor_id": "acquisti",
+      "source_ref": "compilare_inviare_richiesta",
+      "target_ref": "verificare_richiesta",
+      "artifact": "modulo_richiesta",
+      "trigger": "Invio via email",
+      "source_evidence": [
+       "lo mando via email ad Acquisti."
+      ]
+     },
+     {
+      "id": "message_flow_esito",
+      "label": "Invio email con esito della richiesta",
+      "from_participant_id": "partecipante_responsabile",
+      "to_participant_id": "partecipante_tecnico",
+      "from_actor_id": "responsabile",
+      "to_actor_id": "tecnico_manutenzione",
+      "source_ref": null,
+      "target_ref": "ricevere_esito_approvazione",
+      "artifact": "email_esito_approvazione",
+      "trigger": "Esito della richiesta",
+      "source_evidence": [
+       "Mi arriva una mail del responsabile che dice se e' approvata."
+      ]
+     },
+     {
+      "id": "message_flow_restituzione",
+      "label": "Restituzione della richiesta da integrare",
+      "from_participant_id": "partecipante_acquisti",
+      "to_participant_id": "partecipante_tecnico",
+      "from_actor_id": "acquisti",
+      "to_actor_id": "tecnico_manutenzione",
+      "source_ref": "verificare_richiesta",
+      "target_ref": "integrare_richiesta",
+      "artifact": "modulo_richiesta",
+      "trigger": "Manca l'importo o il codice",
+      "source_evidence": [
+       "Acquisti me la rimanda indietro e io la integro."
+      ]
+     },
+     {
+      "id": "message_flow_avviso",
+      "label": "Avviso di merce ricevuta",
+      "from_participant_id": "partecipante_magazzino",
+      "to_participant_id": "partecipante_tecnico",
+      "from_actor_id": "magazzino",
+      "to_actor_id": "tecnico_manutenzione",
+      "source_ref": "registrare_ricezione_avvisare",
+      "target_ref": "ritirare_pezzo",
+      "artifact": "avviso_magazzino",
+      "trigger": "Registrazione della ricezione",
+      "source_evidence": [
+       "registra la ricezione nel gestionale e mi avvisa."
+      ]
+     }
+    ],
+    "black_box_participant_ids": [],
+    "out_of_scope_participant_ids": [],
+    "rationale": "La topologia rappresenta i ruoli interni citati; non è nominato un fornitore o altro partecipante esterno."
+   },
+   "document_requirements": [
+    {
+     "id": "req_modulo_excel",
+     "label": "Modulo Excel con codice, quantità e importo stimato",
+     "data_object_id": "modulo_richiesta",
+     "required_when": "Per presentare una richiesta di acquisto.",
+     "provided_by_actor_id": "tecnico_manutenzione",
+     "received_by_actor_id": "acquisti",
+     "validation_owner_actor_id": "acquisti",
+     "mandatory": true,
+     "source_evidence": [
+      "Compilo il modulo Excel di richiesta con il codice dell'articolo, la quantita' e l'importo stimato",
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro"
+     ]
+    },
+    {
+     "id": "req_email_esito",
+     "label": "Email con esito della richiesta",
+     "data_object_id": "email_esito_approvazione",
+     "required_when": "Dopo l'invio della richiesta, il tecnico attende la comunicazione dell'esito.",
+     "provided_by_actor_id": "responsabile",
+     "received_by_actor_id": "tecnico_manutenzione",
+     "validation_owner_actor_id": null,
+     "mandatory": true,
+     "source_evidence": [
+      "Mi arriva una mail del responsabile che dice se e' approvata."
+     ]
+    }
+   ],
+   "input_outputs": [
+    {
+     "step": "compilare_inviare_richiesta",
+     "input": [],
+     "output": [
+      "modulo_richiesta"
+     ]
+    },
+    {
+     "step": "verificare_richiesta",
+     "input": [
+      "modulo_richiesta"
+     ],
+     "output": [
+      "esito_verifica_richiesta"
+     ]
+    },
+    {
+     "step": "integrare_richiesta",
+     "input": [
+      "modulo_richiesta"
+     ],
+     "output": [
+      "modulo_richiesta"
+     ]
+    },
+    {
+     "step": "ricevere_esito_approvazione",
+     "input": [],
+     "output": [
+      "email_esito_approvazione"
+     ]
+    },
+    {
+     "step": "registrare_ricezione_avvisare",
+     "input": [],
+     "output": [
+      "registrazione_ricezione",
+      "avviso_magazzino"
+     ]
+    },
+    {
+     "step": "ritirare_pezzo",
+     "input": [
+      "avviso_magazzino"
+     ],
+     "output": [
+      "pezzo_ritirato"
+     ]
+    }
+   ],
+   "exceptions": [],
+   "controls": [
+    {
+     "id": "controllo_completezza_richiesta",
+     "label": "Verificare presenza del codice e dell'importo",
+     "control_type": "document_completeness",
+     "checked_item": "Modulo Excel di richiesta",
+     "control_owner_actor_id": "acquisti",
+     "subject_ids": [
+      "modulo_richiesta"
+     ],
+     "pass_condition": "Il modulo riporta codice dell'articolo e importo.",
+     "fail_condition": "Manca il codice dell'articolo oppure l'importo; Acquisti rimanda la richiesta al tecnico.",
+     "pass_target_ref": "ricevere_esito_approvazione",
+     "fail_target_ref": "integrare_richiesta",
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "controllo_giustificazione",
+     "label": "Valutare la giustificazione della richiesta",
+     "control_type": "approval",
+     "checked_item": "Giustificazione della richiesta",
+     "control_owner_actor_id": "responsabile",
+     "subject_ids": [
+      "modulo_richiesta"
+     ],
+     "pass_condition": "Il responsabile approva la richiesta.",
+     "fail_condition": "Il responsabile rifiuta la richiesta perché non è giustificata.",
+     "pass_target_ref": "registrare_ricezione_avvisare",
+     "fail_target_ref": "compilare_inviare_richiesta",
+     "source_evidence": [
+      "Se la rifiuta perche' non e' giustificata"
+     ]
+    }
+   ],
+   "business_rules": [
+    "Se manca il codice o l'importo, Acquisti rimanda la richiesta al tecnico per integrazione.",
+    "Se il responsabile rifiuta la richiesta perché non è giustificata, il tecnico deve presentare una nuova richiesta e non può correggere quella precedente."
+   ],
+   "structured_business_rules": [
+    {
+     "id": "regola_campi_obbligatori",
+     "label": "Codice e importo richiesti",
+     "condition": "Manca il codice dell'articolo o l'importo stimato nel modulo.",
+     "consequence": "Acquisti rimanda la richiesta al tecnico, che la integra.",
+     "applies_to_ids": [
+      "verificare_richiesta",
+      "integrare_richiesta"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "regola_rifiuto_nuova_richiesta",
+     "label": "Nuova richiesta dopo rifiuto",
+     "condition": "La richiesta è rifiutata perché non è giustificata.",
+     "consequence": "Il tecnico presenta una nuova richiesta; non può correggere quella vecchia.",
+     "applies_to_ids": [
+      "esito_approvazione",
+      "compilare_inviare_richiesta"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "Se la rifiuta perche' non e' giustificata, devo presentare una nuova richiesta, non posso correggere quella vecchia."
+     ]
+    }
+   ],
+   "assumptions": [
+    "Il collegamento tra l'esito di approvazione e la ricezione successiva della merce è rappresentato come passaggio inferito; la fonte non descrive chi effettua l'acquisto né le attività intermedie.",
+    "La ricezione del modulo da parte di Acquisti è modellata come conseguenza dell'invio via email, non come attività autonoma di ricezione."
+   ],
+   "unknowns": [
+    {
+     "question": "Quando il codice non esiste più per un ricambio vecchio, quale integrazione consente al tecnico di completare la richiesta?",
+     "affects": "Regola di completezza del modulo e ramo di integrazione della richiesta.",
+     "severity": "non_blocking",
+     "grounded_in": "La voce di Davide dice che se manca il codice Acquisti rimanda indietro la richiesta e lui la integra; aggiunge che per i ricambi vecchi può capitare che il codice non ci sia più. Non specifica cosa inserisce al posto del codice.",
+     "options": [],
+     "answer": null
+    }
+   ],
+   "narrative_focus": [
+    "La richiesta viene avviata dal tecnico quando non trova il ricambio in magazzino.",
+    "Acquisti rimanda la richiesta se manca il codice o l'importo.",
+    "Il responsabile comunica l'esito via email; il rifiuto per mancata giustificazione richiede una nuova richiesta.",
+    "Il magazzino registra la ricezione nel gestionale e avvisa il tecnico, che ritira il pezzo."
+   ],
+   "boundaries": {
+    "trigger": "Il tecnico non trova in magazzino un ricambio.",
+    "start_event": "inizio_assenza_ricambio",
+    "success_end": "fine_ritiro",
+    "failure_ends": [],
+    "terminating_ends": [],
+    "in_scope": [
+     "Compilazione e invio della richiesta",
+     "Verifica di codice e importo",
+     "Integrazione in caso di richiesta incompleta",
+     "Attesa e ricezione dell'esito del responsabile",
+     "Ricezione e registrazione della merce da parte del magazzino",
+     "Avviso e ritiro del pezzo"
+    ],
+    "out_of_scope": [
+     "Attività di acquisto successive all'approvazione e precedenti all'arrivo della merce: non descritte dalla fonte."
+    ]
+   },
+   "main_success_path": [
+    "inizio_assenza_ricambio",
+    "compilare_inviare_richiesta",
+    "verificare_richiesta",
+    "ricevere_esito_approvazione",
+    "registrare_ricezione_avvisare",
+    "ritirare_pezzo",
+    "fine_ritiro"
+   ],
+   "alternative_paths": [
+    {
+     "id": "correzione_richiesta",
+     "label": "Richiesta incompleta: integrazione e nuova verifica",
+     "trigger_or_condition": "Manca il codice dell'articolo o l'importo.",
+     "sequence": [
+      "verificare_richiesta",
+      "integrare_richiesta",
+      "verificare_richiesta"
+     ],
+     "rejoins_at": "verificare_richiesta",
+     "ends_at": null,
+     "is_confirmed": true
+    },
+    {
+     "id": "nuova_richiesta_dopo_rifiuto",
+     "label": "Richiesta rifiutata: presentazione di una nuova richiesta",
+     "trigger_or_condition": "Il responsabile rifiuta la richiesta perché non è giustificata.",
+     "sequence": [
+      "esito_approvazione",
+      "compilare_inviare_richiesta"
+     ],
+     "rejoins_at": null,
+     "ends_at": null,
+     "is_confirmed": true
+    }
+   ],
+   "out_of_scope_alternatives": [],
+   "flow_edges": [
+    {
+     "id": "edge_start_submit",
+     "source_id": "inizio_assenza_ricambio",
+     "target_id": "compilare_inviare_richiesta",
+     "label": "Il ricambio necessario non è disponibile in magazzino.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Parte da me quando in magazzino non trovo un ricambio."
+     ]
+    },
+    {
+     "id": "edge_submit_check",
+     "source_id": "compilare_inviare_richiesta",
+     "target_id": "verificare_richiesta",
+     "label": "Il tecnico invia via email il modulo Excel ad Acquisti.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "lo mando via email ad Acquisti."
+     ]
+    },
+    {
+     "id": "edge_check_complete",
+     "source_id": "verificare_richiesta",
+     "target_id": "ricevere_esito_approvazione",
+     "label": "Il modulo contiene codice e importo; si attende l'esito del responsabile.",
+     "condition": "Codice e importo presenti.",
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "edge_check_incomplete",
+     "source_id": "verificare_richiesta",
+     "target_id": "integrare_richiesta",
+     "label": "Acquisti restituisce la richiesta perché manca il codice o l'importo.",
+     "condition": "Manca il codice o l'importo.",
+     "kind": "sequence",
+     "path_id": "correzione_richiesta",
+     "source_evidence": [
+      "Se manca l'importo o il codice, Acquisti me la rimanda indietro e io la integro."
+     ]
+    },
+    {
+     "id": "edge_integrate_recheck",
+     "source_id": "integrare_richiesta",
+     "target_id": "verificare_richiesta",
+     "label": "Il tecnico restituisce la richiesta integrata ad Acquisti.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": "correzione_richiesta",
+     "source_evidence": [
+      "io la integro."
+     ]
+    },
+    {
+     "id": "edge_wait_approval",
+     "source_id": "ricevere_esito_approvazione",
+     "target_id": "esito_approvazione",
+     "label": "L'email del responsabile comunica l'esito della richiesta.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Mi arriva una mail del responsabile che dice se e' approvata."
+     ]
+    },
+    {
+     "id": "edge_approved_arrival",
+     "source_id": "esito_approvazione",
+     "target_id": "registrare_ricezione_avvisare",
+     "label": "Dopo l'approvazione, il flusso prosegue fino alla ricezione della merce; il collegamento intermedio è inferito.",
+     "condition": "Richiesta approvata.",
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": []
+    },
+    {
+     "id": "edge_rejected_new",
+     "source_id": "esito_approvazione",
+     "target_id": "compilare_inviare_richiesta",
+     "label": "Se rifiutata perché non giustificata, il tecnico presenta una nuova richiesta.",
+     "condition": "Richiesta rifiutata perché non giustificata.",
+     "kind": "sequence",
+     "path_id": "nuova_richiesta_dopo_rifiuto",
+     "source_evidence": [
+      "Se la rifiuta perche' non e' giustificata, devo presentare una nuova richiesta, non posso correggere quella vecchia."
+     ]
+    },
+    {
+     "id": "edge_warehouse_retrieval",
+     "source_id": "registrare_ricezione_avvisare",
+     "target_id": "ritirare_pezzo",
+     "label": "Il magazzino avvisa il tecnico dopo aver registrato la ricezione.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "registra la ricezione nel gestionale e mi avvisa."
+     ]
+    },
+    {
+     "id": "edge_retrieval_end",
+     "source_id": "ritirare_pezzo",
+     "target_id": "fine_ritiro",
+     "label": "Il tecnico ritira il pezzo e considera conclusa la propria attività.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Io a quel punto ritiro il pezzo e per me e' finita."
+     ]
+    }
+   ],
+   "loops": [
+    {
+     "id": "loop_integrazione",
+     "label": "Ripetere verifica dopo l'integrazione della richiesta",
+     "repeated_steps": [
+      "verificare_richiesta",
+      "integrare_richiesta"
+     ],
+     "condition": "Manca il codice o l'importo.",
+     "exit_condition": "La richiesta contiene codice e importo."
+    },
+    {
+     "id": "loop_nuova_richiesta",
+     "label": "Ripresentare la richiesta dopo il rifiuto",
+     "repeated_steps": [
+      "compilare_inviare_richiesta",
+      "verificare_richiesta",
+      "ricevere_esito_approvazione"
+     ],
+     "condition": "Il responsabile rifiuta la richiesta perché non è giustificata.",
+     "exit_condition": "Una richiesta viene approvata."
+    }
+   ],
+   "actor_relationships": [
+    {
+     "actor_id": "tecnico_manutenzione",
+     "organization_id": "organizzazione",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "acquisti",
+     "organization_id": "organizzazione",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "responsabile",
+     "organization_id": "organizzazione",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "magazzino",
+     "organization_id": "organizzazione",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "gestionale",
+     "organization_id": "organizzazione",
+     "relationship": "system",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    }
+   ],
+   "bpmn_modeling_hints": [
+    {
+     "element": "attesa_esito_responsabile",
+     "hint": "Rappresentare l'attesa dell'email come evento intermedio di messaggio catch, non come attività di attesa aggiuntiva.",
+     "confidence": "high"
+    },
+    {
+     "element": "esito_approvazione",
+     "hint": "Il gateway esclusivo separa approvazione e rifiuto; il ramo di rifiuto torna alla presentazione di una nuova richiesta.",
+     "confidence": "high"
+    },
+    {
+     "element": "passaggio_approvazione_ricezione",
+     "hint": "Il collegamento tra approvazione e ricezione della merce è inferito; non aggiungere attività di acquisto o attori non descritti dalla fonte.",
+     "confidence": "high"
+    }
+   ],
+   "consultant_findings": [
+    {
+     "id": "finding_tratto_intermedio_non_descritto",
+     "finding": "La fonte passa dall'esito di approvazione alla merce che arriva in magazzino senza descrivere le attività intermedie o chi le svolge; il collegamento è mantenuto come inferenza esplicita.",
+     "category": "scope",
+     "severity": "note",
+     "recommendation": "Conservare il tratto non dettagliato come fuori dal perimetro della voce, senza attribuire attività a ruoli non citati."
+    },
+    {
+     "id": "finding_codice_ricambio_vecchio",
+     "finding": "La regola richiede il codice per completare la richiesta, ma la fonte dice che alcuni ricambi vecchi non hanno più un codice e non specifica come integrarli.",
+     "category": "document",
+     "severity": "warning",
+     "recommendation": "Chiarire quale informazione viene inserita quando il codice non esiste più."
+    }
+   ],
+   "unified_elements": [],
+   "structure": null,
+   "drawn_elsewhere": false,
+   "integrated_notes": {},
+   "quality_report": null,
+   "confidence": {
+    "overall": "medium",
+    "weak_points": [
+     "La fonte descrive solo la prospettiva del tecnico di manutenzione.",
+     "Non sono descritte le attività tra approvazione e arrivo della merce."
+    ]
+   }
+  },
+  "c2_sara_fontana_acquisti.md": {
+   "schema_version": "1.0",
+   "language": "it",
+   "title": "Gestione acquisto materiali indiretti e servizi",
+   "objective": "Gestire la richiesta di acquisto fino all'emissione e all'invio dell'ordine al fornitore e alla conferma.",
+   "scope": "Dalla ricezione della richiesta da parte dell'Ufficio Acquisti fino alla conferma dell'ordine; la gestione della merce in arrivo e della fattura è attribuita ad altri ruoli e non è descritta nel dettaglio.",
+   "actors": [
+    {
+     "id": "buyer",
+     "label": "Sara Fontana / Buyer",
+     "kind": "role",
+     "source_evidence": [
+      "Sara Fontana (Buyer, Ufficio Acquisti)"
+     ]
+    },
+    {
+     "id": "reparto_richiedente",
+     "label": "Reparto richiedente",
+     "kind": "team",
+     "source_evidence": [
+      "reparto richiedente"
+     ]
+    },
+    {
+     "id": "responsabile_reparto",
+     "label": "Responsabile del reparto",
+     "kind": "role",
+     "source_evidence": [
+      "responsabile del reparto"
+     ]
+    },
+    {
+     "id": "fornitore",
+     "label": "Fornitore",
+     "kind": "external_party",
+     "source_evidence": [
+      "fornitore del contratto quadro",
+      "chiedo tre preventivi",
+      "Mando l'ordine al fornitore"
+     ]
+    },
+    {
+     "id": "magazzino",
+     "label": "Magazzino",
+     "kind": "team",
+     "source_evidence": [
+      "se ne occupa il magazzino"
+     ]
+    },
+    {
+     "id": "contabilita",
+     "label": "Contabilità",
+     "kind": "team",
+     "source_evidence": [
+      "la vede la contabilita'"
+     ]
+    },
+    {
+     "id": "gestionale",
+     "label": "Gestionale",
+     "kind": "system",
+     "source_evidence": [
+      "emetto l'ordine nel gestionale"
+     ]
+    }
+   ],
+   "events": [
+    {
+     "id": "start_richiesta",
+     "label": "Richiesta ricevuta",
+     "type": "start",
+     "direction": "catch",
+     "timing": null,
+     "definition": "message",
+     "condition": null,
+     "actor_ids": [
+      "buyer"
+     ],
+     "triggers": [
+      "message"
+     ],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "quando ti arriva una richiesta"
+     ]
+    },
+    {
+     "id": "attesa_conferma_ordine",
+     "label": "Attendere conferma del fornitore",
+     "type": "message",
+     "direction": "catch",
+     "timing": null,
+     "definition": "message",
+     "condition": null,
+     "actor_ids": [
+      "buyer",
+      "fornitore"
+     ],
+     "triggers": [
+      "message"
+     ],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "aspetto la conferma"
+     ]
+    },
+    {
+     "id": "arrivo_merce",
+     "label": "Merce arrivata",
+     "type": "message",
+     "direction": "catch",
+     "timing": null,
+     "definition": "message",
+     "condition": null,
+     "actor_ids": [
+      "magazzino"
+     ],
+     "triggers": [
+      "message"
+     ],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "Quando la merce arriva"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "id": "controllare_completezza",
+     "label": "Controllare la completezza della richiesta",
+     "description": "Verificare che la richiesta contenga codice, quantità, importo e centro di costo.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta di acquisto"
+     ],
+     "outputs": [
+      "Esito del controllo di completezza"
+     ],
+     "source_evidence": [
+      "controllo che sia completa: codice, quantita', importo e centro di costo"
+     ]
+    },
+    {
+     "id": "restituire_richiesta_incompleta",
+     "label": "Rimandare la richiesta incompleta",
+     "description": "Rimandare la richiesta al reparto richiedente quando mancano elementi richiesti.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta di acquisto"
+     ],
+     "outputs": [
+      "Richiesta rimandata al reparto richiedente"
+     ],
+     "source_evidence": [
+      "Se e' incompleta la rimando al reparto richiedente"
+     ]
+    },
+    {
+     "id": "richiedere_approvazione",
+     "label": "Inoltrare la richiesta per approvazione",
+     "description": "Girare la richiesta completa al responsabile del reparto.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta completa"
+     ],
+     "outputs": [
+      "Richiesta inoltrata per approvazione"
+     ],
+     "source_evidence": [
+      "se e' completa la giro al responsabile del reparto per l'approvazione"
+     ]
+    },
+    {
+     "id": "avvisare_rigetto",
+     "label": "Avvisare il reparto del rigetto",
+     "description": "Informare il reparto richiedente quando il responsabile respinge la richiesta.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Esito negativo dell'approvazione"
+     ],
+     "outputs": [
+      "Reparto avvisato del rigetto"
+     ],
+     "source_evidence": [
+      "Se la respinge, avviso il reparto"
+     ]
+    },
+    {
+     "id": "verificare_catalogo",
+     "label": "Verificare se l'articolo è a catalogo",
+     "description": null,
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta approvata"
+     ],
+     "outputs": [
+      "Esito della verifica a catalogo"
+     ],
+     "source_evidence": [
+      "Guardo se l'articolo e' a catalogo"
+     ]
+    },
+    {
+     "id": "richiedere_confrontare_preventivi",
+     "label": "Richiedere e confrontare tre preventivi",
+     "description": "Richiedere tre preventivi per l'articolo fuori catalogo e confrontarli.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta approvata fuori catalogo"
+     ],
+     "outputs": [
+      "Tre preventivi confrontati"
+     ],
+     "source_evidence": [
+      "chiedo tre preventivi, li confronto"
+     ]
+    },
+    {
+     "id": "selezionare_fornitore_preventivi",
+     "label": "Selezionare il fornitore dai preventivi",
+     "description": null,
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Tre preventivi confrontati"
+     ],
+     "outputs": [
+      "Fornitore selezionato"
+     ],
+     "source_evidence": [
+      "scelgo il fornitore"
+     ]
+    },
+    {
+     "id": "selezionare_fornitore_urgente",
+     "label": "Selezionare il fornitore più rapido",
+     "description": "In caso di urgenza motivata per iscritto, scegliere direttamente il fornitore che può consegnare prima.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta urgente e motivazione scritta"
+     ],
+     "outputs": [
+      "Fornitore che può consegnare prima"
+     ],
+     "source_evidence": [
+      "in quel caso vado diretta sul fornitore che puo' consegnare prima"
+     ]
+    },
+    {
+     "id": "emettere_ordine_catalogo",
+     "label": "Emettere l'ordine per l'articolo a catalogo",
+     "description": "Emettere l'ordine nel gestionale usando il fornitore del contratto quadro.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "user_task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta approvata a catalogo"
+     ],
+     "outputs": [
+      "Ordine di acquisto"
+     ],
+     "source_evidence": [
+      "Se e' a catalogo emetto l'ordine nel gestionale con il fornitore del contratto quadro"
+     ]
+    },
+    {
+     "id": "emettere_ordine_fuori_catalogo",
+     "label": "Emettere l'ordine fuori catalogo",
+     "description": "Emettere l'ordine dopo la selezione del fornitore, sia tramite confronto dei preventivi sia per urgenza.",
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "user_task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Fornitore selezionato"
+     ],
+     "outputs": [
+      "Ordine di acquisto"
+     ],
+     "source_evidence": [
+      "poi emetto l'ordine"
+     ]
+    },
+    {
+     "id": "inviare_ordine",
+     "label": "Inviare l'ordine al fornitore",
+     "description": null,
+     "actor_ids": [
+      "buyer"
+     ],
+     "type": "send_task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Ordine di acquisto"
+     ],
+     "outputs": [
+      "Ordine inviato al fornitore"
+     ],
+     "source_evidence": [
+      "Mando l'ordine al fornitore"
+     ]
+    },
+    {
+     "id": "gestire_arrivo_merce",
+     "label": "Gestire la merce in arrivo",
+     "description": "La fonte attribuisce la gestione della merce al magazzino senza specificare le attività svolte.",
+     "actor_ids": [
+      "magazzino"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Merce arrivata"
+     ],
+     "outputs": [],
+     "source_evidence": [
+      "Quando la merce arriva se ne occupa il magazzino"
+     ]
+    }
+   ],
+   "sequence": [
+    "start_richiesta",
+    "controllare_completezza",
+    "decision_completezza",
+    "restituire_richiesta_incompleta",
+    "richiedere_approvazione",
+    "decision_approvazione",
+    "avvisare_rigetto",
+    "verificare_catalogo",
+    "decision_catalogo",
+    "emettere_ordine_catalogo",
+    "decision_urgente",
+    "richiedere_confrontare_preventivi",
+    "selezionare_fornitore_preventivi",
+    "selezionare_fornitore_urgente",
+    "emettere_ordine_fuori_catalogo",
+    "inviare_ordine",
+    "attesa_conferma_ordine",
+    "arrivo_merce",
+    "gestire_arrivo_merce"
+   ],
+   "decisions": [
+    {
+     "id": "decision_completezza",
+     "label": "Esito controllo completezza",
+     "question": "La richiesta è completa di codice, quantità, importo e centro di costo?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "buyer"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "Incompleta",
+      "Completa"
+     ],
+     "outcome_details": [
+      {
+       "id": "richiesta_incompleta",
+       "label": "Incompleta",
+       "condition": "Manca almeno uno degli elementi controllati.",
+       "target_ref": "restituire_richiesta_incompleta",
+       "target_path_id": "percorso_richiesta_incompleta",
+       "rejoins_at": null,
+       "ends_process": true,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se e' incompleta la rimando al reparto richiedente"
+       ]
+      },
+      {
+       "id": "richiesta_completa",
+       "label": "Completa",
+       "condition": "La richiesta contiene codice, quantità, importo e centro di costo.",
+       "target_ref": "richiedere_approvazione",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se e' completa la giro al responsabile del reparto per l'approvazione"
+       ]
+      }
+     ],
+     "source_evidence": [
+      "controllo che sia completa: codice, quantita', importo e centro di costo"
+     ]
+    },
+    {
+     "id": "decision_approvazione",
+     "label": "Esito dell'approvazione",
+     "question": "Il responsabile del reparto approva la richiesta?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "responsabile_reparto"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "Respinta",
+      "Approvata"
+     ],
+     "outcome_details": [
+      {
+       "id": "approvazione_respinta",
+       "label": "Respinta",
+       "condition": "Il responsabile respinge la richiesta.",
+       "target_ref": "avvisare_rigetto",
+       "target_path_id": "percorso_richiesta_respinta",
+       "rejoins_at": null,
+       "ends_process": true,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se la respinge, avviso il reparto e la richiesta si chiude li'."
+       ]
+      },
+      {
+       "id": "approvazione_concessa",
+       "label": "Approvata",
+       "condition": "Il responsabile approva la richiesta.",
+       "target_ref": "verificare_catalogo",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se la approva torna a me."
+       ]
+      }
+     ],
+     "source_evidence": [
+      "Se la respinge, avviso il reparto e la richiesta si chiude li'.",
+      "Se la approva torna a me."
+     ]
+    },
+    {
+     "id": "decision_catalogo",
+     "label": "Verifica presenza a catalogo",
+     "question": "L'articolo è a catalogo?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "buyer"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "A catalogo",
+      "Fuori catalogo"
+     ],
+     "outcome_details": [
+      {
+       "id": "articolo_a_catalogo",
+       "label": "A catalogo",
+       "condition": "L'articolo è presente a catalogo.",
+       "target_ref": "emettere_ordine_catalogo",
+       "target_path_id": null,
+       "rejoins_at": "inviare_ordine",
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se e' a catalogo emetto l'ordine nel gestionale con il fornitore del contratto quadro."
+       ]
+      },
+      {
+       "id": "articolo_fuori_catalogo",
+       "label": "Fuori catalogo",
+       "condition": "L'articolo non è a catalogo.",
+       "target_ref": "decision_urgente",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se e' fuori catalogo chiedo tre preventivi"
+       ]
+      }
+     ],
+     "source_evidence": [
+      "Guardo se l'articolo e' a catalogo"
+     ]
+    },
+    {
+     "id": "decision_urgente",
+     "label": "Verifica dell'urgenza motivata",
+     "question": "È presente un'urgenza motivata per iscritto?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "buyer"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "No, procedura ordinaria",
+      "Sì, procedura urgente"
+     ],
+     "outcome_details": [
+      {
+       "id": "non_urgente",
+       "label": "No, procedura ordinaria",
+       "condition": "Non c'è un'urgenza motivata per iscritto.",
+       "target_ref": "richiedere_confrontare_preventivi",
+       "target_path_id": null,
+       "rejoins_at": "emettere_ordine_fuori_catalogo",
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Sempre, tranne quando c'e' un'urgenza motivata per iscritto"
+       ]
+      },
+      {
+       "id": "urgente",
+       "label": "Sì, procedura urgente",
+       "condition": "C'è un'urgenza motivata per iscritto.",
+       "target_ref": "selezionare_fornitore_urgente",
+       "target_path_id": null,
+       "rejoins_at": "emettere_ordine_fuori_catalogo",
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "in quel caso vado diretta sul fornitore che puo' consegnare prima"
+       ]
+      }
+     ],
+     "source_evidence": [
+      "Sempre, tranne quando c'e' un'urgenza motivata per iscritto"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "id": "handoff_richiesta_reparto",
+     "from_actor_id": "buyer",
+     "to_actor_id": "reparto_richiedente",
+     "artifact": "Richiesta incompleta",
+     "trigger": "Richiesta incompleta",
+     "source_evidence": [
+      "la rimando al reparto richiedente"
+     ]
+    },
+    {
+     "id": "handoff_approvazione",
+     "from_actor_id": "buyer",
+     "to_actor_id": "responsabile_reparto",
+     "artifact": "Richiesta completa",
+     "trigger": "Richiesta completa",
+     "source_evidence": [
+      "la giro al responsabile del reparto per l'approvazione"
+     ]
+    },
+    {
+     "id": "handoff_rigetto",
+     "from_actor_id": "buyer",
+     "to_actor_id": "reparto_richiedente",
+     "artifact": null,
+     "trigger": "Richiesta respinta",
+     "source_evidence": [
+      "avviso il reparto"
+     ]
+    },
+    {
+     "id": "handoff_ordine_fornitore",
+     "from_actor_id": "buyer",
+     "to_actor_id": "fornitore",
+     "artifact": "Ordine di acquisto",
+     "trigger": "Ordine emesso",
+     "source_evidence": [
+      "Mando l'ordine al fornitore"
+     ]
+    },
+    {
+     "id": "handoff_merce_magazzino",
+     "from_actor_id": "fornitore",
+     "to_actor_id": "magazzino",
+     "artifact": "Merce",
+     "trigger": "Arrivo della merce",
+     "source_evidence": [
+      "Quando la merce arriva se ne occupa il magazzino"
+     ]
+    }
+   ],
+   "data_objects": [
+    {
+     "id": "richiesta_acquisto",
+     "label": "Richiesta di acquisto",
+     "kind": "document",
+     "source_evidence": [
+      "quando ti arriva una richiesta",
+      "la rimando al reparto richiedente"
+     ]
+    },
+    {
+     "id": "preventivo",
+     "label": "Preventivo",
+     "kind": "document",
+     "source_evidence": [
+      "chiedo tre preventivi"
+     ]
+    },
+    {
+     "id": "motivazione_urgenza",
+     "label": "Motivazione scritta dell'urgenza",
+     "kind": "document",
+     "source_evidence": [
+      "un'urgenza motivata per iscritto"
+     ]
+    },
+    {
+     "id": "ordine_acquisto",
+     "label": "Ordine di acquisto",
+     "kind": "document",
+     "source_evidence": [
+      "emetto l'ordine nel gestionale",
+      "Mando l'ordine al fornitore"
+     ]
+    },
+    {
+     "id": "conferma_ordine",
+     "label": "Conferma dell'ordine",
+     "kind": "document",
+     "source_evidence": [
+      "aspetto la conferma"
+     ]
+    },
+    {
+     "id": "fattura",
+     "label": "Fattura",
+     "kind": "document",
+     "source_evidence": [
+      "Della fattura non so nulla, la vede la contabilita'."
+     ]
+    }
+   ],
+   "participants": [
+    {
+     "id": "partecipante_ufficio_acquisti",
+     "label": "Ufficio Acquisti",
+     "actor_id": "buyer",
+     "kind": "role",
+     "responsibility": "executor",
+     "bpmn_container": "pool",
+     "parent_pool_id": null,
+     "rationale": "La Buyer svolge le attività operative descritte.",
+     "source_evidence": [
+      "Sara Fontana (Buyer, Ufficio Acquisti)"
+     ]
+    },
+    {
+     "id": "partecipante_reparto_richiedente",
+     "label": "Reparto richiedente",
+     "actor_id": "reparto_richiedente",
+     "kind": "role",
+     "responsibility": "initiator",
+     "bpmn_container": "lane",
+     "parent_pool_id": "partecipante_ufficio_acquisti",
+     "rationale": "Ruolo interno che invia la richiesta e riceve restituzioni o avvisi.",
+     "source_evidence": [
+      "reparto richiedente"
+     ]
+    },
+    {
+     "id": "partecipante_responsabile",
+     "label": "Responsabile del reparto",
+     "actor_id": "responsabile_reparto",
+     "kind": "role",
+     "responsibility": "decision_owner",
+     "bpmn_container": "lane",
+     "parent_pool_id": "partecipante_ufficio_acquisti",
+     "rationale": "Approva o respinge la richiesta.",
+     "source_evidence": [
+      "responsabile del reparto per l'approvazione"
+     ]
+    },
+    {
+     "id": "partecipante_fornitore",
+     "label": "Fornitore",
+     "actor_id": "fornitore",
+     "kind": "organization",
+     "responsibility": "service_provider",
+     "bpmn_container": "black_box",
+     "parent_pool_id": null,
+     "rationale": "Partecipante esterno che riceve l'ordine e invia una conferma.",
+     "source_evidence": [
+      "Mando l'ordine al fornitore",
+      "aspetto la conferma"
+     ]
+    },
+    {
+     "id": "partecipante_magazzino",
+     "label": "Magazzino",
+     "actor_id": "magazzino",
+     "kind": "role",
+     "responsibility": "executor",
+     "bpmn_container": "out_of_scope",
+     "parent_pool_id": null,
+     "rationale": "La fonte attribuisce al magazzino la gestione della merce in arrivo senza descriverne le attività.",
+     "source_evidence": [
+      "Quando la merce arriva se ne occupa il magazzino"
+     ]
+    },
+    {
+     "id": "partecipante_contabilita",
+     "label": "Contabilità",
+     "actor_id": "contabilita",
+     "kind": "role",
+     "responsibility": "other",
+     "bpmn_container": "out_of_scope",
+     "parent_pool_id": null,
+     "rationale": "La fonte menziona la fattura come attività della contabilità, senza descriverne la gestione.",
+     "source_evidence": [
+      "Della fattura non so nulla, la vede la contabilita'."
+     ]
+    },
+    {
+     "id": "partecipante_gestionale",
+     "label": "Gestionale",
+     "actor_id": "gestionale",
+     "kind": "system",
+     "responsibility": "system_of_record",
+     "bpmn_container": "out_of_scope",
+     "parent_pool_id": null,
+     "rationale": "È nominato come strumento per emettere l'ordine, senza dettagli sulle sue funzioni automatiche.",
+     "source_evidence": [
+      "emetto l'ordine nel gestionale"
+     ]
+    }
+   ],
+   "bpmn_topology": {
+    "pools": [
+     {
+      "id": "pool_acquisti",
+      "label": "Organizzazione richiedente / Ufficio Acquisti",
+      "participant_id": "partecipante_ufficio_acquisti",
+      "actor_ids": [
+       "buyer",
+       "reparto_richiedente",
+       "responsabile_reparto"
+      ],
+      "is_external": false,
+      "rendering_intent": "expanded",
+      "rationale": "Le voci nominate sono ruoli interni dello stesso processo organizzativo."
+     },
+     {
+      "id": "pool_fornitore",
+      "label": "Fornitore",
+      "participant_id": "partecipante_fornitore",
+      "actor_ids": [
+       "fornitore"
+      ],
+      "is_external": true,
+      "rendering_intent": "black_box",
+      "rationale": "Il fornitore riceve l'ordine e ne invia conferma; le sue attività non sono descritte."
+     }
+    ],
+    "lanes": [
+     {
+      "id": "lane_buyer",
+      "label": "Buyer / Ufficio Acquisti",
+      "pool_id": "pool_acquisti",
+      "participant_id": "partecipante_ufficio_acquisti",
+      "actor_ids": [
+       "buyer"
+      ],
+      "role": "Buyer",
+      "rationale": "Esegue i controlli, le verifiche e l'emissione/invio dell'ordine."
+     },
+     {
+      "id": "lane_reparto",
+      "label": "Reparto richiedente",
+      "pool_id": "pool_acquisti",
+      "participant_id": "partecipante_reparto_richiedente",
+      "actor_ids": [
+       "reparto_richiedente"
+      ],
+      "role": "Richiedente",
+      "rationale": "Invia la richiesta e riceve comunicazioni."
+     },
+     {
+      "id": "lane_responsabile",
+      "label": "Responsabile del reparto",
+      "pool_id": "pool_acquisti",
+      "participant_id": "partecipante_responsabile",
+      "actor_ids": [
+       "responsabile_reparto"
+      ],
+      "role": "Approvatore",
+      "rationale": "Decide sull'approvazione della richiesta."
+     }
+    ],
+    "message_flows": [
+     {
+      "id": "mf_ordine_fornitore",
+      "label": "Invio dell'ordine al fornitore",
+      "from_participant_id": "partecipante_ufficio_acquisti",
+      "to_participant_id": "partecipante_fornitore",
+      "from_actor_id": "buyer",
+      "to_actor_id": "fornitore",
+      "source_ref": "inviare_ordine",
+      "target_ref": "attesa_conferma_ordine",
+      "artifact": "Ordine di acquisto",
+      "trigger": "Ordine emesso",
+      "source_evidence": [
+       "Mando l'ordine al fornitore"
+      ]
+     },
+     {
+      "id": "mf_conferma_fornitore",
+      "label": "Conferma dell'ordine",
+      "from_participant_id": "partecipante_fornitore",
+      "to_participant_id": "partecipante_ufficio_acquisti",
+      "from_actor_id": "fornitore",
+      "to_actor_id": "buyer",
+      "source_ref": null,
+      "target_ref": "attesa_conferma_ordine",
+      "artifact": "Conferma dell'ordine",
+      "trigger": "Conferma del fornitore",
+      "source_evidence": [
+       "aspetto la conferma"
+      ]
+     }
+    ],
+    "black_box_participant_ids": [
+     "partecipante_fornitore"
+    ],
+    "out_of_scope_participant_ids": [
+     "partecipante_magazzino",
+     "partecipante_contabilita",
+     "partecipante_gestionale"
+    ],
+    "rationale": "Buyer e ruoli del reparto sono rappresentati come lane di un pool interno; il fornitore è esterno e black box. Magazzino, contabilità e gestionale sono menzionati ma non dettagliati."
+   },
+   "document_requirements": [
+    {
+     "id": "req_richiesta_completa",
+     "label": "Richiesta con dati necessari al controllo",
+     "data_object_id": "richiesta_acquisto",
+     "required_when": "Per ogni richiesta ricevuta e da sottoporre ad approvazione.",
+     "provided_by_actor_id": "reparto_richiedente",
+     "received_by_actor_id": "buyer",
+     "validation_owner_actor_id": "buyer",
+     "mandatory": true,
+     "source_evidence": [
+      "controllo che sia completa: codice, quantita', importo e centro di costo"
+     ]
+    },
+    {
+     "id": "req_preventivi",
+     "label": "Tre preventivi",
+     "data_object_id": "preventivo",
+     "required_when": "Per articolo fuori catalogo, salvo urgenza motivata per iscritto.",
+     "provided_by_actor_id": "fornitore",
+     "received_by_actor_id": "buyer",
+     "validation_owner_actor_id": "buyer",
+     "mandatory": true,
+     "source_evidence": [
+      "Se e' fuori catalogo chiedo tre preventivi",
+      "Sempre, tranne quando c'e' un'urgenza motivata per iscritto"
+     ]
+    },
+    {
+     "id": "req_motivazione_urgenza",
+     "label": "Motivazione scritta dell'urgenza",
+     "data_object_id": "motivazione_urgenza",
+     "required_when": "Quando si applica la procedura urgente in luogo della richiesta di tre preventivi.",
+     "provided_by_actor_id": null,
+     "received_by_actor_id": "buyer",
+     "validation_owner_actor_id": "buyer",
+     "mandatory": true,
+     "source_evidence": [
+      "un'urgenza motivata per iscritto"
+     ]
+    },
+    {
+     "id": "req_ordine",
+     "label": "Ordine di acquisto inviato al fornitore",
+     "data_object_id": "ordine_acquisto",
+     "required_when": "Dopo l'emissione dell'ordine.",
+     "provided_by_actor_id": "buyer",
+     "received_by_actor_id": "fornitore",
+     "validation_owner_actor_id": null,
+     "mandatory": true,
+     "source_evidence": [
+      "Mando l'ordine al fornitore"
+     ]
+    },
+    {
+     "id": "req_conferma",
+     "label": "Conferma dell'ordine",
+     "data_object_id": "conferma_ordine",
+     "required_when": "Dopo l'invio dell'ordine, la Buyer attende la conferma.",
+     "provided_by_actor_id": "fornitore",
+     "received_by_actor_id": "buyer",
+     "validation_owner_actor_id": null,
+     "mandatory": true,
+     "source_evidence": [
+      "aspetto la conferma"
+     ]
+    }
+   ],
+   "input_outputs": [
+    {
+     "step": "controllare_completezza",
+     "input": [
+      "Richiesta di acquisto"
+     ],
+     "output": [
+      "Esito del controllo di completezza"
+     ]
+    },
+    {
+     "step": "richiedere_approvazione",
+     "input": [
+      "Richiesta completa"
+     ],
+     "output": [
+      "Richiesta inoltrata per approvazione"
+     ]
+    },
+    {
+     "step": "richiedere_confrontare_preventivi",
+     "input": [
+      "Richiesta approvata fuori catalogo"
+     ],
+     "output": [
+      "Tre preventivi confrontati"
+     ]
+    },
+    {
+     "step": "emettere_ordine_catalogo",
+     "input": [
+      "Richiesta approvata a catalogo"
+     ],
+     "output": [
+      "Ordine di acquisto"
+     ]
+    },
+    {
+     "step": "inviare_ordine",
+     "input": [
+      "Ordine di acquisto"
+     ],
+     "output": [
+      "Ordine inviato al fornitore"
+     ]
+    }
+   ],
+   "exceptions": [
+    {
+     "id": "eccezione_richiesta_incompleta",
+     "label": "Richiesta incompleta",
+     "trigger": "Il controllo rileva che manca almeno uno tra codice, quantità, importo e centro di costo.",
+     "handling": "Rimandare la richiesta incompleta",
+     "kind": "conditional",
+     "attached_to_step_id": "controllare_completezza",
+     "interrupting": true,
+     "is_defined": true
+    },
+    {
+     "id": "eccezione_urgenza",
+     "label": "Urgenza motivata per iscritto",
+     "trigger": "Urgenza documentata per iscludere la richiesta e il confronto dei tre preventivi.",
+     "handling": "Selezionare il fornitore più rapido",
+     "kind": "conditional",
+     "attached_to_step_id": "decision_urgente",
+     "interrupting": true,
+     "is_defined": true
+    }
+   ],
+   "controls": [
+    {
+     "id": "control_completezza",
+     "label": "Verifica completezza della richiesta",
+     "control_type": "document_completeness",
+     "checked_item": "Richiesta di acquisto: codice, quantità, importo e centro di costo.",
+     "control_owner_actor_id": "buyer",
+     "subject_ids": [
+      "richiesta_acquisto"
+     ],
+     "pass_condition": "Sono presenti codice, quantità, importo e centro di costo.",
+     "fail_condition": "Manca almeno uno degli elementi richiesti.",
+     "pass_target_ref": "richiedere_approvazione",
+     "fail_target_ref": "restituire_richiesta_incompleta",
+     "source_evidence": [
+      "controllo che sia completa: codice, quantita', importo e centro di costo"
+     ]
+    },
+    {
+     "id": "control_urgenza_scritta",
+     "label": "Verifica della motivazione scritta dell'urgenza",
+     "control_type": "business_rule",
+     "checked_item": "Presenza di un'urgenza motivata per iscritto per applicare la procedura diretta sul fornitore più rapido.",
+     "control_owner_actor_id": "buyer",
+     "subject_ids": [
+      "motivazione_urgenza"
+     ],
+     "pass_condition": "L'urgenza è motivata per iscritto.",
+     "fail_condition": "Non è presente un'urgenza motivata per iscritto; si applica la procedura dei tre preventivi.",
+     "pass_target_ref": "selezionare_fornitore_urgente",
+     "fail_target_ref": "richiedere_confrontare_preventivi",
+     "source_evidence": [
+      "Sempre, tranne quando c'e' un'urgenza motivata per iscritto"
+     ]
+    }
+   ],
+   "business_rules": [
+    "La richiesta completa viene inoltrata al responsabile del reparto per l'approvazione.",
+    "Per gli articoli a catalogo, l'ordine viene emesso nel gestionale con il fornitore del contratto quadro.",
+    "Per gli articoli fuori catalogo si richiedono sempre tre preventivi, tranne in caso di urgenza motivata per iscritto; in tale caso si procede direttamente con il fornitore che può consegnare prima."
+   ],
+   "structured_business_rules": [
+    {
+     "id": "rule_completezza",
+     "label": "Elementi necessari della richiesta",
+     "condition": "La richiesta è considerata completa se contiene codice, quantità, importo e centro di costo.",
+     "consequence": "Se incompleta viene rimandata al reparto richiedente; se completa viene inoltrata per approvazione.",
+     "applies_to_ids": [
+      "controllare_completezza",
+      "decision_completezza"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "controllo che sia completa: codice, quantita', importo e centro di costo. Se e' incompleta la rimando al reparto richiedente, se e' completa la giro al responsabile del reparto per l'approvazione."
+     ]
+    },
+    {
+     "id": "rule_catalogo",
+     "label": "Ordine per articolo a catalogo",
+     "condition": "L'articolo richiesto è a catalogo.",
+     "consequence": "Emettere l'ordine nel gestionale con il fornitore del contratto quadro.",
+     "applies_to_ids": [
+      "decision_catalogo",
+      "emettere_ordine_catalogo"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "Se e' a catalogo emetto l'ordine nel gestionale con il fornitore del contratto quadro."
+     ]
+    },
+    {
+     "id": "rule_preventivi",
+     "label": "Preventivi per articoli fuori catalogo",
+     "condition": "L'articolo è fuori catalogo e non è presente un'urgenza motivata per iscritto.",
+     "consequence": "Chiedere tre preventivi, confrontarli, scegliere il fornitore ed emettere l'ordine.",
+     "applies_to_ids": [
+      "decision_catalogo",
+      "decision_urgente",
+      "richiedere_confrontare_preventivi",
+      "selezionare_fornitore_preventivi"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "Se e' fuori catalogo chiedo tre preventivi, li confronto e scelgo il fornitore, poi emetto l'ordine. Sempre, tranne quando c'e' un'urgenza motivata per iscritto"
+     ]
+    },
+    {
+     "id": "rule_urgenza",
+     "label": "Eccezione per urgenza scritta",
+     "condition": "È presente un'urgenza motivata per iscritto.",
+     "consequence": "Procedere direttamente sul fornitore che può consegnare prima, senza il percorso dei tre preventivi.",
+     "applies_to_ids": [
+      "decision_urgente",
+      "selezionare_fornitore_urgente"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "in quel caso vado diretta sul fornitore che puo' consegnare prima."
+     ]
+    }
+   ],
+   "assumptions": [],
+   "unknowns": [],
+   "narrative_focus": [
+    "Verifica di completezza della richiesta e inoltro per approvazione.",
+    "Percorso differenziato tra articolo a catalogo e fuori catalogo.",
+    "Eccezione per urgenza motivata per iscritto.",
+    "Invio dell'ordine e attesa della conferma del fornitore."
+   ],
+   "boundaries": {
+    "trigger": "Ricezione di una richiesta da parte della Buyer.",
+    "start_event": "start_richiesta",
+    "success_end": null,
+    "failure_ends": [
+     "Richiesta respinta dal responsabile del reparto.",
+     "Richiesta incompleta rimandata al reparto richiedente."
+    ],
+    "terminating_ends": [],
+    "in_scope": [
+     "Controllo della richiesta",
+     "Inoltro e decisione di approvazione",
+     "Verifica catalogo",
+     "Richiesta e confronto preventivi o percorso urgente",
+     "Emissione e invio dell'ordine",
+     "Attesa della conferma del fornitore"
+    ],
+    "out_of_scope": [
+     "Gestione operativa della merce in arrivo da parte del magazzino",
+     "Gestione della fattura da parte della contabilità"
+    ]
+   },
+   "main_success_path": [
+    "start_richiesta",
+    "controllare_completezza",
+    "decision_completezza",
+    "richiedere_approvazione",
+    "decision_approvazione",
+    "verificare_catalogo",
+    "decision_catalogo",
+    "emettere_ordine_catalogo",
+    "decision_urgente",
+    "richiedere_confrontare_preventivi",
+    "selezionare_fornitore_preventivi",
+    "selezionare_fornitore_urgente",
+    "emettere_ordine_fuori_catalogo",
+    "inviare_ordine",
+    "attesa_conferma_ordine"
+   ],
+   "alternative_paths": [
+    {
+     "id": "percorso_richiesta_incompleta",
+     "label": "Richiesta incompleta",
+     "trigger_or_condition": "Manca almeno uno tra codice, quantità, importo e centro di costo.",
+     "sequence": [
+      "restituire_richiesta_incompleta"
+     ],
+     "rejoins_at": null,
+     "ends_at": "Richiesta rimandata al reparto richiedente",
+     "is_confirmed": true
+    },
+    {
+     "id": "percorso_richiesta_respinta",
+     "label": "Richiesta respinta",
+     "trigger_or_condition": "Il responsabile del reparto respinge la richiesta.",
+     "sequence": [
+      "avvisare_rigetto"
+     ],
+     "rejoins_at": null,
+     "ends_at": "Richiesta chiusa",
+     "is_confirmed": true
+    },
+    {
+     "id": "percorso_articolo_catalogo",
+     "label": "Articolo a catalogo",
+     "trigger_or_condition": "L'articolo è a catalogo.",
+     "sequence": [
+      "emettere_ordine_catalogo",
+      "inviare_ordine",
+      "attesa_conferma_ordine"
+     ],
+     "rejoins_at": null,
+     "ends_at": null,
+     "is_confirmed": true
+    },
+    {
+     "id": "percorso_fuori_catalogo_ordinario",
+     "label": "Fuori catalogo senza urgenza",
+     "trigger_or_condition": "Articolo fuori catalogo e nessuna urgenza motivata per iscritto.",
+     "sequence": [
+      "richiedere_confrontare_preventivi",
+      "selezionare_fornitore_preventivi",
+      "emettere_ordine_fuori_catalogo",
+      "inviare_ordine",
+      "attesa_conferma_ordine"
+     ],
+     "rejoins_at": "emettere_ordine_fuori_catalogo",
+     "ends_at": null,
+     "is_confirmed": true
+    },
+    {
+     "id": "percorso_fuori_catalogo_urgente",
+     "label": "Fuori catalogo con urgenza scritta",
+     "trigger_or_condition": "Articolo fuori catalogo e urgenza motivata per iscritto.",
+     "sequence": [
+      "selezionare_fornitore_urgente",
+      "emettere_ordine_fuori_catalogo",
+      "inviare_ordine",
+      "attesa_conferma_ordine"
+     ],
+     "rejoins_at": "emettere_ordine_fuori_catalogo",
+     "ends_at": null,
+     "is_confirmed": true
+    }
+   ],
+   "out_of_scope_alternatives": [],
+   "flow_edges": [
+    {
+     "id": "edge_start_controllo",
+     "source_id": "start_richiesta",
+     "target_id": "controllare_completezza",
+     "label": "La richiesta ricevuta avvia il controllo di completezza.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "quando ti arriva una richiesta"
+     ]
+    },
+    {
+     "id": "edge_controllo_decisione",
+     "source_id": "controllare_completezza",
+     "target_id": "decision_completezza",
+     "label": "Il controllo determina se la richiesta è completa.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "controllo che sia completa"
+     ]
+    },
+    {
+     "id": "edge_incompleta_restituzione",
+     "source_id": "decision_completezza",
+     "target_id": "restituire_richiesta_incompleta",
+     "label": "La richiesta viene rimandata se è incompleta.",
+     "condition": "Richiesta incompleta",
+     "kind": "sequence",
+     "path_id": "percorso_richiesta_incompleta",
+     "source_evidence": [
+      "Se e' incompleta la rimando al reparto richiedente"
+     ]
+    },
+    {
+     "id": "edge_completa_approvazione",
+     "source_id": "decision_completezza",
+     "target_id": "richiedere_approvazione",
+     "label": "La richiesta completa viene inoltrata per approvazione.",
+     "condition": "Richiesta completa",
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "se e' completa la giro al responsabile del reparto per l'approvazione"
+     ]
+    },
+    {
+     "id": "edge_approvazione_decisione",
+     "source_id": "richiedere_approvazione",
+     "target_id": "decision_approvazione",
+     "label": "Il responsabile decide se approvare o respingere.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "per l'approvazione"
+     ]
+    },
+    {
+     "id": "edge_respinta_avviso",
+     "source_id": "decision_approvazione",
+     "target_id": "avvisare_rigetto",
+     "label": "In caso di rigetto, la Buyer avvisa il reparto.",
+     "condition": "Richiesta respinta",
+     "kind": "sequence",
+     "path_id": "percorso_richiesta_respinta",
+     "source_evidence": [
+      "Se la respinge, avviso il reparto"
+     ]
+    },
+    {
+     "id": "edge_approvata_catalogo",
+     "source_id": "decision_approvazione",
+     "target_id": "verificare_catalogo",
+     "label": "Se approvata, la richiesta torna alla Buyer per proseguire.",
+     "condition": "Richiesta approvata",
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Se la approva torna a me."
+     ]
+    },
+    {
+     "id": "edge_catalogo_decisione",
+     "source_id": "verificare_catalogo",
+     "target_id": "decision_catalogo",
+     "label": "La verifica individua il percorso a catalogo o fuori catalogo.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Guardo se l'articolo e' a catalogo"
+     ]
+    },
+    {
+     "id": "edge_a_catalogo_ordine",
+     "source_id": "decision_catalogo",
+     "target_id": "emettere_ordine_catalogo",
+     "label": "Per un articolo a catalogo si emette l'ordine con il fornitore del contratto quadro.",
+     "condition": "Articolo a catalogo",
+     "kind": "sequence",
+     "path_id": "percorso_articolo_catalogo",
+     "source_evidence": [
+      "Se e' a catalogo emetto l'ordine nel gestionale con il fornitore del contratto quadro"
+     ]
+    },
+    {
+     "id": "edge_fuori_catalogo_urgenza",
+     "source_id": "decision_catalogo",
+     "target_id": "decision_urgente",
+     "label": "Per un articolo fuori catalogo si verifica l'eventuale urgenza scritta.",
+     "condition": "Articolo fuori catalogo",
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Se e' fuori catalogo",
+      "Sempre, tranne quando c'e' un'urgenza motivata per iscritto"
+     ]
+    },
+    {
+     "id": "edge_ordinario_preventivi",
+     "source_id": "decision_urgente",
+     "target_id": "richiedere_confrontare_preventivi",
+     "label": "Senza urgenza scritta si richiedono e confrontano tre preventivi.",
+     "condition": "Nessuna urgenza motivata per iscritto",
+     "kind": "sequence",
+     "path_id": "percorso_fuori_catalogo_ordinario",
+     "source_evidence": [
+      "Sempre, tranne quando c'e' un'urgenza motivata per iscritto"
+     ]
+    },
+    {
+     "id": "edge_preventivi_selezione",
+     "source_id": "richiedere_confrontare_preventivi",
+     "target_id": "selezionare_fornitore_preventivi",
+     "label": "Dopo il confronto viene scelto il fornitore.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": "percorso_fuori_catalogo_ordinario",
+     "source_evidence": [
+      "li confronto e scelgo il fornitore"
+     ]
+    },
+    {
+     "id": "edge_urgente_selezione",
+     "source_id": "decision_urgente",
+     "target_id": "selezionare_fornitore_urgente",
+     "label": "Con urgenza scritta si procede direttamente sul fornitore più rapido.",
+     "condition": "Urgenza motivata per iscritto",
+     "kind": "sequence",
+     "path_id": "percorso_fuori_catalogo_urgente",
+     "source_evidence": [
+      "in quel caso vado diretta sul fornitore che puo' consegnare prima"
+     ]
+    },
+    {
+     "id": "edge_selezione_preventivi_ordine",
+     "source_id": "selezionare_fornitore_preventivi",
+     "target_id": "emettere_ordine_fuori_catalogo",
+     "label": "Il fornitore selezionato consente di emettere l'ordine.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": "percorso_fuori_catalogo_ordinario",
+     "source_evidence": [
+      "scelgo il fornitore, poi emetto l'ordine"
+     ]
+    },
+    {
+     "id": "edge_selezione_urgente_ordine",
+     "source_id": "selezionare_fornitore_urgente",
+     "target_id": "emettere_ordine_fuori_catalogo",
+     "label": "Dopo la scelta diretta del fornitore più rapido si emette l'ordine.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": "percorso_fuori_catalogo_urgente",
+     "source_evidence": [
+      "vado diretta sul fornitore che puo' consegnare prima",
+      "poi emetto l'ordine"
+     ]
+    },
+    {
+     "id": "edge_catalogo_invio",
+     "source_id": "emettere_ordine_catalogo",
+     "target_id": "inviare_ordine",
+     "label": "L'ordine emesso viene inviato al fornitore.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": "percorso_articolo_catalogo",
+     "source_evidence": [
+      "emetto l'ordine",
+      "Mando l'ordine al fornitore"
+     ]
+    },
+    {
+     "id": "edge_fuori_invio",
+     "source_id": "emettere_ordine_fuori_catalogo",
+     "target_id": "inviare_ordine",
+     "label": "L'ordine emesso viene inviato al fornitore.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "poi emetto l'ordine",
+      "Mando l'ordine al fornitore"
+     ]
+    },
+    {
+     "id": "edge_invio_attesa",
+     "source_id": "inviare_ordine",
+     "target_id": "attesa_conferma_ordine",
+     "label": "Dopo l'invio, la Buyer aspetta la conferma.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Mando l'ordine al fornitore e aspetto la conferma"
+     ]
+    },
+    {
+     "id": "edge_conferma_arrivo",
+     "source_id": "attesa_conferma_ordine",
+     "target_id": "arrivo_merce",
+     "label": "Dopo l'attesa della conferma, la fonte menziona l'arrivo della merce.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "aspetto la conferma. Quando la merce arriva"
+     ]
+    },
+    {
+     "id": "edge_arrivo_magazzino",
+     "source_id": "arrivo_merce",
+     "target_id": "gestire_arrivo_merce",
+     "label": "La merce arrivata viene gestita dal magazzino.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Quando la merce arriva se ne occupa il magazzino"
+     ]
+    }
+   ],
+   "loops": [],
+   "actor_relationships": [
+    {
+     "actor_id": "buyer",
+     "organization_id": "organizzazione_interna",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "reparto_richiedente",
+     "organization_id": "organizzazione_interna",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "responsabile_reparto",
+     "organization_id": "organizzazione_interna",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "fornitore",
+     "organization_id": null,
+     "relationship": "external_participant",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": false
+    },
+    {
+     "actor_id": "magazzino",
+     "organization_id": "organizzazione_interna",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": false
+    },
+    {
+     "actor_id": "contabilita",
+     "organization_id": "organizzazione_interna",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": false
+    },
+    {
+     "actor_id": "gestionale",
+     "organization_id": "organizzazione_interna",
+     "relationship": "system",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": false
+    }
+   ],
+   "bpmn_modeling_hints": [
+    {
+     "element": "attesa_conferma_ordine",
+     "hint": "Rappresentare l'attesa della conferma come evento intermedio di messaggio in ingresso, non come attività.",
+     "confidence": "high"
+    },
+    {
+     "element": "richiesta incompleta",
+     "hint": "La fonte descrive la restituzione al reparto, ma non descrive una correzione o un reinvio della richiesta: non aggiungere un loop automatico.",
+     "confidence": "high"
+    },
+    {
+     "element": "gestione merce e fattura",
+     "hint": "Tenere fuori dal dettaglio operativo acquisti la gestione di magazzino e contabilità, non descritta dalla Buyer.",
+     "confidence": "high"
+    }
+   ],
+   "consultant_findings": [
+    {
+     "id": "finding_scope_downstream",
+     "finding": "La fonte attribuisce al magazzino la gestione della merce arrivata e alla contabilità la fattura, ma non descrive le relative attività operative.",
+     "category": "scope",
+     "severity": "note",
+     "recommendation": "Mantenere questi ruoli come partecipanti fuori scope del dettaglio operativo."
+    }
+   ],
+   "unified_elements": [],
+   "structure": null,
+   "drawn_elsewhere": false,
+   "integrated_notes": {},
+   "quality_report": null,
+   "confidence": {
+    "overall": "medium",
+    "weak_points": [
+     "La fonte non descrive il lavoro svolto dal magazzino sulla merce arrivata né quello della contabilità sulla fattura.",
+     "Non è descritto cosa accade alla richiesta dopo che viene rimandata al reparto richiedente."
+    ]
+   }
+  },
+  "c3_elena_marchi_produzione.md": {
+   "schema_version": "1.0",
+   "language": "it",
+   "title": "Gestione acquisto materiali indiretti e servizi",
+   "objective": "Raccogliere le richieste della Produzione e inoltrarle ad Acquisti, gestendo anche le richieste urgenti.",
+   "scope": "La prospettiva della delegata di reparto Produzione: dalla raccolta delle richieste fino all’inoltro ad Acquisti o alla comunicazione telefonica urgente e alla successiva scrittura della richiesta.",
+   "actors": [
+    {
+     "id": "delegata_produzione",
+     "label": "Delegata di reparto Produzione",
+     "kind": "role",
+     "source_evidence": [
+      "Delegata di reparto, Produzione",
+      "Raccolgo le richieste dei colleghi di Produzione e le mando ad Acquisti con il modulo di richiesta."
+     ]
+    },
+    {
+     "id": "responsabile_reparto",
+     "label": "Responsabile di reparto",
+     "kind": "role",
+     "source_evidence": [
+      "Il responsabile di reparto approva"
+     ]
+    },
+    {
+     "id": "colleghi_produzione",
+     "label": "Colleghi di Produzione",
+     "kind": "role",
+     "source_evidence": [
+      "Raccolgo le richieste dei colleghi di Produzione"
+     ]
+    },
+    {
+     "id": "buyer",
+     "label": "Buyer",
+     "kind": "role",
+     "source_evidence": [
+      "telefono direttamente alla buyer"
+     ]
+    },
+    {
+     "id": "acquisti",
+     "label": "Acquisti",
+     "kind": "team",
+     "source_evidence": [
+      "le mando ad Acquisti con il modulo di richiesta"
+     ]
+    },
+    {
+     "id": "finanza",
+     "label": "Finanza",
+     "kind": "team",
+     "source_evidence": [
+      "la richiesta passava anche dalla finanza"
+     ]
+    }
+   ],
+   "events": [
+    {
+     "id": "inizio_richiesta",
+     "label": "Richiesta dei colleghi di Produzione",
+     "type": "start",
+     "direction": "catch",
+     "timing": null,
+     "definition": null,
+     "condition": null,
+     "actor_ids": [
+      "colleghi_produzione"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "Raccolgo le richieste dei colleghi di Produzione"
+     ]
+    },
+    {
+     "id": "fine_inoltro",
+     "label": "Richiesta comunicata o inoltrata ad Acquisti",
+     "type": "end",
+     "direction": "throw",
+     "timing": null,
+     "definition": null,
+     "condition": null,
+     "actor_ids": [
+      "acquisti",
+      "buyer"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "le mando ad Acquisti con il modulo di richiesta",
+      "telefono direttamente alla buyer e la richiesta la scrivo dopo."
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "id": "raccogliere_richieste",
+     "label": "Raccogliere le richieste della Produzione",
+     "description": "La delegata raccoglie le richieste dei colleghi di Produzione.",
+     "actor_ids": [
+      "delegata_produzione"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "per_item",
+     "inputs": [],
+     "outputs": [],
+     "source_evidence": [
+      "Raccolgo le richieste dei colleghi di Produzione"
+     ]
+    },
+    {
+     "id": "approvare_richiesta",
+     "label": "Approvare la richiesta",
+     "description": "Approva il responsabile di reparto; la delegata lo sostituisce quando lui non c’è. La fonte non specifica l’ordine temporale dell’approvazione rispetto alla raccolta.",
+     "actor_ids": [
+      "responsabile_reparto",
+      "delegata_produzione"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "modulo_richiesta"
+     ],
+     "outputs": [],
+     "source_evidence": [
+      "Il responsabile di reparto approva, io sono la sua delegata quando lui non c'e'."
+     ]
+    },
+    {
+     "id": "inoltrare_richiesta",
+     "label": "Inoltrare la richiesta ad Acquisti",
+     "description": "La delegata manda la richiesta ad Acquisti usando il modulo di richiesta.",
+     "actor_ids": [
+      "delegata_produzione"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "modulo_richiesta"
+     ],
+     "outputs": [
+      "modulo_richiesta"
+     ],
+     "source_evidence": [
+      "le mando ad Acquisti con il modulo di richiesta."
+     ]
+    },
+    {
+     "id": "gestire_urgenza",
+     "label": "Telefonare alla buyer e scrivere la richiesta",
+     "description": "Quando una linea è ferma, la delegata telefona direttamente alla buyer; scrive la richiesta successivamente. La fonte non chiarisce se la richiesta scritta venga poi inviata ad Acquisti.",
+     "actor_ids": [
+      "delegata_produzione"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [],
+     "outputs": [
+      "modulo_richiesta"
+     ],
+     "source_evidence": [
+      "Se una linea e' ferma telefono direttamente alla buyer e la richiesta la scrivo dopo."
+     ]
+    }
+   ],
+   "sequence": [
+    "inizio_richiesta",
+    "raccogliere_richieste",
+    "decisione_urgenza"
+   ],
+   "decisions": [
+    {
+     "id": "decisione_urgenza",
+     "label": "Gestione ordinaria o urgente",
+     "question": "La richiesta riguarda un’urgenza, ad esempio una linea ferma?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "delegata_produzione"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "Richiesta ordinaria",
+      "Urgenza con linea ferma"
+     ],
+     "outcome_details": [
+      {
+       "id": "esito_ordinario",
+       "label": "Richiesta ordinaria",
+       "condition": "La richiesta non viene gestita come urgenza.",
+       "target_ref": "approvare_richiesta",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": true,
+       "certainty": "inferred",
+       "source_evidence": [
+        "Per le urgenze no."
+       ]
+      },
+      {
+       "id": "esito_urgente",
+       "label": "Urgenza con linea ferma",
+       "condition": "Una linea è ferma.",
+       "target_ref": "gestire_urgenza",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se una linea e' ferma telefono direttamente alla buyer e la richiesta la scrivo dopo."
+       ]
+      }
+     ],
+     "source_evidence": [
+      "Per le urgenze no. Se una linea e' ferma telefono direttamente alla buyer e la richiesta la scrivo dopo."
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "id": "handoff_richiesta_acquisti",
+     "from_actor_id": "delegata_produzione",
+     "to_actor_id": "acquisti",
+     "artifact": "modulo_richiesta",
+     "trigger": "Inoltro della richiesta ordinaria",
+     "source_evidence": [
+      "le mando ad Acquisti con il modulo di richiesta."
+     ]
+    },
+    {
+     "id": "handoff_telefonata_buyer",
+     "from_actor_id": "delegata_produzione",
+     "to_actor_id": "buyer",
+     "artifact": null,
+     "trigger": "Linea ferma e gestione urgente",
+     "source_evidence": [
+      "telefono direttamente alla buyer"
+     ]
+    }
+   ],
+   "data_objects": [
+    {
+     "id": "modulo_richiesta",
+     "label": "Modulo di richiesta",
+     "kind": "form",
+     "source_evidence": [
+      "con il modulo di richiesta",
+      "la richiesta la scrivo dopo."
+     ]
+    }
+   ],
+   "participants": [
+    {
+     "id": "partecipante_produzione",
+     "label": "Produzione",
+     "actor_id": "delegata_produzione",
+     "kind": "organization",
+     "responsibility": "executor",
+     "bpmn_container": "pool",
+     "parent_pool_id": null,
+     "rationale": "Perimetro operativo descritto dalla delegata di reparto Produzione.",
+     "source_evidence": [
+      "Delegata di reparto, Produzione"
+     ]
+    },
+    {
+     "id": "partecipante_acquisti",
+     "label": "Acquisti",
+     "actor_id": "acquisti",
+     "kind": "organization",
+     "responsibility": "recipient",
+     "bpmn_container": "black_box",
+     "parent_pool_id": null,
+     "rationale": "La fonte descrive l’invio ad Acquisti e il contatto con la buyer, ma non le attività successive.",
+     "source_evidence": [
+      "le mando ad Acquisti con il modulo di richiesta",
+      "telefono direttamente alla buyer"
+     ]
+    },
+    {
+     "id": "partecipante_finanza",
+     "label": "Finanza",
+     "actor_id": "finanza",
+     "kind": "organization",
+     "responsibility": "other",
+     "bpmn_container": "out_of_scope",
+     "parent_pool_id": null,
+     "rationale": "È citata come passaggio passato/non confermato, senza attività attuali descritte.",
+     "source_evidence": [
+      "Una volta sopra i 1.500 euro la richiesta passava anche dalla finanza. Non so se si fa ancora"
+     ]
+    }
+   ],
+   "bpmn_topology": {
+    "pools": [
+     {
+      "id": "pool_produzione",
+      "label": "Produzione",
+      "participant_id": "partecipante_produzione",
+      "actor_ids": [
+       "delegata_produzione",
+       "responsabile_reparto",
+       "colleghi_produzione"
+      ],
+      "is_external": false,
+      "rendering_intent": "expanded",
+      "rationale": "Le attività descritte sono svolte dalla delegata e dal responsabile di reparto."
+     },
+     {
+      "id": "pool_acquisti",
+      "label": "Acquisti",
+      "participant_id": "partecipante_acquisti",
+      "actor_ids": [
+       "acquisti",
+       "buyer"
+      ],
+      "is_external": false,
+      "rendering_intent": "black_box",
+      "rationale": "La fonte menziona il destinatario e la buyer, senza descriverne il lavoro."
+     }
+    ],
+    "lanes": [
+     {
+      "id": "lane_delegata",
+      "label": "Delegata di reparto Produzione",
+      "pool_id": "pool_produzione",
+      "participant_id": "partecipante_produzione",
+      "actor_ids": [
+       "delegata_produzione"
+      ],
+      "role": "Delegata di reparto",
+      "rationale": "Raccoglie e inoltra le richieste e gestisce le urgenze."
+     },
+     {
+      "id": "lane_responsabile",
+      "label": "Responsabile di reparto",
+      "pool_id": "pool_produzione",
+      "participant_id": "partecipante_produzione",
+      "actor_ids": [
+       "responsabile_reparto"
+      ],
+      "role": "Responsabile di reparto",
+      "rationale": "Approva le richieste; la delegata lo sostituisce quando assente."
+     }
+    ],
+    "message_flows": [
+     {
+      "id": "mf_modulo_acquisti",
+      "label": "Invio del modulo di richiesta ad Acquisti",
+      "from_participant_id": "partecipante_produzione",
+      "to_participant_id": "partecipante_acquisti",
+      "from_actor_id": "delegata_produzione",
+      "to_actor_id": "acquisti",
+      "source_ref": "inoltrare_richiesta",
+      "target_ref": null,
+      "artifact": "modulo_richiesta",
+      "trigger": "Inoltro della richiesta ordinaria",
+      "source_evidence": [
+       "le mando ad Acquisti con il modulo di richiesta."
+      ]
+     },
+     {
+      "id": "mf_telefonata_buyer",
+      "label": "Telefonata diretta alla buyer per urgenza",
+      "from_participant_id": "partecipante_produzione",
+      "to_participant_id": "partecipante_acquisti",
+      "from_actor_id": "delegata_produzione",
+      "to_actor_id": "buyer",
+      "source_ref": "gestire_urgenza",
+      "target_ref": null,
+      "artifact": null,
+      "trigger": "Linea ferma",
+      "source_evidence": [
+       "Se una linea e' ferma telefono direttamente alla buyer"
+      ]
+     }
+    ],
+    "black_box_participant_ids": [
+     "partecipante_acquisti"
+    ],
+    "out_of_scope_participant_ids": [
+     "partecipante_finanza"
+    ],
+    "rationale": "La mappa operativa è limitata alle attività riferite dalla delegata di Produzione."
+   },
+   "document_requirements": [
+    {
+     "id": "req_modulo_ordinario",
+     "label": "Modulo di richiesta per inoltro ordinario",
+     "data_object_id": "modulo_richiesta",
+     "required_when": "Per l’inoltro ordinario ad Acquisti.",
+     "provided_by_actor_id": "delegata_produzione",
+     "received_by_actor_id": "acquisti",
+     "validation_owner_actor_id": null,
+     "mandatory": true,
+     "source_evidence": [
+      "le mando ad Acquisti con il modulo di richiesta."
+     ]
+    }
+   ],
+   "input_outputs": [
+    {
+     "step": "raccogliere_richieste",
+     "input": [],
+     "output": [
+      "Richieste dei colleghi di Produzione"
+     ]
+    },
+    {
+     "step": "approvare_richiesta",
+     "input": [
+      "modulo_richiesta"
+     ],
+     "output": [
+      "Richiesta approvata"
+     ]
+    },
+    {
+     "step": "inoltrare_richiesta",
+     "input": [
+      "modulo_richiesta"
+     ],
+     "output": [
+      "Richiesta inoltrata ad Acquisti"
+     ]
+    },
+    {
+     "step": "gestire_urgenza",
+     "input": [],
+     "output": [
+      "Comunicazione telefonica alla buyer",
+      "Richiesta scritta successivamente"
+     ]
+    }
+   ],
+   "exceptions": [],
+   "controls": [
+    {
+     "id": "controllo_approvazione_reparto",
+     "label": "Approvazione della richiesta",
+     "control_type": "approval",
+     "checked_item": "Richiesta di acquisto",
+     "control_owner_actor_id": "responsabile_reparto",
+     "subject_ids": [
+      "modulo_richiesta"
+     ],
+     "pass_condition": "Il responsabile di reparto approva la richiesta; quando è assente può farlo la delegata.",
+     "fail_condition": null,
+     "pass_target_ref": "inoltrare_richiesta",
+     "fail_target_ref": null,
+     "source_evidence": [
+      "Il responsabile di reparto approva, io sono la sua delegata quando lui non c'e'."
+     ]
+    }
+   ],
+   "business_rules": [
+    "In caso di urgenza, se una linea è ferma, la delegata telefona direttamente alla buyer e scrive la richiesta dopo.",
+    "Il responsabile di reparto approva; la delegata lo sostituisce quando lui non c’è.",
+    "In passato, sopra i 1.500 euro la richiesta passava anche dalla finanza; la fonte non sa se la prassi sia ancora in vigore."
+   ],
+   "structured_business_rules": [
+    {
+     "id": "regola_urgenza_linea_ferma",
+     "label": "Gestione urgente per linea ferma",
+     "condition": "Una linea è ferma.",
+     "consequence": "La delegata telefona direttamente alla buyer e scrive la richiesta successivamente.",
+     "applies_to_ids": [
+      "decisione_urgenza",
+      "gestire_urgenza"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "Se una linea e' ferma telefono direttamente alla buyer e la richiesta la scrivo dopo."
+     ]
+    },
+    {
+     "id": "regola_delega_approvazione",
+     "label": "Sostituzione del responsabile assente",
+     "condition": "Il responsabile di reparto non è presente.",
+     "consequence": "La delegata di reparto agisce in sua vece per l’approvazione.",
+     "applies_to_ids": [
+      "approvare_richiesta"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "io sono la sua delegata quando lui non c'e'."
+     ]
+    },
+    {
+     "id": "regola_finanza_storica",
+     "label": "Passaggio storico in Finanza oltre 1.500 euro",
+     "condition": "Una volta, per richieste sopra i 1.500 euro.",
+     "consequence": "La richiesta passava anche dalla finanza; la fonte non conferma che la regola sia ancora attiva.",
+     "applies_to_ids": [],
+     "certainty": "explicit",
+     "source_evidence": [
+      "Una volta sopra i 1.500 euro la richiesta passava anche dalla finanza. Non so se si fa ancora"
+     ]
+    }
+   ],
+   "assumptions": [
+    "La distinzione tra percorso ordinario e urgente è modellata come scelta esclusiva; il passaggio ordinario è ricavato dal contrasto con «Per le urgenze no» ed è quindi un’assunzione.",
+    "L’ordine tra raccolta delle richieste e approvazione è rappresentato in modo sequenziale per costruire una bozza leggibile, ma non è specificato dalla fonte."
+   ],
+   "unknowns": [
+    {
+     "question": "Nel percorso urgente, l’approvazione del responsabile è richiesta prima della telefonata, dopo, oppure può mancare?",
+     "affects": "Sequenza e ramo di approvazione del percorso urgente.",
+     "severity": "non_blocking",
+     "grounded_in": "La voce di Elena dice «A volte il responsabile lo sa gia', a volte lo scopre dopo» e «Non c'e' una regola scritta»; non precisa se l’approvazione sia necessaria nel caso urgente.",
+     "options": [
+      {
+       "label": "Approvazione prima",
+       "implication": "Aggiungere l’approvazione prima della telefonata urgente."
+      },
+      {
+       "label": "Approvazione dopo",
+       "implication": "Aggiungere un passaggio di approvazione successivo alla comunicazione urgente."
+      },
+      {
+       "label": "Può mancare",
+       "implication": "Il ramo urgente può proseguire senza approvazione formalizzata."
+      }
+     ],
+     "answer": null
+    },
+    {
+     "question": "Il passaggio in Finanza sopra i 1.500 euro è ancora in vigore?",
+     "affects": "Eventuale passaggio o approvazione aggiuntiva per le richieste sopra la soglia.",
+     "severity": "non_blocking",
+     "grounded_in": "La voce di Elena dice che «Una volta sopra i 1.500 euro la richiesta passava anche dalla finanza» e aggiunge «Non so se si fa ancora, e' un po' che non mi capita.»",
+     "options": [
+      {
+       "label": "È ancora attivo",
+       "implication": "Aggiungere un passaggio in Finanza per le richieste sopra i 1.500 euro."
+      },
+      {
+       "label": "Non è più attivo",
+       "implication": "Non modellare il passaggio in Finanza come regola corrente."
+      },
+      {
+       "label": "Da verificare caso per caso",
+       "implication": "Rappresentare la regola come incerta e non come ramo confermato del flusso."
+      }
+     ],
+     "answer": null
+    },
+    {
+     "question": "Dopo aver scritto la richiesta urgente, la delegata la invia anche ad Acquisti con il modulo?",
+     "affects": "Chiusura e documentazione del percorso urgente.",
+     "severity": "non_blocking",
+     "grounded_in": "La voce di Elena dice «telefono direttamente alla buyer e la richiesta la scrivo dopo», ma non specifica se la richiesta scritta venga poi inviata.",
+     "options": [
+      {
+       "label": "Sì, invio successivo",
+       "implication": "Aggiungere l’inoltro del modulo ad Acquisti dopo la telefonata."
+      },
+      {
+       "label": "No, basta la telefonata",
+       "implication": "Concludere il ramo urgente con la comunicazione telefonica e la scrittura della richiesta."
+      }
+     ],
+     "answer": null
+    }
+   ],
+   "narrative_focus": [
+    "Raccolta delle richieste dei colleghi di Produzione.",
+    "Approvazione del responsabile di reparto e sostituzione della delegata quando è assente.",
+    "Differenza tra inoltro ordinario con modulo e contatto telefonico urgente con la buyer.",
+    "Passaggio storico e non confermato in Finanza oltre 1.500 euro."
+   ],
+   "boundaries": {
+    "trigger": "Richieste dei colleghi di Produzione.",
+    "start_event": "inizio_richiesta",
+    "success_end": "Richiesta inoltrata ad Acquisti oppure comunicata telefonicamente alla buyer nel percorso urgente.",
+    "failure_ends": [],
+    "terminating_ends": [],
+    "in_scope": [
+     "Raccolta delle richieste",
+     "Approvazione di reparto",
+     "Inoltro ordinario ad Acquisti",
+     "Gestione telefonica delle urgenze con linea ferma"
+    ],
+    "out_of_scope": [
+     "Attività svolte da Acquisti dopo la ricezione",
+     "Attività e decisioni della Finanza non confermate come correnti"
+    ]
+   },
+   "main_success_path": [
+    "inizio_richiesta",
+    "raccogliere_richieste",
+    "decisione_urgenza",
+    "approvare_richiesta",
+    "inoltrare_richiesta",
+    "fine_inoltro"
+   ],
+   "alternative_paths": [
+    {
+     "id": "percorso_urgente",
+     "label": "Urgenza con linea ferma",
+     "trigger_or_condition": "Una linea è ferma.",
+     "sequence": [
+      "gestire_urgenza",
+      "fine_inoltro"
+     ],
+     "rejoins_at": null,
+     "ends_at": "fine_inoltro",
+     "is_confirmed": true
+    }
+   ],
+   "out_of_scope_alternatives": [],
+   "flow_edges": [
+    {
+     "id": "edge_start_collect",
+     "source_id": "inizio_richiesta",
+     "target_id": "raccogliere_richieste",
+     "label": "Perché i colleghi di Produzione presentano richieste da raccogliere.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Raccolgo le richieste dei colleghi di Produzione"
+     ]
+    },
+    {
+     "id": "edge_collect_decision",
+     "source_id": "raccogliere_richieste",
+     "target_id": "decisione_urgenza",
+     "label": "Per scegliere la gestione ordinaria o quella urgente.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Per le urgenze no."
+     ]
+    },
+    {
+     "id": "edge_decision_approval",
+     "source_id": "decisione_urgenza",
+     "target_id": "approvare_richiesta",
+     "label": "Perché la richiesta segue la gestione ordinaria.",
+     "condition": "La richiesta non è gestita come urgenza.",
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Per le urgenze no.",
+      "Il responsabile di reparto approva"
+     ]
+    },
+    {
+     "id": "edge_approval_submit",
+     "source_id": "approvare_richiesta",
+     "target_id": "inoltrare_richiesta",
+     "label": "Per inoltrare ad Acquisti la richiesta approvata.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Il responsabile di reparto approva",
+      "le mando ad Acquisti con il modulo di richiesta."
+     ]
+    },
+    {
+     "id": "edge_submit_end",
+     "source_id": "inoltrare_richiesta",
+     "target_id": "fine_inoltro",
+     "label": "Perché la richiesta ordinaria è stata inoltrata ad Acquisti.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "le mando ad Acquisti con il modulo di richiesta."
+     ]
+    },
+    {
+     "id": "edge_decision_urgent",
+     "source_id": "decisione_urgenza",
+     "target_id": "gestire_urgenza",
+     "label": "Perché una linea è ferma e la richiesta viene gestita come urgente.",
+     "condition": "Una linea è ferma.",
+     "kind": "sequence",
+     "path_id": "percorso_urgente",
+     "source_evidence": [
+      "Se una linea e' ferma telefono direttamente alla buyer e la richiesta la scrivo dopo."
+     ]
+    },
+    {
+     "id": "edge_urgent_end",
+     "source_id": "gestire_urgenza",
+     "target_id": "fine_inoltro",
+     "label": "Perché la buyer è stata contattata e la richiesta è stata scritta successivamente.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": "percorso_urgente",
+     "source_evidence": [
+      "telefono direttamente alla buyer e la richiesta la scrivo dopo."
+     ]
+    }
+   ],
+   "loops": [],
+   "actor_relationships": [
+    {
+     "actor_id": "delegata_produzione",
+     "organization_id": "produzione",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "responsabile_reparto",
+     "organization_id": "produzione",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "colleghi_produzione",
+     "organization_id": "produzione",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": false
+    },
+    {
+     "actor_id": "buyer",
+     "organization_id": "acquisti",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": false
+    },
+    {
+     "actor_id": "acquisti",
+     "organization_id": "acquisti",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": false
+    },
+    {
+     "actor_id": "finanza",
+     "organization_id": null,
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": false
+    }
+   ],
+   "bpmn_modeling_hints": [
+    {
+     "element": "approvazione richiesta",
+     "hint": "La fonte indica chi approva ma non chiarisce l’ordine rispetto alla raccolta né la gestione dell’approvazione nelle urgenze.",
+     "confidence": "medium"
+    },
+    {
+     "element": "percorso urgente",
+     "hint": "La telefonata è descritta come contatto diretto con la buyer; non è confermato l’invio successivo del modulo scritto.",
+     "confidence": "high"
+    }
+   ],
+   "consultant_findings": [
+    {
+     "id": "finding_finanza_non_confermata",
+     "finding": "Il passaggio in Finanza sopra i 1.500 euro è riferito come prassi passata e la fonte non sa se sia ancora applicato.",
+     "category": "activity",
+     "severity": "warning",
+     "recommendation": "Non inserirlo come ramo operativo corrente finché non è confermato."
+    }
+   ],
+   "unified_elements": [],
+   "structure": null,
+   "drawn_elsewhere": false,
+   "integrated_notes": {},
+   "quality_report": null,
+   "confidence": {
+    "overall": "medium",
+    "weak_points": [
+     "La sequenza tra raccolta e approvazione non è esplicitata.",
+     "La gestione dell’approvazione nelle urgenze non è definita.",
+     "Non è confermato l’invio della richiesta scritta dopo la telefonata urgente.",
+     "Il passaggio in Finanza è storico e non confermato."
+    ]
+   }
+  },
+  "c4_mecnova_controllo_fattura.md": {
+   "schema_version": "1.0",
+   "language": "it",
+   "title": "Gestione acquisto materiali indiretti e servizi",
+   "objective": "Controllare la fattura del fornitore confrontandola con l’ordine e la registrazione della ricezione della merce; registrarla e metterla in pagamento alla scadenza se i tre elementi concordano.",
+   "scope": "Controllo della fattura fornitore dalla ricezione tramite sistema di interscambio fino alla registrazione e messa in pagamento, oppure alla gestione delle discordanze. La regola di autorizzazione prima dell’emissione dell’ordine è rilevata, ma l’emissione dell’ordine non è descritta nel flusso operativo della fonte.",
+   "actors": [
+    {
+     "id": "contabilita_fornitori",
+     "label": "Contabilità fornitori",
+     "kind": "role",
+     "source_evidence": [
+      "Contabilita' fornitori"
+     ]
+    },
+    {
+     "id": "magazzino",
+     "label": "Magazzino",
+     "kind": "role",
+     "source_evidence": [
+      "finche' il magazzino non registra la ricezione"
+     ]
+    },
+    {
+     "id": "acquisti",
+     "label": "Acquisti",
+     "kind": "role",
+     "source_evidence": [
+      "chiede un chiarimento ad Acquisti, che lo risolve con il fornitore"
+     ]
+    },
+    {
+     "id": "responsabile_amministrativo",
+     "label": "Responsabile amministrativo",
+     "kind": "role",
+     "source_evidence": [
+      "approvata da Marco Bellini (Responsabile amministrativo)",
+      "richiedono anche l'autorizzazione del Responsabile amministrativo"
+     ]
+    },
+    {
+     "id": "fornitore",
+     "label": "Fornitore",
+     "kind": "external_party",
+     "source_evidence": [
+      "fattura del fornitore",
+      "che lo risolve con il fornitore"
+     ]
+    },
+    {
+     "id": "sistema_interscambio",
+     "label": "Sistema di interscambio",
+     "kind": "system",
+     "source_evidence": [
+      "tramite il sistema di interscambio"
+     ]
+    }
+   ],
+   "events": [
+    {
+     "id": "inizio_fattura_ricevuta",
+     "label": "Fattura del fornitore ricevuta tramite il sistema di interscambio",
+     "type": "start",
+     "direction": "catch",
+     "timing": null,
+     "definition": "message",
+     "condition": null,
+     "actor_ids": [
+      "contabilita_fornitori",
+      "sistema_interscambio"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "La fattura del fornitore arriva a Contabilita' tramite il sistema di interscambio."
+     ]
+    },
+    {
+     "id": "attesa_registrazione_ricezione",
+     "label": "Attendere la registrazione della ricezione della merce",
+     "type": "intermediate",
+     "direction": "catch",
+     "timing": null,
+     "definition": "conditional",
+     "condition": "Il magazzino ha registrato la ricezione della merce.",
+     "actor_ids": [
+      "contabilita_fornitori",
+      "magazzino"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "La fattura puo' arrivare prima della merce: in quel caso resta in attesa finche' il magazzino non registra la ricezione."
+     ]
+    },
+    {
+     "id": "fine_fattura_messa_in_pagamento",
+     "label": "Fattura registrata e messa in pagamento alla scadenza",
+     "type": "end",
+     "direction": "throw",
+     "timing": "Alla scadenza",
+     "definition": null,
+     "condition": null,
+     "actor_ids": [
+      "contabilita_fornitori"
+     ],
+     "triggers": [],
+     "parallel_multiple": false,
+     "source_evidence": [
+      "Se i tre elementi concordano, Contabilita' registra la fattura e la mette in pagamento alla scadenza."
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "id": "confrontare_documenti",
+     "label": "Confrontare ordine, ricezione e fattura",
+     "description": "Contabilità confronta l'ordine, la registrazione della ricezione della merce e la fattura.",
+     "actor_ids": [
+      "contabilita_fornitori"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Ordine",
+      "Registrazione della ricezione della merce",
+      "Fattura del fornitore"
+     ],
+     "outputs": [
+      "Esito del confronto"
+     ],
+     "source_evidence": [
+      "Contabilita' confronta tre elementi: l'ordine, la registrazione della ricezione della merce e la fattura."
+     ]
+    },
+    {
+     "id": "registrare_e_mettere_in_pagamento",
+     "label": "Registrare la fattura e metterla in pagamento",
+     "description": "Se i tre elementi concordano, Contabilità registra la fattura e la mette in pagamento alla scadenza.",
+     "actor_ids": [
+      "contabilita_fornitori"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Fattura del fornitore"
+     ],
+     "outputs": [
+      "Fattura registrata e messa in pagamento alla scadenza"
+     ],
+     "source_evidence": [
+      "Se i tre elementi concordano, Contabilita' registra la fattura e la mette in pagamento alla scadenza."
+     ]
+    },
+    {
+     "id": "bloccare_e_chiedere_chiarimento",
+     "label": "Bloccare la fattura e chiedere un chiarimento",
+     "description": "In caso di discordanza di prezzo o quantità, Contabilità blocca la fattura e chiede un chiarimento ad Acquisti.",
+     "actor_ids": [
+      "contabilita_fornitori"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Fattura del fornitore",
+      "Esito del confronto"
+     ],
+     "outputs": [
+      "Fattura bloccata",
+      "Richiesta di chiarimento ad Acquisti"
+     ],
+     "source_evidence": [
+      "Se c'e' una discordanza di prezzo o di quantita', Contabilita' blocca la fattura e chiede un chiarimento ad Acquisti"
+     ]
+    },
+    {
+     "id": "risolvere_discordanza_con_fornitore",
+     "label": "Risolvere la discordanza con il fornitore",
+     "description": "Acquisti risolve il chiarimento con il fornitore; una volta chiarita la discordanza, il confronto si ripete.",
+     "actor_ids": [
+      "acquisti"
+     ],
+     "type": "task",
+     "called_process": null,
+     "event_trigger": null,
+     "event_condition": null,
+     "interrupting": false,
+     "compensates_step_id": null,
+     "multiplicity": "single",
+     "inputs": [
+      "Richiesta di chiarimento",
+      "Discordanza di prezzo o quantità"
+     ],
+     "outputs": [
+      "Discordanza chiarita"
+     ],
+     "source_evidence": [
+      "chiede un chiarimento ad Acquisti, che lo risolve con il fornitore. Chiarita la discordanza, il confronto si ripete."
+     ]
+    }
+   ],
+   "sequence": [
+    "inizio_fattura_ricevuta",
+    "confrontare_documenti",
+    "decisione_esito_confronto"
+   ],
+   "decisions": [
+    {
+     "id": "decisione_esito_confronto",
+     "label": "Esito del confronto",
+     "question": "I tre elementi concordano, manca la registrazione della ricezione oppure c’è una discordanza di prezzo o quantità?",
+     "gateway_type": "exclusive",
+     "role": "split",
+     "actor_ids": [
+      "contabilita_fornitori"
+     ],
+     "activation_condition": null,
+     "instantiate": false,
+     "event_gateway_type": "exclusive",
+     "outcomes": [
+      "I tre elementi concordano",
+      "La ricezione della merce non è ancora registrata",
+      "C'è una discordanza di prezzo o di quantità"
+     ],
+     "outcome_details": [
+      {
+       "id": "esito_concorde",
+       "label": "I tre elementi concordano",
+       "condition": "L'ordine, la registrazione della ricezione della merce e la fattura concordano.",
+       "target_ref": "registrare_e_mettere_in_pagamento",
+       "target_path_id": null,
+       "rejoins_at": null,
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se i tre elementi concordano, Contabilita' registra la fattura e la mette in pagamento alla scadenza."
+       ]
+      },
+      {
+       "id": "esito_ricezione_mancante",
+       "label": "La ricezione della merce non è ancora registrata",
+       "condition": "La fattura è arrivata prima della merce e il magazzino non ha ancora registrato la ricezione.",
+       "target_ref": "attesa_registrazione_ricezione",
+       "target_path_id": null,
+       "rejoins_at": "confrontare_documenti",
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "inferred",
+       "source_evidence": [
+        "La fattura puo' arrivare prima della merce: in quel caso resta in attesa finche' il magazzino non registra la ricezione."
+       ]
+      },
+      {
+       "id": "esito_discordanza",
+       "label": "Discordanza di prezzo o di quantità",
+       "condition": "È rilevata una discordanza di prezzo o di quantità.",
+       "target_ref": "bloccare_e_chiedere_chiarimento",
+       "target_path_id": null,
+       "rejoins_at": "confrontare_documenti",
+       "ends_process": false,
+       "is_default": false,
+       "certainty": "explicit",
+       "source_evidence": [
+        "Se c'e' una discordanza di prezzo o di quantita', Contabilita' blocca la fattura e chiede un chiarimento ad Acquisti"
+       ]
+      }
+     ],
+     "source_evidence": [
+      "Se i tre elementi concordano",
+      "Se c'e' una discordanza di prezzo o di quantita'",
+      "La fattura puo' arrivare prima della merce: in quel caso resta in attesa finche' il magazzino non registra la ricezione."
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "id": "handoff_chiarimento_acquisti",
+     "from_actor_id": "contabilita_fornitori",
+     "to_actor_id": "acquisti",
+     "artifact": "Richiesta di chiarimento sulla discordanza",
+     "trigger": "Contabilità rileva una discordanza di prezzo o di quantità e chiede un chiarimento.",
+     "source_evidence": [
+      "Contabilita' blocca la fattura e chiede un chiarimento ad Acquisti"
+     ]
+    },
+    {
+     "id": "handoff_chiarimento_fornitore",
+     "from_actor_id": "acquisti",
+     "to_actor_id": "fornitore",
+     "artifact": "Chiarimento sulla discordanza",
+     "trigger": "Acquisti risolve la discordanza con il fornitore.",
+     "source_evidence": [
+      "che lo risolve con il fornitore"
+     ]
+    }
+   ],
+   "data_objects": [
+    {
+     "id": "ordine",
+     "label": "Ordine",
+     "kind": "document",
+     "source_evidence": [
+      "l'ordine"
+     ]
+    },
+    {
+     "id": "registrazione_ricezione_merce",
+     "label": "Registrazione della ricezione della merce",
+     "kind": "record",
+     "source_evidence": [
+      "la registrazione della ricezione della merce",
+      "il magazzino non registra la ricezione"
+     ]
+    },
+    {
+     "id": "fattura_fornitore",
+     "label": "Fattura del fornitore",
+     "kind": "document",
+     "source_evidence": [
+      "La fattura del fornitore"
+     ]
+    }
+   ],
+   "participants": [
+    {
+     "id": "participant_mecnova",
+     "label": "MECNOVA S.r.l.",
+     "actor_id": null,
+     "kind": "organization",
+     "responsibility": "other",
+     "bpmn_container": "pool",
+     "parent_pool_id": null,
+     "rationale": "Organizzazione in cui operano Contabilità, Magazzino, Acquisti e il Responsabile amministrativo.",
+     "source_evidence": [
+      "MECNOVA S.r.l."
+     ]
+    },
+    {
+     "id": "participant_fornitore",
+     "label": "Fornitore",
+     "actor_id": "fornitore",
+     "kind": "organization",
+     "responsibility": "service_provider",
+     "bpmn_container": "black_box",
+     "parent_pool_id": null,
+     "rationale": "Partecipante esterno citato come interlocutore di Acquisti; la fonte non descrive le sue attività.",
+     "source_evidence": [
+      "fattura del fornitore",
+      "che lo risolve con il fornitore"
+     ]
+    },
+    {
+     "id": "participant_sistema_interscambio",
+     "label": "Sistema di interscambio",
+     "actor_id": "sistema_interscambio",
+     "kind": "system",
+     "responsibility": "intermediary",
+     "bpmn_container": "black_box",
+     "parent_pool_id": null,
+     "rationale": "Canale attraverso cui arriva la fattura; la fonte non ne descrive le attività interne.",
+     "source_evidence": [
+      "tramite il sistema di interscambio"
+     ]
+    },
+    {
+     "id": "participant_contabilita",
+     "label": "Contabilità fornitori",
+     "actor_id": "contabilita_fornitori",
+     "kind": "role",
+     "responsibility": "executor",
+     "bpmn_container": "lane",
+     "parent_pool_id": "participant_mecnova",
+     "rationale": "Esegue il controllo e la gestione della fattura.",
+     "source_evidence": [
+      "Contabilita' confronta tre elementi"
+     ]
+    },
+    {
+     "id": "participant_magazzino",
+     "label": "Magazzino",
+     "actor_id": "magazzino",
+     "kind": "role",
+     "responsibility": "executor",
+     "bpmn_container": "lane",
+     "parent_pool_id": "participant_mecnova",
+     "rationale": "La fonte attribuisce al Magazzino la registrazione della ricezione della merce, senza descriverne il flusso operativo.",
+     "source_evidence": [
+      "finche' il magazzino non registra la ricezione"
+     ]
+    },
+    {
+     "id": "participant_acquisti",
+     "label": "Acquisti",
+     "actor_id": "acquisti",
+     "kind": "role",
+     "responsibility": "executor",
+     "bpmn_container": "lane",
+     "parent_pool_id": "participant_mecnova",
+     "rationale": "Gestisce con il fornitore il chiarimento delle discordanze.",
+     "source_evidence": [
+      "chiede un chiarimento ad Acquisti, che lo risolve con il fornitore"
+     ]
+    },
+    {
+     "id": "participant_responsabile_amministrativo",
+     "label": "Responsabile amministrativo",
+     "actor_id": "responsabile_amministrativo",
+     "kind": "role",
+     "responsibility": "decision_owner",
+     "bpmn_container": "lane",
+     "parent_pool_id": "participant_mecnova",
+     "rationale": "La fonte lo indica come soggetto la cui autorizzazione è richiesta per gli acquisti sopra la soglia indicata; il passaggio autorizzativo non è descritto nel flusso della fattura.",
+     "source_evidence": [
+      "richiedono anche l'autorizzazione del Responsabile amministrativo"
+     ]
+    }
+   ],
+   "bpmn_topology": {
+    "pools": [
+     {
+      "id": "pool_mecnova",
+      "label": "MECNOVA S.r.l.",
+      "participant_id": "participant_mecnova",
+      "actor_ids": [
+       "contabilita_fornitori",
+       "magazzino",
+       "acquisti",
+       "responsabile_amministrativo"
+      ],
+      "is_external": false,
+      "rendering_intent": "expanded",
+      "rationale": "Le attività interne citate sono rappresentabili come lane distinte."
+     },
+     {
+      "id": "pool_fornitore",
+      "label": "Fornitore",
+      "participant_id": "participant_fornitore",
+      "actor_ids": [
+       "fornitore"
+      ],
+      "is_external": true,
+      "rendering_intent": "black_box",
+      "rationale": "Il fornitore è interlocutore esterno, ma la fonte non ne dettaglia le attività."
+     },
+     {
+      "id": "pool_sistema_interscambio",
+      "label": "Sistema di interscambio",
+      "participant_id": "participant_sistema_interscambio",
+      "actor_ids": [
+       "sistema_interscambio"
+      ],
+      "is_external": true,
+      "rendering_intent": "black_box",
+      "rationale": "La fonte lo cita come canale di arrivo della fattura, senza descriverne il funzionamento."
+     }
+    ],
+    "lanes": [
+     {
+      "id": "lane_contabilita",
+      "label": "Contabilità fornitori",
+      "pool_id": "pool_mecnova",
+      "participant_id": "participant_contabilita",
+      "actor_ids": [
+       "contabilita_fornitori"
+      ],
+      "role": "Controllo e gestione della fattura",
+      "rationale": "Ruolo esplicitamente incaricato del confronto e della gestione della fattura."
+     },
+     {
+      "id": "lane_magazzino",
+      "label": "Magazzino",
+      "pool_id": "pool_mecnova",
+      "participant_id": "participant_magazzino",
+      "actor_ids": [
+       "magazzino"
+      ],
+      "role": "Registrazione della ricezione della merce",
+      "rationale": "La registrazione della ricezione è una condizione per il confronto completo."
+     },
+     {
+      "id": "lane_acquisti",
+      "label": "Acquisti",
+      "pool_id": "pool_mecnova",
+      "participant_id": "participant_acquisti",
+      "actor_ids": [
+       "acquisti"
+      ],
+      "role": "Chiarimento delle discordanze",
+      "rationale": "Ruolo incaricato di risolvere il chiarimento con il fornitore."
+     },
+     {
+      "id": "lane_responsabile_amministrativo",
+      "label": "Responsabile amministrativo",
+      "pool_id": "pool_mecnova",
+      "participant_id": "participant_responsabile_amministrativo",
+      "actor_ids": [
+       "responsabile_amministrativo"
+      ],
+      "role": "Autorizzazione degli acquisti soggetti alla regola",
+      "rationale": "La fonte richiede la sua autorizzazione per gli acquisti che soddisfano la soglia."
+     }
+    ],
+    "message_flows": [
+     {
+      "id": "message_flow_fattura",
+      "label": "Invio della fattura tramite il sistema di interscambio",
+      "from_participant_id": "participant_fornitore",
+      "to_participant_id": "participant_contabilita",
+      "from_actor_id": "fornitore",
+      "to_actor_id": "contabilita_fornitori",
+      "source_ref": null,
+      "target_ref": "inizio_fattura_ricevuta",
+      "artifact": "Fattura del fornitore",
+      "trigger": "La fattura arriva a Contabilità tramite il sistema di interscambio.",
+      "source_evidence": [
+       "La fattura del fornitore arriva a Contabilita' tramite il sistema di interscambio."
+      ]
+     },
+     {
+      "id": "message_flow_chiarimento",
+      "label": "Chiarimento della discordanza con il fornitore",
+      "from_participant_id": "participant_mecnova",
+      "to_participant_id": "participant_fornitore",
+      "from_actor_id": "acquisti",
+      "to_actor_id": "fornitore",
+      "source_ref": "risolvere_discordanza_con_fornitore",
+      "target_ref": null,
+      "artifact": "Chiarimento sulla discordanza",
+      "trigger": "Acquisti risolve la discordanza con il fornitore.",
+      "source_evidence": [
+       "che lo risolve con il fornitore"
+      ]
+     }
+    ],
+    "black_box_participant_ids": [
+     "participant_fornitore",
+     "participant_sistema_interscambio"
+    ],
+    "out_of_scope_participant_ids": [],
+    "rationale": "La mappa operativa interna riguarda il controllo della fattura. Fornitore e sistema di interscambio sono mantenuti come partecipanti non dettagliati."
+   },
+   "document_requirements": [
+    {
+     "id": "req_fattura_fornitore",
+     "label": "Fattura del fornitore ricevuta tramite sistema di interscambio",
+     "data_object_id": "fattura_fornitore",
+     "required_when": "All'avvio del controllo della fattura.",
+     "provided_by_actor_id": "fornitore",
+     "received_by_actor_id": "contabilita_fornitori",
+     "validation_owner_actor_id": "contabilita_fornitori",
+     "mandatory": true,
+     "source_evidence": [
+      "La fattura del fornitore arriva a Contabilita' tramite il sistema di interscambio."
+     ]
+    },
+    {
+     "id": "req_ordine",
+     "label": "Ordine da confrontare con fattura e ricezione",
+     "data_object_id": "ordine",
+     "required_when": "Per il confronto dei tre elementi.",
+     "provided_by_actor_id": null,
+     "received_by_actor_id": "contabilita_fornitori",
+     "validation_owner_actor_id": "contabilita_fornitori",
+     "mandatory": true,
+     "source_evidence": [
+      "Contabilita' confronta tre elementi: l'ordine, la registrazione della ricezione della merce e la fattura."
+     ]
+    },
+    {
+     "id": "req_registrazione_ricezione",
+     "label": "Registrazione della ricezione della merce",
+     "data_object_id": "registrazione_ricezione_merce",
+     "required_when": "Per il confronto dei tre elementi; se non è ancora disponibile, il controllo resta in attesa della registrazione.",
+     "provided_by_actor_id": "magazzino",
+     "received_by_actor_id": "contabilita_fornitori",
+     "validation_owner_actor_id": "contabilita_fornitori",
+     "mandatory": true,
+     "source_evidence": [
+      "Contabilita' confronta tre elementi: l'ordine, la registrazione della ricezione della merce e la fattura.",
+      "La fattura puo' arrivare prima della merce: in quel caso resta in attesa finche' il magazzino non registra la ricezione."
+     ]
+    }
+   ],
+   "input_outputs": [
+    {
+     "step": "confrontare_documenti",
+     "input": [
+      "Ordine",
+      "Registrazione della ricezione della merce",
+      "Fattura del fornitore"
+     ],
+     "output": [
+      "Esito del confronto"
+     ]
+    },
+    {
+     "step": "registrare_e_mettere_in_pagamento",
+     "input": [
+      "Fattura del fornitore"
+     ],
+     "output": [
+      "Fattura registrata e messa in pagamento alla scadenza"
+     ]
+    },
+    {
+     "step": "bloccare_e_chiedere_chiarimento",
+     "input": [
+      "Fattura del fornitore",
+      "Esito del confronto"
+     ],
+     "output": [
+      "Fattura bloccata",
+      "Richiesta di chiarimento ad Acquisti"
+     ]
+    },
+    {
+     "step": "risolvere_discordanza_con_fornitore",
+     "input": [
+      "Richiesta di chiarimento",
+      "Discordanza di prezzo o quantità"
+     ],
+     "output": [
+      "Discordanza chiarita"
+     ]
+    }
+   ],
+   "exceptions": [
+    {
+     "id": "eccezione_discordanza",
+     "label": "Discordanza di prezzo o di quantità",
+     "trigger": "Il confronto rileva una discordanza di prezzo o di quantità.",
+     "handling": "Bloccare la fattura e chiedere un chiarimento",
+     "kind": "conditional",
+     "attached_to_step_id": "confrontare_documenti",
+     "interrupting": false,
+     "is_defined": true
+    }
+   ],
+   "controls": [
+    {
+     "id": "controllo_confronto_tre_elementi",
+     "label": "Confronto tra ordine, ricezione e fattura",
+     "control_type": "document_correctness",
+     "checked_item": "Concordanza tra ordine, registrazione della ricezione della merce e fattura, con attenzione alle discordanze di prezzo o quantità.",
+     "control_owner_actor_id": "contabilita_fornitori",
+     "subject_ids": [
+      "ordine",
+      "registrazione_ricezione_merce",
+      "fattura_fornitore"
+     ],
+     "pass_condition": "I tre elementi concordano.",
+     "fail_condition": "È presente una discordanza di prezzo o di quantità; se manca ancora la registrazione della ricezione, la fattura resta in attesa.",
+     "pass_target_ref": "registrare_e_mettere_in_pagamento",
+     "fail_target_ref": "bloccare_e_chiedere_chiarimento",
+     "source_evidence": [
+      "Contabilita' confronta tre elementi: l'ordine, la registrazione della ricezione della merce e la fattura.",
+      "Se i tre elementi concordano",
+      "Se c'e' una discordanza di prezzo o di quantita'"
+     ]
+    }
+   ],
+   "business_rules": [
+    "Se i tre elementi concordano, Contabilità registra la fattura e la mette in pagamento alla scadenza.",
+    "Se la fattura arriva prima della merce, resta in attesa finché il Magazzino non registra la ricezione.",
+    "Se c'è una discordanza di prezzo o di quantità, Contabilità blocca la fattura e chiede un chiarimento ad Acquisti; chiarita la discordanza, il confronto si ripete.",
+    "Dal 1 settembre 2026 gli acquisti di importo imponibile pari o superiore a 1.000 euro richiedono anche l'autorizzazione del Responsabile amministrativo prima dell'emissione dell'ordine."
+   ],
+   "structured_business_rules": [
+    {
+     "id": "regola_autorizzazione_soglia",
+     "label": "Autorizzazione del Responsabile amministrativo per acquisti sopra soglia",
+     "condition": "Dal 1 settembre 2026, importo imponibile pari o superiore a 1.000 euro.",
+     "consequence": "È richiesta anche l'autorizzazione del Responsabile amministrativo prima dell'emissione dell'ordine.",
+     "applies_to_ids": [
+      "responsabile_amministrativo",
+      "ordine"
+     ],
+     "certainty": "explicit",
+     "source_evidence": [
+      "Dal 1 settembre 2026 gli acquisti di importo imponibile pari o superiore a 1.000 euro richiedono anche l'autorizzazione del Responsabile amministrativo prima dell'emissione dell'ordine."
+     ]
+    }
+   ],
+   "assumptions": [],
+   "unknowns": [],
+   "narrative_focus": [
+    "La fonte descrive il controllo della fattura fornitore, non l'intero processo di acquisto.",
+    "La registrazione della ricezione da parte del Magazzino è considerata una condizione attesa dal controllo; le attività interne del Magazzino non sono descritte.",
+    "La messa in pagamento alla scadenza è l'esito descritto; la fonte non descrive l'esecuzione materiale del pagamento."
+   ],
+   "boundaries": {
+    "trigger": "La fattura del fornitore arriva a Contabilità tramite il sistema di interscambio.",
+    "start_event": "inizio_fattura_ricevuta",
+    "success_end": "fine_fattura_messa_in_pagamento",
+    "failure_ends": [],
+    "terminating_ends": [],
+    "in_scope": [
+     "Ricezione della fattura tramite il sistema di interscambio",
+     "Confronto tra ordine, registrazione della ricezione della merce e fattura",
+     "Attesa della registrazione della ricezione quando la fattura arriva prima della merce",
+     "Blocco della fattura e chiarimento delle discordanze di prezzo o quantità",
+     "Registrazione della fattura e messa in pagamento alla scadenza"
+    ],
+    "out_of_scope": [
+     "Emissione dell'ordine e attività precedenti al suo invio, salvo la regola di autorizzazione riportata",
+     "Registrazione della ricezione da parte del Magazzino, oltre alla condizione che sblocca l'attesa",
+     "Esecuzione materiale del pagamento"
+    ]
+   },
+   "main_success_path": [
+    "inizio_fattura_ricevuta",
+    "confrontare_documenti",
+    "decisione_esito_confronto",
+    "registrare_e_mettere_in_pagamento",
+    "fine_fattura_messa_in_pagamento"
+   ],
+   "alternative_paths": [
+    {
+     "id": "path_attesa_ricezione",
+     "label": "Fattura arrivata prima della merce",
+     "trigger_or_condition": "La fattura arriva prima della merce e il Magazzino non ha ancora registrato la ricezione.",
+     "sequence": [
+      "confrontare_documenti",
+      "decisione_esito_confronto",
+      "attesa_registrazione_ricezione",
+      "confrontare_documenti"
+     ],
+     "rejoins_at": "confrontare_documenti",
+     "ends_at": null,
+     "is_confirmed": true
+    },
+    {
+     "id": "path_discordanza",
+     "label": "Discordanza di prezzo o quantità",
+     "trigger_or_condition": "Il confronto rileva una discordanza di prezzo o di quantità.",
+     "sequence": [
+      "confrontare_documenti",
+      "decisione_esito_confronto",
+      "bloccare_e_chiedere_chiarimento",
+      "risolvere_discordanza_con_fornitore",
+      "confrontare_documenti"
+     ],
+     "rejoins_at": "confrontare_documenti",
+     "ends_at": null,
+     "is_confirmed": true
+    }
+   ],
+   "out_of_scope_alternatives": [],
+   "flow_edges": [
+    {
+     "id": "edge_inizio_confronto",
+     "source_id": "inizio_fattura_ricevuta",
+     "target_id": "confrontare_documenti",
+     "label": "La fattura ricevuta avvia il confronto con ordine e registrazione della ricezione.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "La fattura del fornitore arriva a Contabilita' tramite il sistema di interscambio."
+     ]
+    },
+    {
+     "id": "edge_confronto_decisione",
+     "source_id": "confrontare_documenti",
+     "target_id": "decisione_esito_confronto",
+     "label": "Il confronto produce l'esito da instradare.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Contabilita' confronta tre elementi: l'ordine, la registrazione della ricezione della merce e la fattura."
+     ]
+    },
+    {
+     "id": "edge_esito_concorde",
+     "source_id": "decisione_esito_confronto",
+     "target_id": "registrare_e_mettere_in_pagamento",
+     "label": "Si prosegue quando ordine, registrazione della ricezione e fattura concordano.",
+     "condition": "I tre elementi concordano.",
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Se i tre elementi concordano, Contabilita' registra la fattura e la mette in pagamento alla scadenza."
+     ]
+    },
+    {
+     "id": "edge_esito_ricezione_mancante",
+     "source_id": "decisione_esito_confronto",
+     "target_id": "attesa_registrazione_ricezione",
+     "label": "Si attende quando la fattura è arrivata prima della merce e manca la registrazione della ricezione.",
+     "condition": "Il Magazzino non ha ancora registrato la ricezione.",
+     "kind": "sequence",
+     "path_id": "path_attesa_ricezione",
+     "source_evidence": [
+      "La fattura puo' arrivare prima della merce: in quel caso resta in attesa finche' il magazzino non registra la ricezione."
+     ]
+    },
+    {
+     "id": "edge_attesa_riconfronto",
+     "source_id": "attesa_registrazione_ricezione",
+     "target_id": "confrontare_documenti",
+     "label": "La registrazione della ricezione consente di ripetere il confronto.",
+     "condition": "Il Magazzino ha registrato la ricezione della merce.",
+     "kind": "sequence",
+     "path_id": "path_attesa_ricezione",
+     "source_evidence": [
+      "resta in attesa finche' il magazzino non registra la ricezione"
+     ]
+    },
+    {
+     "id": "edge_esito_discordanza",
+     "source_id": "decisione_esito_confronto",
+     "target_id": "bloccare_e_chiedere_chiarimento",
+     "label": "Si blocca la fattura quando c'è una discordanza di prezzo o quantità.",
+     "condition": "È rilevata una discordanza di prezzo o di quantità.",
+     "kind": "sequence",
+     "path_id": "path_discordanza",
+     "source_evidence": [
+      "Se c'e' una discordanza di prezzo o di quantita', Contabilita' blocca la fattura e chiede un chiarimento ad Acquisti"
+     ]
+    },
+    {
+     "id": "edge_blocco_risoluzione",
+     "source_id": "bloccare_e_chiedere_chiarimento",
+     "target_id": "risolvere_discordanza_con_fornitore",
+     "label": "La richiesta di chiarimento passa ad Acquisti, che la risolve con il fornitore.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": "path_discordanza",
+     "source_evidence": [
+      "chiede un chiarimento ad Acquisti, che lo risolve con il fornitore"
+     ]
+    },
+    {
+     "id": "edge_risoluzione_riconfronto",
+     "source_id": "risolvere_discordanza_con_fornitore",
+     "target_id": "confrontare_documenti",
+     "label": "Dopo il chiarimento della discordanza si ripete il confronto.",
+     "condition": "La discordanza è stata chiarita.",
+     "kind": "sequence",
+     "path_id": "path_discordanza",
+     "source_evidence": [
+      "Chiarita la discordanza, il confronto si ripete."
+     ]
+    },
+    {
+     "id": "edge_registrazione_fine",
+     "source_id": "registrare_e_mettere_in_pagamento",
+     "target_id": "fine_fattura_messa_in_pagamento",
+     "label": "La fattura registrata e messa in pagamento alla scadenza conclude il flusso descritto.",
+     "condition": null,
+     "kind": "sequence",
+     "path_id": null,
+     "source_evidence": [
+      "Contabilita' registra la fattura e la mette in pagamento alla scadenza."
+     ]
+    }
+   ],
+   "loops": [
+    {
+     "id": "loop_riconfronto",
+     "label": "Ripetere il confronto dopo la ricezione o il chiarimento",
+     "repeated_steps": [
+      "confrontare_documenti",
+      "decisione_esito_confronto"
+     ],
+     "condition": "La ricezione della merce viene registrata oppure la discordanza viene chiarita.",
+     "exit_condition": "I tre elementi concordano e la fattura viene registrata e messa in pagamento alla scadenza."
+    }
+   ],
+   "actor_relationships": [
+    {
+     "actor_id": "contabilita_fornitori",
+     "organization_id": "participant_mecnova",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "magazzino",
+     "organization_id": "participant_mecnova",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "acquisti",
+     "organization_id": "participant_mecnova",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "responsabile_amministrativo",
+     "organization_id": "participant_mecnova",
+     "relationship": "internal_role",
+     "bpmn_pool_candidate": false,
+     "bpmn_lane_candidate": true
+    },
+    {
+     "actor_id": "fornitore",
+     "organization_id": "participant_fornitore",
+     "relationship": "external_participant",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": false
+    },
+    {
+     "actor_id": "sistema_interscambio",
+     "organization_id": "participant_sistema_interscambio",
+     "relationship": "system",
+     "bpmn_pool_candidate": true,
+     "bpmn_lane_candidate": false
+    }
+   ],
+   "bpmn_modeling_hints": [
+    {
+     "element": "attesa_registrazione_ricezione",
+     "hint": "Rappresentare come evento intermedio condizionale di attesa della registrazione della ricezione, non come attività di Contabilità.",
+     "confidence": "high"
+    },
+    {
+     "element": "decisione_esito_confronto",
+     "hint": "Usare un gateway esclusivo con esiti concordanza, ricezione non ancora registrata e discordanza di prezzo o quantità.",
+     "confidence": "high"
+    },
+    {
+     "element": "regola_autorizzazione_soglia",
+     "hint": "Mantenere la regola sull'autorizzazione prima dell'emissione dell'ordine fuori dal flusso principale descritto della fattura.",
+     "confidence": "high"
+    }
+   ],
+   "consultant_findings": [
+    {
+     "id": "finding_scope_fonte",
+     "finding": "La fonte è una nota operativa sul controllo della fattura: non descrive il processo completo di acquisto, l'emissione dell'ordine o l'esecuzione del pagamento.",
+     "category": "scope",
+     "severity": "note",
+     "recommendation": "Mantenere la mappa limitata al controllo della fattura e riportare separatamente la regola di autorizzazione dell'ordine."
+    },
+    {
+     "id": "finding_regola_autorizzazione_fuori_flusso",
+     "finding": "La fonte impone l'autorizzazione del Responsabile amministrativo prima dell'emissione dell'ordine per gli acquisti dal 1 settembre 2026 con importo imponibile pari o superiore a 1.000 euro, ma non descrive le attività di emissione o autorizzazione dell'ordine.",
+     "category": "scope",
+     "severity": "note",
+     "recommendation": "Non aggiungere attività operative di approvazione o emissione dell'ordine a questo flusso senza una fonte che le descriva."
+    }
+   ],
+   "unified_elements": [],
+   "structure": null,
+   "drawn_elsewhere": false,
+   "integrated_notes": {},
+   "quality_report": null,
+   "confidence": {
+    "overall": "medium",
+    "weak_points": [
+     "La fonte dettaglia il controllo della fattura ma non l'intero processo di acquisto.",
+     "Le modalità di registrazione della ricezione e di gestione dell'autorizzazione dell'ordine non sono descritte."
+    ]
+   }
+  }
+ },
+ "verdict": {
+  "groups": [
+   {
+    "kind": "actor",
+    "element_ids": [
+     "acquisti",
+     "buyer"
+    ],
+    "reason": "Buyer è il ruolo svolto nell’Ufficio Acquisti: le fonti presentano Sara come «Buyer, Ufficio Acquisti».",
+    "same_outcomes": []
+   },
+   {
+    "kind": "actor",
+    "element_ids": [
+     "contabilita",
+     "contabilita_fornitori"
+    ],
+    "reason": "La Contabilità che vede la fattura è descritta nell’altra voce come Contabilità fornitori, responsabile del controllo della fattura.",
+    "same_outcomes": []
+   },
+   {
+    "kind": "decision",
+    "element_ids": [
+     "richiesta_completa",
+     "decision_completezza"
+    ],
+    "reason": "Sono il controllo della completezza della richiesta da parte di Acquisti/Buyer; una voce specifica codice e importo, l’altra aggiunge quantità e centro di costo.",
+    "same_outcomes": [
+     [
+      "Codice e importo presenti",
+      "Completa"
+     ],
+     [
+      "Manca il codice o l'importo",
+      "Incompleta"
+     ]
+    ]
+   }
+  ],
+  "handoffs": [
+   {
+    "from_id": "compilare_inviare_richiesta",
+    "to_id": "start_richiesta",
+    "reason": "Il tecnico invia la richiesta ad Acquisti, dove la Buyer racconta che il processo riprende quando la richiesta arriva."
+   },
+   {
+    "from_id": "inoltrare_richiesta",
+    "to_id": "start_richiesta",
+    "reason": "La delegata invia la richiesta ad Acquisti e la Buyer inizia il proprio pezzo quando riceve una richiesta."
+   }
+  ],
+  "process_start_id": null
+ }
+}
