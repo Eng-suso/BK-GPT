@@ -244,6 +244,34 @@ if (only.includes("times")) {
   await shot("12-tempi", times.getByRole("region", { name: PAIRS[0].join(" → ") }));
 }
 
+// Scostamenti per impatto e lotti, a parita' dei gruppi del report.
+if (only.includes("diagnostics")) {
+  const wanted = dock.getByRole("group", { name: "Scostamenti per impatto" });
+  const settled = () => dock.locator('[role="group"][aria-label="Scostamenti per impatto"]:not([aria-busy])').waitFor({ timeout: LONG });
+  const table = async (name) => flat(await dock.getByRole("region", { name }).locator("tbody tr").allInnerTexts());
+  await step("diagnosi", async () => {
+    await goTo("Confronti");
+    await wanted.getByRole("combobox").first().waitFor({ timeout: LONG });
+    await settled();
+  });
+  screen.deviations = await table("Scostamenti per impatto");
+  await step("a parità dei gruppi", async () => {
+    await wanted.getByRole("combobox", { name: "A parità di", exact: true }).selectOption("Item Category");
+    await settled();
+    await wanted.getByRole("combobox", { name: "Dimensione aggiuntiva", exact: true }).selectOption("Document Type");
+    await settled();
+  });
+  screen.deviations_within = await table("Scostamenti per impatto");
+  await shot("13-scostamenti", dock.getByRole("region", { name: "Scostamenti per impatto" }));
+  const shared = dock.getByRole("combobox", { name: "Documento comune a più casi" });
+  if (await shared.count()) {
+    screen.shared = flat(await shared.locator("option").allInnerTexts());
+    await step("documento comune", async () => { await shared.selectOption({ index: 1 }); await settled(); });
+  }
+  screen.batches = await table("Lotti e ricorrenze");
+  await shot("14-lotti", dock.getByRole("region", { name: "Lotti e ricorrenze" }));
+}
+
 await browser.close();
 writeFileSync(`${args.out}/screen-${only.join("-")}.json`, `${JSON.stringify({ captured_at: new Date().toISOString(), process: processUrl, screen, seconds, errors: [...new Set(errors)] }, null, 2)}\n`);
 console.log(JSON.stringify(screen.models ?? [], null, 1), errors);
