@@ -95,7 +95,22 @@ Le edizioni non si confrontano fra loro. Un campione prende un log ogni N nell'o
 dell'edizione. Per confrontare una modifica si
 rifanno gli stessi log e si usa `compare`.
 
-## 5. Limiti
+## 5. OC-M1: stesse risposte, tempo e memoria
+
+`case_baseline.py check` prima (`cce836f6`) e dopo (`a70de518`), uno alla volta sulla stessa macchina, 2026-12-24.
+
+| Log | Risposte | Prima | Dopo | Differenza | Memoria prima e dopo |
+| --- | --- | --- | --- | --- | --- |
+| BPI 2019 | 10 motori su 10 identici | 343 s | 363 s | +6% | 7.643 MB, 7.643 MB |
+| BPI 2017 | 10 motori su 10 identici | 159 s | 154 s | −4% | 5.645 MB, 5.645 MB |
+| BPI 2019 demo | identiche, in CI | | | | |
+
+- Una misura sola per versione. Lo stesso codice di prima ha dato anche 275 e 291 s su BPI 2019: la macchina oscilla più della differenza.
+- L'unico passo che OC-M1 cambia davvero è la lettura con le colonne: 22,6 e 23,7 s su BPI 2019, 14,2 e 10,2 s su BPI 2017.
+- Una prima versione superava il limite del 10%: due oggetti per riga facevano lavorare di continuo il raccoglitore di memoria. Ora sta fermo
+  mentre nascono gli eventi.
+
+## 6. Limiti
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
