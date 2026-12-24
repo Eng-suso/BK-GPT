@@ -8,7 +8,7 @@ Chi chiama tiene il ritocco solo se la sua misura migliora.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 
 from backend.eventlog.discovery import Block, Trace, project, split_choice, split_order, split_together
@@ -37,12 +37,33 @@ def touch_ups(block: Block) -> Iterator[Block]:
         yield replace(block, kind="sequence", children=children[::-1])
     if kind == "flow":
         for at in range(len(block.links)):
-            yield replace(block, links=block.links[:at] + block.links[at + 1:])
+            links = block.links[:at] + block.links[at + 1:]
+            if _joined(links, len(children)):
+                yield replace(block, links=links)
     for at, child in enumerate(children):
         for touched in touch_ups(child):
             if touched.kind == "nothing" and kind in ("flow", "loop"):
                 continue  # Un nodo vuoto in un percorso: si toglie il percorso, non si svuota.
             yield replace(block, children=(*children[:at], touched, *children[at + 1:]))
+
+
+def _joined(links: Sequence[tuple[int | None, int | None, int]], nodes: int) -> bool:
+    """Se da ogni nodo si arriva dall'inizio e si va alla fine: altrimenti resterebbe un'attivita' scollegata."""
+    onward = [(begin, end) for begin, end, _ in links]
+    return all(
+        len(_met(ways)) == nodes for ways in (onward, [(end, begin) for begin, end in onward])
+    )
+
+
+def _met(ways: list[tuple[int | None, int | None]]) -> set[int]:
+    found: set[int] = set()
+    pending: list[int | None] = [None]
+    while pending:
+        at = pending.pop()
+        reached = {end for begin, end in ways if begin == at and end is not None} - found
+        found |= reached
+        pending.extend(reached)
+    return found
 
 
 def recounted(block: Block, log: Counter[Trace]) -> Block:

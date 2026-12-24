@@ -83,3 +83,11 @@ def test_a_touch_up_changes_one_piece():
 
     assert _made("sequence", _step("b"), _step("a")) in list(touch_ups(row))
     assert any(child.children and child.children[0].kind == "parallel" for child in touch_ups(row))
+
+
+def test_a_touch_up_never_cuts_the_only_way_to_an_activity() -> None:
+    steps = tuple(Block("step", 1, name) for name in "abc")
+    # a e b si raggiungono solo in fila; c ha due strade per arrivarci.
+    links = ((None, 0, 1), (0, 1, 1), (1, 2, 1), (0, 2, 1), (2, None, 1))
+    cut = [found.links for found in touch_ups(Block("flow", 1, children=steps, links=links)) if found.kind == "flow" and found.children == steps]
+    assert cut == [tuple(link for link in links if link != (0, 2, 1))]
