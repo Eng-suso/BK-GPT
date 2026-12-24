@@ -106,7 +106,11 @@ def test_separate_processes_are_born_whole(big):
     assert big.call("get", f"/projects/{big.project}/impact")["sources"] == 2
 
     with acting_as(big.tenant):
+        # Gli estratti li legge solo il processo per cui sono nati: a tutto il progetto sarebbero fonti doppie.
+        assert len(wd.list_project_sources(big.project)) == 2
         for one in born:
+            read = wd.list_project_sources(big.project, read_by_process=one["process_id"])
+            assert {source["process_id"] for source in read} == {big.origin, one["process_id"]}
             snapshot = build_process_snapshot(one["process_id"])
             assert snapshot.plan_is_current and snapshot.has_semantic_model
             assert snapshot.evidence_count

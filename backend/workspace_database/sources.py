@@ -63,7 +63,6 @@ def source_to_dict(source: WorkspaceSource) -> dict:
         # Stringa vuota e non `None`: chi legge confronta impronte, e un `None`
         # fra due confronti si comporta in modo diverso da un testo assente.
         "content_hash": getattr(source, "content_hash", None) or "",
-        "extract_of": source.extract_of,
         "byte_size": source.byte_size,
         "mime_type": source.mime_type,
         "acquisition_status": source.acquisition_status,
@@ -75,13 +74,18 @@ def source_to_dict(source: WorkspaceSource) -> dict:
     }
 
 
-def list_project_sources(project_id: str, *, include_client: bool = False) -> list[dict]:
+def list_project_sources(
+    project_id: str, *, include_client: bool = False, read_by_process: str | None = None
+) -> list[dict]:
     """Le fonti di un progetto e, con `include_client`, quelle del suo cliente.
 
     Una fonte del cliente (P1.16) vale per tutti i suoi progetti: compare nelle
     Fonti di ognuno, con `project_id` vuoto, e nel contesto degli agenti. Il
     default resta il solo progetto: il set di fonti di un piano di processo non
     le legge ancora, e cambiarlo qui l'avrebbe cambiato in silenzio.
+
+    Gli estratti nati dalla suddivisione di un processo ripetono parole di una fonte che
+    e' gia' nell'elenco: li riceve solo il processo per cui sono nati, `read_by_process`.
     """
     with workspace_connection() as session:
         project = tenant_row(session, WorkspaceProject, project_id)
@@ -98,6 +102,7 @@ def list_project_sources(project_id: str, *, include_client: bool = False) -> li
             select(WorkspaceSource)
             .where(owned)
             .where(WorkspaceSource.tenant_id == tenant_id())
+            .where(or_(WorkspaceSource.extract_of.is_(None), WorkspaceSource.process_id == read_by_process))
             .order_by(WorkspaceSource.name)
         )
         sources = session.execute(statement).scalars().all()

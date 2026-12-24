@@ -89,7 +89,7 @@ def authoritative_process_sources(project_id: str, process_id: str) -> list[dict
 
     records = [
         item
-        for item in workspace_database.list_project_sources(project_id)
+        for item in workspace_database.list_project_sources(project_id, read_by_process=process_id)
         if item.get("process_id") in {None, process_id}
         and item.get("status", "reference") in {"reference", "approved"}
     ]

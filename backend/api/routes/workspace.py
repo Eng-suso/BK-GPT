@@ -736,11 +736,7 @@ def create_workspace_process(
 
 @router.get("/projects/{project_id}/sources")
 def get_workspace_project_sources(project_id: str) -> list[ProjectSourceResponse]:
-    """Le fonti come il consulente le ha portate: gli estratti nati da una suddivisione sono le stesse parole."""
-    return [
-        ProjectSourceResponse(**source)
-        for source in list_project_sources(project_id, include_client=True) if not source["extract_of"]
-    ]
+    return [ProjectSourceResponse(**source) for source in list_project_sources(project_id, include_client=True)]
 
 
 @router.get("/sources/{source_id}/document")
