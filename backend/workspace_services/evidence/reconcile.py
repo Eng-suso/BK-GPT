@@ -56,7 +56,9 @@ Per ogni coppia:
   - "formalization_difference": stessa sostanza, una e' piu' formale o precisa;
   - "scope_difference": valgono per ambiti diversi (reparti, sedi, casi);
   - "knowledge_gap": una delle due dichiara di non sapere;
-  - "complementary": si completano, non si escludono;
+  - "complementary": si completano, non si escludono. Vale anche per una regola
+    cambiata nel tempo: una dice da quando vale quella nuova, l'altra riferisce
+    quella di prima;
   - "tension_to_explore": attrito da approfondire, non ancora un conflitto.
 - `new_scope` / `existing_scope`: l'ambito che l'affermazione dichiara
   (un reparto, una sede, un tipo di caso), vuoto se non ne dichiara.
