@@ -26,6 +26,8 @@ Modello:
 - Iterazioni: 1) con le righe uguali tolte → 9 su 16; 2) tenute tutte → 16 su 16; 3) motore di DeliR con conteggio e più condizioni → 16 su 16.
 - Cosa è cambiato: scelta «Mantieni tutte le righe»; regole con un passo distinto per ogni occorrenza e fino a cinque condizioni.
 - Gate UX: `ux/CORE-M0`, `ux/CORE-M2`. Una voce di lista era tagliata: accorciata.
+- Linguaggio (Sohayb, 2026-12-24: tecnico ma chiaro, niente frasi): riscritto tutto il passo «Regole». Un'altra sessione lavora sugli indicatori e sul
+  riordino dei passi dell'event log (`claude/sweet-hopper-l0d8xk`): divisione dei file concordata per iscritto, nessuna etichetta in comune.
 - Limiti: i tempi del report tornano solo in parte; gli importi del dataset non bastano per i vincoli economici.
 - Prossimo passo: popolazioni di casi (CORE-M0), poi CORE-M3.
 

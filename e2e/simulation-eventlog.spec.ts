@@ -324,16 +324,16 @@ test("client rules: a sentence, its confirmation, and the case that breaks it", 
   await dock(page).getByRole("button", { name: /Regole$/ }).click();
 
   const step = dock(page).getByRole("region", { name: "Regole", exact: true });
-  await step.getByLabel("Scrivi una regola").fill("Non si archivia senza approvazione");
-  await step.getByRole("button", { name: "Leggi la regola" }).click();
-  const proposal = step.getByRole("region", { name: "Ho capito così. È giusto?" });
-  await expect(proposal).toContainText("Prima di «Archivia» deve esserci già stato «Approva richiesta».");
-  await proposal.getByRole("button", { name: "Salva e controlla" }).click();
+  await step.getByLabel("Nuova regola").fill("Non si archivia senza approvazione");
+  await step.getByRole("button", { name: "Interpreta testo" }).click();
+  const proposal = step.getByRole("region", { name: "Regola interpretata" });
+  await expect(proposal).toContainText("«Archivia» richiede «Approva richiesta» come attività precedente.");
+  await proposal.getByRole("button", { name: "Salva e verifica" }).click();
 
   await expect(step.getByText("Violata", { exact: true })).toBeVisible();
-  await step.getByRole("button", { name: "1 caso la viola" }).click();
+  await step.getByRole("button", { name: "1 caso in violazione" }).click();
   await step.getByRole("button", { name: /P-3/ }).click();
-  await expect(step.getByRole("region", { name: "Che cosa è successo nel caso P-3" }).getByText("Conta per l'esito")).toBeInViewport();
+  await expect(step.getByRole("region", { name: "Sequenza eventi del caso P-3" }).getByText("Evento determinante")).toBeInViewport();
   await expectPlainLanguage(step);
 
   const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -347,21 +347,21 @@ test("client rules: one step for each occurrence, and conditions that must all h
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
   await dock(page).getByRole("button", { name: /Regole$/ }).click();
   const step = dock(page).getByRole("region", { name: "Regole", exact: true });
-  await step.getByRole("button", { name: "Componi con le scelte" }).click();
-  await step.getByRole("combobox", { name: "Deve venire prima" }).selectOption("Approva richiesta");
-  await step.getByRole("combobox", { name: "Di questo passo" }).selectOption("Archivia");
-  await step.getByRole("combobox", { name: "Conteggio" }).selectOption("each");
-  await step.getByRole("combobox", { name: "Vale solo se" }).selectOption("Tipo documento");
+  await step.getByRole("button", { name: "Configura regola" }).click();
+  await step.getByRole("combobox", { name: "Attività precedente" }).selectOption("Approva richiesta");
+  await step.getByRole("combobox", { name: "Attività successiva" }).selectOption("Archivia");
+  await step.getByRole("combobox", { name: "Corrispondenza" }).selectOption("each");
+  await step.getByRole("combobox", { name: "Condizione" }).selectOption("Tipo documento");
   await step.getByRole("combobox", { name: "Valore" }).selectOption("Ordine standard");
   await step.getByRole("button", { name: "Aggiungi condizione" }).click();
-  await step.getByRole("combobox", { name: "E solo se", exact: true }).selectOption("Importo");
+  await step.getByRole("combobox", { name: "Condizione aggiuntiva", exact: true }).selectOption("Importo");
   await step.getByRole("spinbutton", { name: "Valore" }).fill("10000");
-  await expect(step).toContainText("Ogni «Archivia» richiede un «Approva richiesta» precedente distinto, solo se Tipo documento è «Ordine standard» e Importo è almeno 10.000.");
+  await expect(step).toContainText("Ogni «Archivia» richiede un «Approva richiesta» precedente distinto, se Tipo documento uguale a «Ordine standard» e Importo almeno 10.000.");
   await expectPlainLanguage(step);
   const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
   await shoot(page, testInfo, "rule-conditions");
-  await step.getByRole("button", { name: "Salva e controlla" }).click();
+  await step.getByRole("button", { name: "Salva e verifica" }).click();
   await expect(step.getByText("Violata", { exact: true })).toBeVisible();
 });
 
@@ -377,7 +377,7 @@ test("deliveries and invoices: the answer first, the case behind it, then the do
   await found.press("Enter");
   await expect(found).toHaveAttribute("aria-expanded", "true");
   await step.getByRole("button", { name: "P-3", exact: true }).click();
-  await expect(step.getByRole("region", { name: "Che cosa è successo nel caso P-3" }).getByText("Conta per l'esito")).toBeInViewport();
+  await expect(step.getByRole("region", { name: "Sequenza eventi del caso P-3" }).getByText("Evento determinante")).toBeInViewport();
   await expectPlainLanguage(step);
 
   await step.getByText("Cambia i documenti").click();

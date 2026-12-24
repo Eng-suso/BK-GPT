@@ -63,53 +63,53 @@ describe("RulesStep", () => {
 
   it("repeats the rule back before saving it, then says who breaks it", async () => {
     const user = renderStep();
-    await user.type(await screen.findByLabelText("Scrivi una regola"), "niente pagamento senza merce");
-    await user.click(screen.getByRole("button", { name: "Leggi la regola" }));
+    await user.type(await screen.findByLabelText("Nuova regola"), "niente pagamento senza merce");
+    await user.click(screen.getByRole("button", { name: "Interpreta testo" }));
 
-    const proposal = within(await screen.findByRole("region", { name: "Ho capito così. È giusto?" }));
-    expect(proposal.getByText("Prima di «Paga» deve esserci già stato «Merce».")).toBeInTheDocument();
+    const proposal = within(await screen.findByRole("region", { name: "Regola interpretata" }));
+    expect(proposal.getByText("«Paga» richiede «Merce» come attività precedente.")).toBeInTheDocument();
     expect(server.rules).toEqual([]);
 
-    await user.click(proposal.getByRole("button", { name: "Salva e controlla" }));
+    await user.click(proposal.getByRole("button", { name: "Salva e verifica" }));
     expect(await screen.findByText("Violata")).toBeInTheDocument();
-    expect(screen.getByText("Hai scritto: «niente pagamento senza merce»")).toBeInTheDocument();
-    expect(screen.getByText("10 casi: caso ancora aperto, può ancora succedere")).toBeInTheDocument();
-    expect(screen.getByLabelText("Scrivi una regola")).toHaveValue("");
+    expect(screen.getByText("Testo originale: «niente pagamento senza merce»")).toBeInTheDocument();
+    expect(screen.getByText("10 casi: caso non concluso")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nuova regola")).toHaveValue("");
   });
 
   it("says which part of the sentence cannot be checked", async () => {
     interpreted = { rules: [], not_understood: "firmato dal direttore" };
     const user = renderStep();
-    await user.type(await screen.findByLabelText("Scrivi una regola"), "firmato dal direttore{Enter}");
-    expect(await screen.findByText("Non so controllare: «firmato dal direttore»")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Salva e controlla" })).toBeNull();
+    await user.type(await screen.findByLabelText("Nuova regola"), "firmato dal direttore{Enter}");
+    expect(await screen.findByText("Parte non interpretata: «firmato dal direttore»")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salva e verifica" })).toBeNull();
   });
 
   it("opens the case that proves the violation", async () => {
     server = { revision: 1, closed_by: [], rules: [SAVED] };
     const user = renderStep();
-    await user.click(await screen.findByRole("button", { name: "1 caso la viola" }));
-    expect(screen.getByRole("button", { name: /non riguardati/ })).toBeDisabled();
+    await user.click(await screen.findByRole("button", { name: "1 caso in violazione" }));
+    expect(screen.getByRole("button", { name: /esclusi/ })).toBeDisabled();
     await user.click(await screen.findByRole("button", { name: /PO-7/ }));
 
-    const timeline = within(await screen.findByRole("region", { name: "Che cosa è successo nel caso PO-7" }));
+    const timeline = within(await screen.findByRole("region", { name: "Sequenza eventi del caso PO-7" }));
     expect(timeline.getAllByRole("listitem")).toHaveLength(2);
-    expect(timeline.getByText("Conta per l'esito").closest("li")).toHaveTextContent("Paga");
+    expect(timeline.getByText("Evento determinante").closest("li")).toHaveTextContent("Paga");
     expect(timeline.queryByText(/Importo/)).toBeNull();
     expect(screen.getByText("Dati del caso")).toBeInTheDocument();
   });
 
   it("builds a rule with choices, without the model", async () => {
     const user = renderStep();
-    await user.click(await screen.findByRole("button", { name: "Componi con le scelte" }));
-    const form = within(screen.getByRole("region", { name: "Componi con le scelte" }));
-    expect(form.getByRole("button", { name: "Salva e controlla" })).toBeDisabled();
-    await user.selectOptions(form.getByLabelText("Che tipo di regola"), "must_happen");
-    await user.selectOptions(form.getByLabelText("Passo obbligatorio"), "Merce");
-    await user.selectOptions(form.getByLabelText("Vale solo se"), "Importo");
+    await user.click(await screen.findByRole("button", { name: "Configura regola" }));
+    const form = within(screen.getByRole("region", { name: "Configura regola" }));
+    expect(form.getByRole("button", { name: "Salva e verifica" })).toBeDisabled();
+    await user.selectOptions(form.getByLabelText("Tipo di regola"), "must_happen");
+    await user.selectOptions(form.getByLabelText("Attività"), "Merce");
+    await user.selectOptions(form.getByLabelText("Condizione"), "Importo");
     await user.type(form.getByLabelText("Valore"), "10000");
-    expect(form.getByText("In ogni caso deve esserci «Merce», solo se Importo è almeno 10.000.")).toBeInTheDocument();
-    await user.click(form.getByRole("button", { name: "Salva e controlla" }));
+    expect(form.getByText("Attività obbligatoria: «Merce», se Importo almeno 10.000.")).toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Salva e verifica" }));
 
     expect(await screen.findByText("Violata")).toBeInTheDocument();
     expect(server.rules[0]?.rule).toMatchObject({ kind: "must_happen", step: "Merce", when: { column: "Importo", operator: "at_least", number: 10_000 } });
@@ -118,20 +118,20 @@ describe("RulesStep", () => {
 
   it("asks for a step of its own and for more conditions together", async () => {
     const user = renderStep();
-    await user.click(await screen.findByRole("button", { name: "Componi con le scelte" }));
-    const form = within(screen.getByRole("region", { name: "Componi con le scelte" }));
-    await user.selectOptions(form.getByLabelText("Deve venire prima"), "Merce");
-    await user.selectOptions(form.getByLabelText("Di questo passo"), "Paga");
-    await user.selectOptions(form.getByLabelText("Conteggio"), "Ogni occorrenza");
+    await user.click(await screen.findByRole("button", { name: "Configura regola" }));
+    const form = within(screen.getByRole("region", { name: "Configura regola" }));
+    await user.selectOptions(form.getByLabelText("Attività precedente"), "Merce");
+    await user.selectOptions(form.getByLabelText("Attività successiva"), "Paga");
+    await user.selectOptions(form.getByLabelText("Corrispondenza"), "Una a una");
     expect(form.queryByRole("button", { name: "Aggiungi condizione" })).toBeNull();
-    await user.selectOptions(form.getByLabelText("Vale solo se"), "Importo");
+    await user.selectOptions(form.getByLabelText("Condizione"), "Importo");
     await user.type(form.getByLabelText("Valore"), "10000");
     await user.click(form.getByRole("button", { name: "Aggiungi condizione" }));
-    await user.selectOptions(form.getByLabelText("E solo se"), "Importo");
-    await user.selectOptions(form.getAllByLabelText("Confronto")[1]!, "less_than");
+    await user.selectOptions(form.getByLabelText("Condizione aggiuntiva"), "Importo");
+    await user.selectOptions(form.getAllByLabelText("Operatore")[1]!, "less_than");
     await user.type(form.getAllByLabelText("Valore")[1]!, "50000");
-    expect(form.getByText("Ogni «Paga» richiede un «Merce» precedente distinto, solo se Importo è almeno 10.000 e Importo è meno di 50.000.")).toBeInTheDocument();
-    await user.click(form.getByRole("button", { name: "Salva e controlla" }));
+    expect(form.getByText("Ogni «Paga» richiede un «Merce» precedente distinto, se Importo almeno 10.000 e Importo minore di 50.000.")).toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Salva e verifica" }));
 
     expect(await screen.findByText("Violata")).toBeInTheDocument();
     expect(server.rules[0]?.rule).toMatchObject({ kind: "before", each: true, when: { number: 10_000 }, also: [{ operator: "less_than", number: 50_000 }] });
@@ -158,6 +158,6 @@ describe("RulesStep", () => {
     await user.click(screen.getByRole("button", { name: "Ricarica le regole" }));
     await user.click(await screen.findByRole("button", { name: "Elimina" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Elimina" }));
-    expect(await screen.findByText(/Ancora nessuna regola/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nessuna regola configurata/)).toBeInTheDocument();
   });
 });

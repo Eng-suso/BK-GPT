@@ -170,7 +170,7 @@ const RULES = {
   obbligo: "In ogni ordine la fattura deve essere registrata",
   divieto: "Il prezzo non si modifica mai",
 };
-const OUTCOMES = { violated: /la viola(no)?$/, respected: /la rispetta(no)?$/, unknown: /non si può sapere$/, not_applicable: /non riguardat[oi]$/ };
+const OUTCOMES = { violated: /cas[oi] in violazione$/, respected: /cas[oi] conform[ei]$/, unknown: /cas[oi] non determinabil[ei]$/, not_applicable: /cas[oi] esclus[oi]$/ };
 const rules = dock.getByRole("region", { name: "Regole", exact: true });
 const checked = () => dock.locator('section[aria-label="Regole"]:not([aria-busy])').waitFor();
 const cards = rules.locator(".sim-rules > li");
@@ -179,14 +179,14 @@ await step("regole a parole", async () => {
   await dock.getByRole("button", { name: /Regole$/ }).click();
   let known = 0;
   for (const [rule, sentence] of Object.entries(RULES)) {
-    await rules.getByLabel("Scrivi una regola").fill(sentence);
-    await rules.getByRole("button", { name: "Leggi la regola" }).click();
-    const proposal = rules.getByRole("region", { name: "Ho capito così. È giusto?" });
+    await rules.getByLabel("Nuova regola").fill(sentence);
+    await rules.getByRole("button", { name: "Interpreta testo" }).click();
+    const proposal = rules.getByRole("region", { name: "Regola interpretata" });
     await proposal.waitFor();
     if (rule === "condizione") await shot("15-regola-capita", proposal);
     const understood = (await proposal.getByRole("listitem").allInnerTexts()).map((text) => text.split("\n")[0].trim());
     if (understood.length !== 1) throw new Error(`«${sentence}» letta come ${understood.length} regole: ${understood.join(" / ")}`);
-    await proposal.getByRole("button", { name: "Salva e controlla" }).click();
+    await proposal.getByRole("button", { name: "Salva e verifica" }).click();
     known += 1;
     await cards.nth(known - 1).waitFor();
     await checked();
@@ -203,7 +203,7 @@ await shot("16-regole", cards.first());
 await step("caso di una violazione", async () => {
   const card = cards.nth(Object.keys(RULES).indexOf("termine"));
   await card.getByRole("button", { name: OUTCOMES.violated }).click();
-  const first = card.getByRole("list", { name: "Casi che violano la regola" }).getByRole("button").first();
+  const first = card.getByRole("list", { name: "Casi in violazione" }).getByRole("button").first();
   await first.click();
   const timeline = card.locator(".sim-rule-timeline");
   await timeline.waitFor();

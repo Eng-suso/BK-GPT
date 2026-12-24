@@ -73,7 +73,7 @@ describe("DocumentsStep", () => {
     const user = renderStep();
     await user.click(await screen.findByRole("button", { name: /Più «Paga fattura» che/ }));
     await user.click(await screen.findByRole("button", { name: "PO-7" }));
-    expect(await screen.findAllByText("Conta per l'esito")).toHaveLength(2);
+    expect(await screen.findAllByText("Evento determinante")).toHaveLength(2);
     expect(calls().find((path) => path.includes("/documents/cases"))).toContain("pair=0&finding=more_second");
   });
 

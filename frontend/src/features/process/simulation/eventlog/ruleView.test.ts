@@ -16,10 +16,10 @@ const sentence = async (rule: Rule, locale = "it") => {
 
 describe("ruleSentence", () => {
   it("says the rule as it is checked, condition included", async () => {
-    expect(await sentence(RULE)).toBe("Prima di «Paga» deve esserci già stato «Merce», solo se Importo è almeno 10.000.");
-    expect(await sentence({ ...RULE, kind: "after", step: "Fattura", within_days: 60, when: null })).toBe("Dopo «Fattura» deve arrivare «Paga» entro 60 giorni.");
-    expect(await sentence({ ...RULE, kind: "at_most", other: null, times: 1, when: null }, "en")).toBe("“Merce” happens at most 1 time per case.");
-    expect(await sentence({ ...RULE, each: true, also: [{ column: "Sede", operator: "is", value: "Roma", number: null }] })).toBe("Ogni «Paga» richiede un «Merce» precedente distinto, solo se Importo è almeno 10.000 e Sede è «Roma».");
+    expect(await sentence(RULE)).toBe("«Paga» richiede «Merce» come attività precedente, se Importo almeno 10.000.");
+    expect(await sentence({ ...RULE, kind: "after", step: "Fattura", within_days: 60, when: null })).toBe("«Fattura» richiede «Paga» come attività successiva entro 60 giorni.");
+    expect(await sentence({ ...RULE, kind: "at_most", other: null, times: 1, when: null }, "en")).toBe("“Merce”: maximum 1 execution per case.");
+    expect(await sentence({ ...RULE, each: true, also: [{ column: "Sede", operator: "is", value: "Roma", number: null }] })).toBe("Ogni «Paga» richiede un «Merce» precedente distinto, se Importo almeno 10.000 e Sede uguale a «Roma».");
   });
 });
 
