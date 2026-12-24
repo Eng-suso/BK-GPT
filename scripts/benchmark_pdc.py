@@ -330,6 +330,10 @@ def run(edition: str, api: str, detail: str, out: Path, workers: int, only: list
             log = jobs[job]
             try:
                 found = job.result()
+            except httpx.TransportError as exc:
+                # Il server non risponde: non e' un esito di DeliR, e una misura cosi' non vale.
+                pool.shutdown(cancel_futures=True)
+                raise SystemExit(f"{log}: DeliR non risponde ({type(exc).__name__}: {exc}). Riprendi con lo stesso comando.") from exc
             except (RuntimeError, httpx.HTTPError) as exc:
                 failed[log] = f"{type(exc).__name__}: {exc}"
                 print(f"ERR {log}: {failed[log]}", file=sys.stderr, flush=True)
