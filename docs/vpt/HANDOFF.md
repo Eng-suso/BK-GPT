@@ -13,7 +13,8 @@ Branch `claude/sleepy-galileo-g7a3l5`, senza PR. Prima prova dal vivo di CANVAS-
 - Da controllare: «Contabilizzare la fattura» prosegue in «Ordine e conferma fornitore», un passaggio sospetto.
 - **Prossimo passo, richiesto da Sohayb**: processi separati e collegati (ADR-002 § 9). Fatta la proposta dei confini
   (`backend/agents/process_split.py`), non ancora collegata a API e schermata. Seguono collegamenti salvati, domanda al
-  consulente con livello di dettaglio, creazione dei processi, apertura in una scheda, catalogo dei framework.
+  consulente con livello di dettaglio, creazione dei processi, apertura in una scheda.
+- Catalogo APQC pronto (`backend/frameworks/`, strumento `look_up_process_framework`), non ancora provato in chat col modello vero.
 - Aperti: vista d'insieme larga (23% per vederla intera) e fasi affollate finché restano i doppioni; il disegno di questo piano
   richiede 24-45 secondi. «Integra nel disegno» non è ancora stato provato dal vivo.
 - Schermate: `ux/canvas-fasi-vivo/`.

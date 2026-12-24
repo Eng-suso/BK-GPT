@@ -24,7 +24,10 @@ Modello:
 - Misura: dieci interviste sintetiche, 85 attori in 15 ruoli, 9 fasi, 192 passaggi. Vista d'insieme da 81 a 52 frecce; fogli disegnati da 5 a 9 su 9.
 - Correzioni e parti aperte: `HANDOFF.md`. Simulazione equivalente con e senza strada comune: `tests/bpmn/test_process_phases.py`.
 - Gate UX: schermate aperte e lette, **non superato** (doppioni, vista troppo larga). Mobile non rifatto. Code review non ancora eseguita.
-- Prossimo passo: ripetere la sintesi quando il modello risponde, contare i passaggi rimasti, poi stringere la vista d'insieme.
+- Dopo la rilettura per fase: 176 passaggi. Confini proposti fra unità: sei processi da nove fasi. Catalogo APQC: 1.995 elementi.
+- Decisione di Sohayb: processi separati e collegati, con domanda al consulente e simboli BPMN corretti (ADR-002 § 9).
+- Strumenti del consulente da 10 a 11 per il catalogo; processo invariato.
+- Prossimo passo: collegamenti salvati e domanda al consulente.
 
 ## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
 

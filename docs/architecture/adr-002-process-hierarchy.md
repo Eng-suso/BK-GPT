@@ -201,11 +201,15 @@ sale quindi accanto a F1-F3. Quale simbolo BPMN usare dipende dalla scelta:
 | Solo evidenziare | **Group** (`group`) | cornice visiva: non contiene passaggi e non si apre, quindi non divide nulla |
 
 Precisa D1: la mappa del macroprocesso mostra Call Activity; le consegne fra processi restano i collegamenti salvati.
-Il testo della specifica OMG 2.0.2 va ancora riscontrato alla fonte (sito non raggiungibile dall'ambiente).
+Riscontro sugli schemi ufficiali OMG già nel repository (`backend/bpmn/xsd/Semantic.xsd`): `tSubProcess` contiene `flowElement`,
+`tCallActivity` ha solo il riferimento `calledElement`, `tGroup` è un `tArtifact` senza contenuto. Il testo della specifica 2.0.2 non
+è stato letto: il sito OMG rifiuta l'accesso automatico.
 
 **Confini.** `backend/agents/process_split.py` unisce le fasi vicine guidate dalla stessa unità interna; dove l'unità cambia
 propone un confine. Non chiama il modello. Sulle dieci interviste sintetiche: nove fasi, sei processi. Non è una misura di
 F4: manca un riferimento scritto a mano prima della prova.
 
-**Framework (APQC e altri).** Le ricerche indicano una licenza gratuita con attribuzione per il PCF, con testo diverso secondo
-l'edizione. Resta la regola di D6: niente catalogo nel repository pubblico prima di aver letto la licenza dell'edizione scelta.
+**Framework (APQC e altri).** Risolve D6 per un'edizione: il PCF Consumer Products 7.2.1 (gennaio 2019) concede copia, modifica e
+pubblicazione con attribuzione, letta nel PDF ufficiale. I suoi 1.995 elementi stanno in `backend/frameworks/` e li consultano le chat di
+consulente e progetto (`look_up_process_framework`), con attribuzione in ogni risposta. L'edizione intersettoriale non è inclusa: la sua
+pagina non è leggibile in automatico. Di SCOR, eTOM, BIAN, ITIL e COBIT DeliR conosce solo ambito e titolare.
