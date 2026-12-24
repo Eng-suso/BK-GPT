@@ -40,6 +40,7 @@ from backend.eventlog.discovery import (
     split_together,
     tidy,
 )
+from backend.eventlog.habits import learn
 from backend.eventlog.trial import held_out
 
 #: Le quote provate: sotto, un passaggio e' un errore di registrazione.
@@ -75,6 +76,9 @@ def _best_share(log: Counter[Trace]) -> float:
     used, pairs = held_out(log)
     if not pairs:
         return SHARES[0]
+    # Un caso insolito si riconosce anche se il disegno lo ammette: al disegno restano gli altri.
+    habits = learn(used)
+    trial = [(case, altered, habits.unusual(case), habits.unusual(altered)) for case, altered in pairs]
     # Quote vicine danno spesso lo stesso disegno, che si giudica una volta. Vale quella in mezzo:
     # ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare.
     drawings: dict[Block, list[float]] = {}
@@ -82,29 +86,27 @@ def _best_share(log: Counter[Trace]) -> float:
         drawings.setdefault(_mined(used, share), []).append(share)
     finalists = list(drawings)
     if len(finalists) > _FINALISTS:
-        first = {block: _told_apart(block, pairs[::4]) for block in finalists}
+        first = {block: _told_apart(block, trial[::4]) for block in finalists}
         finalists.sort(key=lambda block: (first[block], drawings[block]))
         finalists = finalists[-_FINALISTS:]
     if len(finalists) > 1:
-        finalists.sort(key=lambda block: (_told_apart(block, pairs), drawings[block]))
+        finalists.sort(key=lambda block: (_told_apart(block, trial), drawings[block]))
     shares = drawings[finalists[-1]]
     return shares[len(shares) // 2]
 
 
-def _told_apart(block: Block, pairs: Sequence[tuple[Trace, Trace]]) -> float:
-    """Quanto il disegno riconosce i casi veri dagli alterati, fra 0 e 1.
+def _told_apart(block: Block, trial: Sequence[tuple[Trace, Trace, bool, bool]]) -> float:
+    """Quanto il disegno e le abitudini riconoscono i casi veri dagli alterati, fra 0 e 1.
 
-    Media armonica di due quote: i casi veri che lo seguono senza correzioni, e quelli che ne
-    chiedono meno dei loro alterati. La prima scende se si toglie comportamento vero, la
-    seconda se si tengono gli errori.
+    Media armonica dei casi veri ammessi e degli alterati rifiutati. I primi scendono se si toglie
+    comportamento vero, i secondi se si tengono gli errori.
     """
     corrections = Corrections(block)
-    following = closer = 0
-    for case, altered in pairs:
-        needed = corrections.of(case)
-        following += needed == 0
-        closer += needed < corrections.of(altered)
-    return 2 * following * closer / ((following + closer) * len(pairs)) if following + closer else 0.0
+    admitted = refused = 0
+    for case, altered, unusual, altered_unusual in trial:
+        admitted += not unusual and corrections.of(case) == 0
+        refused += altered_unusual or corrections.of(altered) > 0
+    return 2 * admitted * refused / ((admitted + refused) * len(trial)) if admitted + refused else 0.0
 
 
 # --------------------------------------------------------------------------- #
