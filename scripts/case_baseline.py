@@ -121,7 +121,9 @@ def _drawn(prepared: Prepared, config: Config) -> dict[str, Any]:
         "steps": part.sketch.steps, "left_out": part.sketch.left_out, "block": part.sketch.block,
         "bpmn_sha256": hashlib.sha256(drawing.xml.encode()).hexdigest(),
         "conformance": questions.replay(prepared, **choices),
-        "corrections": questions.count_corrections(prepared, **choices),
+        "corrections": questions.count_corrections(
+            prepared, **choices, usual=questions.learn_habits(prepared, matches=choices["matches"]),
+        ),
         "measured": questions.measure(prepared, **choices, roles={}, windows=week_windows(None)),
     }
 
