@@ -8,8 +8,6 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
-import threading
-from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import Any
@@ -23,6 +21,7 @@ from backend.eventlog.conformance import ConformanceModelError
 from backend.eventlog.habits import Habits
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
+from backend.eventlog.recent import Recent
 from backend.schemas.eventlog import (
     EventLogDiagnosticsResponse,
     EventLogTimingsResponse,
@@ -353,28 +352,6 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
-class _Recent[T]:
-    """Le ultime risposte costose. La chiave dice tutto cio' da cui dipendono: se cambia, si rifanno."""
-
-    def __init__(self, kept: int) -> None:
-        self._kept = kept
-        self._found: OrderedDict[tuple[str, ...], T] = OrderedDict()
-        self._lock = threading.Lock()
-
-    def get(self, key: tuple[str, ...], make: Callable[[], T]) -> T:
-        with self._lock:
-            if key in self._found:
-                self._found.move_to_end(key)
-                return self._found[key]
-        # Fuori dal lucchetto: due richieste insieme rifanno il conto, ma nessuna aspetta quella di un altro.
-        made = make()
-        with self._lock:
-            self._found[key] = made
-            while len(self._found) > self._kept:
-                self._found.popitem(last=False)
-        return made
-
-
 def _depends_on(log: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_xml: str) -> tuple[str, ...]:
     """Il log, i suoi abbinamenti e il disegno: cio' da cui dipende un confronto."""
     return (
@@ -384,9 +361,9 @@ def _depends_on(log: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_
 
 
 #: Impararle rilegge un secondo file.
-_learned: _Recent[Habits] = _Recent(8)
+_learned: Recent[Habits] = Recent(8)
 #: Le correzioni di tutti i casi: l'elenco si legge una pagina alla volta.
-_corrected: _Recent[CaseCorrections] = _Recent(8)
+_corrected: Recent[CaseCorrections] = Recent(8)
 
 
 def _source_of_drawing(process_id: str) -> tuple[EventLogResponse, EventLogAnalysisResponse] | None:
@@ -527,8 +504,7 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
 
 
 #: Il replay di un log grande dura secondi e il risultato cambia solo con il log o il disegno.
-_measured: OrderedDict[tuple[str, str, str], list[MeasuredParameterResponse]] = OrderedDict()
-_MEASURED_KEPT = 64
+_measured: Recent[list[MeasuredParameterResponse]] = Recent(64)
 
 
 def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
@@ -552,9 +528,13 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
         return MeasuredParametersResponse()
 
     key = (log.id, str(log.mapped_at), hashlib.sha256(xml.encode()).hexdigest())
-    if key in _measured:
-        _measured.move_to_end(key)
-        return MeasuredParametersResponse(event_log=log, parameters=_measured[key])
+    parameters = _measured.get(key, lambda: _measure(file, mapping, analysis, xml))
+    return MeasuredParametersResponse(event_log=log, parameters=parameters)
+
+
+def _measure(
+    file: workbench.LogFile, mapping: ColumnMapping, analysis: EventLogAnalysisResponse, xml: str
+) -> list[MeasuredParameterResponse]:
     prepared = get_engine().prepare_bpmn(xml)
     template = describe_scenario_template(prepared, source_bpmn_xml=xml)
     found = workbench.run(
@@ -567,7 +547,7 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
         windows=week_windows(template.standard_calendar),
     )
     decisions = {(gateway.element_id, branch.flow_id) for gateway in template.gateways for branch in gateway.branches}
-    parameters = [
+    return [
         MeasuredParameterResponse(
             kind=item.kind, target_id=item.target_id, parent_id=item.parent_id, value=round(item.value, 2),
             observations=item.observations, reasons=list(item.reasons),
@@ -575,10 +555,6 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
         for item in found
         if item.kind != "branch" or (item.parent_id, item.target_id) in decisions
     ]
-    _measured[key] = parameters
-    while len(_measured) > _MEASURED_KEPT:
-        _measured.popitem(last=False)
-    return MeasuredParametersResponse(event_log=log, parameters=parameters)
 
 
 def check_request(log: EventLogResponse, request: ApplyEventLogMappingRequest) -> None:

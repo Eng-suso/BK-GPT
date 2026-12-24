@@ -11,7 +11,8 @@ piu' indietro. Qui invece:
 - dopo ``IDLE_SECONDS`` senza domande il figlio si chiude e la memoria si libera.
 
 I file sotto ``INLINE_BYTES`` si leggono sul posto: accendere un processo costerebbe
-piu' del calcolo. Il lavoro e' la stessa funzione nei due casi.
+piu' del calcolo. Gli ultimi restano pronti anche qui, e si lasciano andare dopo lo
+stesso tempo. Il lavoro e' la stessa funzione nei due casi.
 
 Il figlio non apre il database e non conosce i tenant: riceve i byte da chi ha gia'
 controllato che il log appartiene a chi lo chiede. Non apre nemmeno il file: lo legge il
@@ -38,6 +39,7 @@ from typing import Any, Literal
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.readers import Table, read_uploaded_table
+from backend.eventlog.recent import Recent
 
 INLINE_BYTES = 4 * 1024 * 1024
 IDLE_SECONDS = 600.0
@@ -187,6 +189,8 @@ class _Workbench:
 
 
 _workbench = _Workbench()
+#: I file piccoli letti e mappati per ultimi. Uno da 4 MB ne occupa circa 45: con la sua tabella, al massimo tre log.
+_small: Recent[Prepared] = Recent(6, idle=IDLE_SECONDS)
 
 
 def ticket() -> int:
@@ -199,8 +203,9 @@ def progress(number: int) -> Progress:
 
 
 def close() -> None:
-    """Chiude il processo dei log grandi, se c'e'."""
+    """Chiude il processo dei log grandi, se c'e', e lascia andare i piccoli."""
     _workbench.close()
+    _small.clear()
 
 
 def run[T](
@@ -217,13 +222,26 @@ def run[T](
         WorkbenchLost: il processo dei log grandi si e' interrotto.
     """
     if not is_large(file.byte_size):
-        return work(_prepare(file.name, file.load(), file.delimiter, mapping), **kwargs)
+        return work(_at_hand(file, mapping), **kwargs)
     return _workbench.run(file, mapping, work, kwargs, follow or ticket())
 
 
-def _prepare(name: str, payload: bytes, delimiter: str | None, mapping: ColumnMapping | None) -> Prepared:
-    table = read_uploaded_table(name, payload, delimiter)
-    return Prepared(table) if mapping is None else _with_events(table, mapping, name)
+def _at_hand(file: LogFile, mapping: ColumnMapping | None) -> Prepared:
+    """Un file piccolo, letto e mappato una volta per tutte le domande che si fanno di seguito."""
+    if mapping is None:
+        return _read(file)
+    key = (file.name, file.content_hash, file.delimiter, mapping.model_dump_json())
+    return _small.get(key, lambda: _with_events(_read(file).table, mapping, file.name))
+
+
+def _read(file: LogFile) -> Prepared:
+    found = _small.get(
+        (file.name, file.content_hash, file.delimiter), lambda: Prepared(read_uploaded_table(file.name, file.load(), file.delimiter))
+    )
+    # Il separatore riconosciuto e' quello con cui il file verra' richiesto dopo.
+    if found.table.delimiter == file.delimiter:
+        return found
+    return _small.get((file.name, file.content_hash, found.table.delimiter), lambda: found)
 
 
 def _with_events(table: Table, mapping: ColumnMapping, name: str) -> Prepared:
