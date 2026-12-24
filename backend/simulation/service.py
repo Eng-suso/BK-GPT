@@ -56,7 +56,6 @@ from backend.simulation.storage import (
     create_simulation_run,
     create_simulation_run_group,
     fail_simulation_run,
-    find_active_run_by_key,
     get_simulation_log_csv,
     get_simulation_run,
 )
@@ -558,18 +557,11 @@ def _register_run(
 ) -> tuple[dict, ProsimosScenario | None, str]:
     # Il motore esegue il BPMN riscritto, se lo scenario lo ha riscritto (SIM-32).
     bpmn_xml = scenario.bpmn_xml or bpmn_xml
-    existing = find_active_run_by_key(
-        bpmn_model_id=bpmn_model.id,
-        idempotency_key=idempotency_key,
-    )
-    if existing is not None:
-        return existing, None, bpmn_xml
-
     # Il run entra nella coda su Postgres (P0.3) e aspetta il suo turno: il
     # consulente vede la sua posizione invece di un rifiuto. Solo una coda
     # piena rifiuta, perche' oltre quella l'attesa non sarebbe un servizio.
     try:
-        run = create_simulation_run(
+        run, created = create_simulation_run(
             bpmn_model_id=bpmn_model.id,
             process_id=bpmn_model.process_id,
             scenario_name=request.scenario_name.strip() or "Baseline AS-IS",
@@ -580,7 +572,7 @@ def _register_run(
         )
     except SimulationQueueFull as exc:
         raise SimulationCapacityError(str(exc)) from exc
-    return run, scenario, bpmn_xml
+    return run, scenario if created else None, bpmn_xml
 
 
 def new_worker_id() -> str:

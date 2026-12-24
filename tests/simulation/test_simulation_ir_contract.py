@@ -1,5 +1,8 @@
 """SIM-37: il contratto di run sull'IR - patch, baseline, validazione sul BPMN, API."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 import pytest
 from pydantic import ValidationError
 
@@ -420,6 +423,24 @@ def test_the_same_ir_request_in_flight_is_not_run_twice(client, monkeypatch):
     assert first.status_code == second.status_code == 200
     # Patch vuota e nessuna patch arrivano allo stesso scenario: e' lo stesso run.
     assert first.json()["id"] == second.json()["id"]
+
+
+def test_the_same_simulation_sent_many_times_at_once_is_one_run(client, monkeypatch):
+    # Doppio clic, due schede, un invio ritentato: arrivano nello stesso istante.
+    monkeypatch.setattr("backend.api.routes.simulation.drain_simulation_queue", lambda: None)
+    monkeypatch.setattr("backend.api.routes.simulation.wake_simulation_worker", lambda: None)
+    url = _runs_url(_bpmn_model_id(client))
+    body = {"total_cases": 5, "seed": 4, "current_bpmn_xml": MINIMAL_BPMN}
+    ready = Barrier(6)
+
+    def send(_: int):
+        ready.wait()
+        return client.post(url, json=body)
+
+    with ThreadPoolExecutor(6) as people:
+        answers = list(people.map(send, range(6)))
+    assert [answer.status_code for answer in answers] == [200] * 6
+    assert len({answer.json()["id"] for answer in answers}) == 1
 
 
 @pytest.mark.parametrize(
