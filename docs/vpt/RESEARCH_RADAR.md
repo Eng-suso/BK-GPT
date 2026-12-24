@@ -71,6 +71,7 @@ processo non sono processi indipendenti.
 | `ocel-standard-collection` | 7 OCEL 2.0 (P2P, O2C, transfer order, recruiting, …) | CC BY 4.0 | VPT-07 |
 | `ocel-lrms-simulated` | O2C, P2P, hiring, hospital simulati | CC BY 4.0 | OC-01 |
 | `bpic-ocel2` | BPIC 2014, 2016, 2017, 2019 in OCEL 2.0 | CC BY 4.0 | VPT-07: stesso log piatto e object-centric |
+| `bpic2027-modeler` | BPI Challenge 2027, sviluppo di Camunda Modeler su GitHub, OCEL 2.0 con relazioni datate (pubblicato il 2026-12-11) | CC BY 4.0 | CORE-OC: log reale a oggetti; previsioni sulla parte senza fughe di informazione |
 | `existential-drifts` | log sintetici con drift strutturali noti | CC BY 4.0 | DRIFT-01, B8 |
 | `cdrift-set` | set di valutazione del rilevamento di drift | MIT | DRIFT-01 |
 | `cdlg-drift-val` | log con drift improvvisi, graduali, ricorrenti generati da CDLG (616 MB) | MIT | DRIFT-01, B8 |

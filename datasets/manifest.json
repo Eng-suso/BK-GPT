@@ -1024,6 +1024,29 @@
       "collection": "radar"
     },
     {
+      "id": "bpic2027-modeler",
+      "title": "BPI Challenge 2027, sviluppo di Camunda Modeler su GitHub, OCEL 2.0 (134.883 eventi, 18.611 oggetti)",
+      "mode": "fetch",
+      "license": "CC-BY-4.0",
+      "kind": "dataset",
+      "source": "https://zenodo.org/records/25092135",
+      "files": [
+        {
+          "file": "BPIC2027-modeler.zip",
+          "url": "https://zenodo.org/api/records/25092135/files/BPIC2027-modeler.zip/content",
+          "md5": "17a8e8666490fc194819c3e235546236",
+          "bytes": 49513551
+        }
+      ],
+      "extract": true,
+      "use": [
+        "CORE-OC: log reale a oggetti con relazioni datate",
+        "previsioni: solo la parte leak-safe",
+        "il log Kubernetes dello stesso concorso è un holdout e non sta nel manifest"
+      ],
+      "collection": "radar"
+    },
+    {
       "id": "existential-drifts",
       "title": "Existential-Only Process Concept Drifts: log sintetici con cambiamenti strutturali noti",
       "mode": "fetch",
