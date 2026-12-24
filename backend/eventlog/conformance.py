@@ -102,7 +102,7 @@ MAX_SEARCH_DEPTH = 24
 #: Oltre questi stati la strada piu' corta verso la fine non si cerca piu' provando ogni ordine.
 _SHORTEST_STATES = 500
 #: Le varianti piu' frequenti che si riproducono; le altre si contano come escluse.
-DEFAULT_MAX_VARIANTS = 2_000
+DEFAULT_MAX_VARIANTS = 20_000
 #: Sotto questo numero di casi, da una parte o dall'altra, una durata tipica non si confronta.
 MIN_COMPARED_CASES = 10
 
