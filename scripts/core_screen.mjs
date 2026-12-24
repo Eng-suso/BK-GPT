@@ -34,9 +34,11 @@ export async function uploadLog(page, dock, file, timeout) {
   await chooser.setFiles(file);
   await dock.getByRole("button", { name: "Avanti" }).waitFor({ timeout });
   const listed = async (group) => flat(await dock.getByRole("group", { name: group, exact: true }).getByRole("listitem").allInnerTexts());
+  // Con inizio e fine le date sono due; con una sola colonna e' «Timestamp».
+  const chosen = async (label) => ((await dock.getByLabel(label).count()) ? dock.getByLabel(label).first().inputValue() : null);
   return {
     case: await listed("Identificativo del caso"), activity: await listed("Attività"),
-    timestamp: await dock.getByLabel(/^Timestamp/).inputValue(), resource: await dock.getByLabel(/^Risorsa/).inputValue(),
+    start: await chosen(/^Inizio/), timestamp: (await chosen(/^Timestamp/)) ?? (await chosen(/^Fine/)), resource: await chosen(/^Risorsa/),
   };
 }
 
