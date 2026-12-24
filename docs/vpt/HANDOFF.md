@@ -14,7 +14,10 @@ Branch `claude/sleepy-galileo-g7a3l5`, senza PR. Prima prova dal vivo di CANVAS-
 - **Prossimo passo, richiesto da Sohayb**: processi separati e collegati (ADR-002 § 9). Fatta la proposta dei confini
   (`backend/agents/process_split.py`), non ancora collegata a API e schermata. Seguono collegamenti salvati, domanda al
   consulente con livello di dettaglio, creazione dei processi, apertura in una scheda.
-- Catalogo APQC pronto (`backend/frameworks/`, strumento `look_up_process_framework`), non ancora provato in chat col modello vero.
+- Sohayb ha confermato i sei processi come riferimento. DeliR parla da esperto e non nomina il catalogo (`EXPERT_VOICE`, `graphs/common.py`).
+- Conoscenza più profonda, proposta da confermare: schede per processo (flusso tipico, varianti, eccezioni, controlli, KPI, domande) ricavate
+  dai log già a catalogo con licenza CC BY (BPIC 2019, OCEL P2P/O2C/Hiring). Mai dai dati di un cliente per un altro.
+- Catalogo APQC pronto (`backend/frameworks/`, strumento `look_up_standard_processes`), non ancora provato in chat col modello vero.
 - Aperti: vista d'insieme larga (23% per vederla intera) e fasi affollate finché restano i doppioni; il disegno di questo piano
   richiede 24-45 secondi. «Integra nel disegno» non è ancora stato provato dal vivo.
 - Schermate: `ux/canvas-fasi-vivo/`.

@@ -211,5 +211,7 @@ F4: manca un riferimento scritto a mano prima della prova.
 
 **Framework (APQC e altri).** Risolve D6 per un'edizione: il PCF Consumer Products 7.2.1 (gennaio 2019) concede copia, modifica e
 pubblicazione con attribuzione, letta nel PDF ufficiale. I suoi 1.995 elementi stanno in `backend/frameworks/` e li consultano le chat di
-consulente e progetto (`look_up_process_framework`), con attribuzione in ogni risposta. L'edizione intersettoriale non è inclusa: la sua
-pagina non è leggibile in automatico. Di SCOR, eTOM, BIAN, ITIL e COBIT DeliR conosce solo ambito e titolare.
+consulente e progetto (`look_up_standard_processes`). **Al consulente DeliR non nomina mai il
+catalogo** (Sohayb, 24 dicembre 2026): il testo letto dal modello non ne contiene il nome. L'attribuzione sta nel file; per il prodotto
+va scelto dove mostrarla. L'edizione intersettoriale non è inclusa: la sua
+pagina non è leggibile in automatico.
