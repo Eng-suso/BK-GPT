@@ -22,6 +22,7 @@ import sqlite3
 import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
+from contextlib import closing
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -79,8 +80,7 @@ def _links(one: dict[str, Any]) -> list[tuple[str, str]]:
     return [(link["objectId"], link.get("qualifier") or "") for link in one.get("relationships") or ()]
 
 
-def _sqlite(path: Path) -> tuple[Iterator[Object], Iterator[Event]]:
-    base = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+def _sqlite(base: sqlite3.Connection) -> dict[str, Any]:
 
     def grouped(query: str) -> dict[str, list[tuple[str, str]]]:
         found: dict[str, list[tuple[str, str]]] = defaultdict(list)
@@ -106,12 +106,18 @@ def _sqlite(path: Path) -> tuple[Iterator[Object], Iterator[Event]]:
             changed[owner] += len(found) > 1
     objects = (Object(i, kind, values[i], changed[i], relations.pop(i, [])) for i, kind in base.execute("SELECT ocel_id, ocel_type FROM object"))
     events = (Event(i, kind, touched.pop(i, [])) for i, kind in base.execute("SELECT ocel_id, ocel_type FROM event"))
-    return objects, events
+    found = count(objects, events)
+    # Presi tutti quelli dichiarati, restano i legami che partono da un evento o da un oggetto che non c'e'.
+    found["totals"]["object_relations_from_nowhere"] = sum(map(len, relations.values()))
+    found["totals"]["event_relations_from_nowhere"] = sum(map(len, touched.values()))
+    return found
 
 
 def measure(path: Path) -> dict[str, Any]:
-    objects, events = _sqlite(path) if path.suffix == ".sqlite" else (_json_objects(path), _json_events(path))
-    return count(objects, events)
+    if path.suffix != ".sqlite":
+        return count(_json_objects(path), _json_events(path))
+    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as base:
+        return _sqlite(base)
 
 
 def count(objects: Iterable[Object], events: Iterable[Event]) -> dict[str, Any]:
@@ -172,7 +178,7 @@ def count(objects: Iterable[Object], events: Iterable[Event]) -> dict[str, Any]:
         "totals": dict(sorted(totals.items())),
         "event_types": len(event_types),
         "objects_per_type": dict(per_type.most_common()),
-        "roles": dict(qualifiers.most_common(40)),
+        "roles": dict(qualifiers.most_common()),
         "as_one_case": {
             kind: {
                 "left_out": totals["events"] - present[kind], "copied": copied[kind], "copies": copies[kind],
@@ -193,7 +199,7 @@ def _cardinalities(relations: list[tuple[str, str, str]], type_of: dict[str, str
             out[key][source].add(target)
             back[key][target].add(source)
     found = {}
-    for key in sorted(out, key=lambda key: -sum(map(len, out[key].values())))[:40]:
+    for key in sorted(out, key=lambda key: -sum(map(len, out[key].values()))):
         right, left = max(map(len, out[key].values())), max(map(len, back[key].values()))
         found[" -> ".join((key[0], key[1] or "(senza ruolo)", key[2]))] = {
             "pairs": sum(map(len, out[key].values())), "most_targets": right, "most_sources": left,

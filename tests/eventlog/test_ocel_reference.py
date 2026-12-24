@@ -50,9 +50,10 @@ def test_sqlite_counts_values_and_changes(tmp_path):
             INSERT INTO object_map_type VALUES ('order', 'ord');
             INSERT INTO object_ord VALUES ('o1', '1970', NULL, 5, 'open'), ('o1', '2026', 'price', 7, NULL), ('o2', '1970', NULL, 3, NULL);
             INSERT INTO object_object VALUES ('o2', 'o1', 'replaces');
-            INSERT INTO event VALUES ('e1', 'create'); INSERT INTO event_object VALUES ('e1', 'o1', 'order');
+            INSERT INTO event VALUES ('e1', 'create'); INSERT INTO event_object VALUES ('e1', 'o1', 'order'), ('gone', 'o1', 'order');
         """)
     base.close()
     totals = measure(path)["totals"]
     assert (totals["object_values"], totals["changing_object_attributes"]) == (4, 1)
     assert (totals["objects"], totals["objects_without_events"], totals["object_relations"]) == (2, 1, 1)
+    assert (totals["event_relations"], totals["event_relations_from_nowhere"], totals["object_relations_from_nowhere"]) == (1, 1, 0)
