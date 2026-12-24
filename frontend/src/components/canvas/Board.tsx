@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Maximize2, Minimize2, Pencil, RotateCcw, Scan, SlidersHorizontal, ZoomIn, ZoomOut } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -210,9 +210,11 @@ function BoardSurface({
   const coarse = useMediaQuery("(pointer: coarse)");
   const movable = expanded || !coarse;
 
-  useEffect(() => {
+  // Prima di mostrarsi: altrimenti nasce alta il minimo e cresce dopo, spostando cio' che sta sotto.
+  useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
+    setSize({ w: element.clientWidth, h: element.clientHeight });
     const observer = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }));
     observer.observe(element);
     return () => observer.disconnect();
@@ -225,7 +227,7 @@ function BoardSurface({
   );
   // Quanto basta per vedere tutto alla misura in cui i nomi si leggono. Aspetta la larghezza vera.
   const needs = size.w ? clamp(Math.ceil(boundsOf(Object.values(rest)).h * READABLE_ZOOM) + 48, AUTO_HEIGHT.min, AUTO_HEIGHT.max) : null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (needs !== null) onNeeds?.(needs);
   }, [needs, onNeeds]);
   const itemOf = useMemo(() => new Map(items.map((item) => [item.key, item])), [items]);
