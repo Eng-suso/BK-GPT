@@ -132,11 +132,15 @@ export function useSaveMacroProcessMutation(clientId: string): UseMutationResult
   });
 }
 
-export function useDeleteMacroProcessMutation(): UseMutationResult<void, Error, string> {
+/** `onDeleted` arriva prima di rileggere gli elenchi: chi sta sulla sua pagina ne esce senza vederla sparire. */
+export function useDeleteMacroProcessMutation(onDeleted?: () => void): UseMutationResult<void, Error, string> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id) => { await http<unknown>(`/v1/workspace/macro-processes/${id}`, { method: "DELETE" }); },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+    onSuccess: () => {
+      onDeleted?.();
+      return queryClient.invalidateQueries({ queryKey: projectKeys.all });
+    },
   });
 }
 

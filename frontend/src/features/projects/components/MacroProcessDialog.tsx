@@ -39,7 +39,7 @@ export function MacroProcessDialog({ clientId, macro, macros: current, processes
   const [deleting, setDeleting] = useState(false);
   const listTitle = useId();
   const save = useSaveMacroProcessMutation(clientId);
-  const remove = useDeleteMacroProcessMutation();
+  const remove = useDeleteMacroProcessMutation(onDeleted);
 
   const set = (change: Partial<MacroDraft>) => {
     setError(null);
@@ -120,7 +120,6 @@ export function MacroProcessDialog({ clientId, macro, macros: current, processes
           await remove.mutateAsync(macro.id);
           toast.success(t(`${KEY}.deleted`, { name: macro.name }));
           onClose();
-          onDeleted?.();
         }} />}
     </>
   );
