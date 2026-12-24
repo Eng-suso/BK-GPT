@@ -43,6 +43,7 @@ from backend.agents.plan_consolidation import (
     PlanConsolidation,
     PlanUnifier,
     consolidate_plan,
+    unify_within_phases,
     llm_plan_unifier,
 )
 from backend.agents.plan_structure import (
@@ -781,6 +782,14 @@ def extract_plan_from_sources(
         merged.structure.phases = decide_phases(
             merged, process_name=process_name, structurer=judge, decided=decided
         )
+        if merged.structure.phases and unifier is not None and not failures:
+            structure = merged.structure
+            consolidation, structure.phases = unify_within_phases(
+                consolidation, structure.phases, process_name=process_name, origins=origins,
+                source_paths=source_paths, unifier=unifier, role_of=role_of_actor(roles),
+            )
+            merged = consolidation.process
+            merged.structure = structure
 
     return CorpusExtraction(
         process=merged,
