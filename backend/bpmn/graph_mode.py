@@ -113,7 +113,7 @@ def compile_graph(
     # Un piano a cui DeliR ha dato ruoli o fasi viene dalle fonti, non da un
     # modello gia' disegnato: chi svolge il passaggio ne dice il tipo, e ogni
     # freccia dice da dove viene.
-    shaped = process.structure is not None and bool(process.structure.roles or process.structure.phases)
+    shaped = process.has_structure
     performers = process.actors if shaped else []
     decisions = {decision.id for decision in process.decisions}
     for step in process.steps:

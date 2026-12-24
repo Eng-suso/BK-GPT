@@ -132,7 +132,7 @@ def build_bpmn_semantic_model(
     # Ruoli e fasi che DeliR ha dato al piano dicono in quali corsie e fogli si
     # legge, non che strada fa: i flussi, quando ci sono tutti, restano quelli del
     # piano. Ricucirli come se mancassero perderebbe inizi e rami.
-    shaped = process.structure is not None and bool(process.structure.roles or process.structure.phases)
+    shaped = process.has_structure
     graph = plan_is_a_graph(process)
     if not graph:
         process = _floating_event_paths_as_event_subprocesses(process)

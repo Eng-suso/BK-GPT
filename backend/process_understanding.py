@@ -595,6 +595,11 @@ class ProcessUnderstanding(BaseModel):
     quality_report: ProcessUnderstandingQualityReport | None = None
     confidence: ProcessConfidence | None = None
 
+    @property
+    def has_structure(self) -> bool:
+        """DeliR ha dato al piano ruoli o fasi: viene dalle fonti, non da un modello gia' disegnato."""
+        return self.structure is not None and bool(self.structure.roles or self.structure.phases)
+
 
 class ExtractionFailure(BaseModel):
     kind: Literal[
