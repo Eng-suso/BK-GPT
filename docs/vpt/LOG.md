@@ -18,6 +18,22 @@ Modello:
 
 ---
 
+## 2026-12-24 — SIM-PRE: event log dalle Fonti, dichiarato e misurato — in attesa della prova col modello
+
+- Branch: `claude/sweet-hopper-l0d8xk`, senza PR. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`; rilettura con le regole di `code-review`.
+- Percorso vero nel browser, server e database veri, senza modello: l'estratto BPI (19.466 eventi) caricato dalle Fonti è riconosciuto e analizzato in
+  1,4 s; un file con orari dà 6, 10, 14, 18 e 22 minuti, i valori con cui è stato costruito, e un arrivo ogni 48 minuti.
+  Un milione di eventi sintetici si misura in 3,6 s.
+- L'estratto BPI ha un solo orario per evento: dà gli arrivi, non le durate. Quelle restano da chiedere, e la schermata lo mostra.
+- Decisioni: prima le interviste, poi il log; tempi in ore di lavoro del calendario standard; sotto 10 osservazioni un valore si vede ma non entra;
+  il costo orario non si ricava dal log.
+- Iterazioni: 1) un log nuovo poteva riscrivere le persone di un ruolo confermato nelle Risorse, o l'altro ramo di una decisione confermata a metà
+  → fermi tutti e due; 2) «02/03/2026» nelle prime righe fermava tutto → si legge anche più avanti; 3) se la rilettura fallisce si passa alla
+  preparazione a mano, non a un errore.
+- Schermate: `docs/vpt/ux/SIM-PRE/`.
+- Prossimo passo: prova col modello vero e misura del tempo.
+
 ## 2026-12-24 — SIM-PRE: indicatori con un nome solo e «Revisione parametri» — in corso
 
 - Branch: `claude/sweet-hopper-l0d8xk`, senza PR. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
