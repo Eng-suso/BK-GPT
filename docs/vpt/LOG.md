@@ -18,6 +18,14 @@ Modello:
 
 ---
 
+## 2026-12-24 — Chat: risposta quando il materiale e' finito — fatto (senza PR)
+
+- Branch: `claude/pensive-ritchie-tk9cdh`. Richiesta di Sohayb, fuori da PLAN. Nessuna skill frontend: cambiano solo istruzioni.
+- Misura sul modello vero (gpt-6-luna): con la sola regola in `how_to_act.md`, una ripetizione su due avviava la modellazione
+  senza chiedere e dopo oltre tre minuti non aveva risposto. Aggiunta la regola nel router: quattro prove su quattro (tre frasi
+  diverse) rispondono in 11-20 s. Controllo: "non ho altre interviste, costruisci il modello" avvia ancora il lavoro.
+- Difetto trovato, non corretto: con quattro interviste in un solo messaggio il router ne dichiara una (due prove su due).
+
 ## 2026-12-23 — Chat del processo, evidenza e forma della risposta — fatto (PR #289)
 
 - Branch: `claude/pensive-ritchie-tk9cdh`. Fuori da PLAN: richiesta di Sohayb su una conversazione reale.
