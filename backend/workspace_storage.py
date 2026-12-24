@@ -95,6 +95,9 @@ class WorkspaceProcess(WorkspaceBase):
     delivery_run_id: Mapped[int | None] = mapped_column(Integer)
     consulting_plan_json: Mapped[str | None] = mapped_column(Text)
     client_replies_json: Mapped[str | None] = mapped_column(Text)
+    # Come il consulente ha deciso di dividerlo (`workspace_database.process_splits`);
+    # vuoto finche' non ha scelto.
+    split_json: Mapped[str | None] = mapped_column(Text)
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, default="local", index=True)
@@ -581,6 +584,10 @@ class WorkspaceSource(WorkspaceBase):
         ),
     )
 
+    # Con una fonte il database toglie anche i suoi estratti: quando chi elimina un
+    # progetto li elimina insieme, le righe trovate sono meno di quelle chieste.
+    __mapper_args__ = {"confirm_deleted_rows": False}
+
     id: Mapped[str] = mapped_column(String, primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, default="local", index=True)
     # Vuoto per le fonti del cliente (P1.16), che valgono per tutti i suoi progetti.
@@ -607,6 +614,11 @@ class WorkspaceSource(WorkspaceBase):
     # Per un file caricato e' lo SHA-256 dei byte originali: lo stesso file
     # ricaricato nello stesso progetto ritrova la sua fonte invece di duplicarla.
     content_hash: Mapped[str | None] = mapped_column(String, index=True)
+    # La fonte da cui vengono queste parole, quando un processo e' stato diviso:
+    # ogni nuovo processo porta con se' solo i passaggi che lo riguardano.
+    extract_of: Mapped[str | None] = mapped_column(
+        ForeignKey("workspace_sources.id", ondelete="CASCADE", name="fk_workspace_sources_extract_of"), index=True
+    )
     byte_size: Mapped[int | None] = mapped_column(Integer)
     mime_type: Mapped[str | None] = mapped_column(String)
     # Chi ha caricato la fonte. La lettura e l'estrazione girano dopo, in un

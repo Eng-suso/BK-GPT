@@ -250,7 +250,14 @@ def build_bpmn_review_draft(
     source_text: str,
     process_understanding: ProcessUnderstanding | ProcessUnderstandingResult | dict | None = None,
     answered_questions: list[ProcessUnknown] | None = None,
+    judged: bool = False,
 ) -> BpmnReviewDraft:
+    """Il piano con il suo disegno, le domande aperte e il giudizio sulla qualita'.
+
+    Args:
+        judged: Il piano e' un pezzo, o un altro modo di mostrare, di uno gia'
+            valutato: il giudizio e' quello prudente, senza chiedere al modello.
+    """
     process_model: ProcessUnderstanding
     if process_understanding is None:
         process_model = raise_for_failed_understanding(
@@ -302,6 +309,7 @@ def build_bpmn_review_draft(
         process_model,
         source_text=source_text,
         bpmn_warnings=semantic_warnings,
+        use_llm=not judged,
     )
     bpmn_semantic_model = build_bpmn_semantic_model(
         process_id=bpmn_process_id,
