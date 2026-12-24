@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -9,6 +9,7 @@ import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
+import { withoutDivided } from "@/features/process/split/splitPlan";
 import { useClientProcessesQuery, useMacroProcessesQuery } from "../api";
 import { placementKey } from "../processPlacement";
 import { useProcessBoundaries } from "../processHandoffs";
@@ -30,7 +31,8 @@ export function CompanyProcessLandscape({ clientId, view }: { clientId: string; 
   const macroQuery = useMacroProcessesQuery(clientId, byMacro);
   // `null` = chiuso, "new" = uno nuovo.
   const [editing, setEditing] = useState<MacroProcess | "new" | null>(null);
-  const processes = query.data ?? NONE;
+  const everyProcess = query.data ?? NONE;
+  const processes = useMemo(() => withoutDivided(everyProcess), [everyProcess]);
   const macros = macroQuery.data ?? NO_MACROS;
   const { boundaries, busy, failed } = useProcessBoundaries(view === "area" ? processes : NONE);
   const { passages } = usePassages(view === "area" ? clientId : "", processes, boundaries);
@@ -49,7 +51,7 @@ export function CompanyProcessLandscape({ clientId, view }: { clientId: string; 
     <Button type="button" variant="outline" className="h-9" onClick={() => setEditing("new")}><Plus aria-hidden />{t("architecture.macro.new")}</Button>
   ) : null;
   const dialog = editing ? (
-    <MacroProcessDialog clientId={clientId} macro={editing === "new" ? null : editing} macros={macros} processes={processes} onClose={() => setEditing(null)} />
+    <MacroProcessDialog clientId={clientId} macro={editing === "new" ? null : editing} macros={macros} processes={everyProcess} onClose={() => setEditing(null)} />
   ) : null;
   if (!processes.length && !macros.length) {
     return <div className="p-4"><EmptyState variant="inline" title={t(byMacro ? "architecture.macro.empty" : "architecture.empty")} action={create} />{dialog}</div>;
