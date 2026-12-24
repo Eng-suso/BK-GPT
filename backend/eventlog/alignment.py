@@ -19,6 +19,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from math import inf
 
+import numpy as np
+from numpy.typing import NDArray
+
 from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS, SINK, SOURCE, PetriNet, build_petri_net, replay_variant
 from backend.eventlog.discovery import Block, Kind
 from backend.eventlog.model import EventLog
@@ -177,58 +180,45 @@ class Corrections:
     """Le correzioni minime di ogni caso, sullo stesso disegno: i casi si somigliano e i conti si riusano."""
 
     def __init__(self, block: Block) -> None:
-        self._root = _Node(block)
+        self._root = _node(block)
 
     def of(self, elements: Trace) -> int:
         """Passi in piu' e in meno rispetto alla strada del disegno piu' vicina al caso."""
         if self._root.kept_results() > _MAX_KEPT:
             self._root.forget()
-        return self._root.around(elements)
+        return int(self._root.costs(elements)[-1])
 
 
-def _once(block: Block) -> Block:
-    """Cio' che un ciclo ripete, senza i cicli che ripetono e basta: ripetere due volte e' ripetere."""
-    if block.kind == "loop" and block.children[1].kind == "nothing":
-        return _once(block.children[0])
-    if block.kind == "choice":
-        return _made("choice", *map(_once, block.children))
-    return block
+#: ``costs[k]``: il minimo di correzioni con i primi ``k`` eventi gia' contati.
+_Costs = NDArray[np.float64]
+
+
+def _resting(costs: _Costs) -> _Costs:
+    """Fermarsi costa una correzione a evento: ogni evento che passa intanto e' in piu'."""
+    positions = np.arange(len(costs))
+    return np.asarray(np.minimum.accumulate(costs - positions) + positions)
 
 
 class _Node:
-    __slots__ = ("kind", "steps", "children", "empty", "most", "_known")
+    """Un blocco che si attraversa: dai costi per arrivarci davanti a quelli per averlo finito.
+
+    Chi arriva davanti puo' sempre essersi fermato prima (``_resting``), e lo stesso vale per chi ha finito.
+    """
 
     def __init__(self, block: Block) -> None:
-        self.kind = block.kind
         self.steps = frozenset(block.steps())
-        children = block.children
-        if block.kind == "loop" and children[1].kind == "nothing":
-            children = (_once(children[0]), children[1])
-        self.children = [_Node(child) for child in children]
-        self._known: dict[Trace, int] = {}
-        #: Le correzioni se qui non e' successo niente.
-        self.empty = self._if_empty()
-        #: Quanti passi puo' fare al massimo.
-        self.most = self._longest()
+        self.children = [_node(child) for child in block.children]
+        self._known: dict[Trace, _Costs] = {}
 
-    def _if_empty(self) -> int:
-        if self.kind == "step":
-            return 1
-        if self.kind == "nothing":
-            return 0
-        if self.kind == "choice":
-            return min(child.empty for child in self.children)
-        if self.kind == "loop":
-            return self.children[0].empty
-        return sum(child.empty for child in self.children)
+    def through(self, before: _Costs, events: Trace) -> _Costs:
+        raise NotImplementedError
 
-    def _longest(self) -> float:
-        if self.kind == "step":
-            return 1
-        if self.kind == "loop":
-            return inf if self.steps else 0
-        longest = [child.most for child in self.children]
-        return max(longest) if self.kind == "choice" else sum(longest)
+    def costs(self, events: Trace) -> _Costs:
+        """I costi del blocco su ogni inizio di ``events``."""
+        found = self._known.get(events)
+        if found is None:
+            found = self._known[events] = self.through(np.arange(len(events) + 1, dtype=float), events)
+        return found
 
     def kept_results(self) -> int:
         return len(self._known) + sum(child.kept_results() for child in self.children)
@@ -238,101 +228,123 @@ class _Node:
         for child in self.children:
             child.forget()
 
-    def around(self, events: Trace) -> int:
-        """Le correzioni su ``events``, dove cio' che non e' di questo blocco e' tutto in piu'."""
-        mine = tuple(event for event in events if event in self.steps)
-        return self.cost(mine) + len(events) - len(mine)
 
-    def cost(self, events: Trace) -> int:
-        """Le correzioni su eventi tutti di questo blocco."""
-        if not events:
-            return self.empty
+class _Nothing(_Node):
+    def through(self, before: _Costs, events: Trace) -> _Costs:
+        return before
+
+
+class _Step(_Node):
+    def __init__(self, block: Block) -> None:
+        super().__init__(block)
+        self.name = block.name
+
+    def through(self, before: _Costs, events: Trace) -> _Costs:
+        done = before + 1
+        for at, event in enumerate(events):
+            if event == self.name:
+                done[at + 1] = min(done[at + 1], before[at])
+        return _resting(done)
+
+
+class _Sequence(_Node):
+    def through(self, before: _Costs, events: Trace) -> _Costs:
+        for child in self.children:
+            before = child.through(before, events)
+        return before
+
+
+class _Choice(_Node):
+    def through(self, before: _Costs, events: Trace) -> _Costs:
+        return np.asarray(np.min([child.through(before, events) for child in self.children], axis=0))
+
+
+class _Parallel(_Node):
+    """I rami non si contendono nessun evento: sullo stesso tratto ognuno conta i suoi e si sommano."""
+
+    def through(self, before: _Costs, events: Trace) -> _Costs:
+        done = np.full(len(before), inf)
+        for begin in range(len(before)):
+            # Cominciare un evento dopo, pagandolo in piu', non e' mai meglio che cominciare subito.
+            if begin == 0 or before[begin] < before[begin - 1] + 1:
+                done[begin:] = np.minimum(done[begin:], before[begin] + self._from(events[begin:]))
+        return done
+
+    def _from(self, events: Trace) -> _Costs:
         found = self._known.get(events)
         if found is None:
-            found = self._known[events] = self._least(events)
+            others = np.array([0, *(event not in self.steps for event in events)]).cumsum()
+            found = others.astype(float)
+            for child in self.children:
+                mine = np.array([0, *(event in child.steps for event in events)]).cumsum()
+                found += child.costs(tuple(event for event in events if event in child.steps))[mine]
+            self._known[events] = found
         return found
 
-    def _least(self, events: Trace) -> int:
-        if self.kind == "step":
-            return len(events) - 1
-        if self.kind == "choice":
-            # Un ramo senza nessuno di questi eventi li ha tutti in piu'.
-            best = self.empty + len(events)
-            present = set(events)
-            for child in self.children:
-                if not present.isdisjoint(child.steps):
-                    best = min(best, child.around(events))
-            return best
-        if self.kind == "parallel":
-            return sum(child.cost(tuple(e for e in events if e in child.steps)) for child in self.children)
-        return self._in_order(events) if self.kind == "sequence" else self._repeated(events)
 
-    def _in_order(self, events: Trace) -> int:
-        """best[k]: il minimo per i primi k eventi con le parti viste finora."""
-        first, *others = self.children
-        pieces = _Pieces(first, events)
-        best = [pieces.cost(0, end) for end in range(len(events) + 1)]
-        for child in others:
-            pieces = _Pieces(child, events)
-            best = [pieces.cheapest(best, end, best[end] + child.empty) for end in range(len(events) + 1)]
-        return best[-1]
+class _Route(_Node):
+    """Un percorso con salti e ritorni liberi: si va avanti un evento alla volta, tenendo il minimo per ogni figlio."""
 
-    def _repeated(self, events: Trace) -> int:
-        """done[k] dopo il lavoro, again[k] dopo cio' che si fa prima di rifarlo."""
-        body, redo = (_Pieces(child, events) for child in self.children)
-        done: list[int] = []
-        again: list[int] = []
-        for end in range(len(events) + 1):
-            # Il giro che torna indietro puo' essere vuoto, il lavoro anche: si contano dopo.
-            back = redo.cheapest(done, end) if end else None
-            if back is None:
-                done.append(self.children[0].empty)
-            else:
-                least = body.cheapest(again, end, back + self.children[0].empty)
-                # Dall'inizio, senza essere mai tornati indietro.
-                done.append(least if body.at_least(0, end) >= least else min(least, body.cost(0, end)))
-            stay = done[end] + self.children[1].empty
-            again.append(stay if back is None else min(back, stay))
-        return done[-1]
+    def __init__(self, block: Block) -> None:
+        super().__init__(block)
+        links = block.links
+        if block.kind == "loop":
+            links = ((None, 0, 1), (0, 1, 1), (1, 0, 1), (0, None, 1))
+        size = len(self.children)
+        self._named: dict[str, list[int]] = {}
+        self._blocks = [at for at, child in enumerate(self.children) if not isinstance(child, _Step)]
+        for at, child in enumerate(self.children):
+            if isinstance(child, _Step):
+                self._named.setdefault(child.name, []).append(at)
+        # Il bordo e' l'ultimo nodo: ci si parte e, dall'altro lato, ci si arriva.
+        self._into = [np.array([size if a is None else a for a, b, _ in links if b == at]) for at in range(size)]
+        skipped = [float(child.costs(())[0]) for child in self.children]
+        leaving = np.full((size + 1, size), inf)
+        for a, b, _ in links:
+            if b is not None:
+                leaving[size if a is None else a, b] = skipped[b]
+        onward = np.where(np.eye(size, dtype=bool), 0, leaving[:size])
+        for middle in range(size):
+            onward = np.minimum(onward, onward[:, [middle]] + onward[[middle], :])
+        #: Da un figlio appena finito, o dal bordo, a un altro finito, saltando tutto cio' che si incontra.
+        self._onward = np.vstack([onward, np.min(leaving[size][:, None] + onward, axis=0)])
+        self._last = np.array([a for a, b, _ in links if b is None])
+
+    def through(self, before: _Costs, events: Trace) -> _Costs:
+        size = len(self.children)
+        #: Un blocco dentro il percorso puo' finire piu' avanti: i minimi gia' trovati aspettano qui.
+        waiting = {at: np.full(len(before), inf) for at in self._blocks}
+        entered = dict.fromkeys(self._blocks, inf)
+        done = np.full(size + 1, inf)
+        left = np.empty(len(before))
+        for end in range(len(before)):
+            reached = done + 1  # L'evento e' in piu'.
+            if end:
+                for at in self._named.get(events[end - 1], ()):
+                    reached[at] = min(reached[at], done[self._into[at]].min())
+            for at, finished in waiting.items():
+                reached[at] = min(reached[at], finished[end])
+            reached[size] = min(reached[size], before[end])
+            edge = reached[size]
+            done[:size] = np.min(reached[:, None] + self._onward, axis=0)
+            done[size] = edge
+            left[end] = done[self._last].min()
+            for at, finished in waiting.items():
+                enters = float(done[self._into[at]].min())
+                if enters < entered[at] + 1 and end + 1 < len(before):
+                    finished[end:] = np.minimum(finished[end:], enters + self.children[at].costs(events[end:]))
+                entered[at] = enters
+        return left
 
 
-class _Pieces:
-    """Il costo di un tratto di eventi per un blocco: tratti con gli stessi eventi suoi si contano una volta."""
+_NODES: dict[Kind, type[_Node]] = {
+    "step": _Step, "nothing": _Nothing, "sequence": _Sequence, "choice": _Choice,
+    "parallel": _Parallel, "loop": _Route, "flow": _Route,
+}
 
-    __slots__ = ("_node", "_mine", "_before", "_known")
 
-    def __init__(self, node: _Node, events: Trace) -> None:
-        self._node = node
-        self._mine = tuple(event for event in events if event in node.steps)
-        #: Quanti eventi del blocco ci sono prima di ogni posizione.
-        self._before = [0]
-        for event in events:
-            self._before.append(self._before[-1] + (event in node.steps))
-        self._known: dict[tuple[int, int], int] = {}
-
-    def cheapest(self, reached: list[int], end: int, best: int | None = None) -> int:
-        """Il minimo per arrivare a ``end`` con un ultimo tratto non vuoto, partendo da ``reached``.
-
-        Un tratto si conta solo se il meno che puo' costare migliora il minimo gia' trovato.
-        """
-        if best is None:
-            best = reached[end - 1] + self.cost(end - 1, end)
-        for at in range(end - 1, -1, -1):
-            if reached[at] < best and reached[at] + self.at_least(at, end) < best:
-                best = min(best, reached[at] + self.cost(at, end))
-        return best
-
-    def at_least(self, begin: int, end: int) -> float:
-        """Meno di cosi' non costa: gli eventi altrui, i passi oltre il massimo, quelli obbligatori che mancano."""
-        mine = self._before[end] - self._before[begin]
-        return end - begin - mine + max(0, mine - self._node.most, self._node.empty - mine)
-
-    def cost(self, begin: int, end: int) -> int:
-        first, last = self._before[begin], self._before[end]
-        found = self._known.get((first, last))
-        if found is None:
-            found = self._known[first, last] = self._node.cost(self._mine[first:last])
-        return found + (end - begin) - (last - first)
+def _node(block: Block) -> _Node:
+    return _NODES[block.kind](block)
 
 
 # --------------------------------------------------------------------------- #

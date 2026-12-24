@@ -21,7 +21,7 @@ from typing import Literal
 Trace = tuple[str, ...]
 #: Le sequenze di passi del log, ognuna con i casi che la seguono.
 Variants = Mapping[Trace, int]
-Kind = Literal["step", "nothing", "sequence", "choice", "parallel", "loop"]
+Kind = Literal["step", "nothing", "sequence", "choice", "parallel", "loop", "flow"]
 
 _START, _END = "\x00start", "\x00end"
 
@@ -31,12 +31,15 @@ class Block:
     """Un pezzo di processo. ``times`` conta quante volte il log ci passa.
 
     ``loop`` ha due figli: cio' che si fa, e cio' che si fa prima di rifarlo.
+    ``flow`` e' un percorso: i figli si seguono come dicono ``links``, con salti e ritorni liberi.
     """
 
     kind: Kind
     times: int
     name: str = ""
     children: tuple[Block, ...] = ()
+    #: Solo per ``flow``: da quale figlio a quale altro, e quante volte. ``None`` e' il bordo del blocco.
+    links: tuple[tuple[int | None, int | None, int], ...] = ()
 
     def steps(self) -> set[str]:
         if self.kind == "step":
@@ -396,4 +399,4 @@ def _tidy(block: Block) -> Block:
         if len(flat) == 1:
             return flat[0]
         children = flat
-    return Block(block.kind, block.times, block.name, tuple(children))
+    return Block(block.kind, block.times, block.name, tuple(children), block.links)
