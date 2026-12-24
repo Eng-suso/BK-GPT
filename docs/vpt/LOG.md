@@ -18,6 +18,43 @@ Modello:
 
 ---
 
+## 2026-12-24 — Unione delle pull request aperte (#274, #302, #305, #306, #307)
+
+- Chieste da Sohayb insieme; una sola CI sul ramo della #306. I rami delle altre sessioni non sono stati toccati.
+- #305: la migrazione 0060 partiva dalla 0058, che ha già la 0059 → ora segue la 0059. Compito `financial_impact` nel documento dei
+  fornitori; corpo valido per la sua rotta nella prova fra due account.
+- #307: dipendenza mancante in `SimulationStudio`; la prova della Review cerca il comando con il nome nuovo.
+- #274: il servizio documenti 1.43 scrive il formato 1.13, che `docling-core` 2.109 non legge → 2.110 insieme al servizio.
+
+## 2026-12-24 — ARCH-02 F3: pagina del macroprocesso — fatto
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill: `ui-ux-pro-max`, `frontend-developer`, `tailwind-design-system`; già caricate nella sessione
+  `react-ui-patterns`, `ui-ux-designer`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`.
+- Meta: gate UX desktop e mobile; da macroprocesso a canvas e ritorno senza perdere il punto → raggiunta. `e2e/macro-process-page.spec.ts`
+  confronta scorrimento e ingrandimento prima e dopo, con la freccia in alto e con Indietro del browser, su desktop e telefono.
+- Provato con il backend vero sui sei processi e 15 collegamenti del ciclo passivo.
+- Iterazioni: 1) titoli dei collegamenti fuori ordine per i lettori di schermo → corretti; 2) il nome di un processo non sembrava apribile →
+  freccia; 3) dopo un ritorno il tutto schermo ripartiva con l'inquadratura del riquadro piccolo → riparte intero.
+- Review: 5 rilievi, corretti con la loro prova: la proposta di dividere spariva arrivando da un macroprocesso; un aggiornamento non riuscito
+  toglieva la pagina; Indietro segnava il processo sbagliato; oltre 500 riquadri si perdevano le posizioni degli altri macroprocessi;
+  eliminando compariva «non trovato». `security-review` non serve: nessun accesso ai dati cambiato.
+- CI, Safari: al ritorno la riga era 60 px più in alto. Il punto si ripristinava prima che la mappa avesse la sua altezza → la mappa si
+  misura prima di mostrarsi e il punto si ripristina al fotogramma dopo. Riprodotto con lo schermo dell'iPhone 14 in Chromium.
+- Altre sessioni aperte (#302, #305): in comune solo `HANDOFF.md`.
+- Limiti: ADR-002 § 11. Schermate: `docs/vpt/ux/F3/`.
+
+## 2026-12-24 — Controlli del canvas, KPI e replay
+
+- Il canvas BPMN in Simulazione e Review condivide i controlli flottanti. Rimossa la riga dedicata allo zoom, mantenuta la navigazione fra le fasi. Titoli dei KPI semplificati e colore riservato ai gruppi di metriche e alle code.
+- Il replay segue le geometrie delle singole frecce. I casi vicini condividono un marker e restano sul tracciato nelle curve e attraverso i gateway. Con movimento ridotto il marker è statico sulla freccia.
+- Build riuscita. 48 test Vitest e 6 Playwright passati. Demo Prosimos 2.1 completata con 60 casi sintetici, verificata sul build locale. Schermate in `ux/canvas-controls/`.
+
+## 2026-12-24 — Event log leggibile con canvas affiancabile
+
+- Branch `feat/simulation-canvas-eventlog`, base `b5122a4f`. Skill usate `ui-ux-designer`, `frontend-dev-guidelines`, `react-ui-patterns`, `web-design-guidelines`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+- Quattro gruppi di lavoro, un menu nelle viste strette e un comando per mostrare il canvas durante l'analisi. I tempi osservati usano una superficie del prodotto con enfasi sulla durata del caso. Le righe di esempio e il riuso delle impostazioni si aprono su richiesta.
+- Prova su BPI 2017 a 1440 e 390 px, anche con canvas. Schermate in `ux/event-log-layout/`. Build riuscita, 101 test Vitest e 26 test Playwright passati su Chromium desktop e mobile. La verifica mirata di selezione di un'attività con Event log aperto passa su entrambi.
+
 ## 2026-12-24 — ARCH-02 F2: i quattro limiti rimasti — fatto
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill (già caricate nella sessione): `react-ui-patterns`, `ui-ux-designer`,

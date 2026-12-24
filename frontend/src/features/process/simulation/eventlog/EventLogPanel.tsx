@@ -2,13 +2,14 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, Trash2, Upload, X } from "lucide-react";
 
 import { ConfirmDialog, EmptyState, InlineNotice } from "@/components/feedback";
 import { ProgressBar, StatTile } from "@/components/data";
 import { HttpError, httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
+import { Surface } from "@/ui/surface";
 
 import { fetchScenarioTemplate } from "../simulationApi";
 import { formatCount, formatDuration } from "../simulationResults";
@@ -345,200 +346,219 @@ function EventLogWizard({ log, onClose, onDecorations }: {
     });
   };
 
+  const available = (name: Step) => name === "columns" || name === "formats" || Boolean(result);
   return (
     <div className="sim-eventlog">
       <div className="sim-eventlog-head">
-        <strong>{log.name}</strong>
-        <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.back")} onClick={onClose}><X aria-hidden className="size-4" /></Button>
+        <Button size="sm" variant="outline" onClick={onClose}><ArrowLeft aria-hidden className="size-4" />{t("simulation.eventLog.back")}</Button>
+        <div className="sim-eventlog-file">
+          <strong title={log.name}>{log.name}</strong>
+          <span>{t("simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}</span>
+        </div>
       </div>
       {log.origin && (
         <p className="sim-eventlog-hint">
           {log.origin.column ? t("simulation.eventLog.drawing.origin", { column: log.origin.column, value: log.origin.value }) : t("simulation.eventLog.drawing.originAll")}
         </p>
       )}
-      <nav aria-label={t("simulation.eventLog.steps")}>
-        <ul className="sim-eventlog-groups">
-          {STEP_GROUPS.map(([group, steps]) => (
-            <li key={group}>
-              <span id={`eventlog-group-${group}`} className="sim-eventlog-group">{t(`simulation.eventLog.group.${group}`)}</span>
-              <ul className="sim-eventlog-steps" aria-labelledby={`eventlog-group-${group}`}>
-                {steps.map((name) => (
-                  <li key={name}>
-                    {/* Colonne e formati si correggono sempre; il resto si legge sull'analisi. */}
-                    <button type="button" aria-current={shown === name ? "step" : undefined} disabled={name !== "columns" && name !== "formats" && !result} onClick={() => setStep(name)}>
-                      {t(`simulation.eventLog.step.${name}`)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div className="sim-eventlog-layout">
+        <nav className="sim-eventlog-navigation" aria-label={t("simulation.eventLog.steps")}>
+          <label className="sim-field sim-eventlog-section-picker">
+            <span>{t("simulation.eventLog.chooseSection")}</span>
+            <select value={shown} onChange={(event) => setStep(event.target.value as Step)}>
+              {STEP_GROUPS.map(([group, steps]) => (
+                <optgroup key={group} label={t(`simulation.eventLog.group.${group}`)}>
+                  {steps.map((name) => <option key={name} value={name} disabled={!available(name)}>{t(`simulation.eventLog.step.${name}`)}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <ul className="sim-eventlog-groups">
+            {STEP_GROUPS.map(([group, steps]) => (
+              <li key={group}>
+                <span id={`eventlog-group-${group}`} className="sim-eventlog-group">{t(`simulation.eventLog.group.${group}`)}</span>
+                <ul className="sim-eventlog-steps" aria-labelledby={`eventlog-group-${group}`}>
+                  {steps.map((name) => (
+                    <li key={name}>
+                      {/* Colonne e formati si correggono sempre; il resto si legge sull'analisi. */}
+                      <button type="button" aria-current={shown === name ? "step" : undefined} disabled={!available(name)} onClick={() => setStep(name)}>
+                        {t(`simulation.eventLog.step.${name}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="sim-eventlog-content">
+          <h3 className="sim-eventlog-section-title">{t(`simulation.eventLog.step.${shown}`)}</h3>
 
-      {apply.isError && (
-        <InlineNotice tone="error" title={t("simulation.eventLog.applyFailed")}
-          action={apply.error instanceof HttpError && apply.error.status === 409
-            ? <Button size="sm" variant="outline" onClick={reload}>{t("simulation.eventLog.reload")}</Button>
-            : undefined}>
-          {httpErrorMessage(apply.error, t("simulation.eventLog.applyFailed"))}
-        </InlineNotice>
-      )}
-
-      {!running && log.job?.error && (
-        <InlineNotice tone="error" title={t("simulation.eventLog.analysisStopped")}>{log.job.error}</InlineNotice>
-      )}
-      {running && log.job && <AnalysisProgress job={log.job} rows={log.row_count} />}
-
-      {shown === "columns" && (
-        <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.columns")}>
-          <TemplatePicker templates={templates.data ?? []} columns={columns} disabled={busy} onApply={applyTemplate} />
-          {log.format === "csv" && <p className="sim-eventlog-hint">{t("simulation.eventLog.detectedSeparator", { separator: t(`simulation.eventLog.delimiterName.${delimiterKey(delimiter ?? log.delimiter ?? ",")}`) })}</p>}
-          {log.format === "csv" && <details className="sim-eventlog-advanced" open={preview.isError}>
-            <summary>{t("simulation.eventLog.correctSeparator")}</summary>
-            <label className="sim-field">
-              <span>{t("simulation.eventLog.delimiter")}</span>
-              <select value={delimiter ?? log.delimiter ?? ""} onChange={(event) => { setDelimiter(event.target.value as Delimiter); setPage(0); }}>
-                {DELIMITERS.map((value) => <option key={value} value={value}>{t(`simulation.eventLog.delimiterName.${delimiterKey(value)}`)}</option>)}
-              </select>
-            </label>
-          </details>}
-          {preview.isError && <InlineNotice tone="warning" title={httpErrorMessage(preview.error, t("simulation.eventLog.previewFailed"))} />}
-          {preview.isPending && <Skeleton className="h-28 w-full" aria-hidden />}
-          {preview.data && <>
-            <div className="sim-eventlog-preview-head">
-              <strong>{t("simulation.eventLog.fileRows", { count: preview.data.row_count })}</strong>
-              {!showAllRows && preview.data.row_count > PREVIEW_ROWS && <Button size="sm" variant="outline" onClick={() => { setShowAllRows(true); setPage(0); }}>{t("simulation.eventLog.viewAll")}</Button>}
-            </div>
-            <PreviewTable columns={preview.data.columns} rows={preview.data.sample_rows} used={usedColumns(draft)} start={page * pageSize} />
-            {showAllRows && preview.data.row_count > pageSize && <div className="sim-eventlog-pagination">
-              <span>{t("simulation.eventLog.rowRange", { from: page * pageSize + 1, to: Math.min((page + 1) * pageSize, preview.data.row_count), total: preview.data.row_count })}</span>
-              <Button size="sm" variant="outline" disabled={page === 0 || preview.isFetching} onClick={() => setPage((value) => value - 1)}>{t("simulation.eventLog.previousPage")}</Button>
-              <Button size="sm" variant="outline" disabled={(page + 1) * pageSize >= preview.data.row_count || preview.isFetching} onClick={() => setPage((value) => value + 1)}>{t("simulation.eventLog.nextPage")}</Button>
-            </div>}
-          </>}
-          <ColumnsForm draft={draft} columns={columns} onChange={update} />
-          <div className="sim-eventlog-actions">
-            <Button size="sm" onClick={() => setStep("formats")}>{t("simulation.eventLog.next")}</Button>
-          </div>
-        </section>
-      )}
-
-      {shown === "formats" && (
-        <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.formats")}>
-          <FormatsForm draft={draft} dateValues={dateValues} needsDateChoice={needsDateChoice} onDateConfirmed={() => setDateConfirmed(true)} onChange={update} />
-          {issues.length > 0 && (
-            <InlineNotice tone="warning" title={t("simulation.eventLog.incomplete")}>
-              <ul>{issues.map((issue) => <li key={issue}>{t(`simulation.eventLog.issue.${issue}`)}</li>)}</ul>
+          {apply.isError && (
+            <InlineNotice tone="error" title={t("simulation.eventLog.applyFailed")}
+              action={apply.error instanceof HttpError && apply.error.status === 409
+                ? <Button size="sm" variant="outline" onClick={reload}>{t("simulation.eventLog.reload")}</Button>
+                : undefined}>
+              {httpErrorMessage(apply.error, t("simulation.eventLog.applyFailed"))}
             </InlineNotice>
           )}
-          <div className="sim-eventlog-actions">
-            <Button size="sm" variant="ghost" onClick={() => setStep("columns")}>{t("simulation.eventLog.previous")}</Button>
-            <Button size="sm" disabled={issues.length > 0 || needsDateChoice || busy} onClick={() => run()}>
-              {busy ? t("simulation.eventLog.applying") : t("simulation.eventLog.apply")}
-            </Button>
-          </div>
-        </section>
-      )}
 
-      {/* Un log gia' mappato si apre sui risultati: finche' il report non c'e' lo si dice. */}
-      {shown !== "columns" && shown !== "formats" && !analysis && !running && (
-        stored.isError ? (
-          <InlineNotice
-            tone="error"
-            title={t("simulation.eventLog.analysisFailed")}
-            action={<Button size="sm" variant="outline" onClick={() => setStep("columns")}>{t("simulation.eventLog.remap")}</Button>}
-          >
-            {httpErrorMessage(stored.error, t("simulation.eventLog.analysisFailed"))}
-          </InlineNotice>
-        ) : (
-          <p className="sim-eventlog-hint" role="status">{t("simulation.eventLog.analysisLoading")}</p>
-        )
-      )}
+          {!running && log.job?.error && (
+            <InlineNotice tone="error" title={t("simulation.eventLog.analysisStopped")}>{log.job.error}</InlineNotice>
+          )}
+          {running && log.job && <AnalysisProgress job={log.job} rows={log.row_count} />}
 
-      {shown === "results" && result && (
-        <ResultsStep analysis={result} draft={draft} templateId={templateId} columns={columns} pending={busy} onChoice={chooseData} onNext={() => setStep("drawings")} />
-      )}
+          {shown === "columns" && (
+            <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.columns")}>
+              <TemplatePicker templates={templates.data ?? []} columns={columns} disabled={busy} onApply={applyTemplate} />
+              {log.format === "csv" && <p className="sim-eventlog-hint">{t("simulation.eventLog.detectedSeparator", { separator: t(`simulation.eventLog.delimiterName.${delimiterKey(delimiter ?? log.delimiter ?? ",")}`) })}</p>}
+              {log.format === "csv" && <details className="sim-eventlog-advanced" open={preview.isError}>
+                <summary>{t("simulation.eventLog.correctSeparator")}</summary>
+                <label className="sim-field">
+                  <span>{t("simulation.eventLog.delimiter")}</span>
+                  <select value={delimiter ?? log.delimiter ?? ""} onChange={(event) => { setDelimiter(event.target.value as Delimiter); setPage(0); }}>
+                    {DELIMITERS.map((value) => <option key={value} value={value}>{t(`simulation.eventLog.delimiterName.${delimiterKey(value)}`)}</option>)}
+                  </select>
+                </label>
+              </details>}
+              {preview.isError && <InlineNotice tone="warning" title={httpErrorMessage(preview.error, t("simulation.eventLog.previewFailed"))} />}
+              {preview.isPending && <Skeleton className="h-28 w-full" aria-hidden />}
+              {preview.data && <>
+                <div className="sim-eventlog-preview-head">
+                  <strong>{t("simulation.eventLog.fileRows", { count: preview.data.row_count })}</strong>
+                  {!showAllRows && preview.data.row_count > PREVIEW_ROWS && <Button size="sm" variant="outline" onClick={() => { setShowAllRows(true); setPage(0); }}>{t("simulation.eventLog.viewAll")}</Button>}
+                </div>
+                <PreviewTable columns={preview.data.columns} rows={preview.data.sample_rows} used={usedColumns(draft)} start={page * pageSize} />
+                {showAllRows && preview.data.row_count > pageSize && <div className="sim-eventlog-pagination">
+                  <span>{t("simulation.eventLog.rowRange", { from: page * pageSize + 1, to: Math.min((page + 1) * pageSize, preview.data.row_count), total: preview.data.row_count })}</span>
+                  <Button size="sm" variant="outline" disabled={page === 0 || preview.isFetching} onClick={() => setPage((value) => value - 1)}>{t("simulation.eventLog.previousPage")}</Button>
+                  <Button size="sm" variant="outline" disabled={(page + 1) * pageSize >= preview.data.row_count || preview.isFetching} onClick={() => setPage((value) => value + 1)}>{t("simulation.eventLog.nextPage")}</Button>
+                </div>}
+              </>}
+              <ColumnsForm draft={draft} columns={columns} onChange={update} />
+              <div className="sim-eventlog-actions">
+                <Button size="sm" onClick={() => setStep("formats")}>{t("simulation.eventLog.next")}</Button>
+              </div>
+            </section>
+          )}
 
-      {shown === "drawings" && result && (
-        <DrawingStep
-          key={`drawings-${result.event_log.mapped_at}`}
-          log={result.event_log}
-          onNext={() => setStep("activities")}
-        />
-      )}
+          {shown === "formats" && (
+            <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.formats")}>
+              <FormatsForm draft={draft} dateValues={dateValues} needsDateChoice={needsDateChoice} onDateConfirmed={() => setDateConfirmed(true)} onChange={update} />
+              {issues.length > 0 && (
+                <InlineNotice tone="warning" title={t("simulation.eventLog.incomplete")}>
+                  <ul>{issues.map((issue) => <li key={issue}>{t(`simulation.eventLog.issue.${issue}`)}</li>)}</ul>
+                </InlineNotice>
+              )}
+              <div className="sim-eventlog-actions">
+                <Button size="sm" variant="ghost" onClick={() => setStep("columns")}>{t("simulation.eventLog.previous")}</Button>
+                <Button size="sm" disabled={issues.length > 0 || needsDateChoice || busy} onClick={() => run()}>
+                  {busy ? t("simulation.eventLog.applying") : t("simulation.eventLog.apply")}
+                </Button>
+              </div>
+            </section>
+          )}
 
-      {shown === "activities" && result && (
-        <MatchStep
-          key={`activities-${result.event_log.mapped_at}`}
-          kind="activities"
-          rows={result.activities.matches.map((m) => ({ key: m.activity, events: m.events, target: m.element_id, reason: m.reason }))}
-          options={(model.data?.tasks ?? []).map((task) => ({ id: task.element_id, name: task.name }))}
-          unobserved={result.activities.unobserved_elements.map((e) => e.name)}
-          confirmed={result.activities.confirmed}
-          noModel={result.activities.bpmn_version_id === null}
-          pending={busy}
-          onConfirm={(activityMatches) => run({ activityMatches })}
-          onNext={() => setStep("resources")}
-        />
-      )}
+          {/* Un log gia' mappato si apre sui risultati: finche' il report non c'e' lo si dice. */}
+          {shown !== "columns" && shown !== "formats" && !analysis && !running && (
+            stored.isError ? (
+              <InlineNotice
+                tone="error"
+                title={t("simulation.eventLog.analysisFailed")}
+                action={<Button size="sm" variant="outline" onClick={() => setStep("columns")}>{t("simulation.eventLog.remap")}</Button>}
+              >
+                {httpErrorMessage(stored.error, t("simulation.eventLog.analysisFailed"))}
+              </InlineNotice>
+            ) : (
+              <p className="sim-eventlog-hint" role="status">{t("simulation.eventLog.analysisLoading")}</p>
+            )
+          )}
 
-      {shown === "resources" && result && (
-        <MatchStep
-          key={`resources-${result.event_log.mapped_at}`}
-          kind="resources"
-          rows={result.resources.matches.map((m) => ({ key: m.resource, events: m.events, target: m.model_resource_id, reason: m.reason }))}
-          options={(model.data?.resources ?? []).map((resource) => ({ id: resource.id, name: resource.name }))}
-          unobserved={result.resources.unobserved_model_resources.map((r) => r.name)}
-          confirmed={result.resources.confirmed}
-          noModel={(model.data?.resources ?? []).length === 0}
-          pending={busy}
-          withoutResource={result.resources.events_without_resource}
-          onConfirm={(resourceMatches) => run({ resourceMatches })}
-          onNext={() => setStep("conformance")}
-        />
-      )}
+          {shown === "results" && result && (
+            <ResultsStep analysis={result} draft={draft} templateId={templateId} columns={columns} pending={busy} onChoice={chooseData} onNext={() => setStep("drawings")} />
+          )}
 
-      {shown === "conformance" && result && (
-        <ConformanceStep
-          eventLogId={result.event_log.id}
-          mappedAt={result.event_log.mapped_at}
-          onDecorations={onDecorations}
-          onReviewActivities={() => setStep("activities")}
-          onNext={() => setStep("rules")}
-        />
-      )}
+          {shown === "drawings" && result && (
+            <DrawingStep
+              key={`drawings-${result.event_log.mapped_at}`}
+              log={result.event_log}
+              onNext={() => setStep("activities")}
+            />
+          )}
 
-      {shown === "rules" && result && (
-        <RulesStep
-          key={`rules-${result.event_log.mapped_at}`}
-          log={result.event_log}
-          onNext={() => setStep("documents")}
-        />
-      )}
+          {shown === "activities" && result && (
+            <MatchStep
+              key={`activities-${result.event_log.mapped_at}`}
+              kind="activities"
+              rows={result.activities.matches.map((m) => ({ key: m.activity, events: m.events, target: m.element_id, reason: m.reason }))}
+              options={(model.data?.tasks ?? []).map((task) => ({ id: task.element_id, name: task.name }))}
+              unobserved={result.activities.unobserved_elements.map((e) => e.name)}
+              confirmed={result.activities.confirmed}
+              noModel={result.activities.bpmn_version_id === null}
+              pending={busy}
+              onConfirm={(activityMatches) => run({ activityMatches })}
+              onNext={() => setStep("resources")}
+            />
+          )}
 
-      {shown === "documents" && result && (
-        <DocumentsStep
-          key={`documents-${result.event_log.mapped_at}`}
-          log={result.event_log}
-          onNext={() => setStep("comparisons")}
-        />
-      )}
+          {shown === "resources" && result && (
+            <MatchStep
+              key={`resources-${result.event_log.mapped_at}`}
+              kind="resources"
+              rows={result.resources.matches.map((m) => ({ key: m.resource, events: m.events, target: m.model_resource_id, reason: m.reason }))}
+              options={(model.data?.resources ?? []).map((resource) => ({ id: resource.id, name: resource.name }))}
+              unobserved={result.resources.unobserved_model_resources.map((r) => r.name)}
+              confirmed={result.resources.confirmed}
+              noModel={(model.data?.resources ?? []).length === 0}
+              pending={busy}
+              withoutResource={result.resources.events_without_resource}
+              onConfirm={(resourceMatches) => run({ resourceMatches })}
+              onNext={() => setStep("conformance")}
+            />
+          )}
 
-      {shown === "comparisons" && result && (
-        <ComparisonStep
-          key={`comparisons-${result.event_log.mapped_at}`}
-          eventLogId={result.event_log.id}
-          mappedAt={result.event_log.mapped_at}
-          onNext={() => setStep("compare")}
-        />
-      )}
+          {shown === "conformance" && result && (
+            <ConformanceStep
+              eventLogId={result.event_log.id}
+              mappedAt={result.event_log.mapped_at}
+              onDecorations={onDecorations}
+              onReviewActivities={() => setStep("activities")}
+              onNext={() => setStep("rules")}
+            />
+          )}
 
-      {shown === "compare" && result && (
-        result.summary
-          ? <RealVsSimulatedStep eventLogId={result.event_log.id} summary={result.summary} realCases={result.quality.cases} onDecorations={onDecorations} />
-          : <InlineNotice tone="warning" title={t("simulation.eventLog.noKpis")} />
-      )}
+          {shown === "rules" && result && (
+            <RulesStep
+              key={`rules-${result.event_log.mapped_at}`}
+              log={result.event_log}
+              onNext={() => setStep("documents")}
+            />
+          )}
+
+          {shown === "documents" && result && (
+            <DocumentsStep
+              key={`documents-${result.event_log.mapped_at}`}
+              log={result.event_log}
+              onNext={() => setStep("comparisons")}
+            />
+          )}
+
+          {shown === "comparisons" && result && (
+            <ComparisonStep
+              key={`comparisons-${result.event_log.mapped_at}`}
+              eventLogId={result.event_log.id}
+              mappedAt={result.event_log.mapped_at}
+              onNext={() => setStep("compare")}
+            />
+          )}
+
+          {shown === "compare" && result && (
+            result.summary
+              ? <RealVsSimulatedStep eventLogId={result.event_log.id} summary={result.summary} realCases={result.quality.cases} onDecorations={onDecorations} />
+              : <InlineNotice tone="warning" title={t("simulation.eventLog.noKpis")} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -791,6 +811,7 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
   const lang = i18n.language?.startsWith("it") ? "it" : "en";
   const { quality, summary } = analysis;
   const save = useSaveEventLogTemplate();
+  const qualityHeading = React.useRef<HTMLHeadingElement>(null);
   const [name, setName] = React.useState(analysis.event_log.template?.name ?? "");
   const baseTemplate = analysis.event_log.template;
   const measured = summary ? measuredTimes(summary) : null;
@@ -803,14 +824,40 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
     save.mutate({ name: name.trim(), mapping: toTemplateMapping(draft), columns, templateKey });
   return (
     <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.results")}>
-      <h3 className="sim-eventlog-title">{t("simulation.eventLog.quality")}</h3>
-      <InlineNotice tone={quality.rows_excluded > 0 ? "warning" : undefined} title={quality.rows_excluded > 0 ? t("simulation.eventLog.qualityNeedsReview", { count: quality.rows_excluded }) : t("simulation.eventLog.qualityReady")}>{t("simulation.eventLog.qualitySummary", { read: quality.rows_read, used: quality.events })}</InlineNotice>
       <div className="sim-eventlog-tiles">
         <StatTile label={t("simulation.eventLog.kpi.events")} value={formatCount(quality.events, lang)} hint={t("simulation.eventLog.kpi.rowsRead", { count: quality.rows_read })} />
-        <StatTile label={t("simulation.eventLog.kpi.excluded")} value={formatCount(quality.rows_excluded, lang)} tone={quality.rows_excluded > 0 ? "warning" : "ok"} />
         <StatTile label={t("simulation.eventLog.kpi.cases")} value={formatCount(quality.cases, lang)} />
         <StatTile label={t("simulation.eventLog.kpi.activities")} value={formatCount(quality.activities, lang)} />
       </div>
+      {quality.rows_excluded > 0 && (
+        <InlineNotice
+          className="sim-eventlog-exclusions"
+          tone="warning"
+          title={t("simulation.eventLog.qualityNeedsReview", { count: quality.rows_excluded })}
+          action={<Button size="sm" variant="outline" onClick={() => qualityHeading.current?.focus()}>{t("simulation.eventLog.reviewExclusions")}</Button>}
+        />
+      )}
+      <Surface variant="framed" className="sim-eventlog-outcomes">
+        <h3 className="sim-eventlog-section-title">{t("simulation.eventLog.kpis")}</h3>
+        {summary ? (
+          <>
+            <div className="sim-eventlog-tiles">
+              <StatTile className="sim-eventlog-primary-metric" label={t("simulation.eventLog.kpi.cycle")} value={formatDuration(summary.cycle.avg, lang)} hint={t("simulation.eventLog.kpi.cycleRange", { duration: formatDuration(summary.cycle.p90, lang) })} />
+              <StatTile label={t("simulation.eventLog.kpi.waiting")} value={timeValue(measured?.waiting)} hint={measuredOn} />
+              <StatTile label={t("simulation.eventLog.kpi.processing")} value={timeValue(measured?.processing)} hint={measuredOn} />
+              <StatTile label={t("simulation.eventLog.kpi.cost")} value={summary.cost ? summary.cost.total.toLocaleString(lang === "it" ? "it-IT" : "en-US", { maximumFractionDigits: 2 }) : t("simulation.eventLog.kpi.notInLog")} />
+            </div>
+            {!measured && (
+              <InlineNotice tone="warning" title={t("simulation.eventLog.timingUnavailable")} />
+            )}
+          </>
+        ) : (
+          <InlineNotice tone="warning" title={t("simulation.eventLog.noKpis")} />
+        )}
+
+      </Surface>
+
+      <h3 ref={qualityHeading} tabIndex={-1} className="sim-eventlog-title">{t("simulation.eventLog.quality")}</h3>
       {quality.period_start && quality.period_end && (
         <p className="sim-eventlog-hint">{t("simulation.eventLog.period", { from: formatDate(quality.period_start, lang), to: formatDate(quality.period_end, lang) })}</p>
       )}
@@ -832,8 +879,13 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
         <ul className="sim-eventlog-issues" aria-label={t("simulation.eventLog.issues")}>
           {quality.issues.map((issue) => (
             <li key={issue.code} data-excludes={issue.excludes_rows || undefined}>
-              <strong>{formatCount(issue.count, lang)}</strong> {t(`simulation.eventLog.qualityIssue.${issue.code}`, { defaultValue: issue.message })}
-              <span>{t("simulation.eventLog.issueRows", { rows: issue.rows.join(", ") })}</span>
+              <p><strong>{formatCount(issue.count, lang)}</strong> {t(`simulation.eventLog.qualityIssue.${issue.code}`, { defaultValue: issue.message })}</p>
+              {issue.rows.length > 0 && (
+                <details>
+                  <summary>{t("simulation.eventLog.showIssueRows")}</summary>
+                  <p>{t("simulation.eventLog.issueRows", { rows: issue.rows.join(", ") })}</p>
+                </details>
+              )}
               {(issue.code === "possible_duplicate" || issue.code === "merged_duplicate") && (
                 <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice(issue.code === "possible_duplicate" ? { mergeRepeated: true, keepIdentical: false } : { mergeRepeated: false })}>
                   {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.repeated.${issue.code === "possible_duplicate" ? "merge" : "keep"}`)}
@@ -856,25 +908,8 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
         <InlineNotice title={t("simulation.eventLog.noIssues")} />
       )}
 
-      <h3 className="sim-eventlog-title">{t("simulation.eventLog.kpis")}</h3>
-      {summary ? (
-        <>
-          {summary.timing !== "start_and_end" && (
-            <InlineNotice tone="warning" title={t(`simulation.eventLog.timing.${summary.timing}`)} />
-          )}
-          <div className="sim-eventlog-tiles">
-            <StatTile label={t("simulation.eventLog.kpi.cycle")} value={formatDuration(summary.cycle.avg, lang)} hint={`P90 ${formatDuration(summary.cycle.p90, lang)}`} />
-            <StatTile label={t("simulation.eventLog.kpi.waiting")} value={timeValue(measured?.waiting)} hint={measuredOn} />
-            <StatTile label={t("simulation.eventLog.kpi.processing")} value={timeValue(measured?.processing)} hint={measuredOn} />
-            <StatTile label={t("simulation.eventLog.kpi.cost")} value={summary.cost ? summary.cost.total.toLocaleString(lang === "it" ? "it-IT" : "en-US", { maximumFractionDigits: 2 }) : t("simulation.eventLog.kpi.notInLog")} />
-          </div>
-        </>
-      ) : (
-        <InlineNotice tone="warning" title={t("simulation.eventLog.noKpis")} />
-      )}
-
-      <fieldset className="sim-eventlog-save">
-        <legend>{t("simulation.eventLog.saveTemplate")}</legend>
+      <details className="sim-eventlog-advanced sim-eventlog-template-settings">
+        <summary>{t("simulation.eventLog.saveTemplate")}</summary>
         <label className="sim-field">
           <span>{t("simulation.eventLog.templateName")}</span>
           <input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
@@ -891,10 +926,10 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
         </div>
         {save.isSuccess && <InlineNotice title={t("simulation.eventLog.saved", { name: save.data.name, version: save.data.version })} />}
         {save.isError && <InlineNotice tone="error" title={httpErrorMessage(save.error, t("simulation.eventLog.saveFailed"))} />}
-      </fieldset>
+      </details>
 
       <div className="sim-eventlog-actions">
-        <Button size="sm" onClick={onNext}>{t("simulation.eventLog.next")}</Button>
+        <Button size="sm" onClick={onNext}>{t("simulation.eventLog.openDiscoveredProcess")}</Button>
       </div>
     </section>
   );

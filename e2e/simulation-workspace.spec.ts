@@ -85,13 +85,44 @@ async function expectDisclosureWithinWorkspace(page: Page, label: string): Promi
 
 test.beforeEach(async ({ page }) => { await fixture(page); });
 
+test("crowded replay keeps the moving markers on the arrow", async ({ page }) => {
+  const cases = Array.from({ length: 100 }, (_, i) => ({
+    ...payload.cases[0],
+    id: String(i),
+    events: [payload.cases[0].events[0], { ...payload.cases[0].events[1], enable: 75 }],
+  }));
+  await page.route("http://127.0.0.1:8000/**/simulation-runs/42/replay", route => route.fulfill({
+    json: { run_id: 42, schema_version: 1, replay: { ...payload, meta: { ...payload.meta, totalCases: 100, sampledCases: 100 }, cases } },
+  }));
+  await page.goto(`${studio}/workspace/42`);
+  const markers = page.locator('.sim-token[data-flow="F2"]');
+  await seek(page, 55);
+  await expect(markers).toHaveCount(1);
+  await expect(markers).toHaveAttribute("data-count", "100");
+  await expect(markers).toHaveAttribute("cy", "138");
+  const x = Number(await markers.getAttribute("cx"));
+  expect(x).toBeGreaterThan(320);
+  expect(x).toBeLessThan(400);
+  await seek(page, 65);
+  await expect.poll(async () => Number(await markers.getAttribute("cx"))).toBeGreaterThan(x);
+  await expect(markers).toHaveAttribute("cy", "138");
+  await seek(page, 100);
+  await expect(page.locator(".sim-token")).toHaveCount(0);
+});
+
+
 test("dashboard and process share the clock and never label final KPIs as current", async ({ page }) => {
-  await page.goto(`${studio}/dashboard/42`);
-  await expect(page.getByRole("heading", { name: "Processo", exact: true })).toBeVisible();
-  const cycle = page.locator(".sim-kpi").filter({ hasText: "Tempo di attraversamento medio" });
+  await page.goto(`${studio}/workspace/42`);
+  await expect(page.locator("[data-process-tile]")).toBeVisible({ timeout: 20_000 });
+  const cycle = page.locator(".sim-kpi-cycle");
   await expect(cycle).toContainText("—");
+  await expect(page.locator(".sim-kpi-cost .sim-kpi-trend span")).toHaveCount(0);
   await seek(page, 200);
   await expect(page.locator(".sim-kpi").filter({ hasText: "Costo totale" })).toContainText("20");
+  await expect(page.locator(".sim-kpi-cost .sim-kpi-trend span")).toHaveCount(3);
+  await seek(page, 100);
+  await expect(page.locator(".sim-kpi-cost .sim-kpi-trend span")).toHaveCount(2);
+  await seek(page, 200);
   const costWidget = page.locator('[data-widget-id="default-4"]');
   await jump(page, "default-4");
   await costWidget.getByText("Visualizza dati", { exact: true }).click();
@@ -102,6 +133,8 @@ test("dashboard and process share the clock and never label final KPIs as curren
   await page.getByRole("button", { name: "Chiudi pannello", exact: true }).click();
   await expect(page.locator('input[type="range"]')).toHaveValue("200");
   await page.getByRole("button", { name: "Metriche", exact: true }).click();
+  await page.locator('[data-workspace-layer="playback"] input[type="range"]').dispatchEvent("pointerdown");
+  await expect(page.getByRole("region", { name: "Metriche", exact: true })).toBeVisible();
   await page.locator(".sim-final-results > summary").click();
   await expect(page.locator(".sim-final-results")).toContainText("333");
   await page.getByRole("combobox", { name: "Scegli una run" }).click();
@@ -172,7 +205,8 @@ test("activity filters have explicit scope and can be cleared", async ({ page })
   await page.goto(`${studio}/dashboard/42`);
   await page.getByLabel("Attività", { exact: true }).selectOption("B");
   await expect(page.locator('[data-widget-id="default-2"]')).toContainText("Attività selezionata");
-  await expect(page.locator(".sim-kpi").first()).toContainText("Tutto il processo");
+  await expect(page.locator(".sim-kpi-summary-head")).toContainText("Tutto il processo");
+  await expect(page.locator(".sim-kpi-strip")).not.toContainText("Tutto il processo");
   await page.getByRole("button", { name: "Rimuovi filtro", exact: true }).click();
   await expect(page.getByLabel("Attività", { exact: true })).toHaveValue("all");
 });
@@ -360,7 +394,9 @@ test("consultant investigates an activity through contextual tools without losin
     await tools.getByRole("radio", { name: "Osserva", exact: true }).click();
     await expect(page.locator('input[type="range"]')).toHaveValue("100");
   }
-  await expect(process.locator(".sim-token")).not.toHaveCount(0);
+  await seek(page, 50);
+  await expect(process.locator(".sim-token[data-flow]")).not.toHaveCount(0);
+  await seek(page, 100);
   if (!isMobile) await page.setViewportSize({ width: 1600, height: 1000 });
   await page.locator(".sim-dashboard-workspace").evaluate((element) => { element.scrollTop = 0; });
   await page.screenshot({ path: testInfo.outputPath("unified-workspace.png"), animations: "disabled" });
@@ -445,7 +481,9 @@ test("a consultant observes a lane-based process and opens details without reflo
   const viewer = process.locator(".djs-container");
   await expect(viewer.locator('[data-element-id="Operations"]')).toBeVisible();
   await expect(viewer.locator('[data-element-id="Gateway"]')).toBeVisible();
-  await expect(process.locator(".sim-token")).not.toHaveCount(0);
+  await seek(page, 50);
+  await expect(process.locator(".sim-token[data-flow]")).not.toHaveCount(0);
+  await seek(page, 100);
   await viewer.evaluate(el => el.setAttribute("data-session-marker", "same-lanes"));
   const size = await process.boundingBox();
   await openAnalysis(page, "Scenario");
@@ -476,10 +514,11 @@ for (const missingReplay of [false, true]) test(`comparison uses the selected B 
   await openAnalysis(page, "Confronto");
   await page.locator(".sim-comparison-bar").getByRole("combobox").last().click();
   await page.getByRole("option", { name: /TO-BE/ }).click();
-  await expect(page.locator(".sim-kpi").filter({ hasText: "Tempo di attraversamento medio" })).toContainText("2 min");
+  await expect(page.locator(".sim-kpi-cycle")).toContainText("2 min");
   await expect(page.locator(".sim-kpi").filter({ hasText: "Costo totale" })).toContainText("400");
-  await expect(page.locator(".sim-kpi").filter({ hasText: "Casi completati per periodo" })).toContainText("0,54 a settimana");
-  await expect(page.locator(".sim-scope-badge")).toContainText("#43");
+  await expect(page.locator(".sim-kpi-throughput")).toContainText("0,54 a settimana");
+  await expect(page.locator(".sim-kpi-summary-head")).toContainText("#43");
+  await expect(page.locator(".sim-kpi-trend")).toHaveCount(0);
   await expect(viewer).toHaveAttribute("data-session-marker", "same-comparison");
   if (!isMobile) {
     expect((await page.locator(".sim-scene-viewport").boundingBox())!.height).toBeGreaterThan(260);

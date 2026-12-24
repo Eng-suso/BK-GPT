@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { chooseLogSection } from '../e2e/eventLogSection';
 import { applyMapping, newProcess, uploadLog } from '../scripts/core_screen.mjs';
 
 /**
@@ -67,7 +68,7 @@ test('un file qualsiasi diventa modello, regole, abbinamenti, diagnosi e scenari
     await dock(other).getByRole('button', { name: /^pratiche/ }).click();
     const people = (tab: Page) => dock(tab).getByRole('combobox', { name: /^Risorsa/ });
     const columns = async (tab: Page) => {
-      await dock(tab).getByRole('button', { name: /Colonne$/ }).click();
+      await chooseLogSection(tab, 'Colonne');
       if (!(await people(tab).isVisible())) await dock(tab).getByText('Altri dati utili, se presenti nel file').click();
     };
     const choose = async (tab: Page, column: string) => {

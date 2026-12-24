@@ -14,7 +14,7 @@ from tests.eventlog.test_eventlog_import import ERP_CSV
 from tests.server.test_account_isolation import _client_with_project, anna, api, bruno, pytestmark, signing_key  # noqa: F401
 
 PLACES = re.compile(r"{(\w+)}")
-WORDS = ("/event-logs", "/compliance-rules", "/event-log-templates")
+WORDS = ("/event-logs", "/compliance-rules", "/event-log-templates", "/financial-impact")
 
 
 def _routes(app) -> list[tuple[str, str]]:
@@ -42,6 +42,7 @@ BODIES = {
     "/processes": {"name": "Copia", "detail": "balanced"},
     "/compliance/interpret": {"sentence": "non si paga senza approvazione"},
     "/compliance-rules": {"revision": 0, "rules": []},
+    "/financial-impact": {"revision": 0, "items": []},
 }
 PARAMS = {"rule_id": "r1", "case_id": "1", "pair": 0, "finding": "only", "result_id": 1, "run_ids": 1}
 

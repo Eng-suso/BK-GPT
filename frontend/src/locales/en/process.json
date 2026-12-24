@@ -160,8 +160,8 @@
         "noPressure": "No significant queue right now.",
         "resources": "Resources",
         "legend": "What you see",
-        "legendActive": "Case in progress",
-        "legendQueued": "Case queued"
+        "legendActive": "Cases in transit. Larger groups glow more brightly.",
+        "legendQueued": "Queue shown on the activity"
       },
       "noRun": "No simulation to replay",
       "noRunHint": "Run a simulation from Scenario, then return here.",
@@ -1131,6 +1131,10 @@
       "dashboardView": "Dashboard",
       "currentTime": "At the current time",
       "simulatedTime": "Simulated time",
+      "summaryMetric": {
+        "cycle": "Average duration",
+        "throughput": "Completion rate"
+      },
       "currentMetrics": "Metrics at the current time",
       "globalScope": "Entire process",
       "filteredScope": "Selected activity",
@@ -1533,8 +1537,8 @@
       "rows_one": "{{count, number}} row",
       "rows_other": "{{count, number}} rows",
       "status": {
-        "uploaded": "to map",
-        "mapped": "mapped",
+        "uploaded": "needs setup",
+        "mapped": "analysed",
         "analysing": "analysis running, {{percent}}%",
         "stopped": "analysis interrupted"
       },
@@ -1546,6 +1550,8 @@
       "analysisFailed": "Could not read the report of this log",
       "remap": "Review the columns",
       "back": "Back to the list",
+      "showCanvas": "Show canvas alongside",
+      "chooseSection": "Event log section",
       "steps": "Event log sections",
       "step": {
         "columns": "Columns",
@@ -1651,11 +1657,12 @@
         "apostrophe": "Apostrophe (')"
       },
       "quality": "Data quality",
-      "qualityNeedsReview": "{{count, number}} rows excluded: review the reasons before using results",
-      "qualityReady": "Data ready for analysis",
-      "qualitySummary": "Read {{read, number}} records; {{used, number}} events used in the analysis.",
+      "qualityNeedsReview": "{{count, number}} rows excluded from the results",
+      "reviewExclusions": "Review exclusions",
+      "openDiscoveredProcess": "View the discovered process",
       "issues": "Issues found",
       "noIssues": "No data issues",
+      "showIssueRows": "Show example rows",
       "issueRows": "First rows: {{rows}}",
       "period": "Period covered: {{from}} to {{to}}",
       "qualityIssue": {
@@ -1668,8 +1675,8 @@
         "kept_identical": "rows identical in every column, all kept as you chose",
         "possible_duplicate": "events with the same case, activity, time and resource but other data that differs: all kept",
         "merged_duplicate": "events with the same case, activity, time and resource: one kept, as you chose",
-        "unpaired_start": "starts without completion, excluded",
-        "unknown_lifecycle": "unrecognised lifecycle values, rows excluded",
+        "unpaired_start": "activity starts excluded because no matching completion was found",
+        "unknown_lifecycle": "rows excluded because the activity status is unrecognised",
         "unreadable_number": "unreadable numbers, value left empty",
         "unreadable_date": "unreadable attribute dates, value left empty",
         "case_attribute_conflict": "case attributes with different values in the same case, first kept",
@@ -1679,21 +1686,18 @@
         "cut_at_end": "cases probably still open at the end of the extraction: kept",
         "dropped_cut": "rows of cases cut at the edges of the extraction, excluded as you chose"
       },
-      "kpis": "Real KPIs",
+      "kpis": "Observed time and cost",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",
-      "timing": {
-        "complete_only": "The file says when each activity ended, not when it started: case duration can be measured, waiting and processing cannot.",
-        "mixed": "Only some activities have a start time: waiting and processing are measured on the cases that always have it."
-      },
+      "timingUnavailable": "The available start times are insufficient to separate waiting from active work.",
       "kpi": {
-        "events": "Valid events",
-        "rowsRead": "out of {{count, number}} rows read",
-        "excluded": "Excluded rows",
+        "cycleRange": "90% of cases within {{duration}}",
+        "events": "Events analysed",
+        "rowsRead": "{{count, number}} rows read",
         "cases": "Cases",
         "activities": "Distinct activities",
-        "cycle": "Average cycle time",
-        "waiting": "Average waiting time",
-        "processing": "Average processing time",
+        "cycle": "Average case duration",
+        "waiting": "Average wait",
+        "processing": "Average work time",
         "cost": "Total cost",
         "notInLog": "Not in the log",
         "notMeasurable": "Not measurable",
@@ -1708,10 +1712,10 @@
         "merge": "They are copies: keep one",
         "keep": "They are separate: keep all"
       },
-      "saveTemplate": "Save the mapping as a template",
-      "templateName": "Template name",
+      "saveTemplate": "Reuse these settings on other files",
+      "templateName": "Settings name",
       "saveVersion": "Save as version {{version}}",
-      "saveNew": "Save as a new template",
+      "saveNew": "Save settings",
       "saved": "Template “{{name}}” saved, version {{version}}",
       "saveFailed": "The template was not saved",
       "match": {
@@ -3126,6 +3130,8 @@
     "focusCanvas": "Focus canvas",
     "exitFocus": "Exit focus",
     "zoomGroup": "Zoom controls",
+    "fitShort": "Fit",
+    "fitView": "Fit diagram to canvas",
     "readableTitle": "Open a readable view from the start of the process",
     "readable": "Read",
     "fitTitle": "Centre and fit the diagram",

@@ -232,7 +232,9 @@ describe("EventLogPanel", () => {
     expect(sent.template_id).toBeUndefined();
 
     expect(await screen.findByText(/righe senza identificativo del caso/)).toBeInTheDocument();
-    expect(screen.getByText(/non quando è iniziata/)).toBeInTheDocument();
+    expect(screen.getByText(/orari di inizio disponibili non bastano/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Vedi i motivi" }));
+    expect(screen.getByRole("heading", { name: "Qualità dei dati" })).toHaveFocus();
     // Attesa e lavorazione non si sanno: mai "0", anche se l'analisi salvata lo dice ancora.
     expect(screen.getAllByText("Non misurabile")).toHaveLength(2);
     expect(screen.getByText("Non nel log")).toBeInTheDocument();
@@ -388,7 +390,7 @@ describe("EventLogPanel", () => {
     const user = userEvent.setup();
     renderPanel();
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(screen.getByRole("button", { name: /Colonne$/ }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sezione del registro" }), "columns");
     const people = () => screen.getByRole("combobox", { name: /^Risorsa/ });
     expect(people()).toHaveValue("Utente");
     await user.selectOptions(people(), "Ordine");
@@ -396,7 +398,7 @@ describe("EventLogPanel", () => {
     await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
 
     await user.click(await screen.findByRole("button", { name: "Ricarica il log" }));
-    await user.click(screen.getByRole("button", { name: /Colonne$/ }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sezione del registro" }), "columns");
     await waitFor(() => expect(people()).toHaveValue(""));
     await user.click(await screen.findByRole("button", { name: "Avanti" }));
     await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
@@ -415,7 +417,7 @@ describe("EventLogPanel", () => {
     renderPanel();
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Attività$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "activities");
     await user.selectOptions(await screen.findByLabelText("Elemento del BPMN per Approva"), "T2");
     await user.click(screen.getByRole("button", { name: "Conferma l'abbinamento" }));
 
@@ -424,7 +426,7 @@ describe("EventLogPanel", () => {
     expect(sent.activity_matches).toEqual({ "Ricevi richiesta": "T1", Approva: "T2" });
     expect(sent.mapping).toEqual(MAPPING);
 
-    await user.click(screen.getByRole("button", { name: /Risorse$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "resources");
     await user.selectOptions(await screen.findByLabelText("Risorsa del modello per anna"), "lane-1");
     await user.click(screen.getByRole("button", { name: "Conferma l'abbinamento" }));
 
@@ -446,7 +448,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, runs: [RUN], activeRunId: 7 } as unknown as SimulationSectionValue, onDecorations);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
 
     expect(await screen.findByText("Confronto con il log reale")).toBeInTheDocument();
 
@@ -481,7 +483,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, runs: [first, second], activeRunId: 8 } as unknown as SimulationSectionValue);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
     await waitFor(() => expect(calls("GET", "/v1/workspace/event-logs/elog_1/validation")).toHaveLength(2));
     expect(http.mock.calls.some(([path]) => path.includes("run_ids=7&run_ids=8"))).toBe(true);
   });
@@ -500,7 +502,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, runs: [{ ...RUN, request: { start_date: null } }], activeRunId: 7 } as unknown as SimulationSectionValue);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
     expect((await screen.findAllByText("Simulazioni senza data di inizio")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("row", { name: /Tempo di attraversamento medio/ })).not.toBeInTheDocument();
   });
@@ -515,7 +517,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, openPanel } as unknown as SimulationSectionValue);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
     expect(await screen.findByText("Nessun run completato da confrontare")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Scenario" }));
     expect(openPanel).toHaveBeenCalledWith("scenario");
@@ -570,12 +572,12 @@ describe("EventLogPanel", () => {
     renderPanel();
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Formati$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "formats");
     await user.click(await screen.findByRole("button", { name: "Applica il mapping" }));
 
     expect(await screen.findByRole("progressbar", { name: /Controllo 3 righe/ })).toHaveAttribute("aria-valuenow", "42");
     expect(screen.getByText(/Puoi chiudere questa pagina/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Risultati|Qualità/ })).toBeDisabled();
+    expect(screen.getByRole("option", { name: "Qualità e KPI" })).toBeDisabled();
 
     logs = [ANALYSIS.event_log];
     expect(await screen.findByRole("region", { name: "Qualità e KPI" }, { timeout: 3000 })).toBeInTheDocument();
@@ -592,7 +594,7 @@ describe("EventLogPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv.*analisi interrotta/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(error);
-    expect(screen.getByRole("button", { name: /Formati$/ })).toBeEnabled();
+    expect(screen.getByRole("option", { name: "Formati" })).toBeEnabled();
   });
 
   it("stops a file over the limit before sending it", async () => {

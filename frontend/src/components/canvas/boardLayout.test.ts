@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupKey, itemKey, LANE, layoutBoard, minimumGroup, placeLabel, routeLink, type Box } from "./boardLayout";
+import { groupKey, itemKey, LANE, layoutBoard, minimumGroup, newestScopes, placeLabel, routeLink, type Box } from "./boardLayout";
 
 const groups = [{ id: "acquisti" }, { id: "logistica" }, { id: "vendite" }];
 const items = [
@@ -128,5 +128,20 @@ describe("links", () => {
     const below = { x: 400, y: 260, w: 100, h: 50 };
     const middle = routeLink(one, below, [two, { ...two, y: 260 }]).at(0.5).y;
     expect(middle > 150 && middle < 260).toBe(true);
+  });
+});
+
+describe("newestScopes", () => {
+  const box = { x: 0, y: 0, w: 200, h: 60 };
+  const of = (...keys: string[]) => Object.fromEntries(keys.map((key) => [key, box]));
+
+  it("drops whole maps, the least recent first, and only as many as needed", () => {
+    const boxes = of("i:old|a", "i:old|b", "i:kept|a", "i:kept|b", "i:now|a");
+    expect(Object.keys(newestScopes(boxes, 5))).toHaveLength(5);
+    expect(Object.keys(newestScopes(boxes, 4))).toEqual(["i:kept|a", "i:kept|b", "i:now|a"]);
+  });
+
+  it("never drops the map being arranged", () => {
+    expect(Object.keys(newestScopes(of("i:now|a", "i:now|b"), 1))).toEqual(["i:now|a", "i:now|b"]);
   });
 });

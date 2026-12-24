@@ -99,5 +99,5 @@ rifanno gli stessi log e si usa `compare`.
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
-- Lo schema ufficiale OCEL 2.0 non è stato usato: `www.ocel-standard.org` è bloccato dalla rete dell'ambiente.
+- Lo schema ufficiale OCEL 2.0 non è stato usato in OC-M0: la rete bloccava `www.ocel-standard.org`, aperta il 2026-12-24.
 - Nessuna misura sui database o sul carico a oggetti: non c'è ancora un log a oggetti nel prodotto. Per le dimensioni in Postgres vedi ADR-003 D3.

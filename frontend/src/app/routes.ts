@@ -6,6 +6,7 @@ export const ROUTES = {
   clients: {
     list: "/clients",
     detail: (clientId: string) => `/clients/${clientId}`,
+    macroProcess: (clientId: string, macroId: string) => `/clients/${clientId}/macro-processes/${macroId}`,
   },
   projects: {
     list: "/projects",

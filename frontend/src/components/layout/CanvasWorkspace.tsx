@@ -64,7 +64,7 @@ export function CanvasWorkspaceShell({ label, commands, children, inspector, pla
   </section>;
 }
 
-export const WorkspaceInspector = React.forwardRef<HTMLElement, { label: string; title: string; scope?: string; closeLabel: string; onClose: () => void; children: Slot; footer?: Slot; hidden?: boolean; resizeLabel?: string; initialWidth?: number; minimumStageWidth?: number; maximumWidth?: number; minimumWidth?: number; purpose?: "inspect" | "edit"; className?: string; bodyClassName?: string }>(({ label, title, scope, closeLabel, onClose, children, footer, hidden, resizeLabel, initialWidth = 400, minimumStageWidth = 492, maximumWidth = 760, minimumWidth = 320, purpose = "inspect", className, bodyClassName }, forwardedRef) => {
+export const WorkspaceInspector = React.forwardRef<HTMLElement, { label: string; title: string; scope?: string; closeLabel: string; onClose: () => void; children: Slot; headerActions?: Slot; footer?: Slot; hidden?: boolean; resizeLabel?: string; initialWidth?: number; minimumStageWidth?: number; maximumWidth?: number; minimumWidth?: number; purpose?: "inspect" | "edit"; className?: string; bodyClassName?: string }>(({ label, title, scope, closeLabel, onClose, children, headerActions, footer, hidden, resizeLabel, initialWidth = 400, minimumStageWidth = 492, maximumWidth = 760, minimumWidth = 320, purpose = "inspect", className, bodyClassName }, forwardedRef) => {
   const element = React.useRef<HTMLElement | null>(null);
   const [width, setWidth] = React.useState<number | null>(null);
   const [maximum, setMaximum] = React.useState(760);
@@ -83,7 +83,7 @@ export const WorkspaceInspector = React.forwardRef<HTMLElement, { label: string;
   const current = Math.max(minimum, Math.min(maximum, width ?? initialWidth));
   return <Surface asChild variant="workspace"><aside ref={setRef} hidden={hidden} aria-label={label} data-workspace-layer="inspector" data-purpose={purpose} style={resizeLabel ? { "--workspace-inspector-width": `${current}px` } as React.CSSProperties : undefined} className={cn("ui-workspace-inspector relative flex min-h-0 shrink-0 flex-col overflow-hidden", className)} onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); onClose(); } }}>
     {resizeLabel && <WorkspaceResizeSeparator label={resizeLabel} value={current} minimum={minimum} maximum={maximum} onResize={setWidth} />}
-    <header className={cn("flex shrink-0 items-center justify-between gap-3 border-b border-border", purpose === "edit" ? "min-h-[88px] px-6 py-5" : "px-4 py-3")}><div className="min-w-0">{scope && <p className="text-xs text-muted-foreground">{scope}</p>}<h2 data-dock-title tabIndex={-1} className={cn("font-semibold outline-none", purpose === "edit" ? "text-lg" : "text-sm")}>{title}</h2></div><Button size="icon" variant="ghost" onClick={onClose} aria-label={closeLabel}><X aria-hidden className="size-4" /></Button></header>
+    <header className={cn("flex shrink-0 items-center justify-between gap-3 border-b border-border", purpose === "edit" ? "min-h-[88px] px-6 py-5" : "px-4 py-3")}><div className="min-w-0">{scope && <p className="text-xs text-muted-foreground">{scope}</p>}<h2 data-dock-title tabIndex={-1} className={cn("font-semibold outline-none", purpose === "edit" ? "text-lg" : "text-sm")}>{title}</h2></div><div className="flex shrink-0 items-center gap-1">{headerActions}<Button size="icon" variant="ghost" onClick={onClose} aria-label={closeLabel}><X aria-hidden className="size-4" /></Button></div></header>
     <div className={cn("ui-scrollbar min-h-0 flex-1 overflow-auto p-4", bodyClassName)}>{children}</div>
     {footer && <footer data-workspace-layer="inspector-footer" className="shrink-0 border-t border-border p-4">{footer}</footer>}
   </aside></Surface>;
@@ -104,7 +104,7 @@ export function WorkspaceResizeSeparator({ label, value, minimum, maximum, onRes
 }
 
 /** Native disclosure keeps secondary data mounted and accessible when requested. */
-export function WorkspaceDisclosure({ label, children, className, contentClassName }: { label: string; children: Slot; className?: string; contentClassName?: string }): React.JSX.Element {
+export function WorkspaceDisclosure({ label, children, className, contentClassName, keepOpenOnPlayback = false }: { label: string; children: Slot; className?: string; contentClassName?: string; keepOpenOnPlayback?: boolean }): React.JSX.Element {
   const ref = React.useRef<HTMLDetailsElement>(null);
   const [expanded, setExpanded] = React.useState(false);
   const contentId = React.useId();
@@ -135,11 +135,16 @@ export function WorkspaceDisclosure({ label, children, className, contentClassNa
   }, [expanded]);
   React.useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
-      if (ref.current?.open && event.target instanceof Node && !ref.current.contains(event.target)) ref.current.open = false;
+      const disclosure = ref.current;
+      const target = event.target;
+      if (!disclosure?.open || !(target instanceof Node) || disclosure.contains(target)) return;
+      if (keepOpenOnPlayback && target instanceof Element && target.closest('[data-workspace-layer="playback"]')
+        && target.closest('[data-workspace-layer="workspace"]') === disclosure.closest('[data-workspace-layer="workspace"]')) return;
+      disclosure.open = false;
     };
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);
-  }, []);
+  }, [keepOpenOnPlayback]);
   return <details ref={ref} onToggle={event => {
     setExpanded(event.currentTarget.open);
     if (!event.currentTarget.open) return;

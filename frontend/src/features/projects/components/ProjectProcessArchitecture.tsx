@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ROUTES } from "@/app/routes";
 import type { Project, ProjectProcess } from "@/contracts/workspace";
-import { EmptyState, ErrorState, InlineNotice } from "@/components/feedback";
+import { EmptyState, ErrorState } from "@/components/feedback";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Surface } from "@/ui/surface";
@@ -13,10 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { useClientProcessesQuery } from "../api";
 import { boundaryKey } from "@/features/process/bpmn/processBoundaries";
 import { withoutDivided } from "@/features/process/split/splitPlan";
-import { useProcessBoundaries } from "../processHandoffs";
-import { usePassages } from "../processLinks";
+import { useProcessFlow } from "../processFlow";
 import { CompanyProcessLandscape } from "./CompanyProcessLandscape";
-import { PassageLegend, PassageList } from "./ProcessPassages";
+import { FlowNote, PassageProof } from "./FlowProof";
 import { ProcessBoard } from "./ProcessBoard";
 import "./ProjectProcessArchitecture.css";
 
@@ -29,20 +28,10 @@ function useScopedProcesses(project: Project, scope: Scope) {
   const query = useClientProcessesQuery(project.clientId, company);
   const found = company ? (query.data ?? NONE) : project.processItems;
   const processes = useMemo(() => withoutDivided(found), [found]);
-  const { boundaries, busy, failed } = useProcessBoundaries(processes);
-  const { passages, indirect, setAside, rejected, logs, query: links, handoffs } = usePassages(project.clientId, processes, boundaries);
+  const flow = useProcessFlow(project.clientId, processes);
   return {
-    processes,
-    boundaries,
-    passages,
-    indirect,
-    setAside,
-    rejected,
-    logs,
-    links,
-    handoffs,
-    failed,
-    busy: busy || (company && query.isPending),
+    ...flow,
+    busy: flow.busy || (company && query.isPending),
     missing: company && query.isError,
     retry: () => void query.refetch(),
   };
@@ -55,38 +44,6 @@ function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (scope: Scop
       { value: "project", label: t("architecture.onlyProject") },
       { value: "company", label: t("architecture.wholeCompany") },
     ]} />
-  );
-}
-
-type ScopedProcesses = ReturnType<typeof useScopedProcesses>;
-
-/** Sotto la lavagna: che cosa vogliono dire le frecce che si vedono. */
-function FlowNote({ state, empty, hint }: { state: ScopedProcesses; empty: string; hint?: string }) {
-  const { t } = useTranslation("projects");
-  if (state.busy) return <span role="status">{t("architecture.loading")}</span>;
-  return (
-    <>
-      {state.failed ? <span>{t("architecture.partial")}</span> : null}
-      {state.passages.length ? <PassageLegend passages={state.passages} /> : <span>{t(empty)}</span>}
-      {hint && state.passages.length ? <span>{t(hint)}</span> : null}
-    </>
-  );
-}
-
-/** Freccia per freccia: che cosa ne dicono i dati e che cosa ha deciso il consulente. */
-function PassageProof({ clientId, state, scoped = state, focusId }: { clientId: string; state: ScopedProcesses; /** Tutti i processi in vista, quando `state` ne mostra una parte. */ scoped?: ScopedProcesses; focusId?: string }) {
-  const { t } = useTranslation("projects");
-  const { links, handoffs, passages, setAside, rejected } = state;
-  const some = passages.length + setAside.length + rejected.length > 0;
-  // Senza le decisioni salvate una freccia rifiutata tornerebbe da sola: prima si dice che mancano.
-  if (handoffs.isError) return <InlineNotice tone="error" className="m-3" title={t("passages.savedFailed")} action={<Button size="sm" variant="outline" onClick={() => void handoffs.refetch()}>{t("passages.retry")}</Button>} />;
-  if (handoffs.isPending) return null;
-  return (
-    <>
-      {links.isPending && some ? <p role="status" className="px-4 py-3 text-xs text-muted-foreground">{t("passages.checking")}</p> : null}
-      {links.isError ? <InlineNotice tone="error" className="m-3" title={t("passages.failed")} action={<Button size="sm" variant="outline" onClick={() => void links.refetch()}>{t("passages.retry")}</Button>} /> : null}
-      {some || scoped.processes.length > 1 ? <PassageList clientId={clientId} passages={passages} indirect={state.indirect} setAside={setAside} rejected={rejected} logs={state.logs} processes={scoped.processes} drawn={scoped.passages} focusId={focusId} /> : null}
-    </>
   );
 }
 

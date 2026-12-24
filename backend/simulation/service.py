@@ -160,7 +160,7 @@ def claim_proposals_for_model(
     from backend.simulation.claims import propose
 
     template = scenario_template_for_model(bpmn_model=bpmn_model, current_bpmn_xml=current_bpmn_xml)
-    names, claims = _process_claims(bpmn_model.process_id)
+    names, claims = process_claims(bpmn_model.process_id)
     lexical = {task.element_id: propose(task.name, claims, names) for task in template.tasks}
     unmatched = [Activity(task.element_id, task.name) for task in template.tasks if not lexical[task.element_id]]
     from_llm = match_with_llm(bpmn_model.process_id, unmatched, claims)
@@ -183,7 +183,7 @@ def parameter_proposals_for_model(*, bpmn_model: BpmnModelResponse, current_bpmn
     from backend.simulation.parameter_proposals import propose_parameters
 
     template = scenario_template_for_model(bpmn_model=bpmn_model, current_bpmn_xml=current_bpmn_xml)
-    names, claims = _process_claims(bpmn_model.process_id)
+    names, claims = process_claims(bpmn_model.process_id)
     found = propose_parameters(bpmn_model.process_id, template, claims, names)
     return SimulationParametersResponse(
         sources=len(names),
@@ -205,7 +205,7 @@ def parameter_proposals_for_model(*, bpmn_model: BpmnModelResponse, current_bpmn
     )
 
 
-def _process_claims(process_id: str) -> tuple[dict[str, str], list]:
+def process_claims(process_id: str) -> tuple[dict[str, str], list]:
     """I file del progetto del processo (e del suo cliente) e le loro affermazioni."""
     from backend.simulation.claims import SourceClaim
     from backend.workspace_database import get_process, list_claims_for_sources, list_project_sources
@@ -284,7 +284,7 @@ def _check_claims(request: CreateSimulationRunRequest, process_id: str) -> None:
     linked = {ref.claim_id for task in request.tasks or [] for ref in task.claims}
     if not linked:
         return
-    _, claims = _process_claims(process_id)
+    _, claims = process_claims(process_id)
     if linked - {claim.id for claim in claims}:
         raise ValueError("Una fonte collegata a un'attività non esiste più: scollegala dal pannello e rilancia.")
 

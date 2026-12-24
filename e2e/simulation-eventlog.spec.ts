@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page, type Request, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { chooseLogSection } from "./eventLogSection";
 
 const studio = "/projects/eventlog-project/processes/eventlog-process/simulation";
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -188,7 +189,7 @@ async function expectPlainLanguage(step: Locator) {
 async function openCompare(page: Page): Promise<Locator> {
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Reale e simulato$/ }).click();
+  await chooseLogSection(page, "Reale e simulato");
   return dock(page).getByRole("region", { name: "Reale e simulato" });
 }
 
@@ -310,12 +311,29 @@ test("process conformance: verdict, skipped steps and overlay on the design", as
   await fixture(page, [{ ...ANALYSIS.event_log }]);
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Aderenza al modello$/ }).click();
+  await chooseLogSection(page, "Aderenza al modello");
+
+  const stage = page.locator(".sim-studio-board");
+  const workspaceBody = page.locator(".sim-studio-body");
+  await expect(stage).toBeHidden();
+  const panelBounds = await dock(page).boundingBox();
+  const bodyBounds = await workspaceBody.boundingBox();
+  expect(panelBounds?.width).toBeCloseTo(bodyBounds?.width ?? 0, 0);
+
+  const toggleCanvas = dock(page).getByRole("button", { name: "Affianca canvas" });
+  await toggleCanvas.click();
+  await expect(toggleCanvas).toHaveAttribute("aria-pressed", "true");
+  await expect(stage).toBeVisible();
+  await expect(dock(page).getByRole("region", { name: "Aderenza al modello" })).toBeVisible();
+  await toggleCanvas.click();
+  await expect(stage).toBeHidden();
 
   // Le undici sezioni ci sono tutte, in quattro gruppi.
   const sections = dock(page).getByRole("navigation", { name: "Sezioni dell’event log" });
   for (const [group, count] of [["Preparazione dati", 4], ["Analisi del processo", 3], ["Conformità", 3], ["Validazione", 1]] as const)
-    await expect(sections.getByRole("list", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
+    if (await sections.getByRole("combobox", { name: "Sezione del registro" }).isVisible())
+      await expect(sections.locator(`optgroup[label="${group}"] option`)).toHaveCount(count);
+    else await expect(sections.getByRole("list", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
   const step = dock(page).getByRole("region", { name: "Aderenza al modello" });
   const verdict = step.getByRole("status").filter({ hasText: "Una parte dei casi esce dal processo disegnato" });
   await expect(verdict).toContainText("2 casi su 3 seguono il disegno (67%).");
@@ -324,8 +342,11 @@ test("process conformance: verdict, skipped steps and overlay on the design", as
   await expect(step.getByText("Archivia · 3 casi")).toBeVisible();
 
   await step.getByRole("button", { name: "Mostra sul disegno" }).click();
+  await expect(stage).toBeVisible();
   await expect(page.locator('.djs-element[data-element-id="B"].sim-fidelity-calibrate')).toHaveCount(1);
   await expect(page.locator(".sim-process-legend")).toContainText("Casi che escono dal disegno");
+  await stage.locator('.djs-element[data-element-id="B"]').click();
+  await expect(step).toBeVisible();
   await expect(step.getByRole("button", { name: "Avanti" })).toBeVisible();
 
   const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -339,7 +360,7 @@ test("client rules: a sentence, its confirmation, and the case that breaks it", 
   await fixture(page, [ANALYSIS.event_log]);
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Regole$/ }).click();
+  await chooseLogSection(page, "Regole");
 
   const step = dock(page).getByRole("region", { name: "Regole", exact: true });
   await step.getByLabel("Nuova regola").fill("Non si archivia senza approvazione");
@@ -363,7 +384,7 @@ test("process models: one for each combination of two columns", async ({ page },
   await fixture(page, [ANALYSIS.event_log]);
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Processo rilevato$/ }).click();
+  await chooseLogSection(page, "Processo rilevato");
   await dock(page).getByRole("combobox", { name: "Segmentazione" }).selectOption("Tipo documento");
   await dock(page).getByRole("combobox", { name: "Dimensione aggiuntiva" }).selectOption("Sede");
   const table = dock(page).getByRole("region", { name: "Gruppi e modelli" });
@@ -377,7 +398,7 @@ test("client rules: one step for each occurrence, and conditions that must all h
   await fixture(page, [ANALYSIS.event_log]);
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Regole$/ }).click();
+  await chooseLogSection(page, "Regole");
   const step = dock(page).getByRole("region", { name: "Regole", exact: true });
   await step.getByRole("button", { name: "Configura regola" }).click();
   await step.getByRole("combobox", { name: "Attività precedente" }).selectOption("Approva richiesta");
@@ -401,7 +422,7 @@ test("deliveries and invoices: the answer first, the case behind it, then the do
   await fixture(page, [ANALYSIS.event_log]);
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Consegne e fatture$/ }).click();
+  await chooseLogSection(page, "Consegne e fatture");
 
   const step = dock(page).getByRole("region", { name: "Consegne e fatture", exact: true });
   await expect(step.getByText("2 di 3")).toBeVisible();
@@ -496,7 +517,7 @@ test("import results: what the log cannot tell is not measurable, and doubtful e
   await page.route("http://127.0.0.1:8000/v1/workspace/event-logs/elog_e2e/analysis", (route) => route.fulfill({ json: results }));
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Qualità e KPI$/ }).click();
+  await chooseLogSection(page, "Qualità e KPI");
   const step = dock(page).getByRole("region", { name: "Qualità e KPI" });
   await expect(step.getByText("Non misurabile")).toHaveCount(2);
   await expect(step).toContainText("12 righe escluse");
@@ -517,7 +538,7 @@ test("conformance: how long finished cases take with a step the design lacks", a
   } }));
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Aderenza al modello$/ }).click();
+  await chooseLogSection(page, "Aderenza al modello");
   const step = dock(page).getByRole("region", { name: "Aderenza al modello" });
   await expect(step.getByRole("row", { name: /Sblocca pagamento/ })).toContainText("105g");
   await expect(step).toContainText("È un legame, non la prova");

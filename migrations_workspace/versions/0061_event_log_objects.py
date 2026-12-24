@@ -1,10 +1,9 @@
 """I tipi di oggetto riconosciuti in un event log: quanti sono e che cosa si perde guardando il log da li' (ADR-003).
 
 Revision ID: 0061_event_log_objects
-Revises: 0059_split_handoffs
+Revises: 0060_financial_impact
 Create Date: 2026-12-24
 
-Il numero 0060 e' della PR #305: chi si unisce per secondo si aggancia all'altra.
 Come ogni tabella del workspace, le righe le vede solo il loro proprietario (0047).
 """
 
@@ -12,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0061_event_log_objects"
-down_revision = "0059_split_handoffs"
+down_revision = "0060_financial_impact"
 branch_labels = None
 depends_on = None
 

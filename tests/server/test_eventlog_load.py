@@ -21,6 +21,6 @@ def test_companies_working_at_the_same_moment_get_their_own_right_answers():
 
     report = asyncio.run(run())
     assert report["wrong"] == []
-    # Ogni azienda ha fatto almeno un giro di tutte le letture, da M1 a M6.
-    for read in ("M1 gruppi", "M2 aderenza", "M2 regole", "M3 tempi", "M4-M5 documenti", "M6 diagnosi"):
+    # Ogni azienda ha fatto almeno un giro di tutte le letture, da M1 a M6, e M10.
+    for read in ("M1 gruppi", "M2 aderenza", "M2 regole", "M3 tempi", "M4-M5 documenti", "M6 diagnosi", "M10 inefficienze"):
         assert report["seconds"][read]["count"] >= 4

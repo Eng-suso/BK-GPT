@@ -500,6 +500,11 @@ _measured: OrderedDict[tuple[str, str, str], list[MeasuredParameterResponse]] = 
 _MEASURED_KEPT = 64
 
 
+def latest_mapped(logs: Sequence[EventLogResponse]) -> EventLogResponse | None:
+    """L'ultimo log analizzato. Un file ancora in analisi non ha un esito: vale il precedente."""
+    return max((log for log in logs if log.status == "mapped" and log.mapped_at), key=lambda log: log.mapped_at or "", default=None)
+
+
 def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
     """I valori della simulazione misurati sull'ultimo log analizzato del processo.
 
@@ -508,14 +513,13 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
     logs = storage.list_event_logs(process_id)
     if logs is None:
         return None
-    # Un file ancora in analisi non ha un esito: vale il precedente.
-    mapped = [log for log in logs if log.status == "mapped" and log.mapped_at]
+    latest = latest_mapped(logs)
     process = get_process(process_id)
     model = get_bpmn_model(process["bpmn_model_id"]) if process else None
     xml = (model or {}).get("xml") or ""
-    if not mapped or not xml.strip():
+    if latest is None or not xml.strip():
         return MeasuredParametersResponse()
-    log, file, mapping = mapped_log(max(mapped, key=lambda item: item.mapped_at or "").id)
+    log, file, mapping = mapped_log(latest.id)
     analysis = storage.get_analysis(log.id)
     if analysis is None:
         return MeasuredParametersResponse()
