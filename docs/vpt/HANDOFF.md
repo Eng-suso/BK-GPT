@@ -1,14 +1,15 @@
 # Dove siamo adesso
 
-## Motori generici: CORE-M0 e CORE-M2 in corso (2026-12-24)
+## Motori generici: CORE-M0…M7 fatti, manca M8 (2026-12-24)
 
-Branch `claude/happy-carson-5hj02b`, nessuna PR. Piano, numeri e limiti: [`CORE-ROADMAP.md`](./CORE-ROADMAP.md).
+Branch `claude/happy-carson-5hj02b`, allineato a `main`, nessuna PR. Stato, misure, limiti e prove: [`CORE-ROADMAP.md`](./CORE-ROADMAP.md).
+Confronto con Celonis, KPMG, PwC e i vincitori: [`MATRICE-BPIC19.md`](./MATRICE-BPIC19.md).
 
-- Le 16 regole del vincitore BPI 2019 si riproducono, sia con il calcolo indipendente sia con il motore di DeliR.
-  Serve tenere le righe uguali: senza, ne tornano 9 su 16. La scelta è nella qualità dei dati, il predefinito non cambia.
-- `Rule.each` (un passo distinto per ogni occorrenza) e `Rule.also` (altre condizioni) valgono per ogni processo e si compongono dalle scelte.
-- La traduzione da una frase non conosce ancora le due novità: il progetto OpenAI ha finito la spesa (429) e il prompt non si cambia senza provarlo.
-- Prossimo: chiudere CORE-M0 (casi conclusi, annullati, aperti), poi CORE-M3 e i gruppi da più colonne di CORE-M1.
+- Prossimo: **CORE-M8**, un consulente vero senza aiuto. È di Sohayb.
+- Aperti: precision 0,363 su un gruppo; limite di 200 MB (prima di alzarlo misurare la memoria); la traduzione da una frase non conosce le forme
+  nuove di regola (credito OpenAI finito, 429; il prompt non si cambia senza provarlo).
+- Parole: «Consegne e fatture» parla di acquisti in una funzione che vale per tutti; il testo introduttivo di quel passo è ancora discorsivo.
+- In locale: un backend acceso sullo stesso database prende le simulazioni dei test della coda. Spegnerlo prima della suite.
 
 ## SIM-PRE: simulazione precompilata dalle interviste (2026-12-24, manca la prova col modello)
 

@@ -5,17 +5,59 @@ con **motori che non conoscono il dominio**. Una fattura è configurazione, non 
 nessun refactoring completo, nessun servizio nuovo, stesso stack. I blocchi si chiamano `CORE-Mx` per non confonderli con M1-M7 di
 [`MATRICE-BPIC19.md`](./MATRICE-BPIC19.md), che restano validi.
 
-| Blocco | Motore | Da dove si parte | Cosa manca | Stato |
+Stato al 2026-12-24. Ogni numero è letto dalle schermate di DeliR (`bench-core/*.json`, immagini in `ux/CORE-Mx/`).
+
+| Blocco | Cosa fa il consulente | Misura sul prodotto | Limite dichiarato | Stato |
 | --- | --- | --- | --- | --- |
-| CORE-M0 | Benchmark riproducibile | `scripts/published_reference.py`, `bench-storico/` | casi conclusi, annullati e aperti come popolazioni distinte; eventi di documento e di riga | riproduzione e scelta sulle righe uguali fatte |
-| CORE-M1 | Discovery gerarchica | `discovery.py`, `split.py` (una colonna) | gruppi da più colonne insieme (6 invece di 4); misura su casi non usati per il disegno | da fare |
-| CORE-M2 | Regole dichiarative | `rules.py`, sei forme | esclusione fra passi e sequenze immediate; frasi con più condizioni o con il conteggio, da provare sul modello vero | in corso: un passo distinto per ogni occorrenza e fino a cinque condizioni insieme, fatti |
-| CORE-M3 | Tempi e segmenti | `comparisons.py` | tutti gli indicatori del report con popolazione e filtri dichiarati | da fare |
-| CORE-M4 | Abbinamento fra entità | `documents.py`, già con tipi scelti dal consulente | 1:N e N:M su valori e date, con le alternative | da fare |
-| CORE-M5 | Vincoli su quantità | — | tolleranze, cumulati, annullamenti | da fare, dipende da M4 |
-| CORE-M6 | Diagnosi | `comparisons.py`, DRIFT-01 | ricorrenze nel tempo (lotti), priorità delle anomalie | da fare |
-| CORE-M7 | Simulazione | `backend/simulation/` | frequenza dei lotti, sensibilità ai parametri | da fare |
-| CORE-M8 | Prova con un consulente | — | un consulente vero, senza aiuto | Sohayb |
+| CORE-M0 Dati e popolazioni | sceglie se tenere le righe uguali; casi conclusi, annullati, aperti | BPI 2019 intero: 183.385 / 8.592 / 59.486 casi | file fino a 200 MB: con tutte le colonne BPI 2019 (227-324 MB) è rifiutato | fatto |
+| CORE-M1 Modelli per gruppo | sceglie fino a tre colonne; un processo disegnato per gruppo | 7 processi in 105 s; aderenza 55-96% | precision 0,363 su «3-way, fattura dopo la merce»: il disegno ammette troppo | fatto |
+| CORE-M2 Regole | compone la regola dalle scelte: ordine, presenza, incompatibilità, evento subito dopo, una per ogni occorrenza, fino a cinque condizioni | 16 regole pubblicate su 16; una regola nuova in 3-4 s sull'intero dataset | la frase scritta a parole non copre ancora le forme nuove (credito OpenAI finito, prompt non toccato) | fatto |
+| CORE-M3 Tempi e segmenti | sceglie due attività, popolazione, fino a tre segmenti | ordine→merce 15g 11h media, 10g mediana; registrazione→pagamento 48g / 42g | i tempi del report tornano solo in parte (punto 4 sotto) | fatto |
+| CORE-M4 Abbinamento documenti | sceglie i documenti, il numero, l'importo; uno a molti e molti a molti quando la combinazione è una sola | acquisti: 1.941 su 1.941; ordini cliente: dal 12% al 78% con l'importo | combinazioni ambigue segnalate, non scelte | fatto |
+| CORE-M5 Importi e quantità | tolleranza in percento e valore, documenti ripetuti contati una volta | acquisti: 927 casi su 927 (328 senza contarli una volta); ordini cliente 2.000 su 2.000 | BPI 2019 non ha l'importo del singolo documento (punto 5) | fatto |
+| CORE-M6 Diagnosi | scostamenti ordinati per casi × durata aggiuntiva, a parità di segmento; lotti e ricorrenze | «Remove Payment Block» 50.521 casi, +16g 23h; «Clear Invoice» 99% in lotti, giovedì 75% | differenza osservata, non causa | fatto |
+| CORE-M7 Lotti nella simulazione | giorni e ora di partenza di un'attività | attraversamento 8h 31m → 1g 13h → 3g 8h (mai, ogni giorno, solo giovedì) | provato su un processo di acquisto disegnato da DeliR | fatto |
+| CORE-M8 Prova con un consulente | — | — | serve un consulente vero, senza aiuto | Sohayb |
+
+## Prove, da M0 a M7
+
+| | Unità | Integrazione e API | Interfaccia | Casi generati |
+| --- | --- | --- | --- | --- |
+| M0 | `test_eventlog_import.py`, `test_timings.py` | `test_eventlog_api.py`, `test_large_logs.py` | `EventLogPanel.test.tsx` | `test_secret.py` |
+| M1 | `test_split.py`, `test_discovery.py` | `test_split_api.py` | `DrawingStep.test.tsx` | `test_secret.py` |
+| M2 | `test_rules.py`, `test_published_reference.py` | `test_compliance_api.py` | `RulesStep.test.tsx`, `ruleView.test.ts` | `test_secret.py` |
+| M3 | `test_timings.py` | `test_eventlog_api.py` | `SegmentTimes.test.tsx` | `test_secret.py` |
+| M4, M5 | `test_documents.py`, `test_amounts.py` | `test_documents_api.py` | `DocumentsStep.test.tsx` | `test_secret.py` |
+| M6 | `test_diagnostics.py` | `test_eventlog_load.py` | `LogDiagnostics.test.tsx` | `test_secret.py` |
+| M7 | `test_simulation_batch.py`, `test_drawing_effects.py` | `test_simulation_ir_contract.py` | `TaskBatch.ui.test.tsx` | — |
+
+Comuni a tutti i blocchi, a ogni modifica:
+
+- **dal browser a Postgres**, nessuna rete simulata: `e2e-fullstack/event-log.spec.ts`, da M0 a M7 su un processo che non è un acquisto;
+- **sicurezza**: `tests/server/test_eventlog_security.py`, ogni rotta senza accesso, con l'id di un'altra azienda, con testo ostile;
+- **carico**: `tests/server/test_eventlog_load.py`, più aziende insieme con risposte note; in grande, `scripts/load_test/eventlog.py`;
+- **prestazioni**: `docs/load-test/README.md`.
+
+## Rifarlo su un altro processo
+
+Stesso percorso, nessuna modifica al codice. `scripts/benchmark_core_any_process.mjs` lo fa fare a **due persone insieme** su ogni file e
+confronta le schermate; intanto carica il file due volte, crea il processo da due schede, salva due volte la regola.
+Su quattro processi (rimborsi assicurativi, crediti universitari, richieste di prestito BPI 2012, ordini cliente): nessuna differenza,
+nessun doppione (`bench-core/any-process.json`).
+
+```bash
+node scripts/benchmark_core_any_process.mjs --file <file.csv> --file <altro.csv> --out <cartella>
+```
+
+Richieste uguali nello stesso istante, difetti trovati e corretti:
+
+| Richiesta | Prima | Ora |
+| --- | --- | --- |
+| stesso processo creato da due schede | due processi | uno, anche fra server diversi |
+| stessa simulazione inviata più volte | due o tre simulazioni | una; vale anche per un invio entro tre secondi |
+| stessa regola salvata due volte | regola ripetuta | una, con avviso |
+| analisi rimpiazzata da una nuova | la vecchia poteva sovrascriverla | il risultato vecchio non si scrive |
+| analisi in attesa quando il processo di calcolo cade | falliva anche lei | riparte da sola |
 
 ## Quando un blocco è finito
 
