@@ -15,6 +15,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns, combined
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.mapping import ColumnMapping
@@ -28,16 +29,17 @@ Detail = Literal["essential", "balanced", "detailed"]
 class _Level:
     #: Un passo entra nel disegno se compare almeno in questa quota di casi.
     step_share: float
-    #: Quanto un passaggio deve essere raro per non decidere la forma (``discover``).
-    rare: float
+    #: Quanto un passaggio deve essere raro per non decidere la forma (``discover``). ``None``: lo sceglie il log.
+    rare: float | None
 
 
-#: Misurati sulle quattro categorie di BPIC 2019: "balanced" e' quello che perde meno fra
-#: casi spiegati (fitness) e strade che nessuno prende (precision).
+#: "balanced" e "detailed" scelgono da soli quanto semplificare le strade: il disegno che distingue
+#: meglio i casi veri da quelli alterati (``adaptive``). Cambia quanti passi rari ci entrano: con quelli
+#: sotto il 5% dei casi Sepsis e le multe hanno molti piu' incroci, senza spiegare piu' casi.
 _LEVELS: dict[Detail, _Level] = {
     "essential": _Level(step_share=0.10, rare=0.40),
-    "balanced": _Level(step_share=0.05, rare=0.20),
-    "detailed": _Level(step_share=0.01, rare=0.05),
+    "balanced": _Level(step_share=0.05, rare=None),
+    "detailed": _Level(step_share=0.01, rare=None),
 }
 
 
@@ -189,7 +191,7 @@ def _sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
     visible: Counter[tuple[str, ...]] = Counter()
     for trace, times in variants.items():
         visible[tuple(step for step in trace if step in kept)] += times
-    block = discover(visible, rare=level.rare)
+    block = discover_adaptive(visible) if level.rare is None else discover(visible, rare=level.rare)
     drawn = block.steps()
     return Sketch(
         block=block,

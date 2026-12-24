@@ -11,6 +11,22 @@ Confronto con Celonis, KPMG, PwC e i vincitori: [`MATRICE-BPIC19.md`](./MATRICE-
 - Parole: «Consegne e fatture» parla di acquisti in una funzione che vale per tutti; il testo introduttivo di quel passo è ancora discorsivo.
 - In locale: un backend acceso sullo stesso database prende le simulazioni dei test della coda. Spegnerlo prima della suite.
 
+## BENCH-PDC: disegno dai dati oltre lo stato dell'arte (2026-12-24, in corso)
+
+PR #299, branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e negativi almeno al 98% su **tutte** le edizioni del Process
+Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
+
+- Metodo: `backend/eventlog/adaptive.py`. Correzioni minime per caso: `alignment.py`. Misura sul prodotto: `scripts/benchmark_pdc.py`.
+- Sul prodotto, prima versione del metodo: 2016 F 87,7, 2017 F 72,7, 2019 F 92,5 (10 log ciascuna). Metodo vecchio, a campione: 2025 F 62,8, 2022 F 76,2,
+  2020 F 42,5. La versione unita è diversa e va ancora misurata sul prodotto.
+- Versione unita, prova interna su pochi log (**non è il prodotto**): 2016 88,8, 2017 72,5, 2019 93,0, 2020 88,4, 2021 97,6, 2022 76,7, 2025 88,1.
+- **Prossimi passi**: regole di distanza per decidere le parità (+4 punti sul 2025 in prova), passi ripetuti in punti diversi, scelte che
+  dipendono da scelte lontane, rami inclusivi, disegno troppo potato sui log puliti (2017, 2022). Poi misura intera sul prodotto.
+- Limite noto: su Sepsis e BPIC 2012 il disegno segue molti più casi ma ha più incroci ed è meno preciso.
+- Consegna del concorso entro l'8 gennaio 2027: Sohayb deve chiedere il link a Eric Verbeek.
+- Il server di prova con più processi viene chiuso da uvicorn se un calcolo occupa la CPU per 5 s: misurare con `--workers 1`.
+- Schermate: `ux/BENCH-PDC/`.
+
 ## SIM-PRE: simulazione precompilata dalle interviste (2026-12-24, manca la prova col modello)
 
 PR #298. Regole di Sohayb: DeliR prepara, il consulente cambia quello che vuole quando vuole; niente

@@ -11,6 +11,7 @@ from datetime import date
 from typing import Any
 
 from backend.eventlog import (
+    alignment,
     analysis,
     comparisons,
     conformance,
@@ -56,6 +57,13 @@ def measure_times(prepared: Prepared, **choices: Any) -> timings.Timings:
 def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]) -> conformance.ConformanceResult:
     log, _, _ = prepared.mapped()
     return conformance.check_conformance(log, bpmn_xml, matches)
+
+
+def count_corrections(
+    prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]
+) -> alignment.CaseCorrections:
+    log, _, _ = prepared.mapped()
+    return alignment.corrections_by_case(log, bpmn_xml, matches)
 
 
 def measure(prepared: Prepared, **choices: Any) -> list[measured.Measured]:
