@@ -571,3 +571,29 @@ piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li se
   Il risultato si pubblica com'è. Se è sotto, 2023 passa allo sviluppo e lo si dice.
 - **2024 resta chiuso** per l'ultima prova; 2027 è la prova esterna.
 - I modelli veri di `pdc2025` sono stati guardati il 2026-12-24, per capire come sono fatte le attività duplicate: 2025 non è una prova cieca.
+
+### 14.2 Validazione (Sohayb, 2026-12-24)
+
+Comincia quando ogni edizione aperta è ad almeno il 98% con meno di 4 secondi medi per log. Da V0 in poi l'algoritmo non si tocca:
+se una prova va male si scrive il risultato, si torna allo sviluppo e la validazione riparte da V0. Lo scopo è **dimostrare che non funziona**.
+
+| Fase | Che cosa si fa | Si chiude quando |
+|---|---|---|
+| V0 | Codice, configurazione, metriche e dati congelati | Commit e risultati attesi scritti qui |
+| V1 | Metà B e 80 processi generati con semi mai usati | Nessuna modifica fra congelamento e misura |
+| V2 | Controllo del voto con un secondo programma, e ricerca di dati di prova finiti nella scelta | Voti uguali caso per caso |
+| V3 | Difficoltà crescenti, una alla volta (sotto) | Curva di peggioramento per ognuna |
+| V4 | Inductive Miner, Heuristics Miner e Split Miner sugli stessi log e con lo stesso voto | Tabella unica |
+| V5 | 2023, una volta sola; 2024 per ultimo | Risultato pubblicato com'è |
+| V6 | BPI Challenge e log aziendali reali | Confronto con chi li ha già analizzati |
+| V7 | Un soggetto esterno rifà le misure | I suoi numeri coincidono |
+
+Livelli di V3: attività 5, 10, 25, 50, 100; casi 100, 1.000, 10.000; casi con errori 0, 5, 10, 20, 30%; eventi mancanti 0, 5, 10, 20%;
+percorsi rari 1, 5, 10%; parallelismo basso, medio, alto; cicli assenti, semplici, annidati; duplicati assenti, presenti;
+orari corretti, uguali fra loro, disordinati. Sono livelli scelti da noi, non soglie scientifiche.
+
+Per ogni livello si misurano: casi veri ammessi, casi impossibili rifiutati, casi veri mai visti ammessi, numero di elementi del disegno,
+correttezza (nessun blocco, nessuna attività irraggiungibile) e secondi. Del punteggio si danno media, minimo e quota sotto 98.
+
+Difetto trovato e corretto prima di cominciare: i casi sbagliati dei processi generati usavano la stessa alterazione con cui
+l'algoritmo sceglie il disegno. Con errori indipendenti F passa da 98,2 a 98,1 (80 processi, semi 0-79).
