@@ -26,8 +26,14 @@ const parameters = { sources: 2, method: "llm", proposals: [
   { kind: "headcount", target_id: "bpmn-lane-buyer", parent_id: null, suggested: 0, alternatives: [said(5, 3, "in ufficio siamo in tre persone")] },
 ] };
 
+const LOG = { id: "elog_1", process_id: "review-process", name: "fatture-2026.csv", format: "csv", delimiter: ";", byte_size: 200, row_count: 3600, columns: ["case_id"],
+  status: "mapped", mapping: null, template: null, created_at: "2026-12-24T07:00:00Z", mapped_at: "2026-12-24T07:01:00Z" };
+const real = (kind: string, target_id: string | null, value: number, observations = 1200, reasons: string[] = []) => ({ kind, target_id, parent_id: null, value, observations, reasons });
+const measured = { event_log: LOG, parameters: [
+  real("arrival", null, 50), real("duration", "T_check", 35), real("duration", "T_pay", 11), real("headcount", "bpmn-lane-buyer", 2, 60)] };
+
 /** Il server finto tiene la bozza salvata: riaprire la pagina legge quello che è stato scritto. */
-async function fixture(page: Page) {
+async function fixture(page: Page, withLog = false) {
   const state = { baseline: null as null | Record<string, unknown>, runs: [] as unknown[] };
   const workspace = () => ({ bpmn_model_id: "review-model", seed: 7, baseline: state.baseline, alternatives: [] });
   await page.addInitScript(() => {
@@ -45,6 +51,8 @@ async function fixture(page: Page) {
     };
     else if (path.endsWith("/simulation-template")) data = template;
     else if (path.endsWith("/simulation-parameters")) data = parameters;
+    else if (withLog && path.endsWith("/review-process/event-logs")) data = [LOG];
+    else if (withLog && path.endsWith("/measured-parameters")) data = measured;
     else if (path.endsWith("/simulation-provenance")) data = { has_discovery: false, elements: [] };
     else if (path.endsWith("/simulation-claims")) data = { sources: 2, activities: [] };
     else if (path.endsWith("/simulation-scenarios/baseline")) {
@@ -122,4 +130,32 @@ test("a manual change survives a reload and the proposed value can be restored",
   await row.getByRole("button", { name: /^Ripristina valore proposto/ }).click();
   await expect(row.getByRole("spinbutton")).toHaveValue("20");
   await expect(row).toContainText("Intervista");
+});
+
+test("declared and measured values stand side by side and one click chooses", async ({ page }, info) => {
+  await fixture(page, true);
+  await page.goto("/projects/review-project/processes/review-process/simulation/scenario");
+  const review = page.locator("[data-parameter-review]");
+  const row = (key: string) => review.locator(`[data-parameter="${key}"]`);
+
+  await expect(review).toContainText("Valori misurati su: fatture-2026.csv");
+  // Dichiarato in uso, misurato accanto: lo scostamento non passa con «Conferma tutti».
+  await expect(row("duration:T_check").getByRole("spinbutton")).toHaveValue("20");
+  await expect(row("duration:T_check")).toContainText("Misurato: 35 min (+75%)");
+  await expect(row("duration:T_check")).toContainText("Scostamento superiore al 25%");
+  await expect(review.getByRole("button", { name: "Conferma tutti (2)" })).toBeVisible();
+  // Le interviste non concordano: decide il log, e le frasi restano visibili.
+  await expect(row("duration:T_pay").getByRole("spinbutton")).toHaveValue("11");
+  await expect(row("duration:T_pay")).toContainText("Event log");
+  await expect(row("duration:T_pay")).toContainText("per un pagamento servono 12 minuti");
+  await row("duration:T_check").scrollIntoViewIfNeeded();
+  await shoot(page, info, "dichiarato-misurato");
+  expect((await new AxeBuilder({ page }).include("[data-parameter-review]").withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
+
+  await row("duration:T_check").getByRole("button", { name: /^Usa valore misurato/ }).click();
+  await review.locator("summary").click();
+  await expect(row("duration:T_check").getByRole("spinbutton")).toHaveValue("35");
+  // Si torna al dichiarato con un clic.
+  await row("duration:T_check").getByRole("button", { name: /^Usa 20 min/ }).click();
+  await expect(row("duration:T_check").getByRole("spinbutton")).toHaveValue("20");
 });
