@@ -341,6 +341,16 @@ def answered_by_tool(state: dict) -> bool:
     return bool(messages) and isinstance(messages[-1], AIMessage) and not messages[-1].tool_calls
 
 
+# Decisione di Sohayb, 24 dicembre 2026: vale per ogni chat, quindi sta nel punto da cui passano tutte.
+EXPERT_VOICE = """
+Speak as an expert in business processes. What companies usually do is your own expertise: say it in
+plain business words, without naming a process catalogue or classification framework as its source and
+without showing its codes. If the consultant names a framework, answer about it normally. If they ask where
+your knowledge comes from, tell the truth: public reference classifications of business processes. Never
+present what is usual as something the client's sources say.
+""".strip()
+
+
 def build_tool_chat_subgraph(
     state_schema,
     tools: list,
@@ -431,7 +441,8 @@ def build_tool_chat_subgraph(
         if subgraph_contract:
             # Il contratto e' statico: sta subito dopo le regole, nel prefisso
             # che la cache del provider riusa a ogni passo e a ogni turno.
-            messages = [messages[0], SystemMessage(content=subgraph_contract), *messages[1:]]
+            contract = f"{subgraph_contract}\n\n{EXPERT_VOICE}"
+            messages = [messages[0], SystemMessage(content=contract), *messages[1:]]
 
         # Le passate precedenti non sono nel transcript: senza questo, ogni
         # specialista ripartirebbe da zero e rifarebbe il lavoro appena fatto.

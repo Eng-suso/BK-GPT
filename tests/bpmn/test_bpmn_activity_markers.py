@@ -8,6 +8,7 @@ from backend.bpmn.models import BPMNFlowNode
 from backend.process_understanding import (
     ProcessDecision,
     ProcessDecisionOutcome,
+    ProcessEvent,
     ProcessFlowEdge,
     ProcessLoop,
     ProcessPath,
@@ -76,7 +77,7 @@ def test_single_step_loop_becomes_a_standard_loop_marker():
     assert "<bpmn:standardLoopCharacteristics>" in xml
     assert '<bpmn:loopCondition xsi:type="bpmn:tFormalExpression">cliente non risponde</bpmn:loopCondition>' in xml
     # no spurious "non mappabile" warning for the single-step loop
-    assert not any("non mappabile su almeno due step" in w for w in model.model_warnings)
+    assert not any("non mappabile" in w for w in model.model_warnings)
 
 
 def test_standard_loop_condition_is_escaped_in_xml():
@@ -219,3 +220,23 @@ def test_exit_only_loop_condition_warns_and_renders_bare_standard_loop():
     assert node.loopConditionExpression is None
     assert "<bpmn:standardLoopCharacteristics />" in semantic_model_to_bpmn_xml(model)
     assert any("condizione di continuazione" in w for w in model.model_warnings)
+
+
+def test_a_repeated_wait_goes_back_through_a_decision():
+    """Un'attesa che si ripete e' un evento: non ha il marcatore di ciclo, ha una decisione che ci torna."""
+    process = ProcessUnderstanding(
+        title="P",
+        steps=[ProcessStep(id="T1", label="Invia ordine"), ProcessStep(id="T2", label="Registra conferma")],
+        events=[ProcessEvent(id="W1", label="Conferma attesa", type="timer")],
+        main_success_path=["T1", "W1", "T2"],
+        loops=[ProcessLoop(id="L1", label="Sollecito", repeated_steps=["W1"], condition="conferma non arrivata")],
+        unknowns=[],
+    )
+    model = build_bpmn_semantic_model(process_id="P", process_name="P", process=process)
+    wait = next(n for n in model.flowNodes if n.name == "Conferma attesa")
+    gateway = next(n for n in model.flowNodes if "loops:L1" in n.sourceRefs)
+    assert (wait.loopCharacteristics, gateway.type) == ("none", "exclusiveGateway")
+    # Il ritorno rientra prima dell'attesa, dal punto in cui si ricongiunge col percorso.
+    flows = {(f.sourceRef, f.targetRef) for f in model.sequenceFlows}
+    before_wait = next(source for source, target in flows if target == wait.id)
+    assert flows >= {(wait.id, gateway.id), (gateway.id, before_wait), ("T1", before_wait)}
