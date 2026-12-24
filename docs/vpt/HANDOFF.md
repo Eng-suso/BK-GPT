@@ -40,10 +40,26 @@ PR #299, branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
 
 - Metodo: `backend/eventlog/adaptive.py`. Correzioni minime per caso: `alignment.py`. Misura sul prodotto: `scripts/benchmark_pdc.py`.
-- Sul prodotto, prima versione del metodo: 2016 F 87,7, 2017 F 72,7, 2019 F 92,5 (10 log ciascuna). Metodo vecchio, a campione: 2025 F 62,8, 2022 F 76,2,
-  2020 F 42,5. La versione unita è diversa e va ancora misurata sul prodotto.
-- Versione unita, prova interna su pochi log (**non è il prodotto**): 2016 88,8, 2017 72,5, 2019 93,0, 2020 88,4, 2021 97,6, 2022 76,7, 2025 88,1.
-- **Prossimi passi**: regole di distanza per decidere le parità (+4 punti sul 2025 in prova), passi ripetuti in punti diversi, scelte che
+- **Sul prodotto** (2026-12-24, commit `f40cf152`, 71 log a campione, `bench-pdc/`): F 2016 89,8, 2017 85,7, 2019 94,5, 2020 94,9, 2021 97,0,
+  2022 94,6, 2025 88,9; media 92,2. Metodo vecchio, a campione: 2025 62,8, 2022 76,2, 2020 42,5. Il campione 2025 è di 10 log su 288: non
+  si confronta ancora con il 91,8 di Pyrrhus. Tempo medio per log da 9 s (2022) a 54 s (2021), obiettivo 4.
+- Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
+- **Sul prodotto, commit `4a7b9533`, stessi 71 log**: 2016 94,1, 2017 86,0, 2019 94,6, 2020 95,2, 2021 96,5, 2022 93,2, 2025 89,6; media 92,7.
+- **Dove si perde (2026-12-24)**: le attività duplicate, lo stesso nome in due punti. Senza, F 98,2 (2020) e 98,4 (2025); con, 87,4 e 88,5.
+  Prova di laboratorio su 12 log scelti fra i peggiori: riconoscerle porta la media da 89,2 a 98,2. Da portare nel prodotto (disegno, BPMN, conformità) e da velocizzare.
+- **BPI 2019 contro il vincitore, stesso metro** (`scripts/benchmark_bpic2019_winner.py`, tutti i casi, i suoi disegni trascritti dalle figure).
+  Media armonica fra trace fitness e precision, vincitore / `main` / livello «equilibrato» nuovo:
+  fattura prima 0,952 / 0,926 / 0,961; fattura dopo 0,835 / 0,614 / 0,845; conto deposito 0,987 / 0,971 / 0,988;
+  senza consegna 0,789 / 0,853 / 0,913; EC prima 0,942 / 0,561 / 0,966; EC dopo 0,743 / 0,386 / 0,848.
+  La colonna `main` usa la precision sui percorsi piu' frequenti. Il metro ritrova tre delle quattro fitness pubblicate confrontabili
+  (82,0 contro 83; 97,3 contro 97; 84,3 contro 84); per «fattura prima» da' 91,0 contro 85.
+- Il livello «equilibrato» (`balance.py`, `touch_up.py`) spiega **meno casi per intero** di prima: nelle schermate fattura prima 84 → 74%, fattura dopo 85 → 49%,
+  EC prima 92 → 82%, EC dopo 71 → 49%. La copertura conta per meta' i casi seguiti per intero: senza, toglieva un giro che fa meta' dei casi. In cambio meno strade inutili e meno incroci. «Completo» non cambia.
+- Correzioni e precision si leggono dalle strade dei blocchi (`paths.py`): stessi numeri, da 10 a 500 volte piu' veloci. In laboratorio il motore
+  passa a 0,5-1,4 s per log del concorso (2019: 8,8 s) con gli stessi voti; sul prodotto e' in misura.
+- Creare i 7 processi dalle schermate: 258 s prima, 99 e 136 s in due prove con altri calcoli in corso sulla stessa macchina.
+  Schermate: `ux/disegno-equilibrato/`.
+- **Prossimi passi**: misura sul prodotto della versione nuova, ritocchi anche per il concorso, passi ripetuti in punti diversi, scelte che
   dipendono da scelte lontane, rami inclusivi, disegno troppo potato sui log puliti (2017, 2022). Poi misura intera sul prodotto.
 - Limite noto: su Sepsis e BPIC 2012 il disegno segue molti più casi ma ha più incroci ed è meno preciso.
 - Consegna del concorso entro l'8 gennaio 2027: Sohayb deve chiedere il link a Eric Verbeek.
