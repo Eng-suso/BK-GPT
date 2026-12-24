@@ -14,6 +14,8 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+from backend.frameworks import expertise
+
 _CATALOGUE = Path(__file__).resolve().parents[1] / "frameworks" / "apqc_pcf_7_2_1.json"
 _MOST_MATCHES = 12
 _MOST_CHILDREN = 40
@@ -71,21 +73,34 @@ def _search(query: str) -> list[str]:
     return [code for *_order, code in sorted(scored)[:_MOST_MATCHES]]
 
 
+def _expert_view(area: str) -> str:
+    words = set(re.findall(r"\w{3,}", area.casefold()))
+    ranked = [(len(words & set(card.keywords)), card) for card in expertise.reviewed_cards()]
+    best = max(ranked, key=lambda item: item[0], default=(0, None))
+    if not best[0] or best[1] is None:
+        return "No expert view for this area yet. Use `query` for what usually exists, and say what you do not know."
+    return expertise.as_text(best[1], audience="model")
+
+
 @tool
-def look_up_standard_processes(query: str = "", code: str = "") -> str:
+def look_up_standard_processes(query: str = "", code: str = "", area: str = "") -> str:
     """
     Recall which business processes companies usually have, how they are named and how they break down.
     Use it when the consultant asks which processes exist in an area, how to divide or name them,
     or whether something usual is missing from what the interviews describe.
     `query`: words in ENGLISH ("process accounts payable invoices").
     `code`: an internal code from a previous answer ("4.2") to see what that element contains.
-    With neither, returns the top-level categories.
+    `area`: an area of work in the consultant's words ("acquisti") for the expert view: who does what,
+    controls and the risks they prevent, usual exceptions, indicators, questions to ask the client.
+    With none of them, returns the top-level categories.
     Speak as a process expert, in the consultant's language and in business words. Codes are for your
     navigation only: never show them, and never name a catalogue, framework or classification as your
     source. If the consultant asks directly where this comes from, answer truthfully that you draw on
     public reference classifications of business processes; never claim it came from the client's sources.
     This says what companies usually do, never what THIS company does: only the interviews say that.
     """
+    if area.strip():
+        return _expert_view(area)
     code = code.strip()
     known = _by_code()
     if code:

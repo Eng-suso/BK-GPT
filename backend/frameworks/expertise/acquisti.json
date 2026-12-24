@@ -1,0 +1,545 @@
+{
+ "id": "acquisti",
+ "title": "Dal fabbisogno al pagamento",
+ "keywords": [
+  "acquisti",
+  "acquisto",
+  "ordine",
+  "ordini",
+  "fornitore",
+  "fornitori",
+  "fattura",
+  "fatture",
+  "pagamento",
+  "pagamenti",
+  "magazzino",
+  "ricevimento",
+  "purchasing",
+  "procurement",
+  "invoice",
+  "payment",
+  "supplier"
+ ],
+ "reviewed_by": null,
+ "reviewed_on": null,
+ "processes": [
+  {
+   "name": "Richiesta e approvazione",
+   "purpose": "Trasformare un bisogno in una richiesta autorizzata, prima di impegnare denaro.",
+   "starts_with": "Serve un bene o un servizio",
+   "ends_with": "Richiesta approvata oppure respinta con il motivo",
+   "steps": [
+    {
+     "name": "Rilevare il fabbisogno",
+     "explanation": "Chi lavora, o una scorta scesa sotto il minimo, segnala cosa serve, quanto e per quando.",
+     "who": "Richiedente o magazzino"
+    },
+    {
+     "name": "Verificare le alternative",
+     "explanation": "Prima di comprare si guarda se il materiale è già in casa o esiste un contratto attivo.",
+     "who": "Richiedente o magazzino"
+    },
+    {
+     "name": "Compilare la richiesta",
+     "explanation": "Si descrivono bene o servizio, quantità, data, centro di costo e motivo.",
+     "who": "Richiedente"
+    },
+    {
+     "name": "Controllare il budget",
+     "explanation": "Si verifica che la spesa abbia copertura prima dell'ordine, non dopo.",
+     "who": "Responsabile del budget o controllo di gestione"
+    },
+    {
+     "name": "Approvare la richiesta",
+     "explanation": "Chi ha la delega per quell'importo autorizza, chiede modifiche o respinge.",
+     "who": "Responsabile con delega"
+    }
+   ],
+   "exceptions": [
+    "Acquisto urgente, regolarizzato dopo",
+    "Budget insufficiente",
+    "Richiesta incompleta rimandata indietro",
+    "Approvatore assente",
+    "Richiesta divisa in più parti per restare sotto una soglia"
+   ],
+   "controls": [
+    {
+     "control": "Richiesta e approvazione precedono l'acquisto",
+     "risk": "Spese non autorizzate o senza copertura",
+     "basis": "GA"
+    },
+    {
+     "control": "Gli acquisti non si spezzano per restare sotto una soglia",
+     "risk": "Regole di approvazione aggirate",
+     "basis": "GA"
+    },
+    {
+     "control": "Le urgenze sono definite, motivate e documentate; una cattiva pianificazione non è un'urgenza",
+     "risk": "L'urgenza diventa la via normale",
+     "basis": "GA"
+    },
+    {
+     "control": "Chi richiede non approva la propria richiesta",
+     "risk": "Acquisti personali o non necessari",
+     "basis": "DRAFT"
+    }
+   ],
+   "indicators": [
+    {
+     "name": "Tempo di approvazione",
+     "how": "Dalla richiesta completa alla decisione"
+    },
+    {
+     "name": "Richieste rimandate indietro",
+     "how": "Richieste corrette almeno una volta sul totale"
+    },
+    {
+     "name": "Acquisti urgenti",
+     "how": "Acquisti urgenti sul totale"
+    }
+   ],
+   "questions": [
+    "Chi può approvare, e fino a quale importo?",
+    "Cosa succede se l'approvatore è assente?",
+    "Cosa è considerato urgente, e chi lo decide?",
+    "Capita di ordinare prima dell'approvazione? Come si regolarizza?",
+    "Dove si vede se il budget è sufficiente?"
+   ]
+  },
+  {
+   "name": "Ordine e conferma fornitore",
+   "purpose": "Scegliere il fornitore e fissare per iscritto cosa si compra, a che prezzo e per quando.",
+   "starts_with": "Richiesta approvata",
+   "ends_with": "Ordine confermato dal fornitore",
+   "steps": [
+    {
+     "name": "Scegliere la fonte",
+     "explanation": "Si usa un contratto già attivo oppure si chiedono offerte.",
+     "who": "Ufficio acquisti"
+    },
+    {
+     "name": "Qualificare il fornitore",
+     "explanation": "Si verifica che sia reale, affidabile e in regola prima del primo ordine.",
+     "who": "Ufficio acquisti con amministrazione o qualità"
+    },
+    {
+     "name": "Confrontare le offerte",
+     "explanation": "Si valutano prezzo, tempi, qualità e condizioni, e si conserva il perché della scelta.",
+     "who": "Ufficio acquisti con chi conosce il bene"
+    },
+    {
+     "name": "Emettere e inviare l'ordine",
+     "explanation": "L'ordine fissa quantità, prezzi, consegna e condizioni.",
+     "who": "Ufficio acquisti"
+    },
+    {
+     "name": "Verificare la conferma",
+     "explanation": "Si confronta la conferma del fornitore con l'ordine e si gestiscono le differenze.",
+     "who": "Ufficio acquisti"
+    },
+    {
+     "name": "Sollecitare",
+     "explanation": "Si segue chi non conferma o è in ritardo.",
+     "who": "Ufficio acquisti"
+    }
+   ],
+   "exceptions": [
+    "Nessuna conferma dal fornitore",
+    "Conferma con prezzo, quantità o data diversi",
+    "Ordine modificato dopo l'invio",
+    "Ordine annullato",
+    "Un solo fornitore possibile",
+    "Fornitore nuovo o con dati bancari cambiati"
+   ],
+   "controls": [
+    {
+     "control": "La scelta del fornitore coinvolge più di una persona e resta documentata",
+     "risk": "Tangenti, prezzi gonfiati, gara evitata",
+     "basis": "WA"
+    },
+    {
+     "control": "Chi compra non crea né modifica i fornitori in anagrafica",
+     "risk": "Fornitore inventato",
+     "basis": "WA"
+    },
+    {
+     "control": "Una seconda persona approva i nuovi fornitori e le modifiche; le modifiche si rivedono ogni mese",
+     "risk": "Fornitore inventato o pagamento deviato",
+     "basis": "WA"
+    },
+    {
+     "control": "Chi compra non registra le fatture e non paga",
+     "risk": "Acquisti personali o prezzi gonfiati",
+     "basis": "WA"
+    },
+    {
+     "control": "I prezzi si confrontano nel tempo",
+     "risk": "Aumenti ingiustificati",
+     "basis": "WA"
+    }
+   ],
+   "indicators": [
+    {
+     "name": "Tempo di emissione dell'ordine",
+     "how": "Dalla richiesta approvata all'ordine inviato"
+    },
+    {
+     "name": "Ordini modificati",
+     "how": "Ordini con prezzo o quantità cambiati dopo l'invio, sul totale"
+    },
+    {
+     "name": "Ordini confermati",
+     "how": "Ordini con conferma del fornitore sul totale"
+    }
+   ],
+   "questions": [
+    "Quando servono più offerte, e quante?",
+    "Chi può creare un nuovo fornitore o cambiarne l'IBAN?",
+    "Cosa fate se la conferma è diversa dall'ordine?",
+    "Chi può modificare un ordine già inviato?",
+    "Dopo quanti giorni si sollecita?"
+   ]
+  },
+  {
+   "name": "Ricevimento e registrazione merce",
+   "purpose": "Accertare cosa è arrivato davvero e renderlo visibile a chi deve usarlo o pagarlo.",
+   "starts_with": "Arrivo della merce o del servizio",
+   "ends_with": "Arrivo registrato e collegato all'ordine",
+   "steps": [
+    {
+     "name": "Accettare la consegna",
+     "explanation": "Si riconosce il trasporto e si trova l'ordine corrispondente.",
+     "who": "Magazzino"
+    },
+    {
+     "name": "Controllare quantità e stato",
+     "explanation": "Si contano i colli e si segnalano danni prima di firmare.",
+     "who": "Magazzino"
+    },
+    {
+     "name": "Registrare l'entrata",
+     "explanation": "Si registra ciò che è arrivato, non ciò che era atteso.",
+     "who": "Magazzino"
+    },
+    {
+     "name": "Confermare i servizi",
+     "explanation": "Per una prestazione, chi l'ha ricevuta conferma che è stata svolta.",
+     "who": "Chi ha ricevuto il servizio"
+    }
+   ],
+   "exceptions": [
+    "Consegna parziale o eccedente",
+    "Merce danneggiata",
+    "Consegna senza ordine o senza documento",
+    "Merce arrivata ma non registrata",
+    "Consegna in un luogo diverso dal previsto"
+   ],
+   "controls": [
+    {
+     "control": "Chi compra non riceve la merce",
+     "risk": "Merce ordinata e sottratta",
+     "basis": "WA"
+    },
+    {
+     "control": "Il ricevimento registra date, quantità, luogo e chi ha ricevuto",
+     "risk": "Pagamento di merce mai arrivata",
+     "basis": "GA"
+    },
+    {
+     "control": "Si controlla a campione che la merce sia arrivata e che l'indirizzo di consegna sia dell'azienda",
+     "risk": "Merce deviata",
+     "basis": "WA"
+    }
+   ],
+   "indicators": [
+    {
+     "name": "Consegne puntuali",
+     "how": "Consegne entro la data confermata sul totale"
+    },
+    {
+     "name": "Consegne complete",
+     "how": "Consegne con la quantità ordinata sul totale"
+    },
+    {
+     "name": "Tempo di registrazione",
+     "how": "Dall'arrivo fisico alla registrazione"
+    }
+   ],
+   "questions": [
+    "Cosa fate se arriva merce senza ordine?",
+    "Le consegne parziali chiudono l'ordine o lo lasciano aperto?",
+    "Chi conferma che un servizio è stato svolto?",
+    "Quanto passa fra l'arrivo e la registrazione?"
+   ]
+  },
+  {
+   "name": "Controllo qualità e accettazione",
+   "purpose": "Decidere se la merce si può usare, si restituisce o si accetta con riserva.",
+   "starts_with": "Merce da verificare",
+   "ends_with": "Merce disponibile, respinta o accettata in deroga",
+   "steps": [
+    {
+     "name": "Scegliere cosa controllare",
+     "explanation": "Non tutto si controlla allo stesso modo: dipende dal materiale e dal fornitore.",
+     "who": "Qualità"
+    },
+    {
+     "name": "Eseguire il controllo",
+     "explanation": "Si confronta la merce con le specifiche e si registra l'esito.",
+     "who": "Qualità o funzione tecnica"
+    },
+    {
+     "name": "Bloccare la merce difforme",
+     "explanation": "Si separa fisicamente e a sistema, perché nessuno la usi.",
+     "who": "Qualità con magazzino"
+    },
+    {
+     "name": "Decidere l'esito",
+     "explanation": "Reso, sostituzione, sconto, rilavorazione o deroga.",
+     "who": "Qualità con acquisti e chi usa il materiale"
+    },
+    {
+     "name": "Contestare al fornitore",
+     "explanation": "Si apre la contestazione e se ne segue la risposta.",
+     "who": "Acquisti o qualità"
+    }
+   ],
+   "exceptions": [
+    "Materiale usato prima dell'esito",
+    "Deroga per urgenza",
+    "Difetto scoperto durante l'uso",
+    "Fornitore che non accetta la contestazione"
+   ],
+   "controls": [
+    {
+     "control": "La merce in attesa di esito è bloccata",
+     "risk": "Uso di materiale non conforme",
+     "basis": "DRAFT"
+    },
+    {
+     "control": "Chi chiede la deroga non la approva da solo",
+     "risk": "Rischi tecnici accettati per fretta",
+     "basis": "DRAFT"
+    },
+    {
+     "control": "La fattura di merce contestata non si paga finché la contestazione è aperta",
+     "risk": "Pagamento di merce respinta",
+     "basis": "DRAFT"
+    }
+   ],
+   "indicators": [
+    {
+     "name": "Lotti respinti",
+     "how": "Lotti non conformi sul totale controllato"
+    },
+    {
+     "name": "Tempo di controllo",
+     "how": "Dall'arrivo alla disponibilità"
+    },
+    {
+     "name": "Tempo di chiusura delle contestazioni",
+     "how": "Dall'apertura alla decisione"
+    }
+   ],
+   "questions": [
+    "Quali materiali si controllano sempre, quali a campione?",
+    "Chi può autorizzare una deroga?",
+    "L'amministrazione come sa che una merce è contestata?",
+    "I difetti influiscono sulla valutazione del fornitore?"
+   ]
+  },
+  {
+   "name": "Acquisizione e controllo fattura",
+   "purpose": "Riconoscere un debito solo se corrisponde a ciò che è stato ordinato e ricevuto.",
+   "starts_with": "Fattura ricevuta",
+   "ends_with": "Fattura registrata e pronta al pagamento, oppure contestata",
+   "steps": [
+    {
+     "name": "Ricevere la fattura",
+     "explanation": "Si acquisisce il documento originale; preventivi ed estratti conto non bastano.",
+     "who": "Amministrazione fornitori"
+    },
+    {
+     "name": "Verificare i dati",
+     "explanation": "Fornitore, date, importi, imposte e dettaglio delle voci.",
+     "who": "Amministrazione fornitori"
+    },
+    {
+     "name": "Confrontare tre documenti",
+     "explanation": "Ordine, ricevimento e fattura devono coincidere per fornitore, quantità e prezzo.",
+     "who": "Amministrazione fornitori"
+    },
+    {
+     "name": "Risolvere le differenze",
+     "explanation": "Chi conosce la causa la chiarisce: acquisti per il prezzo, magazzino per la quantità.",
+     "who": "Amministrazione con acquisti o magazzino"
+    },
+    {
+     "name": "Registrare la fattura",
+     "explanation": "Si contabilizza con scadenza e centro di costo corretti.",
+     "who": "Amministrazione fornitori"
+    }
+   ],
+   "exceptions": [
+    "Fattura senza ordine",
+    "Fattura arrivata prima della merce",
+    "Differenza di prezzo o quantità",
+    "Fattura doppia",
+    "Fattura annullata o nota di credito",
+    "Pagamento bloccato"
+   ],
+   "controls": [
+    {
+     "control": "Prima di pagare si confrontano ordine, ricevimento e fattura",
+     "risk": "Pagamento non dovuto o errato",
+     "basis": "GA"
+    },
+    {
+     "control": "Si cercano doppioni per fornitore, numero, data e importo",
+     "risk": "Pagare due volte",
+     "basis": "GA"
+    },
+    {
+     "control": "Si paga solo su fattura originale e dettagliata",
+     "risk": "Pagamento senza un debito reale",
+     "basis": "GA"
+    },
+    {
+     "control": "Chi registra le fatture non modifica i fornitori",
+     "risk": "Pagamento deviato su un altro conto",
+     "basis": "WA"
+    }
+   ],
+   "indicators": [
+    {
+     "name": "Fatture senza differenze",
+     "how": "Fatture che superano il confronto al primo passaggio, sul totale"
+    },
+    {
+     "name": "Tempo di registrazione",
+     "how": "Dalla data fattura alla registrazione"
+    },
+    {
+     "name": "Fatture senza ordine",
+     "how": "Fatture prive di ordine sul totale"
+    },
+    {
+     "name": "Fatture bloccate",
+     "how": "Fatture bloccate al pagamento sul totale"
+    }
+   ],
+   "questions": [
+    "Cosa succede se la fattura non corrisponde all'ordine?",
+    "Quale differenza si accetta senza chiedere?",
+    "Come trattate le fatture senza ordine?",
+    "Chi sblocca una fattura, e con quale prova?",
+    "Come vi accorgete di una fattura doppia?"
+   ]
+  },
+  {
+   "name": "Proposta e autorizzazione pagamento",
+   "purpose": "Pagare la persona giusta, l'importo giusto, alla scadenza giusta, con due mani diverse.",
+   "starts_with": "Fatture registrate in scadenza",
+   "ends_with": "Pagamento eseguito e riconciliato con la banca",
+   "steps": [
+    {
+     "name": "Preparare la proposta",
+     "explanation": "Si scelgono le fatture in scadenza e si escludono quelle bloccate.",
+     "who": "Amministrazione o tesoreria"
+    },
+    {
+     "name": "Verificare la cassa",
+     "explanation": "Si controlla la disponibilità e si decide cosa può aspettare.",
+     "who": "Tesoreria"
+    },
+    {
+     "name": "Autorizzare",
+     "explanation": "Chi ha la firma approva fornitori, importi e conti.",
+     "who": "Responsabile con potere di firma"
+    },
+    {
+     "name": "Inviare alla banca",
+     "explanation": "Si trasmette il file senza modificarlo dopo l'approvazione.",
+     "who": "Tesoreria"
+    },
+    {
+     "name": "Riconciliare",
+     "explanation": "Si confrontano movimenti bancari e pagamenti previsti, e si chiudono le partite.",
+     "who": "Persona diversa da chi paga"
+    }
+   ],
+   "exceptions": [
+    "Pagamento urgente fuori dal ciclo",
+    "Pagamento respinto dalla banca",
+    "IBAN cambiato di recente",
+    "Fornitore sollecita una fattura mai registrata",
+    "Secondo firmatario assente"
+   ],
+   "controls": [
+    {
+     "control": "Chi prepara il pagamento non lo autorizza",
+     "risk": "Pagamenti non autorizzati",
+     "basis": "WA"
+    },
+    {
+     "control": "Una seconda persona controlla il file per la banca, che non deve essere modificabile",
+     "risk": "Conto del beneficiario cambiato",
+     "basis": "WA"
+    },
+    {
+     "control": "Chi paga non riconcilia la banca",
+     "risk": "Ammanco nascosto",
+     "basis": "WA"
+    },
+    {
+     "control": "Limiti di importo e seconda autorizzazione per i bonifici non ricorrenti",
+     "risk": "Bonifico fraudolento",
+     "basis": "WA"
+    },
+    {
+     "control": "Un cambio di IBAN si verifica con il fornitore su un contatto già noto",
+     "risk": "Pagamento a un truffatore",
+     "basis": "DRAFT"
+    }
+   ],
+   "indicators": [
+    {
+     "name": "Pagamenti puntuali",
+     "how": "Pagamenti entro la scadenza sul totale"
+    },
+    {
+     "name": "Pagamenti urgenti",
+     "how": "Pagamenti fuori ciclo sul totale"
+    },
+    {
+     "name": "Pagamenti respinti",
+     "how": "Pagamenti rifiutati dalla banca sul totale"
+    }
+   ],
+   "questions": [
+    "Chi prepara e chi autorizza? Sono sempre persone diverse?",
+    "Come verificate un IBAN cambiato?",
+    "Cosa giustifica un pagamento urgente?",
+    "Chi confronta i pagamenti con l'estratto conto, e ogni quanto?",
+    "Cosa fate se manca il secondo firmatario?"
+   ]
+  }
+ ],
+ "observed": {
+  "caveat": "Una sola azienda, una categoria di acquisto: 3.427 righe d'ordine del 2018. Serve a fare domande, non a dire come si fa di solito.",
+  "facts": [
+   "Dall'ordine alla consegna: mediana 14 giorni, un caso su dieci oltre 34.",
+   "Dalla fattura del fornitore alla registrazione: mediana 22 giorni, un caso su dieci oltre 66.",
+   "Dalla registrazione al pagamento: mediana 41 giorni, un caso su dieci oltre 77.",
+   "Nel 25% delle righe un pagamento bloccato è stato sbloccato.",
+   "La quantità è cambiata nell'11,5% delle righe, il prezzo nel 6%.",
+   "Chi ha creato l'ordine non ha mai registrato la consegna né la fattura della stessa riga."
+  ]
+ },
+ "sources": {
+  "GA": "State Accounting Office of Georgia, Payment Process, rev. 15/11/2022, https://sao.georgia.gov/document/document/bp-payment-process-11-15-2022/download (nessuna licenza indicata: contenuto riformulato, non copiato)",
+  "WA": "Office of the Washington State Auditor, Segregation of Duties, 2a ed., marzo 2026, https://sao.wa.gov/sites/default/files/2023-05/Segregation-of-Duties-Guide%20(3).pdf (nessuna licenza indicata: contenuto riformulato, non copiato)",
+  "BPI": "van Dongen, BPI Challenge 2019, doi:10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1, CC BY 4.0; estratto datasets/bpic2019-demo",
+  "DRAFT": "Bozza scritta senza una fonte letta: va confermata da chi conosce il lavoro. Vale anche per scopi, passaggi, eccezioni, indicatori e domande."
+ }
+}
