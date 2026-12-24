@@ -14,6 +14,7 @@ comuni nei processi veri, e una quota fissa per i percorsi rari ne sbaglia una q
 - **gruppi di passi insieme dentro un ciclo**: diventano un nodo solo del percorso.
 - **un giro intero con rami paralleli che si ripete** (``passes``), e **una scelta dentro un ramo parallelo**
   (``_with_choices``): passo per passo sembrano rami indipendenti.
+- **le pratiche interrotte** non contano (``unfinished``).
 - **quanto raro e' un errore dipende dal log.** Si provano piu' quote e si tiene il disegno
   che riconosce meglio casi mai usati per farlo dagli stessi casi alterati - un passo
   tolto, spostato o ripetuto (``Trial.worth``);
@@ -46,6 +47,7 @@ from backend.eventlog.passes import passes
 from backend.eventlog.paths import Paths
 from backend.eventlog.roles import Role, likely_roles, role_of, together
 from backend.eventlog.trial import Trial, held_out
+from backend.eventlog.unfinished import finished
 
 #: Le quote provate: sotto, un passaggio e' un errore di registrazione.
 SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
@@ -71,7 +73,7 @@ def discover_adaptive(variants: Variants) -> Block:
 
     Lo stesso log da' sempre lo stesso disegno.
     """
-    log = Counter(dict(sorted((trace, times) for trace, times in variants.items() if times)))
+    log = finished(Counter(dict(sorted((trace, times) for trace, times in variants.items() if times))))
     trial = held_out(log)
     if trial is None:
         return adaptive_with(log, SHARES[0])
