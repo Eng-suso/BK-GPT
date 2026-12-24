@@ -9,9 +9,11 @@ import { useElementWidth } from "@/lib/useElementWidth";
 import type { Project, ProjectProcess } from "@/contracts/workspace";
 import { ChatExperience } from "../chat/ChatExperience";
 import { ProcessBpmnCanvas } from "./ProcessBpmnCanvas";
+import { ProcessDrawing } from "./split/ProcessDrawing";
+import { ProcessSplitView } from "./split/ProcessSplitView";
 import { ProcessReviewWorkspace } from "./review/ProcessReviewWorkspace";
 
-export type ProcessView = "chat" | "canvas" | "review" | "tobe";
+export type ProcessView = "chat" | "canvas" | "review" | "tobe" | "split";
 type ProcessWorkspaceProps = {
   project: Project;
   process: ProjectProcess;
@@ -35,8 +37,14 @@ type ProcessWorkspaceProps = {
  * @returns The process workspace element.
  */
 export function ProcessWorkspace(props: ProcessWorkspaceProps): React.JSX.Element {
-  if (props.view === "review" || props.view === "tobe") return <ProcessReviewWorkspace key={props.process.id} projectId={props.project.id} processName={props.process.name} processId={props.process.id} bpmnModelId={props.process.bpmnModelId} mode={props.view} onModeChange={props.onReviewModeChange} onSimulation={props.onOpenSimulation} />;
-  return <ModelingProcessWorkspace {...props} />;
+  const { process, project, view } = props;
+  if (view === "split") return <ProcessSplitView key={process.id} process={process} />;
+  const workspace = view === "review" || view === "tobe"
+    ? <ProcessReviewWorkspace key={process.id} projectId={project.id} processName={process.name} processId={process.id} bpmnModelId={process.bpmnModelId} mode={view} onModeChange={props.onReviewModeChange} onSimulation={props.onOpenSimulation} />
+    : <ModelingProcessWorkspace {...props} />;
+  // La discussione non aspetta il disegno; e solo una suddivisione lascia un piano senza disegno.
+  const born = process.split != null || project.processItems.some((item) => item.split?.processIds.includes(process.id));
+  return born && view !== "chat" ? <ProcessDrawing key={process.id} process={process}>{workspace}</ProcessDrawing> : workspace;
 }
 
 function ModelingProcessWorkspace({ project, process, view, propertiesOpen, onTogglePropertiesPanel, onOpenDiscussion }: ProcessWorkspaceProps): React.JSX.Element {
