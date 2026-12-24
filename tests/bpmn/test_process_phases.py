@@ -11,6 +11,8 @@ from backend.bpmn import build_bpmn_semantic_model, compiler, phases, semantic_m
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.bpmn.soundness import analyze_control_flow
 from backend.process_understanding import (
+    ProcessBoundaries,
+    ProcessEvent,
     ProcessFlowEdge,
     ProcessPath,
     ProcessPhase,
@@ -256,3 +258,39 @@ def test_two_companies_with_their_own_process_are_not_cut_into_phases():
     model = compiled(process)
     assert any(node.processId for node in model.flowNodes)
     assert not any(node.type == "subProcess" for node in model.flowNodes)
+
+
+def _tangled(voices: int = 6) -> ProcessUnderstanding:
+    """Un processo in cui da ogni punto il lavoro puo' saltare a molti altri, come nelle interviste vere."""
+    process = interviews(voices)
+    steps = [step.id for step in process.steps]
+    for index in range(0, len(steps), 5):
+        for jump in (31, 47, 62):
+            process.flow_edges.append(ProcessFlowEdge(
+                id=f"jump_{index}_{jump}", source_id=steps[index], target_id=steps[(index + jump) % len(steps)],
+                label="", condition=f"caso {index} {jump}",
+            ))
+    return process
+
+
+def test_many_jumps_between_phases_share_one_road_and_the_simulation_still_finds_each(monkeypatch):
+    process = _tangled()
+    divided = compiled(process)
+    top = {node.id: node for node in divided.flowNodes if not node.parentId}
+    boxes = [node for node in top.values() if node.type == "subProcess"]
+    shown = [flow for flow in divided.sequenceFlows if flow.sourceRef in top]
+    assert any(node.name == "Quale fase riprende il lavoro?" for node in top.values())
+    assert len(shown) <= 7 * len(boxes)
+    xml = semantic_model_to_bpmn_xml(divided)
+    assert ET.fromstring(normalize_bpmn_for_prosimos(xml)).find(".//b:subProcess", NS) is None
+
+    monkeypatch.setattr(phases, "MAX_ELEMENTS_IN_ONE_VIEW", 10_000)
+    monkeypatch.setattr(compiler, "MAX_ELEMENTS_IN_ONE_VIEW", 10_000)
+    assert _followers(divided) == _followers(compiled(process))
+
+
+def test_the_start_carries_the_name_of_the_event_not_its_id():
+    process = purchase_to_pay()
+    process.events.append(ProcessEvent(id="avvio_x", label="Fabbisogno d'acquisto", type="start"))
+    process.boundaries = ProcessBoundaries(start_event="avvio_x")
+    assert next(node for node in compiled(process).flowNodes if node.id == "StartEvent_1").name == "Fabbisogno d'acquisto"

@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from backend.agents.plan_consolidation import PlanUnificationVerdict, SameElementGroup, consolidate_plan
+from backend.agents.plan_consolidation import PlanUnificationVerdict, SameElementGroup, consolidate_plan, unify_within_phases
 from backend.agents.plan_structure import (
     PhaseGroup,
     PhasesVerdict,
@@ -19,6 +19,7 @@ from backend.bpmn import build_bpmn_semantic_model
 from backend.bpmn.phases import MAX_LANES_IN_ONE_VIEW
 from backend.process_understanding import (
     ProcessActor,
+    ProcessPhase,
     ProcessStep,
     ProcessStructure,
     ProcessUnderstanding,
@@ -201,3 +202,44 @@ def test_who_performs_a_step_says_what_kind_of_task_it_is():
     assert types == {
         "steps:a": "userTask", "steps:b": "userTask", "steps:c": "serviceTask", "steps:d": "task", "steps:e": "manualTask",
     }
+
+
+def _same_request(plan_ids: list[str]) -> ProcessUnderstanding:
+    return ProcessUnderstanding(
+        title="Acquisti", unknowns=[], actors=[ProcessActor(id="r", label="Richiedente", kind="role")],
+        steps=[ProcessStep(id=item, label="Inserire la richiesta di acquisto", actor_ids=["r"]) for item in plan_ids],
+    )
+
+
+def test_one_wrong_id_does_not_cost_the_rest_of_the_group():
+    ids = ["compila", "inserisci", "registra"]
+    group = SameElementGroup(kind="step", element_ids=[*ids, "scritto_male"], reason="stesso passaggio")
+    result = consolidate_plan(
+        _same_request(ids), process_name="Acquisti", origins={f"step:{item}": [f"voce {item}"] for item in ids},
+        unifier=lambda _request: PlanUnificationVerdict(groups=[group]),
+    )
+    assert [step.id for step in result.process.steps] == ["compila"]
+    assert [item.element_ids for item in result.discarded] == [("scritto_male",)]
+
+
+def test_doubles_the_first_reading_missed_are_found_phase_by_phase():
+    ids = ["compila", "inserisci", "ordina", "emetti"]
+    origins = {f"step:{item}": [f"voce {item}"] for item in ids}
+    first = consolidate_plan(_same_request(ids), process_name="Acquisti", origins=origins)
+    phases = [ProcessPhase(id="f1", label="Richiesta", step_ids=ids[:2]), ProcessPhase(id="f2", label="Ordine", step_ids=ids[2:])]
+    asked = []
+
+    def unifier(request):
+        found = [item["id"] for item in request.elements]
+        asked.append(found)
+        if "ordina" in found:
+            raise RuntimeError("il modello non risponde")
+        return PlanUnificationVerdict(groups=[SameElementGroup(kind="step", element_ids=found, reason="stesso")])
+
+    result, left = unify_within_phases(
+        first, phases, process_name="Acquisti", origins=origins, source_paths={}, unifier=unifier, role_of={},
+    )
+    assert sorted(asked) == [ids[:2], ids[2:]]
+    # La fase che non risponde tiene i suoi passaggi, l'altra perde il doppione.
+    assert [phase.step_ids for phase in left] == [["compila"], ["ordina", "emetti"]]
+    assert {step.id for step in result.process.steps} == {"compila", "ordina", "emetti"}
