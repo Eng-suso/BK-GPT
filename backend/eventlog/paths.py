@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from functools import cached_property
-from math import inf
 
 from backend.eventlog.discovery import Block, Trace
 
@@ -62,19 +61,6 @@ class Paths:
             if not state:
                 return False
         return any(self._ends[rest] for rest in state)
-
-    def admitted(self, cases: Starts, *, at_most: float = inf) -> int:
-        """Quanti casi il disegno permette. Superato ``at_most`` smette di contare."""
-        found = 0
-        pending = [(cases, self._start)]
-        while pending and found <= at_most:
-            start, state = pending.pop()
-            if start.ending and any(self._ends[rest] for rest in state):
-                found += start.ending
-            for step, following in start.then.items():
-                if after := self._step(state, step):
-                    pending.append((following, after))
-        return found
 
     def corrections(self, trace: Trace, *, patience: int, then_only: int = 0) -> int | None:
         """Passi in piu' e in meno rispetto alla strada piu' vicina: il minimo, come ``alignment.Corrections``.
@@ -298,12 +284,12 @@ class Paths:
 
 
 class Starts:
-    """Un inizio comune a piu' casi: quanti finiscono li', quanti vanno avanti, e con quale passo."""
+    """Un inizio comune a piu' casi: quanti vanno avanti, e con quale passo."""
 
-    __slots__ = ("continuing", "ending", "steps", "then")
+    __slots__ = ("continuing", "steps", "then")
 
     def __init__(self) -> None:
-        self.continuing = self.ending = 0
+        self.continuing = 0
         self.then: dict[str, Starts] = {}
         #: I passi che ci sono, scritti solo sull'inizio da cui si parte.
         self.steps: frozenset[str] = frozenset()
@@ -318,6 +304,5 @@ class Starts:
                 if steps is None or step in steps:
                     node.continuing += times
                     node = node.then.setdefault(step, cls())
-            node.ending += times
         root.steps = frozenset(step for trace in log for step in trace if steps is None or step in steps)
         return root

@@ -10,7 +10,9 @@ from functools import cached_property
 from itertools import accumulate
 from math import inf
 
+from backend.eventlog.discovery import Block
 from backend.eventlog.paths import Paths, Starts
+from backend.eventlog.verdicts import Verdicts
 
 Trace = tuple[str, ...]
 
@@ -29,33 +31,30 @@ class Trial:
     real: tuple[Trace, ...]
     altered: tuple[Trace, ...]
 
-    def worth(self, drawing: Paths, *, beat: float = -1.0) -> float:
+    def worth(self, drawing: Block, *, beat: float = -1.0) -> float:
         """Quanto un disegno distingue i casi veri dagli alterati, fra 0 e 1.
 
         Se non puo' superare ``beat`` si ferma prima: torna un valore che non lo supera, non il suo.
         """
-        real = drawing.admitted(self._real) / len(self.real)
+        verdicts, reals, altered = self._judging
+        real = verdicts.admitted(drawing, reals) / len(self.real)
         if (best := worth(real, 0)) <= beat:
             return best
         # Mezzo caso di margine: un arrotondamento non deve decidere fra due disegni pari.
         enough = len(self.altered) * (1 - beat / best) + 0.5 if beat > 0 else inf
-        return worth(real, drawing.admitted(self._altered, at_most=enough) / len(self.altered))
+        return worth(real, verdicts.admitted(drawing, altered, at_most=enough) / len(self.altered))
 
-    def precision(self, drawing: Paths) -> float:
+    def precision(self, drawing: Block) -> float:
         """Quanto di cio' che il disegno permette succede nei casi da cui si impara."""
-        return drawing.precision(self.used, starts=self._used)
+        return Paths(drawing).precision(self.used, starts=self._used)
+
+    @cached_property
+    def _judging(self) -> tuple[Verdicts, list[tuple[Trace, int]], list[tuple[Trace, int]]]:
+        return Verdicts(), list(Counter(self.real).items()), list(Counter(self.altered).items())
 
     @cached_property
     def _used(self) -> Starts:
         return Starts.of(self.used)
-
-    @cached_property
-    def _real(self) -> Starts:
-        return Starts.of(Counter(self.real))
-
-    @cached_property
-    def _altered(self) -> Starts:
-        return Starts.of(Counter(self.altered))
 
 
 def worth(real: float, altered: float) -> float:

@@ -28,7 +28,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import combinations, pairwise
-from math import lgamma
+from math import inf, lgamma, nextafter
 from typing import Any, Literal
 
 from backend.eventlog.discovery import (
@@ -47,7 +47,6 @@ from backend.eventlog.discovery import (
     tidy,
 )
 from backend.eventlog.passes import passes
-from backend.eventlog.paths import Paths
 from backend.eventlog.roles import Role, likely_roles, role_of, together
 from backend.eventlog.trial import Trial, held_out
 from backend.eventlog.unfinished import finished
@@ -85,7 +84,7 @@ def discover_adaptive(variants: Variants) -> Block:
         log = role.apart(log)
     drawing = together(adaptive_with(log, found.share))
     # Con i casi tenuti da parte di nuovo nel log il disegno puo' cambiare forma: se peggiora vale quello provato.
-    return drawing if trial.worth(Paths(drawing)) >= found.distinguishes - _WORSE else found.block
+    return drawing if trial.worth(drawing) >= found.distinguishes - _WORSE else found.block
 
 
 def adaptive_with(log: Counter[Trace], share: float) -> Block:
@@ -98,35 +97,51 @@ def adaptive_with(log: Counter[Trace], share: float) -> Block:
 # --------------------------------------------------------------------------- #
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class _Found:
+    trial: Trial
     #: Quanto distingue i casi veri tenuti da parte dagli alterati.
     distinguishes: float
-    precision: float
-    share: float
+    #: Le quote che danno questo disegno.
+    shares: tuple[float, ...]
     block: Block
     roles: tuple[Role, ...]
     #: I casi da cui viene, con i punti distinti.
     cases: _Cases
 
     @property
+    def share(self) -> float:
+        """Quella in mezzo: ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare."""
+        return self.shares[len(self.shares) // 2]
+
+    @cached_property
     def worth(self) -> float:
         """Un caso alterato cambia un passo: da solo non vede che un disegno permette di saltare mezzo processo."""
-        return self.distinguishes + _PRECISE * self.precision
+        return self.distinguishes + _PRECISE * self.trial.precision(self.block)
+
+    def reaches(self, worth: float) -> bool:
+        """Se vale almeno ``worth``. La precision costa: si misura solo se puo' bastare."""
+        return self.distinguishes + _PRECISE >= worth and self.worth >= worth
 
 
-def _best_share(trial: Trial, cases: _Cases, roles: tuple[Role, ...], shares: Sequence[float] = SHARES) -> _Found:
-    # Quote vicine danno spesso lo stesso disegno, che si giudica una volta. Vale quella in mezzo:
-    # ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare.
+def _best_share(
+    trial: Trial, cases: _Cases, roles: tuple[Role, ...], shares: Sequence[float] = SHARES, *, known: _Found | None = None
+) -> _Found:
+    """Il disegno migliore fra quelli delle quote date; ``known`` e' il migliore di una parte di queste, gia' trovato."""
+    # Quote vicine danno spesso lo stesso disegno, che si giudica una volta.
     drawings: dict[Block, list[float]] = {}
     for share in shares:
-        drawings.setdefault(together(tidy(_AdaptiveMiner(share).mine(cases))), []).append(share)
-    distinguishes, block = -1.0, Block("nothing", 0)
-    for tried in drawings:  # Dalla quota piu' bassa: a parita' vale la prima.
-        if (value := trial.worth(Paths(tried), beat=distinguishes)) > distinguishes:
-            distinguishes, block = value, tried
-    same = drawings[block]
-    return _Found(distinguishes, trial.precision(Paths(block)), same[len(same) // 2], block, roles, cases)
+        drawings.setdefault(cases.drawn(share), []).append(share)
+    block, distinguishes = (known.block, known.distinguishes) if known else (next(iter(drawings)), -1.0)
+    judged = drawings[block][0] if known else inf
+    for tried, same in drawings.items():
+        if tried == block and known:
+            continue
+        # A parita' vale la quota piu' bassa.
+        beat = distinguishes if same[0] > judged else nextafter(distinguishes, -inf)
+        if (value := trial.worth(tried, beat=beat)) > beat:
+            block, distinguishes, judged = tried, value, same[0]
+    return _Found(trial, distinguishes, tuple(drawings[block]), block, roles, cases)
 
 
 def _apart(plain: _Found, trial: Trial) -> _Found:
@@ -148,11 +163,11 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
             # Quasi sempre bastano le quote vicine a dire che la divisione non serve.
             at = SHARES.index(base.share)
             tried = _best_share(trial, cases, roles, SHARES[max(at - 1, 0):at + 2])
-            if tried.worth >= best.worth - _PROMISING:
-                tried = _best_share(trial, cases, roles)
+            if tried.reaches(best.worth - _PROMISING):
+                tried = _best_share(trial, cases, roles, known=tried)
             if base is last:
                 last = tried
-            if tried.worth >= best.worth + _GAIN * (len(tried.roles) - len(best.roles)):
+            if tried.reaches(best.worth + _GAIN * (len(tried.roles) - len(best.roles))):
                 best = tried
     for role in best.roles[:-1]:
         fewer = tuple(other for other in best.roles if other is not role)
@@ -160,7 +175,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
         for other in fewer:
             log = other.apart(log)
         without = _best_share(trial, _Cases(log), fewer, (best.share,))
-        if without.worth >= best.worth - _GAIN:
+        if without.reaches(best.worth - _GAIN):
             best = without
     return best
 
@@ -184,7 +199,14 @@ class _Cases:
     def __init__(self, log: Counter[Trace]) -> None:
         self.log = log
         self.total = log.total()
+        self._drawn: dict[float, Block] = {}
         self._split: dict[tuple[Callable[..., Any], tuple[frozenset[str], ...]], list[_Cases]] = {}
+
+    def drawn(self, share: float) -> Block:
+        """Il disegno con questa quota, con i nomi veri delle attivita' divise."""
+        if share not in self._drawn:
+            self._drawn[share] = together(tidy(_AdaptiveMiner(share).mine(self)))
+        return self._drawn[share]
 
     def split(self, how: Callable[[Counter[Trace], _Parts], list[Counter[Trace]]], parts: _Parts) -> list[_Cases]:
         """I casi divisi fra le parti; quelle vuote non ci sono."""
