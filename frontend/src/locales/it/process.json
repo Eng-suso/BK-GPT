@@ -833,7 +833,8 @@
         "body": "Con un massimo di {{max}} fra due arrivi, la simulazione scarta gli intervalli più lunghi e li sostituisce con altri più brevi: in media arriva un caso ogni {{produced}} invece che ogni {{mean}}, circa il {{more}}% di casi in più. Code e attese risulteranno più lunghe di quelle reali. Se i casi arrivano con regolarità, scegli «Fissa»; se variano molto, alza il massimo.",
         "action": "Porta il massimo a {{suggested}}",
         "toast": "Gli arrivi del file renderanno i casi più frequenti del previsto: controlla l'avviso in Arrivi dei casi."
-      }
+      },
+      "review": "Revisione parametri"
     },
     "diagram": {
       "title": "Modello di processo",
@@ -2697,6 +2698,76 @@
       "source": "Redatto dall'AI dalla lettura calcolata: ogni numero viene dai run, nessuno dal modello.",
       "recordTitle": "Testo per il cliente",
       "label": "Testo per il cliente di {{name}}"
+    },
+    "review": {
+      "intro": "Valori letti in interviste e documenti, e valori ancora da definire. Ogni valore è modificabile; le modifiche manuali non vengono sovrascritte.",
+      "loading": "Lettura di interviste e documenti in corso.",
+      "lexical": "Lettura automatica non disponibile. Sono riportate solo le durate citate accanto al nome di un’attività.",
+      "empty": "Nessun parametro da rivedere.",
+      "confirm": "Conferma",
+      "confirmAll": "Conferma tutti ({{count}})",
+      "copyRequests": "Copia richieste al cliente ({{count}})",
+      "copied": "Richieste copiate",
+      "restore": "Ripristina valore proposto",
+      "use": "Usa {{value}}",
+      "useMeasured": "Usa valore misurato",
+      "measured": "Misurato: {{value}} · {{log}}",
+      "choices": "Valori disponibili",
+      "missingHint": "Valori predefiniti. Inserisci il dato oppure confermalo come ipotesi.",
+      "group": {
+        "review": "Da verificare",
+        "missing": "Informazioni mancanti",
+        "confirmed": "Confermati"
+      },
+      "status": {
+        "review": "Da verificare",
+        "missing": "Mancante",
+        "confirmed": "Confermato"
+      },
+      "origin": {
+        "interview": "Intervista",
+        "log": "Event log",
+        "manual": "Inserito manualmente",
+        "default": "Predefinito"
+      },
+      "kind": {
+        "duration": "Tempo di lavorazione",
+        "arrival": "Intervallo fra gli arrivi",
+        "headcount": "Persone nel ruolo",
+        "hourly_cost": "Costo orario",
+        "branch": "Quota dei casi"
+      },
+      "unit": {
+        "duration": "min",
+        "arrival": "min",
+        "headcount": "persone",
+        "hourly_cost": "€/h",
+        "branch": "%"
+      },
+      "reason": {
+        "conflict": "Fonti in disaccordo: seleziona il valore da usare.",
+        "elapsed": "La fonte indica un tempo trascorso, attese comprese.",
+        "limit": "La fonte indica una scadenza, non un tempo di lavorazione.",
+        "unclassified": "La fonte non specifica se il tempo comprende le attese.",
+        "range": "Valore medio dell’intervallo indicato dalla fonte.",
+        "working_calendar": "Convertito in ore lavorative sul calendario standard.",
+        "unverified": "Citazione non ritrovata nel testo della fonte.",
+        "derived": "Calcolato dalle quote degli altri rami."
+      },
+      "invalid": {
+        "duration": "Inserisci una durata maggiore di zero.",
+        "arrival": "Inserisci un intervallo maggiore di zero.",
+        "headcount": "Inserisci un numero intero da 1 a 1000.",
+        "hourly_cost": "Inserisci un costo pari o superiore a zero.",
+        "branch": "Inserisci una quota da 0 a 100."
+      },
+      "request": {
+        "duration": "Tempo di lavorazione medio dell’attività «{{name}}», attese escluse",
+        "arrival": "Numero di casi in arrivo per giorno, settimana o mese",
+        "headcount": "Numero di persone nel ruolo «{{name}}»",
+        "hourly_cost": "Costo orario del ruolo «{{name}}»",
+        "branch": "Percentuale dei casi in cui la decisione «{{name}}» ha esito «{{branch}}»"
+      }
     }
   },
   "side": {

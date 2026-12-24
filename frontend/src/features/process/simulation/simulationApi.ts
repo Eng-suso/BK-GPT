@@ -5,12 +5,14 @@ import {
   scenarioProvenanceSchema,
   scenarioTemplateSchema,
   simulationClaimsSchema,
+  simulationParametersSchema,
   whatIfTranslationSchema,
   simulationNarrativeSchema,
   type SimulationNarrative,
   type SimulationNarrativeRequest,
   type WhatIfTranslation,
   type SimulationClaims,
+  type SimulationParameters,
   simulationReplaySchema,
   simulationRunSchema,
   simulationRunsSchema,
@@ -185,6 +187,15 @@ export async function fetchSimulationClaims(bpmnModelId: string, currentBpmnXml:
     body: { current_bpmn_xml: currentBpmnXml },
   });
   return simulationClaimsSchema.parse(raw);
+}
+
+/** I valori della simulazione che interviste e documenti contengono già, ognuno con la sua citazione. */
+export async function fetchSimulationParameters(bpmnModelId: string): Promise<SimulationParameters> {
+  const raw = await http<unknown>(`/v1/workspace/bpmn-models/${bpmnModelId}/simulation-parameters`, {
+    method: "POST",
+    body: { current_bpmn_xml: null },
+  });
+  return simulationParametersSchema.parse(raw);
 }
 
 /** SIM-23: una frase come modifiche dello scenario. Solo l'anteprima: nessun run parte da qui. */

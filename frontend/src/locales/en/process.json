@@ -833,7 +833,8 @@
         "body": "With a maximum of {{max}} between two arrivals, the simulation discards the longer intervals and replaces them with shorter ones: on average one case arrives every {{produced}} instead of every {{mean}}, about {{more}}% more cases. Queues and waits will come out longer than the real ones. If cases arrive at a steady pace, choose “Fixed”; if they vary a lot, raise the maximum.",
         "action": "Set the maximum to {{suggested}}",
         "toast": "The file's arrivals will make cases more frequent than expected: check the notice in Case arrivals."
-      }
+      },
+      "review": "Parameter review"
     },
     "diagram": {
       "title": "Process model",
@@ -2695,6 +2696,76 @@
       "source": "Written by the AI from the computed reading: every number comes from the runs, none from the model.",
       "recordTitle": "Text for the client",
       "label": "Text for the client for {{name}}"
+    },
+    "review": {
+      "intro": "Values read from interviews and documents, and values still to be defined. Every value can be edited; manual changes are never overwritten.",
+      "loading": "Reading interviews and documents.",
+      "lexical": "Automatic reading is unavailable. Only durations quoted next to an activity name are listed.",
+      "empty": "No parameters to review.",
+      "confirm": "Confirm",
+      "confirmAll": "Confirm all ({{count}})",
+      "copyRequests": "Copy client requests ({{count}})",
+      "copied": "Requests copied",
+      "restore": "Restore proposed value",
+      "use": "Use {{value}}",
+      "useMeasured": "Use measured value",
+      "measured": "Measured: {{value}} · {{log}}",
+      "choices": "Available values",
+      "missingHint": "Default values. Enter the figure or confirm it as an assumption.",
+      "group": {
+        "review": "To review",
+        "missing": "Missing information",
+        "confirmed": "Confirmed"
+      },
+      "status": {
+        "review": "To review",
+        "missing": "Missing",
+        "confirmed": "Confirmed"
+      },
+      "origin": {
+        "interview": "Interview",
+        "log": "Event log",
+        "manual": "Entered manually",
+        "default": "Default"
+      },
+      "kind": {
+        "duration": "Processing time",
+        "arrival": "Time between arrivals",
+        "headcount": "People in the role",
+        "hourly_cost": "Hourly cost",
+        "branch": "Share of cases"
+      },
+      "unit": {
+        "duration": "min",
+        "arrival": "min",
+        "headcount": "people",
+        "hourly_cost": "€/h",
+        "branch": "%"
+      },
+      "reason": {
+        "conflict": "Sources disagree: select the value to use.",
+        "elapsed": "The source gives elapsed time, waits included.",
+        "limit": "The source gives a deadline, not a processing time.",
+        "unclassified": "The source does not say whether waits are included.",
+        "range": "Midpoint of the range given by the source.",
+        "working_calendar": "Converted to working hours on the standard calendar.",
+        "unverified": "Quote not found in the source text.",
+        "derived": "Calculated from the shares of the other branches."
+      },
+      "invalid": {
+        "duration": "Enter a duration above zero.",
+        "arrival": "Enter an interval above zero.",
+        "headcount": "Enter a whole number from 1 to 1000.",
+        "hourly_cost": "Enter a cost of zero or more.",
+        "branch": "Enter a share from 0 to 100."
+      },
+      "request": {
+        "duration": "Average processing time of the activity “{{name}}”, waits excluded",
+        "arrival": "Number of incoming cases per day, week or month",
+        "headcount": "Number of people in the role “{{name}}”",
+        "hourly_cost": "Hourly cost of the role “{{name}}”",
+        "branch": "Percentage of cases where the decision “{{name}}” results in “{{branch}}”"
+      }
     }
   },
   "side": {

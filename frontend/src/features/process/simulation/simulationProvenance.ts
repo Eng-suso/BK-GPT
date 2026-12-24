@@ -20,6 +20,7 @@ import type {
   ScenarioProvenance,
   ScenarioTemplate,
 } from "./simulationTypes";
+import { interviewOrigin } from "./parameterReview";
 import { DEFAULT_SCENARIO, scenarioResourceIssues, type ScenarioDraft } from "./simulationScenario";
 
 /**
@@ -193,6 +194,16 @@ export function gatewayProvenance(
   };
 }
 
+/** Un valore letto in un'intervista e rimasto com'era: dichiarato, con la sua fonte. */
+function interviewField(draft: ScenarioDraft, key: string): FieldProvenance | null {
+  const origin = interviewOrigin(draft, key);
+  return origin && {
+    origin: "declared",
+    confidence: origin.confirmed ? "high" : "medium",
+    sources: [{ kind: "claim", id: String(origin.claimId), label: origin.label }],
+  };
+}
+
 function globalField(changed: boolean, whenSet: Confidence): FieldProvenance {
   return changed
     ? { origin: "manual", confidence: whenSet }
@@ -223,7 +234,7 @@ export function buildInputConfidence(
     const cfg = draft.tasks[task.element_id];
     const custom =
       cfg != null && cfg.meanMinutes !== draft.defaultTaskMinutes;
-    activities[task.element_id] = activityProvenance(custom, byId.get(task.element_id));
+    activities[task.element_id] = interviewField(draft, `duration:${task.element_id}`) ?? activityProvenance(custom, byId.get(task.element_id));
   }
 
   const gatewayFields: Record<string, FieldProvenance> = {};
@@ -240,7 +251,7 @@ export function buildInputConfidence(
   const globals = {
     // Un periodo (SIM-03) e' una scelta del consulente quanto un numero di casi.
     cases: globalField(draft.totalCases !== DEFAULT_SCENARIO.totalCases || draft.horizonDays !== undefined, "high"),
-    arrival: globalField(
+    arrival: interviewField(draft, "arrival") ?? globalField(
       draft.arrivalIntervalMinutes !== DEFAULT_SCENARIO.arrivalIntervalMinutes,
       "high",
     ),

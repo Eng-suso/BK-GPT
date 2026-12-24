@@ -10,10 +10,12 @@ import {
   getProsimosSimulationRun,
   fetchScenarioTemplate,
   fetchSimulationClaims,
+  fetchSimulationParameters,
   runProsimosSimulation,
   runSensitivityStudy,
 } from "./simulationApi";
-import type { ScenarioTemplate, SimulationClaims, SimulationRun } from "./simulationTypes";
+import type { ScenarioTemplate, SimulationClaims, SimulationParameters, SimulationRun } from "./simulationTypes";
+import { prefillDraft, suggestionKey } from "./parameterReview";
 import {
   loadScenarioDraft,
   parseScenarioDraft,
@@ -56,6 +58,8 @@ const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Un AS-IS creato dalla bozza locale una volta sola, anche con piu' pannelli aperti. */
 const bootstrapping = new Set<string>();
+/** Le proposte già inserite in questa pagina: due pannelli aperti non le salvano due volte. */
+const prefilled = new Set<string>();
 
 export type ScenarioLab = {
   bpmnModelId: string;
@@ -69,6 +73,9 @@ export type ScenarioLab = {
   templateLoading: boolean;
   /** SIM-07: le affermazioni dei file proposte come fonte; null finche' non arrivano. */
   claims: SimulationClaims | null;
+  /** I valori letti in interviste e documenti, per l'AS-IS; null finché non arrivano o per un'alternativa. */
+  parameters: SimulationParameters | null;
+  parametersLoading: boolean;
   draft: ScenarioDraft;
   updateDraft: (next: ScenarioDraft) => void;
   provenance: ScenarioProvenance | null;
@@ -160,6 +167,15 @@ export function useScenarioLab(): ScenarioLab {
     queryFn: () => fetchSimulationClaims(bpmnModelId, null),
     enabled: asIsXml !== null,
     staleTime: 60_000,
+  });
+
+  // I valori che interviste e documenti dicono già. Un errore qui non blocca lo scenario.
+  const parametersQuery = useQuery<SimulationParameters>({
+    queryKey: ["workspace", "simulation-parameters", bpmnModelId],
+    queryFn: () => fetchSimulationParameters(bpmnModelId),
+    enabled: asIsXml !== null,
+    staleTime: 60_000,
+    retry: false,
   });
 
   // --- SIM-14: il workspace degli scenari -----------------------------------
@@ -336,6 +352,22 @@ export function useScenarioLab(): ScenarioLab {
     },
     [bpmnModelId, selectedScenario, flushSave],
   );
+
+  // I valori delle interviste entrano da soli nell'AS-IS, solo dove nessuno ha ancora scritto.
+  const onAsIs = selectedScenario ? selectedScenario.kind === "baseline" : workspaceQuery.isError;
+  const parameters = onAsIs ? parametersQuery.data ?? null : null;
+  React.useEffect(() => {
+    if (!parameters || !template) return;
+    const key = `${bpmnModelId}:${suggestionKey(parameters.proposals)}`;
+    if (prefilled.has(key)) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (prefilled.has(key)) return;
+      prefilled.add(key);
+      const next = prefillDraft(draft, parameters.proposals);
+      if (next !== draft) updateDraft(next);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [parameters, template, bpmnModelId, draft, updateDraft]);
 
   const mutate = React.useCallback(async (action: () => Promise<ScenarioWorkspace>): Promise<ScenarioWorkspace | null> => {
     await flushSave();
@@ -546,6 +578,8 @@ export function useScenarioLab(): ScenarioLab {
     addedElements,
     templateLoading,
     claims: claimsQuery.data ?? null,
+    parameters,
+    parametersLoading: onAsIs && parametersQuery.isLoading,
     draft,
     updateDraft,
     provenance,
