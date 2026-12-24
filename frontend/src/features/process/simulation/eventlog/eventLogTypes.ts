@@ -215,6 +215,8 @@ export type ApplyMappingInput = {
   delimiter?: Delimiter;
   activityMatches?: Record<string, string | null>;
   resourceMatches?: Record<string, string | null>;
+  /** `mapped_at` del log da cui parte la modifica: se un collega ha salvato nel frattempo il server risponde 409. */
+  seenMappedAt?: string | null;
 };
 
 /** Token replay dei casi reali sul BPMN (backend: EventLogConformanceResponse). */

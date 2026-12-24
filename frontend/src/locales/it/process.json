@@ -1563,6 +1563,7 @@
         "compare": "Reale e simulato"
       },
       "applyFailed": "Il mapping non è stato applicato",
+      "reload": "Ricarica il log",
       "previewFailed": "Anteprima non disponibile con questo separatore",
       "next": "Avanti",
       "previous": "Indietro",

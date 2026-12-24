@@ -1561,6 +1561,7 @@
         "compare": "Real and simulated"
       },
       "applyFailed": "The mapping was not applied",
+      "reload": "Reload the log",
       "previewFailed": "Preview not available with this separator",
       "next": "Next",
       "previous": "Back",
