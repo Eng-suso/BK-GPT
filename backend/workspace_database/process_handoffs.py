@@ -45,6 +45,8 @@ class SplitHandoff:
     from_process_id: str
     to_process_id: str
     event: str
+    #: Torna a un processo che viene prima.
+    goes_back: bool
 
 
 def list_process_handoffs(client_id: str) -> list[dict[str, Any]]:
@@ -97,7 +99,7 @@ def decide_process_handoff(client_id: str, from_id: str, to_id: str, decision: D
         if row is None:
             row = WorkspaceProcessHandoff(
                 from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(),
-                origin="name" if shared else "consultant", events_json="[]",
+                origin="name" if shared else "consultant", goes_back=False, events_json="[]",
             )
             session.add(row)
         # La decisione poggia su quello che i disegni dicono oggi.
@@ -139,11 +141,18 @@ def save_split_handoffs(session: Session, family: Iterable[str], handoffs: Itera
         if row.origin == "split" and row.state == "suggested" and pair not in wanted:
             session.delete(row)
     for pair, one in wanted.items():
-        if pair not in known:
+        row = known.get(pair)
+        if row is None:
             session.add(WorkspaceProcessHandoff(
                 from_process_id=one.from_process_id, to_process_id=one.to_process_id, tenant_id=tenant_id(),
-                state="suggested", origin="split", events_json=_written([one.event]), updated_at=now_iso(),
+                state="suggested", origin="split", goes_back=one.goes_back,
+                events_json=_written([one.event]), updated_at=now_iso(),
             ))
+            continue
+        row.goes_back = one.goes_back
+        if row.origin == "split":
+            # Il nome di prima resta: il disegno gia' fatto puo' dire ancora quello.
+            row.events_json = _written([*json.loads(row.events_json), one.event])
 
 
 # --------------------------------------------------------------------------- #
@@ -196,7 +205,8 @@ def _now(row: WorkspaceProcessHandoff, drawings: dict[str, Boundaries | None]) -
     )
     return {
         "from_process_id": row.from_process_id, "to_process_id": row.to_process_id, "origin": row.origin,
-        "state": "suggested" if outdated else row.state, "missing_events": events if outdated else [],
+        "goes_back": row.goes_back, "state": "suggested" if outdated else row.state,
+        "missing_events": events if outdated else [],
     }
 
 

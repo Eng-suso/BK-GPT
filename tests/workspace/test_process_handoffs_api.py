@@ -128,6 +128,12 @@ def test_a_split_links_the_processes_it_makes(client):  # noqa: F811
     found = _pairs(big)
     assert set(found.values()) == {"suggested"}
     assert set(zip(made, made[1:], strict=False)) <= set(found), "ogni processo passa il lavoro al successivo"
+    # Chi torna a un processo di prima lo dice: la mappa non lo scambia per l'inizio del lavoro.
+    back = {
+        (one["from_process_id"], one["to_process_id"])
+        for one in big.call("get", f"/clients/{big.id}/process-handoffs") if one["goes_back"]
+    }
+    assert back == {pair for pair in found if made.index(pair[1]) < made.index(pair[0])} != set()
     # Ripetere la scelta non aggiunge niente, e una decisione presa resta.
     first = next(iter(found))
     big.call("put", f"/clients/{big.id}/process-handoffs/{first[0]}/{first[1]}", {"state": "confirmed"})

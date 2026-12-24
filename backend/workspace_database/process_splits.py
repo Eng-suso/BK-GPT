@@ -112,7 +112,7 @@ def save_process_split(
             macro = place_parts_in_macro_process(session, origin, macro_id, [part["process_id"] for part in saved])
             macro_id = macro.id
         save_split_handoffs(session, [part["process_id"] for part in [*saved, *retired]], [
-            SplitHandoff(saved[index]["process_id"], saved[target]["process_id"], event)
+            SplitHandoff(saved[index]["process_id"], saved[target]["process_id"], event, goes_back=target < index)
             for index, part in enumerate(parts) for target, event in part.hands_to
         ])
         if choice == "single" and show_plan_in_detail(session, origin.bpmn_model, detail):

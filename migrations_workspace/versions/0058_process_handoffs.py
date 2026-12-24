@@ -35,6 +35,7 @@ def upgrade() -> None:
             sa.Column("tenant_id", sa.String(), nullable=False, index=True),
             sa.Column("state", sa.String(), nullable=False),
             sa.Column("origin", sa.String(), nullable=False),
+            sa.Column("goes_back", sa.Boolean(), nullable=False),
             sa.Column("events_json", sa.Text(), nullable=False),
             sa.Column("updated_at", sa.String(), nullable=False),
             sa.CheckConstraint("state IN ('suggested', 'confirmed', 'rejected')", name="ck_process_handoff_state"),

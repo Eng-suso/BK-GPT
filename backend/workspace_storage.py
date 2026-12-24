@@ -183,6 +183,8 @@ class WorkspaceProcessHandoff(WorkspaceBase):
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
     state: Mapped[str] = mapped_column(String, nullable=False)
     origin: Mapped[str] = mapped_column(String, nullable=False)
+    #: Il lavoro torna a un processo che viene prima: un respinto, una correzione.
+    goes_back: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     #: I nomi degli eventi che collegavano i due disegni quando si e' deciso.
     events_json: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[str] = mapped_column(String, nullable=False)

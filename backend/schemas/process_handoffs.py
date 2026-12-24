@@ -13,6 +13,8 @@ class ProcessHandoffResponse(BaseModel):
     state: Literal["suggested", "confirmed", "rejected"]
     #: Da dove viene: la suddivisione di un processo, un evento con lo stesso nome, il consulente.
     origin: Literal["split", "name", "consultant"]
+    #: Il lavoro torna a un processo che viene prima: un respinto, una correzione.
+    goes_back: bool
     #: Gli eventi su cui poggiava una conferma e che i disegni non hanno piu'.
     missing_events: list[str]
 
