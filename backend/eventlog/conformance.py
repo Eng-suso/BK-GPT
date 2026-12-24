@@ -68,6 +68,7 @@ from defusedxml import ElementTree
 
 from backend.eventlog.kpi import case_durations
 from backend.eventlog.model import EventLog
+from backend.simulation.unfold import unfold_phases
 
 ACTIVITY_TAGS = frozenset(
     {
@@ -357,9 +358,11 @@ class _ProcessGraph:
 
 def _processes(root: Element) -> list[_ProcessGraph]:
     graphs: list[_ProcessGraph] = []
-    for process in root.iter():
+    for process in list(root.iter()):
         if _local(process.tag) != "process":
             continue
+        # Un caso passa per i passi, non per le fasi che li raccolgono sulla vista d'insieme.
+        unfold_phases(process)
         nodes: dict[str, Element] = {}
         flows: list[tuple[str, str, str]] = []
         for child in process:

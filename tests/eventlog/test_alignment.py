@@ -91,3 +91,20 @@ def test_a_drawing_that_is_not_made_of_blocks_has_none():
         ("c", "C", ("p2", "p4"), ("p6",)), ("chiudi", None, ("p5", "p6"), ("sink",)),
     ]
     assert blocks_of(PetriNet([Transition(*way) for way in ways], Counter({"source": 1}), {}, {})) is None
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_a_drawing_folded_into_phases_gives_the_same_corrections(seed):
+    rng = random.Random(seed)
+    names = [f"Passo {n}" for n in range(26)]
+    block = _random_block(rng, names, 7)
+    drawing = draw(block, name="Prova")
+    found = blocks_of(build_petri_net(drawing.xml))
+
+    assert "subProcess" in drawing.xml
+    assert found is not None and found.steps() == set(drawing.elements.values())
+    direct, folded = Corrections(block), Corrections(found)
+    for _ in range(5):
+        trace = tuple(rng.choice(names) for _ in range(rng.randint(0, 15)))
+        elements = tuple(drawing.elements.get(name, "") for name in trace)
+        assert folded.of(elements) == direct.of(tuple(name if name in drawing.elements else "" for name in trace))
