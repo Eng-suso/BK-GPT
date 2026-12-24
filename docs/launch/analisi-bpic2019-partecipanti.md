@@ -42,15 +42,15 @@ programma su tutti i casi (equilibrio fra casi spiegati e strade inutili evitate
 
 | Gruppo | Casi | Vincitore | DeliR in `main` il 24 dicembre | DeliR, PR #302 |
 | --- | --- | --- | --- | --- |
-| Fattura prima della merce | 220.180 | 95,2 | 92,6 | 95,2 |
+| Fattura prima della merce | 220.180 | 95,2 | 92,6 | 96,1 |
 | Fattura dopo la merce | 14.571 | 83,5 | 61,4 | 84,5 |
 | Conto deposito | 14.498 | 98,7 | 97,1 | 98,8 |
 | Senza controllo della consegna | 1.044 | 78,9 | 85,3 | 91,3 |
-| Fattura prima, ordini EC | 829 | 94,2 | 56,1 | 97,3 |
-| Fattura dopo, ordini EC | 611 | 74,3 | 38,6 | 91,7 |
+| Fattura prima, ordini EC | 829 | 94,2 | 56,1 | 96,6 |
+| Fattura dopo, ordini EC | 611 | 74,3 | 38,6 | 84,8 |
 
 Con la PR #302 DeliR è davanti in cinque gruppi e pari in uno; in due dei cinque il margine è al massimo di un punto. Queste misure vengono dal
-motore, non ancora da una prova completa nelle schermate. Il vincitore non ha pubblicato la precision: l'abbiamo calcolata noi.
+motore; la prova completa nelle schermate, sullo stesso file, crea i 7 disegni e ne legge la conformità. Il vincitore non ha pubblicato la precision: l'abbiamo calcolata noi.
 
 ### Domanda 2: i tempi
 
@@ -80,7 +80,8 @@ DeliR porta i lotti nella **simulazione** e prova un cambiamento prima di farlo.
 - **Previsione.** Gli studenti premiati prevedono i casi non conformi; PwC usa modelli statistici sulle durate. DeliR non ha previsioni.
 - **Valore economico.** CKM stima un risparmio in euro. DeliR non lo ha calcolato per questa sfida.
 - **Il documento.** Si consegnava un rapporto scritto. DeliR dà le analisi; interpretazione e raccomandazioni le scrive il consulente.
-- **Copertura dei nuovi disegni.** Con la PR #302 meno casi seguono il disegno per intero: 72% nel gruppo principale, prima 84%.
+- **Copertura dei nuovi disegni.** Con la PR #302 meno casi seguono il disegno per intero: 74% nel gruppo principale nelle schermate, prima 84%.
+  Nel gruppo «fattura dopo, Framework» (494 casi) lo segue il 13%.
 
 ## Se avesse partecipato
 
@@ -98,7 +99,7 @@ anni dopo, con le soluzioni pubblicate davanti e lavorando proprio su questi dat
 
 - «Sui dati pubblici della BPI Challenge 2019 DeliR riproduce le 16 regole del gruppo vincitore, caso per caso, senza scrivere codice.»
 - «Risponde alle tre domande dell'azienda dalle schermate, su tutti i 251.734 ordini.»
-- Dopo l'unione della PR #302 e la prova nelle schermate: «Con lo stesso metro, i disegni sono pari o migliori di quelli del vincitore in tutti e sei i gruppi.»
+- Dopo l'unione della PR #302: «Con lo stesso metro, i disegni sono pari o migliori di quelli del vincitore in tutti e sei i gruppi.»
 
 Da non dire: «meglio di Celonis», «meglio di PwC», «avremmo vinto». Confrontiamo documenti del 2019, non i prodotti di oggi.
 
