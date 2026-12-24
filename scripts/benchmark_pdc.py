@@ -6,10 +6,11 @@ frontend, su un DeliR acceso con il suo database:
 1. si carica il log e si indicano le colonne;
 2. «Disegno dai dati» crea il processo con il suo BPMN;
 3. su quel processo si caricano i casi di prova del concorso;
-4. DeliR dice quante correzioni servono a ogni caso per seguire il disegno.
+4. DeliR dice quante correzioni servono a ogni caso per seguire il disegno, e quanti suoi passi
+   sono insoliti rispetto ai casi da cui il disegno viene.
 
 Qui si contano solo i voti, con la regola di ogni edizione: fino al 2021 un caso e' positivo
-se il disegno lo ammette (zero correzioni); dal 2022 se chiede meno correzioni del caso *base*
+se il disegno lo ammette (zero correzioni) e nessun passo e' insolito; dal 2022 se si allontana meno del caso *base*
 nella stessa posizione, e a parita' non lo e'. P e N sono le quote di positivi e negativi
 riconosciuti, F = 2PN/(P+N), il punteggio e' la media di F sui log dell'edizione. I punteggi
 di edizioni diverse non si confrontano fra loro: ognuna ha la sua baseline.
@@ -61,6 +62,8 @@ TRAINING, TEST, BASE, TRUTH = "Training Logs", "Test Logs", "Base Logs", "Ground
 MAPPING = {"case_id": ["case:concept:name"], "activity": ["concept:name"], "timestamp": "time:timestamp"}
 START = datetime(2025, 1, 1, tzinfo=UTC)
 PAGE = 2000
+#: Piu' dei passi diversi di qualunque processo del concorso: una correzione conta sempre piu' dei passi insoliti.
+UNUSUAL_SCALE = 1000
 #: Le caratteristiche del processo nel nome del log, nell'ordine del concorso.
 FEATURES = (
     "dipendenze a distanza", "cicli", "scelte inclusive", "passaggi invisibili", "passi facoltativi",
@@ -267,7 +270,7 @@ class Delir:
         raise RuntimeError(f"il log {log} non e' stato analizzato in tempo")
 
     def corrections(self, log: str) -> dict[str, int]:
-        """Caso -> correzioni, lette da DeliR una pagina alla volta."""
+        """Caso -> quanto si allontana: le correzioni e, a parita', i passi insoliti. Una pagina alla volta."""
         found: dict[str, int] = {}
         total = 1
         while len(found) < total:
@@ -277,7 +280,9 @@ class Delir:
             if not page["cases"]:
                 raise RuntimeError(f"letti {len(found)} casi su {total}")
             total = page["total"]
-            found.update((case["case_id"], case["corrections"]) for case in page["cases"])
+            found.update(
+                (case["case_id"], case["corrections"] * UNUSUAL_SCALE + (case["unusual_steps"] or 0)) for case in page["cases"]
+            )
         return found
 
 
