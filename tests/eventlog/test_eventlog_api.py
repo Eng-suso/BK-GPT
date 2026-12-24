@@ -5,6 +5,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.eventlog import questions
 from tests.eventlog.test_eventlog_import import ERP_CSV
 
 BPMN = """<?xml version="1.0" encoding="UTF-8"?>
@@ -457,6 +458,34 @@ def test_conformance_replays_the_cases_on_the_process_model(client):
     ]
     assert client.get(url, params={"offset": 1}, headers=headers).json()["cases"] == listed["cases"][1:]
     assert client.get(url, headers=_tenant()).status_code == 404
+
+
+def test_the_corrections_are_counted_once_until_something_changes(client, monkeypatch):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log_id = _upload(client, headers, process_id).json()["id"]
+    counted = []
+    count = questions.count_corrections
+
+    def counting(prepared, **choices):
+        counted.append(choices["matches"])
+        return count(prepared, **choices)
+
+    monkeypatch.setattr(questions, "count_corrections", counting)
+    url = f"/v1/workspace/event-logs/{log_id}"
+
+    def pages(matches):
+        mapped = client.post(f"{url}/mapping", json={"mapping": MAPPING, "activity_matches": matches}, headers=headers)
+        assert mapped.status_code == 200, mapped.text
+        found = [client.get(f"{url}/conformance/cases", params={"offset": n, "limit": 1}, headers=headers) for n in (0, 1)]
+        return [page.json()["cases"][0]["corrections"] for page in found]
+
+    assert pages({"Ricevi richiesta": "T1", "Approva ordine": "T2", "Paga fornitore": "T3"}) == [1, 0]
+    assert len(counted) == 1
+
+    # Con un altro abbinamento il conto si rifa': senza T3, a ogni caso manca un passo del disegno.
+    assert pages({"Ricevi richiesta": "T1", "Approva ordine": "T2", "Paga fornitore": None}) != [1, 0]
+    assert len(counted) == 2
 
 
 def test_conformance_of_another_tenant_log_is_not_found(client):

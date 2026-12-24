@@ -8,6 +8,7 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
@@ -15,6 +16,7 @@ from typing import Any
 from datetime import date
 
 from backend.eventlog import questions, storage, workbench
+from backend.eventlog.alignment import CaseCorrections
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
@@ -351,28 +353,59 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
-#: Impararle rilegge un secondo file: si tengono, e cambiano solo con quel log, i suoi abbinamenti o il disegno.
-_learned: OrderedDict[tuple[str, ...], Habits] = OrderedDict()
-_LEARNED_KEPT = 8
+class _Recent[T]:
+    """Le ultime risposte costose. La chiave dice tutto cio' da cui dipendono: se cambia, si rifanno."""
+
+    def __init__(self, kept: int) -> None:
+        self._kept = kept
+        self._found: OrderedDict[tuple[str, ...], T] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple[str, ...], make: Callable[[], T]) -> T:
+        with self._lock:
+            if key in self._found:
+                self._found.move_to_end(key)
+                return self._found[key]
+        # Fuori dal lucchetto: due richieste insieme rifanno il conto, ma nessuna aspetta quella di un altro.
+        made = make()
+        with self._lock:
+            self._found[key] = made
+            while len(self._found) > self._kept:
+                self._found.popitem(last=False)
+        return made
 
 
-def _habits(process_id: str, bpmn_xml: str) -> Habits | None:
-    """Le abitudini del log da cui e' stato ricavato il disegno del processo, se viene da un log."""
+def _depends_on(log: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_xml: str) -> tuple[str, ...]:
+    """Il log, i suoi abbinamenti e il disegno: cio' da cui dipende un confronto."""
+    return (
+        log.id, log.mapped_at or "", log.mapping.model_dump_json() if log.mapping else "",
+        analysis.activities.model_dump_json(), hashlib.sha256(bpmn_xml.encode()).hexdigest(),
+    )
+
+
+#: Impararle rilegge un secondo file.
+_learned: _Recent[Habits] = _Recent(8)
+#: Le correzioni di tutti i casi: l'elenco si legge una pagina alla volta.
+_corrected: _Recent[CaseCorrections] = _Recent(8)
+
+
+def _source_of_drawing(process_id: str) -> tuple[EventLogResponse, EventLogAnalysisResponse] | None:
+    """Il log da cui e' stato ricavato il disegno del processo, se viene da un log."""
     source = next((log for log in storage.list_event_logs(process_id) or [] if log.origin and log.mapped_at), None)
     analysis = storage.get_analysis(source.id) if source else None
-    if source is None or analysis is None:
-        return None
-    key = (source.id, source.mapped_at or "", analysis.activities.model_dump_json(), hashlib.sha256(bpmn_xml.encode()).hexdigest())
-    found = _learned.get(key)
-    if found is None:
+    return (source, analysis) if source and analysis else None
+
+
+def _habits(source: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_xml: str) -> Habits:
+    """Le abitudini del log da cui e' stato ricavato il disegno."""
+    def learn() -> Habits:
         _, file, mapping = mapped_log(source.id)
-        matches = {m.activity: m.element_id for m in analysis.activities.matches}
-        found = _learned[key] = workbench.run(
-            file, mapping, questions.learn_habits, bpmn_xml=get_engine().prepare_bpmn(bpmn_xml), matches=matches
+        return workbench.run(
+            file, mapping, questions.learn_habits,
+            bpmn_xml=get_engine().prepare_bpmn(bpmn_xml), matches={m.activity: m.element_id for m in analysis.activities.matches},
         )
-        while len(_learned) > _LEARNED_KEPT:
-            _learned.popitem(last=False)
-    return found
+
+    return _learned.get(_depends_on(source, analysis, bpmn_xml), learn)
 
 
 def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: Any) -> T:
@@ -396,7 +429,13 @@ def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> Conforma
         EventLogNotFound, ConformanceUnavailable: come ``conformance``.
     """
     replay = _replayable(event_log_id)
-    found = _replay(replay, questions.count_corrections, usual=_habits(replay.log.process_id, replay.bpmn_xml))
+    source = _source_of_drawing(replay.log.process_id)
+    key = _depends_on(replay.log, replay.analysis, replay.bpmn_xml)
+    if source:
+        key += _depends_on(*source, replay.bpmn_xml)
+    found = _corrected.get(key, lambda: _replay(
+        replay, questions.count_corrections, usual=_habits(*source, replay.bpmn_xml) if source else None
+    ))
     return ConformanceCasesResponse(
         total=len(found.cases),
         exact=found.exact,
