@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import cached_property
 from math import inf
 
 import numpy as np
@@ -24,12 +25,16 @@ from numpy.typing import NDArray
 
 from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS, SINK, SOURCE, PetriNet, build_petri_net, replay_variant
 from backend.eventlog.discovery import Block, Groups, Kind
+from backend.eventlog.habits import Habits
 from backend.eventlog.model import EventLog
+from backend.eventlog.paths import Paths
 
 Trace = tuple[str, ...]
 _NOTHING = Block("nothing", 0)
 #: Risultati parziali tenuti fra un caso e l'altro: oltre, si ricomincia da vuoto.
 _MAX_KEPT = 300_000
+#: Situazioni guardate per un caso prima di passare al conto completo, che non dipende da quanto il caso e' lontano.
+_PATIENCE = 3_000
 
 
 # --------------------------------------------------------------------------- #
@@ -210,10 +215,21 @@ class Corrections:
     """Le correzioni minime di ogni caso, sullo stesso disegno: i casi si somigliano e i conti si riusano."""
 
     def __init__(self, block: Block) -> None:
-        self._root = _node(block)
+        self._block = block
+        self._paths = Paths(block)
+
+    @cached_property
+    def _root(self) -> _Node:
+        return _node(self._block)
 
     def of(self, elements: Trace) -> int:
         """Passi in piu' e in meno rispetto alla strada del disegno piu' vicina al caso."""
+        if self._paths.kept_results() > _MAX_KEPT:
+            self._paths = Paths(self._block)
+        # Quasi tutti i casi stanno vicino al disegno e si contano in un attimo; per gli altri, tutti i costi.
+        near = self._paths.corrections(elements, patience=_PATIENCE)
+        if near is not None:
+            return near
         if self._root.kept_results() > _MAX_KEPT:
             self._root.forget()
         return int(self._root.costs(elements)[-1])
@@ -383,19 +399,36 @@ def _node(block: Block) -> _Node:
 
 
 @dataclass(frozen=True, slots=True)
+class CaseCorrection:
+    case_id: str
+    corrections: int
+    #: Rispetto alle abitudini del log da cui viene il disegno; ``None`` se non viene da un log.
+    unusual: bool | None = None
+    rarity: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class CaseCorrections:
     #: Falso: il disegno non e' fatto di blocchi e i numeri sono la stima del replay.
     exact: bool
-    #: Caso e correzioni, chi ne chiede di piu' prima.
-    cases: tuple[tuple[str, int], ...]
+    #: Chi ne chiede di piu' prima.
+    cases: tuple[CaseCorrection, ...]
     #: I casi delle varianti piu' rare, che non si contano.
     excluded_cases: int
 
 
-def corrections_by_case(log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None]) -> CaseCorrections:
+def on_drawing(path: Trace, mapping: Mapping[str, str | None]) -> Trace:
+    """Il caso con i nomi degli elementi del disegno: due file possono chiamare lo stesso passo in due modi."""
+    return tuple(mapping.get(activity) or activity for activity in path)
+
+
+def corrections_by_case(
+    log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None], *, habits: Habits | None = None
+) -> CaseCorrections:
     """Quante correzioni servono a ogni caso per seguire il disegno; zero se lo segue gia'.
 
     ``mapping`` e' quello di ``check_conformance``: un'attivita' fuori dal disegno e' una correzione.
+    ``habits`` distingue i casi con le stesse correzioni: prima i piu' rari. Sono imparate sui nomi di ``on_drawing``.
 
     Raises:
         ConformanceModelError: Se il BPMN non si puo' riprodurre.
@@ -414,6 +447,10 @@ def corrections_by_case(log: EventLog, bpmn_xml: str, mapping: Mapping[str, str 
             variant, _, _ = replay_variant(net, mapping, path, cases)
             outside = sum(activity in variant.unmodeled for activity in path)
             needed[path] = variant.missing + variant.remaining + outside
-    found = [(case, needed[path]) for case, path in paths.items() if path in needed]
-    found.sort(key=lambda item: (-item[1], item[0]))
+    usual: dict[Trace, tuple[bool, float] | tuple[()]] = {}
+    for path in needed:
+        known = on_drawing(path, mapping)
+        usual[path] = (habits.unusual(known), habits.rarity(known)) if habits else ()
+    found = [CaseCorrection(case, needed[path], *usual[path]) for case, path in paths.items() if path in needed]
+    found.sort(key=lambda case: (-case.corrections, -(case.rarity or 0), case.case_id))
     return CaseCorrections(block is not None, tuple(found), len(paths) - len(found))

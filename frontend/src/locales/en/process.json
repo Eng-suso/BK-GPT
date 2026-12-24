@@ -2304,7 +2304,7 @@
           "detailed": "Complete",
           "hint": {
             "essential": "Activities in at least 10% of cases and main paths. Compact model, lower coverage.",
-            "balanced": "Activities in at least 5% of cases. Trade-off between case coverage (fitness) and model precision.",
+            "balanced": "Activities and paths selected from the data: best trade-off between case coverage (fitness) and model precision.",
             "detailed": "Activities in at least 1% of cases, rare paths included. Higher coverage, more complex model."
           }
         },

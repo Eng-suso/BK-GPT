@@ -2306,7 +2306,7 @@
           "detailed": "Completo",
           "hint": {
             "essential": "Attività presenti in almeno il 10% dei casi e percorsi principali. Modello compatto, copertura ridotta.",
-            "balanced": "Attività presenti in almeno il 5% dei casi. Compromesso tra copertura dei casi (fitness) e precisione del modello (precision).",
+            "balanced": "Attività e percorsi selezionati sui dati: miglior compromesso tra copertura dei casi (fitness) e precisione del modello (precision).",
             "detailed": "Attività presenti in almeno l'1% dei casi, percorsi rari inclusi. Copertura maggiore, modello più complesso."
           }
         },

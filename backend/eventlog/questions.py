@@ -6,6 +6,7 @@ a parte, che non ha ne' database ne' tenant.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
@@ -17,6 +18,7 @@ from backend.eventlog import (
     conformance,
     diagnostics,
     documents,
+    habits,
     links,
     measured,
     rules,
@@ -60,10 +62,19 @@ def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None])
 
 
 def count_corrections(
-    prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]
+    prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None], usual: habits.Habits | None
 ) -> alignment.CaseCorrections:
     log, _, _ = prepared.mapped()
-    return alignment.corrections_by_case(log, bpmn_xml, matches)
+    return alignment.corrections_by_case(log, bpmn_xml, matches, habits=usual)
+
+
+def learn_habits(prepared: Prepared, *, matches: dict[str, str | None]) -> habits.Habits:
+    log, _, _ = prepared.mapped()
+    paths = Counter(tuple(event.activity for event in events) for events in log.cases().values())
+    named: Counter[tuple[str, ...]] = Counter()
+    for path, cases in paths.items():
+        named[alignment.on_drawing(path, matches)] += cases
+    return habits.learn(named)
 
 
 def measure(prepared: Prepared, **choices: Any) -> list[measured.Measured]:

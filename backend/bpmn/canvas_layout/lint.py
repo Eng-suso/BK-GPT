@@ -2,11 +2,12 @@
 from itertools import combinations, pairwise
 from math import isfinite
 
+import numpy as np
+
 from .geometry import Box, semantic_connections
 from .labels import _crosses_lane_border
 from .policy import ARTIFACT_TYPES, BPMN, BPMNDI, CONTAINER_TYPES, DC, DI, FLOW_TYPES, local_name, tag
-from .router import _cross, segment_hits_box
-from .router import _overlap as _segments_overlap
+from .router import meetings, segment_hits_box, segments_of
 from .views import drawn_views
 
 
@@ -114,6 +115,8 @@ def _lint_view(root, *, manual: bool) -> dict:
                 issues.append(f"Il nodo {ref.text} è fuori dalla lane del suo owner.")
     connections = {element.get("id"): (source, target) for element, source, target in semantic_connections(root, expanded_subprocesses=expanded)}
     routes: list[tuple[str | None, str | None, str | None, list[tuple[float, float]]]] = []
+    # The segments of `routes` one after the other, and where each route begins.
+    drawn, begins = np.empty((4, 0)), [0]
     edge_counts: dict[str | None, int] = {}
     edge_crossings = 0
     docks: dict[tuple[str | None, tuple[float, float]], list[tuple[str | None, str]]] = {}
@@ -145,7 +148,10 @@ def _lint_view(root, *, manual: bool) -> dict:
                     issues.append(f"Il flusso {ref} attraversa {node_id}.")
         if semantic is not None and local_name(semantic) == "sequenceFlow":
             source, target = semantic.get("sourceRef"), semantic.get("targetRef")
-            for old_ref, old_source, old_target, old_points in routes:
+            segments = segments_of([points])
+            crossed, shared = (met.sum(axis=0) for met in meetings(segments, drawn))
+            for index, (old_ref, old_source, old_target, old_points) in enumerate(routes):
+                stretch = slice(begins[index], begins[index + 1])
                 # Fan-out and fan-in: flows leaving one vertex (or entering one)
                 # share a trunk before they part, as in OMG's own examples. A
                 # gateway does it, and so does an activity entered by several
@@ -153,14 +159,14 @@ def _lint_view(root, *, manual: bool) -> dict:
                 # notation, not an overlap.
                 fan_out = source == old_source and points[0] == old_points[0]
                 fan_in = target == old_target and points[-1] == old_points[-1]
-                if not (fan_out or fan_in) and any(
-                    _segments_overlap(a, b, c, d) for a, b in pairwise(points) for c, d in pairwise(old_points)
-                ):
+                if not (fan_out or fan_in) and shared[stretch].any():
                     (warnings if manual else issues).append(f"I flussi {old_ref} e {ref} si sovrappongono.")
                 if {source, target}.intersection({old_source, old_target}):
                     continue
-                edge_crossings += sum(_cross(a, b, c, d) for a, b in pairwise(points) for c, d in pairwise(old_points))
+                edge_crossings += int(crossed[stretch].sum())
             routes.append((ref, source, target, points))
+            drawn = np.hstack([drawn, segments])
+            begins.append(drawn.shape[1])
             docks.setdefault((source, points[0]), []).append((ref, "out"))
             docks.setdefault((target, points[-1]), []).append((ref, "in"))
     # Expanded manual subprocesses also have internal sequence edges.
