@@ -49,7 +49,8 @@ class ObjectColumn(_Spec):
     """Un'altra cosa a cui l'evento si riferisce, oltre al caso: una fattura, un fornitore, un macchinario."""
 
     column: str = Field(min_length=1)
-    name: str = Field(min_length=1, max_length=64)
+    # Si legge nelle analisi e si salva: niente nomi vuoti, niente carattere nullo (Postgres lo rifiuta).
+    name: str = Field(max_length=64, pattern=r"^[^\x00]*[^\x00\s][^\x00]*$")
 
 
 class TimestampFormat(_Spec):
@@ -148,7 +149,7 @@ class ColumnMapping(_Spec):
 
     def case_type(self) -> str:
         """Il caso visto come tipo di oggetto: ha il nome delle sue colonne."""
-        return self.joiner.join(self.case_id)
+        return self.joiner.join(self.case_id).replace("\x00", "")
 
     def structure(self) -> set[str]:
         """Le colonne che dicono quale caso, quale passo e quando: non descrivono il caso."""
@@ -307,7 +308,9 @@ def apply_mapping(
             moments[value] = _parse_time(value, mapping.timestamps.pattern, zone)
         return moments[value]
 
-    raw: list[tuple[ObjectEvent, str | None]] = []  # (evento, transizione)
+    # Due elenchi paralleli e non coppie: su un milione di righe un oggetto in piu' per riga si sente.
+    raw: list[ObjectEvent] = []
+    transitions: list[str | None] = []
     case_type = mapping.case_type()
     objects: dict[ObjectRef, dict[str, AttributeValue]] = {}
     # Gli eventi con gli stessi oggetti condividono lo stesso riferimento, non una copia a testa.
@@ -398,23 +401,21 @@ def apply_mapping(
             else:
                 known.setdefault(name, value)
 
-        raw.append((
-            ObjectEvent(
-                source_row=line,
-                activity=activity,
-                end=when,
-                objects=touched[codes],
-                start=start,
-                enabled=enabled,
-                resource=cell(row, mapping.resource) or None,
-                role=cell(row, mapping.role) or None,
-                cost=cost,
-                attributes=attributes,
-            ),
-            transition,
+        raw.append(ObjectEvent(
+            source_row=line,
+            activity=activity,
+            end=when,
+            objects=touched[codes],
+            start=start,
+            enabled=enabled,
+            resource=cell(row, mapping.resource) or None,
+            role=cell(row, mapping.role) or None,
+            cost=cost,
+            attributes=attributes,
         ))
+        transitions.append(transition)
 
-    happened = _pair_transitions(raw, issues) if mapping.lifecycle else [event for event, _ in raw]
+    happened = _pair_transitions(raw, transitions, issues) if mapping.lifecycle else raw
     happened = _repeated_events(happened, issues, merge=mapping.merge_repeated, identical=identical)
     if objects:
         whole = object_log("real", happened, objects, source_name=source_name)
@@ -487,11 +488,11 @@ def _covered_events(
     return events, usual
 
 
-def _pair_transitions(raw: list[tuple[ObjectEvent, str | None]], issues: _Issues) -> list[ObjectEvent]:
+def _pair_transitions(raw: list[ObjectEvent], transitions: list[str | None], issues: _Issues) -> list[ObjectEvent]:
     """Ricompone start/complete per caso e attivita', nell'ordine del tempo."""
     open_starts: dict[tuple[EventObject, str], list[ObjectEvent]] = defaultdict(list)
     events: list[ObjectEvent] = []
-    for event, transition in sorted(raw, key=lambda item: (item[0].end, item[0].source_row)):
+    for event, transition in sorted(zip(raw, transitions, strict=True), key=lambda item: (item[0].end, item[0].source_row)):
         # Il caso e' sempre il primo; gli altri oggetti possono comparire solo alla fine.
         key = (event.objects[0], event.activity)
         if transition == "start":

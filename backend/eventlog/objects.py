@@ -105,16 +105,17 @@ def object_log(
     nowhere = repeated = alone = 0
     used: set[ObjectRef] = set()
     # Gli eventi di uno stesso caso hanno di solito gli stessi oggetti: si controllano una volta.
-    checked: dict[tuple[EventObject, ...], tuple[tuple[EventObject, ...], int, int]] = {}
+    # Si riconoscono dall'identita' della tupla, che `checked` tiene viva: confrontarne il contenuto costa di piu'.
+    checked: dict[int, tuple[tuple[EventObject, ...], tuple[EventObject, ...], int, int]] = {}
     kept_events: list[ObjectEvent] = []
     for event in events:
-        found = checked.get(event.objects)
+        found = checked.get(id(event.objects))
         if found is None:
             existing = [one for one in event.objects if one.object in objects]
             unique = tuple(dict.fromkeys(existing))
-            found = checked[event.objects] = (unique, len(event.objects) - len(existing), len(existing) - len(unique))
+            found = checked[id(event.objects)] = (event.objects, unique, len(event.objects) - len(existing), len(existing) - len(unique))
             used.update(one.object for one in unique)
-        kept, lost, twice = found
+        _, kept, lost, twice = found
         nowhere += lost
         repeated += twice
         alone += not kept
@@ -189,38 +190,59 @@ def project(log: ObjectLog, object_type: str) -> Projection:
     attributes = {ref.id: values for ref, values in log.objects.items() if ref.type == object_type}
     if not attributes:
         raise UnknownObjectType(f"Il log non contiene oggetti di tipo «{object_type}».")
-    events = tuple([_seen_from(case, event) for event in log.events for case in _cases(event, object_type)])
+    viewed = _viewed(log, object_type)
+    events = tuple([
+        CanonicalEvent(
+            case, event.activity, event.end, event.start, event.enabled, event.resource, event.role, event.cost,
+            event.attributes, event.source_row,
+        )
+        for event, cases in zip(log.events, viewed, strict=True) for case in cases
+    ])
     present = {event.case_id for event in events}
     return Projection(EventLog(
         origin=log.origin,
         events=events,
         case_attributes={case: values for case, values in attributes.items() if values and case in present},
         source_name=log.source_name,
-    ), loss(log, object_type))
+    ), _loss(log, viewed, object_type))
 
 
 def loss(log: ObjectLog, object_type: str) -> Loss:
+    """Solo la perdita, senza costruire la vista."""
+    return _loss(log, _viewed(log, object_type), object_type)
+
+
+def _loss(log: ObjectLog, viewed: list[tuple[str, ...]], object_type: str) -> Loss:
     left_out = copied = copies = 0
     seen: dict[tuple[str, str, str], frozenset[str]] = {}
     mixed: dict[str, set[str]] = defaultdict(set)
-    for event in log.events:
-        cases = _cases(event, object_type)
+    for event, cases in zip(log.events, viewed, strict=True):
+        if len(event.objects) == 1 and cases:
+            continue
         if not cases:
             left_out += 1
             continue
         copied += len(cases) > 1
         copies += len(cases) - 1
-        if len(event.objects) > 1:
-            for other, others in _others(event, object_type).items():
-                for case in cases:
-                    if seen.setdefault((case, event.activity, other), others) != others:
-                        mixed[other].add(case)
+        for other, others in _others(event, object_type).items():
+            for case in cases:
+                if seen.setdefault((case, event.activity, other), others) != others:
+                    mixed[other].add(case)
     return Loss(left_out, copied, copies, {other: len(cases) for other, cases in sorted(mixed.items())})
 
 
-def _cases(event: ObjectEvent, object_type: str) -> list[str]:
-    # Lo stesso oggetto con due ruoli e' un caso solo.
-    return list(dict.fromkeys([one.object.id for one in event.objects if one.object.type == object_type]))
+def _viewed(log: ObjectLog, object_type: str) -> list[tuple[str, ...]]:
+    """Per ogni evento i suoi oggetti del tipo: i casi in cui compare. Con due ruoli lo stesso oggetto conta una volta."""
+    known: dict[int, tuple[str, ...]] = {}  # per identita' della tupla, che il log tiene viva
+    viewed: list[tuple[str, ...]] = []
+    for event in log.events:
+        cases = known.get(id(event.objects))
+        if cases is None:
+            cases = known[id(event.objects)] = tuple(dict.fromkeys(
+                [one.object.id for one in event.objects if one.object.type == object_type]
+            ))
+        viewed.append(cases)
+    return viewed
 
 
 def _others(event: ObjectEvent, object_type: str) -> dict[str, frozenset[str]]:
@@ -229,21 +251,6 @@ def _others(event: ObjectEvent, object_type: str) -> dict[str, frozenset[str]]:
         if one.object.type != object_type:
             by_type[one.object.type].add(one.object.id)
     return {other: frozenset(ids) for other, ids in by_type.items()}
-
-
-def _seen_from(case_id: str, event: ObjectEvent) -> CanonicalEvent:
-    return CanonicalEvent(
-        case_id=case_id,
-        activity=event.activity,
-        end=event.end,
-        start=event.start,
-        enabled=event.enabled,
-        resource=event.resource,
-        role=event.role,
-        cost=event.cost,
-        attributes=event.attributes,
-        source_row=event.source_row,
-    )
 
 
 # --------------------------------------------------------------------------- #
