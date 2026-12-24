@@ -1,0 +1,49 @@
+{
+  "file": "ordini-cliente",
+  "process": "http://127.0.0.1:3030/projects/ordini-cliente-2026-12-24t13-36-45-progetto/processes/ordini-cliente-3",
+  "recognized": {
+    "case": [
+      "order"
+    ],
+    "activity": [
+      "activity"
+    ],
+    "timestamp": "timestamp",
+    "resource": "employee"
+  },
+  "recognised_documents": [
+    "package delivered",
+    "pay order"
+  ],
+  "without_amounts": {
+    "tiles": [
+      "Abbinati 12% 943 di 7659",
+      "Tempo di solito (mediana) 2g 22h 9 su 10 entro 5g 8h"
+    ],
+    "found": [
+      "Più «pick item» che «send package» 1522 casi Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali."
+    ],
+    "proofs": [
+      "Uno per tipo nel caso: l'unico abbinamento possibile159",
+      "Tanti quanti: il primo con il primo, dedotto dall'ordine784"
+    ]
+  },
+  "amounts": [
+    "Importi e quantità Confronto tra i totali dei documenti di ogni caso. L'importo abbina anche un documento a più documenti, se la combinazione possibile è una sola. Importo o quantità Nessun confronto goods_value order_value"
+  ],
+  "with_amounts": {
+    "tiles": [
+      "Abbinati 78% 6003 di 7659",
+      "Totali coincidenti 100% 2000 di 2000 casi",
+      "Tempo di solito (mediana) 2g 20h 9 su 10 entro 5g 5h"
+    ],
+    "found": [
+      "Più «pick item» che «send package» 13 casi Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali.",
+      "Importi compatibili con più abbinamenti 304 casi Più combinazioni di documenti danno lo stesso totale: abbinamento non determinabile."
+    ],
+    "proofs": [
+      "Importo coincidente: unica combinazione possibile5876",
+      "Tanti quanti: il primo con il primo, dedotto dall'ordine127"
+    ]
+  }
+}

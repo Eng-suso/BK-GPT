@@ -1,0 +1,52 @@
+{
+  "file": "acquisti",
+  "process": "http://127.0.0.1:3030/projects/acquisti-2026-12-24t13-36-45-progetto/processes/acquisti-17",
+  "recognized": {
+    "case": [
+      "case"
+    ],
+    "activity": [
+      "activity"
+    ],
+    "timestamp": "timestamp",
+    "resource": "user"
+  },
+  "recognised_documents": [
+    "Create Goods Receipt",
+    "Create Invoice Receipt",
+    "Execute Payment"
+  ],
+  "without_amounts": {
+    "tiles": [
+      "Abbinati 20% 385 di 1941",
+      "Tempo di solito (mediana) 3g 4h 9 su 10 entro 8g 8h"
+    ],
+    "found": [
+      "Più «Execute Payment» che «Create Invoice Receipt» 79 casi Può essere un acconto, una rata o un doppione. Il file non dice quale va con quale.",
+      "Più «Create Invoice Receipt» che «Execute Payment» 520 casi Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali."
+    ],
+    "proofs": [
+      "Uno per tipo nel caso: l'unico abbinamento possibile277",
+      "Tanti quanti: il primo con il primo, dedotto dall'ordine108"
+    ]
+  },
+  "amounts": [
+    "Importi e quantità Confronto tra i totali dei documenti di ogni caso. L'importo abbina anche un documento a più documenti, se la combinazione possibile è una sola. Importo o quantità Nessun confronto invoice amount"
+  ],
+  "with_amounts": {
+    "tiles": [
+      "Abbinati 20% 385 di 1941",
+      "Totali coincidenti 35% 328 di 927 casi",
+      "Tempo di solito (mediana) 3g 4h 9 su 10 entro 8g 8h"
+    ],
+    "found": [
+      "Totale «Execute Payment» superiore a «Create Invoice Receipt» 79 casi Differenza oltre la tolleranza impostata.",
+      "Totale «Execute Payment» inferiore a «Create Invoice Receipt» 520 casi Differenza oltre la tolleranza impostata: importo residuo o documento parziale.",
+      "Importi compatibili con più abbinamenti 599 casi Più combinazioni di documenti danno lo stesso totale: abbinamento non determinabile."
+    ],
+    "proofs": [
+      "Importo coincidente: unica combinazione possibile277",
+      "Tanti quanti: il primo con il primo, dedotto dall'ordine108"
+    ]
+  }
+}

@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 
+import { applyMapping, flat, newProcess, uploadLog } from "./core_screen.mjs";
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { values: args } = parseArgs({ options: {
   app: { type: "string", default: "http://127.0.0.1:3030" },
@@ -56,10 +58,8 @@ async function shot(name, target) {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${args.out}/${name}.jpg`, type: "jpeg", quality: 80 });
 }
-const flat = (texts) => texts.map((text) => text.replace(/\s+/g, " ").trim());
 const count = (text) => Number(text.replace(/\D/g, ""));
 
-const dialog = page.getByRole("dialog");
 const dock = page.locator(".sim-studio-dock");
 const results = dock.getByRole("region", { name: "Qualità e KPI" });
 const goTo = (name) => dock.getByRole("button", { name: new RegExp(`${name}$`) }).click();
@@ -68,46 +68,13 @@ let processUrl = args.process;
 if (!processUrl) {
   const name = `BPI 2019 ${new Date().toISOString().slice(0, 19)}`;
   await step("cliente, progetto e processo", async () => {
-    await page.goto(`${args.app}/clients`);
-    await page.getByRole("button", { name: "Nuovo cliente" }).first().click();
-    await dialog.getByLabel(/Ragione sociale/).fill(name);
-    await dialog.getByRole("button", { name: "Crea cliente" }).click();
-    await dialog.waitFor({ state: "hidden" });
-    await page.goto(`${args.app}/projects`);
-    await page.getByRole("button", { name: "Nuovo progetto" }).first().click();
-    await dialog.getByLabel(/Nome progetto/).fill(`${name}, progetto`);
-    await dialog.getByRole("combobox", { name: /Cliente/ }).click();
-    await page.getByRole("option", { name: new RegExp(name) }).click();
-    await dialog.getByRole("button", { name: "Crea progetto" }).click();
-    await dialog.waitFor({ state: "hidden" });
-    await page.getByPlaceholder("Cerca progetti").fill(name);
-    await page.getByText(`${name}, progetto`, { exact: true }).first().click();
-    await page.getByRole("button", { name: "Nuovo processo" }).first().click();
-    await dialog.getByLabel(/Nome processo/).fill("Purchase to pay");
-    await dialog.getByRole("button", { name: "Crea processo" }).click();
-    await dialog.waitFor({ state: "hidden" });
-    await page.getByRole("button", { name: "Apri processo" }).first().click();
-    await page.waitForURL(/\/processes\//);
+    processUrl = await newProcess(page, args.app, name, "Purchase to pay");
   });
-  processUrl = page.url().split("?")[0];
   console.log("processo", processUrl);
   await page.goto(`${processUrl}/simulation?panel=eventLog`);
-  await step("caricamento", async () => {
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), dock.getByRole("button", { name: "Carica event log" }).first().click()]);
-    await chooser.setFiles(args.file);
-    await dock.getByRole("button", { name: "Avanti" }).waitFor({ timeout: LONG });
-  });
-  const listed = async (group) => flat(await dock.getByRole("group", { name: group, exact: true }).getByRole("listitem").allInnerTexts());
-  screen.recognized = {
-    case: await listed("Identificativo del caso"), activity: await listed("Attività"),
-    timestamp: await dock.getByLabel(/^Timestamp/).inputValue(), resource: await dock.getByLabel(/^Risorsa/).inputValue(),
-  };
+  screen.recognized = await step("caricamento", () => uploadLog(page, dock, args.file, LONG));
   await shot("1-colonne");
-  await step("mapping e indicatori", async () => {
-    await dock.getByRole("button", { name: "Avanti" }).click();
-    await dock.getByRole("button", { name: "Applica il mapping" }).click();
-    await results.waitFor({ timeout: LONG });
-  });
+  await step("mapping e indicatori", () => applyMapping(dock, results, LONG));
   await shot("2-qualita");
   screen.quality_without_copies = await results.innerText();
   await step("mantieni tutte le righe", async () => {
