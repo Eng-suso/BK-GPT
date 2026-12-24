@@ -170,6 +170,45 @@ Modello:
 - Decisioni: nessuna presa. Proposte in `docs/architecture/adr-002-process-hierarchy.md`.
 - Prossimo passo: conferma di Sohayb, poi F0.
 
+## 2026-12-23 — Review BPMN da più fonti — fatto sul branch, da provare con il modello vero
+
+- Branch: `claude/great-galileo-0k8dlw`. Skill: `react-ui-patterns`, `ui-ux-designer`, `frontend-dev-guidelines`, `code-review`, `simplify`.
+- Segnalazione di Sohayb: il piano ricostruito da quattro interviste aveva titolo e perimetro dell'ultima fonte, quattro
+  aziende, passaggi inventati, frecce che uscivano dalle fini e difetti tecnici presentati come domande.
+- Causa: ogni fonte descrive il suo pezzo come se fosse l'intero processo, e la fusione li accostava senza ricomporli.
+- Cosa è cambiato: `plan_coherence.py` ricompone il processo (un'azienda, esiti uniti, niente dopo una fine, titolo intero);
+  ciò che nessuna fonte collega diventa una domanda e la risposta ridisegna il piano; la scheda Decisioni contiene solo
+  decisioni, le verifiche sul disegno stanno fra i dettagli per specialisti nella scheda Qualità.
+- Misura: caso sintetico `tests/plan/four_sources.py`, stesso disegno nei 24 ordini di lettura delle fonti, nessuna freccia che
+  le fonti non dicano.
+- Review: 2 rilievi corretti (alternative non più valide dopo un aggancio; agganci persi ricostruendo il piano).
+- Gate UX: `ux/review-quattro-fonti/`, desktop e mobile, componente reale con dati sintetici.
+- `simplify`: tolte le regole scritte due volte (id BPMN, stato della review, aggancio di un pezzo). Corretti due difetti emersi lì:
+  una domanda risposta contava ancora fra le lacune, e un aggancio sovrascriveva un testo corretto a mano.
+- Da valutare a parte: valutazione del piano chiamata con la transazione aperta (tre rotte); domande di collegamento riconosciute
+  dal testo invece che da un campo; due letture del grafo in `plan_coherence` e `plan_consolidation`.
+- Prova con il modello vero, una sintesi completa: lo stesso ruolo con due nomi, due voci verso lo stesso punto, la fine di una
+  voce in mezzo al processo, due approvazioni fuse in una, esiti con due uscite. Corretti, e le risposte vere sono registrate in
+  `tests/plan/recorded/` con `test_four_sources_recorded.py`. Il piano corretto è verificato su quelle risposte, non su letture nuove:
+  la seconda prova si è fermata sul tetto di spesa OpenAI, di nuovo raggiunto.
+- Unione con la PR #290 (ruoli e fasi): un piano con i ruoli tornava al compilatore dei percorsi e questo processo perdeva 25 frecce,
+  un inizio e il ramo a catalogo. Ora ruoli e fasi decidono corsie e fogli, i flussi restano quelli del piano. Campione
+  `e2e/fixtures/phases/purchase.bpmn` rigenerato: stesse frecce, corsie e nomi; `process-phases.spec.ts` passa.
+- Limiti: la valutazione di qualità del piano corretto non è rifatta con il modello. Una
+  risposta a parole libere entra nella sintesi, non nel disegno.
+- 24 dicembre, tre letture nuove: il piano non reggeva. L'approvazione compariva due volte (chi la aspetta, chi la decide), la merce
+  arrivava senza ordine, alcune strade si interrompevano e un piano con un solo capo sciolto perdeva i rami. Il modello non unisce
+  quelle due decisioni nemmeno se glielo si chiede: ora lo prova la struttura (stesso punto di partenza, stesse risposte). Chi si ferma
+  riprende dove un'altra voce continua; ciò che nessuno collega resta una domanda. Le tre letture sono prove registrate.
+- Di tre letture successive, due incomplete (tempo scaduto, poi tetto di spesa) e una senza verdetto di unione: con un verdetto scritto
+  a mano regge, ma non vale come prova. Resta anche un voto di qualità 2/10 dato prima di queste correzioni, da rimisurare.
+- Tetto rialzato, tre letture intere e nuove: 0 su 3 reggono, voto di qualità 2/10 e 1/10 su quelle misurate. (a) L'email con l'esito
+  prima della merce, e l'attesa della conferma d'ordine staccata: il ritiro finiva prima dell'ordine. Corretto. (b) La completezza
+  resta raccontata due volte e il rifiuto torna alla verifica. (c) Il modello scrive due esiti opposti verso lo stesso punto e una
+  decisione senza ingresso: il piano perde i rami. (b) e (c) sono aperti, registrati come `_non_regge`.
+- Review: due scelte diverse con una parola in comune in tutte le risposte potevano essere unite. Corretto, con la sua prova.
+- Prossimo passo: decidere se il percorso unico lo scrive il modello e il runtime lo verifica, invece di aggiungere regole.
+
 ## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,

@@ -90,11 +90,20 @@ export type ProcessUnderstandingSummary = {
   data_objects?: Array<{ id: string; label: string; kind: string }>;
   handoffs?: Array<{
     id: string;
+    from_actor_id?: string | null;
+    to_actor_id?: string | null;
     artifact?: string | null;
     trigger?: string | null;
   }>;
   alternative_paths?: Array<{ id: string; label: string; is_confirmed?: boolean }>;
   unknowns?: Array<{ question: string; severity: string }>;
+};
+
+export type ReviewQualityIssue = {
+  id: string;
+  message: string;
+  category?: string;
+  recommendation?: string | null;
 };
 
 export type ProcessQualityReportSummary = {
@@ -106,12 +115,8 @@ export type ProcessQualityReportSummary = {
     findings?: string[];
     blocking?: boolean;
   }>;
-  blocking_issues?: Array<{
-    id: string;
-    message: string;
-    recommendation?: string | null;
-  }>;
-  warnings?: Array<{ id: string; message: string; recommendation?: string | null }>;
+  blocking_issues?: ReviewQualityIssue[];
+  warnings?: ReviewQualityIssue[];
   improvement_actions?: Array<{
     id: string;
     target_field: string;

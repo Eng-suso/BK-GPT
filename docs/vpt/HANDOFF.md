@@ -95,6 +95,14 @@ Prototipo standalone «DeliR-Acquisti.html» nella cartella delle visualizzazion
 Aggiornato: 2026-12-23 (MATRICE M4); prima 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
+## Review BPMN da più fonti (2026-12-24)
+
+PR 287, unita con il via di Sohayb: il piano da piu' interviste torna a essere un processo solo, le domande di collegamento
+ridisegnano il piano, la review separa decisioni e verifiche tecniche. **Limite noto:** con il modello vero le tre letture nuove del
+24 dicembre non reggevano (0 su 3; una corretta dopo, due in `tests/plan/recorded/*_non_regge.json`). Il disegno va controllato a mano.
+Prossimo passo, in una PR a parte: il percorso unico, che il modello scrive leggendo tutte le voci e il runtime verifica
+(`backend/agents/plan_path.py`). Mai provato con il modello vero: serve il tetto di spesa OpenAI. Si unisce solo se le letture reggono.
+
 ## Punti attivi
 
 **MATRICE M4 fatto sul branch (2026-12-23, `claude/sweet-hopper-l0d8xk`), PR da aprire con il via di Sohayb: un disegno per categoria.**

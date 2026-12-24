@@ -50,6 +50,7 @@ from backend.process_understanding import (
     ProcessPath,
     ProcessStep,
     ProcessUnderstanding,
+    process_open_questions,
 )
 
 _INTERMEDIATE_EVENT_DEFINITION: dict[str, Literal["timer", "message"] | None] = {
@@ -128,13 +129,14 @@ def build_bpmn_semantic_model(
     """
     used_ids: set[str] = set()
     safe_process_id = xml_id(process_id, "Process", used_ids)
-    # Un piano a cui DeliR ha dato ruoli o fasi si disegna con quelli, anche
-    # quando i suoi flussi basterebbero a disegnarlo com'e'.
-    shaped = process.structure is not None and bool(process.structure.roles or process.structure.phases)
-    graph = plan_is_a_graph(process) and not shaped
+    # Ruoli e fasi che DeliR ha dato al piano dicono in quali corsie e fogli si
+    # legge, non che strada fa: i flussi, quando ci sono tutti, restano quelli del
+    # piano. Ricucirli come se mancassero perderebbe inizi e rami.
+    shaped = process.has_structure
+    graph = plan_is_a_graph(process)
     if not graph:
         process = _floating_event_paths_as_event_subprocesses(process)
-    collaboration = build_collaboration_layer(process, safe_process_id, used_ids, authoritative=graph)
+    collaboration = build_collaboration_layer(process, safe_process_id, used_ids, authoritative=graph and not shaped)
     lanes = collaboration.lanes
     actor_lane_map = collaboration.lane_by_actor_id
     step_by_id = {step.id: step for step in process.steps}
@@ -199,7 +201,7 @@ def build_bpmn_semantic_model(
             process=process, process_id=safe_process_id, process_name=process_name,
             collaboration=collaboration, lanes=lanes, nodes=nodes, flows=registry.flows, warnings=warnings,
             step_node_by_original_id=step_node_by_original_id, used_ids=used_ids,
-            detached_associations=[], preserve_notation=True,
+            detached_associations=[], preserve_notation=not shaped,
         )
     instantiating = next(
         (d for d in process.decisions if d.gateway_type == "event_based" and d.instantiate), None
@@ -2043,8 +2045,7 @@ def _semantic_warnings(
             + ", ".join(external_actor_names)
             + ". Da trasformare in pool/message flow nella fase successiva."
         )
-    if process.unknowns:
-        warnings.extend(item.question for item in process.unknowns)
+    warnings.extend(process_open_questions(process))
     if not graph and process.decisions and not any(path.sequence for path in process.alternative_paths):
         warnings.append("Decisioni presenti, ma i percorsi alternativi non sono ancora completamente confermati.")
     if process.handoffs and len(lanes) < 2:
