@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Board, type BoardGroup, type BoardItem, type BoardView } from "@/components/canvas/Board";
-import { groupKey, itemKey, type BoardLink, type Boxes } from "@/components/canvas/boardLayout";
+import { groupKey, itemKey, newestScopes, type BoardLink, type Boxes } from "@/components/canvas/boardLayout";
 import { ROUTES } from "@/app/routes";
 import type { MacroProcess, ProjectProcess } from "@/contracts/workspace";
 import { Skeleton } from "@/ui/skeleton";
@@ -176,8 +176,9 @@ export function ProcessBoard({
   const isHere = (key: string) => !insideId || key.startsWith(`i:${insideId}|`);
   const [here, others] = [true, false].map((mine) => Object.fromEntries(Object.entries(saved ?? {}).filter(([key]) => isHere(key) === mine)));
   const persist = (boxes: Boxes) => {
-    const all = Object.keys(boxes).length ? { ...saved, ...boxes } : others;
-    save.mutate(Object.keys(all).length > MAX_BOXES ? boxes : all, { onError: () => toast.error(t("architecture.layoutError")) });
+    // I riquadri toccati per ultimi stanno in fondo: oltre il limite si perdono i meno recenti.
+    const all = Object.keys(boxes).length ? { ...others, ...here, ...boxes } : others;
+    save.mutate(insideId ? newestScopes(all, MAX_BOXES) : Object.keys(all).length > MAX_BOXES ? boxes : all, { onError: () => toast.error(t("architecture.layoutError")) });
   };
   const moveTo = (item: BoardItem, to: BoardGroup) => {
     const process = byId.get(item.id);
