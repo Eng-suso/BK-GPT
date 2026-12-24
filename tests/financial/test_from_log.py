@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import csv
 import io
+import os
+import secrets
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from random import Random
@@ -86,8 +88,10 @@ def test_a_far_away_date_does_not_stretch_the_year():
     assert _find(rows).yearly_cases == pytest.approx(_find(_clinic()).yearly_cases, rel=0.02)
 
 
-@pytest.mark.parametrize("seed", range(10))
-def test_unseen_logs_agree_with_a_plain_count(seed):
+@pytest.mark.parametrize("_round", range(int(os.environ.get("DELIR_SECRET_ROUNDS") or 25)))
+def test_unseen_logs_agree_with_a_plain_count(_round):
+    seed = int(os.environ.get("DELIR_SECRET_SEED") or secrets.randbelow(10**9))
+    print(f"DELIR_SECRET_SEED={seed}")
     dice = Random(seed)
     rows = [
         (f"c{case}", dice.choice("abcde"), START + timedelta(days=dice.uniform(0, 300)), 1)
