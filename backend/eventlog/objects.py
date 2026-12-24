@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, NamedTuple
 
@@ -37,18 +37,19 @@ class EventObject(NamedTuple):
     role: str = ""
 
 
-@dataclass(frozen=True, slots=True)
-class ObjectEvent:
+class ObjectEvent(NamedTuple):
+    """Una tupla e non una dataclass: se ne crea una per riga, e su un milione di righe si sente."""
+
     source_row: int
     activity: str
     end: datetime
     objects: tuple[EventObject, ...]
+    attributes: dict[str, AttributeValue]
     start: datetime | None = None
     enabled: datetime | None = None
     resource: str | None = None
     role: str | None = None
     cost: float | None = None
-    attributes: dict[str, AttributeValue] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,7 +120,7 @@ def object_log(
         nowhere += lost
         repeated += twice
         alone += not kept
-        kept_events.append(event if len(kept) == len(event.objects) else replace(event, objects=kept))
+        kept_events.append(event if len(kept) == len(event.objects) else event._replace(objects=kept))
 
     kept_links: dict[ObjectLink, None] = {}
     links_nowhere = links_repeated = 0

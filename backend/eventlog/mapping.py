@@ -14,10 +14,13 @@ Con solo ``end`` (o solo transizioni complete) l'inizio resta ignoto.
 
 from __future__ import annotations
 
+import gc
 import re
+import threading
 from collections import defaultdict
-from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -281,6 +284,36 @@ def check_columns(mapping: ColumnMapping, columns: Iterable[str]) -> None:
         raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
 
 
+_pauses = 0
+_pause = threading.Lock()
+
+
+@contextmanager
+def _without_cycle_collector() -> Iterator[None]:
+    """Il raccoglitore di cicli fermo mentre nascono gli eventi.
+
+    Sono milioni, restano tutti e non formano cicli: lui li ripassa di continuo senza liberare niente, ed era
+    meta' del tempo. Vale per tutto il processo, quindi con piu' log insieme riparte quando finisce l'ultimo.
+    """
+    global _pauses
+    with _pause:
+        if _pauses == 0 and not gc.isenabled():
+            paused = False  # lo ha fermato qualcun altro: non tocca a noi riaccenderlo
+        else:
+            paused = True
+            _pauses += 1
+            gc.disable()
+    try:
+        yield
+    finally:
+        if paused:
+            with _pause:
+                _pauses -= 1
+                if _pauses == 0:
+                    gc.enable()
+
+
+@_without_cycle_collector()
 def apply_mapping(
     table: Table,
     mapping: ColumnMapping,
@@ -314,7 +347,8 @@ def apply_mapping(
     case_type = mapping.case_type()
     objects: dict[ObjectRef, dict[str, AttributeValue]] = {}
     # Gli eventi con gli stessi oggetti condividono lo stesso riferimento, non una copia a testa.
-    touched: dict[tuple[str, ...], tuple[EventObject, ...]] = {}
+    # Accanto, gli attributi del caso: una ricerca sola per riga.
+    touched: dict[str | tuple[str, ...], tuple[tuple[EventObject, ...], dict[str, AttributeValue]]] = {}
     object_types = (case_type, *(item.name for item in mapping.objects))
     seen: set[tuple[str, ...]] = set()
     identical: set[int] = set()
@@ -387,14 +421,17 @@ def apply_mapping(
                 issues.add("unreadable_number", line)
 
         attributes = _attributes(row, mapping.event_attributes, cell, mapping, zone, issues, line)
-        codes = (case_id, *[cell(row, item.column) for item in mapping.objects]) if mapping.objects else (case_id,)
-        if codes not in touched:
-            touched[codes] = tuple(
-                EventObject(ObjectRef(name, code)) for name, code in zip(object_types, codes, strict=True) if code
-            )
-            for one in touched[codes]:
-                objects.setdefault(one.object, {})
-        known = objects[touched[codes][0].object]
+        codes = (case_id, *[cell(row, item.column) for item in mapping.objects]) if mapping.objects else case_id
+        found = touched.get(codes)
+        if found is None:
+            refs = tuple([
+                ObjectRef(name, code)
+                for name, code in zip(object_types, codes if isinstance(codes, tuple) else (codes,), strict=True) if code
+            ])
+            for ref in refs:
+                objects.setdefault(ref, {})
+            found = touched[codes] = (tuple([EventObject(ref) for ref in refs]), objects[refs[0]])
+        concerned, known = found
         for name, value in _attributes(row, mapping.case_attributes, cell, mapping, zone, issues, line).items():
             if name in known and known[name] != value:
                 issues.add("case_attribute_conflict", line)
@@ -405,7 +442,7 @@ def apply_mapping(
             source_row=line,
             activity=activity,
             end=when,
-            objects=touched[codes],
+            objects=concerned,
             start=start,
             enabled=enabled,
             resource=cell(row, mapping.resource) or None,
@@ -509,8 +546,7 @@ def _pair_transitions(raw: list[ObjectEvent], transitions: list[str | None], iss
 
 def _started(event: ObjectEvent, start: ObjectEvent) -> ObjectEvent:
     """Il completamento con l'inizio dell'altra riga, e i dati che solo quella aveva."""
-    return replace(
-        event,
+    return event._replace(
         start=start.end,
         objects=event.objects if event.objects == start.objects else tuple(dict.fromkeys(event.objects + start.objects)),
         enabled=event.enabled or start.enabled,

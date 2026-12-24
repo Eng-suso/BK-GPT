@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import random
+import contextlib
+import gc
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from pydantic import ValidationError
 
-from backend.eventlog.mapping import ColumnMapping, ObjectColumn, Period, apply_mapping
+from backend.eventlog.mapping import ColumnMapping, MappingError, ObjectColumn, Period, apply_mapping
 from backend.eventlog.objects import (
     Cardinality,
     EventObject,
@@ -37,7 +40,7 @@ def ref(name: str) -> ObjectRef:
 
 
 def event(row: int, activity: str, *objects: str, **values) -> ObjectEvent:
-    return ObjectEvent(row, activity, START + timedelta(hours=row), tuple(EventObject(ref(name)) for name in objects), **values)
+    return ObjectEvent(row, activity, START + timedelta(hours=row), tuple(EventObject(ref(name)) for name in objects), {}, **values)
 
 
 def link(source: str, target: str, role: str = "", **values) -> ObjectLink:
@@ -134,7 +137,7 @@ def test_the_same_code_in_two_types_is_two_objects():
 
 def test_an_object_with_two_roles_is_one_case():
     owner = ref("persona:p1")
-    both = ObjectEvent(2, "Approva", START, (EventObject(owner, "chiede"), EventObject(owner, "approva")))
+    both = ObjectEvent(2, "Approva", START, (EventObject(owner, "chiede"), EventObject(owner, "approva")), {})
 
     seen = project(object_log("real", [both], {owner: {}}), "persona")
 
@@ -276,3 +279,22 @@ def test_a_start_and_its_end_are_one_event_even_if_only_one_names_the_invoice():
 def test_object_choices_that_make_no_sense_are_refused(objects, problem):
     with pytest.raises(ValidationError, match=problem):
         ColumnMapping.model_validate({**PLAIN.model_dump(), "objects": objects})
+
+
+def test_reading_several_logs_at_once_leaves_the_garbage_collector_as_it_was():
+    broken = PLAIN.model_copy(update={"case_id": ("manca",)})
+
+    def read(number: int) -> None:
+        with contextlib.suppress(MappingError):
+            apply_mapping(FILE, broken if number % 3 == 0 else PLAIN)
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(read, range(60)))
+    assert gc.isenabled()
+
+    gc.disable()
+    try:
+        apply_mapping(FILE, PLAIN)
+        assert not gc.isenabled()
+    finally:
+        gc.enable()
