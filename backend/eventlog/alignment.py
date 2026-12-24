@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+from math import inf
 
 from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS, SINK, SOURCE, PetriNet, build_petri_net, replay_variant
 from backend.eventlog.discovery import Block, Kind
@@ -195,7 +196,7 @@ def _once(block: Block) -> Block:
 
 
 class _Node:
-    __slots__ = ("kind", "steps", "children", "empty", "_known")
+    __slots__ = ("kind", "steps", "children", "empty", "most", "_known")
 
     def __init__(self, block: Block) -> None:
         self.kind = block.kind
@@ -207,6 +208,8 @@ class _Node:
         self._known: dict[Trace, int] = {}
         #: Le correzioni se qui non e' successo niente.
         self.empty = self._if_empty()
+        #: Quanti passi puo' fare al massimo.
+        self.most = self._longest()
 
     def _if_empty(self) -> int:
         if self.kind == "step":
@@ -218,6 +221,14 @@ class _Node:
         if self.kind == "loop":
             return self.children[0].empty
         return sum(child.empty for child in self.children)
+
+    def _longest(self) -> float:
+        if self.kind == "step":
+            return 1
+        if self.kind == "loop":
+            return inf if self.steps else 0
+        longest = [child.most for child in self.children]
+        return max(longest) if self.kind == "choice" else sum(longest)
 
     def kept_results(self) -> int:
         return len(self._known) + sum(child.kept_results() for child in self.children)
@@ -274,10 +285,12 @@ class _Node:
         for end in range(len(events) + 1):
             # Il giro che torna indietro puo' essere vuoto, il lavoro anche: si contano dopo.
             back = redo.cheapest(done, end) if end else None
-            least = body.cost(0, end)
-            if back is not None:
-                least = min(least, back + self.children[0].empty)
-            done.append(body.cheapest(again, end, least))
+            if back is None:
+                done.append(self.children[0].empty)
+            else:
+                least = body.cheapest(again, end, back + self.children[0].empty)
+                # Dall'inizio, senza essere mai tornati indietro.
+                done.append(least if body.at_least(0, end) >= least else min(least, body.cost(0, end)))
             stay = done[end] + self.children[1].empty
             again.append(stay if back is None else min(back, stay))
         return done[-1]
@@ -300,14 +313,19 @@ class _Pieces:
     def cheapest(self, reached: list[int], end: int, best: int | None = None) -> int:
         """Il minimo per arrivare a ``end`` con un ultimo tratto non vuoto, partendo da ``reached``.
 
-        Un tratto non costa meno di zero: dove si parte gia' da ``best`` non si guarda.
+        Un tratto si conta solo se il meno che puo' costare migliora il minimo gia' trovato.
         """
         if best is None:
             best = reached[end - 1] + self.cost(end - 1, end)
         for at in range(end - 1, -1, -1):
-            if reached[at] < best:
+            if reached[at] < best and reached[at] + self.at_least(at, end) < best:
                 best = min(best, reached[at] + self.cost(at, end))
         return best
+
+    def at_least(self, begin: int, end: int) -> float:
+        """Meno di cosi' non costa: gli eventi altrui, i passi oltre il massimo, quelli obbligatori che mancano."""
+        mine = self._before[end] - self._before[begin]
+        return end - begin - mine + max(0, mine - self._node.most, self._node.empty - mine)
 
     def cost(self, begin: int, end: int) -> int:
         first, last = self._before[begin], self._before[end]
