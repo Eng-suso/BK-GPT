@@ -127,11 +127,15 @@ def evidence_excerpt(
     Returns:
         Il testo, o stringa vuota se in nessun messaggio recente si ritrova.
     """
-    # I numeri sono quelli dell'ultimo messaggio: non valgono se le parole
-    # stanno solo in uno precedente.
+    names = [provenance.normalize(name) for name in item.speakers if name.strip()]
+    naming = [text for text in texts if any(name in provenance.normalize(text) for name in names)]
+
+    # I numeri sono quelli dell'ultimo messaggio: valgono se le parole stanno
+    # li', oppure se non stanno da nessuna parte ma li' si nomina chi parla.
     latest = texts[0] if texts else ""
-    holder = next((text for text in texts if _start_of(item, text) is not None), latest)
-    if holder == latest and (by_lines := _by_lines(item, latest, siblings)):
+    holder = next((text for text in texts if _start_of(item, text) is not None), None)
+    trusted = holder == latest or (holder is None and (not names or latest in naming))
+    if trusted and (by_lines := _by_lines(item, latest, siblings)):
         return by_lines
 
     for text in texts:
@@ -149,8 +153,6 @@ def evidence_excerpt(
         ]
         return text[start : min(following, default=len(text))].strip()
 
-    names = [provenance.normalize(name) for name in item.speakers if name.strip()]
-    naming = [text for text in texts if any(name in provenance.normalize(text) for name in names)]
     return max(naming, key=len, default="").strip()
 
 

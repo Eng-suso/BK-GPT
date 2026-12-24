@@ -115,6 +115,13 @@ def test_lines_do_not_hide_an_interview_of_an_earlier_message():
     assert "centro di costo" in evidence_excerpt(item, ["E' un'evidenza.", MARCO])
 
 
+def test_lines_without_any_matching_words_do_not_save_the_request_itself():
+    item = _item("Marco Bellini", "un inizio parafrasato dal modello")
+    item = item.model_copy(update={"first_line": 1, "last_line": 1})
+
+    assert evidence_excerpt(item, ["Quella di prima e' un'evidenza.", MARCO]) == MARCO
+
+
 def test_the_router_reads_the_same_numbers_the_cut_uses():
     assert numbered_lines("uno\n\ntre") == "[1] uno\n\n[3] tre"
 
