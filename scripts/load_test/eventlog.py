@@ -4,9 +4,9 @@
 
 Ogni azienda ha un file suo, generato con violazioni, passi saltati e importi noti: sotto carico
 non basta che la risposta arrivi, deve essere quella giusta e del file giusto. All'inizio ognuna
-manda **insieme** le richieste che per sbaglio si ripetono: lo stesso file due volte e lo stesso processo
-tre volte; ne deve restare uno. Poi ripete tutte le letture, da M1 a M6, in ordine casuale fino alla
-fine del tempo, e con ``--simulate`` anche una simulazione a lotti (M7).
+manda **insieme** le richieste che per sbaglio si ripetono: lo stesso file due volte, lo stesso processo
+tre volte e, con ``--simulate``, la stessa simulazione a lotti (M7) tre volte; ne deve restare uno.
+Poi ripete tutte le letture, da M1 a M6, in ordine casuale fino alla fine del tempo.
 
 ``--cases`` grande e ``--users 1`` fanno da misura delle prestazioni. Esce con 1 se c'e' un errore, una
 risposta sbagliata, un doppione, o una lettura oltre ``--budget`` secondi al 95esimo percentile.
@@ -181,7 +181,9 @@ class Company:
         tasks[-1]["batch"] = {"days": ["THURSDAY"], "time": "17:00"}
         request = {"total_cases": 100, "resources": [{"id": "ufficio", "name": "Ufficio", "cost_per_hour": 30, "amount": 5}], "tasks": tasks}
         started = time.perf_counter()
-        run = await self.ask("M7 avvio", "POST", f"/bpmn-models/{model}/simulation-runs", json=request)
+        same = await asyncio.gather(*(self.ask("M7 avvio", "POST", f"/bpmn-models/{model}/simulation-runs", json=request) for _ in range(3)))
+        self.expect("stessa simulazione insieme", len({run["id"] for run in same}), 1)
+        run = same[0]
         while run["status"] not in {"completed", "failed"}:
             await asyncio.sleep(0.5)
             run = await self.ask("M7 stato", "GET", f"/simulation-runs/{run['id']}")
@@ -204,10 +206,10 @@ class Company:
             self.wrong("percorso interrotto", repr(exc)[:300])
 
 
-async def main(args: argparse.Namespace) -> dict[str, Any]:
+async def main(args: argparse.Namespace, transport: httpx.AsyncBaseTransport | None = None) -> dict[str, Any]:
     recorder = Recorder()
     started = time.perf_counter()
-    async with httpx.AsyncClient(base_url=args.base_url, timeout=120, limits=httpx.Limits(max_connections=200), trust_env=False) as http:
+    async with httpx.AsyncClient(base_url=args.base_url, timeout=120, limits=httpx.Limits(max_connections=200), trust_env=False, transport=transport) as http:
         companies = [Company(number, http, recorder, args) for number in range(args.users)]
         await asyncio.gather(*(company.work(args.seconds) for company in companies))
     wall = time.perf_counter() - started
@@ -219,7 +221,7 @@ async def main(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
+def options(arguments: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--users", type=int, default=8)
     parser.add_argument("--seconds", type=float, default=30)
@@ -229,11 +231,15 @@ if __name__ == "__main__":
     parser.add_argument("--simulate", action="store_true")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--out", type=Path)
-    options = parser.parse_args()
-    report = asyncio.run(main(options))
+    return parser.parse_args(arguments)
+
+
+if __name__ == "__main__":
+    chosen = options()
+    report = asyncio.run(main(chosen))
     text = json.dumps(report, indent=2, ensure_ascii=False)
-    if options.out:
-        options.out.mkdir(parents=True, exist_ok=True)
-        (options.out / "eventlog.json").write_text(text + "\n", encoding="utf-8")
+    if chosen.out:
+        chosen.out.mkdir(parents=True, exist_ok=True)
+        (chosen.out / "eventlog.json").write_text(text + "\n", encoding="utf-8")
     print(text)
     sys.exit(bool(report["wrong"] or report["over_budget"]))
