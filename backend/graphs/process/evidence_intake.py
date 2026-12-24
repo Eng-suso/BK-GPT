@@ -63,6 +63,47 @@ def user_texts(messages: Iterable[object]) -> list[str]:
     return [text for text in reversed(texts) if text][:LOOKBACK_MESSAGES]
 
 
+def numbered_lines(text: str) -> str:
+    """Il messaggio come lo legge il router: ogni riga scritta porta il suo numero."""
+    return "\n".join(f"[{number}] {line}" if line.strip() else line for number, line in enumerate(text.split("\n"), 1))
+
+
+def _last_end(quote: str, line: str) -> int:
+    """Dove finisce l'ultima volta che la riga dice queste parole; 0 se non le dice."""
+    end = 0
+    while found := provenance.locate_span(quote, line[end:]):
+        end += found[1]
+    return end
+
+
+def _by_lines(item: MessageEvidence, text: str, siblings: Sequence[MessageEvidence]) -> str:
+    """Il testo fra le righe dichiarate, o stringa vuota se le righe non reggono.
+
+    Piu' interviste incollate insieme hanno la stessa intestazione e finali che
+    si somigliano ("la firma"): cercate per parole, il testo di una persona
+    finiva sotto il nome di un'altra. Le righe non sono ambigue. Le parole
+    servono solo a togliere, sulla prima e sull'ultima riga, cio' che il
+    consulente ha scritto accanto.
+    """
+    lines = text.split("\n")
+    first, last = item.first_line, item.last_line
+    if first is None or last is None or not 1 <= first <= last <= len(lines):
+        return ""
+    others = [other for other in siblings if other is not item]
+    if any(other.first_line == first for other in others):
+        return ""
+    last = min([last, *(other.first_line - 1 for other in others if other.first_line and other.first_line > first)])
+
+    chosen = lines[first - 1 : last]
+    end = _last_end(item.ends_with, chosen[-1])
+    if end:
+        chosen[-1] = chosen[-1][:end]
+    start = provenance.locate_span(item.starts_with, chosen[0])
+    if start:
+        chosen[0] = chosen[0][start[0] :]
+    return "\n".join(chosen).strip()
+
+
 def _start_of(item: MessageEvidence, text: str) -> int | None:
     found = provenance.locate_span(item.starts_with, text)
     return found[0] if found else None
@@ -73,8 +114,10 @@ def evidence_excerpt(
 ) -> str:
     """Il testo dell'evidenza, con le parole del messaggio e non del modello.
 
-    Il router dice dove comincia e dove finisce copiandone le prime e le ultime
-    parole; il taglio si fa sull'originale. Senza una fine riconoscibile si
+    Il router dice dove comincia e dove finisce, con il numero delle righe e con
+    le prime e le ultime parole; il taglio si fa sull'originale. Contano le righe;
+    le parole servono per i messaggi precedenti, che di numeri non ne hanno, e
+    per piu' evidenze sulla stessa riga. Senza una fine riconoscibile si
     arriva all'evidenza successiva o alla fine del messaggio: qualche parola in
     piu' si legge, una risposta tagliata no. Senza un inizio riconoscibile si
     prende il messaggio piu' lungo che nomina chi parla.
@@ -82,6 +125,12 @@ def evidence_excerpt(
     Returns:
         Il testo, o stringa vuota se in nessun messaggio recente si ritrova.
     """
+    earlier = any(_start_of(item, text) is not None for text in texts[1:])
+    if texts and (not earlier or _start_of(item, texts[0]) is not None):
+        by_lines = _by_lines(item, texts[0], siblings)
+        if by_lines:
+            return by_lines
+
     for text in texts:
         start = _start_of(item, text)
         if start is None:
