@@ -24,7 +24,7 @@ import {
 } from "./boardLayout";
 import "./Board.css";
 
-export type BoardGroup = { id: string; label: string; tone: string; note: string };
+export type BoardGroup = { id: string; label: string; tone: string; note: string; /** Una riga sotto il nome. */ detail?: string };
 export type BoardItem = {
   key: string;
   id: string;
@@ -48,6 +48,8 @@ type BoardProps = {
   saved: Boxes | undefined;
   onLayoutChange: (boxes: Boxes) => void;
   onRenameGroup?: (group: BoardGroup, label: string) => void;
+  /** La scheda di un gruppo; chi non ha ancora un posto non ne ha una. */
+  onEditGroup?: (group: BoardGroup) => void;
   onRenameItem?: (item: BoardItem, label: string) => void;
   /** Un processo lasciato dentro un altro gruppo. */
   onMoveItem?: (item: BoardItem, to: BoardGroup) => void;
@@ -164,6 +166,7 @@ function BoardSurface({
   saved,
   onLayoutChange,
   onRenameGroup,
+  onEditGroup,
   onRenameItem,
   onMoveItem,
   onEditItem,
@@ -399,12 +402,17 @@ function BoardSurface({
                     <RenameField value={group.label} label={t("board.rename", { name: group.label })} onDone={(next) => { setRenaming(null); if (next) onRenameGroup?.(group, next); }} />
                   ) : (
                     <>
-                      <button type="button" className="board-group-name" title={group.label} onDoubleClick={() => onRenameGroup && setRenaming(key)} onKeyDown={(event) => arrows(event, key, "move", Boolean(onRenameGroup))}>
+                      <button type="button" className="board-group-name" aria-label={group.label} title={[group.label, group.detail].filter(Boolean).join("\n")} onDoubleClick={() => onRenameGroup && setRenaming(key)} onKeyDown={(event) => arrows(event, key, "move", Boolean(onRenameGroup))}>
                         <span className="truncate">{group.label}</span>
+                        {group.detail ? <span className="board-group-detail truncate">{group.detail}</span> : null}
                       </button>
                       <span className="board-note">{group.note}</span>
-                      {onRenameGroup ? (
+                      {/* Con una scheda il nome si cambia anche li': una sola icona gli lascia posto. */}
+                      {onRenameGroup && !(onEditGroup && group.id) ? (
                         <button type="button" data-board-control className="board-control" aria-label={t("board.rename", { name: group.label })} title={t("board.renameShort")} onClick={() => setRenaming(key)}><Pencil aria-hidden /></button>
+                      ) : null}
+                      {onEditGroup && group.id ? (
+                        <button type="button" data-board-control className="board-control" aria-label={t("board.edit", { name: group.label })} title={t("board.editShort")} onClick={() => onEditGroup(group)}><SlidersHorizontal aria-hidden /></button>
                       ) : null}
                     </>
                   )}

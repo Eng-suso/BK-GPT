@@ -13,7 +13,9 @@ import {
   toApiProcessPayload,
   toApiProjectPayload,
   toProcess,
+  apiMacroProcessSchema,
   apiProcessSchema,
+  type MacroProcess,
   type ProcessDraft,
   type ProjectDraft,
   type ProjectProcess,
@@ -54,6 +56,7 @@ export const projectKeys = {
   // Sotto `projects` e finisce in `sources`: `invalidateEverySourcesList` la vede.
   clientSources: (clientId: string) => [...projectKeys.all, "client", clientId, "sources"] as const,
   clientProcesses: (clientId: string) => [...projectKeys.all, "client", clientId, "processes"] as const,
+  macroProcesses: (clientId: string) => [...projectKeys.all, "client", clientId, "macro-processes"] as const,
   mapLayout: (clientId: string) => [...projectKeys.all, "client", clientId, "map-layout"] as const,
   sourceClaims: (sourceId: string) => [...projectKeys.all, "source", sourceId, "claims"] as const,
   sourceRelations: (sourceId: string) => [...projectKeys.all, "source", sourceId, "relations"] as const,
@@ -96,6 +99,44 @@ export function useClientProcessesQuery(clientId: string, enabled = true): UseQu
       const raw = await http<unknown>(`/v1/workspace/clients/${encodeURIComponent(clientId)}/processes`);
       return z.array(apiProcessSchema).parse(raw).map(toProcess);
     },
+  });
+}
+
+/** I macroprocessi dell'azienda, ognuno seguito da quelli che contiene. */
+export function useMacroProcessesQuery(clientId: string, enabled = true): UseQueryResult<MacroProcess[]> {
+  return useQuery({
+    queryKey: projectKeys.macroProcesses(clientId),
+    enabled: Boolean(clientId) && enabled,
+    queryFn: async () =>
+      z.array(apiMacroProcessSchema).parse(await http<unknown>(`/v1/workspace/clients/${encodeURIComponent(clientId)}/macro-processes`)),
+  });
+}
+
+/** Solo i campi che cambiano: quelli assenti restano come sono. */
+export type MacroProcessChange = Partial<Pick<MacroProcess, "name" | "owner" | "parent_id" | "process_ids">> & {
+  position?: number;
+  /** L'elenco da cui si e' partiti: se intanto un altro l'ha cambiato il server rifiuta invece di perderlo. */
+  previous_process_ids?: string[];
+};
+
+/** Crea un macroprocesso, o cambia quello con questo `id`. */
+export function useSaveMacroProcessMutation(clientId: string): UseMutationResult<MacroProcess, Error, { id?: string; change: MacroProcessChange }> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, change }) => apiMacroProcessSchema.parse(await http<unknown>(
+      id ? `/v1/workspace/macro-processes/${id}` : `/v1/workspace/clients/${encodeURIComponent(clientId)}/macro-processes`,
+      { method: id ? "PATCH" : "POST", body: change },
+    )),
+    // I processi mostrano i nomi dei loro macroprocessi: si rileggono insieme.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.all }),
+  });
+}
+
+export function useDeleteMacroProcessMutation(): UseMutationResult<void, Error, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id) => { await http<unknown>(`/v1/workspace/macro-processes/${id}`, { method: "DELETE" }); },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKeys.all }),
   });
 }
 

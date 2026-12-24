@@ -3,7 +3,6 @@ sulle liste.
 """
 
 import json
-import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Literal
@@ -12,6 +11,8 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, object_session
 
 from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, normalize_name, slugify, tenant_id, tenant_row, unique_id
+from backend.workspace_database.macro_processes import lock_companies, macro_process_names, name_macro_process, place_in_macro_processes
+from backend.workspace_database.map_layout import decode_object, group_key, rename_group
 from backend.workspace_defaults import (
     PROJECT_TRACKED_FIELDS,
     UNKNOWN_NEXT_STEP,
@@ -48,7 +49,7 @@ def process_to_dict(process: WorkspaceProcess) -> dict:
         "status": process.status,
         "owner": process.owner,
         "process_area": process.process_area or "",
-        "macro_processes": decode_list(process.macro_processes_json or "[]"),
+        "macro_processes": macro_process_names(process),
         "readiness": process.readiness,
         "archived_at": process.archived_at,
         "archive_reason": process.archive_reason,
@@ -84,7 +85,7 @@ def project_to_dict(project: WorkspaceProject, include_processes: bool = True) -
         "milestones": decode_milestones(project.milestones_json),
         "open_issues": decode_list(project.open_issues_json),
         "deliverables": decode_list(project.deliverables_json),
-        "tracking": _decode_object(project.tracking_json),
+        "tracking": decode_object(project.tracking_json),
         "archived_at": project.archived_at,
         "archive_reason": project.archive_reason,
         "process_items": [
@@ -95,11 +96,6 @@ def project_to_dict(project: WorkspaceProject, include_processes: bool = True) -
         if include_processes
         else [],
     }
-
-
-def _decode_object(value: str | None) -> dict:
-    parsed = json.loads(value or "{}")
-    return parsed if isinstance(parsed, dict) else {}
 
 
 #: Quanti documenti mostra la scheda del cliente.
@@ -568,8 +564,12 @@ def update_project(
         if project is None:
             raise ValueError(f"Progetto non trovato: {project_id}")
 
+        if client_id is not None and client_id != project.client_id:
+            # Prima di toccare il progetto: i suoi processi escono dai macroprocessi di un'azienda ed entrano nell'altra.
+            lock_companies(session, project.client_id, client_id)
+
         before = {field: getattr(project, field) for field in PROJECT_TRACKED_FIELDS}
-        tracking = _decode_object(project.tracking_json)
+        tracking = decode_object(project.tracking_json)
         pinned = {field for field, decision in tracking.items() if decision.get("by") == "consultant"}
         if respect_pins:
             phase = None if "phase" in pinned else phase
@@ -587,6 +587,9 @@ def update_project(
             if client is None:
                 raise ValueError(f"Cliente non trovato: {client_id}")
             project.client_id = client_id
+            # Un macroprocesso e' di un'azienda sola: nella nuova si ritrova, o nasce, con lo stesso nome.
+            for process in project.processes:
+                place_in_macro_processes(session, process, client_id, macro_process_names(process))
         if objective is not None:
             project.objective = objective.strip()
         # Stringa vuota qui e' "l'ho cancellato", non "non l'ho detto": il form
@@ -686,7 +689,7 @@ def get_client_map_layout(client_id: str) -> dict:
         client = tenant_row(session, WorkspaceClient, client_id)
         if client is None:
             raise ValueError(f"Cliente non trovato: {client_id}")
-        return _decode_object(client.map_layout_json)
+        return decode_object(client.map_layout_json)
 
 
 def save_client_map_layout(client_id: str, view: str, boxes: dict) -> dict:
@@ -701,35 +704,13 @@ def save_client_map_layout(client_id: str, view: str, boxes: dict) -> dict:
         client = tenant_row(session, WorkspaceClient, client_id)
         if client is None:
             raise ValueError(f"Cliente non trovato: {client_id}")
-        layout = _decode_object(client.map_layout_json)
+        layout = decode_object(client.map_layout_json)
         if boxes:
             layout[view] = boxes
         else:
             layout.pop(view, None)
         client.map_layout_json = json.dumps(layout, ensure_ascii=False)
         return layout
-
-
-def _group_key(label: str) -> str:
-    """Come la mappa riconosce due volte la stessa area (`processPlacement.ts`)."""
-    return " ".join(unicodedata.normalize("NFC", label).split()).lower()
-
-
-def _rename_in_layout(boxes: dict, old: str, new: str) -> dict:
-    """Riporta i riquadri di un gruppo sotto il suo nome nuovo.
-
-    Le chiavi sono quelle della lavagna: `g:<gruppo>` e `i:<gruppo>|<processo>`.
-    """
-    renamed: dict = {}
-    for key, box in boxes.items():
-        if key == f"g:{old}":
-            key = f"g:{new}"
-        elif key.startswith(f"i:{old}|"):
-            key = f"i:{new}|{key[len(old) + 3:]}"
-        # Rinominare un'area con il nome di un'altra le unisce: resta il posto di chi c'era.
-        if key not in boxes or box is boxes[key]:
-            renamed[key] = box
-    return renamed
 
 
 def rename_process_group(client_id: str, kind: Literal["area", "macro"], current: str, label: str) -> int:
@@ -746,12 +727,14 @@ def rename_process_group(client_id: str, kind: Literal["area", "macro"], current
         Quanti processi sono cambiati.
 
     Raises:
-        ValueError: Se il cliente non esiste o il nome nuovo e' vuoto.
+        ValueError: Se il cliente non esiste, il nome nuovo e' vuoto o e' gia' di un altro macroprocesso.
     """
     clean = " ".join(label.split())
     if not clean:
         raise ValueError("Il nome è obbligatorio.")
-    old, new = _group_key(current), _group_key(clean)
+    if kind == "macro":
+        return name_macro_process(client_id, current, clean)
+    old = group_key(current)
     changed = 0
     with workspace_connection() as session:
         client = tenant_row(session, WorkspaceClient, client_id)
@@ -766,23 +749,11 @@ def rename_process_group(client_id: str, kind: Literal["area", "macro"], current
             # Un processo archiviato segue il cambio di nome, ma non si classifica da solo.
             if not old and process.archived_at is not None:
                 continue
-            if kind == "area":
-                if _group_key(process.process_area or "") != old:
-                    continue
-                process.process_area = clean
-            else:
-                labels = decode_list(process.macro_processes_json or "[]")
-                if old and old not in map(_group_key, labels) or not old and labels:
-                    continue
-                process.macro_processes_json = encode_list(
-                    _macro_process_labels([clean if _group_key(item) == old else item for item in labels] or [clean])
-                )
+            if group_key(process.process_area or "") != old:
+                continue
+            process.process_area = clean
             changed += 1
-        layout = _decode_object(client.map_layout_json)
-        for view in ("area", "map") if kind == "area" else ("macro",):
-            if view in layout:
-                layout[view] = _rename_in_layout(layout[view], old, new)
-        client.map_layout_json = json.dumps(layout, ensure_ascii=False)
+        rename_group(client, ("area", "map"), current, clean)
     return changed
 
 
@@ -809,15 +780,6 @@ def list_client_processes(client_id: str) -> list[dict]:
             {**process_to_dict(process), "project_name": project_name}
             for process, project_name in session.execute(statement)
         ]
-
-
-def _macro_process_labels(values: list[str]) -> list[str]:
-    labels: dict[str, str] = {}
-    for value in values:
-        label = " ".join(value.split())
-        if label:
-            labels.setdefault(normalize_name(label), label)
-    return list(labels.values())
 
 
 def create_process(
@@ -879,7 +841,6 @@ def create_process(
             owner=(owner or "").strip() or UNKNOWN_OWNER,
             readiness=max(0, min(int(readiness), 100)),
             process_area=" ".join((process_area or "").split()) or None,
-            macro_processes_json=encode_list(_macro_process_labels(macro_processes or [])),
         )
         session.add(process)
         session.add(
@@ -892,6 +853,8 @@ def create_process(
             )
         )
         session.flush()
+        if macro_processes:
+            place_in_macro_processes(session, process, project.client_id, macro_processes)
         project.process_count = session.scalar(
             select(func.count())
             .select_from(WorkspaceProcess)
@@ -960,7 +923,7 @@ def update_process(
         if process_area is not None:
             process.process_area = " ".join(process_area.split()) or None
         if macro_processes is not None:
-            process.macro_processes_json = encode_list(_macro_process_labels(macro_processes))
+            place_in_macro_processes(session, process, process.project.client_id, macro_processes)
 
         session.flush()
         return process_to_dict(process)
