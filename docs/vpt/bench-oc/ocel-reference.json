@@ -460,7 +460,9 @@
    "repeated_event_ids": 0,
    "repeated_event_relations": 0,
    "repeated_object_ids": 0,
-   "repeated_object_relations": 0
+   "repeated_object_relations": 0,
+   "object_relations_from_nowhere": 0,
+   "event_relations_from_nowhere": 0
   },
   "event_types": 63,
   "objects_per_type": {
