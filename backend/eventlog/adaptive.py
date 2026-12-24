@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, lru_cache
 from itertools import pairwise
 from math import lgamma
 
@@ -59,7 +59,13 @@ def discover_adaptive(variants: Variants) -> Block:
 
     Lo stesso log da' sempre lo stesso disegno.
     """
-    log = Counter({trace: times for trace, times in variants.items() if times})
+    return _drawn(frozenset((trace, times) for trace, times in variants.items() if times))
+
+
+@lru_cache(maxsize=8)
+def _drawn(variants: frozenset[tuple[Trace, int]]) -> Block:
+    """Chi guarda i gruppi di un log poi ne crea il processo: il secondo disegno e' lo stesso."""
+    log = Counter(dict(sorted(variants)))
     return _mined(log, _best_share(log))
 
 
