@@ -91,17 +91,13 @@ Prototipo standalone «DeliR-Acquisti.html» nella cartella delle visualizzazion
 Aggiornato: 2026-12-23 (MATRICE M4); prima 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 
-## Review BPMN da più fonti (2026-12-23)
+## Review BPMN da più fonti (2026-12-24)
 
-Branch `claude/great-galileo-0k8dlw`, PR aperta verso `main`, da unire dopo la prova con il modello vero. Il piano fuso da più interviste torna a essere un processo solo e le
-domande di collegamento, una volta risposte, ridisegnano il piano. La prima prova con il
-modello vero ha trovato altri difetti, corretti e registrati in `tests/plan/recorded/`. Il 24 dicembre
-sei letture nuove intere con il modello vero: quattro reggono solo dopo correzioni fatte su di loro
-(`test_four_sources_fresh_readings.py`), due danno ancora un piano sbagliato (`tests/plan/recorded/*_non_regge.json`). Ogni gruppo
-di letture nuove rompe qualcosa di diverso: le regole a posteriori non convergono. **La PR 287 non va unita.** Da decidere con
-Sohayb: far scrivere al modello il percorso unico, dandogli tutte e quattro le letture, e lasciare al runtime la verifica (ogni
-passaggio presente una volta, ogni freccia sostenuta da una fonte, un'uscita per esito, nessuna strada interrotta) con una seconda
-richiesta sui punti che non tornano. Dettagli in LOG.
+PR 287, unita con il via di Sohayb: il piano da piu' interviste torna a essere un processo solo, le domande di collegamento
+ridisegnano il piano, la review separa decisioni e verifiche tecniche. **Limite noto:** con il modello vero le tre letture nuove del
+24 dicembre non reggevano (0 su 3; una corretta dopo, due in `tests/plan/recorded/*_non_regge.json`). Il disegno va controllato a mano.
+Prossimo passo, in una PR a parte: il percorso unico, che il modello scrive leggendo tutte le voci e il runtime verifica
+(`backend/agents/plan_path.py`). Mai provato con il modello vero: serve il tetto di spesa OpenAI. Si unisce solo se le letture reggono.
 
 ## Punti attivi
 
