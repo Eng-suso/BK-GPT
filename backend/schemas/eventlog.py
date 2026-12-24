@@ -265,6 +265,23 @@ class EventLogConformanceResponse(BaseModel):
     warnings: list[ConformanceWarningResponse]
 
 
+class ConformanceCaseResponse(BaseModel):
+    case_id: str
+    # I passi da togliere o aggiungere perche' il caso segua il disegno: zero se lo segue.
+    corrections: int
+
+
+class ConformanceCasesResponse(BaseModel):
+    """Le correzioni caso per caso, chi ne chiede di piu' prima."""
+
+    total: int
+    # Vero: il minimo possibile. Falso: una stima, il disegno ha rami che si incrociano.
+    exact: bool
+    # I casi delle varianti piu' rare, che non si contano.
+    excluded_cases: int
+    cases: list[ConformanceCaseResponse]
+
+
 class SaveEventLogTemplateRequest(BaseModel):
     """Salva un mapping. Con ``template_key`` aggiunge una versione a un template esistente."""
 
