@@ -82,7 +82,10 @@ class Paths:
             if len(seen) > patience:
                 if not then_only:
                     return None
-                waiting = sorted(waiting, key=lambda reached: -reached[0])[:then_only]
+                waiting.sort(key=lambda reached: -reached[0])
+                # Chi si lascia puo' servire piu' avanti: se restasse fra i visti si finirebbe in un vicolo cieco.
+                seen.difference_update(waiting[then_only:])
+                del waiting[then_only:]
             for at, state in waiting:
                 if at < size and (at + 1, state) not in seen:
                     seen.add((at + 1, state))
