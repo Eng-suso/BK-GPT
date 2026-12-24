@@ -151,7 +151,7 @@ ricavato dai suoi casi e i suoi dati già collegati. Tutti e quattro in 48 secon
   1.688 nella seconda.
 - **Verificato con PM4Py su tutti gli ordini**, togliendo quel limite: seguono il disegno 154.688, 7.634, 11.739 e 1.007 ordini,
   gli stessi numeri per DeliR e per PM4Py.
-- **Il disegno tiene i passi che compaiono in almeno 1 caso su 20**, al massimo 60. Gli altri si elencano, con i casi in cui compaiono.
+- **Il disegno di questa prova teneva i passi che compaiono in almeno 1 caso su 20**, al massimo 60; oggi il livello consigliato li sceglie sui dati. Gli altri si elencano, con i casi in cui compaiono.
 - **La seconda riga è la più debole.** Lì consegne, fatture e pagamenti arrivano in quasi ogni ordine: il disegno
   li permette tutti, e metà delle strade che apre non la prende nessuno. Il numero lo dice; il disegno va corretto con il cliente.
 

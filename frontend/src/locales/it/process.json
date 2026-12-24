@@ -2224,7 +2224,7 @@
           "detailed": "Completo",
           "hint": {
             "essential": "Solo i passi che compaiono in almeno 1 caso su 10 e le strade principali. Si legge a colpo d'occhio, spiega meno casi.",
-            "balanced": "I passi che compaiono in almeno 1 caso su 20. È il compromesso fra casi spiegati (fitness) e strade che nessuno prende (precision).",
+            "balanced": "Passi e strade scelti sui dati: il miglior compromesso fra casi spiegati (fitness) e strade che nessuno prende (precision).",
             "detailed": "I passi che compaiono in almeno 1 caso su 100, con le strade rare. Spiega più casi, ma il disegno è fitto."
           }
         },

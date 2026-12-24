@@ -2222,7 +2222,7 @@
           "detailed": "Complete",
           "hint": {
             "essential": "Only steps found in at least 1 case in 10, and the main paths. Reads at a glance, explains fewer cases.",
-            "balanced": "Steps found in at least 1 case in 20. The compromise between cases explained (fitness) and paths nobody takes (precision).",
+            "balanced": "Steps and paths chosen from the data: the best compromise between cases explained (fitness) and paths nobody takes (precision).",
             "detailed": "Steps found in at least 1 case in 100, with the rare paths. Explains more cases, but the drawing is dense."
           }
         },

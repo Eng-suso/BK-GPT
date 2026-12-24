@@ -23,10 +23,18 @@ Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `
   si confronta ancora con il 91,8 di Pyrrhus. Tempo medio per log da 9 s (2022) a 54 s (2021), obiettivo 4.
 - Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
 - Dopo quella misura è cambiato il criterio della quota dei percorsi rari: in prova interna media 93,0, sul prodotto **da misurare**.
-- **BPI 2019, 7 gruppi della PR #301, `main` contro questo metodo** (motore, non schermate): precision uguale in cinque gruppi, il principale
-  resta 0,901. «Fattura dopo la merce · Standard» 0,339 → 0,456 con 86% di casi che seguono. Peggiora «fattura dopo · Framework» (494 casi): seguono il 78% invece del 97%.
-  Metodo e impaginazione dei 7 gruppi durano circa 10 s in tutto: i 258 s della creazione vengono da altro, da cercare.
-- **Prossimi passi**: precision dei disegni, i 258 s della creazione, passi ripetuti in punti diversi, scelte che
+- **BPI 2019 contro il vincitore, stesso metro** (`scripts/benchmark_bpic2019_winner.py`, tutti i casi, i suoi disegni trascritti dalle figure).
+  Media armonica fra trace fitness e precision, vincitore / `main` / livello «equilibrato» nuovo:
+  fattura prima 0,952 / 0,926 / 0,952; fattura dopo 0,835 / 0,614 / 0,845; conto deposito 0,987 / 0,971 / 0,988;
+  senza consegna 0,789 / 0,853 / 0,913; EC prima 0,942 / 0,561 / 0,973; EC dopo 0,743 / 0,386 / 0,917.
+  La colonna `main` usa la precision sui percorsi piu' frequenti. Il metro ritrova tre delle quattro fitness pubblicate confrontabili
+  (82,0 contro 83; 97,3 contro 97; 84,3 contro 84); per «fattura prima» da' 91,0 contro 85.
+- Il livello «equilibrato» (`balance.py`, `touch_up.py`) spiega **meno casi per intero** di prima: fattura prima 84 → 72%, fattura dopo 85 → 55%,
+  EC prima 92 → 60%, EC dopo 71 → 32%. In cambio meno strade inutili e meno incroci. «Completo» non cambia.
+- Correzioni e precision si leggono dalle strade dei blocchi (`paths.py`): stessi numeri, da 10 a 500 volte piu' veloci. In laboratorio il motore
+  passa a 0,5-1,4 s per log del concorso (2019: 8,8 s) con gli stessi voti; sul prodotto e' in misura.
+- I 258 s per creare 7 processi non sono ancora rimisurati dalle schermate: i 7 disegni ora richiedono circa 23 s.
+- **Prossimi passi**: misura sul prodotto della versione nuova, ritocchi anche per il concorso, passi ripetuti in punti diversi, scelte che
   dipendono da scelte lontane, rami inclusivi, disegno troppo potato sui log puliti (2017, 2022). Poi misura intera sul prodotto.
 - Limite noto: su Sepsis e BPIC 2012 il disegno segue molti più casi ma ha più incroci ed è meno preciso.
 - Consegna del concorso entro l'8 gennaio 2027: Sohayb deve chiedere il link a Eric Verbeek.
