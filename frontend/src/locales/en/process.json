@@ -1603,7 +1603,7 @@
         "enable": "Enablement",
         "enableHint": "When the activity became ready to run, if the system records it (e.g. enable_time in logs exported from DeliR). Without it, waiting before the first activity is not measured.",
         "timestamp": "Timestamp",
-        "lifecycle": "Lifecycle (start/complete)",
+        "lifecycle": "Activity state (start, suspension, completion)",
         "resource": "Resource",
         "role": "Role",
         "cost": "Cost",
@@ -1676,7 +1676,7 @@
         "possible_duplicate": "events with the same case, activity, time and resource but other data that differs: all kept",
         "merged_duplicate": "events with the same case, activity, time and resource: one kept, as you chose",
         "unpaired_start": "activity starts excluded because no matching completion was found",
-        "unknown_lifecycle": "rows excluded because the activity status is unrecognised",
+        "unknown_lifecycle": "rows with a state without an assigned meaning, excluded",
         "unreadable_number": "unreadable numbers, value left empty",
         "unreadable_date": "unreadable attribute dates, value left empty",
         "case_attribute_conflict": "case attributes with different values in the same case, first kept",
@@ -1695,7 +1695,11 @@
         "repeated_event_id": "events with an identifier already in use, repetitions excluded",
         "repeated_object_id": "objects with an identifier already in use, first one kept",
         "undeclared_type": "event or object types not declared in the file, read anyway",
-        "undeclared_attribute": "attributes not declared in the file, read as text"
+        "undeclared_attribute": "attributes not declared in the file, read as text",
+        "never_started": "activities scheduled and never started, excluded",
+        "interrupted": "activities started and interrupted before completion, excluded",
+        "cancelled": "activities cancelled before starting, excluded",
+        "out_of_sequence": "state changes without a running activity to refer to, ignored"
       },
       "kpis": "Observed time and cost",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",
@@ -1713,7 +1717,8 @@
         "notInLog": "Not in the log",
         "notMeasurable": "Not measurable",
         "timedCases_one": "on {{count, number}} case out of {{total, number}}",
-        "timedCases_other": "on {{count, number}} cases out of {{total, number}}"
+        "timedCases_other": "on {{count, number}} cases out of {{total, number}}",
+        "paused": "of which {{duration}} suspended"
       },
       "identical": {
         "keep": "Keep all rows",
@@ -2437,6 +2442,32 @@
         "exporting": "Exporting…",
         "exportFailed": "Export failed",
         "apply": "Start analysis"
+      },
+      "lifecycle": {
+        "title": "Activity states",
+        "hint": "The meaning of each state determines waiting, processing and excluded executions. Time between suspension and resumption is waiting.",
+        "unknown_one": "{{count}} state without a meaning: rows excluded from the results",
+        "unknown_other": "{{count}} states without a meaning: rows excluded from the results",
+        "column": {
+          "value": "State in the file",
+          "meaning": "Meaning",
+          "rows": "Rows"
+        },
+        "empty": "(empty)",
+        "meaningOf": "Meaning of {{value}}",
+        "unassigned": "To be assigned",
+        "apply": "Update the analysis",
+        "phase": {
+          "schedule": "Scheduled",
+          "assign": "Assigned",
+          "start": "Started",
+          "suspend": "Suspended",
+          "resume": "Resumed",
+          "complete": "Completed",
+          "abort": "Interrupted",
+          "cancel": "Cancelled",
+          "ignore": "Disregard"
+        }
       }
     },
     "queue": {

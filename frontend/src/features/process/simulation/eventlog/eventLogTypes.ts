@@ -21,6 +21,14 @@ const attributeColumnSchema = z.object({
 const objectColumnSchema = z.object({ column: z.string(), name: z.string() });
 export type ObjectColumn = z.infer<typeof objectColumnSchema>;
 
+export const LIFECYCLE_PHASES = ["schedule", "assign", "start", "suspend", "resume", "complete", "abort", "cancel", "ignore"] as const;
+export type LifecyclePhase = (typeof LIFECYCLE_PHASES)[number];
+const lifecycleValueSchema = z.object({ value: z.string(), phase: z.enum(LIFECYCLE_PHASES) });
+export type LifecycleValue = z.infer<typeof lifecycleValueSchema>;
+
+const lifecycleStateSchema = z.object({ value: z.string(), rows: z.number(), phase: z.enum(LIFECYCLE_PHASES).nullable() });
+export type LifecycleState = z.infer<typeof lifecycleStateSchema>;
+
 export const columnMappingSchema = z.object({
   case_id: z.array(z.string()).min(1),
   activity: z.array(z.string()).min(1),
@@ -29,6 +37,7 @@ export const columnMappingSchema = z.object({
   enable: z.string().nullable().optional(),
   timestamp: z.string().nullable().optional(),
   lifecycle: z.string().nullable().optional(),
+  lifecycle_values: z.array(lifecycleValueSchema).optional(),
   resource: z.string().nullable().optional(),
   role: z.string().nullable().optional(),
   cost: z.string().nullable().optional(),
@@ -134,6 +143,7 @@ export const qualityReportSchema = z.object({
   // Il periodo senza le date isolate; manca nei report salvati prima che si calcolasse.
   usual_start: z.string().nullable().optional(),
   usual_end: z.string().nullable().optional(),
+  lifecycle: z.array(lifecycleStateSchema).default([]),
 });
 export type QualityReport = z.infer<typeof qualityReportSchema>;
 
@@ -177,6 +187,8 @@ export const eventLogSummarySchema = z
     waiting: z.object({ avg: z.number() }).loose().nullable(),
     processing: z.object({ avg: z.number() }).loose().nullable(),
     timedCases: z.number().optional(),
+    // La parte dell'attesa in cui il lavoro era sospeso, se il log lo registra.
+    paused: z.object({ avg: z.number() }).optional(),
     throughputPerHour: z.number(),
     cost: z.object({ total: z.number(), perCase: z.number().nullable() }).loose().nullable(),
     timing: z.enum(["start_and_end", "complete_only", "mixed"]),

@@ -57,6 +57,7 @@ import { ConformanceStep } from "./ConformanceStep";
 import { CoverageForm } from "./CoverageForm";
 import { DocumentsStep } from "./DocumentsStep";
 import { DrawingStep } from "./DrawingStep";
+import { LifecycleStates } from "./LifecycleStates";
 import { LogObjects, ObjectColumns } from "./LogObjects";
 import { AnalysedObject, OcelExport } from "./ObjectLog";
 import { RulesStep } from "./RulesStep";
@@ -705,7 +706,7 @@ function ColumnsForm({ draft, columns, onChange }: {
       ) : (
         <>
           <ColumnSelect label={t("simulation.eventLog.field.timestamp")} value={draft.timestamp} columns={columns} onChange={(timestamp) => onChange({ timestamp })} />
-          <ColumnSelect label={t("simulation.eventLog.field.lifecycle")} value={draft.lifecycle} columns={columns} optional onChange={(lifecycle) => onChange({ lifecycle })} />
+          <ColumnSelect label={t("simulation.eventLog.field.lifecycle")} value={draft.lifecycle} columns={columns} optional onChange={(lifecycle) => onChange({ lifecycle, lifecycleValues: [] })} />
         </>
       )}
       <OptionalColumns draft={draft} columns={columns} onChange={onChange} />
@@ -734,7 +735,7 @@ function OptionalColumns({ draft, columns, objectTypes, onChange }: {
   return (
       <details className="sim-eventlog-advanced">
         <summary>{t("simulation.eventLog.optionalColumns")}</summary>
-        {objectTypes && <ColumnSelect label={t("simulation.eventLog.field.lifecycle")} value={draft.lifecycle} columns={columns} optional onChange={(lifecycle) => onChange({ lifecycle })} />}
+        {objectTypes && <ColumnSelect label={t("simulation.eventLog.field.lifecycle")} value={draft.lifecycle} columns={columns} optional onChange={(lifecycle) => onChange({ lifecycle, lifecycleValues: [] })} />}
         <ColumnSelect label={t("simulation.eventLog.field.resource")} value={draft.resource} columns={columns} optional onChange={(resource) => onChange({ resource })} />
         <ColumnSelect label={t("simulation.eventLog.field.role")} value={draft.role} columns={columns} optional onChange={(role) => onChange({ role })} />
         <ColumnSelect label={t("simulation.eventLog.field.cost")} value={draft.cost} columns={columns} optional onChange={(cost) => onChange({ cost })} />
@@ -875,7 +876,7 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
           <>
             <div className="sim-eventlog-tiles">
               <StatTile className="sim-eventlog-primary-metric" label={t("simulation.eventLog.kpi.cycle")} value={formatDuration(summary.cycle.avg, lang)} hint={t("simulation.eventLog.kpi.cycleRange", { duration: formatDuration(summary.cycle.p90, lang) })} />
-              <StatTile label={t("simulation.eventLog.kpi.waiting")} value={timeValue(measured?.waiting)} hint={measuredOn} />
+              <StatTile label={t("simulation.eventLog.kpi.waiting")} value={timeValue(measured?.waiting)} hint={[measured && summary.paused && t("simulation.eventLog.kpi.paused", { duration: formatDuration(summary.paused.avg, lang) }), measuredOn].filter(Boolean).join(" · ") || undefined} />
               <StatTile label={t("simulation.eventLog.kpi.processing")} value={timeValue(measured?.processing)} hint={measuredOn} />
               <StatTile label={t("simulation.eventLog.kpi.cost")} value={summary.cost ? summary.cost.total.toLocaleString(lang === "it" ? "it-IT" : "en-US", { maximumFractionDigits: 2 }) : t("simulation.eventLog.kpi.notInLog")} />
             </div>
@@ -905,6 +906,9 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
           pending={pending}
           onApply={onChoice}
         />
+      )}
+      {quality.lifecycle.length > 0 && (
+        <LifecycleStates key={`lifecycle-${analysis.event_log.mapped_at}`} states={quality.lifecycle} chosen={draft.lifecycleValues} pending={pending} onApply={(lifecycleValues) => onChoice({ lifecycleValues })} />
       )}
       <LogObjects objects={analysis.objects} />
       {quality.issues.length > 0 ? (

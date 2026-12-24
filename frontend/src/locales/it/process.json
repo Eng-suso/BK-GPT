@@ -1605,7 +1605,7 @@
         "enable": "Abilitazione",
         "enableHint": "Quando l'attività è diventata eseguibile, se il sistema lo registra (es. enable_time nei log esportati da DeliR). Senza, l'attesa prima della prima attività non si misura.",
         "timestamp": "Timestamp",
-        "lifecycle": "Ciclo di vita (inizio/completamento)",
+        "lifecycle": "Stato dell'attività (inizio, sospensione, completamento)",
         "resource": "Risorsa",
         "role": "Ruolo",
         "cost": "Costo",
@@ -1678,7 +1678,7 @@
         "possible_duplicate": "eventi con lo stesso caso, attività, momento e risorsa ma altri dati diversi: tenuti tutti",
         "merged_duplicate": "eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, come hai scelto",
         "unpaired_start": "attività avviate senza un completamento abbinato, escluse",
-        "unknown_lifecycle": "righe escluse perché lo stato dell’attività non è riconosciuto",
+        "unknown_lifecycle": "righe con uno stato senza significato assegnato, escluse",
         "unreadable_number": "numeri non leggibili, valore lasciato vuoto",
         "unreadable_date": "date negli attributi non leggibili, valore lasciato vuoto",
         "case_attribute_conflict": "attributi del caso con valori diversi nello stesso caso, tenuto il primo",
@@ -1697,7 +1697,11 @@
         "repeated_event_id": "eventi con un identificativo già usato, escluse le ripetizioni",
         "repeated_object_id": "oggetti con un identificativo già usato, tenuto il primo",
         "undeclared_type": "tipi di evento o di oggetto non dichiarati nel file, letti comunque",
-        "undeclared_attribute": "attributi non dichiarati nel file, letti come testo"
+        "undeclared_attribute": "attributi non dichiarati nel file, letti come testo",
+        "never_started": "attività pianificate e mai avviate, escluse",
+        "interrupted": "attività avviate e interrotte prima del completamento, escluse",
+        "cancelled": "attività annullate prima dell'avvio, escluse",
+        "out_of_sequence": "cambi di stato senza un'attività in corso a cui riferirsi, ignorati"
       },
       "kpis": "Tempi e costi osservati",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",
@@ -1715,7 +1719,8 @@
         "notInLog": "Non nel log",
         "notMeasurable": "Non misurabile",
         "timedCases_one": "su {{count, number}} caso di {{total, number}}",
-        "timedCases_other": "su {{count, number}} casi di {{total, number}}"
+        "timedCases_other": "su {{count, number}} casi di {{total, number}}",
+        "paused": "di cui {{duration}} in sospensione"
       },
       "identical": {
         "keep": "Mantieni tutte le righe",
@@ -2439,6 +2444,32 @@
         "exporting": "Esportazione…",
         "exportFailed": "Esportazione non riuscita",
         "apply": "Avvia analisi"
+      },
+      "lifecycle": {
+        "title": "Stati delle attività",
+        "hint": "Il significato di ogni stato determina attesa, lavorazione ed esecuzioni escluse. Il tempo fra sospensione e ripresa è attesa.",
+        "unknown_one": "{{count}} stato senza significato: righe escluse dai risultati",
+        "unknown_other": "{{count}} stati senza significato: righe escluse dai risultati",
+        "column": {
+          "value": "Stato nel file",
+          "meaning": "Significato",
+          "rows": "Righe"
+        },
+        "empty": "(vuoto)",
+        "meaningOf": "Significato di {{value}}",
+        "unassigned": "Da assegnare",
+        "apply": "Aggiorna l'analisi",
+        "phase": {
+          "schedule": "Pianificata",
+          "assign": "Assegnata",
+          "start": "Avviata",
+          "suspend": "Sospesa",
+          "resume": "Ripresa",
+          "complete": "Completata",
+          "abort": "Interrotta",
+          "cancel": "Annullata",
+          "ignore": "Non considerare"
+        }
       }
     },
     "queue": {

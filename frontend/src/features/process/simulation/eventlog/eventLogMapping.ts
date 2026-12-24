@@ -1,4 +1,4 @@
-import type { AttributeColumn, AttributeType, ColumnMapping, ObjectColumn } from "./eventLogTypes";
+import type { AttributeColumn, AttributeType, ColumnMapping, LifecycleValue, ObjectColumn } from "./eventLogTypes";
 
 /**
  * La bozza del mapping che il wizard modifica, e la sua traduzione nel
@@ -19,6 +19,8 @@ export type MappingDraft = {
   enable: string;
   timestamp: string;
   lifecycle: string;
+  /** I valori del ciclo di vita a cui il consulente ha dato un significato. */
+  lifecycleValues: LifecycleValue[];
   resource: string;
   role: string;
   cost: string;
@@ -57,6 +59,7 @@ export function emptyDraft(): MappingDraft {
     enable: "",
     timestamp: "",
     lifecycle: "",
+    lifecycleValues: [],
     resource: "",
     role: "",
     cost: "",
@@ -86,6 +89,7 @@ export function draftFromMapping(mapping: ColumnMapping): MappingDraft {
     enable: mapping.enable ?? "",
     timestamp: mapping.timestamp ?? "",
     lifecycle: mapping.lifecycle ?? "",
+    lifecycleValues: (mapping.lifecycle_values ?? []).map((one) => ({ ...one })),
     resource: mapping.resource ?? "",
     role: mapping.role ?? "",
     cost: mapping.cost ?? "",
@@ -123,6 +127,7 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     event_attributes: draft.eventAttributes,
     timestamps: { pattern: orNull(draft.pattern), timezone: draft.timezone || DEFAULT_TIMEZONE },
     numbers: { decimal: draft.decimal, thousands: draft.thousands },
+    ...(!interval && draft.lifecycle && draft.lifecycleValues.length ? { lifecycle_values: draft.lifecycleValues } : {}),
     ...(draft.objects.length ? { objects: draft.objects } : {}),
     ...(draft.mergeRepeated ? { merge_repeated: true } : {}),
     ...(draft.keepIdentical ? { keep_identical: true } : {}),
