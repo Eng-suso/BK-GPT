@@ -185,13 +185,25 @@ class Corrections:
         return self._root.around(elements)
 
 
+def _once(block: Block) -> Block:
+    """Cio' che un ciclo ripete, senza i cicli che ripetono e basta: ripetere due volte e' ripetere."""
+    if block.kind == "loop" and block.children[1].kind == "nothing":
+        return _once(block.children[0])
+    if block.kind == "choice":
+        return _made("choice", *map(_once, block.children))
+    return block
+
+
 class _Node:
     __slots__ = ("kind", "steps", "children", "empty", "_known")
 
     def __init__(self, block: Block) -> None:
         self.kind = block.kind
         self.steps = frozenset(block.steps())
-        self.children = [_Node(child) for child in block.children]
+        children = block.children
+        if block.kind == "loop" and children[1].kind == "nothing":
+            children = (_once(children[0]), children[1])
+        self.children = [_Node(child) for child in children]
         self._known: dict[Trace, int] = {}
         #: Le correzioni se qui non e' successo niente.
         self.empty = self._if_empty()
@@ -234,11 +246,12 @@ class _Node:
             return len(events) - 1
         if self.kind == "choice":
             # Un ramo senza nessuno di questi eventi li ha tutti in piu'.
+            best = self.empty + len(events)
             present = set(events)
-            return min(
-                child.around(events) if not present.isdisjoint(child.steps) else child.empty + len(events)
-                for child in self.children
-            )
+            for child in self.children:
+                if not present.isdisjoint(child.steps):
+                    best = min(best, child.around(events))
+            return best
         if self.kind == "parallel":
             return sum(child.cost(tuple(e for e in events if e in child.steps)) for child in self.children)
         return self._in_order(events) if self.kind == "sequence" else self._repeated(events)
@@ -250,7 +263,7 @@ class _Node:
         best = [pieces.cost(0, end) for end in range(len(events) + 1)]
         for child in others:
             pieces = _Pieces(child, events)
-            best = [min(best[at] + pieces.cost(at, end) for at in range(end + 1)) for end in range(len(events) + 1)]
+            best = [pieces.cheapest(best, end, best[end] + child.empty) for end in range(len(events) + 1)]
         return best[-1]
 
     def _repeated(self, events: Trace) -> int:
@@ -259,11 +272,12 @@ class _Node:
         done: list[int] = []
         again: list[int] = []
         for end in range(len(events) + 1):
-            back = min((done[at] + redo.cost(at, end) for at in range(end)), default=None)
-            ways = [body.cost(0, end), *(again[at] + body.cost(at, end) for at in range(end))]
+            # Il giro che torna indietro puo' essere vuoto, il lavoro anche: si contano dopo.
+            back = redo.cheapest(done, end) if end else None
+            least = body.cost(0, end)
             if back is not None:
-                ways.append(back + self.children[0].empty)
-            done.append(min(ways))
+                least = min(least, back + self.children[0].empty)
+            done.append(body.cheapest(again, end, least))
             stay = done[end] + self.children[1].empty
             again.append(stay if back is None else min(back, stay))
         return done[-1]
@@ -282,6 +296,18 @@ class _Pieces:
         for event in events:
             self._before.append(self._before[-1] + (event in node.steps))
         self._known: dict[tuple[int, int], int] = {}
+
+    def cheapest(self, reached: list[int], end: int, best: int | None = None) -> int:
+        """Il minimo per arrivare a ``end`` con un ultimo tratto non vuoto, partendo da ``reached``.
+
+        Un tratto non costa meno di zero: dove si parte gia' da ``best`` non si guarda.
+        """
+        if best is None:
+            best = reached[end - 1] + self.cost(end - 1, end)
+        for at in range(end - 1, -1, -1):
+            if reached[at] < best:
+                best = min(best, reached[at] + self.cost(at, end))
+        return best
 
     def cost(self, begin: int, end: int) -> int:
         first, last = self._before[begin], self._before[end]
