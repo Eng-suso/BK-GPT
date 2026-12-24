@@ -1734,7 +1734,7 @@
    }
   },
   "groups": {
-   "sha256": "87f3c2920e8a4ae35bed0a4ae4dd2e323ef9bae37bdb36014e04ae91ead75870",
+   "sha256": "fc99124c91fb31c0c9c8bb5d24daf469eebb2317bf431d495f951123e2dcb0fb",
    "values": {
     "columns": [
      [
@@ -1821,7 +1821,7 @@
          },
          {
           "kind": "step",
-          "times": 220998,
+          "times": 221010,
           "name": "Create Purchase Order Item",
           "children": [],
           "links": []
@@ -1832,125 +1832,47 @@
           "name": "",
           "children": [
            {
-            "kind": "step",
-            "times": 31208,
-            "name": "Receive Order Confirmation",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 189802,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 221010,
-          "name": "",
-          "children": [
-           {
-            "kind": "parallel",
-            "times": 207337,
+            "kind": "sequence",
+            "times": 44615,
             "name": "",
             "children": [
              {
-              "kind": "flow",
-              "times": 207018,
+              "kind": "choice",
+              "times": 44615,
               "name": "",
               "children": [
                {
                 "kind": "step",
-                "times": 18876,
+                "times": 31218,
+                "name": "Receive Order Confirmation",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "nothing",
+                "times": 13397,
+                "name": "",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": []
+             },
+             {
+              "kind": "choice",
+              "times": 44615,
+              "name": "",
+              "children": [
+               {
+                "kind": "step",
+                "times": 13964,
                 "name": "Change Quantity",
                 "children": [],
                 "links": []
                },
                {
-                "kind": "step",
-                "times": 222691,
-                "name": "Record Goods Receipt",
-                "children": [],
-                "links": []
-               }
-              ],
-              "links": [
-               [
-                1,
-                null,
-                205262
-               ],
-               [
-                null,
-                1,
-                193079
-               ],
-               [
-                1,
-                1,
-                15144
-               ],
-               [
-                0,
-                1,
-                14468
-               ],
-               [
-                null,
-                0,
-                13939
-               ],
-               [
-                0,
-                0,
-                2652
-               ],
-               [
-                1,
-                0,
-                2285
-               ],
-               [
-                0,
-                null,
-                1756
-               ]
-              ]
-             },
-             {
-              "kind": "choice",
-              "times": 207337,
-              "name": "",
-              "children": [
-               {
-                "kind": "sequence",
-                "times": 199567,
-                "name": "",
-                "children": [
-                 {
-                  "kind": "step",
-                  "times": 195873,
-                  "name": "Vendor creates invoice",
-                  "children": [],
-                  "links": []
-                 },
-                 {
-                  "kind": "step",
-                  "times": 197444,
-                  "name": "Record Invoice Receipt",
-                  "children": [],
-                  "links": []
-                 }
-                ],
-                "links": []
-               },
-               {
                 "kind": "nothing",
-                "times": 7770,
+                "times": 30651,
                 "name": "",
                 "children": [],
                 "links": []
@@ -1963,8 +1885,52 @@
            },
            {
             "kind": "nothing",
-            "times": 13673,
+            "times": 176395,
             "name": "",
+            "children": [],
+            "links": []
+           }
+          ],
+          "links": []
+         },
+         {
+          "kind": "parallel",
+          "times": 221010,
+          "name": "",
+          "children": [
+           {
+            "kind": "step",
+            "times": 221010,
+            "name": "Record Goods Receipt",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "choice",
+            "times": 221010,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 193879,
+              "name": "Vendor creates invoice",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "nothing",
+              "times": 27131,
+              "name": "",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 221010,
+            "name": "Record Invoice Receipt",
             "children": [],
             "links": []
            }
@@ -1978,14 +1944,14 @@
           "children": [
            {
             "kind": "step",
-            "times": 52720,
+            "times": 52795,
             "name": "Remove Payment Block",
             "children": [],
             "links": []
            },
            {
             "kind": "nothing",
-            "times": 168290,
+            "times": 168215,
             "name": "",
             "children": [],
             "links": []
@@ -2000,14 +1966,14 @@
           "children": [
            {
             "kind": "step",
-            "times": 173252,
+            "times": 173306,
             "name": "Clear Invoice",
             "children": [],
             "links": []
            },
            {
             "kind": "nothing",
-            "times": 47758,
+            "times": 47704,
             "name": "",
             "children": [],
             "links": []
@@ -2116,7 +2082,7 @@
          },
          {
           "kind": "step",
-          "times": 15135,
+          "times": 15182,
           "name": "Create Purchase Order Item",
           "children": [],
           "links": []
@@ -2128,14 +2094,21 @@
           "children": [
            {
             "kind": "step",
-            "times": 812,
+            "times": 816,
             "name": "Change Price",
             "children": [],
             "links": []
            },
            {
+            "kind": "step",
+            "times": 654,
+            "name": "Change Quantity",
+            "children": [],
+            "links": []
+           },
+           {
             "kind": "nothing",
-            "times": 14370,
+            "times": 13712,
             "name": "",
             "children": [],
             "links": []
@@ -2145,29 +2118,88 @@
          },
          {
           "kind": "parallel",
-          "times": 14550,
+          "times": 15182,
           "name": "",
           "children": [
            {
             "kind": "choice",
-            "times": 14550,
+            "times": 15182,
             "name": "",
             "children": [
              {
-              "kind": "loop",
-              "times": 826,
+              "kind": "step",
+              "times": 9155,
+              "name": "Vendor creates invoice",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "nothing",
+              "times": 6027,
+              "name": "",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": []
+           },
+           {
+            "kind": "choice",
+            "times": 15182,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 12492,
+              "name": "Record Goods Receipt",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "nothing",
+              "times": 2690,
+              "name": "",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": []
+           }
+          ],
+          "links": []
+         },
+         {
+          "kind": "choice",
+          "times": 15182,
+          "name": "",
+          "children": [
+           {
+            "kind": "sequence",
+            "times": 9881,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 9881,
+              "name": "Record Invoice Receipt",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "choice",
+              "times": 9881,
               "name": "",
               "children": [
                {
                 "kind": "step",
-                "times": 959,
-                "name": "Change Quantity",
+                "times": 2098,
+                "name": "Remove Payment Block",
                 "children": [],
                 "links": []
                },
                {
                 "kind": "nothing",
-                "times": 133,
+                "times": 7783,
                 "name": "",
                 "children": [],
                 "links": []
@@ -2176,10 +2208,40 @@
               "links": []
              },
              {
-              "kind": "nothing",
-              "times": 13724,
+              "kind": "choice",
+              "times": 9881,
               "name": "",
-              "children": [],
+              "children": [
+               {
+                "kind": "loop",
+                "times": 8444,
+                "name": "",
+                "children": [
+                 {
+                  "kind": "step",
+                  "times": 9186,
+                  "name": "Clear Invoice",
+                  "children": [],
+                  "links": []
+                 },
+                 {
+                  "kind": "nothing",
+                  "times": 742,
+                  "name": "",
+                  "children": [],
+                  "links": []
+                 }
+                ],
+                "links": []
+               },
+               {
+                "kind": "nothing",
+                "times": 1437,
+                "name": "",
+                "children": [],
+                "links": []
+               }
+              ],
               "links": []
              }
             ],
@@ -2187,19 +2249,19 @@
            },
            {
             "kind": "loop",
-            "times": 14523,
+            "times": 3948,
             "name": "",
             "children": [
              {
               "kind": "step",
-              "times": 75800,
-              "name": "Record Goods Receipt",
+              "times": 146402,
+              "name": "Record Service Entry Sheet",
               "children": [],
               "links": []
              },
              {
               "kind": "nothing",
-              "times": 61277,
+              "times": 142454,
               "name": "",
               "children": [],
               "links": []
@@ -2208,126 +2270,8 @@
             "links": []
            },
            {
-            "kind": "choice",
-            "times": 14550,
-            "name": "",
-            "children": [
-             {
-              "kind": "loop",
-              "times": 5604,
-              "name": "",
-              "children": [
-               {
-                "kind": "step",
-                "times": 164902,
-                "name": "Record Service Entry Sheet",
-                "children": [],
-                "links": []
-               },
-               {
-                "kind": "nothing",
-                "times": 159298,
-                "name": "",
-                "children": [],
-                "links": []
-               }
-              ],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 8946,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
-            "kind": "choice",
-            "times": 14550,
-            "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 10456,
-              "name": "Vendor creates invoice",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 4094,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 15182,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 11049,
-            "name": "Record Invoice Receipt",
-            "children": [],
-            "links": []
-           },
-           {
             "kind": "nothing",
-            "times": 4133,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 15182,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 2134,
-            "name": "Remove Payment Block",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 13048,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 15182,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 9494,
-            "name": "Clear Invoice",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 5688,
+            "times": 1353,
             "name": "",
             "children": [],
             "links": []
@@ -2465,52 +2409,82 @@
           "links": []
          },
          {
-          "kind": "flow",
-          "times": 13537,
+          "kind": "choice",
+          "times": 14498,
           "name": "",
           "children": [
            {
-            "kind": "step",
-            "times": 1340,
-            "name": "Change Quantity",
-            "children": [],
-            "links": []
+            "kind": "flow",
+            "times": 13537,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 1340,
+              "name": "Change Quantity",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "step",
+              "times": 15449,
+              "name": "Record Goods Receipt",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": [
+             [
+              1,
+              null,
+              13376
+             ],
+             [
+              null,
+              1,
+              12628
+             ],
+             [
+              1,
+              1,
+              1808
+             ],
+             [
+              0,
+              1,
+              1013
+             ],
+             [
+              null,
+              0,
+              909
+             ],
+             [
+              1,
+              0,
+              265
+             ],
+             [
+              0,
+              0,
+              166
+             ],
+             [
+              0,
+              null,
+              161
+             ]
+            ]
            },
            {
-            "kind": "step",
-            "times": 15449,
-            "name": "Record Goods Receipt",
+            "kind": "nothing",
+            "times": 961,
+            "name": "",
             "children": [],
             "links": []
            }
           ],
-          "links": [
-           [
-            1,
-            null,
-            13376
-           ],
-           [
-            null,
-            1,
-            12628
-           ],
-           [
-            0,
-            1,
-            1013
-           ],
-           [
-            null,
-            0,
-            909
-           ],
-           [
-            1,
-            0,
-            265
-           ]
-          ]
+          "links": []
          }
         ],
         "links": []
@@ -2604,30 +2578,8 @@
           "name": "",
           "children": [
            {
-            "kind": "choice",
-            "times": 1044,
-            "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 658,
-              "name": "Vendor creates invoice",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 386,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
             "kind": "step",
-            "times": 991,
+            "times": 1044,
             "name": "Create Purchase Order Item",
             "children": [],
             "links": []
@@ -2638,10 +2590,40 @@
             "name": "",
             "children": [
              {
-              "kind": "step",
+              "kind": "sequence",
               "times": 687,
-              "name": "Record Invoice Receipt",
-              "children": [],
+              "name": "",
+              "children": [
+               {
+                "kind": "step",
+                "times": 687,
+                "name": "Record Invoice Receipt",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "choice",
+                "times": 687,
+                "name": "",
+                "children": [
+                 {
+                  "kind": "step",
+                  "times": 299,
+                  "name": "Clear Invoice",
+                  "children": [],
+                  "links": []
+                 },
+                 {
+                  "kind": "nothing",
+                  "times": 388,
+                  "name": "",
+                  "children": [],
+                  "links": []
+                 }
+                ],
+                "links": []
+               }
+              ],
               "links": []
              },
              {
@@ -2653,27 +2635,27 @@
              }
             ],
             "links": []
+           }
+          ],
+          "links": []
+         },
+         {
+          "kind": "choice",
+          "times": 1044,
+          "name": "",
+          "children": [
+           {
+            "kind": "step",
+            "times": 687,
+            "name": "Vendor creates invoice",
+            "children": [],
+            "links": []
            },
            {
-            "kind": "choice",
-            "times": 1044,
+            "kind": "nothing",
+            "times": 357,
             "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 299,
-              "name": "Clear Invoice",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 745,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
+            "children": [],
             "links": []
            }
           ],
@@ -2723,7 +2705,7 @@
    }
   },
   "drawing": {
-   "sha256": "c03320963e8d31ad5a6eadf81b52cb12fd3935b6c284942eccb2f16ee9ec7d34",
+   "sha256": "f05b71fdf089fb19c0ab06fb41bd50d5c9bcaaf467a4dfbe49c87b7abd50750c",
    "values": {
     "block": {
      "kind": "sequence",
@@ -2754,7 +2736,7 @@
       },
       {
        "kind": "step",
-       "times": 251675,
+       "times": 251734,
        "name": "Create Purchase Order Item",
        "children": [],
        "links": []
@@ -2765,62 +2747,32 @@
        "name": "",
        "children": [
         {
-         "kind": "step",
-         "times": 31990,
-         "name": "Receive Order Confirmation",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "nothing",
-         "times": 219744,
-         "name": "",
-         "children": [],
-         "links": []
-        }
-       ],
-       "links": []
-      },
-      {
-       "kind": "choice",
-       "times": 251734,
-       "name": "",
-       "children": [
-        {
-         "kind": "parallel",
-         "times": 236123,
+         "kind": "sequence",
+         "times": 237927,
          "name": "",
          "children": [
           {
            "kind": "choice",
-           "times": 236123,
+           "times": 237927,
            "name": "",
            "children": [
             {
-             "kind": "loop",
-             "times": 17361,
-             "name": "",
-             "children": [
-              {
-               "kind": "step",
-               "times": 21207,
-               "name": "Change Quantity",
-               "children": [],
-               "links": []
-              },
-              {
-               "kind": "nothing",
-               "times": 3846,
-               "name": "",
-               "children": [],
-               "links": []
-              }
-             ],
+             "kind": "step",
+             "times": 16210,
+             "name": "Change Quantity",
+             "children": [],
+             "links": []
+            },
+            {
+             "kind": "step",
+             "times": 31166,
+             "name": "Receive Order Confirmation",
+             "children": [],
              "links": []
             },
             {
              "kind": "nothing",
-             "times": 218762,
+             "times": 190551,
              "name": "",
              "children": [],
              "links": []
@@ -2829,20 +2781,49 @@
            "links": []
           },
           {
-           "kind": "loop",
-           "times": 234437,
+           "kind": "parallel",
+           "times": 237927,
            "name": "",
            "children": [
             {
              "kind": "step",
-             "times": 314035,
+             "times": 237927,
              "name": "Record Goods Receipt",
              "children": [],
              "links": []
             },
             {
+             "kind": "step",
+             "times": 237927,
+             "name": "Vendor creates invoice",
+             "children": [],
+             "links": []
+            }
+           ],
+           "links": []
+          },
+          {
+           "kind": "step",
+           "times": 237927,
+           "name": "Record Invoice Receipt",
+           "children": [],
+           "links": []
+          },
+          {
+           "kind": "choice",
+           "times": 237927,
+           "name": "",
+           "children": [
+            {
+             "kind": "step",
+             "times": 55265,
+             "name": "Remove Payment Block",
+             "children": [],
+             "links": []
+            },
+            {
              "kind": "nothing",
-             "times": 79598,
+             "times": 182662,
              "name": "",
              "children": [],
              "links": []
@@ -2852,34 +2833,19 @@
           },
           {
            "kind": "choice",
-           "times": 236123,
+           "times": 237927,
            "name": "",
            "children": [
             {
-             "kind": "sequence",
-             "times": 211382,
-             "name": "",
-             "children": [
-              {
-               "kind": "step",
-               "times": 206438,
-               "name": "Vendor creates invoice",
-               "children": [],
-               "links": []
-              },
-              {
-               "kind": "step",
-               "times": 209206,
-               "name": "Record Invoice Receipt",
-               "children": [],
-               "links": []
-              }
-             ],
+             "kind": "step",
+             "times": 183138,
+             "name": "Clear Invoice",
+             "children": [],
              "links": []
             },
             {
              "kind": "nothing",
-             "times": 24741,
+             "times": 54789,
              "name": "",
              "children": [],
              "links": []
@@ -2891,52 +2857,15 @@
          "links": []
         },
         {
-         "kind": "nothing",
-         "times": 15611,
-         "name": "",
-         "children": [],
-         "links": []
-        }
-       ],
-       "links": []
-      },
-      {
-       "kind": "choice",
-       "times": 251734,
-       "name": "",
-       "children": [
-        {
          "kind": "step",
-         "times": 54845,
-         "name": "Remove Payment Block",
+         "times": 6974,
+         "name": "Delete Purchase Order Item",
          "children": [],
          "links": []
         },
         {
          "kind": "nothing",
-         "times": 196889,
-         "name": "",
-         "children": [],
-         "links": []
-        }
-       ],
-       "links": []
-      },
-      {
-       "kind": "choice",
-       "times": 251734,
-       "name": "",
-       "children": [
-        {
-         "kind": "step",
-         "times": 183028,
-         "name": "Clear Invoice",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "nothing",
-         "times": 68706,
+         "times": 6833,
          "name": "",
          "children": [],
          "links": []
@@ -2947,31 +2876,16 @@
      ],
      "links": []
     },
-    "bpmn_sha256": "ca5ee166217362d79a02a4eb21ab119bc0bbce028dbac4865d2bf21f64223723",
+    "bpmn_sha256": "c6684f27732855e2bdd79f7cc83792477027ea3a519688a0c89325bfb144b60c",
     "conformance": {
-     "fitness": 0.9954865455,
+     "fitness": 0.9721509164,
      "precision": {
-      "allowed": 4627433,
-      "unused": 496819,
-      "unused_paths": [
-       {
-        "after_id": "Passo_14",
-        "after": "Receive Order Confirmation",
-        "element_id": "Passo_60",
-        "name": "Remove Payment Block",
-        "cases": 30206
-       },
-       {
-        "after_id": "Passo_14",
-        "after": "Receive Order Confirmation",
-        "element_id": "Passo_67",
-        "name": "Clear Invoice",
-        "cases": 30206
-       }
-      ]
+      "allowed": 2580422,
+      "unused": 0,
+      "unused_paths": []
      },
      "cases": 251734,
-     "fitting_cases": 201277,
+     "fitting_cases": 170672,
      "variants": [
       {
        "activities": [
@@ -2983,8 +2897,8 @@
        ],
        "cases": 50286,
        "fitness": 1.0,
-       "produced": 36,
-       "consumed": 36,
+       "produced": 26,
+       "consumed": 26,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3001,8 +2915,8 @@
        ],
        "cases": 30798,
        "fitness": 1.0,
-       "produced": 36,
-       "consumed": 36,
+       "produced": 26,
+       "consumed": 26,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3015,13 +2929,16 @@
         "Record Goods Receipt"
        ],
        "cases": 12214,
-       "fitness": 1.0,
-       "produced": 33,
-       "consumed": 33,
-       "missing": 0,
-       "remaining": 0,
+       "fitness": 0.8814102564,
+       "produced": 13,
+       "consumed": 12,
+       "missing": 1,
+       "remaining": 2,
        "out_of_order": [],
-       "waiting": [],
+       "waiting": [
+        "Passo_30",
+        "Parallelo_25"
+       ],
        "unmodeled": []
       },
       {
@@ -3035,8 +2952,8 @@
        ],
        "cases": 11383,
        "fitness": 1.0,
-       "produced": 37,
-       "consumed": 37,
+       "produced": 27,
+       "consumed": 27,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3054,8 +2971,8 @@
        ],
        "cases": 9694,
        "fitness": 1.0,
-       "produced": 37,
-       "consumed": 37,
+       "produced": 27,
+       "consumed": 27,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3073,8 +2990,8 @@
        ],
        "cases": 8921,
        "fitness": 1.0,
-       "produced": 37,
-       "consumed": 37,
+       "produced": 27,
+       "consumed": 27,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3091,13 +3008,17 @@
         "Clear Invoice"
        ],
        "cases": 8835,
-       "fitness": 1.0,
-       "produced": 37,
-       "consumed": 37,
-       "missing": 0,
-       "remaining": 0,
-       "out_of_order": [],
-       "waiting": [],
+       "fitness": 0.9415384615,
+       "produced": 26,
+       "consumed": 25,
+       "missing": 1,
+       "remaining": 2,
+       "out_of_order": [
+        "Passo_33"
+       ],
+       "waiting": [
+        "Parallelo_25"
+       ],
        "unmodeled": []
       },
       {
@@ -3111,8 +3032,8 @@
        ],
        "cases": 7985,
        "fitness": 1.0,
-       "produced": 37,
-       "consumed": 37,
+       "produced": 27,
+       "consumed": 27,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3126,15 +3047,13 @@
        ],
        "cases": 5298,
        "fitness": 1.0,
-       "produced": 19,
-       "consumed": 19,
+       "produced": 11,
+       "consumed": 11,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
        "waiting": [],
-       "unmodeled": [
-        "Delete Purchase Order Item"
-       ]
+       "unmodeled": []
       },
       {
        "activities": [
@@ -3147,8 +3066,8 @@
        ],
        "cases": 4244,
        "fitness": 1.0,
-       "produced": 37,
-       "consumed": 37,
+       "produced": 27,
+       "consumed": 27,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3165,8 +3084,8 @@
        ],
        "cases": 4210,
        "fitness": 1.0,
-       "produced": 36,
-       "consumed": 36,
+       "produced": 26,
+       "consumed": 26,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3180,103 +3099,91 @@
         "Record Goods Receipt"
        ],
        "cases": 3723,
-       "fitness": 1.0,
-       "produced": 34,
-       "consumed": 34,
-       "missing": 0,
-       "remaining": 0,
+       "fitness": 0.8901098901,
+       "produced": 14,
+       "consumed": 13,
+       "missing": 1,
+       "remaining": 2,
        "out_of_order": [],
-       "waiting": [],
+       "waiting": [
+        "Passo_30",
+        "Parallelo_25"
+       ],
        "unmodeled": []
       },
       "… altri 11961"
      ],
      "deviations": [
       {
-       "element_id": "Passo_50",
-       "name": "Record Invoice Receipt",
-       "executed_out_of_order": 8839,
-       "left_waiting": 2395,
-       "cases_affected": 9236
+       "element_id": "Parallelo_25",
+       "name": "Parallelo_25",
+       "executed_out_of_order": 0,
+       "left_waiting": 50193,
+       "cases_affected": 50193
       },
       {
-       "element_id": "Passo_48",
+       "element_id": "Passo_30",
        "name": "Vendor creates invoice",
-       "executed_out_of_order": 8740,
+       "executed_out_of_order": 8322,
+       "left_waiting": 29138,
+       "cases_affected": 34479
+      },
+      {
+       "element_id": "Passo_33",
+       "name": "Record Invoice Receipt",
+       "executed_out_of_order": 25209,
        "left_waiting": 0,
-       "cases_affected": 8740
+       "cases_affected": 25209
       },
       {
-       "element_id": "Parallelo_22",
-       "name": "Parallelo_22",
-       "executed_out_of_order": 0,
-       "left_waiting": 7322,
-       "cases_affected": 7322
-      },
-      {
-       "element_id": "Passo_67",
-       "name": "Clear Invoice",
-       "executed_out_of_order": 5320,
-       "left_waiting": 0,
-       "cases_affected": 5320
-      },
-      {
-       "element_id": "Scelta_46",
-       "name": "Scelta_46",
-       "executed_out_of_order": 0,
-       "left_waiting": 4669,
-       "cases_affected": 4669
-      },
-      {
-       "element_id": "Scelta_45",
-       "name": "Scelta_45",
-       "executed_out_of_order": 0,
-       "left_waiting": 4208,
-       "cases_affected": 4208
-      },
-      {
-       "element_id": "Passo_60",
-       "name": "Remove Payment Block",
-       "executed_out_of_order": 2809,
-       "left_waiting": 0,
-       "cases_affected": 2809
-      },
-      {
-       "element_id": "Scelta_37",
-       "name": "Scelta_37",
-       "executed_out_of_order": 0,
-       "left_waiting": 1008,
-       "cases_affected": 1008
-      },
-      {
-       "element_id": "Scelta_38",
-       "name": "Scelta_38",
-       "executed_out_of_order": 0,
-       "left_waiting": 801,
-       "cases_affected": 801
-      },
-      {
-       "element_id": "Passo_40",
+       "element_id": "Passo_27",
        "name": "Record Goods Receipt",
-       "executed_out_of_order": 768,
-       "left_waiting": 0,
-       "cases_affected": 768
+       "executed_out_of_order": 11622,
+       "left_waiting": 468,
+       "cases_affected": 12082
       },
       {
-       "element_id": "Scelta_28",
-       "name": "Scelta_28",
+       "element_id": "Scelta_15",
+       "name": "Scelta_15",
        "executed_out_of_order": 0,
-       "left_waiting": 378,
+       "left_waiting": 7733,
+       "cases_affected": 7733
+      },
+      {
+       "element_id": "Passo_17",
+       "name": "Change Quantity",
+       "executed_out_of_order": 6624,
+       "left_waiting": 0,
+       "cases_affected": 6624
+      },
+      {
+       "element_id": "Passo_50",
+       "name": "Delete Purchase Order Item",
+       "executed_out_of_order": 1635,
+       "left_waiting": 0,
+       "cases_affected": 1635
+      },
+      {
+       "element_id": "Passo_45",
+       "name": "Clear Invoice",
+       "executed_out_of_order": 1522,
+       "left_waiting": 0,
+       "cases_affected": 1522
+      },
+      {
+       "element_id": "Passo_20",
+       "name": "Receive Order Confirmation",
+       "executed_out_of_order": 378,
+       "left_waiting": 0,
        "cases_affected": 378
       },
       {
-       "element_id": "Passo_14",
-       "name": "Receive Order Confirmation",
-       "executed_out_of_order": 372,
+       "element_id": "Passo_38",
+       "name": "Remove Payment Block",
+       "executed_out_of_order": 281,
        "left_waiting": 0,
-       "cases_affected": 372
-      },
-      "… altri 2"
+       "cases_affected": 281
+      }
      ],
      "unmodeled_activities": {
       "Block Purchase Order Item": 499,
@@ -3291,94 +3198,94 @@
       "Change Rejection Indicator": 1,
       "Change Storage Location": 364,
       "Change payment term": 7,
-      "…": 21
+      "…": 20
      },
      "step_impacts": [
       {
        "activity": "Change Price",
-       "cases_with": 11165,
-       "cases_without": 239775,
-       "typical_with": 7368240.0,
-       "typical_without": 5467920.0
-      },
-      {
-       "activity": "Delete Purchase Order Item",
-       "cases_with": 8566,
-       "cases_without": 242374,
-       "typical_with": 267180.0,
-       "typical_without": 5635200.0
+       "cases_with": 10556,
+       "cases_without": 216568,
+       "typical_with": 7693140.0,
+       "typical_without": 5957730.0
       },
       {
        "activity": "Cancel Invoice Receipt",
        "cases_with": 6459,
-       "cases_without": 244481,
-       "typical_with": 11432160.0,
-       "typical_without": 5466720.0
+       "cases_without": 220665,
+       "typical_with": 11437260.0,
+       "typical_without": 5950080.0
       },
       {
        "activity": "Vendor creates debit memo",
-       "cases_with": 5980,
-       "cases_without": 244960,
-       "typical_with": 9559710.0,
-       "typical_without": 5479560.0
+       "cases_with": 5979,
+       "cases_without": 221145,
+       "typical_with": 9564900.0,
+       "typical_without": 5964780.0
       },
       {
        "activity": "Record Service Entry Sheet",
-       "cases_with": 5604,
-       "cases_without": 245336,
-       "typical_with": 2339070.0,
-       "typical_without": 5550900.0
+       "cases_with": 2900,
+       "cases_without": 224224,
+       "typical_with": 7055220.0,
+       "typical_without": 5983920.0
       },
       {
        "activity": "Change Approval for Purchase Order",
-       "cases_with": 4315,
-       "cases_without": 246625,
-       "typical_with": 5067300.0,
-       "typical_without": 5538900.0
+       "cases_with": 4238,
+       "cases_without": 222886,
+       "typical_with": 5441700.0,
+       "typical_without": 6009000.0
       },
       {
        "activity": "Change Delivery Indicator",
-       "cases_with": 2947,
-       "cases_without": 247993,
-       "typical_with": 6911280.0,
-       "typical_without": 5532660.0
+       "cases_with": 2492,
+       "cases_without": 224632,
+       "typical_with": 7520340.0,
+       "typical_without": 5983500.0
       },
       {
        "activity": "Cancel Goods Receipt",
-       "cases_with": 2449,
-       "cases_without": 248491,
-       "typical_with": 6043080.0,
-       "typical_without": 5536920.0
+       "cases_with": 2008,
+       "cases_without": 225116,
+       "typical_with": 7522890.0,
+       "typical_without": 5987580.0
       },
       {
        "activity": "SRM: Created",
-       "cases_with": 1433,
-       "cases_without": 249507,
-       "typical_with": 5611020.0,
-       "typical_without": 5537340.0
+       "cases_with": 1388,
+       "cases_without": 225736,
+       "typical_with": 5694120.0,
+       "typical_without": 6006180.0
       },
       {
        "activity": "SRM: Complete",
-       "cases_with": 1433,
-       "cases_without": 249507,
-       "typical_with": 5611020.0,
-       "typical_without": 5537340.0
+       "cases_with": 1388,
+       "cases_without": 225736,
+       "typical_with": 5694120.0,
+       "typical_without": 6006180.0
       },
       {
        "activity": "SRM: Awaiting Approval",
-       "cases_with": 1433,
-       "cases_without": 249507,
-       "typical_with": 5611020.0,
-       "typical_without": 5537340.0
+       "cases_with": 1388,
+       "cases_without": 225736,
+       "typical_with": 5694120.0,
+       "typical_without": 6006180.0
       },
       {
        "activity": "SRM: Document Completed",
-       "cases_with": 1433,
-       "cases_without": 249507,
-       "typical_with": 5611020.0,
-       "typical_without": 5537340.0
+       "cases_with": 1388,
+       "cases_without": 225736,
+       "typical_with": 5694120.0,
+       "typical_without": 6006180.0
       },
-      "… altri 16"
+      {
+       "activity": "SRM: In Transfer to Execution Syst.",
+       "cases_with": 1388,
+       "cases_without": 225736,
+       "typical_with": 5694120.0,
+       "typical_without": 6006180.0
+      },
+      "… altri 15"
      ],
      "unobserved_elements": [],
      "excluded_variants": 0,
@@ -3388,18 +3295,18 @@
     "corrections": {
      "exact": true,
      "cases": [
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
-      "2 casi",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
       "… altri 251722"
      ],
      "excluded_cases": 0
@@ -3408,10 +3315,6 @@
      {
       "activity": "Change Price",
       "cases": 11224
-     },
-     {
-      "activity": "Delete Purchase Order Item",
-      "cases": 8839
      },
      {
       "activity": "Cancel Invoice Receipt",
@@ -3453,7 +3356,11 @@
       "activity": "SRM: Created",
       "cases": 1440
      },
-     "… altri 21"
+     {
+      "activity": "SRM: Document Completed",
+      "cases": 1440
+     },
+     "… altri 20"
     ],
     "measured": [
      {
@@ -3466,93 +3373,93 @@
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Gateway_phase_1_outcome_phase_2",
+      "target_id": "Flow_Scelta_11_to_Scelta_14",
       "parent_id": "Scelta_11",
-      "value": 12.89,
-      "observations": 232670,
+      "value": 92.58,
+      "observations": 185682,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Gateway_phase_1_outcome_phase_2_2",
+      "target_id": "Flow_Scelta_11_to_Passo_50",
       "parent_id": "Scelta_11",
-      "value": 87.11,
-      "observations": 232670,
+      "value": 3.74,
+      "observations": 185682,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_18_to_Parallelo_21",
-      "parent_id": "Scelta_18",
-      "value": 93.3,
-      "observations": 232670,
+      "target_id": "Flow_Scelta_11_to_Scelta_12",
+      "parent_id": "Scelta_11",
+      "value": 3.68,
+      "observations": 185682,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_18_to_Scelta_19",
-      "parent_id": "Scelta_18",
-      "value": 6.7,
-      "observations": 232670,
+      "target_id": "Flow_Scelta_14_to_Passo_17",
+      "parent_id": "Scelta_14",
+      "value": 4.36,
+      "observations": 171907,
+      "reasons": []
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_14_to_Passo_20",
+      "parent_id": "Scelta_14",
+      "value": 15.13,
+      "observations": 171907,
+      "reasons": []
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_14_to_Scelta_15",
+      "parent_id": "Scelta_14",
+      "value": 80.51,
+      "observations": 171907,
       "reasons": []
      },
      {
       "kind": "branch",
       "target_id": "Flow_Scelta_2_to_Passo_5",
       "parent_id": "Scelta_2",
-      "value": 18.78,
-      "observations": 232670,
+      "value": 18.33,
+      "observations": 185682,
       "reasons": []
      },
      {
       "kind": "branch",
       "target_id": "Flow_Scelta_2_to_Scelta_3",
       "parent_id": "Scelta_2",
-      "value": 81.22,
-      "observations": 232670,
+      "value": 81.67,
+      "observations": 185682,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_24_to_Scelta_27",
-      "parent_id": "Scelta_24",
-      "value": 6.73,
-      "observations": 217074,
+      "target_id": "Flow_Scelta_35_to_Passo_38",
+      "parent_id": "Scelta_35",
+      "value": 19.43,
+      "observations": 171907,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_24_to_Scelta_25",
-      "parent_id": "Scelta_24",
-      "value": 93.27,
-      "observations": 217074,
+      "target_id": "Flow_Scelta_35_to_Scelta_36",
+      "parent_id": "Scelta_35",
+      "value": 80.57,
+      "observations": 171907,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_28_to_Scelta_27",
-      "parent_id": "Scelta_28",
-      "value": 13.93,
-      "observations": 16975,
+      "target_id": "Flow_Scelta_42_to_Passo_45",
+      "parent_id": "Scelta_42",
+      "value": 86.52,
+      "observations": 171907,
       "reasons": []
      },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_28_to_Scelta_25",
-      "parent_id": "Scelta_28",
-      "value": 86.07,
-      "observations": 16975,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_38_to_Scelta_37",
-      "parent_id": "Scelta_38",
-      "value": 22.09,
-      "observations": 278637,
-      "reasons": []
-     },
-     "… altri 7"
+     "… altri 1"
     ],
     "steps": [
      "Create Purchase Order Item",
@@ -3563,33 +3470,34 @@
      "Remove Payment Block",
      "Create Purchase Requisition Item",
      "Receive Order Confirmation",
-     "Change Quantity"
+     "Change Quantity",
+     "Delete Purchase Order Item"
     ]
    }
   }
  },
  "run": {
-  "commit": "67d0f15174d5e501c5b2629fd9d5e75ab62e6df9",
+  "commit": "249010e278b7d55d43078a3eb27797dcfddec999",
   "engine_changes": false,
-  "ran_at": "2026-12-24T19:47:45+00:00",
+  "ran_at": "2026-12-24T19:54:09+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 7642,
+  "peak_mb": 7643,
   "seconds": {
-   "read": 73.74,
-   "map": 29.31,
+   "read": 71.85,
+   "map": 25.19,
    "mapping": 0.0,
-   "kpi": 14.9,
-   "comparisons": 25.03,
-   "timings": 10.06,
-   "diagnostics": 44.65,
-   "documents": 29.37,
-   "rules": 45.98,
-   "codes": 6.86,
-   "groups": 21.22,
-   "drawing": 44.36
+   "kpi": 14.53,
+   "comparisons": 19.82,
+   "timings": 12.14,
+   "diagnostics": 46.04,
+   "documents": 26.96,
+   "rules": 43.26,
+   "codes": 4.84,
+   "groups": 15.07,
+   "drawing": 39.66
   }
  }
 }
