@@ -5,9 +5,9 @@ import { http } from "@/lib/http";
 import { spreadSchema } from "./eventLogTypes";
 
 /** Abbinati, dalla prova piu' forte alla piu' debole (backend: `documents.Linked`). */
-export const LINKED = ["reference", "only", "order"] as const;
+export const LINKED = ["reference", "amount", "only", "order"] as const;
 /** Che cosa non torna, prima cio' che puo' costare di piu'. */
-export const TO_CHECK = ["repeated", "more_second", "no_first", "first_cancelled", "other_reference", "no_second", "second_cancelled", "more_first", "early"] as const;
+export const TO_CHECK = ["over", "ahead", "repeated", "more_second", "no_first", "first_cancelled", "other_reference", "no_second", "second_cancelled", "under", "more_first", "several_ways", "early"] as const;
 export type Finding = (typeof TO_CHECK)[number] | (typeof LINKED)[number] | "recent";
 
 const documentsSchema = z.object({
@@ -30,9 +30,13 @@ const documentsSchema = z.object({
     early: z.number(),
     early_cases: z.number(),
     repeated_cases: z.number(),
+    balance: z.object({ cases: z.number(), balanced: z.number(), over: z.number(), under: z.number(), ahead: z.number(), unknown: z.number() }).nullable(),
   })),
   references: z.array(z.string()),
   reference: z.string().nullable(),
+  amounts: z.array(z.string()),
+  flat_amounts: z.array(z.string()),
+  amount: z.string().nullable(),
 });
 export type Documents = z.infer<typeof documentsSchema>;
 export type DocumentPair = Documents["pairs"][number];
@@ -44,15 +48,27 @@ const documentCasesSchema = z.object({
 
 export type DocumentKind = { step: string; cancelledBy: string };
 /** Senza documenti scelti risponde con quelli riconosciuti dal nome. */
-export type DocumentChoices = { kinds: DocumentKind[]; reference: string };
+export type DocumentChoices = {
+  kinds: DocumentKind[];
+  reference: string;
+  /** La colonna con importo o quantita'; vuota: non si confrontano. */
+  amount: string;
+  /** Vale la piu' larga delle due. */
+  tolerance: { percent: number; value: number };
+};
 
-function asQuery({ kinds, reference }: DocumentChoices): URLSearchParams {
+function asQuery({ kinds, reference, amount, tolerance }: DocumentChoices): URLSearchParams {
   const query = new URLSearchParams();
   for (const kind of kinds) {
     query.append("step", kind.step);
     query.append("cancelled_by", kind.cancelledBy);
   }
   if (reference) query.set("reference", reference);
+  if (amount) {
+    query.set("amount", amount);
+    query.set("tolerance_percent", String(tolerance.percent));
+    query.set("tolerance_value", String(tolerance.value));
+  }
   return query;
 }
 

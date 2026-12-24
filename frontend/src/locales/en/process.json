@@ -2245,7 +2245,11 @@
           "second_cancelled": "“{{second}}” cancelled and not redone",
           "more_first": "More “{{first}}” than “{{second}}”",
           "early": "“{{second}}” recorded before “{{first}}”",
-          "recent": "“{{first}}” still waiting"
+          "recent": "“{{first}}” still waiting",
+          "over": "“{{second}}” total higher than “{{first}}”",
+          "under": "“{{second}}” total lower than “{{first}}”",
+          "ahead": "“{{second}}” ahead of the “{{first}}” total",
+          "several_ways": "Amounts compatible with several matches"
         },
         "why": {
           "repeated": "It may be a duplicate or a payment in instalments.",
@@ -2258,13 +2262,18 @@
           "more_first": "One can cover several, like a monthly invoice. The file does not say which.",
           "early": "The order is the reverse of the one chosen.",
           "recent": "The file ends before it is late: this is not a problem.",
-          "no_second_untimed": "It is not there. The file does not show how long it usually takes, so it may still arrive."
+          "no_second_untimed": "It is not there. The file does not show how long it usually takes, so it may still arrive.",
+          "over": "Difference beyond the tolerance.",
+          "under": "Difference beyond the tolerance: outstanding amount or partial document.",
+          "ahead": "Final totals match, but the total was exceeded before all earlier documents were recorded.",
+          "several_ways": "Several combinations of documents give the same total: the match cannot be determined."
         },
         "how": "How they were matched",
         "proof": {
           "reference": "Same document number: certain",
           "only": "One of each in the case: the only possible match",
-          "order": "As many of one as of the other: first with first, inferred from the order"
+          "order": "As many of one as of the other: first with first, inferred from the order",
+          "amount": "Matching amount: only possible combination"
         },
         "documentsHead": "Documents"
       },
@@ -2318,6 +2327,21 @@
         "method": "Method: Inductive Miner (IMf). The percentages on the paths are the share of passages observed.",
         "open": "Open the drawing",
         "openLabel": "Open the drawing of {{name}}"
+      },
+      "amounts": {
+        "title": "Amounts and quantities",
+        "hint": "Comparison of document totals within each case. The amount also matches one document to several, when only one combination is possible.",
+        "column": "Amount or quantity",
+        "none": "No comparison",
+        "percent": "Tolerance (%)",
+        "value": "Tolerance (value)",
+        "missing": "No column with the amount or quantity of each document.",
+        "balanced": "Matching totals",
+        "balancedOf": "{{value}} of {{total}} cases",
+        "unknown_one": "{{value}} case not comparable: amount missing or not numeric.",
+        "unknown_other": "{{value}} cases not comparable: amount missing or not numeric.",
+        "flat": "“{{column}}”: same value on every document of a case",
+        "flatHint": "Check that it is the amount of each document and not the case total: if so, the sum counts it several times."
       }
     },
     "queue": {

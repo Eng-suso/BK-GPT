@@ -2247,7 +2247,11 @@
           "second_cancelled": "«{{second}}» annullato e non rifatto",
           "more_first": "Più «{{first}}» che «{{second}}»",
           "early": "«{{second}}» registrato prima di «{{first}}»",
-          "recent": "«{{first}}» ancora in attesa"
+          "recent": "«{{first}}» ancora in attesa",
+          "over": "Totale «{{second}}» superiore a «{{first}}»",
+          "under": "Totale «{{second}}» inferiore a «{{first}}»",
+          "ahead": "«{{second}}» in anticipo sul totale «{{first}}»",
+          "several_ways": "Importi compatibili con più abbinamenti"
         },
         "why": {
           "repeated": "Può essere un doppione o un pagamento a rate.",
@@ -2260,13 +2264,18 @@
           "more_first": "Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali.",
           "early": "L'ordine è invertito rispetto a quello scelto.",
           "recent": "Il file finisce prima che sia in ritardo: non è un problema.",
-          "no_second_untimed": "Non c'è. Il file non dice quanto ci vuole di solito, quindi può ancora arrivare."
+          "no_second_untimed": "Non c'è. Il file non dice quanto ci vuole di solito, quindi può ancora arrivare.",
+          "over": "Differenza oltre la tolleranza impostata.",
+          "under": "Differenza oltre la tolleranza impostata: importo residuo o documento parziale.",
+          "ahead": "Totale finale coincidente, ma superato prima della registrazione di tutti i documenti precedenti.",
+          "several_ways": "Più combinazioni di documenti danno lo stesso totale: abbinamento non determinabile."
         },
         "how": "Come sono stati abbinati",
         "proof": {
           "reference": "Stesso numero di documento: certo",
           "only": "Uno per tipo nel caso: l'unico abbinamento possibile",
-          "order": "Tanti quanti: il primo con il primo, dedotto dall'ordine"
+          "order": "Tanti quanti: il primo con il primo, dedotto dall'ordine",
+          "amount": "Importo coincidente: unica combinazione possibile"
         },
         "documentsHead": "Documenti"
       },
@@ -2320,6 +2329,21 @@
         "method": "Metodo: Inductive Miner (IMf). Le percentuali sulle strade del disegno sono la quota di passaggi osservati.",
         "open": "Apri il disegno",
         "openLabel": "Apri il disegno di {{name}}"
+      },
+      "amounts": {
+        "title": "Importi e quantità",
+        "hint": "Confronto tra i totali dei documenti di ogni caso. L'importo abbina anche un documento a più documenti, se la combinazione possibile è una sola.",
+        "column": "Importo o quantità",
+        "none": "Nessun confronto",
+        "percent": "Tolleranza (%)",
+        "value": "Tolleranza (valore)",
+        "missing": "Nessuna colonna con l'importo o la quantità del singolo documento.",
+        "balanced": "Totali coincidenti",
+        "balancedOf": "{{value}} di {{total}} casi",
+        "unknown_one": "{{value}} caso non confrontabile: importo assente o non numerico.",
+        "unknown_other": "{{value}} casi non confrontabili: importo assente o non numerico.",
+        "flat": "«{{column}}»: stesso valore su tutti i documenti del caso",
+        "flatHint": "Verificare che sia l'importo del singolo documento e non il totale del caso: in quel caso la somma lo conta più volte."
       }
     },
     "queue": {

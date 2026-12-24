@@ -1,15 +1,16 @@
 import { emptyDraft, type MappingDraft } from "./eventLogMapping";
 
 const aliases: Record<string, string[]> = {
-  caseId: ["caseid", "case", "caseconceptname", "traceid", "processinstanceid", "processid", "idcaso", "idpratica", "idordine", "ordine", "pratica"],
+  caseId: ["caseid", "case", "caseconceptname", "traceid", "processinstanceid", "processid", "idcaso", "idpratica", "idordine", "ordine", "pratica", "order", "orderid", "ticket", "ticketid", "request", "requestid", "richiesta", "idrichiesta"],
   activity: ["activity", "activityname", "conceptname", "eventname", "task", "taskname", "attivita", "nomeattivita", "fase", "azione"],
   start: ["start", "starttime", "starttimestamp", "startedat", "inizio", "datainizio", "orainizio"],
   end: ["end", "endtime", "endtimestamp", "completedat", "completiontime", "fine", "datafine", "orafine", "completamento"],
   timestamp: ["timestamp", "timetimestamp", "eventtime", "datetime", "dataora", "dataevento"],
   lifecycle: ["lifecycle", "lifecycletransition", "transition", "statoevento"],
-  resource: ["resource", "orgresource", "user", "utente", "operatore", "esecutore"],
+  resource: ["resource", "orgresource", "user", "utente", "operatore", "esecutore", "employee", "dipendente"],
   role: ["role", "orgrole", "ruolo"],
-  cost: ["cost", "amount", "costo", "importo"],
+  // Un importo e' di solito il valore del documento: sommato come costo dell'attivita' darebbe un totale senza senso.
+  cost: ["cost", "costo"],
   enable: ["enable", "enabletime", "enabledat", "abilitazione"],
 };
 
