@@ -91,6 +91,18 @@ def test_two_processes_without_a_common_event_are_linked_by_the_consultant(linke
     assert linked.saved() == [("confirmed", "consultant", [])]
 
 
+def test_a_link_back_to_an_earlier_process_is_a_return(linked):
+    """Aggiunto a mano o no, un ritorno non cambia chi viene prima sulla mappa."""
+    bills = linked.process("Fatture")
+    linked.say("confirmed")
+    linked.call("put", linked.path(linked.store, bills), {"state": "confirmed"})
+    linked.call("put", linked.path(bills, linked.buy), {"state": "confirmed"})
+    found = linked.call("get", f"/clients/{linked.id}/process-handoffs")
+    assert {(one["from_process_id"], one["to_process_id"]): one["goes_back"] for one in found} == {
+        (linked.buy, linked.store): False, (linked.store, bills): False, (bills, linked.buy): True,
+    }
+
+
 def test_an_archived_process_takes_its_links_out_of_sight(linked):
     linked.say("confirmed")
     linked.call("post", f"/processes/{linked.store}/archive", {})
