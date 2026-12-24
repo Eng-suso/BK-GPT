@@ -214,8 +214,8 @@ def test_the_quality_report_says_what_the_file_got_wrong():
     issues = {issue.code: issue for issue in quality.issues}
     assert (issues["event_link_to_nowhere"].count, issues["event_link_to_nowhere"].rows) == (1, [5])
     assert issues["repeated_event_id"].count == 1
-    assert quality.rows_read == 14
-    assert quality.rows_read - quality.rows_excluded == quality.events == 5
+    # Gli eventi che non riguardano l'ordine non sono righe sbagliate: solo la ripetizione e' esclusa.
+    assert (quality.rows_read, quality.rows_excluded, issues["outside_viewpoint"].count, quality.events) == (14, 1, 8, 5)
 
 
 def test_links_written_for_an_event_that_is_not_there_are_counted():

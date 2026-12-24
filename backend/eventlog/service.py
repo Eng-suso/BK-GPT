@@ -47,6 +47,7 @@ from backend.schemas.eventlog import (
     EventLogTimingsResponse,
     MeasuredParameterResponse,
     MeasuredParametersResponse,
+    ObjectTypeChoice,
     ObjectTypeResponse,
     QualityReportResponse,
     ResourceMatchReportResponse,
@@ -662,4 +663,7 @@ def _preview_response(value: Preview) -> EventLogPreviewResponse:
         columns=list(value.columns),
         row_count=value.row_count,
         sample_rows=[list(row) for row in value.sample_rows],
+        object_types=[
+            ObjectTypeChoice(name=name, objects=objects, events=events) for name, (objects, events) in value.object_types.items()
+        ],
     )

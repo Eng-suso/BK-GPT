@@ -8,6 +8,7 @@ caso da cui si guarda.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -40,6 +41,8 @@ class LinkedRows:
     refs: dict[str, ObjectRef]
     history: History
     columns: dict[int, _Column]
+    #: Per ogni tipo dichiarato: quanti oggetti ha, e quanti eventi ne toccano almeno uno.
+    counts: dict[str, tuple[int, int]]
 
     def own(self, index: int, position: int, case_id: str) -> str | None:
         """La cella dal punto di vista di quel caso; ``None`` se la colonna non parla del suo tipo di oggetto."""
@@ -105,6 +108,7 @@ def linked_rows(log: Ocel, broken: dict[BrokenRule, Broken]) -> tuple[tuple[str,
     roles: dict[Link, EventObject] = {}
     events: list[tuple[EventObject, ...]] = []
     rows: list[tuple[str, ...]] = []
+    concerning: Counter[str] = Counter()
     for event in log.events:
         # Gli eventi con gli stessi oggetti condividono lo stesso riferimento: `object_log` li controlla una volta.
         concerned = touched.get(event.links)
@@ -119,6 +123,7 @@ def linked_rows(log: Ocel, broken: dict[BrokenRule, Broken]) -> tuple[tuple[str,
         by_type: dict[str, dict[str, None]] = {}
         for ref, _ in concerned:
             by_type.setdefault(ref.type, {})[ref.id] = None
+        concerning.update(by_type.keys())
         when: datetime | None = moment(event.time)
         for position, column in columns.items():
             ids = by_type.get(column.type)
@@ -132,7 +137,9 @@ def linked_rows(log: Ocel, broken: dict[BrokenRule, Broken]) -> tuple[tuple[str,
                 cell = JOINER.join(values) if any(values) else ""
             row[position] = known.setdefault(cell, cell)
         rows.append(tuple(row))
-    return tuple(header), tuple(rows), LinkedRows(log, broken, tuple(events), refs, history, columns)
+    declared = Counter(one.type for one in log.objects)
+    counts = {kind: (declared[kind], concerning[kind]) for kind in log.object_types}
+    return tuple(header), tuple(rows), LinkedRows(log, broken, tuple(events), refs, history, columns, counts)
 
 
 def _free(name: str, taken: set[str]) -> str:

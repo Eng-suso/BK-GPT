@@ -70,12 +70,22 @@ class EventLogResponse(BaseModel):
     origin: EventLogOrigin | None = None
 
 
+class ObjectTypeChoice(BaseModel):
+    """Un tipo di oggetto di un log OCEL, fra cui il consulente sceglie da dove guardare il processo."""
+
+    name: str
+    objects: int
+    # Gli eventi che ne riguardano almeno uno.
+    events: int
+
+
 class EventLogPreviewResponse(BaseModel):
     format: EventLogFormat
     delimiter: str | None
     columns: list[str]
     row_count: int
     sample_rows: list[list[str]]
+    object_types: list[ObjectTypeChoice] = Field(default_factory=list)
 
 
 class UploadedEventLogResponse(EventLogResponse):

@@ -8,7 +8,7 @@ zero: il report di qualita' dice perche'.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from backend.eventlog.bpmn_match import MatchReport, ModelElement, apply_confirmed, suggest_matches
@@ -27,6 +27,8 @@ class Preview:
     columns: tuple[str, ...]
     row_count: int
     sample_rows: tuple[tuple[str, ...], ...]
+    #: Per un log a oggetti: ogni tipo, quanti oggetti ha e quanti eventi lo riguardano.
+    object_types: dict[str, tuple[int, int]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +50,7 @@ def preview(table: Table, rows: int = PREVIEW_ROWS, offset: int = 0) -> Preview:
         columns=table.header,
         row_count=len(table.rows),
         sample_rows=table.rows[offset:offset + rows],
+        object_types=table.linked.counts if table.linked else {},
     )
 
 

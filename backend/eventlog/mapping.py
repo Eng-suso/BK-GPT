@@ -241,7 +241,7 @@ _MESSAGES: dict[IssueCode, str] = {
 _EXCLUDING: set[IssueCode] = {
     "missing_case_id", "missing_activity", "missing_timestamp", "unreadable_timestamp",
     "end_before_start", "duplicate_event", "merged_duplicate", "unpaired_start", "unknown_lifecycle",
-    "dropped_outside_period", "dropped_cut", "outside_viewpoint", "repeated_event_id",
+    "dropped_outside_period", "dropped_cut", "repeated_event_id",
 }
 
 
