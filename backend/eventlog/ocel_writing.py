@@ -19,7 +19,8 @@ from typing import Any, Literal
 from xml.sax.saxutils import escape, quoteattr
 
 from backend.eventlog.export import Exported
-from backend.eventlog.mapping import AttributeType, ColumnMapping
+from backend.eventlog.formats import AttributeType
+from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.ocel import EPOCH, Link, Ocel, OcelEvent, OcelObject, OcelValue, ValueType, as_text, object_ids, typed
 from backend.eventlog.readers import Table
@@ -43,7 +44,7 @@ def from_table(log: EventLog, table: Table, mapping: ColumnMapping) -> Ocel:
     }
     named = object_ids(one for found in touched.values() for one in found)
     own: dict[str, ValueType] = {item.name: _TYPES[item.type] for item in mapping.event_attributes}
-    ours: dict[str, ValueType] = {"start": "time", "enabled": "time", "resource": "string", "role": "string", "cost": "float"}
+    ours: dict[str, ValueType] = {"start": "time", "enabled": "time", "resource": "string", "role": "string", "cost": "float", "suspended": "float"}
     # Un attributo del consulente con lo stesso nome di uno nostro resta suo.
     names = {name: name if name not in own else f"{name} (DeliR)" for name in ours}
     kinds = {**{names[name]: kind for name, kind in ours.items()}, **own}
@@ -52,7 +53,9 @@ def from_table(log: EventLog, table: Table, mapping: ColumnMapping) -> Ocel:
     for event in log.events:
         values: dict[str, object] = {
             **event.attributes,
-            **{names[name]: getattr(event, name) for name in ours},
+            **{names[name]: getattr(event, name) for name in ours if name != "suspended"},
+            # Secondi fra inizio e fine in cui l'attivita' era ferma.
+            names["suspended"]: event.paused() or None,
         }
         written = tuple([(name, _written(value)) for name, value in values.items() if value is not None])
         types = event_types.setdefault(event.activity, {})
