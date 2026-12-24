@@ -705,6 +705,14 @@
         "inspector": "By start time",
         "inspectorWindow": "{{days}} {{begin}}–{{end}}: {{change}}"
       },
+      "batch": {
+        "toggle": "Batch execution",
+        "hint": "The activity starts only on the selected days at the given time; cases ready earlier wait for the next batch.",
+        "days": "Days",
+        "time": "Start time",
+        "issue": "Select at least one day and a time.",
+        "inspector": "Batch execution: {{days}}, at {{time}}"
+      },
       "instances": {
         "label": "Instances per case",
         "hint": "Multi-instance over a collection: the BPMN does not say how many instances a case has. Set how many a typical case has; each instance has the duration and role above, {{mode}}. Without it the activity runs once.",

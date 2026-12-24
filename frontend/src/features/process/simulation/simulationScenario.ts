@@ -20,6 +20,7 @@ import {
 import { BAND_ATTRIBUTE_NAME, arrivalBandIssues, arrivalBandsInput, sanitizeArrivalBands, type ArrivalBandDraft } from "./arrivalBands";
 import { instancesIssue } from "./instances";
 import { arrivalMonthIssues, arrivalMonthsInput, monthsNeedPoisson, sanitizeArrivalMonths, type ArrivalMonthDraft } from "./arrivalMonths";
+import { batchValid, sanitizeBatch, type BatchDraft } from "./taskBatch";
 import { durationWindowIssues, durationWindowsInput, sanitizeDurationWindows, type DurationWindowDraft } from "./durationWindows";
 import {
   reworkInput,
@@ -100,6 +101,8 @@ export type TaskDraft = DurationDraft & {
   rework?: ReworkDraft;
   /** SIM-33b: la durata cambia con l'ora in cui l'attività inizia. */
   durationWindows?: DurationWindowDraft[];
+  /** CORE-M7: l'attività parte a lotti, in giorni e ora fissi. */
+  batch?: BatchDraft;
   /** SIM-11h: istanze per caso di una multi-istanza che il BPMN non fissa. Assente = una. */
   instances?: number;
   /** SIM-31b: finita l'attività, il caso riceve un esito che le regole a valle leggono. */
@@ -293,6 +296,7 @@ export function scenarioParameterIssues(draft: ScenarioDraft) {
     // Una durata per categoria su un attributo tolto o non a categorie va rivista.
     || (task.durationBy !== undefined && durationVariants(task, attributes) === null)
     || durationWindowIssues(task.durationWindows ?? []).some((issue) => issue !== null)
+    || !batchValid(task.batch)
     || instancesIssue(task.instances) !== null).length
     + Object.values(draft.waits ?? {}).filter((wait) => taskDurationIssue(wait) !== null).length;
   const calendars = (draft.calendars ?? []).filter((calendar) => calendarIssue(calendar) !== null).length;
@@ -540,6 +544,7 @@ export function scenarioToInput(
         ...(task.outcome ? { outcome: outcomeInput(task.outcome) } : {}),
         ...(task.removable ? { removable: true } : {}),
         ...(task.durationWindows?.length ? { durationWindows: durationWindowsInput(task.durationWindows) } : {}),
+        ...(task.batch ? { batch: task.batch } : {}),
         ...(typeof task.instances === "number" && task.instances > 1 ? { instances: task.instances } : {}),
         ...(others.length ? { otherAssignments: others.map((a) => ({ resourceId: a.resourceId, ...durationInput(a) })) } : {}),
       };
@@ -689,7 +694,8 @@ function sanitizeTasks(raw: unknown): Record<string, TaskDraft> {
     const flow = task.skip === undefined && task.rework === undefined ? task
       : { ...task, skip: sanitizeSkip(task.skip), rework: sanitizeRework(task.rework) };
     const clean = task.outcome === undefined ? flow : { ...flow, outcome: sanitizeOutcome(task.outcome) };
-    return [id, task.durationWindows === undefined ? clean : { ...clean, durationWindows: sanitizeDurationWindows(task.durationWindows) }];
+    const batched = task.batch === undefined ? clean : { ...clean, batch: sanitizeBatch(task.batch) };
+    return [id, task.durationWindows === undefined ? batched : { ...batched, durationWindows: sanitizeDurationWindows(task.durationWindows) }];
   }));
 }
 

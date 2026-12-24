@@ -705,6 +705,14 @@
         "inspector": "Per ora d'inizio",
         "inspectorWindow": "{{days}} {{begin}}–{{end}}: {{change}}"
       },
+      "batch": {
+        "toggle": "Esecuzione a lotti",
+        "hint": "L'attività parte solo nei giorni e all'ora indicati; i casi pronti prima attendono il lotto successivo.",
+        "days": "Giorni",
+        "time": "Ora di partenza",
+        "issue": "Indicare almeno un giorno e un'ora.",
+        "inspector": "Esecuzione a lotti: {{days}}, ore {{time}}"
+      },
       "instances": {
         "label": "Istanze per caso",
         "hint": "Multi-istanza su una collezione: il BPMN non dice quante istanze ha un caso. Imposta quante ne ha un caso tipico; ogni istanza ha la durata e il ruolo qui sopra, {{mode}}. Senza, l'attività si esegue una volta.",

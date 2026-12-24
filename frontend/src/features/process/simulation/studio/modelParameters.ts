@@ -76,7 +76,7 @@ export type DurationWindowView = { fromDay: string; toDay: string; begin: string
 /** SIM-31b: l'esito che l'attivita' dava al caso, con la quota di ogni categoria. */
 export type OutcomeView = { name: string; options: { value: string; probability: number }[] };
 export type ElementView =
-  | { kind: "activity"; assignments: AssignmentView[]; durationBy: DurationByView | null; flowRules: FlowRulesView; durationWindows: DurationWindowView[]; instances: { count: number; sequential: boolean } | null; outcomes: OutcomeView[] }
+  | { kind: "activity"; assignments: AssignmentView[]; durationBy: DurationByView | null; flowRules: FlowRulesView; durationWindows: DurationWindowView[]; batch: { days: string[]; time: string } | null; instances: { count: number; sequential: boolean } | null; outcomes: OutcomeView[] }
   | { kind: "gateway"; branches: BranchView[]; provenance: FieldProvenance; escalation: EscalationView | null };
 
 /** SIM-11c: un timer intermedio che il caso aspettava, con la durata simulata. */
@@ -192,6 +192,7 @@ export function elementFromModel(
       instances: (activity.instances ?? 1) > 1 ? { count: activity.instances ?? 1, sequential: activity.sequential_instances ?? true } : null,
       outcomes: (model.attribute_updates ?? []).flatMap((update) => update.element_id === elementId && update.options
         ? [{ name: update.name, options: update.options }] : []),
+      batch: activity.batch ? { days: activity.batch.days, time: activity.batch.time.slice(0, 5) } : null,
       durationWindows: (activity.duration_windows ?? []).map((w) => ({
         fromDay: w.from_day, toDay: w.to_day, begin: w.begin.slice(0, 5), end: w.end.slice(0, 5), factor: w.factor,
       })),
