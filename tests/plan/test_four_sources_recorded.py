@@ -82,7 +82,7 @@ def test_both_requests_run_through_to_the_piece_and_the_payment(extract, trigger
     reached = _reached(_arrows(plan), trigger)
 
     assert {"Pezzo ritirato", "Fattura messa in pagamento alla scadenza"} <= reached
-    assert not [item.question for item in plan.unknowns if "Come si collega" in item.question]
+    assert not [item.question for item in plan.unknowns if "come si collega" in item.question]
 
 
 def test_the_check_is_done_once_by_one_role(extract):

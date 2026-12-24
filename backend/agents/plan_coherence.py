@@ -715,7 +715,9 @@ def one_company(data: PlanData, *, unified_actors: Iterable[str] = ()) -> PlanDa
         working_actor_ids=frozenset(working),
     )
     primary = resolved.primary_pool
-    if primary is None:
+    declared = {pool["id"]: pool for pool in data["bpmn_topology"].get("pools") or []}
+    if primary is None or any(pool.key not in declared for pool in resolved.pools):
+        # Senza pool dichiarati li deduce il compilatore: qui non c'e' niente da piegare.
         return data
 
     labels = {actor["id"]: actor.get("label") or actor["id"] for actor in data.get("actors") or []}
@@ -735,7 +737,6 @@ def one_company(data: PlanData, *, unified_actors: Iterable[str] = ()) -> PlanDa
     )
     placed = {actor for lane in lanes for actor in lane["actor_ids"]}
 
-    declared = {pool["id"]: pool for pool in data["bpmn_topology"].get("pools") or []}
     folded = set(declared) - {pool.key for pool in resolved.pools}
     company = primary.participant_id
     gone = {declared[key].get("participant_id") for key in folded} - {None, company}
@@ -949,10 +950,11 @@ def _spoken_name(data: Mapping[str, Any], node: str) -> str:
 
 
 def _question_text(data: Mapping[str, Any], piece: LoosePiece) -> str:
+    # I nomi vanno per primi: l'id della domanda ne tiene solo l'inizio, e due
+    # pezzi diversi non devono avere la stessa risposta.
     first, last = _spoken_name(data, piece.first), _spoken_name(data, piece.last)
-    if first == last:
-        return f"Come si collega al resto del processo «{first}»?"
-    return f"Come si collega al resto del processo la parte che va da «{first}» a «{last}»?"
+    told = f"«{first}»" if first == last else f"Da «{first}» a «{last}»"
+    return f"{told}: come si collega questa parte al resto del processo?"
 
 
 def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | None]:

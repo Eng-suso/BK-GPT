@@ -109,7 +109,7 @@ def test_what_no_source_connects_becomes_a_question_in_work_language():
     assert plan.consultant_findings == [], "la domanda basta: il rilievo la ripeterebbe"
     assert len(questions) == 2
     for question in questions:
-        assert question.question.startswith("Come si collega al resto del processo")
+        assert question.question.endswith("come si collega questa parte al resto del processo?")
         assert question.options[-1].label == STAYS_APART
         assert "_" not in question.question + "".join(option.label for option in question.options)
 

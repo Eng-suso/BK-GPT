@@ -122,7 +122,7 @@ def test_no_step_follows_itself(plan):
 def test_an_invoice_no_one_connects_becomes_a_question(plan):
     arrows = _arrows(plan)
     invoice, order = _node(plan, "^confrontare ordine"), _node(plan, "^inviare l.ordine")
-    asked = [item for item in plan.unknowns if item.question.startswith("Come si collega") and "attura" in item.question]
+    asked = [item for item in plan.unknowns if "come si collega" in item.question and "attura" in item.question]
 
     assert (invoice in _reached(arrows, order)) != bool(asked)
     for question in asked:
