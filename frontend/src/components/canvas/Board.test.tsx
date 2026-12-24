@@ -51,6 +51,16 @@ describe("Board", () => {
     expect(onMoveItem).not.toHaveBeenCalled();
   });
 
+  it("shows who answers for a group and opens its card, not the one of the unplaced", async () => {
+    const onEditGroup = vi.fn();
+    const answered = { ...groups[0], detail: "Fa parte di Dalla richiesta al pagamento · Anna Bianchi" };
+    mount({ onEditGroup, groups: [answered, { ...groups[1], id: "", label: "Senza gruppo" }], saved: undefined });
+    expect(screen.getByText(answered.detail)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Modifica Acquisti" }));
+    expect(onEditGroup).toHaveBeenCalledWith(answered);
+    expect(screen.queryByRole("button", { name: "Modifica Senza gruppo" })).not.toBeInTheDocument();
+  });
+
   it("reclassifies a process dropped on another group", () => {
     const { onLayoutChange, onMoveItem } = mount();
     drag(screen.getByRole("button", { name: order.title }), 400, 0);

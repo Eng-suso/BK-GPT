@@ -240,6 +240,14 @@ test("canvas analytics follow the shared clock, move with the keyboard and survi
   await handle.press("ArrowLeft");
   if (!isMobile) {
     await handle.scrollIntoViewIfNeeded();
+    // Chiudere il pannello riadatta l'inquadratura: si misura quando la maniglia e' ferma.
+    let previous = "";
+    await expect(async () => {
+      const current = JSON.stringify(await handle.boundingBox());
+      const still = current === previous;
+      previous = current;
+      expect(still).toBe(true);
+    }).toPass({ intervals: [250] });
     const box = (await handle.boundingBox())!;
     const scale = await widget.evaluate(el => { const scene = el.closest(".sim-scene-object") as HTMLElement; return scene.getBoundingClientRect().width / scene.offsetWidth; });
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
