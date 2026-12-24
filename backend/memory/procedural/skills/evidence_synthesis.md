@@ -18,7 +18,7 @@ Use this skill to turn fragmented source material into supported process knowled
 5. Group claims by process area: actors, activities, decisions, handoffs, systems, exceptions, data, controls, timing.
 6. Compare sources and identify agreement, disagreement, and missing evidence.
 7. Assign a confidence level to important claims.
-8. Produce a canonical synthesis that separates facts, hypotheses, contradictions, and open questions.
+8. Before modeling, not every time a source arrives, produce a canonical synthesis that separates facts, hypotheses, contradictions, and open questions.
 
 ## Confidence Levels
 

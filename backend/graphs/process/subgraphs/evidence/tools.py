@@ -1,3 +1,4 @@
+import json
 import re
 from typing import Annotated, Literal
 
@@ -9,11 +10,14 @@ from backend.graphs.process.tools import process_workspace_payload
 from backend.memory import provenance
 from backend.memory.episodic import episodic_store
 from backend.toolsets.process_memory import (
+    ManageProcessEvidenceInput,
     extract_process_graph_from_evidence,
     index_process_evidence_graph,
-    manage_process_evidence,
 )
-from backend.toolsets.workspace import enterprise_state_write, enterprise_tool_result
+from backend.toolsets.process_memory import (
+    manage_process_evidence as stored_process_evidence,
+)
+from backend.toolsets.workspace import enterprise_state_write, enterprise_tool_result, tool_state_write
 
 
 ProcessArea = Literal[
@@ -336,6 +340,51 @@ def _stored_source_text(project_id: str, process_id: str, source_name: str) -> s
     return ""
 
 
+def _grounded_claims(claims: list, source_name: str, source_text: str) -> tuple[list[dict], list[str]]:
+    """Le affermazioni con la citazione riscontrata sul testo della fonte.
+
+    La verifica avviene qui, sull'input del modello, non a valle: un claim la cui
+    citazione non compare nel testo e' un claim riformulato, e chi legge deve
+    poterlo distinguere da uno citato.
+
+    Returns:
+        Le affermazioni, e quelle la cui citazione nel testo non c'e'.
+    """
+    payload = _jsonable_items(claims)
+    unverified: list[str] = []
+    for claim in payload:
+        claim.setdefault("source_name", source_name)
+        declared = str(claim.get("quote") or "")
+        # Il passaggio che resta e' quello della fonte, con le sue maiuscole e
+        # la sua punteggiatura: una citazione ricopiata a memoria non e' la
+        # prova di niente, e a valle finirebbe fra virgolette come se lo fosse.
+        grounded = provenance.exact_span(declared, source_text) if source_text else ""
+        claim["quote"] = grounded or declared
+        claim["quote_verified"] = bool(grounded)
+        if declared and not grounded:
+            unverified.append(str(claim.get("claim") or "")[:160])
+    return payload, unverified
+
+
+@tool("manage_process_evidence", args_schema=ManageProcessEvidenceInput, description=stored_process_evidence.description)
+def manage_process_evidence(*, tool_call_id: Annotated[str, InjectedToolCallId] = "", **fields) -> Command:
+    """Lo stesso strumento, che consegna al turno le affermazioni appena salvate.
+
+    Il registro le riceve da una coda. Senza questo passaggio lo specialista lo
+    rileggeva, lo trovava vuoto e riscriveva da capo le stesse affermazioni con
+    `extract_process_claims`: 40 secondi su quattro interviste.
+    """
+    content = stored_process_evidence.func(**fields)
+    result = json.loads(content[content.index("{") :])
+    saved = result["payload"].get("claims") if result["status"] == "saved" else None
+    if not saved:
+        return tool_state_write(tool_call_id=tool_call_id, state={}, content=content)
+    title = result["payload"]["title"]
+    source_text = _stored_source_text(fields["project_id"], fields["process_id"], title)
+    claims, _ = _grounded_claims(saved, title, source_text)
+    return tool_state_write(tool_call_id=tool_call_id, state={"process_claims": claims}, content=content)
+
+
 @tool(args_schema=ExtractClaimsInput)
 def extract_process_claims(
     process_id: str,
@@ -347,7 +396,8 @@ def extract_process_claims(
     tool_call_id: Annotated[str, InjectedToolCallId] = "",
 ) -> Command:
     """
-    Structure atomic process claims from one source.
+    Structure atomic process claims from one source WITHOUT saving them. Never
+    use it on claims already passed to manage_process_evidence: they are on record.
 
     Every claim keeps who states it (`attributed_to`), the scope it covers
     (`scope_label`), how the source knows it (`epistemic_status`) and the exact
@@ -355,24 +405,8 @@ def extract_process_claims(
     source text and computes the support level by counting distinct voices per
     topic - you do not declare that something is confirmed.
     """
-    claim_payload = _jsonable_items(claims)
     source_text = _stored_source_text(project_id, process_id, source_name)
-
-    # La verifica avviene qui, sull'input del modello, non a valle: un claim la
-    # cui citazione non compare nel testo e' un claim riformulato, e chi legge
-    # deve poterlo distinguere da uno citato.
-    unverified: list[str] = []
-    for claim in claim_payload:
-        claim.setdefault("source_name", source_name)
-        declared = str(claim.get("quote") or "")
-        # Il passaggio che resta e' quello della fonte, con le sue maiuscole e
-        # la sua punteggiatura: una citazione ricopiata a memoria non e' la
-        # prova di niente, e a valle finirebbe fra virgolette come se lo fosse.
-        grounded = provenance.exact_span(declared, source_text) if source_text else ""
-        claim["quote"] = grounded or declared
-        claim["quote_verified"] = bool(grounded)
-        if declared and not grounded:
-            unverified.append(str(claim.get("claim") or "")[:160])
+    claim_payload, unverified = _grounded_claims(claims, source_name, source_text)
 
     entries = provenance.build_ledger(claim_payload)
     ledger = provenance.ledger_payload(entries)
@@ -430,6 +464,8 @@ def synthesize_process_evidence(
     """
     Produce the canonical evidence synthesis for one process. Use before
     modeling so the ProcessUnderstanding is based on evidence, not free text.
+    It saves nothing: when the turn only takes new sources in, skip it - the
+    saved claims already reach the answer, which counts the voices itself.
 
     Three things are checked, and you must report what comes back rather than
     what you asked for:
@@ -687,11 +723,16 @@ Evidence the consultant pastes in chat is already on record when you start: the
 runtime saved its original text and lists it among the sources. Do not paste the
 text again. Read it, then add its claims with
 manage_process_evidence(operation="save_interview", title=<exact source name>,
-claims=[...]) and an empty raw_content. Once is enough: when the result says
-"saved", its claims enter the ledger in the background and the ledger can read
-empty until then. That is not a failure: do not save the same source again.
-A person does not need to be mentioned by anyone else to be a source: whoever
-speaks in a registered source is a voice.
+claims=[...]) and an empty raw_content. Save every new source in the same step.
+Once is enough: a result that says "saved" is final, its claims are on record and
+in the answer's hands. The ledger fills in the background and can read empty until
+then: that is not a failure. Do not save the same source again, do not extract its
+claims again and do not read the ledger back to check. When the turn is about
+taking sources in, what is left is to record the real divergences with
+manage_process_contradiction, if there are any, and close:
+synthesize_process_evidence is for the step before modeling, not for every new
+source. A person does not need to be mentioned by anyone else to be a source:
+whoever speaks in a registered source is a voice.
 
 Provenance is not a writing style here, it is a data contract:
 
