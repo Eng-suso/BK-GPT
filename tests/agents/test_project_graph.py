@@ -122,6 +122,7 @@ def test_project_toolsets_are_small_and_owned():
         "retrieve_project_graph_context",
         "retrieve_project_gap_context",
         "retrieve_cross_process_impact_context",
+        "look_up_process_framework",
     }
     assert "prepare_project_status_update" in {tool.name for tool in delivery_tools}
     assert "prepare_process_handoff" in {tool.name for tool in process_coordination_tools}
