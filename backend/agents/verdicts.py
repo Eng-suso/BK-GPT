@@ -16,6 +16,7 @@ import hashlib
 import json
 import logging
 from collections.abc import Callable
+from threading import Lock
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel
@@ -33,6 +34,7 @@ class VerdictMemory:
 
     def __init__(self) -> None:
         self.avoided = 0
+        self._counting = Lock()
 
     def recall(
         self,
@@ -81,7 +83,8 @@ class VerdictMemory:
             logger.warning("verdetto %s non leggibile", task.value, exc_info=True)
             known = None
         if known is not None:
-            self.avoided += 1
+            with self._counting:
+                self.avoided += 1
             record_avoided_call(task, prompt_version=prompt_version)
             return known
 

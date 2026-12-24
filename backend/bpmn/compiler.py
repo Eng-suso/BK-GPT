@@ -142,7 +142,9 @@ def build_bpmn_semantic_model(
     step_by_id = {step.id: step for step in process.steps}
     ordered_chain = _ordered_chain_items(process, step_by_id)
 
-    start_event = next((event for event in process.events if event.type == "start"), None)
+    starts = [event for event in process.events if event.type == "start"]
+    declared = process.boundaries.start_event if process.boundaries else None
+    start_event = next((event for event in starts if event.id == declared), starts[0] if starts else None)
     nodes: list[BPMNFlowNode] = [
         BPMNFlowNode(
             id=xml_id("StartEvent_1", "StartEvent", used_ids),
@@ -1390,12 +1392,14 @@ def _add_loop_flows(
     node_by_id = {node.id: node for node in nodes}
     for loop in process.loops:
         repeated = [step_id for step_id in loop.repeated_steps if step_id in step_node_by_original_id]
-        if len(repeated) == 1:
+        node = node_by_id.get(step_node_by_original_id[repeated[0]]) if len(repeated) == 1 else None
+        if len(repeated) == 1 and node is None:
+            continue
+        if node is not None and node.type in ACTIVITY_NODE_TYPES:
             # A single repeated activity is a self-loop, not a back-edge through
-            # earlier steps: render it as a standard-loop activity marker.
-            node = node_by_id.get(step_node_by_original_id[repeated[0]])
-            if node is None:
-                continue
+            # earlier steps: render it as a standard-loop activity marker. A
+            # repeated wait is an event, which has no such marker (OMG BPMN 2.0,
+            # 10.3.8): it goes back through a decision like a longer loop.
             if node.loopCharacteristics != "none":
                 warnings.append(
                     f"Loop '{loop.label}' sullo step '{node.name}' che e' gia' un'attivita "
@@ -1415,8 +1419,8 @@ def _add_loop_flows(
             if ref not in node.sourceRefs:
                 node.sourceRefs.append(ref)
             continue
-        if len(repeated) < 2:
-            warnings.append(f"Loop '{loop.label}' presente ma non mappabile su almeno due step.")
+        if not repeated:
+            warnings.append(f"Loop '{loop.label}' presente ma non mappabile su nessuno step.")
             continue
         tail = step_node_by_original_id[repeated[-1]]
         head = step_node_by_original_id[repeated[0]]
@@ -2070,7 +2074,9 @@ def _start_name(process: ProcessUnderstanding) -> str:
         The name for the start event.
     """
     if process.boundaries and process.boundaries.start_event:
-        return process.boundaries.start_event
+        # Un confine puo' nominare l'evento con il suo id: sul disegno va il nome.
+        named = {event.id: event.label for event in process.events}
+        return named.get(process.boundaries.start_event) or process.boundaries.start_event
     event = next((item for item in process.events if item.type == "start"), None)
     return event.label if event else "Start"
 

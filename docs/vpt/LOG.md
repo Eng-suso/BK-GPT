@@ -54,6 +54,17 @@ Modello:
 - Schermate: `docs/vpt/ux/KPI/`, `docs/vpt/ux/SIM-PRE/`.
 - Prossimo passo: prova col modello vero e misura del tempo, poi event log dalle Fonti.
 
+## 2026-12-24 — CANVAS-FASI, prova sul modello vero — in corso
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Richiesta di Sohayb: provare dal vivo dopo aver alzato il limite di spesa.
+- Misura: dieci interviste sintetiche, 85 attori in 15 ruoli, 9 fasi, 192 passaggi. Vista d'insieme da 81 a 52 frecce; fogli disegnati da 5 a 9 su 9.
+- Correzioni e parti aperte: `HANDOFF.md`. Simulazione equivalente con e senza strada comune: `tests/bpmn/test_process_phases.py`.
+- Gate UX: schermate aperte e lette, **non superato** (doppioni, vista troppo larga). Mobile non rifatto. Code review sul diff: un rilievo (scheda acquisti agganciata a parole generiche), corretto.
+- Dopo la rilettura per fase: 176 passaggi. Confini proposti fra unità: sei processi da nove fasi. Catalogo APQC: 1.995 elementi.
+- Decisione di Sohayb: processi separati e collegati, con domanda al consulente e simboli BPMN corretti (ADR-002 § 9).
+- Strumenti del consulente da 10 a 11 per il catalogo; processo invariato.
+- Prossimo passo: collegamenti salvati e domanda al consulente.
+
 ## 2026-12-24 — Chat: attesa con piu' interviste insieme — in corso
 
 - Branch: `claude/pensive-ritchie-tk9cdh`. Richiesta di Sohayb. Nessuna skill frontend: nessuna schermata toccata.
