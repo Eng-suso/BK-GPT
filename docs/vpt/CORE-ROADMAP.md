@@ -9,7 +9,7 @@ nessun refactoring completo, nessun servizio nuovo, stesso stack. I blocchi si c
 | --- | --- | --- | --- | --- |
 | CORE-M0 | Benchmark riproducibile | `scripts/published_reference.py`, `bench-storico/` | casi conclusi, annullati e aperti come popolazioni distinte; eventi di documento e di riga | riproduzione e scelta sulle righe uguali fatte |
 | CORE-M1 | Discovery gerarchica | `discovery.py`, `split.py` (una colonna) | gruppi da più colonne insieme (6 invece di 4); misura su casi non usati per il disegno | da fare |
-| CORE-M2 | Regole dichiarative | `rules.py`, sei forme | un passo distinto per ogni richiesta; più condizioni insieme; esclusione fra passi | da fare |
+| CORE-M2 | Regole dichiarative | `rules.py`, sei forme | esclusione fra passi e sequenze immediate; frasi con più condizioni o con il conteggio, da provare sul modello vero | in corso: un passo distinto per ogni occorrenza e fino a cinque condizioni insieme, fatti |
 | CORE-M3 | Tempi e segmenti | `comparisons.py` | tutti gli indicatori del report con popolazione e filtri dichiarati | da fare |
 | CORE-M4 | Abbinamento fra entità | `documents.py`, già con tipi scelti dal consulente | 1:N e N:M su valori e date, con le alternative | da fare |
 | CORE-M5 | Vincoli su quantità | — | tolleranze, cumulati, annullamenti | da fare, dipende da M4 |
@@ -25,6 +25,10 @@ domini**, risultati tracciabili fino alle righe, correttezza e scala misurate, d
 ## Cosa dicono i dati (2026-12-24, dataset intero, MD5 verificato)
 
 **1. Le regole del vincitore si riproducono: 16 su 16**, violazioni e percentuali, senza nessun filtro sui casi.
+
+Dal 2026-12-24 le dà anche **il motore di DeliR**, con le regole che un consulente compone dalle scelte: stessi casi
+su 16 regole su 16, tenendo tutte le righe. Dove due passi hanno la stessa ora DeliR non indovina l'ordine: 71 esiti
+«non si può sapere» in tutto, al massimo 58 su una regola.
 
 **2. Togliere le righe uguali non è neutro.** DeliR ne esclude 132.748. Senza di loro coincidono 9 regole su 16: cambiano la
 3, 4, 5, 6, 11, 13 e 15. Gli autori le hanno quindi tenute. 120.846 sono «Record Service Entry Sheet» e 10.981 «Record Goods Receipt».
@@ -63,5 +67,9 @@ uv run python scripts/fetch_datasets.py bpic2019
 uv run python -m scripts.published_reference docs/vpt/bench-storico/bpic2019.json <percorso>/BPI_Challenge_2019.xes
 ```
 
-Il risultato, con commit, MD5 e macchina, va in `bench-storico/bpic2019.result.json`. Un altro studio è un altro file di configurazione.
+```bash
+uv run python -m scripts.published_reference_delir docs/vpt/bench-storico/bpic2019.json <percorso>/BPI_Challenge_2019.xes
+```
+
+La seconda prova usa il motore di DeliR e dura circa due minuti e mezzo. Il risultato della prima, con commit, MD5 e macchina, va in `bench-storico/bpic2019.result.json`. Un altro studio è un altro file di configurazione.
 La libreria degli autori (github.com/bptlab/bpic19) non ha licenza: consultata per capire la definizione delle regole, nessun codice copiato.

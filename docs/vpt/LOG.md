@@ -18,6 +18,17 @@ Modello:
 
 ---
 
+## 2026-12-24 — CORE-M0 e CORE-M2 — in corso
+
+- Branch: `claude/happy-carson-5hj02b`. Skill: `react-ui-patterns`, `code-review`.
+- Meta: le 16 regole della tabella 2 del vincitore BPI 2019 → 16 su 16 con il calcolo indipendente e 16 su 16 con il motore di DeliR
+  (comandi in `CORE-ROADMAP.md`, dataset intero, MD5 verificato).
+- Iterazioni: 1) con le righe uguali tolte → 9 su 16; 2) tenute tutte → 16 su 16; 3) motore di DeliR con conteggio e più condizioni → 16 su 16.
+- Cosa è cambiato: scelta «Mantieni tutte le righe»; regole con un passo distinto per ogni occorrenza e fino a cinque condizioni.
+- Gate UX: `ux/CORE-M0`, `ux/CORE-M2`. Una voce di lista era tagliata: accorciata.
+- Limiti: i tempi del report tornano solo in parte; gli importi del dataset non bastano per i vincoli economici.
+- Prossimo passo: popolazioni di casi (CORE-M0), poi CORE-M3.
+
 ## 2026-12-24 — Chat del processo: regola aggiornata e interviste doppie — fatto
 
 - Branch: `claude/upbeat-davinci-w0qcav`. Skill: `code-review`, `simplify`. Nessuna schermata nuova: cambia solo ciò che la chat scrive.

@@ -1,5 +1,15 @@
 # Dove siamo adesso
 
+## Motori generici: CORE-M0 e CORE-M2 in corso (2026-12-24)
+
+Branch `claude/happy-carson-5hj02b`, nessuna PR. Piano, numeri e limiti: [`CORE-ROADMAP.md`](./CORE-ROADMAP.md).
+
+- Le 16 regole del vincitore BPI 2019 si riproducono, sia con il calcolo indipendente sia con il motore di DeliR.
+  Serve tenere le righe uguali: senza, ne tornano 9 su 16. La scelta è nella qualità dei dati, il predefinito non cambia.
+- `Rule.each` (un passo distinto per ogni occorrenza) e `Rule.also` (altre condizioni) valgono per ogni processo e si compongono dalle scelte.
+- La traduzione da una frase non conosce ancora le due novità: il progetto OpenAI ha finito la spesa (429) e il prompt non si cambia senza provarlo.
+- Prossimo: chiudere CORE-M0 (casi conclusi, annullati, aperti), poi CORE-M3 e i gruppi da più colonne di CORE-M1.
+
 ## Chat del processo: regola aggiornata e interviste doppie (2026-12-24)
 
 Branch `claude/upbeat-davinci-w0qcav`. Nessun punto scientifico del piano aperto o chiuso.
