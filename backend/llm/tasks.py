@@ -49,6 +49,7 @@ class LlmTask(StrEnum):
     TRANSCRIPTION = "transcription"
     EVAL_JUDGE = "eval_judge"
     CLAIM_MATCHING = "claim_matching"
+    SIMULATION_PARAMETERS = "simulation_parameters"
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"
@@ -256,6 +257,14 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # aspetta la risposta: niente retry, un guasto ricade sul solo lessicale.
     LlmTask.CLAIM_MATCHING: TaskProfile(
         LlmTask.CLAIM_MATCHING, reasoning_effort="none", max_output_tokens=1024, scales_with_input=False
+    ),
+    # I valori della simulazione citati nelle interviste: il modello indica
+    # affermazione, elemento e numero dentro uno schema strict; numero, unita',
+    # id e conversioni li verifica il codice. Distinguere lavoro, attesa e
+    # scadenza chiede un minimo di ragionamento. Il pannello aspetta: niente
+    # retry, un guasto ricade sulle durate riconosciute dai nomi.
+    LlmTask.SIMULATION_PARAMETERS: TaskProfile(
+        LlmTask.SIMULATION_PARAMETERS, reasoning_effort="low", max_output_tokens=8192, scales_with_input=True
     ),
     # SIM-23 (gate G4): una frase del consulente tradotta in modifiche tipizzate
     # dello scenario. Il modello sceglie fra id gia' mostrati dentro uno schema
