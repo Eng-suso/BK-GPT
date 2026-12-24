@@ -1,7 +1,20 @@
 {
-  "captured_at": "2026-12-24T13:08:37.872Z",
-  "process": "http://127.0.0.1:3030/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-88",
+  "captured_at": "2026-12-24T15:14:52.999Z",
+  "process": "http://127.0.0.1:3030/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-562fda91f8",
   "screen": {
+    "recognized": {
+      "case": [
+        "Case ID"
+      ],
+      "activity": [
+        "Activity"
+      ],
+      "start": null,
+      "timestamp": "Timestamp",
+      "resource": "User"
+    },
+    "quality_without_copies": "Qualità dei dati\n\n132.748 righe escluse: controlla i motivi prima di usare i risultati\n\nLetti 1.595.923 record; 1.463.175 eventi utilizzati nell'analisi.\nEventi validi\n1.463.175\nsu 1.595.923 righe lette\nRighe escluse\n132.748\nCasi\n251.734\nAttività distinte\n42\n\nPeriodo coperto: dal 26 gen 1948 al 09 apr 2020\n\nScegli il periodo da analizzare\n\nRestano i casi che stanno per intero fra queste date. Il file non cambia: puoi tornare indietro.\n\nDal giorno\nAl giorno\nAnalizza solo questo periodo\n132.748\nrighe uguali in ogni colonna, tenuta una sola\nPrime righe: 1233, 1276, 1768, 1918, 1973\nMantieni tutte le righe\n48.007\neventi con lo stesso caso, attività, momento e risorsa ma altri dati diversi: tenuti tutti\nPrime righe: 15542, 15546, 15547, 15548, 15549\nSono copie: tienine una\n102\ncasi con una data lontana dal resto del log: tenuti, scegli il periodo qui sopra per toglierli\nPrime righe: 3932, 4003, 4638, 5935, 19146\n2\ncasi probabilmente ancora aperti alla fine dell'estrazione: tenuti\nPrime righe: 1515765, 1515842\nTogli i casi tagliati\nKPI reali\n\nIl file dice quando ogni attività è finita, non quando è iniziata: la durata dei casi si misura, attesa e lavorazione no.\n\nTempo di attraversamento medio\n71g 12h\nP90 126g 2h\nTempo di attesa medio\nNon misurabile\nTempo di lavorazione medio\nNon misurabile\nCosto totale\nNon nel log\nSalva il mapping come template\nNome del template\nSalva come nuovo template\nAvanti",
+    "quality": "Qualità dei dati\n\nDati pronti per l'analisi\n\nLetti 1.595.923 record; 1.595.923 eventi utilizzati nell'analisi.\nEventi validi\n1.595.923\nsu 1.595.923 righe lette\nRighe escluse\n0\nCasi\n251.734\nAttività distinte\n42\n\nPeriodo coperto: dal 26 gen 1948 al 09 apr 2020\n\nScegli il periodo da analizzare\n\nRestano i casi che stanno per intero fra queste date. Il file non cambia: puoi tornare indietro.\n\nDal giorno\nAl giorno\nAnalizza solo questo periodo\n132.748\nrighe uguali in ogni colonna, tenute tutte come hai scelto\nPrime righe: 1233, 1276, 1768, 1918, 1973\nEscludi le copie\n48.007\neventi con lo stesso caso, attività, momento e risorsa ma altri dati diversi: tenuti tutti\nPrime righe: 15542, 15546, 15547, 15548, 15549\nSono copie: tienine una\n102\ncasi con una data lontana dal resto del log: tenuti, scegli il periodo qui sopra per toglierli\nPrime righe: 3932, 4003, 4638, 5935, 19146\n2\ncasi probabilmente ancora aperti alla fine dell'estrazione: tenuti\nPrime righe: 1515765, 1515842\nTogli i casi tagliati\nKPI reali\n\nIl file dice quando ogni attività è finita, non quando è iniziata: la durata dei casi si misura, attesa e lavorazione no.\n\nTempo di attraversamento medio\n71g 12h\nP90 126g 2h\nTempo di attesa medio\nNon misurabile\nTempo di lavorazione medio\nNon misurabile\nCosto totale\nNon nel log\nSalva il mapping come template\nNome del template\nSalva come nuovo template\nAvanti",
     "models": [
       {
         "group": "3-way match, invoice before GR · Standard PO",
@@ -10,11 +23,11 @@
           "9 19 escluse",
           "Apri il disegno"
         ],
-        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-before-gr-standard-po?view=canvas",
+        "url": "/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-3-way-match-invoice-before-gr-standard-po-1ee2b21873?view=canvas",
         "conformance": {
-          "sentence": "154.436 casi su 214.124 seguono il disegno (72%).",
-          "fitness": "0.986",
-          "precision": "1.000"
+          "sentence": "181.079 casi su 220.180 seguono il disegno (82%).",
+          "fitness": "0.997",
+          "precision": "0.917"
         }
       },
       {
@@ -24,11 +37,11 @@
           "5 10 escluse",
           "Apri il disegno"
         ],
-        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-consignment-standard-po?view=canvas",
+        "url": "/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-consignment-standard-po-53e2b50ec8?view=canvas",
         "conformance": {
-          "sentence": "11.735 casi su 14.498 seguono il disegno (81%).",
-          "fitness": "0.987",
-          "precision": "0.994"
+          "sentence": "11.718 casi su 14.498 seguono il disegno (81%).",
+          "fitness": "0.986",
+          "precision": "1.000"
         }
       },
       {
@@ -38,11 +51,11 @@
           "10 15 escluse",
           "Apri il disegno"
         ],
-        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-after-gr-standard-po?view=canvas",
+        "url": "/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-3-way-match-invoice-after-gr-standard-po-76483e1a47?view=canvas",
         "conformance": {
-          "sentence": "6853 casi su 12.425 seguono il disegno (55%).",
-          "fitness": "0.992",
-          "precision": "0.363"
+          "sentence": "11.733 casi su 14.077 seguono il disegno (83%).",
+          "fitness": "0.998",
+          "precision": "0.282"
         }
       },
       {
@@ -52,69 +65,73 @@
           "5 6 escluse",
           "Apri il disegno"
         ],
-        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-2-way-match-framework-order?view=canvas",
+        "url": "/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-2-way-match-framework-order-f6b1b269fc?view=canvas",
         "conformance": {
-          "sentence": "1007 casi su 1044 seguono il disegno (96%).",
-          "fitness": "1.000",
-          "precision": "0.845"
+          "sentence": "935 casi su 1044 seguono il disegno (90%).",
+          "fitness": "0.997",
+          "precision": "0.752"
         }
       },
       {
         "group": "3-way match, invoice before GR · EC Purchase order",
         "cells": [
           "829",
-          "12 15 escluse",
+          "13 14 escluse",
           "Apri il disegno"
         ],
-        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-before-gr-ec-purchase-order?view=canvas",
+        "url": "/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-3-way-match-invoice-before-gr-ec-purchase-order-0500f979de?view=canvas",
         "conformance": {
-          "sentence": "392 casi su 829 seguono il disegno (47%).",
-          "fitness": "0.961",
-          "precision": "1.000"
+          "sentence": "763 casi su 829 seguono il disegno (92%).",
+          "fitness": "1.000",
+          "precision": "0.391"
         }
       },
       {
         "group": "3-way match, invoice after GR · EC Purchase order",
         "cells": [
           "611",
-          "16 10 escluse",
+          "18 8 escluse",
           "Apri il disegno"
         ],
-        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-after-gr-ec-purchase-order?view=canvas",
+        "url": "/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-3-way-match-invoice-after-gr-ec-purchase-order-2281d305a4?view=canvas",
         "conformance": {
-          "sentence": "299 casi su 611 seguono il disegno (49%).",
-          "fitness": "0.983",
-          "precision": "0.409"
+          "sentence": "431 casi su 611 seguono il disegno (71%).",
+          "fitness": "0.997",
+          "precision": "0.240"
         }
       },
       {
         "group": "3-way match, invoice after GR · Framework order",
         "cells": [
           "494",
-          "8 8 escluse",
+          "12 4 escluse",
           "Apri il disegno"
         ],
-        "url": "/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-3-way-match-invoice-after-gr-framework-order?view=canvas",
+        "url": "/projects/bpi-2019-2026-12-24t15-06-34-progetto-282e4f4d5d/processes/purchase-to-pay-3-way-match-invoice-after-gr-framework-order-4b54d4c935?view=canvas",
         "conformance": {
-          "sentence": "175 casi su 494 seguono il disegno (35%).",
-          "fitness": "0.995",
-          "precision": "0.313"
+          "sentence": "477 casi su 494 seguono il disegno (97%).",
+          "fitness": "1.000",
+          "precision": "0.128"
         }
       }
     ]
   },
   "seconds": {
-    "segmentazione": 37.5,
-    "crea i processi": 0,
-    "conformità 3-way match, invoice before GR · Standard PO": 23.2,
-    "conformità Consignment · Standard PO": 5.4,
-    "conformità 3-way match, invoice after GR · Standard PO": 35.3,
-    "conformità 2-way match · Framework order": 4.7,
-    "conformità 3-way match, invoice before GR · EC Purchase order": 4.5,
-    "conformità 3-way match, invoice after GR · EC Purchase order": 5.6,
-    "conformità 3-way match, invoice after GR · Framework order": 7.5
+    "cliente, progetto e processo": 6.4,
+    "caricamento": 16.8,
+    "mapping e indicatori": 23,
+    "mantieni tutte le righe": 27,
+    "segmentazione": 59.2,
+    "crea i processi": 257.5,
+    "conformità 3-way match, invoice before GR · Standard PO": 35.9,
+    "conformità Consignment · Standard PO": 6.4,
+    "conformità 3-way match, invoice after GR · Standard PO": 24.9,
+    "conformità 2-way match · Framework order": 4.9,
+    "conformità 3-way match, invoice before GR · EC Purchase order": 4.8,
+    "conformità 3-way match, invoice after GR · EC Purchase order": 18.5,
+    "conformità 3-way match, invoice after GR · Framework order": 7.3
   },
   "errors": [
-    "400 /v1/workspace/bpmn-models/purchase-to-pay-88-bpmn/simulation-template"
+    "400 /v1/workspace/bpmn-models/purchase-to-pay-562fda91f8-bpmn/simulation-template"
   ]
 }

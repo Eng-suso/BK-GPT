@@ -83,9 +83,9 @@ e metodo. DeliR usa token-based replay per la fitness ed escaping edges per la p
 | Domanda | Altri | DeliR | Confrontabile? |
 | --- | --- | --- | --- |
 | Regole del vincitore ([Diba, Remy, Pufahl](https://icpmconference.org/2019/icpm-2019-awards/)) | 16 regole, con codice Python | le stesse 16, stessi casi, composte dalle scelte | sì |
-| Casi conformi, un modello solo ([Celonis](https://icpmconference.org/2019/wp-content/uploads/sites/6/2019/07/BPI-Challenge-Submission-4.pdf)) | 155 mila su 252 mila, circa 62% | un modello per gruppo: 72% / 81% / 55% / 96% | no: modello scritto a mano contro ricavato dai dati |
+| Casi conformi, un modello solo ([Celonis](https://icpmconference.org/2019/wp-content/uploads/sites/6/2019/07/BPI-Challenge-Submission-4.pdf)) | 155 mila su 252 mila, circa 62% | un modello per gruppo: 82% / 81% / 83% / 90% | no: modello scritto a mano contro ricavato dai dati |
 | Conformità per categoria ([KPMG](https://icpmconference.org/2019/wp-content/uploads/sites/6/2019/07/BPI-Challenge-Submission-3.pdf)) | 92% / 74% / 92% su tre categorie, 189.587 casi completi | come sopra, su tutti i casi | no: popolazione diversa |
-| Fitness e precision (studenti premiati, [Meyer zu Wickern e altri](https://icpmconference.org/2019/wp-content/uploads/sites/6/2019/07/BPI-Challenge-Student-Submission-4.pdf)) | 93% e 99%, 11 gruppi, 189.584 casi filtrati, allineamenti | fitness 0,986-1,000; precision 1,000 / 0,994 / 0,845 / **0,363** | no: metodo e filtri diversi |
+| Fitness e precision (studenti premiati, [Meyer zu Wickern e altri](https://icpmconference.org/2019/wp-content/uploads/sites/6/2019/07/BPI-Challenge-Student-Submission-4.pdf)) | 93% e 99%, 11 gruppi, 189.584 casi filtrati, allineamenti | fitness 0,986-1,000; precision 0,917 / 1,000 / 0,752 / **0,282** sui quattro gruppi maggiori | no: metodo e filtri diversi |
 | Effetto dello sblocco pagamenti (Celonis) | 58.839 casi, +26 giorni | 50.521 casi conclusi, +17 giorni a parità di segmento | in parte: Celonis non confronta a parità di gruppo |
 | Ordine → merce (Celonis) | media 19,9 g, mediana 9,8 | media 15,5 g, mediana 10 | la mediana sì; la media dipende dai casi inclusi |
 | Registrazione → pagamento (Celonis) | media 47,9 g, mediana 41,9 | media 48,2 g, mediana 42 | sì |
@@ -95,7 +95,7 @@ e metodo. DeliR usa token-based replay per la fitness ed escaping edges per la p
 **Dove DeliR è avanti:** le regole del vincitore senza scrivere codice; la prova fino alla riga del file; «non determinabile» detto invece di
 indovinato; durata aggiuntiva a parità di segmento; dalla diagnosi alla simulazione nello stesso prodotto; ripetibile su altri processi.
 
-**Dove è indietro:** precision del gruppo «fattura dopo la merce» (0,363); nessuna previsione sui casi aperti (M6 di questa matrice), che studenti
+**Dove è indietro:** precision del gruppo «fattura dopo la merce» (0,282) e dei gruppi piccoli (fino a 0,128); nessuna previsione sui casi aperti (M6 di questa matrice), che studenti
 e [PwC](https://icpmconference.org/2019/wp-content/uploads/sites/6/2019/07/BPI-Challenge-Submission-2.pdf) hanno; file sopra 200 MB rifiutati; nessuna raccomandazione validata da un cliente.
 
 **Quindi:** su questo dataset DeliR copre più domande dei singoli lavori pubblicati, senza codice. Non dimostra di essere «meglio di Celonis»

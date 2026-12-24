@@ -5,14 +5,12 @@ con **motori che non conoscono il dominio**. Una fattura è configurazione, non 
 nessun refactoring completo, nessun servizio nuovo, stesso stack. I blocchi si chiamano `CORE-Mx` per non confonderli con M1-M7 di
 [`MATRICE-BPIC19.md`](./MATRICE-BPIC19.md), che restano validi.
 
-**Le misure di CORE-M1 sono precedenti al metodo adattivo arrivato con la PR #299: vanno rifatte.** Le altre non dipendono dal disegno.
-
 Stato al 2026-12-24. Ogni numero è letto dalle schermate di DeliR (`bench-core/*.json`, immagini in `ux/CORE-Mx/`).
 
 | Blocco | Cosa fa il consulente | Misura sul prodotto | Limite dichiarato | Stato |
 | --- | --- | --- | --- | --- |
 | CORE-M0 Dati e popolazioni | sceglie se tenere le righe uguali; casi conclusi, annullati, aperti | BPI 2019 intero: 183.385 / 8.592 / 59.486 casi | file fino a 200 MB: con tutte le colonne BPI 2019 (227-324 MB) è rifiutato | fatto |
-| CORE-M1 Modelli per gruppo | sceglie fino a tre colonne; un processo disegnato per gruppo | 7 processi in 105 s; aderenza 55-96% | precision 0,363 su «3-way, fattura dopo la merce»: il disegno ammette troppo | fatto |
+| CORE-M1 Modelli per gruppo | sceglie fino a tre colonne; un processo disegnato per gruppo | 7 processi in 258 s; aderenza 71-97%, fitness 0,986-1,000 | precision da 1,000 a 0,128 secondo il gruppo: diversi disegni ammettono troppo | fatto |
 | CORE-M2 Regole | compone la regola dalle scelte: ordine, presenza, incompatibilità, evento subito dopo, una per ogni occorrenza, fino a cinque condizioni | 16 regole pubblicate su 16; una regola nuova in 3-4 s sull'intero dataset | la frase scritta a parole non copre ancora le forme nuove (credito OpenAI finito, prompt non toccato) | fatto |
 | CORE-M3 Tempi e segmenti | sceglie due attività, popolazione, fino a tre segmenti | ordine→merce 15g 11h media, 10g mediana; registrazione→pagamento 48g / 42g | i tempi del report tornano solo in parte (punto 4 sotto) | fatto |
 | CORE-M4 Abbinamento documenti | sceglie i documenti, il numero, l'importo; uno a molti e molti a molti quando la combinazione è una sola | acquisti: 1.941 su 1.941; ordini cliente: dal 12% al 78% con l'importo | combinazioni ambigue segnalate, non scelte | fatto |
@@ -39,6 +37,19 @@ Comuni a tutti i blocchi, a ogni modifica:
 - **sicurezza**: `tests/server/test_eventlog_security.py`, ogni rotta senza accesso, con l'id di un'altra azienda, con testo ostile;
 - **carico**: `tests/server/test_eventlog_load.py`, più aziende insieme con risposte note; in grande, `scripts/load_test/eventlog.py`;
 - **prestazioni**: `docs/load-test/README.md`.
+
+### CORE-M1 con il metodo adattivo della PR #299
+
+BPI 2019 intero, stesse schermate, prima e dopo (2026-12-24). Segue più casi, ma il disegno è meno preciso e crearlo costa 2,5 volte tanto.
+
+| Gruppo | Casi | Aderenza prima → ora | Precision prima → ora |
+| --- | --- | --- | --- |
+| 3-way, fattura prima · Standard | 220.180 | 72% → 82% | 1,000 → 0,917 |
+| Consignment · Standard | 14.498 | 81% → 81% | 0,994 → 1,000 |
+| 3-way, fattura dopo · Standard | 14.077 | 55% → 83% | 0,363 → 0,282 |
+| 2-way · Framework | 1.044 | 96% → 90% | 0,845 → 0,752 |
+
+Gli altri tre gruppi (829, 611, 494 casi) hanno ora precision 0,391, 0,240 e 0,128. I 7 processi si creano in 258 s, prima 105 s.
 
 ## Rifarlo su un altro processo
 

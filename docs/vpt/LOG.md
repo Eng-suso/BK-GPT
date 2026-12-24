@@ -20,7 +20,7 @@ Modello:
 
 ## 2026-12-24 — CORE-M0…M7 — fatto
 
-- Branch: `claude/happy-carson-5hj02b`, allineato a `main`, PR da aprire. Skill: `react-ui-patterns`, `code-review`.
+- Branch: `claude/happy-carson-5hj02b`, PR #301. Skill: `react-ui-patterns`, `code-review`.
 - Meta: le analisi del vincitore BPI 2019 dalle schermate, su almeno due domini → raggiunta; misure e limiti in `CORE-ROADMAP.md`.
 - Ripetibilità (Sohayb, 2026-12-24): due persone insieme su quattro processi diversi, nessuna differenza e nessun doppione.
 - Iterazioni sui doppi invii: 1) stesso processo da due schede → due processi, corretto con un turno per gruppo di casi; 2) stessa simulazione
