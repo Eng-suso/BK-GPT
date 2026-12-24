@@ -6,7 +6,8 @@ si leggono dal log da cui viene il disegno:
 
 - le regole fra due passi che valgono quasi sempre, le relazioni del Log Skeleton (Verbeek,
   Medeiros de Carvalho, 2018);
-- quanto sorprende ogni passo dopo i quattro che lo precedono, con la stima di Witten e Bell.
+- quanto sorprende ogni passo dopo i quattro che lo precedono, con la stima di Witten e Bell;
+- le condizioni che legano piu' di due passi (``combinations``).
 
 Quante eccezioni ammette un'abitudine, e da quanta sorpresa un caso e' insolito, lo decide il
 log: valgono i limiti che distinguono meglio i casi veri tenuti da parte dagli stessi alterati.
@@ -16,13 +17,15 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import inf, log2
 
 import numpy as np
 from numpy.typing import NDArray
 
-from backend.eventlog.trial import held_out, worth
+from backend.eventlog.combinations import Combinations
+from backend.eventlog.trial import Trial, held_out, worth
+from backend.eventlog.unfinished import finished
 
 Trace = tuple[str, ...]
 
@@ -30,6 +33,8 @@ Trace = tuple[str, ...]
 _EXCEPTIONS = (0.003, 0.0, 0.01, 0.03, None)
 #: Sorprese provate, in bit: a 10 un passo e' successo circa una volta su mille in quel punto.
 _LIMITS = (inf, 14.0, 12.5, 11.0, 10.0, 9.3, 8.7, 7.9, 7.2, 6.5, 5.8, 5.0, 4.3, 3.6)
+#: Prove che bastano a dire che una combinazione non capita mai (``Combinations.against``).
+_PROOFS = (60.0, 40.0, 30.0, 24.0)
 #: Casi che servono per dire che e' un'abitudine e non una coincidenza.
 _MIN_CASES = 15
 #: Casi tenuti da parte che servono per scegliere i limiti.
@@ -52,6 +57,9 @@ class Habits:
     after: Mapping[Trace, Counter[str]]
     #: La sorpresa piu' alta di un passo in un caso normale.
     limit: float = inf
+    #: Le combinazioni che non capitano mai, se servono, e quanta prova basta.
+    combinations: Combinations | None = None
+    proof: float = inf
 
     def rarity(self, case: Trace) -> float:
         """Quanto il caso e' lontano dalle abitudini, in media per passo: la sorpresa e le regole rotte.
@@ -62,7 +70,9 @@ class Habits:
         return (sum(surprises) + self._rules_broken(case)) / len(surprises)
 
     def unusual(self, case: Trace) -> bool:
-        return self._rules_broken(case) > 0 or max(self._surprises(case)) > self.limit
+        if self._rules_broken(case) > 0 or max(self._surprises(case)) > self.limit:
+            return True
+        return self.combinations is not None and self.combinations.against(case) > self.proof
 
     def _rules_broken(self, case: Trace) -> int:
         """Quanti passi del caso rompono almeno una regola."""
@@ -85,18 +95,38 @@ def learn(variants: Counter[Trace], *, follows: Callable[[Trace], bool] | None =
     """Le abitudini dei casi, con i limiti scelti sul log stesso. Lo stesso log da' sempre le stesse.
 
     ``follows`` dice se un caso segue il disegno: le abitudini servono dove il disegno non basta, e i
-    limiti si scelgono sui casi che ammette. Senza, su tutti.
+    limiti si scelgono sui casi che ammette. Senza, su tutti. Le pratiche interrotte non insegnano niente.
     """
-    exceptions, limit = _limits(variants, follows or (lambda case: True))
-    return _learned(variants, (exceptions,), limit)[0]
+    cases = finished(variants)
+    trial = held_out(cases)
+    if trial is None or len(trial.real) < _MIN_COMPARED:
+        return _learned(cases, (_EXCEPTIONS[0],), inf)[0]
+    accepted = follows or (lambda case: True)
+    exceptions, limit = _limits(trial, accepted)
+    habits = _learned(cases, (exceptions,), limit)[0]
+    # Le combinazioni costano di piu' da imparare: si aggiungono solo se servono oltre a tutto il resto.
+    proof = _proof(trial, lambda case: accepted(case) and not habits.unusual(case))
+    return habits if proof is None else replace(habits, combinations=Combinations.of(cases), proof=proof)
 
 
-def _limits(variants: Counter[Trace], follows: Callable[[Trace], bool]) -> tuple[float | None, float]:
-    trial = held_out(variants)
+def _proof(trial: Trial, accepts: Callable[[Trace], bool]) -> float | None:
+    """Quanta prova chiedere a una combinazione; ``None`` se non aiutano a distinguere i casi veri dagli alterati."""
+    combinations = Combinations.of(trial.used)
+    against = [
+        (len(cases), np.array([combinations.against(case) for case in cases if accepts(case)]))
+        for cases in (trial.real, trial.altered)
+    ]
+    best, chosen = worth(*(len(found) / size for size, found in against)), None
+    for proof in _PROOFS:
+        value = worth(*(int((found <= proof).sum()) / size for size, found in against))
+        if value > best:
+            best, chosen = value, proof
+    return chosen
+
+
+def _limits(trial: Trial, follows: Callable[[Trace], bool]) -> tuple[float | None, float]:
     best = 0.0
     chosen: tuple[float | None, float] = (_EXCEPTIONS[0], inf)
-    if trial is None or len(trial.real) < _MIN_COMPARED:
-        return chosen
     # La sorpresa non dipende dalle eccezioni: si calcola una volta.
     tried = _learned(trial.used, _EXCEPTIONS, inf)
     groups = [(len(cases), [case for case in cases if follows(case)]) for cases in (trial.real, trial.altered)]
