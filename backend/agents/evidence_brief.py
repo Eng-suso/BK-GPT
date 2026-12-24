@@ -16,8 +16,29 @@ prompt di scope, il router, il nodo di risposta - legge le stesse righe, quindi
 from __future__ import annotations
 
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from backend.memory import provenance
+
+# La leggono tutti quelli che lavorano sulle fonti: chi le confronta, chi
+# risponde e chi scrive la risposta. Quando la leggeva solo l'ultimo, gli altri
+# avevano gia' registrato il cambiamento come divergenza e come lacuna.
+CHANGED_RULE = """
+- Una regola cambiata nel tempo non e' un dubbio, una contraddizione, una lacuna
+  ne' una differenza di ambito. Se una fonte dice da quando vale quella nuova e
+  un'altra riferisce quella di prima, confronta la data con oggi: se e' passata,
+  la regola in vigore e' quella nuova; se deve ancora arrivare, vale quella di
+  prima fino a quel giorno. Scrivi la regola in vigore. L'altra si nomina solo se
+  e' la notizia di questo turno o se il consulente la chiede, e non si chiede a
+  nessuno di confermarla. Un reparto o un caso escluso conta solo se una fonte
+  lo dice.
+""".strip()
+
+
+def today_line() -> str:
+    """La data di oggi: senza, "dal primo dicembre" non dice se vale gia'."""
+    return f"Data di oggi: {datetime.now(ZoneInfo('Europe/Rome')).date().isoformat()}"
 
 
 # Quante righe di registro entrano in un prompt. Oltre questa soglia il contesto
@@ -394,6 +415,8 @@ def evidence_prompt_block(state: dict) -> list[str]:
                 "domanda: gli attori sono qui sopra.",
                 "- Proponi alternative solo quando il registro le sostiene. Se le "
                 "opzioni non escono dalle fonti, la domanda resta aperta.",
+                CHANGED_RULE,
+                today_line(),
             ]
         )
 
