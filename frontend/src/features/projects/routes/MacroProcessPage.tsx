@@ -34,8 +34,9 @@ export function MacroProcessPage(): React.JSX.Element {
   if (macros.isPending || processes.isPending) {
     return <div className="flex flex-col gap-4 px-7 py-6 max-sm:px-4" role="status" aria-label={t("macroPage.loading")}><Skeleton className="h-4 w-48" /><Skeleton className="h-7 w-80 max-w-full" /><Skeleton className="h-96 w-full" /></div>;
   }
-  if (macros.isError || processes.isError || !macro) {
-    const failed = macros.isError || processes.isError;
+  // Un aggiornamento non riuscito non toglie la pagina che si sta leggendo.
+  if (!macros.data || !processes.data || !macro) {
+    const failed = !macros.data || !processes.data;
     return (
       <div className="flex flex-1 items-center justify-center p-4">
         <ErrorState
@@ -58,9 +59,15 @@ function useReturn(macroId: string) {
     if (!returned) forgetPlace(macroId);
     return placeIn(macroId);
   });
-  const select = useCallback((process: ProjectProcess) => setParams({ process: process.id }, { replace: true }), [setParams]);
+  // L'ultimo processo aperto vale piu' dell'indirizzo, che Indietro riporta com'era prima di aprirlo.
+  const [selectedId, setSelectedId] = useState(start.processId ?? params.get("process") ?? undefined);
+  const select = useCallback((process: ProjectProcess) => {
+    setSelectedId(process.id);
+    keepPlace(macroId, { processId: process.id });
+    setParams({ process: process.id }, { replace: true });
+  }, [macroId, setParams]);
   const keepView = useCallback((view: BoardView | null) => keepPlace(macroId, { view }), [macroId]);
-  return { start, selectedId: params.get("process") ?? start.processId ?? undefined, select, keepView };
+  return { start, selectedId, select, keepView };
 }
 
 function MacroProcessView({ macro, macros, everyProcess }: { macro: MacroProcess; macros: MacroProcess[]; everyProcess: ProjectProcess[] }): React.JSX.Element {

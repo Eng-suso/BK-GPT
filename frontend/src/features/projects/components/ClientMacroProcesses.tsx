@@ -24,7 +24,7 @@ export function ClientMacroProcesses({ clientId }: { clientId: string }): React.
         <h2 id={title} className="text-sm font-semibold text-foreground">{t("architecture.macros")}</h2>
         {ready ? <Button variant="outline" size="sm" onClick={() => setCreating(true)}><Plus aria-hidden />{t("architecture.macro.new")}</Button> : null}
       </div>
-      {macros.isError || processes.isError ? <ErrorState description={t("macroPage.listError")} onRetry={() => { void macros.refetch(); void processes.refetch(); }} />
+      {!ready && (macros.isError || processes.isError) ? <ErrorState description={t("macroPage.listError")} onRetry={() => { void macros.refetch(); void processes.refetch(); }} />
         : !ready ? <Skeleton className="h-14 w-full" />
         : macros.data.length ? <MacroProcessLinks macros={macros.data} shown={macros.data} processes={processes.data} label={t("architecture.macros")} />
         : <p className="text-xs text-muted-foreground">{t("macroPage.noneYet")}</p>}
