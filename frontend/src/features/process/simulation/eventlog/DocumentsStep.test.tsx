@@ -151,5 +151,8 @@ describe("DocumentsStep", () => {
     await user.type(screen.getByLabelText("Tolleranza (%)"), "2.5{Enter}");
     await waitFor(() => expect(screen.queryByRole("button", { name: /superiore a/ })).toBeNull());
     expect(calls().at(-1)).toContain("amount=Importo&tolerance_percent=2.5&tolerance_value=0");
+    // Le registrazioni ripetute si contano una volta solo se lo decide il consulente.
+    await user.click(screen.getByRole("checkbox", { name: "Conteggio unico dei documenti ripetuti" }));
+    await waitFor(() => expect(calls().at(-1)).toContain("once=true"));
   });
 });

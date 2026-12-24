@@ -138,3 +138,18 @@ def test_a_document_recorded_several_times_counts_once_only_when_asked() -> None
     assert plain.copies == once.copies == 6
     assert "ddt" not in (*plain.amounts, *plain.flat_amounts)
     assert plain.pairs[0].balance.under == 6 and once.pairs[0].balance.balanced == 6
+
+
+def test_the_number_of_the_only_document_of_a_case_is_recognised() -> None:
+    """Il DDT e' lo stesso su tutto il viaggio, ma non sta sulla prenotazione: non e' il numero del viaggio."""
+    header = ("viaggio", "evento", "quando", "ddt", "pratica", "vettore")
+    rows = []
+    for trip in range(12):
+        steps = (("Prenota", 1), ("Carica collo", 2), ("Carica collo", 3), ("Consegna bolla", 4), ("Consegna bolla", 5))
+        rows += [
+            (f"t{trip}", step, f"2026-05-0{day}T08:00:00", "" if step == "Prenota" else f"D{trip}", f"PR{trip}", "" if step == "Prenota" else f"V{trip % 3}")
+            for step, day in steps
+        ]
+    table = Table(header=header, rows=tuple(rows))
+    mapping = ColumnMapping(case_id=("viaggio",), activity=("evento",), end="quando")
+    assert match_documents(apply_mapping(table, mapping)[0], table, mapping, kinds=KINDS).references == ("ddt",)

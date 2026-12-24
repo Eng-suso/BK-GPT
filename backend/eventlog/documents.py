@@ -41,6 +41,8 @@ MAX_KINDS = 4
 #: Una colonna e' il numero del documento se distingue i documenti di uno stesso caso
 #: e torna uguale sul documento successivo, almeno in questa quota di casi.
 MIN_REFERENCE_SHARE = 0.5
+#: Il numero di un documento sta in un caso solo, almeno in questa quota di numeri.
+MIN_OWN_SHARE = 0.9
 #: Una colonna numerica e' l'importo del documento se cambia da un documento all'altro dello stesso
 #: tipo, almeno in questa quota di casi. Altrimenti puo' descrivere il caso, e sommarla conterebbe due volte: si avverte.
 MIN_AMOUNT_SHARE = 0.05
@@ -368,10 +370,29 @@ class _Matcher:
                 pairs = [(values[kind], values[kind + 1]) for kind in values if values[kind] and values.get(kind + 1)]
                 both[column] += bool(pairs)
                 shared[column] += any(first & second for first, second in pairs)
-        return tuple(
-            self._table.header[column] for column in columns
-            if both[column] and apart[column] >= several * MIN_REFERENCE_SHARE and shared[column] >= both[column] * MIN_REFERENCE_SHARE
-        )
+        linking = [column for column in columns if both[column] and shared[column] >= both[column] * MIN_REFERENCE_SHARE]
+        telling = [column for column in linking if apart[column] >= several * MIN_REFERENCE_SHARE]
+        own = self._only_on_documents([column for column in linking if column not in telling])
+        return tuple(self._table.header[column] for column in (*telling, *own))
+
+    def _only_on_documents(self, columns: list[int]) -> list[int]:
+        """Le colonne uguali su tutto il caso che sono comunque il numero di un documento: una fattura sola, scritta piu' volte.
+
+        Il numero d'ordine sta su ogni passo; quello del documento manca su qualcuno, e non torna in altri casi.
+        """
+        filled: dict[int, set[str]] = {column: set() for column in columns}
+        cases_of: dict[int, dict[str, set[str]]] = {column: defaultdict(set) for column in columns}
+        for case, events in self._cases.items():
+            for event in events:
+                for column in columns:
+                    if value := self._cell(event, column):
+                        filled[column].add(event.activity)
+                        cases_of[column][value].add(case)
+        return [
+            column for column in columns
+            if len(filled[column]) < len(self.steps)
+            and sum(len(cases) == 1 for cases in cases_of[column].values()) >= len(cases_of[column]) * MIN_OWN_SHARE
+        ]
 
     def _amount_columns(self, mapping: ColumnMapping) -> tuple[tuple[str, ...], tuple[str, ...], set[str]]:
         """Le colonne numeriche: quelle che cambiano da un documento all'altro, quelle uguali su tutto il caso, e quali hanno decimali.

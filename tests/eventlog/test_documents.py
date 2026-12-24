@@ -128,10 +128,11 @@ def test_different_numbers_are_never_joined() -> None:
     assert _found(pair)["other_reference"] == (5, 5, 5)
 
 
-def test_a_column_that_does_not_tell_documents_apart_is_not_a_reference() -> None:
+def test_the_number_of_the_order_is_not_the_number_of_a_document() -> None:
     log, table = _log({"due": [("Consegna", 1, "K"), ("Consegna", 2, "K"), ("Fattura", 3, "K")]})
     kinds = (DocumentKind("Consegna"), DocumentKind("Fattura"))
-    assert match_documents(log, table, MAPPING, kinds=kinds).references == ()
+    # «numero» manca sull'ordine e non torna in altri casi: e' del documento anche se nel caso ce n'e' uno solo.
+    assert match_documents(log, table, MAPPING, kinds=kinds).references == ("numero",)
     with pytest.raises(UnknownChoice, match="ordine"):
         match_documents(log, table, MAPPING, kinds=kinds, reference="ordine")
 

@@ -53,7 +53,7 @@ export function DocumentAmounts({ result, onChange }: { result: Documents & { as
           )}
         </>
       ) : <p className="sim-eventlog-hint">{t(`${KEY}.missing`)}</p>}
-      {result.flat_amounts.includes(amount) && <InlineNotice tone="warning" title={t(`${KEY}.flat`, { column: amount })}>{t(`${KEY}.flatHint`)}</InlineNotice>}
+      {result.flat_amounts.includes(amount) && !once && <InlineNotice tone="warning" title={t(`${KEY}.flat`, { column: amount })}>{t(`${KEY}.flatHint`)}</InlineNotice>}
     </div>
   );
 }
