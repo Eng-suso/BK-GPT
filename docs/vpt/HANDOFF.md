@@ -1446,3 +1446,27 @@ uv run python tests/simulation/benchmark/run_baseline.py bpic2013_incidents
   `studio.css`). Estenderlo a tutti i pannelli di analisi richiede un gate UX su ciascuno.
 - Seguito proposto: un `formatSigned` comune (oggi copiato in `ValidationReport`,
   `decisionRecord`, `ScenarioWorkspacePanel`, `ReplicationDelta`).
+
+## Event log e canvas
+
+Branch `feat/simulation-canvas-eventlog` con base `b5122a4f`. La vista iniziale usa tutta la larghezza dello studio. «Affianca canvas» conserva il log e la sezione aperti. Il separatore permette di adattare la larghezza su desktop. Su mobile il canvas precede il registro in una vista compatta. Le evidenziazioni di conformità e degli scarti aprono il canvas.
+
+Verifica con le 1.202.267 righe di BPI 2017, a 1440 e 390 px. Controllati i KPI, il collegamento ai motivi delle esclusioni, il passaggio fra registro e canvas e il ritorno all'elenco. Schermate in `docs/vpt/ux/event-log-layout/`. Build riuscita, 101 test Vitest e 26 test Playwright desktop e mobile passati. Ripetuti anche i 2 test di conformità dopo la verifica della selezione di un'attività dal canvas.
+
+## Controlli del canvas, KPI e replay
+
+I controlli BPMN di Simulazione e Review riusano un gruppo flottante. «Adatta» centra il diagramma nel riquadro. Con Event log aperto la larghezza si regola dal separatore. I KPI usano un solo titolo per metrica, con accenti blu e ambra per la coda. Nel replay i marker avanzano sui segmenti delle frecce e raggruppano i casi ravvicinati. Le code restano sulle attività come conteggi.
+
+Verificati 48 test Vitest e 6 test Playwright desktop e mobile, inclusa una transizione con 100 casi nello stesso punto. Demo sintetica di 60 casi completata da Prosimos 2.1 e verificata sul build servito dalla porta Cloud 3000. Il progetto «Demo replay · dati sintetici» contiene l'esecuzione #1. Le schermate sono in `docs/vpt/ux/canvas-controls/`. L'accesso HTTP richiede la porta 3000 nelle anteprime del Cloud.
+
+## KPI dinamici nello studio
+
+Il pannello Metriche mostra il contesto del processo una volta sola e dà più spazio alle sei misure. In Osserva le barre usano fino a 18 campioni del replay già raggiunti. In Intera esecuzione restano i valori del riepilogo. La timeline si può usare con il pannello aperto. Su mobile il pannello esce dalla barra scorrevole e lascia utilizzabile il controllo di riproduzione.
+
+Build riuscita e 8 verifiche Playwright su desktop e mobile. Sul build servito dalla porta Cloud 3000, la demo Prosimos da 60 richieste mostra il cambiamento dei valori e dello storico sia andando avanti sia tornando all'inizio. Schermate in `docs/vpt/ux/kpi-trends/`.
+
+## Card KPI sul canvas
+
+Il pannello Metriche resta com'era. Le analisi sulla tela hanno un titolo singolo, una lettura principale più grande e una superficie appena colorata con la tinta del grafico. Le serie temporali evidenziano l'ultimo campione disponibile. Rimangono le unità utili e la tabella in «Visualizza dati». I colori del layout esistente restano salvati. I nuovi layout distinguono durata, code, carico e costi.
+
+Verifica sulla demo Prosimos a 1440 e 390 px, anche scorrendo al punto senza casi chiusi. Sei test Playwright passati. Schermate in `docs/vpt/ux/canvas-kpi/`.

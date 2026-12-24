@@ -34,6 +34,18 @@ Modello:
 - Altre sessioni aperte (#302, #305): in comune solo `HANDOFF.md`.
 - Limiti: ADR-002 § 11. Schermate: `docs/vpt/ux/F3/`.
 
+## 2026-12-24 — Controlli del canvas, KPI e replay
+
+- Il canvas BPMN in Simulazione e Review condivide i controlli flottanti. Rimossa la riga dedicata allo zoom, mantenuta la navigazione fra le fasi. Titoli dei KPI semplificati e colore riservato ai gruppi di metriche e alle code.
+- Il replay segue le geometrie delle singole frecce. I casi vicini condividono un marker e restano sul tracciato nelle curve e attraverso i gateway. Con movimento ridotto il marker è statico sulla freccia.
+- Build riuscita. 48 test Vitest e 6 Playwright passati. Demo Prosimos 2.1 completata con 60 casi sintetici, verificata sul build locale. Schermate in `ux/canvas-controls/`.
+
+## 2026-12-24 — Event log leggibile con canvas affiancabile
+
+- Branch `feat/simulation-canvas-eventlog`, base `b5122a4f`. Skill usate `ui-ux-designer`, `frontend-dev-guidelines`, `react-ui-patterns`, `web-design-guidelines`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+- Quattro gruppi di lavoro, un menu nelle viste strette e un comando per mostrare il canvas durante l'analisi. I tempi osservati usano una superficie del prodotto con enfasi sulla durata del caso. Le righe di esempio e il riuso delle impostazioni si aprono su richiesta.
+- Prova su BPI 2017 a 1440 e 390 px, anche con canvas. Schermate in `ux/event-log-layout/`. Build riuscita, 101 test Vitest e 26 test Playwright passati su Chromium desktop e mobile. La verifica mirata di selezione di un'attività con Event log aperto passa su entrambi.
+
 ## 2026-12-24 — ARCH-02 F2: i quattro limiti rimasti — fatto
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill (già caricate nella sessione): `react-ui-patterns`, `ui-ux-designer`,

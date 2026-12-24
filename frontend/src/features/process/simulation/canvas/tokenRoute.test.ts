@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BpmnElementRegistry, BpmnShape } from "./bpmnViewer";
-import { routeBetween, spreadAlong } from "./tokenRoute";
+import { groupAlong, locateToken, pointOnFlow, routeBetween } from "./tokenRoute";
 
 /** start -> A -> gw -> B -> end, with gw -> A as a rework loop. */
 function registry(): BpmnElementRegistry {
@@ -16,7 +16,7 @@ function registry(): BpmnElementRegistry {
     { id: "end", type: "bpmn:EndEvent" },
     flow("f1", "start", "A", [0, 0], [10, 0]),
     flow("f2", "A", "gw", [20, 0], [30, 0]),
-    flow("f3", "gw", "B", [30, 0], [30, 10], [40, 10]),
+    flow("f3", "gw", "B", [34, 4], [34, 10], [40, 10]),
     flow("f4", "gw", "A", [30, 0], [15, -10], [15, 0]),
     flow("f5", "B", "end", [50, 10], [60, 10]),
   ];
@@ -27,45 +27,36 @@ function registry(): BpmnElementRegistry {
 }
 
 describe("routeBetween", () => {
-  it("follows the flows through the gateway between two steps", () => {
-    expect(routeBetween(registry(), "A", "B")).toEqual({
-      points: [{ x: 20, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 10 }, { x: 40, y: 10 }],
-      flows: ["f2", "f3"],
-    });
+  it("skips the space inside the gateway and stays on each drawn edge", () => {
+    const route = routeBetween(registry(), "A", "B")!;
+    expect(route.flows.map(flow => flow.id)).toEqual(["f2", "f3"]);
+    expect(route.length).toBe(22);
+    const before = locateToken(route, 9 / 22);
+    const after = locateToken(route, 11 / 22);
+    expect(pointOnFlow(before.flow, before.distance)).toEqual({ x: 29, y: 0 });
+    expect(pointOnFlow(after.flow, after.distance)).toEqual({ x: 34, y: 5 });
+    expect(pointOnFlow(after.flow, 8)).toEqual({ x: 36, y: 10 });
   });
 
   it("takes the rework loop back to an earlier step", () => {
-    expect(routeBetween(registry(), "A", "A")?.flows).toEqual(["f2", "f4"]);
-    expect(routeBetween(registry(), "B", "A")).toBeNull(); // no path without crossing a step
+    expect(routeBetween(registry(), "A", "A")?.flows.map(flow => flow.id)).toEqual(["f2", "f4"]);
+    expect(routeBetween(registry(), "B", "A")).toBeNull();
   });
 
   it("starts at the start event and ends at the end event", () => {
-    expect(routeBetween(registry(), null, "A")).toEqual({ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], flows: ["f1"] });
-    expect(routeBetween(registry(), "B", null)).toEqual({ points: [{ x: 50, y: 10 }, { x: 60, y: 10 }], flows: ["f5"] });
+    expect(routeBetween(registry(), null, "A")?.flows.map(flow => flow.id)).toEqual(["f1"]);
+    expect(routeBetween(registry(), "B", null)?.flows.map(flow => flow.id)).toEqual(["f5"]);
   });
 });
 
-describe("spreadAlong", () => {
-  const along = (slots: { d: number; lane: number }[]) => slots.map((s) => s.d);
-
-  it("keeps tokens released together a gap apart, leader in front", () => {
-    expect(along(spreadAlong([50, 50, 50], 100, 20))).toEqual([50, 30, 10]);
+describe("groupAlong", () => {
+  it("keeps a crowd of simultaneous cases in a single position on the edge", () => {
+    expect(groupAlong(Array<number>(100).fill(5), 16)).toEqual([{ distance: 5, count: 100 }]);
   });
 
-  it("leaves tokens that are already apart where they are", () => {
-    expect(along(spreadAlong([10, 90, 50], 100, 20))).toEqual([10, 90, 50]);
-  });
-
-  it("slides the train forward when it would start before the route", () => {
-    expect(along(spreadAlong([5, 5, 5], 100, 20))).toEqual([40, 20, 0]);
-  });
-
-  it("runs in lanes beside the line when the train is longer than the route", () => {
-    const slots = spreadAlong([0, 0, 0, 0, 0], 40, 20); // 3 fit per lane -> 2 lanes
-    expect(slots.map((s) => s.lane).sort()).toEqual([0, 0, 0, 1, 1]);
-    for (const lane of [0, 1]) {
-      const ds = slots.filter((s) => s.lane === lane).map((s) => s.d).sort((a, b) => a - b);
-      ds.slice(1).forEach((d, i) => expect(d - ds[i]).toBeGreaterThanOrEqual(20));
-    }
+  it("keeps distant groups separate and counts all their cases", () => {
+    expect(groupAlong([30, 0, 4, 33, 60], 16)).toEqual([
+      { distance: 2, count: 2 }, { distance: 31.5, count: 2 }, { distance: 60, count: 1 },
+    ]);
   });
 });

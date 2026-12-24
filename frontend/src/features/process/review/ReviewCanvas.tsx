@@ -1,13 +1,12 @@
 import React from "react";
 import { DeliRCanvas as NavigatedViewer } from "../canvas-engine/DeliRCanvas";
-import { Maximize2, Minus, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Surface } from "@/ui/surface";
 import { Button } from "@/ui/button";
 import { InlineNotice } from "@/components/feedback/InlineNotice";
 import type { BpmnViewer } from "../simulation/canvas/bpmnViewer";
 import { fitCanvas } from "../bpmn/viewport";
 import { readCanvasElements } from "../bpmn/elements";
+import { CanvasViewControls } from "../components/CanvasViewControls";
 import { CanvasSheetBar } from "../components/CanvasSheetBar";
 import { useViewerSheets } from "../canvas-engine/useViewerSheets";
 import type { ReviewNode } from "./reviewModel";
@@ -119,10 +118,6 @@ export function ReviewCanvas({ xml, nodes, selected, upstream, downstream, docum
     <div ref={host} className="review-canvas" role="region" aria-label={t("review.canvasLabel")} />
     {error && <div className="review-canvas-error"><InlineNotice tone="error" title={t("review.diagramError")} action={<Button size="sm" variant="outline" onClick={() => setRetry(value => value + 1)}>{t("review.retry")}</Button>} /></div>}
     {ready && renderAgent?.(anchor)}
-    <Surface variant="floating" className="review-canvas-controls" role="group" aria-label={t("canvas.zoomGroup")}>
-      <Button variant="ghost" size="sm" disabled={!ready} onClick={() => { if (viewer.current) fitCanvas(viewer.current); }}><Maximize2 aria-hidden />{t("canvas.fit")}</Button>
-      <Button variant="ghost" size="icon" disabled={!ready} aria-label={t("canvas.zoomOut")} onClick={() => zoom(-0.2)}><Minus aria-hidden /></Button>
-      <Button variant="ghost" size="icon" disabled={!ready} aria-label={t("canvas.zoomIn")} onClick={() => zoom(0.2)}><Plus aria-hidden /></Button>
-    </Surface>
+    <CanvasViewControls className="review-canvas-controls" disabled={!ready} onZoomOut={() => zoom(-0.2)} onZoomIn={() => zoom(0.2)} onFit={() => { if (viewer.current) fitCanvas(viewer.current); }} />
   </div>;
 }
