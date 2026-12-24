@@ -18,6 +18,18 @@ Modello:
 
 ---
 
+## 2026-12-24 — Chat: attesa con piu' interviste insieme — in corso
+
+- Branch: `claude/pensive-ritchie-tk9cdh`. Richiesta di Sohayb. Nessuna skill frontend: nessuna schermata toccata.
+- Causa, misurata chiamata per chiamata (138 s): estrazione 49 s; registro riletto e trovato vuoto, perche' si riempie da una coda;
+  stesse affermazioni riscritte con `extract_process_claims`, 39 s; sintesi che non salva nulla, 29 s.
+- Cosa e' cambiato: il salvataggio consegna le affermazioni al turno, con le citazioni riscontrate; il rapporto non aspetta la coda
+  se le ha gia'; la sintesi si fa prima di modellare, non a ogni fonte.
+- Misura (gpt-6-luna, quattro interviste in un messaggio): 76 s e 96 s, quattro fonti, 31 e 29 affermazioni. Nella seconda la sintesi
+  c'era ancora: istruzione chiarita dopo. Verifica interrotta dal limite di spesa OpenAI: una lettura chiusa a 65 s senza sintesi,
+  risposta finale non vista.
+- Prossimo passo: ripetere la misura; poi estrazione in parallelo, una chiamata per intervista.
+
 ## 2026-12-24 — Chat del processo: regola aggiornata e interviste doppie — fatto
 
 - Branch: `claude/upbeat-davinci-w0qcav`. Skill: `code-review`, `simplify`. Nessuna schermata nuova: cambia solo ciò che la chat scrive.
