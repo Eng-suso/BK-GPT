@@ -24,6 +24,9 @@ from backend.schemas.simulation import SEED_MAX, CreateSensitivityRequest, Creat
 from backend.schemas.simulation_model import CreateSimulationModelRunRequest
 from backend.security import set_current_tenant_id
 from backend.schemas.simulation import (
+    ParameterAlternativeResponse,
+    ParameterProposalResponse,
+    SimulationParametersResponse,
     ActivityClaimsResponse,
     BpmnCompatibilityResponse,
     ClaimProposalResponse,
@@ -171,6 +174,33 @@ def claim_proposals_for_model(
                            for p in lexical[task.element_id] or proposals_from_llm(from_llm.get(task.element_id, []), claims, names)],
             )
             for task in template.tasks
+        ],
+    )
+
+
+def parameter_proposals_for_model(*, bpmn_model: BpmnModelResponse, current_bpmn_xml: str | None) -> SimulationParametersResponse:
+    """I valori per la simulazione che interviste e documenti del progetto contengono gia'."""
+    from backend.simulation.parameter_proposals import propose_parameters
+
+    template = scenario_template_for_model(bpmn_model=bpmn_model, current_bpmn_xml=current_bpmn_xml)
+    names, claims = _process_claims(bpmn_model.process_id)
+    found = propose_parameters(bpmn_model.process_id, template, claims, names)
+    return SimulationParametersResponse(
+        sources=len(names),
+        method=found.method,
+        proposals=[
+            ParameterProposalResponse(
+                kind=item.kind, target_id=item.target_id, parent_id=item.parent_id, suggested=item.suggested,
+                alternatives=[
+                    ParameterAlternativeResponse(
+                        value=a.value, claim_id=a.claim.id, statement=a.claim.statement, quote=a.claim.quote,
+                        quote_verified=a.claim.quote_verified, source_id=a.claim.source_id,
+                        source_name=names.get(a.claim.source_id, a.claim.source_id), reasons=list(a.reasons),
+                    )
+                    for a in item.alternatives
+                ],
+            )
+            for item in found.items
         ],
     )
 

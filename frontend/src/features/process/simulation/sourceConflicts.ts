@@ -61,6 +61,9 @@ export function sourceConflicts({
     }
     const dismissed = new Set(draft.dismissedClaims?.[task.element_id] ?? []);
     for (const proposal of proposalsByEl.get(task.element_id) ?? []) {
+      // Il valore del pannello viene proprio da questa fonte: una giornata letta come 8 ore di lavoro non la smentisce.
+      const used = draft.parameterOrigins?.[`duration:${task.element_id}`];
+      if (used?.claimId === proposal.claim_id && used.value === cfg?.meanMinutes) continue;
       if (proposal.duration_hint && !dismissed.has(proposal.claim_id)) {
         sources.push({ kind: "claim", label: proposal.source_name, seconds: proposal.duration_hint.seconds });
       }

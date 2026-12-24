@@ -31,6 +31,53 @@ Modello:
 - Limiti: i tempi del report tornano solo in parte; gli importi del dataset non bastano per i vincoli economici.
 - Prossimo passo: popolazioni di casi (CORE-M0), poi CORE-M3.
 
+## 2026-12-24 — SIM-PRE: event log dalle Fonti, dichiarato e misurato — in attesa della prova col modello
+
+- Branch: `claude/sweet-hopper-l0d8xk`, PR #298. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`; rilettura con le regole di `code-review`.
+- Percorso vero nel browser, server e database veri, senza modello: l'estratto BPI (19.466 eventi) caricato dalle Fonti è riconosciuto e analizzato in
+  1,4 s; un file con orari dà 6, 10, 14, 18 e 22 minuti, i valori con cui è stato costruito, e un arrivo ogni 48 minuti.
+  Un milione di eventi sintetici si misura in 3,6 s.
+- L'estratto BPI ha un solo orario per evento: dà gli arrivi, non le durate. Quelle restano da chiedere, e la schermata lo mostra.
+- Decisioni: prima le interviste, poi il log; tempi in ore di lavoro del calendario standard; sotto 10 osservazioni un valore si vede ma non entra;
+  il costo orario non si ricava dal log.
+- Iterazioni: 1) un log nuovo poteva riscrivere le persone di un ruolo confermato nelle Risorse, o l'altro ramo di una decisione confermata a metà
+  → fermi tutti e due; 2) «02/03/2026» nelle prime righe fermava tutto → si legge anche più avanti; 3) se la rilettura fallisce si passa alla
+  preparazione a mano, non a un errore.
+- Schermate: `docs/vpt/ux/SIM-PRE/`.
+- Prossimo passo: prova col modello vero e misura del tempo.
+
+## 2026-12-24 — SIM-PRE: indicatori con un nome solo e «Revisione parametri» — in corso
+
+- Branch: `claude/sweet-hopper-l0d8xk`, PR #298. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`. `code-review` da fare prima della PR.
+- Meta: meno di 10 minuti dalle interviste al primo risultato, senza compilare campi → **non misurata**: il progetto OpenAI risponde 429
+  (limite di spesa). Provato con un modello finto e, nel browser, con risposte finte.
+- Indicatori, stesso nome ovunque: Tempo di attraversamento medio (mediano, 90° e 95° percentile), Tempo di attesa medio, Tempo di lavorazione
+  medio, Throughput / Casi completati per periodo, Casi completati, Casi in corso, Casi in coda, Utilizzo delle risorse, Costo medio per caso,
+  Esecuzioni per attività. Le domande («Quanto dura un caso?») sono diventate nomi; la definizione resta nell'aiuto.
+- Come si leggono i valori: il numero e l'unità devono stare nella citazione, l'elemento fra quelli mostrati; una giornata sono le ore del
+  calendario standard; «200 al mese» diventa l'intervallo fra due arrivi. Scadenze, tempi trascorsi e fonti in disaccordo non si inseriscono
+  da soli: si scelgono.
+- Decisione (Sohayb, 2026-12-24): supera il gate G5 dell'8 ottobre, dove una durata citata era solo un riferimento. Ora entra come proposta,
+  con la fonte visibile, e solo dove c'è ancora il predefinito.
+- Iterazioni: 1) scrivendo, la riga cambiava gruppo alla prima cifra e il cursore si perdeva → si salva uscendo dal campo o con Invio;
+  2) «Conferma» subito dopo aver scritto un costo andava perso → un valore scritto a mano è già deciso.
+- Niente tolto: le sezioni dello scenario di prima ci sono tutte, dopo la nuova. La sezione aperta all'inizio cambia solo se ci sono valori letti.
+- Schermate: `docs/vpt/ux/KPI/`, `docs/vpt/ux/SIM-PRE/`.
+- Prossimo passo: prova col modello vero e misura del tempo, poi event log dalle Fonti.
+
+## 2026-12-24 — CANVAS-FASI, prova sul modello vero — in corso
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Richiesta di Sohayb: provare dal vivo dopo aver alzato il limite di spesa.
+- Misura: dieci interviste sintetiche, 85 attori in 15 ruoli, 9 fasi, 192 passaggi. Vista d'insieme da 81 a 52 frecce; fogli disegnati da 5 a 9 su 9.
+- Correzioni e parti aperte: `HANDOFF.md`. Simulazione equivalente con e senza strada comune: `tests/bpmn/test_process_phases.py`.
+- Gate UX: schermate aperte e lette, **non superato** (doppioni, vista troppo larga). Mobile non rifatto. Code review sul diff: un rilievo (scheda acquisti agganciata a parole generiche), corretto.
+- Dopo la rilettura per fase: 176 passaggi. Confini proposti fra unità: sei processi da nove fasi. Catalogo APQC: 1.995 elementi.
+- Decisione di Sohayb: processi separati e collegati, con domanda al consulente e simboli BPMN corretti (ADR-002 § 9).
+- Strumenti del consulente da 10 a 11 per il catalogo; processo invariato.
+- Prossimo passo: collegamenti salvati e domanda al consulente.
+
 ## 2026-12-24 — Chat: attesa con piu' interviste insieme — in corso
 
 - Branch: `claude/pensive-ritchie-tk9cdh`. Richiesta di Sohayb. Nessuna skill frontend: nessuna schermata toccata.
@@ -424,7 +471,18 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-23 — SEC-27 sessione — PR in corso
+## 2026-12-23 — Prova con due account — su `main` (PR #285)
+
+- Meta: un account con in mano tutti gli id di un altro non legge, non cambia e non scopre niente.
+- Trovato: il secondo consulente a creare «Lavazza» riceveva l'id `lavazza-2`, visibile nell'indirizzo, e sapeva che un altro
+  lo segue già. Corretto con una coda casuale. Nessun'altra perdita su tutte le rotte con un id.
+- La prova legge le rotte dall'app: ha segnalato da sola una rotta entrata lo stesso giorno con un'altra PR.
+- Errore di processo, corretto con la PR #283: la #282 è entrata pochi minuti dopo la #258 con una seconda migrazione 0051, e da `main`
+  il database non si aggiornava più. Prima di un merge si guarda se `main` è avanti, non solo se la CI è verde.
+- Code review: 2 rilievi, corretti (due richieste insieme creavano due clienti uguali; il seed si fermava su un database usato).
+- Skill: code-review. Prossimo: le prove sul server (SEC-19, 20, 22, 23, 24).
+
+## 2026-12-23 — SEC-27 sessione — su `main` (PR #282)
 
 - Trovato: dopo «Esci» il token restava valido fino alla scadenza e una sessione copiata si rinnovava per sempre; una scheda
   aperta restava aperta; disegni e scenari dei clienti restavano nel browser; una sessione rifiutata lasciava la pagina piena di errori.

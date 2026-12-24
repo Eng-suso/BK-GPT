@@ -39,8 +39,8 @@ describe("sensitivity tornado (SIM-25)", () => {
     expect(screen.getByText("Quanti casi arrivano davvero, e in quali giorni e ore?")).toBeInTheDocument();
     expect(screen.queryByText(/Quanto dura davvero «Verifica»/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Costo per caso" }));
-    expect(screen.getByRole("button", { name: "Costo per caso" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Costo medio per caso" }));
+    expect(screen.getByRole("button", { name: "Costo medio per caso" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(/Valore dello scenario: 60/)).toBeInTheDocument();
   });
 

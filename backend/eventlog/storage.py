@@ -38,6 +38,7 @@ from backend.workspace_storage import (
     WorkspaceEventLogPayload,
     WorkspaceEventLogTemplate,
     WorkspaceProcess,
+    WorkspaceProject,
     workspace_connection,
 )
 
@@ -141,6 +142,23 @@ def list_event_logs(process_id: str) -> list[EventLogResponse] | None:
             select(WorkspaceEventLog)
             .where(WorkspaceEventLog.tenant_id == tenant_id())
             .where(WorkspaceEventLog.process_id == process_id)
+            .order_by(WorkspaceEventLog.created_at.desc(), WorkspaceEventLog.id)
+        ).scalars().all()
+        return [_log_response(session, row) for row in rows]
+
+
+def list_project_event_logs(project_id: str) -> list[EventLogResponse] | None:
+    """I log di tutti i processi attivi di un progetto, i piu' recenti prima; ``None`` se il progetto non esiste nel tenant."""
+    with workspace_connection() as session:
+        if tenant_row(session, WorkspaceProject, project_id) is None:
+            return None
+        rows = session.execute(
+            select(WorkspaceEventLog)
+            .join(WorkspaceProcess, WorkspaceProcess.id == WorkspaceEventLog.process_id)
+            .where(WorkspaceEventLog.tenant_id == tenant_id())
+            .where(WorkspaceProcess.tenant_id == tenant_id())
+            .where(WorkspaceProcess.project_id == project_id)
+            .where(WorkspaceProcess.archived_at.is_(None))
             .order_by(WorkspaceEventLog.created_at.desc(), WorkspaceEventLog.id)
         ).scalars().all()
         return [_log_response(session, row) for row in rows]

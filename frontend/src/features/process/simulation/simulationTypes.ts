@@ -400,6 +400,40 @@ export const simulationClaimsSchema = z.object({
 });
 export type SimulationClaims = z.infer<typeof simulationClaimsSchema>;
 
+const parameterReasonSchema = z.enum(["conflict", "elapsed", "limit", "unclassified", "range", "working_calendar", "unverified", "derived"]);
+export type ParameterReason = z.infer<typeof parameterReasonSchema>;
+
+const parameterAlternativeSchema = z.object({
+  /** Già nell'unità della bozza: minuti, persone, euro l'ora, percentuale. */
+  value: z.number(),
+  claim_id: z.number(),
+  statement: z.string(),
+  quote: z.string(),
+  quote_verified: z.boolean(),
+  source_id: z.string(),
+  source_name: z.string(),
+  reasons: z.array(parameterReasonSchema),
+});
+export type ParameterAlternative = z.infer<typeof parameterAlternativeSchema>;
+
+const parameterProposalSchema = z.object({
+  kind: z.enum(["duration", "arrival", "headcount", "hourly_cost", "branch"]),
+  target_id: z.string().nullable(),
+  parent_id: z.string().nullable(),
+  alternatives: z.array(parameterAlternativeSchema).min(1),
+  /** L'alternativa che si inserisce da sola; null se la scelta è del consulente. */
+  suggested: z.number().nullable(),
+});
+export type ParameterProposal = z.infer<typeof parameterProposalSchema>;
+
+/** I valori della simulazione letti in interviste e documenti. */
+export const simulationParametersSchema = z.object({
+  sources: z.number(),
+  method: z.enum(["llm", "lexical"]),
+  proposals: z.array(parameterProposalSchema),
+});
+export type SimulationParameters = z.infer<typeof simulationParametersSchema>;
+
 export type SimTaskInput = SimDurationInput & {
   elementId: string;
   resourceId: string | null;

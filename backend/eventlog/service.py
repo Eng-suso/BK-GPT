@@ -8,6 +8,7 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
 from typing import Any
@@ -27,8 +28,8 @@ from backend.schemas.eventlog import (
     ConformanceDeviationResponse,
     ConformancePrecisionResponse,
     ConformanceStepImpactResponse,
-    ConformanceWarningResponse,
     ConformanceVariantResponse,
+    ConformanceWarningResponse,
     DocumentCaseResponse,
     DocumentCasesResponse,
     EventLogAnalysisResponse,
@@ -37,12 +38,15 @@ from backend.schemas.eventlog import (
     EventLogDocumentsResponse,
     EventLogPreviewResponse,
     EventLogResponse,
+    MeasuredParameterResponse,
+    MeasuredParametersResponse,
     QualityReportResponse,
     ResourceMatchReportResponse,
-    UploadedEventLogResponse,
     UnusedPathResponse,
+    UploadedEventLogResponse,
 )
 from backend.simulation.engine import get_engine
+from backend.simulation.parameter_proposals import week_windows
 from backend.simulation.scenario_builder import describe_scenario_template
 from backend.workspace_database import get_bpmn_model, get_process
 from backend.workspace_database.storage_quota import ensure_storage_room
@@ -414,6 +418,61 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
         excluded_cases=result.excluded_cases,
         warnings=[ConformanceWarningResponse(code=w.code, params=dict(w.params)) for w in result.warnings],
     )
+
+
+#: Il replay di un log grande dura secondi e il risultato cambia solo con il log o il disegno.
+_measured: OrderedDict[tuple[str, str, str], list[MeasuredParameterResponse]] = OrderedDict()
+_MEASURED_KEPT = 64
+
+
+def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
+    """I valori della simulazione misurati sull'ultimo log analizzato del processo.
+
+    ``None`` se il processo non esiste nel tenant. Senza log o senza disegno la risposta e' vuota.
+    """
+    logs = storage.list_event_logs(process_id)
+    if logs is None:
+        return None
+    # Un file ancora in analisi non ha un esito: vale il precedente.
+    mapped = [log for log in logs if log.status == "mapped" and log.mapped_at]
+    process = get_process(process_id)
+    model = get_bpmn_model(process["bpmn_model_id"]) if process else None
+    xml = (model or {}).get("xml") or ""
+    if not mapped or not xml.strip():
+        return MeasuredParametersResponse()
+    log, file, mapping = mapped_log(max(mapped, key=lambda item: item.mapped_at or "").id)
+    analysis = storage.get_analysis(log.id)
+    if analysis is None:
+        return MeasuredParametersResponse()
+
+    key = (log.id, str(log.mapped_at), hashlib.sha256(xml.encode()).hexdigest())
+    if key in _measured:
+        _measured.move_to_end(key)
+        return MeasuredParametersResponse(event_log=log, parameters=_measured[key])
+    prepared = get_engine().prepare_bpmn(xml)
+    template = describe_scenario_template(prepared, source_bpmn_xml=xml)
+    found = workbench.run(
+        file,
+        mapping,
+        questions.measure,
+        bpmn_xml=prepared,
+        matches={m.activity: m.element_id for m in analysis.activities.matches},
+        roles={r.id: (r.name, tuple(r.task_ids)) for r in template.resources},
+        windows=week_windows(template.standard_calendar),
+    )
+    decisions = {(gateway.element_id, branch.flow_id) for gateway in template.gateways for branch in gateway.branches}
+    parameters = [
+        MeasuredParameterResponse(
+            kind=item.kind, target_id=item.target_id, parent_id=item.parent_id, value=round(item.value, 2),
+            observations=item.observations, reasons=list(item.reasons),
+        )
+        for item in found
+        if item.kind != "branch" or (item.parent_id, item.target_id) in decisions
+    ]
+    _measured[key] = parameters
+    while len(_measured) > _MEASURED_KEPT:
+        _measured.popitem(last=False)
+    return MeasuredParametersResponse(event_log=log, parameters=parameters)
 
 
 def check_request(log: EventLogResponse, request: ApplyEventLogMappingRequest) -> None:

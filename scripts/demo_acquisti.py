@@ -300,7 +300,7 @@ def main() -> int:
     workspace = delir.call("PUT", f"/bpmn-models/{model_id}/simulation-scenarios/baseline", json={"name": "As-Is", "draft": draft, "seed": SEED})
     for name, patch in alternatives(draft):
         workspace = delir.call("POST", f"/bpmn-models/{model_id}/simulation-scenarios", json={"name": name, "patch": patch})
-    # L'As-Is per ultimo: "Reale contro simulato" propone la simulazione piu' recente.
+    # L'As-Is per ultimo: "Reale e simulato" propone la simulazione piu' recente.
     for scenario in [*workspace["alternatives"], workspace["baseline"]]:
         delir.run_scenario(model_id, workspace, scenario, template)
         runs = delir.wait_runs(model_id, timeout=600)
@@ -317,7 +317,7 @@ def main() -> int:
             "p90_days": mean(r["summary"]["cycle"]["p90"] for r in own) / 86400,
             "within_90_days": mean(r["summary"]["sla"]["share_within"] for r in own) if own[0]["summary"].get("sla") else None,
         }
-    # Lo stesso confronto di "Reale contro simulato": senza gli orari di inizio la verifica con intervalli non c'e'.
+    # Lo stesso confronto di "Reale e simulato": senza gli orari di inizio la verifica con intervalli non c'e'.
     actual = delir.call("GET", f"/event-logs/{check_log}/analysis")["summary"]["cycle"]
     out = {
         "project_id": project["id"], "told": {**told, "xml": None, "event_log_id": told_log}, "real": {**real, "xml": None, "event_log_id": check_log},

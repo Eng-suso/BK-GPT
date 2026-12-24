@@ -103,7 +103,7 @@ def test_consulting_subgraph_states_define_operational_fields():
 
 def test_consulting_toolsets_are_small_and_owned():
     # Il budget e i suoi motivi stanno accanto ai tool (CONSULTANT_TOOL_BUDGET).
-    assert CONSULTANT_TOOL_BUDGET <= 10
+    assert CONSULTANT_TOOL_BUDGET <= 11
     assert len(consultant_tools) <= CONSULTANT_TOOL_BUDGET
     assert len(home_tools) <= 8
     assert len(clients_tools) <= 8

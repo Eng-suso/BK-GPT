@@ -227,6 +227,23 @@ def test_an_unreadable_plan_does_not_send_its_validation_error_to_the_client(ten
     assert "validation error" not in response.text.lower()
 
 
+def test_sources_that_cannot_be_read_are_never_a_conformant_drawing(tenant, monkeypatch):
+    """Registro illeggibile e registro vuoto non sono lo stesso stato: solo il secondo non ha niente da verificare."""
+    from backend.agents.conformance_audit import audit_process_conformance
+    from backend.graphs.process import nodes
+
+    process = _process_with_plan("fonti-illeggibili")
+
+    def broken(*_args):
+        raise RuntimeError("database non raggiungibile")
+
+    monkeypatch.setattr(nodes, "authoritative_process_sources", broken)
+    report = audit_process_conformance(process["id"], persist=False, force=True)
+
+    assert (report.llm_audit, report.verdict) != ("done", "conformant")
+    assert report.llm_audit == "failed"
+
+
 def test_a_failed_reading_of_the_sources_waits_for_its_lease_before_retrying(tenant, monkeypatch):
     """Un errore di lettura delle fonti si riprova, ma non nella passata dopo.
 

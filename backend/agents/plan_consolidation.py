@@ -23,7 +23,8 @@ ordinamento topologico. E' aritmetica, e resta del runtime: nessun modello.
 **Doppioni.** Lo stesso passaggio raccontato da due voci arriva con id ed
 etichette diversi, e il merge deduplica per id. Riconoscere che "Emettere
 l'ordine" e "Creare l'ordine nel gestionale" sono lo stesso passaggio e' un
-giudizio, e va all'LLM in forma tipizzata - una chiamata sola, sul piano fuso.
+giudizio, e va all'LLM in forma tipizzata - una chiamata sul piano fuso, e su un
+processo grande una per fase (`unify_within_phases`).
 Le prove restano del runtime: un gruppo senza parole in comune, con attori
 incompatibili, o fatto di passaggi che una voce racconta in sequenza si scarta e
 si conta; nessun id sparisce senza traccia; i riferimenti si riscrivono
@@ -40,7 +41,7 @@ import json
 import logging
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
@@ -64,6 +65,7 @@ from backend.agents.plan_coherence import (
 )
 from backend.agents.plan_provenance import content_stems
 from backend.process_understanding import (
+    ProcessPhase,
     ProcessUnderstanding,
     UnifiedElement,
     process_understanding_diagnostics,
@@ -600,63 +602,70 @@ def _validate_group(
     source_texts: tuple[str, ...] = (),
     from_structure: bool = False,
 ) -> tuple[list[str] | None, str]:
-    """Il gruppo regge? Ritorna i membri in ordine di piano, o il motivo del rifiuto."""
+    """Il gruppo regge? Ritorna i membri che sono davvero lo stesso elemento, o il motivo del rifiuto.
+
+    Un gruppo di sei con un id scritto male o un estraneo non perde gli altri
+    cinque: si tiene la parte piu' grande in cui ogni coppia regge. Sulle dieci
+    interviste del ciclo passivo un id sbagliato lasciava nel disegno cinque
+    volte "Inserire la richiesta di acquisto".
+    """
     kind_field = _KIND_FIELD[group.kind]
     entries = data.get(kind_field) or []
-    position = {entry.get("id"): index for index, entry in enumerate(entries)}
     ids = _dedupe(item for item in group.element_ids if item)
     if len(ids) < 2:
         return None, "meno di due elementi"
-    missing = [item for item in ids if item not in position]
-    if missing:
-        return None, f"elementi non presenti fra i {kind_field}: {', '.join(missing)}"
+    by_id = {entry.get("id"): entry for entry in entries}
+    missing = [item for item in ids if item not in by_id]
     taken = [item for item in ids if item in claimed]
-    if taken:
+    usable = [item for item in ids if item in by_id and item not in claimed]
+    if len(usable) < 2:
+        if missing:
+            return None, f"elementi non presenti fra i {kind_field}: {', '.join(missing)}"
         return None, f"elementi gia' unificati in un altro gruppo: {', '.join(taken)}"
     # Il sopravvissuto e' il primo per id, non il primo letto: una regola che
     # dipendesse dall'ordine delle fonti darebbe un piano diverso a ogni fonte
     # rinominata. Fra una persona e il suo ruolo sopravvive il ruolo: una corsia
     # BPMN e' una responsabilita', e "Francesca Neri" non lo e'.
-    by_id = {entry.get("id"): entry for entry in entries}
-    members = sorted(ids, key=lambda item: (by_id[item].get("kind") == "person", item))
+    candidates = sorted(usable, key=lambda item: (by_id[item].get("kind") == "person", item))
 
-    # Una voce che dice "Paolo Marchetti (Capo Manutenzione)" sta dicendo lei
-    # stessa che sono lo stesso attore: per loro non servono parole in comune
-    # ne' una seconda voce.
-    appositive = group.kind == "actor" and _named_together(
-        [by_id[item] for item in members], source_texts
-    )
-    if not appositive and not from_structure and not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
-        return None, "etichette senza parole in comune"
+    def performers(item: str) -> set[str]:
+        return {role_of.get(actor, actor_alias.get(actor, actor)) for actor in by_id[item].get("actor_ids") or []}
 
-    for left in range(len(members)):
-        for right in range(left + 1, len(members)):
-            if frozenset((members[left], members[right])) in linked:
-                return None, (
-                    f"{members[left]} e {members[right]} sono collegati uno dopo l'altro: "
-                    "una sequenza, non un doppione"
-                )
+    def objection(left: str, right: str) -> str:
+        """Perche' i due non sono lo stesso elemento; vuoto quando possono esserlo."""
+        pair = [by_id[left], by_id[right]]
+        # Una voce che dice "Paolo Marchetti (Capo Manutenzione)" sta dicendo lei
+        # stessa che sono lo stesso attore: non servono parole in comune.
+        appositive = group.kind == "actor" and _named_together(pair, source_texts)
+        if not appositive and not from_structure and not _labels_share_words([str(item.get("label") or "") for item in pair]):
+            return "etichette senza parole in comune"
+        if frozenset((left, right)) in linked:
+            return f"{left} e {right} sono collegati uno dopo l'altro: una sequenza, non un doppione"
+        if group.kind == "actor":
+            # La natura di un attore la sceglie ogni estrazione per conto suo: la
+            # stessa "Acquisti" e' un ruolo per una voce e un ufficio per l'altra.
+            # Un sistema invece non e' mai la persona che lo usa.
+            kinds = {item.get("kind") for item in pair}
+            if "system" in kinds and len(kinds) > 1:
+                return "un sistema e un attore umano: " + ", ".join(sorted(str(kind) for kind in kinds))
+        if group.kind == "step":
+            first, second = performers(left), performers(right)
+            if first and second and not first & second:
+                return "attori incompatibili"
+        return ""
 
-    if group.kind == "actor":
-        # La natura di un attore la sceglie ogni estrazione per conto suo: la
-        # stessa "Acquisti" e' un ruolo per una voce e un ufficio per l'altra.
-        # Un sistema invece non e' mai la persona che lo usa.
-        kinds = {by_id[item].get("kind") for item in members}
-        if "system" in kinds and len(kinds) > 1:
-            return None, "un sistema e un attore umano: " + ", ".join(sorted(str(k) for k in kinds))
-    if group.kind == "step":
-        actor_sets = [
-            {role_of.get(actor, actor_alias.get(actor, actor)) for actor in by_id[item].get("actor_ids") or []}
-            for item in members
-        ]
-        declared = [actors for actors in actor_sets if actors]
-        if any(
-            not (declared[i] & declared[j])
-            for i in range(len(declared))
-            for j in range(i + 1, len(declared))
-        ):
-            return None, "attori incompatibili"
+    members: list[str] = []
+    for seed in candidates:
+        together = [seed]
+        for item in candidates:
+            if item != seed and not any(objection(other, item) for other in together):
+                together.append(item)
+        if len(together) > len(members):
+            members = [item for item in candidates if item in together]
+    if len(members) < 2:
+        return None, objection(candidates[0], candidates[1])
 
+    appositive = group.kind == "actor" and _named_together([by_id[item] for item in members], source_texts)
     voices = [origins.get(f"{group.kind}:{item}", []) for item in members]
     if not appositive and all(voices) and len({voice for sources in voices for voice in sources}) < 2:
         return None, "tutti gli elementi vengono dalla stessa voce"
@@ -875,6 +884,9 @@ def _unify(
         if members is None:
             discarded.append(DiscardedGroup(group.kind, tuple(group.element_ids), why))
             continue
+        left_out = [item for item in _dedupe(group.element_ids) if item and item not in members]
+        if left_out:
+            discarded.append(DiscardedGroup(group.kind, tuple(left_out), f"non e' lo stesso elemento di {members[0]}"))
         claimed.update(members)
         accepted.append((group.kind, members, group.reason))
         if group.kind == "actor":
@@ -1707,3 +1719,145 @@ def consolidate_plan(
         handoffs=handoffs,
         unordered=unordered,
     )
+
+
+def unify_within_phases(
+    consolidation: PlanConsolidation,
+    phases: list[ProcessPhase],
+    *,
+    process_name: str,
+    origins: dict[str, list[str]],
+    source_paths: dict[str, list[str]],
+    unifier: PlanUnifier,
+    role_of: dict[str, str],
+) -> tuple[PlanConsolidation, list[ProcessPhase]]:
+    """Rilegge i doppioni una fase per volta, su un elenco che si tiene in testa.
+
+    Su duecento passaggi in una domanda sola il giudizio ne riconosce pochi: con
+    dieci interviste "Compilare la richiesta di acquisto" restava cinque volte.
+    Le voci che raccontano lo stesso passaggio lo mettono nella stessa fase, e li'
+    si confrontano venti o trenta passaggi. Il costo e' una domanda per fase, non
+    per intervista.
+
+    Args:
+        consolidation: L'esito della prima lettura.
+        phases: Le fasi del piano consolidato.
+        process_name: Il nome del processo.
+        origins: Da quali fonti viene ogni elemento, prima della prima lettura.
+        source_paths: Il percorso raccontato da ogni voce, prima della prima lettura.
+        unifier: Il giudizio sui doppioni.
+        role_of: Il ruolo di ogni attore.
+
+    Returns:
+        Il piano senza i doppioni trovati, e le fasi con i passaggi rimasti.
+
+    Side effects:
+        Una chiamata al modello per ogni fase con almeno due voci, in parallelo.
+    """
+    # Le fasi si restituiscono a parte, gia' senza i passaggi assorbiti: dentro il
+    # piano sarebbero riferimenti rotti, e la riscrittura si annullerebbe.
+    data = consolidation.process.model_dump(mode="json", exclude={"structure"})
+    alias = {old: item.id for item in consolidation.unified for old in item.absorbed_ids if item.kind != "actor"}
+    alias |= {item["to_id"]: item["from_id"] for item in consolidation.handoffs if item["to_id"] not in _node_ids(data)}
+    voices: dict[str, list[str]] = {}
+    for key, names in origins.items():
+        kind, _, item = key.partition(":")
+        voices.setdefault(f"{kind}:{alias.get(item, item)}", []).extend(names)
+    voices = {key: _dedupe(names) for key, names in voices.items()}
+    # Il consolidamento toglie anche passaggi che nessun gruppo assorbe: un percorso non li nomina piu'.
+    drawn = _node_ids(data)
+    paths = {name: [node for node in _remap_list(path, alias) if node in drawn] for name, path in source_paths.items()}
+    labels = _labels_by_id(data)
+
+    requests: list[UnificationRequest] = []
+    for members in _elements_by_phase(data, phases):
+        elements = [item for item in _elements_for_request(data, voices) if item["tipo"] != "actor" and item["id"] in members]
+        if len({voice for item in elements for voice in item["voci"]}) < 2:
+            continue
+        requests.append(UnificationRequest(
+            process_name=process_name, elements=elements, start_candidates=[],
+            source_paths={
+                name: [labels.get(node, node) for node in path if node in members]
+                for name, path in paths.items() if members & set(path)
+            },
+        ))
+    if not requests:
+        return consolidation, phases
+
+    groups, failures = _ask_each(unifier, requests)
+    data, found, unified, discarded = _unify(
+        data, PlanUnificationVerdict(groups=groups), origins=voices, source_paths=paths, role_of=role_of
+    )
+    if failures:
+        logger.warning("doppioni non riletti in %s fasi: %s", len(failures), "; ".join(failures))
+    start = found.get(consolidation.start_id or "", consolidation.start_id)
+    ordered, start_id, basis, unordered = derive_path_order(
+        data,
+        source_paths={name: _remap_list(path, found) for name, path in paths.items()},
+        start_id=start if consolidation.start_basis == "agent" else None,
+        start_basis=consolidation.start_basis if consolidation.start_basis == "agent" else "none",
+    )
+    # Se la prima lettura ha gia' posto la domanda al posto del rilievo, il rilievo non torna.
+    found_before = {item.id for item in consolidation.process.consultant_findings}
+    ordered, unordered = _declare_unordered(
+        ordered, unordered, asked=bool(consolidation.unordered) and ORDER_FINDING_ID not in found_before
+    )
+    remaining = [
+        phase.model_copy(update={"step_ids": [item for item in phase.step_ids if item not in found]}) for phase in phases
+    ]
+    return replace(
+        consolidation,
+        process=ProcessUnderstanding.model_validate(ordered),
+        unified=[*consolidation.unified, *unified],
+        discarded=[*consolidation.discarded, *discarded],
+        llm_calls=consolidation.llm_calls + len(requests),
+        start_id=start_id,
+        start_basis=basis,
+        unordered=unordered,
+    ), [phase for phase in remaining if phase.step_ids]
+
+
+def _node_ids(data: dict[str, Any]) -> set[str]:
+    return {entry.get("id") for kind in _NODE_KINDS for entry in data.get(_KIND_FIELD[kind]) or []}
+
+
+def _elements_by_phase(data: dict[str, Any], phases: list[ProcessPhase]) -> list[set[str]]:
+    """I passaggi di ogni fase, con le decisioni e gli eventi che toccano; ognuno in una fase sola."""
+    steps = {step_id: index for index, phase in enumerate(phases) for step_id in phase.step_ids}
+    members = [set(phase.step_ids) for phase in phases]
+    touching: dict[str, list[int]] = {}
+    for edge in data.get("flow_edges") or []:
+        pair = (edge.get("source_id"), edge.get("target_id"))
+        for near, far in (pair, pair[::-1]):
+            if far in steps:
+                touching.setdefault(near, []).append(steps[far])
+    for decision in data.get("decisions") or []:
+        for outcome in decision.get("outcome_details") or []:
+            if outcome.get("target_ref") in steps:
+                touching.setdefault(decision.get("id"), []).append(steps[outcome["target_ref"]])
+    for node_id in sorted(_node_ids(data) - set(steps)):
+        if near := touching.get(node_id):
+            members[max(sorted(set(near)), key=near.count)].add(node_id)
+    return members
+
+
+def _ask_each(
+    unifier: PlanUnifier, requests: list[UnificationRequest]
+) -> tuple[list[SameElementGroup], list[str]]:
+    """Le risposte di tutte le fasi; una che non risponde lascia i suoi doppioni visibili."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from backend.llm import OperationNotOpen, inherit_operation
+
+    def ask(request: UnificationRequest) -> list[SameElementGroup] | Exception:
+        try:
+            return unifier(request).groups
+        except OperationNotOpen:
+            raise
+        except Exception as exc:  # noqa: BLE001 - una fase non riletta non costa il piano
+            return exc
+
+    with ThreadPoolExecutor(max_workers=min(4, len(requests))) as pool:
+        answers = list(pool.map(inherit_operation(ask), requests))
+    groups = [group for answer in answers if not isinstance(answer, Exception) for group in answer]
+    return groups, [f"{type(answer).__name__}: {answer}" for answer in answers if isinstance(answer, Exception)]

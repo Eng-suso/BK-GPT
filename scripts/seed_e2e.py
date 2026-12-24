@@ -24,8 +24,11 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
-from backend.local_store import ensure_schema
+from sqlalchemy import select
+
+from backend.local_store import across_tenants, ensure_schema
 from backend.security import set_current_tenant_id
 from backend.workspace_database import (
     create_client,
@@ -34,7 +37,14 @@ from backend.workspace_database import (
     get_bpmn_review,
     list_project_processes,
     list_projects,
+    new_id,
     prepare_bpmn_review,
+)
+from backend.workspace_storage import (
+    WorkspaceClient,
+    WorkspaceProcess,
+    WorkspaceProject,
+    workspace_connection,
 )
 
 #: Lo spazio di lavoro che il frontend manda quando nessuno configura niente
@@ -65,6 +75,19 @@ def _existing_process(project_id: str, name: str) -> dict | None:
     return None
 
 
+def _fixed_id(readable: str) -> str:
+    """L'id senza coda casuale: le spec aprono indirizzi scritti a mano.
+
+    Se e' gia' preso (un database usato, un record archiviato) si torna alla coda.
+    """
+    with workspace_connection() as session, across_tenants(session):
+        for model in (WorkspaceClient, WorkspaceProject, WorkspaceProcess):
+            if session.scalar(select(model.id).where(model.id == readable)) is not None:
+                return new_id(readable)
+    return readable
+
+
+@patch("backend.workspace_database.registry.new_id", _fixed_id)
 def seed() -> dict[str, str]:
     """Scrive il workspace di prova e restituisce i suoi id.
 

@@ -387,7 +387,7 @@ test("the reading of an alternative is written for the client with the numbers o
   const sent = narrativeRequests[0] as { language: string; scenario_name: string; kpis: { label: string; value: string; verdict: string }[]; names: string[] };
   expect(sent.language).toBe("it");
   expect(sent.scenario_name).toBe("A · +1 approvatore");
-  expect(sent.kpis[0]?.label).toBe("Durata media del caso");
+  expect(sent.kpis[0]?.label).toBe("Tempo di attraversamento medio");
   expect(sent.kpis[0]?.verdict).toBe("better");
   expect(sent.names).toContain("Approva");
   await reading.scrollIntoViewIfNeeded();

@@ -19,6 +19,34 @@ const continues = (node: Element) => (node.getAttributeNS(PHASES, "continues") ?
 const id = (node: Element) => node.getAttribute("id") ?? "";
 
 /**
+ * Un collegamento della vista d'insieme puo' riunirne diversi, e i salti fra le
+ * fasi possono passare da una strada comune: qui tornano uno per uno. Restituisce
+ * i punti che servono solo a riunirli.
+ */
+function separateGathered(document: Document, flows: Map<string, ProcessFlow>): Set<string> {
+  const carriers = new Map<string, ProcessFlow[]>();
+  const gathered: string[] = [];
+  for (const node of Array.from(document.getElementsByTagNameNS(NS.bpmn, "sequenceFlow"))) {
+    const flow = flows.get(id(node));
+    if (!flow || node.parentElement?.localName !== "process" || !continues(node).length) continue;
+    gathered.push(flow.id);
+    for (const replaced of continues(node)) carriers.set(replaced, [...(carriers.get(replaced) ?? []), flow]);
+  }
+  const junctions = new Set<string>();
+  const separated: ProcessFlow[] = [];
+  for (const [replaced, parts] of carriers) {
+    const first = parts.filter(part => !parts.some(other => other.target === part.source));
+    const last = parts.filter(part => !parts.some(other => other.source === part.target));
+    if (first.length !== 1 || last.length !== 1) return new Set();
+    if (first[0] !== last[0]) junctions.add(first[0].target);
+    separated.push({ id: replaced, source: first[0].source, target: last[0].target, label: last[0].label });
+  }
+  for (const flow of gathered) flows.delete(flow);
+  for (const flow of separated) flows.set(flow.id, flow);
+  return junctions;
+}
+
+/**
  * Segue il lavoro da una fase all'altra, come `backend/bpmn/unfold.py`: chi
  * legge i passi uno dopo l'altro non deve fermarsi al confine di una fase. Una
  * fase di cui non si possono piu' seguire i confini resta un passo solo.
@@ -27,7 +55,7 @@ export function flowsAcrossPhases(document: Document): FlowsAcrossPhases {
   const flows = new Map<string, ProcessFlow>();
   for (const node of Array.from(document.getElementsByTagNameNS(NS.bpmn, "sequenceFlow")))
     flows.set(id(node), { id: id(node), source: node.getAttribute("sourceRef") ?? "", target: node.getAttribute("targetRef") ?? "", label: node.getAttribute("name") ?? "" });
-  const borders = new Set<string>();
+  const borders = separateGathered(document, flows);
   const phaseOf = new Map<string, string>();
   const arrival = new Map<string, string>();
   const departure = new Map<string, string>();

@@ -18,7 +18,7 @@ import {
 } from "@/ui/select";
 import { cn } from "@/lib/utils";
 
-import type { ScenarioTemplate, SimulationClaims, SimulationRun } from "./simulationTypes";
+import type { ScenarioTemplate, SimulationClaims, SimulationParameters, SimulationRun } from "./simulationTypes";
 import {
   newResourceId,
   resourceParametersValid,
@@ -38,6 +38,8 @@ import { ProvenanceChip } from "./ProvenanceChip";
 import { TaskDurationFields } from "./TaskDurationFields";
 import { OtherAssignments } from "./OtherAssignments";
 import { ActivitySources } from "./ActivitySources";
+import type { MeasuredParameters } from "./eventlog/eventLogTypes";
+import { ParameterReview } from "./ParameterReview";
 import { ServiceLevelFields } from "./ServiceLevel";
 import { RunLength } from "./RunLength";
 import { ArrivalBands } from "./ArrivalBandsPanel";
@@ -71,6 +73,8 @@ type SimulationConfigRailProps = {
   templateLoading: boolean;
   /** SIM-07: proposte di fonti per attivita'; assenti, il pannello non le mostra. */
   claims?: SimulationClaims | null;
+  /** I valori letti in interviste e documenti; assente, la «Revisione parametri» non si mostra. */
+  review?: { parameters: SimulationParameters | null; loading: boolean; measured: MeasuredParameters | null };
   draft: ScenarioDraft;
   onDraftChange: (next: ScenarioDraft) => void;
   isRunning: boolean;
@@ -118,6 +122,7 @@ export function SimulationConfigRail({
   template,
   templateLoading,
   claims,
+  review,
   draft,
   onDraftChange,
   isRunning,
@@ -139,8 +144,12 @@ export function SimulationConfigRail({
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const focusedSectionRef = React.useRef<string | null>(null);
   const sectionId = React.useId();
-  const [sectionTarget, setSectionTarget] = React.useState("globals");
-  const sectionKeys = ["globals", "resources", "calendars", "activities", "attributes", "priorities", ...(template?.waits?.length ? ["waits.title"] : []), ...(template?.gateways.length ? ["gateways"] : [])];
+  const [chosenSection, setSectionTarget] = React.useState<string | null>(null);
+  // Con dei valori già letti si parte dalla revisione; altrimenti dalle impostazioni generali, come sempre.
+  // La revisione si apre per prima quando ha qualcosa da mostrare: valori letti o misurati.
+  const reviewReady = Boolean(review?.parameters?.proposals.length || review?.measured?.parameters.length);
+  const sectionTarget = chosenSection ?? (reviewReady ? "review" : "globals");
+  const sectionKeys = [...(review ? ["review"] : []), "globals", "resources", "calendars", "activities", "attributes", "priorities", ...(template?.waits?.length ? ["waits.title"] : []), ...(template?.gateways.length ? ["gateways"] : [])];
 
   React.useEffect(() => {
     if (!focusElementId || !scrollRef.current) {
@@ -186,7 +195,7 @@ export function SimulationConfigRail({
   const canRun = Boolean(template) && !templateLoading && resourceIssues.ready && parameterIssues.ready && ruleIssues.ready;
   let nextStep: { section: string; label: string } | null = null;
   if (resourceIssues.missingResources) nextStep = { section: "resources", label: t("simulation.scenario.nextStep.addResource") };
-  else if (resourceIssues.pending > 0) nextStep = { section: "resources", label: t("simulation.scenario.nextStep.confirmResources", { count: resourceIssues.pending }) };
+  else if (resourceIssues.pending > 0) nextStep = { section: reviewReady ? "review" : "resources", label: t("simulation.scenario.nextStep.confirmResources", { count: resourceIssues.pending }) };
   else if (resourceIssues.unassigned > 0) nextStep = { section: "activities", label: t("simulation.scenario.nextStep.assignActivities", { count: resourceIssues.unassigned }) };
   else if (parameterIssues.arrival) nextStep = { section: "globals", label: t("simulation.config.invalidArrival") };
   else if (parameterIssues.durations > 0) nextStep = { section: "activities", label: t("simulation.config.invalidDurations", { count: parameterIssues.durations }) };
@@ -238,6 +247,11 @@ export function SimulationConfigRail({
         className={workspace ? "sim-config-body" : cn("px-4", embedded ? "" : "min-h-0 flex-1 overflow-auto")}
       >
         {intro && <div className="ui-editor-intro">{intro}</div>}
+        {review && (
+          <DetailPanelSection id={workspace ? `${sectionId}-review` : undefined} hidden={workspace && sectionTarget !== "review"} title={t("simulation.config.review")}>
+            <ParameterReview template={template} draft={draft} parameters={review.parameters} loading={review.loading} measured={review.measured} onChange={onDraftChange} />
+          </DetailPanelSection>
+        )}
         <DetailPanelSection id={workspace ? `${sectionId}-globals` : undefined} hidden={workspace && sectionTarget !== "globals"} title={t("simulation.config.globals")}>
           <div className="sim-general-fields grid gap-2.5">
             <label className="grid gap-1.5">

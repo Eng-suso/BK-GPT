@@ -44,11 +44,43 @@ def unfold_phases(process: ET.Element) -> bool:
     Returns:
         Se almeno una fase e' tornata al livello del processo.
     """
+    _separate_gathered_flows(process)
     unfolded = [sub for sub in process.findall(_tag("subProcess")) if _unfold(process, sub)]
     if unfolded:
         _meet_before_shared_targets(process)
         _rewrite_flow_references(process)
     return bool(unfolded)
+
+
+def _separate_gathered_flows(process: ET.Element) -> None:
+    """Ogni collegamento riunito nella vista d'insieme torna i collegamenti che sostituisce.
+
+    Un collegamento fra due fasi puo' riunirne diversi, e i salti possono passare
+    da una strada comune: chi li sostituisce e' scritto in `continues`. Se uno non
+    ha piu' una partenza e un arrivo soli, la vista resta com'e'.
+    """
+    gathered = [flow for flow in _flows(process) if _continues(flow)]
+    carriers: dict[str, list[ET.Element]] = {}
+    for flow in gathered:
+        for flow_id in _continues(flow):
+            carriers.setdefault(flow_id, []).append(flow)
+    ends: dict[str, tuple[str, str]] = {}
+    junctions: set[str] = set()
+    for flow_id, flows in carriers.items():
+        sources = {flow.get("sourceRef", "") for flow in flows}
+        targets = {flow.get("targetRef", "") for flow in flows}
+        first, last = sources - targets, targets - sources
+        if len(first) != 1 or len(last) != 1:
+            return
+        ends[flow_id] = (first.pop(), last.pop())
+        junctions |= sources & targets
+    for flow in gathered:
+        process.remove(flow)
+    for flow_id, (source, target) in ends.items():
+        ET.SubElement(process, _tag("sequenceFlow"), {"id": flow_id, "sourceRef": source, "targetRef": target})
+    in_use = {flow.get(end) for flow in _flows(process) for end in ("sourceRef", "targetRef")}
+    for node in [item for item in process if item.get("id") in junctions - in_use]:
+        process.remove(node)
 
 
 def _unfold(process: ET.Element, sub: ET.Element) -> bool:

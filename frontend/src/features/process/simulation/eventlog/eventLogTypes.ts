@@ -191,6 +191,24 @@ export const eventLogTemplateSchema = z.object({
 export type EventLogTemplate = z.infer<typeof eventLogTemplateSchema>;
 export const eventLogTemplateListSchema = z.array(eventLogTemplateSchema);
 
+export const measuredParameterSchema = z.object({
+  kind: z.enum(["arrival", "duration", "headcount", "branch"]),
+  target_id: z.string().nullable(),
+  parent_id: z.string().nullable(),
+  /** Nell'unità della bozza: minuti di lavoro, persone, percentuale. */
+  value: z.number(),
+  observations: z.number(),
+  reasons: z.array(z.enum(["few_cases", "outside_calendar", "partial_fit"])),
+});
+export type MeasuredParameter = z.infer<typeof measuredParameterSchema>;
+
+/** I valori della simulazione misurati sull'ultimo log analizzato del processo. */
+export const measuredParametersSchema = z.object({
+  event_log: eventLogSchema.nullable(),
+  parameters: z.array(measuredParameterSchema),
+});
+export type MeasuredParameters = z.infer<typeof measuredParametersSchema>;
+
 export type ApplyMappingInput = {
   mapping?: ColumnMapping;
   templateId?: number;

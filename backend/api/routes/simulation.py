@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from backend.api.route_limits import limited
 from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS, SIMULATION
 from backend.schemas.simulation import (
+    SimulationParametersResponse,
     CreateSensitivityRequest,
     CreateSimulationRunRequest,
     ScenarioProvenanceRequest,
@@ -34,6 +35,7 @@ from backend.simulation.ir.from_prosimos import ProsimosImportError, import_pros
 from backend.simulation.service import (
     compatibility_report_for_model,
     claim_proposals_for_model,
+    parameter_proposals_for_model,
     SimulationCapacityError,
     SimulationLogUnavailable,
     drain_simulation_queue,
@@ -180,6 +182,24 @@ def get_workspace_simulation_claims(
         raise HTTPException(status_code=404, detail="Modello BPMN non trovato.")
     try:
         return claim_proposals_for_model(
+            bpmn_model=BpmnModelResponse(**model),
+            current_bpmn_xml=request.current_bpmn_xml,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/bpmn-models/{bpmn_model_id}/simulation-parameters", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS))])
+def get_workspace_simulation_parameters(
+    bpmn_model_id: str,
+    request: SimulationClaimsRequest,
+) -> SimulationParametersResponse:
+    """I valori della simulazione letti in interviste e documenti, ognuno con la sua citazione."""
+    model = get_bpmn_model(bpmn_model_id)
+    if model is None:
+        raise HTTPException(status_code=404, detail="Modello BPMN non trovato.")
+    try:
+        return parameter_proposals_for_model(
             bpmn_model=BpmnModelResponse(**model),
             current_bpmn_xml=request.current_bpmn_xml,
         )

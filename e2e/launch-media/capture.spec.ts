@@ -472,7 +472,7 @@ test("11-event-log", async ({ page }) => {
     await page.waitForTimeout(500);
     await clickOn(page, page.getByRole("button", { name: /Qualità e KPI/ }).first());
     await page.waitForTimeout(1600);
-    await clickOn(page, page.getByRole("button", { name: /Reale contro simulato/ }).first());
+    await clickOn(page, page.getByRole("button", { name: /Reale e simulato/ }).first());
     await page.waitForTimeout(800);
     // Il log e' di oggi: si confronta con la simulazione dell'As-Is.
     const run = page.getByRole("combobox", { name: "Run simulato" });
@@ -623,7 +623,7 @@ test.describe("screens", () => {
     await page.goto(`${P}/simulation`);
     await page.getByRole("button", { name: "Event log", exact: true }).click();
     await page.getByRole("button", { name: /^export-workflow-acquisti\.csv/ }).first().click();
-    await page.getByRole("button", { name: /Reale contro simulato/ }).first().click();
+    await page.getByRole("button", { name: /Reale e simulato/ }).first().click();
     await page.getByRole("combobox", { name: "Run simulato" }).selectOption({ value: String(IDS.asIsRun) });
     await expect(page.getByText(/vicino al reale/).first()).toBeVisible();
     await page.waitForTimeout(600);

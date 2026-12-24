@@ -10,6 +10,49 @@ Branch `claude/happy-carson-5hj02b`, nessuna PR. Piano, numeri e limiti: [`CORE-
 - La traduzione da una frase non conosce ancora le due novità: il progetto OpenAI ha finito la spesa (429) e il prompt non si cambia senza provarlo.
 - Prossimo: chiudere CORE-M0 (casi conclusi, annullati, aperti), poi CORE-M3 e i gruppi da più colonne di CORE-M1.
 
+## SIM-PRE: simulazione precompilata dalle interviste (2026-12-24, manca la prova col modello)
+
+PR #298. Regole di Sohayb: DeliR prepara, il consulente cambia quello che vuole quando vuole; niente
+va tolto, solo riorganizzato; nomi da prodotto enterprise, niente frasi. Vale anche per gli indicatori.
+
+- **Indicatori**: un nome solo per ogni KPI in tutte le schermate (tabella nella voce di `LOG.md`). La definizione sta nel testo di aiuto.
+- **Punto 1, «Revisione parametri»**: prima sezione di «Configura scenario», solo per l'AS-IS. Backend `backend/simulation/parameter_proposals.py`
+  (`POST .../simulation-parameters`): il modello indica affermazione, elemento e numero, il codice verifica e converte. Frontend
+  `parameterReview.ts` (regole) e `ParameterReview.tsx`; l'origine sta nella bozza, `parameterOrigins`.
+- **Punto 2, event log dalle Fonti**: `SourceUploadDialog.tsx` riconosce il file dalle colonne, chiede il processo solo se ce n'è più di uno e
+  analizza da solo (`eventlog/eventLogIntake.ts`). Con date ambigue legge anche più avanti nel file; se non basta apre la preparazione, non indovina.
+  I log stanno in elenco fra le fonti (`GET /projects/{id}/event-logs`). Il caricamento dentro la simulazione resta.
+- **Punto 3, dichiarato e misurato**: `backend/eventlog/measured.py` misura arrivi, durate, persone e quote dei rami in ore di lavoro
+  (`GET /processes/{id}/measured-parameters`). Prima entrano le interviste, poi il log dove nessuno ha detto niente. Oltre il 25% di scarto
+  «Conferma tutti» salta la riga. Il costo orario non si ricava: una colonna «importo» è spesso il valore dell'ordine.
+- **Sezioni dell'event log** in quattro gruppi: Preparazione dati, Analisi del processo, Conformità, Validazione. Nessuna tolta.
+- **Resta una cosa sola**: la prova col modello vero e il cronometro sul percorso (meta: meno di 10 minuti). Il progetto OpenAI rispondeva 429 per
+  limite di spesa: senza modello restano solo le durate citate accanto al nome dell'attività, da scegliere a mano.
+- Attenzione: con un server di prova acceso sullo stesso database `test_simulation_queue.py` fallisce, perché il suo worker prende i run dei test.
+
+## Dieci interviste sul modello vero: in corso (2026-12-24)
+
+Branch `claude/sleepy-galileo-g7a3l5`, unione chiesta da Sohayb. Prima prova dal vivo di CANVAS-FASI, con dieci interviste sintetiche
+(`tests/fixtures/interviews/ciclo_passivo/`). Il piano ottenuto è in `tests/fixtures/live_plans/`: 85 attori riuniti in 15 ruoli,
+9 fasi sensate, ma 192 passaggi con molti doppioni.
+
+- Corretti: generazione interrotta da un'attesa ripetuta; vista d'insieme rifiutata per troppe frecce; quattro fogli di fase su nove
+  vuoti; «conforme» dichiarato con le fonti illeggibili; un id sbagliato faceva scartare un intero gruppo di doppioni.
+- Doppioni riletti fase per fase dal vivo: da 187 a 176 passaggi. Percorso completo: 425 s, 44 rilievi di conformità; «Integra nel
+  disegno» **non riuscito** perché il progetto OpenAI ha raggiunto di nuovo il limite.
+- Da controllare: «Contabilizzare la fattura» prosegue in «Ordine e conferma fornitore», un passaggio sospetto.
+- **Prossimo passo, richiesto da Sohayb**: processi separati e collegati (ADR-002 § 9). Fatta la proposta dei confini
+  (`backend/agents/process_split.py`), non ancora collegata a API e schermata. Seguono collegamenti salvati, domanda al
+  consulente con livello di dettaglio, creazione dei processi, apertura in una scheda.
+- Sohayb ha confermato i sei processi come riferimento. DeliR parla da esperto e non nomina il catalogo (`EXPERT_VOICE`, `graphs/common.py`).
+- Scheda esperta degli acquisti (`backend/frameworks/expertise/acquisti.json`, lettura in `docs/product/schede-esperte/acquisti.md`): 30
+  passaggi, 24 controlli (19 da due guide pubbliche, 5 da confermare), 19 indicatori, 28 domande. **Resta fuori dalle chat finché Sohayb non la
+  rilegge** (`reviewed_by`). Dopo: `look_up_standard_processes(area=...)`. Mancano i documenti APQC «Definitions and Key Measures» (il sito blocca l'accesso).
+- Catalogo APQC pronto (`backend/frameworks/`, strumento `look_up_standard_processes`), non ancora provato in chat col modello vero.
+- Aperti: vista d'insieme larga (23% per vederla intera) e fasi affollate finché restano i doppioni; il disegno di questo piano
+  richiede 24-45 secondi. «Integra nel disegno» non è ancora stato provato dal vivo.
+- Schermate: `ux/canvas-fasi-vivo/`.
+
 ## Chat del processo: regola aggiornata e interviste doppie (2026-12-24)
 
 Branch `claude/upbeat-davinci-w0qcav`. Nessun punto scientifico del piano aperto o chiuso.
@@ -23,7 +66,7 @@ Branch `claude/upbeat-davinci-w0qcav`. Nessun punto scientifico del piano aperto
   si rifiuta come prima.
 - Per provare in locale usare `WORKERS_IN_PROCESS=false`: la coda dei piani contiene i processi creati dai test e spende credito.
 
-## Architettura dei processi: F1 pronto (2026-12-23)
+## Architettura dei processi: F1 fatto (2026-12-23, PR #293)
 
 I macroprocessi sono oggetti: padre, responsabile, posto e processi in ordine (ADR-002, D1 e D2). Backend in
 `backend/workspace_database/macro_processes.py`, API `/v1/workspace/clients/{id}/macro-processes`, migrazione workspace
@@ -32,7 +75,7 @@ sulla lavagna della PR #292: `ProcessBoard.tsx` (gruppi, ordine, responsabile) e
 finestra cambia lo stesso oggetto e il riquadro resta al suo posto (`map_layout.py`). La scheda del processo li scrive per nome.
 Ogni scrittura passa da `lock_companies`: usarla anche per i collegamenti di F2.
 
-F1 è sul branch `claude/sweet-hopper-l0d8xk`, PR aperta con il via di Sohayb. Prossimo: F2, collegamenti
+F1 è su `main`. Prossimo, dopo SIM-PRE: F2, collegamenti
 salvati e confermabili. Prima di creare tabelle rileggere `event_log_links` (M5b).
 
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
@@ -57,7 +100,7 @@ valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backe
 `ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
 Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
 
-Prossimi, nell'ordine: F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+Prossimi, nell'ordine: SIM-PRE, F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
 
 ## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
 
@@ -217,7 +260,7 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
 | SEC-25 invii, log e tracing | **PASS**, su `main` (PR #277) | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
 | SEC-26 abuso e limiti | **PASS**, su `main` (PR #280) | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
-| SEC-27 sessione | **PASS** nel codice, PR in corso | uscire chiude la sessione sul server; un'ora senza attività o 24 ore dall'accesso e si rientra. Vedi sotto |
+| SEC-27 sessione | **PASS**, su `main` (PR #282) | uscire chiude la sessione sul server; un'ora senza attività o 24 ore dall'accesso e si rientra. Vedi sotto |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
 
 **SEC-27, com'è fatto.**
@@ -286,7 +329,7 @@ coda di ingestion perde il testo a lavoro finito. Prova: `tests/evidence/test_ep
 
 **SEC-06, cosa sapere.** Una tabella nuova con `tenant_id` e senza policy fa fallire
 `tests/workspace/test_workspace_rls.py`. Un id scelto dal browser può essere già di un altro spazio e il database lo
-nasconde: chi inserisce lo cerca con `across_tenants` (vedi `unique_id`, `create_chat_session`). Le tabelle dei
+nasconde: chi inserisce lo cerca con `across_tenants` (vedi `create_chat_session`). Le tabelle dei
 checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 
 **Seconda review (2026-12-22, commit `2494f27`), su `main` (PR #264).** Due rischi nuovi e due buchi della CI:
@@ -298,7 +341,18 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
   dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7).
 - Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
-Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).
+Ancora chiesto dalla review: le prove sulla VM (SEC-19, 20, 22, 23, 24).
+
+**Prova con due account (2026-12-23), su `main` (PR #285).** Tre livelli:
+- `tests/server/test_two_accounts_every_route.py`: legge le rotte dall'app e, per ognuna con un id, chiede con l'accesso
+  di Bruno la cosa di Anna e una inventata. Le due risposte devono essere uguali e i dati di Anna restare com'erano.
+  **Una rotta nuova con un id entra da sola:** se chiede un corpo, aggiungilo a `BODIES`; se usa un id nuovo, a `Account.fill`.
+  Prova anche gli id nel corpo, elenchi e ricerca, il contesto che la chat dà al modello, la chiusura dell'account.
+- `e2e-auth/two-accounts.spec.ts`: due persone col login vero di Supabase, anche una dopo l'altra sullo stesso computer (CI).
+- Trovato e corretto: gli id numerati (`lavazza-2`) dicevano a un consulente che un altro segue già quel cliente. Ora ogni
+  id ha una coda casuale (`new_id`). Quelli già salvati restano. Il seed degli e2e la toglie: le spec aprono indirizzi fissi.
+- Resta: simulazioni, scenari, versioni e modelli di colonne hanno un numero progressivo comune a tutti. Dice quanto lavora
+  la piattaforma nel suo insieme, non chi né su cosa.
 
 **Terza review (2026-12-22, commit `6bbcd27c`).** Conferma RLS, backup e percorsi in scrittura; non vede ancora SEC-11.
 I due residui che indicava (SEC-28 in lettura e cancellazione, SEC-30) sono corretti; resta la lista delle prove su AWS.
@@ -369,7 +423,7 @@ veri: è la prova del controllo, e gira in CI (job «Container images»). Doclin
 - Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
   motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
 
-**Prossimo, in codice:** SEC-27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Prossimo, in codice:** niente di aperto. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01

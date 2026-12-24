@@ -30,10 +30,10 @@ from backend.workspace_database._common import (
     encode_milestones,
     normalize_name,
     now_iso,
+    new_id,
     slugify,
     tenant_id,
     tenant_row,
-    unique_id,
 )
 from backend.workspace_database.macro_processes import (
     MacroProcessConflict,
@@ -339,6 +339,7 @@ __all__ = [
     "plan_extractions_by_key",
     "plan_materialization_for",
     "plan_materialization_stats",
+    "new_id",
     "prepare_bpmn_review",
     "process_id_for_identity",
     "process_impact",
@@ -370,7 +371,6 @@ __all__ = [
     "tenant_id",
     "tenant_row",
     "unanswered_questions",
-    "unique_id",
     "update_bpmn_model",
     "update_bpmn_review_brief",
     "update_client",

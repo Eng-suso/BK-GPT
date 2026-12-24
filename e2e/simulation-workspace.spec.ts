@@ -88,7 +88,7 @@ test.beforeEach(async ({ page }) => { await fixture(page); });
 test("dashboard and process share the clock and never label final KPIs as current", async ({ page }) => {
   await page.goto(`${studio}/dashboard/42`);
   await expect(page.getByRole("heading", { name: "Processo", exact: true })).toBeVisible();
-  const cycle = page.locator(".sim-kpi").filter({ hasText: "Durata media di un caso" });
+  const cycle = page.locator(".sim-kpi").filter({ hasText: "Tempo di attraversamento medio" });
   await expect(cycle).toContainText("—");
   await seek(page, 200);
   await expect(page.locator(".sim-kpi").filter({ hasText: "Costo totale" })).toContainText("20");
@@ -115,7 +115,7 @@ test("widget edits, duplication, keyboard reordering and sections persist after 
   await jump(page, "default-4");
   await page.getByRole("button", { name: "Configura Costo totale", exact: true }).click();
   const inspector = page.getByRole("complementary", { name: "Impostazioni del riquadro" });
-  await expect(inspector.getByLabel("Cosa vuoi sapere", { exact: true })).toBeFocused();
+  await expect(inspector.getByLabel("Indicatore", { exact: true })).toBeFocused();
   await inspector.getByLabel("Titolo", { exact: true }).fill("Costi del run");
   await inspector.getByLabel("Larghezza").selectOption("full");
   await expect(page.locator('[data-widget-id="default-4"]')).toHaveClass(/is-full/);
@@ -143,12 +143,12 @@ test("widget edits, duplication, keyboard reordering and sections persist after 
 test("Markdown formulas follow the playhead and invalid input remains editable", async ({ page }) => {
   await page.goto(`${studio}/dashboard/42`);
   await page.getByRole("button", { name: "Aggiungi analisi", exact: true }).click();
-  const palette = page.getByRole("complementary", { name: "Cosa vuoi sapere?", exact: true });
+  const palette = page.getByRole("complementary", { name: "Indicatori", exact: true });
   await palette.getByRole("button", { name: /Testo e Markdown/ }).click();
   await palette.getByRole("button", { name: "Chiudi raccolta elementi", exact: true }).click();
-  await page.getByRole("button", { name: "Configura Casi conclusi", exact: true }).click();
-  await page.getByLabel("Testo Markdown", { exact: true }).fill("Casi conclusi: **${metric}**");
-  await page.getByLabel("Vai a un elemento…", { exact: true }).selectOption({ label: "Casi conclusi" });
+  await page.getByRole("button", { name: "Configura Casi completati", exact: true }).click();
+  await page.getByLabel("Testo Markdown", { exact: true }).fill("Casi completati: **${metric}**");
+  await page.getByLabel("Vai a un elemento…", { exact: true }).selectOption({ label: "Casi completati" });
   await seek(page, 300);
   await expect(page.locator(".sim-note strong")).toHaveText("2");
   await page.getByText("Avanzate", { exact: true }).click();
@@ -212,7 +212,7 @@ test("dashboard is accessible and visually stable at desktop and mobile widths",
   await page.getByRole("button", { name: "Configura Costo totale", exact: true }).click();
   const editScan = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
   expect(editScan.violations).toEqual([]);
-  await expect(page.getByLabel("Cosa vuoi sapere", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Indicatore", { exact: true })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(false);
   await page.screenshot({ path: testInfo.outputPath("dashboard-editor.png"), animations: "disabled" });
   expect(errors).toEqual([]);
@@ -231,7 +231,7 @@ test("canvas analytics follow the shared clock, move with the keyboard and survi
   await expect(widget.locator(".sim-widget-kpi strong")).toHaveText("0");
   await widget.getByRole("button", { name: /^Configura/ }).click();
   const inspector = page.locator(".sim-studio-widget-host");
-  await inspector.getByLabel("Cosa vuoi sapere", { exact: true }).selectOption("activityDone");
+  await inspector.getByLabel("Indicatore", { exact: true }).selectOption("activityDone");
   await expect(widget.locator(".sim-widget-kpi strong")).toHaveText("2");
   await inspector.getByLabel("Titolo", { exact: true }).fill("Verifiche concluse");
   await page.getByRole("button", { name: "Chiudi pannello", exact: true }).click();
@@ -298,7 +298,7 @@ test("all chart types render and circular charts expose categories without hover
   await seek(page, 300);
   await page.getByRole("button", { name: "Modifica canvas", exact: true }).click();
   await jump(page, "default-3");
-  await page.getByRole("button", { name: "Configura Occupazione delle risorse", exact: true }).click();
+  await page.getByRole("button", { name: "Configura Utilizzo delle risorse", exact: true }).click();
   const inspector = page.getByRole("complementary", { name: "Impostazioni del riquadro" });
   const widget = page.locator('[data-widget-id="default-3"]');
   const view = (name: string) => inspector.getByRole("radio", { name, exact: true }).click();
@@ -476,9 +476,9 @@ for (const missingReplay of [false, true]) test(`comparison uses the selected B 
   await openAnalysis(page, "Confronto");
   await page.locator(".sim-comparison-bar").getByRole("combobox").last().click();
   await page.getByRole("option", { name: /TO-BE/ }).click();
-  await expect(page.locator(".sim-kpi").filter({ hasText: "Durata media di un caso" })).toContainText("2 min");
+  await expect(page.locator(".sim-kpi").filter({ hasText: "Tempo di attraversamento medio" })).toContainText("2 min");
   await expect(page.locator(".sim-kpi").filter({ hasText: "Costo totale" })).toContainText("400");
-  await expect(page.locator(".sim-kpi").filter({ hasText: "Ritmo di chiusura" })).toContainText("0,54 a settimana");
+  await expect(page.locator(".sim-kpi").filter({ hasText: "Casi completati per periodo" })).toContainText("0,54 a settimana");
   await expect(page.locator(".sim-scope-badge")).toContainText("#43");
   await expect(viewer).toHaveAttribute("data-session-marker", "same-comparison");
   if (!isMobile) {
@@ -563,12 +563,12 @@ test("headers move process and charts directly at nondefault zoom with one undoa
 test("palette adds consecutive visible KPIs and notes with keyboard configuration and cancel", async ({ page }, testInfo) => {
   await page.goto(`${studio}/workspace/42`);
   await page.getByRole("button", { name: "Aggiungi analisi", exact: true }).click();
-  const palette = page.getByRole("complementary", { name: "Cosa vuoi sapere?", exact: true });
-  await palette.getByRole("button", { name: /^Quanto costa il processo/ }).press("Enter");
+  const palette = page.getByRole("complementary", { name: "Indicatori", exact: true });
+  await palette.getByRole("button", { name: /^Costo totale/ }).press("Enter");
   const added = page.locator('[data-scene-object]:not(.is-process)').filter({ has: page.locator('[data-widget-id]:not([data-widget-id^="default-"])') });
   await expect(added).toHaveCount(1);
   await expect(added.first()).toBeInViewport({ ratio: 0.9 });
-  await palette.getByRole("button", { name: /^Quanti casi sono fermi in coda/ }).click();
+  await palette.getByRole("button", { name: /^Casi in coda (?!per)/ }).click();
   await expect(added).toHaveCount(2);
   await expect(added.last()).toBeInViewport({ ratio: 0.9 });
   const rects = await added.evaluateAll(elements => elements.map(el => ({ x: parseFloat((el as HTMLElement).style.left), y: parseFloat((el as HTMLElement).style.top) })));
@@ -603,7 +603,7 @@ test("dragging a palette preset places it at the drop point in scene coordinates
   const camera = await page.locator(".sim-scene-world").evaluate(el => { const matrix = new DOMMatrix(getComputedStyle(el).transform); return { x: matrix.e, y: matrix.f, scale: matrix.a }; });
   const box = (await viewport.boundingBox())!;
   const point = { x: Math.min(480, box.width - 40), y: Math.min(160, box.height - 40) };
-  await page.getByRole("complementary", { name: "Cosa vuoi sapere?", exact: true }).getByRole("button", { name: /^Quanto costa il processo/ }).dragTo(viewport, { targetPosition: point });
+  await page.getByRole("complementary", { name: "Indicatori", exact: true }).getByRole("button", { name: /^Costo totale/ }).dragTo(viewport, { targetPosition: point });
   const widget = page.locator('[data-widget-id]:not([data-widget-id^="default-"])');
   await expect(widget).toHaveCount(1);
   const rect = await widget.evaluate(el => { const scene = el.closest("[data-scene-object]") as HTMLElement; return { x: parseFloat(scene.style.left), y: parseFloat(scene.style.top) }; });
@@ -665,11 +665,11 @@ test("multiple alternatives compare against one reference and preserve the repla
   await page.getByRole("checkbox", { name: "TO-BE · Turni · #45", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "TO-BE · Turni · #45", exact: true })).toBeChecked();
   await expect(matrix.locator("thead th")).toHaveCount(5);
-  const cycle = matrix.locator("tbody tr").filter({ hasText: "Durata media di un caso" });
+  const cycle = matrix.locator("tbody tr").filter({ hasText: "Tempo di attraversamento medio" });
   await expect(cycle.locator("td").nth(0)).toContainText("4 min");
   await expect(cycle.locator("td").nth(1)).toContainText("3 min");
   await expect(cycle.locator("td").nth(2)).toContainText("Migliora");
-  await expect(matrix.locator("tbody tr").filter({ hasText: "Costo per caso" })).toContainText("Peggiora");
+  await expect(matrix.locator("tbody tr").filter({ hasText: "Costo medio per caso" })).toContainText("Peggiora");
   await page.getByRole("checkbox", { name: "TO-BE · Priorità · #46", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "TO-BE · Priorità · #46", exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "TO-BE · Calendario · #47", exact: true })).toBeDisabled();
@@ -703,7 +703,7 @@ test("inspecting a matrix alternative preserves an implicit reference and labels
   await page.getByRole("checkbox", { name: "TO-BE · Alternativa · #44", exact: true }).click();
   const matrix = page.getByRole("region", { name: "Matrice di confronto degli scenari", exact: true });
   await expect(matrix.locator("thead th")).toHaveCount(4);
-  await expect(matrix.locator("tbody tr").filter({ hasText: "Risorsa più carica" }).locator("td").last()).toContainText("Dati non disponibili");
+  await expect(matrix.locator("tbody tr").filter({ hasText: "Risorsa con utilizzo massimo" }).locator("td").last()).toContainText("Dati non disponibili");
   await matrix.locator("thead th").filter({ hasText: "TO-BE · Alternativa" }).getByRole("button", { name: "Osserva nel canvas", exact: true }).click();
   await expect(page).toHaveURL(/a=43/);
   await expect(page).toHaveURL(/b=44/);

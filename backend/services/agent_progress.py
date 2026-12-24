@@ -140,6 +140,7 @@ _TOOL_PHASES: dict[str, ProgressPhase] = {
     "manage_consultant_playbook": SAVING_MEMORY,
     "manage_consulting_evidence": SAVING_MEMORY,
     "web_research": RESEARCHING,
+    "look_up_standard_processes": RESEARCHING,
     "get_workspace_overview": READING_WORKSPACE,
     "list_workspace_project_sources": READING_SOURCES,
     "add_workspace_source": READING_SOURCES,
