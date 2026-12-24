@@ -373,6 +373,42 @@ class PairTimeResponse(BaseModel):
     segments: list[SegmentTimeResponse]
 
 
+class RecurrenceResponse(BaseModel):
+    activity: str
+    executions: int
+    # Senza una colonna del documento scelta: None.
+    distinct: int | None
+    day_only: bool
+    batches: int
+    batched_share: float
+    batch_size: float | None
+    batch_every: float | None
+    # Da lunedi': la somma e' 1.
+    weekdays: list[float]
+
+
+class DeviationResponse(BaseModel):
+    kind: Literal["present", "repeated"]
+    activity: str
+    cases: int
+    share: float
+    extra: float
+    impact: float
+    segments: int | None
+
+
+class EventLogDiagnosticsResponse(BaseModel):
+    """Lotti, esecuzioni condivise e scostamenti ordinati per impatto."""
+
+    cases: int
+    concluded: int
+    closed_by: list[str]
+    shared_columns: list[str]
+    segment_columns: list[str]
+    recurrences: list[RecurrenceResponse]
+    deviations: list[DeviationResponse]
+
+
 class CasePopulationsResponse(BaseModel):
     concluded: int
     cancelled: int

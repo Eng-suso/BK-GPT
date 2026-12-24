@@ -20,6 +20,7 @@ from backend.eventlog.links import Finding as LinkFinding
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
+    diagnostics,
     timings,
     EventLogNotFound,
     MAX_EVENT_LOG_BYTES,
@@ -52,6 +53,7 @@ from backend.schemas.eventlog import (
     EventLogResponse,
     EventLogSplitResponse,
     EventLogTemplateResponse,
+    EventLogDiagnosticsResponse,
     EventLogTimingsResponse,
     LinkedCasesResponse,
     ProcessLinksResponse,
@@ -305,6 +307,18 @@ def get_event_log_timings(
             event_log_id, pairs=pairs, population=population,
             closed_by=closed_by, cancelled_by=cancelled_by, group_by=group_by,
         )
+
+
+@router.get("/event-logs/{event_log_id}/diagnostics")
+def get_event_log_diagnostics(
+    event_log_id: str,
+    closed_by: list[str] = Query([]),
+    shared_by: str | None = Query(None, max_length=500, description="La colonna del documento che riunisce piu' casi."),
+    group_by: list[str] = Query([], max_length=3),
+) -> EventLogDiagnosticsResponse:
+    """Lotti e ricorrenze di ogni attivita', e gli scostamenti che allungano di piu' i casi."""
+    with _choices_on_log():
+        return diagnostics(event_log_id, closed_by=closed_by, shared_by=shared_by, group_by=group_by)
 
 
 def _document_kinds(

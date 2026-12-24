@@ -20,6 +20,7 @@ from backend.eventlog.conformance import ConformanceModelError
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
+    EventLogDiagnosticsResponse,
     EventLogTimingsResponse,
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -254,6 +255,12 @@ def comparison(
         file, mapping, questions.compare, closed_by=tuple(closed_by), group_by=tuple(group_by), first=first, then=then, step=step
     )
     return EventLogComparisonResponse.model_validate(asdict(result))
+
+
+def diagnostics(event_log_id: str, **choices: Any) -> EventLogDiagnosticsResponse:
+    """Lotti, ricorrenze e scostamenti (``diagnostics.diagnose``). Raises: come ``timings``."""
+    _log, file, mapping = mapped_log(event_log_id)
+    return EventLogDiagnosticsResponse.model_validate(asdict(workbench.run(file, mapping, questions.diagnose, **choices)))
 
 
 def timings(event_log_id: str, **choices: Any) -> EventLogTimingsResponse:

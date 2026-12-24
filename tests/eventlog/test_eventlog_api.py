@@ -475,6 +475,17 @@ def test_timings_by_population_and_segment(client):
     assert client.get(url, headers=_tenant()).status_code == 404
 
 
+def test_diagnostics_of_a_mapped_log(client):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/diagnostics"
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers)
+    body = client.get(url, headers=headers).json()
+    assert body["cases"] >= body["concluded"] > 0
+    assert client.get(url, params={"shared_by": "Inventata"}, headers=headers).status_code == 422
+    assert client.get(url, headers=_tenant()).status_code == 404
+
+
 def test_comparison_reads_the_mapped_log_and_explains_bad_choices(client):
     headers = _tenant()
     process_id = _process(client, headers)
