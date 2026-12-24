@@ -2,7 +2,7 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
 from backend import workspace_database
-from backend.toolsets.frameworks import look_up_process_framework
+from backend.toolsets.frameworks import look_up_standard_processes
 from backend.toolsets.memory import extract_playbook_from_episodes
 from backend.toolsets.project_memory import (
     extract_project_graph_from_evidence,
@@ -628,5 +628,5 @@ project_tools = [
     retrieve_project_graph_context,
     retrieve_project_gap_context,
     retrieve_cross_process_impact_context,
-    look_up_process_framework,
+    look_up_standard_processes,
 ]

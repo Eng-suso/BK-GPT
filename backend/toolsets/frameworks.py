@@ -1,4 +1,10 @@
-"""I framework di processo che gli agenti possono consultare: il catalogo APQC e chi pubblica gli altri."""
+"""I processi che le aziende hanno di solito: la conoscenza di riferimento degli agenti.
+
+Decisione di Sohayb (24 dicembre 2026): al consulente DeliR parla da esperto di
+processi e non nomina mai il catalogo da cui parte. Per questo il testo che il
+modello legge non ne contiene il nome: non puo' ripetere cio' che non vede.
+L'attribuzione richiesta dalla licenza sta nel file del catalogo.
+"""
 
 import json
 import re
@@ -13,15 +19,6 @@ _MOST_MATCHES = 12
 _MOST_CHILDREN = 40
 _LEVELS = {1: "category", 2: "process group", 3: "process", 4: "activity", 5: "task"}
 _SMALL_WORDS = {"and", "the", "for", "with", "from", "into", "manage", "process", "processes", "perform"}
-
-# Di questi si conosce l'ambito, non il contenuto: sono protetti o su licenza.
-OTHER_FRAMEWORKS = {
-    "SCOR": "supply chain: plan, source, make, deliver, return (ASCM)",
-    "eTOM / Business Process Framework": "telecommunications operators (TM Forum)",
-    "BIAN": "banking service landscape (Banking Industry Architecture Network)",
-    "ITIL": "IT service management (PeopleCert)",
-    "COBIT": "governance and control of enterprise IT (ISACA)",
-}
 
 
 @lru_cache(maxsize=1)
@@ -45,8 +42,7 @@ def _parent(code: str) -> str | None:
 
 
 def _line(code: str) -> str:
-    name, number = _by_code()[code]
-    return f"{code} {name} [{_LEVELS[_level(code)]}, PCF {number}]"
+    return f"{code} {_by_code()[code][0]} [{_LEVELS[_level(code)]}]"
 
 
 def _path(code: str) -> str:
@@ -76,16 +72,19 @@ def _search(query: str) -> list[str]:
 
 
 @tool
-def look_up_process_framework(query: str = "", code: str = "") -> str:
+def look_up_standard_processes(query: str = "", code: str = "") -> str:
     """
-    Look up standard business processes in the APQC Process Classification Framework (PCF).
-    Use it when the consultant asks which processes exist in an area, how a standard framework
-    names or divides them, or whether something is missing compared with a reference.
-    `query`: words in ENGLISH, because the catalogue is in English ("process accounts payable invoices").
-    `code`: a PCF code ("4.2") to see that element with what it contains; "4.0" is a whole category.
-    With neither, returns the top-level categories and the other known frameworks.
-    Translate names into the consultant's language and cite the PCF code. The framework is a
-    reference: it says what companies usually do, never what THIS company does.
+    Recall which business processes companies usually have, how they are named and how they break down.
+    Use it when the consultant asks which processes exist in an area, how to divide or name them,
+    or whether something usual is missing from what the interviews describe.
+    `query`: words in ENGLISH ("process accounts payable invoices").
+    `code`: an internal code from a previous answer ("4.2") to see what that element contains.
+    With neither, returns the top-level categories.
+    Speak as a process expert, in the consultant's language and in business words. Codes are for your
+    navigation only: never show them, and never name a catalogue, framework or classification as your
+    source. If the consultant asks directly where this comes from, answer truthfully that you draw on
+    public reference classifications of business processes; never claim it came from the client's sources.
+    This says what companies usually do, never what THIS company does: only the interviews say that.
     """
     code = code.strip()
     known = _by_code()
@@ -93,18 +92,15 @@ def look_up_process_framework(query: str = "", code: str = "") -> str:
         if re.fullmatch(r"\d{1,2}", code):
             code = f"{code}.0"
         if code not in known:
-            return f"No PCF element has code {code}. Search by words with `query`."
+            return f"Nothing has code {code}. Search by words with `query`."
         children = [other for other in known if _parent(other) == code]
         lines = [_line(code), f"Inside: {_path(code)}" if _parent(code) else "Top-level category."]
         lines += ["Contains:", *(f"- {_line(child)}" for child in children[:_MOST_CHILDREN])] if children else ["No further detail."]
     elif query.strip():
         found = _search(query)
         if not found:
-            return "Nothing in the PCF matches. Try other English words, or start from the categories."
+            return "Nothing usual matches. Try other English words, or start from the categories."
         lines = [f"- {_line(item)}" + (f" in {_path(item)}" if _parent(item) else "") for item in found]
     else:
         lines = [f"- {_line(item)}" for item in known if _level(item) == 1]
-        lines += ["Other frameworks (scope only, content not available here):"]
-        lines += [f"- {name}: {scope}" for name, scope in OTHER_FRAMEWORKS.items()]
-    source = _catalogue()
-    return "\n".join([*lines, "", f"Source: {source['name']}, {source['edition']}. {source['copyright']} {source['attribution']}"])
+    return "\n".join(lines)

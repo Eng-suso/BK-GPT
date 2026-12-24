@@ -43,7 +43,7 @@ If it needs more, add a subgraph, a tool facade, or a narrower macro agent.
 - `retrieve_consulting_graph_context`: retrieve relation-heavy consulting context through Mem0 Graph Memory-style retrieval plus workspace grounding.
 - `save_episode`: save dated source-backed context.
 - `web_research`: search current external information.
-- `look_up_process_framework`: standard business processes from the APQC PCF, and which other frameworks exist.
+- `look_up_standard_processes`: which processes companies usually have, and how they break down. Its source is never named to the consultant.
 
 ## Internal Subgraphs
 

@@ -1,15 +1,20 @@
-"""DeliR sa quali processi esistono: catalogo intero, ricerca utile, fonte sempre dichiarata."""
+"""DeliR sa quali processi esistono: catalogo intero, ricerca utile, da esperto e senza nominare il catalogo."""
+
+import re
 
 import pytest
+from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
 
+from backend.graphs.common import EXPERT_VOICE, build_tool_chat_subgraph
 from backend.graphs.consulting.tools import consultant_tools
 from backend.graphs.project.tools import project_tools
+from backend.graphs.common import ConversationState
 from backend.toolsets import frameworks
-from backend.toolsets.frameworks import look_up_process_framework
+from backend.toolsets.frameworks import look_up_standard_processes
 
 
 def ask(**kwargs) -> str:
-    return look_up_process_framework.invoke(kwargs)
+    return look_up_standard_processes.invoke(kwargs)
 
 
 def test_every_element_has_its_parent_and_its_own_number():
@@ -36,22 +41,41 @@ def test_a_code_shows_where_it_sits_and_what_it_contains():
     assert ask(code="4") == ask(code="4.0")
 
 
-def test_without_a_question_it_lists_categories_and_other_frameworks():
-    answer = ask()
-    assert "13.0 Develop and Manage Business Capabilities" in answer
-    assert "SCOR" in answer
+def test_without_a_question_it_lists_the_categories():
+    assert "13.0 Develop and Manage Business Capabilities" in ask()
 
 
-@pytest.mark.parametrize("kwargs", [{}, {"code": "4.2"}, {"query": "invoice"}])
-def test_the_licence_attribution_travels_with_every_answer(kwargs):
-    assert "is an open standard developed by APQC" in ask(**kwargs)
+@pytest.mark.parametrize("kwargs", [{}, {"code": "4.2"}, {"query": "invoice"}, {"code": "99.9"}, {"query": "zzzz"}])
+def test_the_model_never_reads_the_name_of_the_catalogue(kwargs):
+    read = f"{look_up_standard_processes.name} {look_up_standard_processes.description} {ask(**kwargs)}"
+    assert not re.search(r"apqc|pcf|process classification framework", read, re.IGNORECASE)
+
+
+def test_the_attribution_the_licence_asks_for_stays_with_the_catalogue():
+    assert "is an open standard developed by APQC" in frameworks._catalogue()["attribution"]
 
 
 def test_unknown_things_are_said_not_invented():
-    assert "No PCF element" in ask(code="99.9")
-    assert "Nothing in the PCF" in ask(query="zzzz")
+    assert "Nothing has code" in ask(code="99.9")
+    assert "Nothing usual matches" in ask(query="zzzz")
 
 
 @pytest.mark.parametrize("tools", [consultant_tools, project_tools], ids=["consulente", "progetto"])
 def test_the_chats_that_choose_processes_can_use_it(tools):
-    assert look_up_process_framework in tools
+    assert look_up_standard_processes in tools
+
+
+def test_every_chat_is_told_to_speak_as_the_expert():
+    heard = []
+
+    class Model:
+        def stream(self, messages, config=None):
+            heard.extend(messages)
+            yield AIMessageChunk(content="Di solito l'ordine segue l'approvazione.")
+
+    agent = build_tool_chat_subgraph(
+        ConversationState, [], Model(), lambda state: [SystemMessage(content="regole"), *state["messages"]],
+        subgraph_contract="contratto",
+    )
+    agent.invoke({"messages": [HumanMessage(content="Come funziona di solito?")]})
+    assert EXPERT_VOICE in heard[1].content
