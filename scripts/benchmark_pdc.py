@@ -15,7 +15,7 @@ riconosciuti, F = 2PN/(P+N), il punteggio e' la media di F sui log dell'edizione
 di edizioni diverse non si confrontano fra loro: ognuna ha la sua baseline.
 
 Le edizioni 2023 e 2024 sono **holdout** (decisione di Sohayb, 2026-12-24): non stanno nel
-catalogo dei dataset e qui si rifiutano (`docs/vpt/PROTOCOL.md`, §11).
+catalogo dei dataset e qui si rifiutano (`docs/vpt/PROTOCOL.md`, §14).
 
 Unico adattamento: i log del concorso non hanno date e DeliR ne chiede una per ordinare i
 passi. Si aggiunge ``time:timestamp``, un minuto fra un evento e il successivo, nell'ordine
@@ -143,7 +143,7 @@ def dataset_dir(edition: str) -> Path:
     from scripts.fetch_datasets import dataset_path, load_manifest
 
     if edition in HOLDOUT:
-        raise SystemExit(f"{edition} e' un holdout: non si apre durante lo sviluppo (docs/vpt/PROTOCOL.md, §11)")
+        raise SystemExit(f"{edition} e' un holdout: non si apre durante lo sviluppo (docs/vpt/PROTOCOL.md, §14)")
     return dataset_path(load_manifest()[edition])
 
 
@@ -498,7 +498,7 @@ def main() -> int:
     running = commands.add_parser("run")
     running.add_argument("edition", choices=sorted({*EDITIONS, *HOLDOUT}))
     running.add_argument("--api", default="http://127.0.0.1:8000")
-    running.add_argument("--detail", choices=("essential", "balanced", "detailed"), default="balanced")
+    running.add_argument("--detail", choices=("essential", "balanced", "detailed"), default="detailed")
     running.add_argument("--out", type=Path, required=True)
     running.add_argument("--workers", type=int, default=3)
     running.add_argument("--only", nargs="*", default=[], help="codici dei log, es. 00000000")

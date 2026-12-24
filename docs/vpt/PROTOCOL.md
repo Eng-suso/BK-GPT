@@ -537,3 +537,20 @@ Impronta SHA-256 del lucchetto di GT-01: `15036301370a692f7d7f1414d8fcc982bedb8c
 
 **Limiti.** La verità vale sotto le ipotesi del generatore (§11, validità causale): un errore
 piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li segue.
+
+## 14. Process Discovery Contest (BENCH-PDC)
+
+`scripts/benchmark_pdc.py` misura DeliR acceso, passando dalle sue API, con la regola ufficiale di ogni edizione.
+
+| Edizioni | Uso |
+| --- | --- |
+| 2016, 2017, 2019, 2020, 2021, 2022 | sviluppo |
+| 2025 | sviluppo e confronto con Pyrrhus, il vincitore |
+| **2023, 2024** | **holdout** (Sohayb, 2026-12-24): non si scaricano e non si aprono finché l'algoritmo non è congelato. Lo script le rifiuta |
+| 2027 | prova indipendente, dati pubblicati il 9 gennaio 2027 |
+
+- Fino al 2021 un caso di prova è positivo se il disegno lo ammette. Dal 2022 si confronta con il caso base e a parità è negativo.
+  I punteggi di edizioni diverse non si confrontano fra loro: ognuna ha i suoi riferimenti.
+- Il metro si controlla con `check`: rifà i miner banali e deve ridare i numeri pubblicati.
+- Superare Pyrrhus sul solo 2025 prova poco: un modello che impara i casi a memoria, con il costo diviso per la lunghezza del caso, arriva al 92,4%.
+- I log portano la data dell'evento aggiunta dallo script, e il dettaglio usato è «dettagliato» (passi in almeno l'1% dei casi).
