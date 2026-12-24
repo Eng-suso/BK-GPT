@@ -277,7 +277,7 @@ class ConformanceCasesResponse(BaseModel):
     total: int
     # Vero: il minimo possibile. Falso: una stima, il disegno ha rami che si incrociano.
     exact: bool
-    # I casi delle varianti piu' rare che la stima non riproduce.
+    # I casi delle varianti piu' rare, che non si contano.
     excluded_cases: int
     cases: list[ConformanceCaseResponse]
 

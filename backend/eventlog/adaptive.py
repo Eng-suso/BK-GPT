@@ -24,7 +24,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from math import lgamma
 
 from backend.eventlog.alignment import Corrections
@@ -49,8 +49,10 @@ SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
 _ORDERED = 5.5
 #: Due passi stanno insieme solo se i loro due ordini sono almeno questa quota delle volte che succedono.
 _TOGETHER_SHARE = 0.05
-#: Casi usati per scegliere la quota, e quanti si tengono da parte per il confronto.
-_TRIED_CASES, _HELD_OUT = 5_000, 200
+#: Casi usati per scegliere la quota, e quanti (casi ed eventi) si tengono da parte per il confronto.
+_TRIED_CASES, _HELD_OUT, _HELD_OUT_EVENTS = 5_000, 200, 10_000
+#: Un quarto del confronto basta a scartare i disegni peggiori; questi restano per il confronto intero.
+_FINALISTS = 3
 
 
 def discover_adaptive(variants: Variants) -> Block:
@@ -76,21 +78,27 @@ def _best_share(log: Counter[Trace]) -> float:
     cases = [trace for trace in sorted(log) if trace for _ in range(log[trace])]
     draw.shuffle(cases)
     cases = cases[:_TRIED_CASES]
-    held = cases[:min(_HELD_OUT, len(cases) // 3)]
+    # Casi lunghi si confrontano piu' lentamente: se ne tengono meno, a parita' di eventi.
+    events = list(accumulate(map(len, cases[:min(_HELD_OUT, len(cases) // 3)])))
+    held = cases[:max(sum(total <= _HELD_OUT_EVENTS for total in events), min(1, len(events)))]
     pairs = [(case, altered) for case in held if (altered := _altered(case, draw)) is not None]
     if not pairs:
         return SHARES[0]
     used = Counter(cases[len(held):])
-    # Quote vicine danno spesso lo stesso disegno: si giudica una volta. A parita' vince la piu' alta.
-    scores: dict[Block, float] = {}
-    best, best_score = SHARES[0], -1.0
+    # Quote vicine danno spesso lo stesso disegno, che si giudica una volta. Vale quella in mezzo:
+    # ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare.
+    drawings: dict[Block, list[float]] = {}
     for share in SHARES:
-        block = _mined(used, share)
-        if block not in scores:
-            scores[block] = _told_apart(block, pairs)
-        if scores[block] >= best_score:
-            best, best_score = share, scores[block]
-    return best
+        drawings.setdefault(_mined(used, share), []).append(share)
+    finalists = list(drawings)
+    if len(finalists) > _FINALISTS:
+        first = {block: _told_apart(block, pairs[::4]) for block in finalists}
+        finalists.sort(key=lambda block: (first[block], drawings[block]))
+        finalists = finalists[-_FINALISTS:]
+    if len(finalists) > 1:
+        finalists.sort(key=lambda block: (_told_apart(block, pairs), drawings[block]))
+    shares = drawings[finalists[-1]]
+    return shares[len(shares) // 2]
 
 
 def _altered(case: Trace, draw: random.Random) -> Trace | None:

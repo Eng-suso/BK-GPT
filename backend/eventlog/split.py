@@ -33,12 +33,13 @@ class _Level:
     rare: float | None
 
 
-#: "balanced" sceglie da solo quanto semplificare: il disegno che distingue meglio i casi veri da
-#: quelli alterati (``adaptive``). Gli altri due restano quote fisse, per chi vuole meno o piu' dettaglio.
+#: "balanced" e "detailed" scelgono da soli quanto semplificare le strade: il disegno che distingue
+#: meglio i casi veri da quelli alterati (``adaptive``). Cambia quanti passi rari ci entrano: con quelli
+#: sotto il 5% dei casi Sepsis e le multe hanno molti piu' incroci, senza spiegare piu' casi.
 _LEVELS: dict[Detail, _Level] = {
     "essential": _Level(step_share=0.10, rare=0.40),
-    "balanced": _Level(step_share=0.01, rare=None),
-    "detailed": _Level(step_share=0.01, rare=0.05),
+    "balanced": _Level(step_share=0.05, rare=None),
+    "detailed": _Level(step_share=0.01, rare=None),
 }
 
 

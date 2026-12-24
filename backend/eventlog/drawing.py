@@ -121,7 +121,6 @@ class _PlanWriter:
         self.connect(self.block(redo, _Loose(decide, _share(redo.times, passed))), back)
         return _Loose(decide, _share(block.times, passed))
 
-
     def _flow(self, block: Block, loose: _Loose) -> _Loose:
         """Un percorso: chi ha piu' provenienze le riceve da un incontro, chi ha piu' seguiti ha una decisione."""
         onward: dict[int | None, dict[int | None, int]] = {}

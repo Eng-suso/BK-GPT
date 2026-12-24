@@ -29,7 +29,7 @@ from backend.eventlog.model import EventLog
 Trace = tuple[str, ...]
 _NOTHING = Block("nothing", 0)
 #: Risultati parziali tenuti fra un caso e l'altro: oltre, si ricomincia da vuoto.
-_MAX_KEPT = 1_000_000
+_MAX_KEPT = 300_000
 
 
 # --------------------------------------------------------------------------- #
@@ -188,7 +188,9 @@ def _join_path(pieces: list[_Piece]) -> bool:
         ends = [place for place in places if place == SINK or any(piece not in path for piece in out.get(place, ()))]
         if len(path) < 2 or len(begins) != 1 or len(ends) != 1 or begins == ends:
             continue
-        links = [(None, at, 1) for at, piece in enumerate(path) if piece.consume == {begins[0]}]
+        links: list[tuple[int | None, int | None, int]] = [
+            (None, at, 1) for at, piece in enumerate(path) if piece.consume == {begins[0]}
+        ]
         links += [(at, None, 1) for at, piece in enumerate(path) if piece.produce == {ends[0]}]
         links += [
             (one, other, 1) for one, before in enumerate(path) for other, after in enumerate(path)
@@ -218,7 +220,7 @@ class Corrections:
 
 
 #: ``costs[k]``: il minimo di correzioni con i primi ``k`` eventi gia' contati.
-_Costs = NDArray[np.float64]
+type _Costs = NDArray[np.float64]
 
 
 def _resting(costs: _Costs) -> _Costs:
@@ -346,7 +348,7 @@ class _Route(_Node):
         done = np.full(size + 1, inf)
         left = np.empty(len(before))
         for end in range(len(before)):
-            reached = done + 1  # L'evento e' in piu'.
+            reached: _Costs = done + 1  # L'evento e' in piu'.
             if end:
                 for at in self._named.get(events[end - 1], ()):
                     reached[at] = min(reached[at], done[self._into[at]].min())
@@ -386,7 +388,7 @@ class CaseCorrections:
     exact: bool
     #: Caso e correzioni, chi ne chiede di piu' prima.
     cases: tuple[tuple[str, int], ...]
-    #: I casi delle varianti piu' rare che la stima non riproduce.
+    #: I casi delle varianti piu' rare, che non si contano.
     excluded_cases: int
 
 
@@ -404,7 +406,7 @@ def corrections_by_case(log: EventLog, bpmn_xml: str, mapping: Mapping[str, str 
     needed: dict[Trace, int] = {}
     if block is not None:
         corrections = Corrections(block)
-        for path in set(paths.values()):
+        for path, _ in Counter(paths.values()).most_common(DEFAULT_MAX_VARIANTS):
             # Un'attivita' senza elemento non e' di nessun blocco: conta come passo in piu'.
             needed[path] = corrections.of(tuple(mapping.get(activity) or "" for activity in path))
     else:
