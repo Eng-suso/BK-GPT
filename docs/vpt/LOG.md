@@ -3042,6 +3042,8 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   7. più consulenti: sei salvataggi insieme sullo stesso log, ne passa uno e gli altri lo sanno; più aziende insieme (`test_eventlog_load.py`).
 - Trovato e corretto: due consulenti che salvavano le colonne dello stesso log si cancellavano il lavoro in silenzio; un'intestazione molto lunga o un
   carattere nullo nel nome di un oggetto fermava il salvataggio; la lettura era più lenta del limite.
+- CI rossa anche su `main`: nella riproduzione della simulazione l'orologio perdeva l'ultimo spostamento del cursore se arrivava entro 100 ms dal
+  precedente. Corretto in `useReplay.ts`, con una prova che prima falliva.
 - Rimandato a OC-M3: la tabella dei legami confermati (ADR-003, «Che cosa ha precisato OC-M1»).
 - Gate UX: `ux/OC-M1/`, desktop e mobile, aperte e lette.
 - Branch degli altri: #305, #306 e #307 sono entrate in `main` durante il lavoro, unite qui; la migrazione viene dopo la loro `0060`.
