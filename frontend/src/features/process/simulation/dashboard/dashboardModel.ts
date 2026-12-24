@@ -77,8 +77,11 @@ export function defaultLayout(engine?: ReplayEngine): DashboardLayout {
     [2, "bar", "activityQueued"], [3, "bar", "resourceBusy"], [4, "area", "cost"],
   ];
   const shown = spec.filter(([, , metric]) => !engine || !isNothingToShow(metric) || hasSignal(engine, metric));
+  const palette: Partial<Record<Metric, DashboardWidget["color"]>> = {
+    cycle: "violet", cost: "teal", throughput: "teal", activityQueued: "amber", resourceBusy: "violet",
+  };
   return { version: 1, process: { groupId: "operations", beforeId: "default-5", width: "half", height: 440 }, groups: [{ id: "operations", title: "", widgets: shown.map(([id, kind, metric]) => ({
-    ...createWidget(kind, `default-${id}`), metric,
+    ...createWidget(kind, `default-${id}`), metric, color: palette[metric] ?? "blue",
   })) }] };
 }
 

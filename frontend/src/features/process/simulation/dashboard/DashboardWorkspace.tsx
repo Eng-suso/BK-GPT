@@ -13,10 +13,10 @@ import { useReplayFrame } from "../replay/useReplay";
 import { TransportBar } from "../replay/TransportBar";
 import type { ReplayEngine } from "../replay/replayEngine";
 import type { SimulationRun } from "../simulationTypes";
-import { formatDuration, formatCurrency } from "../simulationResults";
+import { formatCurrency } from "../simulationResults";
 import { KINDS, createWidget, defaultLayout, layoutSchema, moveWidget, widgetData, type DashboardLayout, type DashboardWidget, type WidgetKind, type CanvasRect } from "./dashboardModel";
 import { WidgetView } from "./WidgetView";
-import { formatMetric } from "./dashboardFormatting";
+import { WIDGET_COLORS, formatMetric } from "./dashboardFormatting";
 import { AnalyticalCanvas, type SceneObject } from "../studio/AnalyticalCanvas";
 import { sceneRects, materializeScene, PROCESS_ID } from "../studio/canvasGeometry";
 import type { PaletteItem } from "../studio/canvasPaletteModel";
@@ -44,6 +44,7 @@ export function DashboardWorkspace(props: WorkspaceProps): React.JSX.Element {
 function DashboardBody({ engine, run, storageKey, integrated = false, commandsHost, process, processScope, inspectorHost, final = false, unavailable = false, artifactLoading = false, onProcessActionsHost }: WorkspaceProps & { storageKey: string }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
   const lang = i18n.language.startsWith("it") ? "it" : "en";
+  const metricTime = React.useMemo(() => new Intl.DateTimeFormat(lang, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), [lang]);
   const frame = useReplayFrame(engine);
   const [saved, setSaved] = React.useState(() => readLayout(storageKey));
   const [arranged, setLayout] = React.useState(saved.layout);
@@ -178,21 +179,70 @@ function DashboardBody({ engine, run, storageKey, integrated = false, commandsHo
     ...layout.groups.flatMap(group => group.widgets.map(widget => {
       const title = widget.title || t(`simulation.studio.metric.${widget.metric}`);
       const data = widgetData(engine, frame, widget.metric, widget.activityId || (widget.followFilter ? activityId : "all"));
-      return { id: widget.id, title, rect: rects[widget.id], content: <Surface asChild variant="panel"><article className={`sim-widget ui-surface ui-surface-panel ${widget.width === "full" ? "is-full" : ""} ${editing ? "is-editing" : ""} ${selected === widget.id ? "is-selected" : ""}`} data-widget-id={widget.id}>
-        <header className="sim-widget-heading"><div className="sim-widget-caption"><h4>{title}</h4><p>{widget.kind === "text" ? t("simulation.studio.kind.text") : data.filtered ? t("simulation.studio.filteredScope") : <><abbr className="sim-term" title={t(`simulation.studio.method.${widget.metric}`)}>{t(`simulation.studio.term.${widget.metric}`)}</abbr> · {t(`simulation.studio.hint.${widget.metric}`)}</>}{final && ` · ${t(data.categorical || ["kpi", "gauge", "text"].includes(widget.kind) ? "simulation.scene.finalValue" : "simulation.scene.history")} · #${run.id}`}</p></div>
+      return { id: widget.id, title, rect: rects[widget.id], content: <Surface asChild variant="panel"><article className={`sim-widget ui-surface ui-surface-panel ${widget.width === "full" ? "is-full" : ""} ${editing ? "is-editing" : ""} ${selected === widget.id ? "is-selected" : ""}`} data-widget-id={widget.id} data-widget-kind={widget.kind} style={{ "--widget-accent": WIDGET_COLORS[widget.color] } as React.CSSProperties}>
+        <header className="sim-widget-heading">
+          <div className="sim-widget-caption">
+            <h4>{title}</h4>
+            {widget.kind !== "text" && data.filtered && <p>{t("simulation.studio.filteredScope")}</p>}
+          </div>
           {(editing || integrated) && <Button id={`configure-${widget.id}`} size="icon" variant="ghost" onClick={() => { setEditing(true); setSelected(widget.id); }} aria-label={t("simulation.studio.configure", { title })}><Settings2 aria-hidden className="size-4" /></Button>}
-        </header><WidgetView widget={widget} engine={engine} frame={frame} activityId={activityId} unavailable={unavailable} loading={artifactLoading} summary={final ? run.summary : undefined} /></article></Surface> };
+        </header><WidgetView onCanvas widget={widget} engine={engine} frame={frame} activityId={activityId} unavailable={unavailable} loading={artifactLoading} summary={final ? run.summary : undefined} /></article></Surface> };
     })),
   ];
   const kpis = ["active", "queued", "completed", "throughput", "cycle", "cost"] as const;
+  const metricStrip = (
+    <div className="sim-kpi-summary">
+      <header className="sim-kpi-summary-head">
+        <span>{t("simulation.studio.globalScope")}</span>
+        {final ? (
+          <span>{processScope ?? t("simulation.scene.finalScope")}</span>
+        ) : (
+          <time dateTime={new Date(frame.global.clockMs).toISOString()}>
+            {metricTime.format(frame.global.clockMs)}
+          </time>
+        )}
+      </header>
+      <section className="sim-kpi-strip" tabIndex={0} aria-label={t(final ? "simulation.scene.finalScope" : "simulation.studio.currentMetrics")}>
+        {kpis.map((metric) => {
+          const data = widgetData(engine, frame, metric, "all", final ? run.summary : undefined);
+          const value = unavailable && !["cycle", "cost", "completed", "throughput"].includes(metric) ? null : data.value;
+          const queued = metric === "queued" && (value ?? 0) > 0;
+          const recent = !final && value !== null ? data.points.slice(-18) : [];
+          const peak = Math.max(0, ...recent.map(point => point.value));
+          return (
+            <StatTile key={metric} className={`sim-kpi sim-kpi-${metric}${queued ? " has-queue" : ""}`}
+              label={t(metric === "cycle" || metric === "throughput" ? `simulation.studio.summaryMetric.${metric}` : `simulation.studio.metric.${metric}`)} value={formatMetric(value, data.unit, lang)}
+              tone={queued ? "warning" : "neutral"}>
+              {!final && (
+                <div className="sim-kpi-trend" aria-hidden="true">
+                  {recent.length >= 2 && recent.map(point => (
+                    <span key={point.t} style={{ height: `${peak > 0 ? Math.max(0, point.value / peak) * 100 : 0}%` }} />
+                  ))}
+                </div>
+              )}
+            </StatTile>
+          );
+        })}
+      </section>
+    </div>
+  );
+  const finalDetails = (
+    <details className="sim-final-results">
+      <summary>{t("simulation.studio.finalResults")}</summary>
+      <p className="sim-help">{t("simulation.studio.finalHint")}</p>
+      <div className="sim-final-grid">
+        <StatTile label={t("simulation.results.costPerCase")} value={run.summary ? formatCurrency(run.summary.cost.perCase, lang) : "—"} />
+        <StatTile label={t("simulation.dashboard.peakQueue")} value={!unavailable && engine.payload.series.global.queued?.length ? String(Math.max(...engine.payload.series.global.queued)) : "—"} />
+      </div>
+    </details>
+  );
   const workspaceCommands = <div className="sim-dashboard-commands">
     <label className="sim-filter"><span>{t("simulation.studio.activityFilter")}</span><select className="ui-field" aria-label={t("simulation.studio.activityFilter")} value={activityId} onChange={(event) => setActivityId(event.target.value)}><option value="all">{t("simulation.studio.allActivities")}</option>{Object.entries(engine.payload.elements).map(([id, element]) => <option key={id} value={id}>{element.name}</option>)}</select></label>
       {activityId !== "all" && <Button variant="ghost" size="sm" onClick={() => setActivityId("all")}><X aria-hidden className="size-3" />{t("simulation.studio.clearFilter")}</Button>}
-    <WorkspaceDisclosure label={t("simulation.workspaceHierarchy.metrics")} contentClassName="sim-metrics-panel"><p className="sim-scope-badge mb-3 text-xs text-muted-foreground">{processScope ?? t("simulation.studio.currentTime")}</p><section className="sim-kpi-strip" tabIndex={0} aria-label={t(final ? "simulation.scene.finalScope" : "simulation.studio.currentMetrics")}>{kpis.map((metric) => {
-      const data = widgetData(engine, frame, metric, "all", final ? run.summary : undefined);
-      if (unavailable && !["cycle", "cost", "completed", "throughput"].includes(metric)) data.value = null;
-      return <StatTile key={metric} className="sim-kpi" label={`${t(`simulation.studio.metric.${metric}`)} · ${t(`simulation.studio.term.${metric}`)}`} value={formatMetric(data.value, data.unit, lang)} hint={final ? t("simulation.scene.finalScope") : t(metric === "cycle" ? "simulation.studio.closedCases" : "simulation.studio.globalScope")} tone={metric === "queued" && (data.value ?? 0) > 0 ? "warning" : "neutral"} />;
-    })}</section><details className="sim-final-results"><summary>{t("simulation.studio.finalResults")}</summary><p className="sim-help">{t("simulation.studio.finalHint")}</p><div className="sim-final-grid"><StatTile label={t("simulation.results.cycleTime")} value={run.summary ? formatDuration(run.summary.cycle.avg, lang) : "—"} /><StatTile label={t("simulation.results.costPerCase")} value={run.summary ? formatCurrency(run.summary.cost.perCase, lang) : "—"} /><StatTile label={t("simulation.dashboard.peakQueue")} value={!unavailable && engine.payload.series.global.queued?.length ? String(Math.max(...engine.payload.series.global.queued)) : "—"} /></div></details></WorkspaceDisclosure>
+    <WorkspaceDisclosure label={t("simulation.workspaceHierarchy.metrics")} contentClassName="sim-metrics-panel" keepOpenOnPlayback>
+      {metricStrip}
+      {finalDetails}
+    </WorkspaceDisclosure>
     <WorkspaceDisclosure label={t("simulation.workspaceHierarchy.layout")} contentClassName="sim-organization-panel"><div className="sim-scene-sections" aria-label={t("simulation.scene.groups")}>{layout.groups.map((group, index) => <section key={group.id} className="sim-widget-section"><header className="sim-section-header">{editing ? <label className="sim-section-title"><span className="sr-only">{t("simulation.studio.sectionTitle")}</span><input value={group.title} maxLength={120} placeholder={t("simulation.studio.sectionNumber", { n: index + 1 })} onChange={event => changeLayout(current => ({ ...current, groups: current.groups.map(item => item.id === group.id ? { ...item, title: event.target.value } : item) }))} /></label> : <h3>{group.title || t("simulation.studio.sectionNumber", { n: index + 1 })}</h3>}{editing && !group.widgets.length && layout.groups.length > 1 && <Button size="sm" variant="ghost" onClick={() => changeLayout(current => ({ ...current, groups: current.groups.filter(item => item.id !== group.id) }))}>{t("simulation.studio.removeSection")}</Button>}</header></section>)}{editing && <div className="sim-layout-actions"><Button size="sm" variant="outline" disabled={layout.groups.length >= 12} onClick={() => changeLayout(current => ({ ...current, groups: [...current.groups, { id: crypto.randomUUID(), title: "", widgets: [] }] }))}><Plus aria-hidden className="size-4" />{t("simulation.studio.addSection")}</Button><Button size="sm" variant="ghost" onClick={() => { changeLayout(startingLayout); setSelected(null); }}><RotateCcw aria-hidden className="size-4" />{t("simulation.studio.reset")}</Button></div>}</div><p className="sim-help sim-storage-status" role="status">{t(editing ? "simulation.studio.unsaved" : saved.stored ? "simulation.studio.savedDevice" : "simulation.studio.defaultLayout")}</p></WorkspaceDisclosure>
     <div className="sim-dashboard-actions">
         {editing && <><Button size="icon" variant="ghost" disabled={!historyCounts.past} onClick={() => undo()} aria-label={t("simulation.unified.undo")}><Undo2 aria-hidden className="size-4" /></Button><Button size="icon" variant="ghost" disabled={!historyCounts.future} onClick={() => undo(true)} aria-label={t("simulation.unified.redo")}><Redo2 aria-hidden className="size-4" /></Button></>}
@@ -217,11 +267,7 @@ function DashboardBody({ engine, run, storageKey, integrated = false, commandsHo
       <span className="sim-help sim-storage-status" role="status">{t(editing ? "simulation.studio.unsaved" : saved.stored ? "simulation.studio.savedDevice" : "simulation.studio.defaultLayout")}</span>
     </div>}
     {(saved.error || saveError) && <p role="alert" className="sim-save-error">{t(saveError ? "simulation.studio.saveError" : "simulation.studio.restoreError")}</p>}
-    {!integrated && <section className="sim-kpi-strip" tabIndex={0} aria-label={t(final ? "simulation.scene.finalScope" : "simulation.studio.currentMetrics")}>{kpis.map((metric) => {
-      const data = widgetData(engine, frame, metric, "all", final ? run.summary : undefined);
-      if (unavailable && !["cycle", "cost", "completed", "throughput"].includes(metric)) data.value = null;
-      return <StatTile key={metric} className="sim-kpi" label={`${t(`simulation.studio.metric.${metric}`)} · ${t(`simulation.studio.term.${metric}`)}`} value={formatMetric(data.value, data.unit, lang)} hint={final ? t("simulation.scene.finalScope") : t(metric === "cycle" ? "simulation.studio.closedCases" : "simulation.studio.globalScope")} tone={metric === "queued" && (data.value ?? 0) > 0 ? "warning" : "neutral"} />;
-    })}</section>}
+    {!integrated && metricStrip}
     {integrated ? <><AnalyticalCanvas objects={sceneObjects} editing={editing} onPlace={place} onActionsHost={onProcessActionsHost} library={library} onCloseLibrary={closeLibrary} onAdd={addCanvasWidget} full={layout.groups.every(group => group.widgets.length >= 24)} />{inspectorHost && inspector && createPortal(inspector, inspectorHost)}</> : <div className={`sim-dashboard-body ${editing && selectedWidget && !integrated ? "has-inspector" : ""}`}>
       <div className="sim-dashboard-sections">
         {layout.groups.map((group, index) => <section key={group.id} className="sim-widget-section" aria-label={group.title || t("simulation.studio.sectionNumber", { n: index + 1 })}>
@@ -239,7 +285,7 @@ function DashboardBody({ engine, run, storageKey, integrated = false, commandsHo
                 onDrop={(event) => { if (!editing || !event.dataTransfer.types.includes(DRAG_TYPE)) return; event.preventDefault(); const id = event.dataTransfer.getData(DRAG_TYPE); if (id === "__process__") updateProcess({ groupId: group.id, beforeId: widget.id }); else changeLayout((current) => moveWidget(current, id, group.id, widget.id)); }}>
                 <header className="sim-widget-heading">
                   {editing && <button type="button" className="sim-drag-handle" draggable aria-label={t("simulation.studio.drag", { title })} onDragStart={(event) => { event.dataTransfer.setData(DRAG_TYPE, widget.id); event.dataTransfer.effectAllowed = "move"; }} onClick={() => setSelected(widget.id)}><GripVertical aria-hidden className="size-4" /></button>}
-                  <div className="min-w-0"><h4>{title}</h4><p>{widget.kind === "text" ? t("simulation.studio.kind.text") : data.filtered ? t("simulation.studio.filteredScope") : <><abbr className="sim-term" title={t(`simulation.studio.method.${widget.metric}`)}>{t(`simulation.studio.term.${widget.metric}`)}</abbr> · {t(`simulation.studio.hint.${widget.metric}`)}</>}</p></div>
+                  <div className="min-w-0"><h4>{title}</h4><p hidden={widget.kind === "kpi" && !data.filtered}>{widget.kind === "text" ? t("simulation.studio.kind.text") : data.filtered ? t("simulation.studio.filteredScope") : <><abbr className="sim-term" title={t(`simulation.studio.method.${widget.metric}`)}>{t(`simulation.studio.term.${widget.metric}`)}</abbr> · {t(`simulation.studio.hint.${widget.metric}`)}</>}</p></div>
                   {editing && <Button id={`configure-${widget.id}`} size="icon" variant="ghost" onClick={() => setSelected(widget.id)} aria-label={t("simulation.studio.configure", { title })}><Settings2 aria-hidden className="size-4" /></Button>}
                 </header>
                 <WidgetView widget={widget} engine={engine} frame={frame} activityId={activityId} unavailable={unavailable} loading={artifactLoading} summary={final ? run.summary : undefined} />
@@ -250,7 +296,7 @@ function DashboardBody({ engine, run, storageKey, integrated = false, commandsHo
           </div>
         </section>)}
         {editing && <div className="sim-layout-actions"><Button variant="outline" size="sm" disabled={layout.groups.length >= 12} onClick={() => changeLayout((current) => ({ ...current, groups: [...current.groups, { id: crypto.randomUUID(), title: "", widgets: [] }] }))}><Plus aria-hidden className="size-4" />{t("simulation.studio.addSection")}</Button><Button variant="ghost" size="sm" onClick={() => { changeLayout(startingLayout); setSelected(null); }}><RotateCcw aria-hidden className="size-4" />{t("simulation.studio.reset")}</Button></div>}
-        <details className="sim-final-results"><summary>{t("simulation.studio.finalResults")}</summary><p className="sim-help">{t("simulation.studio.finalHint")}</p><div className="sim-final-grid"><StatTile label={t("simulation.results.cycleTime")} value={run.summary ? formatDuration(run.summary.cycle.avg, lang) : "—"} /><StatTile label={t("simulation.results.costPerCase")} value={run.summary ? formatCurrency(run.summary.cost.perCase, lang) : "—"} /><StatTile label={t("simulation.dashboard.peakQueue")} value={!unavailable && engine.payload.series.global.queued?.length ? String(Math.max(...engine.payload.series.global.queued)) : "—"} /></div></details>
+        {finalDetails}
       </div>
       {integrated ? inspectorHost && inspector && createPortal(inspector, inspectorHost) : inspector}
     </div>}

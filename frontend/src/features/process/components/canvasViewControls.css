@@ -1,0 +1,27 @@
+.process-canvas-view-controls {
+  position: absolute;
+  inset-inline-end: var(--space-300);
+  inset-block-end: var(--space-300);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+}
+
+.process-canvas-view-controls .process-canvas-view-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--material-divider);
+}
+
+.process-canvas-view-controls button {
+  min-height: 36px;
+}
+
+@media (pointer: coarse) {
+  .process-canvas-view-controls button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
