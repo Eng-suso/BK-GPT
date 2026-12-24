@@ -2071,9 +2071,15 @@
           },
           "withinDays": "Entro quanti giorni",
           "noLimit": "senza limite",
+          "count": "Conteggio",
+          "countFirst": "Una per caso",
+          "countEach": "Ogni occorrenza",
           "times": "Al massimo quante volte",
           "onlyIf": "Vale solo se",
           "allCases": "Vale per tutti i casi",
+          "andIf": "E solo se",
+          "noCondition": "Nessuna altra condizione",
+          "addCondition": "Aggiungi condizione",
           "operator": "Confronto",
           "value": "Valore",
           "range": "Nel file va da {{minimum}} a {{maximum}}.",
@@ -2089,6 +2095,7 @@
           "is_not": "non è"
         },
         "sentence": {
+          "beforeEach": "Ogni «{{other}}» richiede un «{{step}}» precedente distinto",
           "before": "Prima di «{{other}}» deve esserci già stato «{{step}}»",
           "after": "Dopo «{{step}}» deve arrivare «{{other}}»",
           "afterWithin_one": "Dopo «{{step}}» deve arrivare «{{other}}» entro {{value}} giorno",
@@ -2098,6 +2105,7 @@
           "at_most_one": "«{{step}}» si fa al massimo {{value}} volta per caso",
           "at_most_other": "«{{step}}» si fa al massimo {{value}} volte per caso",
           "different_people": "«{{step}}» e «{{other}}» devono farli persone diverse",
+          "and": "e {{column}} {{operator}} {{value}}",
           "when": "solo se {{column}} {{operator}} {{value}}"
         },
         "status": {
@@ -2127,6 +2135,7 @@
           "missing": "il passo richiesto non c'è",
           "happened": "c'è un passo vietato",
           "wrong_order": "il passo c'è, ma dopo",
+          "too_few": "il passo c'è, ma meno volte del necessario",
           "late": "oltre il termine",
           "too_many": "troppe volte",
           "same_person": "stessa persona",

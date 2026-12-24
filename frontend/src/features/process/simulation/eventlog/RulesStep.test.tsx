@@ -116,6 +116,27 @@ describe("RulesStep", () => {
     expect(http).not.toHaveBeenCalledWith(expect.stringContaining("interpret"), expect.anything());
   });
 
+  it("asks for a step of its own and for more conditions together", async () => {
+    const user = renderStep();
+    await user.click(await screen.findByRole("button", { name: "Componi con le scelte" }));
+    const form = within(screen.getByRole("region", { name: "Componi con le scelte" }));
+    await user.selectOptions(form.getByLabelText("Deve venire prima"), "Merce");
+    await user.selectOptions(form.getByLabelText("Di questo passo"), "Paga");
+    await user.selectOptions(form.getByLabelText("Conteggio"), "Ogni occorrenza");
+    expect(form.queryByRole("button", { name: "Aggiungi condizione" })).toBeNull();
+    await user.selectOptions(form.getByLabelText("Vale solo se"), "Importo");
+    await user.type(form.getByLabelText("Valore"), "10000");
+    await user.click(form.getByRole("button", { name: "Aggiungi condizione" }));
+    await user.selectOptions(form.getByLabelText("E solo se"), "Importo");
+    await user.selectOptions(form.getAllByLabelText("Confronto")[1]!, "less_than");
+    await user.type(form.getAllByLabelText("Valore")[1]!, "50000");
+    expect(form.getByText("Ogni «Paga» richiede un «Merce» precedente distinto, solo se Importo è almeno 10.000 e Importo è meno di 50.000.")).toBeInTheDocument();
+    await user.click(form.getByRole("button", { name: "Salva e controlla" }));
+
+    expect(await screen.findByText("Violata")).toBeInTheDocument();
+    expect(server.rules[0]?.rule).toMatchObject({ kind: "before", each: true, when: { number: 10_000 }, also: [{ operator: "less_than", number: 50_000 }] });
+  });
+
   it("lets the consultant say which other step ends a case", async () => {
     server = { revision: 1, closed_by: [], rules: [SAVED] };
     const user = renderStep();

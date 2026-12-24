@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 
-import { NUMBER_OPERATORS, type CheckedRule, type OpenedCase, type Rule, type RuleKind, type RuleOperator, type RuleOutcome, type RuleWords } from "./rulesApi";
+import { NUMBER_OPERATORS, type CheckedRule, type OpenedCase, type Rule, type RuleCondition, type RuleKind, type RuleOperator, type RuleOutcome, type RuleWords } from "./rulesApi";
 
 const KEY = "simulation.eventLog.rules";
 const TWO_STEPS: readonly RuleKind[] = ["before", "after", "different_people"];
@@ -17,13 +17,26 @@ export function ruleSentence(t: TFunction<"process">, rule: Rule, locale: string
     sentence = t(`${KEY}.sentence.afterWithin`, { ...names, count: rule.within_days, value: number(rule.within_days) });
   } else if (rule.kind === "at_most") {
     sentence = t(`${KEY}.sentence.at_most`, { ...names, count: rule.times ?? 1, value: number(rule.times ?? 1) });
+  } else if (rule.each) {
+    sentence = t(`${KEY}.sentence.beforeEach`, names);
   } else {
     sentence = t(`${KEY}.sentence.${rule.kind}`, names);
   }
-  if (!rule.when) return `${sentence}.`;
-  const value = rule.when.number === null ? `«${rule.when.value ?? ""}»` : number(rule.when.number);
-  return `${sentence}, ${t(`${KEY}.sentence.when`, { column: rule.when.column, operator: t(`${KEY}.operator.${rule.when.operator}`), value })}.`;
+  const conditions = ruleConditions(rule).map((condition, index) => t(`${KEY}.sentence.${index ? "and" : "when"}`, {
+    column: condition.column,
+    operator: t(`${KEY}.operator.${condition.operator}`),
+    value: condition.number === null ? `«${condition.value ?? ""}»` : number(condition.number),
+  }));
+  return `${[sentence, conditions.join(" ")].filter(Boolean).join(", ")}.`;
 }
+
+export const ruleConditions = (rule: Rule): RuleCondition[] => (rule.when ? [rule.when, ...(rule.also ?? [])] : []);
+
+/** Una condizione mentre la si compone; senza colonna non limita niente. */
+export type ConditionDraft = { column: string; operator: RuleOperator; value: string };
+export const NO_CONDITION: ConditionDraft = { column: "", operator: "is", value: "" };
+/** La prima piu' le quattro che accetta il backend (eventlog.rules.MAX_MORE_CONDITIONS). */
+export const MAX_CONDITIONS = 5;
 
 /** Una regola mentre la si compone: i campi sono testo, e alcuni possono mancare. */
 export type RuleDraft = {
@@ -31,13 +44,12 @@ export type RuleDraft = {
   step: string;
   other: string;
   withinDays: string;
+  each: boolean;
   times: string;
-  column: string;
-  operator: RuleOperator;
-  value: string;
+  conditions: ConditionDraft[];
 };
 
-export const EMPTY_RULE: RuleDraft = { kind: "before", step: "", other: "", withinDays: "", times: "1", column: "", operator: "is", value: "" };
+export const EMPTY_RULE: RuleDraft = { kind: "before", step: "", other: "", withinDays: "", each: false, times: "1", conditions: [NO_CONDITION] };
 
 export function draftFromRule(rule: Rule): RuleDraft {
   return {
@@ -45,10 +57,11 @@ export function draftFromRule(rule: Rule): RuleDraft {
     step: rule.step,
     other: rule.other ?? "",
     withinDays: rule.within_days === null ? "" : String(rule.within_days),
+    each: rule.each ?? false,
     times: String(rule.times ?? 1),
-    column: rule.when?.column ?? "",
-    operator: rule.when?.operator ?? "is",
-    value: rule.when ? rule.when.value ?? String(rule.when.number) : "",
+    conditions: rule.when
+      ? ruleConditions(rule).map(({ column, operator, value, number }) => ({ column, operator, value: value ?? String(number) }))
+      : [NO_CONDITION],
   };
 }
 
@@ -56,6 +69,13 @@ export function draftFromRule(rule: Rule): RuleDraft {
 function positive(text: string): number | null {
   const value = Number(text);
   return text.trim() !== "" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function conditionFromDraft({ column, operator, value: text }: ConditionDraft): RuleCondition | null {
+  const value = text.trim();
+  const numeric = comparesNumbers(operator);
+  if (!value || (numeric && !Number.isFinite(Number(value)))) return null;
+  return { column, operator, value: numeric ? null : value, number: numeric ? Number(value) : null };
 }
 
 /** La regola pronta da salvare, o null finche' manca qualcosa. */
@@ -66,21 +86,20 @@ export function ruleFromDraft(draft: RuleDraft): Rule | null {
   if (draft.kind === "after" && draft.withinDays.trim() && days === null) return null;
   const times = draft.kind === "at_most" ? positive(draft.times) : null;
   if (draft.kind === "at_most" && (times === null || !Number.isInteger(times))) return null;
-  let when: Rule["when"] = null;
-  if (draft.column) {
-    const value = draft.value.trim();
-    if (!value) return null;
-    const numeric = comparesNumbers(draft.operator);
-    if (numeric && !Number.isFinite(Number(value))) return null;
-    when = { column: draft.column, operator: draft.operator, value: numeric ? null : value, number: numeric ? Number(value) : null };
+  const conditions: RuleCondition[] = [];
+  for (const item of draft.conditions.filter(({ column }) => column)) {
+    const condition = conditionFromDraft(item);
+    if (!condition) return null;
+    conditions.push(condition);
   }
-  return { kind: draft.kind, step: draft.step, other: two ? draft.other : null, within_days: days, times, when };
+  const [when = null, ...also] = conditions;
+  return { kind: draft.kind, step: draft.step, other: two ? draft.other : null, within_days: days, ...(draft.kind === "before" && draft.each ? { each: true } : {}), times, when, ...(also.length ? { also } : {}) };
 }
 
-/** Cambiando colonna il confronto di prima puo' non avere piu' senso. */
-export function withColumn(draft: RuleDraft, name: string, words: RuleWords): RuleDraft {
+/** Cambiando colonna il confronto ricomincia: quello di prima puo' non avere piu' senso. */
+export function conditionOn(name: string, words: RuleWords): ConditionDraft {
   const column = words.columns.find((item) => item.name === name);
-  return { ...draft, column: name, operator: column?.number ? "at_least" : "is", value: "" };
+  return { column: name, operator: column?.number ? "at_least" : "is", value: "" };
 }
 
 export type RuleStatus = "violated" | "respected" | "unknown" | "not_applicable" | "problem";

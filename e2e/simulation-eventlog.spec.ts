@@ -102,6 +102,10 @@ const checkedRules = (rules: { id: string; text: string; rule: unknown }[]) => (
   revision: rules.length, cases: 3, concluded: 3, closed_by: ["Archivia"], other_endings: [], steps: ["Verifica documentazione", "Approva richiesta", "Archivia"],
   rules: rules.map((rule) => ({ ...rule, counts: { violated: 1, respected: 2, unknown: 0, not_applicable: 0 }, reasons: { missing: 1 }, problem: null })),
 });
+const RULE_COLUMNS = [
+  { name: "Tipo documento", number: false, minimum: null, maximum: null, values: ["Ordine quadro", "Ordine standard"] },
+  { name: "Importo", number: true, minimum: 100, maximum: 48_000, values: [] },
+];
 const RULE_CASE = { case_id: "P-3", events: [
   { activity: "Verifica documentazione", start: null, end: "2026-01-07T09:30:00Z", person: "anna", row: 8, details: { Sede: "Milano" } },
   { activity: "Archivia", start: null, end: "2026-01-07T10:00:00Z", person: "luca", row: 9, details: { Sede: "Milano" } },
@@ -149,7 +153,7 @@ async function fixture(page: Page, logs: unknown[], options: { runs?: unknown[];
     else if (path === "/v1/workspace/event-logs/elog_e2e/conformance") data = CONFORMANCE;
     else if (path === "/v1/workspace/processes/eventlog-process/compliance-rules") { rules = request.postDataJSON().rules; data = { revision: rules.length, closed_by: [], rules }; }
     else if (path === "/v1/workspace/event-logs/elog_e2e/compliance") data = checkedRules(rules);
-    else if (path.endsWith("/compliance/words")) data = { steps: checkedRules([]).steps, people: true, columns: [] };
+    else if (path.endsWith("/compliance/words")) data = { steps: checkedRules([]).steps, people: true, columns: RULE_COLUMNS };
     else if (path.endsWith("/compliance/interpret")) data = { rules: [RULE], not_understood: null };
     else if (path.endsWith("/compliance/cases")) data = { total: 1, cases: [{ case_id: "P-3", reason: "missing", rows: [9] }] };
     else if (path.endsWith("/documents/cases")) data = { total: 1, cases: [{ case_id: "P-3", rows: [9] }] };
@@ -335,6 +339,30 @@ test("client rules: a sentence, its confirmation, and the case that breaks it", 
   const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
   await shoot(page, testInfo, "rules");
+});
+
+test("client rules: one step for each occurrence, and conditions that must all hold", async ({ page }, testInfo) => {
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Regole$/ }).click();
+  const step = dock(page).getByRole("region", { name: "Regole", exact: true });
+  await step.getByRole("button", { name: "Componi con le scelte" }).click();
+  await step.getByRole("combobox", { name: "Deve venire prima" }).selectOption("Approva richiesta");
+  await step.getByRole("combobox", { name: "Di questo passo" }).selectOption("Archivia");
+  await step.getByRole("combobox", { name: "Conteggio" }).selectOption("each");
+  await step.getByRole("combobox", { name: "Vale solo se" }).selectOption("Tipo documento");
+  await step.getByRole("combobox", { name: "Valore" }).selectOption("Ordine standard");
+  await step.getByRole("button", { name: "Aggiungi condizione" }).click();
+  await step.getByRole("combobox", { name: "E solo se", exact: true }).selectOption("Importo");
+  await step.getByRole("spinbutton", { name: "Valore" }).fill("10000");
+  await expect(step).toContainText("Ogni «Archivia» richiede un «Approva richiesta» precedente distinto, solo se Tipo documento è «Ordine standard» e Importo è almeno 10.000.");
+  await expectPlainLanguage(step);
+  const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await shoot(page, testInfo, "rule-conditions");
+  await step.getByRole("button", { name: "Salva e controlla" }).click();
+  await expect(step.getByText("Violata", { exact: true })).toBeVisible();
 });
 
 test("deliveries and invoices: the answer first, the case behind it, then the document number", async ({ page }, testInfo) => {

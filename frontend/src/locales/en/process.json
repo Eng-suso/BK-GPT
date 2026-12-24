@@ -2069,9 +2069,15 @@
           },
           "withinDays": "Within how many days",
           "noLimit": "no limit",
+          "count": "Count",
+          "countFirst": "Once per case",
+          "countEach": "Every occurrence",
           "times": "At most how many times",
           "onlyIf": "Applies only if",
           "allCases": "Applies to all cases",
+          "andIf": "And only if",
+          "noCondition": "No other condition",
+          "addCondition": "Add condition",
           "operator": "Comparison",
           "value": "Value",
           "range": "In the file it goes from {{minimum}} to {{maximum}}.",
@@ -2087,6 +2093,7 @@
           "is_not": "is not"
         },
         "sentence": {
+          "beforeEach": "Every “{{other}}” requires its own earlier “{{step}}”",
           "before": "“{{step}}” must already have happened before “{{other}}”",
           "after": "After “{{step}}”, “{{other}}” must follow",
           "afterWithin_one": "After “{{step}}”, “{{other}}” must follow within {{value}} day",
@@ -2096,6 +2103,7 @@
           "at_most_one": "“{{step}}” happens at most {{value}} time per case",
           "at_most_other": "“{{step}}” happens at most {{value}} times per case",
           "different_people": "“{{step}}” and “{{other}}” must be done by different people",
+          "and": "and {{column}} {{operator}} {{value}}",
           "when": "only if {{column}} {{operator}} {{value}}"
         },
         "status": {
@@ -2125,6 +2133,7 @@
           "missing": "the required step is not there",
           "happened": "a forbidden step is there",
           "wrong_order": "the step is there, but later",
+          "too_few": "the step is there, but fewer times than needed",
           "late": "past the deadline",
           "too_many": "too many times",
           "same_person": "same person",
