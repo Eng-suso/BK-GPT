@@ -8,7 +8,12 @@ Branch `claude/sleepy-galileo-g7a3l5`, senza PR. Prima prova dal vivo di CANVAS-
 
 - Corretti: generazione interrotta da un'attesa ripetuta; vista d'insieme rifiutata per troppe frecce; quattro fogli di fase su nove
   vuoti; «conforme» dichiarato con le fonti illeggibili; un id sbagliato faceva scartare un intero gruppo di doppioni.
-- **Non provato dal vivo**: la rilettura dei doppioni fase per fase (`unify_within_phases`). Il progetto OpenAI ha raggiunto di nuovo il limite.
+- Doppioni riletti fase per fase dal vivo: da 187 a 176 passaggi. Percorso completo: 425 s, 44 rilievi di conformità; «Integra nel
+  disegno» **non riuscito** perché il progetto OpenAI ha raggiunto di nuovo il limite.
+- Da controllare: «Contabilizzare la fattura» prosegue in «Ordine e conferma fornitore», un passaggio sospetto.
+- **Prossimo passo, richiesto da Sohayb**: processi separati e collegati (ADR-002 § 9). Fatta la proposta dei confini
+  (`backend/agents/process_split.py`), non ancora collegata a API e schermata. Seguono collegamenti salvati, domanda al
+  consulente con livello di dettaglio, creazione dei processi, apertura in una scheda, catalogo dei framework.
 - Aperti: vista d'insieme larga (23% per vederla intera) e fasi affollate finché restano i doppioni; il disegno di questo piano
   richiede 24-45 secondi. «Integra nel disegno» non è ancora stato provato dal vivo.
 - Schermate: `ux/canvas-fasi-vivo/`.

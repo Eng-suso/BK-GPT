@@ -188,3 +188,24 @@ della stessa azienda con un codice comune.
   quello. Con `process_links` la tabella diventa la verità e questa lettura si toglie.
 - **F5**: il log del motore identifica ancora le attività per nome, reso unico da `ir/activity_names.py`. Il compositore può usare
   l'id dell'elemento come nome per il motore; non va aggiunto un secondo schema di suffissi.
+
+## 9. Richiesta di Sohayb del 24 dicembre 2026: dividere, chiedere, aprire
+
+DeliR riconosce quando un lavoro è più processi, lo propone al consulente e apre ogni processo in una scheda sua. F4 (confini)
+sale quindi accanto a F1-F3. Quale simbolo BPMN usare dipende dalla scelta:
+
+| Scelta del consulente | Simbolo | Perché |
+|---|---|---|
+| Processi separati | **Call Activity** (`callActivity`) nella mappa del macroprocesso | richiama un processo che esiste da solo: ha disegno, chat e simulazione propri |
+| Un processo solo | **Sub-Process** chiuso (`subProcess`), come le fasi di oggi | è un pezzo dello stesso processo, si apre nello stesso disegno |
+| Solo evidenziare | **Group** (`group`) | cornice visiva: non contiene passaggi e non si apre, quindi non divide nulla |
+
+Precisa D1: la mappa del macroprocesso mostra Call Activity; le consegne fra processi restano i collegamenti salvati.
+Il testo della specifica OMG 2.0.2 va ancora riscontrato alla fonte (sito non raggiungibile dall'ambiente).
+
+**Confini.** `backend/agents/process_split.py` unisce le fasi vicine guidate dalla stessa unità interna; dove l'unità cambia
+propone un confine. Non chiama il modello. Sulle dieci interviste sintetiche: nove fasi, sei processi. Non è una misura di
+F4: manca un riferimento scritto a mano prima della prova.
+
+**Framework (APQC e altri).** Le ricerche indicano una licenza gratuita con attribuzione per il PCF, con testo diverso secondo
+l'edizione. Resta la regola di D6: niente catalogo nel repository pubblico prima di aver letto la licenza dell'edizione scelta.
