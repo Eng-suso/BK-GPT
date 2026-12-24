@@ -1,0 +1,104 @@
+[
+  {
+    "file": "order-management.json",
+    "object": "orders",
+    "passed": true,
+    "seconds": 135,
+    "different": [],
+    "twice": [
+      {
+        "logs": 1,
+        "quality_unchanged": true,
+        "processes": 1,
+        "rules": 1
+      },
+      {
+        "logs": 1,
+        "quality_unchanged": true,
+        "processes": 1,
+        "rules": 1
+      }
+    ],
+    "errors": [],
+    "screen": {
+      "recognized": {
+        "objects": [
+          "orders 2000 6566",
+          "items 7659 21.008",
+          "packages 1128 3695",
+          "customers 15 4000",
+          "products 20 21.008",
+          "employees 18 16.442"
+        ]
+      },
+      "quality": "Eventi analizzati 6566 21.008 righe lette Casi 2000 Attività distinte 4 Tempi e costi osservati Durata media di un caso 12g 22h Il 90% dei casi entro 28g 13h Attesa media Non misurabile Lavorazione media Non misurabile Costo totale Non nel log Gli orari di inizio disponibili non bastano per separare attesa e lavorazione. Qualità dei dati Periodo coperto: dal 03 apr 2023 al 04 giu 2024 Scegli il periodo da analizzare Oggetti collegati Oggetto Quantità Eventi collegati Eventi non collegati orders Identificativo del caso 2000 6566 14.442 items 7659 21.008 0 packages 1128 3695 17.313 customers 15 4000 17.008 products 20 21.008 0 employees 18 16.442 4566 14.442 eventi non collegati all'oggetto analizzato, fuori da questi risultati Vedi le righe di esempio Riusa queste impostazioni su altri file Esportazione OCEL 2.0 Vedi il processo rilevato",
+      "model": [
+        "Tutti i casi 2000 4 Apri il disegno"
+      ],
+      "rule": "«pay order» richiede «confirm order» come attività precedente. Rispettata 0 casi in violazione 2000 casi conformi 0 casi non determinabili 0 casi esclusi Modifica Elimina",
+      "documents": "Consegne, fatture, pagamenti: DeliR li abbina caso per caso. Dove il file non dice quale va con quale non indovina: te lo segnala, con il motivo. Dai nomi dei passi non riconosco documenti che si seguono. Scegline almeno due. Cambia i documenti Documento 1 Scegli un passo pay order place order confirm order payment reminder Annullato da Nessun passo pay order place order confirm order payment reminder Documento 2 Scegli un passo pay order place order confirm order payment reminder Annullato da Nessun passo pay order place order confirm order payment reminder Aggiungi un documento Avanti",
+      "deviations": [
+        "«payment reminder» presente 443 22% +20g 22h",
+        "«payment reminder» ripetuta 99 5% +41g 11h"
+      ],
+      "batches": [
+        "pay order 2000 righe 0% — — mercoledì 21%",
+        "place order 2000 righe 0% — — venerdì 19%",
+        "confirm order 2000 righe 0% — — lunedì 23%",
+        "payment reminder 566 righe 0% — — martedì 21%"
+      ],
+      "adherence": "2000 casi su 2000 seguono il disegno (100%)."
+    }
+  },
+  {
+    "file": "procure_to_pay.json",
+    "object": "purchase_order",
+    "passed": true,
+    "seconds": 130,
+    "different": [],
+    "twice": [
+      {
+        "logs": 1,
+        "quality_unchanged": true,
+        "processes": 1,
+        "rules": 1
+      },
+      {
+        "logs": 1,
+        "quality_unchanged": true,
+        "processes": 1,
+        "rules": 1
+      }
+    ],
+    "errors": [],
+    "screen": {
+      "recognized": {
+        "objects": [
+          "goods receipt 1941 9090",
+          "invoice receipt 927 5048",
+          "material 1807 1458",
+          "payment 927 1166",
+          "purchase_order 1598 8404",
+          "purchase_requisition 927 2385",
+          "quotation 927 4123"
+        ]
+      },
+      "quality": "Eventi analizzati 9230 14.671 righe lette Casi 1598 Attività distinte 4 Tempi e costi osservati Durata media di un caso 15g 22h Il 90% dei casi entro 23g 19h Attesa media Non misurabile Lavorazione media Non misurabile Costo totale Non nel log Gli orari di inizio disponibili non bastano per separare attesa e lavorazione. Qualità dei dati Periodo coperto: dal 06 apr 2022 al 31 ott 2024 Scegli il periodo da analizzare Stati delle attività Oggetti collegati Oggetto Quantità Eventi collegati Eventi non collegati purchase_order Identificativo del caso 1598 8404 6267 goods receipt 1941 9090 5581 invoice receipt 927 5048 9623 material 1807 1458 13.213 payment 927 1166 13.505 purchase_requisition 927 2385 12.286 quotation 927 4123 10.548 1253 casi con più oggetti «goods receipt» nella stessa attività In questi casi tempi e sequenze riuniscono percorsi distinti. 6267 eventi non collegati all'oggetto analizzato, fuori da questi risultati Vedi le righe di esempio 537 eventi collegati a più casi, presenti in ognuno; i costi si contano una volta sola Vedi le righe di esempio Riusa queste impostazioni su altri file Esportazione OCEL 2.0 Vedi il processo rilevato",
+      "model": [
+        "Tutti i casi 1598 4 Apri il disegno"
+      ],
+      "rule": "«Create Goods Receipt» richiede «Approve Purchase Order» come attività precedente. Rispettata 0 casi in violazione 1598 casi conformi 0 casi non determinabili 0 casi esclusi Modifica Elimina",
+      "documents": "Consegne, fatture, pagamenti: DeliR li abbina caso per caso. Dove il file non dice quale va con quale non indovina: te lo segnala, con il motivo. Documenti riconosciuti Create Goods Receipt Execute Payment Cambia i documenti Il file non ha un numero di documento: per abbinamenti certi chiedi un export con il numero di fattura. Importi e quantità Nessuna colonna con l'importo o la quantità del singolo documento. Da «Create Goods Receipt» a «Execute Payment» Abbinati 11% 450 di 4042 Tempo mediano 5g 14h 90° percentile: 11g 23h Da controllare Sono segnali da verificare con il cliente, non errori accertati. Più «Execute Payment» che «Create Goods Receipt» 88 casi Può essere un acconto, una rata o un doppione. Il file non dice quale va con quale. Più «Create Goods Receipt» che «Execute Payment» 1153 casi Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali. «Execute Payment» registrato prima di «Create Goods Receipt» 1 caso L'ordine è invertito rispetto a quello scelto. Come sono stati abbinati Avanti",
+      "deviations": [
+        "«Execute Payment» ripetuta 315 20% +4g 7h"
+      ],
+      "batches": [
+        "Create Goods Receipt 4042 righe 0% — — martedì 18%",
+        "Execute Payment 1992 righe 36% 3 2g 12h giovedì 17%",
+        "Create Purchase Order 1598 righe 0% — — martedì 20%",
+        "Approve Purchase Order 1598 righe 0% — — venerdì 17%"
+      ],
+      "adherence": "1598 casi su 1598 seguono il disegno (100%)."
+    }
+  }
+]
