@@ -2085,7 +2085,9 @@
           "must_happen": "Required activity",
           "must_not_happen": "Forbidden activity",
           "at_most": "Maximum executions",
-          "different_people": "Separation of duties"
+          "different_people": "Separation of duties",
+          "not_together": "Mutually exclusive activities",
+          "right_after": "Immediate sequence"
         },
         "form": {
           "kind": "Rule type",
@@ -2097,12 +2099,16 @@
             "must_happen": "Activity",
             "must_not_happen": "Activity",
             "at_most": "Activity",
-            "different_people": "First activity"
+            "different_people": "First activity",
+            "not_together": "First activity",
+            "right_after": "Start activity"
           },
           "other": {
             "before": "Following activity",
             "after": "Following activity",
-            "different_people": "Second activity"
+            "different_people": "Second activity",
+            "not_together": "Second activity",
+            "right_after": "Immediately following activity"
           },
           "withinDays": "Deadline (days)",
           "noLimit": "no deadline",
@@ -2141,7 +2147,9 @@
           "at_most_other": "“{{step}}”: maximum {{value}} executions per case",
           "different_people": "“{{step}}” and “{{other}}” require different resources",
           "and": "and {{column}} {{operator}} {{value}}",
-          "when": "if {{column}} {{operator}} {{value}}"
+          "when": "if {{column}} {{operator}} {{value}}",
+          "not_together": "“{{step}}” and “{{other}}” are mutually exclusive within a case",
+          "right_after": "“{{step}}” requires “{{other}}” as the next event"
         },
         "status": {
           "violated": "Violated",
@@ -2180,7 +2188,9 @@
           "no_person": "resource not recorded",
           "no_value": "condition value missing",
           "changing_value": "condition value not unique in the case",
-          "not_a_number": "condition value not numeric"
+          "not_a_number": "condition value not numeric",
+          "both": "both mutually exclusive activities present",
+          "not_next": "a different event comes next"
         },
         "problem": {
           "unknown_step": "Activity “{{name}}” is not in the log. Edit the rule if the name has changed.",

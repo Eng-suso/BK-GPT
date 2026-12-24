@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { NUMBER_OPERATORS, type CheckedRule, type OpenedCase, type Rule, type RuleCondition, type RuleKind, type RuleOperator, type RuleOutcome, type RuleWords } from "./rulesApi";
 
 const KEY = "simulation.eventLog.rules";
-const TWO_STEPS: readonly RuleKind[] = ["before", "after", "different_people"];
+const TWO_STEPS: readonly RuleKind[] = ["before", "after", "different_people", "not_together", "right_after"];
 
 export const needsTwoSteps = (kind: RuleKind) => TWO_STEPS.includes(kind);
 export const comparesNumbers = (operator: RuleOperator) => (NUMBER_OPERATORS as readonly RuleOperator[]).includes(operator);

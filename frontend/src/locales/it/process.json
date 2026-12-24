@@ -2087,7 +2087,9 @@
           "must_happen": "Attività obbligatoria",
           "must_not_happen": "Attività vietata",
           "at_most": "Numero massimo di esecuzioni",
-          "different_people": "Separazione dei compiti"
+          "different_people": "Separazione dei compiti",
+          "not_together": "Attività incompatibili",
+          "right_after": "Sequenza immediata"
         },
         "form": {
           "kind": "Tipo di regola",
@@ -2099,12 +2101,16 @@
             "must_happen": "Attività",
             "must_not_happen": "Attività",
             "at_most": "Attività",
-            "different_people": "Prima attività"
+            "different_people": "Prima attività",
+            "not_together": "Prima attività",
+            "right_after": "Attività iniziale"
           },
           "other": {
             "before": "Attività successiva",
             "after": "Attività successiva",
-            "different_people": "Seconda attività"
+            "different_people": "Seconda attività",
+            "not_together": "Seconda attività",
+            "right_after": "Attività immediatamente successiva"
           },
           "withinDays": "Termine (giorni)",
           "noLimit": "nessun termine",
@@ -2143,7 +2149,9 @@
           "at_most_other": "«{{step}}»: massimo {{value}} esecuzioni per caso",
           "different_people": "«{{step}}» e «{{other}}» richiedono risorse diverse",
           "and": "e {{column}} {{operator}} {{value}}",
-          "when": "se {{column}} {{operator}} {{value}}"
+          "when": "se {{column}} {{operator}} {{value}}",
+          "not_together": "«{{step}}» e «{{other}}» incompatibili nello stesso caso",
+          "right_after": "«{{step}}» richiede «{{other}}» come evento immediatamente successivo"
         },
         "status": {
           "violated": "Violata",
@@ -2182,7 +2190,9 @@
           "no_person": "risorsa non registrata",
           "no_value": "valore della condizione assente",
           "changing_value": "valore della condizione non univoco nel caso",
-          "not_a_number": "valore della condizione non numerico"
+          "not_a_number": "valore della condizione non numerico",
+          "both": "attività incompatibili entrambe presenti",
+          "not_next": "evento immediatamente successivo diverso"
         },
         "problem": {
           "unknown_step": "Attività «{{name}}» assente nel log. Modifica la regola se il nome è cambiato.",

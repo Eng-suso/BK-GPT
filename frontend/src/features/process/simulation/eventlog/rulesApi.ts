@@ -4,7 +4,7 @@ import { http } from "@/lib/http";
 
 const BASE = "/v1/workspace";
 
-export const RULE_KINDS = ["before", "after", "must_happen", "must_not_happen", "at_most", "different_people"] as const;
+export const RULE_KINDS = ["before", "after", "must_happen", "must_not_happen", "at_most", "different_people", "not_together", "right_after"] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 export const NUMBER_OPERATORS = ["at_least", "more_than", "at_most", "less_than"] as const;
 export const VALUE_OPERATORS = ["is", "is_not"] as const;
