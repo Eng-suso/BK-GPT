@@ -16,13 +16,15 @@ import { chromium } from "playwright";
 import { applyMapping, flat, newProcess, uploadLog } from "./core_screen.mjs";
 
 const { values: args } = parseArgs({ options: {
+  // Uno spazio nuovo: i progetti delle prove precedenti non riempiono l'elenco.
+  tenant: { type: "string", default: `prova-${Date.now()}` },
   file: { type: "string", multiple: true }, out: { type: "string" }, app: { type: "string", default: "http://127.0.0.1:3030" },
 } });
 mkdirSync(args.out, { recursive: true });
 const LONG = 60_000;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "it-IT", timezoneId: "Europe/Rome" });
-await context.addInitScript(() => sessionStorage.setItem("delir:session-tenant-id", "local"));
+await context.addInitScript((tenant) => sessionStorage.setItem("delir:session-tenant-id", tenant), args.tenant);
 
 async function work(file, who) {
   const name = basename(file).replace(/\.\w+$/, "");
