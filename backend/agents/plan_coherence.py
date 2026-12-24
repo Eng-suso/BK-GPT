@@ -19,11 +19,13 @@ Qui ogni regola e' aritmetica sul grafo che il piano dichiara, senza modello:
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import combinations, pairwise
 from typing import Any
 
+from backend.agents.plan_provenance import content_stems
 from backend.process_understanding import (
     BpmnParticipantTopology,
     ProcessActor,
@@ -35,6 +37,7 @@ from backend.process_understanding import (
 UNSTATED_START = "Inizio non indicato dalle fonti"
 UNSTATED_END = "Fine non indicata dalle fonti"
 
+RESUMES = "resumes_"
 STAYS_APART = "Resta separata"
 
 PlanData = dict[str, Any]
@@ -83,6 +86,13 @@ def _events_of(data: Mapping[str, Any], kind: str) -> set[str]:
     return {event["id"] for event in data.get("events") or [] if event.get("type") == kind}
 
 
+def closing_steps(data: Mapping[str, Any], end_id: str) -> list[str]:
+    """Cio' che porta a questa fine, in ordine di piano; niente se non e' una fine."""
+    if end_id not in _events_of(data, "end"):
+        return []
+    return list(dict.fromkeys(edge["source_id"] for edge in _sequence_edges(data) if edge["target_id"] == end_id))
+
+
 def closing_step(data: Mapping[str, Any], end_id: str) -> str | None:
     """Il passaggio che porta a questa fine, quando e' uno solo.
 
@@ -98,8 +108,9 @@ def own_messages_are_steps(data: PlanData) -> PlanData:
     """Un avviso fra due ruoli della stessa azienda e' il seguito del lavoro, non un messaggio.
 
     "Il magazzino mi avvisa, io ritiro il pezzo": come flusso di messaggi il
-    ritiro resterebbe senza inizio. Resta un messaggio cio' che va o viene da
-    fuori, e cio' che affianca un seguito gia' raccontato.
+    ritiro resterebbe senza inizio. Lo stesso vale per un'attesa ("la registro, e
+    alla scadenza la pago"). Resta un messaggio cio' che va o viene da fuori, e
+    cio' che affianca un seguito gia' raccontato.
     """
     outside = {actor["id"] for actor in data.get("actors") or [] if actor.get("kind") == "external_party"}
     performers = {
@@ -113,7 +124,7 @@ def own_messages_are_steps(data: PlanData) -> PlanData:
     def ours(edge: Mapping[str, Any]) -> bool:
         ends = (edge["source_id"], edge["target_id"])
         return (
-            edge.get("kind") == "message"
+            edge.get("kind") in {"message", "temporal"}
             and all(node in performers and not performers[node] & outside for node in ends)
             and (ends[0] not in sources or ends[1] not in targets)
         )
@@ -124,6 +135,55 @@ def own_messages_are_steps(data: PlanData) -> PlanData:
             {**edge, "kind": "sequence"} if ours(edge) else edge for edge in data.get("flow_edges") or []
         ],
     }
+
+
+def decisions_follow_their_step(data: PlanData) -> PlanData:
+    """Una decisione che nessuna freccia raggiunge sta dopo il passaggio che ne ha gia' le uscite.
+
+    "La verifico: se e' completa va avanti, se no la rimando" puo' arrivare come
+    un passaggio con due uscite e, accanto, la decisione con le stesse due.
+    Lasciate cosi', la scelta comparirebbe due volte e una non avrebbe un prima.
+    """
+    successors = _successors(data)
+    reached = {target for targets in successors.values() for target in targets}
+    steps = {step["id"] for step in data.get("steps") or []}
+    moved: dict[str, str] = {}
+    for decision in data.get("decisions") or []:
+        ways = successors.get(decision["id"], set())
+        if decision["id"] in reached or len(ways) < 2:
+            continue
+        owners = [step for step in steps if ways <= successors.get(step, set())]
+        if len(owners) == 1 and owners[0] not in moved:
+            moved[owners[0]] = decision["id"]
+    if not moved:
+        return data
+    edges = [
+        edge
+        for edge in data["flow_edges"]
+        if edge.get("kind", "sequence") != "sequence"
+        or edge["source_id"] not in moved
+        or edge["target_id"] not in successors[moved[edge["source_id"]]]
+    ]
+    edges += [
+        {"id": f"decides_{step}_{decision}", "source_id": step, "target_id": decision, "label": "", "kind": "sequence"}
+        for step, decision in moved.items()
+    ]
+    # Le uscite che la decisione dice solo negli esiti diventano frecce sue.
+    drawn = {(edge["source_id"], edge["target_id"]) for edge in edges}
+    edges += [
+        {
+            "id": f"outcome_{decision['id']}_{outcome['target_ref']}",
+            "source_id": decision["id"],
+            "target_id": outcome["target_ref"],
+            "label": outcome["label"],
+            "kind": "sequence",
+        }
+        for decision in data["decisions"]
+        if decision["id"] in moved.values()
+        for outcome in decision["outcome_details"]
+        if outcome.get("target_ref") and (decision["id"], outcome["target_ref"]) not in drawn
+    ]
+    return {**data, "flow_edges": edges}
 
 
 def voices_go_on(data: PlanData) -> PlanData:
@@ -154,11 +214,130 @@ def voices_go_on(data: PlanData) -> PlanData:
     return out
 
 
+def waits_are_not_branches(data: PlanData) -> PlanData:
+    """Dopo lo stesso passaggio una voce dice "aspetto l'email" e l'altra no: e' una strada sola.
+
+    Un passaggio che va sia a un'attesa sia al punto a cui l'attesa porta
+    disegnerebbe due percorsi in parallelo: resta quello che racconta l'attesa.
+    """
+    steps = {step["id"] for step in data.get("steps") or []}
+    events = {event["id"] for event in data.get("events") or []}
+    successors = _successors(data)
+    direct = {
+        (step, onward)
+        for step in steps
+        for wait in successors.get(step, set()) & events
+        for onward in successors.get(step, set())
+        if successors.get(wait) == {onward}
+    }
+    if not direct:
+        return data
+    return {
+        **data,
+        "flow_edges": [
+            edge for edge in data["flow_edges"] if (edge["source_id"], edge["target_id"]) not in direct
+        ],
+    }
+
+
 # --- esiti raccontati due volte -------------------------------------------------
 
 
 def _folded(value: Any) -> str:
     return " ".join(str(value or "").split()).casefold()
+
+
+def _outcome_groups(decision: Mapping[str, Any], declared: Iterable[Iterable[str]]) -> list[set[str]]:
+    """Gli esiti della decisione, ognuno con tutti i nomi che le voci gli danno."""
+    groups = [{_folded(name) for name in group} for group in declared]
+    named = set().union(*groups) if groups else set()
+    return groups + [
+        {_folded(item["label"])} for item in decision["outcome_details"] if _folded(item["label"]) not in named
+    ]
+
+
+def _same_answers(one: Mapping[str, Any], other: Mapping[str, Any]) -> list[list[str]]:
+    """Gli esiti che le due decisioni hanno in comune; niente se non bastano a dirle uguali.
+
+    "Approvata" e "Richiesta approvata" sono la stessa risposta, "Approvata" e "Non
+    approvata" no. Fra due scelte a due vie, riconosciuta una risposta l'altra e'
+    quella che resta.
+    """
+    left = [str(item["label"]) for item in one["outcome_details"]]
+    right = [str(item["label"]) for item in other["outcome_details"]]
+
+    def denied(label: str) -> bool:
+        return bool({"no", "non"} & set(re.findall(r"\w+", label.casefold())))
+
+    pairs: list[list[str]] = []
+    for label in left:
+        match = next(
+            (
+                name
+                for name in right
+                if name not in {pair[1] for pair in pairs}
+                and denied(name) == denied(label)
+                and content_stems(name) & content_stems(label)
+            ),
+            None,
+        )
+        if match is not None:
+            pairs.append([label, match])
+    if len(pairs) == 1 and len(left) == len(right) == 2:
+        pairs.append([next(name for name in left if name != pairs[0][0]), next(name for name in right if name != pairs[0][1])])
+    return pairs if len(pairs) == len(left) == len(right) else []
+
+
+def decisions_told_twice(
+    data: PlanData, same_outcomes: Mapping[str, list[list[str]]]
+) -> list[tuple[str, str, list[list[str]]]]:
+    """Le decisioni a cui due strade che partono dallo stesso punto portano, con le stesse risposte.
+
+    Lo stesso punto e' un esito gia' riconosciuto in due voci, o un passaggio che
+    ognuna fa proseguire a modo suo. Senza scelte in mezzo, sono la stessa scelta.
+    """
+    decisions = {decision["id"]: decision for decision in data.get("decisions") or []}
+    successors = _successors(data)
+    forks = [successors.get(step["id"], set()) for step in data.get("steps") or []]
+    for decision_id, declared in same_outcomes.items():
+        if decision_id not in decisions:
+            continue
+        details = decisions[decision_id]["outcome_details"]
+        forks += [
+            {item["target_ref"] for item in details if item.get("target_ref") and _folded(item["label"]) in names}
+            for names in _outcome_groups(decisions[decision_id], declared)
+        ]
+    for fork in forks:
+        reached = sorted({_until_a_choice(data, target)[-1] for target in fork} & set(decisions))
+        for one, other in combinations(reached, 2):
+            pairs = _same_answers(decisions[one], decisions[other])
+            if pairs:
+                return [(one, other, pairs)]
+    return []
+
+
+def steps_before_one_decision(
+    data: PlanData, decided: Iterable[str], role_of: Mapping[str, str]
+) -> list[tuple[str, str]]:
+    """I passaggi dello stesso ruolo che due voci mettono prima della stessa decisione.
+
+    Subito prima, bastano il ruolo e il punto: "verifico codice e importo" e
+    "controllo che sia completa". Piu' indietro sulla stessa strada devono anche
+    chiamarsi allo stesso modo: una voce racconta l'attesa della risposta, l'altra no.
+    """
+    successors = _successors(data)
+    roles = {
+        step["id"]: {role_of.get(actor, actor) for actor in step.get("actor_ids") or []} for step in data.get("steps") or []
+    }
+    stems = {step["id"]: content_stems(str(step.get("label") or "")) for step in data.get("steps") or []}
+    pairs: list[tuple[str, str]] = []
+    for decision_id in decided:
+        before = sorted(step for step in roles if _until_a_choice(data, step)[-1] == decision_id)
+        for one, other in combinations(before, 2):
+            next_to_it = successors.get(one) == successors.get(other) == {decision_id}
+            if roles[one] & roles[other] and (next_to_it or stems[one] and stems[one] == stems[other]):
+                pairs.append((one, other))
+    return pairs
 
 
 def merge_told_twice(data: PlanData, same_outcomes: Mapping[str, list[list[str]]]) -> PlanData:
@@ -180,10 +359,7 @@ def merge_told_twice(data: PlanData, same_outcomes: Mapping[str, list[list[str]]
         decision = next((item for item in out.get("decisions") or [] if item["id"] == decision_id), None)
         if decision is None:
             continue
-        groups = [{_folded(name) for name in group} for group in declared]
-        named = set().union(*groups) if groups else set()
-        groups += [{_folded(item["label"])} for item in decision["outcome_details"] if _folded(item["label"]) not in named]
-        for group in groups:
+        for group in _outcome_groups(decision, declared):
             out = _one_way_out(out, decision_id, group)
     return out
 
@@ -218,7 +394,9 @@ def _one_way_out(data: PlanData, decision_id: str, names: set[str]) -> PlanData:
         ends = _events_of(data, "end")
         chosen = targets[0] if set(targets) <= ends else next((t for t in targets if set(targets) <= reach[t]), None)
         if chosen is None and len(targets) == 2:
-            chosen, joined = _told_by_the_other(data, decision_id, targets, reach)
+            joined = _skipped_by_one_voice(data, targets, reach)
+            if joined is None:
+                chosen, joined = _told_by_the_other(data, decision_id, targets, reach)
             if joined is not None:
                 return _one_way_out(joined, decision_id, names)
         if chosen is None:
@@ -254,7 +432,9 @@ def _told_by_the_other(
     - chi rimanda indietro la richiesta si ferma li', e l'altro racconta come la
       integra: i due pezzi vanno in fila;
     - chi viene respinto ricomincia da capo, e l'altro dice che la richiesta si
-      chiude: ricominciare e' un caso nuovo, e resta scritto come regola.
+      chiude: ricominciare e' un caso nuovo, e resta scritto come regola;
+    - chi la inoltra e chi la valuta raccontano due passaggi dello stesso tratto,
+      e arrivano allo stesso punto: vanno in fila, prima chi aveva gia' il lavoro.
 
     Returns:
         Il seguito che vale, oppure il piano con i due pezzi messi in fila.
@@ -274,7 +454,7 @@ def _told_by_the_other(
         step, end = last
         if other in upstream and _before(successors, other, decision_id):
             labels = _node_labels(data)
-            rule = f"Dopo «{labels[end]}» si può ricominciare da «{labels[other]}»: è un caso nuovo."
+            rule = f"Dopo «{labels[end or step]}» si può ricominciare da «{labels[other]}»: è un caso nuovo."
             data["business_rules"] = list(dict.fromkeys([*(data.get("business_rules") or []), rule]))
             return one, None
         why = next(
@@ -285,12 +465,96 @@ def _told_by_the_other(
             **data,
             "events": [event for event in data["events"] if event["id"] != end],
             "flow_edges": [
-                *(edge for edge in data["flow_edges"] if edge["target_id"] != end),
+                *(edge for edge in data["flow_edges"] if end is None or edge["target_id"] != end),
                 {"id": f"joined_{step}_{other}", "source_id": step, "target_id": other, "label": why, "kind": "sequence"},
             ],
         }
-        return None, rewrite_references(joined, {end: other}, {})
-    return None, None
+        return None, rewrite_references(joined, {end: other}, {}) if end else joined
+    return None, _in_a_row(data, decision_id, targets)
+
+
+def _skipped_by_one_voice(data: PlanData, targets: list[str], reach: Mapping[str, set[str]]) -> PlanData | None:
+    """ "Approvata, poi arriva la merce": in mezzo c'e' l'ordine, che racconta chi lo emette.
+
+    Il salto riprende dove l'altra voce si ferma: nel punto in cui il lavoro arriva
+    a chi compie il primo passaggio dopo il salto, o nell'unico in cui si ferma.
+    """
+    from backend.agents.plan_consolidation import rewrite_references
+
+    successors, ends = _successors(data), _events_of(data, "end")
+    actors = {step["id"]: set(step.get("actor_ids") or []) for step in data.get("steps") or []}
+    for landing, told in (targets, targets[::-1]):
+        if landing not in actors or _dead_end(data, landing) is None or _dead_end(data, told) is not None:
+            continue
+        # Dove si ferma il racconto piu' lungo: un passaggio senza seguito, o la sua fine.
+        stops = {
+            node: next(iter(after), None)
+            for node in sorted(reach[told] - ends)
+            if len(after := successors.get(node, set())) == 0 or (after <= ends and len(after) == 1 and closes_alone(data, node, after))
+        }
+        same_hands = [node for node in stops if actors.get(node, set()) & actors[landing]]
+        resumes = same_hands if len(same_hands) == 1 else list(stops)
+        if len(resumes) != 1:
+            continue
+        last, end = resumes[0], stops[resumes[0]]
+        joined = {
+            **data,
+            "events": [event for event in data["events"] if event["id"] != end],
+            "flow_edges": [
+                *(edge for edge in data["flow_edges"] if end is None or edge["target_id"] != end),
+                {"id": f"{RESUMES}{last}_{landing}", "source_id": last, "target_id": landing, "label": "", "kind": "sequence"},
+            ],
+        }
+        return rewrite_references(joined, {end: landing}, {}) if end else joined
+    return None
+
+
+def closes_alone(data: PlanData, node: str, after: set[str]) -> bool:
+    """`node` e' l'unico a portare alla fine che lo segue."""
+    return all(closing_steps(data, end) == [node] for end in after)
+
+
+def _in_a_row(data: PlanData, decision_id: str, targets: list[str]) -> PlanData | None:
+    """I due tratti in fila, quando sono strade senza scelte che arrivano allo stesso punto."""
+    paths = [_until_a_choice(data, target) for target in targets]
+    meeting = next((node for node in paths[0] if node in paths[1]), None)
+    if meeting is None or meeting in targets:
+        return None
+    ways = [path[: path.index(meeting)] for path in paths]
+    actors = {step["id"]: set(step.get("actor_ids") or []) for step in data.get("steps") or []}
+    before = {
+        actor
+        for edge in _sequence_edges(data)
+        if edge["target_id"] == decision_id
+        for actor in actors.get(edge["source_id"], set())
+    }
+    holds = [bool(before & actors.get(way[0], set())) for way in ways]
+    if holds[0] == holds[1]:
+        return None
+    first, then = ways if holds[0] else ways[::-1]
+    why = next(edge.get("label") or "" for edge in _sequence_edges(data) if (edge["source_id"], edge["target_id"]) == (decision_id, then[0]))
+    return {
+        **data,
+        "flow_edges": [
+            {**edge, "target_id": then[0], "label": why}
+            if edge["kind"] == "sequence" and (edge["source_id"], edge["target_id"]) == (first[-1], meeting)
+            else edge
+            for edge in data["flow_edges"]
+        ],
+    }
+
+
+def _until_a_choice(data: PlanData, node: str) -> list[str]:
+    """`node` e cio' che lo segue finche' la strada e' una sola, prima scelta compresa."""
+    successors = _successors(data)
+    decisions = {decision["id"] for decision in data.get("decisions") or []}
+    path = [node]
+    while path[-1] not in decisions and len(after := successors.get(path[-1], set())) == 1:
+        following = next(iter(after))
+        if following in path:
+            break
+        path.append(following)
+    return path
 
 
 def _before(successors: Mapping[str, set[str]], node: str, decision_id: str) -> bool:
@@ -299,13 +563,15 @@ def _before(successors: Mapping[str, set[str]], node: str, decision_id: str) -> 
     return node in others
 
 
-def _dead_end(data: PlanData, node: str) -> tuple[str, str] | None:
-    """Il passaggio e la fine a cui `node` porta, quando dopo di lui non c'e' altro da scegliere."""
+def _dead_end(data: PlanData, node: str) -> tuple[str, str | None] | None:
+    """Il passaggio in cui la strada di `node` si ferma senza altre scelte, e la sua fine se la voce la dice."""
     successors, ends = _successors(data), _events_of(data, "end")
     seen: set[str] = set()
     while node not in seen:
         seen.add(node)
         after = successors.get(node, set())
+        if not after:
+            return (node, None)
         if len(after) != 1:
             return None
         following = next(iter(after))
@@ -505,6 +771,40 @@ def _loose_pieces(data: Mapping[str, Any], start_id: str) -> list[LoosePiece]:
     return pieces
 
 
+def _without_unplaced_events(data: PlanData) -> PlanData:
+    """Un'attesa che nessuna freccia tocca non ha un posto nel disegno: diventa un'osservazione.
+
+    "Aspetto l'esito" detto accanto a "ricevo l'esito": da sola basterebbe a far
+    trattare l'intero piano come un racconto senza frecce.
+    """
+    touched = {node for edge in data["flow_edges"] for node in (edge["source_id"], edge["target_id"])}
+    touched |= {target for targets in _successors(data).values() for target in targets}
+    unplaced = [
+        event for event in data.get("events") or [] if event["id"] not in touched and event["type"] not in {"start", "end"}
+    ]
+    if not unplaced:
+        return data
+    gone = {event["id"] for event in unplaced}
+    notes = [
+        {
+            "id": f"unplaced_{event['id']}",
+            "finding": f"«{event['label']}» è raccontato, ma le fonti non dicono in quale punto del percorso avviene.",
+            "category": "activity",
+            "severity": "note",
+            "recommendation": None,
+        }
+        for event in unplaced
+    ]
+    return {
+        **data,
+        "events": [event for event in data["events"] if event["id"] not in gone],
+        "consultant_findings": [*(data.get("consultant_findings") or []), *notes],
+        **{
+            key: [node for node in data.get(key) or [] if node not in gone] for key in ("main_success_path", "sequence")
+        },
+    }
+
+
 def close_loose_pieces(
     data: PlanData,
     *,
@@ -522,7 +822,7 @@ def close_loose_pieces(
 
     if not start_id or not data.get("flow_edges"):
         return data
-    out: PlanData = json.loads(json.dumps(data))
+    out = _without_unplaced_events(json.loads(json.dumps(data)))
     edges = _sequence_edges(out)
     sources = {edge["source_id"] for edge in edges}
     targets = {edge["target_id"] for edge in edges}
@@ -538,8 +838,10 @@ def close_loose_pieces(
                 return (partial_boundaries.get(name) or {}).get(key)
         return None
 
-    if not _loose_pieces(out, start_id):
-        return data
+    if not _loose_pieces(out, start_id) and (
+        not _events_of(out, "end") or plan_is_a_graph(ProcessUnderstanding.model_validate(out))
+    ):
+        return out
     told = [
         [node for node in path if node in steps]
         for path in [*source_paths.values(), *((item.get("sequence") or []) for item in out.get("alternative_paths") or [])]
@@ -600,14 +902,24 @@ def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | No
     successors = _successors(data)
     known = _reachable(successors, start_id)
     # Dopo "richiesta respinta" il lavoro non prosegue: non e' un posto da offrire.
-    failed = {_folded(name) for name in (data.get("boundaries") or {}).get("failure_ends") or []}
-    ends = [
+    failed = [str(name) for name in (data.get("boundaries") or {}).get("failure_ends") or []]
+
+    def fails(event: Mapping[str, Any]) -> bool:
+        label = str(event.get("label") or "")
+        return any(
+            _folded(name) in {_folded(event["id"]), _folded(label)} or len(content_stems(name) & content_stems(label)) > 1
+            for name in failed
+        )
+
+    # Dove una voce si fermava e un'altra ha ripreso il lavoro puo' riprendere anche una terza.
+    resumed = [edge["source_id"] for edge in _sequence_edges(data) if str(edge.get("id")).startswith(RESUMES)]
+    ends = [node for node in dict.fromkeys(resumed) if node in known] + [
         event["id"]
         for event in data.get("events") or []
         if event.get("type") == "end"
         and event["id"] in known
         and closing_step(data, event["id"])
-        and not failed & {_folded(event["id"]), _folded(event.get("label"))}
+        and not fails(event)
     ]
     starts, order = _events_of(data, "start") - {start_id}, _node_labels(data)
     waiting = next((node for node in order if node in starts and _reachable(successors, node) & known), None)
@@ -713,9 +1025,10 @@ def link_answered_piece(plan: ProcessUnderstanding, question: str, answer: str) 
     after = next((end for end in ends if answer.strip() == f"Viene dopo «{labels[end]}»"), None)
     alias: dict[str, str] = {}
     if after is not None:
-        source = closing_step(data, after)
-        assert source is not None  # _joints offre solo fini con un passaggio che le chiude
-        alias[after] = source
+        # _joints offre passaggi, o fini con un passaggio che le chiude.
+        source = closing_step(data, after) or after
+        if source != after:
+            alias[after] = source
         target = piece.first
         if labels[target] == UNSTATED_START:
             # Adesso l'inizio si sa: il segnaposto lascia il posto al passaggio.
@@ -724,11 +1037,11 @@ def link_answered_piece(plan: ProcessUnderstanding, question: str, answer: str) 
             data["flow_edges"] = [edge for edge in data["flow_edges"] if edge["source_id"] != piece.first]
         data = continue_after(data, end_id=after, source=source, target=target)
     elif first and answer.strip() == f"Porta a «{labels[first]}»":
-        source = closing_step(data, piece.last)
-        if source is None:
+        closing = closing_step(data, piece.last)
+        if closing is None:
             return None
-        alias[piece.last] = source
-        data = continue_after(data, end_id=piece.last, source=source, target=first)
+        alias[piece.last] = closing
+        data = continue_after(data, end_id=piece.last, source=closing, target=first)
     else:
         return None
     data = rewrite_references(data, alias, {})

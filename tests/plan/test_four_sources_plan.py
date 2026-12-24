@@ -117,7 +117,7 @@ def test_what_no_source_connects_becomes_a_question_in_work_language():
 def test_the_answer_connects_the_piece():
     plan = extract(handoffs=False).process
     invoice = next(item for item in plan.unknowns if "Fattura ricevuta" in item.question)
-    after = next(option.label for option in invoice.options if "Ordine inviato" in option.label)
+    after = next(option.label for option in invoice.options if "Emettere l'ordine" in option.label)
 
     linked = link_answered_piece(plan, invoice.question, after)
 

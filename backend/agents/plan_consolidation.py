@@ -49,13 +49,18 @@ from backend.agents.plan_coherence import (
     _folded,
     close_loose_pieces,
     closing_step,
+    closing_steps,
+    decisions_follow_their_step,
+    decisions_told_twice,
     describe_whole_process,
     ends_have_no_way_out,
     merge_told_twice,
     one_company,
     other_triggers_are_paths,
     own_messages_are_steps,
+    steps_before_one_decision,
     voices_go_on,
+    waits_are_not_branches,
 )
 from backend.agents.plan_provenance import content_stems
 from backend.process_understanding import (
@@ -154,6 +159,9 @@ class UnificationRequest:
 
 
 PlanUnifier = Callable[[UnificationRequest], PlanUnificationVerdict]
+
+
+POSITION_REASON = "Le voci li raccontano nello stesso punto del processo, con gli stessi esiti."
 
 
 UNIFIER_PROMPT = """
@@ -590,6 +598,7 @@ def _validate_group(
     origins: dict[str, list[str]],
     role_of: dict[str, str],
     source_texts: tuple[str, ...] = (),
+    from_structure: bool = False,
 ) -> tuple[list[str] | None, str]:
     """Il gruppo regge? Ritorna i membri in ordine di piano, o il motivo del rifiuto."""
     kind_field = _KIND_FIELD[group.kind]
@@ -617,7 +626,7 @@ def _validate_group(
     appositive = group.kind == "actor" and _named_together(
         [by_id[item] for item in members], source_texts
     )
-    if not appositive and not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
+    if not appositive and not from_structure and not _labels_share_words([str(by_id[item].get("label") or "") for item in members]):
         return None, "etichette senza parole in comune"
 
     for left in range(len(members)):
@@ -746,7 +755,8 @@ def _handed_over_later(data: dict[str, Any], handoffs: list[VoiceHandoff]) -> di
             graph.successors[source].append(target)
             graph.predecessors[target].add(source)
     everywhere = set(graph.nodes)
-    starts = _roots(graph) or graph.nodes[:1]
+    decisions = {entry["id"] for entry in data.get("decisions") or []}
+    starts = [node for node in _roots(graph) if node not in decisions] or graph.nodes[:1]
 
     def reached_without(removed: str) -> set[str]:
         seen = {node for node in starts if node != removed}
@@ -814,8 +824,13 @@ def _unify(
     source_paths: dict[str, list[str]],
     role_of: dict[str, str],
     source_texts: tuple[str, ...] = (),
+    from_structure: bool = False,
 ) -> tuple[dict[str, Any], dict[str, str], list[UnifiedElement], list[DiscardedGroup]]:
-    """Applica i gruppi che reggono, e non dichiara riuscita una riscrittura che non si rilegge."""
+    """Applica i gruppi che reggono, e non dichiara riuscita una riscrittura che non si rilegge.
+
+    `from_structure`: i gruppi li ha dedotti il runtime dal punto del processo in cui
+    stanno, non il modello dalle parole. Parole e momento sono gia' provati.
+    """
     linked = _linked_pairs(data, source_paths)
     claimed: set[str] = set()
     actor_alias: dict[str, str] = {}
@@ -833,7 +848,7 @@ def _unify(
             for other in later.get(item, set()) & set(group.element_ids)
             if frozenset((item, other)) not in linked
         ]
-        if group.kind != "actor" and apart:
+        if group.kind != "actor" and apart and not from_structure:
             discarded.append(
                 DiscardedGroup(group.kind, tuple(group.element_ids), "le voci li collocano in due momenti diversi")
             )
@@ -855,6 +870,7 @@ def _unify(
             origins=origins,
             source_texts=source_texts,
             role_of=role_of,
+            from_structure=from_structure,
         )
         if members is None:
             discarded.append(DiscardedGroup(group.kind, tuple(group.element_ids), why))
@@ -893,6 +909,58 @@ def _unify(
         )
         return data, {}, [], discarded
     return rewritten, node_alias, unified, discarded
+
+
+def _unify_by_position(
+    data: dict[str, Any],
+    same_outcomes: dict[str, list[list[str]]],
+    *,
+    origins: dict[str, list[str]],
+    source_paths: dict[str, list[str]],
+    role_of: dict[str, str],
+) -> tuple[dict[str, Any], dict[str, str], list[UnifiedElement], dict[str, list[list[str]]]]:
+    """Unisce cio' che il modello non ha riconosciuto e che la struttura prova.
+
+    Chi aspetta l'approvazione e chi la da' usano parole diverse, ma partono dallo
+    stesso esito e arrivano a una scelta con gli stessi esiti: e' la stessa. Allo
+    stesso modo, due controlli dello stesso ruolo che portano alla stessa scelta
+    sono un controllo.
+    """
+    alias: dict[str, str] = {}
+    unified: list[UnifiedElement] = []
+    outcomes = dict(same_outcomes)
+    # Una decisione riconosciuta ne fa riconoscere altre a valle: si ripete finche'
+    # c'e' qualcosa da unire, e ogni giro toglie almeno un elemento.
+    for _round in range(len(data.get("decisions") or []) + len(data.get("steps") or [])):
+        groups = [
+            SameElementGroup(kind="decision", element_ids=[one, other], reason=POSITION_REASON, same_outcomes=pairs)
+            for one, other, pairs in decisions_told_twice(data, outcomes)
+        ] or [
+            SameElementGroup(kind="step", element_ids=list(pair), reason=POSITION_REASON)
+            for pair in steps_before_one_decision(data, outcomes, role_of)
+        ]
+        verdict = PlanUnificationVerdict(groups=groups)
+        merged, renamed, found, _discarded = _unify(
+            data, verdict, origins=origins, source_paths=source_paths, role_of=role_of, from_structure=True
+        )
+        if not renamed:
+            break
+        data = merged
+        origins = {
+            **origins,
+            **{
+                f"{item.kind}:{item.id}": _dedupe(
+                    voice for member in (item.id, *item.absorbed_ids) for voice in origins.get(f"{item.kind}:{member}") or []
+                )
+                for item in found
+            },
+        }
+        outcomes = {renamed.get(key, key): value for key, value in outcomes.items()}
+        outcomes.update(_outcomes_of_unified_decisions(verdict, found))
+        source_paths = {name: _remap_list(path, renamed) for name, path in source_paths.items()}
+        alias = {**{old: renamed.get(new, new) for old, new in alias.items()}, **renamed}
+        unified += found
+    return data, alias, unified, outcomes
 
 
 def _skips_ahead(data: dict[str, Any], source: str, target: str, kind_of: dict[str, str]) -> bool:
@@ -950,6 +1018,23 @@ def _shortcuts(data: dict[str, Any], source: str, target: str) -> set[tuple[str,
         for edge in data.get("flow_edges") or []
         if edge["source_id"] == source and edge["target_id"] in beyond
     }
+
+
+def _from_every_way_in(data: dict[str, Any], handoffs: list[VoiceHandoff]) -> list[VoiceHandoff]:
+    """Una voce che si ferma in un punto solo dopo passaggi diversi passa il lavoro da ognuno.
+
+    "La mando con il modulo, o se e' urgente telefono e poi la scrivo; per me
+    finisce li'": chi riprende la riceve da tutte e due le strade.
+    """
+    steps = {entry["id"] for entry in data.get("steps") or []}
+    out: list[VoiceHandoff] = []
+    for handoff in handoffs:
+        ways = closing_steps(data, handoff.from_id)
+        if len(ways) > 1 and set(ways) <= steps:
+            out += [handoff.model_copy(update={"from_id": way}) for way in ways]
+        else:
+            out.append(handoff)
+    return out
 
 
 def _link_voices(
@@ -1491,7 +1576,7 @@ def consolidate_plan(
     """
     origins = origins or {}
     paths = {name: list(path) for name, path in (source_paths or {}).items()}
-    data = own_messages_are_steps(plan.model_dump(mode="json"))
+    data = decisions_follow_their_step(own_messages_are_steps(plan.model_dump(mode="json")))
 
     status: UnifierStatus = "skipped"
     note = skip_note or "unificazione dei doppioni non eseguita: modello non configurato"
@@ -1531,8 +1616,18 @@ def consolidate_plan(
                 role_of=role_of or {},
                 source_texts=source_texts,
             )
-            paths = {name: _remap_list(path, node_alias) for name, path in paths.items()}
             same_outcomes = _outcomes_of_unified_decisions(verdict, unified)
+            actor_names = {old: item.id for item in unified if item.kind == "actor" for old in item.absorbed_ids}
+            data, more_alias, more, same_outcomes = _unify_by_position(
+                data,
+                same_outcomes,
+                origins=origins,
+                source_paths={name: _remap_list(path, node_alias) for name, path in paths.items()},
+                role_of={**actor_names, **(role_of or {})},
+            )
+            node_alias = {**{old: more_alias.get(new, new) for old, new in node_alias.items()}, **more_alias}
+            unified += more
+            paths = {name: _remap_list(path, node_alias) for name, path in paths.items()}
             chosen = verdict.process_start_id
             if chosen and chosen in candidates:
                 agent_start = node_alias.get(chosen, chosen)
@@ -1542,15 +1637,18 @@ def consolidate_plan(
                 )
             data, link_alias, handoffs, link_discarded = _link_voices(
                 data,
-                [
-                    handoff.model_copy(
-                        update={
-                            "from_id": node_alias.get(handoff.from_id, handoff.from_id),
-                            "to_id": node_alias.get(handoff.to_id, handoff.to_id),
-                        }
-                    )
-                    for handoff in verdict.handoffs
-                ],
+                _from_every_way_in(
+                    data,
+                    [
+                        handoff.model_copy(
+                            update={
+                                "from_id": node_alias.get(handoff.from_id, handoff.from_id),
+                                "to_id": node_alias.get(handoff.to_id, handoff.to_id),
+                            }
+                        )
+                        for handoff in verdict.handoffs
+                    ],
+                ),
                 entries=[node_alias.get(item, item) for item in candidates],
                 start=agent_start,
                 origins=origins,
@@ -1561,7 +1659,7 @@ def consolidate_plan(
 
     told_ends = _end_names(data)
     if len(paths) > 1:
-        data = voices_go_on(data)
+        data = waits_are_not_branches(voices_go_on(data))
     data = ends_have_no_way_out(merge_told_twice(data, same_outcomes))
     drawn = {entry["id"] for kind in _NODE_KINDS for entry in data[_KIND_FIELD[kind]]}
     paths = {name: [node for node in path if node in drawn] for name, path in paths.items()}
