@@ -558,3 +558,16 @@ piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li se
 - Il metro si controlla con `check`: rifà i miner banali e deve ridare i numeri pubblicati.
 - Superare Pyrrhus sul solo 2025 prova poco: un modello che impara i casi a memoria, con il costo diviso per la lunghezza del caso, arriva al 92,4%.
 - I log portano la data dell'evento aggiunta dallo script, e il dettaglio usato è «dettagliato» (passi in almeno l'1% dei casi).
+
+### 14.1 Contro l'overfitting (Sohayb, 2026-12-24)
+
+- **I log di un'edizione si somigliano**: dal 2020 vengono tutti da varianti dello stesso processo. Provare su altri log della stessa
+  edizione non dimostra che il metodo vale altrove.
+- **Processi generati**: una modifica si prova anche su processi casuali creati da noi, ogni volta diversi, con duplicati, cicli, scelte,
+  paralleli ed errori. Se migliora il concorso e peggiora questi, non entra.
+- **Due metà fisse** dei log di sviluppo, divise per modello: si sceglie sulla prima, si tiene se regge sulla seconda.
+- **Nessuna regola per un log o un'edizione.** 2016 e 2017 hanno 10 log da 20 casi: un caso sposta il risultato, da soli non bastano a decidere.
+- **2023, una volta sola**: a obiettivo raggiunto si congela il codice, si scrive qui il commit e il risultato atteso, poi si apre.
+  Il risultato si pubblica com'è. Se è sotto, 2023 passa allo sviluppo e lo si dice.
+- **2024 resta chiuso** per l'ultima prova; 2027 è la prova esterna.
+- I modelli veri di `pdc2025` sono stati guardati il 2026-12-24, per capire come sono fatte le attività duplicate: 2025 non è una prova cieca.
