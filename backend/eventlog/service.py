@@ -22,8 +22,6 @@ from backend.eventlog.habits import Habits
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
-    EventLogDiagnosticsResponse,
-    EventLogTimingsResponse,
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
     ConformanceCaseResponse,
@@ -38,11 +36,14 @@ from backend.schemas.eventlog import (
     EventLogAnalysisResponse,
     EventLogComparisonResponse,
     EventLogConformanceResponse,
+    EventLogDiagnosticsResponse,
     EventLogDocumentsResponse,
     EventLogPreviewResponse,
     EventLogResponse,
+    EventLogTimingsResponse,
     MeasuredParameterResponse,
     MeasuredParametersResponse,
+    ObjectTypeResponse,
     QualityReportResponse,
     ResourceMatchReportResponse,
     UnusedPathResponse,
@@ -216,6 +217,13 @@ def apply_mapping(
             events_without_resource=result.events_without_resource,
         ),
         summary=result.summary,
+        objects=[
+            ObjectTypeResponse(
+                name=one.name, is_case=one.is_case, columns=list(one.columns), objects=one.objects, events=one.events,
+                left_out=one.loss.left_out, copied=one.loss.copied, copies=one.loss.copies, mixed_cases=one.loss.mixed_cases,
+            )
+            for one in quality.objects
+        ],
         seen=seen_mapping(request),
     ), token=token)
     if saved is None:

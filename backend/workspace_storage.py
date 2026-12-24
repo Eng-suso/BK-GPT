@@ -501,6 +501,28 @@ class WorkspaceEventLog(WorkspaceBase):
     mapped_at: Mapped[str | None] = mapped_column(String)
 
 
+class WorkspaceEventLogObjectType(WorkspaceBase):
+    """Un tipo di oggetto riconosciuto in un event log mappato (ADR-003): quanti sono, e che cosa si
+    perde guardando il log da li'. I singoli oggetti non si salvano: si rileggono dal file."""
+
+    __tablename__ = "workspace_event_log_object_types"
+
+    event_log_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_event_logs.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(String, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    #: L'ordine scelto dal consulente; 0 e' il caso.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    columns_json: Mapped[str] = mapped_column(Text, nullable=False)
+    objects: Mapped[int] = mapped_column(Integer, nullable=False)
+    events: Mapped[int] = mapped_column(Integer, nullable=False)
+    left_out: Mapped[int] = mapped_column(Integer, nullable=False)
+    copied: Mapped[int] = mapped_column(Integer, nullable=False)
+    copies: Mapped[int] = mapped_column(Integer, nullable=False)
+    mixed_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class WorkspaceEventLogPayload(WorkspaceBase):
     """I byte del file caricato, fuori dalla riga del log come il replay dei run:
     elencare i log non deve leggere megabyte."""

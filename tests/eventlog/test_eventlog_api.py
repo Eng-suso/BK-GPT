@@ -1,11 +1,18 @@
 """API di import degli event log: upload, anteprima, mapping, template, tenant."""
 
+import json
+import subprocess
+import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 
+from backend.security import acting_as
+from backend.workspace_storage import workspace_connection
 from tests.eventlog.test_eventlog_import import ERP_CSV
 
 BPMN = """<?xml version="1.0" encoding="UTF-8"?>
@@ -550,3 +557,87 @@ def test_of_many_consultants_saving_together_exactly_one_wins(client):
     assert sorted(answers) == [200, 409, 409, 409, 409, 409]
     saved = client.get(f"/v1/workspace/event-logs/{log['id']}", headers=headers).json()
     assert saved["mapping"]["joiner"] == f"-{answers.index(200)}-"
+
+
+OBJECTS = {"objects": [{"column": "Utente", "name": "Persona"}, {"column": "Paese", "name": "Paese"}]}
+
+
+def _objects(client, headers, log_id: str) -> list[dict]:
+    answer = client.get(f"/v1/workspace/event-logs/{log_id}/analysis", headers=headers)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["objects"]
+
+
+def test_the_objects_of_a_log_stay_after_a_restart_and_follow_the_mapping(client):
+    headers = _tenant()
+    process = _process(client, headers)
+    log_id = _upload(client, headers, process).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/mapping"
+    applied = client.post(url, headers=headers, json={"mapping": {**MAPPING, **OBJECTS}})
+    assert applied.status_code == 200, applied.text
+    saved = applied.json()["objects"]
+    assert [(one["name"], one["is_case"]) for one in saved] == [("Ordine · Riga", True), ("Persona", False), ("Paese", False)]
+    assert saved[0]["events"] == applied.json()["quality"]["events"]
+
+    # Un processo nuovo, senza niente in memoria: legge le stesse cose dal database.
+    fresh = subprocess.run(
+        [sys.executable, "-c", (
+            "import json, sys; from backend.eventlog import storage; from backend.security import acting_as\n"
+            "with acting_as(sys.argv[1]): print(storage.get_analysis(sys.argv[2]).model_dump_json(include={'objects'}))"
+        ), headers["X-DeliR-Tenant-ID"], log_id],
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(fresh.stdout.splitlines()[-1])["objects"] == saved == _objects(client, headers, log_id)
+
+    # Tolti dal mapping, non restano quelli di prima; con un altro separatore il log torna da mappare.
+    assert client.post(url, headers=headers, json={"mapping": MAPPING}).json()["objects"] == []
+    assert _objects(client, headers, log_id) == []
+
+
+def test_a_different_separator_forgets_the_objects_read_with_the_old_one(client):
+    headers = _tenant()
+    process = _process(client, headers)
+    payload = b"caso|passo;fine|sede;x\nC1|A;2026-01-05T09:00:00|Roma;x\n"
+    log_id = _upload(client, headers, process, payload, delimiter="|").json()["id"]
+    mapped = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={"mapping": {
+        "case_id": ["caso"], "activity": ["caso"], "end": "passo;fine", "timestamps": {"pattern": "A;%Y-%m-%dT%H:%M:%S"},
+        "objects": [{"column": "sede;x", "name": "Sede"}],
+    }})
+    assert [one["objects"] for one in mapped.json()["objects"]] == [1, 1]
+
+    assert _upload(client, headers, process, payload, delimiter=";").json()["status"] == "uploaded"
+    assert _saved_objects(headers) == 0
+
+
+def test_the_objects_of_a_log_belong_to_its_company_and_go_with_it(client):
+    mine, theirs = _tenant(), _tenant()
+    log_id = _upload(client, mine, _process(client, mine)).json()["id"]
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=mine, json={"mapping": {**MAPPING, **OBJECTS}})
+
+    # Una query senza nessun filtro: è il database a separare le aziende.
+    assert (_saved_objects(mine), _saved_objects(theirs)) == (3, 0)
+    with acting_as(theirs["X-DeliR-Tenant-ID"]), pytest.raises(ProgrammingError, match="row-level security"):
+        with workspace_connection() as session:
+            session.execute(text(
+                "INSERT INTO workspace_event_log_object_types"
+                " (event_log_id, name, tenant_id, position, columns_json, objects, events, left_out, copied, copies, mixed_json)"
+                " VALUES (:log, 'Intruso', :tenant, 9, '[]', 0, 0, 0, 0, 0, '{}')"
+            ), {"log": log_id, "tenant": mine["X-DeliR-Tenant-ID"]})
+
+    assert client.delete(f"/v1/workspace/event-logs/{log_id}", headers=mine).status_code in {200, 204}
+    assert _saved_objects(mine) == 0
+
+
+def _saved_objects(headers: dict[str, str]) -> int:
+    with acting_as(headers["X-DeliR-Tenant-ID"]), workspace_connection() as session:
+        return session.execute(text("SELECT count(*) FROM workspace_event_log_object_types")).scalar_one()
+
+
+def test_object_columns_the_file_does_not_have_are_refused(client):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    answer = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={
+        "mapping": {**MAPPING, "objects": [{"column": "'; DROP TABLE workspace_event_logs; --", "name": "x"}]},
+    })
+    assert answer.status_code == 422
+    assert client.get(f"/v1/workspace/event-logs/{log_id}", headers=headers).json()["status"] == "uploaded"

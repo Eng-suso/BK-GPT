@@ -178,6 +178,23 @@ class ResourceMatchReportResponse(BaseModel):
     events_without_resource: int
 
 
+class ObjectTypeResponse(BaseModel):
+    """Un tipo di oggetto del log, e che cosa si perde guardando il log da li'."""
+
+    name: str
+    is_case: bool
+    columns: list[str]
+    objects: int
+    # Eventi che ne riguardano almeno uno.
+    events: int
+    left_out: int
+    # Eventi che ne riguardano piu' d'uno, e le righe in piu' che ne nascerebbero.
+    copied: int
+    copies: int
+    # Per altro tipo: casi in cui la stessa attivita' torna su oggetti diversi.
+    mixed_cases: dict[str, int]
+
+
 class EventLogAnalysisResponse(BaseModel):
     event_log: EventLogResponse
     quality: QualityReportResponse
@@ -185,6 +202,8 @@ class EventLogAnalysisResponse(BaseModel):
     resources: ResourceMatchReportResponse
     # Gli stessi KPI di un run simulato; None se nessun evento e' valido.
     summary: dict[str, Any] | None
+    # Il caso e gli altri oggetti indicati dal consulente; vuoto se non ne ha indicati.
+    objects: list[ObjectTypeResponse] = []
 
 
 class ConformanceDeviationResponse(BaseModel):
