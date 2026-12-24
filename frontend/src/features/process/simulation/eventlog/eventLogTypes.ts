@@ -295,6 +295,23 @@ export const timingsSchema = z.object({
   unassigned: z.number(),
 });
 export type Timings = z.infer<typeof timingsSchema>;
+export const diagnosticsSchema = z.object({
+  cases: z.number(),
+  concluded: z.number(),
+  closed_by: z.array(z.string()),
+  shared_columns: z.array(z.string()),
+  segment_columns: z.array(z.string()),
+  recurrences: z.array(z.object({
+    activity: z.string(), executions: z.number(), distinct: z.number().nullable(), day_only: z.boolean(), batches: z.number(),
+    batched_share: z.number(), batch_size: z.number().nullable(), batch_every: z.number().nullable(), weekdays: z.array(z.number()),
+  })),
+  deviations: z.array(z.object({
+    kind: z.enum(["present", "repeated"]), activity: z.string(), cases: z.number(), share: z.number(), extra: z.number(), impact: z.number(), segments: z.number().nullable(),
+  })),
+});
+export type Diagnostics = z.infer<typeof diagnosticsSchema>;
+export type DiagnosticChoices = { closedBy: string[]; sharedBy: string; groupBy: string[] };
+
 /** `population` vuota: tutti i casi. */
 export type TimingChoices = { pairs: { first: string; then: string }[]; population: Population | ""; closedBy: string[]; cancelledBy: string[]; groupBy: string[] };
 

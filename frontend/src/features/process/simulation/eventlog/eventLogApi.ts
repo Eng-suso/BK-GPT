@@ -23,6 +23,9 @@ import {
   type DrawingDetail,
   timingsSchema,
   type EventLogSplit,
+  diagnosticsSchema,
+  type DiagnosticChoices,
+  type Diagnostics,
   type TimingChoices,
   type Timings,
   type EventLog,
@@ -111,6 +114,15 @@ export async function fetchEventLogComparison(eventLogId: string, choices: Compa
   for (const [name, value] of Object.entries(wanted)) if (value) query.set(name, value);
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/comparison?${query}`);
   return comparisonSchema.parse(raw);
+}
+
+export async function fetchEventLogDiagnostics(eventLogId: string, choices: DiagnosticChoices): Promise<Diagnostics> {
+  const query = new URLSearchParams();
+  for (const step of choices.closedBy) query.append("closed_by", step);
+  if (choices.sharedBy) query.set("shared_by", choices.sharedBy);
+  for (const column of choices.groupBy) query.append("group_by", column);
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/diagnostics?${query}`);
+  return diagnosticsSchema.parse(raw);
 }
 
 export async function fetchEventLogTimings(eventLogId: string, choices: TimingChoices): Promise<Timings> {
