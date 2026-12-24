@@ -62,6 +62,7 @@ from backend.agents.plan_coherence import (
     voices_go_on,
     waits_are_not_branches,
 )
+from backend.agents.plan_path import PathWriter, WrittenPath, plan_from_path, write_verified_path
 from backend.agents.plan_provenance import content_stems
 from backend.process_understanding import (
     ProcessUnderstanding,
@@ -1549,6 +1550,8 @@ def consolidate_plan(
     skip_note: str = "",
     source_texts: tuple[str, ...] = (),
     role_of: dict[str, str] | None = None,
+    path_writer: PathWriter | None = None,
+    voices_text: dict[str, str] | None = None,
 ) -> PlanConsolidation:
     """Unifica i doppioni e deduce l'ordine del percorso principale.
 
@@ -1567,6 +1570,9 @@ def consolidate_plan(
         role_of: Il ruolo di ogni attore, quando gli attori sono gia' riuniti per
             ruolo: due voci che danno lo stesso passaggio a due nomi dello
             stesso ruolo non sono in disaccordo.
+        path_writer: Chi scrive il percorso unico. Quando la sua risposta passa la
+            verifica il piano e' quella, e `unifier` non si chiama.
+        voices_text: Il testo di ogni fonte, per nome: sostiene i collegamenti.
 
     Returns:
         Il piano consolidato, con cio' che e' stato unito, scartato e ordinato.
@@ -1587,7 +1593,32 @@ def consolidate_plan(
     agent_start: str | None = None
     same_outcomes: dict[str, list[list[str]]] = {}
 
-    if unifier is not None:
+    written: WrittenPath | None = None
+    if path_writer is not None and len(paths) > 1:
+        data_told = own_messages_are_steps(plan.model_dump(mode="json"))
+        try:
+            answer = write_verified_path(
+                path_writer,
+                data=data_told,
+                process_name=process_name,
+                elements=_elements_for_request(data_told, origins),
+                origins=origins,
+                texts=voices_text or {},
+                role_of=role_of,
+            )
+            llm_calls += answer.calls
+            if answer.problems:
+                logger.warning("percorso unico scartato: %s", "; ".join(answer.problems))
+            else:
+                data, node_alias, unified = plan_from_path(data_told, answer.path)
+                written = answer
+        except Exception as exc:  # noqa: BLE001 - resta il giudizio sui doppioni
+            logger.warning("percorso unico non scritto: %s: %s", type(exc).__name__, exc)
+    if written is not None:
+        status, note = "done", ""
+        paths = {name: _remap_list(path, node_alias) for name, path in paths.items()}
+        agent_start = node_alias.get(written.path.start_id, written.path.start_id)
+    elif unifier is not None:
         members = _dedupe([*(data.get("main_success_path") or []), *(data.get("sequence") or [])])
         graph = _build_graph(data, members, paths)
         candidates = _start_candidates(data, graph)
@@ -1598,7 +1629,7 @@ def consolidate_plan(
             start_candidates=[{"id": node, "etichetta": labels.get(node, node)} for node in candidates],
             source_paths={name: [labels.get(node, node) for node in path] for name, path in paths.items()},
         )
-        llm_calls = 1
+        llm_calls += 1
         try:
             verdict = unifier(request)
         except Exception as exc:  # noqa: BLE001
@@ -1658,15 +1689,18 @@ def consolidate_plan(
             paths = {name: _remap_list(path, link_alias) for name, path in paths.items()}
 
     told_ends = _end_names(data)
-    if len(paths) > 1:
+    if written is None and len(paths) > 1:
         data = waits_are_not_branches(voices_go_on(data))
-    voices = {key.partition(":")[2]: set(names) for key, names in origins.items() if key.startswith(("step:", "event:"))}
-    data = ends_have_no_way_out(merge_told_twice(data, same_outcomes, voices))
+    if written is None:
+        # Un percorso scritto e verificato non si ritocca: queste regole ricuciono il merge.
+        voices = {key.partition(":")[2]: set(names) for key, names in origins.items() if key.startswith(("step:", "event:"))}
+        data = ends_have_no_way_out(merge_told_twice(data, same_outcomes, voices))
     drawn = {entry["id"] for kind in _NODE_KINDS for entry in data[_KIND_FIELD[kind]]}
     paths = {name: [node for node in path if node in drawn] for name, path in paths.items()}
     ordered, start_id, basis, unordered = derive_path_order(
         data,
-        source_paths=paths,
+        # Il percorso scritto ha gia' tutte le frecce: i racconti che saltano un pezzo lo disordinerebbero.
+        source_paths=paths if written is None else None,
         start_id=agent_start,
         start_basis="agent" if agent_start else "none",
     )
