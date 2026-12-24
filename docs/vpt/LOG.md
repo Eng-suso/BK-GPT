@@ -27,6 +27,10 @@ Modello:
 - Provato con il backend vero sui sei processi e 15 collegamenti del ciclo passivo.
 - Iterazioni: 1) titoli dei collegamenti fuori ordine per i lettori di schermo → corretti; 2) il nome di un processo non sembrava apribile →
   freccia; 3) dopo un ritorno il tutto schermo ripartiva con l'inquadratura del riquadro piccolo → riparte intero.
+- Review: 5 rilievi, corretti con la loro prova: la proposta di dividere spariva arrivando da un macroprocesso; un aggiornamento non riuscito
+  toglieva la pagina; Indietro segnava il processo sbagliato; oltre 500 riquadri si perdevano le posizioni degli altri macroprocessi;
+  eliminando compariva «non trovato». `security-review` non serve: nessun accesso ai dati cambiato.
+- Altre sessioni aperte (#302, #305): in comune solo `HANDOFF.md`.
 - Limiti: ADR-002 § 11. Schermate: `docs/vpt/ux/F3/`.
 
 ## 2026-12-24 — ARCH-02 F2: i quattro limiti rimasti — fatto
