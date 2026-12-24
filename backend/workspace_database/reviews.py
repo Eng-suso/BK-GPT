@@ -4,6 +4,7 @@ approvazione.
 
 import json
 import logging
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -658,6 +659,56 @@ class _KeepExistingValue:
 _KEEP_EVIDENCE_SOURCE_SET = _KeepExistingValue()
 
 
+def new_review(
+    model: WorkspaceBpmnModel, draft: BpmnReviewDraft, *, evidence_source_set_id: str | None
+) -> WorkspaceBpmnReview:
+    """La prima versione del piano di un canvas che non ne aveva."""
+    timestamp = now_iso()
+    return WorkspaceBpmnReview(
+        tenant_id=tenant_id(),
+        bpmn_model_id=model.id,
+        process_id=model.process_id,
+        version=1,
+        source_text=draft.source_text,
+        process_understanding_json=draft.process_understanding_json(),
+        bpmn_semantic_model_json=draft.bpmn_semantic_model_json(),
+        bpmn_brief=draft.bpmn_brief,
+        readiness_score=draft.readiness_score,
+        missing_information_json=encode_list(draft.missing_information),
+        evidence_source_set_id=evidence_source_set_id,
+        status="pending",
+        created_at=timestamp,
+        updated_at=timestamp,
+    )
+
+
+def show_plan_in_detail(session: Session, model: WorkspaceBpmnModel, detail: Literal["phases", "steps"]) -> bool:
+    """Il piano resta quello, il disegno mostra le fasi o tutti i passaggi: si ridisegna quando si apre.
+
+    Returns:
+        False quando il dettaglio era gia' questo, o il piano non c'e'.
+    """
+    review = tenant_row(session, WorkspaceBpmnReview, model.id)
+    if review is None:
+        return False
+    plan = ProcessUnderstanding.model_validate_json(review.process_understanding_json)
+    if plan.structure is None or plan.structure.detail == detail:
+        return False
+    plan.structure.detail = detail
+    review.version = int(review.version or 1) + 1
+    _store_draft(review, build_bpmn_review_draft(
+        bpmn_process_id=bpmn_process_id(model.process.name),
+        process_name=model.process.name,
+        source_text=review.source_text,
+        process_understanding=plan,
+        answered_questions=answered_unknowns(review),
+        judged=True,
+    ))
+    review.updated_at = now_iso()
+    _record_review_version(session, review, change_summary="Livello di dettaglio del disegno cambiato", source="split")
+    return True
+
+
 def prepare_bpmn_review(
     bpmn_model_id: str,
     process_description: str,
@@ -721,25 +772,13 @@ def prepare_bpmn_review(
         timestamp = now_iso()
 
         if review is None:
-            review = WorkspaceBpmnReview(
-                tenant_id=current_tenant_id,
-                bpmn_model_id=bpmn_model_id,
-                process_id=model.process_id,
-                version=1,
-                source_text=review_draft.source_text,
-                process_understanding_json=review_draft.process_understanding_json(),
-                bpmn_semantic_model_json=review_draft.bpmn_semantic_model_json(),
-                bpmn_brief=review_draft.bpmn_brief,
-                readiness_score=review_draft.readiness_score,
-                missing_information_json=encode_list(review_draft.missing_information),
+            review = new_review(
+                model, review_draft,
                 evidence_source_set_id=(
                     None
                     if isinstance(evidence_source_set_id, _KeepExistingValue)
                     else evidence_source_set_id
                 ),
-                status="pending",
-                created_at=timestamp,
-                updated_at=timestamp,
             )
             session.add(review)
             _queue_conformance(review)

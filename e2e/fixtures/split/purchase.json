@@ -1,0 +1,430 @@
+{
+ "undecided": {
+  "process_id": "pr0",
+  "name": "Ciclo passivo",
+  "plan_version": 1,
+  "recommended": "separate",
+  "phases": [
+   {
+    "id": "fase_1",
+    "name": "Richiesta e approvazione",
+    "unit": "Richiedenti e funzioni operative",
+    "steps": 25
+   },
+   {
+    "id": "fase_2",
+    "name": "Sourcing e qualifica fornitori",
+    "unit": "Ufficio Acquisti",
+    "steps": 17
+   },
+   {
+    "id": "fase_3",
+    "name": "Ordine e conferma fornitore",
+    "unit": "Ufficio Acquisti",
+    "steps": 30
+   },
+   {
+    "id": "fase_4",
+    "name": "Ricevimento e registrazione merce",
+    "unit": "Magazzino e logistica in ingresso",
+    "steps": 11
+   },
+   {
+    "id": "fase_5",
+    "name": "Controllo qualità e accettazione",
+    "unit": "Funzioni tecniche e Qualità",
+    "steps": 28
+   },
+   {
+    "id": "fase_6",
+    "name": "Acquisizione e controllo fattura",
+    "unit": "Amministrazione e contabilità fornitori",
+    "steps": 14
+   },
+   {
+    "id": "fase_7",
+    "name": "Risoluzione e registrazione fattura",
+    "unit": "Amministrazione e contabilità fornitori",
+    "steps": 10
+   },
+   {
+    "id": "fase_8",
+    "name": "Proposta e autorizzazione pagamento",
+    "unit": "Tesoreria e autorizzatori dei pagamenti",
+    "steps": 27
+   },
+   {
+    "id": "fase_9",
+    "name": "Esecuzione e riconciliazione pagamento",
+    "unit": "Tesoreria e autorizzatori dei pagamenti",
+    "steps": 14
+   }
+  ],
+  "proposal": [
+   {
+    "name": "Richiesta e approvazione",
+    "unit": "Richiedenti e funzioni operative",
+    "phase_ids": [
+     "fase_1"
+    ]
+   },
+   {
+    "name": "Ordine e conferma fornitore",
+    "unit": "Ufficio Acquisti",
+    "phase_ids": [
+     "fase_2",
+     "fase_3"
+    ]
+   },
+   {
+    "name": "Ricevimento e registrazione merce",
+    "unit": "Magazzino e logistica in ingresso",
+    "phase_ids": [
+     "fase_4"
+    ]
+   },
+   {
+    "name": "Controllo qualità e accettazione",
+    "unit": "Funzioni tecniche e Qualità",
+    "phase_ids": [
+     "fase_5"
+    ]
+   },
+   {
+    "name": "Acquisizione e controllo fattura",
+    "unit": "Amministrazione e contabilità fornitori",
+    "phase_ids": [
+     "fase_6",
+     "fase_7"
+    ]
+   },
+   {
+    "name": "Proposta e autorizzazione pagamento",
+    "unit": "Tesoreria e autorizzatori dei pagamenti",
+    "phase_ids": [
+     "fase_8",
+     "fase_9"
+    ]
+   }
+  ],
+  "decision": null,
+  "overview_xml": null
+ },
+ "decided": {
+  "process_id": "pr0",
+  "name": "Ciclo passivo",
+  "plan_version": 1,
+  "recommended": "separate",
+  "phases": [
+   {
+    "id": "fase_1",
+    "name": "Richiesta e approvazione",
+    "unit": "Richiedenti e funzioni operative",
+    "steps": 25
+   },
+   {
+    "id": "fase_2",
+    "name": "Sourcing e qualifica fornitori",
+    "unit": "Ufficio Acquisti",
+    "steps": 17
+   },
+   {
+    "id": "fase_3",
+    "name": "Ordine e conferma fornitore",
+    "unit": "Ufficio Acquisti",
+    "steps": 30
+   },
+   {
+    "id": "fase_4",
+    "name": "Ricevimento e registrazione merce",
+    "unit": "Magazzino e logistica in ingresso",
+    "steps": 11
+   },
+   {
+    "id": "fase_5",
+    "name": "Controllo qualità e accettazione",
+    "unit": "Funzioni tecniche e Qualità",
+    "steps": 28
+   },
+   {
+    "id": "fase_6",
+    "name": "Acquisizione e controllo fattura",
+    "unit": "Amministrazione e contabilità fornitori",
+    "steps": 14
+   },
+   {
+    "id": "fase_7",
+    "name": "Risoluzione e registrazione fattura",
+    "unit": "Amministrazione e contabilità fornitori",
+    "steps": 10
+   },
+   {
+    "id": "fase_8",
+    "name": "Proposta e autorizzazione pagamento",
+    "unit": "Tesoreria e autorizzatori dei pagamenti",
+    "steps": 27
+   },
+   {
+    "id": "fase_9",
+    "name": "Esecuzione e riconciliazione pagamento",
+    "unit": "Tesoreria e autorizzatori dei pagamenti",
+    "steps": 14
+   }
+  ],
+  "proposal": [
+   {
+    "name": "Richiesta e approvazione",
+    "unit": "Richiedenti e funzioni operative",
+    "phase_ids": [
+     "fase_1"
+    ]
+   },
+   {
+    "name": "Ordine e conferma fornitore",
+    "unit": "Ufficio Acquisti",
+    "phase_ids": [
+     "fase_2",
+     "fase_3"
+    ]
+   },
+   {
+    "name": "Ricevimento e registrazione merce",
+    "unit": "Magazzino e logistica in ingresso",
+    "phase_ids": [
+     "fase_4"
+    ]
+   },
+   {
+    "name": "Controllo qualità e accettazione",
+    "unit": "Funzioni tecniche e Qualità",
+    "phase_ids": [
+     "fase_5"
+    ]
+   },
+   {
+    "name": "Acquisizione e controllo fattura",
+    "unit": "Amministrazione e contabilità fornitori",
+    "phase_ids": [
+     "fase_6",
+     "fase_7"
+    ]
+   },
+   {
+    "name": "Proposta e autorizzazione pagamento",
+    "unit": "Tesoreria e autorizzatori dei pagamenti",
+    "phase_ids": [
+     "fase_8",
+     "fase_9"
+    ]
+   }
+  ],
+  "decision": {
+   "choice": "separate",
+   "detail": "phases",
+   "processes": [
+    {
+     "name": "Richiesta e approvazione",
+     "unit": "Richiedenti e funzioni operative",
+     "phase_ids": [
+      "fase_1"
+     ],
+     "process_id": "pr1",
+     "node_id": "richiesta_e_approvazione_39923d0419",
+    "outdated": false
+    },
+    {
+     "name": "Ordine e conferma fornitore",
+     "unit": "Ufficio Acquisti",
+     "phase_ids": [
+      "fase_2",
+      "fase_3"
+     ],
+     "process_id": "pr2",
+     "node_id": "ordine_e_conferma_fornitore_4a9e371f7f",
+    "outdated": false
+    },
+    {
+     "name": "Ricevimento e registrazione merce",
+     "unit": "Magazzino e logistica in ingresso",
+     "phase_ids": [
+      "fase_4"
+     ],
+     "process_id": "pr3",
+     "node_id": "ricevimento_e_registrazione_merce_d9630b91a2",
+    "outdated": false
+    },
+    {
+     "name": "Controllo qualità e accettazione",
+     "unit": "Funzioni tecniche e Qualità",
+     "phase_ids": [
+      "fase_5"
+     ],
+     "process_id": "pr4",
+     "node_id": "controllo_qualit_e_accettazione_b2cf659f07",
+    "outdated": false
+    },
+    {
+     "name": "Acquisizione e controllo fattura",
+     "unit": "Amministrazione e contabilità fornitori",
+     "phase_ids": [
+      "fase_6",
+      "fase_7"
+     ],
+     "process_id": "pr5",
+     "node_id": "acquisizione_e_controllo_fattura_47f84314b5",
+    "outdated": false
+    },
+    {
+     "name": "Proposta e autorizzazione pagamento",
+     "unit": "Tesoreria e autorizzatori dei pagamenti",
+     "phase_ids": [
+      "fase_8",
+      "fase_9"
+     ],
+     "process_id": "pr6",
+     "node_id": "proposta_e_autorizzazione_pagamento_5444f0ebd3",
+    "outdated": false
+    }
+   ],
+   "outdated": false
+  },
+  "overview_xml": "<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" id=\"Definitions_Process_ciclo_passivo_overview\" targetNamespace=\"https://workspace.local/bpmn\">\n  <bpmn:process id=\"Process_ciclo_passivo_overview\" name=\"Ciclo passivo\" isExecutable=\"false\">\n    <bpmn:documentation>\n      DeliR semantic payload:\n{\"bpmn_compilation_plan\": {\"activities\": [{\"documentation\": \"DeliR step context:\\n{\\\"actors\\\": null, \\\"called_process\\\": \\\"pr1\\\", \\\"description\\\": null, \\\"inputs\\\": [], \\\"outputs\\\": [], \\\"source_evidence\\\": []}\", \"id\": \"richiesta_e_approvazione_39923d0419\", \"lane_id\": null, \"name\": \"Richiesta e approvazione\", \"source_refs\": [{\"field\": \"steps\", \"id\": \"pr1\", \"label\": null}], \"type\": \"callActivity\"}, {\"documentation\": \"DeliR step context:\\n{\\\"actors\\\": null, \\\"called_process\\\": \\\"pr2\\\", \\\"description\\\": null, \\\"inputs\\\": [], \\\"outputs\\\": [], \\\"source_evidence\\\": []}\", \"id\": \"ordine_e_conferma_fornitore_4a9e371f7f\", \"lane_id\": null, \"name\": \"Ordine e conferma fornitore\", \"source_refs\": [{\"field\": \"steps\", \"id\": \"pr2\", \"label\": null}], \"type\": \"callActivity\"}, {\"documentation\": \"DeliR step context:\\n{\\\"actors\\\": null, \\\"called_process\\\": \\\"pr3\\\", \\\"description\\\": null, \\\"inputs\\\": [], \\\"outputs\\\": [], \\\"source_evidence\\\": []}\", \"id\": \"ricevimento_e_registrazione_merce_d9630b91a2\", \"lane_id\": null, \"name\": \"Ricevimento e registrazione merce\", \"source_refs\": [{\"field\": \"steps\", \"id\": \"pr3\", \"label\": null}], \"type\": \"callActivity\"}, {\"documentation\": \"DeliR step context:\\n{\\\"actors\\\": null, \\\"called_process\\\": \\\"pr4\\\", \\\"description\\\": null, \\\"inputs\\\": [], \\\"outputs\\\": [], \\\"source_evidence\\\": []}\", \"id\": \"controllo_qualit_e_accettazione_b2cf659f07\", \"lane_id\": null, \"name\": \"Controllo qualità e accettazione\", \"source_refs\": [{\"field\": \"steps\", \"id\": \"pr4\", \"label\": null}], \"type\": \"callActivity\"}, {\"documentation\": \"DeliR step context:\\n{\\\"actors\\\": null, \\\"called_process\\\": \\\"pr5\\\", \\\"description\\\": null, \\\"inputs\\\": [], \\\"outputs\\\": [], \\\"source_evidence\\\": []}\", \"id\": \"acquisizione_e_controllo_fattura_47f84314b5\", \"lane_id\": null, \"name\": \"Acquisizione e controllo fattura\", \"source_refs\": [{\"field\": \"steps\", \"id\": \"pr5\", \"label\": null}], \"type\": \"callActivity\"}, {\"documentation\": \"DeliR step context:\\n{\\\"actors\\\": null, \\\"called_process\\\": \\\"pr6\\\", \\\"description\\\": null, \\\"inputs\\\": [], \\\"outputs\\\": [], \\\"source_evidence\\\": []}\", \"id\": \"proposta_e_autorizzazione_pagamento_5444f0ebd3\", \"lane_id\": null, \"name\": \"Proposta e autorizzazione pagamento\", \"source_refs\": [{\"field\": \"steps\", \"id\": \"pr6\", \"label\": null}], \"type\": \"callActivity\"}], \"annotations\": [], \"business_rules\": [], \"coverage\": {\"losses\": [], \"represented_source_items\": 15, \"total_source_items\": 15, \"traceability\": [{\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"events\", \"id\": \"start\", \"label\": \"Richiesta di acquisto avviata\"}, \"target_id\": \"start\", \"target_type\": \"startEvent\"}, {\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"events\", \"id\": \"end\", \"label\": \"Pagamento eseguito secondo scadenza\"}, \"target_id\": \"end\", \"target_type\": \"endEvent\"}, {\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"steps\", \"id\": \"pr1\", \"label\": \"Richiesta e approvazione\"}, \"target_id\": \"richiesta_e_approvazione_39923d0419\", \"target_type\": \"callActivity\"}, {\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"steps\", \"id\": \"pr2\", \"label\": \"Ordine e conferma fornitore\"}, \"target_id\": \"ordine_e_conferma_fornitore_4a9e371f7f\", \"target_type\": \"callActivity\"}, {\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"steps\", \"id\": \"pr3\", \"label\": \"Ricevimento e registrazione merce\"}, \"target_id\": \"ricevimento_e_registrazione_merce_d9630b91a2\", \"target_type\": \"callActivity\"}, {\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"steps\", \"id\": \"pr4\", \"label\": \"Controllo qualità e accettazione\"}, \"target_id\": \"controllo_qualit_e_accettazione_b2cf659f07\", \"target_type\": \"callActivity\"}, {\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"steps\", \"id\": \"pr5\", \"label\": \"Acquisizione e controllo fattura\"}, \"target_id\": \"acquisizione_e_controllo_fattura_47f84314b5\", \"target_type\": \"callActivity\"}, {\"mapping_status\": \"direct\", \"rationale\": \"Mapped to a concrete BPMN model element.\", \"source\": {\"field\": \"steps\", \"id\": \"pr6\", \"label\": \"Proposta e autorizzazione pagamento\"}, \"target_id\": \"proposta_e_autorizzazione_pagamento_5444f0ebd3\", \"target_type\": \"callActivity\"}, {\"mapping_status\": \"semantic_payload\", \"rationale\": \"Preserved losslessly in process-level BPMN documentation payload.\", \"source\": {\"field\": \"flow_edges\", \"id\": \"flow_0\", \"label\": \"id='flow_0' source_id='start' target_id='pr1' label='' condition=None kind='sequence' path_id=None source_evidence=[]\"}, \"target_id\": \"Process_ciclo_passivo_overview\", \"target_type\": \"process\"}, {\"mapping_status\": \"semantic_payload\", \"rationale\": \"Preserved losslessly in process-level BPMN documentation payload.\", \"source\": {\"field\": \"flow_edges\", \"id\": \"flow_1\", \"label\": \"id='flow_1' source_id='pr1' target_id='pr2' label='' condition=None kind='sequence' path_id=None source_evidence=[]\"}, \"target_id\": \"Process_ciclo_passivo_overview\", \"target_type\": \"process\"}, {\"mapping_status\": \"semantic_payload\", \"rationale\": \"Preserved losslessly in process-level BPMN documentation payload.\", \"source\": {\"field\": \"flow_edges\", \"id\": \"flow_2\", \"label\": \"id='flow_2' source_id='pr2' target_id='pr3' label='' condition=None kind='sequence' path_id=None source_evidence=[]\"}, \"target_id\": \"Process_ciclo_passivo_overview\", \"target_type\": \"process\"}, {\"mapping_status\": \"semantic_payload\", \"rationale\": \"Preserved losslessly in process-level BPMN documentation payload.\", \"source\": {\"field\": \"flow_edges\", \"id\": \"flow_3\", \"label\": \"id='flow_3' source_id='pr3' target_id='pr4' label='' condition=None kind='sequence' path_id=None source_evidence=[]\"}, \"target_id\": \"Process_ciclo_passivo_overview\", \"target_type\": \"process\"}, {\"mapping_status\": \"semantic_payload\", \"rationale\": \"Preserved losslessly in process-level BPMN documentation payload.\", \"source\": {\"field\": \"flow_edges\", \"id\": \"flow_4\", \"label\": \"id='flow_4' source_id='pr4' target_id='pr5' label='' condition=None kind='sequence' path_id=None source_evidence=[]\"}, \"target_id\": \"Process_ciclo_passivo_overview\", \"target_type\": \"process\"}, {\"mapping_status\": \"semantic_payload\", \"rationale\": \"Preserved losslessly in process-level BPMN documentation payload.\", \"source\": {\"field\": \"flow_edges\", \"id\": \"flow_5\", \"label\": \"id='flow_5' source_id='pr5' target_id='pr6' label='' condition=None kind='sequence' path_id=None source_evidence=[]\"}, \"target_id\": \"Process_ciclo_passivo_overview\", \"target_type\": \"process\"}, {\"mapping_status\": \"semantic_payload\", \"rationale\": \"Preserved losslessly in process-level BPMN documentation payload.\", \"source\": {\"field\": \"flow_edges\", \"id\": \"flow_6\", \"label\": \"id='flow_6' source_id='pr6' target_id='end' label='' condition=None kind='sequence' path_id=None source_evidence=[]\"}, \"target_id\": \"Process_ciclo_passivo_overview\", \"target_type\": \"process\"}], \"warnings\": [\"Nessun ruolo/lane rilevato dalle note.\"]}, \"data_objects\": [], \"events\": [{\"documentation\": \"\", \"id\": \"start\", \"name\": \"Richiesta di acquisto avviata\", \"source_refs\": [{\"field\": \"events\", \"id\": \"start\", \"label\": null}], \"type\": \"startEvent\"}, {\"documentation\": \"\", \"id\": \"end\", \"name\": \"Pagamento eseguito secondo scadenza\", \"source_refs\": [{\"field\": \"events\", \"id\": \"end\", \"label\": null}], \"type\": \"endEvent\"}], \"exceptions\": [], \"flows\": [{\"documentation\": \"\", \"id\": \"Flow_start_to_richiesta_e_approvazione_39923d0419\", \"name\": null, \"source_ref\": \"start\", \"source_refs\": [], \"target_ref\": \"richiesta_e_approvazione_39923d0419\"}, {\"documentation\": \"\", \"id\": \"Flow_richiesta_e_approvazione_39923d0419_to_ordine_e_conferma_fornitor\", \"name\": null, \"source_ref\": \"richiesta_e_approvazione_39923d0419\", \"source_refs\": [], \"target_ref\": \"ordine_e_conferma_fornitore_4a9e371f7f\"}, {\"documentation\": \"\", \"id\": \"Flow_ordine_e_conferma_fornitore_4a9e371f7f_to_ricevimento_e_registraz\", \"name\": null, \"source_ref\": \"ordine_e_conferma_fornitore_4a9e371f7f\", \"source_refs\": [], \"target_ref\": \"ricevimento_e_registrazione_merce_d9630b91a2\"}, {\"documentation\": \"\", \"id\": \"Flow_ricevimento_e_registrazione_merce_d9630b91a2_to_controllo_qualit_\", \"name\": null, \"source_ref\": \"ricevimento_e_registrazione_merce_d9630b91a2\", \"source_refs\": [], \"target_ref\": \"controllo_qualit_e_accettazione_b2cf659f07\"}, {\"documentation\": \"\", \"id\": \"Flow_controllo_qualit_e_accettazione_b2cf659f07_to_acquisizione_e_cont\", \"name\": null, \"source_ref\": \"controllo_qualit_e_accettazione_b2cf659f07\", \"source_refs\": [], \"target_ref\": \"acquisizione_e_controllo_fattura_47f84314b5\"}, {\"documentation\": \"\", \"id\": \"Flow_acquisizione_e_controllo_fattura_47f84314b5_to_proposta_e_autoriz\", \"name\": null, \"source_ref\": \"acquisizione_e_controllo_fattura_47f84314b5\", \"source_refs\": [], \"target_ref\": \"proposta_e_autorizzazione_pagamento_5444f0ebd3\"}, {\"documentation\": \"\", \"id\": \"Flow_proposta_e_autorizzazione_pagamento_5444f0ebd3_to_end\", \"name\": null, \"source_ref\": \"proposta_e_autorizzazione_pagamento_5444f0ebd3\", \"source_refs\": [], \"target_ref\": \"end\"}], \"gateways\": [], \"handoffs\": [], \"lanes\": [], \"loops\": [], \"participants\": [], \"process_id\": \"Process_ciclo_passivo_overview\", \"process_name\": \"Ciclo passivo\", \"schema_version\": \"bpmn_compilation_plan.v1\"}, \"process_understanding\": {\"actor_relationships\": [], \"actors\": [], \"alternative_paths\": [], \"assumptions\": [], \"boundaries\": null, \"bpmn_modeling_hints\": [], \"bpmn_topology\": null, \"business_rules\": [], \"confidence\": null, \"consultant_findings\": [], \"controls\": [], \"data_objects\": [], \"decisions\": [], \"document_requirements\": [], \"drawn_elsewhere\": false, \"events\": [{\"actor_ids\": [], \"condition\": null, \"definition\": null, \"direction\": \"catch\", \"id\": \"start\", \"label\": \"Richiesta di acquisto avviata\", \"parallel_multiple\": false, \"source_evidence\": [], \"timing\": null, \"triggers\": [], \"type\": \"start\"}, {\"actor_ids\": [], \"condition\": null, \"definition\": null, \"direction\": \"throw\", \"id\": \"end\", \"label\": \"Pagamento eseguito secondo scadenza\", \"parallel_multiple\": false, \"source_evidence\": [], \"timing\": null, \"triggers\": [], \"type\": \"end\"}], \"exceptions\": [], \"flow_edges\": [{\"condition\": null, \"id\": \"flow_0\", \"kind\": \"sequence\", \"label\": \"\", \"path_id\": null, \"source_evidence\": [], \"source_id\": \"start\", \"target_id\": \"pr1\"}, {\"condition\": null, \"id\": \"flow_1\", \"kind\": \"sequence\", \"label\": \"\", \"path_id\": null, \"source_evidence\": [], \"source_id\": \"pr1\", \"target_id\": \"pr2\"}, {\"condition\": null, \"id\": \"flow_2\", \"kind\": \"sequence\", \"label\": \"\", \"path_id\": null, \"source_evidence\": [], \"source_id\": \"pr2\", \"target_id\": \"pr3\"}, {\"condition\": null, \"id\": \"flow_3\", \"kind\": \"sequence\", \"label\": \"\", \"path_id\": null, \"source_evidence\": [], \"source_id\": \"pr3\", \"target_id\": \"pr4\"}, {\"condition\": null, \"id\": \"flow_4\", \"kind\": \"sequence\", \"label\": \"\", \"path_id\": null, \"source_evidence\": [], \"source_id\": \"pr4\", \"target_id\": \"pr5\"}, {\"condition\": null, \"id\": \"flow_5\", \"kind\": \"sequence\", \"label\": \"\", \"path_id\": null, \"source_evidence\": [], \"source_id\": \"pr5\", \"target_id\": \"pr6\"}, {\"condition\": null, \"id\": \"flow_6\", \"kind\": \"sequence\", \"label\": \"\", \"path_id\": null, \"source_evidence\": [], \"source_id\": \"pr6\", \"target_id\": \"end\"}], \"handoffs\": [], \"input_outputs\": [], \"integrated_notes\": {}, \"language\": \"it\", \"loops\": [], \"main_success_path\": [], \"narrative_focus\": [], \"objective\": null, \"out_of_scope_alternatives\": [], \"participants\": [], \"quality_report\": null, \"schema_version\": \"process_understanding.v1\", \"scope\": null, \"sequence\": [], \"steps\": [{\"actor_ids\": [], \"called_process\": \"pr1\", \"compensates_step_id\": null, \"description\": null, \"event_condition\": null, \"event_trigger\": null, \"id\": \"pr1\", \"inputs\": [], \"interrupting\": true, \"label\": \"Richiesta e approvazione\", \"multiplicity\": \"single\", \"outputs\": [], \"source_evidence\": [], \"type\": \"call_activity\"}, {\"actor_ids\": [], \"called_process\": \"pr2\", \"compensates_step_id\": null, \"description\": null, \"event_condition\": null, \"event_trigger\": null, \"id\": \"pr2\", \"inputs\": [], \"interrupting\": true, \"label\": \"Ordine e conferma fornitore\", \"multiplicity\": \"single\", \"outputs\": [], \"source_evidence\": [], \"type\": \"call_activity\"}, {\"actor_ids\": [], \"called_process\": \"pr3\", \"compensates_step_id\": null, \"description\": null, \"event_condition\": null, \"event_trigger\": null, \"id\": \"pr3\", \"inputs\": [], \"interrupting\": true, \"label\": \"Ricevimento e registrazione merce\", \"multiplicity\": \"single\", \"outputs\": [], \"source_evidence\": [], \"type\": \"call_activity\"}, {\"actor_ids\": [], \"called_process\": \"pr4\", \"compensates_step_id\": null, \"description\": null, \"event_condition\": null, \"event_trigger\": null, \"id\": \"pr4\", \"inputs\": [], \"interrupting\": true, \"label\": \"Controllo qualità e accettazione\", \"multiplicity\": \"single\", \"outputs\": [], \"source_evidence\": [], \"type\": \"call_activity\"}, {\"actor_ids\": [], \"called_process\": \"pr5\", \"compensates_step_id\": null, \"description\": null, \"event_condition\": null, \"event_trigger\": null, \"id\": \"pr5\", \"inputs\": [], \"interrupting\": true, \"label\": \"Acquisizione e controllo fattura\", \"multiplicity\": \"single\", \"outputs\": [], \"source_evidence\": [], \"type\": \"call_activity\"}, {\"actor_ids\": [], \"called_process\": \"pr6\", \"compensates_step_id\": null, \"description\": null, \"event_condition\": null, \"event_trigger\": null, \"id\": \"pr6\", \"inputs\": [], \"interrupting\": true, \"label\": \"Proposta e autorizzazione pagamento\", \"multiplicity\": \"single\", \"outputs\": [], \"source_evidence\": [], \"type\": \"call_activity\"}], \"structure\": null, \"structured_business_rules\": [], \"title\": \"Ciclo passivo\", \"unified_elements\": [], \"unknowns\": []}, \"schema\": \"delir.semantic_payload.v1\"}\n    </bpmn:documentation>\n    <bpmn:startEvent id=\"start\" name=\"Richiesta di acquisto avviata\">\n      <bpmn:documentation>\n        DeliR traceability:\n{\"source_refs\": [\"events:start\"]}\n      </bpmn:documentation>\n      <bpmn:outgoing>Flow_start_to_richiesta_e_approvazione_39923d0419</bpmn:outgoing></bpmn:startEvent>\n    <bpmn:endEvent id=\"end\" name=\"Pagamento eseguito secondo scadenza\">\n      <bpmn:documentation>\n        DeliR traceability:\n{\"source_refs\": [\"events:end\"]}\n      </bpmn:documentation>\n      <bpmn:incoming>Flow_proposta_e_autorizzazione_pagamento_5444f0ebd3_to_end</bpmn:incoming></bpmn:endEvent>\n    <bpmn:callActivity id=\"richiesta_e_approvazione_39923d0419\" name=\"Richiesta e approvazione\" calledElement=\"pr1\">\n      <bpmn:documentation>\n        DeliR step context:\n{\"actors\": null, \"called_process\": \"pr1\", \"description\": null, \"inputs\": [], \"outputs\": [], \"source_evidence\": []}\n\nDeliR traceability:\n{\"source_refs\": [\"steps:pr1\"]}\n      </bpmn:documentation>\n      <bpmn:incoming>Flow_start_to_richiesta_e_approvazione_39923d0419</bpmn:incoming><bpmn:outgoing>Flow_richiesta_e_approvazione_39923d0419_to_ordine_e_conferma_fornitor</bpmn:outgoing></bpmn:callActivity>\n    <bpmn:callActivity id=\"ordine_e_conferma_fornitore_4a9e371f7f\" name=\"Ordine e conferma fornitore\" calledElement=\"pr2\">\n      <bpmn:documentation>\n        DeliR step context:\n{\"actors\": null, \"called_process\": \"pr2\", \"description\": null, \"inputs\": [], \"outputs\": [], \"source_evidence\": []}\n\nDeliR traceability:\n{\"source_refs\": [\"steps:pr2\"]}\n      </bpmn:documentation>\n      <bpmn:incoming>Flow_richiesta_e_approvazione_39923d0419_to_ordine_e_conferma_fornitor</bpmn:incoming><bpmn:outgoing>Flow_ordine_e_conferma_fornitore_4a9e371f7f_to_ricevimento_e_registraz</bpmn:outgoing></bpmn:callActivity>\n    <bpmn:callActivity id=\"ricevimento_e_registrazione_merce_d9630b91a2\" name=\"Ricevimento e registrazione merce\" calledElement=\"pr3\">\n      <bpmn:documentation>\n        DeliR step context:\n{\"actors\": null, \"called_process\": \"pr3\", \"description\": null, \"inputs\": [], \"outputs\": [], \"source_evidence\": []}\n\nDeliR traceability:\n{\"source_refs\": [\"steps:pr3\"]}\n      </bpmn:documentation>\n      <bpmn:incoming>Flow_ordine_e_conferma_fornitore_4a9e371f7f_to_ricevimento_e_registraz</bpmn:incoming><bpmn:outgoing>Flow_ricevimento_e_registrazione_merce_d9630b91a2_to_controllo_qualit_</bpmn:outgoing></bpmn:callActivity>\n    <bpmn:callActivity id=\"controllo_qualit_e_accettazione_b2cf659f07\" name=\"Controllo qualità e accettazione\" calledElement=\"pr4\">\n      <bpmn:documentation>\n        DeliR step context:\n{\"actors\": null, \"called_process\": \"pr4\", \"description\": null, \"inputs\": [], \"outputs\": [], \"source_evidence\": []}\n\nDeliR traceability:\n{\"source_refs\": [\"steps:pr4\"]}\n      </bpmn:documentation>\n      <bpmn:incoming>Flow_ricevimento_e_registrazione_merce_d9630b91a2_to_controllo_qualit_</bpmn:incoming><bpmn:outgoing>Flow_controllo_qualit_e_accettazione_b2cf659f07_to_acquisizione_e_cont</bpmn:outgoing></bpmn:callActivity>\n    <bpmn:callActivity id=\"acquisizione_e_controllo_fattura_47f84314b5\" name=\"Acquisizione e controllo fattura\" calledElement=\"pr5\">\n      <bpmn:documentation>\n        DeliR step context:\n{\"actors\": null, \"called_process\": \"pr5\", \"description\": null, \"inputs\": [], \"outputs\": [], \"source_evidence\": []}\n\nDeliR traceability:\n{\"source_refs\": [\"steps:pr5\"]}\n      </bpmn:documentation>\n      <bpmn:incoming>Flow_controllo_qualit_e_accettazione_b2cf659f07_to_acquisizione_e_cont</bpmn:incoming><bpmn:outgoing>Flow_acquisizione_e_controllo_fattura_47f84314b5_to_proposta_e_autoriz</bpmn:outgoing></bpmn:callActivity>\n    <bpmn:callActivity id=\"proposta_e_autorizzazione_pagamento_5444f0ebd3\" name=\"Proposta e autorizzazione pagamento\" calledElement=\"pr6\">\n      <bpmn:documentation>\n        DeliR step context:\n{\"actors\": null, \"called_process\": \"pr6\", \"description\": null, \"inputs\": [], \"outputs\": [], \"source_evidence\": []}\n\nDeliR traceability:\n{\"source_refs\": [\"steps:pr6\"]}\n      </bpmn:documentation>\n      <bpmn:incoming>Flow_acquisizione_e_controllo_fattura_47f84314b5_to_proposta_e_autoriz</bpmn:incoming><bpmn:outgoing>Flow_proposta_e_autorizzazione_pagamento_5444f0ebd3_to_end</bpmn:outgoing></bpmn:callActivity>\n    <bpmn:sequenceFlow id=\"Flow_start_to_richiesta_e_approvazione_39923d0419\" sourceRef=\"start\" targetRef=\"richiesta_e_approvazione_39923d0419\" />\n    <bpmn:sequenceFlow id=\"Flow_richiesta_e_approvazione_39923d0419_to_ordine_e_conferma_fornitor\" sourceRef=\"richiesta_e_approvazione_39923d0419\" targetRef=\"ordine_e_conferma_fornitore_4a9e371f7f\" />\n    <bpmn:sequenceFlow id=\"Flow_ordine_e_conferma_fornitore_4a9e371f7f_to_ricevimento_e_registraz\" sourceRef=\"ordine_e_conferma_fornitore_4a9e371f7f\" targetRef=\"ricevimento_e_registrazione_merce_d9630b91a2\" />\n    <bpmn:sequenceFlow id=\"Flow_ricevimento_e_registrazione_merce_d9630b91a2_to_controllo_qualit_\" sourceRef=\"ricevimento_e_registrazione_merce_d9630b91a2\" targetRef=\"controllo_qualit_e_accettazione_b2cf659f07\" />\n    <bpmn:sequenceFlow id=\"Flow_controllo_qualit_e_accettazione_b2cf659f07_to_acquisizione_e_cont\" sourceRef=\"controllo_qualit_e_accettazione_b2cf659f07\" targetRef=\"acquisizione_e_controllo_fattura_47f84314b5\" />\n    <bpmn:sequenceFlow id=\"Flow_acquisizione_e_controllo_fattura_47f84314b5_to_proposta_e_autoriz\" sourceRef=\"acquisizione_e_controllo_fattura_47f84314b5\" targetRef=\"proposta_e_autorizzazione_pagamento_5444f0ebd3\" />\n    <bpmn:sequenceFlow id=\"Flow_proposta_e_autorizzazione_pagamento_5444f0ebd3_to_end\" sourceRef=\"proposta_e_autorizzazione_pagamento_5444f0ebd3\" targetRef=\"end\" />\n  </bpmn:process>\n<bpmndi:BPMNDiagram id=\"DeliR_Diagram\"><bpmndi:BPMNPlane id=\"DeliR_Plane\" bpmnElement=\"Process_ciclo_passivo_overview\"><bpmndi:BPMNShape id=\"start_di\" bpmnElement=\"start\"><dc:Bounds x=\"222\" y=\"134\" width=\"36\" height=\"36\" /><bpmndi:BPMNLabel><dc:Bounds x=\"170\" y=\"178\" width=\"140\" height=\"44\" /></bpmndi:BPMNLabel></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"richiesta_e_approvazione_39923d0419_di\" bpmnElement=\"richiesta_e_approvazione_39923d0419\"><dc:Bounds x=\"376\" y=\"108\" width=\"160\" height=\"88\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"ordine_e_conferma_fornitore_4a9e371f7f_di\" bpmnElement=\"ordine_e_conferma_fornitore_4a9e371f7f\"><dc:Bounds x=\"584\" y=\"108\" width=\"160\" height=\"88\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"ricevimento_e_registrazione_merce_d9630b91a2_di\" bpmnElement=\"ricevimento_e_registrazione_merce_d9630b91a2\"><dc:Bounds x=\"792\" y=\"108\" width=\"160\" height=\"88\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"controllo_qualit_e_accettazione_b2cf659f07_di\" bpmnElement=\"controllo_qualit_e_accettazione_b2cf659f07\"><dc:Bounds x=\"1000\" y=\"108\" width=\"160\" height=\"88\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"acquisizione_e_controllo_fattura_47f84314b5_di\" bpmnElement=\"acquisizione_e_controllo_fattura_47f84314b5\"><dc:Bounds x=\"1208\" y=\"108\" width=\"160\" height=\"88\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"proposta_e_autorizzazione_pagamento_5444f0ebd3_di\" bpmnElement=\"proposta_e_autorizzazione_pagamento_5444f0ebd3\"><dc:Bounds x=\"1416\" y=\"108\" width=\"160\" height=\"88\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"end_di\" bpmnElement=\"end\"><dc:Bounds x=\"1694\" y=\"134\" width=\"36\" height=\"36\" /><bpmndi:BPMNLabel><dc:Bounds x=\"1642\" y=\"178\" width=\"140\" height=\"44\" /></bpmndi:BPMNLabel></bpmndi:BPMNShape><bpmndi:BPMNEdge id=\"Flow_acquisizione_e_controllo_fattura_47f84314b5_to_proposta_e_autoriz_di\" bpmnElement=\"Flow_acquisizione_e_controllo_fattura_47f84314b5_to_proposta_e_autoriz\"><di:waypoint x=\"1368\" y=\"152\" /><di:waypoint x=\"1416\" y=\"152\" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id=\"Flow_controllo_qualit_e_accettazione_b2cf659f07_to_acquisizione_e_cont_di\" bpmnElement=\"Flow_controllo_qualit_e_accettazione_b2cf659f07_to_acquisizione_e_cont\"><di:waypoint x=\"1160\" y=\"152\" /><di:waypoint x=\"1208\" y=\"152\" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id=\"Flow_ordine_e_conferma_fornitore_4a9e371f7f_to_ricevimento_e_registraz_di\" bpmnElement=\"Flow_ordine_e_conferma_fornitore_4a9e371f7f_to_ricevimento_e_registraz\"><di:waypoint x=\"744\" y=\"152\" /><di:waypoint x=\"792\" y=\"152\" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id=\"Flow_proposta_e_autorizzazione_pagamento_5444f0ebd3_to_end_di\" bpmnElement=\"Flow_proposta_e_autorizzazione_pagamento_5444f0ebd3_to_end\"><di:waypoint x=\"1576\" y=\"152\" /><di:waypoint x=\"1694\" y=\"152\" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id=\"Flow_ricevimento_e_registrazione_merce_d9630b91a2_to_controllo_qualit__di\" bpmnElement=\"Flow_ricevimento_e_registrazione_merce_d9630b91a2_to_controllo_qualit_\"><di:waypoint x=\"952\" y=\"152\" /><di:waypoint x=\"1000\" y=\"152\" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id=\"Flow_richiesta_e_approvazione_39923d0419_to_ordine_e_conferma_fornitor_di\" bpmnElement=\"Flow_richiesta_e_approvazione_39923d0419_to_ordine_e_conferma_fornitor\"><di:waypoint x=\"536\" y=\"152\" /><di:waypoint x=\"584\" y=\"152\" /></bpmndi:BPMNEdge><bpmndi:BPMNEdge id=\"Flow_start_to_richiesta_e_approvazione_39923d0419_di\" bpmnElement=\"Flow_start_to_richiesta_e_approvazione_39923d0419\"><di:waypoint x=\"258\" y=\"152\" /><di:waypoint x=\"376\" y=\"152\" /></bpmndi:BPMNEdge></bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>"
+ },
+ "items": [
+  {
+   "split": {
+    "choice": "separate",
+    "detail": "phases",
+    "process_ids": [
+     "pr1",
+     "pr2",
+     "pr3",
+     "pr4",
+     "pr5",
+     "pr6"
+    ]
+   },
+   "process_area": "",
+   "macro_processes": [],
+   "project_name": "Acquisti",
+   "id": "pr0",
+   "project_id": "p1",
+   "bpmn_model_id": "pr0-bpmn",
+   "name": "Ciclo passivo",
+   "stage": "AS-IS",
+   "status": "Bozza",
+   "owner": "Da assegnare",
+   "readiness": 0,
+   "archived_at": null,
+   "archive_reason": null
+  },
+  {
+   "split": null,
+   "process_area": "Richiedenti e funzioni operative",
+   "macro_processes": [
+    "Ciclo passivo"
+   ],
+   "project_name": "Acquisti",
+   "id": "pr1",
+   "project_id": "p1",
+   "bpmn_model_id": "pr1-bpmn",
+   "name": "Richiesta e approvazione",
+   "stage": "AS-IS",
+   "status": "Bozza",
+   "owner": "Da assegnare",
+   "readiness": 3,
+   "archived_at": null,
+   "archive_reason": null
+  },
+  {
+   "split": null,
+   "process_area": "Ufficio Acquisti",
+   "macro_processes": [
+    "Ciclo passivo"
+   ],
+   "project_name": "Acquisti",
+   "id": "pr2",
+   "project_id": "p1",
+   "bpmn_model_id": "pr2-bpmn",
+   "name": "Ordine e conferma fornitore",
+   "stage": "AS-IS",
+   "status": "Bozza",
+   "owner": "Da assegnare",
+   "readiness": 3,
+   "archived_at": null,
+   "archive_reason": null
+  },
+  {
+   "split": null,
+   "process_area": "Magazzino e logistica in ingresso",
+   "macro_processes": [
+    "Ciclo passivo"
+   ],
+   "project_name": "Acquisti",
+   "id": "pr3",
+   "project_id": "p1",
+   "bpmn_model_id": "pr3-bpmn",
+   "name": "Ricevimento e registrazione merce",
+   "stage": "AS-IS",
+   "status": "Bozza",
+   "owner": "Da assegnare",
+   "readiness": 3,
+   "archived_at": null,
+   "archive_reason": null
+  },
+  {
+   "split": null,
+   "process_area": "Funzioni tecniche e Qualità",
+   "macro_processes": [
+    "Ciclo passivo"
+   ],
+   "project_name": "Acquisti",
+   "id": "pr4",
+   "project_id": "p1",
+   "bpmn_model_id": "pr4-bpmn",
+   "name": "Controllo qualità e accettazione",
+   "stage": "AS-IS",
+   "status": "Bozza",
+   "owner": "Da assegnare",
+   "readiness": 3,
+   "archived_at": null,
+   "archive_reason": null
+  },
+  {
+   "split": null,
+   "process_area": "Amministrazione e contabilità fornitori",
+   "macro_processes": [
+    "Ciclo passivo"
+   ],
+   "project_name": "Acquisti",
+   "id": "pr5",
+   "project_id": "p1",
+   "bpmn_model_id": "pr5-bpmn",
+   "name": "Acquisizione e controllo fattura",
+   "stage": "AS-IS",
+   "status": "Bozza",
+   "owner": "Da assegnare",
+   "readiness": 3,
+   "archived_at": null,
+   "archive_reason": null
+  },
+  {
+   "split": null,
+   "process_area": "Tesoreria e autorizzatori dei pagamenti",
+   "macro_processes": [
+    "Ciclo passivo"
+   ],
+   "project_name": "Acquisti",
+   "id": "pr6",
+   "project_id": "p1",
+   "bpmn_model_id": "pr6-bpmn",
+   "name": "Proposta e autorizzazione pagamento",
+   "stage": "AS-IS",
+   "status": "Bozza",
+   "owner": "Da assegnare",
+   "readiness": 3,
+   "archived_at": null,
+   "archive_reason": null
+  }
+ ]
+}

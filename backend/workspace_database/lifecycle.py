@@ -88,6 +88,7 @@ def _record_counts(session, *, client=None, project=None) -> dict[str, int]:
         sources = session.execute(
             select(func.count())
             .select_from(WorkspaceSource)
+            .where(WorkspaceSource.extract_of.is_(None))
             .where(WorkspaceSource.project_id.in_(project_ids))
             .where(WorkspaceSource.tenant_id == tenant_id())
         ).scalar_one()
@@ -95,6 +96,7 @@ def _record_counts(session, *, client=None, project=None) -> dict[str, int]:
         sources += session.execute(
             select(func.count())
             .select_from(WorkspaceSource)
+            .where(WorkspaceSource.extract_of.is_(None))
             .where(WorkspaceSource.project_id.is_(None))
             .where(WorkspaceSource.client_id == client.id)
             .where(WorkspaceSource.tenant_id == tenant_id())
@@ -136,6 +138,7 @@ def process_impact(process_id: str) -> dict:
         sources = session.execute(
             select(func.count())
             .select_from(WorkspaceSource)
+            .where(WorkspaceSource.extract_of.is_(None))
             .where(WorkspaceSource.process_id == process.id)
             .where(WorkspaceSource.tenant_id == tenant_id())
         ).scalar_one()

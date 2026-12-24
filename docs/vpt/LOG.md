@@ -46,6 +46,22 @@ Modello:
 - Limiti: i tempi del report tornano solo in parte; gli importi del dataset non bastano per i vincoli economici.
 - Prossimo passo: popolazioni di casi (CORE-M0), poi CORE-M3.
 
+## 2026-12-24 — ARCH-02: dividere un processo grande e aprire ogni processo nella sua scheda — fatto
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`.
+- Sul piano di dieci interviste (`ciclo_passivo_dieci_interviste.plan.json`): nove fasi, sei processi proposti, nati con piano, fonti e disegno.
+  Oltre metà degli elementi di ogni piano ha una frase che lo regge. Zero chiamate al modello.
+- Iterazioni: 1) il disegno di una parte richiedeva 82 s → 34 s la più grande, con la memoria per riga della griglia (stessi costi su
+  120.000 confronti); 2) il tocco sulla mappa non apriva niente: il canvas in sola lettura catturava il puntatore alla pressione → lo cattura
+  solo trascinando; 3) sul telefono i nomi della mappa non si leggevano → il disegno resta leggibile e scorre, con l'elenco sotto;
+  4) con un nome lungo le voci in alto si sovrapponevano a 1280 px → sotto 1360 px restano le icone.
+- Decisioni: il processo di partenza non si tocca; una scelta cambiata archivia, non elimina; sulle mappe il processo diviso lo
+  rappresentano i suoi processi.
+- Limite: fra i processi nati da una suddivisione le lavagne non hanno ancora frecce (F2).
+- Schermate: `docs/vpt/ux/divisione-processo/`.
+- Prossimo passo: F2, collegamenti salvati e confermabili.
+
 ## 2026-12-24 — BENCH-PDC: metodo adattivo per il disegno dai dati — in corso
 
 - Branch / PR: `claude/amazing-cerf-r1fvwc`, PR #299. Meta: 98% su tutte le edizioni → non raggiunta; numeri in `HANDOFF.md`.

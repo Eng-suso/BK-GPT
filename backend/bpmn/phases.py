@@ -46,7 +46,7 @@ MAX_LANES_IN_ONE_VIEW = 8
 _MIN_PHASES, _MAX_PHASES, _STEPS_PER_PHASE = 3, 9, 12
 _SPLITS_THAT_RUN_TOGETHER = frozenset({"parallelGateway", "inclusiveGateway", "complexGateway"})
 
-_WORDS = {
+WORDS = {
     "it": {
         "phase": "Fase {index}: {first}",
         "done": "Fase conclusa",
@@ -61,6 +61,10 @@ _WORDS = {
         "begin": "Inizio fase",
         "others": "Altri ruoli",
         "and_more": "{names} e altri {count}",
+        "begins": "Inizio del processo",
+        "finished": "Processo concluso",
+        "to_place": "Dopo quale attività avvengono questi passaggi? {steps}",
+        "to_place_affects": "Passaggi raccontati nelle interviste che il disegno non colloca ancora.",
     },
     "en": {
         "phase": "Phase {index}: {first}",
@@ -76,6 +80,10 @@ _WORDS = {
         "begin": "Phase start",
         "others": "Other roles",
         "and_more": "{names} and {count} more",
+        "begins": "Process start",
+        "finished": "Process completed",
+        "to_place": "Which activity do these steps follow? {steps}",
+        "to_place_affects": "Steps told in the interviews that the drawing does not place yet.",
     },
 }
 
@@ -88,8 +96,9 @@ def fold_into_phases(model: BPMNSemanticModel, process: ProcessUnderstanding, us
         process: Il piano, con le fasi quando ci sono.
         used_ids: Gli id gia' assegnati nel modello.
     """
-    if len(model.flowNodes) > MAX_ELEMENTS_IN_ONE_VIEW:
-        fold = _Fold(model, process, used_ids)
+    on_one_sheet = process.structure is not None and process.structure.detail == "steps"
+    if len(model.flowNodes) > MAX_ELEMENTS_IN_ONE_VIEW and not on_one_sheet:
+        fold = PhaseFold(model, process, used_ids)
         fold.run()
     bound_lanes(model, process, used_ids)
 
@@ -111,7 +120,7 @@ def bound_lanes(model: BPMNSemanticModel, process: ProcessUnderstanding, used_id
         shared = [lanes[index] for index in sorted(busiest[MAX_LANES_IN_ONE_VIEW - 1:])]
         common = BPMNLane(
             id=xml_id(f"{parent_id or model.id}_other_roles", "Lane", used_ids),
-            name=_WORDS[process.language]["others"],
+            name=WORDS[process.language]["others"],
             processId=process_id,
             parentId=parent_id,
             flowNodeRefs=[ref for lane in shared for ref in lane.flowNodeRefs],
@@ -137,14 +146,14 @@ class _Exit:
     decided: bool = False
 
 
-class _Fold:
+class PhaseFold:
     """Il lavoro di `fold_into_phases` su un modello."""
 
     def __init__(self, model: BPMNSemanticModel, process: ProcessUnderstanding, used_ids: set[str]) -> None:
         self.model = model
         self.process = process
         self.used_ids = used_ids
-        self.words = _WORDS[process.language]
+        self.words = WORDS[process.language]
         self.nodes = {node.id: node for node in model.flowNodes}
         self.scope: dict[str, str] = {}
         self.label: dict[str, str] = {}
@@ -153,6 +162,16 @@ class _Fold:
         self.side_ends: set[str] = set()
 
     # --- quali passaggi in quale fase ---------------------------------------
+
+    def scopes(self) -> dict[str, str]:
+        """La fase dichiarata di ogni nodo, senza toccare il disegno; vuota per inizio, fini e cio' che nessuna tocca."""
+        self._pair_links_as_flows()
+        self._index()
+        phases = self._declared_phases()
+        self.label = {phase.id: phase.label for phase in phases}
+        self._place_nodes({step_id: phase.id for phase in phases for step_id in phase.step_ids})
+        self._keep_together_what_runs_together()
+        return self.scope
 
     def run(self) -> None:
         self._pair_links_as_flows()

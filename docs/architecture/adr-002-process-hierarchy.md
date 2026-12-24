@@ -215,3 +215,18 @@ consulente e progetto (`look_up_standard_processes`). **Al consulente DeliR non 
 catalogo** (Sohayb, 24 dicembre 2026): il testo letto dal modello non ne contiene il nome. L'attribuzione sta nel file; per il prodotto
 va scelto dove mostrarla. L'edizione intersettoriale non è inclusa: la sua
 pagina non è leggibile in automatico.
+
+**Fatto il 24 dicembre 2026: proposta, scelta e apertura.**
+
+- `PUT /v1/workspace/processes/{id}/split` applica la scelta in una transazione. Il processo di partenza resta com'è («Processo
+  completo»); accanto ne nasce uno per parte, con piano, fonti e disegno propri, in ordine in un macroprocesso con il suo nome.
+- `backend/bpmn/parts.py` taglia il piano. Dove il lavoro passa a un altro processo c'è una fine «Prosegue in «X»», dove
+  arriva un inizio o un ingresso «Arriva da «X»». Nessun passaggio si perde o si ripete. Nessuna chiamata al modello.
+- Le fonti dei processi nati sono **estratti** (`workspace_sources.extract_of`): le frasi che reggono quella parte. Non compaiono
+  nell'elenco delle fonti del progetto e si eliminano con l'originale.
+- Ripetere la scelta non crea niente. Cambiarla riusa i processi con gli stessi passaggi e archivia gli altri.
+- Il livello di dettaglio sta nel piano (`ProcessStructure.detail`): `phases` mostra le fasi, `steps` tutti i passaggi.
+- La mappa usa Call Activity e mostra l'ordine del lavoro; i ritorni li dice ogni processo con le sue fini.
+
+**Non fatto.** I collegamenti salvati e confermabili (F2): sulle lavagne del progetto fra i processi nati da una suddivisione non
+ci sono ancora frecce. Una modifica al processo completo non passa da sola ai processi separati: la schermata lo segnala.

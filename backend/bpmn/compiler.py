@@ -31,7 +31,7 @@ from backend.bpmn.collaboration import (
 from backend.bpmn.compilation_plan import build_bpmn_compilation_plan
 from backend.bpmn.data_flow import build_data_flow
 from backend.bpmn.flow_registry import FlowRegistry, sequence_flow_edges_by_endpoint
-from backend.bpmn.graph_mode import compile_graph, plan_is_a_graph, unsynchronized_parallel_meetings
+from backend.bpmn.graph_mode import compile_graph, plan_is_a_graph, started_by_event, unsynchronized_parallel_meetings
 from backend.bpmn.models import (
     ACTIVITY_NODE_TYPES,
     EVENT_DEFINITIONS_BY_NODE_TYPE,
@@ -189,6 +189,10 @@ def build_bpmn_semantic_model(
             process_by_actor=collaboration.process_by_actor,
         )
         warnings.extend(unsynchronized_parallel_meetings(nodes, registry.flows))
+        detached = _add_detached_activities(
+            process=process, nodes=nodes, step_node_by_original_id=step_node_by_original_id,
+            actor_lane_map=actor_lane_map, used_ids=used_ids, warnings=warnings,
+        )
         for decision in process.decisions:
             gateway = gateway_by_decision_id.get(decision.id)
             if gateway is None:
@@ -203,7 +207,7 @@ def build_bpmn_semantic_model(
             process=process, process_id=safe_process_id, process_name=process_name,
             collaboration=collaboration, lanes=lanes, nodes=nodes, flows=registry.flows, warnings=warnings,
             step_node_by_original_id=step_node_by_original_id, used_ids=used_ids,
-            detached_associations=[], preserve_notation=not shaped,
+            detached_associations=detached, preserve_notation=not shaped,
         )
     instantiating = next(
         (d for d in process.decisions if d.gateway_type == "event_based" and d.instantiate), None
@@ -585,6 +589,10 @@ def _place_unowned_activities(nodes: list[BPMNFlowNode], flows: list[BPMNSequenc
                     break
                 seen.add(other.id)
                 queue.extend(near.get(other.id, []))
+    # An event on the border of an activity sits where the activity ends up.
+    for node in nodes:
+        if node.type == "boundaryEvent" and node.attachedToRef in by_id:
+            node.laneId = by_id[node.attachedToRef].laneId
 
 
 def _task_type(step: ProcessStep, actors: list[ProcessActor]) -> str:
@@ -680,11 +688,6 @@ def _floating_event_paths_as_event_subprocesses(process: ProcessUnderstanding) -
     })
 
 
-def _detached(step: ProcessStep) -> bool:
-    """A step started by an event rather than by the flow: an event sub-process or a compensation."""
-    return step.type == "event_subprocess" or bool(step.compensates_step_id)
-
-
 def _loop_characteristics(
     step: ProcessStep,
 ) -> Literal["none", "multiInstanceSequential", "multiInstanceParallel"]:
@@ -732,12 +735,12 @@ def _ordered_chain_items(
     }
     chain: list[ProcessStep | ProcessEvent] = []
     for item_id in process.main_success_path or process.sequence:
-        if item_id in step_by_id and not _detached(step_by_id[item_id]):
+        if item_id in step_by_id and not started_by_event(step_by_id[item_id]):
             chain.append(step_by_id[item_id])
         elif item_id in flow_event_by_id:
             chain.append(flow_event_by_id[item_id])
     if not chain:
-        chain = [step for step in process.steps if not _detached(step)]
+        chain = [step for step in process.steps if not started_by_event(step)]
 
     placed = {item.id for item in chain}
     progressed = True
@@ -915,7 +918,7 @@ def _add_detached_activities(
     """
     associations: list[BPMNAssociation] = []
     for step in process.steps:
-        if not _detached(step):
+        if not started_by_event(step):
             continue
         lane_id = lane_for_step(step, process.actors, actor_lane_map)
         if step.type == "event_subprocess":

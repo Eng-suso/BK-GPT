@@ -779,7 +779,7 @@ def extract_plan_from_sources(
             role_of=role_of_actor(roles),
         )
         merged = consolidation.process
-        merged.structure = ProcessStructure(roles=roles)
+        merged.structure = ProcessStructure(roles=roles, detail=decided.detail if decided else "phases")
         merged.structure.phases = decide_phases(
             merged, process_name=process_name, structurer=judge, decided=decided
         )

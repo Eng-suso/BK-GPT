@@ -229,7 +229,16 @@ class ClientResponse(BaseModel):
     archive_reason: str | None = None
 
 
+class ProcessSplitSummary(BaseModel):
+    """Come il processo e' stato diviso: ``process_ids`` sono i processi che ne sono nati, in ordine."""
+
+    choice: Literal["separate", "single"]
+    detail: Literal["phases", "steps"]
+    process_ids: list[str]
+
+
 class ProjectProcessResponse(BaseModel):
+    split: ProcessSplitSummary | None = None
     process_area: str = ""
     macro_processes: list[str] = Field(default_factory=list)
     project_name: str | None = None

@@ -543,6 +543,9 @@ class ProcessStructure(BaseModel):
 
     roles: list[ProcessRole] = Field(default_factory=list)
     phases: list[ProcessPhase] = Field(default_factory=list)
+    # Quanto mostra il disegno, scelto dal consulente: una casella per fase che si
+    # apre, o tutti i passaggi su un foglio solo.
+    detail: Literal["phases", "steps"] = "phases"
 
 
 class ProcessUnderstanding(BaseModel):
