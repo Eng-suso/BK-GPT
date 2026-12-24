@@ -91,6 +91,8 @@ SILENT_EVENTS = frozenset(
 )
 
 SOURCE = "source"
+#: L'inizio del nome delle transizioni che scelgono un ramo esclusivo.
+_CHOICE = "xor:"
 SINK = "sink"
 
 #: Oltre questo numero di rami un gateway inclusivo non si espande in sottoinsiemi
@@ -503,7 +505,7 @@ def build_petri_net(bpmn_xml: str, *, relevant_elements: Iterable[str] = ()) -> 
             hub = merged_input(node_id, "xor")
             if tag in XOR_GATEWAYS and len(out) > 1:
                 for index, place in enumerate(out):
-                    silent(f"xor:{node_id}:{index}", [hub], [place])
+                    silent(f"{_CHOICE}{node_id}:{index}", [hub], [place])
             else:
                 if tag not in XOR_GATEWAYS and tag not in SILENT_EVENTS and tag not in {
                     "startEvent",
@@ -606,8 +608,12 @@ class _Tally:
     produced: int = 0
     consumed: int = 0
     missing: int = 0
+    #: I rami presi alle decisioni esclusive, in ordine.
+    choices: list[Transition] = field(default_factory=list)
 
     def fire(self, transition: Transition, marking: Marking) -> None:
+        if transition.id.startswith(_CHOICE):
+            self.choices.append(transition)
         self.consumed += len(transition.consume)
         self.produced += len(transition.produce)
         _fire(transition, marking)
@@ -999,3 +1005,53 @@ def check_conformance(
         excluded_cases=sum(cases for _, cases in dropped),
         warnings=tuple(warnings),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class BranchChoices:
+    #: Decisione -> ramo (sequence flow) -> quante volte e' stato preso. Un ramo mai preso vale zero.
+    taken: dict[str, dict[str, int]]
+    cases: int
+    fitting_cases: int
+
+    @property
+    def fitting_share(self) -> float:
+        return self.fitting_cases / self.cases if self.cases else 0.0
+
+
+def branch_choices(
+    log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None], *, max_variants: int = DEFAULT_MAX_VARIANTS
+) -> BranchChoices:
+    """Quante volte i casi che seguono il disegno prendono ogni ramo di una decisione esclusiva.
+
+    Raises:
+        ConformanceModelError: Se il BPMN non si puo' riprodurre.
+    """
+    net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
+    known = set(net.by_element)
+    traces: Counter[tuple[str, ...]] = Counter()
+    for events in log.cases().values():
+        elements = (mapping.get(event.activity) for event in events)
+        traces[tuple(e for e in elements if e and e in known)] += 1
+
+    taken: dict[str, dict[str, int]] = {}
+    for transition in net.transitions:
+        if transition.id.startswith(_CHOICE):
+            gateway, flow = _choice(transition)
+            taken.setdefault(gateway, {})[flow] = 0
+    fitting = 0
+    for elements, cases in traces.most_common(max_variants):
+        tally, _, final = replay_trace(net, list(elements))
+        if not elements or tally.missing or not final[SINK] or any(c for p, c in final.items() if p != SINK):
+            continue
+        fitting += cases
+        for transition in tally.choices:
+            gateway, flow = _choice(transition)
+            taken[gateway][flow] += cases
+    return BranchChoices({g: flows for g, flows in taken.items() if any(flows.values())}, sum(traces.values()), fitting)
+
+
+def _choice(transition: Transition) -> tuple[str, str]:
+    """La decisione e il ramo di una transizione esclusiva."""
+    gateway = transition.id.removeprefix(_CHOICE).rsplit(":", 1)[0]
+    return gateway, transition.produce[0].removeprefix("flow:")

@@ -187,17 +187,28 @@ def _written(found: _Found, text: str) -> bool:
 _WEEKDAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
 
 
+_DAY = 86_400
+_OFFICE_WEEK = [(day * _DAY + 9 * 3600, day * _DAY + 17 * 3600) for day in range(5)]
+
+
+def week_windows(calendar: SimCalendarConfig | None) -> list[tuple[float, float]]:
+    """Gli orari di lavoro della settimana, in secondi dal lunedi' a mezzanotte; senza calendario, 40 ore a settimana."""
+    windows: list[tuple[float, float]] = []
+    for period in calendar.periods if calendar else []:
+        first, last = _WEEKDAYS.index(period.from_day), _WEEKDAYS.index(period.to_day)
+        for step in range((last - first) % 7 + 1):
+            day = (first + step) % 7 * _DAY
+            begin, end = _clock(period.begin) * 60, _clock(period.end) * 60
+            if end > begin:
+                windows.append((day + begin, day + end))
+    return windows or list(_OFFICE_WEEK)
+
+
 def working_minutes(calendar: SimCalendarConfig | None) -> dict[str, float]:
     """Quanti minuti di lavoro ha ogni periodo nel calendario; senza calendario, 40 ore a settimana."""
-    by_day = dict.fromkeys(_WEEKDAYS, 0.0)
-    for period in calendar.periods if calendar else []:
-        start, end = _WEEKDAYS.index(period.from_day), _WEEKDAYS.index(period.to_day)
-        days = _WEEKDAYS[start:end + 1] if start <= end else _WEEKDAYS[start:] + _WEEKDAYS[:end + 1]
-        length = _clock(period.end) - _clock(period.begin)
-        for day in days:
-            by_day[day] += length
-    week = sum(by_day.values()) or 2400.0
-    open_days = sum(1 for minutes in by_day.values() if minutes) or 5
+    windows = week_windows(calendar)
+    week = sum(end - start for start, end in windows) / 60
+    open_days = len({start // _DAY for start, _ in windows})
     return {"minute": 1.0, "hour": 60.0, "day": week / open_days, "week": week, "month": week * 52 / 12, "year": week * 52}
 
 
