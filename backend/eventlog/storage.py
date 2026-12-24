@@ -54,6 +54,24 @@ class JobRunning(ValueError):
     """Il log ha gia' un'analisi in corso."""
 
 
+class MappingChanged(ValueError):
+    """Chi salva e' partito da un mapping che nel frattempo un collega ha cambiato."""
+
+    def __init__(self) -> None:
+        super().__init__("Un collega, o un'altra finestra, ha cambiato le colonne di questo log: ricaricalo prima di salvare.")
+
+
+@dataclass(frozen=True, slots=True)
+class Seen:
+    """Quando era stato salvato il mapping che il consulente aveva davanti; ``None`` = il log non era ancora mappato."""
+
+    mapped_at: str | None
+
+    def check(self, row: WorkspaceEventLog) -> None:
+        if row.mapped_at != self.mapped_at:
+            raise MappingChanged
+
+
 @dataclass(frozen=True, slots=True)
 class NewEventLog:
     process_id: str
@@ -81,6 +99,8 @@ class AnalysisRecord:
     activities: ActivityMatchReportResponse
     resources: ResourceMatchReportResponse
     summary: dict[str, Any] | None
+    #: Assente = chi scrive non parte da una schermata, e non c'e' niente da confrontare.
+    seen: Seen | None = None
 
 
 def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None:
@@ -253,6 +273,7 @@ def save_analysis(event_log_id: str, record: AnalysisRecord, *, token: str | Non
 
     Raises:
         JobReplaced: nel frattempo un'altra analisi, o un altro separatore, ha preso il suo posto.
+        MappingChanged: il mapping salvato non e' piu' quello da cui e' partito chi scrive.
     """
     with workspace_connection() as session:
         row = _locked(session, event_log_id)
@@ -263,6 +284,8 @@ def save_analysis(event_log_id: str, record: AnalysisRecord, *, token: str | Non
             raise JobReplaced
         if token is None and job is not None and job.alive:
             raise JobRunning(_RUNNING.format(name=row.name))
+        if record.seen is not None:
+            record.seen.check(row)
         row.delimiter = record.delimiter
         row.status = "mapped"
         row.mapping_json = record.mapping.model_dump_json()
@@ -309,8 +332,8 @@ class Job:
         return self.status == "running" and time.time() - self.beat < JOB_SILENCE_SECONDS
 
 
-def start_job(event_log_id: str, token: str) -> EventLogResponse | None:
-    """Prenota il log per un'analisi. ``None`` se non c'e'; ``JobRunning`` se ne ha gia' una."""
+def start_job(event_log_id: str, token: str, seen: Seen | None = None) -> EventLogResponse | None:
+    """Prenota il log per un'analisi. ``None`` se non c'e'; ``JobRunning`` se ne ha gia' una, ``MappingChanged`` se e' cambiato."""
     with workspace_connection() as session:
         row = _locked(session, event_log_id)
         if row is None:
@@ -318,6 +341,8 @@ def start_job(event_log_id: str, token: str) -> EventLogResponse | None:
         job = _job(row.job_json)
         if job is not None and job.alive:
             raise JobRunning(_RUNNING.format(name=row.name))
+        if seen is not None:
+            seen.check(row)
         row.job_json = json.dumps(asdict(Job(token, "running", "waiting", 0.0, time.time())))
         session.flush()
         return _log_response(session, row)

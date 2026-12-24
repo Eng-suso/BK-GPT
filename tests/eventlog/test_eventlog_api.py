@@ -1,6 +1,7 @@
 """API di import degli event log: upload, anteprima, mapping, template, tenant."""
 
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -511,3 +512,41 @@ def test_comparison_reads_the_mapped_log_and_explains_bad_choices(client):
     assert body["transition"]["spread"]["typical"] > 0
     assert client.get(url, params={"step": "Inventato"}, headers=headers).status_code == 422
     assert client.get(url, headers=_tenant()).status_code == 404
+
+
+def test_a_colleague_s_mapping_is_not_overwritten_in_silence(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers)).json()
+    url = f"/v1/workspace/event-logs/{log['id']}"
+
+    def save(seen: str | None, **changes):
+        return client.post(f"{url}/mapping", headers=headers, json={"mapping": {**MAPPING, **changes}, "seen_mapped_at": seen})
+
+    # Due consulenti aprono lo stesso log non ancora mappato: vince il primo che salva.
+    first = save(None)
+    assert first.status_code == 200, first.text
+    second = save(None, resource=None)
+    assert second.status_code == 409
+    assert "collega" in second.json()["error"]["message"]
+    kept = client.get(url, headers=headers).json()
+    assert kept["mapping"]["resource"] == MAPPING["resource"]
+
+    # Ricaricato il log, la modifica passa.
+    assert save(kept["mapped_at"], resource=None).status_code == 200
+    assert client.get(url, headers=headers).json()["mapping"]["resource"] is None
+
+
+def test_of_many_consultants_saving_together_exactly_one_wins(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers)).json()
+
+    def save(number: int) -> int:
+        body = {"mapping": {**MAPPING, "joiner": f"-{number}-"}, "seen_mapped_at": None}
+        return client.post(f"/v1/workspace/event-logs/{log['id']}/mapping", headers=headers, json=body).status_code
+
+    with ThreadPoolExecutor(max_workers=6) as consultants:
+        answers = list(consultants.map(save, range(6)))
+
+    assert sorted(answers) == [200, 409, 409, 409, 409, 409]
+    saved = client.get(f"/v1/workspace/event-logs/{log['id']}", headers=headers).json()
+    assert saved["mapping"]["joiner"] == f"-{answers.index(200)}-"

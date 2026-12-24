@@ -98,6 +98,9 @@ class ApplyEventLogMappingRequest(BaseModel):
     # Risorsa del log -> risorsa del modello (None = ignorata). Assente: solo
     # nomi identici.
     resource_matches: dict[str, str | None] | None = None
+    # Il ``mapped_at`` del log che il consulente aveva davanti (null = non ancora mappato): se un collega
+    # ha salvato nel frattempo la richiesta si ferma. Assente: nessun confronto.
+    seen_mapped_at: str | None = None
 
     @model_validator(mode="after")
     def _one_source(self):
