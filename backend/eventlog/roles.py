@@ -10,7 +10,7 @@ L'idea e' il raffinamento delle etichette (Lu, Fahland, van den Biggelaar, van d
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 from math import log2
@@ -79,12 +79,21 @@ def likely_roles(log: Counter[Trace]) -> Iterator[str]:
 
 
 def role_of(log: Counter[Trace], step: str) -> Role | None:
-    """La divisione delle comparse di ``step`` in due gruppi (k-means), o ``None`` se uno sarebbe quasi vuoto."""
+    """La divisione delle comparse di ``step`` in due gruppi (k-means), o ``None`` se uno sarebbe quasi vuoto.
+
+    Si parte da due divisioni: la direzione in cui i vicini cambiano di piu', e la prima comparsa contro la seconda
+    nei casi che ne hanno due. Vale quella che spiega meglio i passi accanto.
+    """
     windows: Counter[tuple[Trace, int]] = Counter()
+    #: Quante volte ogni tratto e' della prima e della seconda di due comparse.
+    order: defaultdict[tuple[Trace, int], list[int]] = defaultdict(lambda: [0, 0])
     for trace, times in log.items():
-        for at, name in enumerate(trace):
-            if name == step:
-                windows[_window(trace, at)] += times
+        places = [at for at, name in enumerate(trace) if name == step]
+        for which, at in enumerate(places):
+            window = _window(trace, at)
+            windows[window] += times
+            if len(places) == 2:
+                order[window][which] += times
     around = [_around(*window) for window in windows]
     known = {what: at for at, what in enumerate(sorted({what for near in around for what in near}))}
     points = np.zeros((len(around), len(known)))
@@ -92,29 +101,44 @@ def role_of(log: Counter[Trace], step: str) -> Role | None:
         for what, weight in near.items():
             points[row, known[what]] = weight
     times = np.array(list(windows.values()), float)
-    second = _two_groups(points, times)
-    if second is None or not _RARE <= times[second].sum() / times.sum() <= 1 - _RARE:
-        return None
-    one, other = (np.average(points[group], axis=0, weights=times[group]) for group in (~second, second))
-    return Role(step, dict(zip(known, (other - one).tolist(), strict=True)), float(other @ other - one @ one) / 2)
-
-
-def _two_groups(points: NDArray[np.float64], times: NDArray[np.float64]) -> NDArray[np.bool_] | None:
-    """Vero per i punti del secondo gruppo. Si parte dalla direzione in cui differiscono di piu'."""
     if len(points) < 2:
         return None
-    centred = points - np.average(points, axis=0, weights=times)
-    widest = np.linalg.eigh((centred * times[:, None]).T @ centred)[1][:, -1]
-    second: NDArray[np.bool_] = centred @ widest > 0
+    starts = [_widest(points, times)]
+    in_order = np.array([order[window] if window in order else (0, 0) for window in windows], float)
+    if (in_order.sum(axis=0) >= _RARE * times.sum()).all():
+        starts.append(_closer(points, in_order[:, 0], in_order[:, 1]))
+    found = [role for start in starts if (role := _role(step, points, times, list(known), start)) is not None]
+    return max(found, key=lambda role: _explained(role, log), default=None)
+
+
+def _role(
+    step: str, points: NDArray[np.float64], times: NDArray[np.float64], known: list[_Near], second: NDArray[np.bool_]
+) -> Role | None:
     for _ in range(_ROUNDS):
         if second.all() or not second.any():
             return None
-        far = [((points - np.average(points[group], axis=0, weights=times[group])) ** 2).sum(axis=1) for group in (~second, second)]
-        closer = far[1] < far[0]
+        closer = _closer(points, times * ~second, times * second)
         if (closer == second).all():
             break
         second = closer
-    return None if second.all() or not second.any() else second
+    if not _RARE <= times[second].sum() / times.sum() <= 1 - _RARE:
+        return None
+    one, other = (np.average(points, axis=0, weights=times * group) for group in (~second, second))
+    return Role(step, dict(zip(known, (other - one).tolist(), strict=True)), float(other @ other - one @ one) / 2)
+
+
+def _widest(points: NDArray[np.float64], times: NDArray[np.float64]) -> NDArray[np.bool_]:
+    """La divisione lungo la direzione in cui i punti differiscono di piu'."""
+    centred = points - np.average(points, axis=0, weights=times)
+    second: NDArray[np.bool_] = centred @ np.linalg.eigh((centred * times[:, None]).T @ centred)[1][:, -1] > 0
+    return second
+
+
+def _closer(points: NDArray[np.float64], one: NDArray[np.float64], other: NDArray[np.float64]) -> NDArray[np.bool_]:
+    """Vero per i punti piu' vicini al centro del secondo gruppo. ``one`` e ``other``: quanto pesa ogni punto nei due."""
+    far = [((points - np.average(points, axis=0, weights=group)) ** 2).sum(axis=1) for group in (one, other)]
+    second: NDArray[np.bool_] = far[1] < far[0]
+    return second
 
 
 def _explained(role: Role, log: Counter[Trace]) -> float:
