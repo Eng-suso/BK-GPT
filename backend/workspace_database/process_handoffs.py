@@ -99,7 +99,8 @@ def decide_process_handoff(client_id: str, from_id: str, to_id: str, decision: D
         if row is None:
             row = WorkspaceProcessHandoff(
                 from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(),
-                origin="name" if shared else "consultant", goes_back=False, events_json="[]",
+                origin="name" if shared else "consultant",
+                goes_back=_comes_before(session, to_id, from_id), events_json="[]",
             )
             session.add(row)
         # La decisione poggia su quello che i disegni dicono oggi.
@@ -174,6 +175,25 @@ def _lock_pair(session: Session, client_id: str, from_id: str, to_id: str) -> No
     ))
     if len(found) < 2:
         raise HandoffNotFound("Processo non trovato in questa azienda.")
+
+
+def _comes_before(session: Session, first: str, last: str) -> bool:
+    """Se dal primo processo il lavoro arriva gia' all'ultimo: un collegamento al contrario e' un ritorno."""
+    onward: dict[str, list[str]] = {}
+    for source, target in session.execute(
+        select(WorkspaceProcessHandoff.from_process_id, WorkspaceProcessHandoff.to_process_id).where(
+            WorkspaceProcessHandoff.tenant_id == tenant_id(), WorkspaceProcessHandoff.state != "rejected",
+            WorkspaceProcessHandoff.goes_back.is_(False),
+        )
+    ):
+        onward.setdefault(source, []).append(target)
+    seen, waiting = {first}, [first]
+    while waiting:
+        for target in onward.get(waiting.pop(), []):
+            if target not in seen:
+                seen.add(target)
+                waiting.append(target)
+    return last in seen
 
 
 def _drawings(session: Session, process_ids: Iterable[str]) -> dict[str, Boundaries | None]:
