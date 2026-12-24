@@ -12,6 +12,8 @@ comuni nei processi veri, e una quota fissa per i percorsi rari ne sbaglia una q
   passi. Un tratto cosi' resta un percorso (``flow``): ogni passo con quelli che lo
   seguono. In BPMN sono gateway esclusivi, e non puo' bloccarsi.
 - **gruppi di passi insieme dentro un ciclo**: diventano un nodo solo del percorso.
+- **un giro intero con rami paralleli che si ripete** (``passes``), e **una scelta dentro un ramo parallelo**
+  (``_with_choices``): passo per passo sembrano rami indipendenti.
 - **quanto raro e' un errore dipende dal log.** Si provano piu' quote e si tiene il disegno
   che riconosce meglio casi mai usati per farlo dagli stessi casi alterati - un passo
   tolto, spostato o ripetuto (``Trial.worth``);
@@ -24,7 +26,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import pairwise
+from itertools import combinations, pairwise
 from math import lgamma
 
 from backend.eventlog.discovery import (
@@ -40,6 +42,7 @@ from backend.eventlog.discovery import (
     split_together,
     tidy,
 )
+from backend.eventlog.passes import passes
 from backend.eventlog.paths import Paths
 from backend.eventlog.roles import Role, likely_roles, role_of, together
 from backend.eventlog.trial import Trial, held_out
@@ -51,8 +54,12 @@ SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
 _ORDERED = 5.5
 #: Due passi stanno insieme solo se i loro due ordini sono almeno questa quota delle volte che succedono.
 _TOGETHER_SHARE = 0.05
+#: Casi in cui due parti indipendenti dovrebbero capitare insieme, per dire che non e' un caso se non succede mai.
+_EXPECTED = 8
 #: Distinguere un'attivita' in piu' deve far salire il giudizio almeno di tanto; oltre ``_GOOD`` (il massimo e' 1,1) non si cerca.
 _GAIN, _GOOD = 0.01, 1.08
+#: Quanto sotto il migliore puo' stare una divisione perche' valga la pena di provarla con tutte le quote.
+_PROMISING = 0.03
 #: Quanto conta la precision nel giudizio.
 _PRECISE = 0.1
 #: Quanto puo' scendere il giudizio quando il disegno si rifa' su tutti i casi.
@@ -120,18 +127,27 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
     """Il disegno migliore dopo aver distinto le attivita' che stanno in due punti, se ce ne sono.
 
     Si distinguono una sull'altra, dalla piu' probabile: due attivita' ripetute negli stessi due punti
-    migliorano il disegno solo insieme. Poi si tolgono quelle che non servivano.
+    migliorano il disegno solo insieme. Ognuna si prova anche sul disegno migliore trovato fin li', che una
+    divisione sbagliata non deve nascondere. Poi si tolgono quelle che non servivano.
     """
     if plain.worth >= _GOOD:
         return plain
     best = last = plain
     for step in likely_roles(trial.used):
-        role = role_of(last.log, step)
-        if role is None:
-            continue
-        last = _best_share(trial, role.apart(last.log), (*last.roles, role))
-        if last.worth >= best.worth + _GAIN * (len(last.roles) - len(best.roles)):
-            best = last
+        for base in (last, best) if best is not last else (last,):
+            role = role_of(base.log, step)
+            if role is None:
+                continue
+            log, roles = role.apart(base.log), (*base.roles, role)
+            # Quasi sempre bastano le quote vicine a dire che la divisione non serve.
+            at = SHARES.index(base.share)
+            tried = _best_share(trial, log, roles, SHARES[max(at - 1, 0):at + 2])
+            if tried.worth >= best.worth - _PROMISING:
+                tried = _best_share(trial, log, roles)
+            if base is last:
+                last = tried
+            if tried.worth >= best.worth + _GAIN * (len(tried.roles) - len(best.roles)):
+                best = tried
     for role in best.roles[:-1]:
         fewer = tuple(other for other in best.roles if other is not role)
         log = trial.used
@@ -169,7 +185,16 @@ class _AdaptiveMiner:
             return Block("choice", cases, children=tuple(self.mine(part) for part in split_choice(log, parts) if part))
         if len(parts := in_order(graph)) > 1:
             return Block("sequence", cases, children=tuple(map(self.mine, split_order(log, parts))))
-        if len(parts := _independent(follows)) > 1:
+        parts = _independent(follows)
+        if len(parts) > 1:
+            parts = _with_choices(parts, log)
+            back = [part for part in parts if any(_seen_again(trace, part) for trace in log)]
+            # Se si ripetono insieme e' un giro solo, non tanti cicli indipendenti.
+            if len(back) > 1 and (found := passes(_only(log, joined := frozenset(step for part in back for step in part)))):
+                if len(back) == len(parts):
+                    return Block("loop", cases, children=tuple(map(self.mine, found)))
+                parts = sorted([joined, *(part for part in parts if part not in back)], key=min)
+        if len(parts) > 1:
             return Block("parallel", cases, children=tuple(map(self.mine, split_together(log, parts))))
         return self._path(log)
 
@@ -301,6 +326,48 @@ class _Relations:
 
     def between(self, one: frozenset[str], other: frozenset[str]) -> float:
         return sum(self.evidence.get((min(a, b), max(a, b)), 0.0) for a in one for b in other)
+
+
+def _seen_again(trace: Trace, part: frozenset[str]) -> bool:
+    mine = [step for step in trace if step in part]
+    return len(set(mine)) < len(mine)
+
+
+def _only(log: Counter[Trace], steps: frozenset[str]) -> Counter[Trace]:
+    found: Counter[Trace] = Counter()
+    for trace, times in log.items():
+        found[tuple(step for step in trace if step in steps)] += times
+    return found
+
+
+def _with_choices(parts: list[frozenset[str]], log: Counter[Trace]) -> list[frozenset[str]]:
+    """Le parti che non capitano mai nello stesso caso non sono indipendenti: sono strade di una scelta, una parte sola."""
+    of = {step: at for at, part in enumerate(parts) for step in part}
+    having: Counter[int] = Counter()
+    both: Counter[tuple[int, int]] = Counter()
+    for trace, times in log.items():
+        here = sorted({of[step] for step in trace})
+        having.update(dict.fromkeys(here, times))
+        both.update(dict.fromkeys(combinations(here, 2), times))
+    cases = log.total()
+    apart = {
+        (one, other) for one, other in combinations(range(len(parts)), 2)
+        if having[one] * having[other] >= _EXPECTED * cases
+        and both[one, other] <= _TOGETHER_SHARE * min(having[one], having[other])
+    }
+    choices = Groups(range(len(parts)))
+    for one, other in apart:
+        choices.join(one, other)
+    found = []
+    for choice in choices.parts():
+        # E' una scelta solo se si divide in strade: fra due strade diverse non capita mai insieme niente.
+        ways = Groups(choice)
+        for one, other in combinations(sorted(choice), 2):
+            if (one, other) not in apart:
+                ways.join(one, other)
+        whole = [frozenset(step for at in choice for step in parts[at])]
+        found += whole if len(ways.parts()) > 1 else [parts[at] for at in sorted(choice)]
+    return sorted(found, key=min)
 
 
 def _independent(follows: Follows) -> list[frozenset[str]]:
