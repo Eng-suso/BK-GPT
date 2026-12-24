@@ -1074,6 +1074,20 @@ class SourceGraph:
 _DIVERGENCE_SEVERITY = {"incompatible": "high", "tension_to_explore": "medium"}
 
 
+def _resolution_question(divergence: SourceDivergence) -> str:
+    """Cosa chiedere per chiudere la divergenza; niente se le due cose si completano.
+
+    Una regola aggiornata e quella di prima si completano: chiedere quale vale
+    riapre un dubbio che la data ha gia' sciolto.
+    """
+    if divergence.divergence_type == "complementary":
+        return ""
+    return (
+        f"Quale vale: «{divergence.statement}» ({divergence.source_name}) "
+        f"o «{divergence.other_statement}» ({divergence.other_source_name})?"
+    )
+
+
 def write_source_claims(
     *,
     consultant_id: str,
@@ -1224,10 +1238,7 @@ def write_source_claims(
                 project_id=project_id, process_id=process_id,
                 conflicting_claim_ids=[claim_ids[divergence.ordinal], divergence.other_claim_id],
                 conflicting_statements=[divergence.statement, divergence.other_statement],
-                resolution_question=(
-                    f"Quale vale: «{divergence.statement}» ({divergence.source_name}) "
-                    f"o «{divergence.other_statement}» ({divergence.other_source_name})?"
-                ),
+                resolution_question=_resolution_question(divergence),
                 severity=_DIVERGENCE_SEVERITY.get(divergence.divergence_type, "low"),
                 divergence_type=divergence.divergence_type,
                 affected_process_ids=[str(process_id)] if process_id else None,
