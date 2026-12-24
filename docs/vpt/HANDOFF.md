@@ -1,6 +1,20 @@
 # Dove siamo adesso
 
-## Architettura dei processi: F1 pronto (2026-12-23)
+## SIM-PRE: simulazione precompilata dalle interviste (2026-12-24, in corso)
+
+Branch `claude/sweet-hopper-l0d8xk`, senza PR. Regole di Sohayb: DeliR prepara, il consulente cambia quello che vuole quando vuole; niente
+va tolto, solo riorganizzato; nomi da prodotto enterprise, niente frasi. Vale anche per gli indicatori.
+
+- **Indicatori**: un nome solo per ogni KPI in tutte le schermate (tabella nella voce di `LOG.md`). La definizione sta nel testo di aiuto.
+- **Punto 1, «Revisione parametri»**: prima sezione di «Configura scenario», solo per l'AS-IS. Backend `backend/simulation/parameter_proposals.py`
+  (`POST .../simulation-parameters`): il modello indica affermazione, elemento e numero, il codice verifica e converte. Frontend
+  `parameterReview.ts` (regole) e `ParameterReview.tsx`; l'origine sta nella bozza, `parameterOrigins`.
+- **Da fare subito**: provare la lettura col modello vero e cronometrare il percorso (meta: meno di 10 minuti). Il progetto OpenAI risponde 429
+  per limite di spesa: senza modello restano solo le durate citate accanto al nome dell'attività, da scegliere a mano.
+- **Poi**: punto 2, event log caricato anche dalle Fonti; punto 3, misurato accanto al dichiarato anche per arrivi, quote e risorse (oggi solo durate).
+  Riordino dei passi dell'event log: Preparazione dati, Analisi del processo, Conformità, Validazione.
+
+## Architettura dei processi: F1 fatto (2026-12-23, PR #293)
 
 I macroprocessi sono oggetti: padre, responsabile, posto e processi in ordine (ADR-002, D1 e D2). Backend in
 `backend/workspace_database/macro_processes.py`, API `/v1/workspace/clients/{id}/macro-processes`, migrazione workspace
@@ -9,7 +23,7 @@ sulla lavagna della PR #292: `ProcessBoard.tsx` (gruppi, ordine, responsabile) e
 finestra cambia lo stesso oggetto e il riquadro resta al suo posto (`map_layout.py`). La scheda del processo li scrive per nome.
 Ogni scrittura passa da `lock_companies`: usarla anche per i collegamenti di F2.
 
-F1 è sul branch `claude/sweet-hopper-l0d8xk`, PR aperta con il via di Sohayb. Prossimo: F2, collegamenti
+F1 è su `main`. Prossimo, dopo SIM-PRE: F2, collegamenti
 salvati e confermabili. Prima di creare tabelle rileggere `event_log_links` (M5b).
 
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
@@ -34,7 +48,7 @@ valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backe
 `ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
 Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
 
-Prossimi, nell'ordine: F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+Prossimi, nell'ordine: SIM-PRE, F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
 
 ## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
 
