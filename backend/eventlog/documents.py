@@ -161,6 +161,9 @@ class DocumentsReport:
     #: Colonne numeriche uguali su tutti i documenti di un caso: non dicono l'importo del singolo.
     flat_amounts: tuple[str, ...]
     amount: str | None
+    #: Registrazioni in piu' di un documento gia' contato nel caso: stesso numero e stesso importo.
+    #: Possono essere una fattura scritta per ogni consegna o due pagamenti uguali: lo sa il consulente.
+    copies: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,7 +232,7 @@ def suggest_kinds(log: EventLog) -> tuple[DocumentKind, ...]:
 def match_documents(
     log: EventLog, table: Table, mapping: ColumnMapping, *,
     kinds: Sequence[DocumentKind] = (), reference: str | None = None,
-    amount: str | None = None, tolerance: Tolerance = Tolerance(),
+    amount: str | None = None, tolerance: Tolerance = Tolerance(), once: bool = False,
 ) -> DocumentsReport:
     """Tutti i documenti del log con il loro esito. Senza scelte, i documenti riconosciuti dal nome.
 
@@ -237,7 +240,7 @@ def match_documents(
         UnknownChoice: un passo che il log non ha, o una colonna che non e' il numero o l'importo del documento.
         ValueError: il log non ha eventi validi.
     """
-    matcher = _Matcher(log, table, mapping, kinds, reference, amount, tolerance)
+    matcher = _Matcher(log, table, mapping, kinds, reference, amount, tolerance, once)
     return DocumentsReport(
         cases=len(log.cases()),
         steps=matcher.steps,
@@ -248,16 +251,17 @@ def match_documents(
         amounts=matcher.amounts,
         flat_amounts=matcher.flat_amounts,
         amount=amount,
+        copies=matcher.copies(),
     )
 
 
 def document_cases(
     log: EventLog, table: Table, mapping: ColumnMapping, *,
     kinds: Sequence[DocumentKind], reference: str | None, pair: int, finding: Finding, offset: int, limit: int,
-    amount: str | None = None, tolerance: Tolerance = Tolerance(),
+    amount: str | None = None, tolerance: Tolerance = Tolerance(), once: bool = False,
 ) -> tuple[int, list[FoundCase]]:
     """Quanti casi hanno quell'esito fra due documenti, e una pagina di loro."""
-    matcher = _Matcher(log, table, mapping, kinds, reference, amount, tolerance)
+    matcher = _Matcher(log, table, mapping, kinds, reference, amount, tolerance, once)
     if pair >= len(matcher.kinds) - 1:
         raise UnknownChoice("Questi due documenti non sono fra quelli scelti.")
     rows: dict[str, list[int]] = {}
@@ -286,7 +290,7 @@ def document_cases(
 class _Matcher:
     def __init__(
         self, log: EventLog, table: Table, mapping: ColumnMapping, kinds: Sequence[DocumentKind], reference: str | None,
-        amount: str | None = None, tolerance: Tolerance = Tolerance(),
+        amount: str | None = None, tolerance: Tolerance = Tolerance(), once: bool = False,
     ) -> None:
         if not log.events:
             raise ValueError("Il log non contiene eventi validi: non ci sono documenti da associare.")
@@ -295,7 +299,9 @@ class _Matcher:
         self._check_kinds()
         self._table = table
         self._cases = log.cases()
-        self.amounts, self.flat_amounts, decimals = self._amount_columns(mapping)
+        own, flat, decimals = self._amount_columns(mapping)
+        # Il numero scelto per riconoscere il documento non e' un importo.
+        self.amounts, self.flat_amounts = (tuple(name for name in names if name != reference) for names in (own, flat))
         self.references = tuple(name for name in self._reference_columns(mapping) if name not in decimals)
         if reference is not None and reference not in self.references:
             raise UnknownChoice(f"La colonna «{reference}» non distingue un documento dall'altro.")
@@ -303,6 +309,7 @@ class _Matcher:
             raise UnknownChoice(f"La colonna «{amount}» non contiene importi o quantità.")
         self._mapping = mapping
         self._tolerance = tolerance
+        self._once = once
         self._amount = table.header.index(amount) if amount is not None else None
         column = table.header.index(reference) if reference is not None else None
         self._stacks = {case: self._read(events, column) for case, events in self._cases.items()}
@@ -407,7 +414,13 @@ class _Matcher:
         for case in self._stacks:
             first, second = self.stacks(case, position)
             if first.valid and second.valid:
-                yield case, _balance(first.valid, second.valid, self._tolerance)
+                counted = _distinct if self._once else list
+                yield case, _balance(counted(first.valid), counted(second.valid), self._tolerance)
+
+    def copies(self) -> int:
+        if self._amount is None:
+            return 0
+        return sum(len(stack.valid) - len(_distinct(stack.valid)) for stacks in self._stacks.values() for stack in stacks)
 
     def _balance_report(self, position: int) -> Balance | None:
         if self._amount is None:
@@ -492,6 +505,19 @@ class _Matcher:
         """I documenti annullati che spiegano l'esito."""
         side = {"first_cancelled": position, "second_cancelled": position + 1}.get(finding)
         return self._stacks[case][side].cancelled if side is not None else []
+
+
+def _distinct(documents: list[_Document]) -> list[_Document]:
+    """La prima registrazione di ogni documento: senza numero o senza importo ognuna vale per se'."""
+    seen: set[tuple[str, float]] = set()
+    kept = []
+    for document in documents:
+        if document.reference and document.amount is not None:
+            if (key := (document.reference, document.amount)) in seen:
+                continue
+            seen.add(key)
+        kept.append(document)
+    return kept
 
 
 def _balance(firsts: list[_Document], seconds: list[_Document], tolerance: Tolerance) -> Literal["balanced", "unknown", Compared]:

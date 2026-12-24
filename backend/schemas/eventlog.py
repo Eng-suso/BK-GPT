@@ -486,6 +486,7 @@ class EventLogDocumentsResponse(BaseModel):
     amounts: list[str]
     flat_amounts: list[str]
     amount: str | None
+    copies: int
 
 
 class DocumentCaseResponse(BaseModel):

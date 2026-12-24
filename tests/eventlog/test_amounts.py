@@ -118,3 +118,23 @@ def test_an_amount_is_never_offered_as_the_document_number() -> None:
     assert match_documents(*_trips(trips), kinds=KINDS).references == ()
     whole = {trip: [(step, day, weight.replace(",", "")) for step, day, weight in steps] for trip, steps in trips.items()}
     assert match_documents(*_trips(whole), kinds=KINDS).references == ("chili",)
+
+
+def test_a_document_recorded_several_times_counts_once_only_when_asked() -> None:
+    header = ("viaggio", "evento", "quando", "ddt", "chili")
+    rows = []
+    for trip in range(6):
+        rows += [
+            (f"t{trip}", "Carica collo", f"2026-05-0{day}T08:00:00", f"D{trip}{number}", chili)
+            # Lo stesso documento scritto due volte, con l'intero peso.
+            for day, number, chili in ((1, 1, "10"), (2, 1, "10"), (3, 2, "7"))
+        ]
+        rows += [(f"t{trip}", "Consegna bolla", f"2026-05-0{day}T18:00:00", f"D{trip}{number}", chili) for day, number, chili in ((4, 1, "10"), (5, 2, "7"))]
+    table = Table(header=header, rows=tuple(rows))
+    mapping = ColumnMapping(case_id=("viaggio",), activity=("evento",), end="quando")
+    log = apply_mapping(table, mapping)[0]
+    plain = match_documents(log, table, mapping, kinds=KINDS, reference="ddt", amount="chili")
+    once = match_documents(log, table, mapping, kinds=KINDS, reference="ddt", amount="chili", once=True)
+    assert plain.copies == once.copies == 6
+    assert "ddt" not in (*plain.amounts, *plain.flat_amounts)
+    assert plain.pairs[0].balance.under == 6 and once.pairs[0].balance.balanced == 6

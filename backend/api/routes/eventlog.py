@@ -336,9 +336,10 @@ def _document_choices(
     amount: str | None = Query(None, max_length=500, description="La colonna con importo o quantita' del documento."),
     tolerance_percent: float = Query(0, ge=0, le=100, allow_inf_nan=False),
     tolerance_value: float = Query(0, ge=0, allow_inf_nan=False),
+    once: bool = Query(False, description="Nei totali, stesso numero e stesso importo contano una volta."),
 ) -> dict[str, Any]:
     tolerance = Tolerance(share=tolerance_percent / 100, absolute=tolerance_value)
-    return {"kinds": tuple(kinds), "reference": reference, "amount": amount, "tolerance": tolerance}
+    return {"kinds": tuple(kinds), "reference": reference, "amount": amount, "tolerance": tolerance, "once": once}
 
 
 @router.get("/event-logs/{event_log_id}/documents")

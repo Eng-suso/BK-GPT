@@ -28,6 +28,7 @@ import pytest
 
 from backend.eventlog.comparisons import compare_groups
 from backend.eventlog.discovery import discover
+from backend.eventlog.diagnostics import diagnose
 from backend.eventlog.documents import DocumentKind, document_cases, match_documents
 from backend.eventlog.drawing import draw
 from backend.eventlog.links import find_link, link_cases, read_codes
@@ -253,6 +254,41 @@ def test_m5_the_number_of_the_document_finds_the_true_links(dice: random.Random)
     assert sum(item.firsts for item in pair.outcomes if item.outcome == "no_second") == alone
     total, page = document_cases(log, table, MAPPING, kinds=kinds, reference="numero", pair=0, finding="repeated", offset=0, limit=100)
     assert (total, {found.case_id for found in page}) == (len(twice), twice)
+
+
+def test_core_m5_the_totals_of_every_case(dice: random.Random) -> None:
+    """Il saldo rifatto da capo: chi supera, chi resta sotto, chi torna solo alla fine."""
+    rows: list[Row] = []
+    expected: Counter[str] = Counter()
+    for case in range(60):
+        moments = sorted(dice.sample(range(300_000), dice.randint(2, 6)))
+        documents = [(dice.choice(("fattura", "paga")), at, dice.randint(1, 4)) for at in moments]
+        rows += [(f"c{case}", step, at, "", str(amount)) for step, at, amount in documents]
+        if {step for step, *_ in documents} != {"fattura", "paga"}:
+            continue
+        running, highest = 0, 0
+        for step, _, amount in documents:
+            running += amount if step == "paga" else -amount
+            highest = max(highest, running)
+        expected["over" if running > 0 else "under" if running < 0 else "ahead" if highest > 0 else "balanced"] += 1
+    kinds = [DocumentKind("fattura"), DocumentKind("paga")]
+    balance = match_documents(*_read(rows), MAPPING, kinds=kinds, amount="numero").pairs[0].balance
+    assert balance is not None and balance.unknown == 0
+    assert {name: getattr(balance, name) for name in ("over", "under", "ahead", "balanced")} == {name: expected[name] for name in ("over", "under", "ahead", "balanced")}
+
+
+def test_core_m6_the_batches_of_every_activity(dice: random.Random) -> None:
+    """Lotti messi apposta: quanti, quanto grandi e quanto distanti lo sa chi scrive i dati."""
+    every, size, runs = dice.randint(60, 5000), dice.randint(3, 12), dice.randint(3, 15)
+    rows: list[Row] = [(f"c{run}/{case}", "paga", 10 + run * every, "", "") for run in range(runs) for case in range(size)]
+    # Fuori dai lotti: ognuna in un minuto suo.
+    alone = dice.randint(20, 60)
+    rows += [(f"solo{one}", "paga", 10_000_000 + 3 * one, "", "") for one in range(alone)]
+    dice.shuffle(rows)
+    log, table = _read(rows)
+    [found] = diagnose(log, table, MAPPING).recurrences
+    assert (found.batches, found.batch_size, found.batch_every) == (runs, size, every * 60)
+    assert found.batched_share == pytest.approx(runs * size / (runs * size + alone))
 
 
 def test_m5b_the_passage_between_two_logs(dice: random.Random) -> None:
