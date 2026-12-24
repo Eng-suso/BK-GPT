@@ -92,7 +92,9 @@ def _by_lines(item: MessageEvidence, text: str, siblings: Sequence[MessageEviden
     others = [other for other in siblings if other is not item]
     if any(other.first_line == first for other in others):
         return ""
-    last = min([last, *(other.first_line - 1 for other in others if other.first_line and other.first_line > first)])
+    # Un fatto riferito sta spesso dentro l'intervista: non ne segna la fine.
+    next_sources = [other.first_line for other in others if other.first_line and other.kind != "statement"]
+    last = min([last, *(line - 1 for line in next_sources if line > first)])
 
     chosen = lines[first - 1 : last]
     end = _last_end(item.ends_with, chosen[-1])

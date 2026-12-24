@@ -87,6 +87,13 @@ def test_a_declared_end_never_enters_the_next_interview():
     assert "Marco" not in evidence_excerpt(elena, [text], [elena, marco])
 
 
+def test_a_fact_inside_an_interview_does_not_cut_it():
+    elena = _lines("Elena", 1, 4)
+    fact = _lines("Elena", 3, 3).model_copy(update={"kind": "statement"})
+
+    assert evidence_excerpt(elena, [ELENA_TEXT], [elena, fact]) == ELENA_TEXT
+
+
 def test_what_the_consultant_writes_next_to_the_interview_is_left_out():
     text = "ecco: Marco: Aspetto la firma. Poi aspetto la firma. e questa era l'ultima"
 
