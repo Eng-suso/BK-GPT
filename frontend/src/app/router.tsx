@@ -11,6 +11,7 @@ import {
   ConsultantPage,
   HandoverPage,
   HomePage,
+  MacroProcessPage,
   ModelsPage,
   OwnerDashboardPage,
   ProcessStudioPage,
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       { path: "consultant", element: <ConsultantPage /> },
       { path: "clients", element: <ClientsListPage /> },
       { path: "clients/:clientId", element: <ClientDetailPage /> },
+      { path: "clients/:clientId/macro-processes/:macroId", element: <MacroProcessPage /> },
       { path: "projects", element: <ProjectsListPage /> },
       { path: "projects/:projectId", element: <ProjectDetailPage /> },
       {

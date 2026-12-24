@@ -18,12 +18,13 @@ const KEY = "architecture.macro";
 const TOP = "top";
 
 /** Crea un macroprocesso (`macro` null) o cambia nome, responsabile, posto e processi di uno. */
-export function MacroProcessDialog({ clientId, macro, macros: current, processes, onClose }: {
+export function MacroProcessDialog({ clientId, macro, macros: current, processes, onClose, onDeleted }: {
   clientId: string;
   macro: MacroProcess | null;
   macros: MacroProcess[];
   processes: ProjectProcess[];
   onClose: () => void;
+  onDeleted?: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
   // Fermo a quando si e' aperta la finestra: un aggiornamento in sottofondo non sposta le scelte gia' fatte.
@@ -119,6 +120,7 @@ export function MacroProcessDialog({ clientId, macro, macros: current, processes
           await remove.mutateAsync(macro.id);
           toast.success(t(`${KEY}.deleted`, { name: macro.name }));
           onClose();
+          onDeleted?.();
         }} />}
     </>
   );

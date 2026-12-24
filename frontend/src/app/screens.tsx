@@ -56,6 +56,10 @@ export const ProjectDetailPage = lazy(() =>
   import("@/features/projects").then((m) => ({ default: m.ProjectDetailPage })),
 );
 
+export const MacroProcessPage = lazy(() =>
+  import("@/features/projects").then((m) => ({ default: m.MacroProcessPage })),
+);
+
 export const ProcessStudioPage = lazy(() =>
   processFeature().then((m) => ({ default: m.ProcessStudioPage })),
 );
