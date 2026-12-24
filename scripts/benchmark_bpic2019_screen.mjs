@@ -75,8 +75,8 @@ async function readQuality() {
   const text = await results.innerText();
   return {
     events: after(text, "Eventi validi"), excluded: after(text, "Righe escluse"), cases: after(text, "Casi"),
-    activities: after(text, "Attività distinte"), cycle: after(text, "Tempo medio di attraversamento"), p90: /P90 ([^\n]+)/.exec(text)[1].trim(),
-    waiting: after(text, "Attesa media"), processing: after(text, "Lavorazione media"), cost: after(text, "Costo totale"),
+    activities: after(text, "Attività distinte"), cycle: after(text, "Tempo di attraversamento medio"), p90: /P90 ([^\n]+)/.exec(text)[1].trim(),
+    waiting: after(text, "Tempo di attesa medio"), processing: after(text, "Tempo di lavorazione medio"), cost: after(text, "Costo totale"),
   };
 }
 
@@ -224,7 +224,7 @@ await step("confronti", async () => {
     await comparisons.getByRole("combobox", { name: "A", exact: true }).selectOption(to);
     await settled();
     const text = await comparisons.innerText();
-    read.between[`${from} → ${to}`] = ["Di solito", "In media", "9 casi su 10 entro", "Casi misurati"].map((label) => after(text, label));
+    read.between[`${from} → ${to}`] = ["Mediana", "Media", "90° percentile", "Casi misurati"].map((label) => after(text, label));
   }
   await comparisons.getByRole("combobox", { name: "Passo", exact: true }).selectOption("Sblocca pagamento");
   await comparisons.getByRole("combobox", { name: "A parità di" }).selectOption("Fornitore");
@@ -262,12 +262,12 @@ if (args.demo) {
   await dock.getByRole("button", { name: /^acquisti-da-giugno/ }).first().click();
   await step("reale contro simulato", async () => {
     await dock.getByRole("button", { name: /Reale contro simulato$/ }).click();
-    await dock.getByRole("row", { name: /Durata media di un caso/ }).first().waitFor();
+    await dock.getByRole("row", { name: /Tempo di attraversamento medio/ }).first().waitFor();
   });
   screen.holdout = {};
-  for (const label of ["Durata media di un caso", "9 casi su 10 si chiudono entro"])
+  for (const label of ["Tempo di attraversamento medio", "Tempo di attraversamento, 90° percentile"])
     screen.holdout[label] = (await dock.getByRole("row", { name: new RegExp(label) }).first().getByRole("cell").allInnerTexts()).map((cell) => cell.replace(/\s+/g, " ").trim());
-  await shot("6-reale-simulato", dock.getByRole("row", { name: /Durata media di un caso/ }).first());
+  await shot("6-reale-simulato", dock.getByRole("row", { name: /Tempo di attraversamento medio/ }).first());
 }
 
 if (args.scale) {
