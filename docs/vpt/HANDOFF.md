@@ -1,5 +1,28 @@
 # Dove siamo adesso
 
+## Dieci interviste sul modello vero: in corso (2026-12-24)
+
+Branch `claude/sleepy-galileo-g7a3l5`, unione chiesta da Sohayb. Prima prova dal vivo di CANVAS-FASI, con dieci interviste sintetiche
+(`tests/fixtures/interviews/ciclo_passivo/`). Il piano ottenuto è in `tests/fixtures/live_plans/`: 85 attori riuniti in 15 ruoli,
+9 fasi sensate, ma 192 passaggi con molti doppioni.
+
+- Corretti: generazione interrotta da un'attesa ripetuta; vista d'insieme rifiutata per troppe frecce; quattro fogli di fase su nove
+  vuoti; «conforme» dichiarato con le fonti illeggibili; un id sbagliato faceva scartare un intero gruppo di doppioni.
+- Doppioni riletti fase per fase dal vivo: da 187 a 176 passaggi. Percorso completo: 425 s, 44 rilievi di conformità; «Integra nel
+  disegno» **non riuscito** perché il progetto OpenAI ha raggiunto di nuovo il limite.
+- Da controllare: «Contabilizzare la fattura» prosegue in «Ordine e conferma fornitore», un passaggio sospetto.
+- **Prossimo passo, richiesto da Sohayb**: processi separati e collegati (ADR-002 § 9). Fatta la proposta dei confini
+  (`backend/agents/process_split.py`), non ancora collegata a API e schermata. Seguono collegamenti salvati, domanda al
+  consulente con livello di dettaglio, creazione dei processi, apertura in una scheda.
+- Sohayb ha confermato i sei processi come riferimento. DeliR parla da esperto e non nomina il catalogo (`EXPERT_VOICE`, `graphs/common.py`).
+- Scheda esperta degli acquisti (`backend/frameworks/expertise/acquisti.json`, lettura in `docs/product/schede-esperte/acquisti.md`): 30
+  passaggi, 24 controlli (19 da due guide pubbliche, 5 da confermare), 19 indicatori, 28 domande. **Resta fuori dalle chat finché Sohayb non la
+  rilegge** (`reviewed_by`). Dopo: `look_up_standard_processes(area=...)`. Mancano i documenti APQC «Definitions and Key Measures» (il sito blocca l'accesso).
+- Catalogo APQC pronto (`backend/frameworks/`, strumento `look_up_standard_processes`), non ancora provato in chat col modello vero.
+- Aperti: vista d'insieme larga (23% per vederla intera) e fasi affollate finché restano i doppioni; il disegno di questo piano
+  richiede 24-45 secondi. «Integra nel disegno» non è ancora stato provato dal vivo.
+- Schermate: `ux/canvas-fasi-vivo/`.
+
 ## Chat del processo: regola aggiornata e interviste doppie (2026-12-24)
 
 Branch `claude/upbeat-davinci-w0qcav`. Nessun punto scientifico del piano aperto o chiuso.

@@ -188,3 +188,30 @@ della stessa azienda con un codice comune.
   quello. Con `process_links` la tabella diventa la verità e questa lettura si toglie.
 - **F5**: il log del motore identifica ancora le attività per nome, reso unico da `ir/activity_names.py`. Il compositore può usare
   l'id dell'elemento come nome per il motore; non va aggiunto un secondo schema di suffissi.
+
+## 9. Richiesta di Sohayb del 24 dicembre 2026: dividere, chiedere, aprire
+
+DeliR riconosce quando un lavoro è più processi, lo propone al consulente e apre ogni processo in una scheda sua. F4 (confini)
+sale quindi accanto a F1-F3. Quale simbolo BPMN usare dipende dalla scelta:
+
+| Scelta del consulente | Simbolo | Perché |
+|---|---|---|
+| Processi separati | **Call Activity** (`callActivity`) nella mappa del macroprocesso | richiama un processo che esiste da solo: ha disegno, chat e simulazione propri |
+| Un processo solo | **Sub-Process** chiuso (`subProcess`), come le fasi di oggi | è un pezzo dello stesso processo, si apre nello stesso disegno |
+| Solo evidenziare | **Group** (`group`) | cornice visiva: non contiene passaggi e non si apre, quindi non divide nulla |
+
+Precisa D1: la mappa del macroprocesso mostra Call Activity; le consegne fra processi restano i collegamenti salvati.
+Riscontro sugli schemi ufficiali OMG già nel repository (`backend/bpmn/xsd/Semantic.xsd`): `tSubProcess` contiene `flowElement`,
+`tCallActivity` ha solo il riferimento `calledElement`, `tGroup` è un `tArtifact` senza contenuto. Il testo della specifica 2.0.2 non
+è stato letto: il sito OMG rifiuta l'accesso automatico.
+
+**Confini.** `backend/agents/process_split.py` unisce le fasi vicine guidate dalla stessa unità interna; dove l'unità cambia
+propone un confine. Non chiama il modello. Sulle dieci interviste sintetiche: nove fasi, sei processi. Non è una misura di
+F4: manca un riferimento scritto a mano prima della prova.
+
+**Framework (APQC e altri).** Risolve D6 per un'edizione: il PCF Consumer Products 7.2.1 (gennaio 2019) concede copia, modifica e
+pubblicazione con attribuzione, letta nel PDF ufficiale. I suoi 1.995 elementi stanno in `backend/frameworks/` e li consultano le chat di
+consulente e progetto (`look_up_standard_processes`). **Al consulente DeliR non nomina mai il
+catalogo** (Sohayb, 24 dicembre 2026): il testo letto dal modello non ne contiene il nome. L'attribuzione sta nel file; per il prodotto
+va scelto dove mostrarla. L'edizione intersettoriale non è inclusa: la sua
+pagina non è leggibile in automatico.

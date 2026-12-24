@@ -1020,6 +1020,7 @@ def evaluate_conformance(
     review_brief: str | None,
     auditor: SourceAuditor | None,
     reuse_artifacts: bool = False,
+    ledger_read: bool = True,
 ) -> ConformanceReport:
     """Verifica disegno, piano e fonti di uno snapshot.
 
@@ -1034,6 +1035,8 @@ def evaluate_conformance(
             contro lo stesso piano. Lo chiede il percorso del prodotto; chi
             verifica il confronto con un revisore finto non deve ereditare il
             magazzino.
+        ledger_read: Se il registro delle fonti si e' letto. Quando non si legge,
+            `sources` e' vuoto per un guasto e non perche' non ci sia evidenza.
 
     Returns:
         Il rapporto. Sola lettura: la persistenza e' di chi chiama.
@@ -1061,7 +1064,10 @@ def evaluate_conformance(
     audited = 0
     discarded = 0
     reused = 0
-    if not readable:
+    if not ledger_read:
+        llm_audit = "failed"
+        note = "le fonti del processo non sono leggibili in questo momento. Riprova la verifica tra qualche minuto."
+    elif not readable:
         # Niente testo da leggere: non c'e' nulla da verificare, e dirlo "fatto"
         # e' vero solo se non c'era evidenza con un testo.
         llm_audit = "done"
@@ -1194,6 +1200,7 @@ def audit_process_conformance(
         # prompt; e non quando il consulente chiede esplicitamente di rifare il
         # confronto - "controlla di nuovo" vuol dire rileggere.
         reuse_artifacts=auditor is _AUDITOR_FROM_SETTINGS and not force,
+        ledger_read=ledger.get("source_status") != "error",
     )
     if persist and review is not None:
         try:
