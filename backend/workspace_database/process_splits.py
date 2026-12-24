@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from backend.agents.chat_mode import assert_write_allowed
 from backend.workspace_database._common import new_id, now_iso, slugify, tenant_id, tenant_row
 from backend.workspace_database.macro_processes import lock_companies, place_parts_in_macro_process
+from backend.workspace_database.process_handoffs import SplitHandoff, save_split_handoffs
 from backend.workspace_database.registry import add_process
 from backend.workspace_database.reviews import _record_review_version, new_review, show_plan_in_detail
 from backend.workspace_services.bpmn_review import BpmnReviewDraft
@@ -67,6 +68,8 @@ class NewPart:
     draft: BpmnReviewDraft
     #: Id della fonte di partenza, le sue parole che riguardano questa parte, la loro impronta.
     extracts: list[tuple[str, str, str]] = field(default_factory=list)
+    #: A quali parti passa il lavoro (il loro posto nell'elenco), e la fine che lo dice.
+    hands_to: list[tuple[int, str]] = field(default_factory=list)
 
 
 def get_process_split(process_id: str) -> SplitRecord | None:
@@ -108,6 +111,10 @@ def save_process_split(
         if saved:
             macro = place_parts_in_macro_process(session, origin, macro_id, [part["process_id"] for part in saved])
             macro_id = macro.id
+        save_split_handoffs(session, [part["process_id"] for part in [*saved, *retired]], [
+            SplitHandoff(saved[index]["process_id"], saved[target]["process_id"], event)
+            for index, part in enumerate(parts) for target, event in part.hands_to
+        ])
         if choice == "single" and show_plan_in_detail(session, origin.bpmn_model, detail):
             origin.bpmn_model.xml = None
         record = SplitRecord(
