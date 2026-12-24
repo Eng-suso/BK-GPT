@@ -453,6 +453,61 @@ def test_esaote_from_the_button_the_drawing_comes_first_and_the_check_follows(
     assert stored["report"]["canvas_signature"] == signature_digest(saved["xml"])
 
 
+def test_the_buttons_open_the_work_the_model_calls_belong_to(esaote_state, extractor, auditor, monkeypatch):
+    """«Genera», «Confronta ora» e «Integra» chiamano il modello: il gateway chiede un'operazione aperta.
+
+    Gli estrattori finti dei test non passano dal gateway, quindi il difetto non
+    si vedeva: nel prodotto «Integra nel disegno» finiva in un 500.
+    """
+    from fastapi.testclient import TestClient
+
+    from backend.app import app
+    from backend.llm import current_operation
+
+    seen: list[tuple[str, str | None]] = []
+
+    def record(name, original):
+        def call(*args, **kwargs):
+            opened = current_operation()
+            seen.append((name, opened.kind if opened else None))
+            return original(*args, **kwargs)
+
+        return call
+
+    monkeypatch.setattr("backend.agents.process_synthesis.build_process_understanding", record("extract", extractor))
+    monkeypatch.setattr("backend.agents.conformance_audit.llm_source_auditor", lambda: record("audit", auditor))
+    headers = {"X-DeliR-Tenant-Id": get_current_tenant_id()}
+    base = f"/v1/workspace/processes/{esaote_state['process_id']}"
+    with TestClient(app) as client:
+        for path in ("/bpmn-draft", "/conformance-audit", "/conformance/repair"):
+            answer = client.post(base + path, headers=headers)
+            assert answer.status_code == 200, (path, answer.text)
+
+    assert {name for name, _ in seen} == {"extract", "audit"}
+    assert all(kind for _, kind in seen), seen
+
+
+def test_a_repair_that_cannot_reread_the_sources_is_not_a_success(esaote_state, extractor, auditor, monkeypatch):
+    """La rilettura fallisce: il disegno resta quello di prima, e il comando lo dice."""
+    from fastapi.testclient import TestClient
+
+    from backend.agents.process_synthesis import PlanSynthesis
+    from backend.app import app
+
+    headers = {"X-DeliR-Tenant-Id": get_current_tenant_id()}
+    base = f"/v1/workspace/processes/{esaote_state['process_id']}"
+    monkeypatch.setattr(
+        "backend.agents.process_synthesis.repair_plan_from_audit",
+        lambda *_: PlanSynthesis(action="synthesis_failed", snapshot=None, reason="Fonti non lette: Paolo"),
+    )
+    with TestClient(app) as client:
+        assert client.post(base + "/bpmn-draft", headers=headers).status_code == 200
+        repaired = client.post(base + "/conformance/repair", headers=headers).json()
+
+    assert repaired["status"] == "failed"
+    assert repaired["reason"] == "Fonti non lette: Paolo"
+
+
 def test_the_canvas_chat_rebuilds_the_plan_before_it_reasons(esaote_state, extractor, auditor):
     """La chat del canvas: piano ricostruito prima del router, bozza raccontata con i numeri."""
     from backend.graphs.canvas_edit.graph import ensure_current_plan, generate_canvas_draft

@@ -100,6 +100,12 @@ export type Milestone = {
 export const MILESTONE_STATUSES = ["planned", "done"] as const;
 export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
 
+/** I campi che DeliR tiene aggiornati dalle chat, finche' il consulente non li fissa. */
+export type ProjectTrackedField = "phase" | "status" | "progress" | "next_step";
+
+/** Chi ha deciso il valore di un campo, e perche'. */
+export type FieldDecision = { by: "consultant" | "delir"; reason: string };
+
 export type Project = ArchiveState & {
   id: string;
   clientId: string;
@@ -120,6 +126,7 @@ export type Project = ArchiveState & {
   milestones: Milestone[];
   openIssues: string[];
   deliverables: string[];
+  tracking: Partial<Record<ProjectTrackedField, FieldDecision>>;
   processItems: ProjectProcess[];
 };
 
@@ -454,6 +461,20 @@ export const apiProcessSchema = z.object({
   ...archiveFields,
 });
 
+/** Un macroprocesso: contiene processi e altri macroprocessi (backend: `schemas/macro_processes.py`). */
+export const apiMacroProcessSchema = z.object({
+  id: z.string(),
+  client_id: z.string(),
+  parent_id: z.string().nullable(),
+  level: z.number(),
+  name: z.string(),
+  owner: z.string(),
+  framework_code: z.string().nullable(),
+  process_ids: z.array(z.string()),
+});
+
+export type MacroProcess = z.infer<typeof apiMacroProcessSchema>;
+
 export const apiMilestoneSchema = z.object({
   title: z.string(),
   // Vocabolario del backend, non enum: uno stato sconosciuto non deve far
@@ -483,6 +504,9 @@ export const apiProjectSchema = z.object({
   milestones: z.array(z.union([apiMilestoneSchema, z.string()])),
   open_issues: z.array(z.string()),
   deliverables: z.array(z.string()),
+  tracking: z
+    .record(z.string(), z.object({ by: z.enum(["consultant", "delir"]), reason: z.string().default("") }))
+    .default({}),
   ...archiveFields,
   process_items: z.array(apiProcessSchema),
 });
@@ -710,6 +734,7 @@ export function toProject(project: z.infer<typeof apiProjectSchema>): Project {
     milestones: project.milestones.map(toMilestone),
     openIssues: project.open_issues,
     deliverables: project.deliverables,
+    tracking: project.tracking,
     ...toArchiveState(project),
     processItems: project.process_items.map(toProcess),
   };

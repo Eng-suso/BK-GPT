@@ -21,7 +21,7 @@ import {
   type ReasoningEffort,
 } from "../../../contracts/chat";
 
-type Option<T extends string> = { value: T; label: string; hint: string };
+type Option<T extends string> = { value: T; label: string; hint: string; example?: string };
 
 /**
  * Un selettore della barra del composer: un pulsante che dice la scelta fatta,
@@ -76,6 +76,7 @@ function ChoiceMenu<T extends string>({
               <span className="chat-mode-item-text">
                 <span className="chat-mode-item-title">{option.label}</span>
                 <span className="chat-mode-item-hint">{option.hint}</span>
+                {option.example ? <span className="chat-mode-item-example">{option.example}</span> : null}
               </span>
             </DropdownMenuRadioItem>
           ))}
@@ -123,6 +124,7 @@ export function PostureSelector({
         value: posture,
         label: t(`posture.${posture}.label`),
         hint: t(`posture.${posture}.hint`),
+        example: t(`posture.${posture}.example`),
       }))}
       onChange={onChange}
       disabled={disabled}

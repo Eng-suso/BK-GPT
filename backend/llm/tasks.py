@@ -37,6 +37,7 @@ class LlmTask(StrEnum):
     SOURCE_RECONCILE = "source_reconcile"
     PLAN_QUALITY = "plan_quality"
     PLAN_UNIFICATION = "plan_unification"
+    PLAN_STRUCTURE = "plan_structure"
     CONFORMANCE_AUDIT = "conformance_audit"
     ENTITY_RESOLUTION = "entity_resolution"
     RETRIEVAL_RERANK = "retrieval_rerank"
@@ -51,6 +52,7 @@ class LlmTask(StrEnum):
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"
+    PROJECT_TRACKING = "project_tracking"
     MEMORY_EXTRACTION = "memory_extraction"
     MEMORY_EMBEDDING = "memory_embedding"
     THREAD_SUMMARY = "thread_summary"
@@ -169,6 +171,11 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     LlmTask.PLAN_UNIFICATION: TaskProfile(
         LlmTask.PLAN_UNIFICATION, reasoning_effort="medium", scales_with_input=True
     ),
+    # Ruoli e fasi di un processo grande: si legge tutto il piano e si decide come
+    # raccontarlo. E' giudizio, e si paga solo sopra una certa dimensione.
+    LlmTask.PLAN_STRUCTURE: TaskProfile(
+        LlmTask.PLAN_STRUCTURE, reasoning_effort="medium", scales_with_input=True
+    ),
     # Il revisore decide se un piano regge contro le fonti: e' giudizio, non
     # forma. Non ha una versione economica (L7: si fa intera o si rimanda).
     LlmTask.CONFORMANCE_AUDIT: TaskProfile(
@@ -194,7 +201,14 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # consulente a meta' conversazione. `reasoning_effort="none"` e' cio' che
     # `agent.py` passa gia' oggi.
     LlmTask.CHAT_TURN: TaskProfile(
-        LlmTask.CHAT_TURN, reasoning_effort="none", retry=True, scales_with_input=False
+        LlmTask.CHAT_TURN,
+        reasoning_effort="none",
+        # Il ragionamento (acceso dal 2026-12-10) consuma lo stesso tetto della
+        # risposta: con i 4.096 del client la risposta arrivava troncata, o non
+        # arrivava. E' un tetto, non un consumo.
+        max_output_tokens=16_000,
+        retry=True,
+        scales_with_input=False,
     ),
     LlmTask.CONTEXT_ROUTING: TaskProfile(
         LlmTask.CONTEXT_ROUTING,
@@ -263,6 +277,12 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # consulente rilegge e conferma prima di salvare. Il controllo dei casi e' codice.
     LlmTask.COMPLIANCE_RULE: TaskProfile(
         LlmTask.COMPLIANCE_RULE, reasoning_effort="low", max_output_tokens=2048, scales_with_input=False
+    ),
+    # La lettura di fine turno che aggiorna fase, stato, avanzamento e prossimo
+    # passo dell'incarico. Decidere se uno scambio cambia davvero qualcosa e'
+    # giudizio, ma breve: il tetto basta per le voci corte che la scheda accetta.
+    LlmTask.PROJECT_TRACKING: TaskProfile(
+        LlmTask.PROJECT_TRACKING, reasoning_effort="low", max_output_tokens=3072, scales_with_input=False
     ),
     # Le chiamate che Mem0 fa da se' (`backend/llm/mem0_meter.py`). Il gateway non
     # le esegue - la libreria ha i suoi client - ma il profilo serve lo stesso:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getDiagramBounds, hasDiagramContent, readableViewbox, withViewportPadding } from "./viewport";
+import { getDiagramBounds, hasDiagramContent, opensWhole, readableViewbox, withViewportPadding } from "./viewport";
 import type { BpmnModeler, BpmnRegistryElement } from "./types";
 
 /** A modeler whose element registry holds exactly these elements. */
@@ -113,5 +113,21 @@ describe("readableViewbox", () => {
     expect(outer.width / view.width).toBeCloseTo(1);
     expect(start.x).toBeGreaterThan(view.x);
     expect(start.x + start.width).toBeLessThan(view.x + view.width);
+  });
+});
+
+describe("opensWhole", () => {
+  const overview = { x: 80, y: 80, width: 1500, height: 88 };
+
+  it("shows the whole overview on a desktop, where its names stay readable", () => {
+    expect(opensWhole(overview, { width: 1300, height: 700 })).toBe(true);
+  });
+
+  it("starts from the first phase on a phone, where it would be too small", () => {
+    expect(opensWhole(overview, { width: 390, height: 600 })).toBe(false);
+  });
+
+  it("never enlarges an overview that already fits", () => {
+    expect(opensWhole({ ...overview, width: 600 }, { width: 1300, height: 700 })).toBe(false);
   });
 });

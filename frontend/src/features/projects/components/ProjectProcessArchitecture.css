@@ -3,21 +3,6 @@
   background-image: linear-gradient(132deg, color-mix(in srgb, var(--primary) 7%, transparent), transparent 68%);
 }
 
-.architecture-board {
-  --architecture-blue-wash: color-mix(in srgb, var(--primary) 8%, transparent);
-  background-color: var(--background);
-  background-image: radial-gradient(color-mix(in srgb, var(--primary) 21%, var(--border)) 0.75px, transparent 0.85px);
-  background-size: 15px 15px;
-  border-top: 1px solid var(--border);
-}
-
-.architecture-territory {
-  border: 1px dashed color-mix(in srgb, var(--primary) 26%, var(--border));
-  border-radius: var(--radius-lg);
-  padding: .65rem;
-  background: color-mix(in srgb, var(--background) 78%, transparent);
-}
-
 .architecture-node-icon {
   display: inline-grid;
   justify-items: center;
@@ -31,285 +16,42 @@
   border: 1px solid color-mix(in srgb, var(--primary) 17%, var(--border));
 }
 
-.architecture-map-node,
-.architecture-track-node {
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: var(--background);
-}
+/* Vista nei dati: linea piena. Smentita: rossa. Senza tono: solo suggerita dal nome. */
+.architecture-legend-line { flex: none; width: 1.5rem; border-top: 1px dashed var(--primary); }
+.architecture-legend-line[data-tone="green"] { border-top: 2px solid var(--teal-700, #17736c); }
+.architecture-legend-line[data-tone="red"] { border-top-color: var(--rose-700, #a63358); }
 
-.architecture-map-node[aria-pressed="true"],
-.architecture-track-node[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--primary) 9%, var(--background));
-  border-color: color-mix(in srgb, var(--primary) 46%, var(--border));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 13%, transparent);
-}
-
-.architecture-handoff-summary {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: .75rem;
-  background: color-mix(in srgb, var(--primary) 5%, var(--background));
-}
-
-.architecture-handoff {
-  border-color: color-mix(in srgb, var(--primary) 17%, var(--border));
-}
-
-.architecture-overview-board {
-  background-image:
-    radial-gradient(color-mix(in srgb, var(--primary) 23%, var(--border)) .75px, transparent .85px),
-    radial-gradient(ellipse at 48% 42%, color-mix(in srgb, var(--primary) 9%, var(--background)), var(--background) 78%);
-  background-size: 15px 15px, 100% 100%;
-}
-
-.architecture-overview-board .visual-flow-scroll {
+/* Le frecce una per una: che cosa dicono i dati, i casi che lo provano, il codice comune. */
+[data-state="confirmed"], [data-state="found"] { --passage-tone: var(--teal-700, #17736c); }
+[data-state="contradicted"] { --passage-tone: var(--rose-700, #a63358); }
+[data-state="unverified"] { --passage-tone: var(--color-text-secondary); }
+.passage-badge { color: var(--passage-tone); border-color: color-mix(in srgb, var(--passage-tone) 40%, var(--border)); }
+.passage-item { border: 1px solid var(--border); border-left: 3px solid color-mix(in srgb, var(--passage-tone) 70%, var(--border)); border-radius: var(--radius-md); min-width: 0; }
+.passage-evidence, .passage-detail { min-width: 0; }
+.passage-finding {
   display: grid;
-  justify-items: center;
-  min-height: 13.5rem;
-  align-items: center;
-}
-
-.architecture-overview [data-tone],
-.architecture-overview-board [data-tone] { --architecture-tone: var(--primary); }
-.architecture-overview [data-tone="violet"] { --architecture-tone: var(--violet-700, #6945af); }
-.architecture-overview [data-tone="green"] { --architecture-tone: var(--teal-700, #17736c); }
-.architecture-overview [data-tone="amber"] { --architecture-tone: var(--amber-700, #905a18); }
-.architecture-overview [data-tone="red"] { --architecture-tone: var(--rose-700, #a63358); }
-.architecture-overview [data-tone="neutral"] { --architecture-tone: var(--color-text-secondary); }
-
-.architecture-overview-board .visual-flow-node {
-  border: 1px solid color-mix(in srgb, var(--architecture-tone) 30%, var(--border));
-  border-radius: var(--radius-lg);
-  color: var(--foreground);
-  background: linear-gradient(155deg, var(--background) 20%, color-mix(in srgb, var(--architecture-tone) 7%, var(--background)));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--background) 80%, transparent),
-    0 2px 6px color-mix(in srgb, var(--foreground) 7%, transparent),
-    0 12px 22px -13px color-mix(in srgb, var(--primary) 36%, transparent);
+  grid-template-columns: minmax(3.5rem, auto) minmax(0, 1fr);
+  gap: .6rem;
+  align-items: baseline;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .45rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   text-align: left;
-  justify-items: start;
-  align-items: start;
+  font-size: .8125rem;
 }
-
-.architecture-overview-board .visual-flow-node-glyph {
-  display: grid;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: .32rem;
-  color: var(--architecture-tone);
-  background: color-mix(in srgb, var(--architecture-tone) 12%, var(--background));
-}
-.architecture-overview-board button.visual-flow-node[aria-pressed="true"],
-.architecture-overview-board button.visual-flow-node:hover,
-.architecture-overview-board button.visual-flow-node:focus-visible {
-  border-color: var(--primary);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 18%, transparent);
-}
-
-.architecture-overview-board .visual-flow-edges > path {
-  stroke: color-mix(in srgb, var(--primary) 78%, var(--foreground));
-  stroke-dasharray: 4 3;
-  stroke-width: 1.4px;
-}
-
-.architecture-overview-board .visual-flow-edges marker path { fill: var(--primary); }
-.architecture-overview-board .visual-flow-edge-label {
-  border: 1px solid color-mix(in srgb, var(--primary) 19%, var(--border));
-  background: var(--background);
-  color: var(--foreground);
-  padding-inline: .35rem;
-}
-
-.architecture-overview-board .visual-flow-edges > path[data-related="true"] { stroke-width: 2px; }
-.architecture-overview-board .visual-flow-edges > path[data-related="false"] { opacity: .43; }
-.architecture-overview-board .visual-flow-edge-label[data-related="true"] {
-  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
-  background: color-mix(in srgb, var(--primary) 10%, var(--background));
-}
-
-.architecture-area-network {
-  border: 1px solid color-mix(in srgb, var(--primary) 17%, var(--border));
-  box-shadow: 0 16px 30px -26px color-mix(in srgb, var(--primary) 62%, transparent);
-}
-.architecture-area-network-header {
-  background: linear-gradient(110deg, color-mix(in srgb, var(--primary) 7%, var(--background)), var(--background) 74%);
-}
-.architecture-area-network-board .visual-flow-scroll { min-height: 15rem; }
-.architecture-area-network-board button.visual-flow-node[aria-pressed="true"] {
-  border: 1px solid var(--architecture-tone);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--architecture-tone) 30%, transparent),
-    0 7px 17px color-mix(in srgb, var(--architecture-tone) 16%, transparent);
-}
-.architecture-area-network-board .visual-flow-edge-label { max-width: 13rem; }
-.architecture-area-handoffs {
-  background: color-mix(in srgb, var(--architecture-selection) 3%, var(--background));
-}
-.architecture-area-handoff {
-  background: var(--background);
-  border: 1px solid color-mix(in srgb, var(--architecture-tone) 15%, var(--border));
-  border-radius: var(--radius-md);
-}
-.architecture-area-handoff:hover, .architecture-area-handoff:focus-visible {
-  border-color: color-mix(in srgb, var(--architecture-tone) 50%, var(--border));
-}
-@media (min-width: 1120px) {
-  .architecture-landscape-grid--connected { grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr); }
-}
-
-.architecture-legend-line {
-  display: inline-block;
-  width: 1.1rem;
-  flex: none;
-  border-top: 1px dashed var(--primary);
-}
-
-.architecture-overview-footer {
-  border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--primary) 2%, var(--background));
-}
-
-.architecture-landscape-controls {
-  border-block: 1px solid var(--border);
-  background: color-mix(in srgb, var(--primary) 2%, var(--background));
-  padding: .55rem 1rem;
-}
-
-.architecture-landscape-grid {
-  background:
-    radial-gradient(color-mix(in srgb, var(--primary) 15%, var(--border)) .68px, transparent .77px),
-    radial-gradient(ellipse at 68% 32%, color-mix(in srgb, var(--primary) 6%, var(--background)), var(--background) 88%);
-  background-size: 16px 16px, auto;
-}
-
-.architecture-landscape-group {
-  --architecture-selection: var(--architecture-tone);
-  border: 1px solid color-mix(in srgb, var(--architecture-selection) 18%, var(--border));
-  box-shadow: 0 12px 26px -22px color-mix(in srgb, var(--architecture-selection) 58%, transparent);
-}
-
-.architecture-landscape-group > header {
-  background-image: linear-gradient(118deg, color-mix(in srgb, var(--architecture-selection) 11%, var(--background)), var(--background) 74%);
-}
-
-.architecture-landscape-group > header .architecture-node-icon {
-  color: var(--architecture-selection);
-  border-color: color-mix(in srgb, var(--architecture-selection) 20%, var(--border));
-  background: color-mix(in srgb, var(--architecture-selection) 11%, var(--background));
-}
-
-.architecture-landscape-choice {
-  border-color: color-mix(in srgb, var(--architecture-tone) 12%, var(--border));
-  border-radius: var(--radius-md);
-  background: var(--background);
-}
-.architecture-landscape-choice[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--architecture-tone) 42%, var(--border));
-  background: color-mix(in srgb, var(--architecture-tone) 9%, var(--background));
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--architecture-tone) 74%, var(--background));
-}
-.architecture-landscape-glyph {
-  display: grid;
-  place-items: center;
-  flex: none;
-  color: var(--architecture-tone);
-}
-.architecture-landscape-glyph svg { width: .9rem; height: .9rem; }
-.architecture-landscape-item {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--architecture-tone) 5%, var(--background)), var(--background) 68%);
-  border: 1px solid color-mix(in srgb, var(--architecture-tone) 12%, var(--border));
-  border-radius: var(--radius-md);
-}
-.architecture-landscape-item:hover,
-.architecture-landscape-item:focus-within {
-  border-color: color-mix(in srgb, var(--architecture-tone) 39%, var(--border));
-}
-.architecture-landscape-item .architecture-landscape-glyph {
-  width: 1.65rem;
-  height: 1.65rem;
-  border-radius: .45rem;
-  background: color-mix(in srgb, var(--architecture-tone) 11%, var(--background));
-}
-.architecture-landscape-edit { color: var(--color-text-secondary); }
-@media (prefers-reduced-motion: no-preference) {
-  .architecture-landscape-item { transition: border-color .16s ease, box-shadow .16s ease; }
-  .architecture-landscape-item:hover, .architecture-landscape-item:focus-within {
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--architecture-tone) 10%, transparent);
-  }
-}
-@media (max-width: 420px) {
-  .architecture-landscape-choice .landscape-group-count { padding-inline: .35rem; }
-  .architecture-landscape-choice .architecture-landscape-glyph { display: none; }
-}
-.architecture-landscape-footer { background: color-mix(in srgb, var(--primary) 2%, var(--background)); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .architecture-overview-board .visual-flow-edges > path[data-related="true"] {
-    animation: architecture-link-flow .9s linear 3;
-  }
-  .architecture-overview-board .visual-flow-edges > path,
-  .architecture-overview-board .visual-flow-edge-label,
-  .architecture-overview-board .visual-flow-node {
-    transition: opacity .16s ease, background-color .16s ease, box-shadow .16s ease, border-color .16s ease;
-  }
-}
-
-@keyframes architecture-link-flow {
-  to { stroke-dashoffset: -14; }
-}
-
-.architecture-track-port {
-  flex: none;
-  width: .63rem;
-  aspect-ratio: 1;
-  border: 2px solid color-mix(in srgb, var(--primary) 70%, var(--foreground));
-  border-radius: 50%;
-}
-
-.architecture-connector {
-  position: relative;
-  display: flex;
-  justify-content: end;
-  align-items: center;
-  color: var(--primary);
-  min-height: 1.15rem;
-}
-
-.architecture-connector::before {
-  position: absolute;
-  left: 0;
-  right: .75rem;
-  top: 50%;
-  border-top: 1px dashed currentColor;
-  content: "";
-}
-
-.architecture-connector i {
-  position: absolute;
-  top: calc(50% - .2rem);
-  left: 0;
-  width: .4rem;
-  height: .4rem;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 3px var(--architecture-blue-wash);
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) and (min-width: 640px) {
-  .architecture-track:hover .architecture-connector i,
-  .architecture-track:focus-within .architecture-connector i {
-    animation: architecture-handoff 1.15s ease-in-out 2;
-  }
-}
-
-@keyframes architecture-handoff {
-  0% { left: 0; opacity: 0; }
-  20%, 80% { opacity: 1; }
-  100% { left: calc(100% - 1rem); opacity: 0; }
-}
-
-@media (max-width: 639px) {
-  .architecture-connector { justify-content: start; padding-left: 1rem; }
-  .architecture-connector::before { display: none; }
-}
+.passage-finding strong { font-variant-numeric: tabular-nums; }
+.passage-finding[data-signal] { border-color: var(--domain-validation-warning-border); background: var(--domain-validation-warning-surface); }
+.passage-finding:hover, .passage-finding[aria-expanded="true"] { border-color: var(--ring); }
+.passage-finding:focus-visible, .passage-cases:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.passage-cases { overflow-x: auto; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.passage-cases table { width: 100%; font-size: .75rem; }
+.passage-cases :is(th, td) { padding: .45rem .6rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.passage-cases thead th { color: var(--muted-foreground); font-weight: 500; }
+.passage-cases tbody tr:last-child > * { border-bottom: 0; }
+.passage-cases tbody th { font-weight: 600; }
+.passage-cases small { display: block; color: var(--muted-foreground); }
+.passage-field { display: grid; gap: .25rem; min-width: 0; font-size: .75rem; }
+.passage-field select { width: 100%; min-height: 2.25rem; padding-inline: .5rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--background); font-size: .8125rem; }
+.passage-field select:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

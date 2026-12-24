@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { SortingState } from "@tanstack/react-table";
-import { ArrowRight, Pencil, Plus } from "lucide-react";
+import { ArrowRight, FileText, Pencil, Plus } from "lucide-react";
 
 import { PageHeader, WorkspaceListView } from "@/components/layout";
-import { DataTable, DataTablePagination, ListToolbar } from "@/components/data";
+import { BriefList, DataTable, DataTablePagination, ListToolbar } from "@/components/data";
 import { EmptyState, ErrorState, InlineNotice } from "@/components/feedback";
 import { StatusIndicator } from "@/components/status";
 import {
@@ -16,6 +16,7 @@ import {
 } from "@/components/panel";
 import { Button } from "@/ui/button";
 import { ROUTES } from "@/app/routes";
+import { briefParts } from "@/lib/brief";
 import { usePagedList } from "@/lib/hooks/usePagedList";
 import { useListFilters, type ListFilterDef } from "@/lib/hooks/useListFilters";
 import {
@@ -210,12 +211,11 @@ export function ClientsListPage(): React.JSX.Element {
                       label: t("detail.contact"),
                       value: selected.contact || "—",
                     },
-                    {
-                      label: t("detail.nextActivity"),
-                      value: selected.nextActivity,
-                    },
                   ]}
                 />
+              </DetailPanelSection>
+              <DetailPanelSection title={t("detail.nextActivity")}>
+                <BriefList key={selected.id} items={briefParts(selected.nextActivity)} ordered />
               </DetailPanelSection>
               {selected.processes.length > 0 && (
                 <DetailPanelSection title={t("detail.processes")}>
@@ -224,13 +224,7 @@ export function ClientsListPage(): React.JSX.Element {
               )}
               {selected.documents.length > 0 && (
                 <DetailPanelSection title={t("detail.documents")}>
-                  <ul className="flex flex-col text-xs text-muted-foreground">
-                    {selected.documents.slice(0, 6).map((d) => (
-                      <li key={d} className="py-1.5">
-                        {d}
-                      </li>
-                    ))}
-                  </ul>
+                  <BriefList key={selected.id} items={selected.documents} limit={6} icon={FileText} />
                 </DetailPanelSection>
               )}
             </>

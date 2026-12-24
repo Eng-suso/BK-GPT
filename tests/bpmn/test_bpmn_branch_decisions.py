@@ -179,8 +179,8 @@ def test_task_types_follow_the_plan():
     model = _compile(_invoice())
 
     assert _node(model, "Assegna l'approvatore").type == "businessRuleTask"
-    # Nessun tipo dichiarato: il task astratto di BPMN, non un user task inventato.
-    assert _node(model, "Approva la fattura").type == "task"
+    # Nessun tipo dichiarato: lo dice chi lo svolge, qui una persona dell'ufficio.
+    assert _node(model, "Approva la fattura").type == "userTask"
     assert _node(model, "Archivia la fattura").type == "serviceTask"
 
 

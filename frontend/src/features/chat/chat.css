@@ -237,6 +237,45 @@
   text-decoration: underline;
 }
 
+/* Le fonti di una risposta: chiuse sotto il testo, si aprono per verificare. */
+.answer-sources {
+  margin-top: var(--space-300);
+  font-size: var(--font-size-100);
+}
+.answer-sources > summary {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-200);
+  border-radius: var(--radius-200);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+.answer-sources > summary::-webkit-details-marker {
+  display: none;
+}
+.answer-sources > summary:hover {
+  color: var(--color-text-primary);
+}
+.answer-sources > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.answer-sources[open] .answer-sources-chevron {
+  transform: rotate(180deg);
+}
+.answer-sources > div {
+  margin-top: var(--space-200);
+  padding-left: var(--space-400);
+  border-left: 2px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+.answer-sources strong {
+  color: var(--color-text-primary);
+}
+
 /* ── Composer ──────────────────────────────────────────────── */
 .composer-wrap {
   padding: var(--space-400) var(--chat-gutter) var(--chat-gutter);
@@ -627,6 +666,14 @@
 .chat-mode-item-hint {
   color: var(--color-text-secondary);
   font-size: var(--font-size-100);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.chat-mode-item-example {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-100);
+  font-style: italic;
   line-height: 1.4;
   white-space: normal;
 }

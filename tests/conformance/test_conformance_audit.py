@@ -213,7 +213,7 @@ def test_provider_imports_are_warmed_before_parallel_extraction(monkeypatch):
     monkeypatch.setattr(process_synthesis, "build_process_understanding", fake)
     process_synthesis.extract_plan_from_sources(
         "Acquisti",
-        [{"id": str(i), "name": f"Fonte {i}", "content": SOURCE} for i in range(3)],
+        [{"id": str(i), "name": f"Fonte {i}", "content": f"{SOURCE}\nVoce {i}."} for i in range(3)],
     )
     assert order[0] == "warm" and order.count("extract") == 3
 

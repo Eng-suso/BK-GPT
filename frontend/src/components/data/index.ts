@@ -14,3 +14,5 @@ export { NavRow } from "./NavRow";
 export type { NavRowProps } from "./NavRow";
 export { ListSummary } from "./ListSummary";
 export type { ListSummaryItem } from "./ListSummary";
+export { BriefList } from "./BriefList";
+export type { BriefListProps } from "./BriefList";

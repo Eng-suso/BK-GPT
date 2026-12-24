@@ -1,6 +1,6 @@
 # Compact DeliR canvas
 
-AI-generated diagrams use the global `delir-compact-v3` policy. Product geometry
+AI-generated diagrams use the global `delir-compact-v4` policy. Product geometry
 is compulsory for every agent write; consultant geometry remains preserved and
 validated. These changes do not grant an agent control over presentation.
 
@@ -8,8 +8,9 @@ validated. These changes do not grant an agent control over presentation.
 
 Every generated element has the size of the same element dropped by hand from
 the palette: activities 160×88, events 36, gateways 50, documents and stores
-50×64 (`tests/bpmn/test_canvas_element_sizes.py`). Rows are spaced with 56-unit column gaps and 28-unit content
-padding. Lane height follows its actual nodes, labels, documents, boundary
+50×64 (`tests/bpmn/test_canvas_element_sizes.py`). Columns are 56 units apart,
+48 between two columns of activities, where no label has to fit. Rows keep 20 units of padding, 28 when an event
+or a decision hangs its name there. Lane height follows its actual nodes, labels, documents, boundary
 events and loop channels. An explicitly modelled but unused role is retained as
 a 56-unit band. External black-box participants use 64-unit bands. No roles,
 tasks, documents or participant relationships are deleted to make a drawing fit.

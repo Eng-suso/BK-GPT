@@ -2,13 +2,24 @@
 sulle liste.
 """
 
+import json
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Literal
+
 from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, object_session
 
 from backend.workspace_database._common import decode_list, decode_milestones, encode_list, encode_milestones, new_id, normalize_name, slugify, tenant_id, tenant_row
+from backend.workspace_database.macro_processes import lock_companies, macro_process_names, name_macro_process, place_in_macro_processes
+from backend.workspace_database.map_layout import decode_object, group_key, rename_group
 from backend.workspace_defaults import (
+    PROJECT_TRACKED_FIELDS,
     UNKNOWN_NEXT_STEP,
     UNKNOWN_OWNER,
     UNKNOWN_SECTOR,
+    DecidedBy,
+    ProjectTrackedField,
     is_unknown_client_status,
     normalize_client_status,
     resolve_client_status,
@@ -23,6 +34,7 @@ from backend.workspace_storage import (
     WorkspaceClient,
     WorkspaceProcess,
     WorkspaceProject,
+    WorkspaceSource,
     workspace_connection,
 )
 
@@ -37,7 +49,7 @@ def process_to_dict(process: WorkspaceProcess) -> dict:
         "status": process.status,
         "owner": process.owner,
         "process_area": process.process_area or "",
-        "macro_processes": decode_list(process.macro_processes_json or "[]"),
+        "macro_processes": macro_process_names(process),
         "readiness": process.readiness,
         "archived_at": process.archived_at,
         "archive_reason": process.archive_reason,
@@ -73,6 +85,7 @@ def project_to_dict(project: WorkspaceProject, include_processes: bool = True) -
         "milestones": decode_milestones(project.milestones_json),
         "open_issues": decode_list(project.open_issues_json),
         "deliverables": decode_list(project.deliverables_json),
+        "tracking": decode_object(project.tracking_json),
         "archived_at": project.archived_at,
         "archive_reason": project.archive_reason,
         "process_items": [
@@ -85,7 +98,34 @@ def project_to_dict(project: WorkspaceProject, include_processes: bool = True) -
     }
 
 
-def client_to_dict(client: WorkspaceClient) -> dict:
+#: Quanti documenti mostra la scheda del cliente.
+_CLIENT_DOCUMENTS = 6
+
+
+def _client_documents(session: Session, client_ids: Iterable[str]) -> dict[str, list[str]]:
+    """I nomi delle fonti di ogni cliente, con una lettura sola per tutta la lista."""
+    names: dict[str, list[str]] = {client_id: [] for client_id in client_ids}
+    position = func.row_number().over(partition_by=WorkspaceSource.client_id, order_by=WorkspaceSource.name)
+    ranked = (
+        select(WorkspaceSource.client_id, WorkspaceSource.name, position.label("position"))
+        .outerjoin(WorkspaceProject, WorkspaceProject.id == WorkspaceSource.project_id)
+        .where(WorkspaceSource.tenant_id == tenant_id())
+        .where(WorkspaceSource.client_id.in_(list(names)))
+        # Le fonti di un incarico archiviato escono con lui dal lavoro corrente.
+        .where(WorkspaceProject.archived_at.is_(None))
+        .subquery()
+    )
+    rows = session.execute(
+        select(ranked.c.client_id, ranked.c.name)
+        .where(ranked.c.position <= _CLIENT_DOCUMENTS)
+        .order_by(ranked.c.client_id, ranked.c.position)
+    )
+    for client_id, name in rows:
+        names[client_id].append(name)
+    return names
+
+
+def client_to_dict(client: WorkspaceClient, documents: list[str] | None = None) -> dict:
     # I conteggi che il consulente legge sono quelli del lavoro corrente: un
     # progetto archiviato non e' un progetto in corso, e contarlo qui rimetterebbe
     # in pista un incarico chiuso.
@@ -96,12 +136,13 @@ def client_to_dict(client: WorkspaceClient) -> dict:
         for process in project.processes
         if process.archived_at is None
     ]
-    documents = [
-        deliverable
-        for project in projects
-        for deliverable in decode_list(project.deliverables_json)
-    ]
-    next_activity = projects[0].next_step if projects else "Nessuna attivita aperta"
+    # Prima qui finivano i deliverable promessi, sotto il titolo "Documenti
+    # recenti": il consulente leggeva come documento cio' che era ancora da fare.
+    if documents is None:
+        session = object_session(client)
+        documents = _client_documents(session, [client.id])[client.id] if session else []
+    current = [project for project in projects if project.status != "Completato"]
+    next_activity = next((project.next_step for project in current if project.next_step), "Nessuna attività aperta")
 
     return {
         "id": client.id,
@@ -175,7 +216,8 @@ def list_clients(include_archived: bool = False, limit: int | None = None) -> li
             .limit(capped_limit(limit))
         )
         clients = session.execute(statement).scalars().all()
-        return [client_to_dict(client) for client in clients]
+        documents = _client_documents(session, [client.id for client in clients])
+        return [client_to_dict(client, documents[client.id]) for client in clients]
 
 
 def fill_client_placeholders(
@@ -478,6 +520,11 @@ def update_project(
     milestones: list | None = None,
     open_issues: list[str] | None = None,
     deliverables: list[str] | None = None,
+    *,
+    decided_by: DecidedBy | None = None,
+    reasons: dict[str, str] | None = None,
+    release: Iterable[ProjectTrackedField] = (),
+    respect_pins: bool = False,
 ) -> dict:
     """Update the specified fields of a tenant-owned project and persist the changes.
     
@@ -500,6 +547,12 @@ def update_project(
             title keeps the state it already had.
         open_issues: Untrusted replacement open-issue list.
         deliverables: Untrusted replacement deliverable list.
+        decided_by: Chi sta scegliendo i campi seguiti da DeliR
+            (`PROJECT_TRACKED_FIELDS`). Un campo che non cambia valore resta di chi
+            l'aveva deciso: il form rimanda tutti i campi, non solo quelli toccati.
+        reasons: Il perche' di ogni campo deciso da DeliR, da mostrare accanto.
+        release: Campi che il consulente restituisce a DeliR.
+        respect_pins: Lascia com'e' ogni campo che il consulente ha fissato.
     
     Returns:
         A dictionary containing the updated project.
@@ -514,6 +567,19 @@ def update_project(
         if project is None:
             raise ValueError(f"Progetto non trovato: {project_id}")
 
+        if client_id is not None and client_id != project.client_id:
+            # Prima di toccare il progetto: i suoi processi escono dai macroprocessi di un'azienda ed entrano nell'altra.
+            lock_companies(session, project.client_id, client_id)
+
+        before = {field: getattr(project, field) for field in PROJECT_TRACKED_FIELDS}
+        tracking = decode_object(project.tracking_json)
+        pinned = {field for field, decision in tracking.items() if decision.get("by") == "consultant"}
+        if respect_pins:
+            phase = None if "phase" in pinned else phase
+            status = None if "status" in pinned else status
+            progress = None if "progress" in pinned else progress
+            next_step = None if "next_step" in pinned else next_step
+
         if name is not None:
             clean_name = name.strip()
             if not clean_name:
@@ -524,6 +590,9 @@ def update_project(
             if client is None:
                 raise ValueError(f"Cliente non trovato: {client_id}")
             project.client_id = client_id
+            # Un macroprocesso e' di un'azienda sola: nella nuova si ritrova, o nasce, con lo stesso nome.
+            for process in project.processes:
+                place_in_macro_processes(session, process, client_id, macro_process_names(process))
         if objective is not None:
             project.objective = objective.strip()
         # Stringa vuota qui e' "l'ho cancellato", non "non l'ho detto": il form
@@ -541,7 +610,7 @@ def update_project(
         if progress is not None:
             project.progress = max(0, min(int(progress), 100))
         if next_step is not None:
-            project.next_step = next_step.strip() or UNKNOWN_NEXT_STEP
+            project.next_step = next_step.strip()
         if milestones is not None:
             project.milestones_json = encode_milestones(
                 merge_milestones(decode_milestones(project.milestones_json), milestones)
@@ -550,6 +619,19 @@ def update_project(
             project.open_issues_json = encode_list(_clean_list(open_issues))
         if deliverables is not None:
             project.deliverables_json = encode_list(_clean_list(deliverables))
+
+        for field in release:
+            tracking.pop(field, None)
+        if decided_by is not None:
+            for field in PROJECT_TRACKED_FIELDS:
+                if getattr(project, field) != before[field]:
+                    tracking[field] = {
+                        # Cambiarlo a voce in chat non toglie il fermo messo a mano.
+                        "by": "consultant" if field in pinned else decided_by,
+                        "reason": (reasons or {}).get(field, ""),
+                        "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                    }
+        project.tracking_json = json.dumps(tracking, ensure_ascii=False)
 
         session.flush()
         return project_to_dict(project)
@@ -600,6 +682,84 @@ def list_project_processes(project_id: str, include_archived: bool = False) -> l
         return [process_to_dict(process) for process in processes]
 
 
+def get_client_map_layout(client_id: str) -> dict:
+    """Dove il consulente ha messo i riquadri della mappa di questo cliente.
+
+    Raises:
+        ValueError: Se il cliente non esiste in questo spazio di lavoro.
+    """
+    with workspace_connection() as session:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            raise ValueError(f"Cliente non trovato: {client_id}")
+        return decode_object(client.map_layout_json)
+
+
+def save_client_map_layout(client_id: str, view: str, boxes: dict) -> dict:
+    """Salva la disposizione di una vista della mappa, senza toccare le altre.
+
+    Una vista vuota torna alla disposizione automatica.
+
+    Raises:
+        ValueError: Se il cliente non esiste in questo spazio di lavoro.
+    """
+    with workspace_connection() as session:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            raise ValueError(f"Cliente non trovato: {client_id}")
+        layout = decode_object(client.map_layout_json)
+        if boxes:
+            layout[view] = boxes
+        else:
+            layout.pop(view, None)
+        client.map_layout_json = json.dumps(layout, ensure_ascii=False)
+        return layout
+
+
+def rename_process_group(client_id: str, kind: Literal["area", "macro"], current: str, label: str) -> int:
+    """Rinomina un'area o un macroprocesso su tutti i processi del cliente.
+
+    Args:
+        client_id: Il cliente proprietario della mappa.
+        kind: Che cosa si rinomina.
+        current: Il nome attuale; vuoto per i processi non ancora classificati,
+            che ricevono cosi' la loro prima area o il loro primo macroprocesso.
+        label: Il nome nuovo.
+
+    Returns:
+        Quanti processi sono cambiati.
+
+    Raises:
+        ValueError: Se il cliente non esiste, il nome nuovo e' vuoto o e' gia' di un altro macroprocesso.
+    """
+    clean = " ".join(label.split())
+    if not clean:
+        raise ValueError("Il nome è obbligatorio.")
+    if kind == "macro":
+        return name_macro_process(client_id, current, clean)
+    old = group_key(current)
+    changed = 0
+    with workspace_connection() as session:
+        client = tenant_row(session, WorkspaceClient, client_id)
+        if client is None:
+            raise ValueError(f"Cliente non trovato: {client_id}")
+        processes = session.scalars(
+            select(WorkspaceProcess)
+            .join(WorkspaceProject, WorkspaceProject.id == WorkspaceProcess.project_id)
+            .where(WorkspaceProcess.tenant_id == tenant_id(), WorkspaceProject.client_id == client_id)
+        )
+        for process in processes:
+            # Un processo archiviato segue il cambio di nome, ma non si classifica da solo.
+            if not old and process.archived_at is not None:
+                continue
+            if group_key(process.process_area or "") != old:
+                continue
+            process.process_area = clean
+            changed += 1
+        rename_group(client, ("area", "map"), current, clean)
+    return changed
+
+
 def list_client_processes(client_id: str) -> list[dict]:
     """List active processes across active engagements for one tenant-owned client."""
     with workspace_connection() as session:
@@ -623,15 +783,6 @@ def list_client_processes(client_id: str) -> list[dict]:
             {**process_to_dict(process), "project_name": project_name}
             for process, project_name in session.execute(statement)
         ]
-
-
-def _macro_process_labels(values: list[str]) -> list[str]:
-    labels: dict[str, str] = {}
-    for value in values:
-        label = " ".join(value.split())
-        if label:
-            labels.setdefault(normalize_name(label), label)
-    return list(labels.values())
 
 
 def create_process(
@@ -693,7 +844,6 @@ def create_process(
             owner=(owner or "").strip() or UNKNOWN_OWNER,
             readiness=max(0, min(int(readiness), 100)),
             process_area=" ".join((process_area or "").split()) or None,
-            macro_processes_json=encode_list(_macro_process_labels(macro_processes or [])),
         )
         session.add(process)
         session.add(
@@ -706,6 +856,8 @@ def create_process(
             )
         )
         session.flush()
+        if macro_processes:
+            place_in_macro_processes(session, process, project.client_id, macro_processes)
         project.process_count = session.scalar(
             select(func.count())
             .select_from(WorkspaceProcess)
@@ -774,7 +926,7 @@ def update_process(
         if process_area is not None:
             process.process_area = " ".join(process_area.split()) or None
         if macro_processes is not None:
-            process.macro_processes_json = encode_list(_macro_process_labels(macro_processes))
+            place_in_macro_processes(session, process, process.project.client_id, macro_processes)
 
         session.flush()
         return process_to_dict(process)

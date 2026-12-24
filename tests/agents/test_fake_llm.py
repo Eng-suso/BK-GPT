@@ -118,6 +118,37 @@ def test_streaming_endpoint_emits_delta_and_done(client: TestClient):
 
 
 @_needs_db
+def test_a_complete_answer_is_saved_whole_even_if_the_turn_is_still_working(client: TestClient, monkeypatch):
+    """Chi chiude la scheda mentre DeliR aggiorna l'incarico ha gia' letto tutta la risposta."""
+    from backend.api.routes import chat as chat_routes
+    from backend.database import get_chat_session
+    from backend.schemas.api import AgentStreamEvent
+    from backend.schemas.chat_api import SendMessageRequest
+    from backend.services.agent_runtime import ANSWER_COMPLETE, scope_fields
+
+    def turn(**_):
+        yield AgentStreamEvent(type="delta", content="Risposta intera.")
+        yield AgentStreamEvent(type="trace", payload={"event_type": ANSWER_COMPLETE})
+        yield AgentStreamEvent(type="trace", payload={"event_type": "project_tracking"})
+
+    monkeypatch.setattr(chat_routes, "stream_agent_events", turn)
+    created = client.post(
+        "/v1/consultant-chat/sessions",
+        json={"model_name": "gpt-6-luna", "scope": {"type": "consultant"}},
+    )
+    thread_id = created.json()["thread_id"]
+    request = SendMessageRequest(message="a che punto siamo?", model_name="gpt-6-luna", scope={"type": "consultant"})
+    events = chat_routes.chat_turn_events(thread_id=thread_id, request=request, fields=scope_fields(request.scope))
+    for line in events:
+        if (json.loads(line).get("payload") or {}).get("event_type") == "project_tracking":
+            break
+    events.close()
+
+    answers = [item["content"] for item in get_chat_session(thread_id)["messages"] if item["role"] == "assistant"]
+    assert answers == ["Risposta intera."]
+
+
+@_needs_db
 def test_a_turn_that_never_ends_still_leaves_what_the_agent_wrote(client: TestClient):
     """Chiudere la scheda a meta' risposta non deve cancellare il turno.
 

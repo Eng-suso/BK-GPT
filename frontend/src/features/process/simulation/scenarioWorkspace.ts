@@ -54,6 +54,8 @@ export const workspaceScenarioSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   outcome: scenarioOutcomeSchema.nullable().optional(),
+  /** M7: il disegno di una proposta To-Be; assente = lo scenario simula il disegno di oggi. */
+  drawing: z.object({ proposal_id: z.string(), bpmn_xml: z.string(), fingerprint: z.string(), base_fingerprint: z.string() }).nullable().optional(),
 });
 
 export const scenarioWorkspaceSchema = z.object({
@@ -87,7 +89,7 @@ export async function putScenarioBaseline(
 
 export async function createWorkspaceScenario(
   bpmnModelId: string,
-  body: { name: string; patch: WorkspaceScenario["patch"] },
+  body: { name: string; patch: WorkspaceScenario["patch"]; proposal_id?: string },
 ): Promise<ScenarioWorkspace> {
   return parse(await http<unknown>(base(bpmnModelId), { method: "POST", body }));
 }
@@ -180,14 +182,28 @@ function differentBpmn(a: string | null | undefined, b: string | null | undefine
   return Boolean(a && b && a !== b);
 }
 
+/** Il disegno che lo scenario simula: il suo, o quello salvato oggi. */
+function scenarioFingerprint(workspace: ScenarioWorkspace, scenario: WorkspaceScenario): string | null | undefined {
+  return scenario.drawing?.fingerprint ?? workspace.bpmn_fingerprint;
+}
+
+/** Il disegno To-Be che un run ha simulato; `null` se era quello del processo di oggi. */
+export function runDrawing(workspace: ScenarioWorkspace | null | undefined, run: SimulationRun | null | undefined): string | null {
+  const ref = run ? runScenarioRef(run) : null;
+  const drawing = ref && workspace?.alternatives.find((scenario) => scenario.id === ref.id)?.drawing;
+  return drawing && drawing.fingerprint === runBpmnFingerprint(run) ? drawing.bpmn_xml : null;
+}
+
 export type ScenarioRuns = {
   /** Il run piu' recente dello scenario e, se ripetuto, il suo gruppo in ordine. */
   latest: SimulationRun | null;
   members: SimulationRun[];
   completed: SimulationRun[];
   status: ScenarioRunStatus;
-  /** Il run e' partito da un disegno diverso da quello salvato oggi. */
+  /** Il run e' partito da un disegno diverso da quello dello scenario. */
   bpmnChanged: boolean;
+  /** M7: l'impronta del disegno di oggi da cui e' nata la proposta; assente senza un disegno proprio. */
+  base?: string;
 };
 
 /** L'ultimo run (o gruppo di ripetizioni) di uno scenario e se e' ancora valido. */
@@ -200,7 +216,7 @@ export function scenarioRuns(workspace: ScenarioWorkspace, scenario: WorkspaceSc
   const members = group.length ? group : [latest];
   const completed = members.filter((run) => run.status === "completed" && run.summary);
   const ref = runScenarioRef(latest)!;
-  const bpmnChanged = differentBpmn(runBpmnFingerprint(latest), workspace.bpmn_fingerprint);
+  const bpmnChanged = differentBpmn(runBpmnFingerprint(latest), scenarioFingerprint(workspace, scenario));
   const current = ref.revision === scenario.revision && ref.baseline_revision === workspace.baseline?.revision && !bpmnChanged;
   const status: ScenarioRunStatus = members.some((run) => run.status === "pending")
     ? "pending"
@@ -209,7 +225,7 @@ export function scenarioRuns(workspace: ScenarioWorkspace, scenario: WorkspaceSc
       : current
         ? "current"
         : "stale";
-  return { latest, members, completed, status, bpmnChanged };
+  return { latest, members, completed, status, bpmnChanged, ...(scenario.drawing ? { base: scenario.drawing.base_fingerprint } : {}) };
 }
 
 export const WORKSPACE_KPIS: ReplicationKpi[] = ["cycle", "waiting", "costPerCase", "throughput"];
@@ -254,7 +270,8 @@ export function scenarioDeltas(asIs: ScenarioRuns, scenario: ScenarioRuns, runs:
   const empty = { cycle: null, waiting: null, costPerCase: null, throughput: null };
   if (!asIs.latest || !scenario.latest || !asIs.completed.length || !scenario.completed.length) return { kpis: empty, paired: null, mismatch: false };
   const otherBaseline = runScenarioRef(asIs.latest)?.baseline_revision !== runScenarioRef(scenario.latest)?.baseline_revision;
-  if (otherBaseline || differentBpmn(runBpmnFingerprint(asIs.latest), runBpmnFingerprint(scenario.latest))) return { kpis: empty, paired: null, mismatch: true };
+  // Una proposta ha un disegno suo: l'AS-IS deve essere quello da cui e' partita.
+  if (otherBaseline || differentBpmn(runBpmnFingerprint(asIs.latest), scenario.base ?? runBpmnFingerprint(scenario.latest))) return { kpis: empty, paired: null, mismatch: true };
   const grouped = compareGroups(asIs.latest, scenario.latest, runs, comparisons);
   if (grouped) {
     const kpis = { ...empty } as Record<ReplicationKpi, ScenarioDelta | null>;

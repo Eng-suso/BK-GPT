@@ -18,6 +18,179 @@ Modello:
 
 ---
 
+## 2026-12-24 — Chat: materiale finito e piu' interviste in un messaggio — fatto
+
+- Branch: `claude/pensive-ritchie-tk9cdh`. Richiesta di Sohayb, fuori da PLAN. Nessuna skill frontend: cambiano solo istruzioni.
+- Misura sul modello vero (gpt-6-luna): con la sola regola in `how_to_act.md`, una ripetizione su due avviava la modellazione
+  senza chiedere e dopo oltre tre minuti non aveva risposto. Aggiunta la regola nel router: quattro prove su quattro (tre frasi
+  diverse) rispondono in 11-20 s. Controllo: "non ho altre interviste, costruisci il modello" avvia ancora il lavoro.
+- Quattro interviste in un solo messaggio: il router ne perdeva se il testo diceva "ho la quarta e ultima", e il taglio per parole
+  sbagliava confini (intestazione comune, finali corti). Ora le righe sono numerate dal runtime e il router indica prima e ultima.
+  Solo router: 60 letture su 60 giuste (54 con piu' interviste o una, 6 senza), 3-5 s con quattro interviste. Chat vera: 8 letture su 9
+  complete; in quella con tre su quattro lo specialista ha salvato la mancante. Un livello di ragionamento piu' alto portava a 7-12 s: scartato.
+- Turno completo con quattro interviste insieme (una prova): quattro fonti e 34 affermazioni nel registro, risposta corretta a 138 s.
+- `simplify`: una condizione semplificata.
+
+## 2026-12-23 — ARCH-02 F1: macroprocessi e membri — fatto (in attesa di PR)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill, caricate in questa sessione: `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`; `code-review` in due passate.
+  `simplify` e `security-review` non rilanciate: riuso e isolamento riletti a mano sul diff.
+- Meta: processo in due macroprocessi, tre livelli, ciclo rifiutato e isolamento fra tenant provati su PostgreSQL → raggiunta:
+  `tests/workspace/test_macro_processes.py`, dalle API. In più 60 mosse a caso contro un modello di poche righe, con seme segreto.
+- Come: tabelle `workspace_macro_processes` e `workspace_macro_process_members`; le etichette dentro i processi diventano righe
+  (0056, andata e ritorno provate). L'API del processo resta uguale: i nomi dei macroprocessi.
+- Iterazioni: 1) l'ordine dei processi aveva una chiamata sua → un solo salvataggio; 2) sul telefono l'albero su due colonne non
+  si leggeva → una colonna; 3) l'errore restava dopo aver scritto il nome → sparisce.
+- Review: 7 rilievi corretti; quattro li ha riprodotti un test prima della correzione. I più seri: due consulenti insieme potevano avere un errore del server,
+  o togliere senza saperlo un processo appena aggiunto dall'altro. Ora chi arriva secondo lo legge a schermo.
+- Suite: workspace e server 543, eventlog 594 (prima delle correzioni della review), frontend 1.067, E2E della mappa 8 su Chromium e
+  telefono; mypy, tsc ed eslint puliti.
+- Unione con la PR #292 (2026-12-24): la vista a elenco lascia il posto alla lavagna, che ora mostra i macroprocessi veri: anche vuoti,
+  nel loro ordine, con responsabile e «Fa parte di». Rinominare con il nome di un altro si rifiuta e lo dice, invece di fonderli. La
+  migrazione diventa la 0056. Sullo schermo: due icone tagliavano il nome → una; il responsabile finiva fuori riga → sta per primo.
+- Gate UX: `ux/ARCH-02-F1/`, desktop e mobile, sull'app vera con dati di prova, aperte e lette.
+- Limiti: il codice di catalogo (es. APQC) si scrive solo dall'API. Un progetto che passa a un'altra azienda porta i nomi dei
+  macroprocessi, non responsabile e gerarchia. La vista non dice ancora chi avvia chi: è F2.
+- Prossimo passo: F2, poi F3 e M6.
+
+## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
+
+- Branch: `claude/upbeat-davinci-w0qcav`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-flow-node-ts`, `code-review`,
+  `simplify`, `security-review`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+- Meta: i dieci punti del riscontro nel prodotto, verificati a schermo → frontend 1070 prove su 1070; backend verde a gruppi;
+  E2E 141 superate fra desktop e mobile su Chromium, con le prove di accessibilità.
+- Cosa è cambiato: DeliR tiene aggiornata la scheda dell'incarico; voci brevi; sezioni modificabili; lavagna per aree, mappa e
+  catena; modalità spiegate con un esempio; risposta che parte dal messaggio; 8.000/16.000/32.000 token per Rapido, Medio, Profondo.
+- Review: 10 rilievi corretti (incarico sbagliato con nomi comuni, campi non toccati rispediti, fermo perso, numeri tolti dalle voci,
+  risposta intera segnata come interrotta, attività non svuotabili, quattro sulla lavagna). Sicurezza: nessun rilievo; le rotte nuove
+  leggono solo righe del proprio spazio di lavoro.
+- Iterazioni: un pulsante nel pannello Dettagli chiuso risultava fuori schermo su mobile → il pannello chiuso non occupa più spazio.
+- Prova con il modello vero: in Scopri «ti carico le interviste che ho fatto» → «Certo, caricale pure. Le leggerò per ricostruire come
+  si svolge davvero la richiesta di acquisto…». Ha scoperto tre difetti, corretti: l'evento di fine risposta non era nel contratto e ogni
+  turno si chiudeva in errore; la lettura di fine turno perdeva attività ancora valide; un chiarimento ignorava ciò che era stato detto.
+- Unione con M5b: le frecce confermate o smentite dai dati stanno sulla lavagna, con l'elenco delle prove sotto; la migrazione è la 0055.
+- Limiti: WebKit non installato nella sessione; 4 prove E2E fallivano già su `main`.
+- Gate UX: `ux/scheda-progetto/`, desktop e mobile.
+- Prossimo passo: F1-F3, come nella voce di M7.
+
+## 2026-12-23 — MATRICE M7 To-Be misurato — fatto
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`, `security-review`, senza sotto-agenti.
+- Meta: la modifica disegnata diventa lo scenario simulato, con l'effetto su tempi, costi e processi a valle, e nessuna regola
+  violata senza dirlo → misura: tutti i tempi e tutte le quote di violazione entro l'errore di campionamento di un secondo
+  simulatore (`scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`): oggi 94,55 giorni contro 94,05; controllo automatico
+  84,30 contro 84,19; fattura senza aspettare la merce 91,82 contro 91,65, regola violata nel 12,9% dei casi contro 12,6%.
+- Come: i passi rimasti tengono i valori di oggi, o passano al ruolo in cui li sposta il disegno. Per passi, scelte, ruoli e attese
+  nuovi risponde il consulente: senza risposta lo scenario non nasce. Le regole si ricontrollano sui casi simulati di oggi e della
+  proposta. I processi a valle vengono dai passaggi trovati nei dati (M5b).
+- Iterazioni: 1) un'attesa nuova senza durata valeva zero in silenzio → si chiede; 2) a schermo un codice interno al posto del nome
+  del ramo, il cursore sulla X, le regole violate in fondo → corretti; 3) le ipotesi si leggevano «modificato» → ora con i valori scritti dal consulente.
+- Review: 10 rilievi corretti, con prove. I più seri: il documento per il cliente taceva le regole violate; due passi con lo stesso
+  nome falsavano l'esito di una regola; l'agente in chat non trovava gli scenari To-Be; «1.500» minuti letti come 1,5.
+  Nessun rilievo di sicurezza: processo, scenario e run controllati insieme, altro tenant 404, testi del documento con escape.
+- Gate UX: `ux/M7/`, desktop e mobile, sull'app vera con l'estratto BPI; la schermata 8 (processi a valle) è su dati di prova.
+- Limiti: a valle si assume che l'attesa fra i processi resti quella di oggi e che reggano il nuovo ritmo. Una regola su chi fa il
+  lavoro o su certi importi resta «da verificare», perché la simulazione non conosce quel dato. I valori dei passi nuovi sono
+  stime del consulente. L'effetto su un'azienda intera non è provato: serve un cliente vero.
+- Unione con F0 (PR #288): due passi omonimi ora hanno KPI separati; per una regola contano insieme, salvo che il log reale li distingua.
+- Prossimo passo: F1-F3, poi M6.
+
+## 2026-12-23 — CANVAS-FASI processi grandi letti a fasi — fatto (PR #290)
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill: `react-ui-patterns`, `ui-ux-designer`, `ui-visual-validator`, `code-review`,
+  `simplify`, senza sotto-agenti.
+- Richiesta di Sohayb: dieci interviste davano 154 attività e 50-74 corsie su un foglio solo; spostando le attività le linee
+  restavano al cursore; «Integra nel disegno» falliva.
+- Meta: la dimensione di ciò che si legge non cresce con le interviste → misura su un ciclo passivo sintetico raccontato da dieci
+  voci (`tests/plan/big_process.py`): vista d'insieme di 1508×88 px con sei fasi, aperta intera al 78% su desktop; prima
+  34.000 px di larghezza. Lo stesso processo rifatto due volte dà lo stesso disegno (`tests/bpmn/test_process_phases.py`,
+  `tests/conformance/test_same_sources_same_drawing.py`).
+- Come: 1) i nomi diversi della stessa funzione diventano un ruolo, e la corsia è il ruolo; un sistema non è mai una corsia; 2) sopra
+  30 elementi il processo si divide in fasi, ognuna un sottoprocesso BPMN 2.0 con il suo foglio; le sceglie il modello sul piano
+  intero, e senza risposta il compilatore taglia dove il flusso ha meno fili; 3) il canvas apre la vista d'insieme, da lì si entra
+  in una fase e si passa alla successiva; 4) la simulazione e il confronto con i dati rimettono le fasi su un piano solo; 5) un
+  verdetto già dato sulla stessa domanda si rilegge invece di richiederlo.
+- Decisione da confermare con Sohayb: sottoprocessi e non BPMN Group. Un gruppo è una cornice: gli elementi sul foglio restano tutti.
+- Corretti: trascinamento di più attività (`false` letto come coordinata); attività lasciata fra due corsie; nomi di eventi e
+  decisioni tagliati; riparazione dai rilievi, con l'errore vero al posto di una bozza vecchia data per riuscita; utente e servizio
+  dedotti da chi esegue il passaggio.
+- Review: 3 rilievi corretti (due aziende con un processo ciascuna mescolate nella stessa fase; un passaggio nuovo perdeva la corsia
+  entrando in una fase; gruppi e note spinti dentro una corsia). Dopo la review, la suite ha mostrato che anche i modelli BPMN
+  importati si dividevano in fasi: ora si ridisegnano identici (`drawn_elsewhere`).
+- Gate UX: `ux/canvas-fasi/`, desktop e mobile, dal disegno del compilatore vero.
+- Limiti: ruoli e fasi scelti dal modello **non sono provati dal vivo**, il progetto OpenAI ha raggiunto il limite di spesa (429); il
+  taglio senza modello è provato. Le 27 prove che chiedono Neo4j girano solo in CI. I disegni già salvati cambiano quando si
+  rigenerano. Cambiando foglio la storia di «Annulla» riparte.
+- Prossimo passo: una generazione vera con le dieci interviste, appena il limite di spesa è alzato.
+
+## 2026-12-23 — Chat del processo, evidenza e forma della risposta — fatto (PR #289)
+
+- Branch: `claude/pensive-ritchie-tk9cdh`. Fuori da PLAN: richiesta di Sohayb su una conversazione reale.
+- Cause: il salvataggio dell'intervista dipendeva da una chiamata facoltativa dello specialista; la
+  risposta leggeva il registro com'era all'inizio del turno; l'intero registro si ristampava a ogni
+  risposta; il tetto di uscita (4.096) comprendeva il ragionamento.
+- Misura sul modello vero (gpt-6-luna, medium): quattro interviste incollate, quattro salvate come fonti;
+  30-60 s per intervista. Difetti emersi e corretti: la correzione delle attribuzioni consegnava la sola
+  frase corretta; la soglia nuova non veniva detta (ora il registro separa il nuovo dal noto); la risposta
+  partiva prima che le affermazioni nuove fossero nel registro (attesa fino a 5 s); le fonti si riempivano
+  con una voce sola. Una sola ripetizione per versione: non e' una misura statistica. Test nuovi in `tests/agents/test_message_evidence_intake.py` e
+  `tests/evidence/test_chat_evidence_on_record.py` (tre interviste incollate senza dire "evidenza").
+- Gate UX: `docs/vpt/ux/chat-evidenza/` (desktop e mobile, fonti chiuse e aperte); testo di esempio, non
+  scritto dal modello. Corretto il bordo del focus che copriva il primo nome.
+- Review: `code-review` low (una trascrizione ricopiata male creava una seconda intervista: corretto).
+  `simplify` non eseguito.
+- Skill: react-ui-patterns, frontend-dev-guidelines, ui-visual-validator, code-review.
+
+## 2026-12-23 — ARCH-02 F0: omonime e processo richiamato — fatto (in attesa di PR)
+
+- Branch: `claude/charming-curie-n0h52e`. Skill: `code-review` (due passate), `simplify`.
+  Skill frontend non caricate: nel frontend cambia solo il calcolo del confronto, nessun componente.
+- Meta: due attività omonime hanno KPI distinti; un disegno con processo richiamato si salva.
+- Misura (motore vero, 200 casi, «Approva» → «Ordina» → «Approva»): prima una riga con 400 esecuzioni, ora due con 200 ciascuna
+  e lavorazione media 1.754 s e 348 s. Sei titoli di processo richiamato, anche con spazi e simboli, superano l'XSD OMG che il
+  salvataggio dell'agente controlla. Il salvataggio dalla schermata non è stato provato.
+- Iterazioni: la review ha trovato sei difetti, tutti corretti: titolo perso sui rami alternativi, riferimenti uguali per titoli
+  diversi, id importati riscritti, confronto con un log reale peggiorato dalle omonime separate, omonima mai partita nella replica.
+- Cosa è cambiato: `ir/activity_names.py` dà nomi distinti solo al BPMN del motore; contro un log con un nome solo le omonime si
+  confrontano insieme, nel backend e nel frontend; il titolo del processo richiamato resta nella documentazione del passo.
+- UX: `docs/vpt/ux/ARCH-02-F0/` (Heatmap desktop e mobile, fixture sintetica), aperte e lette.
+- Decisioni di Sohayb: le tre dell'ADR-002, confermate. F1-F3 al posto di M6.
+- Prossimo passo: PR di F0.
+
+## 2026-12-23 — Gerarchia dei processi: gap analysis e spike — in corso (attende decisioni)
+
+- Branch: `claude/charming-curie-n0h52e`. Nessuna skill frontend: nessuna schermata toccata.
+- Meta: nessuna in `PLAN.md`; richiesta di Sohayb dopo il test MecNova. Il dataset MecNova non è nel repo.
+- Misura (dati sintetici, 10 semi, `ops/prosimos/spike/process_composition/`): dall'arrivo all'approvazione 4,0 ± 0,4 h simulando il
+  processo da solo, 29,3 ± 5,3 h nella catena con gli stessi responsabili. Con +40% di responsabili l'Ufficio acquisti va da 84% a 91%.
+- Difetti trovati, non corretti: attività omonime perdono i KPI; un figlio con due esiti non si srotola; `calledElement` con un nome
+  libero non supera l'XSD.
+- Decisioni: nessuna presa. Proposte in `docs/architecture/adr-002-process-hierarchy.md`.
+- Prossimo passo: conferma di Sohayb, poi F0.
+
+## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`, `security-review`, senza sotto-agenti.
+- Meta: ogni freccia confermata o smentita dai dati, con quanti casi e quanto si aspetta → misura: 42 valori su 42 uguali al
+  calcolo indipendente sui 251.734 ordini divisi in quattro file (`python -m scripts.links_reference`,
+  `bench-bpic2019/process-links.json`); gli stessi numeri letti a schermo.
+- Come: DeliR riconosce il codice comune dai valori delle colonne, poi guarda chi viene prima, quanto si aspetta, chi non arriva e
+  chi arriva senza origine. Un caso fuori dal periodo dell'altro file non si giudica. Un collegamento che passa da un processo in
+  mezzo non si disegna. Un processo ricavato dal log prende area e macroprocesso da quello di partenza.
+- Iterazioni: 1) una colonna scelta per una coppia cambiava il riconoscimento delle altre → vale solo per la sua; 2) quattro file
+  interi: 15-25 s la prima volta, poi 0,02 s perché le risposte restano pronte; 3) a schermo: catena lunga in verticale,
+  etichette che coprivano i riquadri, frecce nell'ordine del lavoro, codice ripetuto tolto, telefono allineato.
+- Review: 2 rilievi corretti (una freccia trovata nei dati e tolta dal consulente non si poteva rimettere; «un processo già sulla
+  mappa» detto anche di uno in un altro progetto). Nessun rilievo di sicurezza: azienda e RLS controllati, con prova.
+- Gate UX: `ux/M5b/`, desktop e mobile, sui quattro file interi.
+- Limiti: i quattro file vengono da un solo dataset di acquisti: provano il calcolo, non un'azienda intera. I disegni e i nomi
+  degli eventi nelle schermate sono scritti a mano; «Reclami» non ha dati apposta. Due processi che non hanno né un nome in comune né
+  un codice riconosciuto non compaiono nell'elenco: lì il codice non si può indicare. La prima apertura su file grandi si aspetta.
+- Prossimo passo: M7.
+
 ## 2026-12-23 — MATRICE M5a consegne, fatture e pagamenti — fatto
 
 - Branch: `claude/sweet-hopper-l0d8xk`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,

@@ -22,6 +22,7 @@ import {
   PenLine,
   PencilRuler,
   Presentation,
+  Quote,
   RefreshCw,
   Route,
   Search,
@@ -39,7 +40,7 @@ import { cn } from "@/lib/utils";
 import type { AgentActivity, AgentPlanStep, ChatMessage } from "../types";
 import { activityDurationMs, formatElapsed } from "../lib/agentActivity";
 import { renderMarkdown } from "../lib/markdown";
-import { splitChatContent } from "../lib/visualSegments";
+import { copyableText, splitChatContent } from "../lib/visualSegments";
 import { ChatVisual } from "./visuals/ChatVisual";
 
 interface MessageBubbleProps {
@@ -309,6 +310,24 @@ function TaskPlan({ plan, live }: { plan: AgentPlanStep[]; live: boolean }): Rea
   );
 }
 
+/**
+ * Da dove viene la risposta: chiusa, perche' serve a verificare e non a capire.
+ * Aperta sotto ogni messaggio, il consulente la rileggeva ogni volta.
+ */
+function AnswerSources({ html }: { html: string }): React.JSX.Element {
+  const { t } = useTranslation("chat");
+  return (
+    <details className="answer-sources">
+      <summary>
+        <Quote className="size-3.5 flex-none" aria-hidden="true" />
+        <span>{t("message.sources")}</span>
+        <ChevronDown className="answer-sources-chevron size-4 flex-none" aria-hidden="true" />
+      </summary>
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </details>
+  );
+}
+
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
   message,
   isLast,
@@ -324,7 +343,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     () =>
       message.role === "assistant"
         ? splitChatContent(message.content).map((segment) =>
-            segment.kind === "markdown" ? { ...segment, html: renderMarkdown(segment.source) } : segment,
+            segment.kind !== "visual" ? { ...segment, html: renderMarkdown(segment.source) } : segment,
           )
         : [],
     [message.role, message.content],
@@ -332,7 +351,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   const copy = async () => {
     try {
-      await navigator.clipboard?.writeText(message.content || "");
+      await navigator.clipboard?.writeText(copyableText(message.content));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -417,6 +436,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         {segments.map((segment, index) =>
           segment.kind === "visual" ? (
             <ChatVisual key={index} source={segment.source} complete={segment.complete || !isStreaming} format={segment.format} />
+          ) : segment.kind === "sources" ? (
+            <AnswerSources key={index} html={segment.html} />
           ) : (
             <div key={index} dangerouslySetInnerHTML={{ __html: segment.html }} />
           ),

@@ -3,7 +3,7 @@ import type { ProjectProcess } from "@/contracts/workspace";
 import { bpmnKeys, fetchBpmnModel } from "@/features/process/api";
 import { boundaryKey, readProcessBoundaries, type ProcessBoundary } from "@/features/process/bpmn/processBoundaries";
 
-type Boundaries = { process: ProjectProcess; ports: ProcessBoundary[] | null }[];
+export type Boundaries = { process: ProjectProcess; ports: ProcessBoundary[] | null }[];
 
 export function useProcessBoundaries(processes: ProjectProcess[]) {
   const models = useQueries({
@@ -37,9 +37,11 @@ export function matchProcessBoundaries(boundaries: Boundaries) {
   };
 }
 
-export function processHandoffs(boundaries: Boundaries) {
+export type Handoff = { from: string; to: string; label: string };
+
+export function processHandoffs(boundaries: Boundaries): Handoff[] {
   const match = matchProcessBoundaries(boundaries);
-  const unique = new Map<string, { from: string; to: string; label: string }>();
+  const unique = new Map<string, Handoff>();
   for (const { process, ports } of boundaries) {
     for (const port of ports ?? []) {
       if (port.direction !== "output") continue;

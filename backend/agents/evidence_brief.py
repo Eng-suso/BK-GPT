@@ -220,6 +220,67 @@ def render_source_evidence(
     return "\n".join(lines)
 
 
+_INTAKE_OUTCOME = {
+    "registered": "registrata adesso fra le fonti",
+    "already_registered": "era gia' fra le fonti, non e' una fonte nuova",
+    "not_saved": (
+        "NON salvata: questa chat propone e non scrive. Usala per rispondere e di' che per "
+        "tenerla fra le fonti serve Chiedi approvazione o Auto"
+    ),
+    "failed": "NON salvata per un errore. Usala per rispondere e di' che va incollata di nuovo",
+}
+
+
+def message_evidence_block(state: dict) -> str:
+    """L'evidenza arrivata con il messaggio di questo turno, e cosa ne e' stato.
+
+    L'esito lo scrive il runtime, quindi chi risponde puo' dire "l'ho registrata"
+    senza chiedere al consulente se quella e' davvero un'evidenza.
+    """
+    records = state.get("message_evidence") or []
+    if not records:
+        return ""
+    lines = ["Evidenza portata dal consulente con questo messaggio (esito verificato dal runtime):"]
+    for item in records:
+        voices = ", ".join(item.get("speakers") or [])
+        lines.append(
+            f"- {item.get('title')}" + (f" | parla: {voices}" if voices else "")
+            + f" | {_INTAKE_OUTCOME.get(str(item.get('status')), 'esito non noto')}"
+        )
+    lines.append(
+        "E' evidenza a tutti gli effetti: chi vi parla e' una voce sentita. Non chiedere conferma che lo sia."
+    )
+    return "\n".join(lines)
+
+
+def heard_voices(snapshot: dict, entries: list[provenance.LedgerEntry]) -> list[str]:
+    """Chi e' stato sentito: le voci delle affermazioni piu' chi parla nelle fonti.
+
+    Le affermazioni si estraggono dopo il testo. Contando solo loro, un'intervista
+    registrata da un minuto risultava fatta a una persona "che non compare nel
+    registro".
+    """
+    voices = list(provenance.summarize_ledger(entries).voices)
+    known = {provenance.normalize(voice) for voice in voices}
+    for source in snapshot.get("sources") or []:
+        for person in source.get("participants") or []:
+            key = provenance.normalize(person)
+            if key and key not in known:
+                known.add(key)
+                voices.append(str(person))
+    return voices
+
+
+def unread_sources(snapshot: dict, entries: list[provenance.LedgerEntry]) -> list[dict]:
+    """Le fonti con un testo da cui non viene ancora nessuna affermazione del registro."""
+    read = {provenance.normalize(entry.claim.source_name) for entry in entries}
+    return [
+        source
+        for source in snapshot.get("sources") or []
+        if source.get("content") and provenance.normalize(source.get("name")) not in read
+    ]
+
+
 def render_divergences(
     state: dict, divergences: list[dict] | None = None, *, include_claims: bool = True
 ) -> str:
@@ -289,8 +350,7 @@ def evidence_prompt_block(state: dict) -> list[str]:
     snapshot = state.get("evidence_ledger") or {}
     divergences = recorded_divergences(state)
     entries = turn_evidence_ledger(state, divergences)
-    summary = provenance.summarize_ledger(entries)
-    voices = ", ".join(summary.voices) or "nessuna"
+    voices = ", ".join(heard_voices(snapshot, entries)) or "nessuna"
     sources = list(snapshot.get("sources") or [])
 
     lines = [
@@ -325,6 +385,9 @@ def evidence_prompt_block(state: dict) -> list[str]:
                 "Non dichiararlo mancante e non ripartire dal solo nome del "
                 "processo: se una voce sola lo dice, e' evidenza da corroborare, "
                 "non un buco.",
+                "- Una fonte elencata sopra e' evidenza anche se non ha ancora "
+                "affermazioni nella projection: leggila dal suo testo e attribuiscila a "
+                "chi parla. Non dire che quella persona non compare.",
                 "- Una domanda di chiarimento deve citare la lacuna o la "
                 "contraddizione concreta che l'ha generata, nominando la voce e "
                 "cio' che ha detto. \"Quali sono gli attori?\" non e' una "

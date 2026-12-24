@@ -70,6 +70,17 @@ def parse_frontmatter(markdown: str) -> tuple[dict[str, str], str]:
     return metadata, match.group(2)
 
 
+def load_conversation_rules() -> str:
+    """Come DeliR parla al consulente: la sezione "How You Talk" di `how_to_act.md`.
+
+    Chi scrive una risposta senza il prompt intero dell'agente (la risposta di
+    fine giro del processo) prende le regole da qui invece di averne di sue.
+    """
+    text = (Path(__file__).parent / "how_to_act.md").read_text(encoding="utf-8")
+    start = text.index("## How You Talk")
+    return text[start : text.index("\n## ", start + 1)].strip()
+
+
 def normalize_skill_name(name: str) -> str:
     return name.removesuffix(".md").replace("-", "_").strip().lower()
 

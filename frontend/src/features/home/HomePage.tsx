@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { firstBrief } from "@/lib/brief";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Building2, FolderKanban, Workflow } from "lucide-react";
@@ -91,7 +92,7 @@ export function HomePage(): React.JSX.Element {
               items={priorities.map((p) => ({
                 id: p.id,
                 to: ROUTES.projects.detail(p.id),
-                title: p.nextStep || p.name,
+                title: firstBrief(p.nextStep) || p.name,
                 meta: p.nextStep ? `${p.client} · ${p.name}` : `${p.client} · ${p.phase}`,
                 tone: projectStatusTone(p.status),
                 status: p.status,
@@ -107,7 +108,7 @@ export function HomePage(): React.JSX.Element {
                 id: c.id,
                 to: ROUTES.clients.detail(c.id),
                 title: c.name,
-                meta: c.nextActivity,
+                meta: firstBrief(c.nextActivity),
                 tone: clientStatusTone(c.status),
                 status: c.status,
               }))}

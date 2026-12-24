@@ -1,12 +1,74 @@
 # Dove siamo adesso
 
-## Matrice BPI: M5a pronto (2026-12-23)
+## Architettura dei processi: F1 pronto (2026-12-23)
 
-M1-M4 sono su `main` (M4 con la PR #281). M5a «Consegne e fatture» è sul branch `claude/sweet-hopper-l0d8xk`: motore
-`backend/eventlog/documents.py`, API `/documents` e `/documents/cases`, passo nel pannello Event log. 47 valori su 47 uguali al
-calcolo indipendente sul dataset intero. La PR comprende la riparazione delle
-due migrazioni 0051 parallele (PR #283). Prossimi, nell'ordine: M5b (frecce della mappa confermate dai dati), M7 (To-Be
-misurato), M6 (previsioni). Ogni blocco porta prove di unità, integrazione e segrete: vedi `MATRICE-BPIC19.md`.
+I macroprocessi sono oggetti: padre, responsabile, posto e processi in ordine (ADR-002, D1 e D2). Backend in
+`backend/workspace_database/macro_processes.py`, API `/v1/workspace/clients/{id}/macro-processes`, migrazione workspace
+`0056_macro_processes` (le vecchie etichette diventano macroprocessi). A schermo: Panoramica del progetto → Macroprocessi,
+sulla lavagna della PR #292: `ProcessBoard.tsx` (gruppi, ordine, responsabile) e `MacroProcessDialog.tsx`. Rinominare dalla lavagna o dalla
+finestra cambia lo stesso oggetto e il riquadro resta al suo posto (`map_layout.py`). La scheda del processo li scrive per nome.
+Ogni scrittura passa da `lock_companies`: usarla anche per i collegamenti di F2.
+
+F1 è sul branch `claude/sweet-hopper-l0d8xk`, PR aperta con il via di Sohayb. Prossimo: F2, collegamenti
+salvati e confermabili. Prima di creare tabelle rileggere `event_log_links` (M5b).
+
+## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
+
+Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del piano aperto o chiuso.
+
+- DeliR aggiorna fase, stato, avanzamento e prossime attività dopo un turno in autonomia Auto, dalle quattro chat
+  (`backend/workspace_services/project_tracking.py`); ciò che il consulente cambia a mano resta fermo finché non lo restituisce.
+- Prossime attività, punti aperti e deliverable hanno una misura (`brief_writing.py`): fuori misura l'agente li riscrive.
+- Ogni sezione della panoramica si modifica dove si legge; le fonti si caricano da lì.
+- Aree, macroprocessi, mappa e catena stanno sulla lavagna (`frontend/src/components/canvas/Board.tsx`), posizioni salvate per cliente.
+- Migrazione workspace `0055_project_tracking`.
+
+Provato con il modello vero (chat di consulente, progetto e processo). Le frecce di M5b stanno sulla lavagna: `ProcessBoard.tsx` riceve i `Passage`.
+Su `main` falliscono già 4 prove E2E fuori dalla CI ordinaria: `satin-materials` («remains usable», 2) e `pitch-screenshots` (2).
+
+## Matrice BPI: M7 fatto (2026-12-23, PR #291)
+
+M1-M5b e M7 sono su `main` (M7 «To-Be misurato» con la PR #291). Una proposta disegnata si apre con «Misura l'effetto» dalla review o dal pannello Scenari: DeliR chiede solo i
+valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backend/simulation/drawings.py` (scenario dal disegno) e
+`drawing_effects.py` (regole e processi a valle), migrazione workspace `0054_scenario_drawing`. A schermo
+`ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
+Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
+
+Prossimi, nell'ordine: F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+
+## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
+
+Branch `claude/sleepy-galileo-g7a3l5`. Sopra 30 elementi il disegno diventa una vista d'insieme con
+una casella per fase, e ogni fase ha il suo foglio. Le corsie sono i ruoli, non i nomi usati nelle interviste. Dove guardare:
+`backend/agents/plan_structure.py` (ruoli e fasi), `backend/bpmn/phases.py` (divisione), `backend/simulation/unfold.py` (ritorno a un piano solo
+per simulazione e confronto con i dati), `canvas-engine/sheets.ts` e `CanvasSheetBar.tsx` (navigazione).
+
+Resta da fare: una generazione vera con il modello. Il progetto OpenAI risponde 429 per limite di spesa, quindi i prompt di ruoli e fasi
+non sono provati dal vivo; «Integra nel disegno» fallisce allo stesso modo ovunque si usi quel progetto. Limiti nella voce di `LOG.md`.
+
+## Chat del processo: evidenza riconosciuta e risposta leggibile (2026-12-23)
+
+PR 289 (`claude/pensive-ritchie-tk9cdh`). Il router dichiara l'evidenza portata nel messaggio
+(`evidence_in_message`), il runtime ne ritaglia il testo originale e lo mette agli atti prima degli specialisti
+(`backend/graphs/process/evidence_intake.py`); la risposta (`report.py`) rilegge il registro e porta solo le fonti che
+usa, chiuse sotto il testo. Provato sul modello vero (gpt-6-luna) con le quattro interviste MECNOVA (azienda fittizia):
+tutte riconosciute e salvate senza dirlo. A "non ho altre interviste" DeliR dice cosa si puo' fare, il
+punto aperto che pesa di piu' e propone un passo, senza avviare la modellazione da solo (4 prove su 4).
+Piu' interviste in un solo messaggio si
+riconoscono e si tagliano per numero di riga (`numbered_lines`, `_by_lines`). **Da fare**: con quattro interviste insieme la
+risposta e' giusta ma arriva dopo 138 s (una prova): fonti salvate a 7 s, affermazioni a circa 60 s, poi altri 70 s di
+specialista prima del rapporto, senza niente di nuovo a schermo. Capire cosa fa in quei 70 s e ridurlo. Copre solo la chat del processo: non
+quelle di progetto e consulente. I messaggi gia' salvati tengono il vecchio elenco lungo.
+
+## Architettura dei processi: F0 fatto (2026-12-23)
+
+Sohayb ha confermato le tre decisioni di `docs/architecture/adr-002-process-hierarchy.md`. F0 è su `main`
+(PR #288): le attività omonime hanno KPI separati («Approva», «Approva (2)») e `calledElement` è
+sempre un QName valido. Prossimi: F1-F3, poi M6. F2 parte da M5b, che ha già passaggi
+confermati dai dati e `event_log_links`: rileggere l'ADR su quel punto prima di creare `process_links`.
+
+Difetto trovato e non corretto: `plan_from_bpmn` va in errore su un disegno con un evento di compensazione
+(`ProcessExceptionPath.kind` non lo ammette).
 
 ## Interdipendenze tra aree aziendali (2026-12-22)
 

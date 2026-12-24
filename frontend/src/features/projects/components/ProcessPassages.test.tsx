@@ -1,0 +1,126 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ProjectProcess } from "@/contracts/workspace";
+import { i18n } from "@/lib/i18n";
+import type { Passage, ProcessLink, ProcessLog, SetAside } from "../processLinks";
+
+const http = vi.fn();
+vi.mock("@/lib/http", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/http")>("@/lib/http");
+  return { ...actual, http: (...call: unknown[]) => http(...call) };
+});
+const { PassageList } = await import("./ProcessPassages");
+
+const HOUR = 3600;
+const process = (id: string, name: string) => ({ id, name, projectId: "p1", bpmnModelId: id, owner: "", readiness: 0, stage: "AS-IS", status: "Bozza" }) as ProjectProcess;
+const buy = process("buy", "Acquisti");
+const store = process("store", "Magazzino");
+const ready = (id: string, columns: string[]): ProcessLog => ({ process_id: id, state: "ready", name: id, columns, timezone: "UTC" });
+const logs = new Map([["buy", ready("buy", ["ID ordine", "Fornitore"])], ["store", ready("store", ["Consegna", "Rif. ordine"])]]);
+const side = (over = {}) => ({ cases: 1200, linked: 1180, missing: 0, outside: 0, uncoded: 0, ...over });
+const link: ProcessLink = {
+  from_process_id: "buy", to_process_id: "store", from_column: "ID ordine", to_column: "Rif. ordine", chosen: false, order: "clear", codes: 1180,
+  sent: side({ missing: 15, outside: 5 }), received: side({ missing: 20 }), after: 1100, during: 73, before: 7,
+  wait: { cases: 1100, typical: 50 * HOUR, average: 60 * HOUR, p90: 9 * 24 * HOUR }, through: null,
+};
+const confirmed: Passage = { from: buy, to: store, events: ["Ordine emesso"], state: "confirmed", reason: null, link, missing: [] };
+
+function show(passage: Passage, known = logs, setAside: SetAside = []) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} setAside={setAside} logs={known} /></MemoryRouter></QueryClientProvider>);
+  return userEvent.setup();
+}
+
+beforeEach(async () => { http.mockReset(); await i18n.changeLanguage("it"); });
+
+describe("PassageList", () => {
+  it("says how many cases pass and how long they wait", () => {
+    show(confirmed);
+    expect(screen.getByText("Confermato dai dati")).toBeVisible();
+    expect(screen.getByText(/1180 casi di Magazzino su 1200 arrivano da Acquisti\. Di solito si aspettano 2g 2h .* più di 9g\./)).toBeVisible();
+  });
+
+  it("opens the cases that never arrived, with the code and the hour of the file", async () => {
+    http.mockResolvedValue({ total: 15, cases: [{ code: "po4501", from_case: "ORD-1", from_end: "2026-03-02T09:30:00Z", to_case: null, to_start: null }] });
+    const user = show(confirmed);
+    await user.click(screen.getByRole("button", { name: /Vedi i casi e il codice/ }));
+    expect(screen.getByText(/Codice riconosciuto dai valori: «ID ordine» in Acquisti, «Rif\. ordine» in Magazzino/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /15 ?Finiti in Acquisti, mai arrivati a Magazzino/ }));
+    const row = (await screen.findByRole("rowheader", { name: "PO4501" })).closest("tr")!;
+    expect(within(row).getByText(/2 mar 2026.*09:30/)).toBeVisible();
+    expect(screen.queryByRole("columnheader", { name: /Magazzino/ })).toBeNull();
+    expect(http.mock.calls[0][0]).toBe("/v1/workspace/clients/acme/process-links/buy/store/cases?finding=not_arrived&offset=0&limit=10");
+    await user.click(screen.getByRole("button", { name: "Successivi" }));
+    await waitFor(() => expect(http.mock.calls.at(-1)![0]).toContain("offset=10"));
+  });
+
+  it("does not repeat the code when it is already the name of the case", async () => {
+    http.mockResolvedValue({ total: 1, cases: [{ code: "po4501", from_case: "PO4501", from_end: "2026-03-02T09:30:00Z", to_case: "PO4501", to_start: "2026-03-01T09:30:00Z" }] });
+    const user = show(confirmed);
+    await user.click(screen.getByRole("button", { name: /Vedi i casi e il codice/ }));
+    await user.click(screen.getByRole("button", { name: /Magazzino parte prima di Acquisti/ }));
+    expect(await screen.findByRole("columnheader", { name: "Caso in Magazzino" })).toBeVisible();
+    expect(screen.queryByRole("columnheader", { name: "Codice" })).toBeNull();
+  });
+
+  it("saves the shared code in the order of the arrow, even when the data goes the other way", async () => {
+    http.mockResolvedValue(undefined);
+    const reversed: Passage = { ...confirmed, from: store, to: buy, state: "contradicted", reason: "reversed" };
+    const user = show(reversed);
+    expect(screen.getByText(/I dati vanno nel verso opposto: di solito Acquisti comincia prima di Magazzino/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /Vedi i casi e il codice/ }));
+    expect(screen.getByRole("button", { name: /Finiti in Acquisti, mai arrivati a Magazzino/ })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cambia codice" }));
+    expect(screen.getByLabelText("Colonna in Magazzino")).toHaveValue("Rif. ordine");
+    await user.selectOptions(screen.getByLabelText("Colonna in Magazzino"), "Consegna");
+    await user.click(screen.getByRole("button", { name: "Usa queste colonne" }));
+    expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-links/store/buy", { method: "PUT", body: { column: "Consegna", other_column: "ID ordine" } });
+  });
+
+  it("asks for the code when none is recognised, and lets the consultant say there is no link", async () => {
+    http.mockRejectedValueOnce(new Error("rete")).mockResolvedValue(undefined);
+    const user = show({ ...confirmed, state: "unverified", reason: "no_code", link: null });
+    await user.click(screen.getByRole("button", { name: /Indica il codice comune/ }));
+    expect(screen.getByRole("button", { name: "Usa queste colonne" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Non sono collegati" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("La scelta non è stata salvata");
+    await user.click(screen.getByRole("button", { name: "Non sono collegati" }));
+    expect(http).toHaveBeenLastCalledWith("/v1/workspace/clients/acme/process-links/buy/store", { method: "PUT", body: {} });
+  });
+
+  it("can go back to the automatic code after a correction", async () => {
+    http.mockResolvedValue(undefined);
+    const user = show({ ...confirmed, state: "contradicted", reason: "separate", link: null });
+    await user.click(screen.getByRole("button", { name: /Indica il codice comune/ }));
+    await user.click(screen.getByRole("button", { name: "Torna al riconoscimento automatico" }));
+    expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-links/buy/store", { method: "DELETE" });
+  });
+
+  it("asks to finish the data when the file is there but not read yet", () => {
+    show({ ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] }, new Map([...logs, ["store", { ...logs.get("store")!, state: "not_mapped" as const }]]));
+    expect(screen.getByRole("link", { name: "Completa i dati di Magazzino" })).toBeVisible();
+  });
+
+  it("puts back a found arrow that was removed", async () => {
+    http.mockResolvedValue(undefined);
+    const user = show(confirmed, logs, [[buy, process("pay", "Pagamenti")]]);
+    expect(screen.getByText(/Hai indicato che Acquisti e Pagamenti non sono collegati/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /Torna al riconoscimento automatico: Acquisti, Pagamenti/ }));
+    expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-links/buy/pay", { method: "DELETE" });
+  });
+
+  it("links to the upload of the process that has no data", () => {
+    show({ ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] }, new Map([...logs, ["store", { ...logs.get("store")!, state: "no_log" as const }]]));
+    expect(screen.getByRole("link", { name: "Carica i dati di Magazzino" })).toHaveAttribute("href", "/projects/p1/processes/store/simulation/workspace?panel=eventLog");
+  });
+
+  it("reads in English too", async () => {
+    await i18n.changeLanguage("en");
+    show(confirmed);
+    expect(screen.getByText(/1,180 of 1,200 cases in Magazzino come from Acquisti/)).toBeVisible();
+  });
+});

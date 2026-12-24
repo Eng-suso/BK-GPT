@@ -17,6 +17,7 @@ from backend.schemas.simulation import (
 from backend.simulation.bpmn_resources import describe_bpmn_resources
 from backend.simulation.engine import get_engine
 from backend.simulation.ir import model_from_request
+from backend.simulation.ir.activity_names import distinct_activity_names
 from backend.simulation.ir.escalations import expand_escalations
 from backend.simulation.ir.flow_rules import expand_flow_rules
 from backend.simulation.ir.instances import expand_instances
@@ -98,9 +99,10 @@ def _scenario(bpmn_xml: str, model: SimulationModel, tasks: list[BpmnTask], gate
 
     Il run conserva il modello come l'ha scritto il consulente, non le varianti:
     l'inspector mostra le durate per categoria sull'attivita' vera. I salti
-    vengono prima: una variante di durata sta dentro il salto, non attorno.
+    vengono prima: una variante di durata sta dentro il salto, non attorno. Le
+    attivita' omonime ricevono nomi distinti prima di tutto il resto.
     """
-    engine_bpmn, engine_model = expand_instances(bpmn_xml, model)
+    engine_bpmn, engine_model = expand_instances(distinct_activity_names(bpmn_xml), model)
     engine_bpmn, engine_model = expand_escalations(engine_bpmn, engine_model)
     engine_bpmn, engine_model = expand_flow_rules(engine_bpmn, engine_model)
     engine_bpmn, engine_model = expand_duration_variants(engine_bpmn, engine_model)

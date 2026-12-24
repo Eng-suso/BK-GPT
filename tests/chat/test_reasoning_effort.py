@@ -250,3 +250,32 @@ def test_the_thread_summary_reads_only_the_text_of_a_reasoning_answer():
     line = message_to_summary_line(answer)
 
     assert "5.000 euro" in line and "gAAAA" not in line and "reasoning" not in line
+
+
+def test_each_level_gives_the_answer_more_room(monkeypatch):
+    """Con un tetto solo "Profondo" finiva i token pensando e la risposta usciva tronca."""
+    from backend import agent as agent_module
+    from backend.llm import LlmTask
+    from backend.schemas.chat import OUTPUT_TOKENS
+
+    assert settings.model_max_tokens < OUTPUT_TOKENS["low"] < OUTPUT_TOKENS["medium"] < OUTPUT_TOKENS["high"]
+
+    seen: dict[object, int | None] = {}
+
+    class _Stop(Exception):
+        pass
+
+    def _fake_client(task, **kwargs):
+        seen[task] = kwargs.get("max_output_tokens")
+        if task is LlmTask.THREAD_SUMMARY:
+            raise _Stop
+        return object()
+
+    monkeypatch.setattr(agent_module, "chat_client", _fake_client)
+    with pytest.raises(_Stop):
+        agent_module.build_agent("gpt-6-luna", reasoning_effort="high")
+
+    assert seen[LlmTask.CHAT_TURN] == OUTPUT_TOKENS["high"]
+    # Instradamento e riassunto restano al tetto del loro profilo.
+    assert seen[LlmTask.CONTEXT_ROUTING] is None
+    assert seen[LlmTask.THREAD_SUMMARY] is None

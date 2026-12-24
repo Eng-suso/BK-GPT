@@ -64,7 +64,14 @@ class RoutingDecisionBase(BaseModel):
     reason: str = Field(default="", description="Una frase: perche' questa rotta e questa capability.")
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     needs_clarification: bool = False
-    clarification_question: str | None = None
+    clarification_question: str | None = Field(
+        default=None,
+        description=(
+            "Il messaggio che il consulente legge cosi' com'e', nella sua lingua: prima una frase che mostra "
+            "di aver capito cio' che ha appena detto o fatto, con i fatti che ha nominato, poi una sola "
+            "domanda concreta. Tono di un collega. Solo quando route e' clarification."
+        ),
+    )
     entity_hints: dict[str, Any] = Field(default_factory=dict)
     suggested_capability: str | None = None
     # Campi che il router scriveva in prosa a ogni turno (~300 token, 3-5 s) e
@@ -140,6 +147,37 @@ class ProjectRoutingDecision(RoutingDecisionBase):
         return self
 
 
+class MessageEvidence(BaseModel):
+    """Un'evidenza che il consulente ha portato dentro un messaggio di chat.
+
+    Il router dice che cosa e' e dove sta; il testo lo ritaglia il runtime dal
+    messaggio (`graphs/process/evidence_intake.py`), mai il modello.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    kind: Literal["interview", "workshop", "call", "document", "observation", "statement"] = Field(
+        description="statement: un fatto sul processo che il consulente riferisce con parole sue."
+    )
+    title: str = Field(
+        min_length=1,
+        description="Nome leggibile, es. 'Intervista Davide Serra, delegato approvazioni (7 dicembre 2026)'.",
+    )
+    speakers: list[str] = Field(
+        default_factory=list,
+        description="Chi porta l'informazione, nome e cognome. Non chi fa le domande.",
+    )
+    occurred_on: str | None = Field(default=None, description="Data AAAA-MM-GG, se dichiarata.")
+    first_line: int | None = Field(
+        default=None,
+        description="Numero [n] della prima riga dell'evidenza nell'ultimo messaggio, intestazione compresa. "
+        "Nullo se sta in un messaggio precedente.",
+    )
+    last_line: int | None = Field(default=None, description="Numero [n] della sua ultima riga.")
+    starts_with: str = Field(description="Le prime 6-12 parole dell'evidenza, copiate dal messaggio.")
+    ends_with: str = Field(default="", description="Le ultime 6-12 parole dell'evidenza, copiate dal messaggio.")
+
+
 class ProcessRoutingDecision(RoutingDecisionBase):
     owner: Literal["process"] = "process"
     route: Literal["direct", "discovery", "evidence", "modeling", "delegate_canvas", "clarification"] = "direct"
@@ -149,6 +187,10 @@ class ProcessRoutingDecision(RoutingDecisionBase):
     # Il piano e il disegno sono due artefatti, e l'intento dell'utente decide
     # quale si tocca. Vedi ARTIFACT_TARGET_DESCRIPTION.
     target_artifact: ArtifactTarget = "none"
+    evidence_in_message: list[MessageEvidence] = Field(
+        default_factory=list,
+        description="Le evidenze portate dal consulente e non ancora fra le fonti; vuoto se non ce ne sono.",
+    )
     # The engineering-loop budget is deliberately NOT a field here. CODE_QUALITY.md
     # ("Runtime MUST own arithmetic, limits, deadlines, budgets") puts limits on the
     # runtime side of the boundary, and a model-set ceiling broke that both ways: a
@@ -1413,6 +1455,65 @@ POSTURE_GUIDE: dict[str, str] = {
     "review": "controllare che il modello sia scritto bene: errori, attori, attivita' senza evidenza",
     "compare": "spiegare cosa cambia tra due versioni o tra As-Is e To-Be, e perche'",
 }
+
+
+# Che cosa fa DeliR in ogni postura, per chi scrive la risposta: come si chiama
+# per il consulente, che cosa produce, e come si comporta quando il materiale
+# non c'e' ancora. Il nome e' quello del selettore nella chat.
+POSTURE_WORK: dict[str, str] = {
+    "desk": (
+        "Oggi. Metti in ordine cio' che chiede attenzione: poche voci, la piu' urgente per prima, "
+        "ognuna con il motivo e l'azione. Senza urgenze, dillo in una frase."
+    ),
+    "prepare": (
+        "Prepara. Il consulente sta per vedere un cliente: dagli l'obiettivo dell'incontro, cio' che "
+        "sappiamo e le domande da fare, pronte da leggere. Se non sai con chi e' l'incontro, chiedilo."
+    ),
+    "align": (
+        "Allinea. Di' dove siamo rispetto all'obiettivo e che cosa non torna fra scope, decisioni e "
+        "fonti, con chi puo' scioglierlo. Senza fonti, parti dall'obiettivo e dal prossimo passo."
+    ),
+    "analyze": (
+        "Analizza. Collega cause e dati fra i processi e separa cio' che i dati mostrano da cio' che "
+        "ipotizzi. Senza dati, di' quale dato servirebbe e perche'."
+    ),
+    "deliver": (
+        "Consegna. Scrivi il testo che va al cliente, completo e pronto da usare, non un indice o un "
+        "riassunto di cio' che scriverai. Segna solo i punti che il cliente deve confermare. Se non e' "
+        "chiaro a chi e' destinato, proponi il formato piu' probabile e prepara quello."
+    ),
+    "discover": (
+        "Scopri. Ricostruisci come funziona davvero il processo da interviste e documenti: chi fa cosa, "
+        "dove le voci divergono, che cosa chiedere dopo. Se il materiale sta per arrivare, invita a "
+        "caricarlo e di' che cosa ne ricaverai."
+    ),
+    "improve": (
+        "Migliora. Proponi alternative al processo di oggi, ognuna con la causa che toglie, l'effetto "
+        "atteso e il rischio. Se l'As-Is non e' ancora chiaro, di' quale pezzo serve prima."
+    ),
+    "validate": (
+        "Valida. Controlla se il processo regge: quali passaggi hanno una fonte, quali no, quali "
+        "vincoli sono rispettati. Chiudi con cio' che manca per poterlo confermare."
+    ),
+    "map": (
+        "Modella. Costruisci o modifica il diagramma e racconta in parole semplici che cosa e' cambiato."
+    ),
+    "review": (
+        "Review. Controlla il modello come un revisore: errori, ruoli mancanti, attivita' senza fonte, "
+        "dal piu' grave al meno grave, ognuno con la correzione."
+    ),
+    "compare": (
+        "Confronta. Spiega le differenze fra le due versioni e il loro effetto sul lavoro, partendo "
+        "da quella che conta di piu'."
+    ),
+}
+
+
+def turn_posture(state: dict) -> str | None:
+    """La postura del turno: quella rilevata dal router, o quella scelta."""
+    chosen = state.get("posture")
+    posture = state.get("detected_posture") or (chosen if chosen != "auto" else None)
+    return posture if posture in POSTURE_GUIDE else None
 
 
 def posture_prompt_block(owner: Owner, posture: str | None) -> str:

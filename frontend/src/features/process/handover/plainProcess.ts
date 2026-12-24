@@ -7,6 +7,8 @@
  * disegno, senza aggiungere nulla che il disegno non dica.
  */
 
+import { flowsAcrossPhases } from "../bpmn/phases";
+
 const BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL";
 const ACTIVITIES = new Set([
   "task", "userTask", "manualTask", "serviceTask", "businessRuleTask", "scriptTask", "sendTask", "receiveTask",
@@ -31,6 +33,8 @@ export type PlainStep = {
   name: string;
   /** La corsia del disegno, cioe' chi fa il passo; vuota se non indicata. */
   actor: string;
+  /** La fase del processo in cui sta il passo; vuota se il processo non ne ha. */
+  phase: string;
   next: PlainNext[];
 };
 
@@ -65,6 +69,7 @@ export function readPlainProcess(xml: string | null | undefined): PlainProcess {
   const outgoing = new Map<string, Flow[]>();
   const incoming = new Map<string, number>();
   const lane = new Map<string, string>();
+  const { flows, borders, phaseOf } = flowsAcrossPhases(document);
 
   for (const element of elements) {
     const id = element.getAttribute("id") ?? "";
@@ -74,19 +79,19 @@ export function readPlainProcess(xml: string | null | undefined): PlainProcess {
       for (const ref of Array.from(element.getElementsByTagNameNS(BPMN, "flowNodeRef"))) {
         if (ref.textContent && !lane.has(ref.textContent)) lane.set(ref.textContent, name);
       }
-    } else if (type === "sequenceFlow") {
-      const source = element.getAttribute("sourceRef") ?? "";
-      const target = element.getAttribute("targetRef") ?? "";
-      outgoing.set(source, [...(outgoing.get(source) ?? []), { target, label: clean(element.getAttribute("name")) }]);
-      incoming.set(target, (incoming.get(target) ?? 0) + 1);
-    } else if (id && (ACTIVITIES.has(type) || DECISIONS.has(type) || MIDDLE_EVENTS.has(type) || type === "parallelGateway" || type === "startEvent" || type === "endEvent")) {
+    } else if (id && !borders.has(id) && (ACTIVITIES.has(type) || DECISIONS.has(type) || MIDDLE_EVENTS.has(type) || type === "parallelGateway" || type === "startEvent" || type === "endEvent")) {
       nodes.set(id, { id, type, name: clean(element.getAttribute("name")) });
     }
   }
+  for (const { source, target, label } of flows) {
+    outgoing.set(source, [...(outgoing.get(source) ?? []), { target, label: clean(label) }]);
+    incoming.set(target, (incoming.get(target) ?? 0) + 1);
+  }
   // Un passo dentro un sotto-processo appartiene al sotto-processo, non alla
   // lista principale: chi legge vede il sotto-processo come un passo solo.
+  // Una fase invece e' solo un modo di dividere il disegno: i suoi passi si leggono.
   for (const element of elements) {
-    if (!SUB_PROCESSES.has(element.localName)) continue;
+    if (!SUB_PROCESSES.has(element.localName) || borders.has(element.getAttribute("id") ?? "")) continue;
     for (const child of Array.from(element.getElementsByTagNameNS(BPMN, "*"))) nodes.delete(child.getAttribute("id") ?? "");
   }
 
@@ -128,6 +133,7 @@ export function readPlainProcess(xml: string | null | undefined): PlainProcess {
     kind: DECISIONS.has(node.type) ? "decision" : node.type === "parallelGateway" ? "parallel" : MIDDLE_EVENTS.has(node.type) ? "wait" : "activity",
     name: node.name,
     actor: lane.get(node.id) ?? "",
+    phase: clean(phaseOf.get(node.id) ?? null),
     next: (outgoing.get(node.id) ?? []).flatMap((flow): PlainNext[] => {
       const target = resolve(flow.target);
       if (!target) return [];

@@ -11,10 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from backend.api.route_limits import limited
-from backend.eventlog import drawn_processes, jobs, storage
+from backend.eventlog import drawn_processes, jobs, process_links, storage
 from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.documents import MAX_KINDS, DocumentKind, Finding
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
+from backend.eventlog.links import Finding as LinkFinding
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
@@ -33,6 +34,7 @@ from backend.eventlog.service import (
 from backend.rate_limits import FILE_SLOTS, UPLOAD
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
+    ChooseLinkRequest,
     Delimiter,
     DocumentCasesResponse,
     DrawingDetail,
@@ -46,6 +48,8 @@ from backend.schemas.eventlog import (
     EventLogResponse,
     EventLogSplitResponse,
     EventLogTemplateResponse,
+    LinkedCasesResponse,
+    ProcessLinksResponse,
     SaveEventLogTemplateRequest,
     UploadedEventLogResponse,
 )
@@ -327,6 +331,54 @@ def create_process_from_event_log(event_log_id: str, request: DrawProcessRequest
     """Un gruppo di casi diventa un processo dello stesso progetto, con disegno e log."""
     with _choices_on_log():
         return drawn_processes.create(event_log_id, request)
+
+
+_PROCESS_NOT_FOUND = "Processo non trovato in questa azienda, o senza event log."
+
+
+@contextmanager
+def _two_processes() -> Iterator[None]:
+    try:
+        with _choices_on_log():
+            yield
+    except process_links.ProcessNotFound as exc:
+        raise HTTPException(status_code=404, detail=_PROCESS_NOT_FOUND) from exc
+
+
+@router.get("/clients/{client_id}/process-links")
+def get_process_links(client_id: str) -> ProcessLinksResponse:
+    """I passaggi fra i processi dell'azienda che si vedono nei loro event log."""
+    return process_links.company_links(client_id)
+
+
+@router.put("/clients/{client_id}/process-links/{process_id}/{other_id}", status_code=204)
+def choose_process_link(client_id: str, process_id: str, other_id: str, request: ChooseLinkRequest) -> Response:
+    """Il codice comune indicato dal consulente; senza colonne, i due processi non sono collegati."""
+    with _two_processes():
+        process_links.choose(client_id, process_id, other_id, request)
+    return Response(status_code=204)
+
+
+@router.delete("/clients/{client_id}/process-links/{process_id}/{other_id}", status_code=204)
+def reset_process_link(client_id: str, process_id: str, other_id: str) -> Response:
+    """Toglie la scelta: il codice comune torna quello riconosciuto dai valori."""
+    with _two_processes():
+        process_links.reset(client_id, process_id, other_id)
+    return Response(status_code=204)
+
+
+@router.get("/clients/{client_id}/process-links/{process_id}/{other_id}/cases")
+def list_process_link_cases(
+    client_id: str,
+    process_id: str,
+    other_id: str,
+    finding: LinkFinding,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+) -> LinkedCasesResponse:
+    """I casi che provano un esito del passaggio fra due processi."""
+    with _two_processes():
+        return process_links.cases(client_id, process_id, other_id, finding=finding, offset=offset, limit=limit)
 
 
 @router.delete("/event-logs/{event_log_id}", status_code=204)

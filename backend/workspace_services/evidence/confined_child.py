@@ -163,7 +163,10 @@ def main() -> int:
         return EXIT_REFUSED
     except ReaderInterrupted:
         return _EXIT_MACHINE
-    except (MemoryError, RecursionError):
+    # Due clausole e non una tupla: costruirla chiede memoria, e qui puo' non essercene piu'.
+    except MemoryError:
+        return EXIT_LIMIT
+    except RecursionError:
         return EXIT_LIMIT
     except _AnswerNotWritten as exc:
         too_big = isinstance(exc.__cause__, OSError) and exc.__cause__.errno == errno.EFBIG
@@ -176,5 +179,11 @@ def main() -> int:
 
 
 if __name__ == "__main__":  # pragma: no cover - parte in un processo a parte
+    try:
+        code = main()
+    except MemoryError:
+        # A memoria finita puo' mancare anche quella per gestire l'errore dentro `main`:
+        # resta un file troppo grande, non un guasto da riprovare.
+        code = EXIT_LIMIT
     # Subito, senza la chiusura di Python: riproverebbe a scrivere cio' che non e' entrato.
-    os._exit(main())
+    os._exit(code)

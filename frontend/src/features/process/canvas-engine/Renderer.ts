@@ -71,7 +71,9 @@ export class DeliRRenderer {
     drawShape(gfx: SVGElement, el: CanvasElement) {
         const w = el.width, h = el.height, t = el.type, fill = el.di?.get("bioc:fill") || el.di?.get("color:background-color") || "var(--color-surface-primary)", stroke = el.di?.get("bioc:stroke") || el.di?.get("color:border-color") || "var(--domain-process-task-border)";
         if (t === "label")
-            return text(gfx, el.businessObject.name ?? "", w / 2, h / 2, w, 12, "middle", h - 4);
+            // The layout reserves 16, 30 and 44 px for one, two and three lines
+            // of text: a rounding of a pixel or two must not cut the name.
+            return text(gfx, el.businessObject.name ?? "", w / 2, h / 2, w, 12, "middle", h + 3);
         let body: SVGElement;
         const common = { fill, stroke, "stroke-width": 1.5, "stroke-linejoin": "round" };
         if (/Event$/.test(t)) {

@@ -14,9 +14,12 @@ nodo con la sua corsia.
 
 from __future__ import annotations
 
+import json
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
+from backend.bpmn._helpers import called_element_ref
 from backend.process_understanding import (
     BpmnLaneCandidate,
     BpmnMessageFlowCandidate,
@@ -104,6 +107,27 @@ def _definition(element: ET.Element) -> str:
     if len(kinds) > 1:
         return "multiple"
     return kinds[0] if kinds else "none"
+
+
+def _called_process(element: ET.Element) -> str | None:
+    """Il processo richiamato: il suo titolo, se e' un disegno di DeliR, o il riferimento scritto.
+
+    Il titolo sta nella documentazione del passo (``step_documentation``); vale
+    solo finche' corrisponde al riferimento, che un'altra mano puo' aver cambiato.
+    """
+    reference = element.get("calledElement")
+    for documentation in _bpmn(element, "documentation"):
+        _, _, payload = (documentation.text or "").partition("\n{")
+        try:
+            title = json.JSONDecoder().raw_decode("{" + payload)[0].get("called_process")
+        except ValueError:
+            continue
+        if isinstance(title, str) and called_element_ref(title) == reference:
+            return title
+    if reference and not re.search(r"\s", reference):
+        # Un QName di un altro file: il prefisso e' dichiarato la', non nei nostri disegni.
+        return reference.rpartition(":")[2]
+    return reference
 
 
 def _lanes(process: ET.Element) -> list[tuple[str, str, list[str]]]:
@@ -244,7 +268,7 @@ def plan_from_bpmn(xml: str, *, title: str | None = None) -> ProcessUnderstandin
                     type=STEP_TYPES[kind],
                     actor_ids=[actor_of_node[node.id]] if node.id in actor_of_node else [],
                     multiplicity=multiplicity,
-                    called_process=element.get("calledElement") if kind == "callActivity" else None,
+                    called_process=_called_process(element) if kind == "callActivity" else None,
                 )
             )
             if element.find(f"{{{BPMN}}}standardLoopCharacteristics") is not None:
@@ -338,6 +362,7 @@ def plan_from_bpmn(xml: str, *, title: str | None = None) -> ProcessUnderstandin
         )
 
     return ProcessUnderstanding(
+        drawn_elsewhere=True,
         title=title or _process_title(root, participants, process_owner),
         actors=actors,
         events=events,

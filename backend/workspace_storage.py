@@ -38,6 +38,8 @@ class WorkspaceClient(WorkspaceBase):
     # consultabile in archivio. `archived_at` vuoto = attivo.
     archived_at: Mapped[str | None] = mapped_column(String, index=True)
     archive_reason: Mapped[str | None] = mapped_column(Text)
+    # Dove il consulente ha messo i riquadri della mappa dei processi, per vista.
+    map_layout_json: Mapped[str | None] = mapped_column(Text)
 
     projects: Mapped[list["WorkspaceProject"]] = relationship(
         back_populates="client",
@@ -72,6 +74,9 @@ class WorkspaceProject(WorkspaceBase):
     milestones_json: Mapped[str] = mapped_column(Text, nullable=False)
     open_issues_json: Mapped[str] = mapped_column(Text, nullable=False)
     deliverables_json: Mapped[str] = mapped_column(Text, nullable=False)
+    # Per ogni campo seguito da DeliR, chi l'ha deciso, quando e perche'
+    # (`PROJECT_TRACKED_FIELDS`). Vuoto = mai deciso da nessuno.
+    tracking_json: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[str | None] = mapped_column(String, index=True)
     archive_reason: Mapped[str | None] = mapped_column(Text)
 
@@ -87,7 +92,6 @@ class WorkspaceProcess(WorkspaceBase):
     __tablename__ = "workspace_processes"
 
     process_area: Mapped[str | None] = mapped_column(Text)
-    macro_processes_json: Mapped[str | None] = mapped_column(Text)
     delivery_run_id: Mapped[int | None] = mapped_column(Integer)
     consulting_plan_json: Mapped[str | None] = mapped_column(Text)
     client_replies_json: Mapped[str | None] = mapped_column(Text)
@@ -105,6 +109,9 @@ class WorkspaceProcess(WorkspaceBase):
     archive_reason: Mapped[str | None] = mapped_column(Text)
 
     project: Mapped[WorkspaceProject] = relationship(back_populates="processes")
+    macro_memberships: Mapped[list["WorkspaceMacroProcessMember"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin",
+    )
     review_actions: Mapped[list["WorkspaceImpactReviewAction"]] = relationship(
         cascade="all, delete-orphan",
     )
@@ -113,6 +120,45 @@ class WorkspaceProcess(WorkspaceBase):
         cascade="all, delete-orphan",
         uselist=False,
     )
+
+
+class WorkspaceMacroProcess(WorkspaceBase):
+    """Un macroprocesso dell'azienda: contiene processi e altri macroprocessi, non e' un flusso (ADR-002, D1).
+
+    Il nome e' unico nel cliente (``name_key``): chi classifica un processo lo chiama per nome.
+    """
+
+    __tablename__ = "workspace_macro_processes"
+    __table_args__ = (UniqueConstraint("client_id", "name_key", name="uq_macro_process_client_name"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("workspace_clients.id", ondelete="CASCADE"), nullable=False)
+    parent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workspace_macro_processes.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    name_key: Mapped[str] = mapped_column(String, nullable=False)
+    owner: Mapped[str] = mapped_column(String, nullable=False, default="")
+    framework_code: Mapped[str | None] = mapped_column(String)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class WorkspaceMacroProcessMember(WorkspaceBase):
+    """Un processo dentro un macroprocesso, al suo posto. Lo stesso processo puo' stare in piu' d'uno."""
+
+    __tablename__ = "workspace_macro_process_members"
+
+    macro_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_macro_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    macro_process: Mapped[WorkspaceMacroProcess] = relationship(lazy="joined")
 
 
 class WorkspaceImpactReviewAction(WorkspaceBase):
@@ -364,6 +410,10 @@ class WorkspaceSimulationScenario(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
     # SIM-28: l'alternativa implementata, con la previsione e i KPI osservati prima e dopo.
     outcome_json: Mapped[str | None] = mapped_column(Text)
+    # Una proposta To-Be: il suo disegno, e l'impronta di quello di oggi da cui e' partita.
+    proposal_id: Mapped[str | None] = mapped_column(Text)
+    bpmn_xml: Mapped[str | None] = mapped_column(Text)
+    base_fingerprint: Mapped[str | None] = mapped_column(Text)
 
 
 class WorkspaceEventLog(WorkspaceBase):
@@ -450,6 +500,27 @@ class WorkspaceComplianceRules(WorkspaceBase):
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
     rules_json: Mapped[str] = mapped_column(Text, nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class WorkspaceEventLogLink(WorkspaceBase):
+    """Il codice comune fra due log scelto dal consulente (`eventlog.links`), al posto di quello riconosciuto.
+
+    I due log stanno in ordine di id, cosi' la coppia ha una riga sola. Colonne vuote =
+    i due processi non sono collegati, qualunque cosa sembri dai valori.
+    """
+
+    __tablename__ = "workspace_event_log_links"
+
+    first_log_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_event_logs.id", ondelete="CASCADE"), primary_key=True
+    )
+    second_log_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_event_logs.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    first_column: Mapped[str | None] = mapped_column(Text)
+    second_column: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 

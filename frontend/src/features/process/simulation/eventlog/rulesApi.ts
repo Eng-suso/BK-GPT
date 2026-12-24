@@ -29,7 +29,7 @@ const ruleSchema = z.object({
 });
 export type Rule = z.infer<typeof ruleSchema>;
 
-const savedRuleSchema = z.object({ id: z.string(), text: z.string(), rule: ruleSchema });
+export const savedRuleSchema = z.object({ id: z.string(), text: z.string(), rule: ruleSchema });
 export type SavedRule = z.infer<typeof savedRuleSchema>;
 
 const rulesSchema = z.object({ revision: z.number(), closed_by: z.array(z.string()), rules: z.array(savedRuleSchema) });

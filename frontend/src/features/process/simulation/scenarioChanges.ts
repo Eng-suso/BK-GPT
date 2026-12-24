@@ -39,7 +39,7 @@ export type ChangeLabels = {
 export type ChangeNames = { elements: Record<string, string>; resources: Record<string, string> };
 type Names = ChangeNames;
 
-const ELEMENT_SECTIONS = new Set(["tasks", "gateways", "gatewayRules", "dismissedClaims"]);
+const ELEMENT_SECTIONS = new Set(["tasks", "gateways", "gatewayRules", "waits", "dismissedClaims"]);
 
 function readPath(draft: unknown, path: ScenarioPathStep[]): unknown {
   let node = draft;
@@ -59,8 +59,24 @@ function format(value: unknown, key: string, labels: ChangeLabels, names: Names)
   if (typeof value === "number") return labels.number(value);
   if (typeof value === "boolean") return value ? labels.yes : labels.no;
   if (typeof value === "string") return key === "resourceId" ? names.resources[value] ?? value : labels.text(key, value);
+  const written = readable(value, labels, names);
+  if (written) return written;
   if (typeof value === "object" && value && "name" in value && typeof (value as { name: unknown }).name === "string") return (value as { name: string }).name;
   return labels.complex;
+}
+
+/** I valori che il consulente ha scritto, dentro un elemento aggiunto intero. */
+const SHOWN_FIELDS = ["amount", "costPerHour", "meanMinutes", "resourceId"];
+
+function readable(value: unknown, labels: ChangeLabels, names: Names): string {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  return Object.entries(value)
+    .filter(([key, field]) => (SHOWN_FIELDS.includes(key) || key in names.elements) && (typeof field === "number" || typeof field === "string"))
+    .map(([key, field]) => {
+      const text = format(field, key, labels, names);
+      return key in names.elements ? `${names.elements[key]}: ${text}%` : `${labels.field(key)}: ${text}`;
+    })
+    .join("; ");
 }
 
 function itemName(section: string, step: { id: string }, baseline: unknown, value: unknown, names: Names): string {

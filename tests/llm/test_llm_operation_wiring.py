@@ -651,6 +651,7 @@ class TestIlPercorsoCaldoPassaDalGateway:
     def test_l_unificatore_dichiara_il_compito(self, monkeypatch):
         from backend.llm import LlmTask
         from backend.agents import plan_consolidation as pc
+        from backend.agents.verdicts import VerdictMemory
 
         chiamate: list[dict] = []
 
@@ -661,11 +662,11 @@ class TestIlPercorsoCaldoPassaDalGateway:
         monkeypatch.setattr("backend.settings.settings.openai_api_key", "sk-test")
         monkeypatch.setattr("backend.llm.run", _fake_run)
 
-        unificatore = pc.llm_plan_unifier()
+        unificatore = pc.llm_plan_unifier(VerdictMemory())
         assert unificatore is not None
         unificatore(
             pc.UnificationRequest(
-                process_name="P", elements=[], start_candidates=[], source_paths={},
+                process_name=f"P {uuid.uuid4()}", elements=[], start_candidates=[], source_paths={},
             )
         )
 

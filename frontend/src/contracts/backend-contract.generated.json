@@ -63,7 +63,8 @@
         "processes": "integer",
         "progress": "integer",
         "start_date": "string?",
-        "status": "string"
+        "status": "string",
+        "tracking": "object"
       }
     },
     "MilestoneModel": {
@@ -101,6 +102,28 @@
         "readiness": "integer",
         "stage": "string",
         "status": "string"
+      }
+    },
+    "MacroProcessResponse": {
+      "required": [
+        "client_id",
+        "framework_code",
+        "id",
+        "level",
+        "name",
+        "owner",
+        "parent_id",
+        "process_ids"
+      ],
+      "properties": {
+        "client_id": "string",
+        "framework_code": "string?",
+        "id": "string",
+        "level": "integer",
+        "name": "string",
+        "owner": "string",
+        "parent_id": "string?",
+        "process_ids": "string[]"
       }
     },
     "ProjectSourceResponse": {

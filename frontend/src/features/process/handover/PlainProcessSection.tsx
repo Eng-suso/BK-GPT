@@ -70,6 +70,7 @@ function Step({ step, changes }: { step: PlainStep; changes: string[] }): React.
       <div className="plain-step-body">
         <p className="plain-step-kicker">
           {k("step", { n: step.number })}
+          {step.phase && <> · {step.phase}</>}
           {step.kind === "decision" && <> · {k("decision")}</>}
           {step.kind === "wait" && <> · {k("wait")}</>}
           {changes.length > 0 && <span className="plain-step-changed">{k("changed")}</span>}
