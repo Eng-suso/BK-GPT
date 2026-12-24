@@ -116,6 +116,21 @@ describe("RulesStep", () => {
     expect(http).not.toHaveBeenCalledWith(expect.stringContaining("interpret"), expect.anything());
   });
 
+  it("says when the rule is already there, and keeps one", async () => {
+    server = { revision: 1, closed_by: [], rules: [SAVED] };
+    http.mockImplementation(async (path: string, options?: { method?: string; body?: { revision: number; closed_by: string[] | null; rules: SavedRule[] } }) =>
+      // Come il server vero: di due regole uguali ne tiene una.
+      backend(path, options?.body ? { ...options, body: { ...options.body, rules: options.body.rules.slice(0, 1) } } : options));
+    const user = renderStep();
+    await user.click(await screen.findByRole("button", { name: "Configura regola" }));
+    const form = within(screen.getByRole("region", { name: "Configura regola" }));
+    await user.selectOptions(form.getByLabelText("Attività precedente"), "Merce");
+    await user.selectOptions(form.getByLabelText("Attività successiva"), "Paga");
+    await user.click(form.getByRole("button", { name: "Salva e verifica" }));
+    expect(await screen.findByText("Regola già presente")).toBeInTheDocument();
+    expect(server.rules).toHaveLength(1);
+  });
+
   it("asks for a step of its own and for more conditions together", async () => {
     const user = renderStep();
     await user.click(await screen.findByRole("button", { name: "Configura regola" }));

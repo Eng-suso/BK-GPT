@@ -2061,6 +2061,8 @@
         "failed": "Could not check the rules",
         "saveFailed": "Rule not saved",
         "reload": "Reload the rules",
+        "repeated": "Rule already present",
+        "repeatedHint": "The process already has an identical rule: the list has not changed.",
         "write": "New rule",
         "placeholder": "Example: for amounts above 10,000 euros, payment requires goods receipt",
         "writeHint": "The text is converted into a rule to confirm before saving. Only the text and the names of activities and columns are sent to the model, never the log data.",

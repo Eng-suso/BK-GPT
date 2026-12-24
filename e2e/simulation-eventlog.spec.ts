@@ -125,6 +125,7 @@ const RULE_CASE = { case_id: "P-3", events: [
 
 const documents = (reference: string | null) => ({
   cases: 3, steps: ["Registra fattura", "Annulla fattura", "Paga fattura"], references: ["Numero fattura"], reference,
+  amounts: [], flat_amounts: [], amount: null, copies: 0,
   kinds: [
     { step: "Registra fattura", cancelled_by: "Annulla fattura", recorded: 4, cancelled: 1, stray_cancellations: 0 },
     { step: "Paga fattura", cancelled_by: null, recorded: 4, cancelled: 0, stray_cancellations: 0 },
@@ -132,7 +133,7 @@ const documents = (reference: string | null) => ({
   pairs: [{
     first: "Registra fattura", second: "Paga fattura", firsts: 3, seconds: 4,
     outcomes: [{ outcome: reference ? "reference" : "only", cases: 2, firsts: 2, seconds: 2 }, { outcome: "first_cancelled", cases: 1, firsts: 1, seconds: 2 }],
-    wait: { cases: 2, typical: 2_592_000, average: 2_592_000, p90: 5_184_000 }, early: 0, early_cases: 0, repeated_cases: 0,
+    wait: { cases: 2, typical: 2_592_000, average: 2_592_000, p90: 5_184_000 }, early: 0, early_cases: 0, repeated_cases: 0, balance: null,
   }],
 });
 

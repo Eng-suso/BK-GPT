@@ -2063,6 +2063,8 @@
         "failed": "Impossibile verificare le regole",
         "saveFailed": "Regola non salvata",
         "reload": "Ricarica le regole",
+        "repeated": "Regola già presente",
+        "repeatedHint": "Il processo contiene già una regola identica: l'elenco non è cambiato.",
         "write": "Nuova regola",
         "placeholder": "Esempio: per importi superiori a 10.000 euro il pagamento richiede il ricevimento merce",
         "writeHint": "Il testo viene convertito in una regola da confermare prima del salvataggio. Al modello vengono inviati solo il testo e i nomi di attività e colonne, mai i dati del log.",
