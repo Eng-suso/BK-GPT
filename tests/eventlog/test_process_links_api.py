@@ -125,6 +125,28 @@ def test_the_choice_of_the_consultant_is_kept_and_can_be_undone(chain):
     assert len(company.links()["links"]) == 3
 
 
+def test_the_last_word_on_a_link_is_the_one_that_counts(chain):
+    """«Non sono collegati» e poi una conferma: resta la conferma. Un codice scelto non si perde."""
+    company, buy, store, _ = chain
+    pair, handoff = f"{company.url}/{buy}/{store}", f"/v1/workspace/clients/{company.id}/process-handoffs/{buy}/{store}"
+    company.client.put(pair, json={}, headers=company.headers)
+    assert company.client.put(handoff, json={"state": "confirmed"}, headers=company.headers).status_code == 204
+    assert company.links()["separate"] == []
+    company.client.put(pair, json={"column": "Ordine", "other_column": "Rif. ordine"}, headers=company.headers)
+    company.client.put(handoff, json={"state": "confirmed"}, headers=company.headers)
+    assert [link["chosen"] for link in company.links()["links"] if link["to_process_id"] == store] == [True]
+
+
+def test_a_refused_link_does_not_carry_the_effect_of_a_change(chain):
+    company, buy, store, _ = chain
+    after = f"/v1/workspace/bpmn-models/{buy}-bpmn/downstream-processes"
+    assert len(company.client.get(after, headers=company.headers).json()["processes"]) == 2
+    company.client.put(
+        f"/v1/workspace/clients/{company.id}/process-handoffs/{buy}/{store}", json={"state": "rejected"}, headers=company.headers
+    )
+    assert company.client.get(after, headers=company.headers).json()["processes"] == []
+
+
 @pytest.mark.parametrize("body", [
     {"column": "Rif. ordine"}, {"column": "Non c'è", "other_column": "Ordine"}, {"column": "Rif. ordine", "other_column": "Bolla"},
 ])
