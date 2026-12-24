@@ -10,6 +10,7 @@ import { Skeleton } from "@/ui/skeleton";
 
 import { formatCount, formatDuration, formatPercent } from "../simulationResults";
 import { Choice } from "./ConcludedCases";
+import { DocumentAmounts } from "./DocumentAmounts";
 import type { DocumentChoices, DocumentKind, DocumentPair, Documents, Finding } from "./documentsApi";
 import { freeSteps, isComplete, kindsOf, matched, MAX_KINDS, MIN_KINDS, toCheck, waiting, type FoundCases } from "./documentsView";
 import type { EventLog } from "./eventLogTypes";
@@ -25,7 +26,7 @@ const KEY = "simulation.eventLog.documents";
  */
 export function DocumentsStep({ log, onNext }: { log: EventLog; onNext: () => void }): React.JSX.Element {
   const { t } = useTranslation("process");
-  const [choices, setChoices] = React.useState<DocumentChoices>({ kinds: [], reference: "" });
+  const [choices, setChoices] = React.useState<DocumentChoices>({ kinds: [], reference: "", amount: "", tolerance: { percent: 0, value: 0 }, once: false });
   const query = useDocuments(log, choices);
   const result = query.data ?? null;
 
@@ -41,7 +42,8 @@ export function DocumentsStep({ log, onNext }: { log: EventLog; onNext: () => vo
       {!result && !query.isError && <Skeleton className="h-24 w-full" />}
       {result && (
         <>
-          <ChosenDocuments result={result} onChange={setChoices} />
+          <ChosenDocuments result={result} onChange={(next) => setChoices((current) => ({ ...current, ...next }))} />
+          <DocumentAmounts result={result} onChange={(next) => setChoices((current) => ({ ...current, ...next }))} />
           {result.pairs.map((pair, index) => (
             <Pair key={`${pair.first}→${pair.second}`} log={log} pair={pair} index={index} asked={result.asked} />
           ))}
@@ -52,18 +54,20 @@ export function DocumentsStep({ log, onNext }: { log: EventLog; onNext: () => vo
   );
 }
 
-function ChosenDocuments({ result, onChange }: { result: Documents; onChange: (choices: DocumentChoices) => void }): React.JSX.Element {
+function ChosenDocuments({ result, onChange }: { result: Documents; onChange: (choices: Partial<DocumentChoices>) => void }): React.JSX.Element {
   const { t } = useTranslation("process");
   const lang = useLang();
   // Una scelta a meta' resta qui finche' non e' completa: intanto a schermo resta l'ultima risposta.
   const [draft, setDraft] = React.useState<DocumentKind[] | null>(null);
   const recognised = kindsOf(result);
+  // Aperto da solo quando non riconosce niente, e non si chiude a meta' delle scelte.
+  const [startsOpen] = React.useState(recognised.length === 0);
   const kinds = draft ?? (recognised.length ? recognised : Array.from({ length: MIN_KINDS }, () => ({ step: "", cancelledBy: "" })));
   const cancelled = result.kinds.reduce((sum, kind) => sum + kind.cancelled, 0);
   const edit = (next: DocumentKind[]) => {
     setDraft(next);
     // Un numero vale per i documenti con cui e' stato trovato.
-    if (isComplete(next)) onChange({ kinds: next, reference: "" });
+    if (isComplete(next)) onChange({ kinds: next, reference: "", amount: "" });
   };
   const patch = (position: number, change: Partial<DocumentKind>) => edit(kinds.map((kind, index) => (index === position ? { ...kind, ...change } : kind)));
   const setReference = (reference: string) => onChange({ kinds: recognised, reference });
@@ -76,7 +80,7 @@ function ChosenDocuments({ result, onChange }: { result: Documents; onChange: (c
           <ol className="sim-documents-chain">{recognised.map((kind) => <li key={kind.step}>{kind.step}</li>)}</ol>
         </>
       ) : <InlineNotice title={t(`${KEY}.nothing`)} />}
-      <details className="sim-eventlog-advanced" open={recognised.length === 0 || undefined}>
+      <details className="sim-eventlog-advanced" open={startsOpen || undefined}>
         <summary>{t(`${KEY}.change`)}</summary>
         <ol className="sim-documents-kinds">
           {kinds.map((kind, position) => (
@@ -122,8 +126,10 @@ function Pair({ log, pair, index, asked }: { log: EventLog; pair: DocumentPair; 
       <h3 className="sim-eventlog-title">{t(`${KEY}.pair`, names)}</h3>
       <div className="sim-eventlog-tiles">
         <StatTile label={t(`${KEY}.matched`)} value={pair.firsts ? formatPercent(total / pair.firsts) : "—"} hint={t(`${KEY}.matchedOf`, { value: formatCount(total, lang), total: formatCount(pair.firsts, lang) })} />
+        {pair.balance && <StatTile label={t("simulation.eventLog.amounts.balanced")} value={pair.balance.cases ? formatPercent(pair.balance.balanced / pair.balance.cases) : "—"} hint={t("simulation.eventLog.amounts.balancedOf", { value: formatCount(pair.balance.balanced, lang), total: formatCount(pair.balance.cases, lang) })} />}
         {pair.wait && <StatTile label={t(`${KEY}.wait`)} value={formatDuration(pair.wait.typical, lang)} hint={t(`${KEY}.nineInTen`, { value: formatDuration(pair.wait.p90, lang) })} />}
       </div>
+      {pair.balance && pair.balance.unknown > 0 && <p className="sim-eventlog-hint">{t("simulation.eventLog.amounts.unknown", { count: pair.balance.unknown, value: formatCount(pair.balance.unknown, lang) })}</p>}
       <h4 className="sim-documents-subtitle">{t(`${KEY}.check`)}</h4>
       {problems.length === 0 ? <p className="sim-eventlog-hint">{t(`${KEY}.allGood`)}</p> : (
         <>

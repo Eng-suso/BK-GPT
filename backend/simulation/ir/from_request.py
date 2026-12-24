@@ -28,6 +28,7 @@ from backend.simulation.ir.model import (
     Distribution,
     DurationByAttribute,
     DurationVariant,
+    BatchSchedule,
     DurationWindow,
     Exponential,
     Fixed,
@@ -325,6 +326,7 @@ def _activity(task: BpmnTask, override, request, default_resource_id: str, resou
             assignments=(primary, *_other_assignments(task, override, resource_id, resource_ids)),
             duration_by=_duration_by(task, override),
             duration_windows=_duration_windows(override),
+            batch=_batch(override),
             instances=instances,
             sequential_instances=task.sequential_instances,
         )
@@ -355,6 +357,12 @@ def _duration_windows(override) -> tuple[DurationWindow, ...]:
                        factor=float(window.factor), provenance=_MANUAL)
         for window in override.duration_windows
     )
+
+
+def _batch(override) -> BatchSchedule | None:
+    if not override or override.batch is None:
+        return None
+    return BatchSchedule(days=tuple(override.batch.days), time=_clock(override.batch.time), provenance=_MANUAL)
 
 
 def with_request_waits(model: SimulationModel, request: CreateSimulationRunRequest) -> SimulationModel:

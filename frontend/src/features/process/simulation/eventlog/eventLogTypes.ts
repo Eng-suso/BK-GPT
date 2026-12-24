@@ -35,6 +35,7 @@ export const columnMappingSchema = z.object({
   numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
   joiner: z.string().optional(),
   merge_repeated: z.boolean().optional(),
+  keep_identical: z.boolean().optional(),
   period: z.object({ since: z.string().nullable().optional(), until: z.string().nullable().optional() }).nullable().optional(),
   drop_cut_cases: z.boolean().optional(),
 });
@@ -290,6 +291,47 @@ export const comparisonSchema = z.object({
   parity: effectSchema.extend({ groups: z.number() }).nullable(),
 });
 export type Comparison = z.infer<typeof comparisonSchema>;
+
+export const POPULATIONS = ["concluded", "cancelled", "open"] as const;
+export type Population = (typeof POPULATIONS)[number];
+export const timingsSchema = z.object({
+  cases: z.number(),
+  closed_by: z.array(z.string()),
+  cancelled_by: z.array(z.string()),
+  populations: z.object({ concluded: z.number(), cancelled: z.number(), open: z.number() }),
+  steps: z.array(z.string()),
+  columns: z.array(z.string()),
+  pairs: z.array(z.object({
+    first: z.string(),
+    then: z.string(),
+    spread: spreadSchema.nullable(),
+    unfinished: z.number(),
+    overlapping: z.number(),
+    segments: z.array(z.object({ value: z.string(), cases: z.number(), spread: spreadSchema.nullable(), measured: z.number() })),
+  })),
+  other_segments: z.number(),
+  unassigned: z.number(),
+});
+export type Timings = z.infer<typeof timingsSchema>;
+export const diagnosticsSchema = z.object({
+  cases: z.number(),
+  concluded: z.number(),
+  closed_by: z.array(z.string()),
+  shared_columns: z.array(z.string()),
+  segment_columns: z.array(z.string()),
+  recurrences: z.array(z.object({
+    activity: z.string(), executions: z.number(), distinct: z.number().nullable(), day_only: z.boolean(), batches: z.number(),
+    batched_share: z.number(), batch_size: z.number().nullable(), batch_every: z.number().nullable(), weekdays: z.array(z.number()),
+  })),
+  deviations: z.array(z.object({
+    kind: z.enum(["present", "repeated"]), activity: z.string(), cases: z.number(), share: z.number(), extra: z.number(), impact: z.number(), segments: z.number().nullable(),
+  })),
+});
+export type Diagnostics = z.infer<typeof diagnosticsSchema>;
+export type DiagnosticChoices = { closedBy: string[]; sharedBy: string; groupBy: string[] };
+
+/** `population` vuota: tutti i casi. */
+export type TimingChoices = { pairs: { first: string; then: string }[]; population: Population | ""; closedBy: string[]; cancelledBy: string[]; groupBy: string[] };
 
 export const DRAWING_DETAILS = ["essential", "balanced", "detailed"] as const;
 export type DrawingDetail = (typeof DRAWING_DETAILS)[number];

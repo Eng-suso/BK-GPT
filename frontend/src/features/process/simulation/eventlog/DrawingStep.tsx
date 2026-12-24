@@ -18,17 +18,19 @@ const KEY = "simulation.eventLog.drawing";
 /** Oltre, "Crea tutti" riempirebbe il progetto con un clic: si sceglie un gruppo alla volta. */
 const MAX_AT_ONCE = 10;
 const NAME_LENGTH = 200;
+/** La prima colonna e le due che il backend accetta in piu' (schemas.eventlog.MAX_MORE_COLUMNS). */
+const MAX_COLUMNS = 3;
 
 /**
- * Il disegno ricavato dai dati: un gruppo di casi per ogni valore di una colonna (o tutti
+ * Il disegno ricavato dai dati: un gruppo di casi per ogni valore di una o piu' colonne (o tutti
  * insieme), e per ogni gruppo un processo nuovo con il suo BPMN e le sue righe del file.
  */
 export function DrawingStep({ log, onNext }: { log: EventLog; onNext: () => void }): React.JSX.Element {
   const { t } = useTranslation("process");
   const { process } = useSimulationSection();
-  const [column, setColumn] = React.useState<string | null>(null);
+  const [columns, setColumns] = React.useState<string[]>([]);
   const [detail, setDetail] = React.useState<DrawingDetail>("balanced");
-  const split = useEventLogSplit(log.id, log.mapped_at, column, detail);
+  const split = useEventLogSplit(log.id, log.mapped_at, columns, detail);
   const create = useCreateProcessFromLog(log.id);
   const [progress, setProgress] = React.useState<{ name: string; done: number; total: number } | null>(null);
   const [failed, setFailed] = React.useState<{ name: string; error: unknown } | null>(null);
@@ -43,14 +45,20 @@ export function DrawingStep({ log, onNext }: { log: EventLog; onNext: () => void
     const which = ` – ${group.value ?? t(`${KEY}.all`)}`.slice(0, NAME_LENGTH / 2);
     return process.name.slice(0, NAME_LENGTH - which.length) + which;
   };
+  // Togliendo una colonna si tolgono anche quelle dopo.
+  const chooseColumn = (index: number, name: string) => {
+    setColumns([...columns.slice(0, index), ...(name ? [name, ...columns.slice(index + 1).filter((other) => other !== name)] : [])]);
+    setFinished(false);
+  };
   const createAll = async (groups: SplitGroup[], from: EventLogSplit) => {
+    const [column = null, ...also] = columns;
     setFailed(null);
     setFinished(false);
     for (const [index, group] of groups.entries()) {
       const name = nameOf(group);
       setProgress({ name, done: index + 1, total: groups.length });
       try {
-        await create.mutateAsync({ name, column: from.column, value: group.value, detail: from.detail });
+        await create.mutateAsync({ name, column, ...(also.length ? { also } : {}), value: group.value, detail: from.detail });
       } catch (error) {
         setFailed({ name, error });
         setProgress(null);
@@ -65,13 +73,19 @@ export function DrawingStep({ log, onNext }: { log: EventLog; onNext: () => void
     <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.drawings")} aria-busy={split.isFetching || undefined}>
       <p className="sim-eventlog-hint">{t(`${KEY}.intro`)}</p>
       <div className="sim-drawing-choices">
-        <label className="sim-field">
-          <span>{t(`${KEY}.splitBy`)}</span>
-          <select value={column ?? ""} disabled={!result || progress !== null} onChange={(event) => { setColumn(event.target.value || null); setFinished(false); }}>
-            <option value="">{t(`${KEY}.noSplit`)}</option>
-            {result?.columns.map(({ name, groups }) => <option key={name} value={name}>{t(`${KEY}.option`, { name, count: groups })}</option>)}
-          </select>
-        </label>
+        {[...columns, ""].slice(0, MAX_COLUMNS).map((chosen, index) => {
+          const options = result?.columns.filter(({ name }) => name === chosen || !columns.includes(name)) ?? [];
+          if (index > 0 && options.length === 0) return null;
+          return (
+            <label key={index} className="sim-field">
+              <span>{t(`${KEY}.${index === 0 ? "splitBy" : "alsoBy"}`)}</span>
+              <select value={chosen} disabled={!result || progress !== null} onChange={(event) => chooseColumn(index, event.target.value)}>
+                <option value="">{t(`${KEY}.${index === 0 ? "noSplit" : "noMore"}`)}</option>
+                {options.map(({ name, groups }) => <option key={name} value={name}>{t(`${KEY}.option`, { name, count: groups })}</option>)}
+              </select>
+            </label>
+          );
+        })}
         <label className="sim-field">
           <span>{t(`${KEY}.detail.label`)}</span>
           <select value={detail} disabled={progress !== null} onChange={(event) => { setDetail(event.target.value as DrawingDetail); setFinished(false); }}>

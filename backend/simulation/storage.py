@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, object_session
 
 from backend.private_logs import Plain
@@ -64,24 +64,27 @@ def simulation_run_to_dict(
     }
 
 
-def find_active_run_by_key(
-    *,
-    bpmn_model_id: str,
-    idempotency_key: str,
-) -> dict[str, Any] | None:
-    """Return an in-flight (pending) run with the same key, if any."""
-    with workspace_connection() as session:
-        # Prima di dire "ce n'e' gia' uno in volo": uno senza battito non lo e'.
-        reap_stale_runs(session)
-        run = session.execute(
-            select(WorkspaceSimulationRun)
-            .where(WorkspaceSimulationRun.tenant_id == get_current_tenant_id())
-            .where(WorkspaceSimulationRun.bpmn_model_id == bpmn_model_id)
-            .where(WorkspaceSimulationRun.idempotency_key == idempotency_key)
-            .where(WorkspaceSimulationRun.status == "pending")
-            .order_by(WorkspaceSimulationRun.id.desc())
-        ).scalars().first()
-        return simulation_run_to_dict(run) if run is not None else None
+#: Un run piccolo finisce in meno di mezzo secondo: lo stesso invio arrivato subito dopo e' un doppio
+#: clic o un ritentativo, non la richiesta di rifarlo.
+RESENT_WITHIN = timedelta(seconds=3)
+
+
+def _already_sent(session: Session, bpmn_model_id: str, keys: list[str]) -> list[WorkspaceSimulationRun]:
+    """I run di questo stesso invio, in volo o appena finiti, nell'ordine delle chiavi. Va chiamata col lock della coda."""
+    # Prima di dire "ce n'e' gia' uno in volo": uno senza battito non lo e'.
+    reap_stale_runs(session)
+    found = session.execute(
+        select(WorkspaceSimulationRun)
+        .where(WorkspaceSimulationRun.tenant_id == get_current_tenant_id())
+        .where(WorkspaceSimulationRun.bpmn_model_id == bpmn_model_id)
+        .where(WorkspaceSimulationRun.idempotency_key.in_(keys))
+        .where(or_(
+            WorkspaceSimulationRun.status == "pending",
+            and_(WorkspaceSimulationRun.status == "completed", WorkspaceSimulationRun.created_at >= (datetime.now(UTC) - RESENT_WITHIN).isoformat()),
+        ))
+        .order_by(WorkspaceSimulationRun.id.desc())
+    ).scalars().all()
+    return sorted(found, key=lambda run: keys.index(run.idempotency_key or ""))
 
 
 def create_simulation_run(
@@ -93,9 +96,16 @@ def create_simulation_run(
     scenario: ProsimosScenario,
     idempotency_key: str | None = None,
     bpmn_xml: str | None = None,
-) -> dict[str, Any]:
-    """Il run entra in coda; ``SimulationQueueFull`` se la coda e' piena."""
+) -> tuple[dict[str, Any], bool]:
+    """Il run entra in coda; ``SimulationQueueFull`` se la coda e' piena.
+
+    Se lo stesso run e' gia' in volo, o appena finito, restituisce quello, e ``False``: il controllo sta sotto il
+    lock della coda, quindi due invii nello stesso istante non creano due run.
+    """
     with workspace_connection() as session:
+        hold_queue(session)
+        if idempotency_key is not None and (existing := _already_sent(session, bpmn_model_id, [idempotency_key])):
+            return simulation_run_to_dict(existing[0]), False
         admit(session)
         run = _new_run(
             bpmn_model_id=bpmn_model_id,
@@ -108,7 +118,7 @@ def create_simulation_run(
         )
         session.add(run)
         session.flush()
-        return simulation_run_to_dict(run)
+        return simulation_run_to_dict(run), True
 
 
 def create_simulation_run_group(
@@ -127,17 +137,8 @@ def create_simulation_run_group(
     keys = [key for _, _, key, _ in members]
     with workspace_connection() as session:
         hold_queue(session)
-        reap_stale_runs(session)
-        existing = session.execute(
-            select(WorkspaceSimulationRun)
-            .where(WorkspaceSimulationRun.tenant_id == get_current_tenant_id())
-            .where(WorkspaceSimulationRun.bpmn_model_id == bpmn_model_id)
-            .where(WorkspaceSimulationRun.idempotency_key.in_(keys))
-            .where(WorkspaceSimulationRun.status == "pending")
-        ).scalars().all()
-        if existing:
-            order = {key: index for index, key in enumerate(keys)}
-            return [simulation_run_to_dict(run) for run in sorted(existing, key=lambda r: order[r.idempotency_key])]
+        if existing := _already_sent(session, bpmn_model_id, keys):
+            return [simulation_run_to_dict(run) for run in existing]
         admit(session, runs=len(members))
         runs = [
             _new_run(

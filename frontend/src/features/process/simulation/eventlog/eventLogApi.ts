@@ -22,7 +22,13 @@ import {
   type Conformance,
   type Delimiter,
   type DrawingDetail,
+  timingsSchema,
   type EventLogSplit,
+  diagnosticsSchema,
+  type DiagnosticChoices,
+  type Diagnostics,
+  type TimingChoices,
+  type Timings,
   type EventLog,
   type EventLogAnalysis,
   type EventLogPreview,
@@ -123,16 +129,41 @@ export async function fetchEventLogComparison(eventLogId: string, choices: Compa
   return comparisonSchema.parse(raw);
 }
 
-export async function fetchEventLogSplit(eventLogId: string, column: string | null, detail: DrawingDetail): Promise<EventLogSplit> {
+export async function fetchEventLogDiagnostics(eventLogId: string, choices: DiagnosticChoices): Promise<Diagnostics> {
+  const query = new URLSearchParams();
+  for (const step of choices.closedBy) query.append("closed_by", step);
+  if (choices.sharedBy) query.set("shared_by", choices.sharedBy);
+  for (const column of choices.groupBy) query.append("group_by", column);
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/diagnostics?${query}`);
+  return diagnosticsSchema.parse(raw);
+}
+
+export async function fetchEventLogTimings(eventLogId: string, choices: TimingChoices): Promise<Timings> {
+  const query = new URLSearchParams();
+  for (const { first, then } of choices.pairs) {
+    query.append("first", first);
+    query.append("then", then);
+  }
+  if (choices.population) query.set("population", choices.population);
+  for (const step of choices.closedBy) query.append("closed_by", step);
+  for (const step of choices.cancelledBy) query.append("cancelled_by", step);
+  for (const column of choices.groupBy) query.append("group_by", column);
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/timings?${query}`);
+  return timingsSchema.parse(raw);
+}
+
+export async function fetchEventLogSplit(eventLogId: string, columns: string[], detail: DrawingDetail): Promise<EventLogSplit> {
   const query = new URLSearchParams({ detail });
-  if (column !== null) query.set("column", column);
+  const [column, ...also] = columns;
+  if (column !== undefined) query.set("column", column);
+  for (const name of also) query.append("also", name);
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/groups?${query}`);
   return eventLogSplitSchema.parse(raw);
 }
 
 export async function createProcessFromLog(
   eventLogId: string,
-  input: { name: string; column: string | null; value: string | null; detail: DrawingDetail },
+  input: { name: string; column: string | null; also?: string[]; value: string | null; detail: DrawingDetail },
 ) {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/processes`, {
     method: "POST",

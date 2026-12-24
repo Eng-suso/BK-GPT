@@ -1,6 +1,7 @@
 import type { ModelPatchInput } from "./caseRules";
 import type { ArrivalBandInput } from "./arrivalBands";
 import type { ArrivalMonthInput } from "./arrivalMonths";
+import type { BatchDraft } from "./taskBatch";
 import type { DurationWindowInput } from "./durationWindows";
 import type { ReworkInput, SkipInput } from "./flowRules";
 import type { OutcomeInput } from "./taskOutcome";
@@ -449,6 +450,7 @@ export type SimTaskInput = SimDurationInput & {
   rework?: ReworkInput;
   /** SIM-33b: la durata per fascia oraria d'inizio, come fattore. */
   durationWindows?: DurationWindowInput[];
+  batch?: BatchDraft;
   /** SIM-11h: istanze per caso di una multi-istanza aperta. */
   instances?: number;
   /** SIM-31b: l'esito dell'attività, un attributo che le regole a valle leggono. */

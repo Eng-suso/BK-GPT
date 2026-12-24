@@ -94,6 +94,7 @@ export function SimulatedParameters({ run, elementId, inSummary }: { run: Simula
             <FixedCost run={run} elementId={elementId} lang={lang} t={t} />
             {view.durationBy && <DurationBy durationBy={view.durationBy} lang={lang} t={t} />}
             {view.durationWindows.length > 0 && <DurationWindows windows={view.durationWindows} lang={lang} t={t} />}
+            {view.batch && <p className="sim-param-note" data-batch>{t("simulation.config.batch.inspector", { days: view.batch.days.map((day) => weekday(day, lang)).join(", "), time: view.batch.time })}</p>}
             <FlowRules rules={view.flowRules} self={elementId} lang={lang} t={t} />
             {view.outcomes.map((outcome) => <Outcome key={outcome.name} outcome={outcome} lang={lang} t={t} />)}
             {view.assignments.map((assignment, index) => (

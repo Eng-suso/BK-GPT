@@ -7,7 +7,7 @@ una sola definizione, validata al confine.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -377,6 +377,80 @@ class EventLogComparisonResponse(BaseModel):
     parity: ComparisonParityResponse | None
 
 
+class SegmentTimeResponse(BaseModel):
+    value: str
+    cases: int
+    # None con troppo pochi tempi misurati.
+    spread: ComparisonSpreadResponse | None
+    measured: int
+
+
+class PairTimeResponse(BaseModel):
+    first: str
+    then: str
+    spread: ComparisonSpreadResponse | None
+    unfinished: int
+    overlapping: int
+    segments: list[SegmentTimeResponse]
+
+
+class RecurrenceResponse(BaseModel):
+    activity: str
+    executions: int
+    # Senza una colonna del documento scelta: None.
+    distinct: int | None
+    day_only: bool
+    batches: int
+    batched_share: float
+    batch_size: float | None
+    batch_every: float | None
+    # Da lunedi': la somma e' 1.
+    weekdays: list[float]
+
+
+class DeviationResponse(BaseModel):
+    kind: Literal["present", "repeated"]
+    activity: str
+    cases: int
+    share: float
+    extra: float
+    impact: float
+    segments: int | None
+
+
+class EventLogDiagnosticsResponse(BaseModel):
+    """Lotti, esecuzioni condivise e scostamenti ordinati per impatto."""
+
+    cases: int
+    concluded: int
+    closed_by: list[str]
+    shared_columns: list[str]
+    segment_columns: list[str]
+    recurrences: list[RecurrenceResponse]
+    deviations: list[DeviationResponse]
+
+
+class CasePopulationsResponse(BaseModel):
+    concluded: int
+    cancelled: int
+    open: int
+
+
+class EventLogTimingsResponse(BaseModel):
+    """Tempi fra coppie di attivita', per popolazione di casi e per segmento."""
+
+    cases: int
+    closed_by: list[str]
+    cancelled_by: list[str]
+    # Ogni caso sta in una sola: la somma e' ``cases``.
+    populations: CasePopulationsResponse
+    steps: list[str]
+    columns: list[str]
+    pairs: list[PairTimeResponse]
+    other_segments: int
+    unassigned: int
+
+
 class DocumentKindResponse(BaseModel):
     step: str
     cancelled_by: str | None
@@ -393,6 +467,17 @@ class DocumentOutcomeResponse(BaseModel):
     seconds: int
 
 
+class DocumentBalanceResponse(BaseModel):
+    """I totali dei casi con documenti di entrambi i tipi: la somma degli esiti e' ``cases``."""
+
+    cases: int
+    balanced: int
+    over: int
+    under: int
+    ahead: int
+    unknown: int
+
+
 class DocumentPairResponse(BaseModel):
     first: str
     second: str
@@ -406,6 +491,7 @@ class DocumentPairResponse(BaseModel):
     early: int
     early_cases: int
     repeated_cases: int
+    balance: DocumentBalanceResponse | None
 
 
 class EventLogDocumentsResponse(BaseModel):
@@ -418,6 +504,10 @@ class EventLogDocumentsResponse(BaseModel):
     pairs: list[DocumentPairResponse]
     references: list[str]
     reference: str | None
+    amounts: list[str]
+    flat_amounts: list[str]
+    amount: str | None
+    copies: int
 
 
 class DocumentCaseResponse(BaseModel):
@@ -452,6 +542,8 @@ class MeasuredParametersResponse(BaseModel):
 
 
 DrawingDetail = Literal["essential", "balanced", "detailed"]
+#: Colonne di segmentazione oltre alla prima.
+MAX_MORE_COLUMNS = 2
 
 
 class SplitColumnResponse(BaseModel):
@@ -495,13 +587,17 @@ class DrawProcessRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     column: str | None = Field(default=None, max_length=500)
-    value: str | None = Field(default=None, max_length=1000)
+    # Altre colonne: il valore e' la combinazione, come la dice EventLogSplitResponse.
+    also: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=MAX_MORE_COLUMNS)
+    value: str | None = Field(default=None, max_length=2000)
     detail: DrawingDetail = "balanced"
 
     @model_validator(mode="after")
     def _column_with_value(self):
         if (self.column is None) != (self.value is None):
             raise ValueError("indica la colonna e il suo valore, o nessuno dei due")
+        if self.also and self.column is None:
+            raise ValueError("indica prima la colonna principale")
         return self
 
 

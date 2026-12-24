@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { i18n } from "@/lib/i18n";
 
-import { caseFacts, draftFromRule, EMPTY_RULE, ruleFromDraft, ruleSentence, ruleStatus, withColumn } from "./ruleView";
+import { caseFacts, conditionOn, draftFromRule, EMPTY_RULE, ruleFromDraft, ruleSentence, ruleStatus } from "./ruleView";
 import type { CheckedRule, Rule } from "./rulesApi";
 
 const RULE: Rule = {
@@ -16,32 +16,37 @@ const sentence = async (rule: Rule, locale = "it") => {
 
 describe("ruleSentence", () => {
   it("says the rule as it is checked, condition included", async () => {
-    expect(await sentence(RULE)).toBe("Prima di «Paga» deve esserci già stato «Merce», solo se Importo è almeno 10.000.");
-    expect(await sentence({ ...RULE, kind: "after", step: "Fattura", within_days: 60, when: null })).toBe("Dopo «Fattura» deve arrivare «Paga» entro 60 giorni.");
-    expect(await sentence({ ...RULE, kind: "at_most", other: null, times: 1, when: null }, "en")).toBe("“Merce” happens at most 1 time per case.");
+    expect(await sentence(RULE)).toBe("«Paga» richiede «Merce» come attività precedente, se Importo almeno 10.000.");
+    expect(await sentence({ ...RULE, kind: "after", step: "Fattura", within_days: 60, when: null })).toBe("«Fattura» richiede «Paga» come attività successiva entro 60 giorni.");
+    expect(await sentence({ ...RULE, kind: "at_most", other: null, times: 1, when: null }, "en")).toBe("“Merce”: maximum 1 execution per case.");
+    expect(await sentence({ ...RULE, each: true, also: [{ column: "Sede", operator: "is", value: "Roma", number: null }] })).toBe("Ogni «Paga» richiede un «Merce» precedente distinto, se Importo almeno 10.000 e Sede uguale a «Roma».");
   });
 });
 
 describe("ruleFromDraft", () => {
   it("gives back the rule it started from", () => {
     expect(ruleFromDraft(draftFromRule(RULE))).toEqual(RULE);
+    const more: Rule = { ...RULE, each: true, also: [{ column: "Sede", operator: "is", value: "Roma", number: null }] };
+    expect(ruleFromDraft(draftFromRule(more))).toEqual(more);
   });
 
   it("is not ready while something is missing or makes no sense", () => {
     const ready = draftFromRule(RULE);
-    for (const patch of [{ step: "" }, { other: "" }, { other: "Merce" }, { value: "" }, { value: "tanto" }]) {
+    for (const patch of [{ step: "" }, { other: "" }, { other: "Merce" }]) {
       expect(ruleFromDraft({ ...ready, ...patch })).toBeNull();
     }
+    const [condition] = ready.conditions;
+    for (const value of ["", "tanto"]) expect(ruleFromDraft({ ...ready, conditions: [{ ...condition!, value }] })).toBeNull();
     const base = { ...EMPTY_RULE, step: "Merce", other: "Paga" };
     expect(ruleFromDraft({ ...base, kind: "after", withinDays: "-1" })).toBeNull();
     expect(ruleFromDraft({ ...base, kind: "at_most", times: "1.5" })).toBeNull();
     // Cio' che resta da un'altra forma non finisce nella regola.
-    expect(ruleFromDraft({ ...base, kind: "must_happen", withinDays: "3" })).toEqual({ kind: "must_happen", step: "Merce", other: null, within_days: null, times: null, when: null });
+    expect(ruleFromDraft({ ...base, kind: "must_happen", withinDays: "3", each: true })).toEqual({ kind: "must_happen", step: "Merce", other: null, within_days: null, times: null, when: null });
   });
 
   it("starts the comparison over when the column changes", () => {
     const words = { steps: [], people: true, columns: [{ name: "Sede", number: false, minimum: null, maximum: null, values: ["Roma"] }] };
-    expect(withColumn(draftFromRule(RULE), "Sede", words)).toMatchObject({ column: "Sede", operator: "is", value: "" });
+    expect(conditionOn("Sede", words)).toEqual({ column: "Sede", operator: "is", value: "" });
   });
 });
 

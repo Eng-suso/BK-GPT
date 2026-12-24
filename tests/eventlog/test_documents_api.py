@@ -81,6 +81,29 @@ def test_choices_that_do_not_exist_are_explained(client, log, params):
     assert refused.status_code == 422, refused.text
 
 
+def test_the_totals_follow_the_tolerance_and_the_single_count(client):
+    headers = _tenant()
+    rows = [["Ordine", "Passo", "Quando", "Numero", "Importo"]]
+    for n in range(12):
+        # La fattura e' scritta due volte, con l'intero importo; il pagamento e' piu' basso di due.
+        rows += [[f"P{n}", "Registra fattura", "2026-03-01", f"F{n}", f"{100 + n}"], [f"P{n}", "Registra fattura", "2026-03-02", f"F{n}", f"{100 + n}"],
+                 [f"P{n}", "Registra fattura", "2026-03-03", f"G{n}", "50"], [f"P{n}", "Paga fattura", "2026-04-01", f"F{n}", f"{98 + n}"],
+                 [f"P{n}", "Paga fattura", "2026-04-02", f"G{n}", "50"]]
+    out = io.StringIO()
+    csv.writer(out).writerows(rows)
+    log_id = _upload(client, headers, _process(client, headers), out.getvalue().encode(), name="importi.csv").json()["id"]
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers)
+
+    def balance(**params):
+        body = client.get(f"/v1/workspace/event-logs/{log_id}/documents", params={"reference": "Numero", "amount": "Importo", **params}, headers=headers).json()
+        assert body["copies"] == 12
+        return {name: count for name, count in body["pairs"][0]["balance"].items() if count and name != "cases"}
+
+    assert balance() == {"under": 12}
+    assert balance(once=True) == {"under": 12}
+    assert balance(once=True, tolerance_value=2) == {"balanced": 12}
+
+
 def test_a_pair_that_was_not_chosen_is_explained(client, log):
     headers, url = log
     assert client.get(f"{url}/cases", params={"pair": 2, "finding": "only"}, headers=headers).status_code == 422

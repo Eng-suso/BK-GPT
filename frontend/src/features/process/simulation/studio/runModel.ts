@@ -104,6 +104,7 @@ export const runModelSchema = z.object({
       // SIM-11f: una multi-istanza con un numero fisso.
       instances: z.number().optional(),
       sequential_instances: z.boolean().optional(),
+      batch: z.object({ days: z.array(z.string()), time: z.string() }).nullable().optional(),
       // SIM-33b: la durata cambia con l'ora d'inizio.
       duration_windows: z.array(z.object({
         from_day: z.string(), to_day: z.string(), begin: z.string(), end: z.string(), factor: z.number(),

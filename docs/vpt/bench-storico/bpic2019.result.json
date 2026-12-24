@@ -1,0 +1,541 @@
+{
+ "run": {
+  "file": "b.xes",
+  "md5": "4eb909242351193a61e1c15b9c3cc814",
+  "bytes": 728558522,
+  "commit": "f9a958abdce7d8c86f7e7d2ae280ccc38cf6be9d",
+  "uncommitted_changes": false,
+  "python": "3.14.6",
+  "machine": "x86_64",
+  "processors": 4,
+  "ran_at": "2026-12-24T12:33:29+00:00"
+ },
+ "cases_outside_one_group": 0,
+ "groups": {
+  "dopo_ec": 611,
+  "dopo": 14571,
+  "prima_ec": 829,
+  "prima": 220181,
+  "due_vie": 1044,
+  "deposito": 14498
+ },
+ "events": 1595923,
+ "copies": {
+  "total": 132748,
+  "by_activity": {
+   "Record Service Entry Sheet": 120846,
+   "Record Goods Receipt": 10981,
+   "Clear Invoice": 584,
+   "Change Quantity": 179,
+   "Record Invoice Receipt": 51,
+   "Cancel Goods Receipt": 39,
+   "Change Price": 23,
+   "Change Delivery Indicator": 16,
+   "Remove Payment Block": 14,
+   "SRM: In Transfer to Execution Syst.": 7,
+   "Cancel Invoice Receipt": 4,
+   "Update Order Confirmation": 3,
+   "Change Storage Location": 1
+  }
+ },
+ "rules": [
+  {
+   "id": 1,
+   "group": "dopo_ec",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 31,
+    "percent": 5.8
+   },
+   "all_rows": {
+    "violations": 31,
+    "cases": 26,
+    "concerned": 448,
+    "percent": 5.8
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 31,
+    "cases": 26,
+    "concerned": 448,
+    "percent": 5.8
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 2,
+   "group": "dopo_ec",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 3,
+    "percent": 0.67
+   },
+   "all_rows": {
+    "violations": 3,
+    "cases": 3,
+    "concerned": 448,
+    "percent": 0.67
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 3,
+    "cases": 3,
+    "concerned": 448,
+    "percent": 0.67
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 3,
+   "group": "dopo_ec",
+   "step": "Record Goods Receipt",
+   "other": "Record Invoice Receipt",
+   "each": true,
+   "reported": {
+    "violations": 55,
+    "percent": 6.88
+   },
+   "all_rows": {
+    "violations": 55,
+    "cases": 35,
+    "concerned": 509,
+    "percent": 6.88
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 56,
+    "cases": 36,
+    "concerned": 509,
+    "percent": 7.07
+   },
+   "without_copies_same": false
+  },
+  {
+   "id": 4,
+   "group": "dopo",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 534,
+    "percent": 4.58
+   },
+   "all_rows": {
+    "violations": 534,
+    "cases": 423,
+    "concerned": 9228,
+    "percent": 4.58
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 562,
+    "cases": 460,
+    "concerned": 9228,
+    "percent": 4.98
+   },
+   "without_copies_same": false
+  },
+  {
+   "id": 5,
+   "group": "dopo",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 91,
+    "percent": 0.87
+   },
+   "all_rows": {
+    "violations": 91,
+    "cases": 80,
+    "concerned": 9228,
+    "percent": 0.87
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 73,
+    "cases": 66,
+    "concerned": 9228,
+    "percent": 0.72
+   },
+   "without_copies_same": false
+  },
+  {
+   "id": 6,
+   "group": "dopo",
+   "step": "Record Goods Receipt",
+   "other": "Record Invoice Receipt",
+   "each": true,
+   "reported": {
+    "violations": 861,
+    "percent": 5.02
+   },
+   "all_rows": {
+    "violations": 861,
+    "cases": 533,
+    "concerned": 10619,
+    "percent": 5.02
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 980,
+    "cases": 611,
+    "concerned": 10619,
+    "percent": 5.75
+   },
+   "without_copies_same": false
+  },
+  {
+   "id": 7,
+   "group": "prima_ec",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 3,
+    "percent": 0.28
+   },
+   "all_rows": {
+    "violations": 3,
+    "cases": 2,
+    "concerned": 719,
+    "percent": 0.28
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 3,
+    "cases": 2,
+    "concerned": 719,
+    "percent": 0.28
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 8,
+   "group": "prima_ec",
+   "step": "Set Payment Block",
+   "other": "Remove Payment Block",
+   "each": true,
+   "reported": {
+    "violations": 101,
+    "percent": 100.0
+   },
+   "all_rows": {
+    "violations": 101,
+    "cases": 101,
+    "concerned": 101,
+    "percent": 100.0
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 101,
+    "cases": 101,
+    "concerned": 101,
+    "percent": 100.0
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 9,
+   "group": "prima_ec",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 18,
+    "percent": 2.36
+   },
+   "all_rows": {
+    "violations": 18,
+    "cases": 17,
+    "concerned": 719,
+    "percent": 2.36
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 18,
+    "cases": 17,
+    "concerned": 719,
+    "percent": 2.36
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 10,
+   "group": "prima_ec",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": false,
+   "reported": {
+    "violations": 1,
+    "percent": 0.14
+   },
+   "all_rows": {
+    "violations": 1,
+    "cases": 1,
+    "concerned": 719,
+    "percent": 0.14
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 1,
+    "cases": 1,
+    "concerned": 719,
+    "percent": 0.14
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 11,
+   "group": "prima",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 1670,
+    "percent": 0.91
+   },
+   "all_rows": {
+    "violations": 1670,
+    "cases": 1570,
+    "concerned": 172979,
+    "percent": 0.91
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 1522,
+    "cases": 1436,
+    "concerned": 172979,
+    "percent": 0.83
+   },
+   "without_copies_same": false
+  },
+  {
+   "id": 12,
+   "group": "prima",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": false,
+   "reported": {
+    "violations": 399,
+    "percent": 0.23
+   },
+   "all_rows": {
+    "violations": 399,
+    "cases": 399,
+    "concerned": 172979,
+    "percent": 0.23
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 399,
+    "cases": 399,
+    "concerned": 172979,
+    "percent": 0.23
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 13,
+   "group": "prima",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 5552,
+    "percent": 2.83
+   },
+   "all_rows": {
+    "violations": 5552,
+    "cases": 4896,
+    "concerned": 172979,
+    "percent": 2.83
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 5371,
+    "cases": 4755,
+    "concerned": 172979,
+    "percent": 2.75
+   },
+   "without_copies_same": false
+  },
+  {
+   "id": 14,
+   "group": "prima",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": false,
+   "reported": {
+    "violations": 653,
+    "percent": 0.38
+   },
+   "all_rows": {
+    "violations": 653,
+    "cases": 653,
+    "concerned": 172979,
+    "percent": 0.38
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 653,
+    "cases": 653,
+    "concerned": 172979,
+    "percent": 0.38
+   },
+   "without_copies_same": true
+  },
+  {
+   "id": 15,
+   "group": "prima",
+   "step": "Set Payment Block",
+   "other": "Remove Payment Block",
+   "each": true,
+   "reported": {
+    "violations": 54532,
+    "percent": 99.98
+   },
+   "all_rows": {
+    "violations": 54532,
+    "cases": 53497,
+    "concerned": 53507,
+    "percent": 99.98
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 54519,
+    "cases": 53497,
+    "concerned": 53507,
+    "percent": 99.98
+   },
+   "without_copies_same": false
+  },
+  {
+   "id": 16,
+   "group": "due_vie",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 0,
+    "percent": 0.0
+   },
+   "all_rows": {
+    "violations": 0,
+    "cases": 0,
+    "concerned": 303,
+    "percent": 0.0
+   },
+   "all_rows_same": true,
+   "without_copies": {
+    "violations": 0,
+    "cases": 0,
+    "concerned": 303,
+    "percent": 0.0
+   },
+   "without_copies_same": true
+  }
+ ],
+ "waits": [
+  {
+   "group": "prima",
+   "from": [
+    "Create Purchase Order Item"
+   ],
+   "to": "Record Goods Receipt",
+   "reported": {
+    "mean": 15,
+    "median": 10
+   },
+   "found": {
+    "cases": 205479,
+    "mean": 15.3,
+    "median": 9.8
+   }
+  },
+  {
+   "group": "prima",
+   "from": [
+    "Vendor creates invoice"
+   ],
+   "to": "Record Invoice Receipt",
+   "reported": {
+    "mean": 20,
+    "median": 9
+   },
+   "found": {
+    "cases": 195679,
+    "mean": 17.8,
+    "median": 9.3
+   }
+  },
+  {
+   "group": "prima",
+   "from": [
+    "Record Invoice Receipt"
+   ],
+   "to": "Clear Invoice",
+   "reported": {
+    "mean": 49,
+    "median": 42
+   },
+   "found": {
+    "cases": 172397,
+    "mean": 49.2,
+    "median": 43.0
+   }
+  },
+  {
+   "group": "prima",
+   "from": [
+    "Record Goods Receipt"
+   ],
+   "to": "Clear Invoice",
+   "reported": {
+    "mean": 63,
+    "median": 56
+   },
+   "found": {
+    "cases": 172208,
+    "mean": 66.0,
+    "median": 63.0
+   }
+  },
+  {
+   "group": "prima_ec",
+   "from": [
+    "Create Purchase Order Item"
+   ],
+   "to": "Record Goods Receipt",
+   "reported": {
+    "mean": 13,
+    "median": 7
+   },
+   "found": {
+    "cases": 797,
+    "mean": 16.5,
+    "median": 7.0
+   }
+  },
+  {
+   "group": "deposito",
+   "from": [
+    "Create Purchase Order Item"
+   ],
+   "to": "Record Goods Receipt",
+   "reported": {
+    "mean": 20,
+    "median": 16
+   },
+   "found": {
+    "cases": 13465,
+    "mean": 23.6,
+    "median": 20.0
+   }
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+{
+  "file": "acquisti",
+  "process": "http://127.0.0.1:3030/projects/acquisti-2026-12-24t14-00-47-progetto/processes/acquisti-33",
+  "recognized": {
+    "case": [
+      "case"
+    ],
+    "activity": [
+      "activity"
+    ],
+    "timestamp": "timestamp",
+    "resource": "user"
+  },
+  "recognised_documents": [
+    "Create Goods Receipt",
+    "Create Invoice Receipt",
+    "Execute Payment"
+  ],
+  "without_amounts": {
+    "tiles": [
+      "Abbinati 100% 1941 di 1941",
+      "Tempo di solito (mediana) 4g 6h 9 su 10 entro 10g 12h"
+    ],
+    "found": [
+      "Più «Execute Payment» per lo stesso numero 79 casi Può essere un doppione o un pagamento a rate."
+    ],
+    "proofs": [
+      "Stesso numero di documento: certo1941"
+    ]
+  },
+  "amounts": [
+    "Importi e quantità Confronto tra i totali dei documenti di ogni caso. L'importo abbina anche un documento a più documenti, se la combinazione possibile è una sola. Importo o quantità Nessun confronto amount"
+  ],
+  "with_amounts": {
+    "tiles": [
+      "Abbinati 100% 1941 di 1941",
+      "Totali coincidenti 35% 328 di 927 casi",
+      "Tempo di solito (mediana) 4g 6h 9 su 10 entro 10g 12h"
+    ],
+    "found": [
+      "Totale «Execute Payment» superiore a «Create Invoice Receipt» 79 casi Differenza oltre la tolleranza impostata.",
+      "Più «Execute Payment» per lo stesso numero 79 casi Può essere un doppione o un pagamento a rate.",
+      "Totale «Execute Payment» inferiore a «Create Invoice Receipt» 520 casi Differenza oltre la tolleranza impostata: importo residuo o documento parziale."
+    ],
+    "proofs": [
+      "Stesso numero di documento: certo1941"
+    ]
+  },
+  "copies": [
+    "1253 registrazioni con numero e importo già presenti nello stesso caso"
+  ],
+  "counted_once": {
+    "tiles": [
+      "Abbinati 100% 1941 di 1941",
+      "Totali coincidenti 100% 927 di 927 casi",
+      "Tempo di solito (mediana) 4g 6h 9 su 10 entro 10g 12h"
+    ],
+    "found": [
+      "Più «Execute Payment» per lo stesso numero 79 casi Può essere un doppione o un pagamento a rate."
+    ],
+    "proofs": [
+      "Stesso numero di documento: certo1941"
+    ]
+  }
+}

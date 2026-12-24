@@ -13,7 +13,7 @@ WORKDIR /app
 COPY runner/requirements.lock .
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
-COPY runner/runner.py runner/arrival_bands.py runner/duration_windows.py ./
+COPY runner/runner.py runner/arrival_bands.py runner/duration_windows.py runner/batch_schedule.py ./
 RUN useradd --system --uid 10001 runner && mkdir -p /data && chown runner /data
 USER runner
 

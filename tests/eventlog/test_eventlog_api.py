@@ -469,6 +469,34 @@ def test_conformance_of_another_tenant_log_is_not_found(client):
     assert response.status_code == 404
 
 
+def test_timings_by_population_and_segment(client):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/timings"
+    assert client.get(url, headers=headers).status_code == 409
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers)
+
+    params = {"first": "Ricevi richiesta", "then": "Paga fornitore"}
+    body = client.get(url, params={**params, "population": "concluded"}, headers=headers).json()
+    assert sum(body["populations"].values()) == body["cases"]
+    assert body["pairs"][0]["spread"]["typical"] > 0
+    assert client.get(url, params={"first": "Ricevi richiesta"}, headers=headers).status_code == 422
+    assert client.get(url, params={"cancelled_by": "Inventato"}, headers=headers).status_code == 422
+    assert client.get(url, params={"population": "altro"}, headers=headers).status_code == 422
+    assert client.get(url, headers=_tenant()).status_code == 404
+
+
+def test_diagnostics_of_a_mapped_log(client):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/diagnostics"
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers)
+    body = client.get(url, headers=headers).json()
+    assert body["cases"] >= body["concluded"] > 0
+    assert client.get(url, params={"shared_by": "Inventata"}, headers=headers).status_code == 422
+    assert client.get(url, headers=_tenant()).status_code == 404
+
+
 def test_comparison_reads_the_mapped_log_and_explains_bad_choices(client):
     headers = _tenant()
     process_id = _process(client, headers)

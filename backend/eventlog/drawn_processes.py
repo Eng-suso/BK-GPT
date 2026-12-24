@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import PurePath
 
 from backend.eventlog import jobs, questions, storage, workbench
+from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
 from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
 from backend.eventlog.split import Detail
@@ -27,16 +30,19 @@ from backend.schemas.eventlog import (
     SplitColumnResponse,
     SplitGroupResponse,
 )
-from backend.workspace_database import create_process, delete_process, get_process, update_bpmn_model
+from backend.services.thread_lock import get_thread_lock
+from backend.workspace_database import create_process, delete_process, get_process, tenant_id, update_bpmn_model
 from backend.workspace_database.storage_quota import ensure_storage_room
 
 logger = logging.getLogger(__name__)
 
 #: Origine della versione BPMN: il disegno non l'ha fatto ne' una persona ne' un agente.
 BPMN_SOURCE = "event_log"
+#: Quanto si aspetta chi chiede lo stesso processo mentre un altro lo sta creando.
+TURN_SECONDS = 120.0
 
 
-def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLogSplitResponse:
+def groups(event_log_id: str, *, column: str | None, also: Sequence[str] = (), detail: Detail) -> EventLogSplitResponse:
     """I gruppi di casi del log, con i passi che starebbero nel disegno di ognuno.
 
     Raises:
@@ -45,11 +51,11 @@ def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLog
         ValueError: il log non e' mappato o non ha eventi validi.
     """
     _log, file, mapping = mapped_log(event_log_id)
-    found = workbench.run(file, mapping, questions.split_groups, column=column, detail=detail)
+    found = workbench.run(file, mapping, questions.split_groups, column=column, also=tuple(also), detail=detail)
     drawn = storage.processes_drawn_from(event_log_id)
     return EventLogSplitResponse(
         columns=[SplitColumnResponse(name=name, groups=count) for name, count in found.columns],
-        column=column,
+        column=_label(column, also),
         detail=detail,
         groups=[
             SplitGroupResponse(
@@ -60,7 +66,7 @@ def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLog
                 left_out=[ComparisonEndingResponse(**asdict(step)) for step in group.sketch.left_out],
                 processes=[
                     DrawnProcessRef(id=process_id, name=name)
-                    for process_id, name in drawn.get(_origin(event_log_id, column, group.value), [])
+                    for process_id, name in drawn.get(_origin(event_log_id, _label(column, also), group.value), [])
                 ],
             )
             for group in found.groups
@@ -70,7 +76,31 @@ def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLog
     )
 
 
+@contextmanager
+def _one_at_a_time(origin: EventLogOrigin) -> Iterator[None]:
+    """Un turno per gruppo di casi, fra tutti i server: chi arriva secondo trova il processo gia' fatto."""
+    turn = get_thread_lock(f"event-log-process:{tenant_id()}:{origin.model_dump_json()}")
+    if not turn.acquire(TURN_SECONDS):
+        raise storage.JobRunning("Il processo di questo gruppo è già in creazione: aspetta che finisca.")
+    try:
+        yield
+    finally:
+        turn.release()
+
+
 def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessResponse:
+    """Il processo di un gruppo di casi. Ripetere la richiesta, anche nello stesso momento, ritrova lo stesso.
+
+    Raises:
+        Le stesse di ``_create``.
+        JobRunning: un'altra richiesta lo sta ancora creando.
+    """
+    origin = _origin(event_log_id, _label(request.column, request.also), request.value)
+    with _one_at_a_time(origin):
+        return _already_drawn(event_log_id, origin) or _create(event_log_id, request, origin)
+
+
+def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrigin) -> DrawnProcessResponse:
     """Crea nello stesso progetto il processo di un gruppo, con il disegno ricavato dai suoi casi.
 
     Se il file del gruppo e' grande la sua analisi continua in sottofondo (``EventLogResponse.job``).
@@ -86,7 +116,7 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
     if source is None:
         raise EventLogNotFound(event_log_id)
     part = workbench.run(
-        file, mapping, questions.cut_out, column=request.column, value=request.value, detail=request.detail
+        file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
     )
     drawing = draw(part.sketch.block, name=request.name)
     # Sulla mappa sta dove sta il processo da cui viene.
@@ -107,7 +137,7 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
             payload=part.payload,
             columns=tuple(log.columns),
             row_count=part.rows,
-            origin=_origin(event_log_id, request.column, request.value),
+            origin=origin,
         ))
         if stored is None:
             raise EventLogNotFound(event_log_id)
@@ -129,11 +159,24 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
     )
 
 
+def _already_drawn(event_log_id: str, origin: EventLogOrigin) -> DrawnProcessResponse | None:
+    for process_id, name in storage.processes_drawn_from(event_log_id).get(origin, []):
+        for log in storage.list_event_logs(process_id) or []:
+            if log.origin == origin:
+                return DrawnProcessResponse(process=DrawnProcessRef(id=process_id, name=name), event_log=log)
+    return None
+
+
 def _undo(process_id: str) -> None:
     try:
         delete_process(process_id)
     except Exception:  # noqa: BLE001 - conta l'errore di prima, che sta gia' salendo
         logger.warning("processo %s creato a meta' e non tolto", process_id, exc_info=True)
+
+
+def _label(column: str | None, also: Sequence[str]) -> str | None:
+    """Le colonne scelte come le legge il consulente, unite come i loro valori."""
+    return None if column is None else GROUP_JOINER.join(dict.fromkeys((column, *also)))
 
 
 def _origin(event_log_id: str, column: str | None, value: str | None) -> EventLogOrigin:

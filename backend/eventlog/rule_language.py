@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from backend.eventlog.rules import Operator, Rule, RuleCondition, RuleKind
+from backend.eventlog.rules import Operator, Rule, RuleCondition
 from backend.schemas.compliance import InterpretRuleResponse, RuleWordsResponse
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,8 @@ MAX_STEPS = 200
 MAX_COLUMNS = 100
 MAX_NAME_CHARS = 200
 MAX_RULES_PER_SENTENCE = 5
+#: Le forme spiegate in ``SYSTEM``: le altre si compongono con le scelte.
+KnownKind = Literal["must_happen", "must_not_happen", "before", "after", "at_most", "different_people"]
 
 SYSTEM = """Sei l'analista di compliance di DeliR. Il consulente scrive una regola che il
 processo deve rispettare. Traducila in una o piu' regole, scegliendo solo fra queste forme:
@@ -80,7 +82,7 @@ class _ModelCondition(BaseModel):
 class _ModelRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: RuleKind
+    kind: KnownKind
     step: str = Field(description="L'id del passo, per esempio S3")
     other: str | None = Field(description="L'id del secondo passo: solo per before, after e different_people")
     within_days: float | None = Field(description="Solo per after, se la frase da' un termine")

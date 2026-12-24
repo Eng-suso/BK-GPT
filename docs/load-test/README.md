@@ -121,3 +121,26 @@ uv run python -m scripts.load_test.run --users 10 --minutes 5 \
   --pg-dsn postgresql://delir_super:ci-super@127.0.0.1:5432/postgres \
   --out docs/load-test/<data>-10-persone
 ```
+
+# Event log: aziende diverse insieme, ogni risposta controllata
+
+Misura del 24 dicembre 2026, `scripts/load_test/eventlog.py`, tre worker uvicorn, stessa macchina di sviluppo. Ogni azienda ha un file suo con
+violazioni e importi noti: una risposta sbagliata, o di un'altra azienda, conta come errore. Nessuna pausa fra una richiesta e l'altra, quindi il
+carico è più alto di quello di altrettante persone. All'inizio ognuna invia insieme due volte lo stesso file, tre volte lo stesso processo e tre
+volte la stessa simulazione: ne resta sempre uno.
+
+| | 10 aziende | 25 aziende | 1 azienda, file grande |
+|---|---:|---:|---:|
+| Eventi per azienda | circa 5.900 | circa 5.900 | 1.592.282 |
+| Richieste | 410 | 764 | 70 |
+| Errori o risposte sbagliate | 0 | 0 | 0 |
+| Gruppi e modelli (M1), p95 | 1,3 s | 3,0 s | 1,0 s |
+| Aderenza (M2), p95 | 1,3 s | 2,9 s | 7,4 s |
+| Regole (M2), p95 | 1,2 s | 3,0 s | 3,0 s |
+| Tempi (M3), p95 | 1,2 s | 3,0 s | 20,1 s |
+| Documenti e importi (M4, M5), p95 | 1,3 s | 3,3 s | 26,7 s |
+| Diagnosi (M6), p95 | 1,2 s | 2,8 s | 8,5 s |
+| Simulazione a lotti, 100 casi (M7), p95 | 1,4 s | 3,3 s | — |
+
+Sul file grande ogni lettura è misurata una volta sola, a freddo. Il processo di calcolo arriva a circa 1,1 GB. Oltre 25 aziende insieme non è stato misurato.
+

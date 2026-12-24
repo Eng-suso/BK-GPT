@@ -1,8 +1,8 @@
-"""Un log diviso per i valori di una colonna: ogni gruppo di casi ha il suo file e il suo disegno.
+"""Un log diviso per i valori di una o piu' colonne: ogni gruppo di casi ha il suo file e il suo disegno.
 
 Un export spesso mescola processi diversi - acquisti con e senza consegna, ordini di
-piu' sedi - e un disegno solo li descriverebbe male tutti. Qui il consulente sceglie la
-colonna che li distingue; per ogni valore si ottengono le righe originali di quei casi
+piu' sedi - e un disegno solo li descriverebbe male tutti. Qui il consulente sceglie le
+colonne che li distinguono; per ogni combinazione di valori si ottengono le righe originali di quei casi
 e i blocchi del processo che seguono (``discovery``).
 """
 
@@ -11,14 +11,14 @@ from __future__ import annotations
 import csv
 import io
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from hashlib import sha256
 from typing import Literal
 
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.balance import discover_balanced, only
-from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns
+from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns, combined
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import EventLog
@@ -85,8 +85,12 @@ class Part:
     sketch: Sketch
 
 
-def split_groups(log: EventLog, table: Table, mapping: ColumnMapping, *, column: str | None, detail: Detail) -> Split:
+def split_groups(
+    log: EventLog, table: Table, mapping: ColumnMapping, *, column: str | None, also: Sequence[str] = (), detail: Detail
+) -> Split:
     """I gruppi che ``column`` fa dei casi, i piu' numerosi prima. Senza colonna, un gruppo con tutti.
+
+    Con ``also`` un gruppo e' una combinazione dei valori di tutte le colonne.
 
     Raises:
         UnknownChoice: la colonna non c'e' o non divide i casi in gruppi.
@@ -100,7 +104,7 @@ def split_groups(log: EventLog, table: Table, mapping: ColumnMapping, *, column:
     ))
     if column is None:
         return Split(columns, (_group(log, None, log.cases(), detail),), 0, 0)
-    values = _values(found, column)
+    values = _values(found, (column, *also))
     sizes = Counter(value for value in values.values() if value)
     shown = _big_enough(values.values())[:MAX_GROUPS]
     members: dict[str, list[str]] = {value: [] for value in shown}
@@ -116,7 +120,8 @@ def split_groups(log: EventLog, table: Table, mapping: ColumnMapping, *, column:
 
 
 def cut_out(
-    log: EventLog, table: Table, mapping: ColumnMapping, *, column: str | None, value: str | None, detail: Detail
+    log: EventLog, table: Table, mapping: ColumnMapping, *,
+    column: str | None, also: Sequence[str] = (), value: str | None, detail: Detail,
 ) -> Part:
     """Le righe originali dei casi del gruppo, comprese quelle che il mapping aveva scartato, e il loro disegno.
 
@@ -128,10 +133,10 @@ def cut_out(
         raise ValueError("Il log non contiene eventi validi: niente da disegnare.")
     cases = set(log.cases())
     if column is not None:
-        values = _values(case_columns(log.cases(), table, mapping), column)
+        values = _values(case_columns(log.cases(), table, mapping), (column, *also))
         cases = {case for case, found in values.items() if found == value}
         if not cases or not value:
-            raise UnknownChoice(f"Nella colonna «{column}» non c'è il valore «{value}».")
+            raise UnknownChoice(f"Nelle colonne scelte non c'è il gruppo «{value}».")
     delimiter = table.delimiter or ","
     out = io.BytesIO()
     # Direttamente in byte: un testo intero in memoria ne occuperebbe quattro volte tanti.
@@ -149,10 +154,11 @@ def cut_out(
     return Part(out.getvalue(), delimiter, rows, _sketch(log, cases, detail))
 
 
-def _values(found: dict[str, dict[str, str]], column: str) -> dict[str, str]:
-    if column not in found:
-        raise UnknownChoice(f"La colonna «{column}» non divide i casi in gruppi.")
-    return found[column]
+def _values(found: dict[str, dict[str, str]], columns: Sequence[str]) -> dict[str, str]:
+    for column in columns:
+        if column not in found:
+            raise UnknownChoice(f"La colonna «{column}» non divide i casi in gruppi.")
+    return combined([found[column] for column in dict.fromkeys(columns)])
 
 
 def _big_enough(values: Iterable[str]) -> list[str]:
