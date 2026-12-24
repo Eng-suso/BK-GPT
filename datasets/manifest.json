@@ -128,6 +128,252 @@
       ]
     },
     {
+      "id": "pdc2016",
+      "title": "Process Discovery Contest 2016",
+      "mode": "fetch",
+      "license": "CC0-1.0",
+      "source": "https://doi.org/10.4121/14625912.v1",
+      "files": [
+        {
+          "file": "Training Logs.zip",
+          "url": "https://data.4tu.nl/file/630c7d16-861f-4958-ba1c-259cc6e9442b/9cd6a965-c5a9-47e8-afaf-abd2d9ad55f9",
+          "md5": "43fae61db1afc234edba8615cbf2647a",
+          "bytes": 276951
+        },
+        {
+          "file": "Test Logs.zip",
+          "url": "https://data.4tu.nl/file/630c7d16-861f-4958-ba1c-259cc6e9442b/6a7f4964-e7f9-4690-a574-fc7af47f57f2",
+          "md5": "f4b8c0a26329afa896d93e7ebe8a1ca0",
+          "bytes": 13114
+        },
+        {
+          "file": "Ground Truth Logs.zip",
+          "url": "https://data.4tu.nl/file/630c7d16-861f-4958-ba1c-259cc6e9442b/e15929d3-faae-41a4-8f3f-717be375bcd4",
+          "md5": "143943ab973646f0945d49c905733027",
+          "bytes": 14226
+        },
+        {
+          "file": "readme.txt",
+          "url": "https://data.4tu.nl/file/630c7d16-861f-4958-ba1c-259cc6e9442b/7ca9a596-7250-4a56-929f-4a5fff9338d2",
+          "md5": "06cd3430f16f269d43c317b5685f9331",
+          "bytes": 717
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: sviluppo della discovery"
+      ]
+    },
+    {
+      "id": "pdc2017",
+      "title": "Process Discovery Contest 2017",
+      "mode": "fetch",
+      "license": "CC0-1.0",
+      "source": "https://doi.org/10.4121/14625948.v1",
+      "files": [
+        {
+          "file": "Training Logs.zip",
+          "url": "https://data.4tu.nl/file/f34c219d-4aef-42c2-b44d-6a5a338c48ba/b1427a62-d962-4146-96b0-e6ceecab7232",
+          "md5": "fa3ed944b6190eb431c1285a43bd4c4e",
+          "bytes": 284840
+        },
+        {
+          "file": "Test Logs.zip",
+          "url": "https://data.4tu.nl/file/f34c219d-4aef-42c2-b44d-6a5a338c48ba/fed79222-9d68-41d1-b85e-01e82bddeaf2",
+          "md5": "5146828a16b1c0ac8c114bed3701f15d",
+          "bytes": 13285
+        },
+        {
+          "file": "Ground Truth Logs.zip",
+          "url": "https://data.4tu.nl/file/f34c219d-4aef-42c2-b44d-6a5a338c48ba/fe3d3697-0b63-4404-a883-acd9b252de3d",
+          "md5": "e050651edf3903e71411500abf9efd07",
+          "bytes": 14193
+        },
+        {
+          "file": "readme.txt",
+          "url": "https://data.4tu.nl/file/f34c219d-4aef-42c2-b44d-6a5a338c48ba/9019c824-b940-4f42-8701-91f85cb5f91e",
+          "md5": "60887e34ed3fce1e27f6b3bd7a02de75",
+          "bytes": 717
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: sviluppo della discovery"
+      ]
+    },
+    {
+      "id": "pdc2019",
+      "title": "Process Discovery Contest 2019",
+      "mode": "fetch",
+      "license": "CC0-1.0",
+      "source": "https://doi.org/10.4121/14625996.v1",
+      "files": [
+        {
+          "file": "Training Logs.zip",
+          "url": "https://data.4tu.nl/file/6a98d88f-6b88-40d1-8494-ad255146e757/3b910886-9816-400f-aa36-f26143c1f36e",
+          "md5": "af26b88e0651268d13d491d40ce7fff2",
+          "bytes": 468146
+        },
+        {
+          "file": "Test Logs.zip",
+          "url": "https://data.4tu.nl/file/6a98d88f-6b88-40d1-8494-ad255146e757/7fe75d24-2264-4833-8435-548388314f2a",
+          "md5": "c7ac0932e3c6dc191cc371b13b91000d",
+          "bytes": 78055
+        },
+        {
+          "file": "Ground Truth Logs.zip",
+          "url": "https://data.4tu.nl/file/6a98d88f-6b88-40d1-8494-ad255146e757/4e923618-8153-45df-a059-1fb0f6d7f49e",
+          "md5": "30f01e14c76c27348842a33f032ba8e5",
+          "bytes": 80011
+        },
+        {
+          "file": "readme.txt",
+          "url": "https://data.4tu.nl/file/6a98d88f-6b88-40d1-8494-ad255146e757/742b152a-6df5-4185-92fe-8618875d8b5c",
+          "md5": "e3b5fd92844340788e1c94832b69edaf",
+          "bytes": 718
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: sviluppo della discovery"
+      ]
+    },
+    {
+      "id": "pdc2020",
+      "title": "Process Discovery Contest 2020",
+      "mode": "fetch",
+      "license": "CC0-1.0",
+      "source": "https://doi.org/10.4121/14626020.v1",
+      "files": [
+        {
+          "file": "Training Logs.zip",
+          "url": "https://data.4tu.nl/file/91c1dcc6-21f2-43eb-9fec-6e270fde7587/1116bbec-fdfa-4aa9-8276-939df252d5f0",
+          "md5": "02c965045a5d48adf123c358c70490de",
+          "bytes": 8116355
+        },
+        {
+          "file": "Test Logs.zip",
+          "url": "https://data.4tu.nl/file/91c1dcc6-21f2-43eb-9fec-6e270fde7587/f94e1cfa-c268-4421-9980-6de880aeac35",
+          "md5": "9f5c132179469f8c62722da58ddc1b3c",
+          "bytes": 8257970
+        },
+        {
+          "file": "Ground Truth Logs.zip",
+          "url": "https://data.4tu.nl/file/91c1dcc6-21f2-43eb-9fec-6e270fde7587/db83600e-f919-4e12-a7a1-a07702918d4f",
+          "md5": "c74abcec5f7326415fd4e5f2f94a7b69",
+          "bytes": 8790677
+        },
+        {
+          "file": "Models.zip",
+          "url": "https://data.4tu.nl/file/91c1dcc6-21f2-43eb-9fec-6e270fde7587/9e7e7d1d-c859-4220-8dac-c94667e50a92",
+          "md5": "33c642e9edf346b0274a3872f3d8ed22",
+          "bytes": 555869
+        },
+        {
+          "file": "readme.txt",
+          "url": "https://data.4tu.nl/file/91c1dcc6-21f2-43eb-9fec-6e270fde7587/c6a97887-e5cb-4f17-9f3d-104fbb32790f",
+          "md5": "a014de4d17e7650f4c1f2b6318f91da0",
+          "bytes": 2954
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: sviluppo della discovery"
+      ]
+    },
+    {
+      "id": "pdc2021",
+      "title": "Process Discovery Contest 2021",
+      "mode": "fetch",
+      "license": "CC0-1.0",
+      "source": "https://doi.org/10.4121/16803232.v1",
+      "files": [
+        {
+          "file": "Training Logs.zip",
+          "url": "https://data.4tu.nl/file/a9b53e75-2a75-48d7-b819-1095212e00ca/c64d8e52-bd8b-48e3-bae7-97852ba6822a",
+          "md5": "adcb260aa53c63452e05d3aa86501cfa",
+          "bytes": 12150386
+        },
+        {
+          "file": "Test Logs.zip",
+          "url": "https://data.4tu.nl/file/a9b53e75-2a75-48d7-b819-1095212e00ca/40583c2b-a507-4f3a-9cbd-8fc90248be02",
+          "md5": "a9664293dabee1a02365c102edea75e2",
+          "bytes": 1330640
+        },
+        {
+          "file": "Ground Truth Logs.zip",
+          "url": "https://data.4tu.nl/file/a9b53e75-2a75-48d7-b819-1095212e00ca/d41725a6-c41e-41e3-9489-3344db24a368",
+          "md5": "2aacecc09cc79fb224f72cb981ce9090",
+          "bytes": 1380287
+        },
+        {
+          "file": "Models.zip",
+          "url": "https://data.4tu.nl/file/a9b53e75-2a75-48d7-b819-1095212e00ca/cabd418b-8ffe-4861-963d-dd536164ff08",
+          "md5": "a1219ce981663c0c08f97b55f0a1bf8d",
+          "bytes": 914135
+        },
+        {
+          "file": "readme.txt",
+          "url": "https://data.4tu.nl/file/a9b53e75-2a75-48d7-b819-1095212e00ca/0fdc9377-114d-492f-bfc5-884e0771df82",
+          "md5": "cc29225e887fa936927c0b54e3a61cc7",
+          "bytes": 3236
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: sviluppo della discovery"
+      ]
+    },
+    {
+      "id": "pdc2022",
+      "title": "Process Discovery Contest 2022",
+      "mode": "fetch",
+      "license": "CC0-1.0",
+      "source": "https://doi.org/10.4121/21261402.v2",
+      "files": [
+        {
+          "file": "readme.txt",
+          "url": "https://data.4tu.nl/file/3003b53b-48df-4012-bafa-2ad14f28f366/a48a43b1-397d-4f79-bafd-f60609414862",
+          "md5": "24e7e509ba475aff43552f9e3c373097",
+          "bytes": 3206
+        },
+        {
+          "file": "Training Logs.zip",
+          "url": "https://data.4tu.nl/file/3003b53b-48df-4012-bafa-2ad14f28f366/a400b629-dfd8-4463-9c22-33cd6ec0ff32",
+          "md5": "c56e3e175b6132919c7f821daefdcb91",
+          "bytes": 5120236
+        },
+        {
+          "file": "Test Logs.zip",
+          "url": "https://data.4tu.nl/file/3003b53b-48df-4012-bafa-2ad14f28f366/08f3bdf9-1175-4ce8-a10e-b42f26b4f091",
+          "md5": "f851b8dfed112496d7920b7627c4ce7e",
+          "bytes": 1531888
+        },
+        {
+          "file": "Base Logs.zip",
+          "url": "https://data.4tu.nl/file/3003b53b-48df-4012-bafa-2ad14f28f366/a5f93268-0000-4c3d-b6fa-261b45950bc1",
+          "md5": "0bfaf2157312ee45915226856406b472",
+          "bytes": 1532373
+        },
+        {
+          "file": "Ground Truth Logs.zip",
+          "url": "https://data.4tu.nl/file/3003b53b-48df-4012-bafa-2ad14f28f366/37eee52f-8901-4a3e-9321-503595bb9538",
+          "md5": "cf15848c9373b5aef1573a11f64c1647",
+          "bytes": 1678679
+        },
+        {
+          "file": "Models.zip",
+          "url": "https://data.4tu.nl/file/3003b53b-48df-4012-bafa-2ad14f28f366/687356d8-c60f-40c9-afbe-782d92f22df3",
+          "md5": "0d31e1efb52fbddca0f38a2998abe54d",
+          "bytes": 329510
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: sviluppo della discovery"
+      ]
+    },
+    {
       "id": "pdc2025",
       "title": "Process Discovery Contest 2025: 288 log di addestramento, 96 coppie di prova, verità e modelli",
       "mode": "fetch",
