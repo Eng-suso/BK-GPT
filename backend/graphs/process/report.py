@@ -8,12 +8,14 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 
 from backend.agents.evidence_brief import (
+    CHANGED_RULE,
     heard_voices,
     message_evidence_block,
     recorded_divergences,
     render_divergences,
     render_ledger_lines,
     render_source_evidence,
+    today_line,
     turn_evidence_ledger,
     unread_sources,
 )
@@ -83,11 +85,7 @@ Quanto e' solida:
   sola si scrive "X riferisce che...". Dillo quando cambia cosa il consulente puo'
   farne, non a ogni frase. "Confermato" vale solo per cio' che il registro
   dichiara corroborato.
-- Una regola cambiata nel tempo non e' un dubbio ne' una contraddizione: se una
-  fonte dice da quando vale quella nuova e l'altra ricorda quella di prima,
-  scrivi la regola in vigore. Quella superata si nomina solo se e' la notizia di
-  questo turno o se il consulente la chiede, e non si chiede a nessuno di
-  confermarla di nuovo.
+{changed_rule}
 - Una frase attribuita a piu' voci contiene SOLO cio' che tutte reggono; cio' che
   segue "solo <voce>" si dice a parte, attribuito a lei.
 - Rispetta l'ambito: cio' che vale per un reparto vale per quel reparto. Chi dice
@@ -102,7 +100,7 @@ Quanto e' solida:
 I difetti del disegno o del piano (collegamenti, corsie, controlli tecnici) sono
 lavoro di DeliR, non domande per il consulente ne' per gli intervistati. Nominali,
 in una frase e a parole sue, solo se ha chiesto del disegno.
-""".strip()
+""".strip().replace("{changed_rule}", CHANGED_RULE)
 
 TOO_LONG_CORRECTION = (
     "La stesura precedente non e' arrivata in fondo: era troppo lunga. Riscrivila completa in "
@@ -247,6 +245,7 @@ def build_process_report(llm):
                 part
                 for part in (
                     f"Processo: {state.get('process_name') or 'senza nome'}",
+                    today_line(),
                     report_posture_line(view),
                     f"Conversazione recente:\n{recent_conversation_digest(view)}",
                     f"Richiesta del consulente:\n{latest_user_text(view)}",

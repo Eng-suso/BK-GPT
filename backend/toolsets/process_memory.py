@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from backend import workspace_database
 from backend.agents.scope_guard import ScopeViolation
-from backend.memory import gateway, provenance
+from backend.memory import gateway, projection_queues, provenance
 from backend.memory import scope as canonical_scope
 from backend.memory.episodic import episodic_store
 from backend.memory.knowledge_graph import mirror
@@ -315,6 +315,24 @@ def _episode_for_claims(episodes: list[dict], *, title: str, text: str) -> dict 
     return None
 
 
+def _on_record(
+    project_id: str, process_id: str, title: str, raw_content: str, claims: list[KnowledgeGraphClaim] | None
+) -> tuple[dict | None, str, str, list[KnowledgeGraphClaim] | None]:
+    """L'evidenza com'e' gia' agli atti, se c'e': episodio, titolo, testo e affermazioni.
+
+    Cio' che arriva in chat e' registrato con il suo testo originale: chi lo legge
+    ci aggiunge le affermazioni. Con il testo riscritto da chi legge diventava una
+    seconda fonte, e ogni affermazione risultava detta due volte.
+    """
+    stored = _episode_for_claims(_stored_episodes(project_id, process_id), title=title, text=raw_content)
+    if stored is None:
+        return None, title, raw_content, claims
+    name = str(stored["title"])
+    # Il nome della fonte e' uno: lo stesso sul claim e nel pannello Fonti.
+    named = [item.model_copy(update={"source_name": name}) for item in claims or []]
+    return stored, name, str(stored.get("source_text") or raw_content), named
+
+
 def register_process_source_text(
     *,
     project_id: str,
@@ -409,13 +427,7 @@ def _save_process_episode_payload(
     occurred_at: str | None = None,
 ) -> str:
     process = _require_process(project_id, process_id)
-    # L'evidenza arrivata in chat e' gia' agli atti con il suo testo originale:
-    # chi la legge ci aggiunge le affermazioni, non ne salva una seconda copia.
-    stored = _episode_for_claims(_stored_episodes(project_id, process_id), title=title, text=raw_content)
-    if stored:
-        title, raw_content = str(stored["title"]), str(stored.get("source_text") or raw_content)
-        # Il nome della fonte e' uno: lo stesso sul claim e nel pannello Fonti.
-        claims = [item.model_copy(update={"source_name": title}) for item in claims or []]
+    stored, title, raw_content, claims = _on_record(project_id, process_id, title, raw_content, claims)
     if not raw_content.strip():
         return enterprise_tool_result(
             status="blocked",
@@ -841,6 +853,7 @@ def index_process_evidence_graph(
     context. This is the process-facing GraphRAG ingestion facade.
     """
     process = _require_process(project_id, process_id)
+    _, source_title, raw_content, claims = _on_record(project_id, process_id, source_title, raw_content, claims)
     scoped_gaps = _scope_items_to_process(gaps or [], process_id)
     scoped_contradictions = _scope_items_to_process(contradictions or [], process_id)
     scoped_impacts = _scope_items_to_process(impacts or [], process_id)
@@ -1046,20 +1059,28 @@ def audit_process_evidence(
         claims = [item for item in claims if _matches_audit_query(item, query)]
 
     if normalized_operation == "ledger":
+        waiting = _sources_being_registered(project_id, process_id)
         return enterprise_tool_result(
-            status=ledger.get("status", "empty"),
+            status="processing" if waiting else ledger.get("status", "empty"),
             action="audit_process_evidence",
             entity_type="process_evidence_ledger",
             entity_id=process_id,
             summary=(
                 f"Evidence ledger for {process_name}: {len(claims)} claims, "
                 f"{len(ledger.get('summary', {}).get('voices') or [])} distinct voices."
+                + (
+                    f" Already saved, claims still being registered: {'; '.join(waiting)}. "
+                    "Nothing is missing: do not save, index or archive these sources."
+                    if waiting
+                    else ""
+                )
             ),
             payload={
                 "operation": normalized_operation,
                 "project_id": project_id,
                 "process_id": process_id,
                 "claims": claims,
+                "sources_being_registered": waiting,
                 "summary": ledger.get("summary") or {},
                 "contested_topics": ledger.get("contested_topics") or [],
                 "divergences": ledger.get("divergences") or [],
@@ -1142,6 +1163,27 @@ def _process_claim_ledger(project_id: str, process_id: str, *, limit: int = 200)
         scope_process_id=s.process_id,
         limit=limit,
     )
+
+
+def _sources_being_registered(project_id: str, process_id: str) -> list[str]:
+    """Le fonti salvate le cui affermazioni sono ancora in coda.
+
+    Un registro "vuoto" subito dopo il salvataggio sembrava un salvataggio
+    fallito: lo specialista rifaceva il lavoro con un altro strumento, e
+    archiviava l'originale come doppione.
+    """
+    if not settings.canonical_database_url:
+        return []
+    try:
+        s = canonical_scope.resolve(project_id, process_id)
+        if not s.process_id:
+            return []
+        return projection_queues.sources_in_progress(s.consultant_id, s.client_id, s.process_id)
+    except ScopeViolation:
+        raise
+    except Exception as exc:  # noqa: BLE001 - il registro si legge comunque
+        degradation_counters.bump("evidence_queue", "not_readable", detail=exc)
+        return []
 
 
 def process_claim_ledger(project_id: str, process_id: str, *, limit: int = 200) -> dict:

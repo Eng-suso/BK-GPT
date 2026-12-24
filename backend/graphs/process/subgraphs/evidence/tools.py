@@ -724,13 +724,15 @@ runtime saved its original text and lists it among the sources. Do not paste the
 text again. Read it, then add its claims with
 manage_process_evidence(operation="save_interview", title=<exact source name>,
 claims=[...]) and an empty raw_content. Save every new source in the same step.
-A saved result is final: those claims are on record and in the answer's hands. Do
-not extract them again and do not read the ledger back to check (it fills from a
-queue, a few seconds later). When the turn is about taking sources in, what is
-left is to record the real divergences with manage_process_contradiction, if
-there are any, and close: synthesize_process_evidence is for the step before
-modeling, not for every new source. A person does not need to be mentioned by
-anyone else to be a source: whoever speaks in a registered source is a voice.
+Once is enough: a result that says "saved" is final, its claims are on record and
+in the answer's hands. The ledger fills in the background and can read empty until
+then: that is not a failure. Do not save the same source again, do not extract its
+claims again and do not read the ledger back to check. When the turn is about
+taking sources in, what is left is to record the real divergences with
+manage_process_contradiction, if there are any, and close:
+synthesize_process_evidence is for the step before modeling, not for every new
+source. A person does not need to be mentioned by anyone else to be a source:
+whoever speaks in a registered source is a voice.
 
 Provenance is not a writing style here, it is a data contract:
 
@@ -756,6 +758,9 @@ Provenance is not a writing style here, it is a data contract:
   a gap in the process, and it does not contradict a source that does know;
 - not every difference is a contradiction. Type it, and accept the runtime's
   reclassification;
+- a rule that changed on a date is not a disagreement at all: when one source
+  says since when the new rule applies and another reports the previous one, do
+  not record a contradiction or a gap for it. The rule in force today is the answer;
 - when asked where a statement comes from, answer with
   manage_process_evidence(operation="provenance"), not with a new synthesis.
 """.strip()

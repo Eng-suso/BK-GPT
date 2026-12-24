@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Literal
 
@@ -12,6 +13,9 @@ from backend.llm import LlmTask, OperationNotOpen
 from backend.llm import run as llm_run
 from backend.llm.prompts import prompt_version, schema_part
 from backend.settings import settings
+
+
+logger = logging.getLogger(__name__)
 
 
 class ProcessActor(BaseModel):
@@ -349,6 +353,8 @@ class ProcessUnknown(BaseModel):
             "open question."
         ),
     )
+    # La risposta del consulente: la scrive il runtime, il modello non la vede.
+    answer: SkipJsonSchema[str | None] = None
 
     @property
     def question_id(self) -> str:
@@ -589,6 +595,11 @@ class ProcessUnderstanding(BaseModel):
     quality_report: ProcessUnderstandingQualityReport | None = None
     confidence: ProcessConfidence | None = None
 
+    @property
+    def has_structure(self) -> bool:
+        """DeliR ha dato al piano ruoli o fasi: viene dalle fonti, non da un modello gia' disegnato."""
+        return self.structure is not None and bool(self.structure.roles or self.structure.phases)
+
 
 class ExtractionFailure(BaseModel):
     kind: Literal[
@@ -788,6 +799,16 @@ _PARTICIPANT_ROLE_IN_THE_MAP = {
 }
 
 
+# Cio' che il consulente legge quando il valutatore non ha risposto.
+QUALITY_NOT_JUDGED = (
+    "Il piano non è ancora stato valutato: la valutazione automatica non ha risposto. "
+    "Il punteggio è prudente e non misura il piano."
+)
+
+# Le categorie che il runtime da' ai rilievi sulla struttura e sul valutatore.
+_TECHNICAL_ISSUE_CATEGORIES = frozenset({"structural_diagnostic", "quality_evaluator"})
+
+
 def render_process_review(process: ProcessUnderstanding) -> str:
     """
     Render a consultant-oriented Italian summary of a successfully extracted process.
@@ -818,24 +839,24 @@ def render_process_review(process: ProcessUnderstanding) -> str:
 
     step_by_id = {step.id: step for step in process.steps}
     sequence = process.main_success_path or process.sequence or [step.id for step in process.steps]
-    for index, step_id in enumerate(sequence, start=1):
-        step = step_by_id.get(step_id)
-        if step:
-            actor = _actor_labels(process, step.actor_ids)
-            suffix = f" ({', '.join(actor)})" if actor else ""
-            lines.append(f"{index}. {step.label}{suffix}")
+    # Il percorso contiene anche eventi e decisioni: si contano solo le attivita'.
+    for index, step in enumerate((step_by_id[item] for item in sequence if item in step_by_id), start=1):
+        actor = _actor_labels(process, step.actor_ids)
+        suffix = f" ({', '.join(actor)})" if actor else ""
+        lines.append(f"{index}. {step.label}{suffix}")
 
     if process.decisions:
-        lines.extend(["", "Decisioni/gateway:"])
+        lines.extend(["", "Decisioni:"])
         for decision in process.decisions:
-            outcome_labels = [item.label for item in decision.outcome_details] or decision.outcomes
+            outcome_labels = list(dict.fromkeys(item.label for item in decision.outcome_details)) or decision.outcomes
             outcomes = f" Esiti: {', '.join(outcome_labels)}." if outcome_labels else ""
-            lines.append(f"- {decision.label}.{outcomes}".replace("..", "."))
+            stop = "" if decision.label.endswith(("?", ".")) else "."
+            lines.append(f"- {decision.label}{stop}{outcomes}".replace("..", "."))
 
     if process.controls:
         lines.extend(["", "Controlli e verifiche:"])
         for control in process.controls[:10]:
-            owner = control.control_owner_actor_id or "owner da confermare"
+            owner = ", ".join(_actor_labels(process, [control.control_owner_actor_id or ""])) or "responsabile da confermare"
             lines.append(f"- {control.label}: {control.checked_item} ({owner})")
 
     if process.participants:
@@ -863,9 +884,10 @@ def render_process_review(process: ProcessUnderstanding) -> str:
         for item in process.exceptions:
             handling = item.handling or "gestione non definita"
             lines.append(f"- {item.label}: {handling}")
+        lines.extend(f"- {path.label}" for path in process.alternative_paths)
 
     if process.data_objects:
-        lines.extend(["", "Documenti/input/output rilevanti:"])
+        lines.extend(["", "Documenti e dati:"])
         for item in process.data_objects[:8]:
             lines.append(f"- {item.label}")
 
@@ -876,7 +898,7 @@ def render_process_review(process: ProcessUnderstanding) -> str:
             lines.append(f"- {item.label}{required_when}")
 
     if process.structured_business_rules:
-        lines.extend(["", "Regole business strutturate:"])
+        lines.extend(["", "Regole:"])
         for rule in process.structured_business_rules[:10]:
             condition = f"Se {rule.condition}, " if rule.condition else ""
             lines.append(f"- {condition}{rule.consequence}")
@@ -886,14 +908,28 @@ def render_process_review(process: ProcessUnderstanding) -> str:
         for finding in process.consultant_findings[:8]:
             lines.append(f"- {finding.finding}")
 
-    if quality.blocking_issues or quality.warnings:
+    # Le verifiche sulla forma del disegno restano nella scheda Qualita': qui
+    # legge un consulente, e "riferimento a nodo non definito" non gli serve.
+    to_check = list(
+        dict.fromkeys(
+            issue.message
+            for issue in [*quality.blocking_issues, *quality.warnings]
+            if issue.category not in _TECHNICAL_ISSUE_CATEGORIES
+        )
+    )
+    if to_check:
         lines.extend(["", "Punti da verificare prima di disegnare:"])
-        for issue in [*quality.blocking_issues, *quality.warnings][:8]:
-            lines.append(f"- {issue.message}")
+        lines.extend(f"- {message}" for message in to_check[:8])
 
-    if process.unknowns:
+    decided = [item for item in process.unknowns if item.answer]
+    if decided:
+        lines.extend(["", "Cosa hai deciso:"])
+        lines.extend(f"- {item.question} **{item.answer}**" for item in decided)
+
+    still_open = open_unknowns(process)
+    if still_open:
         lines.extend(["", "Cosa mi serve sapere da te:"])
-        for item in process.unknowns:
+        for item in still_open:
             lines.append(f"- {item.question}")
             for option in item.options:
                 suffix = f" - {option.implication}" if option.implication else ""
@@ -902,8 +938,13 @@ def render_process_review(process: ProcessUnderstanding) -> str:
     return "\n".join(lines)
 
 
+def open_unknowns(process: ProcessUnderstanding) -> list[ProcessUnknown]:
+    """Le domande che aspettano ancora il consulente: una risposta data non e' piu' una lacuna."""
+    return [item for item in process.unknowns if item.question.strip() and not item.answer]
+
+
 def process_open_questions(process: ProcessUnderstanding) -> list[str]:
-    return [item.question for item in process.unknowns if item.question.strip()]
+    return [item.question for item in open_unknowns(process)]
 
 
 def readiness_from_understanding(process: ProcessUnderstanding) -> int:
@@ -963,8 +1004,8 @@ def validation_readiness_from_understanding(process: ProcessUnderstanding) -> di
     blockers = [
         *[
             item.question
-            for item in process.unknowns
-            if item.severity == "blocking" and item.question.strip()
+            for item in open_unknowns(process)
+            if item.severity == "blocking"
         ],
         *[item.message for item in quality.blocking_issues],
     ]
@@ -982,7 +1023,7 @@ def quality_report_from_understanding(process: ProcessUnderstanding) -> ProcessU
         raise ValueError("quality report non applicabile: estrazione ProcessUnderstanding fallita.")
     return process.quality_report or conservative_process_quality_report(
         process,
-        reason="Quality report assente nello stato; usato fallback conservativo.",
+        reason=QUALITY_NOT_JUDGED,
     )
 
 
@@ -1035,14 +1076,13 @@ def evaluate_process_understanding_quality(
             # solo di qualita' mediocre invece che non valutato.
             raise
         except Exception as exc:
-            return conservative_process_quality_report(
-                process,
-                reason=f"Quality evaluator LLM non riuscito; usato fallback conservativo: {exc}",
-            )
+            # Il motivo tecnico serve a chi gestisce il servizio, non a chi legge il piano.
+            logger.warning("valutazione del piano non riuscita: %s: %s", type(exc).__name__, exc)
+            return conservative_process_quality_report(process, reason=QUALITY_NOT_JUDGED)
 
     return conservative_process_quality_report(
         process,
-        reason="Quality evaluator LLM non disponibile; usato fallback conservativo.",
+        reason=QUALITY_NOT_JUDGED,
     )
 
 
@@ -1150,7 +1190,7 @@ def conservative_process_quality_report(
             id="Improve_WithQualityEvaluator",
             priority="high",
             target_field="quality_report",
-            action="Far valutare il ProcessUnderstanding dal quality evaluator LLM prima dell'approvazione.",
+            action="Rigenera il piano quando la valutazione automatica torna disponibile, oppure controllalo tu prima di approvarlo.",
         )
     ]
     if not process.quality_report:
@@ -1160,7 +1200,7 @@ def conservative_process_quality_report(
                 severity="warning",
                 category="quality_evaluator",
                 message=reason,
-                recommendation="Rigenerare la review quando il quality evaluator e disponibile.",
+                recommendation="Rigenera il piano quando la valutazione automatica torna disponibile.",
             )
         )
 
@@ -1513,7 +1553,18 @@ Regole:
 - Se mancano pool/lane, owner dei task, gateway o flow_edges leggibili, non usare ready_to_generate.
 - Usa blocking_issues quando la generazione BPMN sarebbe fuorviante o strutturalmente illegale.
 - Usa warnings per problemi migliorabili automaticamente.
-- Ogni improvement_action deve indicare quale campo strutturato correggere.
+- Ogni improvement_action indica in target_field, e solo li', il campo strutturato da correggere.
+- findings, message, recommendation e action li legge un consulente che non conosce
+  ne' BPMN ne' questo schema. Scrivili in italiano, in frasi brevi, con le parole
+  del processo: nomina passaggi, ruoli e decisioni con la loro etichetta fra
+  virgolette. Mai un id, un nome di campo o un termine tecnico (bpmn_topology,
+  main_success_path, flow_edges, gateway, lane, pool, soundness, token).
+  Esempio: "Dopo «Emettere l'ordine» non e' chiaro chi riceve la merce."
+- Ogni problema compare una volta sola: o in blocking_issues o in warnings, mai
+  ripetuto con altre parole.
+- Una domanda in unknowns con answer valorizzato e' una decisione gia' presa dal
+  consulente e vale piu' delle fonti. Non riproporla come mancanza. Se il piano
+  dice ancora il contrario, segnala il passaggio da allineare.
 - Non premiare la sola presenza di campi: valuta la coerenza semantica con il testo sorgente.
 - Restituisci solo lo schema strutturato richiesto, senza markdown.
 """

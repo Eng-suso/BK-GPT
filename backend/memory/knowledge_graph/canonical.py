@@ -573,6 +573,45 @@ def write_claim(
         return claim_id
 
 
+def _claims_of_source(
+    session: Session, source_id: str, *, project_id: str | None, process_id: str | None
+) -> list[tuple[str, provenance.ClaimRecord]]:
+    """Le affermazioni attive gia' estratte da una fonte, nello stesso perimetro.
+
+    Prende il lock della fonte fino a fine transazione: due letture della stessa
+    intervista lavorate insieme non si vedrebbero, e scriverebbero entrambe.
+    """
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:sid, 0))"), {"sid": str(source_id)}
+    )
+    rows = session.execute(
+        text(
+            "SELECT id, statement, attributed_to, source_name, quote, scope_label, "
+            "       epistemic_status "
+            "FROM kg_claim WHERE CAST(:sid AS uuid) = ANY(source_ids) AND status = 'active' "
+            "  AND project_id IS NOT DISTINCT FROM CAST(:p AS uuid) "
+            "  AND process_id IS NOT DISTINCT FROM CAST(:pr AS uuid) "
+            "ORDER BY created_at, id"
+        ),
+        {"sid": str(source_id), "p": project_id, "pr": process_id},
+    ).mappings()
+    return [(str(row["id"]), provenance.claim_record(dict(row))) for row in rows]
+
+
+def _add_qualifiers(session: Session, claim_id: str, qualifiers: list[str]) -> None:
+    """Aggiunge a un'affermazione gli attributi che una nuova lettura ha colto."""
+    if not qualifiers:
+        return
+    known = session.execute(
+        text("SELECT qualifiers FROM kg_claim WHERE id = CAST(:i AS uuid)"), {"i": claim_id}
+    ).scalar_one()
+    merged = list(provenance.normalize_qualifiers([*(known or []), *qualifiers]))
+    session.execute(
+        text("UPDATE kg_claim SET qualifiers = CAST(:q AS text[]) WHERE id = CAST(:i AS uuid)"),
+        {"q": merged, "i": claim_id},
+    )
+
+
 def write_gap(
     consultant_id: str,
     client_id: str,
@@ -1035,6 +1074,20 @@ class SourceGraph:
 _DIVERGENCE_SEVERITY = {"incompatible": "high", "tension_to_explore": "medium"}
 
 
+def _resolution_question(divergence: SourceDivergence) -> str:
+    """Cosa chiedere per chiudere la divergenza; niente se le due cose si completano.
+
+    Una regola aggiornata e quella di prima si completano: chiedere quale vale
+    riapre un dubbio che la data ha gia' sciolto.
+    """
+    if divergence.divergence_type == "complementary":
+        return ""
+    return (
+        f"Quale vale: «{divergence.statement}» ({divergence.source_name}) "
+        f"o «{divergence.other_statement}» ({divergence.other_source_name})?"
+    )
+
+
 def write_source_claims(
     *,
     consultant_id: str,
@@ -1185,10 +1238,7 @@ def write_source_claims(
                 project_id=project_id, process_id=process_id,
                 conflicting_claim_ids=[claim_ids[divergence.ordinal], divergence.other_claim_id],
                 conflicting_statements=[divergence.statement, divergence.other_statement],
-                resolution_question=(
-                    f"Quale vale: «{divergence.statement}» ({divergence.source_name}) "
-                    f"o «{divergence.other_statement}» ({divergence.other_source_name})?"
-                ),
+                resolution_question=_resolution_question(divergence),
                 severity=_DIVERGENCE_SEVERITY.get(divergence.divergence_type, "low"),
                 divergence_type=divergence.divergence_type,
                 affected_process_ids=[str(process_id)] if process_id else None,
@@ -1339,6 +1389,8 @@ def write_evidence(
         # Claim la cui citazione non e' stata riscontrata nel testo sorgente:
         # non e' un errore fatale, e' un dato che il chiamante deve poter vedere.
         "unverified_quotes": 0,
+        # Claim che la stessa fonte aveva gia' nel registro: non si riscrivono.
+        "repeated_claims": 0,
     }
     # chunk + embedding FUORI dalla transazione: la chiamata all'embedder e' di
     # rete e non deve tenere lock sul pacchetto di evidenza atomico.
@@ -1439,6 +1491,13 @@ def write_evidence(
             )
             counts["relationships"] += 1
 
+        # Solo cio' che c'era prima di questo pacchetto: due affermazioni dello
+        # stesso pacchetto sono distinte perche' chi l'ha letto le ha distinte.
+        known_claims = (
+            _claims_of_source(session, source_ids[0], project_id=project_id, process_id=process_id)
+            if source_ids and claims
+            else []
+        )
         for claim in claims or []:
             # La citazione si verifica contro il testo sorgente PRIMA di
             # scriverla: una sintesi puo' comprimere, non puo' rafforzare. Se il
@@ -1456,6 +1515,18 @@ def write_evidence(
             verified = bool(grounded)
             if declared_quote and not verified:
                 counts["unverified_quotes"] += 1
+            # La stessa fonte riletta (un secondo salvataggio, un job ripreso)
+            # non riscrive cio' che il registro ha gia'.
+            record = provenance.claim_record(
+                {**claim, "quote": quote, "source_name": claim.get("source_name") or source_title or ""}
+            )
+            repeated = next(
+                (known_id for known_id, known in known_claims if provenance.restates_claim(record, known)), None
+            )
+            if repeated:
+                _add_qualifiers(session, repeated, claim.get("qualifiers") or [])
+                counts["repeated_claims"] += 1
+                continue
             write_claim(
                 consultant_id, client_id, claim.get("statement", "") or "",
                 claim.get("process_area", "other"),

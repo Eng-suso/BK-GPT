@@ -1732,6 +1732,15 @@
   padding-left: var(--space-600);
 }
 
+.bpmn-review-markdown ol {
+  list-style: decimal;
+}
+
+.bpmn-review-markdown ul,
+.bpmn-review-technical {
+  list-style: disc;
+}
+
 .bpmn-review-markdown blockquote {
   padding: var(--space-200) var(--space-300);
   border-left: 3px solid var(--blue-400);
@@ -1789,9 +1798,12 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.bpmn-review-issues {
+.bpmn-review-technical {
   display: grid;
-  gap: var(--space-200);
+  gap: var(--space-150);
+  margin: 0;
+  padding-left: var(--space-400);
+  overflow-wrap: anywhere;
 }
 
 .bpmn-review-empty-state {

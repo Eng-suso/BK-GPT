@@ -1,5 +1,18 @@
 # Dove siamo adesso
 
+## Chat del processo: regola aggiornata e interviste doppie (2026-12-24)
+
+Branch `claude/upbeat-davinci-w0qcav`. Nessun punto scientifico del piano aperto o chiuso.
+
+- Una regola cambiata da una certa data non è più un dubbio: la regola (`CHANGED_RULE`) e la data di oggi arrivano a tutti quelli
+  che leggono le fonti (`backend/agents/evidence_brief.py`), non solo a chi scrive la risposta.
+- La stessa intervista salvata due volte non raddoppia le affermazioni (`provenance.restates_claim`, `canonical.write_evidence`).
+  Subito dopo un salvataggio il registro dice «in lavorazione» con i titoli in coda, non «vuoto».
+- Provato sul modello vero, 3 conversazioni su 3: soglia in vigore corretta, nessuna affermazione doppia anche con la coda ferma.
+- Se il modello scrive «omesso» al posto dell'id del progetto vale quello della chat (`scoped_tools.written_id`); un id sbagliato
+  si rifiuta come prima.
+- Per provare in locale usare `WORKERS_IN_PROCESS=false`: la coda dei piani contiene i processi creati dai test e spende credito.
+
 ## Architettura dei processi: F1 pronto (2026-12-23)
 
 I macroprocessi sono oggetti: padre, responsabile, posto e processi in ordine (ADR-002, D1 e D2). Backend in
@@ -14,7 +27,7 @@ salvati e confermabili. Prima di creare tabelle rileggere `event_log_links` (M5b
 
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
 
-Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del piano aperto o chiuso.
+PR #292, unita. Nessun punto scientifico del piano aperto o chiuso.
 
 - DeliR aggiorna fase, stato, avanzamento e prossime attività dopo un turno in autonomia Auto, dalle quattro chat
   (`backend/workspace_services/project_tracking.py`); ciò che il consulente cambia a mano resta fermo finché non lo restituisce.
@@ -95,6 +108,14 @@ Prototipo standalone «DeliR-Acquisti.html» nella cartella delle visualizzazion
 
 Aggiornato: 2026-12-23 (MATRICE M4); prima 2026-12-10 (UI responsive); prima 2026-11-26, alla chiusura di G3b (dopo VAL-01, PROTO-01, ENG-01, RAD-00, la
 correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
+
+## Review BPMN da più fonti (2026-12-24)
+
+PR 287, unita con il via di Sohayb: il piano da piu' interviste torna a essere un processo solo, le domande di collegamento
+ridisegnano il piano, la review separa decisioni e verifiche tecniche. **Limite noto:** con il modello vero le tre letture nuove del
+24 dicembre non reggevano (0 su 3; una corretta dopo, due in `tests/plan/recorded/*_non_regge.json`). Il disegno va controllato a mano.
+Prossimo passo, in una PR a parte: il percorso unico, che il modello scrive leggendo tutte le voci e il runtime verifica
+(`backend/agents/plan_path.py`). Mai provato con il modello vero: serve il tetto di spesa OpenAI. Si unisce solo se le letture reggono.
 
 ## Punti attivi
 
