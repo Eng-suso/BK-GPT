@@ -12,6 +12,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { formatCount, formatDuration, formatPercent } from "../simulationResults";
 import { crossesZero, parityReading } from "./comparisonView";
 import { Choice, ConcludedCases } from "./ConcludedCases";
+import { SegmentTimes } from "./SegmentTimes";
 import { useLang } from "./useLang";
 import type { ComparisonAnswer, ComparisonChoices } from "./eventLogTypes";
 import { useEventLogComparison } from "./useEventLogImport";
@@ -50,6 +51,7 @@ export function ComparisonStep({ eventLogId, mappedAt, onNext }: {
         <>
           <ConcludedCases report={result} note={t(`${KEY}.onlyConcluded`)} onChange={(closedBy) => pick({ closedBy })} />
           <BetweenSteps result={result} choices={choices} onPick={pick} />
+          <SegmentTimes eventLogId={eventLogId} mappedAt={mappedAt} closedBy={result.closed_by} />
           <RepeatedSteps result={result} />
           <StepWeight result={result} choices={choices} onPick={pick} />
           <CaseGroups result={result} choices={choices} onPick={pick} />

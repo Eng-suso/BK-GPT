@@ -274,6 +274,30 @@ export const comparisonSchema = z.object({
 });
 export type Comparison = z.infer<typeof comparisonSchema>;
 
+export const POPULATIONS = ["concluded", "cancelled", "open"] as const;
+export type Population = (typeof POPULATIONS)[number];
+export const timingsSchema = z.object({
+  cases: z.number(),
+  closed_by: z.array(z.string()),
+  cancelled_by: z.array(z.string()),
+  populations: z.object({ concluded: z.number(), cancelled: z.number(), open: z.number() }),
+  steps: z.array(z.string()),
+  columns: z.array(z.string()),
+  pairs: z.array(z.object({
+    first: z.string(),
+    then: z.string(),
+    spread: spreadSchema.nullable(),
+    unfinished: z.number(),
+    overlapping: z.number(),
+    segments: z.array(z.object({ value: z.string(), cases: z.number(), spread: spreadSchema.nullable(), measured: z.number() })),
+  })),
+  other_segments: z.number(),
+  unassigned: z.number(),
+});
+export type Timings = z.infer<typeof timingsSchema>;
+/** `population` vuota: tutti i casi. */
+export type TimingChoices = { pairs: { first: string; then: string }[]; population: Population | ""; closedBy: string[]; cancelledBy: string[]; groupBy: string[] };
+
 export const DRAWING_DETAILS = ["essential", "balanced", "detailed"] as const;
 export type DrawingDetail = (typeof DRAWING_DETAILS)[number];
 const drawnProcessSchema = z.object({ id: z.string(), name: z.string() });

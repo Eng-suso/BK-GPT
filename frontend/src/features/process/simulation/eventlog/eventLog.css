@@ -99,6 +99,8 @@
 /* Confronti fra gruppi di casi: una domanda per blocco. */
 .sim-comparison-part { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
 .sim-comparison-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); align-items: end; gap: 8px; margin-block: 4px; }
+/* Nomi e valori lunghi: due scelte che iniziano uguali devono restare distinguibili. */
+.sim-rule-form .sim-comparison-choices, .sim-segment-times .sim-comparison-choices { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 .sim-comparison-columns { display: grid; gap: 6px; min-width: 0; }
 .sim-comparison-choices:has(.sim-comparison-columns) { align-items: start; }
 .sim-comparison-endings { display: grid; gap: 4px; }
@@ -178,3 +180,4 @@
 .sim-documents-found b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sim-documents-found > li > button > span { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--font-size-100); }
 .sim-documents-found .sim-rule-cases { padding-left: 8px; }
+.sim-segment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--font-size-200); overflow-wrap: anywhere; }

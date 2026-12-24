@@ -1903,6 +1903,43 @@
           "methodValue": "Escaping edges (ETC) sulla stessa rete"
         }
       },
+      "times": {
+        "title": "Tempi per popolazione e segmento",
+        "hint": "Tempo dalla prima esecuzione dell'attività iniziale alla prima esecuzione successiva dell'attività finale.",
+        "failed": "Impossibile calcolare i tempi",
+        "population": "Popolazione",
+        "all": "Tutti i casi",
+        "populations": {
+          "concluded": "Casi conclusi",
+          "cancelled": "Casi annullati",
+          "open": "Casi aperti"
+        },
+        "closedBy": "Conclusione: {{steps}}",
+        "cancelledBy": "Attività di annullamento",
+        "cancelledByMore": "Altra attività di annullamento",
+        "none": "Nessuna",
+        "drop": "Rimuovi {{name}}",
+        "segment": "Segmentazione",
+        "segmentMore": "Dimensione aggiuntiva",
+        "from": "Attività iniziale",
+        "to": "Attività finale",
+        "choose": "Seleziona attività",
+        "add": "Aggiungi intervallo",
+        "pair": "{{first}} → {{then}}",
+        "group": "Segmento",
+        "median": "Mediana",
+        "average": "Media",
+        "p90": "90° percentile",
+        "unfinished_one": "{{value}} caso senza attività finale.",
+        "unfinished_other": "{{value}} casi senza attività finale.",
+        "overlapping_one": "{{value}} caso con attività sovrapposte, escluso.",
+        "overlapping_other": "{{value}} casi con attività sovrapposte, esclusi.",
+        "few": "Meno di 10 tempi misurati",
+        "others_one": "{{value}} altro segmento non visualizzato: meno di 10 casi, o oltre il limite di 50.",
+        "others_other": "{{value}} altri segmenti non visualizzati: meno di 10 casi, o oltre il limite di 50.",
+        "unassigned_one": "{{value}} caso non assegnato a un segmento.",
+        "unassigned_other": "{{value}} casi non assegnati a un segmento."
+      },
       "comparison": {
         "intro": "Domande che si rispondono con i dati del log, anche senza un disegno: quanto passa fra due passi, che cosa si ripete, quali casi durano di più.",
         "failed": "Impossibile calcolare i confronti",

@@ -1901,6 +1901,43 @@
           "methodValue": "Escaping edges (ETC) on the same net"
         }
       },
+      "times": {
+        "title": "Times by population and segment",
+        "hint": "Time from the first execution of the start activity to the first later execution of the end activity.",
+        "failed": "Times could not be calculated",
+        "population": "Population",
+        "all": "All cases",
+        "populations": {
+          "concluded": "Completed cases",
+          "cancelled": "Cancelled cases",
+          "open": "Open cases"
+        },
+        "closedBy": "Completion: {{steps}}",
+        "cancelledBy": "Cancellation activity",
+        "cancelledByMore": "Further cancellation activity",
+        "none": "None",
+        "drop": "Remove {{name}}",
+        "segment": "Segmentation",
+        "segmentMore": "Additional dimension",
+        "from": "Start activity",
+        "to": "End activity",
+        "choose": "Select activity",
+        "add": "Add interval",
+        "pair": "{{first}} → {{then}}",
+        "group": "Segment",
+        "median": "Median",
+        "average": "Average",
+        "p90": "90th percentile",
+        "unfinished_one": "{{value}} case without the end activity.",
+        "unfinished_other": "{{value}} cases without the end activity.",
+        "overlapping_one": "{{value}} case with overlapping activities, excluded.",
+        "overlapping_other": "{{value}} cases with overlapping activities, excluded.",
+        "few": "Fewer than 10 measured times",
+        "others_one": "{{value}} other segment not shown: fewer than 10 cases, or beyond the limit of 50.",
+        "others_other": "{{value}} other segments not shown: fewer than 10 cases, or beyond the limit of 50.",
+        "unassigned_one": "{{value}} case not assigned to a segment.",
+        "unassigned_other": "{{value}} cases not assigned to a segment."
+      },
       "comparison": {
         "intro": "Questions the log data can answer even without a design: how long between two steps, what is repeated, which cases take longer.",
         "failed": "Could not calculate the comparisons",

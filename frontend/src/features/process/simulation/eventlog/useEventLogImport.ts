@@ -12,11 +12,12 @@ import {
   fetchEventLogPreview,
   fetchEventLogs,
   fetchEventLogSplit,
+  fetchEventLogTimings,
   fetchEventLogTemplates,
   saveEventLogTemplate,
   uploadEventLog,
 } from "./eventLogApi";
-import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit } from "./eventLogTypes";
+import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit, TimingChoices } from "./eventLogTypes";
 
 export const eventLogKeys = {
   list: (processId: string) => ["workspace", "event-logs", processId] as const,
@@ -74,6 +75,16 @@ export function useEventLogComparison(eventLogId: string, mappedAt: string | nul
   return useQuery({
     queryKey: eventLogKeys.comparison(eventLogId, mappedAt, choices),
     queryFn: async (): Promise<ComparisonAnswer> => ({ ...(await fetchEventLogComparison(eventLogId, choices)), asked: choices }),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+export function useEventLogTimings(eventLogId: string, mappedAt: string | null, choices: TimingChoices) {
+  return useQuery({
+    queryKey: ["workspace", "event-log-timings", eventLogId, mappedAt, choices] as const,
+    queryFn: () => fetchEventLogTimings(eventLogId, choices),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     retry: false,

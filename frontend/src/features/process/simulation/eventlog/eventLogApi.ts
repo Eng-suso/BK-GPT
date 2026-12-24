@@ -21,7 +21,10 @@ import {
   type Conformance,
   type Delimiter,
   type DrawingDetail,
+  timingsSchema,
   type EventLogSplit,
+  type TimingChoices,
+  type Timings,
   type EventLog,
   type EventLogAnalysis,
   type EventLogPreview,
@@ -108,6 +111,20 @@ export async function fetchEventLogComparison(eventLogId: string, choices: Compa
   for (const [name, value] of Object.entries(wanted)) if (value) query.set(name, value);
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/comparison?${query}`);
   return comparisonSchema.parse(raw);
+}
+
+export async function fetchEventLogTimings(eventLogId: string, choices: TimingChoices): Promise<Timings> {
+  const query = new URLSearchParams();
+  for (const { first, then } of choices.pairs) {
+    query.append("first", first);
+    query.append("then", then);
+  }
+  if (choices.population) query.set("population", choices.population);
+  for (const step of choices.closedBy) query.append("closed_by", step);
+  for (const step of choices.cancelledBy) query.append("cancelled_by", step);
+  for (const column of choices.groupBy) query.append("group_by", column);
+  const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/timings?${query}`);
+  return timingsSchema.parse(raw);
 }
 
 export async function fetchEventLogSplit(eventLogId: string, columns: string[], detail: DrawingDetail): Promise<EventLogSplit> {
