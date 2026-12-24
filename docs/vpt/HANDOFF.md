@@ -1,5 +1,15 @@
 # Dove siamo adesso
 
+## F2: collegamenti fra processi salvati e confermabili (2026-12-24, pull request aperta)
+
+Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. L'unione la decide Sohayb.
+
+- **Backend**: `workspace_database/process_handoffs.py`, `api/routes/process_handoffs.py`, `bpmn/boundaries.py`, migrazione workspace
+  `0058_process_handoffs`. Con la 0057 va applicata al prossimo rilascio.
+- **Schermate**: `features/projects/processLinks.ts` (regole), `savedHandoffs.ts`, `components/ProcessPassages.tsx` (elenco e decisioni).
+- **Restano**: F3; aggiungere a mano un collegamento che nessuno ha suggerito; con molti processi la mappa va scorsa.
+- Prova: `pytest tests/workspace/test_process_handoffs_api.py tests/bpmn/test_boundaries.py`, `e2e/process-links.spec.ts`. Schermate: `ux/F2/`.
+
 ## Divisione di un processo grande: proposta, scelta, una scheda per processo (2026-12-24, fatto)
 
 Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
@@ -9,7 +19,7 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
 - **Backend**: `workspace_services/process_split.py`, `workspace_database/process_splits.py`, `bpmn/parts.py`, migrazione workspace `0057_process_split`.
 - Il disegno di un processo nato da qui si genera la prima volta che si apre (`ProcessDrawing.tsx`): da 2 a 35 secondi, senza modello.
 - Corretto intanto: nei disegni in sola lettura (Review, Simulazione, mappa) il clic su un elemento finiva sullo sfondo.
-- **Restano**: F2, collegamenti salvati e frecce fra i processi nati dalla suddivisione; la prova con un consulente vero.
+- **Resta**: la prova con un consulente vero.
 - Prova: `pytest tests/workspace/test_process_split_api.py tests/bpmn/test_process_parts.py`, `e2e/process-split.spec.ts`. Schermate: `ux/divisione-processo/`.
 
 ## BENCH-PDC: disegno dai dati oltre lo stato dell'arte (2026-12-24, in corso)

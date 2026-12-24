@@ -18,6 +18,20 @@ Modello:
 
 ---
 
+## 2026-12-24 — ARCH-02 F2: collegamenti fra processi salvati e confermabili — fatto, pull request aperta
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill (caricate nella sessione): `react-best-practices`, `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `security-review`; `simplify` a mano.
+- Meta: conferma e rifiuto restano dopo il ricaricamento; togliere l'evento riporta il collegamento da verificare → raggiunta
+  (`pytest tests/workspace/test_process_handoffs_api.py`, `e2e/process-links.spec.ts`).
+- Sulle dieci interviste sintetiche: sei processi, 15 collegamenti salvati alla scelta, visibili prima di aprire un disegno.
+- Iterazioni sulle schermate: 1) i ritorni rovesciavano l'ordine della mappa → il collegamento dice se torna indietro; 2) quindici etichette
+  «Da verificare» sulle frecce → lo dice il tratteggio; 3) andata e ritorno sovrapposti sembravano una linea piena → affiancati; 4) attorno al
+  processo scelto tutto appariva confermato → in evidenza cambia solo lo spessore; 5) sul telefono il testo usciva dal riquadro → corretto.
+- Review: 4 rilievi, corretti. Il principale: rinominare un processo nella suddivisione faceva richiedere una conferma già data. Sicurezza: nessuno.
+- Limiti: ADR-002 § 10. Schermate: `docs/vpt/ux/F2/`.
+- Prossimo passo: unione quando Sohayb la chiede, poi F3.
+
 ## 2026-12-24 — ARCH-02: dividere un processo grande e aprire ogni processo nella sua scheda — fatto
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,
