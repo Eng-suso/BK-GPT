@@ -329,6 +329,16 @@ def test_rows_that_differ_only_in_an_unmapped_column_are_kept_and_flagged():
     assert report.rows_excluded == 2
 
 
+def test_identical_rows_are_all_kept_when_the_consultant_says_so():
+    mapping = ColumnMapping(case_id=("ordine",), activity=("attivita",), end="ora", resource="utente", keep_identical=True)
+
+    log, report = apply_mapping(read_csv(DELIVERIES.encode()), mapping)
+
+    assert len(log.events) == 3
+    assert {issue.code: issue.rows for issue in report.issues} == {"possible_duplicate": [3], "kept_identical": [4]}
+    assert report.rows_excluded == 0
+
+
 def test_a_repeated_start_and_complete_pair_counts_once():
     text = (
         "caso,attivita,ora,stato\n"

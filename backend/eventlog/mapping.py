@@ -108,6 +108,9 @@ class ColumnMapping(_Spec):
     joiner: str = Field(default=" · ", max_length=5)
     # Gli eventi uguali per caso, attivita', momento e risorsa sono copie: lo decide il consulente.
     merge_repeated: bool = False
+    # Righe uguali in ogni colonna: copie dell'export (una sola) o eventi distinti che il file
+    # non distingue, come due righe della stessa bolla. Lo decide il consulente.
+    keep_identical: bool = False
     # Quali casi entrano nell'analisi: il periodo e i casi tagliati ai bordi li sceglie il consulente.
     period: Period | None = None
     drop_cut_cases: bool = False
@@ -151,6 +154,7 @@ IssueCode = Literal[
     "unreadable_timestamp",
     "end_before_start",
     "duplicate_event",
+    "kept_identical",
     "possible_duplicate",
     "merged_duplicate",
     "unpaired_start",
@@ -172,6 +176,7 @@ _MESSAGES: dict[IssueCode, str] = {
     "unreadable_timestamp": "Timestamp non leggibili con il formato indicato: righe escluse.",
     "end_before_start": "Fine precedente all'inizio: righe escluse.",
     "duplicate_event": "Righe uguali in ogni colonna: tenuta una sola.",
+    "kept_identical": "Righe uguali in ogni colonna: tenute tutte, per scelta del consulente.",
     "possible_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa, ma altri dati diversi: tenuti tutti.",
     "merged_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, per scelta del consulente.",
     "unpaired_start": "Inizi senza completamento: esecuzioni non concluse, escluse.",
@@ -283,6 +288,7 @@ def apply_mapping(
     raw: list[tuple[int, CanonicalEvent, str | None]] = []  # (riga, evento, transizione)
     case_attributes: dict[str, dict[str, AttributeValue]] = defaultdict(dict)
     seen: set[tuple[str, ...]] = set()
+    identical: set[int] = set()
 
     for position, row in enumerate(table.rows):
         line = position + 2  # 1 = intestazione
@@ -337,8 +343,10 @@ def apply_mapping(
         # Una riga e' una copia solo se e' uguale in tutte le colonne del file, anche in
         # quelle non mappate: due consegne registrate insieme differiscono magari solo li'.
         if row in seen:
-            issues.add("duplicate_event", line)
-            continue
+            if not mapping.keep_identical:
+                issues.add("duplicate_event", line)
+                continue
+            identical.add(line)
         seen.add(row)
 
         cost = None
@@ -373,7 +381,7 @@ def apply_mapping(
         ))
 
     events = _pair_transitions(raw, issues) if mapping.lifecycle else [event for _, event, _ in raw]
-    events = _repeated_events(events, issues, merge=mapping.merge_repeated)
+    events = _repeated_events(events, issues, merge=mapping.merge_repeated, identical=identical)
     events, usual = _covered_events(events, mapping, zone, issues)
     kept = {event.case_id for event in events}
     log = EventLog(
@@ -454,16 +462,20 @@ def _with_start(event: CanonicalEvent, start: datetime, *, merge: CanonicalEvent
     )
 
 
-def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bool) -> list[CanonicalEvent]:
-    """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``."""
+def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bool, identical: set[int]) -> list[CanonicalEvent]:
+    """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``.
+
+    ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: hanno un avviso loro.
+    """
     seen: set[tuple] = set()
     kept: list[CanonicalEvent] = []
     for event in events:
         key = (event.case_id, event.activity, event.start, event.end, event.resource)
         if key in seen:
-            issues.add("merged_duplicate" if merge else "possible_duplicate", event.source_row or 0)
             if merge:
+                issues.add("merged_duplicate", event.source_row or 0)
                 continue
+            issues.add("kept_identical" if event.source_row in identical else "possible_duplicate", event.source_row or 0)
         seen.add(key)
         kept.append(event)
     return kept
