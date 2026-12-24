@@ -49,7 +49,7 @@ export const DATE_FORMATS = [
 ] as const;
 
 export function detectDateFormat(values: string[]): { pattern: string; ambiguous: boolean } {
-  const samples = values.map((value) => value.trim()).filter(Boolean).slice(0, 20);
+  const samples = values.map((value) => value.trim()).filter(Boolean);
   if (!samples.length) return { pattern: "", ambiguous: false };
   if (samples.every((value) => /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value))) {
     return { pattern: "", ambiguous: false };

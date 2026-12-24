@@ -8,7 +8,7 @@ const DRAFT_KEYS = new Set([
   "scenarioName", "totalCases", "arrivalIntervalMinutes", "arrival", "sla", "caseFixedCost",
   "warmupCases", "horizonDays", "replications", "defaultTaskMinutes", "resources",
   "excludedResourceIds", "tasks", "gateways", "calendars", "caseAttributes",
-  "gatewayRules", "casePriorities", "dismissedClaims", "waits",
+  "gatewayRules", "casePriorities", "dismissedClaims", "waits", "parameterOrigins",
 ]);
 
 function stableJson(value: unknown): string {

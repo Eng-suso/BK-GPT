@@ -10,7 +10,16 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
-from backend.eventlog import analysis, comparisons, conformance, documents, links, rules, split
+from backend.eventlog import (
+    analysis,
+    comparisons,
+    conformance,
+    documents,
+    links,
+    measured,
+    rules,
+    split,
+)
 from backend.eventlog.kpi import summarize
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.periods import cases_started
@@ -35,6 +44,12 @@ def compare(prepared: Prepared, **choices: Any) -> comparisons.Comparison:
 def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]) -> conformance.ConformanceResult:
     log, _, _ = prepared.mapped()
     return conformance.check_conformance(log, bpmn_xml, matches)
+
+
+def measure(prepared: Prepared, **choices: Any) -> list[measured.Measured]:
+    log, mapping, quality = prepared.mapped()
+    return measured.measure(
+        log, timezone=mapping.timestamps.timezone, since=quality.usual_start, until=quality.usual_end, **choices)
 
 
 def check_rules(prepared: Prepared, **choices: Any) -> rules.RulesReport:

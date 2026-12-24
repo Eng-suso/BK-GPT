@@ -198,6 +198,7 @@ BODIES: dict[str, Body] = {
     "POST /bpmn-models/{bpmn_model_id}/simulation-sensitivity": lambda a: {"json": {
         "base": a.run_request(), "factors": [{"kind": "arrival"}]}},
     "POST /bpmn-models/{bpmn_model_id}/simulation-claims": lambda a: {"json": {}},
+    "POST /bpmn-models/{bpmn_model_id}/simulation-parameters": lambda a: {"json": {}},
     "POST /bpmn-models/{bpmn_model_id}/simulation-what-if": lambda a: {"json": {"sentence": "un approvatore in piu'"}},
     "POST /bpmn-models/{bpmn_model_id}/simulation-narrative": lambda a: {"json": {
         "language": "it", "as_is_name": "A", "scenario_name": "B", "kpis": [{"label": "Attesa", "value": "2 h", "verdict": "better"}]}},

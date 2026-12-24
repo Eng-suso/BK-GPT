@@ -149,8 +149,8 @@ test("the results show the tornado and what to ask first", async ({ page }) => {
   await expect(section.getByText("Quanti casi arrivano davvero, e in quali giorni e ore?")).toBeVisible();
   await expect(section.getByText(/Quanto dura davvero «Approva»/)).toBeVisible();
 
-  await section.getByRole("button", { name: "Costo per caso" }).click();
-  await expect(section.getByRole("button", { name: "Costo per caso" })).toHaveAttribute("aria-pressed", "true");
+  await section.getByRole("button", { name: "Costo medio per caso" }).click();
+  await expect(section.getByRole("button", { name: "Costo medio per caso" })).toHaveAttribute("aria-pressed", "true");
 
   const axe = await new AxeBuilder({ page }).include("[data-sim-sensitivity]").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);

@@ -178,6 +178,22 @@ export function slaIssue(sla: SlaDraft, attributes: CaseAttributeDraft[]): SlaIs
   return goalIssue(sla) ?? (slaSegmentIssues(sla.segments ?? [], attributes).some((issue) => issue !== null) ? "segments" : null);
 }
 
+/**
+ * Da dove viene un valore della bozza. Se il valore attuale è diverso da
+ * `value`, il consulente l'ha cambiato: vince lui, e la proposta si può ripristinare.
+ */
+export type ParameterOrigin = {
+  value: number;
+  /** L'affermazione che lo dice; assente per un valore scritto o accettato a mano. */
+  claimId?: number;
+  /** Il log che lo misura, al posto dell'affermazione. */
+  logId?: string;
+  label?: string;
+  confirmed?: boolean;
+  /** Il valore scritto a mano al posto di quello letto: già deciso, e la proposta resta ripristinabile. */
+  manual?: number;
+};
+
 export type ScenarioDraft = {
   scenarioName: string;
   totalCases: number;
@@ -208,6 +224,8 @@ export type ScenarioDraft = {
   casePriorities?: BranchRuleDraft[];
   /** Proposte di fonti scartate dal consulente: element_id -> id delle affermazioni. */
   dismissedClaims?: Record<string, number[]>;
+  /** L'origine dei valori letti nelle interviste o confermati, per chiave di `parameterReview.ts`. */
+  parameterOrigins?: Record<string, ParameterOrigin>;
   /** SIM-11d: element_id -> quanto il caso aspetta a quel messaggio o segnale. Assente = prosegue subito. */
   waits?: Record<string, DurationDraft>;
 };
@@ -679,7 +697,14 @@ export function parseScenarioDraft(value: unknown): ScenarioDraft {
     horizonDays: typeof parsed.horizonDays === "number" && Number.isFinite(parsed.horizonDays) ? parsed.horizonDays : undefined,
     gatewayRules: sanitizeGatewayRules(parsed.gatewayRules),
     casePriorities: sanitizePriorities(parsed.casePriorities),
+    ...(parsed.parameterOrigins === undefined ? {} : { parameterOrigins: sanitizeOrigins(parsed.parameterOrigins) }),
   };
+}
+
+function sanitizeOrigins(raw: unknown): Record<string, ParameterOrigin> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw as Record<string, ParameterOrigin>)
+    .filter(([, origin]) => origin && typeof origin === "object" && Number.isFinite(origin.value)));
 }
 
 function sanitizeTasks(raw: unknown): Record<string, TaskDraft> {

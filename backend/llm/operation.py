@@ -92,6 +92,7 @@ class OperationKind:
     TRANSCRIPTION_AFTER_LIVE = "transcription_after_live"
     EVAL = "eval"
     CLAIM_MATCHING = "claim_matching"
+    SIMULATION_PARAMETERS = "simulation_parameters"
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"

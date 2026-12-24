@@ -18,6 +18,42 @@ Modello:
 
 ---
 
+## 2026-12-24 — SIM-PRE: event log dalle Fonti, dichiarato e misurato — in attesa della prova col modello
+
+- Branch: `claude/sweet-hopper-l0d8xk`, PR #298. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`; rilettura con le regole di `code-review`.
+- Percorso vero nel browser, server e database veri, senza modello: l'estratto BPI (19.466 eventi) caricato dalle Fonti è riconosciuto e analizzato in
+  1,4 s; un file con orari dà 6, 10, 14, 18 e 22 minuti, i valori con cui è stato costruito, e un arrivo ogni 48 minuti.
+  Un milione di eventi sintetici si misura in 3,6 s.
+- L'estratto BPI ha un solo orario per evento: dà gli arrivi, non le durate. Quelle restano da chiedere, e la schermata lo mostra.
+- Decisioni: prima le interviste, poi il log; tempi in ore di lavoro del calendario standard; sotto 10 osservazioni un valore si vede ma non entra;
+  il costo orario non si ricava dal log.
+- Iterazioni: 1) un log nuovo poteva riscrivere le persone di un ruolo confermato nelle Risorse, o l'altro ramo di una decisione confermata a metà
+  → fermi tutti e due; 2) «02/03/2026» nelle prime righe fermava tutto → si legge anche più avanti; 3) se la rilettura fallisce si passa alla
+  preparazione a mano, non a un errore.
+- Schermate: `docs/vpt/ux/SIM-PRE/`.
+- Prossimo passo: prova col modello vero e misura del tempo.
+
+## 2026-12-24 — SIM-PRE: indicatori con un nome solo e «Revisione parametri» — in corso
+
+- Branch: `claude/sweet-hopper-l0d8xk`, PR #298. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`. `code-review` da fare prima della PR.
+- Meta: meno di 10 minuti dalle interviste al primo risultato, senza compilare campi → **non misurata**: il progetto OpenAI risponde 429
+  (limite di spesa). Provato con un modello finto e, nel browser, con risposte finte.
+- Indicatori, stesso nome ovunque: Tempo di attraversamento medio (mediano, 90° e 95° percentile), Tempo di attesa medio, Tempo di lavorazione
+  medio, Throughput / Casi completati per periodo, Casi completati, Casi in corso, Casi in coda, Utilizzo delle risorse, Costo medio per caso,
+  Esecuzioni per attività. Le domande («Quanto dura un caso?») sono diventate nomi; la definizione resta nell'aiuto.
+- Come si leggono i valori: il numero e l'unità devono stare nella citazione, l'elemento fra quelli mostrati; una giornata sono le ore del
+  calendario standard; «200 al mese» diventa l'intervallo fra due arrivi. Scadenze, tempi trascorsi e fonti in disaccordo non si inseriscono
+  da soli: si scelgono.
+- Decisione (Sohayb, 2026-12-24): supera il gate G5 dell'8 ottobre, dove una durata citata era solo un riferimento. Ora entra come proposta,
+  con la fonte visibile, e solo dove c'è ancora il predefinito.
+- Iterazioni: 1) scrivendo, la riga cambiava gruppo alla prima cifra e il cursore si perdeva → si salva uscendo dal campo o con Invio;
+  2) «Conferma» subito dopo aver scritto un costo andava perso → un valore scritto a mano è già deciso.
+- Niente tolto: le sezioni dello scenario di prima ci sono tutte, dopo la nuova. La sezione aperta all'inizio cambia solo se ci sono valori letti.
+- Schermate: `docs/vpt/ux/KPI/`, `docs/vpt/ux/SIM-PRE/`.
+- Prossimo passo: prova col modello vero e misura del tempo, poi event log dalle Fonti.
+
 ## 2026-12-24 — CANVAS-FASI, prova sul modello vero — in corso
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Richiesta di Sohayb: provare dal vivo dopo aver alzato il limite di spesa.

@@ -7,7 +7,15 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import cast, get_args
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from backend.api.route_limits import limited
@@ -19,8 +27,8 @@ from backend.eventlog.links import Finding as LinkFinding
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
-    EventLogNotFound,
     MAX_EVENT_LOG_BYTES,
+    EventLogNotFound,
     EventLogTooLarge,
     TemplateNotFound,
     clean_filename,
@@ -28,6 +36,7 @@ from backend.eventlog.service import (
     conformance,
     document_cases,
     documents,
+    measured_parameters,
     preview_event_log,
     upload_event_log,
 )
@@ -49,6 +58,7 @@ from backend.schemas.eventlog import (
     EventLogSplitResponse,
     EventLogTemplateResponse,
     LinkedCasesResponse,
+    MeasuredParametersResponse,
     ProcessLinksResponse,
     SaveEventLogTemplateRequest,
     UploadedEventLogResponse,
@@ -169,6 +179,30 @@ def list_process_event_logs(process_id: str) -> list[EventLogResponse]:
     if logs is None:
         raise HTTPException(status_code=404, detail=_PROCESS_NOT_FOUND)
     return logs
+
+
+@router.get("/projects/{project_id}/event-logs")
+def list_project_event_logs(project_id: str) -> list[EventLogResponse]:
+    """Gli event log di tutti i processi del progetto: la scheda Fonti li elenca insieme ai documenti."""
+    logs = storage.list_project_event_logs(project_id)
+    if logs is None:
+        raise HTTPException(status_code=404, detail="Progetto non trovato.")
+    return logs
+
+
+@router.get("/processes/{process_id}/measured-parameters")
+def get_measured_parameters(process_id: str) -> MeasuredParametersResponse:
+    """I valori della simulazione misurati sull'ultimo event log analizzato del processo."""
+    try:
+        found = measured_parameters(process_id)
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except (EventLogFileError, ValueError) as exc:
+        # Il log o il disegno non si leggono: senza misure la simulazione si prepara lo stesso.
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if found is None:
+        raise HTTPException(status_code=404, detail=_PROCESS_NOT_FOUND)
+    return found
 
 
 @router.get("/event-logs/{event_log_id}")

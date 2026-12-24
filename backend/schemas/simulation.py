@@ -493,6 +493,39 @@ class SimulationClaimsResponse(BaseModel):
     activities: list[ActivityClaimsResponse] = Field(default_factory=list)
 
 
+class ParameterAlternativeResponse(BaseModel):
+    """Un valore letto in una fonte, nell'unita' della bozza: minuti, unita', euro l'ora, percentuale."""
+
+    value: float
+    claim_id: int
+    statement: str
+    quote: str
+    quote_verified: bool
+    source_id: str
+    source_name: str
+    # Perche' va guardato: fonti in disaccordo, attesa o scadenza, intervallo, conversione sul calendario...
+    reasons: list[Literal["conflict", "elapsed", "limit", "unclassified", "range", "working_calendar", "unverified", "derived"]] = (
+        Field(default_factory=list))
+
+
+class ParameterProposalResponse(BaseModel):
+    kind: Literal["duration", "arrival", "headcount", "hourly_cost", "branch"]
+    # Attivita', ruolo o ramo; assente per gli arrivi. Per un ramo, ``parent_id`` e' la decisione.
+    target_id: str | None = None
+    parent_id: str | None = None
+    alternatives: list[ParameterAlternativeResponse]
+    # L'alternativa che si puo' inserire subito; assente se la scelta e' del consulente.
+    suggested: int | None = None
+
+
+class SimulationParametersResponse(BaseModel):
+    """I valori della simulazione letti in interviste e documenti."""
+
+    sources: int = 0
+    method: Literal["llm", "lexical"] = "llm"
+    proposals: list[ParameterProposalResponse] = Field(default_factory=list)
+
+
 # --- Compatibilita' del BPMN con il motore (SIM-05) ---------------------------
 
 CompatibilityStatus = Literal["preserved", "approximated", "flattened", "removed"]

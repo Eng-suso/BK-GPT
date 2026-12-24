@@ -263,7 +263,53 @@
       },
       "clientWide": "Tutto il cliente",
       "appliesTo": "Vale per",
-      "wholeClient": "Tutto il cliente «{{name}}»"
+      "wholeClient": "Tutto il cliente «{{name}}»",
+      "eventLog": {
+        "content": "Contenuto del file",
+        "kind": {
+          "document": "Documento",
+          "event_log": "Event log"
+        },
+        "kindHint": {
+          "document": "Testo o tabella da consultare e citare.",
+          "event_log": "Attività eseguite su ogni caso, con data e ora. Alimenta analisi e simulazione del processo."
+        },
+        "process": "Processo",
+        "chooseProcess": "Seleziona il processo",
+        "noProcess": "Crea prima un processo nel progetto.",
+        "sending": "Invio dell’event log in corso",
+        "analysing": "Analisi dell’event log in corso",
+        "tooLarge": "Il file supera il limite di {{limit}} MB.",
+        "failed": "Caricamento dell’event log non riuscito.",
+        "outcome": {
+          "ready": "Event log analizzato. I valori misurati sono disponibili nella Revisione parametri.",
+          "running": "Event log caricato. L’analisi prosegue in background: lo stato è visibile nelle Fonti.",
+          "columns": "Event log caricato. Colonne o formato delle date da indicare prima dell’analisi."
+        },
+        "figure": {
+          "cases": "Casi",
+          "events": "Eventi",
+          "matched": "Attività abbinate al modello",
+          "excluded": "Righe escluse"
+        },
+        "matchedOf": "{{matched}} di {{total}}",
+        "matchHint": "Le attività non abbinate non contribuiscono ai valori misurati.",
+        "close": "Chiudi",
+        "openMatches": "Completa abbinamenti",
+        "openReview": "Apri Revisione parametri",
+        "openColumns": "Completa preparazione dati",
+        "heading": "Event log",
+        "open": "Apri event log",
+        "rows_one": "{{count}} riga",
+        "rows_other": "{{count}} righe",
+        "state": {
+          "running": "Analisi in corso, {{percent}}%",
+          "failed": "Analisi interrotta",
+          "uploaded": "Da completare",
+          "mapped": "Analizzato"
+        }
+      },
+      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT o Markdown · massimo 25 MB. Event log: CSV fino a 200 MB, XES fino a 25 MB"
     },
     "decisions": {
       "all": "Vedi tutte",

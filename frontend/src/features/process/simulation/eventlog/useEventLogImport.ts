@@ -13,9 +13,13 @@ import {
   fetchEventLogs,
   fetchEventLogSplit,
   fetchEventLogTemplates,
+  fetchMeasuredParameters,
+  fetchProjectEventLogs,
   saveEventLogTemplate,
   uploadEventLog,
 } from "./eventLogApi";
+import { intakeEventLog } from "./eventLogIntake";
+import { latestMappedLog } from "./realVsSimulated";
 import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit } from "./eventLogTypes";
 
 export const eventLogKeys = {
@@ -25,6 +29,9 @@ export const eventLogKeys = {
   conformance: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-conformance", eventLogId, mappedAt] as const,
   comparison: (eventLogId: string, mappedAt: string | null, choices: ComparisonChoices) => ["workspace", "event-log-comparison", eventLogId, mappedAt, choices] as const,
   split: (eventLogId: string) => ["workspace", "event-log-split", eventLogId] as const,
+  projects: ["workspace", "project-event-logs"] as const,
+  project: (projectId: string) => ["workspace", "project-event-logs", projectId] as const,
+  measured: (processId: string, mappedAt: string | null) => ["workspace", "measured-parameters", processId, mappedAt] as const,
   templates: ["workspace", "event-log-templates"] as const,
 };
 
@@ -38,6 +45,27 @@ export function useEventLogs(processId: string) {
     queryFn: () => fetchEventLogs(processId),
     // Finche' un file grande e' in analisi si segue l'avanzamento, da qualunque schermata.
     refetchInterval: ({ state }) => (state.data?.some(isAnalysing) ? 1000 : false),
+  });
+}
+
+export function useProjectEventLogs(projectId: string) {
+  return useQuery({
+    queryKey: eventLogKeys.project(projectId),
+    queryFn: () => fetchProjectEventLogs(projectId),
+    refetchInterval: ({ state }) => (state.data?.some(isAnalysing) ? 2000 : false),
+  });
+}
+
+/** I valori misurati sull'ultimo log analizzato: `mapped_at` nella chiave li rilegge dopo ogni analisi. */
+export function useMeasuredParameters(processId: string) {
+  const logs = useEventLogs(processId);
+  const latest = latestMappedLog(logs.data);
+  return useQuery({
+    queryKey: eventLogKeys.measured(processId, latest?.mapped_at ?? null),
+    queryFn: () => fetchMeasuredParameters(processId),
+    enabled: latest !== null,
+    staleTime: 5 * 60_000,
+    retry: false,
   });
 }
 
@@ -112,6 +140,19 @@ export function useUploadEventLog(processId: string) {
   return useMutation({
     mutationFn: ({ file, onProgress }: { file: File; onProgress: (share: number) => void }) => uploadEventLog(processId, file, onProgress),
     onSuccess: () => client.invalidateQueries({ queryKey: eventLogKeys.list(processId) }),
+  });
+}
+
+/** Carica un event log e lo analizza da solo, se si può: lo usa la scheda Fonti. */
+export function useEventLogIntake() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ processId, file, onProgress }: { processId: string; file: File; onProgress: (share: number) => void }) => intakeEventLog(processId, file, onProgress),
+    // Anche dopo un errore: il file può essere già arrivato, e fermarsi solo l'analisi.
+    onSettled: (_done, _error, { processId }) => Promise.all([
+      client.invalidateQueries({ queryKey: eventLogKeys.list(processId) }),
+      client.invalidateQueries({ queryKey: eventLogKeys.projects }),
+    ]),
   });
 }
 
