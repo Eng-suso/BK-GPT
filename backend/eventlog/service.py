@@ -15,16 +15,17 @@ from datetime import date
 from pathlib import PurePath
 from typing import Any
 
-from backend.eventlog import questions, storage, workbench
+from backend.eventlog import linked_tables, questions, storage, workbench
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
 from backend.eventlog.export import Exported
 from backend.eventlog.habits import Habits
+from backend.eventlog.linked_tables import LinkedTables
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.ocel_reading import SUFFIXES as OCEL_SUFFIXES
 from backend.eventlog.ocel_writing import OcelFormat
-from backend.eventlog.readers import UNSUPPORTED, EventLogFileError
+from backend.eventlog.readers import UNSUPPORTED, EventLogFileError, read_uploaded_table
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -52,6 +53,7 @@ from backend.schemas.eventlog import (
     ObjectTypeResponse,
     QualityReportResponse,
     ResourceMatchReportResponse,
+    TableColumnsResponse,
     UnusedPathResponse,
     UploadedEventLogResponse,
 )
@@ -68,6 +70,8 @@ MAX_EVENT_LOG_BYTES = 200 * _MB
 MAX_XES_BYTES = 25 * _MB
 EVENT_LOG_TOO_LARGE = f"Il file supera il limite di {MAX_EVENT_LOG_BYTES // _MB} MB per i log."
 _NO_DELIMITER = "Solo un file CSV ha un separatore."
+#: Quante righe di una tabella bastano a riconoscerne le colonne.
+_SAMPLE_ROWS = 5
 SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes", *OCEL_SUFFIXES)
 
 
@@ -111,6 +115,10 @@ def upload_event_log(
         raise EventLogFileError(UNSUPPORTED)
     if delimiter is not None and filename.lower().endswith((".xes", *OCEL_SUFFIXES)):
         raise EventLogFileError(_NO_DELIMITER)
+    return _store(process_id, filename, payload, delimiter)
+
+
+def _store(process_id: str, filename: str, payload: bytes, delimiter: str | None = None) -> UploadedEventLogResponse | None:
     content_hash = hashlib.sha256(payload).hexdigest()
     ensure_storage_room(len(payload), content_hash=content_hash, log_of_process=process_id)
     file = workbench.LogFile(filename, content_hash, len(payload), delimiter, load=lambda: payload)
@@ -130,6 +138,66 @@ def upload_event_log(
         return None
     log, created = stored
     return UploadedEventLogResponse(**log.model_dump(), created=created, preview=_preview_response(first))
+
+
+def table_columns(files: Sequence[tuple[str, bytes]]) -> list[TableColumnsResponse]:
+    """Le colonne e le prime righe di ogni tabella. Basta l'inizio di ogni file.
+
+    Raises:
+        EventLogFileError: una tabella non si legge; il messaggio dice quale.
+    """
+    found = []
+    for name, head in files:
+        try:
+            table = read_uploaded_table(_only_tables(name), head)
+        except EventLogFileError as exc:
+            raise EventLogFileError(f"{name}: {exc}") from exc
+        found.append(TableColumnsResponse(
+            file=name, columns=list(table.header), sample_rows=[list(row) for row in table.rows[:_SAMPLE_ROWS]]
+        ))
+    return found
+
+
+def upload_linked_tables(
+    process_id: str, files: Sequence[tuple[str, bytes]], choices: LinkedTables
+) -> UploadedEventLogResponse | None:
+    """Piu' tabelle conservate come un solo log a oggetti, insieme alle scelte che le collegano.
+
+    Raises:
+        Le stesse di ``upload_event_log``.
+        ValueError: i file non sono quelli delle scelte.
+    """
+    if [name for name, _ in files] != [table.file for table in choices.tables]:
+        raise ValueError("I file caricati non sono quelli delle tabelle indicate.")
+    if sum(len(content) for _, content in files) > MAX_EVENT_LOG_BYTES:
+        raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
+    for name, _ in files:
+        _only_tables(name)
+    others = len(files) - 1
+    stem = PurePath(files[0][0]).stem[:200]
+    name = stem if not others else f"{stem} e un'altra tabella" if others == 1 else f"{stem} e altre {others} tabelle"
+    return _store(process_id, f"{name}{linked_tables.SUFFIX}", linked_tables.packed(files, choices))
+
+
+def _only_tables(name: str) -> str:
+    if not name.lower().endswith((".csv", ".tsv", ".txt")):
+        raise EventLogFileError(f"{name}: le tabelle collegate si caricano in CSV.")
+    return name
+
+
+def share_event_log(process_id: str, event_log_id: str) -> tuple[EventLogResponse, bool] | None:
+    """Un log del progetto usato anche da un altro processo, che ne sceglie il suo punto di vista.
+
+    ``None`` se il processo o il log non sono dello stesso progetto del tenant.
+
+    Raises:
+        StorageQuotaExceeded: lo spazio dell'account e' finito.
+    """
+    log = storage.log_of_same_project(process_id, event_log_id)
+    if log is None:
+        return None
+    ensure_storage_room(log.byte_size, content_hash=log.content_hash, log_of_process=process_id)
+    return storage.share_event_log(process_id, event_log_id)
 
 
 def preview_event_log(event_log_id: str, delimiter: str | None = None, *, offset: int = 0, limit: int = 20) -> EventLogPreviewResponse:

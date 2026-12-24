@@ -1,5 +1,5 @@
 {
- "note": "Richieste di prestito intere. Il ciclo di vita tiene solo inizio e fine, come fa oggi il prodotto: le altre transizioni si contano in «unknown_lifecycle».",
+ "note": "Richieste di prestito intere. Ciclo di vita intero: sospensioni fuori dalla lavorazione, attività interrotte e annullate escluse e contate.",
  "dataset": "bpic2017-full",
  "file": "BPI Challenge 2017.xes.gz",
  "md5": "10b37a2f78e870d78406198403ff13d2",

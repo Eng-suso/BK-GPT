@@ -15,7 +15,6 @@ Con solo ``end`` (o solo transizioni complete) l'inizio resta ignoto.
 from __future__ import annotations
 
 import gc
-import re
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -23,11 +22,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
+from backend.eventlog.formats import AttributeType, NumberFormat, Spec, TimestampFormat, parse_number, parse_time
 from backend.eventlog.lifecycle import LifecycleState, Phase, executions, phase_of
 from backend.eventlog.linked import LinkedRows
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
@@ -35,21 +35,16 @@ from backend.eventlog.objects import EventObject, ObjectEvent, ObjectLog, Object
 from backend.eventlog.ocel import Broken
 from backend.eventlog.readers import FIRST_ROW, PROGRESS_ROWS, OnProgress, Table
 
-AttributeType = Literal["number", "text", "category", "date"]
 _SAMPLE_ROWS = 5
 
 
-class _Spec(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class AttributeColumn(_Spec):
+class AttributeColumn(Spec):
     column: str = Field(min_length=1)
     name: str = Field(min_length=1, max_length=64)
     type: AttributeType = "text"
 
 
-class ObjectColumn(_Spec):
+class ObjectColumn(Spec):
     """Un'altra cosa a cui l'evento si riferisce, oltre al caso: una fattura, un fornitore, un macchinario."""
 
     column: str = Field(min_length=1)
@@ -57,36 +52,7 @@ class ObjectColumn(_Spec):
     name: str = Field(max_length=64, pattern=r"^[^\x00]*[^\x00\s][^\x00]*$")
 
 
-class TimestampFormat(_Spec):
-    """``pattern`` alla strftime (es. ``%d/%m/%Y %H:%M``); vuoto = ISO 8601.
-
-    I timestamp senza fuso si leggono in ``timezone``; quelli con il fuso lo tengono.
-    """
-
-    pattern: str | None = None
-    timezone: str = "Europe/Rome"
-
-    @model_validator(mode="after")
-    def _known_zone(self):
-        try:
-            ZoneInfo(self.timezone)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise ValueError(f"fuso orario sconosciuto: {self.timezone}") from exc
-        return self
-
-
-class NumberFormat(_Spec):
-    decimal: Literal[".", ","] = "."
-    thousands: Literal["", ".", ",", " ", "'"] = ""
-
-    @model_validator(mode="after")
-    def _distinct(self):
-        if self.decimal == self.thousands:
-            raise ValueError("separatore decimale e delle migliaia devono essere diversi")
-        return self
-
-
-class Period(_Spec):
+class Period(Spec):
     """Le date, comprese, dentro cui un caso deve stare per intero. Vuota = senza limite."""
 
     since: date | None = None
@@ -99,14 +65,14 @@ class Period(_Spec):
         return self
 
 
-class LifecycleValue(_Spec):
+class LifecycleValue(Spec):
     """Che cosa significa un valore della colonna del ciclo di vita, quando lo decide il consulente."""
 
     value: str = Field(max_length=200)
     phase: Phase
 
 
-class ColumnMapping(_Spec):
+class ColumnMapping(Spec):
     """Che cosa significa ogni colonna della tabella."""
 
     case_id: tuple[str, ...] = Field(min_length=1)
@@ -218,6 +184,9 @@ IssueCode = Literal[
     "repeated_object_id",
     "undeclared_type",
     "undeclared_attribute",
+    "row_without_id",
+    "event_without_activity",
+    "event_without_date",
 ]
 
 _MESSAGES: dict[IssueCode, str] = {
@@ -254,6 +223,9 @@ _MESSAGES: dict[IssueCode, str] = {
     "repeated_event_id": "Eventi con un identificativo già usato: tenuto il primo.",
     "repeated_object_id": "Oggetti con un identificativo già usato: tenuto il primo.",
     "undeclared_type": "Tipi usati ma non dichiarati nel file: letti lo stesso.",
+    "row_without_id": "Righe di una tabella senza identificativo dell'oggetto: ignorate.",
+    "event_without_activity": "Date di una tabella senza il nome dell'attività: ignorate.",
+    "event_without_date": "Date di una tabella non leggibili con il formato indicato: eventi non creati.",
     "undeclared_attribute": "Attributi usati ma non dichiarati nel file: letti come testo.",
 }
 _EXCLUDING: set[IssueCode] = {
@@ -407,7 +379,7 @@ def apply_mapping(
 
     def moment(value: str) -> datetime | None:
         if value not in moments:
-            moments[value] = _parse_time(value, mapping.timestamps.pattern, zone)
+            moments[value] = parse_time(value, mapping.timestamps.pattern, zone)
         return moments[value]
 
     # Due elenchi paralleli e non coppie: su un milione di righe un oggetto in piu' per riga si sente.
@@ -675,7 +647,7 @@ def _attributes(row, columns, cell, mapping: ColumnMapping, zone: ZoneInfo, issu
                 continue
             values[attribute.name] = number
         elif attribute.type == "date":
-            moment = _parse_time(raw, mapping.timestamps.pattern, zone)
+            moment = parse_time(raw, mapping.timestamps.pattern, zone)
             if moment is None:
                 issues.add("unreadable_date", line)
                 continue
@@ -683,31 +655,6 @@ def _attributes(row, columns, cell, mapping: ColumnMapping, zone: ZoneInfo, issu
         else:
             values[attribute.name] = raw
     return values
-
-
-def _parse_time(raw: str, pattern: str | None, zone: ZoneInfo) -> datetime | None:
-    try:
-        moment = datetime.strptime(raw, pattern) if pattern else datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=zone)
-
-
-#: Anche con l'esponente: Excel e molti gestionali scrivono 28 milioni «2.8E7».
-_NUMBER = re.compile(r"^[+-]?\d+(\.\d+)?([eE][+-]?\d{1,2})?$")
-
-
-def parse_number(raw: str, numbers: NumberFormat) -> float | None:
-    """Il numero scritto nel formato del file, o ``None`` se non e' un numero."""
-    text = raw.replace(" ", " ").strip()
-    if numbers.thousands and numbers.thousands in text and "e" in text.casefold():
-        return None  # con l'esponente le migliaia non si separano: «2.8E7» qui diventerebbe 280 milioni
-    if numbers.thousands:
-        text = text.replace(numbers.thousands, "")
-    if numbers.decimal == ",":
-        text = text.replace(",", ".")
-    text = text.replace(" ", "")
-    return float(text) if _NUMBER.match(text) else None
 
 
 def _report(table: Table, log: EventLog, issues: _Issues, usual: tuple[datetime, datetime] | None) -> QualityReport:

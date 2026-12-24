@@ -12,7 +12,6 @@ import io
 import json
 import re
 import sqlite3
-from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing
 from datetime import datetime
@@ -22,7 +21,7 @@ from xml.sax.saxutils import escape, quoteattr
 from backend.eventlog.export import Exported
 from backend.eventlog.mapping import AttributeType, ColumnMapping
 from backend.eventlog.model import EventLog
-from backend.eventlog.ocel import EPOCH, Link, Ocel, OcelEvent, OcelObject, OcelValue, ValueType, as_text, typed
+from backend.eventlog.ocel import EPOCH, Link, Ocel, OcelEvent, OcelObject, OcelValue, ValueType, as_text, object_ids, typed
 from backend.eventlog.readers import Table
 
 OcelFormat = Literal["json", "xml", "sqlite"]
@@ -42,7 +41,7 @@ def from_table(log: EventLog, table: Table, mapping: ColumnMapping) -> Ocel:
         event.source_row: [(mapping.case_type(), event.case_id), *((name, code) for name, at in others if (code := table.cell(event, at)))]
         for event in log.events
     }
-    named = _object_ids(one for found in touched.values() for one in found)
+    named = object_ids(one for found in touched.values() for one in found)
     own: dict[str, ValueType] = {item.name: _TYPES[item.type] for item in mapping.event_attributes}
     ours: dict[str, ValueType] = {"start": "time", "enabled": "time", "resource": "string", "role": "string", "cost": "float"}
     # Un attributo del consulente con lo stesso nome di uno nostro resta suo.
@@ -72,23 +71,6 @@ def from_table(log: EventLog, table: Table, mapping: ColumnMapping) -> Ocel:
     ]
     object_types: dict[str, dict[str, ValueType]] = {mapping.case_type(): case_values, **{name: {} for name, _ in others}}
     return Ocel(event_types, object_types, events, objects)
-
-
-def _object_ids(found: Iterable[tuple[str, str]]) -> dict[tuple[str, str], str]:
-    """Nello standard un codice indica un oggetto solo: se due tipi hanno lo stesso, il tipo entra nel codice."""
-    owners: dict[str, dict[str, None]] = defaultdict(dict)
-    for kind, code in found:
-        owners[code][kind] = None
-    named: dict[tuple[str, str], str] = {}
-    taken = {code for code, kinds in owners.items() if len(kinds) == 1}
-    for code, kinds in owners.items():
-        for kind in kinds:
-            identity = code if len(kinds) == 1 else f"{kind}:{code}"
-            while len(kinds) > 1 and identity in taken:
-                identity += "'"
-            taken.add(identity)
-            named[kind, code] = identity
-    return named
 
 
 def _written(value: object) -> str:

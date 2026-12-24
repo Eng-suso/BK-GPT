@@ -20,7 +20,7 @@ from backend.eventlog.mapping import ColumnMapping, IssueCode
 EventLogStatus = Literal["uploaded", "mapped"]
 JobStatus = Literal["running", "failed"]
 JobStage = Literal["waiting", "reading", "checking", "measuring"]
-EventLogFormat = Literal["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite"]
+EventLogFormat = Literal["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]
 # Gli stessi di `readers.CANDIDATE_DELIMITERS`.
 Delimiter = Literal[",", ";", "\t", "|"]
 
@@ -59,6 +59,8 @@ class EventLogResponse(BaseModel):
     name: str
     format: EventLogFormat
     delimiter: str | None
+    # L'impronta del file: due log con la stessa sono lo stesso file su processi diversi.
+    content_hash: str
     byte_size: int
     row_count: int
     columns: list[str]
@@ -87,6 +89,18 @@ class EventLogPreviewResponse(BaseModel):
     row_count: int
     sample_rows: list[list[str]]
     object_types: list[ObjectTypeChoice] = Field(default_factory=list)
+
+
+class TableColumnsResponse(BaseModel):
+    """Che cosa c'e' in una tabella, prima di dire come si collega alle altre."""
+
+    file: str
+    columns: list[str]
+    sample_rows: list[list[str]]
+
+
+class ShareEventLogRequest(BaseModel):
+    event_log_id: str = Field(min_length=1, max_length=64)
 
 
 class UploadedEventLogResponse(EventLogResponse):

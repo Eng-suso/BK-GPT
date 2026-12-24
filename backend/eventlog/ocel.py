@@ -11,7 +11,7 @@ legge e si conta (``Broken``): un legame verso un oggetto che non c'e' non spari
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal, NamedTuple, get_args
@@ -31,6 +31,12 @@ BrokenRule = Literal[
     "repeated_object_id",
     "undeclared_type",
     "undeclared_attribute",
+    # Solo nelle tabelle collegate: uno standard li esclude, un'esportazione no.
+    "row_without_id",
+    "event_without_activity",
+    "event_without_date",
+    "unreadable_date",
+    "unreadable_number",
 ]
 _SAMPLES = 5
 
@@ -145,6 +151,23 @@ def checked(log: Ocel) -> tuple[Ocel, dict[BrokenRule, Broken]]:
         declare(event_types, event.type, [name for name, _ in event.values], position)
         events.append(event._replace(links=existing(event.links, "event_link_to_nowhere", "repeated_event_link", position)))
     return Ocel(event_types, object_types, events, objects), dict(broken)
+
+
+def object_ids(found: Iterable[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """Nello standard un codice indica un oggetto solo: se due tipi hanno lo stesso, il tipo entra nel codice."""
+    owners: dict[str, dict[str, None]] = defaultdict(dict)
+    for kind, code in found:
+        owners[code][kind] = None
+    named: dict[tuple[str, str], str] = {}
+    taken = {code for code, kinds in owners.items() if len(kinds) == 1}
+    for code, kinds in owners.items():
+        for kind in kinds:
+            identity = code if len(kinds) == 1 else f"{kind}:{code}"
+            while len(kinds) > 1 and identity in taken:
+                identity += "'"
+            taken.add(identity)
+            named[kind, code] = identity
+    return named
 
 
 def moment(raw: str) -> datetime | None:

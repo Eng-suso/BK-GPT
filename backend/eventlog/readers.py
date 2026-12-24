@@ -21,6 +21,7 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
+from backend.eventlog import linked_tables
 from backend.eventlog.linked import LinkedRows, linked_rows
 from backend.eventlog.model import CanonicalEvent
 from backend.eventlog.ocel import Broken, BrokenRule, Ocel, checked, from_values, to_values
@@ -189,8 +190,8 @@ def _stream_xes(payload: bytes) -> tuple[Table, Iterator[tuple[str, ...]]]:
 
 
 def read_table(filename: str, payload: bytes, delimiter: str | None = None) -> Table:
-    if (found := format_of(filename)) is not None:
-        return _linked(found, *checked(read_ocel(filename, payload)))
+    if (found := _objects_in(filename)) is not None:
+        return _linked(found, *_object_log(found, filename, payload))
     return _whole(*stream_table(filename, payload, delimiter))
 
 
@@ -207,15 +208,29 @@ def stream_table(
 
 def stream_values(filename: str, payload: bytes, delimiter: str | None) -> Iterator[Any]:
     """Il file come valori JSON, dal lettore isolato a ``read_uploaded_table``: prima che cos'e', poi il contenuto a blocchi."""
-    if (found := format_of(filename)) is not None:
+    if (found := _objects_in(filename)) is not None:
         yield {"format": found}
-        yield from to_values(*checked(read_ocel(filename, payload)))
+        yield from to_values(*_object_log(found, filename, payload))
         return
     table, rows = stream_table(filename, payload, delimiter)
     yield {"header": table.header, "delimiter": table.delimiter, "format": table.format}
     # Una riga per valore costerebbe il doppio del tempo.
     while block := list(islice(rows, _ROWS_PER_VALUE)):
         yield block
+
+
+def _objects_in(filename: str) -> str | None:
+    """Il formato, se il file elenca da solo gli oggetti di ogni evento."""
+    return linked_tables.FORMAT if filename.lower().endswith(linked_tables.SUFFIX) else format_of(filename)
+
+
+def _object_log(found: str, filename: str, payload: bytes) -> tuple[Ocel, dict[BrokenRule, Broken]]:
+    if found != linked_tables.FORMAT:
+        return checked(read_ocel(filename, payload))
+    spec, files = linked_tables.unpacked(payload)
+    log, unread = linked_tables.joined({name: read_csv(content) for name, content in files}, spec)
+    log, broken = checked(log)
+    return log, {**broken, **unread}
 
 
 def _linked(found: str, log: Ocel, broken: dict[BrokenRule, Broken]) -> Table:
@@ -241,7 +256,7 @@ def read_uploaded_table(
     except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
     table = next(answer)
-    if format_of(filename) is not None:
+    if _objects_in(filename) is not None:
         return _linked(table["format"], *from_values(answer))
     return _whole(
         Table(header=tuple(table["header"]), rows=(), delimiter=table["delimiter"], format=table["format"]),
