@@ -37,3 +37,10 @@ def test_sets_and_sums_do_not_depend_on_their_order():
     assert case_baseline.plain({"b": {3, 1}, "a": 0.1 + 0.2}) == {"a": 0.3, "b": [1, 3]}
     with pytest.raises(TypeError):
         case_baseline.plain(object())
+
+
+def test_single_cases_are_counted_and_not_written():
+    answer = {"per_case": {"A1": 3, "A2": 4}, "examples": [{"case_id": "A1", "late": True}], "longest": ["A2", "A1"], "cases": 2}
+    assert case_baseline.frozen(answer, {"A1", "A2"})["values"] == {
+        "per_case": "2 casi", "examples": ["(un caso)"], "longest": "2 casi", "cases": 2,
+    }

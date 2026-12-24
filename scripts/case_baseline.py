@@ -27,7 +27,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Set
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import fields, is_dataclass
 from datetime import UTC, datetime
@@ -51,6 +51,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHOWN = 12
 #: Due somme fatte in un altro ordine differiscono dopo la dodicesima cifra.
 DIGITS = 10
+ONE_CASE = "(un caso)"
 
 Config = dict[str, Any]
 Answer = dict[str, Any]
@@ -83,18 +84,25 @@ def _text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
-def shown(value: Any) -> Any:
+def shown(value: Any, cases: Set[str] = frozenset()) -> Any:
+    """I valori leggibili. Il repository e' pubblico: di un singolo caso si dice solo che c'e'."""
     if isinstance(value, dict):
-        kept = {key: shown(item) for key, item in list(value.items())[:SHOWN]}
+        if cases.intersection(item for item in value.values() if isinstance(item, str)):
+            return ONE_CASE
+        if len(value) == len(cases.intersection(value)) > 0:
+            return f"{len(value)} casi"
+        kept = {key: shown(item, cases) for key, item in list(value.items())[:SHOWN]}
         return kept | ({"…": len(value) - SHOWN} if len(value) > SHOWN else {})
     if isinstance(value, list):
-        return [shown(item) for item in value[:SHOWN]] + ([f"… altri {len(value) - SHOWN}"] if len(value) > SHOWN else [])
-    return value
+        if value and isinstance(value[0], str) and value[0] in cases:
+            return f"{len(value)} casi"
+        return [shown(item, cases) for item in value[:SHOWN]] + ([f"… altri {len(value) - SHOWN}"] if len(value) > SHOWN else [])
+    return ONE_CASE if isinstance(value, str) and value in cases else value
 
 
-def frozen(answer: Any) -> Answer:
+def frozen(answer: Any, cases: Set[str] = frozenset()) -> Answer:
     body = plain(answer)
-    return {"sha256": hashlib.sha256(_text(body).encode()).hexdigest(), "values": shown(body)}
+    return {"sha256": hashlib.sha256(_text(body).encode()).hexdigest(), "values": shown(body, cases)}
 
 
 # --------------------------------------------------------------------------- #
@@ -164,7 +172,7 @@ def _answer(name: str) -> tuple[str, Answer, float]:
     began = time.perf_counter()
     answer = ENGINES[name](_prepared, _config)
     seconds = time.perf_counter() - began
-    return name, frozen(answer), round(seconds, 2)
+    return name, frozen(answer, frozenset(_prepared.mapped()[0].cases())), round(seconds, 2)
 
 
 def log_file(config: Config) -> Path:
