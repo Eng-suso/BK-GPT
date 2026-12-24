@@ -7,7 +7,7 @@ import re
 from datetime import UTC, datetime
 from typing import TypeVar
 
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
 from backend.local_store import across_tenants
@@ -87,11 +87,17 @@ def normalize_name(value: str) -> str:
 def unique_id(session: Session, model: type[WorkspaceBase], base_id: str) -> str:
     """Il primo id libero. Le chiavi sono uniche fra tutti gli spazi, quindi si guarda li'.
 
+    Chi chiede lo stesso nome nello stesso momento aspetta che il primo abbia salvato: due
+    transazioni leggerebbero libero lo stesso id, e la seconda fallirebbe.
+
     Si legge solo la chiave: la riga di un altro non entra nella sessione.
     """
     candidate = base_id
     suffix = 2
     key = inspect(model).primary_key[0]
+    # «acquisti-2» e' anche il secondo «acquisti»: stesso turno.
+    turn = f"workspace-id:{model.__tablename__}:{re.sub(r'(-[0-9]+)+$', '', base_id)}"
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(turn, 0))))
 
     with across_tenants(session):
         while session.scalar(select(key).where(key == candidate)) is not None:
