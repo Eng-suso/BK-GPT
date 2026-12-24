@@ -339,6 +339,27 @@ def test_identical_rows_are_all_kept_when_the_consultant_says_so():
     assert report.rows_excluded == 0
 
 
+def test_kept_identical_rows_are_reported_even_when_no_event_repeats():
+    text = "caso,attivita,ora,stato\n" + "A,X,2026-01-05T10:00:00,start\n" * 2 + "A,X,2026-01-05T11:00:00,complete\n"
+    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), timestamp="ora", lifecycle="stato", keep_identical=True)
+
+    _, report = apply_mapping(read_csv(text.encode()), mapping)
+
+    # Senza questo avviso il consulente non potrebbe tornare indietro.
+    assert {issue.code: issue.rows for issue in report.issues} == {"kept_identical": [3], "unpaired_start": [3]}
+
+
+def test_merging_repeated_events_also_excludes_identical_rows():
+    mapping = ColumnMapping(
+        case_id=("ordine",), activity=("attivita",), end="ora", resource="utente", keep_identical=True, merge_repeated=True,
+    )
+
+    log, report = apply_mapping(read_csv(DELIVERIES.encode()), mapping)
+
+    assert len(log.events) == 1
+    assert {issue.code for issue in report.issues} == {"duplicate_event", "merged_duplicate"}
+
+
 def test_a_repeated_start_and_complete_pair_counts_once():
     text = (
         "caso,attivita,ora,stato\n"

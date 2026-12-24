@@ -343,9 +343,11 @@ def apply_mapping(
         # Una riga e' una copia solo se e' uguale in tutte le colonne del file, anche in
         # quelle non mappate: due consegne registrate insieme differiscono magari solo li'.
         if row in seen:
-            if not mapping.keep_identical:
+            # Chi unisce gli eventi ripetuti non puo' tenere anche le righe uguali.
+            if mapping.merge_repeated or not mapping.keep_identical:
                 issues.add("duplicate_event", line)
                 continue
+            issues.add("kept_identical", line)
             identical.add(line)
         seen.add(row)
 
@@ -465,7 +467,7 @@ def _with_start(event: CanonicalEvent, start: datetime, *, merge: CanonicalEvent
 def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bool, identical: set[int]) -> list[CanonicalEvent]:
     """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``.
 
-    ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: hanno un avviso loro.
+    ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: sono gia' segnalate.
     """
     seen: set[tuple] = set()
     kept: list[CanonicalEvent] = []
@@ -475,7 +477,8 @@ def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bo
             if merge:
                 issues.add("merged_duplicate", event.source_row or 0)
                 continue
-            issues.add("kept_identical" if event.source_row in identical else "possible_duplicate", event.source_row or 0)
+            if event.source_row not in identical:
+                issues.add("possible_duplicate", event.source_row or 0)
         seen.add(key)
         kept.append(event)
     return kept
