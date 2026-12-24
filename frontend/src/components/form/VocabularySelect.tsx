@@ -22,6 +22,7 @@ type VocabularySelectProps = {
   id?: string;
   "aria-describedby"?: string;
   "aria-required"?: boolean;
+  "aria-label"?: string;
   className?: string;
 };
 

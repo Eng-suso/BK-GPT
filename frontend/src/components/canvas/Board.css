@@ -48,13 +48,16 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
   text-align: left;
   font-size: .875rem;
+  line-height: 1.25;
   font-weight: 600;
   color: var(--foreground);
   cursor: inherit;
   border-radius: var(--radius-sm);
 }
+.board-group-detail { font-size: .75rem; font-weight: 400; color: var(--color-text-secondary); }
 .board-note { flex: none; font-size: .8125rem; font-weight: 400; color: var(--color-text-secondary); }
 
 .board-item {
