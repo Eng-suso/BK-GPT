@@ -2,7 +2,7 @@
  "dataset": "pdc2021",
  "detail": "detailed",
  "logs": 480,
- "server_peak_mb": 876,
+ "server_peak_mb": 1113,
  "failed": {},
  "scores": [
   {
@@ -10,16 +10,16 @@
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 11.91,
+   "seconds": 9.61,
    "steps_drawn": 50,
    "steps_left_out": 0
   },
   {
    "log": "pdc2021_0010012",
-   "positive": 0.808,
-   "negative": 1.0,
+   "positive": 0.856,
+   "negative": 0.976,
    "ties": 0.0,
-   "seconds": 13.78,
+   "seconds": 10.87,
    "steps_drawn": 43,
    "steps_left_out": 0
   },
@@ -28,25 +28,25 @@
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 45.83,
+   "seconds": 12.64,
    "steps_drawn": 60,
    "steps_left_out": 0
   },
   {
    "log": "pdc2021_0111001",
-   "positive": 1.0,
+   "positive": 0.824,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 36.64,
+   "seconds": 12.31,
    "steps_drawn": 47,
    "steps_left_out": 0
   },
   {
    "log": "pdc2021_0201013",
    "positive": 1.0,
-   "negative": 1.0,
+   "negative": 0.992,
    "ties": 0.0,
-   "seconds": 82.38,
+   "seconds": 14.07,
    "steps_drawn": 39,
    "steps_left_out": 0
   },
@@ -55,16 +55,16 @@
    "positive": 0.968,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 111.44,
+   "seconds": 9.63,
    "steps_drawn": 39,
    "steps_left_out": 0
   },
   {
    "log": "pdc2021_1010002",
-   "positive": 0.896,
-   "negative": 0.984,
+   "positive": 0.92,
+   "negative": 1.0,
    "ties": 0.0,
-   "seconds": 38.41,
+   "seconds": 4.84,
    "steps_drawn": 50,
    "steps_left_out": 0
   },
@@ -73,16 +73,16 @@
    "positive": 1.0,
    "negative": 0.992,
    "ties": 0.0,
-   "seconds": 45.6,
+   "seconds": 8.03,
    "steps_drawn": 51,
    "steps_left_out": 0
   },
   {
    "log": "pdc2021_1110111",
-   "positive": 0.896,
+   "positive": 0.84,
    "negative": 0.992,
    "ties": 0.0,
-   "seconds": 84.17,
+   "seconds": 8.75,
    "steps_drawn": 51,
    "steps_left_out": 0
   },
@@ -91,16 +91,16 @@
    "positive": 1.0,
    "negative": 0.992,
    "ties": 0.0,
-   "seconds": 74.75,
+   "seconds": 9.44,
    "steps_drawn": 48,
    "steps_left_out": 0
   },
   {
    "log": "pdc2021_1211100",
-   "positive": 0.896,
+   "positive": 0.96,
    "negative": 0.952,
    "ties": 0.0,
-   "seconds": 43.24,
+   "seconds": 8.68,
    "steps_drawn": 48,
    "steps_left_out": 0
   }

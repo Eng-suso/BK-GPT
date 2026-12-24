@@ -41,7 +41,7 @@ host `zenodo.org` e `data.4tu.nl` (ambiente **BK-GPT**); GitHub passa dal proxy 
 
 ## Research Radar
 
-33 voci in più (21 dataset, 12 repository di ricerca) con `"collection": "radar"`: log
+34 voci in più (22 dataset, 12 repository di ricerca) con `"collection": "radar"`: log
 cross-industry (BPIC 2017 completo, 2018, 2019, Sepsis, Hospital Billing, Road Traffic
 Fines, Helpdesk), OCEL 2.0, drift con verità nota, dati controfattuali (SimBank, ProCause),
 il BPS Quality Framework e i repository di AT-KDE, Kronos, AgentSimulator, ProSiT, DAS,

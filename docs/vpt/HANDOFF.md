@@ -1,5 +1,19 @@
 # Dove siamo adesso
 
+## Log a oggetti: OC-M0 fatta, prossima OC-M1 (2026-12-24)
+
+Branch `claude/blissful-ptolemy-pnwde4`. Il motore non è cambiato: audit, decisioni e misure di partenza.
+
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato e criteri di OC-M1), [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md)
+  (componenti), [`CORE-OC-MIGRATION.md`](./CORE-OC-MIGRATION.md) (passi), [ADR-003](../architecture/adr-003-object-centric-log.md) (decisioni).
+- **Primo passo di OC-M1**: un solo punto di lettura per `table.rows[event.source_row - 2]`; poi log a oggetti e `project()`, con CSV e XES che
+  passano da lì. `scripts/case_baseline.py check` deve restare identico su `bench-oc/bpic2019-demo`, `bpic2017`, `bpic2019`.
+- **Trappole**: la seconda dipendenza dal caso è la riga del file, non solo `case_id`. Il ciclo di vita conosce solo inizio e fine: BPI 2017 perde
+  metà delle righe. BPI 2019 vuole 7,6 GB: una misura alla volta.
+- **Chi cambia il disegno dai dati** cambia le risposte `drawing` e `groups`: le ricongela nella stessa PR, altrimenti la CI è rossa. Migrazione `0060`
+  presa dalla PR #305.
+- **Aperto**: accesso a `www.ocel-standard.org` per gli schemi ufficiali. Kubernetes BPI 2027 è holdout: non scaricarlo.
+
 ## F2: collegamenti fra processi salvati e confermabili (2026-12-24, PR #303)
 
 Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. I quattro limiti rimasti sono corretti in una seconda pull request.
