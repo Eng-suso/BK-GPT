@@ -941,7 +941,7 @@ def _question(
             "label": f"Viene dopo «{labels[end]}»",
             "implication": f"Dopo «{labels[end]}» il processo prosegue con «{_spoken_name(data, piece.first)}».",
         }
-        for end in ends[:2]
+        for end in ends[:3]
     ]
     if first and closing_step(data, piece.last):
         options.append(

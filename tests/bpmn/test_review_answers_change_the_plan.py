@@ -69,7 +69,7 @@ def _invoice_question(review: dict) -> dict:
 
 def _answer_where_the_invoice_goes(review: dict) -> dict:
     question = _invoice_question(review)
-    after = next(option["label"] for option in question["options"] if "Ordine inviato" in option["label"])
+    after = next(option["label"] for option in question["options"] if "Emettere l'ordine" in option["label"])
     return wd.answer_bpmn_review_question(review["bpmn_model_id"], question=question["question"], answer=after)
 
 
@@ -142,7 +142,7 @@ def test_every_option_still_offered_after_an_answer_changes_the_drawing(review, 
     request = next(item for item in answered["open_questions"] if "Esigenza" in item["question"])
     labels = [option["label"] for option in request["options"]]
 
-    assert "Viene dopo «Ordine inviato»" not in labels, "quella fine non c'e' piu'"
+    assert "Viene dopo «Ordine inviato»" not in labels, "quella fine non c'e': il lavoro prosegue in magazzino"
     assert "Viene dopo «Fattura in pagamento»" in labels
 
     linked = wd.answer_bpmn_review_question(
