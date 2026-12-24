@@ -12,7 +12,7 @@ import csv
 import io
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from typing import Literal
 
@@ -22,6 +22,8 @@ from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownCho
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import EventLog
+from backend.eventlog.ocel import Ocel
+from backend.eventlog.ocel_writing import write
 from backend.eventlog.readers import Table
 
 Detail = Literal["essential", "balanced", "detailed"]
@@ -80,7 +82,8 @@ class Part:
     """Un gruppo pronto per diventare un processo."""
 
     payload: bytes
-    delimiter: str
+    format: str
+    delimiter: str | None
     rows: int
     sketch: Sketch
 
@@ -137,6 +140,9 @@ def cut_out(
         cases = {case for case, found in values.items() if found == value}
         if not cases or not value:
             raise UnknownChoice(f"Nelle colonne scelte non c'è il gruppo «{value}».")
+    if table.linked is not None:
+        part = _only(table.linked.source, mapping.case_type(), cases)
+        return Part(write(part, "json").content, "ocel-json", None, len(part.events), _sketch(log, cases, detail))
     delimiter = table.delimiter or ","
     out = io.BytesIO()
     # Direttamente in byte: un testo intero in memoria ne occuperebbe quattro volte tanti.
@@ -151,7 +157,21 @@ def cut_out(
             writer.writerow(row)
             rows += 1
     text.flush()
-    return Part(out.getvalue(), delimiter, rows, _sketch(log, cases, detail))
+    return Part(out.getvalue(), "csv", delimiter, rows, _sketch(log, cases, detail))
+
+
+def _only(log: Ocel, case_type: str, cases: set[str]) -> Ocel:
+    """Gli eventi che toccano quei casi, con tutti i loro oggetti tranne i casi degli altri gruppi."""
+    dropped = {one.id for one in log.objects if one.type == case_type} - cases
+    events = [
+        event._replace(links=tuple([link for link in event.links if link.target not in dropped]))
+        for event in log.events if any(link.target in cases for link in event.links)
+    ]
+    kept = {link.target for event in events for link in event.links}
+    objects = [
+        one._replace(links=tuple([link for link in one.links if link.target in kept])) for one in log.objects if one.id in kept
+    ]
+    return replace(log, events=events, objects=objects)
 
 
 def _values(found: dict[str, dict[str, str]], columns: Sequence[str]) -> dict[str, str]:

@@ -11,16 +11,20 @@ import hashlib
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
-from typing import Any
 from datetime import date
+from pathlib import PurePath
+from typing import Any
 
 from backend.eventlog import questions, storage, workbench
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
+from backend.eventlog.export import Exported
 from backend.eventlog.habits import Habits
 from backend.eventlog.mapping import ColumnMapping, check_columns
-from backend.eventlog.readers import EventLogFileError
+from backend.eventlog.ocel_reading import SUFFIXES as OCEL_SUFFIXES
+from backend.eventlog.ocel_writing import OcelFormat
+from backend.eventlog.readers import UNSUPPORTED, EventLogFileError
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -61,8 +65,8 @@ MAX_EVENT_LOG_BYTES = 200 * _MB
 #: L'XML si legge tutto insieme e in memoria pesa molte volte il file.
 MAX_XES_BYTES = 25 * _MB
 EVENT_LOG_TOO_LARGE = f"Il file supera il limite di {MAX_EVENT_LOG_BYTES // _MB} MB per i log."
-_XES_HAS_NO_DELIMITER = "Un file XES non ha separatore."
-SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes")
+_NO_DELIMITER = "Solo un file CSV ha un separatore."
+SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes", *OCEL_SUFFIXES)
 
 
 class EventLogTooLarge(ValueError):
@@ -102,9 +106,9 @@ def upload_event_log(
             f"Un file XES può arrivare a {MAX_XES_BYTES // _MB} MB: esporta lo stesso log in CSV, fino a {MAX_EVENT_LOG_BYTES // _MB} MB."
         )
     if not filename.lower().endswith(SUPPORTED_SUFFIXES):
-        raise EventLogFileError("Formato non supportato: servono CSV o XES.")
-    if delimiter is not None and filename.lower().endswith(".xes"):
-        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+        raise EventLogFileError(UNSUPPORTED)
+    if delimiter is not None and filename.lower().endswith((".xes", *OCEL_SUFFIXES)):
+        raise EventLogFileError(_NO_DELIMITER)
     content_hash = hashlib.sha256(payload).hexdigest()
     ensure_storage_room(len(payload), content_hash=content_hash, log_of_process=process_id)
     file = workbench.LogFile(filename, content_hash, len(payload), delimiter, load=lambda: payload)
@@ -561,8 +565,8 @@ def check_request(log: EventLogResponse, request: ApplyEventLogMappingRequest) -
         TemplateNotFound, MappingError, EventLogFileError: come ``apply_mapping``.
     """
     mapping = _requested_mapping(request)
-    if request.delimiter is not None and log.format == "xes":
-        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    if request.delimiter is not None and log.format != "csv":
+        raise EventLogFileError(_NO_DELIMITER)
     # Con un altro separatore le colonne sono altre: lo dira' la lettura.
     if request.delimiter in (None, log.delimiter):
         check_columns(mapping, log.columns)
@@ -582,6 +586,28 @@ def _requested_mapping(request: ApplyEventLogMappingRequest) -> ColumnMapping:
     return template.mapping
 
 
+@dataclass(frozen=True, slots=True)
+class ExportedLog:
+    filename: str
+    file: Exported
+
+
+def export_ocel(event_log_id: str, format: OcelFormat) -> ExportedLog:
+    """Il log nello standard OCEL 2.0. Uno arrivato in OCEL esce intero, gli altri con il mapping salvato.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        ValueError: un log che non e' OCEL non e' ancora mappato.
+    """
+    log, file = _file(event_log_id, None)
+    if log.format.startswith("ocel-"):
+        exported = workbench.run(file, None, questions.export_ocel, format=format)
+    else:
+        log, file, mapping = mapped_log(event_log_id)
+        exported = workbench.run(file, mapping, questions.export_ocel, format=format)
+    return ExportedLog(f"{PurePath(log.name).stem}.{exported.extension}", exported)
+
+
 def mapped_log(event_log_id: str) -> tuple[EventLogResponse, workbench.LogFile, ColumnMapping]:
     """Il log con il suo file e il mapping salvato."""
     log, file = _file(event_log_id, None)
@@ -597,8 +623,8 @@ def _file(event_log_id: str, delimiter: str | None) -> tuple[EventLogResponse, w
     log, file = found
     if delimiter is None:
         return log, file
-    if log.format == "xes":
-        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    if log.format != "csv":
+        raise EventLogFileError(_NO_DELIMITER)
     return log, replace(file, delimiter=delimiter)
 
 

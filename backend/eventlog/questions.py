@@ -21,10 +21,12 @@ from backend.eventlog import (
     habits,
     links,
     measured,
+    ocel_writing,
     rules,
     split,
     timings,
 )
+from backend.eventlog.export import Exported
 from backend.eventlog.kpi import summarize
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.periods import cases_started
@@ -39,6 +41,13 @@ def preview(prepared: Prepared, *, rows: int = analysis.PREVIEW_ROWS, offset: in
 def analyze(prepared: Prepared, **choices: Any) -> analysis.Analysis:
     log, _, quality = prepared.mapped()
     return analysis.analyze(log, quality, **choices)
+
+
+def export_ocel(prepared: Prepared, *, format: ocel_writing.OcelFormat) -> Exported:
+    if prepared.table.linked is not None:
+        return ocel_writing.write(prepared.table.linked.source, format)
+    log, mapping, _ = prepared.mapped()
+    return ocel_writing.write(ocel_writing.from_table(log, prepared.table, mapping), format)
 
 
 def compare(prepared: Prepared, **choices: Any) -> comparisons.Comparison:

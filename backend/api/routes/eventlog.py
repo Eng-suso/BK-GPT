@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, cast, get_args
+from urllib.parse import quote
 
 from fastapi import (
     APIRouter,
@@ -27,6 +28,7 @@ from backend.eventlog.documents import MAX_KINDS, DocumentKind, Finding
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
 from backend.eventlog.links import Finding as LinkFinding
 from backend.eventlog.mapping import MappingError
+from backend.eventlog.ocel_writing import OcelFormat
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
     diagnostics,
@@ -41,6 +43,7 @@ from backend.eventlog.service import (
     conformance_cases,
     document_cases,
     documents,
+    export_ocel,
     measured_parameters,
     preview_event_log,
     upload_event_log,
@@ -168,7 +171,7 @@ def upload_process_event_log(
     response: Response,
     form: _UploadForm = Depends(_upload_form),
 ) -> UploadedEventLogResponse:
-    """Carica un CSV o XES: lo conserva e restituisce colonne, separatore e prime righe."""
+    """Carica un CSV, un XES o un OCEL 2.0 (JSON, XML, SQLite): lo conserva e restituisce colonne, separatore e prime righe."""
     payload = form.payload()
     try:
         uploaded = upload_event_log(process_id, clean_filename(form.file.filename), payload, form.delimiter)
@@ -416,6 +419,18 @@ def list_event_log_document_cases(
     """I casi in cui fra due documenti succede ``finding``, con le righe che lo provano."""
     with _choices_on_log():
         return document_cases(event_log_id, **choices, pair=pair, finding=finding, offset=offset, limit=limit)
+
+
+@router.get("/event-logs/{event_log_id}/ocel")
+def export_event_log_ocel(event_log_id: str, format: OcelFormat = Query("json")) -> Response:
+    """Il log nello standard OCEL 2.0, per aprirlo in un altro strumento."""
+    with _choices_on_log():
+        export = export_ocel(event_log_id, format)
+    return Response(content=export.file.content, media_type=export.file.media_type, headers={
+        # Il nome del file del cliente puo' avere accenti: nell'intestazione entrano solo codificati.
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(export.filename)}",
+        "X-Content-SHA256": export.file.sha256,
+    })
 
 
 @router.get("/event-logs/{event_log_id}/groups")

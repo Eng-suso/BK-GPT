@@ -89,6 +89,8 @@ class _JsonArrays:
     """
 
     def __init__(self, file: BinaryIO) -> None:
+        #: I nomi di primo livello letti finora, anche con un elenco vuoto.
+        self.names: set[str] = set()
         self._file = file
         self._decoder = json.JSONDecoder(parse_constant=_not_a_number)
         self._text = codecs.getincrementaldecoder("utf-8-sig")()
@@ -109,6 +111,7 @@ class _JsonArrays:
             name = self._value()
             if not isinstance(name, str):
                 raise OcelFileError(_JSON_BROKEN)
+            self.names.add(name)
             self._expect(":")
             if self._peek() == "[":
                 self._expect("[")
@@ -148,6 +151,8 @@ class _JsonArrays:
                 value, end = self._decoder.raw_decode(self._buffer, self._at)
             except json.JSONDecodeError:
                 end = -1
+            except RecursionError as exc:
+                raise OcelFileError(_JSON_BROKEN) from exc
             # Un numero in fondo al pezzo letto puo' continuare nel prossimo.
             if 0 <= end < len(self._buffer) or (end >= 0 and self._ended):
                 self._at = end
@@ -177,11 +182,9 @@ def _not_a_number(_: str) -> None:
 
 
 def read_json(file: BinaryIO) -> Ocel:
-    log, text = Ocel(), _Texts()
-    seen: set[str] = set()
+    log, text, arrays = Ocel(), _Texts(), _JsonArrays(file)
     try:
-        for name, one in _JsonArrays(file).items():
-            seen.add(name)
+        for name, one in arrays.items():
             if name == "events":
                 log.events.append(_json_event(one, text))
             elif name == "objects":
@@ -198,7 +201,7 @@ def read_json(file: BinaryIO) -> Ocel:
         if isinstance(exc, OcelFileError):
             raise
         raise OcelFileError(_JSON_BROKEN) from exc
-    return _complete(log, {"events": "gli eventi", "objects": "gli oggetti"}, seen)
+    return _complete(log, {"events": "gli eventi", "objects": "gli oggetti"}, arrays.names)
 
 
 def _complete(log: Ocel, needed: dict[str, str], seen: set[str]) -> Ocel:
@@ -341,6 +344,7 @@ def _xml_links(element: Element, text: _Texts) -> tuple[Link, ...]:
 # SQLite
 # --------------------------------------------------------------------------- #
 
+_SQLITE_BROKEN = "Il file SQLite è danneggiato o non è un database SQLite."
 _TABLES = ("event", "object", "event_object", "object_object", "event_map_type", "object_map_type")
 _SQL_TYPES: tuple[tuple[str, ValueType], ...] = (
     # Nell'ordine in cui si provano: «TIMESTAMP» contiene «INT» solo per caso, ma «DATETIME» no.
@@ -350,13 +354,16 @@ _SQL_TYPES: tuple[tuple[str, ValueType], ...] = (
 
 
 def read_sqlite(payload: bytes) -> Ocel:
+    # Zero byte per SQLite sono un database vuoto, e `deserialize` li rifiuta come memoria finita.
+    if not payload.startswith(b"SQLite format 3\x00"):
+        raise OcelFileError(_SQLITE_BROKEN)
     with closing(sqlite3.connect(":memory:")) as base:
         try:
             base.deserialize(payload)
             return _read_tables(base)
         # MemoryError passa: lo riconosce chi ha messo il limite.
-        except sqlite3.Error as exc:
-            raise OcelFileError("Il file SQLite è danneggiato o non è un database SQLite.") from exc
+        except (sqlite3.Error, UnicodeDecodeError) as exc:
+            raise OcelFileError(_SQLITE_BROKEN) from exc
 
 
 def _read_tables(base: sqlite3.Connection) -> Ocel:

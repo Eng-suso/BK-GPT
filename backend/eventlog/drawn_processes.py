@@ -130,8 +130,8 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
         ensure_storage_room(len(part.payload), content_hash=content_hash, log_of_process=process["id"])
         stored = storage.store_event_log(storage.NewEventLog(
             process_id=process["id"],
-            name=_file_name(log, request.value),
-            format="csv",
+            name=_file_name(log, request.value, part.format),
+            format=part.format,
             delimiter=part.delimiter,
             content_hash=content_hash,
             payload=part.payload,
@@ -183,7 +183,7 @@ def _origin(event_log_id: str, column: str | None, value: str | None) -> EventLo
     return EventLogOrigin(event_log_id=event_log_id, column=column, value=value)
 
 
-def _file_name(log: EventLogResponse, value: str | None) -> str:
+def _file_name(log: EventLogResponse, value: str | None, format: str) -> str:
     stem = PurePath(log.name).stem
     part = value.replace("/", "-").replace("\\", "-") if value else None
-    return clean_filename(f"{(f'{stem} - {part}' if part else stem)[:200]}.csv")
+    return clean_filename(f"{(f'{stem} - {part}' if part else stem)[:200]}.{'csv' if format == 'csv' else 'json'}")

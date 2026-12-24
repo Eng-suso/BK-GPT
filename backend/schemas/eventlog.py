@@ -19,7 +19,7 @@ from backend.eventlog.mapping import ColumnMapping, IssueCode
 EventLogStatus = Literal["uploaded", "mapped"]
 JobStatus = Literal["running", "failed"]
 JobStage = Literal["waiting", "reading", "checking", "measuring"]
-EventLogFormat = Literal["csv", "xes"]
+EventLogFormat = Literal["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite"]
 # Gli stessi di `readers.CANDIDATE_DELIMITERS`.
 Delimiter = Literal[",", ";", "\t", "|"]
 
