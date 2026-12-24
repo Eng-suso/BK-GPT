@@ -38,6 +38,8 @@ _MAX_KEPT = 300_000
 _PATIENCE = 3_000
 #: Quando il conto completo non vale (rami con un passo in comune), quante situazioni si continuano a seguire.
 _FOLLOWED = 50
+#: I blocchi in cui il conto si divide fra i figli.
+_DIVIDED = ("choice", "parallel", "sequence")
 
 
 # --------------------------------------------------------------------------- #
@@ -215,13 +217,29 @@ def _join_path(pieces: list[_Piece]) -> bool:
 
 
 class Corrections:
-    """Le correzioni minime di ogni caso, sullo stesso disegno: i casi si somigliano e i conti si riusano."""
+    """Le correzioni minime di ogni caso, sullo stesso disegno: i casi si somigliano e i conti si riusano.
+
+    Una correzione toglie o aggiunge un passo solo. Fra rami senza passi in comune il minimo e' quindi la somma dei
+    minimi, ognuno sulla sua parte del caso, e lo stesso vale fra blocchi in fila se il caso li fa in ordine.
+    """
 
     def __init__(self, block: Block) -> None:
         self._block = block
-        self._paths = Paths(block)
-        #: Falso dopo il primo caso contato per eccesso.
-        self.exact = True
+        self._children = [Corrections(child) for child in block.children] if block.kind in _DIVIDED else []
+        self._steps = frozenset(block.steps())
+        self._place = {step: at for at, child in enumerate(self._children) for step in child._steps}
+        self._apart = sum(len(child._steps) for child in self._children) == len(self._steps)
+        self._known: dict[Trace, int] = {}
+        self._estimated = False
+
+    @property
+    def exact(self) -> bool:
+        """Falso dopo il primo caso contato per eccesso."""
+        return not self._estimated and all(child.exact for child in self._children)
+
+    @cached_property
+    def _paths(self) -> Paths:
+        return Paths(self._block)
 
     @cached_property
     def _contended(self) -> bool:
@@ -233,6 +251,27 @@ class Corrections:
 
     def of(self, elements: Trace) -> int:
         """Passi in piu' e in meno rispetto alla strada del disegno piu' vicina al caso."""
+        mine = tuple(step for step in elements if step in self._steps)
+        found = self._known.get(mine)
+        if found is None:
+            if len(self._known) >= _MAX_KEPT:
+                self._known.clear()
+            found = self._known[mine] = self._divided(mine)
+        return found + len(elements) - len(mine)
+
+    def _divided(self, trace: Trace) -> int:
+        if self._block.kind == "choice":
+            return min(child.of(trace) for child in self._children)
+        if self._children and self._apart:
+            places = [self._place[step] for step in trace]
+            if self._block.kind == "parallel" or places == sorted(places):
+                return sum(
+                    child.of(tuple(step for step, at in zip(trace, places, strict=True) if at == place))
+                    for place, child in enumerate(self._children)
+                )
+        return self._whole(trace)
+
+    def _whole(self, elements: Trace) -> int:
         if self._paths.kept_results() > _MAX_KEPT:
             self._paths = Paths(self._block)
         # Quasi tutti i casi stanno vicino al disegno e si contano in un attimo; per gli altri, tutti i costi.
@@ -240,7 +279,7 @@ class Corrections:
         if near is not None:
             return near
         if self._contended:
-            self.exact = False
+            self._estimated = True
             counted = self._paths.corrections(elements, patience=_PATIENCE, then_only=_FOLLOWED)
             assert counted is not None  # con ``then_only`` si arriva sempre in fondo
             return counted
