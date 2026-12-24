@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -14,13 +15,23 @@ from backend.eventlog.verdicts import Verdicts
 from tests.eventlog.test_alignment import _random_block
 
 
-@pytest.mark.parametrize("seed", range(80))
+def _with_free_paths(rng: random.Random, block: Block) -> Block:
+    """Qualche blocco diventa un percorso libero, con collegamenti a caso, anche ritorni sullo stesso nodo."""
+    children = tuple(_with_free_paths(rng, child) for child in block.children)
+    if len(children) < 2 or rng.random() < 0.5:
+        return replace(block, children=children)
+    ends = [None, *range(len(children))]
+    links = {(begin, end, 1) for begin in ends for end in ends if rng.random() < 0.55}
+    return Block("flow", 1, children=children, links=tuple(sorted(links, key=repr)))
+
+
+@pytest.mark.parametrize("seed", range(240))
 def test_asking_each_block_gives_the_answers_of_the_whole_drawing(seed):
     rng = random.Random(seed)
     names = [f"Passo {n}" for n in range(rng.randint(2, 7))]
     if seed % 2:  # Lo stesso passo in due punti.
         names[-1] = names[0]
-    block = _random_block(rng, names, 4)
+    block = _with_free_paths(rng, _random_block(rng, names, 4))
     paths, verdicts = Paths(block), Verdicts()
 
     for _ in range(80):

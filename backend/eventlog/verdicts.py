@@ -8,11 +8,13 @@ Le risposte sono quelle di ``Paths.admits``.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from itertools import takewhile
+from dataclasses import dataclass
+from functools import cached_property
+from itertools import pairwise, takewhile
 from math import inf
 
 from backend.eventlog.discovery import Block, Trace
-from backend.eventlog.paths import Paths
+from backend.eventlog.paths import LOOP_LINKS, Paths, entered_from
 
 
 class Verdicts:
@@ -46,31 +48,96 @@ class _Verdict:
         self._block, self._children = block, children
         self.steps: frozenset[str] = frozenset({block.name}) if block.kind == "step" else frozenset().union(
             *(child.steps for child in children))
-        # Un passo che sta in due rami non dice in quale ramo e' il caso: allora si seguono tutte le strade insieme.
-        apart = sum(len(child.steps) for child in children) == len(self.steps)
-        self._kind = block.kind if block.kind == "choice" or (block.kind in ("sequence", "parallel") and apart) else None
-        self._paths: Paths | None = None
+        #: Un passo che sta in due figli non dice in quale dei due e' il caso.
+        self._apart = sum(len(child.steps) for child in children) == len(self.steps)
         self._given: dict[Trace, bool] = {}
 
     def admits(self, trace: Trace) -> bool:
         found = self._given.get(trace)
         if found is None:
-            found = self._given[trace] = self.steps.issuperset(trace) and self._judge(trace)
+            found = self._given[trace] = (
+                (not trace or trace[0] in self._first) and self.steps.issuperset(trace) and self._judge(trace)
+            )
         return found
 
+    @cached_property
+    def _first(self) -> frozenset[str]:
+        """I passi con cui puo' cominciare."""
+        if self._block.kind in ("sequence", "loop", "flow"):
+            return self._onward[None].steps
+        return self.steps if self._block.kind == "step" else frozenset().union(*(child._first for child in self._children))
+
     def _judge(self, trace: Trace) -> bool:
-        if self._kind == "choice":
+        kind = self._block.kind
+        if kind == "nothing":
+            return not trace
+        if kind == "step":
+            return len(trace) == 1
+        if kind == "choice":
             return any(child.admits(trace) for child in self._children)
-        if self._kind == "parallel":
+        if kind == "parallel":
+            if not self._apart:
+                return self._paths.admits(trace)
             return all(child.admits(tuple(filter(child.steps.__contains__, trace))) for child in self._children)
-        if self._kind == "sequence":
-            begin = 0
-            for child in self._children:
-                mine = tuple(takewhile(child.steps.__contains__, trace[begin:]))
-                if not child.admits(mine):
-                    return False
-                begin += len(mine)
-            return begin == len(trace)
-        if self._paths is None:
-            self._paths = Paths(self._block)
-        return self._paths.admits(trace)
+        if kind == "sequence" and self._apart:
+            return self._in_order(trace)
+        return self._visits(trace)
+
+    @cached_property
+    def _paths(self) -> Paths:
+        return Paths(self._block)
+
+    def _in_order(self, trace: Trace) -> bool:
+        begin = 0
+        for child in self._children:
+            mine = tuple(takewhile(child.steps.__contains__, trace[begin:]))
+            if not child.admits(mine):
+                return False
+            begin += len(mine)
+        return begin == len(trace)
+
+    @cached_property
+    def _onward(self) -> dict[int | None, _Onward]:
+        """Che cosa viene dopo ogni figlio, e all'inizio (``None``)."""
+        size = len(self._children)
+        links: tuple[tuple[int | None, int | None, int], ...] = self._block.links
+        if self._block.kind == "loop":
+            links = LOOP_LINKS
+        elif self._block.kind == "sequence":
+            links = tuple((begin, end, 1) for begin, end in pairwise([None, *range(size), None]))
+        found: dict[int | None, _Onward] = {}
+        for at in (None, *range(size)):
+            doors, out = entered_from(at, links, lambda child: self._children[child].admits(()))
+            found[at] = _Onward(doors, out, frozenset().union(*(self._children[door]._first for door in doors)))
+        return found
+
+    def _visits(self, trace: Trace) -> bool:
+        """Se il caso si divide in visite ai figli, una dopo l'altra come dicono i collegamenti."""
+        if not trace:
+            return self._onward[None].out
+        # In quali figli si puo' entrare a ogni punto del caso.
+        doors: list[set[int]] = [set() for _ in trace]
+        doors[0] |= self._onward[None].doors
+        for begin, entering in enumerate(doors):
+            for at in entering:
+                child, onward = self._children[at], self._onward[at]
+                if trace[begin] not in child._first:
+                    continue
+                for end in range(begin + 1, len(trace) + 1):
+                    if trace[end - 1] not in child.steps:
+                        break
+                    if end == len(trace):
+                        if onward.out and child.admits(trace[begin:]):
+                            return True
+                    elif trace[end] in onward.steps and not doors[end] >= onward.doors and child.admits(trace[begin:end]):
+                        doors[end] |= onward.doors
+        return False
+
+
+@dataclass(frozen=True, slots=True)
+class _Onward:
+    """Dopo un figlio: in quali si puo' entrare, se si puo' uscire, e con quali passi si comincia dove si entra."""
+
+    doors: set[int]
+    out: bool
+    steps: frozenset[str]

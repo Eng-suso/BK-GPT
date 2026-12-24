@@ -8,11 +8,12 @@ resta da fare. Cio' che resta si ripete spesso, da un caso all'altro, e si calco
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from functools import cached_property
 
 from backend.eventlog.discovery import Block, Trace
 
-_LOOP_LINKS = ((None, 0, 1), (0, 1, 1), (1, 0, 1), (0, None, 1))
+LOOP_LINKS = ((None, 0, 1), (0, 1, 1), (1, 0, 1), (0, None, 1))
 _DONE = 0
 _NOWHERE: frozenset[int] = frozenset()
 
@@ -149,26 +150,12 @@ class Paths:
             return self._all(children)
         if block.kind == "nothing":
             return _DONE
-        links = _LOOP_LINKS if block.kind == "loop" else block.links
+        links = LOOP_LINKS if block.kind == "loop" else block.links
         onward = [self._reached(at, links, children) for at in (*range(len(children)), None)]
         return self._id(("path", (children, tuple(onward)), len(children), _DONE))
 
     def _reached(self, at: int | None, links: tuple, children: tuple[int, ...]) -> tuple[tuple[int, ...], bool]:
-        """I nodi dove si puo' entrare da ``at``, saltando quelli che possono restare vuoti, e se si puo' uscire."""
-        found: set[int] = set()
-        out = False
-        pending = [at]
-        while pending:
-            node = pending.pop()
-            for begin, end, _ in links:
-                if begin != node:
-                    continue
-                if end is None:
-                    out = True
-                elif end not in found:
-                    found.add(end)
-                    if self._ends[children[end]]:
-                        pending.append(end)
+        found, out = entered_from(at, links, lambda node: self._ends[children[node]])
         return tuple(sorted(found)), out
 
     def _row(self, rests: tuple[int, ...]) -> int:
@@ -281,6 +268,25 @@ class Paths:
                         found[step].update(self._id(("path", path, node, then)) for then in following)
         self._next[rest] = found
         return found
+
+
+def entered_from(at: int | None, links: tuple, may_be_empty: Callable[[int], bool]) -> tuple[set[int], bool]:
+    """I nodi dove si puo' entrare da ``at``, saltando quelli che possono restare vuoti, e se si puo' uscire."""
+    found: set[int] = set()
+    out = False
+    pending = [at]
+    while pending:
+        node = pending.pop()
+        for begin, end, _ in links:
+            if begin != node:
+                continue
+            if end is None:
+                out = True
+            elif end not in found:
+                found.add(end)
+                if may_be_empty(end):
+                    pending.append(end)
+    return found, out
 
 
 class Starts:
