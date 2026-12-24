@@ -60,6 +60,8 @@ function ChosenDocuments({ result, onChange }: { result: Documents; onChange: (c
   // Una scelta a meta' resta qui finche' non e' completa: intanto a schermo resta l'ultima risposta.
   const [draft, setDraft] = React.useState<DocumentKind[] | null>(null);
   const recognised = kindsOf(result);
+  // Aperto da solo quando non riconosce niente, e non si chiude a meta' delle scelte.
+  const [startsOpen] = React.useState(recognised.length === 0);
   const kinds = draft ?? (recognised.length ? recognised : Array.from({ length: MIN_KINDS }, () => ({ step: "", cancelledBy: "" })));
   const cancelled = result.kinds.reduce((sum, kind) => sum + kind.cancelled, 0);
   const edit = (next: DocumentKind[]) => {
@@ -78,7 +80,7 @@ function ChosenDocuments({ result, onChange }: { result: Documents; onChange: (c
           <ol className="sim-documents-chain">{recognised.map((kind) => <li key={kind.step}>{kind.step}</li>)}</ol>
         </>
       ) : <InlineNotice title={t(`${KEY}.nothing`)} />}
-      <details className="sim-eventlog-advanced" open={recognised.length === 0 || undefined}>
+      <details className="sim-eventlog-advanced" open={startsOpen || undefined}>
         <summary>{t(`${KEY}.change`)}</summary>
         <ol className="sim-documents-kinds">
           {kinds.map((kind, position) => (

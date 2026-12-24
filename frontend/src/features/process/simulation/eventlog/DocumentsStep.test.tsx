@@ -136,6 +136,14 @@ describe("DocumentsStep", () => {
     expect(screen.getByLabelText("Documento 1")).toBeVisible();
   });
 
+  it("stays open while the choices are not finished: the document number comes after the steps", async () => {
+    http.mockImplementation(async (path: string) => (path.includes("step=") ? answer(path) : { cases: 100, steps: STEPS, kinds: [], pairs: [], references: [], reference: null, amounts: [], flat_amounts: [], amount: null, copies: 0 }));
+    const user = renderStep();
+    await user.selectOptions(await screen.findByLabelText("Documento 1"), "Registra fattura");
+    await user.selectOptions(screen.getByLabelText("Documento 2"), "Paga fattura");
+    expect(await screen.findByLabelText("Numero del documento")).toBeVisible();
+  });
+
   it("compares the totals within the tolerance the client accepts", async () => {
     const user = renderStep();
     await user.selectOptions(await screen.findByLabelText("Importo o quantità"), "Valore ordine");
