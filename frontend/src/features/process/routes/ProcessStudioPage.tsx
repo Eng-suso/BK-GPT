@@ -26,6 +26,7 @@ import { useMacroTrail } from "@/features/projects/macroTrail";
 import { processStatusTone } from "@/features/projects/types";
 import { useProcessSplitQuery } from "../split/api";
 import { SplitBar } from "../split/SplitBar";
+import { familyOf } from "../split/splitPlan";
 import { ProcessWorkspace, type ProcessView } from "../ProcessWorkspace";
 
 // Discussion leads (chat-driven modelling), then the model. Simulation is its
@@ -178,7 +179,9 @@ export function ProcessStudioPage(): React.JSX.Element {
       </>} />
 
       {editing ? <ProcessFormDialog open onOpenChange={setEditing} projectId={project.id} process={process} /> : null}
-      {trail.macro ? <MacroProcessBar macro={trail.macro} processes={trail.processes} back={trail.back} processId={process.id} view={view === "split" ? "canvas" : view} /> : trail.pending ? null : <SplitBar project={project} process={process} view={view} split={splitQ.data} />}
+      {trail.macro ? <MacroProcessBar macro={trail.macro} processes={trail.processes} back={trail.back} processId={process.id} view={view === "split" ? "canvas" : view} /> : null}
+      {/* Le schede della suddivisione cedono il posto a quelle del macroprocesso; la proposta di dividere resta. */}
+      {trail.pending || (trail.macro && familyOf(project.processItems, process.id)) ? null : <SplitBar project={project} process={process} view={view} split={splitQ.data} />}
       <TabsContent value={view} className="min-h-0 flex-1">
         <ProcessWorkspace
           project={project}
