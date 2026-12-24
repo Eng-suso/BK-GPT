@@ -10,6 +10,8 @@ import pytest
 from backend.bpmn import canvas_layout, build_bpmn_semantic_model, compiler, phases, semantic_model_to_bpmn_xml
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.bpmn.soundness import analyze_control_flow
+from backend.eventlog.discovery import Block
+from backend.eventlog.drawing import plan_of
 from backend.process_understanding import (
     ProcessBoundaries,
     ProcessEvent,
@@ -306,3 +308,28 @@ def test_a_name_with_no_free_spot_does_not_cost_the_sheet(monkeypatch):
     drawn = {plane.get("bpmnElement") for plane in root.iter("{http://www.omg.org/spec/BPMN/20100524/DI}BPMNPlane")}
     assert {phase.get("id") for phase in _phases_of(root)} <= drawn
     assert any(flow.get("name") for flow in root.iter(f"{{{NS['b']}}}sequenceFlow"))
+
+
+def _step(name: str) -> Block:
+    return Block("step", 1, name)
+
+
+def _maybe(*blocks: Block) -> Block:
+    return Block("choice", 1, children=(*blocks, Block("nothing", 1)))
+
+
+@pytest.mark.parametrize(("first", "second", "ways"), [(2, 9, 2), (3, 6, 3), (4, 5, 2), (4, 7, 4), (6, 6, 3), (8, 9, 4)])
+def test_a_decision_left_between_two_phases_is_still_a_decision(first, second, ways, monkeypatch):
+    # Un parallelo grande si prende i passaggi della fase seguente, che resta con la sola decisione.
+    def together(area: str, branches: int) -> Block:
+        return Block("parallel", 1, children=tuple(_maybe(_step(f"{area} {n}")) for n in range(branches)))
+
+    process = plan_of(Block("sequence", 1, children=(
+        _step("Apri"), together("Controllo", first), together("Verifica", second),
+        _maybe(*(_step(f"Esito {n}") for n in range(ways))), _maybe(_step("Archivia")),
+    )), title="Pratiche")
+    folded = _paths(normalize_bpmn_for_prosimos(semantic_model_to_bpmn_xml(compiled(process))))
+    monkeypatch.setattr(phases, "MAX_ELEMENTS_IN_ONE_VIEW", 10_000)
+    flat = _paths(normalize_bpmn_for_prosimos(semantic_model_to_bpmn_xml(compiled(process))))
+
+    assert folded == flat
