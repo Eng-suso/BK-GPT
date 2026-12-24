@@ -1,8 +1,8 @@
-import { CONSULTANT, OUTSIDER, localSupabase } from './supabase';
+import { COLLEAGUE, CONSULTANT, OUTSIDER, localSupabase } from './supabase';
 
 /** Crea gli utenti di prova via admin API: i sign-up pubblici sono chiusi. */
 export default async function globalSetup(): Promise<void> {
-  for (const person of [CONSULTANT, OUTSIDER]) await createUser(person);
+  for (const person of [CONSULTANT, COLLEAGUE, OUTSIDER]) await createUser(person);
 }
 
 async function createUser(person: { email: string; password: string }): Promise<void> {
