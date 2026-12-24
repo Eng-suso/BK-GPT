@@ -300,10 +300,16 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
         named = [*((f"test {n}", t) for n, t in enumerate(test)), *((f"base {n}", t) for n, t in enumerate(base))]
         needed = delir.distances(delir.load(made["process"]["id"], "prova.xes", to_xes(named)), paired=bool(base))
     seconds = time.monotonic() - began
+
+    def distances(kind: str, cases: list[tuple[str, ...]]) -> list[Distance]:
+        """Le correzioni per passo: un errore in un caso lungo pesa meno che in uno breve."""
+        found = (needed[f"{kind} {n}"] for n in range(len(cases)))
+        return [(corrections / (len(case) + 1), rarity) for (corrections, rarity), case in zip(found, cases, strict=True)]
+
     return score(
         log,
-        [needed[f"test {n}"] for n in range(len(test))],
-        [needed[f"base {n}"] for n in range(len(base))] or [(0, 0.5)] * len(test),  # ammesso o no: (0, 0) o di piu'
+        distances("test", test),
+        distances("base", base) or [(0, 0.5)] * len(test),  # ammesso o no: (0, 0) o di piu'
         read_truth(folder, test_log(log)),
         seconds=round(seconds, 2),
         steps_drawn=len(group["steps"]),
