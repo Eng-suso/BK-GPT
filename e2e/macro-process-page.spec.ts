@@ -30,6 +30,11 @@ test("from the macroprocess into a drawing, to the next one and back to the same
     if (path === "/v1/workspace/clients/demo/macro-processes") return route.fulfill({ json: macros });
     if (path.endsWith("/process-links")) return route.fulfill({ json: { processes: [], links: [], separate: [] } });
     if (path.endsWith("/map-layout")) return route.fulfill({ json: { views: {} } });
+    if (path.endsWith("/processes/ricezione/split")) return route.fulfill({ json: {
+      process_id: "ricezione", name: "Ricezione", plan_version: 1, recommended: "separate", decision: null, overview_xml: null,
+      phases: ["Scarico", "Controllo"].map((name, index) => ({ id: `f${index}`, name, unit: name, steps: 9 })),
+      proposal: ["Scarico", "Controllo"].map((name, index) => ({ name, unit: name, phase_ids: [`f${index}`] })),
+    } });
     if (path.endsWith("/split")) return route.fulfill({ json: { process_id: path.split("/").at(-2), name: "", plan_version: 0, recommended: "single", phases: [], proposal: [], decision: null, overview_xml: null } });
     const model = processes.find(item => path.endsWith("/" + item.bpmn_model_id));
     if (model) return route.fulfill({ json: { id: model.bpmn_model_id, name: model.name, process_id: model.id, xml: model.xml } });
@@ -71,6 +76,9 @@ test("from the macroprocess into a drawing, to the next one and back to the same
   await expect(strip.getByRole("link", { name: "Ricezione" })).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/processes\/ricezione\?view=canvas&macro=p2p/);
 
+  // La proposta di dividere un processo grande c'e' anche per chi arriva da qui.
+  await expect(page.getByText("Suddivisione consigliata: 2 processi")).toBeVisible();
+
   await page.getByRole("button", { name: "Torna a «Dalla richiesta al pagamento»" }).click();
   await expect(members.nth(2)).toHaveAttribute("data-selected", "true");
   await expect(members.nth(2).getByRole("link", { name: "Ricezione" })).toBeFocused();
@@ -80,6 +88,8 @@ test("from the macroprocess into a drawing, to the next one and back to the same
   await members.nth(1).getByRole("link", { name: "Ordini" }).click();
   await expect(strip).toBeVisible();
   await page.goBack();
+  await expect(members.nth(1)).toHaveAttribute("data-selected", "true");
+  await expect(members.nth(2)).not.toHaveAttribute("data-selected", "true");
   await expect(members.nth(1).getByRole("link", { name: "Ordini" })).toBeFocused();
   await expect.poll(where).toEqual(before);
 });
