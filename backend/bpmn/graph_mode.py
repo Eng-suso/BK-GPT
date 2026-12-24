@@ -21,7 +21,12 @@ from backend.bpmn._helpers import source_ref_id, xml_id
 from backend.bpmn.collaboration import lane_for_step
 from backend.bpmn.flow_registry import FlowRegistry
 from backend.bpmn.models import BPMNFlowNode
-from backend.process_understanding import ProcessUnderstanding
+from backend.process_understanding import ProcessStep, ProcessUnderstanding
+
+
+def started_by_event(step: ProcessStep) -> bool:
+    """Un passaggio che parte da un evento e non dal flusso: un sotto-processo a evento o una compensazione."""
+    return step.type == "event_subprocess" or bool(step.compensates_step_id)
 
 
 def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
@@ -50,7 +55,8 @@ def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
         return False
     if not any(event.type == "end" for event in process.events):
         return False
-    nodes = {step.id for step in process.steps} | {event.id for event in process.events} | {
+    on_flow = [step.id for step in process.steps if not started_by_event(step)]
+    nodes = set(on_flow) | {event.id for event in process.events} | {
         decision.id for decision in process.decisions
     }
     if not nodes <= touched:
@@ -59,7 +65,7 @@ def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
     # un piano da ricucire, non un grafo da copiare.
     sources = {edge.source_id for edge in process.flow_edges if edge.kind == "sequence"}
     targets = {edge.target_id for edge in process.flow_edges if edge.kind == "sequence"}
-    return all(step.id in sources and step.id in targets for step in process.steps)
+    return all(step_id in sources and step_id in targets for step_id in on_flow)
 
 
 def compile_graph(
@@ -117,6 +123,8 @@ def compile_graph(
     performers = process.actors if shaped else []
     decisions = {decision.id for decision in process.decisions}
     for step in process.steps:
+        if started_by_event(step):
+            continue
         node = BPMNFlowNode(
             id=xml_id(step.id, "Task", used_ids),
             type=c._task_type(step, performers),

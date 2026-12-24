@@ -1,15 +1,32 @@
 # Dove siamo adesso
 
+## Divisione di un processo grande: proposta, scelta, una scheda per processo (2026-12-24, fatto)
+
+Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
+
+- **Schermate** (`frontend/src/features/process/split/`): avviso sul processo che conviene dividere, vista `?view=split` «Suddivisione» con
+  struttura, livello di dettaglio e processi modificabili (nome, unità, unisci, dividi), poi «Mappa dei processi» e schede in alto.
+- **Backend**: `workspace_services/process_split.py`, `workspace_database/process_splits.py`, `bpmn/parts.py`, migrazione workspace `0057_process_split`.
+- Il disegno di un processo nato da qui si genera la prima volta che si apre (`ProcessDrawing.tsx`): da 2 a 35 secondi, senza modello.
+- Corretto intanto: nei disegni in sola lettura (Review, Simulazione, mappa) il clic su un elemento finiva sullo sfondo.
+- **Restano**: F2, collegamenti salvati e frecce fra i processi nati dalla suddivisione; la prova con un consulente vero.
+- Prova: `pytest tests/workspace/test_process_split_api.py tests/bpmn/test_process_parts.py`, `e2e/process-split.spec.ts`. Schermate: `ux/divisione-processo/`.
+
 ## BENCH-PDC: disegno dai dati oltre lo stato dell'arte (2026-12-24, in corso)
 
 PR #299, branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e negativi almeno al 98% su **tutte** le edizioni del Process
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
 
 - Metodo: `backend/eventlog/adaptive.py`. Correzioni minime per caso: `alignment.py`. Misura sul prodotto: `scripts/benchmark_pdc.py`.
-- Sul prodotto, prima versione del metodo: 2016 F 87,7, 2017 F 72,7, 2019 F 92,5 (10 log ciascuna). Metodo vecchio, a campione: 2025 F 62,8, 2022 F 76,2,
-  2020 F 42,5. La versione unita è diversa e va ancora misurata sul prodotto.
-- Versione unita, prova interna su pochi log (**non è il prodotto**): 2016 88,8, 2017 72,5, 2019 93,0, 2020 88,4, 2021 97,6, 2022 76,7, 2025 88,1.
-- **Prossimi passi**: regole di distanza per decidere le parità (+4 punti sul 2025 in prova), passi ripetuti in punti diversi, scelte che
+- **Sul prodotto** (2026-12-24, commit `f40cf152`, 71 log a campione, `bench-pdc/`): F 2016 89,8, 2017 85,7, 2019 94,5, 2020 94,9, 2021 97,0,
+  2022 94,6, 2025 88,9; media 92,2. Metodo vecchio, a campione: 2025 62,8, 2022 76,2, 2020 42,5. Il campione 2025 è di 10 log su 288: non
+  si confronta ancora con il 91,8 di Pyrrhus. Tempo medio per log da 9 s (2022) a 54 s (2021), obiettivo 4.
+- Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
+- Dopo quella misura è cambiato il criterio della quota dei percorsi rari: in prova interna media 93,0, sul prodotto **da misurare**.
+- **BPI 2019, 7 gruppi della PR #301, `main` contro questo metodo** (motore, non schermate): precision uguale in cinque gruppi, il principale
+  resta 0,901. «Fattura dopo la merce · Standard» 0,339 → 0,456 con 86% di casi che seguono. Peggiora «fattura dopo · Framework» (494 casi): seguono il 78% invece del 97%.
+  Metodo e impaginazione dei 7 gruppi durano circa 10 s in tutto: i 258 s della creazione vengono da altro, da cercare.
+- **Prossimi passi**: precision dei disegni, i 258 s della creazione, passi ripetuti in punti diversi, scelte che
   dipendono da scelte lontane, rami inclusivi, disegno troppo potato sui log puliti (2017, 2022). Poi misura intera sul prodotto.
 - Limite noto: su Sepsis e BPIC 2012 il disegno segue molti più casi ma ha più incroci ed è meno preciso.
 - Consegna del concorso entro l'8 gennaio 2027: Sohayb deve chiedere il link a Eric Verbeek.
@@ -47,9 +64,7 @@ Branch `claude/sleepy-galileo-g7a3l5`, unione chiesta da Sohayb. Prima prova dal
 - Doppioni riletti fase per fase dal vivo: da 187 a 176 passaggi. Percorso completo: 425 s, 44 rilievi di conformità; «Integra nel
   disegno» **non riuscito** perché il progetto OpenAI ha raggiunto di nuovo il limite.
 - Da controllare: «Contabilizzare la fattura» prosegue in «Ordine e conferma fornitore», un passaggio sospetto.
-- **Prossimo passo, richiesto da Sohayb**: processi separati e collegati (ADR-002 § 9). Fatta la proposta dei confini
-  (`backend/agents/process_split.py`), non ancora collegata a API e schermata. Seguono collegamenti salvati, domanda al
-  consulente con livello di dettaglio, creazione dei processi, apertura in una scheda.
+- Processi separati, richiesti da Sohayb: fatti (sezione in cima). Mancano i collegamenti salvati (F2).
 - Sohayb ha confermato i sei processi come riferimento. DeliR parla da esperto e non nomina il catalogo (`EXPERT_VOICE`, `graphs/common.py`).
 - Scheda esperta degli acquisti (`backend/frameworks/expertise/acquisti.json`, lettura in `docs/product/schede-esperte/acquisti.md`): 30
   passaggi, 24 controlli (19 da due guide pubbliche, 5 da confermare), 19 indicatori, 28 domande. **Resta fuori dalle chat finché Sohayb non la

@@ -370,7 +370,7 @@ def register_process_source_text(
 
     taken = {
         provenance.normalize(source["name"])
-        for source in workspace_database.list_project_sources(project_id)
+        for source in workspace_database.list_project_sources(project_id, read_by_process=process_id)
         if source.get("process_id") == process_id
     }
     name, copy = title, 2

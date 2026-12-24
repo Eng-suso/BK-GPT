@@ -469,9 +469,17 @@ export class DeliRCanvas {
         const canvas = this.diagram.get<CanvasService>("canvas"), host = canvas.getContainer(), svg = host.querySelector("svg")!;
         let start: Point | null = null;
         const down = (event: PointerEvent) => { if (event.button !== 0 && event.button !== 1)
-            return; start = { x: event.clientX, y: event.clientY }; svg.setPointerCapture(event.pointerId); };
+            return; start = { x: event.clientX, y: event.clientY }; };
         const move = (event: PointerEvent) => { if (!start)
-            return; canvas.scroll({ dx: event.clientX - start.x, dy: event.clientY - start.y }); start = { x: event.clientX, y: event.clientY }; };
+            return;
+            if (!svg.hasPointerCapture(event.pointerId)) {
+                // Il puntatore si cattura solo trascinando: catturarlo alla pressione
+                // porterebbe allo sfondo anche il clic su un elemento.
+                if (!event.buttons) { start = null; return; }
+                if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) return;
+                svg.setPointerCapture(event.pointerId);
+            }
+            canvas.scroll({ dx: event.clientX - start.x, dy: event.clientY - start.y }); start = { x: event.clientX, y: event.clientY }; };
         const up = () => { start = null; };
         const wheel = (event: WheelEvent) => { event.preventDefault(); const box = host.getBoundingClientRect(); if (event.ctrlKey || event.metaKey)
             canvas.zoom(Math.max(.2, Math.min(4, canvas.zoom() * Math.exp(-event.deltaY * .0015))), { x: event.clientX - box.left, y: event.clientY - box.top });

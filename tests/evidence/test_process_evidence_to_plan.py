@@ -408,7 +408,7 @@ def test_the_source_set_does_not_flap_when_the_claim_projection_does(monkeypatch
     from backend.toolsets import process_memory
     from backend.workspace_services import source_document
 
-    monkeypatch.setattr(nodes.workspace_database, "list_project_sources", lambda _project_id: _workspace_sources())
+    monkeypatch.setattr(nodes.workspace_database, "list_project_sources", lambda _project_id, **_: _workspace_sources())
     monkeypatch.setattr(
         source_document,
         "source_document",

@@ -175,6 +175,7 @@ BODIES: dict[str, Body] = {
     "PUT /processes/{process_id}/consulting-plan": lambda a: {"json": {"revision": 0}},
     "POST /processes/{process_id}/impact-review/actions": lambda a: {"json": {
         "id": str(uuid.uuid4()), "node_id": "T1", "base_revision": "0" * 64, "kind": "candidate", "title": "t", "detail": "d"}},
+    "PUT /processes/{process_id}/split": lambda a: {"json": {"choice": "single", "plan_version": 1}},
     "PATCH /clients/{client_id}": lambda a: {"json": {"name": "Preso"}},
     "PATCH /projects/{project_id}": lambda a: {"json": {"name": "Preso"}},
     "PATCH /processes/{process_id}": lambda a: {"json": {"name": "Preso"}},

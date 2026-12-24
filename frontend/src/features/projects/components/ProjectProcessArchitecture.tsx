@@ -12,6 +12,7 @@ import { SegmentedControl } from "@/ui/segmented-control";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { useClientProcessesQuery } from "../api";
 import { boundaryKey } from "@/features/process/bpmn/processBoundaries";
+import { withoutDivided } from "@/features/process/split/splitPlan";
 import { useProcessBoundaries } from "../processHandoffs";
 import { usePassages } from "../processLinks";
 import { CompanyProcessLandscape } from "./CompanyProcessLandscape";
@@ -26,7 +27,8 @@ const NONE: ProjectProcess[] = [];
 function useScopedProcesses(project: Project, scope: Scope) {
   const company = scope === "company";
   const query = useClientProcessesQuery(project.clientId, company);
-  const processes = company ? (query.data ?? NONE) : project.processItems;
+  const found = company ? (query.data ?? NONE) : project.processItems;
+  const processes = useMemo(() => withoutDivided(found), [found]);
   const { boundaries, busy, failed } = useProcessBoundaries(processes);
   const { passages, indirect, setAside, logs, query: links } = usePassages(project.clientId, processes, boundaries);
   return {
