@@ -37,6 +37,7 @@ from backend.schemas.eventlog import (
     ChooseLinkRequest,
     Delimiter,
     DocumentCasesResponse,
+    MAX_MORE_COLUMNS,
     DrawingDetail,
     DrawnProcessResponse,
     DrawProcessRequest,
@@ -317,11 +318,12 @@ def list_event_log_document_cases(
 def get_event_log_groups(
     event_log_id: str,
     column: str | None = Query(None, max_length=500),
+    also: list[str] = Query(default_factory=list, max_length=MAX_MORE_COLUMNS),
     detail: DrawingDetail = Query("balanced"),
 ) -> EventLogSplitResponse:
-    """I gruppi di casi che una colonna distingue, con i passi del disegno che ognuno avrebbe."""
+    """I gruppi di casi che una colonna, o piu' colonne insieme, distinguono, con i passi del disegno che ognuno avrebbe."""
     with _choices_on_log():
-        return drawn_processes.groups(event_log_id, column=column, detail=detail)
+        return drawn_processes.groups(event_log_id, column=column, also=also if column else (), detail=detail)
 
 
 @router.post(

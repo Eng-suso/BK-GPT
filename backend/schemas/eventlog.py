@@ -7,7 +7,7 @@ una sola definizione, validata al confine.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -411,6 +411,8 @@ class DocumentCasesResponse(BaseModel):
 
 
 DrawingDetail = Literal["essential", "balanced", "detailed"]
+#: Colonne di segmentazione oltre alla prima.
+MAX_MORE_COLUMNS = 2
 
 
 class SplitColumnResponse(BaseModel):
@@ -454,13 +456,17 @@ class DrawProcessRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     column: str | None = Field(default=None, max_length=500)
-    value: str | None = Field(default=None, max_length=1000)
+    # Altre colonne: il valore e' la combinazione, come la dice EventLogSplitResponse.
+    also: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=MAX_MORE_COLUMNS)
+    value: str | None = Field(default=None, max_length=2000)
     detail: DrawingDetail = "balanced"
 
     @model_validator(mode="after")
     def _column_with_value(self):
         if (self.column is None) != (self.value is None):
             raise ValueError("indica la colonna e il suo valore, o nessuno dei due")
+        if self.also and self.column is None:
+            raise ValueError("indica prima la colonna principale")
         return self
 
 

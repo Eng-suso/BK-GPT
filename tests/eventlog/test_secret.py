@@ -185,6 +185,19 @@ def test_m4_every_case_is_in_one_group(dice: random.Random) -> None:
     assert result.ungrouped_cases == result.other_groups == 0
 
 
+def test_m4_two_columns_make_the_groups_together(dice: random.Random) -> None:
+    rows: list[Row] = []
+    for case in range(300):
+        group, number = dice.choice(("nord", "sud", "")), dice.choice(("1", "2"))
+        rows += [(f"c{case}", step, case * 100 + at, group, number) for at, step in enumerate(dice.choices("abcd", k=4))]
+    pairs = Counter((events[0][3], events[0][4]) for events in _by_case(rows).values())
+    want = {f"{group} · {number}": count for (group, number), count in pairs.items() if group and count >= 10}
+
+    result = split_groups(*_read(rows), MAPPING, column="gruppo", also=("numero",), detail="balanced")
+    assert {group.value: group.cases for group in result.groups} == want
+    assert result.ungrouped_cases == sum(count for (group, _), count in pairs.items() if not group)
+
+
 def test_m4_the_full_drawing_admits_every_case(dice: random.Random) -> None:
     # Pochi percorsi diversi: per essere certi che il disegno ne ammetta uno si prova ogni sua strada.
     steps = "abcd"[: dice.randint(2, 4)]

@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import PurePath
 
 from backend.eventlog import jobs, questions, storage, workbench
+from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
 from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
 from backend.eventlog.split import Detail
@@ -36,7 +38,7 @@ logger = logging.getLogger(__name__)
 BPMN_SOURCE = "event_log"
 
 
-def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLogSplitResponse:
+def groups(event_log_id: str, *, column: str | None, also: Sequence[str] = (), detail: Detail) -> EventLogSplitResponse:
     """I gruppi di casi del log, con i passi che starebbero nel disegno di ognuno.
 
     Raises:
@@ -45,11 +47,11 @@ def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLog
         ValueError: il log non e' mappato o non ha eventi validi.
     """
     _log, file, mapping = mapped_log(event_log_id)
-    found = workbench.run(file, mapping, questions.split_groups, column=column, detail=detail)
+    found = workbench.run(file, mapping, questions.split_groups, column=column, also=tuple(also), detail=detail)
     drawn = storage.processes_drawn_from(event_log_id)
     return EventLogSplitResponse(
         columns=[SplitColumnResponse(name=name, groups=count) for name, count in found.columns],
-        column=column,
+        column=_label(column, also),
         detail=detail,
         groups=[
             SplitGroupResponse(
@@ -60,7 +62,7 @@ def groups(event_log_id: str, *, column: str | None, detail: Detail) -> EventLog
                 left_out=[ComparisonEndingResponse(**asdict(step)) for step in group.sketch.left_out],
                 processes=[
                     DrawnProcessRef(id=process_id, name=name)
-                    for process_id, name in drawn.get(_origin(event_log_id, column, group.value), [])
+                    for process_id, name in drawn.get(_origin(event_log_id, _label(column, also), group.value), [])
                 ],
             )
             for group in found.groups
@@ -86,7 +88,7 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
     if source is None:
         raise EventLogNotFound(event_log_id)
     part = workbench.run(
-        file, mapping, questions.cut_out, column=request.column, value=request.value, detail=request.detail
+        file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
     )
     drawing = draw(part.sketch.block, name=request.name)
     # Sulla mappa sta dove sta il processo da cui viene.
@@ -107,7 +109,7 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
             payload=part.payload,
             columns=tuple(log.columns),
             row_count=part.rows,
-            origin=_origin(event_log_id, request.column, request.value),
+            origin=_origin(event_log_id, _label(request.column, request.also), request.value),
         ))
         if stored is None:
             raise EventLogNotFound(event_log_id)
@@ -134,6 +136,11 @@ def _undo(process_id: str) -> None:
         delete_process(process_id)
     except Exception:  # noqa: BLE001 - conta l'errore di prima, che sta gia' salendo
         logger.warning("processo %s creato a meta' e non tolto", process_id, exc_info=True)
+
+
+def _label(column: str | None, also: Sequence[str]) -> str | None:
+    """Le colonne scelte come le legge il consulente, unite come i loro valori."""
+    return None if column is None else GROUP_JOINER.join(dict.fromkeys((column, *also)))
 
 
 def _origin(event_log_id: str, column: str | None, value: str | None) -> EventLogOrigin:

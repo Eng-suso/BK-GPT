@@ -169,7 +169,7 @@ def compare_groups(
     for column in group_by:
         if column not in columns:
             raise UnknownChoice(f"La colonna «{column}» non divide i casi in gruppi confrontabili.")
-    group_of = _combined([columns[column] for column in dict.fromkeys(group_by)]) if group_by else None
+    group_of = combined([columns[column] for column in dict.fromkeys(group_by)]) if group_by else None
 
     endings = {case: last_event(events).activity for case, events in cases.items()}
     closing = tuple(dict.fromkeys(closed_by)) or (Counter(endings.values()).most_common(1)[0][0],)
@@ -230,7 +230,7 @@ def case_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> dict[str
     return found
 
 
-def _combined(columns: list[dict[str, str]]) -> dict[str, str]:
+def combined(columns: list[dict[str, str]]) -> dict[str, str]:
     """Il gruppo di ogni caso: i valori delle colonne scelte. Vuoto se ne manca uno."""
     return {
         case: GROUP_JOINER.join(values) if all(values := [column[case] for column in columns]) else ""

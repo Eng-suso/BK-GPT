@@ -100,6 +100,39 @@ def test_a_group_becomes_a_process_of_its_own(client):
     assert [group["processes"] for group in groups] == [[], [{"id": new_id, "name": "Acquisti di servizi"}]]
 
 
+def _two_columns() -> bytes:
+    rows = [
+        [f"{kind}{site}{n}", step, f"2026-03-02 {8 + index:02d}:00", kind, site]
+        for kind, site, cases in (("Merci", "Roma", 30), ("Merci", "Bari", 20), ("Servizi", "Roma", 15), ("Servizi", "", 2))
+        for n in range(cases) for index, step in enumerate(("Ordina", "Ricevi" if kind == "Merci" else "Approva", "Paga"))
+    ]
+    out = io.StringIO()
+    csv.writer(out).writerows([["Ordine", "Passo", "Quando", "Tipo", "Sede"], *rows])
+    return out.getvalue().encode()
+
+
+def test_two_columns_together_make_the_groups_and_their_processes(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log_id = _upload(client, headers, process_id, _two_columns(), name="acquisti.csv").json()["id"]
+    assert client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers).status_code == 200
+
+    body = _groups(client, headers, log_id, column="Tipo", also=["Sede"]).json()
+    assert body["column"] == "Tipo · Sede" and body["ungrouped_cases"] == 2
+    assert [(group["value"], group["cases"]) for group in body["groups"]] == [("Merci · Roma", 30), ("Merci · Bari", 20), ("Servizi · Roma", 15)]
+
+    made = _create(client, headers, log_id, name="Merci Bari", column="Tipo", also=["Sede"], value="Merci · Bari")
+    assert made.status_code == 201, made.text
+    assert made.json()["event_log"]["row_count"] == 60
+    assert made.json()["event_log"]["origin"] == {"event_log_id": log_id, "column": "Tipo · Sede", "value": "Merci · Bari"}
+    groups = _groups(client, headers, log_id, column="Tipo", also=["Sede"]).json()["groups"]
+    assert [len(group["processes"]) for group in groups] == [0, 1, 0]
+
+    assert _groups(client, headers, log_id, column="Tipo", also=["Altro"]).status_code == 422
+    assert _groups(client, headers, log_id, column="Tipo", also=["Sede"] * 3).status_code == 422
+    assert _create(client, headers, log_id, name="X", also=["Sede"]).status_code == 422
+
+
 def test_the_file_of_a_group_keeps_every_original_row(client):
     headers = _tenant()
     _, log_id = _mapped(client, headers)
