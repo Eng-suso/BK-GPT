@@ -30,6 +30,7 @@ Modello:
 - Review: 5 rilievi, corretti con la loro prova: la proposta di dividere spariva arrivando da un macroprocesso; un aggiornamento non riuscito
   toglieva la pagina; Indietro segnava il processo sbagliato; oltre 500 riquadri si perdevano le posizioni degli altri macroprocessi;
   eliminando compariva «non trovato». `security-review` non serve: nessun accesso ai dati cambiato.
+- CI, Safari: al ritorno la riga era 60 px più in alto. La mappa nasceva alta il minimo e cresceva dopo → si misura prima di mostrarsi.
 - Altre sessioni aperte (#302, #305): in comune solo `HANDOFF.md`.
 - Limiti: ADR-002 § 11. Schermate: `docs/vpt/ux/F3/`.
 
