@@ -12,7 +12,7 @@ import { useClientsQuery } from "@/features/clients/api";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { Surface } from "@/ui/surface";
-import { useClientProcessesQuery, useMacroProcessesQuery } from "../api";
+import { useClientProcessesQuery, useMacroProcessesQuery, useMapLayout } from "../api";
 import { FlowNote, PassageProof } from "../components/FlowProof";
 import { MacroProcessDialog } from "../components/MacroProcessDialog";
 import { MacroProcessLinks } from "../components/MacroProcessLinks";
@@ -85,8 +85,9 @@ function MacroProcessView({ macro, macros, everyProcess }: { macro: MacroProcess
   const listTitle = useId();
   const childrenTitle = useId();
 
-  // Prima dei collegamenti la pagina e' piu' corta, e il punto di prima potrebbe non esserci ancora.
-  const settled = !flow.busy && !flow.handoffs.isPending && !flow.links.isPending;
+  // Prima della mappa e dei collegamenti la pagina e' piu' corta, e il punto di prima potrebbe non esserci ancora.
+  const mapReady = useMapLayout(clientId, "inside").ready;
+  const settled = mapReady && !flow.busy && !flow.handoffs.isPending && !flow.links.isPending;
   const restored = useRef(false);
   useEffect(() => {
     if (!settled || restored.current || !page.current) return;
