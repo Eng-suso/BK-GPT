@@ -15,7 +15,9 @@ import {
   runSensitivityStudy,
 } from "./simulationApi";
 import type { ScenarioTemplate, SimulationClaims, SimulationParameters, SimulationRun } from "./simulationTypes";
-import { prefillDraft, suggestionKey } from "./parameterReview";
+import type { MeasuredParameters } from "./eventlog/eventLogTypes";
+import { useMeasuredParameters } from "./eventlog/useEventLogImport";
+import { prefillDraft, prefillMeasured, suggestionKey } from "./parameterReview";
 import {
   loadScenarioDraft,
   parseScenarioDraft,
@@ -76,6 +78,8 @@ export type ScenarioLab = {
   /** I valori letti in interviste e documenti, per l'AS-IS; null finché non arrivano o per un'alternativa. */
   parameters: SimulationParameters | null;
   parametersLoading: boolean;
+  /** I valori misurati sull'ultimo event log del processo, per l'AS-IS. */
+  measured: MeasuredParameters | null;
   draft: ScenarioDraft;
   updateDraft: (next: ScenarioDraft) => void;
   provenance: ScenarioProvenance | null;
@@ -121,7 +125,7 @@ export type ScenarioLab = {
 export function useScenarioLab(): ScenarioLab {
   const { t } = useTranslation("process");
   const queryClient = useQueryClient();
-  const { process, runs: sectionRuns, refetchRuns, activeRunId, selectRun } = useSimulationSection();
+  const { process, processId, runs: sectionRuns, refetchRuns, activeRunId, selectRun } = useSimulationSection();
   const bpmnModelId = process.bpmnModelId;
   const [params, setParams] = useSearchParams();
 
@@ -353,21 +357,29 @@ export function useScenarioLab(): ScenarioLab {
     [bpmnModelId, selectedScenario, flushSave],
   );
 
-  // I valori delle interviste entrano da soli nell'AS-IS, solo dove nessuno ha ancora scritto.
+  // I valori delle interviste e del log entrano da soli nell'AS-IS, solo dove nessuno ha ancora scritto.
   const onAsIs = selectedScenario ? selectedScenario.kind === "baseline" : workspaceQuery.isError;
   const parameters = onAsIs ? parametersQuery.data ?? null : null;
+  const measuredQuery = useMeasuredParameters(processId);
+  const measured = onAsIs ? measuredQuery.data ?? null : null;
+  const interviewsRead = parameters !== null || parametersQuery.isError;
   React.useEffect(() => {
-    if (!parameters || !template) return;
-    const key = `${bpmnModelId}:${suggestionKey(parameters.proposals)}`;
-    if (prefilled.has(key)) return;
+    // Prima le interviste, poi il log dove non hanno detto niente: finché si leggono, il log aspetta.
+    if (!onAsIs || !template || !interviewsRead) return;
+    const log = measured?.event_log ?? null;
+    const saidKey = parameters && `${bpmnModelId}:${suggestionKey(parameters.proposals)}`;
+    const logKey = log && `${bpmnModelId}:${log.id}:${log.mapped_at}`;
+    const isNew = (key: string | null) => key !== null && !prefilled.has(key);
+    if (!isNew(saidKey) && !isNew(logKey)) return;
     const frame = window.requestAnimationFrame(() => {
-      if (prefilled.has(key)) return;
-      prefilled.add(key);
-      const next = prefillDraft(draft, parameters.proposals);
+      let next = draft;
+      if (parameters && isNew(saidKey)) next = prefillDraft(next, parameters.proposals);
+      if (measured && log && isNew(logKey)) next = prefillMeasured(next, measured.parameters, log);
+      for (const key of [saidKey, logKey]) if (key) prefilled.add(key);
       if (next !== draft) updateDraft(next);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [parameters, template, bpmnModelId, draft, updateDraft]);
+  }, [onAsIs, parameters, interviewsRead, measured, template, bpmnModelId, draft, updateDraft]);
 
   const mutate = React.useCallback(async (action: () => Promise<ScenarioWorkspace>): Promise<ScenarioWorkspace | null> => {
     await flushSave();
@@ -580,6 +592,7 @@ export function useScenarioLab(): ScenarioLab {
     claims: claimsQuery.data ?? null,
     parameters,
     parametersLoading: onAsIs && parametersQuery.isLoading,
+    measured,
     draft,
     updateDraft,
     provenance,

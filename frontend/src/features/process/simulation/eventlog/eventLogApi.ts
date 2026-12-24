@@ -11,6 +11,7 @@ import {
   eventLogSplitSchema,
   eventLogPreviewSchema,
   eventLogSchema,
+  measuredParametersSchema,
   eventLogTemplateListSchema,
   eventLogTemplateSchema,
   uploadedEventLogSchema,
@@ -26,6 +27,7 @@ import {
   type EventLogAnalysis,
   type EventLogPreview,
   type EventLogTemplate,
+  type MeasuredParameters,
   type UploadedEventLog,
 } from "./eventLogTypes";
 
@@ -66,6 +68,17 @@ export async function uploadEventLog(processId: string, file: File, onProgress?:
 export async function fetchEventLogs(processId: string): Promise<EventLog[]> {
   const raw = await http<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`);
   return eventLogListSchema.parse(raw);
+}
+
+/** I log di tutti i processi del progetto, per la scheda Fonti. */
+export async function fetchProjectEventLogs(projectId: string): Promise<EventLog[]> {
+  const raw = await http<unknown>(`${BASE}/projects/${encodeURIComponent(projectId)}/event-logs`);
+  return eventLogListSchema.parse(raw);
+}
+
+export async function fetchMeasuredParameters(processId: string): Promise<MeasuredParameters> {
+  const raw = await http<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/measured-parameters`);
+  return measuredParametersSchema.parse(raw);
 }
 
 export async function fetchEventLogPreview(eventLogId: string, delimiter?: Delimiter, offset = 0, limit = 20): Promise<EventLogPreview> {

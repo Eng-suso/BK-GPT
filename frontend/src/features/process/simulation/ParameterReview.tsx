@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ClipboardCopy, RotateCcw } from "lucide-react";
+import { Check, ClipboardCopy, Gauge, RotateCcw } from "lucide-react";
 
 import { EmptyState } from "@/components/feedback";
 import { StatusIndicator, type StatusTone } from "@/components/status";
@@ -9,36 +9,42 @@ import { Input } from "@/ui/input";
 
 import {
   applyAlternative,
+  applyMeasured,
+  applyMeasuredRows,
   confirmParameter,
   confirmParameters,
   confirmableKeys,
   editParameter,
+  measurableRows,
   parameterRows,
   validParameter,
+  type MeasuredLog,
   type ParameterRow,
   type ParameterStatus,
 } from "./parameterReview";
+import type { MeasuredParameters } from "./eventlog/eventLogTypes";
 import type { ScenarioDraft } from "./simulationScenario";
 import type { ScenarioTemplate, SimulationParameters } from "./simulationTypes";
-import { useRealProcessing } from "./useSourceConflicts";
 
 const TONE: Record<ParameterStatus, StatusTone> = { review: "warning", missing: "pending", confirmed: "ok" };
 
 /** La prima sezione dello scenario: i valori da verificare, quelli che mancano e quelli confermati. */
-export function ParameterReview({ template, draft, parameters, loading, onChange }: {
+export function ParameterReview({ template, draft, parameters, loading, measured, onChange }: {
   template: ScenarioTemplate | null;
   draft: ScenarioDraft;
   parameters: SimulationParameters | null;
   loading: boolean;
+  measured: MeasuredParameters | null;
   onChange: (next: ScenarioDraft) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("process");
-  const measured = useRealProcessing();
+  const log = measured?.event_log ?? null;
   const [copied, setCopied] = React.useState(false);
-  const rows = parameterRows({ draft, template, proposals: parameters?.proposals ?? [], measured: measured.byElement });
+  const rows = parameterRows({ draft, template, proposals: parameters?.proposals ?? [], measured: measured?.parameters ?? [] });
   const of = (status: ParameterStatus) => rows.filter((row) => row.status === status);
   const [review, missing, confirmed] = [of("review"), of("missing"), of("confirmed")];
   const ready = confirmableKeys(rows);
+  const measurable = log ? measurableRows(rows) : [];
   const questions = [...missing, ...review.filter((row) => row.reasons.includes("conflict"))];
 
   const copy = async () => {
@@ -53,7 +59,7 @@ export function ParameterReview({ template, draft, parameters, loading, onChange
 
   const list = (items: ParameterRow[], label: string) => (
     <ul aria-label={label} className="grid gap-2">
-      {items.map((row) => <Row key={row.key} row={row} draft={draft} logName={measured.logName} onChange={onChange} />)}
+      {items.map((row) => <Row key={row.key} row={row} draft={draft} log={log} onChange={onChange} />)}
     </ul>
   );
 
@@ -61,12 +67,18 @@ export function ParameterReview({ template, draft, parameters, loading, onChange
     <div className="grid gap-4" data-parameter-review>
       <div className="grid gap-2">
         <p className="text-sm text-muted-foreground">{t("simulation.review.intro")}</p>
+        {log && <p className="text-sm text-foreground">{t("simulation.review.log", { log: log.name })}</p>}
         {loading && <p role="status" className="text-sm text-muted-foreground">{t("simulation.review.loading")}</p>}
         {parameters?.method === "lexical" && parameters.sources > 0 && <p className="text-sm text-[var(--state-warning-text)]">{t("simulation.review.lexical")}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" disabled={ready.length === 0} onClick={() => onChange(confirmParameters(draft, ready))}>
             <Check aria-hidden className="size-4" />{t("simulation.review.confirmAll", { count: ready.length })}
           </Button>
+          {log && measurable.length > 0 && (
+            <Button type="button" size="sm" variant="outline" onClick={() => onChange(applyMeasuredRows(draft, measurable, log))}>
+              <Gauge aria-hidden className="size-4" />{t("simulation.review.useAllMeasured", { count: measurable.length })}
+            </Button>
+          )}
           <Button type="button" size="sm" variant="outline" disabled={questions.length === 0} onClick={() => void copy()}>
             <ClipboardCopy aria-hidden className="size-4" />{t("simulation.review.copyRequests", { count: questions.length })}
           </Button>
@@ -96,7 +108,7 @@ function Group({ title, count, hint, children }: { title: string; count: number;
   );
 }
 
-function Row({ row, draft, logName, onChange }: { row: ParameterRow; draft: ScenarioDraft; logName: string; onChange: (next: ScenarioDraft) => void }) {
+function Row({ row, draft, log, onChange }: { row: ParameterRow; draft: ScenarioDraft; log: MeasuredLog | null; onChange: (next: ScenarioDraft) => void }) {
   const { t, i18n } = useTranslation("process");
   const amount = (value: number) => `${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value)} ${t(`simulation.review.unit.${row.kind}`)}`;
   const label = t(`simulation.review.kind.${row.kind}`);
@@ -106,7 +118,8 @@ function Row({ row, draft, logName, onChange }: { row: ParameterRow; draft: Scen
   // Una lettura in uso si mostra come fonte; più letture, o una non inserita, sono una scelta.
   const inUse = row.origin === "interview";
   const choices = inUse ? [] : row.alternatives;
-  const gap = row.measured !== null && row.value > 0 ? Math.round(((row.measured - row.value) / row.value) * 100) : null;
+  const { measured } = row;
+  const gap = row.gap === null ? 0 : Math.round(row.gap * 100);
 
   return (
     <li data-parameter={row.key} className="grid gap-2 rounded-lg border border-border bg-card p-3">
@@ -120,7 +133,7 @@ function Row({ row, draft, logName, onChange }: { row: ParameterRow; draft: Scen
       <div className="flex flex-wrap items-center gap-2">
         <ValueInput key={row.value} value={row.value} label={full} valid={valid} onCommit={(value) => onChange(editParameter(draft, row.key, value))} />
         <span className="text-sm text-muted-foreground">{t(`simulation.review.unit.${row.kind}`)}</span>
-        {row.status !== "confirmed" && choices.length === 0 && (
+        {row.status !== "confirmed" && (choices.length === 0 || row.origin === "log") && (
           <Button type="button" size="sm" variant="outline" disabled={!valid} aria-label={`${t("simulation.review.confirm")} ${full}`} onClick={() => onChange(confirmParameter(draft, row.key))}>
             <Check aria-hidden className="size-4" />{t("simulation.review.confirm")}
           </Button>
@@ -147,12 +160,19 @@ function Row({ row, draft, logName, onChange }: { row: ParameterRow; draft: Scen
           ))}
         </ul>
       )}
-      {row.measured !== null && row.origin !== "log" && (
+      {measured && log && (
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2 text-xs text-muted-foreground" data-measured>
-          <span>{t("simulation.review.measured", { value: amount(row.measured), log: logName })}{gap ? ` (${gap > 0 ? "+" : "−"}${Math.abs(gap)}%)` : ""}</span>
-          <Button type="button" size="sm" variant="ghost" aria-label={`${t("simulation.review.useMeasured")} ${full}`} onClick={() => onChange(editParameter(draft, row.key, row.measured!))}>
-            {t("simulation.review.useMeasured")}
-          </Button>
+          <span>
+            <span className="font-medium text-foreground">{t("simulation.review.measured", { value: amount(measured.value) })}</span>
+            {gap ? ` (${gap > 0 ? "+" : "−"}${Math.abs(gap)}%)` : ""} · {t(`simulation.review.observations.${row.kind}`, { count: measured.observations })}
+          </span>
+          {row.origin !== "log" && (
+            <Button type="button" size="sm" variant="ghost" disabled={!validParameter(row.kind, measured.value)} aria-label={`${t("simulation.review.useMeasured")} ${full}`}
+              onClick={() => onChange(applyMeasured(draft, row.key, measured, log, true))}>
+              {t("simulation.review.useMeasured")}
+            </Button>
+          )}
+          {row.origin !== "log" && measured.reasons.map((reason) => <p key={reason} className="w-full">{t(`simulation.review.reason.${reason}`)}</p>)}
         </div>
       )}
     </li>

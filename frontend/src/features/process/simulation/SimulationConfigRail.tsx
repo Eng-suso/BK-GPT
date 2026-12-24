@@ -38,6 +38,7 @@ import { ProvenanceChip } from "./ProvenanceChip";
 import { TaskDurationFields } from "./TaskDurationFields";
 import { OtherAssignments } from "./OtherAssignments";
 import { ActivitySources } from "./ActivitySources";
+import type { MeasuredParameters } from "./eventlog/eventLogTypes";
 import { ParameterReview } from "./ParameterReview";
 import { ServiceLevelFields } from "./ServiceLevel";
 import { RunLength } from "./RunLength";
@@ -72,7 +73,7 @@ type SimulationConfigRailProps = {
   /** SIM-07: proposte di fonti per attivita'; assenti, il pannello non le mostra. */
   claims?: SimulationClaims | null;
   /** I valori letti in interviste e documenti; assente, la «Revisione parametri» non si mostra. */
-  review?: { parameters: SimulationParameters | null; loading: boolean };
+  review?: { parameters: SimulationParameters | null; loading: boolean; measured: MeasuredParameters | null };
   draft: ScenarioDraft;
   onDraftChange: (next: ScenarioDraft) => void;
   isRunning: boolean;
@@ -144,7 +145,9 @@ export function SimulationConfigRail({
   const sectionId = React.useId();
   const [chosenSection, setSectionTarget] = React.useState<string | null>(null);
   // Con dei valori già letti si parte dalla revisione; altrimenti dalle impostazioni generali, come sempre.
-  const sectionTarget = chosenSection ?? (review?.parameters?.proposals.length ? "review" : "globals");
+  // La revisione si apre per prima quando ha qualcosa da mostrare: valori letti o misurati.
+  const reviewReady = Boolean(review?.parameters?.proposals.length || review?.measured?.parameters.length);
+  const sectionTarget = chosenSection ?? (reviewReady ? "review" : "globals");
   const sectionKeys = [...(review ? ["review"] : []), "globals", "resources", "calendars", "activities", "attributes", "priorities", ...(template?.waits?.length ? ["waits.title"] : []), ...(template?.gateways.length ? ["gateways"] : [])];
 
   React.useEffect(() => {
@@ -191,7 +194,7 @@ export function SimulationConfigRail({
   const canRun = Boolean(template) && !templateLoading && resourceIssues.ready && parameterIssues.ready && ruleIssues.ready;
   let nextStep: { section: string; label: string } | null = null;
   if (resourceIssues.missingResources) nextStep = { section: "resources", label: t("simulation.scenario.nextStep.addResource") };
-  else if (resourceIssues.pending > 0) nextStep = { section: review?.parameters?.proposals.length ? "review" : "resources", label: t("simulation.scenario.nextStep.confirmResources", { count: resourceIssues.pending }) };
+  else if (resourceIssues.pending > 0) nextStep = { section: reviewReady ? "review" : "resources", label: t("simulation.scenario.nextStep.confirmResources", { count: resourceIssues.pending }) };
   else if (resourceIssues.unassigned > 0) nextStep = { section: "activities", label: t("simulation.scenario.nextStep.assignActivities", { count: resourceIssues.unassigned }) };
   else if (parameterIssues.arrival) nextStep = { section: "globals", label: t("simulation.config.invalidArrival") };
   else if (parameterIssues.durations > 0) nextStep = { section: "activities", label: t("simulation.config.invalidDurations", { count: parameterIssues.durations }) };
@@ -245,7 +248,7 @@ export function SimulationConfigRail({
         {intro && <div className="ui-editor-intro">{intro}</div>}
         {review && (
           <DetailPanelSection id={workspace ? `${sectionId}-review` : undefined} hidden={workspace && sectionTarget !== "review"} title={t("simulation.config.review")}>
-            <ParameterReview template={template} draft={draft} parameters={review.parameters} loading={review.loading} onChange={onDraftChange} />
+            <ParameterReview template={template} draft={draft} parameters={review.parameters} loading={review.loading} measured={review.measured} onChange={onDraftChange} />
           </DetailPanelSection>
         )}
         <DetailPanelSection id={workspace ? `${sectionId}-globals` : undefined} hidden={workspace && sectionTarget !== "globals"} title={t("simulation.config.globals")}>

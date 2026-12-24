@@ -2700,7 +2700,7 @@
       "label": "Testo per il cliente di {{name}}"
     },
     "review": {
-      "intro": "Valori letti in interviste e documenti, e valori ancora da definire. Ogni valore è modificabile; le modifiche manuali non vengono sovrascritte.",
+      "intro": "Valori letti in interviste e documenti o misurati sull’event log, e valori ancora da definire. Ogni valore è modificabile; le modifiche manuali non vengono sovrascritte.",
       "loading": "Lettura di interviste e documenti in corso.",
       "lexical": "Lettura automatica non disponibile. Sono riportate solo le durate citate accanto al nome di un’attività.",
       "empty": "Nessun parametro da rivedere.",
@@ -2711,7 +2711,7 @@
       "restore": "Ripristina valore proposto",
       "use": "Usa {{value}}",
       "useMeasured": "Usa valore misurato",
-      "measured": "Misurato: {{value}} · {{log}}",
+      "measured": "Misurato: {{value}}",
       "choices": "Valori disponibili",
       "missingHint": "Valori predefiniti. Inserisci il dato oppure confermalo come ipotesi.",
       "group": {
@@ -2752,7 +2752,11 @@
         "range": "Valore medio dell’intervallo indicato dalla fonte.",
         "working_calendar": "Convertito in ore lavorative sul calendario standard.",
         "unverified": "Citazione non ritrovata nel testo della fonte.",
-        "derived": "Calcolato dalle quote degli altri rami."
+        "derived": "Calcolato dalle quote degli altri rami.",
+        "few_cases": "Meno di 10 osservazioni nell’event log: valore indicativo.",
+        "outside_calendar": "Attività svolta in prevalenza fuori dal calendario standard: tempo calcolato sulle 24 ore.",
+        "partial_fit": "Meno della metà dei casi segue il modello: quote indicative.",
+        "measured_gap": "Scostamento superiore al 25% rispetto al valore misurato."
       },
       "invalid": {
         "duration": "Inserisci una durata maggiore di zero.",
@@ -2767,6 +2771,20 @@
         "headcount": "Numero di persone nel ruolo «{{name}}»",
         "hourly_cost": "Costo orario del ruolo «{{name}}»",
         "branch": "Percentuale dei casi in cui la decisione «{{name}}» ha esito «{{branch}}»"
+      },
+      "log": "Valori misurati su: {{log}}",
+      "useAllMeasured": "Usa valori misurati ({{count}})",
+      "observations": {
+        "arrival_one": "{{count}} caso",
+        "arrival_other": "{{count}} casi",
+        "duration_one": "{{count}} esecuzione",
+        "duration_other": "{{count}} esecuzioni",
+        "headcount_one": "mediana su {{count}} giorno",
+        "headcount_other": "mediana su {{count}} giorni",
+        "branch_one": "{{count}} passaggio",
+        "branch_other": "{{count}} passaggi",
+        "hourly_cost_one": "{{count}} caso",
+        "hourly_cost_other": "{{count}} casi"
       }
     }
   },

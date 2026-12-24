@@ -186,6 +186,8 @@ export type ParameterOrigin = {
   value: number;
   /** L'affermazione che lo dice; assente per un valore scritto o accettato a mano. */
   claimId?: number;
+  /** Il log che lo misura, al posto dell'affermazione. */
+  logId?: string;
   label?: string;
   confirmed?: boolean;
   /** Il valore scritto a mano al posto di quello letto: già deciso, e la proposta resta ripristinabile. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { applyAlternative, confirmParameter, confirmParameters, confirmableKeys, editParameter, parameterRows, prefillDraft, readParameter } from "./parameterReview";
+import type { MeasuredParameter } from "./eventlog/eventLogTypes";
+import { applyAlternative, applyMeasured, applyMeasuredRows, measurableRows, prefillMeasured, confirmParameter, confirmParameters, confirmableKeys, editParameter, parameterRows, prefillDraft, readParameter } from "./parameterReview";
 import { parseScenarioDraft, scenarioResourceIssues, scenarioToInput, seedDraftFromTemplate, DEFAULT_SCENARIO, type ScenarioDraft } from "./simulationScenario";
 import type { ParameterProposal, ParameterReason, ScenarioTemplate } from "./simulationTypes";
 
@@ -21,7 +22,7 @@ const all = [
   proposal("branch", "F_yes", 80, 5, "G1"), proposal("branch", "F_no", 20, 5, "G1"),
 ];
 const empty = () => seedDraftFromTemplate(structuredClone(DEFAULT_SCENARIO), template);
-const row = (draft: ScenarioDraft, key: string, proposals = all, measured: Map<string, { seconds: number }> | null = null) =>
+const row = (draft: ScenarioDraft, key: string, proposals = all, measured: MeasuredParameter[] = []) =>
   parameterRows({ draft, template, proposals, measured }).find((r) => r.key === key)!;
 
 describe("simulazione precompilata dalle interviste", () => {
@@ -58,7 +59,7 @@ describe("simulazione precompilata dalle interviste", () => {
     const disputed: ParameterProposal = { ...proposal("duration", "T_check", 20), alternatives: [alternative(20, 1, ["conflict"]), alternative(45, 2, ["conflict"])], suggested: null };
     const draft = prefillDraft(empty(), [disputed]);
     expect(row(draft, "duration:T_check", [disputed])).toMatchObject({ value: 15, status: "review", reasons: ["conflict"] });
-    expect(confirmableKeys(parameterRows({ draft, template, proposals: [disputed], measured: null }))).toEqual([]);
+    expect(confirmableKeys(parameterRows({ draft, template, proposals: [disputed], measured: [] }))).toEqual([]);
 
     const chosen = applyAlternative(draft, "duration:T_check", disputed.alternatives[1], true);
     expect(row(chosen, "duration:T_check", [disputed])).toMatchObject({ value: 45, status: "confirmed", origin: "interview" });
@@ -68,9 +69,9 @@ describe("simulazione precompilata dalle interviste", () => {
     const draft = prefillDraft(empty(), all);
     expect(scenarioResourceIssues(draft).ready).toBe(false);
 
-    const done = confirmParameters(draft, confirmableKeys(parameterRows({ draft, template, proposals: all, measured: null })));
+    const done = confirmParameters(draft, confirmableKeys(parameterRows({ draft, template, proposals: all, measured: [] })));
     expect(scenarioResourceIssues(done).ready).toBe(true);
-    expect(parameterRows({ draft: done, template, proposals: all, measured: null }).filter((r) => r.status === "review")).toEqual([]);
+    expect(parameterRows({ draft: done, template, proposals: all, measured: [] }).filter((r) => r.status === "review")).toEqual([]);
   });
 
   it("un ruolo è pronto solo con persone e costo confermati, anche se predefiniti o scritti a mano", () => {
@@ -97,11 +98,61 @@ describe("simulazione precompilata dalle interviste", () => {
     expect(editParameter(empty(), "branch:G1/F_yes", 70).gateways.G1).toEqual({ F_yes: 70, F_no: 30 });
   });
 
-  it("il valore misurato nel log si affianca al dichiarato e si può usare", () => {
-    const measured = new Map([["T_check", { seconds: 1800 }]]);
+  const log = { id: "elog_1", name: "fatture.csv" };
+  const real = (kind: MeasuredParameter["kind"], target: string | null, value: number, extra: Partial<MeasuredParameter> = {}): MeasuredParameter =>
+    ({ kind, target_id: target, parent_id: null, value, observations: 40, reasons: [], ...extra });
+
+  it("il valore misurato si affianca al dichiarato, si usa con una scelta e si può tornare indietro", () => {
+    const measured = [real("duration", "T_check", 30)];
     const draft = prefillDraft(empty(), all);
-    expect(row(draft, "duration:T_check", all, measured)).toMatchObject({ value: 20, measured: 30, origin: "interview" });
-    expect(row(editParameter(draft, "duration:T_check", 30), "duration:T_check", all, measured)).toMatchObject({ origin: "log", restorable: 20 });
+    // 20 dichiarati contro 30 misurati: oltre il 25%, «Conferma tutti» non lo tocca.
+    const rows = parameterRows({ draft, template, proposals: all, measured });
+    expect(rows.find((r) => r.key === "duration:T_check")).toMatchObject({ value: 20, gap: 0.5, origin: "interview", reasons: ["measured_gap"] });
+    expect(confirmableKeys(rows)).not.toContain("duration:T_check");
+
+    const used = applyMeasured(draft, "duration:T_check", measured[0], log, true);
+    const after = row(used, "duration:T_check", all, measured);
+    expect(after).toMatchObject({ value: 30, status: "confirmed", origin: "log", gap: null });
+    expect(after.alternatives.map((a) => a.value)).toEqual([20]);
+  });
+
+  it("il log riempie solo ciò che nessuno ha detto o scritto", () => {
+    const measured = [real("arrival", null, 60), real("duration", "T_check", 30), real("duration", "T_pay", 8), real("headcount", "buyer", 2),
+      real("branch", "F_yes", 71.5, { parent_id: "G1" }), real("branch", "F_no", 28.5, { parent_id: "G1" })];
+    const spoken = prefillDraft(empty(), [proposal("duration", "T_check", 20, 2)]);
+    const draft = prefillMeasured(editParameter(spoken, "arrival", 45), measured, log);
+
+    expect(draft.arrivalIntervalMinutes).toBe(45);
+    expect(draft.tasks.T_check.meanMinutes).toBe(20);
+    expect(draft.tasks.T_pay.meanMinutes).toBe(8);
+    expect(draft.resources[0]).toMatchObject({ amount: 2, parametersConfirmed: false });
+    expect(draft.gateways.G1).toEqual({ F_yes: 71.5, F_no: 28.5 });
+    expect(row(draft, "duration:T_pay", [], measured)).toMatchObject({ origin: "log", status: "review" });
+    expect(prefillMeasured(draft, measured, log)).toBe(draft);
+  });
+
+  it("un valore con una riserva si mostra ma non entra da solo", () => {
+    const few = [real("duration", "T_pay", 8, { observations: 3, reasons: ["few_cases"] })];
+    const draft = empty();
+    expect(prefillMeasured(draft, few, log)).toBe(draft);
+    expect(row(draft, "duration:T_pay", [], few)).toMatchObject({ status: "missing", measured: few[0] });
+    expect(measurableRows(parameterRows({ draft, template, proposals: [], measured: few }))).toEqual([]);
+  });
+
+  it("un log nuovo aggiorna i valori non confermati di quello prima, mai quelli decisi", () => {
+    const first = prefillMeasured(empty(), [real("duration", "T_check", 30), real("duration", "T_pay", 8), real("arrival", null, 60)], log);
+    const decidedDraft = editParameter(confirmParameter(first, "duration:T_check"), "arrival", 50);
+    const next = prefillMeasured(decidedDraft, [real("duration", "T_check", 33), real("duration", "T_pay", 9), real("arrival", null, 70)], { id: "elog_2", name: "nuovo.csv" });
+    expect([next.tasks.T_check.meanMinutes, next.tasks.T_pay.meanMinutes, next.arrivalIntervalMinutes]).toEqual([30, 9, 50]);
+  });
+
+  it("«Usa valori misurati» sceglie tutte le righe aperte insieme e lascia stare le decise", () => {
+    const measured = [real("duration", "T_check", 30), real("duration", "T_pay", 8), real("headcount", "buyer", 2)];
+    const draft = confirmParameter(prefillDraft(empty(), all), "duration:T_check");
+    const done = applyMeasuredRows(draft, measurableRows(parameterRows({ draft, template, proposals: all, measured })), log);
+    expect(done.tasks.T_check.meanMinutes).toBe(20);
+    expect(row(done, "duration:T_pay", all, measured)).toMatchObject({ value: 8, status: "confirmed", origin: "log" });
+    expect(row(done, "headcount:buyer", all, measured)).toMatchObject({ value: 2, status: "confirmed" });
   });
 
   it("l'origine resta dopo il salvataggio e non cambia la richiesta di simulazione", () => {

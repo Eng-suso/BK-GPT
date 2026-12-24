@@ -1,4 +1,6 @@
+import type { MeasuredParameter } from "./eventlog/eventLogTypes";
 import type { ParameterOrigin, ScenarioDraft } from "./simulationScenario";
+import { CONFLICT_SPREAD } from "./sourceConflicts";
 import type { ParameterAlternative, ParameterProposal, ParameterReason, ScenarioTemplate } from "./simulationTypes";
 
 /**
@@ -27,12 +29,20 @@ export type ParameterRow = {
   restorable: number | null;
   /** Le letture nelle fonti: una sola se è quella in uso, tutte se c'è da scegliere. */
   alternatives: ParameterAlternative[];
-  reasons: ParameterReason[];
-  /** La durata media nel log reale, in minuti. */
-  measured: number | null;
+  reasons: (ParameterReason | MeasuredReason)[];
+  /** Lo stesso valore misurato sull'event log. */
+  measured: MeasuredParameter | null;
+  /** (misurato - in uso) / in uso; null se il valore in uso è già quello misurato. */
+  gap: number | null;
 };
 
+type MeasuredReason = MeasuredParameter["reasons"][number] | "measured_gap";
+/** Il log da cui vengono i valori misurati. */
+export type MeasuredLog = { id: string; name: string };
+
 const DEFAULT_ARRIVAL = 30;
+const measuredKey = (m: MeasuredParameter) => parameterKey(m.kind, m.target_id, m.parent_id);
+const sourced = (origin: ParameterOrigin | undefined): boolean => origin?.claimId !== undefined || origin?.logId !== undefined;
 
 export function parameterKey(kind: ParameterKind, target: string | null, parent: string | null = null): string {
   if (kind === "arrival") return "arrival";
@@ -101,10 +111,33 @@ function withOrigin(draft: ScenarioDraft, key: string, origin: ParameterOrigin):
   return { ...draft, parameterOrigins: { ...draft.parameterOrigins, [key]: origin } };
 }
 
-/** L'origine di un valore ancora uguale a quello letto nella fonte. */
-export function interviewOrigin(draft: ScenarioDraft, key: string): (ParameterOrigin & { claimId: number }) | null {
+/** L'origine di un valore ancora uguale a quello letto nella fonte o misurato sul log. */
+export function sourceOrigin(draft: ScenarioDraft, key: string): ParameterOrigin | null {
   const origin = draft.parameterOrigins?.[key];
-  return origin?.claimId !== undefined && origin.value === readParameter(draft, key) ? { ...origin, claimId: origin.claimId } : null;
+  return origin && sourced(origin) && origin.value === readParameter(draft, key) ? origin : null;
+}
+
+/** Usa il valore misurato sul log. */
+export function applyMeasured(draft: ScenarioDraft, key: string, measured: MeasuredParameter, log: MeasuredLog, confirmed: boolean): ScenarioDraft {
+  const value = round(measured.value);
+  const next = withOrigin(writeParameter(draft, key, value), key, { value, logId: log.id, label: log.name, ...(confirmed ? { confirmed } : {}) });
+  return confirmed ? settleResources(next) : next;
+}
+
+/**
+ * Inserisce i valori misurati dove c'è ancora il predefinito, e aggiorna quelli di un log
+ * precedente che nessuno ha confermato né cambiato. La stessa bozza se non cambia niente.
+ */
+export function prefillMeasured(draft: ScenarioDraft, parameters: MeasuredParameter[], log: MeasuredLog): ScenarioDraft {
+  const open = parameters.filter((m) => {
+    const key = measuredKey(m);
+    const value = readParameter(draft, key);
+    const known = draft.parameterOrigins?.[key];
+    if (value === null || m.reasons.length > 0) return false;
+    if (known) return known.logId !== undefined && !known.confirmed && known.value === value && (known.logId !== log.id || value !== round(m.value));
+    return isDefault(draft, key);
+  });
+  return open.reduce((next, m) => applyMeasured(next, measuredKey(m), m, log, false), draft);
 }
 
 /** Usa una lettura della fonte: valore, origine e, per una durata, la fonte collegata all'attività. */
@@ -143,7 +176,7 @@ export function editParameter(draft: ScenarioDraft, key: string, value: number):
   const { kind } = split(key);
   if (kind !== "headcount" && kind !== "hourly_cost") return next;
   // Un ruolo si conferma valore per valore: ciò che è scritto a mano si ricorda come deciso, se è un valore valido.
-  if (known?.claimId === undefined) return settleResources(withOrigin(next, key, { value, confirmed: validParameter(kind, value) }));
+  if (!known || !sourced(known)) return settleResources(withOrigin(next, key, { value, confirmed: validParameter(kind, value) }));
   return settleResources(withOrigin(next, key, { ...known, manual: value !== known.value && validParameter(kind, value) ? value : undefined }));
 }
 
@@ -185,17 +218,21 @@ export function parameterRows({ draft, template, proposals, measured }: {
   draft: ScenarioDraft;
   template: ScenarioTemplate | null;
   proposals: ParameterProposal[];
-  /** element_id -> lavorazione media nel log reale. */
-  measured: Map<string, { seconds: number }> | null;
+  measured: MeasuredParameter[];
 }): ParameterRow[] {
   const byKey = new Map(proposals.map((p) => [proposalKey(p), p]));
+  const measuredByKey = new Map(measured.map((m) => [measuredKey(m), m]));
   const row = (kind: ParameterKind, target: string | null, name: string, parent: string | null = null, branch?: string): ParameterRow[] => {
     const key = parameterKey(kind, target, parent);
     const value = readParameter(draft, key);
     if (value === null) return [];
-    const real = kind === "duration" && target ? measured?.get(target)?.seconds : undefined;
-    const minutes = real && real > 0 ? round(real / 60) : null;
-    return [{ key, kind, name, ...(branch === undefined ? {} : { branch }), value, measured: minutes, ...judge(draft, key, value, byKey.get(key), minutes) }];
+    const real = measuredByKey.get(key) ?? null;
+    const judged = judge(draft, key, value, byKey.get(key), real);
+    const gap = real && value > 0 && round(real.value) !== value ? (real.value - value) / value : null;
+    // Un predefinito non lo ha dichiarato nessuno: non può essere in disaccordo.
+    const disagrees = judged.status === "review" && judged.origin !== "default" && gap !== null && Math.abs(gap) > CONFLICT_SPREAD;
+    return [{ key, kind, name, ...(branch === undefined ? {} : { branch }), value, measured: real, gap, ...judged,
+      reasons: disagrees ? [...judged.reasons, "measured_gap" as const] : judged.reasons }];
   };
   return [
     // Con le fasce orarie il ritmo degli arrivi si legge nella sua sezione, non in un numero solo.
@@ -207,11 +244,11 @@ export function parameterRows({ draft, template, proposals, measured }: {
   ];
 }
 
-function judge(draft: ScenarioDraft, key: string, value: number, proposal: ParameterProposal | undefined, measured: number | null):
+function judge(draft: ScenarioDraft, key: string, value: number, proposal: ParameterProposal | undefined, measured: MeasuredParameter | null):
   Pick<ParameterRow, "status" | "origin" | "restorable" | "alternatives" | "reasons"> {
   const known = draft.parameterOrigins?.[key];
   const all = proposal?.alternatives ?? [];
-  const reasonsOf = (list: ParameterAlternative[]) => [...new Set(list.flatMap((a) => a.reasons))];
+  const reasonsOf = (list: ParameterAlternative[]): ParameterReason[] => [...new Set(list.flatMap((a) => a.reasons))];
   const { kind, target } = split(key);
   const staffing = kind === "headcount" || kind === "hourly_cost";
   const ready = !staffing || draft.resources.find((r) => r.id === target)?.parametersConfirmed !== false;
@@ -221,16 +258,33 @@ function judge(draft: ScenarioDraft, key: string, value: number, proposal: Param
     const confirmed = known.confirmed === true || (staffing && ready);
     return { status: confirmed ? "confirmed" : "review", origin: "interview", restorable: null, alternatives: used, reasons: confirmed ? [] : reasonsOf(used) };
   }
-  const restorable = known?.claimId !== undefined ? known.value : null;
-  const byHand = known !== undefined && (known.manual === value || (known.claimId === undefined && known.value === value));
-  const origin: ParameterOriginKind = measured !== null && Math.abs(measured - value) < 0.01 ? "log" : isDefault(draft, key) && !(staffing && byHand) ? "default" : "manual";
+  if (known?.logId !== undefined && known.value === value) {
+    const confirmed = known.confirmed === true || (staffing && ready);
+    // Le letture nelle interviste restano a portata di mano: si può tornare al valore dichiarato.
+    return { status: confirmed ? "confirmed" : "review", origin: "log", restorable: null, alternatives: all, reasons: confirmed ? [] : measured?.reasons ?? [] };
+  }
+  const restorable = known && sourced(known) ? known.value : null;
+  const byHand = known !== undefined && (known.manual === value || (!sourced(known) && known.value === value));
+  const origin: ParameterOriginKind = isDefault(draft, key) && !(staffing && byHand) ? "default" : "manual";
   if (decided(known, value) || (staffing && ready)) return { status: "confirmed", origin, restorable, alternatives: [], reasons: [] };
   if (!staffing && origin !== "default") return { status: "confirmed", origin, restorable, alternatives: [], reasons: [] };
   if (all.length > 0 && restorable === null) return { status: "review", origin, restorable, alternatives: all, reasons: reasonsOf(all) };
   return { status: origin === "default" ? "missing" : "review", origin, restorable, alternatives: [], reasons: [] };
 }
 
-/** I valori che si confermano tutti insieme: letti in una fonte sola e già inseriti. */
+/** I valori che si confermano tutti insieme: già inseriti da una fonte, e che il log non smentisce. */
 export function confirmableKeys(rows: ParameterRow[]): string[] {
-  return rows.filter((r) => r.status === "review" && r.origin === "interview" && validParameter(r.kind, r.value)).map((r) => r.key);
+  return rows.filter((r) => r.status === "review" && (r.origin === "interview" || r.origin === "log") && !r.reasons.includes("measured_gap")
+    && validParameter(r.kind, r.value)).map((r) => r.key);
+}
+
+/** Le righe non ancora decise che possono prendere il valore misurato, senza riserve. */
+export function measurableRows(rows: ParameterRow[]): (ParameterRow & { measured: MeasuredParameter })[] {
+  return rows.filter((r): r is ParameterRow & { measured: MeasuredParameter } =>
+    r.status !== "confirmed" && r.origin !== "log" && r.measured !== null && r.measured.reasons.length === 0 && validParameter(r.kind, round(r.measured.value)));
+}
+
+/** Usa i valori misurati di più righe insieme: li sceglie il consulente, quindi sono confermati. */
+export function applyMeasuredRows(draft: ScenarioDraft, rows: ReturnType<typeof measurableRows>, log: MeasuredLog): ScenarioDraft {
+  return rows.reduce((next, r) => applyMeasured(next, r.key, r.measured, log, true), draft);
 }
