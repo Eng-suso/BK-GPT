@@ -110,16 +110,18 @@ export async function fetchEventLogComparison(eventLogId: string, choices: Compa
   return comparisonSchema.parse(raw);
 }
 
-export async function fetchEventLogSplit(eventLogId: string, column: string | null, detail: DrawingDetail): Promise<EventLogSplit> {
+export async function fetchEventLogSplit(eventLogId: string, columns: string[], detail: DrawingDetail): Promise<EventLogSplit> {
   const query = new URLSearchParams({ detail });
-  if (column !== null) query.set("column", column);
+  const [column, ...also] = columns;
+  if (column !== undefined) query.set("column", column);
+  for (const name of also) query.append("also", name);
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/groups?${query}`);
   return eventLogSplitSchema.parse(raw);
 }
 
 export async function createProcessFromLog(
   eventLogId: string,
-  input: { name: string; column: string | null; value: string | null; detail: DrawingDetail },
+  input: { name: string; column: string | null; also?: string[]; value: string | null; detail: DrawingDetail },
 ) {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/processes`, {
     method: "POST",

@@ -81,10 +81,10 @@ export function useEventLogComparison(eventLogId: string, mappedAt: string | nul
 }
 
 /** I gruppi di una colonna, con il disegno che ognuno avrebbe. Intanto resta a schermo la risposta di prima. */
-export function useEventLogSplit(eventLogId: string, mappedAt: string | null, column: string | null, detail: DrawingDetail) {
+export function useEventLogSplit(eventLogId: string, mappedAt: string | null, columns: string[], detail: DrawingDetail) {
   return useQuery({
-    queryKey: [...eventLogKeys.split(eventLogId), mappedAt, column, detail] as const,
-    queryFn: (): Promise<EventLogSplit> => fetchEventLogSplit(eventLogId, column, detail),
+    queryKey: [...eventLogKeys.split(eventLogId), mappedAt, columns, detail] as const,
+    queryFn: (): Promise<EventLogSplit> => fetchEventLogSplit(eventLogId, columns, detail),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     retry: false,

@@ -102,6 +102,18 @@ const checkedRules = (rules: { id: string; text: string; rule: unknown }[]) => (
   revision: rules.length, cases: 3, concluded: 3, closed_by: ["Archivia"], other_endings: [], steps: ["Verifica documentazione", "Approva richiesta", "Archivia"],
   rules: rules.map((rule) => ({ ...rule, counts: { violated: 1, respected: 2, unknown: 0, not_applicable: 0 }, reasons: { missing: 1 }, problem: null })),
 });
+const splitGroups = (query: URLSearchParams) => {
+  const columns = [query.get("column"), ...query.getAll("also")].filter(Boolean);
+  const group = (value: string | null, cases: number, left: number) => ({
+    value, cases, events: cases * 3, steps: ["Verifica documentazione", "Approva richiesta", "Archivia"],
+    left_out: Array.from({ length: left }, (_, index) => ({ activity: `Rettifica ${index + 1}`, cases: 2 })), processes: [],
+  });
+  return {
+    columns: [{ name: "Tipo documento", groups: 2 }, { name: "Sede", groups: 2 }], column: columns.join(" · ") || null, detail: "balanced",
+    groups: columns.length < 2 ? [group(null, 310, 2)] : [group("Ordine standard · Milano", 180, 1), group("Ordine standard · Roma", 90, 2), group("Ordine quadro · Milano", 38, 0)],
+    other_groups: 0, ungrouped_cases: columns.length < 2 ? 0 : 2,
+  };
+};
 const RULE_COLUMNS = [
   { name: "Tipo documento", number: false, minimum: null, maximum: null, values: ["Ordine quadro", "Ordine standard"] },
   { name: "Importo", number: true, minimum: 100, maximum: 48_000, values: [] },
@@ -153,6 +165,7 @@ async function fixture(page: Page, logs: unknown[], options: { runs?: unknown[];
     else if (path === "/v1/workspace/event-logs/elog_e2e/conformance") data = CONFORMANCE;
     else if (path === "/v1/workspace/processes/eventlog-process/compliance-rules") { rules = request.postDataJSON().rules; data = { revision: rules.length, closed_by: [], rules }; }
     else if (path === "/v1/workspace/event-logs/elog_e2e/compliance") data = checkedRules(rules);
+    else if (path.endsWith("/groups")) data = splitGroups(new URL(request.url()).searchParams);
     else if (path.endsWith("/compliance/words")) data = { steps: checkedRules([]).steps, people: true, columns: RULE_COLUMNS };
     else if (path.endsWith("/compliance/interpret")) data = { rules: [RULE], not_understood: null };
     else if (path.endsWith("/compliance/cases")) data = { total: 1, cases: [{ case_id: "P-3", reason: "missing", rows: [9] }] };
@@ -339,6 +352,20 @@ test("client rules: a sentence, its confirmation, and the case that breaks it", 
   const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
   await shoot(page, testInfo, "rules");
+});
+
+test("process models: one for each combination of two columns", async ({ page }, testInfo) => {
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Disegno dai dati$/ }).click();
+  await dock(page).getByRole("combobox", { name: "Segmentazione" }).selectOption("Tipo documento");
+  await dock(page).getByRole("combobox", { name: "Dimensione aggiuntiva" }).selectOption("Sede");
+  const table = dock(page).getByRole("region", { name: "Gruppi e modelli" });
+  await expect(table.getByRole("rowheader")).toHaveText(["Ordine standard · Milano", "Ordine standard · Roma", "Ordine quadro · Milano"]);
+  const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await shoot(page, testInfo, "segmentation");
 });
 
 test("client rules: one step for each occurrence, and conditions that must all hold", async ({ page }, testInfo) => {
