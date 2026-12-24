@@ -18,6 +18,17 @@ Modello:
 
 ---
 
+## 2026-12-24 — ARCH-02 F3: pagina del macroprocesso — fatto
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill: `ui-ux-pro-max`, `frontend-developer`, `tailwind-design-system`; già caricate nella sessione
+  `react-ui-patterns`, `ui-ux-designer`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`.
+- Meta: gate UX desktop e mobile; da macroprocesso a canvas e ritorno senza perdere il punto → raggiunta. `e2e/macro-process-page.spec.ts`
+  confronta scorrimento e ingrandimento prima e dopo, con la freccia in alto e con Indietro del browser, su desktop e telefono.
+- Provato con il backend vero sui sei processi e 15 collegamenti del ciclo passivo.
+- Iterazioni: 1) titoli dei collegamenti fuori ordine per i lettori di schermo → corretti; 2) il nome di un processo non sembrava apribile →
+  freccia; 3) dopo un ritorno il tutto schermo ripartiva con l'inquadratura del riquadro piccolo → riparte intero.
+- Limiti: ADR-002 § 11. Schermate: `docs/vpt/ux/F3/`.
+
 ## 2026-12-24 — ARCH-02 F2: i quattro limiti rimasti — fatto
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill (già caricate nella sessione): `react-ui-patterns`, `ui-ux-designer`,

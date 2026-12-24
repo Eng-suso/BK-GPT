@@ -1,5 +1,14 @@
 # Dove siamo adesso
 
+## F3: pagina del macroprocesso (2026-12-24, fatto)
+
+Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 11. Nessuna migrazione.
+
+- **Schermate** (`frontend/src/features/projects/`): `routes/MacroProcessPage.tsx`, `components/MacroProcessBar.tsx` (sopra il disegno),
+  `components/ClientMacroProcesses.tsx` (pagina del cliente). Il punto da ritrovare: `macroPlace.ts`, `macroTrail.ts`.
+- **Prossimo**: F4 e seguenti dell'ADR, se Sohayb li chiede; la prova con un consulente vero.
+- Prova: `e2e/macro-process-page.spec.ts`. Schermate: `ux/F3/`.
+
 ## F2: collegamenti fra processi salvati e confermabili (2026-12-24, PR #303)
 
 Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. I quattro limiti rimasti sono corretti in una seconda pull request.
@@ -8,7 +17,6 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. I qu
   `0058_process_handoffs` e `0059_split_handoffs` (suddivisioni già fatte): le applica `migrate` al rilascio.
 - **Schermate**: `features/projects/processLinks.ts` (regole), `savedHandoffs.ts`, `components/ProcessPassages.tsx` (elenco e decisioni).
 - **Mappe**: una catena più larga della vista gira a capo (`canvas/boardLayout.ts`); il riquadro cresce da 400 a 600 px se serve.
-- **Resta**: F3.
 - Prova: `pytest tests/workspace/test_process_handoffs_api.py tests/bpmn/test_boundaries.py`, `e2e/process-links.spec.ts`. Schermate: `ux/F2/`, `ux/F2-limiti/`.
 
 ## Motori generici: CORE-M0…M7 fatti, manca M8 (2026-12-24)
@@ -138,7 +146,7 @@ valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backe
 `ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
 Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
 
-Prossimi, nell'ordine: SIM-PRE, F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+Prossimi, nell'ordine: SIM-PRE, M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
 
 ## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
 
