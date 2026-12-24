@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict, deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 from backend.bpmn._helpers import json_documentation, xml_id
 from backend.bpmn.models import (
@@ -55,6 +56,8 @@ _WORDS = {
         "goes_to": "Prosegue in «{phase}»",
         "comes_from": "Arriva da «{phase}»",
         "first_time": "Prima volta",
+        "elsewhere": "Riprende un'altra fase",
+        "which": "Quale fase riprende il lavoro?",
         "begin": "Inizio fase",
         "others": "Altri ruoli",
         "and_more": "{names} e altri {count}",
@@ -68,6 +71,8 @@ _WORDS = {
         "goes_to": "Continues in “{phase}”",
         "comes_from": "Coming from “{phase}”",
         "first_time": "First time",
+        "elsewhere": "Another phase takes over",
+        "which": "Which phase takes over?",
         "begin": "Phase start",
         "others": "Other roles",
         "and_more": "{names} and {count} more",
@@ -496,6 +501,7 @@ class _Fold:
         model.sequenceFlows = [*inner, *self.new_flows]
         self._merge_before_shared_targets()
         self._drop_idle_merges()
+        self._gather_passages(order)
         self._rebuild_lanes(order)
         self._move_documents()
         self._lift_message_flows()
@@ -666,6 +672,81 @@ class _Fold:
                 into[0].targetRef = out[0].targetRef
                 self.model.sequenceFlows.remove(out[0])
                 self.model.flowNodes.remove(node)
+
+    def _gather_passages(self, order: list[str]) -> None:
+        """Fra due fasi un collegamento solo, e i salti fuori dall'ordine per una strada comune quando sono troppi.
+
+        Dieci interviste danno trenta salti fra nove fasi: disegnati uno per uno la
+        vista d'insieme e' un groviglio. Da dove parte e dove arriva ogni salto resta
+        scritto nelle fasi ("Prosegue in ..."), e ogni collegamento riunito dice quali
+        sostituisce (`continues`): chi esegue il processo li ritrova uno per uno.
+        """
+        into = {flow.targetRef: flow for flow in self.model.sequenceFlows}
+        out = {flow.sourceRef: flow for flow in self.model.sequenceFlows}
+        leaves = {self.box[phase].id: phase for phase in order}
+        arrives = dict(leaves)
+        gateways = {node.id for node in self.model.flowNodes if node.type == "exclusiveGateway" and not node.parentId}
+        for phase in order:
+            box = self.box[phase].id
+            if box in out and out[box].targetRef in gateways and out[box].targetRef not in arrives:
+                after = [flow for flow in self.model.sequenceFlows if flow.targetRef == out[box].targetRef]
+                if len(after) == 1:
+                    leaves[out[box].targetRef] = phase
+            if box in into and into[box].sourceRef in gateways and into[box].sourceRef not in leaves:
+                before = [flow for flow in self.model.sequenceFlows if flow.sourceRef == into[box].sourceRef]
+                if len(before) == 1:
+                    arrives[into[box].sourceRef] = phase
+        passages: dict[tuple[str, str], list[BPMNSequenceFlow]] = defaultdict(list)
+        for flow in self.model.sequenceFlows:
+            if flow.sourceRef in leaves and flow.targetRef in arrives:
+                passages[(leaves[flow.sourceRef], arrives[flow.targetRef])].append(flow)
+        following = dict(pairwise(order))
+        jumps = {pair: flows for pair, flows in passages.items() if following.get(pair[0]) != pair[1]}
+
+        gathered: list[BPMNSequenceFlow] = []
+        first_new = len(self.new_flows)
+        if len(jumps) > len(order):
+            junction = self._node("phases", "exclusiveGateway", self.words["which"], None)
+            self.model.flowNodes.append(junction)
+            for side, end in ((0, "sourceRef"), (1, "targetRef")):
+                for phase in order:
+                    flows = [flow for pair, group in jumps.items() if pair[side] == phase for flow in group]
+                    if not flows:
+                        continue
+                    outside = getattr(flows[0], end)
+                    name = self.label[phase] if side else self.words["elsewhere"]
+                    ends = (junction.id, outside) if side else (outside, junction.id)
+                    self._flow(*ends, name, name).continues = [flow.id for flow in flows]
+            gathered += [flow for flows in jumps.values() for flow in flows]
+            passages = {pair: flows for pair, flows in passages.items() if pair not in jumps}  # type: ignore[assignment]
+        for (_, target), flows in passages.items():
+            if len(flows) > 1:
+                name = self.words["goes_to"].format(phase=self.label[target])
+                self._flow(flows[0].sourceRef, flows[0].targetRef, name, name).continues = [flow.id for flow in flows]
+                gathered += flows
+        replaced = {flow.id for flow in gathered}
+        self.model.sequenceFlows = [
+            *(flow for flow in self.model.sequenceFlows if flow.id not in replaced), *self.new_flows[first_new:]
+        ]
+        self._drop_spare_gateways([node_id for node_id in [*leaves, *arrives] if node_id in gateways])
+
+    def _drop_spare_gateways(self, candidates: list[str]) -> None:
+        """Un gateway accanto a una fase con un'entrata e un'uscita non sceglie piu' niente."""
+        boxes = {box.id for box in self.box.values()}
+        for node_id in candidates:
+            into = [flow for flow in self.model.sequenceFlows if flow.targetRef == node_id]
+            out = [flow for flow in self.model.sequenceFlows if flow.sourceRef == node_id]
+            if len(into) != 1 or len(out) != 1:
+                continue
+            # Il collegamento verso la fase se ne va, l'altro resta con cio' che riunisce.
+            if into[0].sourceRef in boxes:
+                out[0].sourceRef = into[0].sourceRef
+                out[0].name = out[0].conditionExpression = None
+                self.model.sequenceFlows.remove(into[0])
+            else:
+                into[0].targetRef = out[0].targetRef
+                self.model.sequenceFlows.remove(out[0])
+            self.model.flowNodes = [node for node in self.model.flowNodes if node.id != node_id]
 
     def _rebuild_lanes(self, order: list[str]) -> None:
         """In ogni fase le corsie dei soli ruoli che ci lavorano; nessuna nella vista d'insieme.
