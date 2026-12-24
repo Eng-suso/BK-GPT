@@ -160,7 +160,13 @@ Modello:
   `e2e/fixtures/phases/purchase.bpmn` rigenerato: stesse frecce, corsie e nomi; `process-phases.spec.ts` passa.
 - Limiti: la valutazione di qualità del piano corretto non è rifatta con il modello. Una
   risposta a parole libere entra nella sintesi, non nel disegno.
-- Prossimo passo: alzare il tetto e ripetere almeno tre letture nuove sulle quattro fonti di `tests/golden/acquisti_quattro_fonti`.
+- 24 dicembre, tre letture nuove: il piano non reggeva. L'approvazione compariva due volte (chi la aspetta, chi la decide), la merce
+  arrivava senza ordine, alcune strade si interrompevano e un piano con un solo capo sciolto perdeva i rami. Il modello non unisce
+  quelle due decisioni nemmeno se glielo si chiede: ora lo prova la struttura (stesso punto di partenza, stesse risposte). Chi si ferma
+  riprende dove un'altra voce continua; ciò che nessuno collega resta una domanda. Le tre letture sono prove registrate.
+- Di tre letture successive, due incomplete (tempo scaduto, poi tetto di spesa) e una senza verdetto di unione: con un verdetto scritto
+  a mano regge, ma non vale come prova. Resta anche un voto di qualità 2/10 dato prima di queste correzioni, da rimisurare.
+- Prossimo passo: alzare il tetto e fare tre letture intere, nuove, con il voto di qualità.
 
 ## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
 
