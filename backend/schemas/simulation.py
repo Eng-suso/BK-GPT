@@ -100,6 +100,13 @@ class SimDurationWindowConfig(SimCalendarPeriodConfig):
     factor: float = Field(gt=0, le=10, allow_inf_nan=False)
 
 
+class SimBatchConfig(BaseModel):
+    """CORE-M7: l'attivita' parte a lotti, nei giorni ``days`` all'ora ``time``."""
+
+    days: list[Weekday] = Field(min_length=1, max_length=7)
+    time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$")
+
+
 class SimArrivalMonthConfig(BaseModel):
     """SIM-08b: nel mese ``month`` (1 = gennaio) i casi arrivano ``factor`` volte piu' spesso."""
 
@@ -242,6 +249,7 @@ class SimTaskConfig(BaseModel):
     rework: Rework | None = None
     # SIM-33b: la durata cambia con l'ora in cui l'attivita' inizia.
     duration_windows: list[SimDurationWindowConfig] = Field(default_factory=list, max_length=21)
+    batch: SimBatchConfig | None = None
     # SIM-11h: quante istanze per caso di una multi-istanza che il BPMN non fissa.
     instances: int | None = Field(default=None, ge=1, le=50)
     # SIM-31b: l'esito dell'attivita' cambia un attributo del caso.

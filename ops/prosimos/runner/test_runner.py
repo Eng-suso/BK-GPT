@@ -433,6 +433,55 @@ def test_the_factor_is_the_one_of_the_window_the_moment_falls_in():
     assert duration_windows.factor_at(intervals, datetime(2026, 1, 9, 10, 0, tzinfo=UTC)) == 1.0  # fine esclusa
 
 
+# --- CORE-M7: attivita' che partono a lotti, a orari fissi ------------------------
+
+import batch_schedule  # noqa: E402
+
+THURSDAY = {"days": ["THURSDAY"], "time": "14:00:00"}
+
+
+def _receive(client, scenario: dict, **form) -> list[dict]:
+    body = _post(client, scenario, cases=60, seed="3", **form).get_json()
+    return [row for row in contract_spike.parse_log(_log(client, body)) if row["activity"] == "Ricevi"]
+
+
+def test_work_waits_for_the_next_batch_and_the_log_keeps_when_it_was_ready(client):
+    from datetime import UTC, datetime
+
+    plain = _receive(client, contract_spike.base_scenario())
+    batched = _receive(client, {**contract_spike.base_scenario(), batch_schedule.SECTION: {"T_receive": THURSDAY}})
+    starts = [datetime.fromtimestamp(row["start"], UTC) for row in batched]
+    assert len(batched) == len(plain) == 60
+    assert min(starts).weekday() == 3 and all(start.weekday() != 3 or start.hour >= 14 for start in starts)
+    assert all(row["start"] >= row["enable"] for row in batched)
+    # Quando ogni caso era pronto non cambia: cambia da quando si lavora.
+    assert sorted(row["enable"] for row in batched) == sorted(row["enable"] for row in plain)
+
+
+def test_the_batches_are_counted_and_forgotten_after_the_run(client):
+    applied = _post(client, {**contract_spike.base_scenario(), batch_schedule.SECTION: {"T_receive": THURSDAY}}, cases=10).get_json()
+    assert applied["BatchSchedules"] == 1
+    assert _post(client, contract_spike.base_scenario(), cases=10).get_json()["BatchSchedules"] == 0
+
+
+@pytest.mark.parametrize("raw", [[], {}, {"T_receive": {"days": [], "time": "10:00"}}, {"T_receive": {"days": ["MOON"], "time": "10:00"}},
+                                 {"T_receive": {"days": ["MONDAY"], "time": "25:00"}}])
+def test_batches_that_do_not_make_sense_are_a_bad_request(client, raw):
+    response = _post(client, {**contract_spike.base_scenario(), batch_schedule.SECTION: raw}, cases=5)
+    assert response.status_code == 400
+    assert batch_schedule.SECTION in response.get_json()["errorMessage"]
+
+
+def test_the_next_batch_is_today_or_the_next_chosen_day():
+    from datetime import datetime
+
+    twice = batch_schedule.parse_schedules({"T": {"days": ["MONDAY", "THURSDAY"], "time": "14:00"}})["T"]
+    at = lambda *moment: batch_schedule.next_batch(twice, datetime(2026, 1, *moment))  # noqa: E731
+    assert at(5, 14, 0) == datetime(2026, 1, 5, 14)  # lunedi' all'orario esatto
+    assert at(5, 14, 1) == datetime(2026, 1, 8, 14)
+    assert at(9, 9, 0) == datetime(2026, 1, 12, 14)
+
+
 def test_the_log_can_travel_in_the_response(client):
     """Con piu' repliche del runner il GET del file puo' finire su un altro container."""
     body = _post(client, contract_spike.base_scenario(), seed="5", inlineLog="1").get_json()
