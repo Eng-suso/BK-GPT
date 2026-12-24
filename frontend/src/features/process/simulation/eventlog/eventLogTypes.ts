@@ -35,6 +35,7 @@ export const columnMappingSchema = z.object({
   numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
   joiner: z.string().optional(),
   merge_repeated: z.boolean().optional(),
+  keep_identical: z.boolean().optional(),
   period: z.object({ since: z.string().nullable().optional(), until: z.string().nullable().optional() }).nullable().optional(),
   drop_cut_cases: z.boolean().optional(),
 });

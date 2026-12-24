@@ -441,6 +441,7 @@ test("import results: what the log cannot tell is not measurable, and doubtful e
   await expect(step.getByText("Non misurabile")).toHaveCount(2);
   await expect(step).toContainText("12 righe escluse");
   await expect(step).toContainText("tenuti tutti");
+  await expect(step.getByRole("button", { name: "Mantieni tutte le righe" })).toBeVisible();
   await shoot(page, testInfo, "results-complete-only");
 });
 

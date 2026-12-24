@@ -797,6 +797,11 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
                   {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.repeated.${issue.code === "possible_duplicate" ? "merge" : "keep"}`)}
                 </Button>
               )}
+              {(issue.code === "duplicate_event" || issue.code === "kept_identical") && (
+                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice({ keepIdentical: issue.code === "duplicate_event" })}>
+                  {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.identical.${issue.code === "duplicate_event" ? "keep" : "drop"}`)}
+                </Button>
+              )}
               {CUT_ISSUES.has(issue.code) && (
                 <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice({ dropCutCases: issue.code !== "dropped_cut" })}>
                   {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.cutCases.${issue.code === "dropped_cut" ? "keep" : "drop"}`)}

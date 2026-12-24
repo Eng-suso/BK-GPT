@@ -1636,6 +1636,7 @@
         "unreadable_timestamp": "timestamps unreadable with the given format, rows excluded",
         "end_before_start": "rows ending before they start, excluded",
         "duplicate_event": "rows identical in every column, one kept",
+        "kept_identical": "rows identical in every column, all kept as you chose",
         "possible_duplicate": "events with the same case, activity, time and resource but other data that differs: all kept",
         "merged_duplicate": "events with the same case, activity, time and resource: one kept, as you chose",
         "unpaired_start": "starts without completion, excluded",
@@ -1669,6 +1670,10 @@
         "notMeasurable": "Not measurable",
         "timedCases_one": "on {{count, number}} case out of {{total, number}}",
         "timedCases_other": "on {{count, number}} cases out of {{total, number}}"
+      },
+      "identical": {
+        "keep": "Keep all rows",
+        "drop": "Exclude copies"
       },
       "repeated": {
         "merge": "They are copies: keep one",

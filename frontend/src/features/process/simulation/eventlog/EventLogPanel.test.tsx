@@ -275,6 +275,25 @@ describe("EventLogPanel", () => {
     expect(sent()).toEqual([MAPPING, { ...MAPPING, merge_repeated: true }, MAPPING]);
   });
 
+  it("lets the consultant keep identical rows, and exclude them again", async () => {
+    const withIssue = (code: string) => ({ ...ANALYSIS, quality: { ...ANALYSIS.quality, issues: [{ code, message: "", count: 2, rows: [3], excludes_rows: code === "duplicate_event" }] } });
+    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("duplicate_event") };
+    routes(overrides);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    const sent = () => calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { mapping: unknown } }).body.mapping);
+    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("kept_identical");
+    await user.click(await screen.findByRole("button", { name: "Mantieni tutte le righe" }));
+    await user.click(await screen.findByRole("button", { name: "Escludi le copie" }));
+
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    expect(sent()).toEqual([MAPPING, { ...MAPPING, keep_identical: true }, MAPPING]);
+  });
+
   it("lets the consultant choose the period and leave out the cases cut at the edges", async () => {
     const issues = ["date_outside_period", "cut_at_end"].map((code) => ({ code, message: "", count: 2, rows: [3], excludes_rows: false }));
     routes({
