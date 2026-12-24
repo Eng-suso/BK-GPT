@@ -101,6 +101,8 @@ class _PlanWriter:
             return loose
         if block.kind == "loop":
             return self._loop(block, loose)
+        if block.kind == "flow":
+            return self._flow(block, loose)
         kind: Literal["exclusive", "parallel"] = "exclusive" if block.kind == "choice" else "parallel"
         split, join = self.gateway(kind, "split"), self.gateway(kind, "join")
         self.connect(loose, split)
@@ -118,6 +120,49 @@ class _PlanWriter:
         passed = block.times + redo.times
         self.connect(self.block(redo, _Loose(decide, _share(redo.times, passed))), back)
         return _Loose(decide, _share(block.times, passed))
+
+
+    def _flow(self, block: Block, loose: _Loose) -> _Loose:
+        """Un percorso: chi ha piu' provenienze le riceve da un incontro, chi ha piu' seguiti ha una decisione."""
+        onward: dict[int | None, dict[int | None, int]] = {}
+        arriving: dict[int | None, int] = {}
+        for begin, end, times in block.links:
+            onward.setdefault(begin, {})[end] = times
+            arriving[end] = arriving.get(end, 0) + 1
+        meeting = {end: self.gateway("exclusive", "join") for end, count in arriving.items() if count > 1}
+        # Le frecce che aspettano un passo non ancora disegnato.
+        waiting: dict[int | None, _Loose] = {}
+
+        def leave(node: int | None, exit_: _Loose) -> None:
+            ways = onward[node]
+            if len(ways) > 1:
+                split = self.gateway("exclusive", "split")
+                self.connect(exit_, split)
+            passed = sum(ways.values())
+            for end, times in sorted(ways.items(), key=lambda way: -way[1]):
+                way = _Loose(split, _share(times, passed)) if len(ways) > 1 else exit_
+                if end in meeting:
+                    self.connect(way, meeting[end])
+                else:
+                    waiting[end] = way
+
+        leave(None, loose)
+        for at in _reading_order(onward):
+            entrance = _Loose(meeting[at]) if at in meeting else waiting[at]
+            leave(at, self.block(block.children[at], entrance))
+        return _Loose(meeting[None]) if None in meeting else waiting[None]
+
+
+def _reading_order(onward: dict[int | None, dict[int | None, int]]) -> list[int]:
+    """I nodi di un percorso dall'inizio in avanti, la strada piu' battuta prima: ognuno dopo uno che ci porta."""
+    order: list[int] = []
+    waiting: list[int | None] = [None]
+    while waiting:
+        for end in sorted(onward[waiting.pop(0)], key=lambda way: (way is None, way)):
+            if end is not None and end not in order:
+                order.append(end)
+                waiting.append(end)
+    return order
 
 
 def _share(times: int, total: int) -> str:

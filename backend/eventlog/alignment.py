@@ -23,7 +23,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS, SINK, SOURCE, PetriNet, build_petri_net, replay_variant
-from backend.eventlog.discovery import Block, Kind
+from backend.eventlog.discovery import Block, Groups, Kind
 from backend.eventlog.model import EventLog
 
 Trace = tuple[str, ...]
@@ -37,7 +37,7 @@ _MAX_KEPT = 1_000_000
 # --------------------------------------------------------------------------- #
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, eq=False)
 class _Piece:
     """Una parte gia' riconosciuta: si comporta come una transizione sola."""
 
@@ -58,7 +58,10 @@ def blocks_of(net: PetriNet) -> Block | None:
         block = Block("step", 0, transition.element_id) if transition.element_id else _NOTHING
         pieces.append(_Piece(block, consume, produce))
     while len(pieces) > 1:
-        if not (_join_choices(pieces) or _join_sequence(pieces) or _join_loop(pieces) or _join_parallel(pieces)):
+        if not (
+            _join_choices(pieces) or _join_sequence(pieces) or _join_loop(pieces) or _join_parallel(pieces)
+            or _join_path(pieces)
+        ):
             return None
     if len(pieces) == 1 and pieces[0].consume == {SOURCE} and pieces[0].produce == {SINK}:
         return pieces[0].block
@@ -168,6 +171,31 @@ def _join_parallel(pieces: list[_Piece]) -> bool:
             split.produce -= frozenset().union(*(p.consume for p in group[1:]))
             join.consume -= frozenset().union(*(p.produce for p in group[1:]))
             return _replace(pieces, group, kept)
+    return False
+
+
+def _join_path(pieces: list[_Piece]) -> bool:
+    """Un tratto con un'entrata e un'uscita sole dove si salta e si torna: nessun altro taglio lo riduce."""
+    into, out = _around(pieces)
+    single = [piece for piece in pieces if len(piece.consume) == 1 and len(piece.produce) == 1]
+    groups = Groups({place for piece in single for place in piece.consume | piece.produce})
+    for piece in single:
+        groups.join(next(iter(piece.consume)), next(iter(piece.produce)))
+    for places in groups.parts():
+        path = [piece for piece in single if piece.consume <= places]
+        # Il token entra ed esce dal tratto solo da qui: l'inizio del processo e la fine contano come bordo.
+        begins = [place for place in places if place == SOURCE or any(piece not in path for piece in into.get(place, ()))]
+        ends = [place for place in places if place == SINK or any(piece not in path for piece in out.get(place, ()))]
+        if len(path) < 2 or len(begins) != 1 or len(ends) != 1 or begins == ends:
+            continue
+        links = [(None, at, 1) for at, piece in enumerate(path) if piece.consume == {begins[0]}]
+        links += [(at, None, 1) for at, piece in enumerate(path) if piece.produce == {ends[0]}]
+        links += [
+            (one, other, 1) for one, before in enumerate(path) for other, after in enumerate(path)
+            if before.produce == after.consume
+        ]
+        whole = Block("flow", 0, children=tuple(piece.block for piece in path), links=tuple(links))
+        return _replace(pieces, path, _Piece(whole, frozenset(begins), frozenset(ends)))
     return False
 
 

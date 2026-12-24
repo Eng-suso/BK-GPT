@@ -109,3 +109,39 @@ def test_a_drawing_folded_into_phases_gives_the_same_corrections(seed):
         trace = tuple(rng.choice(names) for _ in range(rng.randint(0, 15)))
         elements = tuple(drawing.elements.get(name, "") for name in trace)
         assert folded.of(elements) == direct.of(tuple(name if name in drawing.elements else "" for name in trace))
+
+
+def _random_path(rng: random.Random, names: list[str]) -> Block:
+    """Un percorso con salti e ritorni a caso, sempre intero dall'inizio alla fine."""
+    cuts = sorted(rng.sample(range(1, len(names)), rng.randint(1, len(names) - 1)))
+    parts = [names[a:b] for a, b in zip([0, *cuts], [*cuts, len(names)], strict=True)]
+    size = len(parts)
+    links = {(None, 0), (size - 1, None), *((at, at + 1) for at in range(size - 1))}
+    ends = [None, *range(size)]
+    links |= {link for _ in range(rng.randint(1, 5)) if (link := (rng.choice(ends), rng.choice(ends))) != (None, None)}
+    ordered = sorted(links, key=str)
+    return Block(
+        "flow", 1, children=tuple(_random_block(rng, part, 2) for part in parts),
+        links=tuple((begin, end, 1) for begin, end in ordered),
+    )
+
+
+@pytest.mark.parametrize("seed", range(80))
+def test_a_path_with_free_jumps_and_returns_is_drawn_and_aligned_exactly(seed):
+    rng = random.Random(seed)
+    names = [f"Passo {n}" for n in range(rng.randint(2, 6))]
+    block = _random_path(rng, names)
+    if seed % 3 == 0:
+        block = Block("parallel", 1, children=(block, Block("step", 1, "Accanto")))
+        names = [*names, "Accanto"]
+    drawing = draw(block, name="Prova")
+    net = build_petri_net(drawing.xml)
+    found = blocks_of(net)
+
+    assert found is not None and found.steps() == set(drawing.elements.values())
+    drawn, direct = Corrections(found), Corrections(block)
+    names = sorted(drawing.elements)
+    for _ in range(8):
+        trace = tuple(rng.choice(names) for _ in range(rng.randint(0, 7)))
+        elements = tuple(drawing.elements[name] for name in trace)
+        assert drawn.of(elements) == direct.of(trace) == _searched(net, elements), trace
