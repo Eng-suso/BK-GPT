@@ -18,6 +18,22 @@ Modello:
 
 ---
 
+## 2026-12-24 — Chat del processo: regola aggiornata e interviste doppie — fatto
+
+- Branch: `claude/upbeat-davinci-w0qcav`. Skill: `code-review`, `simplify`. Nessuna schermata nuova: cambia solo ciò che la chat scrive.
+- Meta: una soglia cambiata dal 1° dicembre si legge come regola in vigore; un'intervista dà ogni affermazione una volta sola.
+- Iterazioni sul modello vero, due interviste inventate: 1) prima → soglia «da chiarire» in 2 prove su 2, affermazioni doppie in 1 su 2;
+  2) regola e data a tutti → soglia giusta nell'unica conversazione arrivata in fondo, nessuna divergenza o lacuna falsa, ma
+  nell'altra le affermazioni erano ancora doppie: lo specialista leggeva un registro «vuoto» e risalvava con un secondo strumento, con parole sue;
+  3) registro «in lavorazione» e stessa fonte per i due strumenti → 3 conversazioni su 3 con la soglia
+  giusta e nessun doppione, con la coda rimasta ferma per tutta la prova.
+- Cause: nessun prompt diceva la data di oggi; la scrittura delle affermazioni aggiungeva sempre; la coda non seguiva l'ordine di arrivo.
+- Review: due rilievi, corretti (domanda «Quale vale?» fra due file complementari; fatti diversi con la stessa citazione breve).
+- Limiti: una riformulazione che aggiunge un dettaglio («a volte») resta come seconda affermazione, per non perderla.
+- Trovato e corretto: lo specialista scriveva «omesso» al posto dell'id del progetto, il salvataggio veniva rifiutato e le affermazioni
+  si perdevano (1 conversazione su 3). I segnaposto valgono come campo mancante; un id sbagliato si rifiuta come prima.
+- Prossimo passo: F2, poi F3 e M6.
+
 ## 2026-12-24 — Chat: materiale finito e piu' interviste in un messaggio — fatto
 
 - Branch: `claude/pensive-ritchie-tk9cdh`. Richiesta di Sohayb, fuori da PLAN. Nessuna skill frontend: cambiano solo istruzioni.

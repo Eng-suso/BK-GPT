@@ -16,6 +16,7 @@ import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
+from sqlalchemy import text as sql
 
 from backend.settings import settings
 
@@ -23,13 +24,17 @@ if not all((settings.workspace_database_url, settings.canonical_database_url)):
     pytest.skip("servono WORKSPACE_DATABASE_URL e le DSN canonical", allow_module_level=True)
 
 from backend import workspace_database as wd  # noqa: E402
+from backend.db import canonical_session  # noqa: E402
 from backend.graphs.process.graph import build_process_subgraph  # noqa: E402
+from backend.memory import scope  # noqa: E402
 from backend.memory.episodic import episodic_store  # noqa: E402
 from backend.security import reset_current_tenant_id, set_current_tenant_id  # noqa: E402
 from backend.toolsets.process_memory import (  # noqa: E402
+    index_process_evidence_graph,
     manage_process_evidence,
     register_process_source_text,
 )
+from backend.workers import ingest_worker  # noqa: E402
 
 INTERVIEWS = {
     "Marco Bellini": "Marco Bellini: Controllo il centro di costo. Se manca, rimando la richiesta indietro.",
@@ -104,6 +109,74 @@ def test_claims_join_the_registered_interview(place: Place, title: str, raw_cont
     assert episode["summary"] == "Controlla il centro di costo."
     assert {f"process:{place.process}", "intake:chat", "graph:claims"} <= set(json.loads(episode["tags"]))
     assert place.sources() == ["Marco"]
+
+
+def test_an_interview_saved_twice_keeps_its_claims_once(place: Place) -> None:
+    """Lo specialista trova il registro ancora vuoto e salva di nuovo la stessa intervista."""
+    _register(place, "Marco", INTERVIEWS["Marco Bellini"])
+    first = {
+        "claim": "Marco controlla il centro di costo.", "source_name": "Marco", "process_area": "control",
+        "attributed_to": "Marco Bellini", "quote": "Controllo il centro di costo.", "qualifiers": ["ogni richiesta"],
+    }
+    again = {**first, "claim": "Il centro di costo lo controlla Marco Bellini.", "qualifiers": ["prima dell'ordine"]}
+    added = {
+        **first, "claim": "Se manca il centro di costo, la richiesta torna indietro.",
+        "quote": "Se manca, rimando la richiesta indietro.", "qualifiers": [],
+    }
+    for claims in ([first], [again, added]):
+        manage_process_evidence.invoke({
+            "operation": "save_interview", "project_id": place.project, "process_id": place.process,
+            "title": "Marco", "raw_content": "", "claims": claims,
+        })
+    ids = scope.resolve(place.project, place.process)
+
+    while ingest_worker.drain_once(only_consultant=ids.consultant_id):
+        pass  # nello stesso consulente puo' esserci il lavoro lasciato da altre prove
+
+    with canonical_session(ids.consultant_id, ids.client_id) as session:
+        rows = session.execute(
+            sql("SELECT statement, qualifiers FROM kg_claim WHERE process_id = :p ORDER BY created_at"),
+            {"p": ids.process_id},
+        ).all()
+    assert [row.statement for row in rows] == [first["claim"], added["claim"]]
+    assert rows[0].qualifiers == ["ogni richiesta", "prima dell'ordine"]
+
+
+def _ledger(place: Place) -> dict:
+    result = manage_process_evidence.invoke(
+        {"operation": "ledger", "project_id": place.project, "process_id": place.process}
+    )
+    return json.loads(result.split("\n", 1)[1])
+
+
+def test_a_saved_interview_still_in_the_queue_does_not_read_as_missing(place: Place) -> None:
+    """E chi lo indicizza lo stesso, con parole sue, non crea una seconda fonte."""
+    _register(place, "Marco", INTERVIEWS["Marco Bellini"])
+    assert _ledger(place)["status"] == "empty"
+    claim = {
+        "claim": "Marco controlla il centro di costo.", "source_name": "Marco", "process_area": "control",
+        "attributed_to": "Marco Bellini", "quote": "Controllo il centro di costo.",
+    }
+    scope_args = {"project_id": place.project, "process_id": place.process}
+    manage_process_evidence.invoke({
+        "operation": "save_interview", **scope_args, "title": "Marco", "raw_content": "", "claims": [claim],
+    })
+
+    waiting = _ledger(place)
+    assert waiting["status"] == "processing"
+    assert waiting["payload"]["sources_being_registered"] == ["Marco"]
+
+    index_process_evidence_graph.invoke({
+        **scope_args, "source_title": "Marco", "reason": "prova", "claims": [claim],
+        "raw_content": "Marco riferisce: controllo il centro di costo.",
+    })
+    ids = scope.resolve(place.project, place.process)
+    while ingest_worker.drain_once(only_consultant=ids.consultant_id):
+        pass
+
+    ledger = _ledger(place)
+    assert ledger["status"] == "ok"
+    assert [row["statement"] for row in ledger["payload"]["claims"]] == [claim["claim"]]
 
 
 def test_claims_for_a_source_nobody_registered_are_refused(place: Place) -> None:

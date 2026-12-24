@@ -667,6 +667,51 @@ def statement_carries_assertion(assertion: Any, statement: Any) -> bool:
     return len(carried) >= len(wanted) * _ASSERTION_CARRIED_RATIO
 
 
+# Quanta parte dell'enunciato piu' corto deve stare nell'altro perche' siano la
+# stessa affermazione riformulata.
+_RESTATED_RATIO = 0.75
+
+_NEGATIONS = frozenset({"non", "no", "nessuno", "nessuna", "mai", "senza", "ne"})
+
+
+def _is_negated(text: Any) -> bool:
+    return not _NEGATIONS.isdisjoint(_loose(text).split())
+
+
+def _quote_terms(text: str) -> set[str]:
+    """Le parole di contenuto piu' le cifre: "500" e' corto, ma distingue."""
+    return _content_stems(text) | {word for word in _loose(text).split() if word.isdigit()}
+
+
+def restates_claim(new: ClaimRecord, known: ClaimRecord) -> bool:
+    """La nuova affermazione ripete una gia' estratta dalla stessa fonte?
+
+    Vale fra due letture della stessa fonte. Chi rilegge un'intervista ne
+    riformula gli enunciati, quindi il testo non basta a riconoscerli: conta il
+    passaggio citato e quale parte ne porta l'enunciato. Una frase puo' reggere
+    piu' proposizioni ("sotto firma A, sopra firma B"): due enunciati che ne
+    prendono parti diverse restano due affermazioni. Nel dubbio restano
+    entrambe: un doppione si vede, un'affermazione persa no.
+    """
+    scopes = {normalize(new.scope_label), normalize(known.scope_label)} - {""}
+    unknown = {new.epistemic_status == "declared_unknown", known.epistemic_status == "declared_unknown"}
+    if normalize(new.voice) != normalize(known.voice) or len(scopes) > 1 or len(unknown) > 1:
+        return False
+    if _loose(new.statement) == _loose(known.statement):
+        return True
+    quote = _loose(new.quote)
+    if not quote or quote != _loose(known.quote):
+        return False
+    if _is_negated(new.statement) != _is_negated(known.statement):
+        return False
+    new_terms, known_terms = _quote_terms(new.statement), _quote_terms(known.statement)
+    covered = new_terms & _quote_terms(quote)
+    # "Lo fa il capo reparto" regge fatti diversi, che la citazione non nomina:
+    # la differenza sta nel resto dell'enunciato.
+    alike = len(new_terms & known_terms) >= min(len(new_terms), len(known_terms)) * _RESTATED_RATIO
+    return bool(covered) and covered <= known_terms and alike
+
+
 def build_ledger(
     claims: Iterable[Any],
     *,

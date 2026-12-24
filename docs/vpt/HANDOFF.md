@@ -1,5 +1,18 @@
 # Dove siamo adesso
 
+## Chat del processo: regola aggiornata e interviste doppie (2026-12-24)
+
+Branch `claude/upbeat-davinci-w0qcav`. Nessun punto scientifico del piano aperto o chiuso.
+
+- Una regola cambiata da una certa data non è più un dubbio: la regola (`CHANGED_RULE`) e la data di oggi arrivano a tutti quelli
+  che leggono le fonti (`backend/agents/evidence_brief.py`), non solo a chi scrive la risposta.
+- La stessa intervista salvata due volte non raddoppia le affermazioni (`provenance.restates_claim`, `canonical.write_evidence`).
+  Subito dopo un salvataggio il registro dice «in lavorazione» con i titoli in coda, non «vuoto».
+- Provato sul modello vero, 3 conversazioni su 3: soglia in vigore corretta, nessuna affermazione doppia anche con la coda ferma.
+- Se il modello scrive «omesso» al posto dell'id del progetto vale quello della chat (`scoped_tools.written_id`); un id sbagliato
+  si rifiuta come prima.
+- Per provare in locale usare `WORKERS_IN_PROCESS=false`: la coda dei piani contiene i processi creati dai test e spende credito.
+
 ## Architettura dei processi: F1 pronto (2026-12-23)
 
 I macroprocessi sono oggetti: padre, responsabile, posto e processi in ordine (ADR-002, D1 e D2). Backend in
@@ -14,7 +27,7 @@ salvati e confermabili. Prima di creare tabelle rileggere `event_log_links` (M5b
 
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
 
-Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del piano aperto o chiuso.
+PR #292, unita. Nessun punto scientifico del piano aperto o chiuso.
 
 - DeliR aggiorna fase, stato, avanzamento e prossime attività dopo un turno in autonomia Auto, dalle quattro chat
   (`backend/workspace_services/project_tracking.py`); ciò che il consulente cambia a mano resta fermo finché non lo restituisce.

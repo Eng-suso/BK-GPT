@@ -1,5 +1,6 @@
 """H0.2: lo scope delle chiamate a tool lo decide il thread, non il modello."""
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 
@@ -276,6 +277,21 @@ def test_null_or_empty_scope_id_counts_as_omitted():
         ]["project_id"]
         == "p-1"
     )
+
+
+@pytest.mark.parametrize("placeholder", ["omesso", "Omitted", " null "])
+def test_a_placeholder_counts_as_omitted(placeholder: str):
+    """Visto dal vivo: "omesso" scritto come id, e l'intervista non salvata."""
+    call = with_scope_ids(PROJECT_STATE, _call({"project_id": placeholder}), ACCEPTS_PROJECT)
+
+    assert call["args"]["project_id"] == "p-1"
+    assert scope_refusal(PROJECT_STATE, call) is None
+
+
+def test_a_word_that_only_resembles_a_placeholder_is_an_id():
+    call = with_scope_ids(PROJECT_STATE, _call({"project_id": "omesso-2"}), ACCEPTS_PROJECT)
+
+    assert scope_refusal(PROJECT_STATE, call) is not None
 
 
 def test_a_written_scope_id_is_never_rewritten():

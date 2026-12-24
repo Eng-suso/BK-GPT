@@ -110,7 +110,7 @@ def _requeue_stuck(consultant: str) -> None:
 
 def _claim(consultant: str, limit: int) -> list:
     with canonical_session(consultant) as session:
-        return session.execute(
+        rows = session.execute(
             text(
                 "UPDATE kg_ingest_queue "
                 "SET status = 'processing', attempts = attempts + 1, updated_at = now() "
@@ -122,6 +122,9 @@ def _claim(consultant: str, limit: int) -> list:
             ),
             {"maxa": _MAX_ATTEMPTS, "lim": limit},
         ).all()
+    # RETURNING non segue l'ORDER BY della sottoquery: senza questo la seconda
+    # lettura di un'intervista poteva passare davanti alla prima.
+    return sorted(rows, key=lambda row: row.id)
 
 
 def _finish(consultant: str, job_id: int, counts: dict) -> bool:
