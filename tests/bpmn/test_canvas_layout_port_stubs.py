@@ -10,6 +10,7 @@ runs out of two.
 from __future__ import annotations
 
 import json
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -80,8 +81,6 @@ def _reference_grid_cross(a, b, c, d):
 
 
 def _reference_cost(u, v, boxes, routes, gap):
-    from itertools import pairwise
-
     from backend.bpmn.canvas_layout.router import _OVERLAP_WEIGHT, _overlap
 
     if any(segment_hits_box(u, v, box) for box in boxes):
@@ -93,11 +92,12 @@ def _reference_cost(u, v, boxes, routes, gap):
     )
 
 
-def test_the_grid_index_gives_the_cost_the_per_pair_formulas_gave():
+def test_the_grid_costs_are_those_of_the_per_pair_formulas():
     """Speed only: the routes a diagram gets must not change by one pixel."""
     import random
 
-    from backend.bpmn.canvas_layout.router import _GridIndex
+    from backend.bpmn.canvas_layout.policy import ENTERPRISE_POLICY
+    from backend.bpmn.canvas_layout.router import _BLOCKED, _segment_costs
 
     rng = random.Random(20261031)
     # A coarse lattice, so that touching ends, shared lines and equal
@@ -113,17 +113,19 @@ def test_the_grid_index_gives_the_cost_the_per_pair_formulas_gave():
             route.append(point)
         return route
 
+    def expected(u, v, *around):
+        contacts = _reference_cost(u, v, *around)
+        length = abs(u[0] - v[0]) + abs(u[1] - v[1])
+        return _BLOCKED if contacts is None else length + contacts * ENTERPRISE_POLICY.crossing_cost
+
     for _ in range(300):
         boxes = [Box(coordinate(), coordinate(), rng.randrange(1, 4) * 10, rng.randrange(1, 4) * 10) for _ in range(rng.randrange(0, 4))]
         routes = [orthogonal_route() for _ in range(rng.randrange(0, 5))]
-        index = _GridIndex(boxes, routes)
-        for _ in range(20):
-            u = (coordinate(), coordinate())
-            v = (coordinate(), u[1]) if rng.random() < 0.5 else (u[0], coordinate())
-            if u == v:
-                continue
-            gap = rng.choice([0, 5, 10])
-            assert index.cost(u, v, gap) == _reference_cost(u, v, boxes, routes, gap), (u, v, boxes, routes, gap)
+        around = (boxes, routes, rng.choice([0, 5, 10]))
+        xs, ys = (sorted({coordinate() for _ in range(6)} | {0}) for _ in range(2))
+        across, down = _segment_costs(xs, ys, *around)
+        assert across.tolist() == [[expected((x, y), (x2, y), *around) for x, x2 in pairwise(xs)] for y in ys]
+        assert down.tolist() == [[expected((x, y), (x, y2), *around) for x in xs] for y, y2 in pairwise(ys)]
 
 
 @pytest.mark.parametrize("plan", sorted(FIXTURES.glob("*.plan.json")), ids=lambda path: path.stem)

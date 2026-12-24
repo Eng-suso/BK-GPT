@@ -18,6 +18,7 @@ from backend.eventlog import questions, storage, workbench
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
+from backend.eventlog.habits import Habits
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
@@ -350,7 +351,29 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
-def _replay[T](replay: _Replayable, question: Callable[..., T]) -> T:
+#: Impararle rilegge un secondo file: si tengono, e cambiano solo con il mapping o gli abbinamenti di quel log.
+_learned: OrderedDict[tuple[str, str, str], Habits] = OrderedDict()
+_LEARNED_KEPT = 8
+
+
+def _habits(process_id: str) -> Habits | None:
+    """Le abitudini del log da cui e' stato ricavato il disegno del processo, se viene da un log."""
+    source = next((log for log in storage.list_event_logs(process_id) or [] if log.origin and log.mapped_at), None)
+    analysis = storage.get_analysis(source.id) if source else None
+    if source is None or analysis is None:
+        return None
+    key = (source.id, source.mapped_at or "", analysis.activities.model_dump_json())
+    found = _learned.get(key)
+    if found is None:
+        _, file, mapping = mapped_log(source.id)
+        matches = {m.activity: m.element_id for m in analysis.activities.matches}
+        found = _learned[key] = workbench.run(file, mapping, questions.learn_habits, matches=matches)
+        while len(_learned) > _LEARNED_KEPT:
+            _learned.popitem(last=False)
+    return found
+
+
+def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: Any) -> T:
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
         # motore (``_model_targets``): si riproduce lo stesso.
@@ -358,6 +381,7 @@ def _replay[T](replay: _Replayable, question: Callable[..., T]) -> T:
             replay.file, replay.mapping, question,
             bpmn_xml=get_engine().prepare_bpmn(replay.bpmn_xml),
             matches={m.activity: m.element_id for m in replay.analysis.activities.matches},
+            **choices,
         )
     except ConformanceModelError as exc:
         raise ConformanceUnavailable("model_not_replayable", str(exc)) from exc
@@ -369,14 +393,14 @@ def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> Conforma
     Raises:
         EventLogNotFound, ConformanceUnavailable: come ``conformance``.
     """
-    found = _replay(_replayable(event_log_id), questions.count_corrections)
+    replay = _replayable(event_log_id)
+    found = _replay(replay, questions.count_corrections, usual=_habits(replay.log.process_id))
     return ConformanceCasesResponse(
         total=len(found.cases),
         exact=found.exact,
         excluded_cases=found.excluded_cases,
         cases=[
-            ConformanceCaseResponse(case_id=case, corrections=corrections)
-            for case, corrections in found.cases[offset:offset + limit]
+            ConformanceCaseResponse(**asdict(case)) for case in found.cases[offset:offset + limit]
         ],
     )
 

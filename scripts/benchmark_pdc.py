@@ -6,10 +6,11 @@ frontend, su un DeliR acceso con il suo database:
 1. si carica il log e si indicano le colonne;
 2. «Disegno dai dati» crea il processo con il suo BPMN;
 3. su quel processo si caricano i casi di prova del concorso;
-4. DeliR dice quante correzioni servono a ogni caso per seguire il disegno.
+4. DeliR dice quante correzioni servono a ogni caso per seguire il disegno, e quanto e'
+   raro rispetto ai casi da cui il disegno viene.
 
 Qui si contano solo i voti, con la regola di ogni edizione: fino al 2021 un caso e' positivo
-se il disegno lo ammette (zero correzioni); dal 2022 se chiede meno correzioni del caso *base*
+se il disegno lo ammette (zero correzioni) e non e' insolito; dal 2022 se si allontana meno del caso *base*
 nella stessa posizione, e a parita' non lo e'. P e N sono le quote di positivi e negativi
 riconosciuti, F = 2PN/(P+N), il punteggio e' la media di F sui log dell'edizione. I punteggi
 di edizioni diverse non si confrontano fra loro: ognuna ha la sua baseline.
@@ -41,7 +42,7 @@ import time
 import uuid
 import zipfile
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -103,6 +104,8 @@ HOLDOUT = frozenset({"pdc2023", "pdc2024"})
 MAX_DROP, MAX_FEATURE_DROP = 0.3, 1.0
 
 Trace = tuple[str, ...]
+#: Quanto un caso si allontana dal processo: le correzioni e, a parita', quanto e' raro.
+Distance = tuple[int, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,11 +125,8 @@ class Score:
         return 2 * self.positive * self.negative / total if total else 0.0
 
 
-def score(log: str, test: list[int], base: list[int], truth: list[bool], **measured: Any) -> Score:
-    """I voti di un log con la regola del concorso: positivo solo se il caso di prova chiede meno correzioni.
-
-    Dove il concorso non ha casi base, il confronto e' con una correzione: positivo se ne chiede zero.
-    """
+def score(log: str, test: Sequence[Any], base: Sequence[Any], truth: list[bool], **measured: Any) -> Score:
+    """I voti di un log con la regola del concorso: positivo solo se il caso di prova si allontana meno del caso base."""
     votes = [mine < other for mine, other in zip(test, base, strict=True)]
     positives = [vote for vote, real in zip(votes, truth, strict=True) if real]
     negatives = [not vote for vote, real in zip(votes, truth, strict=True) if not real]
@@ -266,9 +266,12 @@ class Delir:
             time.sleep(0.5)
         raise RuntimeError(f"il log {log} non e' stato analizzato in tempo")
 
-    def corrections(self, log: str) -> dict[str, int]:
-        """Caso -> correzioni, lette da DeliR una pagina alla volta."""
-        found: dict[str, int] = {}
+    def distances(self, log: str, *, paired: bool) -> dict[str, Distance]:
+        """Quanto si allontana ogni caso, letto una pagina alla volta.
+
+        Senza casi base la domanda e' se il processo ammette il caso: zero se segue il disegno e non e' insolito.
+        """
+        found: dict[str, Distance] = {}
         total = 1
         while len(found) < total:
             page = self.call("GET", f"/event-logs/{log}/conformance/cases", params={"offset": len(found), "limit": PAGE})
@@ -277,7 +280,10 @@ class Delir:
             if not page["cases"]:
                 raise RuntimeError(f"letti {len(found)} casi su {total}")
             total = page["total"]
-            found.update((case["case_id"], case["corrections"]) for case in page["cases"])
+            found.update(
+                (case["case_id"], (case["corrections"], case["rarity"] if paired else float(case["unusual"])))
+                for case in page["cases"]
+            )
         return found
 
 
@@ -292,12 +298,12 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
         made = delir.call("POST", f"/event-logs/{source}/processes", json={"name": log, "detail": detail})
         delir.wait(made["event_log"]["id"])
         named = [*((f"test {n}", t) for n, t in enumerate(test)), *((f"base {n}", t) for n, t in enumerate(base))]
-        needed = delir.corrections(delir.load(made["process"]["id"], "prova.xes", to_xes(named)))
+        needed = delir.distances(delir.load(made["process"]["id"], "prova.xes", to_xes(named)), paired=bool(base))
     seconds = time.monotonic() - began
     return score(
         log,
         [needed[f"test {n}"] for n in range(len(test))],
-        [needed[f"base {n}"] for n in range(len(base))] or [1] * len(test),
+        [needed[f"base {n}"] for n in range(len(base))] or [(0, 0.5)] * len(test),  # ammesso o no: (0, 0) o di piu'
         read_truth(folder, test_log(log)),
         seconds=round(seconds, 2),
         steps_drawn=len(group["steps"]),

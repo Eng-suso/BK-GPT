@@ -1,10 +1,17 @@
 """Deterministic orthogonal routing around node and label obstacles."""
+from __future__ import annotations
+
 from heapq import heappop, heappush
 from itertools import pairwise
+
+import numpy as np
 
 from .policy import ENTERPRISE_POLICY
 
 _OVERLAP_WEIGHT = 100
+# More than any drawable path costs, and small enough to add up without losing the pixels.
+_BLOCKED = 1e8
+_ROUNDING = 1e-3
 
 
 def segment_hits_box(a, b, box):
@@ -65,11 +72,10 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
     alongside = p.route_clearance / 2
     in_way, around_ends = _edges(obstacles), _edges(ends)
 
+    earlier = segments_of(previous)
+
     def clear(points):
-        segments = list(pairwise(points))
-        return not (
-            any(_blocked(u, v, in_way) for u, v in segments) or any(_blocked(u, v, around_ends) for u, v in segments[1:-1])
-        )
+        return not (_blocked(points, in_way) or (len(points) > 3 and _blocked(points[1:-1], around_ends)))
 
     def contacts(points):
         """Crossings with the routes already drawn, a shared stretch weighing as many crossings.
@@ -77,10 +83,8 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
         A crossing is tolerated when unavoidable; two flows running on one line
         read as a single flow, so that is never the cheaper choice.
         """
-        return sum(
-            _cross(u, v, w, z) + _overlap(u, v, w, z, alongside) * _OVERLAP_WEIGHT
-            for u, v in pairwise(points) for other in previous for w, z in pairwise(other)
-        )
+        crossed, shared = meetings(segments_of([points]), earlier, alongside)
+        return int(crossed.sum()) + int(shared.sum()) * _OVERLAP_WEIGHT
 
     def shape_cost(points):
         length = sum(abs(u[0] - v[0]) + abs(u[1] - v[1]) for u, v in pairwise(points))
@@ -124,54 +128,76 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
         return best
     # Obstacle-corner visibility grid is a bounded fallback for complex paths.
     # Common linear and cross-lane paths use the candidates above.
-    grid_index = _GridIndex([*obstacles, *ends], previous)
+    shapes = [*obstacles, *ends]
     xs = {start[0], finish[0]} | {value for box in obstacles for value in (box.x, box.right)}
     ys = {start[1], finish[1]} | {value for box in obstacles for value in (box.y, box.bottom)}
-    found = [path for path in (best, _grid_route(a, start, finish, b, xs, ys, grid_index)) if path]
+    found = [path for path in (best, _grid_route(a, start, finish, b, xs, ys, shapes, previous)) if path]
     if found and min(contacts(path) for path in found) >= _OVERLAP_WEIGHT:
         # Every way so far runs on top of another flow: the corners of the
         # obstacles leave no line beside it. Try corridors parallel to the ends.
         xs |= {end[0] + lane for end in (start, finish) for lane in lanes}
         ys |= {end[1] + lane for end in (start, finish) for lane in lanes}
-        found += [path for path in [_grid_route(a, start, finish, b, xs, ys, grid_index)] if path]
+        found += [path for path in [_grid_route(a, start, finish, b, xs, ys, shapes, previous)] if path]
     if not found:
         raise ValueError(f"Nessun percorso ortogonale privo di ostacoli: {source_id} → {target_id}.")
     return min(found, key=lambda path: (cost(path), path))
 
 
 def _edges(boxes):
-    return [(box.x, box.right, box.y, box.bottom) for box in boxes]
+    """One column for each box: left, right, top, bottom."""
+    return np.array([(box.x, box.right, box.y, box.bottom) for box in boxes], float).reshape(-1, 4).T
 
 
-def _blocked(u, v, edges):
-    """`segment_hits_box` for an orthogonal segment over many boxes at once."""
-    if u[1] == v[1]:
-        y, x1, x2 = u[1], min(u[0], v[0]), max(u[0], v[0])
-        return any(by < y < bb and max(x1, bx) < min(x2, br) for bx, br, by, bb in edges)
-    x, y1, y2 = u[0], min(u[1], v[1]), max(u[1], v[1])
-    return any(bx < x < br and max(y1, by) < min(y2, bb) for bx, br, by, bb in edges)
+def _blocked(points, edges):
+    """`segment_hits_box` for the orthogonal segments of a path over many boxes at once."""
+    left, right, top, bottom = edges
+    for u, v in pairwise(points):
+        if u[1] == v[1]:
+            hit = (top < u[1]) & (u[1] < bottom) & (np.maximum(min(u[0], v[0]), left) < np.minimum(max(u[0], v[0]), right))
+        else:
+            hit = (left < u[0]) & (u[0] < right) & (np.maximum(min(u[1], v[1]), top) < np.minimum(max(u[1], v[1]), bottom))
+        if hit.any():
+            return True
+    return False
 
 
-def _grid_route(a, start, finish, b, xs, ys, grid_index):
+def segments_of(routes):
+    """One column for each segment of `routes`: the two ends, `x1, y1, x2, y2`."""
+    return np.array([(*a, *b) for route in routes for a, b in pairwise(route)], float).reshape(-1, 4).T
+
+
+def meetings(some, others, gap=0.0):
+    """`_cross` and `_overlap` for every pair of segments: a row for each of `some`, a column for each of `others`."""
+    x, y, x_end, y_end = (values[:, None] for values in some)
+    left, right, top, bottom = np.minimum(x, x_end), np.maximum(x, x_end), np.minimum(y, y_end), np.maximum(y, y_end)
+    ox, oy, ox_end, oy_end = others
+    o_left, o_right, o_top, o_bottom = np.minimum(ox, ox_end), np.maximum(ox, ox_end), np.minimum(oy, oy_end), np.maximum(oy, oy_end)
+    flat, upright, o_flat, o_upright = y == y_end, x == x_end, oy == oy_end, ox == ox_end
+    crossed = flat & o_upright & (left < ox) & (ox < right) & (o_top < y) & (y < o_bottom)
+    crossed |= upright & o_flat & (o_left < x) & (x < o_right) & (top < oy) & (oy < bottom)
+    shared = flat & o_flat & (np.abs(y - oy) <= gap) & (np.minimum(right, o_right) - np.maximum(left, o_left) > 0)
+    shared |= upright & o_upright & (np.abs(x - ox) <= gap) & (np.minimum(bottom, o_bottom) - np.maximum(top, o_top) > 0)
+    return crossed, shared
+
+
+def _grid_route(a, start, finish, b, xs, ys, boxes, routes):
     """The cheapest path from `start` to `finish` on the lines `xs` and `ys`, or `None`."""
     p = ENTERPRISE_POLICY
-    alongside = p.route_clearance / 2
     xs, ys = sorted(xs), sorted(ys)
+    across, down = _segment_costs(xs, ys, boxes, routes, p.route_clearance / 2)
+    left = _cost_to(xs.index(finish[0]), ys.index(finish[1]), across, down)
     origin = (xs.index(start[0]), ys.index(start[1]), 2)
+    # The search only enters the points of a cheapest path: a dense drawing
+    # (26 steps, 150 gateways) went from minutes to seconds, same routes. Past
+    # `_BLOCKED` the cost to go is not a real one, and the search looks everywhere.
+    limit = left[0, origin[1], origin[0]] + _ROUNDING
+    if limit >= _BLOCKED:
+        limit = float("inf")
+    # Plain lists: the search reads one number at a time, which numpy does slowly.
+    across, down, along_row, along_column = (_Rows(costs) for costs in (across, down, left[0], left[1]))
+    left = along_row, along_column
     queue, distance, parent = [(0, origin)], {origin: 0}, {}
     goal = None
-    # A grid segment is open or closed, and touches earlier routes so many
-    # times, whatever direction the search reaches it from. Each one is
-    # reached from up to three directions and from both ends: computing it
-    # once per call kept the answer and took a dense real plan (19 steps, 29
-    # flows) from minutes to seconds.
-    segment_costs = {}
-
-    def segment_cost(u, v):
-        key = (u, v) if u <= v else (v, u)
-        if key not in segment_costs:
-            segment_costs[key] = grid_index.cost(key[0], key[1], alongside)
-        return segment_costs[key]
     while queue:
         value, current = heappop(queue)
         if value != distance[current]:
@@ -183,15 +209,12 @@ def _grid_route(a, start, finish, b, xs, ys, grid_index):
         for nx, ny, next_direction in ((x-1, y, 0), (x+1, y, 0), (x, y-1, 1), (x, y+1, 1)):
             if not (0 <= nx < len(xs) and 0 <= ny < len(ys)):
                 continue
-            u, v = (xs[x], ys[y]), (xs[nx], ys[ny])
-            # Grid segments end at obstacle corners; charge a crossing even
-            # when it falls exactly on a grid vertex, before compression.
-            touches = segment_cost(u, v)
-            if touches is None:
+            step = across[y][min(x, nx)] if next_direction == 0 else down[min(y, ny)][x]
+            if step >= _BLOCKED:
                 continue
-            next_value = value + abs(u[0]-v[0]) + abs(u[1]-v[1]) + touches * p.crossing_cost + (p.bend_cost if direction not in {2, next_direction} else 0)
+            next_value = value + step + (p.bend_cost if direction not in {2, next_direction} else 0)
             nxt = (nx, ny, next_direction)
-            if next_value < distance.get(nxt, float("inf")):
+            if next_value + left[next_direction][ny][nx] <= limit and next_value < distance.get(nxt, float("inf")):
                 distance[nxt], parent[nxt] = next_value, current
                 heappush(queue, (next_value, nxt))
     if goal is None:
@@ -204,81 +227,112 @@ def _grid_route(a, start, finish, b, xs, ys, grid_index):
     return compress([a, *reversed(path), b])
 
 
-class _GridIndex:
-    """The obstacles and earlier routes, pre-split for one grid search.
+class _Rows(dict):
+    """The rows of a table as plain lists, each made the first time it is read."""
 
-    The grid search asks the same question for every segment between two
-    adjacent grid points: is it free of `boxes`, and how many times does it
-    touch `routes`? Asked through `segment_hits_box`, a crossing test and
-    `_overlap` that is three Python calls per pair, and a dense real plan
-    asked it some 250 million times. Here the same comparisons run inline on
-    plain tuples sorted once by orientation. A grid segment always has a
-    length, so only its two orthogonal cases exist; a degenerate earlier
-    segment (a point) never crosses nor overlaps anything and is left out.
+    def __init__(self, table):
+        super().__init__()
+        self._table = table
 
-    A grid crossing counts also when the earlier route meets the segment
-    exactly at one of its ends: grid segments end at obstacle corners, and a
-    crossing there would vanish once the path is compressed.
-    `tests/bpmn/test_canvas_layout_port_stubs.py` keeps the per-pair formulas
-    this replaced and checks both give the same cost.
+    def __missing__(self, row):
+        self[row] = found = self._table[row].tolist()
+        return found
+
+
+def _segment_costs(xs, ys, boxes, routes, gap):
+    """What each segment between two adjacent grid points costs: `[y, x]` rightwards and downwards from the point.
+
+    Its length, plus the crossings with `routes` and the stretches it shares
+    with them, each worth `_OVERLAP_WEIGHT` crossings; `_BLOCKED` when it goes
+    through one of `boxes`. Each box and each earlier segment touches a
+    rectangle of the grid, so it is written there in one go.
+
+    A crossing counts also when the earlier route meets the segment exactly at
+    one of its ends: grid segments end at obstacle corners, and a crossing
+    there would vanish once the path is compressed.
+    `tests/bpmn/test_canvas_layout_port_stubs.py` checks these costs against
+    the per-pair formulas.
     """
+    lines_x, lines_y = np.array(xs, float), np.array(ys, float)
+    edges = _edges(boxes)
+    x, y, x_end, y_end = segments_of(routes)
+    flat, upright = (y == y_end) & (x != x_end), (x == x_end) & (y != y_end)
+    horizontal = np.stack([y, np.minimum(x, x_end), np.maximum(x, x_end)])[:, flat]
+    vertical = np.stack([x, np.minimum(y, y_end), np.maximum(y, y_end)])[:, upright]
+    across = _one_way(lines_x, lines_y, edges, horizontal, vertical, gap)
+    down = _one_way(lines_y, lines_x, edges[[2, 3, 0, 1]], vertical, horizontal, gap).T
+    return across, down
 
-    def __init__(self, boxes, routes):
-        self.boxes = _edges(boxes)
-        self.horizontal, self.vertical = [], []
-        self.lines = {}
-        for route in routes:
-            for w, z in pairwise(route):
-                if w == z:
-                    continue
-                if w[1] == z[1]:
-                    self.horizontal.append((w[1], min(w[0], z[0]), max(w[0], z[0])))
-                elif w[0] == z[0]:
-                    self.vertical.append((w[0], min(w[1], z[1]), max(w[1], z[1])))
 
-    def cost(self, u, v, gap):
-        """`None` when the segment `u`-`v` is blocked, else its weighted contacts.
+def _one_way(along, lines, edges, parallel, crossing, gap):
+    """The costs of the segments that run `along`, one row for each of the `lines` they can lie on."""
+    begins, ends = along[:-1], along[1:]
+    shape = len(lines), len(begins)
+    low, high, near, far = edges
+    blocked = _marked(shape, _between(lines, near, far), _sharing(begins, ends, low, high))
+    at, low, high = crossing
+    contacts = _marked(shape, _between(lines, low, high), (np.searchsorted(ends, at, "left"), np.searchsorted(begins, at, "right")))
+    at, low, high = parallel
+    beside = np.abs(lines[:, None] - at) <= gap
+    first = beside.argmax(axis=0)
+    contacts += _marked(shape, (first, first + beside.sum(axis=0)), _sharing(begins, ends, low, high)) * _OVERLAP_WEIGHT
+    costs = (ends - begins) + contacts * ENTERPRISE_POLICY.crossing_cost
+    costs[blocked > 0] = _BLOCKED
+    return costs
 
-        Same value as `segment_hits_box` over the boxes, and grid crossings
-        plus `_overlap * _OVERLAP_WEIGHT` summed over the routes.
-        """
-        level = u[1] == v[1]
-        if level:
-            at, start, end = u[1], min(u[0], v[0]), max(u[0], v[0])
-        else:
-            at, start, end = u[0], min(u[1], v[1]), max(u[1], v[1])
-        # Every segment of one grid line meets the same few boxes and routes:
-        # they are picked once per line, and the search reads only those.
-        line = self.lines.get((level, at, gap))
-        if line is None:
-            line = self.lines[level, at, gap] = self._line(level, at, gap)
-        blocks, across, beside = line
-        for low, high in blocks:
-            if max(start, low) < min(end, high):
-                return None
-        crossings = 0
-        for place in across:
-            if start <= place <= end:
-                crossings += 1
-        overlaps = 0
-        for low, high in beside:
-            if min(end, high) - max(start, low) > 0:
-                overlaps += 1
-        return crossings + overlaps * _OVERLAP_WEIGHT
 
-    def _line(self, level, at, gap):
-        """What the grid line `at` can meet: box spans, crossing routes, routes alongside."""
-        if level:
-            blocks = [(bx, br) for bx, br, by, bb in self.boxes if by < at < bb]
-            crossing, parallel = self.vertical, self.horizontal
-        else:
-            blocks = [(by, bb) for bx, br, by, bb in self.boxes if bx < at < br]
-            crossing, parallel = self.horizontal, self.vertical
-        return (
-            blocks,
-            [place for place, low, high in crossing if low < at < high],
-            [(low, high) for place, low, high in parallel if abs(at - place) <= gap],
-        )
+def _marked(shape, rows, columns):
+    """How many of the rectangles `rows` × `columns` cover each cell: only their corners are written, then summed."""
+    (top, bottom), (left, right) = rows, columns
+    real = (top < bottom) & (left < right)
+    top, bottom, left, right = top[real], bottom[real], left[real], right[real]
+    corners = np.zeros((shape[0] + 1, shape[1] + 1))
+    np.add.at(corners, (top, left), 1)
+    np.add.at(corners, (bottom, right), 1)
+    np.add.at(corners, (top, right), -1)
+    np.add.at(corners, (bottom, left), -1)
+    return corners.cumsum(axis=0).cumsum(axis=1)[:-1, :-1]
+
+
+def _between(lines, low, high):
+    return np.searchsorted(lines, low, "right"), np.searchsorted(lines, high, "left")
+
+
+def _sharing(begins, ends, low, high):
+    """The segments that share some length with the stretch from `low` to `high`."""
+    return np.searchsorted(ends, low, "right"), np.searchsorted(begins, high, "left")
+
+
+def _cost_to(x, y, across, down):
+    """The cost to reach the point from every other, arriving there along a row (`[0, y, x]`) or a column (`[1, y, x]`).
+
+    Each round allows one bend more, until none makes a path cheaper.
+    """
+    bend = ENTERPRISE_POLICY.bend_cost
+    rows = np.pad(np.cumsum(across, axis=1), ((0, 0), (1, 0)))
+    columns = np.pad(np.cumsum(down, axis=0), ((1, 0), (0, 0)))
+    row_wise = np.full(rows.shape, np.inf)
+    row_wise[y, x] = 0
+    column_wise = row_wise.copy()
+    while True:
+        by_row = _along(np.minimum(row_wise, column_wise + bend), rows, axis=1)
+        by_column = _along(np.minimum(column_wise, by_row + bend), columns, axis=0)
+        settled = not ((by_row < row_wise - _ROUNDING).any() or (by_column < column_wise - _ROUNDING).any())
+        row_wise, column_wise = by_row, by_column
+        if settled:
+            return np.stack([row_wise, column_wise])
+
+
+def _along(costs, travelled, axis):
+    """Each point's cost once it may also move along its line, `travelled` from the start of the line."""
+    backwards = costs - travelled
+    np.minimum.accumulate(backwards, axis=axis, out=backwards)
+    backwards += travelled
+    onwards = costs + travelled
+    reverse = np.flip(onwards, axis)
+    np.minimum.accumulate(reverse, axis=axis, out=reverse)
+    onwards -= travelled
+    return np.minimum(backwards, onwards, out=backwards)
 
 
 def _straight(a, b, out_normal, in_normal):

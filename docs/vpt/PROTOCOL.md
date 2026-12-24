@@ -551,7 +551,11 @@ piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li se
 | **2023, 2024** | **holdout** (Sohayb, 2026-12-24): non si scaricano e non si aprono finché l'algoritmo non è congelato. Lo script le rifiuta |
 | 2027 | prova indipendente, dati pubblicati il 9 gennaio 2027 |
 
-- Fino al 2021 un caso di prova è positivo se il disegno lo ammette. Dal 2022 si confronta con il caso base e a parità è negativo.
+- Il voto usa due risposte di DeliR: le correzioni che il caso chiede per seguire il disegno, e le abitudini del log di addestramento
+  (`backend/eventlog/habits.py`). Fino al 2021 un caso di prova è positivo se il disegno lo ammette **e non è insolito**. Dal 2022 si
+  confronta con il caso base: meno correzioni, a parità meno raro, a parità di tutto è negativo.
+- Il punteggio quindi **non è l'accuratezza del solo disegno BPMN**, in prova interna con gli stessi disegni 86,6
+  contro 92,3: dirlo ogni volta che si cita.
   I punteggi di edizioni diverse non si confrontano fra loro: ognuna ha i suoi riferimenti.
 - Il metro si controlla con `check`: rifà i miner banali e deve ridare i numeri pubblicati.
 - Superare Pyrrhus sul solo 2025 prova poco: un modello che impara i casi a memoria, con il costo diviso per la lunghezza del caso, arriva al 92,4%.

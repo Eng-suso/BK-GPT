@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from backend.eventlog import drawn_processes, storage
+from backend.eventlog import drawn_processes, questions, storage
 from backend.schemas.eventlog import EventLogOrigin
 from backend.services import thread_lock
 from backend.settings import settings
@@ -100,6 +100,9 @@ def test_a_group_becomes_a_process_of_its_own(client):
     conformance = client.get(f"/v1/workspace/event-logs/{new_log['id']}/conformance", headers=headers)
     assert conformance.status_code == 200, conformance.text
     assert conformance.json()["fitness"] == 1.0
+    # Il disegno viene da questi casi: nessuno e' insolito rispetto a se stesso.
+    cases = client.get(f"/v1/workspace/event-logs/{new_log['id']}/conformance/cases", headers=headers).json()["cases"]
+    assert cases and {(case["corrections"], case["unusual"]) for case in cases} == {(0, False)}
     # Il log di partenza non e' toccato, e ora sa quale processo ne e' nato.
     assert client.get(f"/v1/workspace/processes/{process_id}/event-logs", headers=headers).json() == before
     groups = _groups(client, headers, log_id, column="Tipo").json()["groups"]
@@ -226,3 +229,29 @@ def test_another_tenant_sees_and_creates_nothing(client):
     other = _tenant()
     assert _groups(client, other, log_id).status_code == 404
     assert _create(client, other, log_id, name="X").status_code == 404
+
+
+def test_a_file_with_other_names_for_the_same_steps_is_not_unusual(client, monkeypatch):
+    headers = _tenant()
+    _, log_id = _mapped(client, headers)
+    made = _create(client, headers, log_id, name="Acquisti", column="Tipo", value="Merci").json()
+    url = "/v1/workspace/event-logs"
+    analysis = client.get(f"{url}/{made['event_log']['id']}/analysis", headers=headers).json()
+    elements = {match["activity"]: match["element_id"] for match in analysis["activities"]["matches"]}
+    renamed = {"Ordina": "Order", "Ricevi merce": "Goods in", "Paga": "Pay"}
+    text = _csv().decode()
+    for name, other in renamed.items():
+        text = text.replace(f",{name},", f",{other},")
+    second = _upload(client, headers, made["process"]["id"], text.encode(), name="english.csv").json()["id"]
+    body = {"mapping": MAPPING, "activity_matches": {other: elements[name] for name, other in renamed.items()}}
+    assert client.post(f"{url}/{second}/mapping", json=body, headers=headers).status_code == 200
+
+    learned = []
+    learn = questions.learn_habits
+    monkeypatch.setattr(questions, "learn_habits", lambda *args, **kwargs: learned.append(1) or learn(*args, **kwargs))
+    for _ in range(2):
+        cases = client.get(f"{url}/{second}/conformance/cases", params={"limit": 200}, headers=headers).json()["cases"]
+    goods = [case for case in cases if case["case_id"].startswith("M")]
+    assert len(goods) == 80 and {(case["corrections"], case["unusual"]) for case in goods} == {(0, False)}
+    # Le abitudini si imparano una volta, non a ogni pagina.
+    assert learned == [1]
