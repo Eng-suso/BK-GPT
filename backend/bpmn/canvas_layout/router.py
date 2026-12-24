@@ -37,13 +37,15 @@ def compress(points):
     return result
 
 
-def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=False, ports=None, over=None):
+def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=False, ports=None, over=None, tight=False):
     """Route a connection between two nodes.
 
     `ports` is the `(source, target)` pair of docking ports the flow must use;
     without it the flow leaves the source's right side (its bottom when
     `downward`) and enters the target's left side. `over` is the height an
     arch keeps for itself above its row (`arches`): it is taken when free.
+    `tight` lets the line pass close to the shapes, never through them: the last
+    resort between shapes that leave no full corridor.
     """
     p = ENTERPRISE_POLICY
     source, target = boxes[source_id], boxes[target_id]
@@ -52,13 +54,14 @@ def orthogonal_route(source_id, target_id, boxes, labels, previous=(), downward=
     else:
         a, out_normal = ((source.center[0], source.bottom), (0, 1)) if downward else ((source.right, source.center[1]), (1, 0))
         b, in_normal = (target.x, target.center[1]), (-1, 0)
-    start = (a[0] + out_normal[0] * p.route_clearance, a[1] + out_normal[1] * p.route_clearance)
-    finish = (b[0] + in_normal[0] * p.route_clearance, b[1] + in_normal[1] * p.route_clearance)
-    obstacles = [box if key in {source_id, target_id} else box.expanded(p.route_clearance) for key, box in boxes.items()]
+    clearance = p.route_clearance / 4 if tight else p.route_clearance
+    start = (a[0] + out_normal[0] * clearance, a[1] + out_normal[1] * clearance)
+    finish = (b[0] + in_normal[0] * clearance, b[1] + in_normal[1] * clearance)
+    obstacles = [box if key in {source_id, target_id} else box.expanded(clearance) for key, box in boxes.items()]
     obstacles += [box.expanded(4) for box in labels.values()]
     # Past its docking stub a route keeps clear of its own two shapes too, so
     # it never grazes a vertex where another flow docks.
-    ends = [boxes[key].expanded(p.route_clearance - 1) for key in {source_id, target_id}]
+    ends = [boxes[key].expanded(clearance - 1) for key in {source_id, target_id}]
     alongside = p.route_clearance / 2
     in_way, around_ends = _edges(obstacles), _edges(ends)
 

@@ -41,6 +41,11 @@ def apply_enterprise_layout(process_model, *, process_name: str | None = None, p
         root.extend(view.findall(f"{{{BPMNDI}}}BPMNDiagram"))
     report = lint_visual_model(root)
     if not report["valid"]:
+        # A crowded sheet with a line on a name is a drawing the consultant can
+        # still read and fix; one with work missing or covered is not.
+        logger.warning("disegno affollato: %s", "; ".join(report["issues"][:5]))
+        report = lint_visual_model(root, manual=True)
+    if not report["valid"]:
         raise ValueError("CanvasLayoutPolicy: " + "; ".join(report["issues"]))
     return ET.tostring(root, encoding="unicode")
 
@@ -169,9 +174,18 @@ def _draw(root: ET.Element, *, authored_lanes: bool, taken: set[str | None] | No
         # Flows leaving the same vertex (or entering the same one) fan out or
         # in along a shared trunk: they are not obstacles to one another.
         others = [route for route in previous if pair is None or (route[0] != pair[0].point and route[-1] != pair[1].point)]
-        points = orthogonal_route(source, target, obstacle_boxes, labels, others,
-                                  downward=local_name(elements[source]) == "boundaryEvent",
-                                  ports=pair, over=arches.get(connection.get("id")))
+        downward, arch = local_name(elements[source]) == "boundaryEvent", arches.get(connection.get("id"))
+        points = None
+        # Hemmed in, a line may pass over a name, then close to a shape: it reads
+        # worse than a clean one, and far better than a sheet with no drawing.
+        for names, tight in ((labels, False), ({}, False), ({}, True)):
+            try:
+                points = orthogonal_route(source, target, obstacle_boxes, names, others, downward=downward,
+                                          ports=pair, over=arch, tight=tight)
+                break
+            except ValueError:
+                if tight:
+                    raise
         edge = ET.SubElement(plane, f"{{{BPMNDI}}}BPMNEdge", {"id": allocate(f"{connection.get('id')}_di"), "bpmnElement": connection.get("id")})
         for x, y in points:
             ET.SubElement(edge, f"{{{DI}}}waypoint", {"x": _number(x), "y": _number(y)})
