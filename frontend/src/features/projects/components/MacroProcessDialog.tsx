@@ -18,13 +18,12 @@ const KEY = "architecture.macro";
 const TOP = "top";
 
 /** Crea un macroprocesso (`macro` null) o cambia nome, responsabile, posto e processi di uno. */
-export function MacroProcessDialog({ clientId, macro, macros: current, processes, onClose, onSaved }: {
+export function MacroProcessDialog({ clientId, macro, macros: current, processes, onClose }: {
   clientId: string;
   macro: MacroProcess | null;
   macros: MacroProcess[];
   processes: ProjectProcess[];
   onClose: () => void;
-  onSaved: (id: string) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
   // Fermo a quando si e' aperta la finestra: un aggiornamento in sottofondo non sposta le scelte gia' fatte.
@@ -60,7 +59,6 @@ export function MacroProcessDialog({ clientId, macro, macros: current, processes
     try {
       const saved = await save.mutateAsync({ id: macro?.id, change: macroChange(draft, macro, macros) });
       toast.success(t(`${KEY}.saved`, { name: saved.name }));
-      onSaved(saved.id);
       onClose();
     } catch (cause) {
       setError(httpErrorMessage(cause, t(`${KEY}.saveError`)));

@@ -26,17 +26,40 @@ Modello:
 - Meta: processo in due macroprocessi, tre livelli, ciclo rifiutato e isolamento fra tenant provati su PostgreSQL → raggiunta:
   `tests/workspace/test_macro_processes.py`, dalle API. In più 60 mosse a caso contro un modello di poche righe, con seme segreto.
 - Come: tabelle `workspace_macro_processes` e `workspace_macro_process_members`; le etichette dentro i processi diventano righe
-  (0055, andata e ritorno provate). L'API del processo resta uguale: i nomi dei macroprocessi.
+  (0056, andata e ritorno provate). L'API del processo resta uguale: i nomi dei macroprocessi.
 - Iterazioni: 1) l'ordine dei processi aveva una chiamata sua → un solo salvataggio; 2) sul telefono l'albero su due colonne non
   si leggeva → una colonna; 3) l'errore restava dopo aver scritto il nome → sparisce.
 - Review: 7 rilievi corretti; quattro li ha riprodotti un test prima della correzione. I più seri: due consulenti insieme potevano avere un errore del server,
   o togliere senza saperlo un processo appena aggiunto dall'altro. Ora chi arriva secondo lo legge a schermo.
 - Suite: workspace e server 543, eventlog 594 (prima delle correzioni della review), frontend 1.067, E2E della mappa 8 su Chromium e
   telefono; mypy, tsc ed eslint puliti.
+- Unione con la PR #292 (2026-12-24): la vista a elenco lascia il posto alla lavagna, che ora mostra i macroprocessi veri: anche vuoti,
+  nel loro ordine, con responsabile e «Fa parte di». Rinominare con il nome di un altro si rifiuta e lo dice, invece di fonderli. La
+  migrazione diventa la 0056. Sullo schermo: due icone tagliavano il nome → una; il responsabile finiva fuori riga → sta per primo.
 - Gate UX: `ux/ARCH-02-F1/`, desktop e mobile, sull'app vera con dati di prova, aperte e lette.
 - Limiti: il codice di catalogo (es. APQC) si scrive solo dall'API. Un progetto che passa a un'altra azienda porta i nomi dei
   macroprocessi, non responsabile e gerarchia. La vista non dice ancora chi avvia chi: è F2.
 - Prossimo passo: F2, poi F3 e M6.
+
+## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
+
+- Branch: `claude/upbeat-davinci-w0qcav`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-flow-node-ts`, `code-review`,
+  `simplify`, `security-review`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+- Meta: i dieci punti del riscontro nel prodotto, verificati a schermo → frontend 1070 prove su 1070; backend verde a gruppi;
+  E2E 141 superate fra desktop e mobile su Chromium, con le prove di accessibilità.
+- Cosa è cambiato: DeliR tiene aggiornata la scheda dell'incarico; voci brevi; sezioni modificabili; lavagna per aree, mappa e
+  catena; modalità spiegate con un esempio; risposta che parte dal messaggio; 8.000/16.000/32.000 token per Rapido, Medio, Profondo.
+- Review: 10 rilievi corretti (incarico sbagliato con nomi comuni, campi non toccati rispediti, fermo perso, numeri tolti dalle voci,
+  risposta intera segnata come interrotta, attività non svuotabili, quattro sulla lavagna). Sicurezza: nessun rilievo; le rotte nuove
+  leggono solo righe del proprio spazio di lavoro.
+- Iterazioni: un pulsante nel pannello Dettagli chiuso risultava fuori schermo su mobile → il pannello chiuso non occupa più spazio.
+- Prova con il modello vero: in Scopri «ti carico le interviste che ho fatto» → «Certo, caricale pure. Le leggerò per ricostruire come
+  si svolge davvero la richiesta di acquisto…». Ha scoperto tre difetti, corretti: l'evento di fine risposta non era nel contratto e ogni
+  turno si chiudeva in errore; la lettura di fine turno perdeva attività ancora valide; un chiarimento ignorava ciò che era stato detto.
+- Unione con M5b: le frecce confermate o smentite dai dati stanno sulla lavagna, con l'elenco delle prove sotto; la migrazione è la 0055.
+- Limiti: WebKit non installato nella sessione; 4 prove E2E fallivano già su `main`.
+- Gate UX: `ux/scheda-progetto/`, desktop e mobile.
+- Prossimo passo: F1-F3, come nella voce di M7.
 
 ## 2026-12-23 — MATRICE M7 To-Be misurato — fatto
 

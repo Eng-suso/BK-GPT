@@ -10,6 +10,8 @@ type Macro = { id: string; client_id: string; parent_id: string | null; level: n
 test("the consultant builds a macroprocess, puts one inside another and orders the work", async ({ page }, info) => {
   let macros: Macro[] = [];
   const sent: unknown[] = [];
+  // Come il backend: ogni processo dice i nomi dei macroprocessi in cui sta.
+  const withMacros = () => processes.map(process => ({ ...process, macro_processes: macros.filter(macro => macro.process_ids.includes(process.id)).map(macro => macro.name) }));
   await page.addInitScript(() => {
     Object.assign(window, { DELIR_API_BASE: "http://127.0.0.1:8000" });
     localStorage.setItem("delir-language", "it");
@@ -31,7 +33,8 @@ test("the consultant builds a macroprocess, puts one inside another and orders t
       macros.push(made);
       return route.fulfill({ status: 201, json: made });
     }
-    if (path === "/v1/workspace/clients/demo/processes") return route.fulfill({ json: processes });
+    if (path.endsWith("/map-layout")) return route.fulfill({ json: { views: {} } });
+    if (path === "/v1/workspace/clients/demo/processes") return route.fulfill({ json: withMacros() });
     if (path === "/v1/workspace/projects/acquisti") return route.fulfill({ json: {
       id: "acquisti", client_id: "demo", client: "Rossi Spa", name: "Acquisti", phase: "AS-IS", status: "In corso", progress: 0, processes: 3,
       objective: "", next_step: "", process_items: processes, milestones: [], open_issues: [], deliverables: [],
@@ -42,7 +45,9 @@ test("the consultant builds a macroprocess, puts one inside another and orders t
   await page.goto("/projects/acquisti");
   const landscape = page.getByRole("region", { name: "Mappa dei processi aziendali" });
   await landscape.getByRole("tab", { name: "Macroprocessi", exact: true }).click({ timeout: 40_000 });
-  await expect(landscape.getByRole("heading", { name: "Processi autonomi" })).toBeVisible();
+  const board = landscape.getByRole("region", { name: "Macroprocessi" });
+  const box = (name: string) => board.getByRole("group", { name, exact: true });
+  await expect(box("Processi autonomi")).toBeVisible();
 
   const dialog = page.getByRole("dialog");
   const add = async (name: string) => {
@@ -65,36 +70,41 @@ test("the consultant builds a macroprocess, puts one inside another and orders t
   await page.screenshot({ path: info.outputPath("1-finestra.png"), animations: "disabled", scale: "css" });
   await dialog.getByRole("button", { name: "Crea macroprocesso" }).click();
 
-  await expect(landscape.getByRole("heading", { name: "Dalla richiesta al pagamento" })).toBeVisible();
-  await expect(landscape.getByText("Responsabile: Anna Bianchi")).toBeVisible();
-  await expect(landscape.locator(".architecture-landscape-item")).toContainText([/1.*Registrare la richiesta/, /2.*Emettere l’ordine/]);
+  await expect(box("Dalla richiesta al pagamento")).toContainText("Anna Bianchi");
+  const request = board.getByRole("button", { name: "Registrare la richiesta", exact: true });
+  const order = board.getByRole("button", { name: "Emettere l’ordine", exact: true });
+  await expect(request).toContainText("1 · Acquisti");
+  await expect(order).toContainText("2 · Acquisti");
+  expect((await request.boundingBox())!.y).toBeLessThan((await order.boundingBox())!.y);
 
   await landscape.getByRole("button", { name: "Nuovo macroprocesso" }).click();
   await dialog.getByLabel("Nome").fill("Controllo delle fatture");
+  await dialog.getByLabel("Responsabile").fill("Marco Verdi");
   await dialog.getByRole("combobox", { name: "Fa parte di" }).click();
   await page.getByRole("option", { name: "Dalla richiesta al pagamento" }).click();
   await dialog.getByRole("button", { name: "Crea macroprocesso" }).click();
-  await expect(landscape.getByText("Fa parte di Dalla richiesta al pagamento")).toBeVisible();
-  await expect(landscape.getByText(/Nessun processo, per ora/)).toBeVisible();
-  await landscape.getByRole("button", { name: "Dalla richiesta al pagamento", exact: true }).click();
-  await expect(landscape.getByText("Contiene", { exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("2-albero.png"), fullPage: true, animations: "disabled", scale: "css" });
+  // Anche vuoto si vede, e dice di che cosa fa parte.
+  await expect(box("Controllo delle fatture")).toContainText("Marco Verdi · in «Dalla richiesta al pagamento»");
+  expect((await new AxeBuilder({ page }).include(".board").analyze()).violations).toEqual([]);
+  await board.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("2-lavagna.png"), animations: "disabled", scale: "css" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
   // Si manda solo cio' che cambia; un macroprocesso non puo' stare dentro uno che contiene.
-  await landscape.getByRole("button", { name: "Modifica Dalla richiesta al pagamento" }).click();
+  const edit = board.getByRole("button", { name: "Modifica Dalla richiesta al pagamento" });
+  await edit.press("Enter");
   await dialog.getByRole("combobox", { name: "Fa parte di" }).click();
   await expect(page.getByRole("option")).toHaveText(["Nessuno: sta da solo"]);
   await page.keyboard.press("Escape");
   await dialog.getByLabel("Responsabile").fill("Marco Verdi");
   await dialog.getByRole("button", { name: "Salva modifiche" }).click();
-  await expect(landscape.getByText("Responsabile: Marco Verdi")).toBeVisible();
+  await expect(box("Dalla richiesta al pagamento")).toContainText("Marco Verdi");
   expect(sent.at(-1)).toEqual({ owner: "Marco Verdi" });
 
-  await landscape.getByRole("button", { name: "Modifica Dalla richiesta al pagamento" }).click();
+  await edit.press("Enter");
   await dialog.getByRole("button", { name: "Elimina macroprocesso" }).click();
   await expect(page.getByText("I processi restano.", { exact: false })).toBeVisible();
   await page.getByRole("dialog", { name: /Eliminare/ }).getByRole("button", { name: "Elimina macroprocesso" }).click();
-  await expect(landscape.getByRole("button", { name: "Dalla richiesta al pagamento", exact: true })).toHaveCount(0);
-  await expect(landscape.getByRole("button", { name: "Controllo delle fatture", exact: true })).toBeVisible();
+  await expect(box("Dalla richiesta al pagamento")).toHaveCount(0);
+  await expect(box("Controllo delle fatture")).toBeVisible();
 });

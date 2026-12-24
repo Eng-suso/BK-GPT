@@ -1,4 +1,4 @@
-"""La 0055 trasforma le etichette dei processi in macroprocessi, senza perderne nessuna, e torna indietro.
+"""La 0056 trasforma le etichette dei processi in macroprocessi, senza perderne nessuna, e torna indietro.
 
 Gira in uno schema temporaneo dentro una transazione annullata: niente tocca le tabelle vere.
 """
@@ -21,7 +21,7 @@ if not settings.workspace_database_url:
 
 from tests.workspace_owner import owner_engine  # noqa: E402
 
-_FILE = Path(__file__).resolve().parents[2] / "migrations_workspace/versions/0055_macro_processes.py"
+_FILE = Path(__file__).resolve().parents[2] / "migrations_workspace/versions/0056_macro_processes.py"
 _PROCESSES = [
     # id, cliente, etichette
     ("fornitore", "rossi", ["Dalla richiesta al pagamento", "Qualità"]),
@@ -44,8 +44,8 @@ def test_labels_become_one_macroprocess_per_company_and_back() -> None:
     with owner_engine().connect() as connection:
         transaction = connection.begin()
         try:
-            connection.execute(text("CREATE SCHEMA migration_0055"))
-            connection.execute(text("SET LOCAL search_path TO migration_0055"))
+            connection.execute(text("CREATE SCHEMA migration_0056"))
+            connection.execute(text("SET LOCAL search_path TO migration_0056"))
             connection.execute(text("SELECT set_config('app.across_tenants', 'on', true)"))
             for ddl in (
                 "CREATE TABLE workspace_clients (id text PRIMARY KEY)",

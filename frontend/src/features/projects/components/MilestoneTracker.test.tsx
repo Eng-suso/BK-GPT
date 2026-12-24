@@ -97,7 +97,7 @@ describe("MilestoneTracker", () => {
   it("says the record has no milestones instead of showing an empty tick list", () => {
     renderTracker([]);
 
-    expect(screen.getByText(/nessuna milestone registrata/i)).toBeVisible();
+    expect(screen.getByText(/nessuna tappa ancora/i)).toBeVisible();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

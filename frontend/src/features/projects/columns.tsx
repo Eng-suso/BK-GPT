@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import { firstBrief } from "@/lib/brief";
 import type { TFunction } from "i18next";
 import { Archive, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
@@ -43,7 +44,7 @@ export function buildProjectColumns(
             {row.original.name}
           </span>
           <span className="block truncate text-xs text-muted-foreground">
-            {row.original.nextStep}
+            {firstBrief(row.original.nextStep)}
           </span>
         </span>
       ),

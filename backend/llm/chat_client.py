@@ -76,6 +76,7 @@ def chat_client(
     streaming: bool,
     tag: str,
     reasoning_effort: str | None = None,
+    max_output_tokens: int | None = None,
 ) -> "DeliRChatOpenAI | DeliRChatAnthropic":
     """Il client di un compito di chat, costruito dal suo profilo.
 
@@ -94,6 +95,8 @@ def chat_client(
         tag: L'etichetta LangSmith di questo client.
         reasoning_effort: Il livello scelto dal consulente per il turno di chat.
             `None` usa quello del profilo; l'instradamento non lo riceve mai.
+        max_output_tokens: Il tetto sull'uscita del livello scelto, ragionamento
+            compreso. `None` usa quello del profilo.
 
     Raises:
         MissingProviderKey: Se non c'e' una chiave configurata. Senza,
@@ -104,8 +107,11 @@ def chat_client(
 
     spend_cap.check()
     profile = profile_for(task)
-    max_tokens = profile.output_cap
+    max_tokens = max_output_tokens or profile.output_cap
     max_retries = profile.max_retries
+    # Il timeout del client misura il silenzio fra un pezzo e l'altro: a "Profondo"
+    # il modello puo' pensare piu' a lungo del pavimento prima della prima parola.
+    timeout = settings.model_timeout_max_seconds if reasoning_effort == "high" else timeout_for_input(None)
     # Il runtime somma nel registro solo i pezzi di questi client: sono gli
     # unici che non scrivono la loro riga da se'.
     tags = [*langsmith_tags("llm", tag), TURN_METERED_TAG]
@@ -126,7 +132,7 @@ def chat_client(
         return claude_client(
             model=model_name,
             max_tokens=max_tokens,
-            timeout=timeout_for_input(None),
+            timeout=timeout,
             max_retries=max_retries,
             effort=effort,
             streaming=streaming,
@@ -150,7 +156,7 @@ def chat_client(
         "api_key": settings.openai_api_key,
         "temperature": settings.model_temperature,
         "max_tokens": max_tokens,
-        "timeout": timeout_for_input(None),
+        "timeout": timeout,
         # `retry=True` nel profilo vuol dire "dietro non c'e' nessuna coda": un
         # 429 transitorio diventerebbe un errore in faccia al consulente a meta'
         # conversazione.

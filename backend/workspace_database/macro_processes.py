@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.workspace_database._common import normalize_name, tenant_id, tenant_row
+from backend.workspace_database.map_layout import rename_group
 from backend.workspace_storage import (
     WorkspaceClient,
     WorkspaceMacroProcess,
@@ -83,7 +84,7 @@ def update_macro_process(macro_id: str, **fields: Any) -> dict[str, Any]:
         macro, macros = _locked(session, macro_id)
         if "name" in fields:
             name = _free_name(fields.pop("name") or "", {key: one for key, one in macros.items() if key != macro.id})
-            macro.name, macro.name_key = name, normalize_name(name)
+            _rename(session, macro, name)
         _apply(session, macro, fields, macros)
         session.flush()
         return _one(session, macro)
@@ -141,7 +142,47 @@ def place_in_macro_processes(session: Session, process: WorkspaceProcess, client
     session.refresh(process, ["macro_memberships"])
 
 
+def name_macro_process(client_id: str, current: str, label: str) -> int:
+    """Rinomina il macroprocesso con questo nome; senza nome, raccoglie i processi che non stanno in nessuno.
+
+    Returns:
+        Quanti processi riguarda.
+
+    Raises:
+        MacroProcessNotFound: il cliente o il macroprocesso non c'e'.
+        MacroProcessConflict: il nome nuovo e' gia' di un altro. Unirli farebbe sparire un responsabile.
+    """
+    with workspace_connection() as session:
+        lock_companies(session, client_id)
+        macros = _macros_of(session, client_id)
+        if not current.strip():
+            placed = select(WorkspaceMacroProcessMember.process_id).where(WorkspaceMacroProcessMember.tenant_id == tenant_id())
+            loose = session.scalars(
+                select(WorkspaceProcess)
+                .where(WorkspaceProcess.id.in_(_active_processes(client_id)), WorkspaceProcess.id.not_in(placed))
+                .order_by(WorkspaceProcess.name, WorkspaceProcess.id)
+            ).all()
+            for process in loose:
+                place_in_macro_processes(session, process, client_id, [label])
+            if loose:
+                rename_group(session.get_one(WorkspaceClient, client_id), ("macro",), "", label)
+            return len(loose)
+        macro = next((one for one in macros.values() if one.name_key == normalize_name(current)), None)
+        if macro is None:
+            raise MacroProcessNotFound("Macroprocesso non trovato.")
+        _rename(session, macro, _free_name(label, {key: one for key, one in macros.items() if key != macro.id}))
+        return len(_members_of(session, [macro.id]))
+
+
 # --------------------------------------------------------------------------- #
+
+
+def _rename(session: Session, macro: WorkspaceMacroProcess, name: str) -> None:
+    """Sulla mappa il suo riquadro porta il nome: lo segue, o tornerebbe alla posizione automatica."""
+    client = session.get_one(WorkspaceClient, macro.client_id)
+    session.refresh(client, ["map_layout_json"])
+    rename_group(client, ("macro",), macro.name, name)
+    macro.name, macro.name_key = name, normalize_name(name)
 
 
 def lock_companies(session: Session, *client_ids: str) -> None:

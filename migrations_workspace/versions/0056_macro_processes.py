@@ -1,7 +1,7 @@
 """I macroprocessi diventano oggetti, con padre, responsabile e ordine (ADR-002, F1).
 
-Revision ID: 0055_macro_processes
-Revises: 0054_scenario_drawing
+Revision ID: 0056_macro_processes
+Revises: 0055_project_tracking
 Create Date: 2026-12-23
 
 Prima erano etichette dentro ogni processo (0050): le stesse etichette, nello stesso
@@ -15,8 +15,8 @@ import uuid
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0055_macro_processes"
-down_revision = "0054_scenario_drawing"
+revision = "0056_macro_processes"
+down_revision = "0055_project_tracking"
 branch_labels = None
 depends_on = None
 

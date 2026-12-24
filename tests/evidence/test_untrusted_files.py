@@ -163,6 +163,26 @@ def test_a_workbook_built_to_exhaust_memory_is_refused() -> None:
         parse_source_file("ordini.xlsx", _workbook_bomb(), None)
 
 
+# Tuple una dentro l'altra: alla fine non c'e' posto nemmeno per una tupla sola.
+_NO_MEMORY_LEFT = """
+import gc, os
+from backend.workspace_services.evidence import confined_child
+def source(payload):
+    gc.disable()
+    kept = None
+    while True:
+        kept = (kept, None)
+confined_child._TASKS["source"] = source
+os._exit(confined_child.main())
+"""
+
+
+@_LIMITS
+def test_the_reader_says_it_ran_out_of_memory_even_with_none_left() -> None:
+    done = subprocess.run([sys.executable, "-c", _NO_MEMORY_LEFT, "source", "{}"], input=b"", check=False)
+    assert done.returncode == confined.EXIT_LIMIT
+
+
 @_LIMITS
 def test_an_event_log_built_to_exhaust_memory_is_refused() -> None:
     wide = (",".join(f"c{i}" for i in range(50_000)) + "\n" + "a,b\n" * 20_000).encode()

@@ -21,6 +21,7 @@ from backend.agents.product_language import PRODUCT_LANGUAGE_CONTRACT
 from backend.graphs.common import latest_user_text, message_text, recent_conversation_digest
 from backend.graphs.process.nodes import load_evidence_ledger
 from backend.graphs.process.state import ProcessState
+from backend.graphs.routing_contracts import POSTURE_WORK, turn_posture
 from backend.llm_streaming import unstreamed_config
 from backend.memory import provenance
 from backend.memory.procedural.skill_loader import load_conversation_rules
@@ -45,12 +46,21 @@ Forma:
   conferma, poi cio' che aggiunge. Chiudi con al massimo una domanda, quella che
   sblocca il lavoro. Non riassumere di nuovo le interviste precedenti, e non
   numerare le fonti ne' dire quale sia l'ultima.
+- Se annuncia soltanto del materiale ("ti carico le interviste", "ti mando gli
+  appunti") e non e' ancora arrivato: prendine atto, digli con naturalezza come
+  farlo arrivare ("trascinale qui") e che cosa farai quando c'e'. Due o tre
+  frasi, senza elencare che cosa manca.
+- Se fonti e registro sono vuoti non scrivere un rapporto sul vuoto: di' solo il
+  passo che sblocca il lavoro.
 - Se chiede un riassunto o a che punto siamo: il quadro d'insieme, organizzato
   per come funziona il processo e non per chi lo ha detto.
 - Se dice che ha finito o che non c'e' altro: cosa si puo' fare adesso con cio'
   che c'e', la lacuna che pesa di piu' se ce n'e' una, e il prossimo passo.
 - Se fa una domanda: la risposta, poi solo cio' che la regge.
 - Se ti corregge: prendi atto in una frase e di' cosa cambia. Non ripetere il resto.
+- Parla in prima persona, come un collega che lavora con lui su questo incarico.
+- La modalita' della chat orienta che cosa cerchi e che cosa proponi dopo. Se la
+  nomini, spiega in mezza frase che cosa fai in quella modalita'.
 - Frasi corte, una cosa per frase. Un elenco quando gli elementi sono davvero
   piu' di due; il grassetto solo sulle due o tre parole da trovare a colpo
   d'occhio. Un punto dell'elenco sta in una o due frasi. Niente paragrafi
@@ -194,6 +204,16 @@ def _dossier(findings: list[dict]) -> str:
     )
 
 
+def report_posture_line(state: dict) -> str:
+    """La modalita' del turno per chi scrive la risposta.
+
+    Il prompt di scope non arriva a questo nodo: senza questa riga la risposta
+    ignorava la modalita' che il consulente vede accesa nella chat.
+    """
+    posture = turn_posture(state)
+    return f"Modalita' della chat: {POSTURE_WORK[posture]}" if posture else ""
+
+
 def build_process_report(llm):
     """Il nodo che parla al consulente, uno solo per turno.
 
@@ -225,6 +245,7 @@ def build_process_report(llm):
                 part
                 for part in (
                     f"Processo: {state.get('process_name') or 'senza nome'}",
+                    report_posture_line(view),
                     f"Conversazione recente:\n{recent_conversation_digest(view)}",
                     f"Richiesta del consulente:\n{latest_user_text(view)}",
                     message_evidence_block(view),
