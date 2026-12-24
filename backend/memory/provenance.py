@@ -667,6 +667,10 @@ def statement_carries_assertion(assertion: Any, statement: Any) -> bool:
     return len(carried) >= len(wanted) * _ASSERTION_CARRIED_RATIO
 
 
+# Quanta parte dell'enunciato piu' corto deve stare nell'altro perche' siano la
+# stessa affermazione riformulata.
+_RESTATED_RATIO = 0.75
+
 _NEGATIONS = frozenset({"non", "no", "nessuno", "nessuna", "mai", "senza", "ne"})
 
 
@@ -700,8 +704,12 @@ def restates_claim(new: ClaimRecord, known: ClaimRecord) -> bool:
         return False
     if _is_negated(new.statement) != _is_negated(known.statement):
         return False
-    covered = _quote_terms(new.statement) & _quote_terms(quote)
-    return bool(covered) and covered <= _quote_terms(known.statement)
+    new_terms, known_terms = _quote_terms(new.statement), _quote_terms(known.statement)
+    covered = new_terms & _quote_terms(quote)
+    # "Lo fa il capo reparto" regge fatti diversi, che la citazione non nomina:
+    # la differenza sta nel resto dell'enunciato.
+    alike = len(new_terms & known_terms) >= min(len(new_terms), len(known_terms)) * _RESTATED_RATIO
+    return bool(covered) and covered <= known_terms and alike
 
 
 def build_ledger(
