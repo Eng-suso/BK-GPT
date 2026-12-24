@@ -79,7 +79,8 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
   const logs = useEventLogs(processId);
   const upload = useUploadEventLog(processId);
   const remove = useDeleteEventLog(processId);
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  // Dalle Fonti si arriva su un log preciso: lo dice l'indirizzo.
+  const [selectedId, setSelectedId] = React.useState<string | null>(() => new URLSearchParams(window.location.search).get("log"));
   // Il log da eliminare: si chiede prima, il file e l'analisi non si recuperano.
   const [deleting, setDeleting] = React.useState<EventLog | null>(null);
   const [sending, setSending] = React.useState<{ name: string; share: number } | null>(null);
