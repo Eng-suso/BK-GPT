@@ -2349,7 +2349,10 @@
         "unknown_one": "{{value}} case not comparable: amount missing or not numeric.",
         "unknown_other": "{{value}} cases not comparable: amount missing or not numeric.",
         "flat": "“{{column}}”: same value on every document of a case",
-        "flatHint": "Check that it is the amount of each document and not the case total: if so, the sum counts it several times."
+        "flatHint": "Check that it is the amount of each document and not the case total: if so, the sum counts it several times.",
+        "once": "Count repeated documents once",
+        "copies_one": "{{value}} record whose number and amount already appear in the same case",
+        "copies_other": "{{value}} records whose number and amount already appear in the same case"
       },
       "diagnostics": {
         "title": "Deviations by impact",

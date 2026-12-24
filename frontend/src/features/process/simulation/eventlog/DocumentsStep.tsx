@@ -26,7 +26,7 @@ const KEY = "simulation.eventLog.documents";
  */
 export function DocumentsStep({ log, onNext }: { log: EventLog; onNext: () => void }): React.JSX.Element {
   const { t } = useTranslation("process");
-  const [choices, setChoices] = React.useState<DocumentChoices>({ kinds: [], reference: "", amount: "", tolerance: { percent: 0, value: 0 } });
+  const [choices, setChoices] = React.useState<DocumentChoices>({ kinds: [], reference: "", amount: "", tolerance: { percent: 0, value: 0 }, once: false });
   const query = useDocuments(log, choices);
   const result = query.data ?? null;
 

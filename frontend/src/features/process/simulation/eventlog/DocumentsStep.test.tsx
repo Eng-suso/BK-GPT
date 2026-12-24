@@ -39,6 +39,7 @@ function answer(path: string) {
     reference: asked.get("reference"),
     amounts: ["Importo"],
     flat_amounts: ["Valore ordine"],
+    copies: 3,
     amount: asked.get("amount"),
   };
 }
@@ -129,7 +130,7 @@ describe("DocumentsStep", () => {
   });
 
   it("asks which steps are documents when their names do not say it", async () => {
-    http.mockResolvedValue({ cases: 3, steps: ["Apri", "Chiudi"], kinds: [], pairs: [], references: [], reference: null, amounts: [], flat_amounts: [], amount: null });
+    http.mockResolvedValue({ cases: 3, steps: ["Apri", "Chiudi"], kinds: [], pairs: [], references: [], reference: null, amounts: [], flat_amounts: [], amount: null, copies: 0 });
     renderStep();
     expect(await screen.findByText(/non riconosco documenti/)).toBeInTheDocument();
     expect(screen.getByLabelText("Documento 1")).toBeVisible();

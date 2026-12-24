@@ -37,6 +37,7 @@ const documentsSchema = z.object({
   amounts: z.array(z.string()),
   flat_amounts: z.array(z.string()),
   amount: z.string().nullable(),
+  copies: z.number(),
 });
 export type Documents = z.infer<typeof documentsSchema>;
 export type DocumentPair = Documents["pairs"][number];
@@ -55,9 +56,11 @@ export type DocumentChoices = {
   amount: string;
   /** Vale la piu' larga delle due. */
   tolerance: { percent: number; value: number };
+  /** Nei totali, stesso numero e stesso importo contano una volta. */
+  once: boolean;
 };
 
-function asQuery({ kinds, reference, amount, tolerance }: DocumentChoices): URLSearchParams {
+function asQuery({ kinds, reference, amount, tolerance, once }: DocumentChoices): URLSearchParams {
   const query = new URLSearchParams();
   for (const kind of kinds) {
     query.append("step", kind.step);
@@ -68,6 +71,7 @@ function asQuery({ kinds, reference, amount, tolerance }: DocumentChoices): URLS
     query.set("amount", amount);
     query.set("tolerance_percent", String(tolerance.percent));
     query.set("tolerance_value", String(tolerance.value));
+    if (once) query.set("once", "true");
   }
   return query;
 }

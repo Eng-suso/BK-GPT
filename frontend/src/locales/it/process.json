@@ -2351,7 +2351,10 @@
         "unknown_one": "{{value}} caso non confrontabile: importo assente o non numerico.",
         "unknown_other": "{{value}} casi non confrontabili: importo assente o non numerico.",
         "flat": "«{{column}}»: stesso valore su tutti i documenti del caso",
-        "flatHint": "Verificare che sia l'importo del singolo documento e non il totale del caso: in quel caso la somma lo conta più volte."
+        "flatHint": "Verificare che sia l'importo del singolo documento e non il totale del caso: in quel caso la somma lo conta più volte.",
+        "once": "Conteggio unico dei documenti ripetuti",
+        "copies_one": "{{value}} registrazione con numero e importo già presenti nello stesso caso",
+        "copies_other": "{{value}} registrazioni con numero e importo già presenti nello stesso caso"
       },
       "diagnostics": {
         "title": "Scostamenti per impatto",
