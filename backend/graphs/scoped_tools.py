@@ -176,7 +176,21 @@ def scope_refusal(state: dict, call: dict, owners=None) -> str | None:
     return None
 
 
-RUNTIME_SCOPE_ID_NOTE = "In questa chat lo mette il runtime: omettilo."
+RUNTIME_SCOPE_ID_NOTE = "In questa chat lo mette il runtime: non includere questo campo nella chiamata."
+
+# Cio' che il modello scrive al posto di un id quando gli si dice di non metterlo.
+# Elenco chiuso: qualunque altro valore e' un id, e se e' sbagliato si rifiuta.
+_PLACEHOLDERS = frozenset({"omesso", "omessa", "omettilo", "omitted", "omit", "null", "none"})
+
+
+def written_id(value: Any) -> str:
+    """L'id scritto dal modello, o vuoto se al suo posto c'e' un segnaposto.
+
+    "omesso" veniva rifiutato come un id fuori scope: il salvataggio di
+    un'intervista falliva e le sue affermazioni non entravano nel registro.
+    """
+    text = _text(value)
+    return "" if text.casefold() in _PLACEHOLDERS else text
 
 
 def _parameters(tool: Any) -> dict:
@@ -225,7 +239,7 @@ def with_scope_ids(state: dict, call: dict, accepted: frozenset[str]) -> dict:
     """La chiamata con gli id dello scope che il modello ha omesso, presi dal thread.
 
     Riempie solo un id che il tool accetta e che la chiamata non porta (assente,
-    nullo o vuoto). Uno scritto dal modello resta com'e': se e' sbagliato lo
+    nullo, vuoto o un segnaposto come "omesso"). Uno scritto dal modello resta com'e': se e' sbagliato lo
     rifiuta `scope_refusal`.
 
     Args:
@@ -242,7 +256,7 @@ def with_scope_ids(state: dict, call: dict, accepted: frozenset[str]) -> dict:
     missing = {
         key: _text(state.get(key))
         for key in BOUND_KEYS.get(_text(state.get("scope_type")), ())
-        if key in accepted and not _text(args.get(key)) and _text(state.get(key))
+        if key in accepted and not written_id(args.get(key)) and _text(state.get(key))
     }
     if not missing:
         return call
