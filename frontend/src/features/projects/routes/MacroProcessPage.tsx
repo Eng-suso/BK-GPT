@@ -90,10 +90,15 @@ function MacroProcessView({ macro, macros, everyProcess }: { macro: MacroProcess
   const settled = mapReady && !flow.busy && !flow.handoffs.isPending && !flow.links.isPending;
   const restored = useRef(false);
   useEffect(() => {
-    if (!settled || restored.current || !page.current) return;
-    restored.current = true;
-    if (start.processId) page.current.querySelector<HTMLElement>(`[data-process="${CSS.escape(start.processId)}"]`)?.focus({ preventScroll: true });
-    if (start.top) page.current.scrollTop = start.top;
+    if (!settled || restored.current) return;
+    // Al fotogramma dopo: la mappa prende la sua altezza con un secondo disegno, e sposterebbe il punto.
+    const frame = requestAnimationFrame(() => {
+      if (!page.current) return;
+      restored.current = true;
+      if (start.processId) page.current.querySelector<HTMLElement>(`[data-process="${CSS.escape(start.processId)}"]`)?.focus({ preventScroll: true });
+      if (start.top) page.current.scrollTop = start.top;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [settled, start]);
 
   return (
