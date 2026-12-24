@@ -1,8 +1,9 @@
 """Import degli event log reali sui processi (SIM-15) e template di mapping."""
 
 import gzip
+import json
 import zlib
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, cast, get_args
@@ -48,8 +49,10 @@ from backend.eventlog.service import (
     document_cases,
     documents,
     export_ocel,
+    linked_tables_of,
     measured_parameters,
     preview_event_log,
+    relink_tables,
     share_event_log,
     table_columns,
     upload_event_log,
@@ -62,6 +65,7 @@ from backend.schemas.eventlog import (
     ChooseLinkRequest,
     ConformanceCasesResponse,
     Delimiter,
+    LinkedTablesResponse,
     DocumentCasesResponse,
     MAX_MORE_COLUMNS,
     DrawingDetail,
@@ -263,17 +267,43 @@ def upload_process_tables(
     process_id: str, response: Response, form: _TablesForm = Depends(_tables_form)
 ) -> UploadedEventLogResponse:
     """Carica piu' tabelle collegate da un codice e ne fa un solo log a oggetti."""
+    return _joined(response, form.choices, lambda choices: upload_linked_tables(process_id, form.files, choices), _PROCESS_NOT_FOUND)
+
+
+@router.get("/event-logs/{event_log_id}/tables")
+def read_linked_tables(event_log_id: str) -> LinkedTablesResponse:
+    """Le tabelle di un log e le scelte con cui sono collegate."""
     try:
-        choices = LinkedTables.model_validate_json(form.choices or "")
-        uploaded = upload_linked_tables(process_id, form.files, choices)
+        return linked_tables_of(event_log_id)
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except EventLogFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/event-logs/{event_log_id}/tables", status_code=201, dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))]
+)
+def change_linked_tables(event_log_id: str, request: dict[str, Any], response: Response) -> UploadedEventLogResponse:
+    """Gli stessi file con altre scelte: nasce un log nuovo, e quello di prima resta con le sue analisi."""
+    return _joined(response, json.dumps(request), lambda choices: relink_tables(event_log_id, choices), _LOG_NOT_FOUND)
+
+
+def _joined(
+    response: Response, written: str | None, join: Callable[[LinkedTables], UploadedEventLogResponse | None], not_found: str
+) -> UploadedEventLogResponse:
+    try:
+        uploaded = join(LinkedTables.model_validate_json(written or ""))
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=_said(exc)) from exc
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=not_found) from exc
     except EventLogTooLarge as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
     except (EventLogFileError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if uploaded is None:
-        raise HTTPException(status_code=404, detail=_PROCESS_NOT_FOUND)
+        raise HTTPException(status_code=404, detail=not_found)
     if not uploaded.created:
         response.status_code = 200
     return uploaded

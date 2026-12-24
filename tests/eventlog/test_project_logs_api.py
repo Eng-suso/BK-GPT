@@ -42,13 +42,14 @@ def test_tables_become_one_object_log_that_stays(client):  # noqa: F811
     assert log["preview"]["object_types"] == [
         {"name": "Ordine", "objects": 2, "events": 5}, {"name": "Fattura", "objects": 3, "events": 4},
         {"name": "Cliente", "objects": 2, "events": 2}]
+    # Anche senza analisi: gli oggetti sono gia' nelle tabelle.
+    assert client.get(f"/v1/workspace/event-logs/{log['id']}/ocel", headers=headers).status_code == 200
     analysed = client.post(f"/v1/workspace/event-logs/{log['id']}/mapping", json={"mapping": MAPPING}, headers=headers)
     assert (analysed.json()["quality"]["cases"], analysed.json()["quality"]["events"]) == (2, 5)
     # Lo stesso caricamento ritrova il suo log, anche compresso.
     packed = [(name, gzip.compress(content)) for name, content in FILES]
     again = _tables(client, headers, process, packed, compression="gzip")
     assert (again.status_code, again.json()["id"], again.json()["status"]) == (200, log["id"], "mapped")
-    assert client.get(f"/v1/workspace/event-logs/{log['id']}/ocel", headers=headers).status_code == 200
 
 
 @pytest.mark.parametrize(("files", "choices", "status", "message"), [
@@ -121,3 +122,22 @@ def test_many_consultants_together_leave_one_log(client):  # noqa: F811
     assert {one.status_code for one in joined} <= {200, 201}
     assert len({one.json()["id"] for one in shared}) == len({one.json()["id"] for one in joined}) == 1
     assert len(client.get(f"/v1/workspace/processes/{invoices}/event-logs", headers=headers).json()) == 2
+
+
+def test_the_links_are_changed_without_sending_the_files_again(client):  # noqa: F811
+    headers = _tenant()
+    process = _process(client, headers)
+    first = _tables(client, headers, process).json()
+    path = f"/v1/workspace/event-logs/{first['id']}/tables"
+    saved = client.get(path, headers=headers).json()
+    assert [one["file"] for one in saved["tables"]] == ["ordini.csv", "fatture.csv"]
+    assert client.post(path, json=saved["choices"], headers=headers).json()["id"] == first["id"]
+    saved["choices"]["tables"][1]["links"] = []
+    changed = client.post(path, json=saved["choices"], headers=headers)
+    assert changed.status_code == 201 and changed.json()["id"] != first["id"]
+    assert changed.json()["preview"]["object_types"][0] == {"name": "Ordine", "objects": 2, "events": 2}
+    assert client.post(path, json={"tables": []}, headers=headers).status_code == 422
+    for call in (client.get(path, headers=_tenant()), client.post(path, json=saved["choices"], headers=_tenant())):
+        assert call.status_code == 404
+    plain = _upload(client, headers, process).json()["id"]
+    assert client.get(f"/v1/workspace/event-logs/{plain}/tables", headers=headers).status_code == 422

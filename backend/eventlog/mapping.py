@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
-from backend.eventlog.formats import AttributeType, NumberFormat, Spec, TimestampFormat, parse_number, parse_time
+from backend.eventlog.formats import AttributeColumn, NumberFormat, Spec, TimestampFormat, parse_number, parse_time
 from backend.eventlog.lifecycle import LifecycleState, Phase, executions, phase_of
 from backend.eventlog.linked import LinkedRows
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
@@ -36,12 +36,6 @@ from backend.eventlog.ocel import Broken
 from backend.eventlog.readers import FIRST_ROW, PROGRESS_ROWS, OnProgress, Table
 
 _SAMPLE_ROWS = 5
-
-
-class AttributeColumn(Spec):
-    column: str = Field(min_length=1)
-    name: str = Field(min_length=1, max_length=64)
-    type: AttributeType = "text"
 
 
 class ObjectColumn(Spec):

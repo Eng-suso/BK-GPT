@@ -15,11 +15,10 @@ import zipfile
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Protocol
-from zoneinfo import ZoneInfo
 
 from pydantic import Field, ValidationError, model_validator
 
-from backend.eventlog.formats import AttributeType, NumberFormat, Spec, TimestampFormat, parse_number, parse_time
+from backend.eventlog.formats import AttributeColumn, AttributeType, NumberFormat, Spec, known_zone, parse_number, parse_time
 from backend.eventlog.ocel import (
     EPOCH,
     Broken,
@@ -76,11 +75,6 @@ class TableEvent(Spec):
         return self
 
 
-class TableAttribute(Spec):
-    column: str = Field(min_length=1)
-    type: AttributeType = "text"
-
-
 class TableChoices(Spec):
     file: str = Field(min_length=1, max_length=255)
     # Che cos'e' una riga, e la colonna del suo codice. Senza, la riga racconta solo eventi di altri oggetti.
@@ -89,7 +83,9 @@ class TableChoices(Spec):
     links: tuple[TableLink, ...] = Field(default=(), max_length=20)
     events: tuple[TableEvent, ...] = Field(default=(), max_length=50)
     resource: str | None = Field(default=None, min_length=1)
-    attributes: tuple[TableAttribute, ...] = Field(default=(), max_length=100)
+    attributes: tuple[AttributeColumn, ...] = Field(default=(), max_length=100)
+    # Come ogni colonna scrive le date (alla strftime); senza, ISO 8601. Due gestionali, due formati.
+    dates: dict[str, str | None] = Field(default={}, max_length=150)
 
     @model_validator(mode="after")
     def _about_something(self):
@@ -97,9 +93,10 @@ class TableChoices(Spec):
             raise ValueError(f"{self.file}: indica sia l'oggetto sia la colonna del suo codice")
         if self.type is None and not self.links:
             raise ValueError(f"{self.file}: indica almeno un oggetto a cui la riga si riferisce")
-        for names in ([one.column for one in self.links], [one.column for one in self.attributes]):
-            if len(set(names)) < len(names):
-                raise ValueError(f"{self.file}: la stessa colonna è indicata due volte")
+        if len({link.column for link in self.links}) < len(self.links):
+            raise ValueError(f"{self.file}: la stessa colonna è indicata due volte")
+        if len({one.name for one in self.attributes} | {SOURCE}) <= len(self.attributes):
+            raise ValueError(f"{self.file}: due attributi hanno lo stesso nome")
         return self
 
     def columns(self) -> set[str]:
@@ -109,11 +106,12 @@ class TableChoices(Spec):
 
 class LinkedTables(Spec):
     tables: tuple[TableChoices, ...] = Field(min_length=1, max_length=MAX_TABLES)
-    timestamps: TimestampFormat = TimestampFormat()
+    timezone: str = "Europe/Rome"
     numbers: NumberFormat = NumberFormat()
 
     @model_validator(mode="after")
     def _with_events(self):
+        known_zone(self.timezone)
         files = [table.file for table in self.tables]
         if len(set(files)) < len(files):
             raise ValueError("due tabelle hanno lo stesso nome di file")
@@ -188,7 +186,7 @@ class _Rows:
         self._table = table
         self._choices = choices
         self._at = {name: position for position, name in enumerate(table.header)}
-        self._zone = ZoneInfo(shared.timestamps.timezone)
+        self._zone = known_zone(shared.timezone)
         self._shared = shared
         self.unread: dict[BrokenRule, int] = defaultdict(int)
 
@@ -207,7 +205,7 @@ class _Rows:
 
     def add_to(self, log: Ocel, named: Mapping[tuple[str, str], str]) -> None:
         choices = self._choices
-        kinds = {one.column: _VALUE_TYPES[one.type] for one in choices.attributes}
+        kinds = {one.name: _VALUE_TYPES[one.type] for one in choices.attributes}
         if choices.type is not None:
             log.object_types.setdefault(choices.type, {}).update(kinds)
         for number, row in enumerate(self._table.rows, 2):
@@ -217,7 +215,7 @@ class _Rows:
                 continue
             links = tuple([Link(named[other], column) for column, other in self._others(row)])
             values = tuple([
-                (one.column, value) for one in choices.attributes if (value := self._value(row[self._at[one.column]], one.type))
+                (one.name, value) for one in choices.attributes if (value := self._value(row[self._at[one.column]], one))
             ])
             if own is not None:
                 log.objects.append(OcelObject(
@@ -239,7 +237,7 @@ class _Rows:
             if not activity:
                 self.unread["event_without_activity"] += 1
                 continue
-            when = parse_time(written, self._shared.timestamps.pattern, self._zone)
+            when = parse_time(written, self._choices.dates.get(event.column), self._zone)
             if when is None:
                 self.unread["event_without_date"] += 1
                 continue
@@ -251,17 +249,17 @@ class _Rows:
             log.event_types.setdefault(activity, {}).update(types)
             log.events.append(OcelEvent(f"{self._choices.file}:{number}:{position}", activity, when.isoformat(), tuple(found.items()), links))
 
-    def _value(self, raw: str, kind: AttributeType) -> str:
+    def _value(self, raw: str, attribute: AttributeColumn) -> str:
         """Il valore scritto come vuole lo standard; vuoto se la cella non si legge."""
-        if not raw or kind not in ("number", "date"):
+        if not raw or attribute.type not in ("number", "date"):
             return raw
-        if kind == "number":
+        if attribute.type == "number":
             number = parse_number(raw, self._shared.numbers)
             if number is None:
                 self.unread["unreadable_number"] += 1
                 return ""
             return as_text(number)
-        when = parse_time(raw, self._shared.timestamps.pattern, self._zone)
+        when = parse_time(raw, self._choices.dates.get(attribute.column), self._zone)
         if when is None:
             self.unread["unreadable_date"] += 1
             return ""

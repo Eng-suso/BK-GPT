@@ -15,6 +15,7 @@ from backend.eventlog.bpmn_match import MatchReason
 from backend.eventlog.documents import Outcome as DocumentOutcome
 from backend.eventlog.lifecycle import Phase
 from backend.eventlog.links import Order as LinkOrder
+from backend.eventlog.linked_tables import LinkedTables
 from backend.eventlog.mapping import ColumnMapping, IssueCode
 
 EventLogStatus = Literal["uploaded", "mapped"]
@@ -97,6 +98,13 @@ class TableColumnsResponse(BaseModel):
     file: str
     columns: list[str]
     sample_rows: list[list[str]]
+
+
+class LinkedTablesResponse(BaseModel):
+    """Le tabelle di un log gia' caricato, con le scelte da cui ripartire."""
+
+    tables: list[TableColumnsResponse]
+    choices: LinkedTables
 
 
 class ShareEventLogRequest(BaseModel):

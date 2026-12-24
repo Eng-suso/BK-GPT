@@ -52,6 +52,7 @@ from backend.schemas.eventlog import (
     ObjectTypeChoice,
     ObjectTypeResponse,
     QualityReportResponse,
+    LinkedTablesResponse,
     ResourceMatchReportResponse,
     TableColumnsResponse,
     UnusedPathResponse,
@@ -177,6 +178,31 @@ def upload_linked_tables(
     stem = PurePath(files[0][0]).stem[:200]
     name = stem if not others else f"{stem} e un'altra tabella" if others == 1 else f"{stem} e altre {others} tabelle"
     return _store(process_id, f"{name}{linked_tables.SUFFIX}", linked_tables.packed(files, choices))
+
+
+def linked_tables_of(event_log_id: str) -> LinkedTablesResponse:
+    """Le tabelle e le scelte di un log gia' caricato, per rivederle senza ricaricare i file.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        EventLogFileError: il log non viene da tabelle collegate.
+    """
+    _, choices, files = _tables_of(event_log_id)
+    return LinkedTablesResponse(tables=table_columns(files), choices=choices)
+
+
+def relink_tables(event_log_id: str, choices: LinkedTables) -> UploadedEventLogResponse | None:
+    """Gli stessi file con altre scelte: un log nuovo, perche' quello di prima ha gia' le sue analisi."""
+    log, _, files = _tables_of(event_log_id)
+    return upload_linked_tables(log.process_id, files, choices)
+
+
+def _tables_of(event_log_id: str) -> tuple[EventLogResponse, LinkedTables, list[tuple[str, bytes]]]:
+    log, file = _file(event_log_id, None)
+    if log.format != linked_tables.FORMAT:
+        raise EventLogFileError("Questo log non viene da tabelle collegate.")
+    choices, files = linked_tables.unpacked(file.load())
+    return log, choices, files
 
 
 def _only_tables(name: str) -> str:
@@ -664,14 +690,14 @@ class ExportedLog:
 
 
 def export_ocel(event_log_id: str, format: OcelFormat) -> ExportedLog:
-    """Il log nello standard OCEL 2.0. Uno arrivato in OCEL esce intero, gli altri con il mapping salvato.
+    """Il log nello standard OCEL 2.0. Un log a oggetti esce intero, gli altri con il mapping salvato.
 
     Raises:
         EventLogNotFound: il log non esiste nel tenant.
-        ValueError: un log che non e' OCEL non e' ancora mappato.
+        ValueError: un log a tabella non e' ancora mappato.
     """
     log, file = _file(event_log_id, None)
-    if log.format.startswith("ocel-"):
+    if log.format not in ("csv", "xes"):
         exported = workbench.run(file, None, questions.export_ocel, format=format)
     else:
         log, file, mapping = mapped_log(event_log_id)

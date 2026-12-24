@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 AttributeType = Literal["number", "text", "category", "date"]
 
@@ -27,11 +27,15 @@ class TimestampFormat(Spec):
 
     @model_validator(mode="after")
     def _known_zone(self):
-        try:
-            ZoneInfo(self.timezone)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise ValueError(f"fuso orario sconosciuto: {self.timezone}") from exc
+        known_zone(self.timezone)
         return self
+
+
+def known_zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(f"fuso orario sconosciuto: {name}") from exc
 
 
 class NumberFormat(Spec):
@@ -43,6 +47,12 @@ class NumberFormat(Spec):
         if self.decimal == self.thousands:
             raise ValueError("separatore decimale e delle migliaia devono essere diversi")
         return self
+
+
+class AttributeColumn(Spec):
+    column: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=64)
+    type: AttributeType = "text"
 
 
 def parse_time(raw: str, pattern: str | None, zone: ZoneInfo) -> datetime | None:

@@ -20,11 +20,11 @@ FILES = [("ordini.csv", ORDERS), ("fatture.csv", INVOICES)]
 CHOICES = {
     "tables": [
         {"file": "ordini.csv", "type": "Ordine", "id": "numero", "links": [{"column": "cliente", "type": "Cliente"}],
-         "events": [{"column": "creato", "activity": "Crea ordine"}], "attributes": [{"column": "importo", "type": "number"}]},
+         "events": [{"column": "creato", "activity": "Crea ordine"}], "attributes": [{"column": "importo", "name": "importo", "type": "number"}], "dates": {"creato": "%d/%m/%Y"}},
         {"file": "fatture.csv", "type": "Fattura", "id": "fattura", "links": [{"column": "ordine", "type": "Ordine"}], "resource": "chi",
-         "events": [{"column": "emessa", "activity": "Emetti fattura"}, {"column": "pagata", "activity": "Paga fattura"}]},
+         "events": [{"column": "emessa", "activity": "Emetti fattura"}, {"column": "pagata", "activity": "Paga fattura"}],
+         "dates": {"emessa": "%d/%m/%Y", "pagata": "%d/%m/%Y"}},
     ],
-    "timestamps": {"pattern": "%d/%m/%Y", "timezone": "Europe/Rome"},
     "numbers": {"decimal": ",", "thousands": "."},
 }
 MAPPING = {"activity": ("ocel:activity",), "timestamp": "ocel:timestamp", "resource": "chi"}
@@ -100,6 +100,9 @@ def test_the_files_stay_as_they_were_and_the_package_is_the_same_every_time():
     ({"tables": [{"file": "a.csv", "events": [{"column": "d", "activity": "X"}]}]}, "almeno un oggetto"),
     ({"tables": [{"file": "a.csv", "type": "A", "id": "a"}]}, "almeno una colonna con la data"),
     ({"tables": [{"file": "a.csv", "type": "A", "id": "a", "events": [{"column": "d"}]}]}, "nome dell'attività"),
+    ({"timezone": "Marte/Olympus"}, "fuso orario sconosciuto"),
+    ({"tables": [{**CHOICES["tables"][0], "attributes": [{"column": "importo", "name": "X"}, {"column": "cliente", "name": "X"}]}]}, "stesso nome"),
+    ({"tables": [{**CHOICES["tables"][0], "attributes": [{"column": "importo", "name": "Riga di origine"}]}]}, "stesso nome"),
     ({"tables": [CHOICES["tables"][0], {**CHOICES["tables"][0], "file": "b.csv"}]}, "lo stesso oggetto"),
     ({"tables": [CHOICES["tables"][0], CHOICES["tables"][0]]}, "stesso nome di file"),
 ])
