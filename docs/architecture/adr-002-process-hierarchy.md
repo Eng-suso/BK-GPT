@@ -246,5 +246,7 @@ pagina non è leggibile in automatico.
   nell'elenco sotto le mappe.
 
 **Non fatto.** Il collegamento unisce due processi, non due elementi. Non c'è il tipo «richiamo»: `calledElement` si ricava ancora come in F0.
-Dall'interfaccia non si aggiunge un collegamento che nessuno ha suggerito, anche se l'API lo accetta. Le suddivisioni fatte prima di F2 hanno
-le frecce solo ripetendo la scelta.
+
+**Completato lo stesso giorno.** «Aggiungi collegamento» nell'elenco sotto le mappe, per ciò che nessuno ha suggerito; se il lavoro arriva già
+dall'uno all'altro, il collegamento opposto si salva come ritorno. La migrazione `0059_split_handoffs` dà i collegamenti alle suddivisioni
+già fatte, leggendoli dalle fini «Prosegue in…» dei loro piani. Le migrazioni le applica il servizio `migrate` a ogni rilascio, prima dell'app.
