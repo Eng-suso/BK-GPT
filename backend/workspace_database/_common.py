@@ -74,6 +74,11 @@ def slugify(value: str, fallback: str) -> str:
     return slug or fallback
 
 
+def bpmn_process_id(process_name: str) -> str:
+    """L'id BPMN del processo: uno solo, o le versioni del canvas non si confrontano piu'."""
+    return f"Process_{slugify(process_name, 'process').replace('-', '_')}"
+
+
 def normalize_name(value: str) -> str:
     return " ".join(value.casefold().split())
 

@@ -6,15 +6,17 @@ import json
 import logging
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from backend.agents.chat_mode import assert_write_allowed
 from backend.process_understanding import (
     ProcessUnderstanding,
     ProcessUnknown,
     quality_report_from_understanding,
+    render_process_review,
     unknown_question_id,
 )
-from backend.workspace_database._common import decode_list, encode_list, now_iso, slugify, tenant_id, tenant_row
+from backend.workspace_database._common import bpmn_process_id, decode_list, encode_list, now_iso, tenant_id, tenant_row
 from backend.workspace_database.bpmn import (
     NO_PRECONDITION,
     _assert_bpmn_not_changed_underneath,
@@ -23,7 +25,13 @@ from backend.workspace_database.bpmn import (
 )
 from backend.workspace_database.conformance import _queue_conformance, conformance_state, decode_element_decisions
 from backend.workspace_services.bpmn_canvas_edit import optimize_bpmn_layout
-from backend.workspace_services.bpmn_review import build_bpmn_review_draft, bpmn_xml_from_review
+from backend.workspace_services.bpmn_review import (
+    BpmnReviewDraft,
+    apply_link_answers,
+    bpmn_xml_from_review,
+    build_bpmn_review_draft,
+    carry_answered_questions,
+)
 from backend.workspace_storage import (
     WorkspaceBpmnModel,
     WorkspaceBpmnReview,
@@ -113,7 +121,7 @@ def answered_unknowns(review) -> list[ProcessUnknown]:
         if raw is None:
             continue
         try:
-            carried.append(ProcessUnknown.model_validate(raw))
+            carried.append(ProcessUnknown.model_validate({**raw, "answer": answer.get("answer") or None}))
         except ValueError:
             logger.warning("domanda risposta non riportabile nel piano: %s", question_id, exc_info=True)
     return carried
@@ -185,6 +193,64 @@ def open_questions_with_answers(review) -> list[dict]:
     return questions
 
 
+def _store_draft(review: WorkspaceBpmnReview, draft: BpmnReviewDraft) -> None:
+    """Il piano ricostruito prende il posto di quello corrente, e riapre la review."""
+    review.process_understanding_json = draft.process_understanding_json()
+    review.bpmn_semantic_model_json = draft.bpmn_semantic_model_json()
+    review.bpmn_brief = draft.bpmn_brief
+    review.readiness_score = draft.readiness_score
+    review.missing_information_json = encode_list(draft.missing_information)
+    # Un piano approvato che cambia e' una proposta nuova, non un piano approvato.
+    review.status = "pending"
+    # E il confronto con le fonti descriveva il piano di prima: va rifatto.
+    _queue_conformance(review)
+
+
+def _write_answers_into_plan(session: Session, review: WorkspaceBpmnReview) -> None:
+    """Porta nel piano le risposte registrate, e ridisegna quando lo cambiano.
+
+    Una review che non si legge piu' tiene la risposta e basta: la porta con se'
+    la prossima ricostruzione (`answered_unknowns`).
+    """
+    semantic_model = json.loads(review.bpmn_semantic_model_json or "{}")
+    try:
+        process = ProcessUnderstanding.model_validate(semantic_model.get("sourceProcessUnderstanding") or {})
+        brief_is_the_plan = render_process_review(process) == review.bpmn_brief
+    except ValueError:
+        return
+    answered = answered_unknowns(review)
+    carry_answered_questions(process, answered)
+    if apply_link_answers(process) is not None:
+        model = tenant_row(session, WorkspaceBpmnModel, review.bpmn_model_id)
+        if model is None:
+            raise ValueError(f"Modello BPMN non trovato: {review.bpmn_model_id}")
+        written_by_hand = None if brief_is_the_plan else review.bpmn_brief
+        _store_draft(
+            review,
+            build_bpmn_review_draft(
+                bpmn_process_id=bpmn_process_id(model.process.name),
+                process_name=model.process.name,
+                source_text=review.source_text,
+                process_understanding=process,
+                answered_questions=answered,
+            ),
+        )
+        # Un documento corretto a mano dal consulente resta il suo.
+        if written_by_hand is not None:
+            review.bpmn_brief = written_by_hand
+        return
+    decided = {unknown_question_id(item.question) for item in answered}
+    still_missing = [
+        item for item in decode_list(review.missing_information_json) if unknown_question_id(item) not in decided
+    ]
+    review.missing_information_json = encode_list(still_missing)
+    semantic_model["sourceProcessUnderstanding"] = process.model_dump(mode="json")
+    review.bpmn_semantic_model_json = json.dumps(semantic_model, ensure_ascii=False)
+    review.process_understanding_json = process.model_dump_json()
+    if brief_is_the_plan:
+        review.bpmn_brief = render_process_review(process)
+
+
 def answer_bpmn_review_question(
     bpmn_model_id: str,
     question: str,
@@ -204,7 +270,9 @@ def answer_bpmn_review_question(
         ValueError: If the question or answer is empty, or if no tenant-owned review
             exists for the specified BPMN model.
     
-    The answer is stored for later review revision and does not modify the process model.
+    La risposta entra nel piano come decisione presa. Quando dice dove si innesta
+    una parte che le fonti non collegavano, il disegno si ricostruisce subito;
+    una risposta a parole libere resta scritta e non si interpreta qui.
     """
     assert_write_allowed("answer_bpmn_review_question")
     clean_question = " ".join(str(question or "").split())
@@ -237,6 +305,7 @@ def answer_bpmn_review_question(
         review.version = int(getattr(review, "version", 1) or 1) + 1
         review.answers_json = json.dumps(recorded, ensure_ascii=False)
         review.updated_at = now_iso()
+        _write_answers_into_plan(session, review)
         _record_review_version(
             session,
             review,
@@ -637,9 +706,8 @@ def prepare_bpmn_review(
         if review is not None and getattr(review, "tenant_id", "local") != current_tenant_id:
             review = None
 
-        bpmn_process_id = f"Process_{slugify(model.process.name, 'process').replace('-', '_')}"
         review_draft = build_bpmn_review_draft(
-            bpmn_process_id=bpmn_process_id,
+            bpmn_process_id=bpmn_process_id(model.process.name),
             process_name=model.process.name,
             source_text=clean_text,
             process_understanding=process_understanding,
@@ -674,24 +742,17 @@ def prepare_bpmn_review(
                 updated_at=timestamp,
             )
             session.add(review)
+            _queue_conformance(review)
         else:
             # A new preparation does not erase the previous plan: it becomes the
             # next version, and what it replaced stays readable and comparable.
             review.version = int(getattr(review, "version", 1) or 1) + 1
             review.source_text = review_draft.source_text
-            review.process_understanding_json = review_draft.process_understanding_json()
-            review.bpmn_semantic_model_json = review_draft.bpmn_semantic_model_json()
-            review.bpmn_brief = review_draft.bpmn_brief
-            review.readiness_score = review_draft.readiness_score
-            review.missing_information_json = encode_list(review_draft.missing_information)
+            _store_draft(review, review_draft)
             if not isinstance(evidence_source_set_id, _KeepExistingValue):
                 review.evidence_source_set_id = evidence_source_set_id
-            review.status = "pending"
             review.updated_at = timestamp
 
-        # Il piano e' cambiato: il confronto con le fonti che risultava prima
-        # descrive un altro piano. Va rifatto, e lo fa il worker.
-        _queue_conformance(review)
         _record_review_version(
             session,
             review,
@@ -736,9 +797,8 @@ def revise_bpmn_review(
         if review is None:
             raise ValueError("Nessuna review BPMN da rivedere per questo canvas.")
 
-        bpmn_process_id = f"Process_{slugify(model.process.name, 'process').replace('-', '_')}"
         review_draft = build_bpmn_review_draft(
-            bpmn_process_id=bpmn_process_id,
+            bpmn_process_id=bpmn_process_id(model.process.name),
             process_name=model.process.name,
             source_text=review.source_text,
             process_understanding=process_understanding,
@@ -746,16 +806,7 @@ def revise_bpmn_review(
         )
 
         review.version = int(getattr(review, "version", 1) or 1) + 1
-        review.process_understanding_json = review_draft.process_understanding_json()
-        review.bpmn_semantic_model_json = review_draft.bpmn_semantic_model_json()
-        review.bpmn_brief = review_draft.bpmn_brief
-        review.readiness_score = review_draft.readiness_score
-        review.missing_information_json = encode_list(review_draft.missing_information)
-        # A revision reopens the plan: an approved review that gets corrected is a
-        # new proposal, not a still-approved one.
-        review.status = "pending"
-        # E il confronto con le fonti descriveva il piano di prima: va rifatto.
-        _queue_conformance(review)
+        _store_draft(review, review_draft)
         review.updated_at = now_iso()
 
         _record_review_version(

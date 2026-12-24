@@ -1526,13 +1526,16 @@ def answer_workspace_bpmn_review_question(
         HTTPException: With status code 400 when the answer cannot be recorded.
     
     The operation persists the submitted answer and returns the resulting review.
+    An answer that says where a detached part connects redraws the plan, and the
+    redrawn plan is judged by the model: that needs an open operation.
     """
     try:
-        review = answer_bpmn_review_question(
-            bpmn_model_id,
-            question=payload.question,
-            answer=payload.answer,
-        )
+        with operation(OperationKind.BPMN_DRAFT):
+            review = answer_bpmn_review_question(
+                bpmn_model_id,
+                question=payload.question,
+                answer=payload.answer,
+            )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -1560,11 +1563,12 @@ def revise_workspace_bpmn_review(
         Persists the revised review data.
     """
     try:
-        review = revise_bpmn_review(
-            bpmn_model_id,
-            process_understanding=payload.process_understanding,
-            change_summary=payload.change_summary,
-        )
+        with operation(OperationKind.BPMN_DRAFT):
+            review = revise_bpmn_review(
+                bpmn_model_id,
+                process_understanding=payload.process_understanding,
+                change_summary=payload.change_summary,
+            )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

@@ -18,7 +18,7 @@ import {
 
 import { Button } from "@/ui/button";
 import { Surface } from "@/ui/surface";
-import { InlineNotice } from "@/components/feedback/InlineNotice";
+import { DisclosureNotice } from "@/components/feedback/DisclosureNotice";
 import { Textarea } from "@/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/ui/tabs";
 import {
@@ -33,7 +33,27 @@ import {
 import { cn } from "@/lib/utils";
 import { renderMarkdown } from "../lib/markdown";
 import { ReviewQuestionsCard } from "./ReviewQuestionsCard";
+import {
+  namedHandoffs,
+  reviewFindings,
+  reviewState,
+  type NamedHandoff,
+  type ReviewFindings,
+  type ReviewState,
+} from "./reviewFindings";
 import type { BpmnReview, BpmnReviewVersion, ReviewOpenQuestion } from "../types";
+
+const STATUS_LABEL = {
+  ready: "review.readyShort",
+  questions: "review.needsAnswers",
+  check: "review.needsCheck",
+} as const satisfies Record<ReviewState, string>;
+
+const SUMMARY_TITLE = {
+  ready: "review.summaryReady",
+  questions: "review.summaryPending",
+  check: "review.summaryCheck",
+} as const satisfies Record<ReviewState, string>;
 
 type BpmnReviewCardProps = {
   review: BpmnReview;
@@ -70,8 +90,8 @@ export function BpmnReviewCard({
   isStale = false,
 }: BpmnReviewCardProps) {
   const { t } = useTranslation("chat");
-  const qualityReport = review.quality_report || {};
-  const isReady = qualityReport.approval_recommendation === "ready_to_generate";
+  const state = reviewState(review);
+  const isReady = state === "ready";
 
   return (
     <section
@@ -103,7 +123,7 @@ export function BpmnReviewCard({
             {t("review.open")}
             <ArrowUpRight aria-hidden="true" />
           </Button>
-          <span>{isReady ? t("review.ready") : t("review.needsAnswers")}</span>
+          <span>{t(isReady ? "review.ready" : STATUS_LABEL[state])}</span>
         </div>
       </div>
       <span className="bpmn-review-card-dot" aria-hidden="true" />
@@ -162,19 +182,9 @@ export function BpmnReviewSheet({
   const lanes = semanticModel.lanes || [];
   const flowNodes = semanticModel.flowNodes || [];
   const sequenceFlows = semanticModel.sequenceFlows || [];
-  const isReady = qualityReport.approval_recommendation === "ready_to_generate";
-  const missingInformation = review.missing_information || [];
-  const unknowns = understanding.unknowns || [];
-  const warnings = [
-    ...(qualityReport.blocking_issues || []).map((item) => ({
-      label: item.message,
-      severity: t("review.blocking"),
-    })),
-    ...(qualityReport.warnings || []).map((item) => ({
-      label: item.message,
-      severity: t("review.warning"),
-    })),
-  ];
+  const state = reviewState(review);
+  const isReady = state === "ready";
+  const findings = reviewFindings(review);
   const hasUnsavedPlan = draftMarkdown !== review.bpmn_brief;
   const openQuestions = review.open_questions ?? [];
   const unansweredCount = openQuestions.filter((item) => !item.answer).length;
@@ -245,7 +255,7 @@ export function BpmnReviewSheet({
         <div className="bpmn-review-sheet-statusbar">
           <span><span className={cn("bpmn-review-live-dot", hasUnsavedPlan && "is-unsaved")} aria-hidden="true" /> {hasUnsavedPlan ? t("review.unsaved") : t("review.saved")}</span>
           <span className={cn("bpmn-review-status", isReady ? "is-ready" : "is-attention")}>
-            {isReady ? t("review.readyShort") : t("review.needsAnswers")}
+            {t(STATUS_LABEL[state])}
           </span>
         </div>
 
@@ -267,7 +277,7 @@ export function BpmnReviewSheet({
               lanes={lanes}
               flowNodes={flowNodes}
               sequenceFlows={sequenceFlows}
-              isReady={isReady}
+              state={state}
               markdown={draftMarkdown}
               isEditing={isEditing}
               onMarkdownChange={setDraftMarkdown}
@@ -277,15 +287,14 @@ export function BpmnReviewSheet({
           {activeSection === "validation" ? (
             <ValidationSection
               openQuestions={openQuestions}
-              missingInformation={missingInformation}
-              unknowns={unknowns}
-              warnings={warnings}
+              findings={findings}
+              onOpenQuality={() => setActiveSection("quality")}
               isAnswering={isAnswering}
               onAnswer={onAnswer}
             />
           ) : null}
           {activeSection === "versions" ? <VersionsSection versions={versions} /> : null}
-          {activeSection === "quality" ? <QualitySection qualityReport={qualityReport} /> : null}
+          {activeSection === "quality" ? <QualitySection qualityReport={qualityReport} findings={findings} /> : null}
           </TabsContent>
         </Tabs>
 
@@ -317,7 +326,7 @@ function OverviewSection({
   lanes,
   flowNodes,
   sequenceFlows,
-  isReady,
+  state,
   markdown,
   isEditing,
   onMarkdownChange,
@@ -327,7 +336,7 @@ function OverviewSection({
   lanes: NonNullable<BpmnReview["bpmn_semantic_model"]>["lanes"];
   flowNodes: NonNullable<BpmnReview["bpmn_semantic_model"]>["flowNodes"];
   sequenceFlows: NonNullable<BpmnReview["bpmn_semantic_model"]>["sequenceFlows"];
-  isReady: boolean;
+  state: ReviewState;
   markdown: string;
   isEditing: boolean;
   onMarkdownChange: (value: string) => void;
@@ -338,7 +347,7 @@ function OverviewSection({
       <Surface asChild variant="inset"><section className="bpmn-review-overview-hero">
         <div>
           <span className="bpmn-review-overview-label">{t("modeling.planVersion", { version: review.version })}</span>
-          <h3>{t(isReady ? "review.summaryReady" : "review.summaryPending")}</h3>
+          <h3>{t(SUMMARY_TITLE[state])}</h3>
           <p>{t("review.summaryDescription")}</p>
         </div>
         <div className="bpmn-review-summary-metric">
@@ -385,63 +394,57 @@ function StructureSection({
   semanticModel: NonNullable<BpmnReview["bpmn_semantic_model"]>;
 }) {
   const { t } = useTranslation("chat");
+  const handoffLabel = ({ from, to, what }: NamedHandoff) => {
+    if (from && to) return what ? t("review.handoffWithWhat", { from, to, what }) : t("review.handoff", { from, to });
+    return what ?? t("review.toClarify");
+  };
   return (
     <section className="bpmn-review-tab-section">
       <SectionIntro icon={<GitBranch />} eyebrow={t("review.structureEyebrow")} title={t("review.structureTitle")} description={t("review.structureBody")} />
       <div className="bpmn-review-lane-list">
-        {(semanticModel.lanes || []).map((lane) => <div className="bpmn-review-lane-row" key={lane.id}><span className="bpmn-review-lane-index">{(semanticModel.lanes || []).indexOf(lane) + 1}</span><div><strong>{lane.name}</strong><span>{lane.flowNodeRefs?.length || 0} elementi nel flusso</span></div></div>)}
+        {(semanticModel.lanes || []).map((lane) => <div className="bpmn-review-lane-row" key={lane.id}><span className="bpmn-review-lane-index">{(semanticModel.lanes || []).indexOf(lane) + 1}</span><div><strong>{lane.name}</strong><span>{t("review.laneElements", { count: lane.flowNodeRefs?.length || 0 })}</span></div></div>)}
       </div>
       <div className="bpmn-review-understanding-grid">
         <ReviewGroup title={t("review.actorsAndRoles")} items={(understanding.actors || []).map((item) => item.label)} />
-        <ReviewGroup title={t("review.decisions")} items={(understanding.decisions || []).map((item) => item.outcomes?.length ? `${item.label}: ${item.outcomes.join(" / ")}` : item.label)} />
-        <ReviewGroup title={t("review.handoffs")} items={(understanding.handoffs || []).map((item) => item.artifact || item.trigger || t("review.toClarify"))} />
-        <ReviewGroup title={t("review.exceptions")} items={(understanding.exceptions || []).map((item) => item.handling ? `${item.label}: ${item.handling}` : `${item.label}: da definire`)} />
+        <ReviewGroup title={t("review.decisions")} items={(understanding.decisions || []).map((item) => item.outcomes?.length ? `${item.label}${item.label.endsWith("?") ? "" : ":"} ${item.outcomes.join(" / ")}` : item.label)} />
+        <ReviewGroup title={t("review.handoffs")} items={namedHandoffs(understanding).map(handoffLabel)} />
+        <ReviewGroup title={t("review.exceptions")} items={(understanding.exceptions || []).map((item) => item.handling ? `${item.label}: ${item.handling}` : `${item.label}: ${t("review.toDefine")}`)} />
         <ReviewGroup title={t("review.documents")} items={(understanding.data_objects || []).map((item) => item.label)} />
-        <ReviewGroup title={t("review.alternatives")} items={(understanding.alternative_paths || []).map((item) => item.is_confirmed === false ? `${item.label} · da confermare` : item.label)} />
+        <ReviewGroup title={t("review.alternatives")} items={(understanding.alternative_paths || []).map((item) => item.is_confirmed === false ? `${item.label} · ${t("review.toConfirm")}` : item.label)} />
       </div>
     </section>
   );
 }
 
 /**
- * Displays open questions, answered decisions, missing information, unknowns, and quality warnings for the BPMN review.
+ * Le decisioni che aspettano il consulente, e quelle che ha già preso.
+ *
+ * Qui stanno solo le domande a cui si può rispondere. I rilievi sul piano e le
+ * verifiche sul disegno sono nella scheda Qualità: mescolati alle domande, la
+ * scheda diventava una lista di difetti che nessuno sapeva come chiudere.
  *
  * @param openQuestions - Questions requiring decisions, including any recorded answers.
- * @param missingInformation - Information gaps not already represented by an open question.
- * @param unknowns - Unresolved items with their severity.
- * @param warnings - Quality warnings to display.
+ * @param findings - Rilievi del piano, per dire dove leggerli quando non ci sono domande.
  * @param isAnswering - Whether an answer submission is in progress.
  * @param onAnswer - Handles an answer submitted for an open question.
+ * @param onOpenQuality - Apre la scheda Qualità.
  */
 function ValidationSection({
   openQuestions,
-  missingInformation,
-  unknowns,
-  warnings,
+  findings,
   isAnswering,
   onAnswer,
+  onOpenQuality,
 }: {
   openQuestions: ReviewOpenQuestion[];
-  missingInformation: string[];
-  unknowns: Array<{ question: string; severity: string }>;
-  warnings: Array<{ label: string; severity: string }>;
+  findings: ReviewFindings;
   isAnswering: boolean;
   onAnswer: (question: string, answer: string) => Promise<void>;
+  onOpenQuality: () => void;
 }) {
   const { t } = useTranslation("chat");
   const answered = openQuestions.filter((item) => item.answer);
-  // Le lacune che il piano espone come domande si chiudono qui; il resto
-  // (warning di qualità, informazioni mancanti senza una domanda) resta da leggere.
-  const questionTexts = new Set(openQuestions.map((item) => item.question));
-  const otherGaps = [
-    ...missingInformation
-      .filter((item) => !questionTexts.has(item))
-      .map((item) => ({ label: item, severity: t("review.missingInfo") })),
-    ...unknowns
-      .filter((item) => !questionTexts.has(item.question))
-      .map((item) => ({ label: item.question, severity: item.severity })),
-    ...warnings,
-  ];
+  const nothingToDecide = answered.length === openQuestions.length;
 
   return (
     <section className="bpmn-review-tab-section">
@@ -452,6 +455,8 @@ function ValidationSection({
         isAnswering={isAnswering}
         onAnswer={onAnswer}
       />
+
+      {nothingToDecide ? <div className="bpmn-review-empty-state">{t("review.nothingToDecide")}</div> : null}
 
       {answered.length ? (
         <div className="bpmn-review-answered">
@@ -465,16 +470,10 @@ function ValidationSection({
         </div>
       ) : null}
 
-      {otherGaps.length ? (
-        <div className="bpmn-review-issues">
-          {otherGaps.map((item, index) => (
-            <ReviewIssue key={`gap-${index}`} label={item.label} severity={item.severity} />
-          ))}
-        </div>
-      ) : null}
-
-      {!openQuestions.length && !otherGaps.length ? (
-        <div className="bpmn-review-empty-state">Non risultano criticità o informazioni mancanti.</div>
+      {findings.toFix.length ? (
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={onOpenQuality}>
+          {t("review.seeFindings", { count: findings.toFix.length })}
+        </Button>
       ) : null}
     </section>
   );
@@ -498,7 +497,7 @@ function VersionsSection({ versions }: { versions: BpmnReviewVersion[] }) {
           ))}
         </ol>
       ) : (
-        <div className="bpmn-review-empty-state">Nessuna versione registrata.</div>
+        <div className="bpmn-review-empty-state">{t("review.noVersions")}</div>
       )}
     </section>
   );
@@ -576,15 +575,48 @@ function ReviewDelta({
  *
  * @param qualityReport - The quality assessment data to display.
  */
-function QualitySection({ qualityReport }: { qualityReport: NonNullable<BpmnReview["quality_report"]> }) {
+function QualitySection({
+  qualityReport,
+  findings,
+}: {
+  qualityReport: NonNullable<BpmnReview["quality_report"]>;
+  findings: ReviewFindings;
+}) {
   const { t } = useTranslation("chat");
   return (
     <section className="bpmn-review-tab-section">
       <SectionIntro icon={<BarChart3 />} eyebrow={t("review.qualityEyebrow")} title={t("review.qualityTitle")} description={t("review.qualityBody")} />
+      {findings.toFix.length ? (
+        <div className="bpmn-review-group">
+          <h4>{t("review.toFix")}</h4>
+          <ul>{findings.toFix.map((message) => <li key={message}>{message}</li>)}</ul>
+        </div>
+      ) : null}
       <div className="bpmn-review-quality-list">
-        {(qualityReport.dimension_scores || []).map((item) => <div className="bpmn-review-quality-row" key={item.dimension}><div className="bpmn-review-quality-label"><span>{humanize(item.dimension)}</span><strong>{item.score}/{SCORE_MAX}</strong></div><div className="bpmn-review-quality-bar" aria-label={`${item.dimension}: ${item.score} su ${SCORE_MAX}`}><span style={{ width: `${Math.min(100, Math.max(0, item.score * 10))}%` }} /></div>{item.findings?.[0] ? <p>{item.findings[0]}</p> : null}</div>)}
+        {(qualityReport.dimension_scores || []).map((item) => {
+          const name = t(`review.dimensions.${item.dimension}`);
+          return (
+            <div className="bpmn-review-quality-row" key={item.dimension}>
+              <div className="bpmn-review-quality-label"><span>{name}</span><strong>{item.score}/{SCORE_MAX}</strong></div>
+              <div className="bpmn-review-quality-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.max(0, item.score * 10))}%` }} /></div>
+              {item.findings?.[0] ? <p>{item.findings[0]}</p> : null}
+            </div>
+          );
+        })}
       </div>
-      {(qualityReport.improvement_actions || []).length ? <div className="bpmn-review-actions-list"><h4><ListChecks aria-hidden="true" />{t("review.suggestedActions")}</h4>{qualityReport.improvement_actions?.map((item) => <div key={item.id}><span>{humanize(item.priority || t("review.average"))}</span><p>{item.action}</p></div>)}</div> : null}
+      {(qualityReport.improvement_actions || []).length ? (
+        <div className="bpmn-review-actions-list">
+          <h4><ListChecks aria-hidden="true" />{t("review.suggestedActions")}</h4>
+          {qualityReport.improvement_actions?.map((item) => (
+            <div key={item.id}><span>{t(`review.priorities.${item.priority || "medium"}`)}</span><p>{item.action}</p></div>
+          ))}
+        </div>
+      ) : null}
+      {findings.technical.length ? (
+        <DisclosureNotice title={t("review.specialistDetails", { count: findings.technical.length })}>
+          <ul className="bpmn-review-technical">{findings.technical.map((message) => <li key={message}>{message}</li>)}</ul>
+        </DisclosureNotice>
+      ) : null}
     </section>
   );
 }
@@ -609,19 +641,13 @@ function ReviewGroup({ title, items }: { title: string; items: string[] }) {
       <h4>{title}</h4>
       {items.length ? (
         <ul>
-          {items.slice(0, 6).map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
+          {items.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
         </ul>
       ) : (
         <p>{t("review.notInPlan")}</p>
       )}
     </div>
   );
-}
-
-function ReviewIssue({ label, severity }: { label: string; severity: string }) {
-  const { t } = useTranslation("chat");
-  const description = severity === "blocking" ? t("review.blocking") : severity === "warning" ? t("review.warning") : severity;
-  return <InlineNotice tone="warning" title={label}>{description}</InlineNotice>;
 }
 
 function humanize(value: string) {

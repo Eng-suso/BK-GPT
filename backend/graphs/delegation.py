@@ -63,7 +63,7 @@ from backend.graphs.agent_plan import (
     tool_answer_checks,
 )
 from backend.graphs.common import ConversationState, build_tool_chat_subgraph, message_text
-from backend.graphs.scoped_tools import BOUND_KEYS, bind_scope_tools, scope_refusal
+from backend.graphs.scoped_tools import BOUND_KEYS, bind_scope_tools, scope_refusal, written_id
 from backend.private_logs import Plain
 from backend.schemas.chat import ProcessChatScope, ProjectChatScope, chat_scope_key
 from backend.llm_streaming import unstreamed_config
@@ -121,7 +121,7 @@ class DelegateInput(BaseModel):
         default=None,
         description=(
             "Il processo, per target=process, twin o experiment. Nella chat di un processo "
-            "omettilo: vale il processo della chat."
+            "non includere questo campo: vale il processo della chat."
         ),
     )
     task: str = Field(
@@ -491,7 +491,7 @@ def build_delegate_tool(delegated_agents: dict, *, targets: tuple[str, ...]):
         # quello della chat; uno diverso si rifiuta con lo stesso controllo del
         # nodo dei tool di scope, anche quando il tool gira fuori da quel nodo.
         if target != "project" and "process_id" in BOUND_KEYS.get(str(state.get("scope_type") or ""), ()):
-            process_id = process_id or state.get("process_id")
+            process_id = written_id(process_id) or state.get("process_id")
             refusal = scope_refusal(state, {"args": {"process_id": process_id}})
             if refusal:
                 raise ValueError(refusal)
