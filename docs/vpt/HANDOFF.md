@@ -85,10 +85,12 @@ correzione di `DELIR_AUTH_PROVIDER` e RAD-01 + PROTO-02, PR #194).
 Branch `claude/great-galileo-0k8dlw`, PR aperta verso `main`, da unire dopo la prova con il modello vero. Il piano fuso da più interviste torna a essere un processo solo e le
 domande di collegamento, una volta risposte, ridisegnano il piano. La prima prova con il
 modello vero ha trovato altri difetti, corretti e registrati in `tests/plan/recorded/`. Il 24 dicembre
-tre letture nuove hanno mostrato altri difetti (l'approvazione raccontata due volte, strade interrotte): corretti, e le tre
-risposte sono in `test_four_sources_fresh_readings.py`. Una quarta lettura, mai usata per correggere, dà un percorso unico, ma con
-un verdetto di unione scritto a mano: il tetto di spesa OpenAI è di nuovo raggiunto. Prima del merge della PR 287 servono tre
-letture intere, nuove, con il voto di qualità, e il via di Sohayb. Dettagli in LOG.
+sei letture nuove intere con il modello vero: quattro reggono solo dopo correzioni fatte su di loro
+(`test_four_sources_fresh_readings.py`), due danno ancora un piano sbagliato (`tests/plan/recorded/*_non_regge.json`). Ogni gruppo
+di letture nuove rompe qualcosa di diverso: le regole a posteriori non convergono. **La PR 287 non va unita.** Da decidere con
+Sohayb: far scrivere al modello il percorso unico, dandogli tutte e quattro le letture, e lasciare al runtime la verifica (ogni
+passaggio presente una volta, ogni freccia sostenuta da una fonte, un'uscita per esito, nessuna strada interrotta) con una seconda
+richiesta sui punti che non tornano. Dettagli in LOG.
 
 ## Punti attivi
 

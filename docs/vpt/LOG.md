@@ -166,7 +166,12 @@ Modello:
   riprende dove un'altra voce continua; ciò che nessuno collega resta una domanda. Le tre letture sono prove registrate.
 - Di tre letture successive, due incomplete (tempo scaduto, poi tetto di spesa) e una senza verdetto di unione: con un verdetto scritto
   a mano regge, ma non vale come prova. Resta anche un voto di qualità 2/10 dato prima di queste correzioni, da rimisurare.
-- Prossimo passo: alzare il tetto e fare tre letture intere, nuove, con il voto di qualità.
+- Tetto rialzato, tre letture intere e nuove: 0 su 3 reggono, voto di qualità 2/10 e 1/10 su quelle misurate. (a) L'email con l'esito
+  prima della merce, e l'attesa della conferma d'ordine staccata: il ritiro finiva prima dell'ordine. Corretto. (b) La completezza
+  resta raccontata due volte e il rifiuto torna alla verifica. (c) Il modello scrive due esiti opposti verso lo stesso punto e una
+  decisione senza ingresso: il piano perde i rami. (b) e (c) sono aperti, registrati come `_non_regge`.
+- Review: due scelte diverse con una parola in comune in tutte le risposte potevano essere unite. Corretto, con la sua prova.
+- Prossimo passo: decidere se il percorso unico lo scrive il modello e il runtime lo verifica, invece di aggiungere regole.
 
 ## 2026-12-23 — MATRICE M5b frecce della mappa confermate dai dati — fatto
 
