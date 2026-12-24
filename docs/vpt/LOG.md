@@ -18,18 +18,20 @@ Modello:
 
 ---
 
-## 2026-12-24 — Chat del processo: regola aggiornata e interviste doppie — in corso
+## 2026-12-24 — Chat del processo: regola aggiornata e interviste doppie — fatto
 
 - Branch: `claude/upbeat-davinci-w0qcav`. Skill: `code-review`, `simplify`. Nessuna schermata nuova: cambia solo ciò che la chat scrive.
 - Meta: una soglia cambiata dal 1° dicembre si legge come regola in vigore; un'intervista dà ogni affermazione una volta sola.
 - Iterazioni sul modello vero, due interviste inventate: 1) prima → soglia «da chiarire» in 2 prove su 2, affermazioni doppie in 1 su 2;
   2) regola e data a tutti → soglia giusta nell'unica conversazione arrivata in fondo, nessuna divergenza o lacuna falsa, ma
   nell'altra le affermazioni erano ancora doppie: lo specialista leggeva un registro «vuoto» e risalvava con un secondo strumento, con parole sue;
-  3) registro «in lavorazione» e stessa fonte per i due strumenti → provato dai test, non ancora dal vivo.
+  3) registro «in lavorazione» e stessa fonte per i due strumenti → 3 conversazioni su 3 con la soglia
+  giusta e nessun doppione, con la coda rimasta ferma per tutta la prova.
 - Cause: nessun prompt diceva la data di oggi; la scrittura delle affermazioni aggiungeva sempre; la coda non seguiva l'ordine di arrivo.
 - Review: due rilievi, corretti (domanda «Quale vale?» fra due file complementari; fatti diversi con la stessa citazione breve).
 - Limiti: una riformulazione che aggiunge un dettaglio («a volte») resta come seconda affermazione, per non perderla.
-- Prossimo passo: ripetere la prova dal vivo quando il freno dei token riparte.
+- Trovato, non corretto: un salvataggio rifiutato perché lo specialista scrive «omesso» al posto dell'id del progetto.
+- Prossimo passo: far sì che un id mancante prenda quello della chat, invece di perdere le affermazioni.
 
 ## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
 
