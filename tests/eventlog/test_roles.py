@@ -5,15 +5,18 @@ from __future__ import annotations
 import random
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from xml.etree import ElementTree
 
 import pytest
 
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.alignment import Corrections, blocks_of, corrections_by_case
-from backend.eventlog.bpmn_match import ActivityMatch, ModelElement, report_for, same_steps
+from backend.eventlog.analysis import analyze
+from backend.eventlog.bpmn_match import ActivityMatch, ModelElement, report_for, same_steps, suggest_matches
 from backend.eventlog.conformance import build_petri_net, check_conformance
 from backend.eventlog.discovery import Block, Trace
 from backend.eventlog.drawing import draw
+from backend.eventlog.mapping import QualityReport
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.paths import Paths
 from backend.eventlog.roles import likely_roles, role_of
@@ -117,3 +120,23 @@ def test_a_box_with_the_same_name_is_observed_unless_the_consultant_told_them_ap
     assert same_steps(names, ["uno", "due"]) == {}
     report = report_for([ActivityMatch("Controlla", 10, "uno", "same_name")], elements)
     assert [element.element_id for element in report.unobserved_elements] == ["tre"]
+
+
+def test_another_log_on_the_same_drawing_finds_the_repeated_step_by_name():
+    drawing = draw(discover_adaptive(_log()), name="Pratiche")
+    boxes = {element.get("id", ""): element.get("name", "") for element in ElementTree.fromstring(drawing.xml).iter()}
+    elements = [ModelElement(element_id, name) for element_id, name in boxes.items() if name in drawing.elements]
+    assert len(elements) == len(drawing.elements) + 1
+    another = _events(_log(seed=5, cases=50))
+
+    analysis = analyze(another, QualityReport(0, 0, 0, 0, 0, None, None, 0, []), elements)
+
+    assert not analysis.matches.unmatched_activities and not analysis.matches.unobserved_elements
+    counted = corrections_by_case(another, drawing.xml, {m.activity: m.element_id for m in analysis.matches.matches})
+    assert {case.corrections for case in counted.cases} == {0}
+
+
+def test_two_resources_with_the_same_name_are_left_to_the_consultant():
+    doubled = [ModelElement("uno", "Ufficio"), ModelElement("due", "Ufficio")]
+
+    assert suggest_matches(Counter(["Ufficio"]), doubled).unmatched_activities == ("Ufficio",)

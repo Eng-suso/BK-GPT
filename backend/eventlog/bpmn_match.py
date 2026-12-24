@@ -50,7 +50,12 @@ def normalize(name: str) -> str:
     return re.sub(r"[\W_]+", " ", text).strip()
 
 
-def suggest_matches(activity_counts: Counter[str], elements: list[ModelElement]) -> MatchReport:
+def suggest_matches(activity_counts: Counter[str], elements: list[ModelElement], *, repeated: bool = False) -> MatchReport:
+    """L'elemento con lo stesso nome, per ogni attivita' del log.
+
+    ``repeated``: piu' elementi con lo stesso nome sono la stessa attivita' in piu' punti del processo. Basta
+    abbinarne uno, gli altri li trova ``same_steps``. Senza, a scegliere e' il consulente.
+    """
     by_name: dict[str, list[ModelElement]] = {}
     for element in elements:
         by_name.setdefault(normalize(element.name or element.element_id), []).append(element)
@@ -58,7 +63,7 @@ def suggest_matches(activity_counts: Counter[str], elements: list[ModelElement])
     matches: list[ActivityMatch] = []
     for activity, count in sorted(activity_counts.items(), key=lambda item: (-item[1], item[0])):
         candidates = by_name.get(normalize(activity), [])
-        if len(candidates) == 1:
+        if len(candidates) == 1 or (repeated and candidates):
             matches.append(ActivityMatch(activity, count, candidates[0].element_id, "same_name"))
         else:
             matches.append(ActivityMatch(activity, count, None, "ambiguous" if candidates else "none"))
