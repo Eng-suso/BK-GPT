@@ -3,9 +3,10 @@
 Una correzione e' un passo fatto e non previsto, o previsto e non fatto. Il numero e' il
 minimo possibile (Adriansyah, 2014), non la stima del replay. Cercarlo provando ogni
 ordine dei rami paralleli e' esponenziale; qui si usa che il disegno e' fatto di blocchi
-uno dentro l'altro e che ogni passo ci compare una volta sola. Allora i rami di un
-parallelo non si contendono nessun evento e si contano ognuno per conto suo, e per il
-resto basta decidere dove dividere il caso: programmazione dinamica, risultato esatto.
+uno dentro l'altro e che i rami di un parallelo non hanno passi in comune. Allora non si
+contendono nessun evento e si contano ognuno per conto suo, e per il resto basta decidere
+dove dividere il caso: programmazione dinamica, risultato esatto. Se due rami hanno un
+passo in comune, i casi lontani dal disegno si contano per eccesso (``Corrections.exact``).
 
 ``blocks_of`` riconosce i blocchi in una rete qualsiasi, riducendola. Un disegno che non
 si riduce (rami che si incrociano, gateway inclusivi) non ha blocchi: allora le correzioni
@@ -15,7 +16,7 @@ sono la stima del replay, e chi legge lo sa (``CaseCorrections.exact``).
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from math import inf
@@ -35,6 +36,8 @@ _NOTHING = Block("nothing", 0)
 _MAX_KEPT = 300_000
 #: Situazioni guardate per un caso prima di passare al conto completo, che non dipende da quanto il caso e' lontano.
 _PATIENCE = 3_000
+#: Quando il conto completo non vale (rami con un passo in comune), quante situazioni si continuano a seguire.
+_FOLLOWED = 50
 
 
 # --------------------------------------------------------------------------- #
@@ -52,8 +55,8 @@ class _Piece:
 
 
 def blocks_of(net: PetriNet) -> Block | None:
-    """I blocchi della rete, o ``None`` se non e' fatta di blocchi con ogni passo una volta sola."""
-    if any(len(same) > 1 for same in net.by_element.values()) or net.initial != Counter({SOURCE: 1}):
+    """I blocchi della rete, o ``None`` se non e' fatta di blocchi."""
+    if net.initial != Counter({SOURCE: 1}):
         return None
     pieces: list[_Piece] = []
     for transition in net.transitions:
@@ -217,6 +220,12 @@ class Corrections:
     def __init__(self, block: Block) -> None:
         self._block = block
         self._paths = Paths(block)
+        #: Falso dopo il primo caso contato per eccesso.
+        self.exact = True
+
+    @cached_property
+    def _contended(self) -> bool:
+        return _contended(self._block)
 
     @cached_property
     def _root(self) -> _Node:
@@ -230,9 +239,21 @@ class Corrections:
         near = self._paths.corrections(elements, patience=_PATIENCE)
         if near is not None:
             return near
+        if self._contended:
+            self.exact = False
+            counted = self._paths.corrections(elements, patience=_PATIENCE, then_only=_FOLLOWED)
+            assert counted is not None  # con ``then_only`` si arriva sempre in fondo
+            return counted
         if self._root.kept_results() > _MAX_KEPT:
             self._root.forget()
         return int(self._root.costs(elements)[-1])
+
+
+def _contended(block: Block) -> bool:
+    """Se due rami di un parallelo hanno un passo in comune: un evento potrebbe essere dell'uno o dell'altro."""
+    if block.kind == "parallel" and max(Counter(step for child in block.children for step in set(child.steps())).values(), default=0) > 1:
+        return True
+    return any(map(_contended, block.children))
 
 
 #: ``costs[k]``: il minimo di correzioni con i primi ``k`` eventi gia' contati.
@@ -409,12 +430,18 @@ class CaseCorrection:
 
 @dataclass(frozen=True, slots=True)
 class CaseCorrections:
-    #: Falso: il disegno non e' fatto di blocchi e i numeri sono la stima del replay.
+    #: Falso: il disegno non e' fatto di blocchi, o due rami paralleli hanno un passo in comune. I numeri sono una stima.
     exact: bool
     #: Chi ne chiede di piu' prima.
     cases: tuple[CaseCorrection, ...]
     #: I casi delle varianti piu' rare, che non si contano.
     excluded_cases: int
+
+
+def follows_drawing(bpmn_xml: str, mapping: Mapping[str, str | None]) -> Callable[[Trace], bool] | None:
+    """Se il disegno ammette un caso, con i nomi di ``on_drawing``; ``None`` se non e' fatto di blocchi."""
+    block = blocks_of(build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v)))
+    return Paths(block).admits if block is not None else None
 
 
 def on_drawing(path: Trace, mapping: Mapping[str, str | None]) -> Trace:
@@ -437,8 +464,8 @@ def corrections_by_case(
     paths = {case: tuple(event.activity for event in events) for case, events in log.cases().items()}
     block = blocks_of(net)
     needed: dict[Trace, int] = {}
-    if block is not None:
-        corrections = Corrections(block)
+    corrections = Corrections(block) if block is not None else None
+    if corrections is not None:
         for path, _ in Counter(paths.values()).most_common(DEFAULT_MAX_VARIANTS):
             # Un'attivita' senza elemento non e' di nessun blocco: conta come passo in piu'.
             needed[path] = corrections.of(tuple(mapping.get(activity) or "" for activity in path))
@@ -453,4 +480,4 @@ def corrections_by_case(
         usual[path] = (habits.unusual(known), habits.rarity(known)) if habits else ()
     found = [CaseCorrection(case, needed[path], *usual[path]) for case, path in paths.items() if path in needed]
     found.sort(key=lambda case: (-case.corrections, -(case.rarity or 0), case.case_id))
-    return CaseCorrections(block is not None, tuple(found), len(paths) - len(found))
+    return CaseCorrections(corrections is not None and corrections.exact, tuple(found), len(paths) - len(found))

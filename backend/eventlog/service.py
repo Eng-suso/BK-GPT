@@ -351,23 +351,25 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
-#: Impararle rilegge un secondo file: si tengono, e cambiano solo con il mapping o gli abbinamenti di quel log.
-_learned: OrderedDict[tuple[str, str, str], Habits] = OrderedDict()
+#: Impararle rilegge un secondo file: si tengono, e cambiano solo con quel log, i suoi abbinamenti o il disegno.
+_learned: OrderedDict[tuple[str, ...], Habits] = OrderedDict()
 _LEARNED_KEPT = 8
 
 
-def _habits(process_id: str) -> Habits | None:
+def _habits(process_id: str, bpmn_xml: str) -> Habits | None:
     """Le abitudini del log da cui e' stato ricavato il disegno del processo, se viene da un log."""
     source = next((log for log in storage.list_event_logs(process_id) or [] if log.origin and log.mapped_at), None)
     analysis = storage.get_analysis(source.id) if source else None
     if source is None or analysis is None:
         return None
-    key = (source.id, source.mapped_at or "", analysis.activities.model_dump_json())
+    key = (source.id, source.mapped_at or "", analysis.activities.model_dump_json(), hashlib.sha256(bpmn_xml.encode()).hexdigest())
     found = _learned.get(key)
     if found is None:
         _, file, mapping = mapped_log(source.id)
         matches = {m.activity: m.element_id for m in analysis.activities.matches}
-        found = _learned[key] = workbench.run(file, mapping, questions.learn_habits, matches=matches)
+        found = _learned[key] = workbench.run(
+            file, mapping, questions.learn_habits, bpmn_xml=get_engine().prepare_bpmn(bpmn_xml), matches=matches
+        )
         while len(_learned) > _LEARNED_KEPT:
             _learned.popitem(last=False)
     return found
@@ -394,7 +396,7 @@ def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> Conforma
         EventLogNotFound, ConformanceUnavailable: come ``conformance``.
     """
     replay = _replayable(event_log_id)
-    found = _replay(replay, questions.count_corrections, usual=_habits(replay.log.process_id))
+    found = _replay(replay, questions.count_corrections, usual=_habits(replay.log.process_id, replay.bpmn_xml))
     return ConformanceCasesResponse(
         total=len(found.cases),
         exact=found.exact,

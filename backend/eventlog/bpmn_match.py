@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -81,8 +82,25 @@ def apply_confirmed(
     return report_for(matches, elements)
 
 
+def same_steps(names: Mapping[str, str], matched: Collection[str]) -> dict[str, str]:
+    """I riquadri non abbinati che ripetono il nome di uno abbinato, e quello di cui sono la stessa attivita'.
+
+    ``names``: elemento -> nome. Se piu' abbinati hanno lo stesso nome, il consulente li ha distinti: restano da soli.
+    """
+    owners: dict[str, list[str]] = {}
+    for element_id in names.keys() & set(matched):
+        owners.setdefault(normalize(names[element_id]), []).append(element_id)
+    found = {}
+    for element_id, name in names.items():
+        named = owners.get(normalize(name), [])
+        if normalize(name) and element_id not in matched and len(named) == 1:
+            found[element_id] = named[0]
+    return found
+
+
 def report_for(matches: list[ActivityMatch], elements: list[ModelElement]) -> MatchReport:
     observed = {m.element_id for m in matches if m.element_id}
+    observed |= same_steps({e.element_id: e.name for e in elements}, observed).keys()
     return MatchReport(
         matches=tuple(matches),
         unmatched_activities=tuple(m.activity for m in matches if m.element_id is None),
