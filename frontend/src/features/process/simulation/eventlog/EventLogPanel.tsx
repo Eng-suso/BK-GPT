@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, Trash2, Upload, X } from "lucide-react";
 
 import { ConfirmDialog, EmptyState, InlineNotice } from "@/components/feedback";
-import { ProgressBar, StatTile } from "@/components/data";
+import { StatTile } from "@/components/data";
 import { HttpError, httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
@@ -15,7 +15,6 @@ import { fetchScenarioTemplate } from "../simulationApi";
 import { formatCount, formatDuration } from "../simulationResults";
 import { useSimulationSection } from "../useSimulationSection";
 import {
-  addAttribute,
   draftFromMapping,
   draftIssues,
   matchesFrom,
@@ -25,13 +24,9 @@ import {
   usedColumns,
   type DraftIssue,
   type MappingDraft,
-  type Thousands,
 } from "./eventLogMapping";
 import {
-  ATTRIBUTE_TYPES,
   DELIMITERS,
-  type AttributeColumn,
-  type AttributeType,
   type ColumnMapping,
   type Delimiter,
   type EventLog,
@@ -40,7 +35,7 @@ import {
   type EventLogTemplate,
   isObjectLog,
 } from "./eventLogTypes";
-import { EVENT_LOG_FILES, exceededLimit } from "./eventLogApi";
+import { EVENT_LOG_FILES, exceededLimit, tablesProblem } from "./eventLogApi";
 import {
   isAnalysing,
   useApplyEventLogMapping,
@@ -57,14 +52,18 @@ import { ConformanceStep } from "./ConformanceStep";
 import { CoverageForm } from "./CoverageForm";
 import { DocumentsStep } from "./DocumentsStep";
 import { DrawingStep } from "./DrawingStep";
+import { LinkedTables, type LinkedSource } from "./LinkedTables";
+import { AttributeList, ColumnSelect, DateFormatSelect, ZoneAndNumbers } from "./MappingFields";
+import { ProjectLogs } from "./ProjectLogs";
 import { LifecycleStates } from "./LifecycleStates";
 import { LogObjects, ObjectColumns } from "./LogObjects";
+import { Progress } from "./UploadProgress";
 import { AnalysedObject, OcelExport } from "./ObjectLog";
 import { RulesStep } from "./RulesStep";
 import { RealVsSimulatedStep } from "./RealVsSimulatedStep";
 import { measuredTimes } from "./realVsSimulated";
 import type { OnLogOverlay } from "./logOverlay";
-import { DATE_FORMATS, detectDateFormat, detectNumberFormat, suggestColumns, suggestObjectLog } from "./eventLogSuggestions";
+import { detectDateFormat, detectNumberFormat, suggestColumns, suggestObjectLog } from "./eventLogSuggestions";
 import "./eventLog.css";
 
 const STEP_GROUPS = [
@@ -95,14 +94,24 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
   const [deleting, setDeleting] = React.useState<EventLog | null>(null);
   const [sending, setSending] = React.useState<{ name: string; share: number } | null>(null);
   const [tooLarge, setTooLarge] = React.useState<{ name: string; limit: number } | null>(null);
+  const [linking, setLinking] = React.useState<LinkedSource | null>(null);
+  const [notLinkable, setNotLinkable] = React.useState<ReturnType<typeof tablesProblem>>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const selected = logs.data?.find((log) => log.id === selectedId) ?? null;
 
   const onFile = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
     upload.reset();
+    setTooLarge(null);
+    const problem = files.length > 1 ? tablesProblem(files) : null;
+    setNotLinkable(problem);
+    if (files.length > 1) {
+      if (problem === null) setLinking({ files });
+      return;
+    }
+    const file = files[0];
     const limit = exceededLimit(file);
     setTooLarge(limit === null ? null : { name: file.name, limit });
     if (limit !== null) return;
@@ -113,8 +122,14 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
     );
   };
 
+  if (linking) {
+    return (
+      <LinkedTables processId={processId} source={linking} onClose={() => setLinking(null)}
+        onSaved={(log) => { setLinking(null); setSelectedId(log.id); }} />
+    );
+  }
   if (selected) {
-    return <EventLogWizard key={selected.id} log={selected} onClose={() => setSelectedId(null)} onDecorations={onDecorations} />;
+    return <EventLogWizard key={selected.id} log={selected} onRelink={() => setLinking({ log: selected })} onClose={() => setSelectedId(null)} onDecorations={onDecorations} />;
   }
 
   return (
@@ -122,7 +137,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
       <p className="sim-eventlog-hint">{t("simulation.eventLog.intro")}</p>
       <div className="sim-eventlog-upload">
         <span className="sim-eventlog-hint">{t("simulation.eventLog.autoRead")}</span>
-        <input ref={fileRef} type="file" accept={EVENT_LOG_FILES} className="sr-only" aria-label={t("simulation.eventLog.file")} onChange={onFile} />
+        <input ref={fileRef} type="file" multiple accept={EVENT_LOG_FILES} className="sr-only" aria-label={t("simulation.eventLog.file")} onChange={onFile} />
         <Button size="sm" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
           <Upload aria-hidden className="size-4" />
           {upload.isPending ? t("simulation.eventLog.uploading") : t("simulation.eventLog.upload")}
@@ -140,6 +155,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
           {t(/\.xes(\.gz)?$/i.test(tooLarge.name) ? "simulation.eventLog.tooLargeXes" : "simulation.eventLog.tooLargeHint")}
         </InlineNotice>
       )}
+      {notLinkable && <InlineNotice tone="error" title={t(`simulation.eventLog.linked.${notLinkable}`)} />}
       {upload.isError && (
         <InlineNotice tone="error" title={t("simulation.eventLog.uploadFailed")}>
           {httpErrorMessage(upload.error, t("simulation.eventLog.uploadFailed"))}
@@ -166,7 +182,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
               <button type="button" className="sim-eventlog-item" onClick={() => setSelectedId(log.id)}>
                 <strong>{log.name}</strong>
                 <span>
-                  {t("simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}
+                  {t(isObjectLog(log) ? "simulation.eventLog.objectLog.rows" : "simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}
                   {log.template ? ` · ${log.template.name} v${log.template.version}` : ""}
                 </span>
               </button>
@@ -177,6 +193,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
           ))}
         </ul>
       )}
+      {logs.data && <ProjectLogs own={logs.data} onUsed={(log) => setSelectedId(log.id)} />}
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
@@ -193,23 +210,9 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
 }
 
 function logState(log: EventLog, t: TFunction<"process">): string {
-  if (isAnalysing(log)) return t("simulation.eventLog.status.analysing", { percent: percent(log.job?.share ?? 0) });
+  if (isAnalysing(log)) return t("simulation.eventLog.status.analysing", { percent: Math.round((log.job?.share ?? 0) * 100) });
   if (log.job) return t("simulation.eventLog.status.stopped");
   return t(`simulation.eventLog.status.${log.status}`);
-}
-
-function percent(share: number): number {
-  return Math.round(share * 100);
-}
-
-function Progress({ label, share, note }: { label: string; share: number; note?: string }): React.JSX.Element {
-  return (
-    <div className="sim-eventlog-progress">
-      <strong role="status">{label}</strong>
-      <ProgressBar value={percent(share)} label={label} width={220} />
-      {note && <p className="sim-eventlog-hint">{note}</p>}
-    </div>
-  );
 }
 
 function AnalysisProgress({ job, rows }: { job: EventLogJob; rows: number }): React.JSX.Element {
@@ -226,8 +229,10 @@ function delimiterKey(value: string): string {
   return { ",": "comma", ";": "semicolon", "\t": "tab", "|": "pipe" }[value] ?? "comma";
 }
 
-function EventLogWizard({ log, onClose, onDecorations }: {
+function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
   log: EventLog;
+  /** Rivede i collegamenti fra le tabelle da cui viene il log. */
+  onRelink: () => void;
   onClose: () => void;
   onDecorations?: OnLogOverlay;
 }): React.JSX.Element {
@@ -360,7 +365,7 @@ function EventLogWizard({ log, onClose, onDecorations }: {
         <Button size="sm" variant="outline" onClick={onClose}><ArrowLeft aria-hidden className="size-4" />{t("simulation.eventLog.back")}</Button>
         <div className="sim-eventlog-file">
           <strong title={log.name}>{log.name}</strong>
-          <span>{t("simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}</span>
+          <span>{t(objectLog ? "simulation.eventLog.objectLog.rows" : "simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}</span>
         </div>
       </div>
       {log.origin && (
@@ -417,6 +422,12 @@ function EventLogWizard({ log, onClose, onDecorations }: {
 
           {shown === "columns" && (
             <section className="sim-eventlog-step" aria-label={stepName("columns")}>
+              {log.format === "linked-tables" && !log.origin && (
+                <div className="sim-eventlog-actions">
+                  <p className="sim-eventlog-hint">{t("simulation.eventLog.linked.relinkHint")}</p>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={onRelink}>{t("simulation.eventLog.linked.relink")}</Button>
+                </div>
+              )}
               {objectLog && sample.data && <AnalysedObject types={sample.data.object_types} value={draft.caseId[0] ?? ""} onChange={(name) => update({ caseId: [name] })} />}
               <TemplatePicker templates={templates.data ?? []} columns={columns} disabled={busy} onApply={applyTemplate} />
               {log.format === "csv" && <p className="sim-eventlog-hint">{t("simulation.eventLog.detectedSeparator", { separator: t(`simulation.eventLog.delimiterName.${delimiterKey(delimiter ?? log.delimiter ?? ",")}`) })}</p>}
@@ -433,12 +444,12 @@ function EventLogWizard({ log, onClose, onDecorations }: {
               {preview.isPending && <Skeleton className="h-28 w-full" aria-hidden />}
               {preview.data && <>
                 <div className="sim-eventlog-preview-head">
-                  <strong>{t("simulation.eventLog.fileRows", { count: preview.data.row_count })}</strong>
+                  <strong>{t(objectLog ? "simulation.eventLog.objectLog.fileRows" : "simulation.eventLog.fileRows", { count: preview.data.row_count })}</strong>
                   {!showAllRows && preview.data.row_count > PREVIEW_ROWS && <Button size="sm" variant="outline" onClick={() => { setShowAllRows(true); setPage(0); }}>{t("simulation.eventLog.viewAll")}</Button>}
                 </div>
                 <PreviewTable columns={preview.data.columns} rows={preview.data.sample_rows} used={usedColumns(draft)} start={page * pageSize} />
                 {showAllRows && preview.data.row_count > pageSize && <div className="sim-eventlog-pagination">
-                  <span>{t("simulation.eventLog.rowRange", { from: page * pageSize + 1, to: Math.min((page + 1) * pageSize, preview.data.row_count), total: preview.data.row_count })}</span>
+                  <span>{t(objectLog ? "simulation.eventLog.objectLog.rowRange" : "simulation.eventLog.rowRange", { from: page * pageSize + 1, to: Math.min((page + 1) * pageSize, preview.data.row_count), total: preview.data.row_count })}</span>
                   <Button size="sm" variant="outline" disabled={page === 0 || preview.isFetching} onClick={() => setPage((value) => value - 1)}>{t("simulation.eventLog.previousPage")}</Button>
                   <Button size="sm" variant="outline" disabled={(page + 1) * pageSize >= preview.data.row_count || preview.isFetching} onClick={() => setPage((value) => value + 1)}>{t("simulation.eventLog.nextPage")}</Button>
                 </div>}
@@ -602,41 +613,25 @@ function TemplatePicker({ templates, columns, disabled, onApply }: {
   );
 }
 
+/** Lo standard OCEL chiama a modo suo le due colonne che ogni evento ha. */
+function standardName(column: string, t: TFunction<"process">): string {
+  if (column === "ocel:activity") return t("simulation.eventLog.objectLog.activity");
+  return column === "ocel:timestamp" ? t("simulation.eventLog.objectLog.timestamp") : column;
+}
+
 function PreviewTable({ columns, rows, used, start }: { columns: string[]; rows: string[][]; used: Set<string>; start: number }): React.JSX.Element {
   const { t } = useTranslation("process");
   return (
     <div className="sim-eventlog-preview" role="region" aria-label={t("simulation.eventLog.preview")} tabIndex={0}>
       <table>
         <thead>
-          <tr><th scope="col">#</th>{columns.map((column) => <th key={column} scope="col" data-used={used.has(column) || undefined}>{column}</th>)}</tr>
+          <tr><th scope="col">#</th>{columns.map((column) => <th key={column} scope="col" data-used={used.has(column) || undefined}>{standardName(column, t)}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, index) => <tr key={start + index}><th scope="row">{start + index + 2}</th>{columns.map((column, cellIndex) => <td key={column}>{row[cellIndex] ?? ""}</td>)}</tr>)}
         </tbody>
       </table>
     </div>
-  );
-}
-
-function ColumnSelect({ label, hint, value, columns, optional, onChange }: {
-  label: string;
-  hint?: string;
-  value: string;
-  columns: string[];
-  optional?: boolean;
-  onChange: (value: string) => void;
-}): React.JSX.Element {
-  const { t } = useTranslation("process");
-  const hintId = React.useId();
-  return (
-    <label className="sim-field">
-      <span>{label}</span>
-      <select value={value} aria-describedby={hint ? hintId : undefined} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{optional ? t("simulation.eventLog.notMapped") : t("simulation.eventLog.choose")}</option>
-        {columns.map((column) => <option key={column} value={column}>{column}</option>)}
-      </select>
-      {hint && <small id={hintId}>{hint}</small>}
-    </label>
   );
 }
 
@@ -746,46 +741,6 @@ function OptionalColumns({ draft, columns, objectTypes, onChange }: {
   );
 }
 
-function AttributeList({ level, items, columns, onChange }: {
-  level: "case" | "event";
-  items: AttributeColumn[];
-  columns: string[];
-  onChange: (items: AttributeColumn[]) => void;
-}): React.JSX.Element {
-  const { t } = useTranslation("process");
-  const patch = (index: number, value: Partial<AttributeColumn>) => onChange(items.map((item, i) => (i === index ? { ...item, ...value } : item)));
-  return (
-    <fieldset className="sim-eventlog-attributes">
-      <legend>{t(`simulation.eventLog.attributes.${level}`)}</legend>
-      {items.map((item, index) => (
-        <div key={`${item.column}-${index}`} className="sim-eventlog-attribute">
-          <span className="sim-eventlog-attribute-column">{item.column}</span>
-          <label className="sim-field">
-            <span>{t("simulation.eventLog.attributes.name")}</span>
-            <input value={item.name} maxLength={64} onChange={(event) => patch(index, { name: event.target.value })} />
-          </label>
-          <label className="sim-field">
-            <span>{t("simulation.eventLog.attributes.type")}</span>
-            <select value={item.type} onChange={(event) => patch(index, { type: event.target.value as AttributeType })}>
-              {ATTRIBUTE_TYPES.map((type) => <option key={type} value={type}>{t(`simulation.eventLog.attributes.typeName.${type}`)}</option>)}
-            </select>
-          </label>
-          <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.removeColumn", { column: item.column })} onClick={() => onChange(items.filter((_, i) => i !== index))}>
-            <X aria-hidden className="size-3" />
-          </Button>
-        </div>
-      ))}
-      <label className="sim-field">
-        <span className="sr-only">{t(`simulation.eventLog.attributes.add.${level}`)}</span>
-        <select value="" onChange={(event) => event.target.value && onChange(addAttribute(items, event.target.value))}>
-          <option value="">{t(`simulation.eventLog.attributes.add.${level}`)}</option>
-          {columns.map((column) => <option key={column} value={column}>{column}</option>)}
-        </select>
-      </label>
-    </fieldset>
-  );
-}
-
 function FormatsForm({ draft, dateValues, needsDateChoice, onDateConfirmed, onChange }: { draft: MappingDraft; dateValues: string[]; needsDateChoice: boolean; onDateConfirmed: () => void; onChange: (patch: Partial<MappingDraft>) => void }): React.JSX.Element {
   const { t } = useTranslation("process");
   return (
@@ -793,39 +748,12 @@ function FormatsForm({ draft, dateValues, needsDateChoice, onDateConfirmed, onCh
       <p className="sim-eventlog-hint">{t("simulation.eventLog.formatsHelp")}</p>
       <label className="sim-field">
         <span>{t("simulation.eventLog.field.pattern")}</span>
-        <select value={needsDateChoice ? "__choose__" : draft.pattern} onChange={(event) => { onChange({ pattern: event.target.value }); onDateConfirmed(); }}>
-          {needsDateChoice && <option value="__choose__">{t("simulation.eventLog.chooseDateFormat")}</option>}
-          {!DATE_FORMATS.some((format) => format.value === draft.pattern) && <option value={draft.pattern}>{draft.pattern}</option>}
-          {DATE_FORMATS.map((format) => <option key={format.value} value={format.value}>{format.sample}</option>)}
-        </select>
+        <DateFormatSelect value={needsDateChoice ? null : draft.pattern} onChange={(pattern) => { onChange({ pattern }); onDateConfirmed(); }} />
         <small>{dateValues.find(Boolean) ? t("simulation.eventLog.dateExample", { value: dateValues.find(Boolean) }) : t("simulation.eventLog.noDateExample")}</small>
       </label>
       <details className="sim-eventlog-advanced">
         <summary>{t("simulation.eventLog.advancedFormats")}</summary>
-        <label className="sim-field">
-          <span>{t("simulation.eventLog.field.timezone")}</span>
-          <select value={draft.timezone} onChange={(event) => onChange({ timezone: event.target.value })}>
-            {(["Europe/Rome", "UTC", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Dubai"] as const).map((zone) => <option key={zone} value={zone}>{zone}</option>)}
-            {!(["Europe/Rome", "UTC", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Dubai"] as string[]).includes(draft.timezone) && <option value={draft.timezone}>{draft.timezone}</option>}
-          </select>
-        </label>
-        <label className="sim-field">
-          <span>{t("simulation.eventLog.field.decimal")}</span>
-          <select value={draft.decimal} onChange={(event) => onChange({ decimal: event.target.value as "." | "," })}>
-            <option value=".">{t("simulation.eventLog.separator.dot")}</option>
-            <option value=",">{t("simulation.eventLog.separator.comma")}</option>
-          </select>
-        </label>
-        <label className="sim-field">
-          <span>{t("simulation.eventLog.field.thousands")}</span>
-          <select value={draft.thousands} onChange={(event) => onChange({ thousands: event.target.value as Thousands })}>
-            <option value="">{t("simulation.eventLog.separator.none")}</option>
-            <option value=".">{t("simulation.eventLog.separator.dot")}</option>
-            <option value=",">{t("simulation.eventLog.separator.comma")}</option>
-            <option value=" ">{t("simulation.eventLog.separator.space")}</option>
-            <option value="'">{t("simulation.eventLog.separator.apostrophe")}</option>
-          </select>
-        </label>
+        <ZoneAndNumbers value={draft} onChange={onChange} />
       </details>
     </div>
   );

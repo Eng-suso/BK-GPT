@@ -216,3 +216,17 @@
 .sim-documents-found .sim-rule-cases { padding-left: 8px; }
 .sim-segment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--font-size-200); overflow-wrap: anywhere; }
 .sim-object-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }
+.sim-linked-table { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card); }
+.sim-linked-table > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 12px; cursor: pointer; font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-linked-table > summary::-webkit-details-marker { display: none; }
+.sim-linked-table > summary svg { align-self: center; flex: none; }
+.sim-linked-table[open] > summary svg { transform: rotate(90deg); }
+.sim-linked-table > summary span { font-size: var(--font-size-100); color: var(--muted-foreground); }
+.sim-linked-table > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sim-linked-table > .sim-eventlog-form { padding: 0 12px 12px; min-width: 0; }
+.sim-linked-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 10px; }
+@media (max-width: 640px) {
+  .sim-eventlog-attribute[data-event] { grid-template-columns: minmax(0, 1fr) auto; }
+  .sim-eventlog-attribute[data-event] > .sim-field { grid-column: 1 / -1; }
+  .sim-eventlog-attribute[data-event] > button { grid-column: 2; grid-row: 1; }
+}

@@ -73,11 +73,11 @@ const eventLogJobSchema = z.object({
 });
 export type EventLogJob = z.infer<typeof eventLogJobSchema>;
 
-const eventLogFormat = z.enum(["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite"]);
+const eventLogFormat = z.enum(["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]);
 
 /** Un log OCEL 2.0 elenca da solo gli oggetti di ogni evento: non ha colonne, date o separatori da interpretare. */
 export function isObjectLog(log: { format: z.infer<typeof eventLogFormat> }): boolean {
-  return log.format.startsWith("ocel-");
+  return log.format !== "csv" && log.format !== "xes";
 }
 
 export const eventLogSchema = z.object({
@@ -86,6 +86,8 @@ export const eventLogSchema = z.object({
   name: z.string(),
   format: eventLogFormat,
   delimiter: z.string().nullable(),
+  /** L'impronta del file: due log con la stessa sono lo stesso file su processi diversi. */
+  content_hash: z.string(),
   byte_size: z.number(),
   row_count: z.number(),
   columns: z.array(z.string()),
@@ -402,3 +404,27 @@ export const drawnProcessResponseSchema = z.object({ process: drawnProcessSchema
 export type ComparisonChoices = { closedBy: string[]; groupBy: string[]; first: string; then: string; step: string };
 /** Una risposta con le scelte a cui risponde: le etichette non anticipano mai i numeri. */
 export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };
+
+/** Una tabella da collegare: che cosa c'e' nel file, prima di dire che cosa vuol dire. */
+const tableColumnsSchema = z.object({ file: z.string(), columns: z.array(z.string()), sample_rows: z.array(z.array(z.string())) });
+export const tableColumnsListSchema = z.array(tableColumnsSchema);
+export type TableColumns = z.infer<typeof tableColumnsSchema>;
+
+/** `LinkedTables` del backend: come piu' tabelle diventano un log solo. */
+const linkedTablesSchema = z.object({
+  tables: z.array(z.object({
+    file: z.string(),
+    type: z.string().nullable(),
+    id: z.string().nullable(),
+    links: z.array(z.object({ column: z.string(), type: z.string() })),
+    events: z.array(z.object({ column: z.string(), activity: z.string().nullable(), activity_column: z.string().nullable() })),
+    resource: z.string().nullable(),
+    attributes: z.array(attributeColumnSchema),
+    dates: z.record(z.string(), z.string().nullable()),
+  })),
+  timezone: z.string(),
+  numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
+});
+export type LinkedTablesChoices = z.infer<typeof linkedTablesSchema>;
+export const savedLinkedTablesSchema = z.object({ tables: tableColumnsListSchema, choices: linkedTablesSchema });
+export type SavedLinkedTables = z.infer<typeof savedLinkedTablesSchema>;

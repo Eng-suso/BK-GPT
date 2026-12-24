@@ -13,9 +13,12 @@ const KEY = "simulation.eventLog.objects";
 const MAX_NAME = 64;
 
 /** Le colonne che indicano un altro oggetto oltre al caso, ognuna con il nome che avrà nelle analisi. */
-export function ObjectColumns({ items, columns, onChange }: {
+export function ObjectColumns({ items, columns, names, hint, onChange }: {
   items: ObjectColumn[];
   columns: string[];
+  /** L'elenco (`datalist`) dei nomi già usati, da proporre mentre si scrive. */
+  names?: string;
+  hint?: string;
   onChange: (items: ObjectColumn[]) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("process");
@@ -23,13 +26,13 @@ export function ObjectColumns({ items, columns, onChange }: {
   return (
     <fieldset className="sim-eventlog-attributes">
       <legend>{t(`${KEY}.title`)}</legend>
-      <p className="sim-eventlog-hint">{t(`${KEY}.hint`)}</p>
+      <p className="sim-eventlog-hint">{hint ?? t(`${KEY}.hint`)}</p>
       {items.map((item) => (
         <div key={item.column} className="sim-eventlog-attribute" data-object>
           <span className="sim-eventlog-attribute-column">{item.column}</span>
           <label className="sim-field">
             <span>{t(`${KEY}.name`)}</span>
-            <input value={item.name} maxLength={MAX_NAME} onChange={(event) => onChange(items.map((one) => (one === item ? { ...one, name: event.target.value } : one)))} />
+            <input value={item.name} list={names} maxLength={MAX_NAME} onChange={(event) => onChange(items.map((one) => (one === item ? { ...one, name: event.target.value } : one)))} />
           </label>
           <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.removeColumn", { column: item.column })} onClick={() => onChange(items.filter((one) => one !== item))}>
             <X aria-hidden className="size-3" />

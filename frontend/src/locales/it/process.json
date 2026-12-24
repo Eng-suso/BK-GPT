@@ -1503,7 +1503,7 @@
       "intro": "Carica l'export di un sistema (CSV, XES o OCEL 2.0): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
       "delimiter": "Separatore",
       "delimiterAuto": "Riconosci automaticamente",
-      "autoRead": "Colonne e separatore vengono riconosciuti dal file.",
+      "autoRead": "Colonne e separatore vengono riconosciuti dal file. Per collegare più tabelle (ordini, righe, fatture) selezionare insieme tutti i file CSV.",
       "detectedSeparator": "Separatore rilevato: {{separator}}",
       "correctSeparator": "Il file non si legge correttamente? Correggi il separatore",
       "fileRows": "{{count, number}} righe nel file",
@@ -1648,8 +1648,10 @@
         },
         "add": {
           "case": "Aggiungi un attributo del caso",
-          "event": "Aggiungi un attributo dell'evento"
-        }
+          "event": "Aggiungi un attributo dell'evento",
+          "object": "Aggiungi un attributo dell'oggetto"
+        },
+        "object": "Attributi dell'oggetto"
       },
       "separator": {
         "dot": "Punto (.)",
@@ -1701,7 +1703,10 @@
         "never_started": "attività pianificate e mai avviate, escluse",
         "interrupted": "attività avviate e interrotte prima del completamento, escluse",
         "cancelled": "attività annullate prima dell'avvio, escluse",
-        "out_of_sequence": "cambi di stato senza un'attività in corso a cui riferirsi, ignorati"
+        "out_of_sequence": "cambi di stato senza un'attività in corso a cui riferirsi, ignorati",
+        "row_without_id": "righe di una tabella senza il codice dell'oggetto, ignorate",
+        "event_without_activity": "date senza il nome dell'attività, ignorate",
+        "event_without_date": "date non leggibili con il formato indicato, eventi non creati"
       },
       "kpis": "Tempi e costi osservati",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",
@@ -2443,7 +2448,14 @@
         "exportAs": "Esporta in {{format}}",
         "exporting": "Esportazione…",
         "exportFailed": "Esportazione non riuscita",
-        "apply": "Avvia analisi"
+        "apply": "Avvia analisi",
+        "rows_one": "{{count, number}} evento",
+        "rows_other": "{{count, number}} eventi",
+        "fileRows_one": "{{count, number}} evento nel file",
+        "fileRows_other": "{{count, number}} eventi nel file",
+        "rowRange": "Eventi {{from, number}}–{{to, number}} di {{total, number}}",
+        "activity": "Attività",
+        "timestamp": "Data e ora"
       },
       "lifecycle": {
         "title": "Stati delle attività",
@@ -2470,6 +2482,62 @@
           "cancel": "Annullata",
           "ignore": "Non considerare"
         }
+      },
+      "project": {
+        "title": "Altri log del progetto",
+        "hint": "Già caricati in altri processi. Usandoli qui il file resta lo stesso, con un oggetto e delle analisi propri di questo processo.",
+        "use": "Usa in questo processo",
+        "useNamed": "Usa «{{name}}» in questo processo",
+        "failed": "Il log non è stato aggiunto a questo processo",
+        "loadFailed": "Gli altri log del progetto non sono disponibili"
+      },
+      "linked": {
+        "title": "Collega le tabelle",
+        "intro": "Le tabelle diventano un solo log: per ognuna indicare che cosa descrive una riga, i codici che la collegano alle altre e le date degli eventi.",
+        "unreadable": "Le tabelle non si leggono",
+        "failed": "Le tabelle non sono state collegate",
+        "save": "Collega e continua",
+        "saving": "Collegamento…",
+        "sending_one": "Invio di {{count}} tabella",
+        "sending_other": "Invio di {{count}} tabelle",
+        "incomplete": "Dati ancora da indicare",
+        "sample": "Prime righe di {{file}}",
+        "type": "Oggetto descritto da ogni riga",
+        "typeExample": "Es. Ordine",
+        "id": "Codice dell'oggetto",
+        "links_zero": "nessun collegamento",
+        "links_one": "{{count}} collegamento",
+        "links_other": "{{count}} collegamenti",
+        "events_zero": "nessuna data",
+        "events_one": "{{count}} data",
+        "events_other": "{{count}} date",
+        "linksHint": "Colonne con il codice di un altro oggetto, per esempio l'ordine a cui si riferisce la fattura. Lo stesso oggetto deve avere lo stesso nome in ogni tabella.",
+        "eventDates": "Date degli eventi",
+        "eventDatesHint": "Ogni data scelta diventa un evento. Le celle vuote sono eventi non ancora avvenuti.",
+        "addEvent": "Aggiungi una data",
+        "activityFrom": "Nome dell'attività",
+        "activityFixed": "Uguale per ogni riga",
+        "activity": "Attività",
+        "activityExample": "Es. Emetti fattura",
+        "dateFormat": "Formato di «{{column}}»",
+        "codeOnly": "Oggetti senza una propria tabella, di cui si conosce solo il codice: {{names}}.",
+        "missing": {
+          "type": "oggetto descritto da ogni riga",
+          "id": "codice dell'oggetto",
+          "about": "oggetto descritto da ogni riga, o almeno un oggetto collegato",
+          "linkType": "nome dell'oggetto indicato da «{{column}}»",
+          "activity": "nome dell'attività per «{{column}}»",
+          "dateFormat": "formato di «{{column}}»",
+          "attributeName": "nome dell'attributo «{{column}}»",
+          "sameObject": "oggetto già descritto da un'altra tabella",
+          "events": "almeno una data di un evento, in una delle tabelle"
+        },
+        "notTables": "Per collegare più file servono solo tabelle CSV. Gli altri formati si caricano uno alla volta.",
+        "tooMany": "Si collegano al massimo 20 tabelle",
+        "tooLarge": "Le tabelle superano insieme il limite di 200 MB",
+        "relink": "Rivedi i collegamenti",
+        "relinkHint": "Log ricavato da tabelle collegate. Con altri collegamenti nasce un nuovo log; questo resta con le sue analisi.",
+        "noColumn": "Nessuna colonna"
       }
     },
     "queue": {

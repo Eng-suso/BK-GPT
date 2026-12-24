@@ -1501,7 +1501,7 @@
       "intro": "Upload a system export (CSV, XES or OCEL 2.0): columns, formats, data quality and real KPIs computed exactly like the simulation.",
       "delimiter": "Separator",
       "delimiterAuto": "Detect automatically",
-      "autoRead": "Columns and separator are detected from the file.",
+      "autoRead": "Columns and separator are recognised from the file. To link several tables (orders, lines, invoices), select all the CSV files together.",
       "detectedSeparator": "Detected separator: {{separator}}",
       "correctSeparator": "File not reading correctly? Change separator",
       "fileRows": "{{count, number}} rows in the file",
@@ -1646,8 +1646,10 @@
         },
         "add": {
           "case": "Add a case attribute",
-          "event": "Add an event attribute"
-        }
+          "event": "Add an event attribute",
+          "object": "Add an object attribute"
+        },
+        "object": "Object attributes"
       },
       "separator": {
         "dot": "Dot (.)",
@@ -1699,7 +1701,10 @@
         "never_started": "activities scheduled and never started, excluded",
         "interrupted": "activities started and interrupted before completion, excluded",
         "cancelled": "activities cancelled before starting, excluded",
-        "out_of_sequence": "state changes without a running activity to refer to, ignored"
+        "out_of_sequence": "state changes without a running activity to refer to, ignored",
+        "row_without_id": "table rows without the object code, ignored",
+        "event_without_activity": "dates without an activity name, ignored",
+        "event_without_date": "dates that do not match the chosen format, events not created"
       },
       "kpis": "Observed time and cost",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",
@@ -2441,7 +2446,14 @@
         "exportAs": "Export as {{format}}",
         "exporting": "Exporting…",
         "exportFailed": "Export failed",
-        "apply": "Start analysis"
+        "apply": "Start analysis",
+        "rows_one": "{{count, number}} event",
+        "rows_other": "{{count, number}} events",
+        "fileRows_one": "{{count, number}} event in the file",
+        "fileRows_other": "{{count, number}} events in the file",
+        "rowRange": "Events {{from, number}}–{{to, number}} of {{total, number}}",
+        "activity": "Activity",
+        "timestamp": "Date and time"
       },
       "lifecycle": {
         "title": "Activity states",
@@ -2468,6 +2480,62 @@
           "cancel": "Cancelled",
           "ignore": "Disregard"
         }
+      },
+      "project": {
+        "title": "Other logs in the project",
+        "hint": "Already uploaded to other processes. Used here, the file stays the same, with an object and analyses specific to this process.",
+        "use": "Use in this process",
+        "useNamed": "Use “{{name}}” in this process",
+        "failed": "The log was not added to this process",
+        "loadFailed": "The other logs in the project are not available"
+      },
+      "linked": {
+        "title": "Link the tables",
+        "intro": "The tables become a single log: for each one, state what a row describes, the codes that link it to the others and the event dates.",
+        "unreadable": "The tables cannot be read",
+        "failed": "The tables were not linked",
+        "save": "Link and continue",
+        "saving": "Linking…",
+        "sending_one": "Sending {{count}} table",
+        "sending_other": "Sending {{count}} tables",
+        "incomplete": "Still to be specified",
+        "sample": "First rows of {{file}}",
+        "type": "Object described by each row",
+        "typeExample": "E.g. Order",
+        "id": "Object code",
+        "links_zero": "no links",
+        "links_one": "{{count}} link",
+        "links_other": "{{count}} links",
+        "events_zero": "no dates",
+        "events_one": "{{count}} date",
+        "events_other": "{{count}} dates",
+        "linksHint": "Columns with the code of another object, such as the order an invoice refers to. The same object must have the same name in every table.",
+        "eventDates": "Event dates",
+        "eventDatesHint": "Each chosen date becomes an event. Empty cells are events that have not happened yet.",
+        "addEvent": "Add a date",
+        "activityFrom": "Activity name",
+        "activityFixed": "Same for every row",
+        "activity": "Activity",
+        "activityExample": "E.g. Issue invoice",
+        "dateFormat": "Format of “{{column}}”",
+        "codeOnly": "Objects without a table of their own, known only by their code: {{names}}.",
+        "missing": {
+          "type": "object described by each row",
+          "id": "object code",
+          "about": "object described by each row, or at least one linked object",
+          "linkType": "name of the object in “{{column}}”",
+          "activity": "activity name for “{{column}}”",
+          "dateFormat": "format of “{{column}}”",
+          "attributeName": "name of the attribute “{{column}}”",
+          "sameObject": "object already described by another table",
+          "events": "at least one event date, in one of the tables"
+        },
+        "notTables": "Only CSV tables can be linked together. Other formats are uploaded one at a time.",
+        "tooMany": "At most 20 tables can be linked",
+        "tooLarge": "Together the tables exceed the 200 MB limit",
+        "relink": "Review the links",
+        "relinkHint": "Log built from linked tables. Different links create a new log; this one keeps its analyses.",
+        "noColumn": "No column"
       }
     },
     "queue": {
