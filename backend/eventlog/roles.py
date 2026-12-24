@@ -72,9 +72,9 @@ def likely_roles(log: Counter[Trace]) -> Iterator[str]:
     """Le attivita' che sembrano stare in due punti, le piu' probabili prima."""
     found = []
     for step in sorted({step for trace in log for step in trace}):
-        role = role_of(log, step)
-        if role is not None and (explained := _explained(role, log)) >= _EXPLAINED:
-            found.append((explained, step))
+        role = _best_role(log, step)
+        if role is not None and role[0] >= _EXPLAINED:
+            found.append((role[0], step))
     yield from (step for _, step in sorted(found, reverse=True)[:_TRIED])
 
 
@@ -84,6 +84,12 @@ def role_of(log: Counter[Trace], step: str) -> Role | None:
     Si parte da due divisioni: la direzione in cui i vicini cambiano di piu', e la prima comparsa contro la seconda
     nei casi che ne hanno due. Vale quella che spiega meglio i passi accanto.
     """
+    found = _best_role(log, step)
+    return found[1] if found else None
+
+
+def _best_role(log: Counter[Trace], step: str) -> tuple[float, Role] | None:
+    """La divisione di ``role_of`` e quanto spiega i passi accanto."""
     windows: Counter[tuple[Trace, int]] = Counter()
     #: Quante volte ogni tratto e' della prima e della seconda di due comparse.
     order: defaultdict[tuple[Trace, int], list[int]] = defaultdict(lambda: [0, 0])
@@ -108,7 +114,8 @@ def role_of(log: Counter[Trace], step: str) -> Role | None:
     if (in_order.sum(axis=0) >= _RARE * times.sum()).all():
         starts.append(_closer(points, in_order[:, 0], in_order[:, 1]))
     found = [role for start in starts if (role := _role(step, points, times, list(known), start)) is not None]
-    return max(found, key=lambda role: _explained(role, log), default=None)
+    judged = [(_explained(role, windows, points @ np.array([role.weights[what] for what in known])), role) for role in found]
+    return max(judged, key=lambda one: one[0], default=None)
 
 
 def _role(
@@ -141,15 +148,12 @@ def _closer(points: NDArray[np.float64], one: NDArray[np.float64], other: NDArra
     return second
 
 
-def _explained(role: Role, log: Counter[Trace]) -> float:
+def _explained(role: Role, windows: Counter[tuple[Trace, int]], scores: NDArray[np.float64]) -> float:
     """Quanta parte del punto si indovina dal solo passo prima e dal solo passo dopo: la piu' piccola delle due."""
     beside: tuple[Counter[tuple[bool, str]], Counter[tuple[bool, str]]] = (Counter(), Counter())
-    for trace, times in log.items():
-        for at, step in enumerate(trace):
-            if step == role.step:
-                second = role.second(trace, at)
-                beside[0][second, trace[at - 1] if at else ""] += times
-                beside[1][second, trace[at + 1] if at + 1 < len(trace) else ""] += times
+    for ((trace, at), times), second in zip(windows.items(), (scores > role.limit).tolist(), strict=True):
+        beside[0][second, trace[at - 1] if at else ""] += times
+        beside[1][second, trace[at + 1] if at + 1 < len(trace) else ""] += times
     return min(map(_shared, beside))
 
 
