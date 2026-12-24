@@ -42,6 +42,7 @@ import {
   type ReviewState,
 } from "./reviewFindings";
 import type { BpmnReview, BpmnReviewVersion, ReviewOpenQuestion } from "../types";
+import "./reviewTexts";
 
 const STATUS_LABEL = {
   ready: "review.readyShort",
