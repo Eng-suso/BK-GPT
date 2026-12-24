@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import cached_property
 from math import inf
 
 import numpy as np
@@ -26,11 +27,14 @@ from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS, SINK, SOURCE, Pet
 from backend.eventlog.discovery import Block, Groups, Kind
 from backend.eventlog.habits import Habits
 from backend.eventlog.model import EventLog
+from backend.eventlog.paths import Paths
 
 Trace = tuple[str, ...]
 _NOTHING = Block("nothing", 0)
 #: Risultati parziali tenuti fra un caso e l'altro: oltre, si ricomincia da vuoto.
 _MAX_KEPT = 300_000
+#: Situazioni guardate per un caso prima di passare al conto completo, che non dipende da quanto il caso e' lontano.
+_PATIENCE = 3_000
 
 
 # --------------------------------------------------------------------------- #
@@ -211,10 +215,21 @@ class Corrections:
     """Le correzioni minime di ogni caso, sullo stesso disegno: i casi si somigliano e i conti si riusano."""
 
     def __init__(self, block: Block) -> None:
-        self._root = _node(block)
+        self._block = block
+        self._paths = Paths(block)
+
+    @cached_property
+    def _root(self) -> _Node:
+        return _node(self._block)
 
     def of(self, elements: Trace) -> int:
         """Passi in piu' e in meno rispetto alla strada del disegno piu' vicina al caso."""
+        if self._paths.kept_results() > _MAX_KEPT:
+            self._paths = Paths(self._block)
+        # Quasi tutti i casi stanno vicino al disegno e si contano in un attimo; per gli altri, tutti i costi.
+        near = self._paths.corrections(elements, patience=_PATIENCE)
+        if near is not None:
+            return near
         if self._root.kept_results() > _MAX_KEPT:
             self._root.forget()
         return int(self._root.costs(elements)[-1])
