@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.bpmn import build_bpmn_semantic_model, compiler, phases, semantic_model_to_bpmn_xml
+from backend.bpmn import canvas_layout, build_bpmn_semantic_model, compiler, phases, semantic_model_to_bpmn_xml
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.bpmn.soundness import analyze_control_flow
 from backend.process_understanding import (
@@ -294,3 +294,15 @@ def test_the_start_carries_the_name_of_the_event_not_its_id():
     process.events.append(ProcessEvent(id="avvio_x", label="Fabbisogno d'acquisto", type="start"))
     process.boundaries = ProcessBoundaries(start_event="avvio_x")
     assert next(node for node in compiled(process).flowNodes if node.id == "StartEvent_1").name == "Fabbisogno d'acquisto"
+
+
+def test_a_name_with_no_free_spot_does_not_cost_the_sheet(monkeypatch):
+    def nowhere(*_args):
+        raise ValueError("nessuno spazio")
+
+    monkeypatch.setattr(canvas_layout, "branch_label", nowhere)
+    process = purchase_to_pay()
+    root = ET.fromstring(apply_enterprise_layout(semantic_model_to_bpmn_xml(compiled(process))))
+    drawn = {plane.get("bpmnElement") for plane in root.iter("{http://www.omg.org/spec/BPMN/20100524/DI}BPMNPlane")}
+    assert {phase.get("id") for phase in _phases_of(root)} <= drawn
+    assert any(flow.get("name") for flow in root.iter(f"{{{NS['b']}}}sequenceFlow"))

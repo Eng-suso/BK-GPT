@@ -198,10 +198,9 @@ def _draw(root: ET.Element, *, authored_lanes: bool, taken: set[str | None] | No
                     points, connection.get("name"), boxes, labels, previous, container, lane_boundaries, stubs
                 )
             except ValueError:
-                if local_name(connection) != "messageFlow":
-                    raise
-                # A message keeps its name in the model; with no free spot its
-                # label is left to the viewer rather than failing the drawing.
+                # The connection keeps its name in the model; with no free spot
+                # its label is left to the viewer rather than losing the sheet.
+                logger.warning("nome senza spazio libero: %s", connection.get("name"))
                 edge_label = None
             if edge_label is not None:
                 labels[connection.get("id")] = edge_label
