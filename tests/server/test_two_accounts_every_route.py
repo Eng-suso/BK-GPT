@@ -23,6 +23,7 @@ from tests.agents.test_product_language import _thin_understanding
 from tests.eventlog.test_eventlog_api import BPMN, MAPPING
 from tests.eventlog.test_eventlog_import import ERP_CSV
 from tests.server.test_account_isolation import Person, api, signing_key  # noqa: F401 - fixture
+from tests.simulation.test_drawing_scenarios import _run as run_scenario
 
 pytestmark = pytest.mark.skipif(
     not (settings.workspace_database_url and settings.canonical_database_url),
@@ -76,6 +77,7 @@ class Account:
         ))
         ids["source_id"] = (source.get("source") or source)["id"]
         self._event_log()
+        self._next_process()
         self._simulation(model)
         self._conversation()
         return self
@@ -102,6 +104,30 @@ class Account:
         cases = _ok(p.get(f"{W}/event-logs/{ids['event_log_id']}/compliance/cases", params={"rule_id": "r1"}))
         ids["case_id"] = cases["cases"][0]["case_id"]
 
+    def _next_process(self) -> None:
+        """Un secondo processo che riceve i casi del primo, nello stesso macroprocesso."""
+        p, ids, spy = self.person, self.ids, self.spy
+        ids["other_id"] = _ok(p.post(
+            f"{W}/projects/{ids['project_id']}/processes", json={"name": f"Magazzino {spy}"}))["id"]
+        rows = [f"DDT-{spy}-{n};Ricevi {spy};2026-03-0{n}T09:00:00;{code}"
+                for n, code in enumerate(self._case_ids(), start=1)]
+        log = _ok(p.post(
+            f"{W}/processes/{ids['other_id']}/event-logs",
+            files={"file": (f"magazzino-{spy}.csv", "\n".join(["Bolla;Passo;Fine;Ordine", *rows]).encode(), "text/csv")},
+        ))["id"]
+        _ok(p.post(f"{W}/event-logs/{log}/mapping",
+                   json={"mapping": {"case_id": ["Bolla"], "activity": ["Passo"], "end": "Fine"}}))
+        self.put(f"{W}/clients/{ids['client_id']}/process-links/{ids['process_id']}/{ids['other_id']}",
+                 {"column": MAPPING["case_id"][0], "other_column": "Ordine"})
+        ids["macro_process_id"] = _ok(p.post(
+            f"{W}/clients/{ids['client_id']}/macro-processes",
+            json={"name": f"Macroprocesso {spy}", "process_ids": [ids["process_id"], ids["other_id"]]}))["id"]
+
+    def _case_ids(self) -> list[str]:
+        header, *rows = [line.split(";") for line in ERP_CSV.strip().splitlines()]
+        codes = (row[header.index(MAPPING["case_id"][0])] for row in rows)
+        return [code for code in dict.fromkeys(codes) if code]
+
     def _simulation(self, model: object) -> None:
         p, ids = self.person, self.ids
         draft = {
@@ -118,8 +144,9 @@ class Account:
                   "patch": [{"op": "set", "path": ["resources", {"id": "r"}, "amount"], "value": 3}]},
         ))
         ids["scenario_id"] = workspace["alternatives"][0]["id"]
-        run = _ok(p.post(f"{W}/bpmn-models/{model}/simulation-runs", json=self.run_request()))
-        ids["run_id"] = run["id"]
+        xml = _ok(p.get(f"{W}/bpmn-models/{model}"))["xml"]
+        for name, scenario in (("today_run_id", workspace["baseline"]), ("run_id", workspace["alternatives"][0])):
+            ids[name] = _ok(run_scenario(p, model, scenario, xml, workspace["baseline"]["revision"]))["id"]
 
     def run_request(self) -> dict:
         return {
@@ -186,6 +213,14 @@ BODIES: dict[str, Body] = {
     "PUT /bpmn-models/{bpmn_model_id}/simulation-scenarios/{scenario_id}/outcome": lambda a: {"json": {
         "implemented_on": "2026-01-10", "before_event_log_id": str(a.ids["event_log_id"]),
         "after_event_log_id": str(a.ids["event_log_id"]), "predicted": {"cycle": {"as_is": 2, "alternative": 1}}}},
+    "GET /bpmn-models/{bpmn_model_id}/simulation-scenarios/{scenario_id}/rules": lambda a: {"params": {
+        "today_run_id": a.ids["today_run_id"], "run_id": a.ids["run_id"]}},
+    "PUT /clients/{client_id}/map-layout": lambda a: {"json": {"view": "area", "boxes": {}}},
+    "POST /clients/{client_id}/process-groups/rename": lambda a: {"json": {"kind": "area", "label": "Preso"}},
+    "POST /clients/{client_id}/macro-processes": lambda a: {"json": {"name": "Intruso"}},
+    "PATCH /macro-processes/{macro_process_id}": lambda a: {"json": {"name": "Preso"}},
+    "PUT /clients/{client_id}/process-links/{process_id}/{other_id}": lambda a: {"json": {}},
+    "GET /clients/{client_id}/process-links/{process_id}/{other_id}/cases": lambda a: {"params": {"finding": "after"}},
     "GET /event-logs/{event_log_id}/validation": lambda a: {"params": {"run_ids": a.ids["run_id"]}},
     "POST /processes/{process_id}/event-logs": lambda a: {"files": {"file": ("x.csv", ERP_CSV.encode(), "text/csv")}},
     "POST /event-logs/{event_log_id}/processes": lambda a: {"json": {"name": "Intruso"}},
