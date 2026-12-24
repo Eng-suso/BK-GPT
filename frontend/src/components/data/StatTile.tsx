@@ -15,6 +15,7 @@ export type StatTileProps = {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
+  children?: ReactNode;
   tone?: StatTone;
   className?: string;
 };
@@ -27,6 +28,7 @@ export function StatTile({
   label,
   value,
   hint,
+  children,
   tone = "neutral",
   className,
 }: StatTileProps): React.JSX.Element {
@@ -51,6 +53,7 @@ export function StatTile({
           {hint}
         </span>
       )}
+      {children}
     </div>
   );
 }

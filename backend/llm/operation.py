@@ -93,6 +93,7 @@ class OperationKind:
     EVAL = "eval"
     CLAIM_MATCHING = "claim_matching"
     SIMULATION_PARAMETERS = "simulation_parameters"
+    FINANCIAL_IMPACT = "financial_impact"
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"

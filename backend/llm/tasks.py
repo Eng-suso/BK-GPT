@@ -50,6 +50,7 @@ class LlmTask(StrEnum):
     EVAL_JUDGE = "eval_judge"
     CLAIM_MATCHING = "claim_matching"
     SIMULATION_PARAMETERS = "simulation_parameters"
+    FINANCIAL_IMPACT = "financial_impact"
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"
@@ -265,6 +266,12 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # retry, un guasto ricade sulle durate riconosciute dai nomi.
     LlmTask.SIMULATION_PARAMETERS: TaskProfile(
         LlmTask.SIMULATION_PARAMETERS, reasoning_effort="low", max_output_tokens=8192, scales_with_input=True
+    ),
+    # CORE-M10: le inefficienze raccontate nelle fonti, con lo stesso patto dei
+    # parametri: il modello indica affermazione e numero, il codice verifica e
+    # converte. Il pannello aspetta: niente retry, un guasto si dice.
+    LlmTask.FINANCIAL_IMPACT: TaskProfile(
+        LlmTask.FINANCIAL_IMPACT, reasoning_effort="low", max_output_tokens=8192, scales_with_input=True
     ),
     # SIM-23 (gate G4): una frase del consulente tradotta in modifiche tipizzate
     # dello scenario. Il modello sceglie fra id gia' mostrati dentro uno schema

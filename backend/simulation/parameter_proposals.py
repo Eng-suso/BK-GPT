@@ -23,6 +23,7 @@ import json
 import logging
 import re
 from collections import OrderedDict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -169,17 +170,16 @@ def _number(raw: str) -> float | None:
     return float(raw) if raw.isdigit() else None
 
 
-def _text(claim: SourceClaim) -> str:
+def claim_text(claim: SourceClaim) -> str:
     return f"{claim.statement} {claim.quote}".strip()
 
 
-def _written(found: _Found, text: str) -> bool:
-    """Il numero e la sua unita' stanno davvero nell'affermazione."""
+def written_in(text: str, amounts: Iterable[float | None], units: Iterable[str]) -> bool:
+    """I numeri e le loro unita' stanno davvero nell'affermazione."""
     numbers = numbers_in(text)
-    if any(not any(abs(n - wanted) < 1e-6 for n in numbers) for wanted in (found.amount, found.upper) if wanted is not None):
+    if any(not any(abs(n - wanted) < 1e-6 for n in numbers) for wanted in amounts if wanted is not None):
         return False
-    pattern = _TIME_WORDS.get(found.unit)
-    return pattern is None or re.search(pattern, text, re.IGNORECASE) is not None
+    return all(unit not in _TIME_WORDS or re.search(_TIME_WORDS[unit], text, re.IGNORECASE) for unit in units)
 
 
 # --- Conversioni ---------------------------------------------------------------
@@ -298,7 +298,7 @@ def build(reading: ParameterReading, template: ScenarioTemplateResponse, claims:
     for found in reading.values:
         raw = found.claim.strip().strip("[]").removeprefix("C")
         claim = by_id.get(int(raw)) if raw.isdigit() else None
-        if claim is None or not _written(found, _text(claim)):
+        if claim is None or not written_in(claim_text(claim), (found.amount, found.upper), (found.unit,)):
             continue
         converted = _convert(found, minutes)
         if converted is None:
@@ -388,7 +388,7 @@ def render(targets: _Targets, claims: list[SourceClaim]) -> str:
     lines = ["Attivita':", *(f"[A{i}] {name}" for i, (_, name) in enumerate(targets.activities))]
     lines += ["", "Ruoli:", *(f"[R{i}] {name}" for i, (_, name) in enumerate(targets.roles))]
     lines += ["", "Rami delle decisioni:", *(f"[B{i}] {label}" for i, (_, _, label) in enumerate(targets.branches))]
-    lines += ["", "Affermazioni:", *(f"[C{claim.id}] {_text(claim)[:MAX_TEXT_CHARS]}" for claim in claims)]
+    lines += ["", "Affermazioni:", *(f"[C{claim.id}] {claim_text(claim)[:MAX_TEXT_CHARS]}" for claim in claims)]
     return "\n".join(lines)
 
 
@@ -446,7 +446,7 @@ class ParameterProposals:
 def propose_parameters(
     process_id: str, template: ScenarioTemplateResponse, claims: list[SourceClaim], sources: dict[str, str],
 ) -> ParameterProposals:
-    numbered = [claim for claim in claims if numbers_in(_text(claim))]
+    numbered = [claim for claim in claims if numbers_in(claim_text(claim))]
     # Prima le citazioni ritrovate nel file: se il tetto taglia, taglia le meno certe.
     numbered.sort(key=lambda claim: (not claim.quote_verified, claim.id))
     numbered = numbered[:MAX_CLAIMS]

@@ -15,6 +15,13 @@
 .sim-studio-dock-header h3 { font-size: var(--font-size-350); font-weight:600; margin-top:3px; }
 .sim-studio-dock-header h3:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
 .sim-studio-dock-body { flex:1; min-height:0; overflow:auto; padding:16px; }
+.sim-studio-body.is-event-log-focused { min-height: 0; overflow: hidden; }
+.sim-studio-body.is-event-log-focused > .sim-studio-board { display: none; }
+.sim-studio-body.is-event-log-focused > .is-event-log { flex: 1; width: 100%; min-width: 0; min-height: 0; height: auto; }
+.sim-studio-body.is-event-log-focused .sim-studio-dock-body { max-height: none; padding: 10px clamp(12px, 1.5vw, 20px); }
+.sim-studio:has(.is-event-log:not([hidden])) .sim-studio-tools { display: none; }
+.sim-studio-dock.is-event-log > header { padding-block: 4px; }
+.sim-studio-body.is-event-log-split .sim-studio-empty-process { min-height: 0; border: 0; border-radius: 0; }
 .sim-studio-widget-host:empty { display:none; }
 .sim-studio-widget-host .sim-inspector-slot { position:static; }
 .sim-studio-widget-host .sim-widget-inspector { border:0; border-radius:0; }
@@ -322,8 +329,10 @@
 @media(max-width:899px) {
  .sim-studio-body.has-dock { flex-direction:column; overflow:auto; }
  /* UX-01: l'event log si legge prima del disegno, e la pagina non salta sul disegno quando un passo cambia altezza. */
- .sim-studio-dock.is-event-log { order:-1; }
  .sim-studio-body.has-dock:has(> .is-event-log) { overflow-anchor:none; }
+ .sim-studio-body.has-dock.is-event-log-split > .sim-studio-board { flex: 0 0 280px; min-height: 0; height: 280px; }
+ .sim-studio-body.is-event-log-split > .sim-studio-dock { min-height: 0; }
+ .sim-studio-body.is-event-log-split .sim-studio-dock-body { max-height: none; }
  .sim-studio-body.has-dock .sim-studio-board { flex:none; height:650px; }
  .sim-studio-dock { width:100%; flex:none; min-height:360px; max-height:none; }
  .sim-studio-dock-body { max-height:600px; }
@@ -361,8 +370,12 @@
 .sim-dashboard-commands { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
 .sim-dashboard-commands .sim-filter > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .sim-dashboard-commands .sim-filter select { width:160px; max-width:100%; min-height:32px; padding:4px 8px; font-size: var(--font-size-100); }
-.sim-metrics-panel { width:560px; }
-.sim-metrics-panel .sim-kpi-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.sim-metrics-panel { width: min(660px, calc(100vw - 20px)); }
+.sim-metrics-panel .sim-kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; padding: 0; overflow: visible; }
+.sim-metrics-panel .sim-kpi { min-width: 0; padding: 14px; }
+.sim-metrics-panel .sim-kpi .eyebrow { font-size: var(--font-size-100); }
+.sim-metrics-panel .sim-kpi strong { font-size: var(--font-size-800); }
+.sim-metrics-panel .sim-final-results { margin-top: 12px; padding: 6px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
 .sim-organization-panel { width:360px; }
 .sim-organization-panel .sim-scene-sections { display:flex; flex-direction:column; align-items:stretch; gap:12px; overflow:visible; padding:0; }
 .sim-organization-panel .sim-layout-actions { margin:0; flex-wrap:wrap; }
@@ -483,6 +496,10 @@
  .sim-dashboard-commands { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
  .sim-dashboard-commands > * { flex-shrink:0; }
  .sim-dashboard-commands .sim-filter select { width:140px; }
+ /* Let the metrics panel clear the scrolling command row. */
+ .sim-studio-tools:has(details[open] .sim-metrics-panel) { position:relative; z-index:20; }
+ .sim-dashboard-commands > details:has(> .sim-metrics-panel) { position:static; }
+ .sim-metrics-panel { right:8px; }
 }
 /* Below 1024px the process name keeps its room, the perspective shows icons. */
 @media(max-width:1023px) {
@@ -493,3 +510,33 @@
 .sim-scene-object .sim-axis-title { margin:6px 14px 0; }
 .sim-scene-object .sim-bars { margin:10px 14px; }
 .sim-scene-object .sim-bars-more { margin:0 14px 6px; }
+
+
+/* Canvas analysis cards. The configured series colour anchors the reading. */
+.sim-scene-object > .sim-widget:not([data-widget-kind="text"]):not(.is-editing):not(.is-selected) {
+  border-color: var(--color-border-subtle);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--widget-accent) 7%, var(--card)), var(--card) 112px);
+}
+.sim-scene-object .sim-widget:not([data-widget-kind="text"]) .sim-widget-heading {
+  min-height: 0;
+  border-bottom: 0;
+  padding-block: 10px 4px;
+}
+.sim-scene-object .sim-widget-caption h4 {
+  white-space: normal;
+  line-height: 1.3;
+}
+.sim-scene-object .sim-widget-headline {
+  padding: 6px 16px 2px;
+}
+.sim-scene-object .sim-widget-headline > strong {
+  font-size: var(--font-size-800);
+  line-height: 1.08;
+}
+.sim-scene-object .sim-widget-chart {
+  margin: 4px 12px 4px 8px;
+}
+.sim-scene-object .sim-widget-data {
+  margin: 4px 16px 8px;
+  color: var(--muted-foreground);
+}

@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { Board, type BoardGroup, type BoardItem } from "@/components/canvas/Board";
-import { groupKey, itemKey, type BoardLink, type Boxes } from "@/components/canvas/boardLayout";
+import { Board, type BoardGroup, type BoardItem, type BoardView } from "@/components/canvas/Board";
+import { groupKey, itemKey, newestScopes, type BoardLink, type Boxes } from "@/components/canvas/boardLayout";
+import { ROUTES } from "@/app/routes";
 import type { MacroProcess, ProjectProcess } from "@/contracts/workspace";
 import { Skeleton } from "@/ui/skeleton";
 import { httpErrorMessage } from "@/lib/http";
@@ -31,6 +32,10 @@ type ProcessBoardProps = {
   hrefOf: (process: ProjectProcess) => string;
   /** Il processo al centro della catena: le posizioni valgono per lui. */
   focusId?: string;
+  /** Il macroprocesso di cui si vedono i processi: le posizioni valgono per lui. */
+  insideId?: string;
+  startView?: BoardView | null;
+  onViewChange?: (view: BoardView | null) => void;
   selectedId?: string;
   onSelect?: (process: ProjectProcess) => void;
   matches?: (process: ProjectProcess) => boolean;
@@ -65,6 +70,9 @@ export function ProcessBoard({
   onEditMacro,
   hrefOf,
   focusId,
+  insideId,
+  startView,
+  onViewChange,
   selectedId,
   onSelect,
   matches,
@@ -78,6 +86,7 @@ export function ProcessBoard({
   const rename = useRenameProcessGroupMutation(clientId);
   const [editing, setEditing] = useState<ProjectProcess | null>(null);
   const [picked, setPicked] = useState<string>();
+  const scopeId = focusId ?? insideId;
   const byId = useMemo(() => new Map(processes.map((process) => [process.id, process])), [processes]);
 
   const { groups, items, links } = useMemo(() => {
@@ -94,7 +103,7 @@ export function ProcessBoard({
       const base = { id: process.id, title: process.name, tone: toneOf(process.processArea), href: hrefOf(process), focus: process.id === focusId };
       const owner = process.owner || t("architecture.noOwner");
       if (grouping === null) {
-        const key = focusId ? `i:${focusId}|${process.id}` : itemKey(null, process.id);
+        const key = scopeId ? `i:${scopeId}|${process.id}` : itemKey(null, process.id);
         return [{ ...base, key, groupId: null, note: process.processArea || owner }];
       }
       return groupLabels(process, grouping).map((name) => {
@@ -121,6 +130,7 @@ export function ProcessBoard({
         label: group.label || t(grouping === "area" ? "architecture.unplacedArea" : "architecture.independent"),
         tone: !id ? "neutral" : grouping === "macro" ? "blue" : toneOf(group.label),
         note: String(group.count),
+        href: macroOf.has(id) ? ROUTES.clients.macroProcess(clientId, macroOf.get(id)!.id) : undefined,
       }))
       // Chi non ha ancora un posto sta per ultimo.
       .sort((a, b) => Number(!a.id) - Number(!b.id) || (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) || a.label.localeCompare(b.label));
@@ -139,7 +149,7 @@ export function ProcessBoard({
       known.back &&= kept?.goes_back ?? false;
       known.state = weakestState(known.state, state);
       // Nella rete dei processi una freccia vista nei dati dice l'attesa: il nome del passaggio sta nell'elenco sotto.
-      const waited = view === "dependencies" && PASSAGE_TONES[state] === "green" && link?.wait ? [formatDuration(link.wait.typical, lang)] : null;
+      const waited = (view === "dependencies" || view === "inside") && PASSAGE_TONES[state] === "green" && link?.wait ? [formatDuration(link.wait.typical, lang)] : null;
       for (const name of waited ?? (events.length ? events : state === "found" ? [t("passages.state.found")] : [])) {
         if (!known.labels.some((label) => placementKey(label) === placementKey(name))) known.labels.push(name);
       }
@@ -150,7 +160,7 @@ export function ProcessBoard({
       from, to, back, quiet: !labels.length, label: labels.join(" · ") || t(`passages.state.${state}`), tone: PASSAGE_TONES[state],
     }));
     return { groups, items, links };
-  }, [processes, macros, grouping, passages, betweenGroups, hrefOf, focusId, view, lang, t]);
+  }, [processes, macros, grouping, passages, betweenGroups, hrefOf, clientId, focusId, scopeId, view, lang, t]);
 
   const options = useMemo(() => {
     const unique = (labels: string[]) => [...new Map(labels.filter(Boolean).map((name) => [placementKey(name), name])).values()].sort();
@@ -162,9 +172,13 @@ export function ProcessBoard({
 
   if (!ready) return <Skeleton className="m-4 h-72" role="status" aria-label={t("architecture.loading")} />;
 
+  // Gli altri macroprocessi stanno nella stessa vista: rimetterne in ordine uno non li tocca.
+  const isHere = (key: string) => !insideId || key.startsWith(`i:${insideId}|`);
+  const [here, others] = [true, false].map((mine) => Object.fromEntries(Object.entries(saved ?? {}).filter(([key]) => isHere(key) === mine)));
   const persist = (boxes: Boxes) => {
-    const all = Object.keys(boxes).length ? { ...saved, ...boxes } : {};
-    save.mutate(Object.keys(all).length > MAX_BOXES ? boxes : all, { onError: () => toast.error(t("architecture.layoutError")) });
+    // I riquadri toccati per ultimi stanno in fondo: oltre il limite si perdono i meno recenti.
+    const all = Object.keys(boxes).length ? { ...others, ...here, ...boxes } : others;
+    save.mutate(insideId ? newestScopes(all, MAX_BOXES) : Object.keys(all).length > MAX_BOXES ? boxes : all, { onError: () => toast.error(t("architecture.layoutError")) });
   };
   const moveTo = (item: BoardItem, to: BoardGroup) => {
     const process = byId.get(item.id);
@@ -185,13 +199,15 @@ export function ProcessBoard({
   return (
     <>
       <Board
-        focusKey={focusId}
+        focusKey={scopeId}
+        startView={startView}
+        onViewChange={onViewChange}
         name={view}
         label={label}
         groups={groups}
         items={items}
         links={links}
-        saved={saved}
+        saved={here}
         onLayoutChange={persist}
         onRenameGroup={
           grouping

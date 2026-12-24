@@ -183,6 +183,19 @@ function freeSlot(origin: Box, taken: Box[], columns: number, gap: number): Box 
   }
 }
 
+/** Toglie per intero le mappe meno recenti (`i:<mappa>|<riquadro>`) finche' i riquadri rientrano nel limite. L'ultima resta. */
+export function newestScopes(boxes: Boxes, limit: number): Boxes {
+  const scopeOf = (key: string) => key.slice(0, key.indexOf("|"));
+  let entries = Object.entries(boxes);
+  while (entries.length > limit) {
+    const oldest = scopeOf(entries[0][0]);
+    const rest = entries.filter(([key]) => scopeOf(key) !== oldest);
+    if (!rest.length) break;
+    entries = rest;
+  }
+  return Object.fromEntries(entries);
+}
+
 export function layoutBoard({ groups, items, links, saved = {}, width }: Input): Boxes {
   const boxes: Boxes = {};
   const groupOf = new Map(items.map((item) => [item.key, item.groupId]));

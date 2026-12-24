@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CircleCheck, TriangleAlert } from "lucide-react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, RadialBar, RadialBarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Dot, Line, LineChart, Pie, PieChart, RadialBar, RadialBarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import type { SimulationSummary } from "../simulationTypes";
 import type { ReplayEngine, ReplayFrame } from "../replay/replayEngine";
@@ -24,10 +24,11 @@ function slicesOf(points: DashboardPoint[], colors: string[], others: string) {
     ...(rest.length ? [{ label: others, value: rest.reduce((sum, point) => sum + point.value, 0), fill: OTHERS }] : [])];
 }
 
-export function WidgetView({ widget, engine, frame, activityId, summary, unavailable = false, loading = false }: {
-  widget: DashboardWidget; engine: ReplayEngine; frame: ReplayFrame; activityId: string; summary?: SimulationSummary | null; unavailable?: boolean; loading?: boolean;
+export function WidgetView({ widget, engine, frame, activityId, summary, unavailable = false, loading = false, onCanvas = false }: {
+  widget: DashboardWidget; engine: ReplayEngine; frame: ReplayFrame; activityId: string; summary?: SimulationSummary | null; unavailable?: boolean; loading?: boolean; onCanvas?: boolean;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
+  const gradientId = React.useId().replace(/:/g, "");
   const lang = i18n.language.startsWith("it") ? "it" : "en";
   const data = resolveWidgetData(engine, frame, widget, widget.activityId || activityId, lang, summary);
   const info = METRIC_CATALOG[widget.metric];
@@ -72,12 +73,16 @@ export function WidgetView({ widget, engine, frame, activityId, summary, unavail
   const leader = data.categorical && points.length > 1 ? points.reduce((best, point) => point.value > best.value ? point : best) : null;
   const headline = <div className="sim-widget-headline">
     <strong>{format(leader ? leader.value : data.value)}</strong>
-    <span>{leader ? leader.value > 0 ? leader.label : t("simulation.studio.nothingNow") : data.categorical ? points[0]?.label : reading}</span>
+    {(!onCanvas || data.categorical) && <span>{leader ? leader.value > 0 ? leader.label : t("simulation.studio.nothingNow") : data.categorical ? points[0]?.label : reading}</span>}
     {verdict}
     {percentiles}
   </div>;
 
-  if (widget.kind === "kpi") return <div className="sim-widget-kpi"><strong>{format(data.value)}</strong><p>{reading}</p>{percentiles}{verdict}</div>;
+  if (widget.kind === "kpi") {
+    const repeatsLabel = ["active", "queued", "completed", "activityActive", "activityQueued", "activityDone", "cost"].includes(widget.metric)
+      && (!widget.title || widget.title === t(`simulation.studio.metric.${widget.metric}`));
+    return <div className="sim-widget-kpi"><strong>{format(data.value)}</strong>{!repeatsLabel && <p>{reading}</p>}{percentiles}{verdict}</div>;
+  }
   if (widget.kind === "gauge") {
     if (goal === null) return <div className="sim-widget-empty is-note"><strong>{format(data.value)}</strong><p>{t("simulation.studio.goal.unavailable")}</p></div>;
     const ratio = Math.min(1, Math.max(0, data.value / goal));
@@ -129,6 +134,9 @@ export function WidgetView({ widget, engine, frame, activityId, summary, unavail
   const chartProps = { data: points, accessibilityLayer: false, margin: { top: 8, right: 16, bottom: 0, left: 0 } };
   const circular = ["pie", "donut", "radial"].includes(widget.kind);
   const slices = circular ? slicesOf(points, colors, t("simulation.studio.others")) : [];
+  const latestPoint = ({ cx, cy, index }: { cx?: number; cy?: number; index?: number }) =>
+    cx !== undefined && cy !== undefined && index === points.length - 1 ? <Dot className="sim-chart-latest" cx={cx} cy={cy} r={4} fill={color} stroke="var(--card)" strokeWidth={2} /> : null;
+  const lineDot = onCanvas && !data.categorical ? latestPoint : points.length === 1;
   let chart: React.ReactElement;
   if (widget.kind === "radial") {
     chart = <RadialBarChart data={slices} accessibilityLayer={false} innerRadius="20%" outerRadius="90%" startAngle={90} endAngle={-270}>
@@ -140,12 +148,19 @@ export function WidgetView({ widget, engine, frame, activityId, summary, unavail
       {visible.map((point, index) => <Cell key={`${point.label}-${index}`} fill={point.fill} />)}
     </Pie><Tooltip {...tooltip} /></PieChart>;
   } else if (widget.kind === "column") chart = <BarChart {...chartProps}>{axes}<Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false} maxBarSize={36} /></BarChart>;
-  else if (widget.kind === "area") chart = <AreaChart {...chartProps}>{axes}<Area dataKey="value" type="linear" fill={color} fillOpacity={0.12} stroke={color} strokeWidth={2} dot={points.length === 1} isAnimationActive={false} /></AreaChart>;
-  else chart = <LineChart {...chartProps}>{axes}<Line dataKey="value" type="linear" stroke={color} strokeWidth={2} dot={points.length === 1} isAnimationActive={false} /></LineChart>;
+  else if (widget.kind === "area") chart = <AreaChart {...chartProps}>
+    {onCanvas && <defs><linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor={color} stopOpacity={0.26} />
+      <stop offset="100%" stopColor={color} stopOpacity={0.03} />
+    </linearGradient></defs>}
+    {axes}
+    <Area dataKey="value" type="linear" fill={onCanvas ? `url(#${gradientId})` : color} fillOpacity={onCanvas ? 1 : 0.12} stroke={color} strokeWidth={2} dot={lineDot} isAnimationActive={false} />
+  </AreaChart>;
+  else chart = <LineChart {...chartProps}>{axes}<Line dataKey="value" type="linear" stroke={color} strokeWidth={2} dot={lineDot} isAnimationActive={false} /></LineChart>;
 
   return <>
     {headline}
-    {!circular && widget.showLabels && <p className="sim-axis-title">{t(`simulation.studio.axis.${scale.unit === "count" && widget.metric === "activityDone" ? "times" : scale.unit}`)}</p>}
+    {!circular && widget.showLabels && (!onCanvas || scale.unit !== "count") && <p className="sim-axis-title">{t(`simulation.studio.axis.${scale.unit === "count" && widget.metric === "activityDone" ? "times" : scale.unit}`)}</p>}
     <div className="sim-widget-chart" aria-hidden="true"><ResponsiveContainer width="100%" height="100%">{chart}</ResponsiveContainer></div>
     {widget.showLabels && circular && <ul className="sim-widget-legend">
       {slices.map((point, index) => <li key={`${point.label}-${index}`}><span aria-hidden="true" style={{ background: point.fill }} /><span>{point.label}</span><strong>{format(point.value)}</strong></li>)}

@@ -160,8 +160,8 @@
         "noPressure": "Nessuna coda rilevante in questo momento.",
         "resources": "Risorse",
         "legend": "Cosa vedi",
-        "legendActive": "Caso in lavorazione",
-        "legendQueued": "Caso in coda"
+        "legendActive": "Casi in transito. I gruppi più numerosi appaiono più luminosi.",
+        "legendQueued": "Coda indicata sull’attività"
       },
       "noRun": "Nessuna simulazione da riprodurre",
       "noRunHint": "Avvia una simulazione dalla sezione Scenario, poi torna qui.",
@@ -1131,6 +1131,10 @@
       "dashboardView": "Dashboard",
       "currentTime": "Al tempo corrente",
       "simulatedTime": "Tempo simulato",
+      "summaryMetric": {
+        "cycle": "Durata media",
+        "throughput": "Ritmo di completamento"
+      },
       "currentMetrics": "Metriche al tempo corrente",
       "globalScope": "Tutto il processo",
       "filteredScope": "Attività selezionata",
@@ -1535,8 +1539,8 @@
       "rows_one": "{{count, number}} riga",
       "rows_other": "{{count, number}} righe",
       "status": {
-        "uploaded": "da mappare",
-        "mapped": "mappato",
+        "uploaded": "da configurare",
+        "mapped": "analizzato",
         "analysing": "analisi in corso, {{percent}}%",
         "stopped": "analisi interrotta"
       },
@@ -1548,6 +1552,8 @@
       "analysisFailed": "Non riesco a leggere il report di questo log",
       "remap": "Rivedi le colonne",
       "back": "Torna all'elenco",
+      "showCanvas": "Affianca canvas",
+      "chooseSection": "Sezione del registro",
       "steps": "Sezioni dell’event log",
       "step": {
         "columns": "Colonne",
@@ -1634,11 +1640,12 @@
         "apostrophe": "Apostrofo (')"
       },
       "quality": "Qualità dei dati",
-      "qualityNeedsReview": "{{count, number}} righe escluse: controlla i motivi prima di usare i risultati",
-      "qualityReady": "Dati pronti per l'analisi",
-      "qualitySummary": "Letti {{read, number}} record; {{used, number}} eventi utilizzati nell'analisi.",
+      "qualityNeedsReview": "{{count, number}} righe escluse dai risultati",
+      "reviewExclusions": "Vedi i motivi",
+      "openDiscoveredProcess": "Vedi il processo rilevato",
       "issues": "Problemi trovati",
       "noIssues": "Nessun problema nei dati",
+      "showIssueRows": "Vedi le righe di esempio",
       "issueRows": "Prime righe: {{rows}}",
       "period": "Periodo coperto: dal {{from}} al {{to}}",
       "qualityIssue": {
@@ -1651,8 +1658,8 @@
         "kept_identical": "righe uguali in ogni colonna, tenute tutte come hai scelto",
         "possible_duplicate": "eventi con lo stesso caso, attività, momento e risorsa ma altri dati diversi: tenuti tutti",
         "merged_duplicate": "eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, come hai scelto",
-        "unpaired_start": "inizi senza completamento, esclusi",
-        "unknown_lifecycle": "valori del ciclo di vita non riconosciuti, righe escluse",
+        "unpaired_start": "attività avviate senza un completamento abbinato, escluse",
+        "unknown_lifecycle": "righe escluse perché lo stato dell’attività non è riconosciuto",
         "unreadable_number": "numeri non leggibili, valore lasciato vuoto",
         "unreadable_date": "date negli attributi non leggibili, valore lasciato vuoto",
         "case_attribute_conflict": "attributi del caso con valori diversi nello stesso caso, tenuto il primo",
@@ -1662,21 +1669,18 @@
         "cut_at_end": "casi probabilmente ancora aperti alla fine dell'estrazione: tenuti",
         "dropped_cut": "righe di casi tagliati ai bordi dell'estrazione, escluse come hai scelto"
       },
-      "kpis": "KPI reali",
+      "kpis": "Tempi e costi osservati",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",
-      "timing": {
-        "complete_only": "Il file dice quando ogni attività è finita, non quando è iniziata: la durata dei casi si misura, attesa e lavorazione no.",
-        "mixed": "Solo una parte delle attività ha l'ora di inizio: attesa e lavorazione si misurano sui casi che ce l'hanno sempre."
-      },
+      "timingUnavailable": "Gli orari di inizio disponibili non bastano per separare attesa e lavorazione.",
       "kpi": {
-        "events": "Eventi validi",
-        "rowsRead": "su {{count, number}} righe lette",
-        "excluded": "Righe escluse",
+        "cycleRange": "Il 90% dei casi entro {{duration}}",
+        "events": "Eventi analizzati",
+        "rowsRead": "{{count, number}} righe lette",
         "cases": "Casi",
         "activities": "Attività distinte",
-        "cycle": "Tempo di attraversamento medio",
-        "waiting": "Tempo di attesa medio",
-        "processing": "Tempo di lavorazione medio",
+        "cycle": "Durata media di un caso",
+        "waiting": "Attesa media",
+        "processing": "Lavorazione media",
         "cost": "Costo totale",
         "notInLog": "Non nel log",
         "notMeasurable": "Non misurabile",
@@ -1691,10 +1695,10 @@
         "merge": "Sono copie: tienine una",
         "keep": "Sono distinte: tienile tutte"
       },
-      "saveTemplate": "Salva il mapping come template",
-      "templateName": "Nome del template",
+      "saveTemplate": "Riusa queste impostazioni su altri file",
+      "templateName": "Nome delle impostazioni",
       "saveVersion": "Salva come versione {{version}}",
-      "saveNew": "Salva come nuovo template",
+      "saveNew": "Salva impostazioni",
       "saved": "Template «{{name}}» salvato, versione {{version}}",
       "saveFailed": "Il template non è stato salvato",
       "match": {
@@ -3109,6 +3113,8 @@
     "focusCanvas": "Concentrati sul canvas",
     "exitFocus": "Esci dalla vista concentrata",
     "zoomGroup": "Controlli zoom",
+    "fitShort": "Adatta",
+    "fitView": "Adatta il disegno al riquadro",
     "readableTitle": "Apri una vista leggibile dall'inizio del processo",
     "readable": "Leggi",
     "fitTitle": "Centra e adatta diagramma",

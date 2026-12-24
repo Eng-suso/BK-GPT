@@ -532,6 +532,23 @@ class WorkspaceComplianceRules(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
+class WorkspaceFinancialImpact(WorkspaceBase):
+    """Le inefficienze di un processo con i valori per stimarne il costo (`financial.impact`), tutte insieme.
+
+    Il risultato non si salva: si ricalcola dai valori. `revision` come nelle regole di compliance.
+    """
+
+    __tablename__ = "workspace_financial_impacts"
+
+    process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    impact_json: Mapped[str] = mapped_column(Text, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceEventLogLink(WorkspaceBase):
     """Il codice comune fra due log scelto dal consulente (`eventlog.links`), al posto di quello riconosciuto.
 

@@ -199,6 +199,11 @@ def test_the_map_layout_is_kept_per_view_and_per_tenant(project):
     wd.save_client_map_layout(project["client_id"], "area", {})
     assert wd.get_client_map_layout(project["client_id"]) == {"map": {"p1": box}}
 
+    # Tutti i macroprocessi di un cliente tengono i loro riquadri nella stessa vista.
+    inside = {"i:m1|p1": box, "i:m2|p1": box}
+    wd.save_client_map_layout(project["client_id"], "inside", inside)
+    assert wd.get_client_map_layout(project["client_id"]) == {"map": {"p1": box}, "inside": inside}
+
     token = set_current_tenant_id(f"t-{uuid.uuid4().hex[:8]}")
     try:
         with pytest.raises(ValueError):
