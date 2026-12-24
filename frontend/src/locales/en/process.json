@@ -1498,7 +1498,7 @@
       "displayMode": "Simulation view"
     },
     "eventLog": {
-      "intro": "Upload a system export (CSV or XES): columns, formats, data quality and real KPIs computed exactly like the simulation.",
+      "intro": "Upload a system export (CSV, XES or OCEL 2.0): columns, formats, data quality and real KPIs computed exactly like the simulation.",
       "delimiter": "Separator",
       "delimiterAuto": "Detect automatically",
       "autoRead": "Columns and separator are detected from the file.",
@@ -1532,7 +1532,7 @@
       "loadFailed": "Could not read the process event logs",
       "retry": "Retry",
       "empty": "No event logs",
-      "emptyHint": "Upload a CSV or XES export to compare the real process with the model.",
+      "emptyHint": "Upload a CSV, XES or OCEL 2.0 export to compare the real process with the model.",
       "list": "Process event logs",
       "rows_one": "{{count, number}} row",
       "rows_other": "{{count, number}} rows",
@@ -1684,7 +1684,18 @@
         "dropped_outside_period": "rows of cases with dates outside the chosen period, excluded",
         "cut_at_start": "cases probably already started before the extraction: kept",
         "cut_at_end": "cases probably still open at the end of the extraction: kept",
-        "dropped_cut": "rows of cases cut at the edges of the extraction, excluded as you chose"
+        "dropped_cut": "rows of cases cut at the edges of the extraction, excluded as you chose",
+        "outside_viewpoint": "events not linked to the analysed object, left out of these results",
+        "in_several_cases": "events linked to several cases, present in each one; costs are counted once",
+        "event_link_to_nowhere": "event links to objects missing from the file, ignored",
+        "object_link_to_nowhere": "object links to objects missing from the file, ignored",
+        "link_from_nowhere": "links of events or objects missing from the file, ignored",
+        "repeated_event_link": "links repeated within the same event, counted once",
+        "repeated_object_link": "links repeated between the same objects, counted once",
+        "repeated_event_id": "events with an identifier already in use, repetitions excluded",
+        "repeated_object_id": "objects with an identifier already in use, first one kept",
+        "undeclared_type": "event or object types not declared in the file, read anyway",
+        "undeclared_attribute": "attributes not declared in the file, read as text"
       },
       "kpis": "Observed time and cost",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",
@@ -2414,6 +2425,18 @@
         "analysis": "Process analysis",
         "conformity": "Compliance",
         "validation": "Validation"
+      },
+      "objectLog": {
+        "step": "Object to analyse",
+        "title": "Object type",
+        "hint": "The analysis follows every object of the chosen type, from its first to its last event. The type can be changed at any time.",
+        "missing": "Object type",
+        "export": "OCEL 2.0 export",
+        "exportHint": "Standard for object-centric logs, compatible with other process mining tools.",
+        "exportAs": "Export as {{format}}",
+        "exporting": "Exporting…",
+        "exportFailed": "Export failed",
+        "apply": "Start analysis"
       }
     },
     "queue": {

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui/dialog";
+import { EVENT_LOG_FILES, isOnlyEventLog } from "@/features/process/simulation/eventlog/eventLogApi";
 import { canBeEventLog, EventLogTooLarge, looksLikeEventLog, type IntakeOutcome } from "@/features/process/simulation/eventlog/eventLogIntake";
 import { useEventLogIntake } from "@/features/process/simulation/eventlog/useEventLogImport";
 import { useUploadClientSourceMutation, useUploadProjectSourceMutation } from "../api";
@@ -54,8 +55,8 @@ export function SourceUploadDialog({
   // Un event log descrive un processo: con uno solo è già scelto.
   const logProcess = processId || (processes.length === 1 ? processes[0].id : "");
   const offersLog = file !== null && canBeEventLog(file.name);
-  const xes = file !== null && /\.xes$/i.test(file.name);
-  const asLog = offersLog && (xes || content === "event_log");
+  const onlyLog = file !== null && isOnlyEventLog(file.name);
+  const asLog = offersLog && (onlyLog || content === "event_log");
   const uploading = upload.isPending || clientUpload.isPending || intake.isPending;
   const uploadError = upload.error ?? clientUpload.error;
 
@@ -148,7 +149,7 @@ export function SourceUploadDialog({
             <input
               type="file"
               required
-              accept={projectId ? ".pdf,.docx,.xlsx,.csv,.tsv,.pptx,.txt,.md,.xes" : ".pdf,.docx,.xlsx,.csv,.pptx,.txt,.md"}
+              accept={projectId ? `.pdf,.docx,.xlsx,.pptx,.md,${EVENT_LOG_FILES}` : ".pdf,.docx,.xlsx,.csv,.pptx,.txt,.md"}
               onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
               className="w-full min-w-0 rounded-md border border-border p-2 text-sm"
             />
@@ -167,7 +168,7 @@ export function SourceUploadDialog({
                     name="source-content"
                     className="mt-0.5"
                     checked={(asLog ? "event_log" : "document") === value}
-                    disabled={xes && value === "document"}
+                    disabled={onlyLog && value === "document"}
                     onChange={() => setContent(value)}
                   />
                   <span>

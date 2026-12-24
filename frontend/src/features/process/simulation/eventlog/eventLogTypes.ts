@@ -64,11 +64,18 @@ const eventLogJobSchema = z.object({
 });
 export type EventLogJob = z.infer<typeof eventLogJobSchema>;
 
+const eventLogFormat = z.enum(["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite"]);
+
+/** Un log OCEL 2.0 elenca da solo gli oggetti di ogni evento: non ha colonne, date o separatori da interpretare. */
+export function isObjectLog(log: { format: z.infer<typeof eventLogFormat> }): boolean {
+  return log.format.startsWith("ocel-");
+}
+
 export const eventLogSchema = z.object({
   id: z.string(),
   process_id: z.string(),
   name: z.string(),
-  format: z.enum(["csv", "xes"]),
+  format: eventLogFormat,
   delimiter: z.string().nullable(),
   byte_size: z.number(),
   row_count: z.number(),
@@ -85,12 +92,17 @@ export const eventLogSchema = z.object({
 export type EventLog = z.infer<typeof eventLogSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);
 
+const objectTypeChoiceSchema = z.object({ name: z.string(), objects: z.number(), events: z.number() });
+export type ObjectTypeChoice = z.infer<typeof objectTypeChoiceSchema>;
+
 export const eventLogPreviewSchema = z.object({
-  format: z.enum(["csv", "xes"]),
+  format: eventLogFormat,
   delimiter: z.string().nullable(),
   columns: z.array(z.string()),
   row_count: z.number(),
   sample_rows: z.array(z.array(z.string())),
+  // Solo per un log a oggetti: i tipi fra cui scegliere quello da analizzare.
+  object_types: z.array(objectTypeChoiceSchema).default([]),
 });
 export type EventLogPreview = z.infer<typeof eventLogPreviewSchema>;
 

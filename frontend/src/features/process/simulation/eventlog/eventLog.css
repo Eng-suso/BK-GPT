@@ -215,3 +215,4 @@
 .sim-documents-found > li > button > span { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--font-size-100); }
 .sim-documents-found .sim-rule-cases { padding-left: 8px; }
 .sim-segment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-object-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }

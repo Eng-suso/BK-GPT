@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { http, httpUpload } from "@/lib/http";
+import { http, httpBlob, httpUpload } from "@/lib/http";
 
 import {
   comparisonSchema,
@@ -43,10 +43,22 @@ const MB = 1024 * 1024;
 /** Sotto questa misura comprimere non fa guadagnare tempo. */
 const COMPRESSED_FROM_MB = 4;
 
+/** I file che si caricano come event log. Uno già compresso (`.gz`) si apre all'arrivo. */
+const LOG_ONLY = /\.(xes|json|jsonocel|xml|xmlocel|sqlite|sqlite3)(\.gz)?$/i;
+export const EVENT_LOG_FILES = ".csv,.tsv,.txt,.xes,.json,.jsonocel,.xml,.xmlocel,.sqlite,.sqlite3,.gz";
+
+/** Un file che per DeliR può essere solo un event log, non un documento. */
+export function isOnlyEventLog(name: string): boolean {
+  return LOG_ONLY.test(name);
+}
+
 /** Un log grande parte compresso: pesa un decimo e passa dai proxy che fermano gli invii oltre 100 MB. */
 export async function eventLogUploadForm(file: File): Promise<FormData> {
   const body = new FormData();
-  if (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined") {
+  if (/\.gz$/i.test(file.name)) {
+    body.append("compression", "gzip");
+    body.append("file", file, file.name.replace(/\.gz$/i, ""));
+  } else if (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined") {
     const packed = await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
     body.append("compression", "gzip");
     body.append("file", packed, file.name);
@@ -62,7 +74,7 @@ const MAX_XES_MB = 25;
 
 /** Il limite superato dal file, in MB, o null se si puo' caricare. */
 export function exceededLimit(file: Pick<File, "name" | "size">): number | null {
-  const limit = file.name.toLowerCase().endsWith(".xes") ? MAX_XES_MB : MAX_LOG_MB;
+  const limit = /\.xes(\.gz)?$/i.test(file.name) ? MAX_XES_MB : MAX_LOG_MB;
   return file.size > limit * MB ? limit : null;
 }
 
@@ -92,6 +104,18 @@ export async function fetchEventLogPreview(eventLogId: string, delimiter?: Delim
   if (delimiter) query.set("delimiter", delimiter);
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/preview?${query}`);
   return eventLogPreviewSchema.parse(raw);
+}
+
+export const OCEL_DOWNLOADS = ["json", "xml", "sqlite"] as const;
+export type OcelDownload = (typeof OCEL_DOWNLOADS)[number];
+
+export async function downloadOcel(log: Pick<EventLog, "id" | "name">, format: OcelDownload): Promise<void> {
+  const url = URL.createObjectURL(await httpBlob(`${BASE}/event-logs/${encodeURIComponent(log.id)}/ocel?format=${format}`));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${log.name.replace(/\.[^.]+$/, "")}.${format}`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 /** L'analisi pronta, oppure - per un file grande - il log con la sua analisi avviata (`job`). */

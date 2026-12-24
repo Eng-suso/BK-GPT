@@ -1500,7 +1500,7 @@
       "displayMode": "Vista della simulazione"
     },
     "eventLog": {
-      "intro": "Carica l'export di un sistema (CSV o XES): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
+      "intro": "Carica l'export di un sistema (CSV, XES o OCEL 2.0): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
       "delimiter": "Separatore",
       "delimiterAuto": "Riconosci automaticamente",
       "autoRead": "Colonne e separatore vengono riconosciuti dal file.",
@@ -1534,7 +1534,7 @@
       "loadFailed": "Non riesco a leggere gli event log del processo",
       "retry": "Riprova",
       "empty": "Nessun event log",
-      "emptyHint": "Carica un export CSV o XES per confrontare il processo reale con il modello.",
+      "emptyHint": "Carica un export CSV, XES o OCEL 2.0 per confrontare il processo reale con il modello.",
       "list": "Event log del processo",
       "rows_one": "{{count, number}} riga",
       "rows_other": "{{count, number}} righe",
@@ -1686,7 +1686,18 @@
         "dropped_outside_period": "righe di casi con date fuori dal periodo scelto, escluse",
         "cut_at_start": "casi probabilmente già iniziati prima dell'estrazione: tenuti",
         "cut_at_end": "casi probabilmente ancora aperti alla fine dell'estrazione: tenuti",
-        "dropped_cut": "righe di casi tagliati ai bordi dell'estrazione, escluse come hai scelto"
+        "dropped_cut": "righe di casi tagliati ai bordi dell'estrazione, escluse come hai scelto",
+        "outside_viewpoint": "eventi non collegati all'oggetto analizzato, fuori da questi risultati",
+        "in_several_cases": "eventi collegati a più casi, presenti in ognuno; i costi si contano una volta sola",
+        "event_link_to_nowhere": "collegamenti di eventi verso oggetti assenti dal file, ignorati",
+        "object_link_to_nowhere": "collegamenti fra oggetti verso oggetti assenti dal file, ignorati",
+        "link_from_nowhere": "collegamenti di eventi o oggetti assenti dal file, ignorati",
+        "repeated_event_link": "collegamenti ripetuti nello stesso evento, contati una volta",
+        "repeated_object_link": "collegamenti ripetuti fra gli stessi oggetti, contati una volta",
+        "repeated_event_id": "eventi con un identificativo già usato, escluse le ripetizioni",
+        "repeated_object_id": "oggetti con un identificativo già usato, tenuto il primo",
+        "undeclared_type": "tipi di evento o di oggetto non dichiarati nel file, letti comunque",
+        "undeclared_attribute": "attributi non dichiarati nel file, letti come testo"
       },
       "kpis": "Tempi e costi osservati",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",
@@ -2416,6 +2427,18 @@
         "analysis": "Analisi del processo",
         "conformity": "Conformità",
         "validation": "Validazione"
+      },
+      "objectLog": {
+        "step": "Oggetto da analizzare",
+        "title": "Tipo di oggetto",
+        "hint": "L'analisi segue ogni oggetto del tipo scelto, dal primo all'ultimo evento. Il tipo si può cambiare in qualsiasi momento.",
+        "missing": "Tipo di oggetto",
+        "export": "Esportazione OCEL 2.0",
+        "exportHint": "Standard per i log a oggetti, compatibile con altri strumenti di process mining.",
+        "exportAs": "Esporta in {{format}}",
+        "exporting": "Esportazione…",
+        "exportFailed": "Esportazione non riuscita",
+        "apply": "Avvia analisi"
       }
     },
     "queue": {

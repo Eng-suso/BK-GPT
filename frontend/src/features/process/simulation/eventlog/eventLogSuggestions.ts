@@ -36,6 +36,12 @@ export function suggestColumns(columns: string[]): MappingDraft {
   return draft;
 }
 
+/** In un log OCEL 2.0 attività e momento hanno sempre lo stesso nome; l'oggetto da analizzare lo sceglie il consulente. */
+export function suggestObjectLog(columns: string[]): MappingDraft {
+  const { lifecycle, resource, role, cost } = suggestColumns(columns);
+  return { ...emptyDraft(), activity: ["ocel:activity"], timeShape: "transition", timestamp: "ocel:timestamp", lifecycle, resource, role, cost };
+}
+
 export const DATE_FORMATS = [
   { value: "", sample: "2026-11-23T14:30:00 (ISO 8601)" },
   { value: "%d/%m/%Y %H:%M:%S", sample: "23/11/2026 14:30:00" },

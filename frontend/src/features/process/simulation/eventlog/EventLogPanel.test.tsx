@@ -609,4 +609,49 @@ describe("EventLogPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("CSV");
     expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs")).toHaveLength(0);
   });
+
+  describe("log a oggetti OCEL 2.0", () => {
+    const columns = ["ocel:activity", "ocel:timestamp", "resource", "Ordine", "Ordine · importo", "Fattura"];
+    const log = { ...LOG, name: "acquisti.json", format: "ocel-json", delimiter: null, columns };
+    const preview = {
+      format: "ocel-json", delimiter: null, columns, row_count: 3,
+      sample_rows: [["Crea ordine", "2026-01-05T09:10:00+00:00", "anna", "PO-1", "500", ""]],
+      object_types: [{ name: "Ordine", objects: 2, events: 5 }, { name: "Fattura", objects: 3, events: 9 }, { name: "Listino", objects: 7, events: 0 }],
+    };
+    const mapped = { ...ANALYSIS, event_log: { ...ANALYSIS.event_log, ...log, status: "mapped", mapped_at: "2026-10-07T10:01:00Z" } };
+    const open = async () => {
+      routes({
+        "GET /v1/workspace/processes/acquisti/event-logs": [log],
+        "GET /v1/workspace/event-logs/elog_1/preview": preview,
+        "POST /v1/workspace/event-logs/elog_1/mapping": mapped,
+      });
+      renderPanel();
+      await userEvent.click(await screen.findByRole("button", { name: /^acquisti.json/ }));
+    };
+
+    it("chiede solo il tipo di oggetto e manda attività e momento dello standard", async () => {
+      await open();
+      const analyse = await screen.findByRole("button", { name: "Avvia analisi" });
+      const type = await screen.findByRole("radio", { name: "Ordine" });
+      expect(analyse).toBeDisabled();
+      expect(screen.getByRole("radio", { name: "Listino" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Formati" })).toBeNull();
+      expect(screen.queryByText(/Separatore/)).toBeNull();
+      await userEvent.click(type);
+      await userEvent.click(analyse);
+      await waitFor(() => expect(http).toHaveBeenCalledWith("/v1/workspace/event-logs/elog_1/mapping", expect.anything()));
+      const sent = http.mock.calls.find(([path]) => String(path).endsWith("/mapping"))![1].body.mapping;
+      expect(sent).toMatchObject({ case_id: ["Ordine"], activity: ["ocel:activity"], timestamp: "ocel:timestamp", end: null, resource: "resource" });
+      expect(await screen.findByText("Esportazione OCEL 2.0")).toBeInTheDocument();
+    });
+
+    it("non propone come oggetti da aggiungere quelli che il file ha già", async () => {
+      await open();
+      await screen.findByRole("radio", { name: "Ordine" });
+      await userEvent.click(screen.getByText("Altri dati utili, se presenti nel file"));
+      const add = screen.getByRole("combobox", { name: "Aggiungi un oggetto collegato" });
+      expect(within(add).queryByRole("option", { name: "Fattura" })).toBeNull();
+      expect(within(add).getByRole("option", { name: "resource" })).toBeInTheDocument();
+    });
+  });
 });
