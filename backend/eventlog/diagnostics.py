@@ -33,6 +33,9 @@ NO_CLOCK_SHARE = 0.9
 #: Sotto queste esecuzioni un ritmo non si vede.
 MIN_EXECUTIONS = 20
 MAX_DEVIATIONS = 20
+#: I casi di uno stesso documento nascono insieme, almeno in questa quota: un numero di riga si ripete
+#: su documenti che non c'entrano fra loro.
+MIN_BORN_TOGETHER = 0.3
 
 DeviationKind = Literal["present", "repeated"]
 
@@ -136,13 +139,19 @@ def _shared_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> tuple
         if column in skipped and column not in composed:
             continue
         values = Counter[str]()
+        births = Counter[tuple[str, datetime]]()
         changing = 0
         for events in cases.values():
             seen = {table.rows[event.source_row - 2][position].strip() for event in events if event.source_row} - {""}
             changing += len(seen) > 1
-            values.update(seen if len(seen) == 1 else ())
+            if len(seen) == 1:
+                value = seen.pop()
+                values[value] += 1
+                births[value, _minute(events[0].end)] += 1
         if values and not changing and 1 < values.total() / len(values) and len(values) > len(cases) ** 0.5:
-            found.append(column)
+            several = sum(count for count in values.values() if count > 1)
+            if sum(count for count in births.values() if count > 1) >= several * MIN_BORN_TOGETHER:
+                found.append(column)
     return tuple(found)
 
 

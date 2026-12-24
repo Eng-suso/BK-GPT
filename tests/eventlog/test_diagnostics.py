@@ -21,15 +21,15 @@ def _log():
     rows = []
     for number in range(60):
         order, week = number // 4, number // 4
-        start = MONDAY + timedelta(weeks=week, minutes=7 * number)
+        start = MONDAY + timedelta(weeks=week, minutes=7 * week)
         slow = number % 5 == 0
         steps = [
             ("Apre", start, f"p{number}"), ("Avvisa", start.replace(hour=0, minute=0) + timedelta(days=1), "sistema"),
             *([("Attende ricambio", start + timedelta(days=2), f"p{number}")] if slow else []),
             ("Chiude", (MONDAY + timedelta(weeks=week + slow, days=4)).replace(hour=18, minute=0), "sistema"),
         ]
-        rows += [(f"i{number}", step, when.isoformat(), who, f"OL{order}", "nord" if number % 2 else "sud") for step, when, who in steps]
-    table = Table(header=("intervento", "fase", "quando", "chi", "ordine di lavoro", "zona"), rows=tuple(rows))
+        rows += [(f"i{number}", step, when.isoformat(), who, f"OL{order}", "nord" if number % 2 else "sud", f"{number % 4 * 10 + number // 20}") for step, when, who in steps]
+    table = Table(header=("intervento", "fase", "quando", "chi", "ordine di lavoro", "zona", "riga"), rows=tuple(rows))
     return apply_mapping(table, MAPPING)[0], table, MAPPING
 
 
