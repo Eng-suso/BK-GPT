@@ -25,7 +25,7 @@ import {
 } from "./boardLayout";
 import "./Board.css";
 
-export type BoardGroup = { id: string; label: string; tone: string; note: string; /** Una riga sotto il nome. */ detail?: string };
+export type BoardGroup = { id: string; label: string; tone: string; note: string; /** Una riga sotto il nome. */ detail?: string; /** La sua pagina. */ href?: string };
 export type BoardItem = {
   key: string;
   id: string;
@@ -62,11 +62,15 @@ type BoardProps = {
   /** Cosa sta a sinistra dei comandi: ricerca, ambito. */
   /** Cambia quando la lavagna mostra altro: l'inquadratura riparte, il tutto schermo resta. */
   focusKey?: string;
+  /** L'inquadratura da cui ripartire, per chi torna, e quella che il consulente sceglie. */
+  startView?: BoardView | null;
+  onViewChange?: (view: BoardView | null) => void;
   toolbar?: React.ReactNode;
   footer?: React.ReactNode;
 };
 
-type View = { x: number; y: number; zoom: number };
+export type BoardView = { x: number; y: number; zoom: number };
+type View = BoardView;
 type Gesture = {
   kind: "pan" | "move" | "resize";
   key: string;
@@ -112,6 +116,9 @@ export function Board(props: BoardProps): React.JSX.Element {
   const [chosen, resize] = usePanelSize(`board-${props.name}`, 0, MIN_HEIGHT, MAX_HEIGHT);
   const height = chosen || needed;
   const start = useRef({ y: 0, height: 0 });
+  // Vale per il riquadro della pagina e una volta sola: a tutto schermo lo spazio e' un altro.
+  const [startView, setStartView] = useState(props.startView);
+  const expand = () => { setStartView(null); setExpanded(true); };
 
   return (
     <>
@@ -119,7 +126,7 @@ export function Board(props: BoardProps): React.JSX.Element {
         <div className="board-placeholder" style={{ height: 160 }} />
       ) : (
         <>
-          <BoardSurface key={props.focusKey} {...props} height={height} onNeeds={setNeeded} expanded={false} onToggleExpanded={() => setExpanded(true)} />
+          <BoardSurface key={props.focusKey} {...props} startView={startView} height={height} onNeeds={setNeeded} expanded={false} onToggleExpanded={expand} />
           <div
             role="separator"
             tabIndex={0}
@@ -157,7 +164,7 @@ export function Board(props: BoardProps): React.JSX.Element {
         >
           <DialogTitle className="sr-only">{props.label}</DialogTitle>
           <DialogDescription className="sr-only">{t("board.hint")}</DialogDescription>
-          <BoardSurface key={props.focusKey} {...props} height={null} expanded onToggleExpanded={() => setExpanded(false)} />
+          <BoardSurface key={props.focusKey} {...props} startView={null} onViewChange={undefined} height={null} expanded onToggleExpanded={() => setExpanded(false)} />
         </DialogContent>
       </Dialog>
     </>
@@ -179,6 +186,8 @@ function BoardSurface({
   onSelectItem,
   selectedId,
   matches,
+  startView = null,
+  onViewChange,
   toolbar,
   footer,
   height,
@@ -191,7 +200,8 @@ function BoardSurface({
   const arrowOf = (tone?: string) => (tone ? `${arrow}-${tone}` : arrow);
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | null>(startView);
+  useEffect(() => onViewChange?.(view), [view, onViewChange]);
   const [drag, setDrag] = useState<{ kind: "move" | "resize"; key: string; dx: number; dy: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -420,6 +430,7 @@ function BoardSurface({
                         {group.detail ? <span className="board-group-detail truncate">{group.detail}</span> : null}
                       </button>
                       <span className="board-note">{group.note}</span>
+                      {group.href ? <Link data-board-control draggable={false} className="board-control" to={group.href} aria-label={t("board.open", { name: group.label })} title={t("board.openShort")}><ArrowUpRight aria-hidden /></Link> : null}
                       {/* Con una scheda il nome si cambia anche li': una sola icona gli lascia posto. */}
                       {onRenameGroup && !(onEditGroup && group.id) ? (
                         <button type="button" data-board-control className="board-control" aria-label={t("board.rename", { name: group.label })} title={t("board.renameShort")} onClick={() => setRenaming(key)}><Pencil aria-hidden /></button>
