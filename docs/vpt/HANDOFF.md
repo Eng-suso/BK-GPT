@@ -65,8 +65,12 @@ PR 289 (`claude/pensive-ritchie-tk9cdh`). Il router dichiara l'evidenza portata 
 (`evidence_in_message`), il runtime ne ritaglia il testo originale e lo mette agli atti prima degli specialisti
 (`backend/graphs/process/evidence_intake.py`); la risposta (`report.py`) rilegge il registro e porta solo le fonti che
 usa, chiuse sotto il testo. Provato sul modello vero (gpt-6-luna) con le quattro interviste MECNOVA (azienda fittizia):
-tutte riconosciute e salvate senza dirlo. **Da fare**: dopo "non ho altre interviste" risponde l'agente del processo,
-non `report.py`, e non propone un passo concreto. Copre solo la chat del processo: non
+tutte riconosciute e salvate senza dirlo. A "non ho altre interviste" DeliR dice cosa si puo' fare, il
+punto aperto che pesa di piu' e propone un passo, senza avviare la modellazione da solo (4 prove su 4).
+Piu' interviste in un solo messaggio si
+riconoscono e si tagliano per numero di riga (`numbered_lines`, `_by_lines`). **Da fare**: con quattro interviste insieme la
+risposta e' giusta ma arriva dopo 138 s (una prova): fonti salvate a 7 s, affermazioni a circa 60 s, poi altri 70 s di
+specialista prima del rapporto, senza niente di nuovo a schermo. Capire cosa fa in quei 70 s e ridurlo. Copre solo la chat del processo: non
 quelle di progetto e consulente. I messaggi gia' salvati tengono il vecchio elenco lungo.
 
 ## Architettura dei processi: F0 fatto (2026-12-23)

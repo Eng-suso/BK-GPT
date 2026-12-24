@@ -13,7 +13,12 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from backend.agents.evidence_brief import heard_voices, message_evidence_block, unread_sources
 from backend.graphs.process import evidence_intake, report
-from backend.graphs.process.evidence_intake import evidence_excerpt, register_message_evidence, user_texts
+from backend.graphs.process.evidence_intake import (
+    evidence_excerpt,
+    numbered_lines,
+    register_message_evidence,
+    user_texts,
+)
 from backend.graphs.routing_contracts import MessageEvidence
 from backend.llm.tasks import LlmTask, profile_for
 from backend.memory import provenance
@@ -55,6 +60,70 @@ def test_two_interviews_in_one_message_stay_two():
 
     assert "Sara" not in evidence_excerpt(first, [text], [first, second])
     assert evidence_excerpt(second, [text], [first, second]) == SARA
+
+
+HEADING = "MECNOVA | Progetto P2P\nTrascrizione"
+ELENA_TEXT = f"{HEADING}\nElena: Senza la firma. Non ordino.\nElena: Aspetto sempre la firma."
+MARCO_TEXT = f"{HEADING}\nMarco: Controllo il budget."
+
+
+def _lines(speaker: str, first: int, last: int, starts: str = HEADING, ends: str = "la firma.") -> MessageEvidence:
+    return _item(speaker, starts, ends).model_copy(update={"first_line": first, "last_line": last})
+
+
+def test_interviews_with_the_same_heading_are_cut_by_line():
+    """Cercata per parole, l'intestazione comune portava ogni intervista all'inizio del messaggio."""
+    text = f"{ELENA_TEXT}\n\n{MARCO_TEXT}"
+    elena, marco = _lines("Elena", 1, 4), _lines("Marco", 6, 8, ends="il budget.")
+
+    assert evidence_excerpt(elena, [text], [elena, marco]) == ELENA_TEXT
+    assert evidence_excerpt(marco, [text], [elena, marco]) == MARCO_TEXT
+
+
+def test_a_declared_end_never_enters_the_next_interview():
+    text = f"{ELENA_TEXT}\n\n{MARCO_TEXT}"
+    elena, marco = _lines("Elena", 1, 8), _lines("Marco", 6, 8)
+
+    assert "Marco" not in evidence_excerpt(elena, [text], [elena, marco])
+
+
+def test_a_fact_inside_an_interview_does_not_cut_it():
+    elena = _lines("Elena", 1, 4)
+    fact = _lines("Elena", 3, 3).model_copy(update={"kind": "statement"})
+
+    assert evidence_excerpt(elena, [ELENA_TEXT], [elena, fact]) == ELENA_TEXT
+
+
+def test_what_the_consultant_writes_next_to_the_interview_is_left_out():
+    text = "ecco: Marco: Aspetto la firma. Poi aspetto la firma. e questa era l'ultima"
+
+    excerpt = evidence_excerpt(_lines("Marco", 1, 1, "Marco: Aspetto la firma.", "aspetto la firma."), [text])
+
+    assert excerpt == "Marco: Aspetto la firma. Poi aspetto la firma."
+
+
+@pytest.mark.parametrize(("first", "last"), [(0, 2), (3, 2), (1, 99)])
+def test_impossible_lines_fall_back_to_the_words(first: int, last: int):
+    item = MARCO_ITEM.model_copy(update={"first_line": first, "last_line": last})
+
+    assert evidence_excerpt(item, [MARCO]).endswith("la rimando indietro.")
+
+
+def test_lines_do_not_hide_an_interview_of_an_earlier_message():
+    item = MARCO_ITEM.model_copy(update={"first_line": 1, "last_line": 1})
+
+    assert "centro di costo" in evidence_excerpt(item, ["E' un'evidenza.", MARCO])
+
+
+def test_lines_without_any_matching_words_do_not_save_the_request_itself():
+    item = _item("Marco Bellini", "un inizio parafrasato dal modello")
+    item = item.model_copy(update={"first_line": 1, "last_line": 1})
+
+    assert evidence_excerpt(item, ["Quella di prima e' un'evidenza.", MARCO]) == MARCO
+
+
+def test_the_router_reads_the_same_numbers_the_cut_uses():
+    assert numbered_lines("uno\n\ntre") == "[1] uno\n\n[3] tre"
 
 
 def test_an_end_that_is_not_in_the_text_loses_nothing():
