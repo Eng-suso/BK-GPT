@@ -96,8 +96,9 @@ def test_a_drawing_that_is_not_made_of_blocks_has_none():
 @pytest.mark.parametrize("seed", range(20))
 def test_a_drawing_folded_into_phases_gives_the_same_corrections(seed):
     rng = random.Random(seed)
-    names = [f"Passo {n}" for n in range(26)]
-    block = _random_block(rng, names, 7)
+    names = [f"Passo {n}" for n in range(40)]
+    # Una parte dopo l'altra: un parallelo grande non si divide in fasi, una sequenza si'.
+    block = Block("sequence", 1, children=tuple(_random_block(rng, names[at:at + 5], 4) for at in range(0, 40, 5)))
     drawing = draw(block, name="Prova")
     found = blocks_of(build_petri_net(drawing.xml))
 
