@@ -30,8 +30,12 @@ _STEP_SHARES = (0.03, 0.05, 0.10, 0.20)
 _RARE = (0.02, 0.05, 0.12, 0.20, 0.30)
 #: Un primo confronto su pochi casi scarta i disegni lontani dal migliore; i finalisti si misurano su piu' casi.
 _FIRST_CASES, _FINAL_CASES, _FINALISTS = 300, 2_000, 5
+#: Con casi lunghi il primo confronto ne legge meno, a parita' di passi; mai meno di 100.
+_FIRST_EVENTS = 5_000
 #: Un ritocco si tiene se migliora la misura almeno di tanto, e quanti se ne provano in tutto.
 _WORTH, _TOUCH_UPS = 0.001, 1_500
+#: Situazioni guardate per ogni caso di prova, e quante se ne seguono dopo.
+_PATIENCE, _THEN_ONLY = 300, 10
 
 
 def discover_balanced(variants: Variants) -> Block:
@@ -43,7 +47,8 @@ def discover_balanced(variants: Variants) -> Block:
             having[step] += times
     ordered = [step for step, _ in sorted(having.items(), key=lambda item: (-item[1], item[0]))]
     sample = _sample(log, _FINAL_CASES)
-    first = _sample(log, _FIRST_CASES)
+    length = sum(len(trace) * times for trace, times in log.items()) / log.total()
+    first = _sample(log, max(100, min(_FIRST_CASES, int(_FIRST_EVENTS / max(length, 1)))))
     tried: dict[Block, tuple[frozenset[str], int, float]] = {}
     for kept in dict.fromkeys(
         frozenset(step for step in ordered if having[step] >= share * log.total()) or frozenset(ordered[:1])
@@ -53,20 +58,23 @@ def discover_balanced(variants: Variants) -> Block:
         for method, mine in enumerate(_METHODS):
             for rare in _RARE:
                 tried.setdefault(mine(visible, rare), (kept, method, rare))
-    scores = {block: balance(block, first) for block in tried}
+    scores: dict[Block, float] = {}
+    for block in tried:
+        leaders = sorted(scores.values(), reverse=True)[:_FINALISTS]
+        scores[block] = _trial(block, first, at_least=leaders[-1] if len(leaders) == _FINALISTS else 0.0)
     best = sorted(tried, key=lambda block: -scores[block])[:_FINALISTS]
     # I finalisti si ricavano di nuovo da tutti i casi: e' il disegno che il consulente vedra'.
     whole = dict.fromkeys(_METHODS[method](only(log, kept), rare) for kept, method, rare in (tried[block] for block in best))
-    drawing = max(whole, key=lambda block: balance(block, sample))
+    drawing = max(whole, key=lambda block: _trial(block, sample))
     touched = _touched_up(drawing, first)
-    if balance(touched, sample) <= balance(drawing, sample):
+    if _trial(touched, sample) <= _trial(drawing, sample):
         return drawing
     return recounted(touched, log)
 
 
 def _touched_up(block: Block, log: Counter[tuple[str, ...]]) -> Block:
     """Il disegno dopo i ritocchi che, uno dopo l'altro, migliorano la misura."""
-    score = balance(block, log)
+    score = _trial(block, log)
     seen = {block}
     better = True
     while better:
@@ -77,7 +85,7 @@ def _touched_up(block: Block, log: Counter[tuple[str, ...]]) -> Block:
             if len(seen) > _TOUCH_UPS:
                 return block
             seen.add(candidate)
-            found = balance(candidate, log, at_least=score + _WORTH)
+            found = _trial(candidate, log, at_least=score + _WORTH)
             if found >= score + _WORTH:
                 block, score, better = candidate, found, True
                 break
@@ -95,14 +103,39 @@ def only(log: Counter[tuple[str, ...]], kept: Collection[str]) -> Counter[tuple[
     return visible
 
 
-def balance(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0) -> float:
-    """La media armonica fra trace fitness e precision; 0 se non puo' arrivare a ``at_least``."""
-    precision = Paths(block).precision(log)
-    # Neanche spiegando ogni caso ci arriverebbe: la trace fitness, piu' lenta, non serve.
-    if not precision or 2 * precision / (1 + precision) < at_least:
+def balance(block: Block, log: Counter[tuple[str, ...]]) -> float:
+    """La media armonica fra trace fitness e precision."""
+    return _harmonic(trace_fitness(block, log), Paths(block).precision(log))
+
+
+def _harmonic(one: float, other: float) -> float:
+    return 2 * one * other / (one + other) if one + other else 0.0
+
+
+def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0) -> float:
+    """``balance`` di un disegno di prova: 0 appena non puo' piu' arrivare a ``at_least``.
+
+    I casi molto lontani dal disegno si contano per eccesso: cercarne il minimo costerebbe minuti.
+    """
+    paths = Paths(block)
+    precision = paths.precision(log)
+    known = block.steps()
+    shortest = _cost(paths, ())
+    fitness = 1.0
+    if _harmonic(fitness, precision) < at_least:
         return 0.0
-    fitness = trace_fitness(block, log)
-    return 2 * fitness * precision / (fitness + precision)
+    for trace, times in log.most_common():
+        kept = tuple(step for step in trace if step in known)
+        cost = _cost(paths, kept) + len(trace) - len(kept)
+        fitness -= times * cost / max(len(trace) + shortest, 1) / log.total()
+        if _harmonic(max(fitness, 0.0), precision) < at_least:
+            return 0.0
+    return _harmonic(max(fitness, 0.0), precision)
+
+
+def _cost(paths: Paths, trace: tuple[str, ...]) -> int:
+    found = paths.corrections(trace, patience=_PATIENCE, then_only=_THEN_ONLY)
+    return len(trace) if found is None else found
 
 
 def trace_fitness(block: Block, log: Counter[tuple[str, ...]]) -> float:

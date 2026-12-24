@@ -45,11 +45,12 @@ class Paths:
                     pending.append((following, onward[step]))
         return used / allowed if allowed else 0.0
 
-    def corrections(self, trace: Trace, *, patience: int) -> int | None:
+    def corrections(self, trace: Trace, *, patience: int, then_only: int = 0) -> int | None:
         """Passi in piu' e in meno rispetto alla strada piu' vicina: il minimo, come ``alignment.Corrections``.
 
         Si va avanti una correzione alla volta, quindi un caso che segue quasi il disegno costa quasi niente.
-        ``None`` se dopo ``patience`` situazioni diverse non si e' ancora arrivati in fondo.
+        Dopo ``patience`` situazioni diverse si lascia (``None``), oppure si seguono solo le ``then_only``
+        piu' avanti nel caso: il conto e' allora per eccesso.
         """
         size = len(trace)
         waiting = [(0, self._start)]
@@ -65,7 +66,9 @@ class Paths:
                     seen.add((at + 1, after))
                     waiting.append((at + 1, after))
             if len(seen) > patience:
-                return None
+                if not then_only:
+                    return None
+                waiting = sorted(waiting, key=lambda reached: -reached[0])[:then_only]
             for at, state in waiting:
                 if at < size and (at + 1, state) not in seen:
                     seen.add((at + 1, state))
