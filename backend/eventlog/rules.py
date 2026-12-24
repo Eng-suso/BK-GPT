@@ -176,24 +176,25 @@ class ColumnChoice:
 
 
 def check_rules(
-    log: EventLog, table: Table, mapping: ColumnMapping, rules: Sequence[Rule], *, closed_by: Sequence[str] = ()
+    log: EventLog, table: Table, mapping: ColumnMapping, rules: Sequence[Rule], *,
+    closed_by: Sequence[str] = (), known: dict[tuple, RuleResult] | None = None,
 ) -> RulesReport:
     """Ogni regola su ogni caso. ``closed_by`` sono i passi che concludono un caso; senza, l'ultimo piu' frequente.
 
     I passi di ``closed_by`` che il log non ha si ignorano: le regole sono del
     processo, e un altro log puo' chiamare i finali in un altro modo.
+
+    ``known`` tiene gli esiti gia' calcolati **su questo stesso log**: aggiungere una regola
+    controlla solo quella. Chi lo passa lo butta quando cambia il log o il mapping.
     """
     checker = _Checker(log, table, mapping, closed_by)
+    known = {} if known is None else known
     results = []
     for rule in rules:
-        problem = checker.problem(rule)
-        if problem is not None:
-            results.append(RuleResult({}, {}, problem))
-            continue
-        verdicts = [verdict for _, verdict in checker.verdicts(rule)]
-        counts = Counter(verdict.outcome for verdict in verdicts)
-        reasons = Counter(verdict.reason for verdict in verdicts if verdict.reason)
-        results.append(RuleResult({outcome: counts[outcome] for outcome in OUTCOMES}, dict(reasons.most_common())))
+        key = (checker.closed_by, rule.model_dump_json())
+        if key not in known:
+            known[key] = _result(checker, rule)
+        results.append(known[key])
     open_ends = Counter(last_event(events).activity for case, events in checker.cases.items() if case not in checker.concluded)
     return RulesReport(
         cases=len(checker.cases),
@@ -203,6 +204,16 @@ def check_rules(
         steps=checker.steps,
         results=tuple(results),
     )
+
+
+def _result(checker: _Checker, rule: Rule) -> RuleResult:
+    problem = checker.problem(rule)
+    if problem is not None:
+        return RuleResult({}, {}, problem)
+    verdicts = [verdict for _, verdict in checker.verdicts(rule)]
+    counts = Counter(verdict.outcome for verdict in verdicts)
+    reasons = Counter(verdict.reason for verdict in verdicts if verdict.reason)
+    return RuleResult({outcome: counts[outcome] for outcome in OUTCOMES}, dict(reasons.most_common()))
 
 
 def rule_cases(

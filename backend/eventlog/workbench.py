@@ -30,7 +30,7 @@ import threading
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from multiprocessing.sharedctypes import SynchronizedArray
 from pathlib import Path
 from typing import Any, Literal
@@ -73,6 +73,8 @@ class Prepared:
     mapping: ColumnMapping | None = None
     log: EventLog | None = None
     quality: QualityReport | None = None
+    #: Risposte gia' date su questi eventi: durano quanto il log resta letto.
+    answers: dict[tuple, Any] = field(default_factory=dict)
 
     def mapped(self) -> tuple[EventLog, ColumnMapping, QualityReport]:
         assert self.log is not None and self.mapping is not None and self.quality is not None

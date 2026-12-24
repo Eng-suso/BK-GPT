@@ -39,7 +39,7 @@ def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None])
 
 def check_rules(prepared: Prepared, **choices: Any) -> rules.RulesReport:
     log, mapping, _ = prepared.mapped()
-    return rules.check_rules(log, prepared.table, mapping, **choices)
+    return rules.check_rules(log, prepared.table, mapping, known=prepared.answers, **choices)
 
 
 def rule_cases(prepared: Prepared, **choices: Any) -> tuple[int, list[rules.CaseVerdict]]:

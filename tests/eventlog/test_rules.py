@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
+from backend.eventlog import rules as rules_module
 from backend.eventlog.mapping import ColumnMapping, NumberFormat, TimestampFormat, apply_mapping
 from backend.eventlog.readers import Table
 from backend.eventlog.rules import Rule, RuleCondition, check_rules, condition_columns, rule_cases
@@ -243,3 +244,19 @@ def test_condition_columns_say_what_they_contain() -> None:
 def test_a_half_written_rule_is_refused(bad: dict) -> None:
     with pytest.raises(ValidationError):
         Rule.model_validate(bad)
+
+
+def test_a_new_rule_does_not_check_the_known_ones_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    log, table = _log({"senza": [("Ordine", 30), ("Paga", 35)]})
+    checked: list[str] = []
+    original = rules_module._Checker.verdicts
+    monkeypatch.setattr(rules_module._Checker, "verdicts", lambda self, rule: checked.append(rule.kind) or original(self, rule))
+    first, second = Rule(kind="before", step="Merce", other="Paga"), Rule(kind="must_happen", step="Merce")
+    known: dict = {}
+    alone = check_rules(log, table, MAPPING, [first], known=known)
+    both = check_rules(log, table, MAPPING, [first, second], known=known)
+    assert checked == ["before", "must_happen"]
+    assert both.results[0] == alone.results[0] and both.results[0].counts["violated"] == 1
+    # Altri finali possono cambiare gli esiti: si ricontrolla.
+    check_rules(log, table, MAPPING, [first], closed_by=("Merce",), known=known)
+    assert checked == ["before", "must_happen", "before"]
