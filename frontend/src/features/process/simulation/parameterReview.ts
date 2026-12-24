@@ -141,9 +141,10 @@ export function editParameter(draft: ScenarioDraft, key: string, value: number):
   const known = draft.parameterOrigins?.[key];
   const next = writeParameter(draft, key, value);
   const { kind } = split(key);
-  // Un ruolo si conferma valore per valore: ciò che è scritto a mano si ricorda come tale.
-  if (known?.claimId === undefined && (kind === "headcount" || kind === "hourly_cost")) return withOrigin(next, key, { value });
-  return next;
+  if (kind !== "headcount" && kind !== "hourly_cost") return next;
+  // Un ruolo si conferma valore per valore: ciò che è scritto a mano si ricorda come deciso, se è un valore valido.
+  if (known?.claimId === undefined) return settleResources(withOrigin(next, key, { value, confirmed: validParameter(kind, value) }));
+  return settleResources(withOrigin(next, key, { ...known, manual: value !== known.value && validParameter(kind, value) ? value : undefined }));
 }
 
 export function confirmParameter(draft: ScenarioDraft, key: string): ScenarioDraft {
@@ -158,11 +159,14 @@ export function confirmParameters(draft: ScenarioDraft, keys: string[]): Scenari
   return keys.reduce(confirmParameter, draft);
 }
 
+const decided = (origin: ParameterOrigin | undefined, value: number) =>
+  origin !== undefined && (origin.manual === value || (origin.confirmed === true && origin.value === value));
+
 /** Un ruolo è pronto quando persone e costo sono confermati tutti e due. */
 function settleResources(draft: ScenarioDraft): ScenarioDraft {
   const settled = (kind: "headcount" | "hourly_cost", id: string, value: number) => {
     const origin = draft.parameterOrigins?.[`${kind}:${id}`];
-    return origin?.confirmed === true && origin.value === value;
+    return decided(origin, value);
   };
   return { ...draft, resources: draft.resources.map((r) =>
     r.parametersConfirmed === false && settled("headcount", r.id, r.amount) && settled("hourly_cost", r.id, r.costPerHour)
@@ -218,9 +222,9 @@ function judge(draft: ScenarioDraft, key: string, value: number, proposal: Param
     return { status: confirmed ? "confirmed" : "review", origin: "interview", restorable: null, alternatives: used, reasons: confirmed ? [] : reasonsOf(used) };
   }
   const restorable = known?.claimId !== undefined ? known.value : null;
-  const byHand = known?.claimId === undefined && known?.value === value;
+  const byHand = known !== undefined && (known.manual === value || (known.claimId === undefined && known.value === value));
   const origin: ParameterOriginKind = measured !== null && Math.abs(measured - value) < 0.01 ? "log" : isDefault(draft, key) && !(staffing && byHand) ? "default" : "manual";
-  if ((byHand && known?.confirmed) || (staffing && ready)) return { status: "confirmed", origin, restorable, alternatives: [], reasons: [] };
+  if (decided(known, value) || (staffing && ready)) return { status: "confirmed", origin, restorable, alternatives: [], reasons: [] };
   if (!staffing && origin !== "default") return { status: "confirmed", origin, restorable, alternatives: [], reasons: [] };
   if (all.length > 0 && restorable === null) return { status: "review", origin, restorable, alternatives: all, reasons: reasonsOf(all) };
   return { status: origin === "default" ? "missing" : "review", origin, restorable, alternatives: [], reasons: [] };

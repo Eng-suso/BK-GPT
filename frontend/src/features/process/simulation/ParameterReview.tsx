@@ -118,8 +118,7 @@ function Row({ row, draft, logName, onChange }: { row: ParameterRow; draft: Scen
         <StatusIndicator tone={TONE[row.status]} label={t(`simulation.review.status.${row.status}`)} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="h-9 w-28" type="number" step="any" min={0} value={row.value} aria-label={full} aria-invalid={valid ? undefined : true}
-          onChange={(event) => onChange(editParameter(draft, row.key, event.target.value === "" ? 0 : Number(event.target.value)))} />
+        <ValueInput key={row.value} value={row.value} label={full} valid={valid} onCommit={(value) => onChange(editParameter(draft, row.key, value))} />
         <span className="text-sm text-muted-foreground">{t(`simulation.review.unit.${row.kind}`)}</span>
         {row.status !== "confirmed" && choices.length === 0 && (
           <Button type="button" size="sm" variant="outline" disabled={!valid} aria-label={`${t("simulation.review.confirm")} ${full}`} onClick={() => onChange(confirmParameter(draft, row.key))}>
@@ -157,6 +156,20 @@ function Row({ row, draft, logName, onChange }: { row: ParameterRow; draft: Scen
         </div>
       )}
     </li>
+  );
+}
+
+/** Si salva uscendo dal campo o con Invio: a metà numero la riga cambierebbe gruppo sotto le dita. */
+function ValueInput({ value, label, valid, onCommit }: { value: number; label: string; valid: boolean; onCommit: (value: number) => void }) {
+  const [text, setText] = React.useState(String(value));
+  const commit = () => {
+    // Un campo svuotato torna al valore di prima.
+    if (text.trim() === "" || !Number.isFinite(Number(text))) setText(String(value));
+    else if (Number(text) !== value) onCommit(Number(text));
+  };
+  return (
+    <Input className="h-9 w-28" type="number" step="any" min={0} value={text} aria-label={label} aria-invalid={valid ? undefined : true}
+      onChange={(event) => setText(event.target.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") commit(); }} />
   );
 }
 

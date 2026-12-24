@@ -188,6 +188,8 @@ export type ParameterOrigin = {
   claimId?: number;
   label?: string;
   confirmed?: boolean;
+  /** Il valore scritto a mano al posto di quello letto: già deciso, e la proposta resta ripristinabile. */
+  manual?: number;
 };
 
 export type ScenarioDraft = {

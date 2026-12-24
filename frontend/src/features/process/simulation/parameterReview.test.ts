@@ -79,9 +79,18 @@ describe("simulazione precompilata dalle interviste", () => {
     expect(row(draft, "headcount:buyer", []).status).toBe("confirmed");
 
     draft = editParameter(draft, "hourly_cost:buyer", 28);
-    expect(row(draft, "hourly_cost:buyer", [])).toMatchObject({ status: "review", origin: "manual" });
-    draft = confirmParameter(draft, "hourly_cost:buyer");
+    // Scritto dal consulente: è già deciso, senza un altro clic.
+    expect(row(draft, "hourly_cost:buyer", [])).toMatchObject({ status: "confirmed", origin: "manual" });
     expect(scenarioResourceIssues(draft).ready).toBe(true);
+  });
+
+  it("cambiare un ruolo letto nell'intervista lo decide, e la proposta resta ripristinabile", () => {
+    const draft = editParameter(prefillDraft(empty(), all), "headcount:buyer", 4);
+    expect(row(draft, "headcount:buyer")).toMatchObject({ value: 4, status: "confirmed", origin: "manual", restorable: 3 });
+    expect(scenarioResourceIssues(confirmParameter(draft, "hourly_cost:buyer")).ready).toBe(true);
+    // Un valore impossibile non conferma niente.
+    expect(row(editParameter(draft, "headcount:buyer", 0), "headcount:buyer").status).toBe("review");
+    expect(row(editParameter(draft, "headcount:buyer", 3), "headcount:buyer")).toMatchObject({ status: "review", origin: "interview" });
   });
 
   it("con due rami l'altro è ciò che resta", () => {
