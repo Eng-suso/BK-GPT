@@ -318,6 +318,12 @@ def run(edition: str, api: str, detail: str, out: Path, workers: int, only: list
             raise SystemExit(f"{out} contiene un'altra misura ({saved['dataset']}, {saved['detail']}): usa un altro file")
         done = {item["log"]: item for item in saved["scores"]}
     failed: dict[str, str] = {}
+
+    def save() -> None:
+        body = {**about, "server_peak_mb": peak_memory(server), "failed": failed,
+                "scores": [done[name] for name in sorted(done)]}
+        out.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
     with ThreadPoolExecutor(workers) as pool:
         jobs = {pool.submit(measure, api, folder, log, detail): log for log in logs if log not in done}
         for job in as_completed(jobs):
@@ -327,11 +333,11 @@ def run(edition: str, api: str, detail: str, out: Path, workers: int, only: list
             except (RuntimeError, httpx.HTTPError) as exc:
                 failed[log] = f"{type(exc).__name__}: {exc}"
                 print(f"ERR {log}: {failed[log]}", file=sys.stderr, flush=True)
+                save()
                 continue
             done[log] = asdict(found)
             print(f"{log} P {found.positive:.3f} N {found.negative:.3f} F {found.f:.3f} {found.seconds:.0f}s", flush=True)
-            body = {**about, "server_peak_mb": peak_memory(server), "scores": [done[name] for name in sorted(done)]}
-            out.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            save()
     print(f"{len(done)} log misurati, {len(failed)} non riusciti")
     return 1 if failed else 0
 
@@ -378,8 +384,10 @@ def by_feature(scores: Iterable[Score]) -> dict[tuple[str, str], list[Score]]:
 
 
 def load(path: Path) -> tuple[dict[str, Any], list[Score]]:
+    """La misura e i suoi punteggi. Un log che DeliR non ha portato in fondo vale zero, come nel concorso."""
     saved = json.loads(path.read_text(encoding="utf-8"))
-    return saved, [Score(**item) for item in saved["scores"]]
+    lost = [Score(log, 0.0, 0.0, 1.0) for log in saved.get("failed", {})]
+    return saved, [Score(**item) for item in saved["scores"]] + lost
 
 
 def _percent(value: float | None) -> str:
@@ -394,9 +402,11 @@ def report(path: Path) -> None:
     rows = {**EDITIONS[saved["dataset"]].published, "**DeliR**": average(scores)}
     for name, row in sorted(rows.items(), key=lambda item: -item[1][2]):
         print(f"| {name} | {' | '.join(map(_percent, row))} |")
-    seconds = [item.seconds for item in scores]
+    seconds = [item.seconds for item in scores if item.seconds] or [0.0]
     print(f"\nTempo per log: mediana {median(seconds):.1f} s, massimo {max(seconds):.1f} s. "
           f"Memoria massima: {saved['server_peak_mb'] or 'n.d.'} MB. Parita': {100 * fmean(s.ties for s in scores):.1f}%.")
+    if saved.get("failed"):
+        print(f"Non portati in fondo, contati zero: {', '.join(sorted(saved['failed']))}.")
     groups = by_feature(scores)
     if groups:
         print("\n| Caratteristica | Valore | Log | Positivi | Negativi | Punteggio |\n| --- | --- | --- | --- | --- | --- |")

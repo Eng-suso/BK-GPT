@@ -74,3 +74,11 @@ def test_a_drop_hidden_by_the_average_is_still_a_regression(tmp_path, capsys):
     assert pdc.compare(before, before) == 0
     assert pdc.compare(before, after) == 1
     assert "| cicli 1 | 80.0% | 75.0% | -5.0 PEGGIORA |" in capsys.readouterr().out
+
+
+def test_a_log_the_product_cannot_finish_counts_as_zero(tmp_path):
+    path = _saved(tmp_path / "misura.json", {"pdc2025_00000000": 1.0})
+    saved = json.loads(path.read_text(encoding="utf-8")) | {"failed": {"pdc2025_01000000": "409"}}
+    path.write_text(json.dumps(saved), encoding="utf-8")
+
+    assert pdc.average(pdc.load(path)[1]) == (50.0, 50.0, 50.0)
