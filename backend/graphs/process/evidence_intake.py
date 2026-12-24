@@ -125,11 +125,12 @@ def evidence_excerpt(
     Returns:
         Il testo, o stringa vuota se in nessun messaggio recente si ritrova.
     """
-    earlier = any(_start_of(item, text) is not None for text in texts[1:])
-    if texts and (not earlier or _start_of(item, texts[0]) is not None):
-        by_lines = _by_lines(item, texts[0], siblings)
-        if by_lines:
-            return by_lines
+    # I numeri sono quelli dell'ultimo messaggio: non valgono se le parole
+    # stanno solo in uno precedente.
+    latest = texts[0] if texts else ""
+    holder = next((text for text in texts if _start_of(item, text) is not None), latest)
+    if holder == latest and (by_lines := _by_lines(item, latest, siblings)):
+        return by_lines
 
     for text in texts:
         start = _start_of(item, text)
