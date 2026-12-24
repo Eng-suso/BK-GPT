@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page, type Request, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { chooseLogSection } from "./eventLogSection";
 
 const studio = "/projects/eventlog-project/processes/eventlog-process/simulation";
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -212,14 +213,6 @@ async function shoot(page: Page, testInfo: TestInfo, name: string) {
 
 function dock(page: Page) {
   return page.locator(".sim-studio-dock");
-}
-
-async function chooseLogSection(page: Page, name: string) {
-  const section = dock(page).getByRole("combobox", { name: "Sezione del registro", exact: true });
-  const button = dock(page).getByRole("navigation", { name: "Sezioni dell’event log" }).getByRole("button", { name, exact: true });
-  await expect(section.or(button).filter({ visible: true })).toBeVisible();
-  if (await section.isVisible()) await section.selectOption({ label: name });
-  else await button.click();
 }
 
 test("the wizard maps the enablement column of an exported log", async ({ page }) => {
