@@ -5,6 +5,8 @@ con **motori che non conoscono il dominio**. Una fattura è configurazione, non 
 nessun refactoring completo, nessun servizio nuovo, stesso stack. I blocchi si chiamano `CORE-Mx` per non confonderli con M1-M7 di
 [`MATRICE-BPIC19.md`](./MATRICE-BPIC19.md), che restano validi.
 
+**Le misure di CORE-M1 sono precedenti al metodo adattivo arrivato con la PR #299: vanno rifatte.** Le altre non dipendono dal disegno.
+
 Stato al 2026-12-24. Ogni numero è letto dalle schermate di DeliR (`bench-core/*.json`, immagini in `ux/CORE-Mx/`).
 
 | Blocco | Cosa fa il consulente | Misura sul prodotto | Limite dichiarato | Stato |

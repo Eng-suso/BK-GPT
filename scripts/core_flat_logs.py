@@ -31,7 +31,7 @@ gr_po={r['objectId']:None for o in obj.values() for r in o.get('relationships',[
 gr_po={i:r['objectId'] for i,o in obj.items() if o['type']=='goods receipt' for r in o.get('relationships',[]) if obj[r['objectId']]['type']=='purchase_order'}
 def pos(ids): return sorted({i if obj[i]['type']=='purchase_order' else gr_po.get(i) for i in ids if obj[i]['type'] in('purchase_order','goods receipt')}-{None})
 q={i:o for o,x in obj.items() if x['type']=='quotation' for i in [r['objectId'] for r in x.get('relationships',[]) if obj[r['objectId']]['type']=='purchase_order']}
-rows=[];ins=collections.Counter() if 0 else {}
+rows=[];ins={}
 for t,when,ids,a in ev:
     case=next((q[p] for p in pos(ids) if p in q), next((i for i in ids if obj[i]['type']=='quotation'),None))
     if not case: continue
