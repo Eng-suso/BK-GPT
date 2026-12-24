@@ -316,7 +316,7 @@ class _Cut:
     def _close_open_ends(self, steps: list[ProcessStep]) -> None:
         """Un percorso che il disegno di partenza lascia aperto si chiude qui, come farebbe da solo."""
         leaving = {edge.source_id for edge in self.edges}
-        left = [item.id for item in [*steps, *self.decisions.values()] if item.id not in leaving]
+        left = [name for name in [*(step.id for step in steps), *self.decisions] if name not in leaving]
         left += [event.id for event in self.events if event.type != "end" and event.id not in leaving]
         left = [name for name in left if not self._runs_by_event(name)]
         if left:
@@ -386,7 +386,8 @@ class _Cut:
         held = {item.id for item in objects}
         topology = self._topology(ids)
         messages = topology.message_flows if topology else []
-        actors = {actor for item in [*steps, *self.events, *self.decisions.values()] for actor in item.actor_ids}
+        owned: list[ProcessStep | ProcessEvent | ProcessDecision] = [*steps, *self.events, *self.decisions.values()]
+        actors = {actor for item in owned for actor in item.actor_ids}
         actors |= {actor for step in missing for actor in step.actor_ids}
         actors |= {actor for item in messages for actor in (item.from_actor_id, item.to_actor_id) if actor}
         talking = {ref for item in messages for ref in (item.from_participant_id, item.to_participant_id)}
