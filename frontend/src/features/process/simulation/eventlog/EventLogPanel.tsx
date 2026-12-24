@@ -61,8 +61,13 @@ import type { OnLogOverlay } from "./logOverlay";
 import { DATE_FORMATS, detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
 import "./eventLog.css";
 
-const STEPS = ["columns", "formats", "results", "drawings", "activities", "resources", "conformance", "rules", "documents", "comparisons", "compare"] as const;
-type Step = (typeof STEPS)[number];
+const STEP_GROUPS = [
+  ["preparation", ["columns", "formats", "activities", "resources"]],
+  ["analysis", ["results", "drawings", "comparisons"]],
+  ["conformity", ["conformance", "rules", "documents"]],
+  ["validation", ["compare"]],
+] as const;
+type Step = (typeof STEP_GROUPS)[number][1][number];
 // Un caso puo' essere tagliato da tutte e due le parti: la scelta e' una sola.
 const CUT_ISSUES = new Set(["cut_at_start", "cut_at_end", "dropped_cut"]);
 const PREVIEW_ROWS = 20;
@@ -326,18 +331,23 @@ function EventLogWizard({ log, onClose, onDecorations }: {
         </p>
       )}
       <nav aria-label={t("simulation.eventLog.steps")}>
-        <ol className="sim-eventlog-steps">
-          {STEPS.map((name, index) => {
-            const locked = index >= 2 && !result;
-            return (
-              <li key={name}>
-                <button type="button" aria-current={shown === name ? "step" : undefined} disabled={locked} onClick={() => setStep(name)}>
-                  <span aria-hidden>{index + 1}</span>{t(`simulation.eventLog.step.${name}`)}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+        <ul className="sim-eventlog-groups">
+          {STEP_GROUPS.map(([group, steps]) => (
+            <li key={group}>
+              <span id={`eventlog-group-${group}`} className="sim-eventlog-group">{t(`simulation.eventLog.group.${group}`)}</span>
+              <ul className="sim-eventlog-steps" aria-labelledby={`eventlog-group-${group}`}>
+                {steps.map((name) => (
+                  <li key={name}>
+                    {/* Colonne e formati si correggono sempre; il resto si legge sull'analisi. */}
+                    <button type="button" aria-current={shown === name ? "step" : undefined} disabled={name !== "columns" && name !== "formats" && !result} onClick={() => setStep(name)}>
+                      {t(`simulation.eventLog.step.${name}`)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
       </nav>
 
       {apply.isError && (

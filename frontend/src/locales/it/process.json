@@ -1539,19 +1539,19 @@
       "analysisFailed": "Non riesco a leggere il report di questo log",
       "remap": "Rivedi le colonne",
       "back": "Torna all'elenco",
-      "steps": "Passi dell'import",
+      "steps": "Sezioni dell’event log",
       "step": {
         "columns": "Colonne",
         "formats": "Formati",
         "results": "Qualità e KPI",
-        "drawings": "Disegno dai dati",
+        "drawings": "Processo rilevato",
         "activities": "Attività",
         "resources": "Risorse",
-        "conformance": "Aderenza al processo",
+        "conformance": "Aderenza al modello",
         "rules": "Regole",
         "documents": "Consegne e fatture",
         "comparisons": "Confronti",
-        "compare": "Reale contro simulato"
+        "compare": "Reale e simulato"
       },
       "applyFailed": "Il mapping non è stato applicato",
       "previewFailed": "Anteprima non disponibile con questo separatore",
@@ -2258,6 +2258,12 @@
         "method": "Metodo: Inductive Miner (IMf). Le percentuali sulle strade del disegno sono la quota di passaggi osservati.",
         "open": "Apri il disegno",
         "openLabel": "Apri il disegno di {{name}}"
+      },
+      "group": {
+        "preparation": "Preparazione dati",
+        "analysis": "Analisi del processo",
+        "conformity": "Conformità",
+        "validation": "Validazione"
       }
     },
     "queue": {

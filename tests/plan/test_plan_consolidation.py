@@ -725,7 +725,8 @@ def test_a_handoff_inside_one_voice_or_to_the_process_start_is_discarded(monkeyp
     assert len(reasons) == 2, reasons
     assert any("stesso racconto" in reason for reason in reasons)
     assert any("entra in scena" in reason for reason in reasons)
-    assert {event.id for event in result.process.events} == {"ev_segnalazione", "ev_assegnata"}
+    starts = {event.id for event in result.process.events if event.type == "start"}
+    assert starts == {"ev_segnalazione", "ev_assegnata"}, "le due voci restano staccate"
 
 
 def test_two_actors_only_mentioned_in_the_same_sentence_stay_apart(monkeypatch):
@@ -738,21 +739,48 @@ def test_two_actors_only_mentioned_in_the_same_sentence_stay_apart(monkeypatch):
     assert {actor.id for actor in result.process.actors} == {"facility_manager", "laura_conti"}
 
 
-def test_a_handoff_from_an_end_is_discarded(monkeypatch):
+def test_a_handoff_from_where_a_voice_stops_continues_the_process(monkeypatch):
+    # Seen on the four-interview purchase (2026-12-23): "order sent" closed the
+    # buyer's account and the invoice piece stayed detached behind it.
     plans = _two_voices_handing_over()
-    plans["FACILITY"].events.append(ProcessEvent(id="ev_assegnata_fine", label="Segnalazione assegnata", type="end"))
+    plans["FACILITY"].events.append(ProcessEvent(id="ev_assegnata_fine", label="Pratica chiusa", type="end"))
     plans["FACILITY"].flow_edges.append(_edges(("assegnare_tecnico", "ev_assegnata_fine"))[0])
     _install(monkeypatch, plans)
     verdict = PlanUnificationVerdict(
         process_start_id="ev_segnalazione",
-        handoffs=[VoiceHandoff(from_id="ev_assegnata_fine", to_id="ev_assegnata", reason="?")],
+        handoffs=[VoiceHandoff(from_id="ev_assegnata_fine", to_id="ev_assegnata", reason="il tecnico la riceve")],
+    )
+
+    result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
+
+    assert result.consolidation.handoffs[0]["from_id"] == "assegnare_tecnico"
+    events = {event.id: event.type for event in result.process.events}
+    assert "ev_assegnata_fine" not in events
+    assert events["ev_assegnata"] == "intermediate"
+
+
+def test_a_handoff_from_a_rejection_is_discarded(monkeypatch):
+    plans = _two_voices_handing_over()
+    facility = plans["FACILITY"]
+    facility.decisions.append(ProcessDecision(id="dec_valida", label="E' valida?", outcomes=["Si", "No"]))
+    facility.events.append(ProcessEvent(id="ev_respinta", label="Segnalazione respinta", type="end"))
+    facility.flow_edges[:] = _edges(
+        ("ev_segnalazione", "verificare_gravita"),
+        ("verificare_gravita", "dec_valida"),
+        ("dec_valida", "assegnare_tecnico"),
+        ("dec_valida", "ev_respinta"),
+    )
+    _install(monkeypatch, plans)
+    verdict = PlanUnificationVerdict(
+        process_start_id="ev_segnalazione",
+        handoffs=[VoiceHandoff(from_id="ev_respinta", to_id="ev_assegnata", reason="?")],
     )
 
     result = extract_plan_from_sources("Segnalazioni", [FACILITY, TECHNICIAN], unifier=_fixed_unifier(verdict))
 
     assert result.consolidation.handoffs == []
-    assert any("non dopo una fine" in item.reason for item in result.consolidation.discarded)
-    assert "ev_assegnata" in {event.id for event in result.process.events}
+    assert any("suo esito" in item.reason for item in result.consolidation.discarded)
+    assert "ev_respinta" in {event.id for event in result.process.events}
 
 
 def test_a_handoff_from_an_absorbed_start_continues_from_where_it_was_absorbed(monkeypatch):

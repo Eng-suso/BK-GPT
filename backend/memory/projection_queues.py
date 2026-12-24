@@ -131,3 +131,17 @@ def my_mem0_ids(consultant_id: str, memory_ids: list[str]) -> dict[str, list[str
     for row in rows:
         out.setdefault(str(row.memory_id), []).append(str(row.mem0_memory_id))
     return out
+
+
+def sources_in_progress(consultant_id: str, client_id: str, process_id: str) -> list[str]:
+    """I titoli delle fonti di un processo le cui affermazioni aspettano in coda."""
+    with canonical_session(consultant_id, client_id) as session:
+        rows = session.execute(
+            text(
+                "SELECT payload->>'source_title' AS title FROM kg_ingest_queue "
+                "WHERE process_id = CAST(:p AS uuid) AND status IN ('pending', 'processing') "
+                "  AND jsonb_array_length(payload->'claims') > 0 ORDER BY id"
+            ),
+            {"p": process_id},
+        ).scalars()
+        return list(dict.fromkeys(str(title) for title in rows if title))

@@ -129,14 +129,19 @@ export function applyMeasured(draft: ScenarioDraft, key: string, measured: Measu
  * precedente che nessuno ha confermato né cambiato. La stessa bozza se non cambia niente.
  */
 export function prefillMeasured(draft: ScenarioDraft, parameters: MeasuredParameter[], log: MeasuredLog): ScenarioDraft {
-  const open = parameters.filter((m) => {
+  const free = (m: MeasuredParameter) => {
     const key = measuredKey(m);
     const value = readParameter(draft, key);
     const known = draft.parameterOrigins?.[key];
     if (value === null || m.reasons.length > 0) return false;
-    if (known) return known.logId !== undefined && !known.confirmed && known.value === value && (known.logId !== log.id || value !== round(m.value));
-    return isDefault(draft, key);
-  });
+    // Un ruolo si conferma anche dalla sua sezione, senza passare da qui.
+    if (m.kind === "headcount" && draft.resources.find((r) => r.id === m.target_id)?.parametersConfirmed !== false) return false;
+    return known ? known.logId !== undefined && !known.confirmed && known.value === value : isDefault(draft, key);
+  };
+  // Le quote di una decisione tornano a 100 insieme: se una è decisa, restano ferme tutte.
+  const held = new Set(parameters.filter((m) => m.kind === "branch" && !free(m)).map((m) => m.parent_id));
+  const open = parameters.filter((m) => free(m) && !(m.kind === "branch" && held.has(m.parent_id))
+    && !(draft.parameterOrigins?.[measuredKey(m)]?.logId === log.id && readParameter(draft, measuredKey(m)) === round(m.value)));
   return open.reduce((next, m) => applyMeasured(next, measuredKey(m), m, log, false), draft);
 }
 
@@ -280,8 +285,10 @@ export function confirmableKeys(rows: ParameterRow[]): string[] {
 
 /** Le righe non ancora decise che possono prendere il valore misurato, senza riserve. */
 export function measurableRows(rows: ParameterRow[]): (ParameterRow & { measured: MeasuredParameter })[] {
+  const decision = (r: ParameterRow) => split(r.key).target;
+  const held = new Set(rows.filter((r) => r.kind === "branch" && r.status === "confirmed").map(decision));
   return rows.filter((r): r is ParameterRow & { measured: MeasuredParameter } =>
-    r.status !== "confirmed" && r.origin !== "log" && r.measured !== null && r.measured.reasons.length === 0 && validParameter(r.kind, round(r.measured.value)));
+    r.status !== "confirmed" && !(r.kind === "branch" && held.has(decision(r))) && r.origin !== "log" && r.measured !== null && r.measured.reasons.length === 0 && validParameter(r.kind, round(r.measured.value)));
 }
 
 /** Usa i valori misurati di più righe insieme: li sceglie il consulente, quindi sono confermati. */

@@ -195,10 +195,11 @@ def get_measured_parameters(process_id: str) -> MeasuredParametersResponse:
     """I valori della simulazione misurati sull'ultimo event log analizzato del processo."""
     try:
         found = measured_parameters(process_id)
-    except (EventLogFileError, MappingError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except EventLogNotFound as exc:
         raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except (EventLogFileError, ValueError) as exc:
+        # Il log o il disegno non si leggono: senza misure la simulazione si prepara lo stesso.
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if found is None:
         raise HTTPException(status_code=404, detail=_PROCESS_NOT_FOUND)
     return found

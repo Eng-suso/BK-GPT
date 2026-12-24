@@ -1537,19 +1537,19 @@
       "analysisFailed": "Could not read the report of this log",
       "remap": "Review the columns",
       "back": "Back to the list",
-      "steps": "Import steps",
+      "steps": "Event log sections",
       "step": {
         "columns": "Columns",
         "formats": "Formats",
         "results": "Quality and KPIs",
-        "drawings": "Drawing from data",
+        "drawings": "Discovered process",
         "activities": "Activities",
         "resources": "Resources",
-        "conformance": "Process conformance",
+        "conformance": "Model conformance",
         "rules": "Rules",
         "documents": "Deliveries and invoices",
         "comparisons": "Comparisons",
-        "compare": "Real vs simulated"
+        "compare": "Real and simulated"
       },
       "applyFailed": "The mapping was not applied",
       "previewFailed": "Preview not available with this separator",
@@ -2256,6 +2256,12 @@
         "method": "Method: Inductive Miner (IMf). The percentages on the paths are the share of passages observed.",
         "open": "Open the drawing",
         "openLabel": "Open the drawing of {{name}}"
+      },
+      "group": {
+        "preparation": "Data preparation",
+        "analysis": "Process analysis",
+        "conformity": "Compliance",
+        "validation": "Validation"
       }
     },
     "queue": {

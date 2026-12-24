@@ -166,12 +166,12 @@ async function expectPlainLanguage(step: Locator) {
   expect(await step.innerText()).not.toMatch(/IC 95%|P50|P90|2-grammi|warm-up|Errore assoluto medio|repliche|replica\b|\bKPI\b/i);
 }
 
-/** Apre il passo "Reale contro simulato" del log mappato. */
+/** Apre il passo "Reale e simulato" del log mappato. */
 async function openCompare(page: Page): Promise<Locator> {
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Reale contro simulato$/ }).click();
-  return dock(page).getByRole("region", { name: "Reale contro simulato" });
+  await dock(page).getByRole("button", { name: /Reale e simulato$/ }).click();
+  return dock(page).getByRole("region", { name: "Reale e simulato" });
 }
 
 /** Gate UX (DELIR_UX_SHOTS): la schermata com'è (desktop 1440 × 900), poi il pannello intero per leggerne ogni riga. */
@@ -292,9 +292,9 @@ test("process conformance: verdict, skipped steps and overlay on the design", as
   await fixture(page, [{ ...ANALYSIS.event_log }]);
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Aderenza al processo$/ }).click();
+  await dock(page).getByRole("button", { name: /Aderenza al modello$/ }).click();
 
-  const step = dock(page).getByRole("region", { name: "Aderenza al processo" });
+  const step = dock(page).getByRole("region", { name: "Aderenza al modello" });
   const verdict = step.getByRole("status").filter({ hasText: "Una parte dei casi esce dal processo disegnato" });
   await expect(verdict).toContainText("2 casi su 3 seguono il disegno (67%).");
   await expect(step.getByRole("row", { name: /Approva richiesta/ })).toContainText("1 caso");
@@ -456,8 +456,8 @@ test("conformance: how long finished cases take with a step the design lacks", a
   } }));
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Aderenza al processo$/ }).click();
-  const step = dock(page).getByRole("region", { name: "Aderenza al processo" });
+  await dock(page).getByRole("button", { name: /Aderenza al modello$/ }).click();
+  const step = dock(page).getByRole("region", { name: "Aderenza al modello" });
   await expect(step.getByRole("row", { name: /Sblocca pagamento/ })).toContainText("105g");
   await expect(step).toContainText("È un legame, non la prova");
   await expect(step).toContainText("Riattiva ordine · 2 casi");

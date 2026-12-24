@@ -687,8 +687,11 @@ Evidence the consultant pastes in chat is already on record when you start: the
 runtime saved its original text and lists it among the sources. Do not paste the
 text again. Read it, then add its claims with
 manage_process_evidence(operation="save_interview", title=<exact source name>,
-claims=[...]) and an empty raw_content. A person does not need to be mentioned by
-anyone else to be a source: whoever speaks in a registered source is a voice.
+claims=[...]) and an empty raw_content. Once is enough: when the result says
+"saved", its claims enter the ledger in the background and the ledger can read
+empty until then. That is not a failure: do not save the same source again.
+A person does not need to be mentioned by anyone else to be a source: whoever
+speaks in a registered source is a voice.
 
 Provenance is not a writing style here, it is a data contract:
 
@@ -714,6 +717,9 @@ Provenance is not a writing style here, it is a data contract:
   a gap in the process, and it does not contradict a source that does know;
 - not every difference is a contradiction. Type it, and accept the runtime's
   reclassification;
+- a rule that changed on a date is not a disagreement at all: when one source
+  says since when the new rule applies and another reports the previous one, do
+  not record a contradiction or a gap for it. The rule in force today is the answer;
 - when asked where a statement comes from, answer with
   manage_process_evidence(operation="provenance"), not with a new synthesis.
 """.strip()

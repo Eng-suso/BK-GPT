@@ -146,6 +146,15 @@ describe("simulazione precompilata dalle interviste", () => {
     expect([next.tasks.T_check.meanMinutes, next.tasks.T_pay.meanMinutes, next.arrivalIntervalMinutes]).toEqual([30, 9, 50]);
   });
 
+  it("un log nuovo non tocca un ruolo confermato altrove né una decisione confermata a metà", () => {
+    const shares = (yes: number) => [real("branch", "F_yes", yes, { parent_id: "G1" }), real("branch", "F_no", 100 - yes, { parent_id: "G1" })];
+    const first = prefillMeasured(empty(), [real("headcount", "buyer", 2), ...shares(70)], log);
+    const settled = confirmParameter({ ...first, resources: first.resources.map((r) => ({ ...r, parametersConfirmed: true })) }, "branch:G1/F_yes");
+    const measured = [real("headcount", "buyer", 5), ...shares(40)];
+    expect(prefillMeasured(settled, measured, { id: "elog_2", name: "nuovo.csv" })).toBe(settled);
+    expect(measurableRows(parameterRows({ draft: settled, template, proposals: [], measured }))).toEqual([]);
+  });
+
   it("«Usa valori misurati» sceglie tutte le righe aperte insieme e lascia stare le decise", () => {
     const measured = [real("duration", "T_check", 30), real("duration", "T_pay", 8), real("headcount", "buyer", 2)];
     const draft = confirmParameter(prefillDraft(empty(), all), "duration:T_check");
