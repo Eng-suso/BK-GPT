@@ -94,6 +94,24 @@ test('un file qualsiasi diventa modello, regole, abbinamenti, diagnosi e scenari
     await expect(people(page)).toHaveValue('chi');
   });
 
+  await test.step('OC-M1: una colonna diventa un oggetto collegato, contato e conservato', async () => {
+    await dock(page).getByRole('combobox', { name: 'Aggiungi un oggetto collegato' }).selectOption('nota');
+    const results = step(page, 'Qualità e KPI');
+    await applyMapping(dock(page), results, 30_000);
+    const objects = results.getByRole('region', { name: 'Oggetti collegati' });
+    const events = CASES * 7 - UNCHECKED + COPIES;
+    const documents = CASES * 4 + COPIES;
+    const check = async () => {
+      await expect(objects.getByRole('row', { name: new RegExp(`^pratica.* ${CASES} ${events} 0$`) })).toBeVisible();
+      await expect(objects.getByRole('row', { name: `nota ${CASES * 2} ${documents} ${events - documents}` })).toBeVisible();
+      await expect(objects.getByText(`${CASES} casi con più oggetti «nota» nella stessa attività`)).toBeVisible();
+    };
+    await check();
+    await page.goto(`${url}/simulation?panel=eventLog`);
+    await dock(page).getByRole('button', { name: /^pratiche/ }).click();
+    await check();
+  });
+
   let drawn = '';
   await test.step('M1: il processo creato da due schede insieme è uno solo', async () => {
     const other = await context.newPage();
