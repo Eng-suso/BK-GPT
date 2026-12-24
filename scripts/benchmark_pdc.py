@@ -105,7 +105,7 @@ MAX_DROP, MAX_FEATURE_DROP = 0.3, 1.0
 
 Trace = tuple[str, ...]
 #: Quanto un caso si allontana dal processo: le correzioni e, a parita', quanto e' raro.
-Distance = tuple[int, float]
+Distance = tuple[float, float]
 
 
 @dataclass(frozen=True, slots=True)
