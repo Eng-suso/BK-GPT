@@ -110,7 +110,8 @@ def own_messages_are_steps(data: PlanData) -> PlanData:
     "Il magazzino mi avvisa, io ritiro il pezzo": come flusso di messaggi il
     ritiro resterebbe senza inizio. Lo stesso vale per un'attesa ("la registro, e
     alla scadenza la pago"). Resta un messaggio cio' che va o viene da fuori, e
-    cio' che affianca un seguito gia' raccontato.
+    cio' che affianca un seguito gia' raccontato. La risposta che si aspetta da
+    fuori ("mando l'ordine e aspetto la conferma") e' il seguito di chi ha scritto.
     """
     outside = {actor["id"] for actor in data.get("actors") or [] if actor.get("kind") == "external_party"}
     performers = {
@@ -121,11 +122,15 @@ def own_messages_are_steps(data: PlanData) -> PlanData:
     sources = {edge["source_id"] for edge in _sequence_edges(data)}
     targets = {edge["target_id"] for edge in _sequence_edges(data)}
 
+    steps = {step["id"] for step in data.get("steps") or []}
+    waits = {event["id"] for event in data.get("events") or [] if event.get("type") not in {"start", "end"}}
+
     def ours(edge: Mapping[str, Any]) -> bool:
         ends = (edge["source_id"], edge["target_id"])
+        answer = ends[0] in steps - sources and ends[1] in waits - targets and not performers[ends[0]] & outside
         return (
             edge.get("kind") in {"message", "temporal"}
-            and all(node in performers and not performers[node] & outside for node in ends)
+            and (answer or all(node in performers and not performers[node] & outside for node in ends))
             and (ends[0] not in sources or ends[1] not in targets)
         )
 
@@ -347,7 +352,9 @@ def steps_before_one_decision(
     return pairs
 
 
-def merge_told_twice(data: PlanData, same_outcomes: Mapping[str, list[list[str]]]) -> PlanData:
+def merge_told_twice(
+    data: PlanData, same_outcomes: Mapping[str, list[list[str]]], voices: Mapping[str, set[str]] | None = None
+) -> PlanData:
     """Un esito detto da due voci diventa un'uscita sola della decisione.
 
     Le due voci possono portarlo in due punti diversi: chi non vede l'ordine
@@ -360,6 +367,7 @@ def merge_told_twice(data: PlanData, same_outcomes: Mapping[str, list[list[str]]
         data: Il piano fuso.
         same_outcomes: Per ogni decisione unificata, i gruppi di nomi con cui le
             voci chiamano lo stesso esito. Un nome uguale vale da solo.
+        voices: Per ogni passaggio o evento, le voci che lo raccontano.
     """
     out: PlanData = json.loads(json.dumps(data))
     for decision_id, declared in same_outcomes.items():
@@ -367,11 +375,11 @@ def merge_told_twice(data: PlanData, same_outcomes: Mapping[str, list[list[str]]
         if decision is None:
             continue
         for group in _outcome_groups(decision, declared):
-            out = _one_way_out(out, decision_id, group)
+            out = _one_way_out(out, decision_id, group, voices or {})
     return out
 
 
-def _one_way_out(data: PlanData, decision_id: str, names: set[str]) -> PlanData:
+def _one_way_out(data: PlanData, decision_id: str, names: set[str], voices: Mapping[str, set[str]]) -> PlanData:
     decision = next(item for item in data["decisions"] if item["id"] == decision_id)
     members = [item for item in decision["outcome_details"] if _folded(item["label"]) in names]
     # Una freccia e' di questo esito se ne porta il nome, o se va dove l'esito
@@ -401,11 +409,11 @@ def _one_way_out(data: PlanData, decision_id: str, names: set[str]) -> PlanData:
         ends = _events_of(data, "end")
         chosen = targets[0] if set(targets) <= ends else next((t for t in targets if set(targets) <= reach[t]), None)
         if chosen is None and len(targets) == 2:
-            joined = _skipped_by_one_voice(data, targets, reach)
+            joined = _skipped_by_one_voice(data, decision_id, targets, reach, voices)
             if joined is None:
                 chosen, joined = _told_by_the_other(data, decision_id, targets, reach)
             if joined is not None:
-                return _one_way_out(joined, decision_id, names)
+                return _one_way_out(joined, decision_id, names, voices)
         if chosen is None:
             return data
         dropped = set(targets) - {chosen}
@@ -459,6 +467,10 @@ def _told_by_the_other(
         if last is None or _events_of(data, "end") & {other}:
             continue
         step, end = last
+        if other not in upstream and successors.get(_until_a_choice(data, other)[-1]):
+            # Dopo `other` c'e' ancora da scegliere: metterlo dopo la fine di `one`
+            # direbbe che il lavoro comincia quando e' gia' finito.
+            continue
         if other in upstream and _before(successors, other, decision_id):
             labels = _node_labels(data)
             rule = f"Dopo «{labels[end or step]}» si può ricominciare da «{labels[other]}»: è un caso nuovo."
@@ -480,45 +492,88 @@ def _told_by_the_other(
     return None, _in_a_row(data, decision_id, targets)
 
 
-def _skipped_by_one_voice(data: PlanData, targets: list[str], reach: Mapping[str, set[str]]) -> PlanData | None:
+def _skipped_by_one_voice(
+    data: PlanData,
+    decision_id: str,
+    targets: list[str],
+    reach: Mapping[str, set[str]],
+    voices: Mapping[str, set[str]],
+) -> PlanData | None:
     """ "Approvata, poi arriva la merce": in mezzo c'e' l'ordine, che racconta chi lo emette.
 
     Il salto riprende dove l'altra voce si ferma: nel punto in cui il lavoro arriva
-    a chi compie il primo passaggio dopo il salto, o nell'unico in cui si ferma.
+    a chi compie il primo passaggio dopo il salto, o nell'unico in cui si ferma chi
+    racconta. Cio' che il salto dice prima, come l'email con l'esito, resta prima.
     """
     from backend.agents.plan_consolidation import rewrite_references
 
     successors, ends = _successors(data), _events_of(data, "end")
     actors = {step["id"]: set(step.get("actor_ids") or []) for step in data.get("steps") or []}
-    for landing, told in (targets, targets[::-1]):
-        if landing not in actors or _dead_end(data, landing) is None or _dead_end(data, told) is not None:
+    performers = {event["id"]: set(event.get("actor_ids") or []) for event in data["events"]}
+    for leap, told in (targets, targets[::-1]):
+        road = _until_a_choice(data, leap)
+        first = next((index for index, node in enumerate(road) if node in actors), None)
+        if first is None or _dead_end(data, leap) is None or _dead_end(data, told) is not None:
             continue
+        # "Arriva la merce" e' di chi la riceve; l'email con l'esito e' di chi la manda o la aspetta.
+        begins = first
+        while begins and (not performers[road[begins - 1]] or performers[road[begins - 1]] & actors[road[first]]):
+            begins -= 1
+        before, landing = road[:begins], road[begins]
         # Dove si ferma il racconto piu' lungo: un passaggio senza seguito, o la sua fine.
         stops = {
             node: next(iter(after), None)
             for node in sorted(reach[told] - ends)
-            if len(after := successors.get(node, set())) == 0 or (after <= ends and len(after) == 1 and closes_alone(data, node, after))
+            if len(after := successors.get(node, set())) == 0 or (after <= ends and len(after) == 1)
         }
-        same_hands = [node for node in stops if actors.get(node, set()) & actors[landing]]
-        resumes = same_hands if len(same_hands) == 1 else list(stops)
+        same_hands = [node for node in stops if actors.get(node, set()) & actors[road[first]]]
+        same_voice = [node for node in stops if voices.get(node, set()) & voices.get(told, set())]
+        resumes = next((found for found in (same_hands, same_voice, list(stops)) if len(found) == 1), [])
         if len(resumes) != 1:
             continue
         last, end = resumes[0], stops[resumes[0]]
+        # La fine resta se ci arriva anche un'altra strada, ma non con il nome di questa.
+        shared = end is not None and len(closing_steps(data, end)) > 1
+        gone = None if shared else end
+        links = [(last, landing)]
+        if before:
+            links.append((before[-1], told))
         joined = {
             **data,
-            "events": [event for event in data["events"] if event["id"] != end],
+            "events": [
+                {**event, "label": UNSTATED_END} if shared and event["id"] == end else event
+                for event in data["events"]
+                if event["id"] != gone
+            ],
             "flow_edges": [
-                *(edge for edge in data["flow_edges"] if end is None or edge["target_id"] != end),
-                {"id": f"{RESUMES}{last}_{landing}", "source_id": last, "target_id": landing, "label": "", "kind": "sequence"},
+                *(
+                    edge
+                    for edge in data["flow_edges"]
+                    if (edge["source_id"], edge["target_id"]) != (last, end)
+                    and edge["target_id"] != (gone or "")
+                    and (not before or (edge["source_id"], edge["target_id"]) not in {(before[-1], landing), (decision_id, told)})
+                ),
+                *(
+                    {"id": f"{RESUMES}{source}_{target}", "source_id": source, "target_id": target, "label": "", "kind": "sequence"}
+                    for source, target in links
+                ),
             ],
         }
-        return rewrite_references(joined, {end: landing}, {}) if end else joined
+        if before:
+            joined["decisions"] = [
+                {
+                    **item,
+                    "outcome_details": [
+                        {**outcome, "target_ref": leap} if outcome.get("target_ref") == told else outcome
+                        for outcome in item["outcome_details"]
+                    ],
+                }
+                if item["id"] == decision_id
+                else item
+                for item in data["decisions"]
+            ]
+        return rewrite_references(joined, {gone: landing}, {}) if gone else joined
     return None
-
-
-def closes_alone(data: PlanData, node: str, after: set[str]) -> bool:
-    """`node` e' l'unico a portare alla fine che lo segue."""
-    return all(closing_steps(data, end) == [node] for end in after)
 
 
 def _in_a_row(data: PlanData, decision_id: str, targets: list[str]) -> PlanData | None:
@@ -583,7 +638,7 @@ def _dead_end(data: PlanData, node: str) -> tuple[str, str | None] | None:
             return None
         following = next(iter(after))
         if following in ends:
-            return (node, following) if closing_step(data, following) == node else None
+            return (node, following) if closing_steps(data, following) == [node] else None
         node = following
     return None
 

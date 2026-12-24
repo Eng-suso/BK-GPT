@@ -1660,7 +1660,8 @@ def consolidate_plan(
     told_ends = _end_names(data)
     if len(paths) > 1:
         data = waits_are_not_branches(voices_go_on(data))
-    data = ends_have_no_way_out(merge_told_twice(data, same_outcomes))
+    voices = {key.partition(":")[2]: set(names) for key, names in origins.items() if key.startswith(("step:", "event:"))}
+    data = ends_have_no_way_out(merge_told_twice(data, same_outcomes, voices))
     drawn = {entry["id"] for kind in _NODE_KINDS for entry in data[_KIND_FIELD[kind]]}
     paths = {name: [node for node in path if node in drawn] for name, path in paths.items()}
     ordered, start_id, basis, unordered = derive_path_order(
