@@ -7,6 +7,8 @@ registro", finche' il consulente non scriveva "considerala evidenza".
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage
@@ -19,6 +21,7 @@ from backend.graphs.process.evidence_intake import (
     register_message_evidence,
     user_texts,
 )
+from backend.graphs.process.subgraphs.evidence import tools as evidence_tools_module
 from backend.graphs.routing_contracts import MessageEvidence
 from backend.llm.tasks import LlmTask, profile_for
 from backend.memory import provenance
@@ -443,3 +446,44 @@ def test_a_fact_told_in_chat_does_not_make_the_answer_wait(monkeypatch: pytest.M
     )
 
     assert naps == []
+
+
+# --- le affermazioni salvate non si riscrivono -----------------------------
+
+
+def _save(monkeypatch: pytest.MonkeyPatch, result: dict) -> dict:
+    monkeypatch.setattr(evidence_tools_module.stored_process_evidence, "func", lambda **_: f"x\n{json.dumps(result)}")
+    monkeypatch.setattr(evidence_tools_module, "_stored_source_text", lambda *_: MARCO)
+    call = {
+        "type": "tool_call",
+        "id": "c1",
+        "name": "manage_process_evidence",
+        "args": {"operation": "save_interview", "project_id": "p", "process_id": "q", "title": "Marco"},
+    }
+    return evidence_tools_module.manage_process_evidence.invoke(call).update
+
+
+def test_saved_claims_reach_the_turn_without_being_extracted_again(monkeypatch: pytest.MonkeyPatch):
+    claims = [
+        {"claim": "Controlla il centro di costo", "quote": "controllo il centro di costo", "source_name": "Marco"},
+        {"claim": "Riformulata", "quote": "parole che non ha detto", "source_name": "Marco"},
+    ]
+    update = _save(monkeypatch, {"status": "saved", "payload": {"title": "Marco", "claims": claims}})
+
+    first, second = update["process_claims"]
+    assert (first["quote"], first["quote_verified"]) == ("Controllo il centro di costo", True)
+    assert second["quote_verified"] is False
+    assert not report._claims_on_the_way(
+        {"message_evidence": [{"title": "Marco", "kind": "interview", "status": "registered"}], **update},
+        {"claims": []},
+    )
+
+
+@pytest.mark.parametrize("status", ["blocked", "saved"])
+def test_a_result_without_saved_claims_adds_nothing(monkeypatch: pytest.MonkeyPatch, status: str):
+    claims = [{"claim": "x"}] if status == "blocked" else []
+
+    update = _save(monkeypatch, {"status": status, "payload": {"title": "Marco", "claims": claims}})
+
+    assert "process_claims" not in update
+    assert update["messages"][0].tool_call_id == "c1"
