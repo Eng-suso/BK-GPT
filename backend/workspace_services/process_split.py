@@ -50,7 +50,7 @@ def read_split(process_id: str) -> ProcessSplitResponse:
     decision, overview = _decision(process, plan, record) if record else (None, None)
     return ProcessSplitResponse(
         process_id=process_id, name=process["name"], plan_version=version,
-        recommended=proposal.recommended, reason=proposal.reason,
+        recommended=proposal.recommended,
         phases=[
             SplitPhase(id=phase.id, name=phase.label, unit=unit, steps=len(phase.step_ids))
             for phase, unit in zip(phases, units, strict=True)

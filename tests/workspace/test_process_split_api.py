@@ -79,7 +79,7 @@ def big(client) -> Big:  # noqa: F811
 
 def test_the_question_says_why_and_what_would_come_out(big):
     found = big.split()
-    assert found["recommended"] == "separate" and "6 unità diverse" in found["reason"]
+    assert found["recommended"] == "separate" and len({one["unit"] for one in found["proposal"]}) == 6
     assert found["decision"] is None and found["overview_xml"] is None
     assert [len(one["phase_ids"]) for one in found["proposal"]] == [1, 2, 1, 1, 2, 2]
     assert sum(phase["steps"] for phase in found["phases"]) > 100

@@ -53,7 +53,6 @@ class ProcessSplitResponse(BaseModel):
     name: str
     plan_version: int
     recommended: Literal["separate", "single"]
-    reason: str
     phases: list[SplitPhase]
     proposal: list[SplitProcess]
     decision: SplitDecision | None
