@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import csv
 import io
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
-from backend.eventlog import drawn_processes
+from backend.eventlog import drawn_processes, storage
+from backend.schemas.eventlog import EventLogOrigin
+from backend.services import thread_lock
 from backend.settings import settings
+from backend.workspace_database import tenant_id
 from tests.eventlog.test_eventlog_api import _process, _tenant, _upload
 
 HEADER = ["Ordine", "Passo", "Quando", "Tipo", "Nota"]
@@ -98,6 +104,48 @@ def test_a_group_becomes_a_process_of_its_own(client):
     assert client.get(f"/v1/workspace/processes/{process_id}/event-logs", headers=headers).json() == before
     groups = _groups(client, headers, log_id, column="Tipo").json()["groups"]
     assert [group["processes"] for group in groups] == [[], [{"id": new_id, "name": "Acquisti di servizi"}]]
+
+
+def test_the_same_group_asked_twice_is_one_process(client):
+    headers = _tenant()
+    _, log_id = _mapped(client, headers)
+    first, again = (_create(client, headers, log_id, name="Merci", column="Tipo", value="Merci").json() for _ in range(2))
+    assert again["process"] == first["process"] and again["event_log"]["id"] == first["event_log"]["id"]
+    # Un altro gruppo resta un processo suo.
+    assert _create(client, headers, log_id, name="Servizi", column="Tipo", value="Servizi").json()["process"]["id"] != first["process"]["id"]
+    groups = _groups(client, headers, log_id, column="Tipo").json()["groups"]
+    assert [len(group["processes"]) for group in groups] == [1, 1]
+
+
+def test_the_same_group_asked_by_many_at_once_is_one_process(client):
+    headers = _tenant()
+    process_id, log_id = _mapped(client, headers)
+    project = client.get(f"/v1/workspace/processes/{process_id}", headers=headers).json()["project_id"]
+    ready = Barrier(4)
+
+    def ask(_: int):
+        ready.wait()
+        return _create(client, headers, log_id, name="Merci", column="Tipo", value="Merci")
+
+    with ThreadPoolExecutor(4) as people:
+        answers = list(people.map(ask, range(4)))
+    assert {answer.status_code for answer in answers} == {201}, [answer.text for answer in answers]
+    assert len({answer.json()["process"]["id"] for answer in answers}) == 1
+    assert len(client.get(f"/v1/workspace/projects/{project}/processes", headers=headers).json()) == 2
+
+
+def test_the_turn_holds_between_servers():
+    """Un altro server tiene il turno di Postgres: chi arriva aspetta, non crea."""
+    origin = EventLogOrigin(event_log_id="elog_turno", column="Tipo", value="Merci")
+    key = f"delir-agent-thread:event-log-process:{tenant_id()}:{origin.model_dump_json()}"
+    with thread_lock._engine().connect() as elsewhere:
+        elsewhere.execute(text("SELECT pg_advisory_lock(hashtextextended(:key, 0))"), {"key": key})
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(drawn_processes, "TURN_SECONDS", 0.3)
+            with pytest.raises(storage.JobRunning), drawn_processes._one_at_a_time(origin):
+                raise AssertionError("il turno e' di un altro")
+    with drawn_processes._one_at_a_time(origin):
+        pass
 
 
 def _two_columns() -> bytes:

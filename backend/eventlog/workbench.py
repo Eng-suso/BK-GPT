@@ -41,6 +41,8 @@ from backend.eventlog.readers import Table, read_uploaded_table
 
 INLINE_BYTES = 4 * 1024 * 1024
 IDLE_SECONDS = 600.0
+#: Quante volte riparte un lavoro che aspettava dietro a uno finito male.
+_ATTEMPTS = 3
 
 Stage = Literal["waiting", "reading", "checking", "measuring"]
 #: Fasi del lavoro nell'ordine, con la quota di tempo a cui ognuna comincia (misurata su 1,6 milioni di righe).
@@ -110,19 +112,23 @@ class _Workbench:
 
     def run(self, file: LogFile, mapping: ColumnMapping | None, work: Callable[..., Any], kwargs: dict[str, Any],
             ticket: int) -> Any:
-        pool = self._enter()
         key = (file.name, file.content_hash, file.delimiter)
         spec = mapping.model_dump_json() if mapping is not None else None
-        try:
-            answer = pool.submit(_serve, ticket, key, spec, None, work, kwargs).result()
-            if answer is _NOT_HELD:
-                answer = pool.submit(_serve, ticket, key, spec, file.load(), work, kwargs).result()
-            return answer
-        except BrokenProcessPool as exc:
-            self._drop(pool)
-            raise WorkbenchLost from exc
-        finally:
-            self._leave()
+        for left in reversed(range(_ATTEMPTS)):
+            pool, progress = self._enter()
+            try:
+                answer = pool.submit(_serve, ticket, key, spec, None, work, kwargs).result()
+                if answer is _NOT_HELD:
+                    answer = pool.submit(_serve, ticket, key, spec, file.load(), work, kwargs).result()
+                return answer
+            except BrokenProcessPool as exc:
+                self._drop(pool)
+                # Il processo e' caduto sul lavoro di un altro: questo aspettava e riparte in un processo nuovo.
+                if progress[0] == ticket or not left:
+                    raise WorkbenchLost from exc
+            finally:
+                self._leave()
+        raise AssertionError("l'ultimo tentativo risponde o solleva")
 
     def ticket(self) -> int:
         return next(self._tickets)
@@ -143,7 +149,7 @@ class _Workbench:
         if pool is not None:
             pool.shutdown(wait=False, cancel_futures=True)
 
-    def _enter(self) -> ProcessPoolExecutor:
+    def _enter(self) -> tuple[ProcessPoolExecutor, SynchronizedArray]:
         with self._lock:
             self._running += 1
             if self._closing is not None:
@@ -154,7 +160,8 @@ class _Workbench:
                 context = multiprocessing.get_context("spawn")
                 self._progress = context.Array("d", 3)
                 self._pool = ProcessPoolExecutor(1, mp_context=context, initializer=_start, initargs=(self._progress,))
-            return self._pool
+            assert self._progress is not None
+            return self._pool, self._progress
 
     def _leave(self) -> None:
         with self._lock:
@@ -276,6 +283,7 @@ def _serve(
 ) -> Any:
     global _ticket
     _ticket = number
+    _report("waiting", 0.0)
     if not _holds(key):
         if payload is None:
             return _NOT_HELD

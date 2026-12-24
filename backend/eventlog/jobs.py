@@ -56,7 +56,7 @@ def _follow(event_log_id: str, request: ApplyEventLogMappingRequest, token: str)
     number = workbench.ticket()
     with ThreadPoolExecutor(max_workers=1, thread_name_prefix="event-log-work") as worker:
         work: Future = worker.submit(
-            contextvars.copy_context().run, lambda: service.apply_mapping(event_log_id, request, follow=number)
+            contextvars.copy_context().run, lambda: service.apply_mapping(event_log_id, request, follow=number, token=token)
         )
         while not work.done():
             at = workbench.progress(number)
@@ -83,7 +83,7 @@ def _tell(event_log_id: str, job: storage.Job) -> None:
 
 def _reason(failure: BaseException | None, event_log_id: str) -> str | None:
     """L'errore detto al consulente; quelli inattesi vanno nei log, non a schermo."""
-    if failure is None or isinstance(failure, service.EventLogNotFound):
+    if failure is None or isinstance(failure, (service.EventLogNotFound, storage.JobReplaced)):
         return None
     if isinstance(failure, (EventLogFileError, ValueError, workbench.WorkbenchLost, ReaderInterrupted)):
         return str(failure)

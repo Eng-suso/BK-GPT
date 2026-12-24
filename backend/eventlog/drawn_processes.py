@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import PurePath
 
@@ -29,13 +30,16 @@ from backend.schemas.eventlog import (
     SplitColumnResponse,
     SplitGroupResponse,
 )
-from backend.workspace_database import create_process, delete_process, get_process, update_bpmn_model
+from backend.services.thread_lock import get_thread_lock
+from backend.workspace_database import create_process, delete_process, get_process, tenant_id, update_bpmn_model
 from backend.workspace_database.storage_quota import ensure_storage_room
 
 logger = logging.getLogger(__name__)
 
 #: Origine della versione BPMN: il disegno non l'ha fatto ne' una persona ne' un agente.
 BPMN_SOURCE = "event_log"
+#: Quanto si aspetta chi chiede lo stesso processo mentre un altro lo sta creando.
+TURN_SECONDS = 120.0
 
 
 def groups(event_log_id: str, *, column: str | None, also: Sequence[str] = (), detail: Detail) -> EventLogSplitResponse:
@@ -72,7 +76,31 @@ def groups(event_log_id: str, *, column: str | None, also: Sequence[str] = (), d
     )
 
 
+@contextmanager
+def _one_at_a_time(origin: EventLogOrigin) -> Iterator[None]:
+    """Un turno per gruppo di casi, fra tutti i server: chi arriva secondo trova il processo gia' fatto."""
+    turn = get_thread_lock(f"event-log-process:{tenant_id()}:{origin.model_dump_json()}")
+    if not turn.acquire(TURN_SECONDS):
+        raise storage.JobRunning("Il processo di questo gruppo è già in creazione: aspetta che finisca.")
+    try:
+        yield
+    finally:
+        turn.release()
+
+
 def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessResponse:
+    """Il processo di un gruppo di casi. Ripetere la richiesta, anche nello stesso momento, ritrova lo stesso.
+
+    Raises:
+        Le stesse di ``_create``.
+        JobRunning: un'altra richiesta lo sta ancora creando.
+    """
+    origin = _origin(event_log_id, _label(request.column, request.also), request.value)
+    with _one_at_a_time(origin):
+        return _already_drawn(event_log_id, origin) or _create(event_log_id, request, origin)
+
+
+def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrigin) -> DrawnProcessResponse:
     """Crea nello stesso progetto il processo di un gruppo, con il disegno ricavato dai suoi casi.
 
     Se il file del gruppo e' grande la sua analisi continua in sottofondo (``EventLogResponse.job``).
@@ -109,7 +137,7 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
             payload=part.payload,
             columns=tuple(log.columns),
             row_count=part.rows,
-            origin=_origin(event_log_id, _label(request.column, request.also), request.value),
+            origin=origin,
         ))
         if stored is None:
             raise EventLogNotFound(event_log_id)
@@ -129,6 +157,14 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
         process=DrawnProcessRef(id=process["id"], name=process["name"]),
         event_log=applied if isinstance(applied, EventLogResponse) else applied.event_log,
     )
+
+
+def _already_drawn(event_log_id: str, origin: EventLogOrigin) -> DrawnProcessResponse | None:
+    for process_id, name in storage.processes_drawn_from(event_log_id).get(origin, []):
+        for log in storage.list_event_logs(process_id) or []:
+            if log.origin == origin:
+                return DrawnProcessResponse(process=DrawnProcessRef(id=process_id, name=name), event_log=log)
+    return None
 
 
 def _undo(process_id: str) -> None:

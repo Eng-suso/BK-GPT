@@ -125,9 +125,11 @@ def preview_event_log(event_log_id: str, delimiter: str | None = None, *, offset
 
 
 def apply_mapping(
-    event_log_id: str, request: ApplyEventLogMappingRequest, *, follow: int | None = None
+    event_log_id: str, request: ApplyEventLogMappingRequest, *, follow: int | None = None, token: str | None = None
 ) -> EventLogAnalysisResponse:
     """Applica il mapping (o il template) al file e salva qualita', abbinamento e KPI.
+
+    ``follow`` e ``token`` sono dell'analisi in sottofondo (``jobs``): il numero con cui seguirla e il suo segno sul log.
 
     Raises:
         EventLogNotFound, TemplateNotFound: non esistono nel tenant.
@@ -206,7 +208,7 @@ def apply_mapping(
             events_without_resource=result.events_without_resource,
         ),
         summary=result.summary,
-    ))
+    ), token=token)
     if saved is None:
         # Cancellato fra la lettura e la scrittura.
         raise EventLogNotFound(event_log_id)
