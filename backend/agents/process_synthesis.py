@@ -45,7 +45,6 @@ from backend.agents.plan_consolidation import (
     consolidate_plan,
     llm_plan_unifier,
 )
-from backend.agents.plan_path import PathWriter, llm_path_writer
 from backend.agents.plan_structure import (
     PlanStructurer,
     decide_phases,
@@ -458,7 +457,6 @@ def extract_plan_from_sources(
     reviewer_notes: dict[str, list[str]] | None = None,
     *,
     unifier: PlanUnifier | None = None,
-    path_writer: PathWriter | None = None,
     structurer: PlanStructurer | None = None,
     decided: ProcessStructure | None = None,
     reuse_artifacts: bool = False,
@@ -503,8 +501,6 @@ def extract_plan_from_sources(
             correggendo.
         unifier: Il giudizio sui doppioni. ``None`` lascia i doppioni come sono,
             e il consolidamento lo dichiara.
-        path_writer: Chi scrive il percorso unico leggendo tutte le voci insieme.
-            Se la sua risposta non passa la verifica resta `unifier`.
         structurer: Il giudizio su ruoli e fasi di un processo grande. ``None``
             lascia quelli gia' decisi.
         decided: I ruoli e le fasi del piano di prima, che restano.
@@ -774,8 +770,6 @@ def extract_plan_from_sources(
             # `synthesize_process_plan`): giudicarne i doppioni e' una chiamata
             # spesa su un piano che nessuno usera'.
             unifier=unifier if not failures else None,
-            path_writer=path_writer if not failures else None,
-            voices_text={str(source["name"]): str(source.get("content") or "") for source in readable},
             skip_note=(
                 "unificazione dei doppioni non eseguita: fonti non lette"
                 if failures and unifier is not None
@@ -926,7 +920,6 @@ def synthesize_process_plan(
         ledger.get("sources") or [],
         reviewer_notes=notes,
         unifier=llm_plan_unifier(verdicts),
-        path_writer=llm_path_writer(verdicts),
         structurer=llm_plan_structurer(verdicts),
         decided=before.structure if before else None,
         # Il percorso del prodotto: qui l'operazione e' aperta e il magazzino

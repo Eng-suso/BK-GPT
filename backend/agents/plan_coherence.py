@@ -984,7 +984,6 @@ def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | No
         and not fails(event)
     ]
     starts, order = _events_of(data, "start") - {start_id}, _node_labels(data)
-    starts = {node for node in starts if order[node] != UNSTATED_START}
     waiting = next((node for node in order if node in starts and _reachable(successors, node) & known), None)
     if waiting:
         return ends, waiting
