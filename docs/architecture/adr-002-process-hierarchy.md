@@ -1,7 +1,7 @@
 # ADR-002: dal singolo processo all'architettura dei processi
 
 Data: 23 dicembre 2026
-Stato: **confermata da Sohayb il 23 dicembre 2026**, con le tre decisioni del § 7. F0 è fatto; F1-F7 da fare.
+Stato: **confermata da Sohayb il 23 dicembre 2026**, con le tre decisioni del § 7. F0 e F1 sono fatti; F2-F7 da fare.
 
 ## In breve
 
@@ -157,7 +157,7 @@ Le forme del canvas non cambiano. Si riusano `ProjectProcessArchitecture` e `Com
 | Fase | Contenuto | Priorità | Si chiude quando |
 |---|---|---|---|
 | F0 (fatto 2026-12-23) | nomi duplicati nel log; `calledElement` valido | P0, prima della beta | due attività omonime hanno KPI distinti; un disegno con processo richiamato si salva |
-| F1 | macroprocessi e membri | P0 | processo in due macroprocessi, tre livelli, ciclo rifiutato e isolamento fra tenant provati su PostgreSQL |
+| F1 (fatto 2026-12-23) | macroprocessi e membri | P0 | processo in due macroprocessi, tre livelli, ciclo rifiutato e isolamento fra tenant provati su PostgreSQL |
 | F2 | collegamenti salvati e confermabili | P0 (era P1) | conferma e rifiuto restano dopo il ricaricamento; togliere l'evento riporta il collegamento da verificare |
 | F3 | pagina del macroprocesso e drill-down | P0 | gate UX desktop e mobile; da macroprocesso a canvas e ritorno senza perdere il punto |
 | F4 | discovery dei confini | P1 | confini e consegne confrontati con un P2P annotato a mano; soglia da fissare prima della misura |

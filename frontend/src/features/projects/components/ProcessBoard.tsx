@@ -4,8 +4,9 @@ import { toast } from "sonner";
 
 import { Board, type BoardGroup, type BoardItem } from "@/components/canvas/Board";
 import { groupKey, itemKey, type BoardLink, type Boxes } from "@/components/canvas/boardLayout";
-import type { ProjectProcess } from "@/contracts/workspace";
+import type { MacroProcess, ProjectProcess } from "@/contracts/workspace";
 import { Skeleton } from "@/ui/skeleton";
+import { httpErrorMessage } from "@/lib/http";
 import { useMapLayout, usePatchProcessMutation, useRenameProcessGroupMutation, type MapView } from "../api";
 import { formatDuration } from "@/features/process/simulation/simulationResults";
 import { useLang } from "@/features/process/simulation/eventlog/useLang";
@@ -24,6 +25,9 @@ type ProcessBoardProps = {
   passages: Passage[];
   /** I passaggi si disegnano fra le aree invece che fra i processi. */
   betweenGroups?: boolean;
+  /** I macroprocessi del cliente, nell'ordine in cui si leggono: si vedono anche quelli vuoti. */
+  macros?: MacroProcess[];
+  onEditMacro?: (macro: MacroProcess) => void;
   hrefOf: (process: ProjectProcess) => string;
   /** Il processo al centro della catena: le posizioni valgono per lui. */
   focusId?: string;
@@ -35,6 +39,7 @@ type ProcessBoardProps = {
 };
 
 const MAX_BOXES = 500;
+const NO_MACROS: MacroProcess[] = [];
 
 function groupLabels(process: ProjectProcess, grouping: Grouping): string[] {
   if (grouping === null) return [];
@@ -56,6 +61,8 @@ export function ProcessBoard({
   grouping,
   passages,
   betweenGroups = false,
+  macros = NO_MACROS,
+  onEditMacro,
   hrefOf,
   focusId,
   selectedId,
@@ -75,7 +82,14 @@ export function ProcessBoard({
 
   const { groups, items, links } = useMemo(() => {
     const toneOf = processAreaTones(processes);
-    const named = new Map<string, { label: string; count: number }>();
+    const ranked = macros.map((macro) => ({ macro, id: placementKey(macro.name) }));
+    const macroOf = new Map(ranked.map(({ macro, id }) => [id, macro]));
+    const named = new Map(ranked.map(({ macro, id }) => [id, { label: macro.name, count: 0 }]));
+    /** Il posto di un processo nel suo macroprocesso; chi e' appena arrivato sta in fondo. */
+    const placeOf = (item: BoardItem) => {
+      const place = macroOf.get(item.groupId ?? "")?.process_ids.indexOf(item.id) ?? -1;
+      return place < 0 ? Infinity : place;
+    };
     const items: BoardItem[] = processes.flatMap((process): BoardItem[] => {
       const base = { id: process.id, title: process.name, tone: toneOf(process.processArea), href: hrefOf(process), focus: process.id === focusId };
       const owner = process.owner || t("architecture.noOwner");
@@ -89,15 +103,27 @@ export function ProcessBoard({
         return { ...base, key: itemKey(id, process.id), groupId: id, note: grouping === "macro" ? process.processArea || owner : owner };
       });
     });
+    if (grouping === "macro") {
+      items.sort((a, b) => Math.sign(placeOf(a) - placeOf(b)) || 0);
+      for (const item of items) if (placeOf(item) < Infinity) item.note = `${placeOf(item) + 1} · ${item.note}`;
+    }
+    const rank = new Map(ranked.map(({ id }, index) => [id, index]));
+    const detailOf = (macro: MacroProcess | undefined) => {
+      const parent = macros.find((one) => one.id === macro?.parent_id);
+      if (!macro?.owner) return parent && t("architecture.macro.partOf", { name: parent.name });
+      // Prima la persona: se la riga e' stretta si taglia il resto.
+      return parent ? t("architecture.macro.ownerWithin", { owner: macro.owner, name: parent.name }) : macro.owner;
+    };
     const groups: BoardGroup[] = [...named]
       .map(([id, group]) => ({
+        detail: detailOf(macroOf.get(id)),
         id,
         label: group.label || t(grouping === "area" ? "architecture.unplacedArea" : "architecture.independent"),
         tone: !id ? "neutral" : grouping === "macro" ? "blue" : toneOf(group.label),
         note: String(group.count),
       }))
       // Chi non ha ancora un posto sta per ultimo.
-      .sort((a, b) => Number(!a.id) - Number(!b.id) || a.label.localeCompare(b.label));
+      .sort((a, b) => Number(!a.id) - Number(!b.id) || (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0) || a.label.localeCompare(b.label));
 
     const keysOf = new Map<string, string[]>();
     for (const item of items) keysOf.set(item.id, [...(keysOf.get(item.id) ?? []), item.key]);
@@ -120,15 +146,15 @@ export function ProcessBoard({
     }
     const links = [...joined.values()].map(({ from, to, state, labels }): BoardLink => ({ from, to, label: labels.join(" · "), tone: PASSAGE_TONES[state] }));
     return { groups, items, links };
-  }, [processes, grouping, passages, betweenGroups, hrefOf, focusId, view, lang, t]);
+  }, [processes, macros, grouping, passages, betweenGroups, hrefOf, focusId, view, lang, t]);
 
   const options = useMemo(() => {
     const unique = (labels: string[]) => [...new Map(labels.filter(Boolean).map((name) => [placementKey(name), name])).values()].sort();
     return {
       areas: unique(processes.map((process) => process.processArea ?? "")),
-      macroProcesses: unique(processes.flatMap((process) => process.macroProcesses ?? [])),
+      macroProcesses: unique([...macros.map((macro) => macro.name), ...processes.flatMap((process) => process.macroProcesses ?? [])]),
     };
-  }, [processes]);
+  }, [processes, macros]);
 
   if (!ready) return <Skeleton className="m-4 h-72" role="status" aria-label={t("architecture.loading")} />;
 
@@ -168,10 +194,11 @@ export function ProcessBoard({
             ? (group, next) =>
                 rename.mutate(
                   { kind: grouping, current: group.id && group.label, label: next },
-                  { onError: () => toast.error(t("architecture.renameError")) },
+                  { onError: (error) => toast.error(httpErrorMessage(error, t("architecture.renameError"))) },
                 )
             : undefined
         }
+        onEditGroup={onEditMacro && ((group) => { const macro = macros.find((one) => placementKey(one.name) === group.id); if (macro) onEditMacro(macro); })}
         onRenameItem={(item, name) => patch.mutate({ id: item.id, patch: { name } }, { onError: () => toast.error(t("architecture.renameError")) })}
         onMoveItem={grouping ? moveTo : undefined}
         onEditItem={(item) => setEditing(byId.get(item.id) ?? null)}

@@ -18,6 +18,29 @@ Modello:
 
 ---
 
+## 2026-12-23 — ARCH-02 F1: macroprocessi e membri — fatto (in attesa di PR)
+
+- Branch: `claude/sweet-hopper-l0d8xk`. Skill, caricate in questa sessione: `ui-ux-designer`, `react-ui-patterns`,
+  `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`; `code-review` in due passate.
+  `simplify` e `security-review` non rilanciate: riuso e isolamento riletti a mano sul diff.
+- Meta: processo in due macroprocessi, tre livelli, ciclo rifiutato e isolamento fra tenant provati su PostgreSQL → raggiunta:
+  `tests/workspace/test_macro_processes.py`, dalle API. In più 60 mosse a caso contro un modello di poche righe, con seme segreto.
+- Come: tabelle `workspace_macro_processes` e `workspace_macro_process_members`; le etichette dentro i processi diventano righe
+  (0056, andata e ritorno provate). L'API del processo resta uguale: i nomi dei macroprocessi.
+- Iterazioni: 1) l'ordine dei processi aveva una chiamata sua → un solo salvataggio; 2) sul telefono l'albero su due colonne non
+  si leggeva → una colonna; 3) l'errore restava dopo aver scritto il nome → sparisce.
+- Review: 7 rilievi corretti; quattro li ha riprodotti un test prima della correzione. I più seri: due consulenti insieme potevano avere un errore del server,
+  o togliere senza saperlo un processo appena aggiunto dall'altro. Ora chi arriva secondo lo legge a schermo.
+- Suite: workspace e server 543, eventlog 594 (prima delle correzioni della review), frontend 1.067, E2E della mappa 8 su Chromium e
+  telefono; mypy, tsc ed eslint puliti.
+- Unione con la PR #292 (2026-12-24): la vista a elenco lascia il posto alla lavagna, che ora mostra i macroprocessi veri: anche vuoti,
+  nel loro ordine, con responsabile e «Fa parte di». Rinominare con il nome di un altro si rifiuta e lo dice, invece di fonderli. La
+  migrazione diventa la 0056. Sullo schermo: due icone tagliavano il nome → una; il responsabile finiva fuori riga → sta per primo.
+- Gate UX: `ux/ARCH-02-F1/`, desktop e mobile, sull'app vera con dati di prova, aperte e lette.
+- Limiti: il codice di catalogo (es. APQC) si scrive solo dall'API. Un progetto che passa a un'altra azienda porta i nomi dei
+  macroprocessi, non responsabile e gerarchia. La vista non dice ancora chi avvia chi: è F2.
+- Prossimo passo: F2, poi F3 e M6.
+
 ## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
 
 - Branch: `claude/upbeat-davinci-w0qcav`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-flow-node-ts`, `code-review`,

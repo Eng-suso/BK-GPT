@@ -237,3 +237,17 @@ def test_renaming_an_area_moves_every_process_and_its_box(project):
     assert wd.rename_process_group(client_id, "macro", "", "Dalla richiesta al pagamento") == 3
     assert wd.rename_process_group(client_id, "macro", "Dalla richiesta al pagamento", "Ciclo passivo") == 3
     assert wd.get_process(loose["id"])["macro_processes"] == ["Ciclo passivo"]
+
+    # Un macroprocesso e' un oggetto con un responsabile: il suo riquadro lo segue, e non si fonde con un altro.
+    [macro] = wd.list_macro_processes(client_id)
+    wd.save_client_map_layout(client_id, "macro", {"g:ciclo passivo": box, f"i:ciclo passivo|{first['id']}": box})
+    wd.update_macro_process(macro["id"], name="Dal bisogno al pagamento")
+    assert wd.get_client_map_layout(client_id)["macro"] == {
+        "g:dal bisogno al pagamento": box, f"i:dal bisogno al pagamento|{first['id']}": box,
+    }
+    wd.create_macro_process(client_id, "Qualifica fornitori", owner="Anna Bianchi")
+    with pytest.raises(wd.MacroProcessConflict):
+        wd.rename_process_group(client_id, "macro", "Dal bisogno al pagamento", "qualifica  FORNITORI")
+    with pytest.raises(wd.MacroProcessNotFound):
+        wd.rename_process_group(client_id, "macro", "Non esiste", "Altro")
+    assert {one["name"] for one in wd.list_macro_processes(client_id)} == {"Dal bisogno al pagamento", "Qualifica fornitori"}
