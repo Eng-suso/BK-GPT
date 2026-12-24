@@ -1,6 +1,10 @@
 """Deterministic orthogonal routing around node and label obstacles."""
+from __future__ import annotations
+
+from bisect import bisect_left, bisect_right
 from heapq import heappop, heappush
 from itertools import pairwise
+from typing import NamedTuple
 
 from .policy import ENTERPRISE_POLICY
 
@@ -211,8 +215,8 @@ class _GridIndex:
     adjacent grid points: is it free of `boxes`, and how many times does it
     touch `routes`? Asked through `segment_hits_box`, a crossing test and
     `_overlap` that is three Python calls per pair, and a dense real plan
-    asked it some 250 million times. Here the same comparisons run inline on
-    plain tuples sorted once by orientation. A grid segment always has a
+    asked it some 250 million times. Here each grid line keeps, sorted, what a
+    segment on it can meet, and counts by bisection. A grid segment always has a
     length, so only its two orthogonal cases exist; a degenerate earlier
     segment (a point) never crosses nor overlaps anything and is left out.
 
@@ -226,6 +230,7 @@ class _GridIndex:
     def __init__(self, boxes, routes):
         self.boxes = _edges(boxes)
         self.horizontal, self.vertical = [], []
+        self._lines = {}
         for route in routes:
             for w, z in pairwise(route):
                 if w == z:
@@ -242,24 +247,44 @@ class _GridIndex:
         plus `_overlap * _OVERLAP_WEIGHT` summed over the routes.
         """
         if u[1] == v[1]:
-            y, x1, x2 = u[1], min(u[0], v[0]), max(u[0], v[0])
-            for bx, br, by, bb in self.boxes:
-                if by < y < bb and max(x1, bx) < min(x2, br):
-                    return None
-            crossings = sum(1 for x, y1, y2 in self.vertical if x1 <= x <= x2 and y1 < y < y2)
-            overlaps = sum(
-                1 for py, px1, px2 in self.horizontal if abs(y - py) <= gap and min(x2, px2) - max(x1, px1) > 0
-            )
+            line, begin, end = self._line(True, u[1], gap), min(u[0], v[0]), max(u[0], v[0])
         else:
-            x, y1, y2 = u[0], min(u[1], v[1]), max(u[1], v[1])
-            for bx, br, by, bb in self.boxes:
-                if bx < x < br and max(y1, by) < min(y2, bb):
-                    return None
-            crossings = sum(1 for py, px1, px2 in self.horizontal if y1 <= py <= y2 and px1 < x < px2)
-            overlaps = sum(
-                1 for px, py1, py2 in self.vertical if abs(x - px) <= gap and min(y2, py2) - max(y1, py1) > 0
+            line, begin, end = self._line(False, u[0], gap), min(u[1], v[1]), max(u[1], v[1])
+        if line.boxes.meeting(begin, end):
+            return None
+        crossings = bisect_right(line.crossed, end) - bisect_left(line.crossed, begin)
+        return crossings + line.alongside.meeting(begin, end) * _OVERLAP_WEIGHT
+
+    def _line(self, horizontal, at, gap):
+        """What a segment on the grid line `at` can meet: kept, since a search asks for every segment of the line."""
+        key = (horizontal, at, gap)
+        if key not in self._lines:
+            along, across = (self.horizontal, self.vertical) if horizontal else (self.vertical, self.horizontal)
+            boxes = self.boxes if horizontal else [(by, bb, bx, br) for bx, br, by, bb in self.boxes]
+            self._lines[key] = _Line(
+                _Stretches((low, high) for low, high, near, far in boxes if near < at < far and low < high),
+                sorted(place for place, low, high in across if low < at < high),
+                _Stretches((low, high) for place, low, high in along if abs(at - place) <= gap),
             )
-        return crossings + overlaps * _OVERLAP_WEIGHT
+        return self._lines[key]
+
+
+class _Line(NamedTuple):
+    boxes: _Stretches
+    crossed: list[float]
+    alongside: _Stretches
+
+
+class _Stretches:
+    """Stretches of one line, to count those that share some length with another."""
+
+    def __init__(self, stretches):
+        found = list(stretches)
+        self.lows, self.highs = sorted(low for low, _ in found), sorted(high for _, high in found)
+
+    def meeting(self, begin, end):
+        # Those that start before the end, less those already over at the beginning.
+        return bisect_left(self.lows, end) - bisect_right(self.highs, begin)
 
 
 def _straight(a, b, out_normal, in_normal):
