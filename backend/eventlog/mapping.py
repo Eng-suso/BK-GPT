@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -26,7 +26,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
-from backend.eventlog.readers import PROGRESS_ROWS, OnProgress, Table
+from backend.eventlog.objects import EventObject, ObjectEvent, ObjectRef, object_log, project
+from backend.eventlog.readers import FIRST_ROW, PROGRESS_ROWS, OnProgress, Table
 
 AttributeType = Literal["number", "text", "category", "date"]
 _START_WORDS = {"start", "begin", "started", "inizio", "avvio"}
@@ -285,13 +286,16 @@ def apply_mapping(
             moments[value] = _parse_time(value, mapping.timestamps.pattern, zone)
         return moments[value]
 
-    raw: list[tuple[int, CanonicalEvent, str | None]] = []  # (riga, evento, transizione)
-    case_attributes: dict[str, dict[str, AttributeValue]] = defaultdict(dict)
+    raw: list[tuple[ObjectEvent, str | None]] = []  # (evento, transizione)
+    case_type = mapping.joiner.join(mapping.case_id)
+    objects: dict[ObjectRef, dict[str, AttributeValue]] = {}
+    # Gli eventi dello stesso caso condividono lo stesso riferimento, non una copia a testa.
+    touched: dict[str, tuple[EventObject, ...]] = {}
     seen: set[tuple[str, ...]] = set()
     identical: set[int] = set()
 
     for position, row in enumerate(table.rows):
-        line = position + 2  # 1 = intestazione
+        line = position + FIRST_ROW
         if on_progress is not None and position % PROGRESS_ROWS == 0:
             on_progress(position / len(table.rows))
         case_id = joined(row, mapping.case_id)
@@ -358,38 +362,45 @@ def apply_mapping(
                 issues.add("unreadable_number", line)
 
         attributes = _attributes(row, mapping.event_attributes, cell, mapping, zone, issues, line)
+        if case_id not in touched:
+            case = ObjectRef(case_type, case_id)
+            touched[case_id] = (EventObject(case),)
+            objects[case] = {}
+        known = objects[touched[case_id][0].object]
         for name, value in _attributes(row, mapping.case_attributes, cell, mapping, zone, issues, line).items():
-            known = case_attributes[case_id]
             if name in known and known[name] != value:
                 issues.add("case_attribute_conflict", line)
             else:
                 known.setdefault(name, value)
 
         raw.append((
-            line,
-            CanonicalEvent(
-                case_id=case_id,
+            ObjectEvent(
+                source_row=line,
                 activity=activity,
                 end=when,
+                objects=touched[case_id],
                 start=start,
                 enabled=enabled,
                 resource=cell(row, mapping.resource) or None,
                 role=cell(row, mapping.role) or None,
                 cost=cost,
                 attributes=attributes,
-                source_row=line,
             ),
             transition,
         ))
 
-    events = _pair_transitions(raw, issues) if mapping.lifecycle else [event for _, event, _ in raw]
-    events = _repeated_events(events, issues, merge=mapping.merge_repeated, identical=identical)
-    events, usual = _covered_events(events, mapping, zone, issues)
+    happened = _pair_transitions(raw, issues) if mapping.lifecycle else [event for event, _ in raw]
+    happened = _repeated_events(happened, issues, merge=mapping.merge_repeated, identical=identical)
+    if objects:
+        seen_by_case = project(object_log("real", happened, objects, source_name=source_name), case_type).log
+    else:
+        seen_by_case = EventLog("real", (), source_name=source_name)
+    events, usual = _covered_events(list(seen_by_case.events), mapping, zone, issues)
     kept = {event.case_id for event in events}
     log = EventLog(
         origin="real",
         events=tuple(events),
-        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in kept},
+        case_attributes={case: values for case, values in seen_by_case.case_attributes.items() if case in kept},
         source_name=source_name,
     )
     return log, _report(table, log, issues, usual)
@@ -429,56 +440,52 @@ def _covered_events(
     return events, usual
 
 
-def _pair_transitions(raw: list[tuple[int, CanonicalEvent, str | None]], issues: _Issues) -> list[CanonicalEvent]:
-    """Ricompone start/complete per caso e attivita', nell'ordine del tempo."""
-    open_starts: dict[tuple[str, str], list[tuple[int, CanonicalEvent]]] = defaultdict(list)
-    events: list[CanonicalEvent] = []
-    for line, event, transition in sorted(raw, key=lambda item: (item[1].end, item[0])):
-        key = (event.case_id, event.activity)
+def _pair_transitions(raw: list[tuple[ObjectEvent, str | None]], issues: _Issues) -> list[ObjectEvent]:
+    """Ricompone start/complete per oggetti toccati e attivita', nell'ordine del tempo."""
+    open_starts: dict[tuple[tuple[EventObject, ...], str], list[ObjectEvent]] = defaultdict(list)
+    events: list[ObjectEvent] = []
+    for event, transition in sorted(raw, key=lambda item: (item[0].end, item[0].source_row)):
+        key = (event.objects, event.activity)
         if transition == "start":
-            open_starts[key].append((line, event))
-            continue
-        if open_starts[key]:
-            _, started = open_starts[key].pop(0)
-            events.append(_with_start(event, started.end, merge=started))
+            open_starts[key].append(event)
+        elif open_starts[key]:
+            events.append(_started(event, open_starts[key].pop(0)))
         else:
             events.append(event)
     for pending in open_starts.values():
-        for line, _ in pending:
-            issues.add("unpaired_start", line)
+        for event in pending:
+            issues.add("unpaired_start", event.source_row)
     return events
 
 
-def _with_start(event: CanonicalEvent, start: datetime, *, merge: CanonicalEvent) -> CanonicalEvent:
-    return CanonicalEvent(
-        case_id=event.case_id,
-        activity=event.activity,
-        end=event.end,
-        start=start,
-        enabled=event.enabled or merge.enabled,
-        resource=event.resource or merge.resource,
-        role=event.role or merge.role,
-        cost=event.cost if event.cost is not None else merge.cost,
-        attributes={**merge.attributes, **event.attributes},
-        source_row=event.source_row,
+def _started(event: ObjectEvent, start: ObjectEvent) -> ObjectEvent:
+    """Il completamento con l'inizio dell'altra riga, e i dati che solo quella aveva."""
+    return replace(
+        event,
+        start=start.end,
+        enabled=event.enabled or start.enabled,
+        resource=event.resource or start.resource,
+        role=event.role or start.role,
+        cost=event.cost if event.cost is not None else start.cost,
+        attributes={**start.attributes, **event.attributes},
     )
 
 
-def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bool, identical: set[int]) -> list[CanonicalEvent]:
+def _repeated_events(events: list[ObjectEvent], issues: _Issues, *, merge: bool, identical: set[int]) -> list[ObjectEvent]:
     """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``.
 
     ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: sono gia' segnalate.
     """
     seen: set[tuple] = set()
-    kept: list[CanonicalEvent] = []
+    kept: list[ObjectEvent] = []
     for event in events:
-        key = (event.case_id, event.activity, event.start, event.end, event.resource)
+        key = (event.objects, event.activity, event.start, event.end, event.resource)
         if key in seen:
             if merge:
-                issues.add("merged_duplicate", event.source_row or 0)
+                issues.add("merged_duplicate", event.source_row)
                 continue
             if event.source_row not in identical:
-                issues.add("possible_duplicate", event.source_row or 0)
+                issues.add("possible_duplicate", event.source_row)
         seen.add(key)
         kept.append(event)
     return kept
