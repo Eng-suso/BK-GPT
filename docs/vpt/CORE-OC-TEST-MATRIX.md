@@ -1,0 +1,36 @@
+# Object-Centric: prove
+
+## Regressione, a ogni PR
+
+| Che cosa protegge | Prova | Dove gira |
+| --- | --- | --- |
+| Risposte dei dieci motori sul log del repository | `tests/eventlog/test_case_baseline.py` | CI |
+| Risposte su BPI 2017 e BPI 2019 interi | `scripts/case_baseline.py check docs/vpt/bench-oc/bpic2017.json` (e `bpic2019.json`) | a mano, prima di unire una milestone |
+| Conteggi dei log a oggetti | `tests/eventlog/test_ocel_reference.py`; `scripts/ocel_reference.py measure --all` | CI; a mano |
+| Disegno sul Process Discovery Contest | `scripts/benchmark_pdc.py run` e `compare` con `bench-oc/pdc*.json` | a mano, se cambia il disegno |
+| Le 16 regole pubblicate | `tests/eventlog/test_published_reference.py`; `scripts/published_reference_delir.py` | CI; a mano |
+| Conformità contro PM4Py | `tests/eventlog/pm4py_reference.json` | CI |
+| Log con risposta nota, generati a caso | `test_secret.py` | CI |
+| Rotte senza accesso, altra azienda, testo ostile | `tests/server/test_eventlog_security.py` | CI |
+| Più aziende insieme | `tests/server/test_eventlog_load.py` | CI |
+| Dal browser a Postgres | `e2e-fullstack/event-log.spec.ts` | CI |
+| Dataset: licenza, MD5, uso | `tests/simulation/test_dataset_manifest.py` | CI |
+
+Le prove della CI non provano i log interi: per questo `check` a mano è obbligatorio, e il suo esito si scrive nel `LOG.md`.
+
+## Prove nuove per milestone
+
+| | Unità | Integrazione e API | Sicurezza | Interfaccia | Riferimento indipendente |
+| --- | --- | --- | --- | --- | --- |
+| M1 | integrità, cardinalità, proiezioni contate a mano, casi generati | migrazione, rilettura identica | RLS fra clienti sulle tabelle nuove | — | `ocel_reference.py` |
+| M2 | tre formati, ciclo di vita, stesso istante, doppioni, id mancanti | andata e ritorno OCEL | file ostili: XML con entità, SQLite manomesso, JSON enorme | caricamento e mapping | schemi ufficiali, PM4Py fuori dal prodotto |
+| M3 | chiavi composte, N:M, conflitti, ambiguità | conferma e rifiuto salvati | id di un'altra azienda | legami da confermare | legami scritti nel file, nascosti al motore |
+| M4 | dichiarato contro osservato | dalla fonte al concetto | fonti di un altro cliente | contraddizioni | casi con verità a parte |
+| M5 | per tipo, sincronizzazioni | disegni salvati | — | desktop e mobile | PM4Py |
+| M6 | cardinalità, tempo, stati | dalla violazione alla fonte | — | elenco dei casi | SQL |
+| M7 | un evento contato una volta | — | — | tempi per tipo | SQL |
+| M8 | falsi allarmi su dati senza anomalie | — | — | parole: «associato», non «causa» | anomalie note |
+| M9 | stesso seme, stesso risultato | — | limiti di calcolo | — | SimOC |
+| M10 | nessun dato futuro nelle colonne | — | — | incertezza mostrata | separazione degli autori |
+| M11 | totali che quadrano | — | — | — | SQL |
+| M12 | — | carico | isolamento | desktop, mobile, consulente | Kubernetes, aperto una volta |

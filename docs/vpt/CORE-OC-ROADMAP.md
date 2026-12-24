@@ -1,0 +1,72 @@
+# Object-Centric: roadmap OC-M0…M12
+
+Direzione di Sohayb, 2026-12-24: DeliR passa da un caso solo per processo a processi fatti di oggetti collegati (1:1, 1:N, N:1, N:M).
+Si fa evolvere il prodotto che c'è. Il caso resta una vista utilizzabile. L'obiettivo non è vincere una challenge, è un motore generale.
+
+Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md). Come ci si arriva:
+[`CORE-OC-MIGRATION.md`](./CORE-OC-MIGRATION.md). Numeri: [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md). Prove:
+[`CORE-OC-TEST-MATRIX.md`](./CORE-OC-TEST-MATRIX.md).
+
+## Regole
+
+- Un modello canonico solo; nessun motore duplicato; il percorso sostituito si elimina.
+- Nessun algoritmo per una challenge, nessuna parola di dominio nel motore.
+- Dichiarato, osservato, dedotto e simulato restano distinti. Nessun legame, causa, durata o importo inventato.
+- Ogni funzione si raggiunge dal prodotto. Isolamento per cliente, fonti, ripetibilità e sicurezza a ogni passo.
+- Un algoritmo che funziona da solo non chiude una milestone.
+
+## Stato
+
+| Milestone | Fatta quando | Dati di prova | Stato |
+| --- | --- | --- | --- |
+| **OC-M0** Audit e baseline | ogni componente classificato; risposte di oggi congelate e ricontrollabili | BPI 2017, BPI 2019, PDC | fatta |
+| **OC-M1** Modello canonico | integrità dei riferimenti, cardinalità giuste, nessuna perdita silenziosa, stesse risposte sulle proiezioni equivalenti | baseline di M0 | prossima |
+| **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | da fare |
+| **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | da fare |
+| **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | da fare |
+| **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | da fare |
+| **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | da fare |
+| **OC-M7** Tempi a oggetti | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma | Order Management, Camunda | da fare |
+| **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
+| **OC-M9** Simulazione a oggetti | confronto fra Prosimos e SimOC; il motore cambia solo con prove | Order Management | da fare |
+| **OC-M10** Previsioni (riprende CORE-M9) | dati senza fughe, addestramento, validazione e prova separati; MAE, RMSE, F1, PR-AUC, calibrazione, tempo | BPI 2027 parte senza fughe | da fare |
+| **OC-M11** Impatto economico (riprende CORE-M10 e M11) | totali che quadrano, nessun doppio conteggio | BPI 2019, P2P | da fare; parte dalla PR #305 |
+| **OC-M12** Prova finale | configurazione congelata, poi Kubernetes; carico, isolamento, desktop e mobile, prova con un consulente | tutti, più l'holdout | da fare |
+
+## Milestone precedenti, verificate
+
+CORE-M0…M7 fatte; le 16 regole pubblicate tornano 16 su 16 anche nella baseline di OC-M0. CORE-M8 aspetta un consulente vero ed è di Sohayb.
+CORE-M9 diventa OC-M10; CORE-M10 (in corso, PR #305) e M11 confluiscono in OC-M11. I punti `VPT-07` e `OC-01` del piano sono assorbiti:
+la perdita da appiattimento è misurata qui (OC-M0), la simulazione a oggetti è OC-M9.
+
+## Come si lavora in ogni milestone
+
+Analisi del codice; ricerca e riferimenti; criteri di accettazione; implementazione a passi; eliminazione di ciò che è sostituito; prove di unità,
+integrazione, API, sicurezza, interfaccia ed end-to-end; misure di funzione e di prestazione; documenti; PR con risultati e limiti.
+
+## OC-M1, criteri di accettazione
+
+1. `case_baseline.py check` identico su BPI 2019 demo, BPI 2017 e BPI 2019 dopo che CSV e XES passano dal log a oggetti.
+2. Un log contato a mano con legami 1:1, 1:N, N:1 e N:M: ogni proiezione dichiara eventi lasciati fuori, copiati e casi misti, uguali a
+   `scripts/ocel_reference.py`.
+3. Un legame verso un oggetto che non c'è si rifiuta o si segnala con il suo conteggio: mai in silenzio.
+4. Tabelle nuove con RLS e prova di isolamento fra clienti; migrazione avanti e indietro.
+5. Memoria e tempo su BPI 2019 non oltre il 10% sopra la baseline, sulla stessa macchina e con gli stessi processi.
+
+Aperto per OC-M1 e OC-M2: gli schemi ufficiali stanno su `www.ocel-standard.org`, che la rete dell'ambiente di lavoro blocca. Serve l'accesso.
+
+## Riferimenti
+
+| Tema | Lavoro | A che cosa serve |
+| --- | --- | --- |
+| Standard | [OCEL 2.0](https://arxiv.org/abs/2403.01975), [risorse](https://arxiv.org/abs/2403.01982) | M1, M2 |
+| Preparazione dei dati | [OCPM²](https://arxiv.org/abs/2503.10735) | M2 |
+| Punti di vista | [Multiple Viewpoint Models](https://arxiv.org/abs/2001.02562) | M1, M5: da un punto di vista si ricava un log classico |
+| Disegno, convergenza e divergenza | [Object-Centric Petri Nets](https://arxiv.org/abs/2010.02047) | M5 |
+| Qualità del disegno | [Precision and Fitness](https://arxiv.org/abs/2110.05375) | M5 |
+| Conformità | [Alignments](https://arxiv.org/abs/2305.05113), [con sincronizzazione](https://arxiv.org/abs/2312.08537) | M6; gli autori segnalano tempi alti sui processi grandi |
+| Tempi | [OPerA](https://arxiv.org/abs/2204.10662) | M7: sincronizzazione, raccolta, ritardo fra oggetti |
+| Simulazione | [SimOC](https://github.com/azizketata/SimOC), già nel catalogo | M9 |
+| Panorama | [rassegna](https://arxiv.org/abs/2311.08795) | tutte |
+
+Letti finora sommari e schede; il testo completo si legge nella milestone che lo usa.
