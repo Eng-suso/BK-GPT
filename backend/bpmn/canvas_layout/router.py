@@ -226,6 +226,7 @@ class _GridIndex:
     def __init__(self, boxes, routes):
         self.boxes = _edges(boxes)
         self.horizontal, self.vertical = [], []
+        self.lines = {}
         for route in routes:
             for w, z in pairwise(route):
                 if w == z:
@@ -241,25 +242,43 @@ class _GridIndex:
         Same value as `segment_hits_box` over the boxes, and grid crossings
         plus `_overlap * _OVERLAP_WEIGHT` summed over the routes.
         """
-        if u[1] == v[1]:
-            y, x1, x2 = u[1], min(u[0], v[0]), max(u[0], v[0])
-            for bx, br, by, bb in self.boxes:
-                if by < y < bb and max(x1, bx) < min(x2, br):
-                    return None
-            crossings = sum(1 for x, y1, y2 in self.vertical if x1 <= x <= x2 and y1 < y < y2)
-            overlaps = sum(
-                1 for py, px1, px2 in self.horizontal if abs(y - py) <= gap and min(x2, px2) - max(x1, px1) > 0
-            )
+        level = u[1] == v[1]
+        if level:
+            at, start, end = u[1], min(u[0], v[0]), max(u[0], v[0])
         else:
-            x, y1, y2 = u[0], min(u[1], v[1]), max(u[1], v[1])
-            for bx, br, by, bb in self.boxes:
-                if bx < x < br and max(y1, by) < min(y2, bb):
-                    return None
-            crossings = sum(1 for py, px1, px2 in self.horizontal if y1 <= py <= y2 and px1 < x < px2)
-            overlaps = sum(
-                1 for px, py1, py2 in self.vertical if abs(x - px) <= gap and min(y2, py2) - max(y1, py1) > 0
-            )
+            at, start, end = u[0], min(u[1], v[1]), max(u[1], v[1])
+        # Every segment of one grid line meets the same few boxes and routes:
+        # they are picked once per line, and the search reads only those.
+        line = self.lines.get((level, at, gap))
+        if line is None:
+            line = self.lines[level, at, gap] = self._line(level, at, gap)
+        blocks, across, beside = line
+        for low, high in blocks:
+            if max(start, low) < min(end, high):
+                return None
+        crossings = 0
+        for place in across:
+            if start <= place <= end:
+                crossings += 1
+        overlaps = 0
+        for low, high in beside:
+            if min(end, high) - max(start, low) > 0:
+                overlaps += 1
         return crossings + overlaps * _OVERLAP_WEIGHT
+
+    def _line(self, level, at, gap):
+        """What the grid line `at` can meet: box spans, crossing routes, routes alongside."""
+        if level:
+            blocks = [(bx, br) for bx, br, by, bb in self.boxes if by < at < bb]
+            crossing, parallel = self.vertical, self.horizontal
+        else:
+            blocks = [(by, bb) for bx, br, by, bb in self.boxes if bx < at < br]
+            crossing, parallel = self.horizontal, self.vertical
+        return (
+            blocks,
+            [place for place, low, high in crossing if low < at < high],
+            [(low, high) for place, low, high in parallel if abs(at - place) <= gap],
+        )
 
 
 def _straight(a, b, out_normal, in_normal):
