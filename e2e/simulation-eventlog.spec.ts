@@ -363,7 +363,7 @@ test("process models: one for each combination of two columns", async ({ page },
   await fixture(page, [ANALYSIS.event_log]);
   await page.goto(`${studio}/dashboard/42?panel=eventLog`);
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
-  await dock(page).getByRole("button", { name: /Disegno dai dati$/ }).click();
+  await dock(page).getByRole("button", { name: /Processo rilevato$/ }).click();
   await dock(page).getByRole("combobox", { name: "Segmentazione" }).selectOption("Tipo documento");
   await dock(page).getByRole("combobox", { name: "Dimensione aggiuntiva" }).selectOption("Sede");
   const table = dock(page).getByRole("region", { name: "Gruppi e modelli" });

@@ -90,10 +90,10 @@ if (!processUrl) {
 }
 
 if (only.includes("models")) {
-  const drawing = dock.getByRole("region", { name: "Disegno dai dati" });
+  const drawing = dock.getByRole("region", { name: "Processo rilevato" });
   const table = drawing.getByRole("region", { name: "Gruppi e modelli" });
   await step("segmentazione", async () => {
-    await goTo("Disegno dai dati");
+    await goTo("Processo rilevato");
     await table.waitFor({ timeout: LONG });
     await drawing.getByRole("combobox", { name: "Segmentazione" }).selectOption("Item Category");
     await drawing.getByRole("combobox", { name: "Dimensione aggiuntiva" }).selectOption("Document Type");
@@ -125,8 +125,8 @@ if (only.includes("models")) {
       await page.goto(`${args.app}${model.url.split("?")[0]}/simulation?panel=eventLog`);
       await dock.getByRole("button", { name: /^BPI_Challenge/ }).first().click();
       await results.waitFor({ timeout: LONG });
-      await goTo("Aderenza al processo");
-      const region = dock.getByRole("region", { name: "Aderenza al processo" });
+      await goTo("Aderenza al modello");
+      const region = dock.getByRole("region", { name: "Aderenza al modello" });
       await region.getByText(/segu(e|ono) il disegno/).waitFor({ timeout: LONG });
       await region.getByText("Dettagli per specialisti").click();
       const lines = flat((await region.innerText()).split("\n")).filter(Boolean);

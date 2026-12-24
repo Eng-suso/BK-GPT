@@ -66,7 +66,7 @@ async function work(file, who) {
     await dockOf(other).getByRole("button", { name: new RegExp(`^${name}`) }).first().click();
     const create = [];
     for (const tab of [page, other]) {
-      await goTo("Disegno dai dati", tab);
+      await goTo("Processo rilevato", tab);
       create.push(dockOf(tab).getByRole("button", { name: /^Crea il processo per/ }));
       await create.at(-1).waitFor();
     }
@@ -77,7 +77,7 @@ async function work(file, who) {
     await page.goto(panel);
     await logs.first().click();
     await results.waitFor();
-    await goTo("Disegno dai dati");
+    await goTo("Processo rilevato");
     await links(page).first().waitFor();
     twice.processes = await links(page).count();
     const drawn = await links(page).first().getAttribute("href");
@@ -123,8 +123,8 @@ async function work(file, who) {
     await page.goto(`${args.app}${drawn.split("?")[0]}/simulation?panel=eventLog`);
     await logs.first().click();
     await results.waitFor();
-    await goTo("Aderenza al processo");
-    const adherence = dock.getByRole("region", { name: "Aderenza al processo" });
+    await goTo("Aderenza al modello");
+    const adherence = dock.getByRole("region", { name: "Aderenza al modello" });
     read.adherence = flat([await adherence.getByText(/segu(e|ono) il disegno/).first().innerText()])[0];
     if (who === "A") await page.screenshot({ path: `${args.out}/${name}-aderenza.jpg`, type: "jpeg", quality: 80 });
   } catch (error) {

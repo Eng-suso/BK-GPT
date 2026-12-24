@@ -36,7 +36,7 @@ const dock = (page: Page) => page.locator('.sim-studio-dock');
 const step = (page: Page, name: string) => dock(page).getByRole('region', { name, exact: true });
 
 async function open(page: Page, name: string) {
-  await dock(page).getByRole('button', { name: new RegExp(`${name}$`) }).click();
+  await dock(page).getByRole('button', { name, exact: true }).click();
   await expect(step(page, name)).not.toHaveAttribute('aria-busy', 'true');
 }
 
@@ -66,7 +66,7 @@ test('un file qualsiasi diventa modello, regole, abbinamenti, diagnosi e scenari
     const other = await context.newPage();
     await other.goto(`${url}/simulation?panel=eventLog`);
     await dock(other).getByRole('button', { name: /^pratiche/ }).click();
-    for (const tab of [page, other]) await open(tab, 'Disegno dai dati');
+    for (const tab of [page, other]) await open(tab, 'Processo rilevato');
     const create = (tab: Page) => dock(tab).getByRole('button', { name: /^Crea il processo per/ });
     await expect(create(other)).toBeVisible();
     await Promise.all([create(page).click(), create(other).click()]);
