@@ -21,6 +21,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from backend.api.route_limits import limited
 from backend.eventlog import drawn_processes, jobs, process_links, storage
 from backend.eventlog.comparisons import UnknownChoice
+from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS
 from backend.eventlog.documents import MAX_KINDS, DocumentKind, Finding
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
 from backend.eventlog.links import Finding as LinkFinding
@@ -34,6 +35,7 @@ from backend.eventlog.service import (
     clean_filename,
     comparison,
     conformance,
+    conformance_cases,
     document_cases,
     documents,
     measured_parameters,
@@ -44,6 +46,7 @@ from backend.rate_limits import FILE_SLOTS, UPLOAD
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     ChooseLinkRequest,
+    ConformanceCasesResponse,
     Delimiter,
     DocumentCasesResponse,
     DrawingDetail,
@@ -280,6 +283,21 @@ def get_event_log_conformance(event_log_id: str) -> EventLogConformanceResponse:
     except EventLogFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except MappingError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/event-logs/{event_log_id}/conformance/cases")
+def list_event_log_conformance_cases(
+    event_log_id: str,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=DEFAULT_MAX_VARIANTS),
+) -> ConformanceCasesResponse:
+    """Le correzioni che servono a ogni caso per seguire il BPMN, chi ne chiede di piu' prima."""
+    try:
+        return conformance_cases(event_log_id, offset=offset, limit=limit)
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except (EventLogFileError, MappingError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

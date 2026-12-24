@@ -34,6 +34,18 @@ Modello:
 - Schermate: `docs/vpt/ux/divisione-processo/`.
 - Prossimo passo: F2, collegamenti salvati e confermabili.
 
+## 2026-12-24 — BENCH-PDC: metodo adattivo per il disegno dai dati — in corso
+
+- Branch / PR: `claude/amazing-cerf-r1fvwc`, PR #299. Meta: 98% su tutte le edizioni → non raggiunta; numeri in `HANDOFF.md`.
+- Iterazioni: 1) quota fissa per i percorsi rari → sbaglia sui log sporchi o su quelli puliti; 2) quota scelta separando casi veri e alterati;
+  3) a parità la quota più alta faceva crollare il 2020 (68), quella in mezzo no (88).
+- Log veri, casi che seguono il disegno: Sepsis 67% → 84%, multe 95% → 100%, BPIC 2012 43% → 100%, con più incroci e meno precisione.
+- Idee prese dagli articoli, senza codice altrui: relazioni pesate (Probabilistic Inductive Miner), regole fra passi (Log Skeleton, in prova).
+- Gate UX: schermate lette, `ux/BENCH-PDC/`. Etichette e fasi leggibili; la fase 2 di Sepsis è larga e va scorsa.
+- Review: `code-review` (5 rilievi, corretti), `simplify` a mano, ast-grep. Skill: code-review, simplify.
+- Decisioni (Sohayb): 2023 e 2024 tenuti da parte; unione subito, il lavoro sul 98% continua.
+- Prossimo passo: regole di distanza e passi ripetuti, poi misura intera sul prodotto.
+
 ## 2026-12-24 — SIM-PRE: event log dalle Fonti, dichiarato e misurato — in attesa della prova col modello
 
 - Branch: `claude/sweet-hopper-l0d8xk`, PR #298. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,

@@ -175,6 +175,7 @@ PROTO-01 restano congelati e non si toccano.
 
 | Blocco | Binario | Meta | Stato |
 | --- | --- | --- | --- |
+| BENCH-PDC disegno dai dati | Ric → Prod | F, positivi e negativi ≥ 98% su tutte le edizioni PDC; ≤ 4 s per log (`PROTOCOL.md` § 14). Obiettivo di ricerca, senza scadenza | in corso |
 | PV-01…04 | PV | 10 interviste a consulenti; formato pilot; willingness to pay; tempo al primo insight misurato | da fare (Sohayb) |
 
 ## Ordine consigliato

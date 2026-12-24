@@ -759,8 +759,8 @@ class PhaseFold:
             out = [flow for flow in self.model.sequenceFlows if flow.sourceRef == node_id]
             if len(into) != 1 or len(out) != 1:
                 continue
-            # Il collegamento verso la fase se ne va, l'altro resta con cio' che riunisce.
-            if into[0].sourceRef in boxes:
+            # Resta il collegamento che riunisce gli altri; se nessuno riunisce, quello lontano dalla fase.
+            if into[0].sourceRef in boxes and not into[0].continues:
                 out[0].sourceRef = into[0].sourceRef
                 out[0].name = out[0].conditionExpression = None
                 self.model.sequenceFlows.remove(into[0])
