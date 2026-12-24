@@ -9,6 +9,8 @@ import type { LogObject, ObjectColumn } from "./eventLogTypes";
 import { useLang } from "./useLang";
 
 const KEY = "simulation.eventLog.objects";
+/** Il limite del backend (`ObjectColumn.name`): anche un'intestazione lunga deve dare un nome valido. */
+const MAX_NAME = 64;
 
 /** Le colonne che indicano un altro oggetto oltre al caso, ognuna con il nome che avrà nelle analisi. */
 export function ObjectColumns({ items, columns, onChange }: {
@@ -27,7 +29,7 @@ export function ObjectColumns({ items, columns, onChange }: {
           <span className="sim-eventlog-attribute-column">{item.column}</span>
           <label className="sim-field">
             <span>{t(`${KEY}.name`)}</span>
-            <input value={item.name} maxLength={64} onChange={(event) => onChange(items.map((one) => (one === item ? { ...one, name: event.target.value } : one)))} />
+            <input value={item.name} maxLength={MAX_NAME} onChange={(event) => onChange(items.map((one) => (one === item ? { ...one, name: event.target.value } : one)))} />
           </label>
           <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.removeColumn", { column: item.column })} onClick={() => onChange(items.filter((one) => one !== item))}>
             <X aria-hidden className="size-3" />
@@ -36,7 +38,7 @@ export function ObjectColumns({ items, columns, onChange }: {
       ))}
       <label className="sim-field">
         <span className="sr-only">{t(`${KEY}.add`)}</span>
-        <select value="" onChange={(event) => event.target.value && onChange([...items, { column: event.target.value, name: event.target.value }])}>
+        <select value="" onChange={(event) => event.target.value && onChange([...items, { column: event.target.value, name: event.target.value.slice(0, MAX_NAME) }])}>
           <option value="">{t(`${KEY}.add`)}</option>
           {free.map((column) => <option key={column} value={column}>{column}</option>)}
         </select>
