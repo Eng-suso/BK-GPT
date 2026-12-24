@@ -157,18 +157,18 @@
     }
   },
   "effort": {
-    "label": "Ragionamento",
+    "label": "Quanto ci pensa",
     "low": {
       "label": "Rapido",
-      "hint": "Risposta veloce. Per domande dirette e correzioni piccole."
+      "hint": "Risponde subito. Per domande dirette e piccole correzioni."
     },
     "medium": {
       "label": "Medio",
-      "hint": "Equilibrio tra tempo e profondità. Va bene per la maggior parte dei turni."
+      "hint": "Ci pensa il giusto. Va bene quasi sempre."
     },
     "high": {
       "label": "Profondo",
-      "hint": "Ragiona di più prima di rispondere. Per analisi e piani complessi."
+      "hint": "Ci mette di più e scrive risposte più lunghe. Per analisi, relazioni e modelli complessi."
     }
   },
   "attach": {
@@ -414,55 +414,67 @@
     "readyHint": "Verifica responsabilità e passaggi prima di generare il diagramma."
   },
   "posture": {
-    "label": "Postura",
+    "label": "Che lavoro stai facendo",
     "autoTag": "auto",
     "auto": {
       "label": "Auto",
-      "hint": "DeliR capisce dal messaggio che lavoro stai facendo."
+      "hint": "Scrivi e basta: DeliR capisce da solo quale di questi lavori ti serve.",
+      "example": "Va bene quasi sempre."
     },
     "desk": {
       "label": "Oggi",
-      "hint": "Cosa richiede la tua attenzione oggi: priorità, rischi, novità."
+      "hint": "Ti dice cosa guardare per primo oggi, con il motivo.",
+      "example": "«Da dove parto stamattina?»"
     },
     "prepare": {
       "label": "Prepara",
-      "hint": "Preparati a un incontro: cosa sappiamo, cosa no, domande da fare."
+      "hint": "Ti prepara a un incontro: cosa sappiamo già e le domande da fare.",
+      "example": "«Domani vedo il responsabile acquisti»"
     },
     "align": {
       "label": "Allinea",
-      "hint": "Dove siamo e cosa non torna nel progetto."
+      "hint": "Ti dice a che punto è il progetto e cosa non torna tra accordi, decisioni e fonti.",
+      "example": "«Siamo in linea con l’incarico?»"
     },
     "analyze": {
       "label": "Analizza",
-      "hint": "Cosa stiamo imparando, anche tra più processi."
+      "hint": "Collega cause e numeri, anche tra più processi, e separa i fatti dalle ipotesi.",
+      "example": "«Perché gli ordini arrivano in ritardo?»"
     },
     "deliver": {
       "label": "Consegna",
-      "hint": "Trasforma il lavoro in qualcosa per il cliente."
+      "hint": "Scrive il testo pronto da mandare al cliente: relazione, sintesi, email.",
+      "example": "«Prepara la sintesi per la direzione»"
     },
     "discover": {
       "label": "Scopri",
-      "hint": "Come funziona davvero il processo: evidenze e contraddizioni."
+      "hint": "Ricostruisce come si lavora davvero, da interviste e documenti, e ti dice cosa manca.",
+      "example": "«Ti carico le interviste che ho fatto»"
     },
     "improve": {
       "label": "Migliora",
-      "hint": "Come farlo meglio, dentro i vincoli: cause, alternative, To-Be."
+      "hint": "Propone come lavorare meglio: cosa cambia, che effetto ha, che rischio porta.",
+      "example": "«Come togliamo le doppie approvazioni?»"
     },
     "validate": {
       "label": "Valida",
-      "hint": "Dimostra che il processo regge: evidenze, vincoli, target."
+      "hint": "Controlla quali passaggi sono provati da una fonte e quali vanno ancora confermati.",
+      "example": "«Posso portarlo al cliente così?»"
     },
     "map": {
       "label": "Modella",
-      "hint": "Costruisci o modifica il modello."
+      "hint": "Disegna o modifica il diagramma e ti racconta cosa è cambiato.",
+      "example": "«Aggiungi il controllo qualità dopo il ricevimento»"
     },
     "review": {
       "label": "Review",
-      "hint": "Controlla che il modello sia scritto bene."
+      "hint": "Rilegge il diagramma e segnala errori e parti mancanti, dal più grave.",
+      "example": "«Controlla se il modello è scritto bene»"
     },
     "compare": {
       "label": "Confronta",
-      "hint": "Cosa cambia tra due versioni, e perché."
+      "hint": "Spiega cosa cambia tra due versioni e che effetto ha sul lavoro.",
+      "example": "«Cosa è diverso rispetto a prima?»"
     }
   },
   "autonomy": {

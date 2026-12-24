@@ -2,16 +2,12 @@
   "architecture": {
     "tab": "Map and chain",
     "landscape": "Company process landscape",
-    "landscapeDescription": "Explore by area or macroprocess, and follow handoffs across flows.",
+    "landscapeDescription": "Move processes, rename areas and drag a process into another area to reclassify it.",
     "projectDependencies": "Interdependencies",
     "graphScope": "Dependency map scope",
     "onlyProject": "Project",
     "wholeCompany": "Whole company",
     "areas": "Business areas",
-    "areaNetwork": "Handoffs between areas",
-    "areaReceives": "Receives from {{area}}",
-    "areaSends": "Hands over to {{area}}",
-    "noAreaLinks": "No cross-area handoffs were found in the available flows.",
     "macros": "Macroprocesses",
     "area": "Business area",
     "areaHint": "The area that owns this process, such as Purchasing or Finance.",
@@ -19,44 +15,37 @@
     "addMacro": "Add macroprocess",
     "removeMacro": "Remove {{name}}",
     "placement": "Area and macroprocesses",
-    "editPlacement": "Classify {{name}}",
     "unplacedArea": "Area to be assigned",
     "independent": "Independent processes",
     "searchLandscape": "Find a process",
     "noSearch": "No process matches your search.",
     "landscapeError": "Could not load the company’s processes.",
     "partialCompany": "The company map is unavailable. Showing the project’s processes.",
-    "areaCount_one": "{{count}} area",
-    "areaCount_other": "{{count}} areas",
-    "macroCount_one": "{{count}} macroprocess",
-    "macroCount_other": "{{count}} macroprocesses",
     "overview": "Process dependency map",
-    "overviewDescription": "Follow work across processes and open the point you want to improve.",
-    "suggestedLegend": "Suggested from matching flow events · needs verification",
+    "suggestedLegend": "DeliR recognised these handoffs from the diagrams. Check they are right.",
     "emptyLinks": "No handoffs recognized in the available flows.",
     "processCount_one": "{{count}} process",
     "processCount_other": "{{count}} processes",
-    "linkCount_one": "{{count}} handoff",
-    "linkCount_other": "{{count}} handoffs",
     "title": "Process architecture",
-    "description": "Find a process in its area and open its chain of work.",
+    "description": "Processes by area and the work handed between them. Pick one to see its details.",
     "map": "Project map",
     "chain": "Process chain",
     "chainFocus": "Around {{process}}",
-    "downstreamHint": "If an alternative changes what is handed over or when it arrives, check the effect with the receiving process.",
     "empty": "Add a process to build the map.",
     "noOwner": "Owner to be assigned",
-    "chainDescription": "DeliR suggests a handoff when the outcome of one process has the same name as the input of another, then checks it against the data.",
     "loading": "Reading process flows…",
     "partial": "Some flows are unavailable. The handoffs shown cover only models that could be read.",
     "input": "Receives",
     "output": "Hands over",
-    "noEvents": "The saved flow has no named events.",
-    "suggested": "Needs verification",
-    "noMatch": "No matching event",
     "openChain": "Open chain",
     "openFlow": "Open flow",
-    "design": "Design the To-Be"
+    "design": "Design the To-Be",
+    "moveError": "The process could not be moved. Try again.",
+    "renameError": "The name could not be changed. Try again.",
+    "layoutError": "The position of the boxes was not saved.",
+    "moved": "{{name}} is now in “{{group}}”",
+    "noNeighbors": "No other process recognised before or after this one. DeliR links them when one’s outcome has the same name as the other’s input.",
+    "chainHint": "Before and after this process. Pick a box to follow the chain."
   },
   "breadcrumb": {
     "projects": "Projects",
@@ -109,9 +98,7 @@
       "openChat": "Open chat",
       "choose": "Choose process",
       "discuss": "Open discussion",
-      "setNext": "Set the next step",
       "coverage": "Process completeness for {{name}}",
-      "estimate": "Estimated progress",
       "openProcess": "Open process",
       "edit": "Edit project"
     },
@@ -136,7 +123,7 @@
     },
     "milestones": {
       "empty": "No milestones recorded",
-      "emptyDescription": "Milestones say what closes each stage of the engagement. Add them from \"Edit project\", or ask for them in chat.",
+      "emptyDescription": "Milestones say what closes each part of the engagement. Add them with the pencil, or ask in chat.",
       "reached": "{{done}} of {{total}} reached",
       "progressLabel": "Milestones reached",
       "planned": "Still ahead",
@@ -147,7 +134,7 @@
     },
     "sources": {
       "empty": "No linked sources",
-      "emptyDescription": "Documents, interviews, recordings and exports the reconstruction rests on. The agent records them as you hand them over, or you do from the project chat.",
+      "emptyDescription": "Upload documents, interviews and recordings here: DeliR reads them and uses them in its answers.",
       "search": "Search sources…",
       "type": "Type",
       "shown": "{{shown}} of {{total}} sources",
@@ -254,10 +241,8 @@
     "panel": {
       "summary": "Project summary",
       "openIssues": "Open issues",
-      "milestones": "Milestones",
-      "deliverables": "Deliverables",
       "actions": "Quick actions",
-      "nextStep": "Next step",
+      "nextStep": "Next activities",
       "openProject": "Open project",
       "selectPrompt": "Select a project to see its details.",
       "lead": "Lead",
@@ -265,12 +250,27 @@
       "noDates": "Not set"
     },
     "objective": {
-      "add": "Add objective",
       "empty": "No objective recorded. While it stays empty, the project chat knows the container but not the mandate."
     },
     "missing": {
       "title": "This project does not exist",
       "body": "The address points to a project that is not there: it may be an old link, or a deleted project."
+    },
+    "sections": {
+      "edit": "Edit: {{section}}",
+      "standing": "Where we are",
+      "frame": "Who and when",
+      "steps": "What to do",
+      "questions": "Questions to settle",
+      "noSteps": "Nothing to do for now. DeliR suggests it when you discuss it in chat, or write it yourself.",
+      "noIssues": "No open questions."
+    },
+    "tracking": {
+      "delir": "Updated by DeliR",
+      "delirReason": "DeliR: {{reason}}",
+      "consultant": "Set by hand.",
+      "release": "Let DeliR update it",
+      "editHint": "What you change here stays fixed: DeliR leaves it alone until you hand it back."
     }
   },
   "state": {
@@ -301,7 +301,7 @@
       "objective": "Why the engagement exists and what closes it. This is the brief the project chat reads as its mandate.",
       "phase": "Where the engagement sits in its lifecycle.",
       "status": "How delivery is going.",
-      "nextStep": "The next concrete action, not the end goal.",
+      "nextStep": "One thing to do per line, most urgent first.",
       "clientsUnavailable": "Client list unavailable: check that the backend is running.",
       "lead": "Who runs this engagement. Leave empty when it is not decided yet.",
       "datesOutOfOrder": "The end precedes the start: check the dates."
@@ -396,7 +396,7 @@
         "updated": "Process “{{name}}” updated."
       },
       "createDescription": "Creates the process record and its empty BPMN model. It draws nothing.",
-      "editDescription": "Edits the record. The BPMN model content is left untouched."
+      "editDescription": "Name, status and owner. The diagram stays as it is."
     }
   },
   "passages": {
@@ -415,7 +415,7 @@
       "seen": "Seen in data",
       "contradicted": "Contradicted by data"
     },
-    "summary": "{{seen}} of {{total}} arrows are backed by data.",
+    "summary": "Arrows backed by data: {{seen}} of {{total}}.",
     "indirect_one": "One more link goes through a process in between, so it is not drawn.",
     "indirect_other": "{{count}} more links go through a process in between, so they are not drawn.",
     "pair": "{{from}} → {{to}}",

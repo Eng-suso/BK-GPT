@@ -45,6 +45,7 @@ async function open(page: Page, info: TestInfo) {
       ],
       separate,
     } });
+    if (path.endsWith("/map-layout")) return route.fulfill({ json: { views: {} } });
     if (path.endsWith("/cases")) return route.fulfill({ json: { total: 10, cases: [
       { code: "po4501", from_case: "RIC-1", from_end: "2026-03-02T09:30:00Z", to_case: null, to_start: null },
     ] } });
@@ -71,16 +72,16 @@ async function open(page: Page, info: TestInfo) {
 test("the arrows of the map say what the data shows", async ({ page }, info) => {
   const { landscape, calls } = await open(page, info);
   // Fra le aree: due viste nei dati, una smentita, una da verificare.
-  const edges = (tone: string) => landscape.locator(`.visual-flow-edges > path[data-tone='${tone}']`);
+  const edges = (tone: string) => landscape.locator(`.board-link[data-tone='${tone}']`);
   await expect(edges("green")).toHaveCount(2);
   await expect(edges("red")).toHaveCount(1);
-  await expect(landscape.locator(".visual-flow-edges > path")).toHaveCount(4);
+  await expect(landscape.locator(".board-link")).toHaveCount(4);
   await expect(landscape.getByText("Smentito dai dati", { exact: true })).toBeVisible();
 
   await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
   const list = page.getByRole("region", { name: "Che cosa dicono i dati" });
   await expect(list.getByRole("listitem").filter({ hasText: "Richieste" }).first()).toContainText("Confermato dai dati");
-  await expect(list).toContainText("2 frecce su 4 hanno la prova nei dati.");
+  await expect(list).toContainText("Frecce con la prova nei dati: 2 su 4.");
   await expect(list).toContainText("Un altro collegamento passa da un processo in mezzo");
   await expect(list.locator("li", { hasText: "Trovato nei dati" })).toContainText("Nessuno l’aveva disegnato");
   await expect(list.locator("li", { hasText: "Smentito dai dati" })).toContainText("di solito Fatture comincia prima di Ricezione");
@@ -105,6 +106,7 @@ test("the chain of a process tells each handoff with its proof", async ({ page }
   await expect(page.getByRole("heading", { name: "Architettura dei processi" })).toBeVisible({ timeout: 40_000 });
   await page.getByRole("button", { name: "Apri catena", exact: true }).first().click();
   await expect(page.getByText("Confermato dai dati", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Catena di lavoro" }).locator(".board-link[data-tone='green']")).toHaveCount(1);
   await expect(page.getByText(/1000 casi di Ordini su 1000 arrivano da Richieste/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("catena.png"), fullPage: true, animations: "disabled", scale: "css" });
 });

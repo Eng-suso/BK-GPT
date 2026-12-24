@@ -2,16 +2,12 @@
   "architecture": {
     "tab": "Mappa e catena",
     "landscape": "Mappa dei processi aziendali",
-    "landscapeDescription": "Esplora per area o macroprocesso e segui i passaggi tra flussi.",
+    "landscapeDescription": "Sposta i processi, rinomina le aree e trascina un processo in un’altra area per riclassificarlo.",
     "projectDependencies": "Interdipendenze",
     "graphScope": "Perimetro delle interdipendenze",
     "onlyProject": "Progetto",
     "wholeCompany": "Tutta l’azienda",
     "areas": "Aree aziendali",
-    "areaNetwork": "Passaggi tra le aree",
-    "areaReceives": "Riceve da {{area}}",
-    "areaSends": "Consegna a {{area}}",
-    "noAreaLinks": "Nessun passaggio tra aree rilevato nei flussi disponibili.",
     "macros": "Macroprocessi",
     "area": "Area aziendale",
     "areaHint": "L’area a cui appartiene il processo, ad esempio Acquisti o Amministrazione.",
@@ -19,44 +15,37 @@
     "addMacro": "Aggiungi macroprocesso",
     "removeMacro": "Rimuovi {{name}}",
     "placement": "Area e macroprocessi",
-    "editPlacement": "Classifica {{name}}",
     "unplacedArea": "Area da definire",
     "independent": "Processi autonomi",
     "searchLandscape": "Cerca un processo",
     "noSearch": "Nessun processo corrisponde alla ricerca.",
     "landscapeError": "Impossibile leggere i processi dell’azienda.",
     "partialCompany": "La mappa aziendale non è disponibile. Stai vedendo i processi del progetto.",
-    "areaCount_one": "{{count}} area",
-    "areaCount_other": "{{count}} aree",
-    "macroCount_one": "{{count}} macroprocesso",
-    "macroCount_other": "{{count}} macroprocessi",
     "overview": "Mappa delle interdipendenze",
-    "overviewDescription": "Segui il lavoro tra i processi e apri il punto in cui vuoi intervenire.",
-    "suggestedLegend": "Passaggio suggerito dagli eventi del flusso · da verificare",
+    "suggestedLegend": "DeliR ha riconosciuto questi passaggi dai diagrammi. Controlla che siano giusti.",
     "emptyLinks": "Nessun passaggio riconosciuto nei flussi disponibili.",
     "processCount_one": "{{count}} processo",
     "processCount_other": "{{count}} processi",
-    "linkCount_one": "{{count}} passaggio",
-    "linkCount_other": "{{count}} passaggi",
     "title": "Architettura dei processi",
-    "description": "Trova il processo nella sua area e apri la catena di lavoro.",
+    "description": "I processi per area e i passaggi di lavoro tra loro. Scegline uno per vederne i dettagli.",
     "map": "Mappa del progetto",
     "chain": "Catena di lavoro",
     "chainFocus": "Intorno a {{process}}",
-    "downstreamHint": "Se un’alternativa cambia ciò che consegni o quando arriva, verifica l’effetto con il processo che riceve.",
     "empty": "Aggiungi un processo per costruire la mappa.",
     "noOwner": "Responsabile da definire",
-    "chainDescription": "DeliR propone un passaggio quando l’esito di un processo ha lo stesso nome dell’ingresso di un altro, poi lo controlla nei dati.",
     "loading": "Lettura dei flussi in corso…",
     "partial": "Alcuni flussi non sono disponibili. I passaggi mostrati coprono solo i modelli letti.",
     "input": "Riceve",
     "output": "Consegna",
-    "noEvents": "Nessun evento nominato nel flusso salvato.",
-    "suggested": "Da verificare",
-    "noMatch": "Nessuna corrispondenza",
     "openChain": "Apri catena",
     "openFlow": "Apri flusso",
-    "design": "Progetta il To-Be"
+    "design": "Progetta il To-Be",
+    "moveError": "Non è stato possibile spostare il processo. Riprova.",
+    "renameError": "Non è stato possibile cambiare il nome. Riprova.",
+    "layoutError": "La posizione dei riquadri non è stata salvata.",
+    "moved": "{{name}} ora è in «{{group}}»",
+    "noNeighbors": "Nessun altro processo riconosciuto prima o dopo questo. DeliR li collega quando l’esito di uno ha lo stesso nome dell’ingresso dell’altro.",
+    "chainHint": "Prima e dopo questo processo. Scegli un riquadro per seguire la catena."
   },
   "breadcrumb": {
     "projects": "Progetti",
@@ -109,9 +98,7 @@
       "openChat": "Apri chat",
       "choose": "Scegli processo",
       "discuss": "Apri discussione",
-      "setNext": "Definisci il prossimo passo",
       "coverage": "Completezza del processo {{name}}",
-      "estimate": "Avanzamento stimato",
       "openProcess": "Apri processo",
       "edit": "Modifica progetto"
     },
@@ -135,8 +122,8 @@
       "empty": "Nessun processo in scope"
     },
     "milestones": {
-      "empty": "Nessuna milestone registrata",
-      "emptyDescription": "Le milestone dicono cosa chiude ogni tappa dell'incarico. Aggiungile da «Modifica progetto», o chiedile in chat.",
+      "empty": "Nessuna tappa ancora",
+      "emptyDescription": "Le tappe dicono cosa chiude ogni parte dell’incarico. Aggiungile con la matita, o chiedile in chat.",
       "reached": "{{done}} di {{total}} raggiunte",
       "progressLabel": "Milestone raggiunte",
       "planned": "Da raggiungere",
@@ -147,7 +134,7 @@
     },
     "sources": {
       "empty": "Nessuna fonte collegata",
-      "emptyDescription": "Documenti, interviste, registrazioni ed export su cui poggia la ricostruzione. Le registra l'agente quando le ricevi, o tu dalla chat di progetto.",
+      "emptyDescription": "Carica qui documenti, interviste e registrazioni: DeliR li legge e li usa nelle risposte.",
       "search": "Cerca fonti…",
       "type": "Tipo",
       "shown": "{{shown}} di {{total}} fonti",
@@ -254,10 +241,8 @@
     "panel": {
       "summary": "Riepilogo progetto",
       "openIssues": "Punti aperti",
-      "milestones": "Milestone",
-      "deliverables": "Deliverable",
       "actions": "Azioni rapide",
-      "nextStep": "Prossimo passo",
+      "nextStep": "Prossime attività",
       "openProject": "Apri progetto",
       "selectPrompt": "Seleziona un progetto per vederne il dettaglio.",
       "lead": "Referente",
@@ -265,12 +250,27 @@
       "noDates": "Non definito"
     },
     "objective": {
-      "add": "Aggiungi obiettivo",
       "empty": "Nessun obiettivo registrato. Finché resta vuoto, la chat di progetto conosce il contenitore ma non il mandato."
     },
     "missing": {
       "title": "Questo incarico non esiste",
       "body": "L'indirizzo punta a un incarico che non c'è: può essere un link vecchio, o un incarico eliminato."
+    },
+    "sections": {
+      "edit": "Modifica: {{section}}",
+      "standing": "A che punto siamo",
+      "frame": "Chi e quando",
+      "steps": "Cosa fare",
+      "questions": "Domande da chiarire",
+      "noSteps": "Niente da fare per ora. DeliR lo propone quando ne parli in chat, o scrivilo tu.",
+      "noIssues": "Nessuna domanda aperta."
+    },
+    "tracking": {
+      "delir": "Aggiornato da DeliR",
+      "delirReason": "DeliR: {{reason}}",
+      "consultant": "Fissato a mano.",
+      "release": "Lascia aggiornare a DeliR",
+      "editHint": "Ciò che cambi qui resta fisso: DeliR non lo tocca finché non glielo restituisci."
     }
   },
   "state": {
@@ -293,7 +293,7 @@
       "status": "Stato",
       "progress": "Avanzamento (%)",
       "nextStep": "Prossimo passo",
-      "milestones": "Milestone",
+      "milestones": "Tappe",
       "deliverables": "Deliverable",
       "openIssues": "Punti aperti"
     },
@@ -301,7 +301,7 @@
       "objective": "Perché l'incarico esiste e cosa lo chiude. È il brief che la chat di progetto legge come proprio mandato.",
       "phase": "Dove si trova l'incarico nel suo ciclo di vita.",
       "status": "Come sta andando la consegna.",
-      "nextStep": "La prossima azione concreta, non l'obiettivo finale.",
+      "nextStep": "Una cosa da fare per riga, la più urgente per prima.",
       "clientsUnavailable": "Elenco clienti non disponibile: verifica che il backend sia attivo.",
       "lead": "Chi segue l'incarico. Lascia vuoto se non è ancora deciso.",
       "datesOutOfOrder": "La fine precede l'inizio: controlla le date."
@@ -315,7 +315,7 @@
     "list": {
       "add": "Aggiungi voce",
       "remove": "Rimuovi voce",
-      "emptyMilestones": "Nessuna milestone.",
+      "emptyMilestones": "Nessuna tappa",
       "emptyDeliverables": "Nessun deliverable.",
       "emptyOpenIssues": "Nessun punto aperto."
     },
@@ -396,7 +396,7 @@
         "updated": "Processo «{{name}}» aggiornato."
       },
       "createDescription": "Crea il record del processo e il suo modello BPMN vuoto. Non disegna nulla.",
-      "editDescription": "Modifica il record. Il contenuto del modello BPMN non viene toccato."
+      "editDescription": "Nome, stato e responsabile. Il diagramma resta com’è."
     }
   },
   "passages": {
@@ -415,7 +415,7 @@
       "seen": "Visto nei dati",
       "contradicted": "Smentito dai dati"
     },
-    "summary": "{{seen}} frecce su {{total}} hanno la prova nei dati.",
+    "summary": "Frecce con la prova nei dati: {{seen}} su {{total}}.",
     "indirect_one": "Un altro collegamento passa da un processo in mezzo: non è disegnato.",
     "indirect_other": "Altri {{count}} collegamenti passano da un processo in mezzo: non sono disegnati.",
     "pair": "{{from}} → {{to}}",

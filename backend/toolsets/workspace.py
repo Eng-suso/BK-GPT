@@ -11,10 +11,17 @@ from backend.security import get_current_consultant_id
 from backend.agents.scope_guard import assert_project_in_scope
 from backend.toolsets.common import format_workspace_result
 from backend.schemas.workspace import IsoDate
+from backend.workspace_services.brief_writing import (
+    DELIVERABLES_DESCRIPTION,
+    NEXT_STEP_DESCRIPTION,
+    OPEN_ISSUES_DESCRIPTION,
+    brief_problems,
+)
 from backend.workspace_defaults import (
     CLIENT_STATUS_DESCRIPTION,
     PROCESS_STAGE_DESCRIPTION,
     PROCESS_STATUS_DESCRIPTION,
+    PROJECT_TRACKED_FIELDS,
     PROJECT_OBJECTIVE_DESCRIPTION,
     PROJECT_PHASE_DESCRIPTION,
     PROJECT_STATUS_DESCRIPTION,
@@ -203,13 +210,13 @@ class ProjectRecordInput(BaseModel):
     phase: ProjectPhase | None = Field(default=None, description=PROJECT_PHASE_DESCRIPTION)
     status: ProjectStatus | None = Field(default=None, description=PROJECT_STATUS_DESCRIPTION)
     progress: int = Field(default=0, description="Completion percentage, 0-100.")
-    next_step: str | None = Field(default=None, description="The next concrete step, when the user stated it.")
+    next_step: str | None = Field(default=None, description=NEXT_STEP_DESCRIPTION)
     milestones: list[MilestoneInput | str] = Field(
         default_factory=list,
         description=MILESTONES_DESCRIPTION,
     )
-    open_issues: list[str] = Field(default_factory=list, description="Open issues or blockers, when stated.")
-    deliverables: list[str] = Field(default_factory=list, description="Expected deliverables, when stated.")
+    open_issues: list[str] = Field(default_factory=list, description=OPEN_ISSUES_DESCRIPTION)
+    deliverables: list[str] = Field(default_factory=list, description=DELIVERABLES_DESCRIPTION)
 
 
 class ProjectUpdateInput(BaseModel):
@@ -236,18 +243,18 @@ class ProjectUpdateInput(BaseModel):
     phase: ProjectPhase | None = Field(default=None, description=PROJECT_PHASE_DESCRIPTION)
     status: ProjectStatus | None = Field(default=None, description=PROJECT_STATUS_DESCRIPTION)
     progress: int | None = Field(default=None, description="Completion percentage, 0-100.")
-    next_step: str | None = Field(default=None, description="The next concrete step.")
+    next_step: str | None = Field(default=None, description=NEXT_STEP_DESCRIPTION)
     milestones: list[MilestoneInput | str] | None = Field(
         default=None,
         description=MILESTONES_REPLACEMENT_DESCRIPTION,
     )
     open_issues: list[str] | None = Field(
         default=None,
-        description="Full replacement list of open issues. Send every entry you want kept.",
+        description="Full replacement list: send every entry you want kept. " + OPEN_ISSUES_DESCRIPTION,
     )
     deliverables: list[str] | None = Field(
         default=None,
-        description="Full replacement list of deliverables. Send every entry you want kept.",
+        description="Full replacement list: send every entry you want kept. " + DELIVERABLES_DESCRIPTION,
     )
 
 
@@ -783,6 +790,21 @@ def manage_client_record(
     )
 
 
+def _rewrite_shorter(action: str, problems: list[str], project_id: str | None = None) -> str:
+    """Il rifiuto che chiede voci piu' corte: niente e' stato scritto."""
+    return enterprise_tool_result(
+        status="error",
+        action=action,
+        entity_type="project",
+        entity_id=project_id,
+        summary=(
+            "Niente e' stato salvato: il consulente deve capire queste voci in un colpo d'occhio. "
+            "Riscrivile e richiama subito il tool con tutti i campi."
+        ),
+        warnings=problems,
+    )
+
+
 @tool(args_schema=ProjectRecordInput)
 def create_workspace_project(
     client_id: str,
@@ -808,6 +830,9 @@ def create_workspace_project(
     update_workspace_project - nor when the client has to be created too, which
     is create_initial_workspace_setup.
     """
+    problems = brief_problems(next_step=next_step, open_issues=open_issues, deliverables=deliverables)
+    if problems:
+        return _rewrite_shorter("create_workspace_project", problems)
     gated = _gate_workspace_write(
         "create_workspace_project",
         {
@@ -894,6 +919,10 @@ def update_workspace_project(
     # progetto dello stesso tenant.
     assert_project_in_scope(project_id)
 
+    problems = brief_problems(next_step=next_step, open_issues=open_issues, deliverables=deliverables)
+    if problems:
+        return _rewrite_shorter("update_workspace_project", problems, project_id)
+
     try:
         project = workspace_database.update_project(
             project_id=project_id,
@@ -909,6 +938,8 @@ def update_workspace_project(
             milestones=milestone_payload(milestones),
             open_issues=open_issues,
             deliverables=deliverables,
+            decided_by="delir",
+            reasons=dict.fromkeys(PROJECT_TRACKED_FIELDS, "Dalla chat di progetto"),
         )
     except ValueError as exc:
         return enterprise_tool_result(
