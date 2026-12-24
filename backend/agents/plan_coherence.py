@@ -260,8 +260,9 @@ def _same_answers(one: Mapping[str, Any], other: Mapping[str, Any]) -> list[list
     """Gli esiti che le due decisioni hanno in comune; niente se non bastano a dirle uguali.
 
     "Approvata" e "Richiesta approvata" sono la stessa risposta, "Approvata" e "Non
-    approvata" no. Fra due scelte a due vie, riconosciuta una risposta l'altra e'
-    quella che resta.
+    approvata" no. Una parola che sta in tutte le risposte ("richiesta") non ne
+    distingue nessuna, e non conta. Fra due scelte a due vie, riconosciuta una
+    risposta l'altra e' quella che resta.
     """
     left = [str(item["label"]) for item in one["outcome_details"]]
     right = [str(item["label"]) for item in other["outcome_details"]]
@@ -269,6 +270,12 @@ def _same_answers(one: Mapping[str, Any], other: Mapping[str, Any]) -> list[list
     def denied(label: str) -> bool:
         return bool({"no", "non"} & set(re.findall(r"\w+", label.casefold())))
 
+    def telling(labels: list[str]) -> dict[str, set[str]]:
+        stems = {label: content_stems(label) for label in labels}
+        shared = set.intersection(*stems.values()) if len(stems) > 1 else set()
+        return {label: own - shared for label, own in stems.items()}
+
+    ours, theirs = telling(left), telling(right)
     pairs: list[list[str]] = []
     for label in left:
         match = next(
@@ -277,7 +284,7 @@ def _same_answers(one: Mapping[str, Any], other: Mapping[str, Any]) -> list[list
                 for name in right
                 if name not in {pair[1] for pair in pairs}
                 and denied(name) == denied(label)
-                and content_stems(name) & content_stems(label)
+                and theirs[name] & ours[label]
             ),
             None,
         )
