@@ -189,13 +189,13 @@
     },
     "dashboard": {
       "throughput": "Throughput",
-      "avgCycle": "Attraversamento medio",
+      "avgCycle": "Tempo di attraversamento medio",
       "costAccrued": "Costo accumulato",
       "throughputChart": "Throughput orario",
       "loadChart": "Casi attivi e in coda",
       "loadCaption": "La coda arriva a un massimo di {{peak}} casi.",
       "costChart": "Costo accumulato",
-      "cycleChart": "Attraversamento medio",
+      "cycleChart": "Tempo di attraversamento medio",
       "perActivity": "Carico per attività",
       "perResource": "Utilizzo per risorsa",
       "peakQueue": "Coda massima",
@@ -215,12 +215,12 @@
       "needTwo": "Servono almeno due simulazioni completate",
       "needTwoHint": "Esegui un secondo scenario, poi confrontali qui.",
       "kpi": {
-        "cycleAvg": "Durata media di un caso (cycle time)",
-        "cycleP95": "Cycle time P95",
-        "waitAvg": "Attesa media",
-        "costPerCase": "Costo per caso",
-        "throughput": "Ritmo di chiusura (throughput)",
-        "busiestResource": "Risorsa più carica"
+        "cycleAvg": "Tempo di attraversamento medio",
+        "cycleP95": "Tempo di attraversamento, 95° percentile",
+        "waitAvg": "Tempo di attesa medio",
+        "costPerCase": "Costo medio per caso",
+        "throughput": "Throughput",
+        "busiestResource": "Risorsa con utilizzo massimo"
       },
       "replicationDelta": "Differenza sulle ripetizioni",
       "pairedGroups": "A ripetuto {{a}} volte, B {{b}}, con gli stessi seed: ogni ripetizione di B si confronta con la sua gemella di A.",
@@ -857,19 +857,19 @@
       "bottleneck": "Collo di bottiglia",
       "bottleneckDetail": "{{wait}} di attesa media, il {{share}} del tempo di attraversamento.",
       "cases": "Casi completati",
-      "cycleTime": "Attraversamento medio",
+      "cycleTime": "Tempo di attraversamento medio",
       "waitingShare": "di cui {{share}} in attesa",
-      "waitingTime": "Attesa media",
-      "processingTime": "Lavoro medio",
-      "costPerCase": "Costo medio / caso",
-      "busiestResource": "Risorsa più carica",
+      "waitingTime": "Tempo di attesa medio",
+      "processingTime": "Tempo di lavorazione medio",
+      "costPerCase": "Costo medio per caso",
+      "busiestResource": "Risorsa con utilizzo massimo",
       "totalCost": "Totale {{total}}",
-      "resourceLoad": "Carico risorse",
+      "resourceLoad": "Utilizzo delle risorse",
       "table": {
         "activity": "Attività",
         "volume": "Volume",
         "waiting": "Attesa media",
-        "processing": "Lavoro medio",
+        "processing": "Lavorazione media",
         "cycle": "Attraversamento",
         "cost": "Costo medio"
       },
@@ -896,10 +896,10 @@
       "replicationFailed_other": "{{count}} non sono riuscite.",
       "replicationValue": "{{mean}} ± {{half}}",
       "replicationKpi": {
-        "cycle": "Durata media del caso",
-        "waiting": "Attesa media",
-        "costPerCase": "Costo per caso",
-        "throughput": "Casi completati all'ora"
+        "cycle": "Tempo di attraversamento medio",
+        "waiting": "Tempo di attesa medio",
+        "costPerCase": "Costo medio per caso",
+        "throughput": "Throughput (casi/ora)"
       },
       "replicationHint": "Media di {{count}} ripetizioni, con l'intervallo al 95%: il valore vero sta lì dentro con buona confidenza.",
       "replicationWaiting": "L'intervallo compare quando almeno due ripetizioni sono completate.",
@@ -1041,11 +1041,11 @@
       "metricLabel": "Metrica",
       "metric": {
         "wait": "Attesa",
-        "work": "Lavoro",
+        "work": "Lavorazione",
         "utilization": "Utilizzo",
         "cost": "Costo",
         "volume": "Volume",
-        "cycleShare": "Contributo al ciclo"
+        "cycleShare": "Quota del tempo di attraversamento"
       },
       "legendLow": "basso",
       "legendHigh": "alto",
@@ -1135,7 +1135,7 @@
       "cancel": "Annulla",
       "edit": "Modifica canvas",
       "addWidget": "Aggiungi analisi",
-      "libraryTitle": "Cosa vuoi sapere?",
+      "libraryTitle": "Indicatori",
       "libraryHint": "Scegli una visualizzazione e configurane metrica, dimensioni e stile.",
       "settings": "Elemento selezionato",
       "inspector": "Impostazioni del riquadro",
@@ -1187,14 +1187,14 @@
       "metric": {
         "active": "Casi in corso",
         "queued": "Casi in coda",
-        "completed": "Casi conclusi",
-        "throughput": "Ritmo di chiusura",
+        "completed": "Casi completati",
+        "throughput": "Casi completati per periodo",
         "cost": "Costo totale",
-        "cycle": "Durata media di un caso",
-        "activityActive": "Lavoro in corso per attività",
-        "activityQueued": "Coda per attività",
-        "activityDone": "Volte per attività",
-        "resourceBusy": "Occupazione delle risorse"
+        "cycle": "Tempo di attraversamento medio",
+        "activityActive": "Casi in lavorazione per attività",
+        "activityQueued": "Casi in coda per attività",
+        "activityDone": "Esecuzioni per attività",
+        "resourceBusy": "Utilizzo delle risorse"
       },
       "kind": {
         "line": "Linee",
@@ -1245,16 +1245,16 @@
       "chooseActivity": "Seleziona attività",
       "boundActivity": "Attività associata",
       "question": {
-        "cycle": "Quanto dura un caso?",
-        "throughput": "A che ritmo chiudiamo i casi?",
-        "completed": "Quanti casi abbiamo chiuso?",
-        "active": "Quanti casi sono aperti?",
-        "queued": "Quanti casi sono fermi in coda?",
-        "activityQueued": "Dove si formano le code?",
-        "activityActive": "Su cosa si sta lavorando?",
-        "activityDone": "Quante volte si fa ogni attività?",
-        "resourceBusy": "Chi è più occupato?",
-        "cost": "Quanto costa il processo?"
+        "cycle": "Tempo di attraversamento medio",
+        "throughput": "Casi completati per periodo",
+        "completed": "Casi completati",
+        "active": "Casi in corso",
+        "queued": "Casi in coda",
+        "activityQueued": "Casi in coda per attività",
+        "activityActive": "Casi in lavorazione per attività",
+        "activityDone": "Esecuzioni per attività",
+        "resourceBusy": "Utilizzo delle risorse",
+        "cost": "Costo totale"
       },
       "hint": {
         "cycle": "Dall’inizio alla fine, casi chiusi",
@@ -1270,21 +1270,21 @@
       },
       "reading": {
         "cycle": "in media per caso",
-        "throughput": "ritmo recente",
-        "completed": "casi chiusi finora",
-        "active": "casi aperti",
+        "throughput": "valore corrente",
+        "completed": "casi completati",
+        "active": "casi in corso",
         "queued": "casi in coda",
         "activityQueued": "casi in coda",
         "activityActive": "casi in lavorazione",
-        "activityDone": "lavorazioni completate",
-        "resourceBusy": "occupazione media",
-        "cost": "speso finora",
+        "activityDone": "esecuzioni completate",
+        "resourceBusy": "utilizzo medio",
+        "cost": "costo cumulato",
         "throughputFinal": "sull’intera esecuzione"
       },
       "group": {
-        "time": "Tempi e ritmo",
+        "time": "Tempi e volumi",
         "load": "Carico e code",
-        "people": "Persone e costi"
+        "people": "Risorse e costi"
       },
       "view": {
         "area": "Andamento",
@@ -1338,7 +1338,7 @@
         "activity": "Attività",
         "resource": "Risorsa"
       },
-      "ask": "Cosa vuoi sapere",
+      "ask": "Indicatore",
       "whichActivity": "Quale attività",
       "activityFromDiagram": "Quella selezionata nel disegno",
       "showAs": "Come mostrarlo",
@@ -1357,7 +1357,7 @@
         "activityQueued": "Lunghezza della coda",
         "activityActive": "WIP per attività",
         "activityDone": "Frequenza",
-        "resourceBusy": "Utilizzazione",
+        "resourceBusy": "Resource utilization",
         "cost": "Costo cumulato"
       },
       "method": {
@@ -1397,7 +1397,7 @@
       "selectionHint": "La selezione collega il processo ai grafici che seguono il filtro. I KPI generali restano riferiti all’intero processo.",
       "editActivity": "Modifica parametri dell’attività",
       "followSelection": "Segui la selezione del canvas",
-      "startQuestion": "Parti dalla domanda che vuoi approfondire",
+      "startQuestion": "Seleziona un’analisi",
       "tool": {
         "scenario": "Scenario",
         "overview": "Risultati",
@@ -1408,9 +1408,9 @@
         "scenarios": "Workspace"
       },
       "question": {
-        "activityQueued": "Dove si accumulano le code?",
-        "resourceBusy": "Quali risorse sono occupate?",
-        "throughput": "Come cambia il throughput?"
+        "activityQueued": "Casi in coda per attività",
+        "resourceBusy": "Utilizzo delle risorse",
+        "throughput": "Andamento dei casi completati"
       },
       "currentDetails": "Dettagli al tempo corrente"
     },
@@ -1440,7 +1440,7 @@
     },
     "authoring": {
       "closeLibrary": "Chiudi raccolta elementi",
-      "addHint": "Scegli una domanda: DeliR prepara il grafico. Puoi anche trascinarla sulla tela.",
+      "addHint": "Scegli un indicatore: DeliR prepara il grafico. Puoi anche trascinarla sulla tela.",
       "categories": "Categorie degli elementi",
       "analysis": "Analisi",
       "charts": "Grafici",
@@ -1663,9 +1663,9 @@
         "excluded": "Righe escluse",
         "cases": "Casi",
         "activities": "Attività distinte",
-        "cycle": "Tempo medio di attraversamento",
-        "waiting": "Attesa media",
-        "processing": "Lavorazione media",
+        "cycle": "Tempo di attraversamento medio",
+        "waiting": "Tempo di attesa medio",
+        "processing": "Tempo di lavorazione medio",
         "cost": "Costo totale",
         "notInLog": "Non nel log",
         "notMeasurable": "Non misurabile",
@@ -1758,13 +1758,13 @@
           "calibrate": "Questa simulazione ha differenze da verificare",
           "far": "Questa simulazione è lontana dal log reale"
         },
-        "verdictDetail": "Durata media dei casi {{cycle}} rispetto al log; per i casi più lunghi (9 su 10) {{p90}}. Vicina: entro il 10%. Da verificare: entro il 25%.",
+        "verdictDetail": "Tempo di attraversamento rispetto al log: medio {{cycle}}, 90° percentile {{p90}} (tempo entro cui si chiude il 90% dei casi). Soglie: entro il 10% vicina, entro il 25% da verificare.",
         "cases": "Il log ha {{real}}, la simulazione {{simulated}}: si confrontano medie e tempi, non i totali.",
         "casesLabel_one": "{{value}} caso",
         "casesLabel_other": "{{value}} casi",
         "casesRange": "da {{low}} a {{high}} casi",
         "process": "Intero processo",
-        "activities": "Per attività: tempo di lavoro medio",
+        "activities": "Tempo di lavorazione medio per attività",
         "activitiesCaption": "Tempo di lavoro e attesa medi per attività, reali e simulati, con la differenza sul tempo di lavoro",
         "kpi": "Indicatore",
         "activity": "Attività",
@@ -1773,13 +1773,13 @@
         "gap": "Differenza",
         "waitShort": "attesa {{value}}",
         "kpiName": {
-          "cycleAvg": "Durata media di un caso",
-          "cycleP50": "Metà dei casi si chiude entro",
-          "cycleP90": "9 casi su 10 si chiudono entro",
-          "waitingAvg": "Attesa media per caso",
-          "processingAvg": "Tempo di lavoro per caso",
-          "throughput": "Casi completati all'ora",
-          "costPerCase": "Costo per caso"
+          "cycleAvg": "Tempo di attraversamento medio",
+          "cycleP50": "Tempo di attraversamento mediano",
+          "cycleP90": "Tempo di attraversamento, 90° percentile",
+          "waitingAvg": "Tempo di attesa medio",
+          "processingAvg": "Tempo di lavorazione medio",
+          "throughput": "Throughput (casi/ora)",
+          "costPerCase": "Costo medio per caso"
         },
         "notComparable": {
           "noStart": "il log non registra l'inizio",
@@ -1907,10 +1907,10 @@
         "chooseColumn": "Scegli una colonna",
         "step": "Passo",
         "noColumns": "Nessuna colonna del file divide i casi in gruppi di almeno 10 casi.",
-        "typical": "Di solito",
+        "typical": "Mediana",
         "median": "mediana",
-        "average": "In media",
-        "nineInTen": "9 casi su 10 entro",
+        "average": "Media",
+        "nineInTen": "90° percentile",
         "measuredCases": "Casi misurati",
         "between": {
           "title": "Quanto passa fra due passi",
@@ -2171,8 +2171,8 @@
         "pair": "Da «{{first}}» a «{{second}}»",
         "matched": "Abbinati",
         "matchedOf": "{{value}} di {{total}}",
-        "wait": "Tempo di solito (mediana)",
-        "nineInTen": "9 su 10 entro {{value}}",
+        "wait": "Tempo mediano",
+        "nineInTen": "90° percentile: {{value}}",
         "check": "Da controllare",
         "allGood": "Tutto torna: nessun caso da controllare.",
         "caution": "Sono segnali da verificare con il cliente, non errori accertati.",
@@ -2194,7 +2194,7 @@
           "no_first": "Manca, oppure non è nel file.",
           "first_cancelled": "Il documento prima è stato annullato, quello dopo è rimasto: può mancare uno storno.",
           "other_reference": "Ci sono tutti e due, ma con numeri diversi.",
-          "no_second": "È già passato il tempo che basta a 9 su 10. Può essere previsto dal contratto.",
+          "no_second": "Il tempo del 90° percentile è già superato. Il ritardo può essere previsto dal contratto.",
           "second_cancelled": "C'era, è stato annullato e non è stato registrato di nuovo.",
           "more_first": "Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali.",
           "early": "L'ordine è invertito rispetto a quello scelto.",
@@ -2437,7 +2437,7 @@
         "submit": "Crea e simula",
         "assumptions": "Ipotesi sui passi nuovi e valori cambiati",
         "wait": "Attesa nuova: {{name}}",
-        "hours": "Quanto si aspetta di solito, in ore",
+        "hours": "Attesa tipica (ore)",
         "shareOnly": "«{{name}}», %",
         "shareNumber": "Strada {{number}}, %",
         "thousands": "Non è chiaro se il punto o la virgola separa le migliaia: scrivi 1500, oppure 1,5.",
@@ -2476,7 +2476,7 @@
           "none": "Nessuno spostamento: i suoi casi cominciano prima che questo processo finisca."
         },
         "reach": "Riguarda {{after}} casi collegati su {{linked}}: gli altri cominciano prima che questo processo finisca.",
-        "wait": "Fra i due processi di solito passano {{time}}.",
+        "wait": "Attesa mediana fra i due processi: {{time}}.",
         "assumption": "Stima: l’attesa fra un processo e l’altro resta quella di oggi e i processi a valle reggono il nuovo ritmo.",
         "kept_one": "Un’altra regola resta rispettata",
         "kept_other": "Altre {{count}} regole restano rispettate",
@@ -2501,8 +2501,8 @@
       "waiting": "Il tornado compare quando il run centrale e le varianti sono completi.",
       "kpiLabel": "Indicatore",
       "kpi": {
-        "cycle": "Tempo di attraversamento",
-        "costPerCase": "Costo per caso"
+        "cycle": "Tempo di attraversamento medio",
+        "costPerCase": "Costo medio per caso"
       },
       "center": "Valore dello scenario: {{value}}",
       "low": "Ipotesi −{{pct}}%",
@@ -3534,8 +3534,8 @@
       "title": "Risultati della simulazione",
       "description": "Numeri dell'ultima simulazione conclusa: {{scenario}}.",
       "empty": "Nessuna simulazione conclusa. I numeri compariranno qui dopo la prima simulazione.",
-      "cycle": "Durata media di un caso",
-      "waiting": "Attesa media",
+      "cycle": "Tempo di attraversamento medio",
+      "waiting": "Tempo di attesa medio",
       "cost": "Costo per caso",
       "cases": "Casi simulati"
     },

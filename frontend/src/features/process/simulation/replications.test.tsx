@@ -39,7 +39,7 @@ describe("replications (SIM-04)", () => {
     render(<ReplicationTable run={runs[0]} runs={runs} />);
     const section = screen.getByRole("region", { name: "Ripetizioni dello scenario" });
     expect(section).toHaveTextContent("Ripetizioni completate: 2 di 3.");
-    expect(section).toHaveTextContent("Durata media del caso");
+    expect(section).toHaveTextContent("Tempo di attraversamento medio");
     expect(section).toHaveTextContent("±");
   });
 

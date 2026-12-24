@@ -20,10 +20,10 @@ describe("ReplicationDelta", () => {
 
     const section = screen.getByRole("region", { name: "Differenza sulle ripetizioni" });
     expect(within(section).getByText(/stessi seed/)).toBeTruthy();
-    const cycle = within(section).getByRole("row", { name: /Durata media del caso/ });
+    const cycle = within(section).getByRole("row", { name: /Tempo di attraversamento medio/ });
     expect(within(cycle).getByText("B migliore")).toBeTruthy();
     expect(within(cycle).getByText(/^−.* ± /)).toBeTruthy();
-    const waiting = within(section).getByRole("row", { name: /Attesa media/ });
+    const waiting = within(section).getByRole("row", { name: /Tempo di attesa medio/ });
     expect(within(waiting).getByText("Differenza non certa")).toBeTruthy();
   });
 

@@ -231,10 +231,10 @@ test("real against simulated: verdict, KPIs by activity and gaps on the process"
   await expect(report).toContainText("Il log ha 3 casi, la simulazione 300 casi.");
   // Con una sola simulazione non si ripete la stessa tabella due volte.
   await expect(report.getByRole("table")).toHaveCount(0);
-  const processTable = step.getByRole("table").filter({ has: page.getByRole("row", { name: /Durata media di un caso/ }) });
-  await expect(processTable.getByRole("row", { name: /Durata media di un caso/ })).toContainText("+5%");
-  await expect(processTable.getByRole("row", { name: /9 casi su 10 si chiudono entro/ })).toContainText("+10%");
-  await expect(processTable.getByRole("row", { name: /Costo per caso/ })).toContainText("il log non ha costi");
+  const processTable = step.getByRole("table").filter({ has: page.getByRole("row", { name: /Tempo di attraversamento medio/ }) });
+  await expect(processTable.getByRole("row", { name: /Tempo di attraversamento medio/ })).toContainText("+5%");
+  await expect(processTable.getByRole("row", { name: /Tempo di attraversamento, 90° percentile/ })).toContainText("+10%");
+  await expect(processTable.getByRole("row", { name: /Costo medio per caso/ })).toContainText("il log non ha costi");
 
   const activities = step.getByRole("table", { name: /Tempo di lavoro e attesa medi per attività/ });
   await expect(activities.getByRole("row")).toHaveCount(3);
@@ -248,7 +248,7 @@ test("real against simulated: verdict, KPIs by activity and gaps on the process"
   await shoot(page, testInfo, "real-vs-simulated");
   await report.getByText("Dettagli per specialisti").click();
   const specialist = report.getByRole("table", { name: /intervallo di confidenza al 95%/ });
-  await expect(specialist.getByRole("row", { name: /9 casi su 10 si chiudono entro/ })).toContainText("+10 min");
+  await expect(specialist.getByRole("row", { name: /Tempo di attraversamento, 90° percentile/ })).toContainText("+10 min");
   await expect(report).toContainText("2-grammi");
   await expect(report).toContainText("warm-up 0");
   await shoot(page, testInfo, "real-vs-simulated-details");
@@ -279,7 +279,7 @@ test("real against simulated with a group of simulations: averages first, plural
   await expect(report).toContainText("Il log ha 3 casi, ogni simulazione da 280 a 320 casi.");
   const averages = report.getByRole("table").first();
   await expect(averages.getByRole("columnheader")).toHaveText(["Indicatore", "Reale", "Simulato (media)", "Differenza"]);
-  await expect(averages.getByRole("row", { name: /9 casi su 10 si chiudono entro/ })).toContainText("+10 min");
+  await expect(averages.getByRole("row", { name: /Tempo di attraversamento, 90° percentile/ })).toContainText("+10 min");
   await expect(step.getByText("Sopra, la media di tutte le simulazioni del gruppo.", { exact: false })).toBeVisible();
   await expectPlainLanguage(step);
 

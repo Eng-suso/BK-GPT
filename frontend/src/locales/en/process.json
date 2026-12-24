@@ -189,13 +189,13 @@
     },
     "dashboard": {
       "throughput": "Throughput",
-      "avgCycle": "Avg cycle time",
+      "avgCycle": "Average cycle time",
       "costAccrued": "Cost accrued",
       "throughputChart": "Throughput per hour",
       "loadChart": "Active & queued cases",
       "loadCaption": "The queue peaks at {{peak}} cases.",
       "costChart": "Cost accrued",
-      "cycleChart": "Avg cycle time",
+      "cycleChart": "Average cycle time",
       "perActivity": "Load per activity",
       "perResource": "Utilisation per resource",
       "peakQueue": "Peak queue",
@@ -215,12 +215,12 @@
       "needTwo": "Two completed simulations are needed",
       "needTwoHint": "Run a second scenario, then compare them here.",
       "kpi": {
-        "cycleAvg": "Average case duration (cycle time)",
-        "cycleP95": "Cycle time P95",
-        "waitAvg": "Avg waiting time",
-        "costPerCase": "Cost per case",
-        "throughput": "Closing pace (throughput)",
-        "busiestResource": "Busiest resource"
+        "cycleAvg": "Average cycle time",
+        "cycleP95": "Cycle time, 95th percentile",
+        "waitAvg": "Average waiting time",
+        "costPerCase": "Average cost per case",
+        "throughput": "Throughput",
+        "busiestResource": "Most utilized resource"
       },
       "replicationDelta": "Difference across replications",
       "pairedGroups": "A repeated {{a}} times, B {{b}}, with the same seeds: each replication of B is compared with its twin in A.",
@@ -857,19 +857,19 @@
       "bottleneck": "Bottleneck",
       "bottleneckDetail": "{{wait}} average wait — {{share}} of cycle time.",
       "cases": "Cases completed",
-      "cycleTime": "Avg cycle time",
+      "cycleTime": "Average cycle time",
       "waitingShare": "{{share}} spent waiting",
-      "waitingTime": "Avg waiting time",
-      "processingTime": "Avg processing time",
-      "costPerCase": "Avg cost / case",
-      "busiestResource": "Busiest resource",
+      "waitingTime": "Average waiting time",
+      "processingTime": "Average processing time",
+      "costPerCase": "Average cost per case",
+      "busiestResource": "Most utilized resource",
       "totalCost": "Total {{total}}",
-      "resourceLoad": "Resource load",
+      "resourceLoad": "Resource utilization",
       "table": {
         "activity": "Activity",
         "volume": "Volume",
-        "waiting": "Avg waiting",
-        "processing": "Avg processing",
+        "waiting": "Average waiting",
+        "processing": "Average processing",
         "cycle": "Cycle",
         "cost": "Avg cost"
       },
@@ -896,10 +896,10 @@
       "replicationFailed_other": "{{count}} failed.",
       "replicationValue": "{{mean}} ± {{half}}",
       "replicationKpi": {
-        "cycle": "Mean case duration",
-        "waiting": "Mean waiting",
-        "costPerCase": "Cost per case",
-        "throughput": "Cases completed per hour"
+        "cycle": "Average cycle time",
+        "waiting": "Average waiting time",
+        "costPerCase": "Average cost per case",
+        "throughput": "Throughput (cases/hour)"
       },
       "replicationHint": "Mean of {{count}} replications with the 95% interval: the true value lies within it with good confidence.",
       "replicationWaiting": "The interval shows once at least two replications have completed.",
@@ -1041,11 +1041,11 @@
       "metricLabel": "Metric",
       "metric": {
         "wait": "Wait",
-        "work": "Work",
+        "work": "Processing",
         "utilization": "Utilisation",
         "cost": "Cost",
         "volume": "Volume",
-        "cycleShare": "Cycle-time share"
+        "cycleShare": "Share of cycle time"
       },
       "legendLow": "low",
       "legendHigh": "high",
@@ -1135,7 +1135,7 @@
       "cancel": "Cancel",
       "edit": "Edit canvas",
       "addWidget": "Add analysis",
-      "libraryTitle": "What do you want to know?",
+      "libraryTitle": "Metrics",
       "libraryHint": "Choose a visualization and configure its metric, size and style.",
       "settings": "Selected element",
       "inspector": "Panel settings",
@@ -1187,14 +1187,14 @@
       "metric": {
         "active": "Open cases",
         "queued": "Queued cases",
-        "completed": "Closed cases",
-        "throughput": "Closing pace",
+        "completed": "Completed cases",
+        "throughput": "Completion rate",
         "cost": "Total cost",
-        "cycle": "Average case duration",
-        "activityActive": "Work in progress by activity",
-        "activityQueued": "Queue by activity",
-        "activityDone": "Times by activity",
-        "resourceBusy": "Resource occupancy"
+        "cycle": "Average cycle time",
+        "activityActive": "Cases in progress by activity",
+        "activityQueued": "Queued cases by activity",
+        "activityDone": "Executions by activity",
+        "resourceBusy": "Resource utilization"
       },
       "kind": {
         "line": "Line",
@@ -1245,16 +1245,16 @@
       "chooseActivity": "Select activity",
       "boundActivity": "Linked activity",
       "question": {
-        "cycle": "How long does a case take?",
-        "throughput": "How fast do we close cases?",
-        "completed": "How many cases have we closed?",
-        "active": "How many cases are open?",
-        "queued": "How many cases are stuck in a queue?",
-        "activityQueued": "Where do queues build up?",
-        "activityActive": "What is being worked on?",
-        "activityDone": "How often is each activity done?",
-        "resourceBusy": "Who is busiest?",
-        "cost": "What does the process cost?"
+        "cycle": "Average cycle time",
+        "throughput": "Completion rate",
+        "completed": "Completed cases",
+        "active": "Open cases",
+        "queued": "Queued cases",
+        "activityQueued": "Queued cases by activity",
+        "activityActive": "Cases in progress by activity",
+        "activityDone": "Executions by activity",
+        "resourceBusy": "Resource utilization",
+        "cost": "Total cost"
       },
       "hint": {
         "cycle": "From start to end, closed cases",
@@ -1270,21 +1270,21 @@
       },
       "reading": {
         "cycle": "average per case",
-        "throughput": "recent pace",
-        "completed": "cases closed so far",
+        "throughput": "current value",
+        "completed": "completed cases",
         "active": "open cases",
         "queued": "queued cases",
         "activityQueued": "queued cases",
         "activityActive": "cases in progress",
-        "activityDone": "completed work items",
-        "resourceBusy": "average occupancy",
-        "cost": "spent so far",
+        "activityDone": "completed executions",
+        "resourceBusy": "average utilization",
+        "cost": "cumulative cost",
         "throughputFinal": "over the whole run"
       },
       "group": {
-        "time": "Time and pace",
+        "time": "Time and volume",
         "load": "Workload and queues",
-        "people": "People and costs"
+        "people": "Resources and costs"
       },
       "view": {
         "area": "Trend",
@@ -1337,7 +1337,7 @@
         "activity": "Activity",
         "resource": "Resource"
       },
-      "ask": "What do you want to know",
+      "ask": "Metric",
       "whichActivity": "Which activity",
       "activityFromDiagram": "The one selected in the diagram",
       "showAs": "Show it as",
@@ -1347,7 +1347,7 @@
       "moreInData_one": "One more item in “View data”",
       "moreInData_other": "{{count}} more items in “View data”",
       "term": {
-        "cycle": "Cycle time",
+        "cycle": "Arrival to completion",
         "throughput": "Throughput",
         "completed": "Cumulative output",
         "active": "WIP",
@@ -1355,7 +1355,7 @@
         "activityQueued": "Queue length",
         "activityActive": "WIP by activity",
         "activityDone": "Frequency",
-        "resourceBusy": "Utilization",
+        "resourceBusy": "Busy capacity",
         "cost": "Cumulative cost"
       },
       "method": {
@@ -1395,7 +1395,7 @@
       "selectionHint": "Selection connects the process to charts that follow the filter. Global KPIs still refer to the entire process.",
       "editActivity": "Edit activity parameters",
       "followSelection": "Follow canvas selection",
-      "startQuestion": "Start with the question you want to explore",
+      "startQuestion": "Select an analysis",
       "tool": {
         "scenario": "Scenario",
         "overview": "Results",
@@ -1406,9 +1406,9 @@
         "scenarios": "Workspace"
       },
       "question": {
-        "activityQueued": "Where do queues build up?",
-        "resourceBusy": "Which resources are busy?",
-        "throughput": "How does throughput change?"
+        "activityQueued": "Queued cases by activity",
+        "resourceBusy": "Resource utilization",
+        "throughput": "Completion rate over time"
       },
       "currentDetails": "Details at the current time"
     },
@@ -1438,7 +1438,7 @@
     },
     "authoring": {
       "closeLibrary": "Close element library",
-      "addHint": "Pick a question: DeliR prepares the chart. You can also drag it onto the canvas.",
+      "addHint": "Select a metric: DeliR prepares the chart. You can also drag it onto the canvas.",
       "categories": "Element categories",
       "analysis": "Analysis",
       "charts": "Charts",
@@ -1662,8 +1662,8 @@
         "cases": "Cases",
         "activities": "Distinct activities",
         "cycle": "Average cycle time",
-        "waiting": "Average waiting",
-        "processing": "Average processing",
+        "waiting": "Average waiting time",
+        "processing": "Average processing time",
         "cost": "Total cost",
         "notInLog": "Not in the log",
         "notMeasurable": "Not measurable",
@@ -1756,13 +1756,13 @@
           "calibrate": "This simulation has differences to review",
           "far": "This simulation is far from the real log"
         },
-        "verdictDetail": "Average case duration {{cycle}} against the log; for the longest cases (9 in 10) {{p90}}. Close: within 10%. To review: within 25%.",
+        "verdictDetail": "Cycle time against the log: average {{cycle}}, 90th percentile {{p90}} (time within which 90% of cases finish). Thresholds: within 10% close, within 25% to review.",
         "cases": "The log has {{real}}, the simulation {{simulated}}: averages and times are compared, not totals.",
         "casesLabel_one": "{{value}} case",
         "casesLabel_other": "{{value}} cases",
         "casesRange": "{{low}} to {{high}} cases",
         "process": "Whole process",
-        "activities": "By activity: average work time",
+        "activities": "Average processing time by activity",
         "activitiesCaption": "Average work time and waiting by activity, real and simulated, with the work time difference",
         "kpi": "Indicator",
         "activity": "Activity",
@@ -1771,13 +1771,13 @@
         "gap": "Difference",
         "waitShort": "waiting {{value}}",
         "kpiName": {
-          "cycleAvg": "Average case duration",
-          "cycleP50": "Half of the cases finish within",
-          "cycleP90": "9 cases in 10 finish within",
-          "waitingAvg": "Average waiting per case",
-          "processingAvg": "Work time per case",
-          "throughput": "Cases completed per hour",
-          "costPerCase": "Cost per case"
+          "cycleAvg": "Average cycle time",
+          "cycleP50": "Median cycle time",
+          "cycleP90": "Cycle time, 90th percentile",
+          "waitingAvg": "Average waiting time",
+          "processingAvg": "Average processing time",
+          "throughput": "Throughput (cases/hour)",
+          "costPerCase": "Average cost per case"
         },
         "notComparable": {
           "noStart": "the log has no start times",
@@ -1905,10 +1905,10 @@
         "chooseColumn": "Choose a column",
         "step": "Step",
         "noColumns": "No column in the file splits the cases into groups of at least 10 cases.",
-        "typical": "Usually",
+        "typical": "Median",
         "median": "median",
-        "average": "On average",
-        "nineInTen": "9 cases in 10 within",
+        "average": "Average",
+        "nineInTen": "90th percentile",
         "measuredCases": "Measured cases",
         "between": {
           "title": "How long between two steps",
@@ -2169,8 +2169,8 @@
         "pair": "From “{{first}}” to “{{second}}”",
         "matched": "Matched",
         "matchedOf": "{{value}} of {{total}}",
-        "wait": "Typical time (median)",
-        "nineInTen": "9 in 10 within {{value}}",
+        "wait": "Median time",
+        "nineInTen": "90th percentile: {{value}}",
         "check": "To check",
         "allGood": "Everything adds up: no case to check.",
         "caution": "These are signals to verify with the client, not proven errors.",
@@ -2192,7 +2192,7 @@
           "no_first": "It is missing, or it is not in the file.",
           "first_cancelled": "The earlier document was cancelled, the later one stayed: a reversal may be missing.",
           "other_reference": "Both are there, but with different numbers.",
-          "no_second": "The time that is enough for 9 in 10 has already passed. The contract may allow it.",
+          "no_second": "The 90th percentile time has already passed. The contract may allow the delay.",
           "second_cancelled": "It was there, it was cancelled and never recorded again.",
           "more_first": "One can cover several, like a monthly invoice. The file does not say which.",
           "early": "The order is the reverse of the one chosen.",
@@ -2435,7 +2435,7 @@
         "submit": "Create and simulate",
         "assumptions": "Assumptions on new steps and changed values",
         "wait": "New wait: {{name}}",
-        "hours": "How long the wait usually is, in hours",
+        "hours": "Typical wait (hours)",
         "shareOnly": "“{{name}}”, %",
         "shareNumber": "Way {{number}}, %",
         "thousands": "It is unclear whether the dot or comma separates thousands: write 1500, or 1.5.",
@@ -2474,7 +2474,7 @@
           "none": "No shift: its cases start before this process ends."
         },
         "reach": "It concerns {{after}} linked cases out of {{linked}}: the others start before this process ends.",
-        "wait": "There are usually {{time}} between the two processes.",
+        "wait": "Median wait between the two processes: {{time}}.",
         "assumption": "Estimate: the wait between processes stays as today and downstream processes keep up with the new pace.",
         "kept_one": "One other rule is still respected",
         "kept_other": "{{count}} other rules are still respected",
@@ -2499,8 +2499,8 @@
       "waiting": "The tornado appears once the central run and the variants are complete.",
       "kpiLabel": "Indicator",
       "kpi": {
-        "cycle": "Cycle time",
-        "costPerCase": "Cost per case"
+        "cycle": "Average cycle time",
+        "costPerCase": "Average cost per case"
       },
       "center": "Scenario value: {{value}}",
       "low": "Assumption −{{pct}}%",
@@ -3532,8 +3532,8 @@
       "title": "Simulation results",
       "description": "Figures from the latest completed simulation: {{scenario}}.",
       "empty": "No completed simulation. Figures will show here after the first one.",
-      "cycle": "Average time per case",
-      "waiting": "Average waiting",
+      "cycle": "Average cycle time",
+      "waiting": "Average waiting time",
       "cost": "Cost per case",
       "cases": "Simulated cases"
     },

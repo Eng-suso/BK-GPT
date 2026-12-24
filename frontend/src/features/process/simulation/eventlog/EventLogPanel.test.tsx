@@ -366,9 +366,9 @@ describe("EventLogPanel", () => {
     expect(await screen.findByText("Confronto con il log reale")).toBeInTheDocument();
 
     expect(screen.getByText("Questa simulazione è vicina al log reale")).toBeInTheDocument();
-    const process = screen.getAllByRole("table").find((table) => within(table).queryByRole("row", { name: /Costo per caso/ }))!;
-    expect(within(within(process).getByRole("row", { name: /Durata media di un caso/ })).getByText("+5%")).toBeInTheDocument();
-    expect(within(process).getByRole("row", { name: /Costo per caso/ })).toHaveTextContent("il log non ha costi");
+    const process = screen.getAllByRole("table").find((table) => within(table).queryByRole("row", { name: /Costo medio per caso/ }))!;
+    expect(within(within(process).getByRole("row", { name: /Tempo di attraversamento medio/ })).getByText("+5%")).toBeInTheDocument();
+    expect(within(process).getByRole("row", { name: /Costo medio per caso/ })).toHaveTextContent("il log non ha costi");
     expect(screen.getByText(/Nella simulazione un caso dura in tutto/)).toBeInTheDocument();
 
     const activities = screen.getByRole("table", { name: /Tempo di lavoro e attesa medi per attività/ });
@@ -417,7 +417,7 @@ describe("EventLogPanel", () => {
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
     await user.click(await screen.findByRole("button", { name: /Reale contro simulato$/ }));
     expect((await screen.findAllByText("Simulazioni senza data di inizio")).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("row", { name: /Durata media di un caso/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Tempo di attraversamento medio/ })).not.toBeInTheDocument();
   });
 
   it("asks for a run when there is nothing to compare yet", async () => {
