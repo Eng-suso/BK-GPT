@@ -3,7 +3,8 @@
 Il mapping (``mapping.py``) decide cosa significa ogni colonna; qui si legge e
 basta. CSV con codifica e separatore riconosciuti; XES appiattito in una riga
 per evento, con gli attributi del trace prefissati ``case:`` come fa la
-convenzione di pm4py, cosi' il mapping li tratta come colonne qualsiasi.
+convenzione di pm4py, cosi' il mapping li tratta come colonne qualsiasi. OCEL 2.0 in
+una riga per evento, con gli oggetti di ogni riga accanto (``linked.py``).
 """
 
 from __future__ import annotations
@@ -14,12 +15,16 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import islice
+from typing import Any
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
+from backend.eventlog.linked import LinkedRows, linked_rows
 from backend.eventlog.model import CanonicalEvent
+from backend.eventlog.ocel import Broken, BrokenRule, Ocel, checked, from_values, to_values
+from backend.eventlog.ocel_reading import format_of, read_ocel
 from backend.workspace_services.evidence import confined
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.plaintext import text_encoding
@@ -28,6 +33,8 @@ CANDIDATE_DELIMITERS = ",;\t|"
 _SNIFFED_LINES = 20
 #: Ogni quante righe si dice a che punto e' la lettura.
 PROGRESS_ROWS = 20_000
+_ROWS_PER_VALUE = 1_000
+UNSUPPORTED = "Formato non supportato: servono CSV, XES o OCEL 2.0 (JSON, XML, SQLite)."
 #: La riga 1 del file e' l'intestazione.
 FIRST_ROW = 2
 
@@ -45,14 +52,33 @@ class Table:
     rows: tuple[tuple[str, ...], ...]
     delimiter: str | None = None
     format: str = "csv"
-
-    def row_of(self, event: CanonicalEvent) -> tuple[str, ...] | None:
-        """La riga da cui viene l'evento. Chi vuole un dato non mappato passa da qui: nessun altro conta le righe del file."""
-        return self.rows[event.source_row - FIRST_ROW] if event.source_row else None
+    #: Gli oggetti di ogni riga, se il file li dice lui (OCEL). Senza, li indica il consulente nel mapping.
+    linked: LinkedRows | None = None
 
     def cell(self, event: CanonicalEvent, position: int) -> str:
-        row = self.row_of(event)
-        return row[position].strip() if row is not None else ""
+        """Il dato del file per quell'evento. Chi vuole un dato non mappato passa da qui: nessun altro conta le righe.
+
+        Un evento che tocca due ordini sta in due casi: in ognuno la colonna dell'ordine dice il suo.
+        """
+        if not event.source_row:
+            return ""
+        index = event.source_row - FIRST_ROW
+        if self.linked is not None and (own := self.linked.own(index, position, event.case_id)) is not None:
+            return own
+        return self.rows[index][position].strip()
+
+    def codes(self, event: CanonicalEvent, position: int) -> tuple[str, ...]:
+        """Come ``cell``, ma una cella che elenca piu' oggetti li da' uno per uno."""
+        if event.source_row and self.linked is not None:
+            found = self.linked.codes(event.source_row - FIRST_ROW, position, event.case_id)
+            if found is not None:
+                return found
+        return (self.cell(event, position),)
+
+    def column(self, position: int) -> Iterable[str]:
+        """Tutti i valori di una colonna del file, un oggetto alla volta."""
+        found = self.linked.of_type(position) if self.linked is not None else None
+        return found if found is not None else (row[position] for row in self.rows)
 
     def values(self, events: Iterable[CanonicalEvent], position: int) -> set[str]:
         """I valori diversi di una colonna negli eventi, senza quelli vuoti."""
@@ -163,6 +189,8 @@ def _stream_xes(payload: bytes) -> tuple[Table, Iterator[tuple[str, ...]]]:
 
 
 def read_table(filename: str, payload: bytes, delimiter: str | None = None) -> Table:
+    if (found := format_of(filename)) is not None:
+        return _linked(found, *checked(read_ocel(filename, payload)))
     return _whole(*stream_table(filename, payload, delimiter))
 
 
@@ -174,7 +202,28 @@ def stream_table(
         return _stream_xes(payload)
     if filename.lower().endswith((".csv", ".txt", ".tsv")):
         return _stream_csv(payload, delimiter)
-    raise EventLogFileError("Formato non supportato: servono CSV o XES.")
+    raise EventLogFileError(UNSUPPORTED)
+
+
+def stream_values(filename: str, payload: bytes, delimiter: str | None) -> Iterator[Any]:
+    """Il file come valori JSON, dal lettore isolato a ``read_uploaded_table``: prima che cos'e', poi il contenuto a blocchi."""
+    if (found := format_of(filename)) is not None:
+        yield {"format": found}
+        yield from to_values(*checked(read_ocel(filename, payload)))
+        return
+    table, rows = stream_table(filename, payload, delimiter)
+    yield {"header": table.header, "delimiter": table.delimiter, "format": table.format}
+    # Una riga per valore costerebbe il doppio del tempo.
+    while block := list(islice(rows, _ROWS_PER_VALUE)):
+        yield block
+
+
+def _linked(found: str, log: Ocel, broken: dict[BrokenRule, Broken]) -> Table:
+    try:
+        header, rows, linked = linked_rows(log, broken)
+    except SourceUnreadable as exc:
+        raise EventLogFileError(str(exc)) from exc
+    return Table(header=header, rows=rows, format=found, linked=linked)
 
 
 def read_uploaded_table(
@@ -192,6 +241,8 @@ def read_uploaded_table(
     except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
     table = next(answer)
+    if format_of(filename) is not None:
+        return _linked(table["format"], *from_values(answer))
     return _whole(
         Table(header=tuple(table["header"]), rows=(), delimiter=table["delimiter"], format=table["format"]),
         (row for rows in answer for row in rows),

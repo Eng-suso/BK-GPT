@@ -18,7 +18,7 @@ import gc
 import re
 import threading
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -28,8 +28,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
+from backend.eventlog.linked import LinkedRows
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
 from backend.eventlog.objects import EventObject, ObjectEvent, ObjectLog, ObjectRef, ObjectType, loss, object_log, project
+from backend.eventlog.ocel import Broken
 from backend.eventlog.readers import FIRST_ROW, PROGRESS_ROWS, OnProgress, Table
 
 AttributeType = Literal["number", "text", "category", "date"]
@@ -191,6 +193,17 @@ IssueCode = Literal[
     "cut_at_start",
     "cut_at_end",
     "dropped_cut",
+    "outside_viewpoint",
+    "in_several_cases",
+    "event_link_to_nowhere",
+    "object_link_to_nowhere",
+    "link_from_nowhere",
+    "repeated_event_link",
+    "repeated_object_link",
+    "repeated_event_id",
+    "repeated_object_id",
+    "undeclared_type",
+    "undeclared_attribute",
 ]
 
 _MESSAGES: dict[IssueCode, str] = {
@@ -213,11 +226,22 @@ _MESSAGES: dict[IssueCode, str] = {
     "cut_at_start": "Casi probabilmente già iniziati prima dell'estrazione: tenuti.",
     "cut_at_end": "Casi probabilmente ancora aperti alla fine dell'estrazione: tenuti.",
     "dropped_cut": "Righe dei casi tagliati ai bordi: escluse, per scelta del consulente.",
+    "outside_viewpoint": "Eventi che non riguardano l'oggetto scelto come caso: fuori da questa analisi.",
+    "in_several_cases": "Eventi che riguardano più casi insieme: presenti in ognuno.",
+    "event_link_to_nowhere": "Collegamenti di un evento a un oggetto che il file non contiene: ignorati.",
+    "object_link_to_nowhere": "Collegamenti fra oggetti verso un oggetto che il file non contiene: ignorati.",
+    "link_from_nowhere": "Collegamenti scritti per un evento o un oggetto che il file non contiene: ignorati.",
+    "repeated_event_link": "Collegamenti di un evento scritti due volte: contati una volta.",
+    "repeated_object_link": "Collegamenti fra oggetti scritti due volte: contati una volta.",
+    "repeated_event_id": "Eventi con un identificativo già usato: tenuto il primo.",
+    "repeated_object_id": "Oggetti con un identificativo già usato: tenuto il primo.",
+    "undeclared_type": "Tipi usati ma non dichiarati nel file: letti lo stesso.",
+    "undeclared_attribute": "Attributi usati ma non dichiarati nel file: letti come testo.",
 }
 _EXCLUDING: set[IssueCode] = {
     "missing_case_id", "missing_activity", "missing_timestamp", "unreadable_timestamp",
     "end_before_start", "duplicate_event", "merged_duplicate", "unpaired_start", "unknown_lifecycle",
-    "dropped_outside_period", "dropped_cut",
+    "dropped_outside_period", "dropped_cut", "outside_viewpoint", "repeated_event_id",
 }
 
 
@@ -256,13 +280,17 @@ class _Issues:
     def __init__(self) -> None:
         self._by_code: dict[IssueCode, Issue] = {}
 
-    def add(self, code: IssueCode, row: int) -> None:
+    def add(self, code: IssueCode, row: int, times: int = 1) -> None:
         issue = self._by_code.setdefault(
             code, Issue(code=code, message=_MESSAGES[code], excludes_rows=code in _EXCLUDING)
         )
-        issue.count += 1
-        if len(issue.rows) < _SAMPLE_ROWS:
+        issue.count += times
+        if row and len(issue.rows) < _SAMPLE_ROWS:
             issue.rows.append(row)
+
+    def add_broken(self, code: IssueCode, found: Broken) -> None:
+        self.add(code, 0, found.count)
+        self._by_code[code].rows += [position - 1 + FIRST_ROW for position in found.events]
 
     def all(self) -> list[Issue]:
         return sorted(self._by_code.values(), key=lambda issue: (-issue.count, issue.code))
@@ -322,6 +350,9 @@ def apply_mapping(
     on_progress: OnProgress | None = None,
 ) -> tuple[EventLog, QualityReport]:
     check_columns(mapping, table.header)
+    linked = table.linked
+    if linked is not None:
+        _check_viewpoint(mapping, linked)
     index = {name: position for position, name in enumerate(table.header)}
     zone = ZoneInfo(mapping.timestamps.timezone)
     issues = _Issues()
@@ -332,6 +363,23 @@ def apply_mapping(
     def joined(row: tuple[str, ...], columns: tuple[str, ...]) -> str:
         parts = [cell(row, column) for column in columns]
         return mapping.joiner.join(parts) if all(parts) else ""
+
+    def own_cell(position: int, case_id: str) -> Callable[[tuple[str, ...], str | None], str]:
+        """La cella dal punto di vista di un caso: una riga che ne tocca due ha per ognuno il suo valore."""
+        assert linked is not None
+
+        def read(row: tuple[str, ...], column: str | None) -> str:
+            own = linked.own(position, index[column], case_id) if column else ""
+            return cell(row, column) if own is None else own
+
+        return read
+
+    def described(known: dict[str, AttributeValue], read: Callable[..., str], row: tuple[str, ...], line: int) -> None:
+        for name, value in _attributes(row, mapping.case_attributes, read, mapping, zone, issues, line).items():
+            if name in known and known[name] != value:
+                issues.add("case_attribute_conflict", line)
+            else:
+                known.setdefault(name, value)
 
     # La stessa data scritta uguale torna su molte righe: si legge una volta.
     moments: dict[str, datetime | None] = {}
@@ -345,10 +393,11 @@ def apply_mapping(
     raw: list[ObjectEvent] = []
     transitions: list[str | None] = []
     case_type = mapping.case_type()
-    objects: dict[ObjectRef, dict[str, AttributeValue]] = {}
+    objects: dict[ObjectRef, dict[str, AttributeValue]] = {ref: {} for ref in linked.refs.values()} if linked else {}
     # Gli eventi con gli stessi oggetti condividono lo stesso riferimento, non una copia a testa.
     # Accanto, gli attributi del caso: una ricerca sola per riga.
     touched: dict[str | tuple[str, ...], tuple[tuple[EventObject, ...], dict[str, AttributeValue]]] = {}
+    added: dict[tuple[tuple[EventObject, ...], tuple[EventObject, ...]], tuple[EventObject, ...]] = {}
     object_types = (case_type, *(item.name for item in mapping.objects))
     seen: set[tuple[str, ...]] = set()
     identical: set[int] = set()
@@ -359,7 +408,7 @@ def apply_mapping(
             on_progress(position / len(table.rows))
         case_id = joined(row, mapping.case_id)
         activity = joined(row, mapping.activity)
-        if not case_id:
+        if not case_id and linked is None:
             issues.add("missing_case_id", line)
             continue
         if not activity:
@@ -405,7 +454,8 @@ def apply_mapping(
 
         # Una riga e' una copia solo se e' uguale in tutte le colonne del file, anche in
         # quelle non mappate: due consegne registrate insieme differiscono magari solo li'.
-        if row in seen:
+        # In un log OCEL ogni evento ha il suo identificativo: due uguali sono due eventi.
+        if linked is None and row in seen:
             # Chi unisce gli eventi ripetuti non puo' tenere anche le righe uguali.
             if mapping.merge_repeated or not mapping.keep_identical:
                 issues.add("duplicate_event", line)
@@ -421,22 +471,31 @@ def apply_mapping(
                 issues.add("unreadable_number", line)
 
         attributes = _attributes(row, mapping.event_attributes, cell, mapping, zone, issues, line)
-        codes = (case_id, *[cell(row, item.column) for item in mapping.objects]) if mapping.objects else case_id
-        found = touched.get(codes)
-        if found is None:
-            refs = tuple([
-                ObjectRef(name, code)
-                for name, code in zip(object_types, codes if isinstance(codes, tuple) else (codes,), strict=True) if code
-            ])
-            for ref in refs:
-                objects.setdefault(ref, {})
-            found = touched[codes] = (tuple([EventObject(ref) for ref in refs]), objects[refs[0]])
-        concerned, known = found
-        for name, value in _attributes(row, mapping.case_attributes, cell, mapping, zone, issues, line).items():
-            if name in known and known[name] != value:
-                issues.add("case_attribute_conflict", line)
-            else:
-                known.setdefault(name, value)
+        if linked is not None:
+            concerned = linked.events[position]
+            if mapping.objects:
+                extra = tuple([
+                    EventObject(ObjectRef(item.name, code)) for item in mapping.objects if (code := cell(row, item.column))
+                ])
+                objects.update({one.object: {} for one in extra if one.object not in objects})
+                concerned = added.setdefault((concerned, extra), concerned + extra)
+            if mapping.case_attributes:
+                for case in dict.fromkeys([one.object for one in concerned if one.object.type == case_type]):
+                    described(objects[case], own_cell(position, case.id), row, line)
+        else:
+            codes = (case_id, *[cell(row, item.column) for item in mapping.objects]) if mapping.objects else case_id
+            found = touched.get(codes)
+            if found is None:
+                refs = tuple([
+                    ObjectRef(name, code)
+                    for name, code in zip(object_types, codes if isinstance(codes, tuple) else (codes,), strict=True) if code
+                ])
+                for ref in refs:
+                    objects.setdefault(ref, {})
+                found = touched[codes] = (tuple([EventObject(ref) for ref in refs]), objects[refs[0]])
+            concerned, known = found
+            if mapping.case_attributes:
+                described(known, cell, row, line)
 
         raw.append(ObjectEvent(
             source_row=line,
@@ -452,14 +511,25 @@ def apply_mapping(
         ))
         transitions.append(transition)
 
-    happened = _pair_transitions(raw, transitions, issues) if mapping.lifecycle else raw
-    happened = _repeated_events(happened, issues, merge=mapping.merge_repeated, identical=identical)
+    happened = _pair_transitions(raw, transitions, issues, by_case=linked is None) if mapping.lifecycle else raw
+    outside: set[int] = set()
+    if linked is not None:
+        outside = {event.source_row for event in happened if all(one.object.type != case_type for one in event.objects)}
+    happened = _repeated_events(happened, issues, merge=mapping.merge_repeated, identical=identical, outside=outside)
     if objects:
         whole = object_log("real", happened, objects, source_name=source_name)
         seen_by_case = project(whole, case_type).log
     else:
         whole = object_log("real", (), {}, source_name=source_name)
         seen_by_case = EventLog("real", (), source_name=source_name)
+    if linked is not None:
+        for code, broken in linked.broken.items():
+            issues.add_broken(code, broken)
+        for event in whole.events:
+            if event.source_row in outside:
+                issues.add("outside_viewpoint", event.source_row)
+            elif len(event.objects) > 1 and len({one.object for one in event.objects if one.object.type == case_type}) > 1:
+                issues.add("in_several_cases", event.source_row)
     events, usual = _covered_events(list(seen_by_case.events), mapping, zone, issues)
     kept = {event.case_id for event in events}
     log = EventLog(
@@ -469,18 +539,34 @@ def apply_mapping(
         source_name=source_name,
     )
     report = _report(table, log, issues, usual)
-    report.objects = _object_types(whole, mapping, {event.source_row for event in events})
+    if linked is not None and "repeated_event_id" in linked.broken:
+        report.rows_read += linked.broken["repeated_event_id"].count
+    report.objects = _object_types(whole, mapping, {event.source_row for event in events} | outside, linked)
     return log, report
 
 
-def _object_types(whole: ObjectLog, mapping: ColumnMapping, rows: set[int | None]) -> tuple[ObjectType, ...]:
+def _check_viewpoint(mapping: ColumnMapping, linked: LinkedRows) -> None:
+    """Raises: MappingError se il caso non e' un tipo di oggetto del file, o un oggetto aggiunto ne ripete uno."""
+    types = linked.types()
+    if mapping.case_type() not in types:
+        raise MappingError(f"In un log a oggetti il caso è un tipo di oggetto del file: {', '.join(types)}.")
+    repeated = [item.name for item in mapping.objects if item.name in types or item.column in types]
+    if repeated:
+        raise MappingError(f"Oggetti già presenti nel file: {', '.join(repeated)}.")
+
+
+def _object_types(
+    whole: ObjectLog, mapping: ColumnMapping, rows: set[int | None], linked: LinkedRows | None
+) -> tuple[ObjectType, ...]:
     """I tipi di oggetto negli eventi rimasti dopo le esclusioni, il caso per primo."""
-    if not mapping.objects or not rows:
+    if not (mapping.objects or linked) or not rows:
         return ()
     events = [event for event in whole.events if event.source_row in rows]
     kept = object_log(whole.origin, events, {one.object: {} for event in events for one in event.objects})
-    counted = kept.types()
-    columns = {mapping.case_type(): mapping.case_id, **{item.name: (item.column,) for item in mapping.objects}}
+    # Un file che dichiara i suoi oggetti dice anche quelli che nessun evento tocca.
+    counted = whole.types() if linked else kept.types()
+    written = {name: (name,) for name in linked.types()} if linked else {}
+    columns = {mapping.case_type(): mapping.case_id, **written, **{item.name: (item.column,) for item in mapping.objects}}
     found = []
     for name, source in columns.items():
         lost = loss(kept, name)
@@ -525,13 +611,18 @@ def _covered_events(
     return events, usual
 
 
-def _pair_transitions(raw: list[ObjectEvent], transitions: list[str | None], issues: _Issues) -> list[ObjectEvent]:
-    """Ricompone start/complete per caso e attivita', nell'ordine del tempo."""
-    open_starts: dict[tuple[EventObject, str], list[ObjectEvent]] = defaultdict(list)
+def _pair_transitions(
+    raw: list[ObjectEvent], transitions: list[str | None], issues: _Issues, *, by_case: bool
+) -> list[ObjectEvent]:
+    """Ricompone start/complete per caso e attivita', nell'ordine del tempo.
+
+    Senza ``by_case`` il file elenca lui gli oggetti di ogni evento: inizio e fine devono riguardare gli stessi.
+    """
+    open_starts: dict[tuple[EventObject | tuple[EventObject, ...], str], list[ObjectEvent]] = defaultdict(list)
     events: list[ObjectEvent] = []
     for event, transition in sorted(zip(raw, transitions, strict=True), key=lambda item: (item[0].end, item[0].source_row)):
         # Il caso e' sempre il primo; gli altri oggetti possono comparire solo alla fine.
-        key = (event.objects[0], event.activity)
+        key = (event.objects[0] if by_case else event.objects, event.activity)
         if transition == "start":
             open_starts[key].append(event)
         elif open_starts[key]:
@@ -557,14 +648,20 @@ def _started(event: ObjectEvent, start: ObjectEvent) -> ObjectEvent:
     )
 
 
-def _repeated_events(events: list[ObjectEvent], issues: _Issues, *, merge: bool, identical: set[int]) -> list[ObjectEvent]:
+def _repeated_events(
+    events: list[ObjectEvent], issues: _Issues, *, merge: bool, identical: set[int], outside: set[int]
+) -> list[ObjectEvent]:
     """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``.
 
-    ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: sono gia' segnalate.
+    ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: sono gia' segnalate. ``outside`` quelle
+    che non riguardano il caso scelto: l'analisi non le usa.
     """
     seen: set[tuple] = set()
     kept: list[ObjectEvent] = []
     for event in events:
+        if event.source_row in outside:
+            kept.append(event)
+            continue
         key = (event.objects, event.activity, event.start, event.end, event.resource)
         if key in seen:
             if merge:

@@ -126,8 +126,9 @@ def _keep_measured_times(summary: dict, log: EventLog, enabled: list[LogEvent]) 
 
 
 def _cost(events: tuple[CanonicalEvent, ...], cases: int) -> dict | None:
-    costs = [event.cost for event in events if event.cost is not None]
+    # Un evento presente in piu' casi e' costato una volta sola.
+    costs = {event.source_row or -position: event.cost for position, event in enumerate(events, 1) if event.cost is not None}
     if not costs:
         return None
-    total = sum(costs)
+    total = sum(costs.values())
     return {"total": total, "perCase": total / cases if cases else None, "eventsWithCost": len(costs)}
