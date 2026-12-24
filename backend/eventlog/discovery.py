@@ -54,11 +54,11 @@ def discover(variants: Variants, *, rare: float = 0.0) -> Block:
     spiega tutto, si ignorano i passaggi piu' rari di questa quota rispetto al piu'
     frequente che parte dallo stesso passo.
     """
-    return _tidy(_Miner(rare).mine(Counter(variants)))
+    return tidy(_Miner(rare).mine(Counter(variants)))
 
 
 @dataclass(slots=True)
-class _Follows:
+class Follows:
     """Quale passo segue quale, e con quali comincia e finisce."""
 
     steps: list[str]
@@ -67,7 +67,7 @@ class _Follows:
     ends: Counter[str] = field(default_factory=Counter)
 
     @classmethod
-    def of(cls, log: Variants) -> _Follows:
+    def of(cls, log: Variants) -> Follows:
         seen: dict[str, None] = {}
         for trace in log:
             seen.update(dict.fromkeys(trace))
@@ -81,8 +81,8 @@ class _Follows:
                 found.after[before][then] += cases
         return found
 
-    def without_rare(self, rare: float) -> _Follows:
-        kept = _Follows(self.steps)
+    def without_rare(self, rare: float) -> Follows:
+        kept = Follows(self.steps)
         for step in self.steps:
             strongest = max([*self.after[step].values(), self.ends[step]], default=0)
             for then, times in self.after[step].items():
@@ -108,7 +108,7 @@ class _Miner:
             if empty <= cases * self.rare:
                 return self.mine(rest)
             return Block("choice", cases, children=(Block("nothing", empty), self.mine(rest)))
-        follows = _Follows.of(log)
+        follows = Follows.of(log)
         if len(follows.steps) == 1:
             return self._single(follows.steps[0], log, cases)
         for graph in (follows, follows.without_rare(self.rare)) if self.rare else (follows,):
@@ -125,13 +125,13 @@ class _Miner:
             return Block("step", cases, step)
         return Block("loop", cases, children=(Block("step", times, step), Block("nothing", times - cases)))
 
-    def _cut(self, graph: _Follows, log: Counter[Trace], cases: int) -> Block | None:
-        if len(parts := _alternatives(graph)) > 1:
-            return Block("choice", cases, children=tuple(self.mine(part) for part in _split_choice(log, parts) if part))
-        if len(parts := _in_order(graph)) > 1:
-            return Block("sequence", cases, children=tuple(map(self.mine, _split_order(log, parts))))
+    def _cut(self, graph: Follows, log: Counter[Trace], cases: int) -> Block | None:
+        if len(parts := alternatives(graph)) > 1:
+            return Block("choice", cases, children=tuple(self.mine(part) for part in split_choice(log, parts) if part))
+        if len(parts := in_order(graph)) > 1:
+            return Block("sequence", cases, children=tuple(map(self.mine, split_order(log, parts))))
         if len(parts := _together(graph)) > 1:
-            return Block("parallel", cases, children=tuple(map(self.mine, _split_together(log, parts))))
+            return Block("parallel", cases, children=tuple(map(self.mine, split_together(log, parts))))
         if len(parts := _repeating(graph)) > 1:
             body, *redos = _split_loop(log, parts)
             again = [self.mine(redo) for redo in redos if redo]
@@ -142,20 +142,20 @@ class _Miner:
             return Block("loop", cases, children=(self.mine(body), redo))
         return None
 
-    def _fall_through(self, follows: _Follows, log: Counter[Trace], cases: int) -> Block:
+    def _fall_through(self, follows: Follows, log: Counter[Trace], cases: int) -> Block:
         """Nessun taglio spiega i passi rimasti: si toglie il minimo e si riprova."""
         having = {step: sum(times for trace, times in log.items() if step in trace) for step in follows.steps}
         once = {step for step in follows.steps if all(trace.count(step) == 1 for trace in log)}
         # Un passo che, tolto, lascia un resto spiegabile: sta in parallelo al resto.
         for step in sorted(follows.steps, key=lambda name: (name not in once, having[name])):
-            rest = _project(log, set(follows.steps) - {step})
-            graph = _Follows.of(Counter({trace: times for trace, times in rest.items() if trace}))
-            if any(len(cut(graph)) > 1 for cut in (_alternatives, _in_order, _together, _repeating)):
-                return Block("parallel", cases, children=(self.mine(_project(log, {step})), self.mine(rest)))
+            rest = project(log, set(follows.steps) - {step})
+            graph = Follows.of(Counter({trace: times for trace, times in rest.items() if trace}))
+            if any(len(cut(graph)) > 1 for cut in (alternatives, in_order, _together, _repeating)):
+                return Block("parallel", cases, children=(self.mine(project(log, {step})), self.mine(rest)))
         # Un passo fatto una volta sola in ogni caso, ovunque capiti.
         if once:
             step = min(once)
-            rest = _project(log, set(follows.steps) - {step})
+            rest = project(log, set(follows.steps) - {step})
             return Block("parallel", cases, children=(Block("step", cases, step), self.mine(rest)))
         # Il lavoro ricomincia da capo dentro lo stesso caso.
         rounds: Counter[Trace] = Counter()
@@ -184,7 +184,7 @@ class _Miner:
 # --------------------------------------------------------------------------- #
 
 
-class _Groups:
+class Groups:
     """Passi che stanno insieme (union-find)."""
 
     def __init__(self, steps: Iterable[str]) -> None:
@@ -206,19 +206,19 @@ class _Groups:
         return sorted(map(frozenset, members.values()), key=min)
 
 
-def _alternatives(graph: _Follows) -> list[frozenset[str]]:
+def alternatives(graph: Follows) -> list[frozenset[str]]:
     """Parti mai collegate fra loro: o l'una o l'altra."""
-    groups = _Groups(graph.steps)
+    groups = Groups(graph.steps)
     for before, following in graph.after.items():
         for then in following:
             groups.join(before, then)
     return groups.parts()
 
 
-def _in_order(graph: _Follows) -> list[frozenset[str]]:
+def in_order(graph: Follows) -> list[frozenset[str]]:
     """Parti da cui si va avanti e non si torna: una dopo l'altra."""
     reach = _reachable(graph)
-    groups = _Groups(graph.steps)
+    groups = Groups(graph.steps)
     for position, one in enumerate(graph.steps):
         for other in graph.steps[position + 1:]:
             if (other in reach[one]) == (one in reach[other]):
@@ -243,7 +243,7 @@ def _merge_unordered(parts: list[frozenset[str]], reach: dict[str, set[str]]) ->
     return parts
 
 
-def _reachable(graph: _Follows) -> dict[str, set[str]]:
+def _reachable(graph: Follows) -> dict[str, set[str]]:
     reach: dict[str, set[str]] = {}
     for step in graph.steps:
         seen: set[str] = set()
@@ -257,9 +257,9 @@ def _reachable(graph: _Follows) -> dict[str, set[str]]:
     return reach
 
 
-def _together(graph: _Follows) -> list[frozenset[str]]:
+def _together(graph: Follows) -> list[frozenset[str]]:
     """Parti che si alternano in ogni ordine, ognuna capace di aprire e chiudere: in parallelo."""
-    groups = _Groups(graph.steps)
+    groups = Groups(graph.steps)
     for position, one in enumerate(graph.steps):
         for other in graph.steps[position + 1:]:
             if other not in graph.after[one] or one not in graph.after[other]:
@@ -272,13 +272,13 @@ def _together(graph: _Follows) -> list[frozenset[str]]:
     return whole
 
 
-def _repeating(graph: _Follows) -> list[frozenset[str]]:
+def _repeating(graph: Follows) -> list[frozenset[str]]:
     """La prima parte e' il lavoro, le altre sono cio' che si fa prima di rifarlo."""
     edges = set(graph.starts) | set(graph.ends)
     inner = [step for step in graph.steps if step not in edges]
     if not inner or not edges:
         return []
-    groups = _Groups(inner)
+    groups = Groups(inner)
     for before, following in graph.after.items():
         for then in following:
             if before not in edges and then not in edges:
@@ -302,7 +302,7 @@ def _repeating(graph: _Follows) -> list[frozenset[str]]:
     return [frozenset(body), *redos] if redos else []
 
 
-def _touches(graph: _Follows, edges: Iterable[str], step: str, *, forward: bool) -> bool:
+def _touches(graph: Follows, edges: Iterable[str], step: str, *, forward: bool) -> bool:
     return all((edge in graph.after[step]) if forward else (step in graph.after[edge]) for edge in edges)
 
 
@@ -311,14 +311,14 @@ def _touches(graph: _Follows, edges: Iterable[str], step: str, *, forward: bool)
 # --------------------------------------------------------------------------- #
 
 
-def _project(log: Counter[Trace], steps: set[str] | frozenset[str]) -> Counter[Trace]:
+def project(log: Counter[Trace], steps: set[str] | frozenset[str]) -> Counter[Trace]:
     projected: Counter[Trace] = Counter()
     for trace, times in log.items():
         projected[tuple(step for step in trace if step in steps)] += times
     return projected
 
 
-def _split_choice(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counter[Trace]]:
+def split_choice(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counter[Trace]]:
     split: list[Counter[Trace]] = [Counter() for _ in parts]
     for trace, times in log.items():
         best = max(range(len(parts)), key=lambda index: sum(step in parts[index] for step in trace))
@@ -326,11 +326,11 @@ def _split_choice(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Coun
     return split
 
 
-def _split_together(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counter[Trace]]:
-    return [_project(log, part) for part in parts]
+def split_together(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counter[Trace]]:
+    return [project(log, part) for part in parts]
 
 
-def _split_order(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counter[Trace]]:
+def split_order(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counter[Trace]]:
     """Ogni caso si divide dove si perdono meno passi."""
     part_of = {step: index for index, part in enumerate(parts) for step in part}
     split: list[Counter[Trace]] = [Counter() for _ in parts]
@@ -383,8 +383,8 @@ def _split_loop(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counte
 # --------------------------------------------------------------------------- #
 
 
-def _tidy(block: Block) -> Block:
-    children = [_tidy(child) for child in block.children]
+def tidy(block: Block) -> Block:
+    children = [tidy(child) for child in block.children]
     if block.kind in ("sequence", "parallel"):
         children = [child for child in children if child.kind != "nothing"]
     if block.kind in ("sequence", "parallel", "choice"):

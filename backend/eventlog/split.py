@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
+from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.mapping import ColumnMapping
@@ -28,15 +29,15 @@ Detail = Literal["essential", "balanced", "detailed"]
 class _Level:
     #: Un passo entra nel disegno se compare almeno in questa quota di casi.
     step_share: float
-    #: Quanto un passaggio deve essere raro per non decidere la forma (``discover``).
-    rare: float
+    #: Quanto un passaggio deve essere raro per non decidere la forma (``discover``). ``None``: lo sceglie il log.
+    rare: float | None
 
 
-#: Misurati sulle quattro categorie di BPIC 2019: "balanced" e' quello che perde meno fra
-#: casi spiegati (fitness) e strade che nessuno prende (precision).
+#: "balanced" sceglie da solo quanto semplificare: il disegno che distingue meglio i casi veri da
+#: quelli alterati (``adaptive``). Gli altri due restano quote fisse, per chi vuole meno o piu' dettaglio.
 _LEVELS: dict[Detail, _Level] = {
     "essential": _Level(step_share=0.10, rare=0.40),
-    "balanced": _Level(step_share=0.05, rare=0.20),
+    "balanced": _Level(step_share=0.01, rare=None),
     "detailed": _Level(step_share=0.01, rare=0.05),
 }
 
@@ -183,7 +184,7 @@ def _sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
     visible: Counter[tuple[str, ...]] = Counter()
     for trace, times in variants.items():
         visible[tuple(step for step in trace if step in kept)] += times
-    block = discover(visible, rare=level.rare)
+    block = discover_adaptive(visible) if level.rare is None else discover(visible, rare=level.rare)
     drawn = block.steps()
     return Sketch(
         block=block,
