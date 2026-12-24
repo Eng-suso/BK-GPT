@@ -87,10 +87,12 @@ domande di collegamento, una volta risposte, ridisegnano il piano. La prima prov
 modello vero ha trovato altri difetti, corretti e registrati in `tests/plan/recorded/`. Il 24 dicembre
 sei letture nuove intere con il modello vero: quattro reggono solo dopo correzioni fatte su di loro
 (`test_four_sources_fresh_readings.py`), due danno ancora un piano sbagliato (`tests/plan/recorded/*_non_regge.json`). Ogni gruppo
-di letture nuove rompe qualcosa di diverso: le regole a posteriori non convergono. **La PR 287 non va unita.** Da decidere con
-Sohayb: far scrivere al modello il percorso unico, dandogli tutte e quattro le letture, e lasciare al runtime la verifica (ogni
-passaggio presente una volta, ogni freccia sostenuta da una fonte, un'uscita per esito, nessuna strada interrotta) con una seconda
-richiesta sui punti che non tornano. Dettagli in LOG.
+di letture nuove rompe qualcosa di diverso: le regole a posteriori non convergono. **La PR 287 non va unita.**
+Scelta di Sohayb (24 dicembre): il percorso unico. Il modello legge tutte le voci insieme e lo scrive; `backend/agents/plan_path.py`
+lo verifica (ogni passaggio c'e', ogni freccia ha una voce o una frase citata, una strada per esito, nessuna strada interrotta,
+ordine di ogni voce rispettato) e chiede fino a due correzioni. Se non regge restano le regole di prima. Provato solo con un
+percorso scritto a mano su una lettura vera (`test_unified_path.py`): **mai con il modello vero**, il tetto di spesa OpenAI e' stato
+raggiunto. Prossimo passo: le letture registrate, comprese le due che non reggono, poi tre letture nuove con il voto di qualita'.
 
 ## Punti attivi
 
