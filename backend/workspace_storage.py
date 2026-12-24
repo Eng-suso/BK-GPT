@@ -510,10 +510,11 @@ class WorkspaceEventLogObjectType(WorkspaceBase):
     event_log_id: Mapped[str] = mapped_column(
         ForeignKey("workspace_event_logs.id", ondelete="CASCADE"), primary_key=True
     )
-    name: Mapped[str] = mapped_column(String, primary_key=True)
-    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
     #: L'ordine scelto dal consulente; 0 e' il caso.
-    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    #: Fuori dalla chiave: quello del caso viene dalle intestazioni del file, lunghe quanto si vuole.
+    name: Mapped[str] = mapped_column(Text, nullable=False)
     columns_json: Mapped[str] = mapped_column(Text, nullable=False)
     objects: Mapped[int] = mapped_column(Integer, nullable=False)
     events: Mapped[int] = mapped_column(Integer, nullable=False)

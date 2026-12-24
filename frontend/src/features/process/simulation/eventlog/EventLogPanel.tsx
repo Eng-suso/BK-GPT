@@ -687,7 +687,7 @@ function ColumnsForm({ draft, columns, onChange }: {
         <ColumnSelect label={t("simulation.eventLog.field.cost")} value={draft.cost} columns={columns} optional onChange={(cost) => onChange({ cost })} />
         <AttributeList level="case" items={draft.caseAttributes} columns={columns} onChange={(caseAttributes) => onChange({ caseAttributes })} />
         <AttributeList level="event" items={draft.eventAttributes} columns={columns} onChange={(eventAttributes) => onChange({ eventAttributes })} />
-        <ObjectColumns items={draft.objects} columns={columns} onChange={(objects) => onChange({ objects })} />
+        <ObjectColumns items={draft.objects} columns={columns.filter((column) => draft.caseId.join() !== column)} onChange={(objects) => onChange({ objects })} />
       </details>
     </div>
   );

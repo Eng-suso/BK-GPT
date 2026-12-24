@@ -641,3 +641,25 @@ def test_object_columns_the_file_does_not_have_are_refused(client):
     })
     assert answer.status_code == 422
     assert client.get(f"/v1/workspace/event-logs/{log_id}", headers=headers).json()["status"] == "uploaded"
+
+
+def test_very_long_headings_do_not_stop_the_objects_from_being_saved(client):
+    headers = _tenant()
+    heading = " ".join(uuid.uuid4().hex for _ in range(300)) + "\x00"
+    payload = f"{heading};passo;fine;sede\nC1;A;2026-01-05T09:00:00;Roma\n".encode()
+    log_id = _upload(client, headers, _process(client, headers), payload).json()["id"]
+    mapped = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={"mapping": {
+        "case_id": [heading], "activity": ["passo"], "end": "fine", "objects": [{"column": "sede", "name": "Sede"}],
+    }})
+    assert mapped.status_code == 200, mapped.text
+    assert [one["name"] for one in _objects(client, headers, log_id)] == [heading.rstrip("\x00"), "Sede"]
+
+
+@pytest.mark.parametrize("name", ["a\x00b", "   "])
+def test_object_names_that_cannot_be_read_or_stored_are_refused(client, name):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    answer = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={
+        "mapping": {**MAPPING, "objects": [{"column": "Paese", "name": name}]},
+    })
+    assert answer.status_code == 422

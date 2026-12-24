@@ -31,9 +31,9 @@ def upgrade() -> None:
             sa.Column(
                 "event_log_id", sa.String(), sa.ForeignKey("workspace_event_logs.id", ondelete="CASCADE"), primary_key=True
             ),
-            sa.Column("name", sa.String(), primary_key=True),
+            sa.Column("position", sa.Integer(), primary_key=True),
             sa.Column("tenant_id", sa.String(), nullable=False, index=True),
-            sa.Column("position", sa.Integer(), nullable=False),
+            sa.Column("name", sa.Text(), nullable=False),
             sa.Column("columns_json", sa.Text(), nullable=False),
             *[sa.Column(name, sa.Integer(), nullable=False) for name in ("objects", "events", "left_out", "copied", "copies")],
             sa.Column("mixed_json", sa.Text(), nullable=False),
