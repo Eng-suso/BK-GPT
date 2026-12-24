@@ -464,6 +464,8 @@ def synthesize_process_evidence(
     """
     Produce the canonical evidence synthesis for one process. Use before
     modeling so the ProcessUnderstanding is based on evidence, not free text.
+    It saves nothing: when the turn only takes new sources in, skip it - the
+    saved claims already reach the answer, which counts the voices itself.
 
     Three things are checked, and you must report what comes back rather than
     what you asked for:
