@@ -29,6 +29,7 @@ async function fixture(page: Page, date: string) {
       state.logs = [LOG];
       data = { ...LOG, created: true, preview: { format: "csv", delimiter: ";", columns: COLUMNS, row_count: 3600, sample_rows: [["1", "Verifica fattura", `${date} 09:00`, `${date} 09:20`, "anna"]] } };
     }
+    else if (path.endsWith("/preview")) data = { format: "csv", delimiter: ";", columns: COLUMNS, row_count: 3600, sample_rows: [["9", "Paga", `${date} 09:00`, `${date} 09:20`, "anna"]] };
     else if (path.endsWith("/mapping")) {
       state.mapping = request.postDataJSON();
       const mapped = { ...LOG, status: "mapped", mapped_at: "2026-12-24T08:01:00Z" };

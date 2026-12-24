@@ -140,9 +140,9 @@ await step("abbinamento e KPI", async () => {
 await shot("3-qualita");
 screen.quality = await readQuality();
 
-const conformance = dock.getByRole("region", { name: "Aderenza al processo" });
+const conformance = dock.getByRole("region", { name: "Aderenza al modello" });
 await step("aderenza al processo", async () => {
-  await dock.getByRole("button", { name: /Aderenza al processo$/ }).click();
+  await dock.getByRole("button", { name: /Aderenza al modello$/ }).click();
   await conformance.getByText(/segu(e|ono) il disegno/).waitFor();
 });
 await shot("4-aderenza");
@@ -261,7 +261,7 @@ if (args.demo) {
   await page.goto(`${args.app}/projects/${demo.project_id}/processes/${demo.real.id}/simulation?panel=eventLog`);
   await dock.getByRole("button", { name: /^acquisti-da-giugno/ }).first().click();
   await step("reale contro simulato", async () => {
-    await dock.getByRole("button", { name: /Reale contro simulato$/ }).click();
+    await dock.getByRole("button", { name: /Reale e simulato$/ }).click();
     await dock.getByRole("row", { name: /Tempo di attraversamento medio/ }).first().waitFor();
   });
   screen.holdout = {};

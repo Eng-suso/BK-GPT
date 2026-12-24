@@ -294,6 +294,10 @@ test("process conformance: verdict, skipped steps and overlay on the design", as
   await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
   await dock(page).getByRole("button", { name: /Aderenza al modello$/ }).click();
 
+  // Le undici sezioni ci sono tutte, in quattro gruppi.
+  const sections = dock(page).getByRole("navigation", { name: "Sezioni dell’event log" });
+  for (const [group, count] of [["Preparazione dati", 4], ["Analisi del processo", 3], ["Conformità", 3], ["Validazione", 1]] as const)
+    await expect(sections.getByRole("list", { name: group, exact: true }).getByRole("button")).toHaveCount(count);
   const step = dock(page).getByRole("region", { name: "Aderenza al modello" });
   const verdict = step.getByRole("status").filter({ hasText: "Una parte dei casi esce dal processo disegnato" });
   await expect(verdict).toContainText("2 casi su 3 seguono il disegno (67%).");
