@@ -399,7 +399,7 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-23 — Prova con due account — PR #285 in corso
+## 2026-12-23 — Prova con due account — su `main` (PR #285)
 
 - Meta: un account con in mano tutti gli id di un altro non legge, non cambia e non scopre niente.
 - Trovato: il secondo consulente a creare «Lavazza» riceveva l'id `lavazza-2`, visibile nell'indirizzo, e sapeva che un altro

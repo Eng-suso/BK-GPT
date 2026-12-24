@@ -289,7 +289,7 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
 Ancora chiesto dalla review: le prove sulla VM (SEC-19, 20, 22, 23, 24).
 
-**Prova con due account (2026-12-23), PR #285 in corso.** Tre livelli:
+**Prova con due account (2026-12-23), su `main` (PR #285).** Tre livelli:
 - `tests/server/test_two_accounts_every_route.py`: legge le rotte dall'app e, per ognuna con un id, chiede con l'accesso
   di Bruno la cosa di Anna e una inventata. Le due risposte devono essere uguali e i dati di Anna restare com'erano.
   **Una rotta nuova con un id entra da sola:** se chiede un corpo, aggiungilo a `BODIES`; se usa un id nuovo, a `Account.fill`.
