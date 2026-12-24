@@ -13,6 +13,8 @@ if not settings.workspace_database_url:
 
 from backend import workspace_database as wd  # noqa: E402
 from backend.security import acting_as  # noqa: E402
+from backend.workspace_database.process_handoffs import save_split_handoffs  # noqa: E402
+from backend.workspace_storage import workspace_connection  # noqa: E402
 from tests.eventlog.test_eventlog_api import _tenant  # noqa: E402
 from tests.workspace.test_macro_processes import Company, client  # noqa: E402, F401
 from tests.workspace.test_process_split_api import Big, no_model  # noqa: E402, F401
@@ -159,6 +161,30 @@ def test_the_drawing_of_a_part_holds_the_confirmation(client):  # noqa: F811
     with acting_as(big.tenant):
         wd.update_bpmn_model(f"{source}-bpmn", drawn.replace("Prosegue in", "Finito per"), change_summary="x", source="manual")
     assert {_pairs(big)[pair] for pair in mine} == {"suggested"}
+
+
+def test_renaming_a_part_keeps_the_confirmation(client):  # noqa: F811
+    """La fine nel disegno gia' fatto dice ancora il nome di prima, quella nuova il nome di adesso."""
+    big = Big(client, _tenant())
+    made = [one["process_id"] for one in big.decide()["decision"]["processes"]]
+    big.call("put", f"/clients/{big.id}/process-handoffs/{made[0]}/{made[1]}", {"state": "confirmed"})
+    big.call("post", f"/processes/{made[0]}/bpmn-draft")
+    proposal = big.split()["proposal"]
+    big.decide(processes=[proposal[0], {**proposal[1], "name": "Ordine al fornitore"}, *proposal[2:]])
+    assert _pairs(big)[made[0], made[1]] == "confirmed"
+    big.call("post", f"/processes/{made[0]}/bpmn-draft")
+    assert _pairs(big)[made[0], made[1]] == "confirmed"
+
+
+def test_a_link_the_split_no_longer_makes_stays_only_while_decided(client):  # noqa: F811
+    big = Big(client, _tenant())
+    made = [one["process_id"] for one in big.decide()["decision"]["processes"]]
+    big.call("put", f"/clients/{big.id}/process-handoffs/{made[0]}/{made[1]}", {"state": "rejected"})
+    with acting_as(big.tenant), workspace_connection() as session:
+        save_split_handoffs(session, made, [])
+    assert _pairs(big) == {(made[0], made[1]): "rejected"}
+    big.call("delete", f"/clients/{big.id}/process-handoffs/{made[0]}/{made[1]}")
+    assert _pairs(big) == {}
 
 
 def test_going_back_to_one_process_hides_the_links(client):  # noqa: F811

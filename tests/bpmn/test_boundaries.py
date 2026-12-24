@@ -24,3 +24,7 @@ def test_a_drawing_that_cannot_be_read_says_nothing(xml):
 
 def test_the_same_name_written_differently():
     assert event_key("Perche\u0301  NO") == event_key("perch\u00e9 no")
+
+
+def test_a_drawing_with_entities_is_not_read():
+    assert read_boundaries('<!DOCTYPE d [<!ENTITY x "y">]><d>&x;</d>') is None

@@ -121,7 +121,8 @@ export type SetAside = Pair[];
 /**
  * Le frecce della mappa: quelle suggerite dai nomi o dalla suddivisione di un processo, quelle confermate dal
  * consulente e quelle che si vedono solo nei dati, ognuna con quello che ne dicono i dati. Una freccia
- * rifiutata non si disegna, ma si puo' rimettere. Un collegamento che passa da un altro processo non e' una freccia in piu': si conta soltanto.
+ * rifiutata non si disegna, ma si puo' rimettere. Un collegamento che passa da un altro processo non e' una
+ * freccia in piu': si conta soltanto.
  */
 export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], data: ProcessLinks | undefined, saved: SavedHandoff[] = []): { passages: Passage[]; indirect: number; setAside: SetAside; rejected: Pair[] } {
   const byId = new Map(processes.map(process => [process.id, process]));

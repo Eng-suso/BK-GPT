@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from xml.etree.ElementTree import Element, ParseError
 
+from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
 _BPMN = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
@@ -33,7 +34,7 @@ def read_boundaries(xml: str | None) -> Boundaries | None:
         return None
     try:
         root = fromstring(xml)
-    except ParseError:
+    except (ParseError, DefusedXmlException):
         return None
     processes = list(root.iter(f"{_BPMN}process"))
     if not processes:

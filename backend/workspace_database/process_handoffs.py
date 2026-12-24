@@ -138,8 +138,13 @@ def save_split_handoffs(session: Session, family: Iterable[str], handoffs: Itera
     }
     wanted = {(one.from_process_id, one.to_process_id): one for one in handoffs}
     for pair, row in known.items():
-        if row.origin == "split" and row.state == "suggested" and pair not in wanted:
+        if row.origin != "split" or pair in wanted:
+            continue
+        if row.state == "suggested":
             session.delete(row)
+        else:
+            # Ora lo dice solo il consulente: se ci ripensa non resta niente da suggerire.
+            row.origin = "consultant"
     for pair, one in wanted.items():
         row = known.get(pair)
         if row is None:
@@ -149,10 +154,9 @@ def save_split_handoffs(session: Session, family: Iterable[str], handoffs: Itera
                 events_json=_written([one.event]), updated_at=now_iso(),
             ))
             continue
-        row.goes_back = one.goes_back
-        if row.origin == "split":
-            # Il nome di prima resta: il disegno gia' fatto puo' dire ancora quello.
-            row.events_json = _written([*json.loads(row.events_json), one.event])
+        row.origin, row.goes_back = "split", one.goes_back
+        # Il nome di prima resta: il disegno gia' fatto puo' dire ancora quello.
+        row.events_json = _written([*json.loads(row.events_json), one.event])
 
 
 # --------------------------------------------------------------------------- #
