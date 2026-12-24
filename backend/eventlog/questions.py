@@ -56,9 +56,13 @@ def count_corrections(
     return alignment.corrections_by_case(log, bpmn_xml, matches, habits=usual)
 
 
-def learn_habits(prepared: Prepared) -> habits.Habits:
+def learn_habits(prepared: Prepared, *, matches: dict[str, str | None]) -> habits.Habits:
     log, _, _ = prepared.mapped()
-    return habits.learn(Counter(tuple(event.activity for event in events) for events in log.cases().values()))
+    paths = Counter(tuple(event.activity for event in events) for events in log.cases().values())
+    named: Counter[tuple[str, ...]] = Counter()
+    for path, cases in paths.items():
+        named[alignment.on_drawing(path, matches)] += cases
+    return habits.learn(named)
 
 
 def measure(prepared: Prepared, **choices: Any) -> list[measured.Measured]:

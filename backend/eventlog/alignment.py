@@ -402,13 +402,18 @@ class CaseCorrections:
     excluded_cases: int
 
 
+def on_drawing(path: Trace, mapping: Mapping[str, str | None]) -> Trace:
+    """Il caso con i nomi degli elementi del disegno: due file possono chiamare lo stesso passo in due modi."""
+    return tuple(mapping.get(activity) or activity for activity in path)
+
+
 def corrections_by_case(
     log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None], *, habits: Habits | None = None
 ) -> CaseCorrections:
     """Quante correzioni servono a ogni caso per seguire il disegno; zero se lo segue gia'.
 
     ``mapping`` e' quello di ``check_conformance``: un'attivita' fuori dal disegno e' una correzione.
-    ``habits`` distingue i casi con le stesse correzioni: prima i piu' rari.
+    ``habits`` distingue i casi con le stesse correzioni: prima i piu' rari. Sono imparate sui nomi di ``on_drawing``.
 
     Raises:
         ConformanceModelError: Se il BPMN non si puo' riprodurre.
@@ -427,7 +432,10 @@ def corrections_by_case(
             variant, _, _ = replay_variant(net, mapping, path, cases)
             outside = sum(activity in variant.unmodeled for activity in path)
             needed[path] = variant.missing + variant.remaining + outside
-    usual = {path: (habits.unusual(path), habits.rarity(path)) if habits else () for path in needed}
+    usual: dict[Trace, tuple[bool, float] | tuple[()]] = {}
+    for path in needed:
+        known = on_drawing(path, mapping)
+        usual[path] = (habits.unusual(known), habits.rarity(known)) if habits else ()
     found = [CaseCorrection(case, needed[path], *usual[path]) for case, path in paths.items() if path in needed]
     found.sort(key=lambda case: (-case.corrections, -(case.rarity or 0), case.case_id))
     return CaseCorrections(block is not None, tuple(found), len(paths) - len(found))

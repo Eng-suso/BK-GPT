@@ -36,13 +36,15 @@ _FALSE_ALARM = 4
 _MIN_CASES = 15
 #: Le sequenze piu' frequenti bastano a impararle.
 _MAX_VARIANTS = 20_000
+#: Le regole crescono con il quadrato dei passi: oltre, valgono fra i piu' frequenti.
+_MAX_STEPS = 100
 _CONTEXT = 3
 _BEGIN, _END = "", "\0"
 
 
 @dataclass(frozen=True)
 class Habits:
-    #: Il posto di ogni passo in ``rules``.
+    #: Il posto in ``rules`` di ogni passo che ha regole.
     known: Mapping[str, int]
     #: Per ogni relazione di ``_broken``, primo passo e secondo passo: vero se e' un'abitudine.
     rules: NDArray[np.bool_]
@@ -67,7 +69,7 @@ class Habits:
         found = []
         path = (_BEGIN, *case, _END)
         for at in range(1, len(path)):
-            chance = 1 / (len(self.known) + 1)
+            chance = 1 / max(len(self.after.get((), ())), 1)
             for length in range(min(at, _CONTEXT) + 1):
                 if seen := self.after.get(path[at - length:at]):
                     chance = (seen[path[at]] + len(seen) * chance) / (seen.total() + len(seen))
@@ -102,7 +104,12 @@ def _limits(variants: Counter[Trace]) -> tuple[float | None, float]:
 
 def _learned(variants: Counter[Trace], exceptions: tuple[float | None, ...], limit: float) -> list[Habits]:
     """Le abitudini per ognuna delle quote di eccezioni."""
-    known = {step: at for at, step in enumerate(sorted({step for trace in variants for step in trace}))}
+    done: Counter[str] = Counter()
+    for trace, times in variants.items():
+        for step in set(trace):
+            done[step] += times
+    frequent = sorted(done, key=lambda step: (-done[step], step))[:_MAX_STEPS]
+    known = {step: at for at, step in enumerate(frequent)}
     against = np.zeros((6, len(known), len(known)))
     having = np.zeros(len(known))
     after: defaultdict[Trace, Counter[str]] = defaultdict(Counter)

@@ -22,7 +22,8 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import cached_property, lru_cache
+from functools import cached_property
+from hashlib import sha256
 from itertools import pairwise
 from math import lgamma
 
@@ -52,6 +53,9 @@ _ORDERED = 5.5
 _TOGETHER_SHARE = 0.05
 #: Un quarto del confronto basta a scartare i disegni peggiori; questi restano per il confronto intero.
 _FINALISTS = 3
+#: Gli ultimi disegni calcolati, per impronta del log.
+_DRAWN: dict[bytes, Block] = {}
+_MAX_DRAWN = 32
 
 
 def discover_adaptive(variants: Variants) -> Block:
@@ -59,14 +63,19 @@ def discover_adaptive(variants: Variants) -> Block:
 
     Lo stesso log da' sempre lo stesso disegno.
     """
-    return _drawn(frozenset((trace, times) for trace, times in variants.items() if times))
-
-
-@lru_cache(maxsize=8)
-def _drawn(variants: frozenset[tuple[Trace, int]]) -> Block:
-    """Chi guarda i gruppi di un log poi ne crea il processo: il secondo disegno e' lo stesso."""
-    log = Counter(dict(sorted(variants)))
-    return _mined(log, _best_share(log))
+    log = Counter(dict(sorted((trace, times) for trace, times in variants.items() if times)))
+    # Chi guarda i gruppi di un log poi ne crea il processo: il secondo disegno e' lo stesso.
+    # Si ricorda con l'impronta del log, non con i suoi casi, che possono occupare molta memoria.
+    mark = sha256()
+    for item in log.items():
+        mark.update(repr(item).encode())
+    key = mark.digest()
+    block = _DRAWN.get(key)
+    if block is None:
+        block = _DRAWN[key] = _mined(log, _best_share(log))
+        while len(_DRAWN) > _MAX_DRAWN:
+            _DRAWN.pop(next(iter(_DRAWN)), None)
+    return block
 
 
 def _mined(log: Counter[Trace], share: float) -> Block:

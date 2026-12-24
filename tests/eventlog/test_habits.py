@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+from backend.eventlog import adaptive
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.alignment import Corrections
 from backend.eventlog.habits import learn
@@ -45,3 +46,19 @@ def test_unknown_steps_and_empty_logs_are_accepted():
 def test_the_same_log_always_teaches_the_same():
     assert learn(FAR).limit == learn(FAR).limit
     assert (learn(FAR).rules == learn(FAR).rules).all()
+
+
+def test_a_log_with_very_many_steps_keeps_the_rules_of_the_frequent_ones():
+    rare = Counter({(f"raro {n}", f"raro {n + 1}"): 1 for n in range(0, 2_000, 2)})
+    habits = learn(FAR + rare)
+
+    assert len(habits.known) == 100 and {"a", "b", "x", "y"} <= habits.known.keys()
+    assert habits.rarity(CROSSED) > habits.rarity(("a", "m", "n", "o", "x"))
+
+
+def test_a_drawing_is_remembered_without_keeping_the_cases():
+    adaptive._DRAWN.clear()
+    first = discover_adaptive(FAR)
+
+    assert discover_adaptive(Counter(dict(reversed(FAR.items())))) is first
+    assert all(isinstance(key, bytes) for key in adaptive._DRAWN)

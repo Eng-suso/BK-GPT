@@ -336,13 +336,26 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
+#: Impararle rilegge un secondo file: si tengono, e cambiano solo con il mapping o gli abbinamenti di quel log.
+_learned: OrderedDict[tuple[str, str, str], Habits] = OrderedDict()
+_LEARNED_KEPT = 8
+
+
 def _habits(process_id: str) -> Habits | None:
     """Le abitudini del log da cui e' stato ricavato il disegno del processo, se viene da un log."""
     source = next((log for log in storage.list_event_logs(process_id) or [] if log.origin and log.mapped_at), None)
-    if source is None:
+    analysis = storage.get_analysis(source.id) if source else None
+    if source is None or analysis is None:
         return None
-    _, file, mapping = mapped_log(source.id)
-    return workbench.run(file, mapping, questions.learn_habits)
+    key = (source.id, source.mapped_at or "", analysis.activities.model_dump_json())
+    found = _learned.get(key)
+    if found is None:
+        _, file, mapping = mapped_log(source.id)
+        matches = {m.activity: m.element_id for m in analysis.activities.matches}
+        found = _learned[key] = workbench.run(file, mapping, questions.learn_habits, matches=matches)
+        while len(_learned) > _LEARNED_KEPT:
+            _learned.popitem(last=False)
+    return found
 
 
 def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: Any) -> T:
