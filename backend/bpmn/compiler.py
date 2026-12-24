@@ -140,7 +140,9 @@ def build_bpmn_semantic_model(
     step_by_id = {step.id: step for step in process.steps}
     ordered_chain = _ordered_chain_items(process, step_by_id)
 
-    start_event = next((event for event in process.events if event.type == "start"), None)
+    starts = [event for event in process.events if event.type == "start"]
+    declared = process.boundaries.start_event if process.boundaries else None
+    start_event = next((event for event in starts if event.id == declared), starts[0] if starts else None)
     nodes: list[BPMNFlowNode] = [
         BPMNFlowNode(
             id=xml_id("StartEvent_1", "StartEvent", used_ids),
@@ -2071,7 +2073,9 @@ def _start_name(process: ProcessUnderstanding) -> str:
         The name for the start event.
     """
     if process.boundaries and process.boundaries.start_event:
-        return process.boundaries.start_event
+        # Un confine puo' nominare l'evento con il suo id: sul disegno va il nome.
+        named = {event.id: event.label for event in process.events}
+        return named.get(process.boundaries.start_event) or process.boundaries.start_event
     event = next((item for item in process.events if item.type == "start"), None)
     return event.label if event else "Start"
 

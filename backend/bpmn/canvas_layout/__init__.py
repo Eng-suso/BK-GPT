@@ -175,7 +175,7 @@ def _draw(root: ET.Element, *, authored_lanes: bool, taken: set[str | None] | No
         # in along a shared trunk: they are not obstacles to one another.
         others = [route for route in previous if pair is None or (route[0] != pair[0].point and route[-1] != pair[1].point)]
         downward, arch = local_name(elements[source]) == "boundaryEvent", arches.get(connection.get("id"))
-        points = None
+        points: list[tuple[float, float]] = []
         # Hemmed in, a line may pass over a name, then close to a shape: it reads
         # worse than a clean one, and far better than a sheet with no drawing.
         for names, tight in ((labels, False), ({}, False), ({}, True)):

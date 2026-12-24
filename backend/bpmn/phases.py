@@ -133,6 +133,8 @@ class _Exit:
     target: str
     flows: list[BPMNSequenceFlow] = field(default_factory=list)
     name: str = ""
+    # Il nome e' l'esito che la decide, non soltanto dove porta.
+    decided: bool = False
 
 
 class _Fold:
@@ -595,7 +597,7 @@ class _Fold:
                 if flow.targetRef in self.ends_inside:
                     self.nodes[flow.targetRef].continues = [onward.id]
             if way.target_scope:
-                spoken = name or self.words["comes_from"].format(phase=box.name)
+                spoken = name if name and way.decided else self.words["comes_from"].format(phase=box.name)
                 entries[way.target_scope][way.target].append((onward.id, spoken))
 
     def _name_exits(self, exits: list[_Exit]) -> None:
@@ -612,7 +614,7 @@ class _Fold:
             elif len(exits) == 1:
                 way.name = self.words["done"]
             elif len(outcomes) == 1 and len(outcomes[0]) > 3:
-                way.name = outcomes[0]
+                way.name, way.decided = outcomes[0], True
             elif way.target_scope:
                 way.name = self.words["goes_to"].format(phase=self.label[way.target_scope])
             else:
@@ -715,8 +717,8 @@ class _Fold:
                         continue
                     outside = getattr(flows[0], end)
                     name = self.label[phase] if side else self.words["elsewhere"]
-                    ends = (junction.id, outside) if side else (outside, junction.id)
-                    self._flow(*ends, name, name).continues = [flow.id for flow in flows]
+                    source, target = (junction.id, outside) if side else (outside, junction.id)
+                    self._flow(source, target, name, name).continues = [flow.id for flow in flows]
             gathered += [flow for flows in jumps.values() for flow in flows]
             passages = {pair: flows for pair, flows in passages.items() if pair not in jumps}  # type: ignore[assignment]
         for (_, target), flows in passages.items():
