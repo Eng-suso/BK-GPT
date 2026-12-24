@@ -34,7 +34,12 @@ export type ProjectProcess = ArchiveState & {
   processArea?: string;
   macroProcesses?: string[];
   projectName?: string | null;
+  /** Come il consulente l'ha diviso; assente finche' non ha scelto. */
+  split?: ProcessSplit | null;
 };
+
+/** `processIds` sono i processi nati dalla suddivisione, nell'ordine in cui si svolgono. */
+export type ProcessSplit = { choice: "separate" | "single"; detail: "phases" | "steps"; processIds: string[] };
 
 /* ── Vocabolari condivisi col backend ──────────────────────────────
  * Le stesse voci di `backend/workspace_defaults.py`, nello stesso ordine: la
@@ -458,6 +463,11 @@ export const apiProcessSchema = z.object({
   process_area: z.string().default(""),
   macro_processes: z.array(z.string()).default([]),
   project_name: z.string().nullable().optional(),
+  split: z.object({
+    choice: z.enum(["separate", "single"]),
+    detail: z.enum(["phases", "steps"]),
+    process_ids: z.array(z.string()),
+  }).nullable().optional(),
   ...archiveFields,
 });
 
@@ -666,6 +676,9 @@ export function toProcess(process: z.infer<typeof apiProcessSchema>): ProjectPro
     processArea: process.process_area,
     macroProcesses: process.macro_processes,
     projectName: process.project_name,
+    split: process.split
+      ? { choice: process.split.choice, detail: process.split.detail, processIds: process.split.process_ids }
+      : null,
     ...toArchiveState(process),
   };
 }
