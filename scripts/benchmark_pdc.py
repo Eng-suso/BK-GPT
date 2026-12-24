@@ -1,27 +1,31 @@
-"""Process Discovery Contest: DeliR misurato con il protocollo ufficiale, passando dal prodotto.
+"""Process Discovery Contest: DeliR misurato con i protocolli ufficiali, passando dal prodotto.
 
 Per ogni log di addestramento si fa cio' che farebbe un consulente, con le API che usa il
 frontend, su un DeliR acceso con il suo database:
 
 1. si carica il log e si indicano le colonne;
 2. «Disegno dai dati» crea il processo con il suo BPMN;
-3. su quel processo si caricano i casi di prova (log *test* e log *base* del concorso);
-4. l'aderenza di ogni caso al disegno e' quella che DeliR calcola.
+3. su quel processo si caricano i casi di prova del concorso;
+4. DeliR dice quante correzioni servono a ogni caso per seguire il disegno.
 
-Qui non si calcola nessuna aderenza: si contano solo i voti, con la regola del concorso. Un
-caso di prova e' positivo se aderisce al disegno **piu'** del caso *base* nella stessa
-posizione; a parita' non lo e'. P e N sono le quote di positivi e negativi riconosciuti,
-F = 2PN/(P+N), e il punteggio finale e' la media di F sui 288 log
-(https://icpmconference.org/2025/process-discovery-contest/).
+Qui si contano solo i voti, con la regola di ogni edizione: fino al 2021 un caso e' positivo
+se il disegno lo ammette (zero correzioni); dal 2022 se chiede meno correzioni del caso *base*
+nella stessa posizione, e a parita' non lo e'. P e N sono le quote di positivi e negativi
+riconosciuti, F = 2PN/(P+N), il punteggio e' la media di F sui log dell'edizione. I punteggi
+di edizioni diverse non si confrontano fra loro: ognuna ha la sua baseline.
+
+Le edizioni 2023 e 2024 sono **holdout** (decisione di Sohayb, 2026-12-24): non stanno nel
+catalogo dei dataset e qui si rifiutano (`docs/vpt/PROTOCOL.md`, §11).
 
 Unico adattamento: i log del concorso non hanno date e DeliR ne chiede una per ordinare i
 passi. Si aggiunge ``time:timestamp``, un minuto fra un evento e il successivo, nell'ordine
-del file. L'attributo ``pdc:isPos`` di alcuni log di addestramento resta nel file ma DeliR
-non lo usa. La verita' (``Ground Truth Logs``) si apre solo per contare i voti.
+del file. I casi gia' classificati di alcuni log di addestramento (``pdc:isPos``) non si
+usano. La verita' (``Ground Truth Logs``) si apre solo per contare i voti.
 
     uv run python scripts/fetch_datasets.py fetch pdc2025
-    uv run python scripts/benchmark_pdc.py run --api http://127.0.0.1:8000 --out misura.json
+    uv run python scripts/benchmark_pdc.py run pdc2025 --api http://127.0.0.1:8000 --out misura.json
     uv run python scripts/benchmark_pdc.py report misura.json
+    uv run python scripts/benchmark_pdc.py compare prima.json dopo.json     # esce con 1 se peggiora
 
 Il metro si controlla sui miner banali di cui il concorso pubblica il risultato:
 
@@ -39,7 +43,7 @@ import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -53,7 +57,6 @@ from defusedxml import ElementTree
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-DATASET = "pdc2025"
 TRAINING, TEST, BASE, TRUTH = "Training Logs", "Test Logs", "Base Logs", "Ground Truth Logs"
 MAPPING = {"case_id": ["case:concept:name"], "activity": ["concept:name"], "timestamp": "time:timestamp"}
 START = datetime(2025, 1, 1, tzinfo=UTC)
@@ -63,17 +66,41 @@ FEATURES = (
     "dipendenze a distanza", "cicli", "scelte inclusive", "passaggi invisibili", "passi facoltativi",
     "passi ripetuti", "rumore", "casi classificati",
 )
-#: Risultati ufficiali: positivi, negativi, punteggio.
-PUBLISHED = {
-    "Pyrrhus (vincitore)": (91.70, 91.92, 91.80),
-    "UiPath config03": (86.47, 92.46, 89.04),
-    "UiPath config01": (86.03, 91.22, 88.36),
-    "UiPath config02": (84.35, 89.70, 86.72),
-    "DisCoveRJS 2.b": (84.09, 84.20, 84.13),
-    "Trace": (78.2, 91.1, 84.0),
-    "Directly Follows": (36.7, 89.0, 49.5),
-    "Flower": (0.0, 100.0, 0.0),
+
+
+@dataclass(frozen=True, slots=True)
+class Edition:
+    #: Quante cifre in fondo al nome distinguono i log di addestramento con la stessa prova.
+    training_digits: int
+    #: Vero: ogni caso di prova si confronta con il suo caso base. Falso: e' ammesso o no.
+    paired: bool
+    #: Quante caratteristiche ci sono nel nome.
+    features: int = 0
+    #: Risultati ufficiali: positivi, negativi, punteggio (``None`` se non pubblicati).
+    published: dict[str, tuple[float | None, float | None, float]] = field(default_factory=dict)
+
+
+EDITIONS = {
+    "pdc2016": Edition(0, paired=False),
+    "pdc2017": Edition(0, paired=False),
+    "pdc2019": Edition(0, paired=False),
+    "pdc2020": Edition(0, paired=False, features=7),
+    "pdc2021": Edition(1, paired=False, features=7, published={"Directly Follows": (None, None, 89.0)}),
+    "pdc2022": Edition(1, paired=True, features=7, published={
+        "UiPath PIM J (vincitore)": (87.2, 92.2, 89.5), "Trace": (86.0, 95.3, 90.0), "NoiseFiltering": (83.2, 90.1, 85.0),
+        "DisCoveRJS": (40.8, 96.9, 53.0), "Directly Follows": (35.7, 94.3, 48.0), "Flower": (0.0, 100.0, 0.0),
+    }),
+    "pdc2025": Edition(2, paired=True, features=8, published={
+        "Pyrrhus (vincitore)": (91.70, 91.92, 91.80), "UiPath config03": (86.47, 92.46, 89.04),
+        "UiPath config01": (86.03, 91.22, 88.36), "UiPath config02": (84.35, 89.70, 86.72),
+        "DisCoveRJS 2.b": (84.09, 84.20, 84.13), "Trace": (78.2, 91.1, 84.0),
+        "Directly Follows": (36.7, 89.0, 49.5), "Flower": (0.0, 100.0, 0.0),
+    }),
 }
+#: Si aprono una volta sola, a selezione congelata: mai durante lo sviluppo.
+HOLDOUT = frozenset({"pdc2023", "pdc2024"})
+#: Peggioramenti ammessi fra due versioni, in punti: sull'edizione e su una singola caratteristica.
+MAX_DROP, MAX_FEATURE_DROP = 0.3, 1.0
 
 Trace = tuple[str, ...]
 
@@ -95,9 +122,12 @@ class Score:
         return 2 * self.positive * self.negative / total if total else 0.0
 
 
-def score(log: str, test: list[float], base: list[float], truth: list[bool], **measured: Any) -> Score:
-    """I voti di un log con la regola del concorso: positivo solo se il caso di prova aderisce di piu'."""
-    votes = [mine > other for mine, other in zip(test, base, strict=True)]
+def score(log: str, test: list[int], base: list[int], truth: list[bool], **measured: Any) -> Score:
+    """I voti di un log con la regola del concorso: positivo solo se il caso di prova chiede meno correzioni.
+
+    Dove il concorso non ha casi base, il confronto e' con una correzione: positivo se ne chiede zero.
+    """
+    votes = [mine < other for mine, other in zip(test, base, strict=True)]
     positives = [vote for vote, real in zip(votes, truth, strict=True) if real]
     negatives = [not vote for vote, real in zip(votes, truth, strict=True) if not real]
     ties = fmean(mine == other for mine, other in zip(test, base, strict=True))
@@ -109,10 +139,12 @@ def score(log: str, test: list[float], base: list[float], truth: list[bool], **m
 # --------------------------------------------------------------------------- #
 
 
-def dataset_dir() -> Path:
+def dataset_dir(edition: str) -> Path:
     from scripts.fetch_datasets import dataset_path, load_manifest
 
-    return dataset_path(load_manifest()[DATASET])
+    if edition in HOLDOUT:
+        raise SystemExit(f"{edition} e' un holdout: non si apre durante lo sviluppo (docs/vpt/PROTOCOL.md, §11)")
+    return dataset_path(load_manifest()[edition])
 
 
 def _children(element: Any, name: str) -> list[Any]:
@@ -125,8 +157,10 @@ def _name(element: Any) -> str:
 
 def _root(folder: Path, archive: str, log: str) -> Any:
     # Gli archivi hanno file con lo stesso nome: si leggono da dentro, senza estrarli.
-    with zipfile.ZipFile(folder / f"{archive}.zip") as bundle, bundle.open(f"{log}.xes") as file:
-        return ElementTree.parse(file).getroot()
+    with zipfile.ZipFile(folder / f"{archive}.zip") as bundle:
+        member = next(name for name in bundle.namelist() if name.rsplit("/", 1)[-1] == f"{log}.xes")
+        with bundle.open(member) as file:
+            return ElementTree.parse(file).getroot()
 
 
 def training_logs(folder: Path) -> list[str]:
@@ -136,7 +170,23 @@ def training_logs(folder: Path) -> list[str]:
 
 def test_log(log: str) -> str:
     """La coppia di prova e la verita' sono comuni ai tre log di addestramento dello stesso processo."""
-    return log[:-2]
+    digits = EDITIONS[edition_of(log)].training_digits
+    return log[:-digits] if digits else log
+
+
+def edition_of(log: str) -> str:
+    """``pdc2025_00000000`` e ``pdc_2020_0000000``: l'anno sta in due posti diversi."""
+    return "pdc" + log.removeprefix("pdc").lstrip("_")[:4]
+
+
+def features_of(log: str) -> str:
+    return log.rsplit("_", 1)[1] if EDITIONS[edition_of(log)].features else ""
+
+
+def test_cases(folder: Path, log: str) -> tuple[list[Trace], list[Trace]]:
+    """I casi di prova e, se l'edizione li ha, i casi base nella stessa posizione."""
+    paired = EDITIONS[edition_of(log)].paired
+    return read_traces(folder, TEST, test_log(log)), read_traces(folder, BASE, test_log(log)) if paired else []
 
 
 def read_traces(folder: Path, archive: str, log: str) -> list[Trace]:
@@ -216,25 +266,25 @@ class Delir:
             time.sleep(0.5)
         raise RuntimeError(f"il log {log} non e' stato analizzato in tempo")
 
-    def fitness(self, log: str) -> dict[str, float]:
-        """Caso -> aderenza, letta da DeliR una pagina alla volta."""
-        found: dict[str, float] = {}
+    def corrections(self, log: str) -> dict[str, int]:
+        """Caso -> correzioni, lette da DeliR una pagina alla volta."""
+        found: dict[str, int] = {}
         total = 1
         while len(found) < total:
             page = self.call("GET", f"/event-logs/{log}/conformance/cases", params={"offset": len(found), "limit": PAGE})
-            if page["excluded_cases"]:
-                raise RuntimeError(f"{page['excluded_cases']} casi senza voto")
+            if not page["exact"]:
+                raise RuntimeError("correzioni stimate e non esatte: il voto non sarebbe quello del concorso")
             if not page["cases"]:
                 raise RuntimeError(f"letti {len(found)} casi su {total}")
             total = page["total"]
-            found.update((case["case_id"], case["fitness"]) for case in page["cases"])
+            found.update((case["case_id"], case["corrections"]) for case in page["cases"])
         return found
 
 
 def measure(api: str, folder: Path, log: str, detail: str) -> Score:
     """Un log di addestramento, dal file al punteggio, tutto dentro DeliR."""
     training = read_traces(folder, TRAINING, log)
-    test, base = (read_traces(folder, archive, test_log(log)) for archive in (TEST, BASE))
+    test, base = test_cases(folder, log)
     began = time.monotonic()
     with Delir(api) as delir:
         source = delir.load(delir.new_process(), f"{log}.xes", to_xes((f"caso {n}", t) for n, t in enumerate(training)))
@@ -242,12 +292,12 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
         made = delir.call("POST", f"/event-logs/{source}/processes", json={"name": log, "detail": detail})
         delir.wait(made["event_log"]["id"])
         named = [*((f"test {n}", t) for n, t in enumerate(test)), *((f"base {n}", t) for n, t in enumerate(base))]
-        fitness = delir.fitness(delir.load(made["process"]["id"], "prova.xes", to_xes(named)))
+        needed = delir.corrections(delir.load(made["process"]["id"], "prova.xes", to_xes(named)))
     seconds = time.monotonic() - began
     return score(
         log,
-        [fitness[f"test {n}"] for n in range(len(test))],
-        [fitness[f"base {n}"] for n in range(len(base))],
+        [needed[f"test {n}"] for n in range(len(test))],
+        [needed[f"base {n}"] for n in range(len(base))] or [1] * len(test),
         read_truth(folder, test_log(log)),
         seconds=round(seconds, 2),
         steps_drawn=len(group["steps"]),
@@ -255,21 +305,21 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
     )
 
 
-def run(api: str, detail: str, out: Path, workers: int, only: list[str], every: int) -> int:
+def run(edition: str, api: str, detail: str, out: Path, workers: int, only: list[str], every: int, server: int | None) -> int:
     """Misura i log e salva a ogni risultato: una misura interrotta riprende da dove era."""
-    folder = dataset_dir()
-    logs = training_logs(folder)[::every]
-    logs = [log for log in logs if not only or log.removeprefix(f"{DATASET}_") in only]
+    folder = dataset_dir(edition)
+    every_log = training_logs(folder)
+    logs = [log for log in every_log[::every] if not only or log.rsplit("_", 1)[1] in only]
+    about = {"dataset": edition, "detail": detail, "logs": len(every_log)}
     done: dict[str, dict] = {}
     if out.exists():
         saved = json.loads(out.read_text(encoding="utf-8"))
-        if saved["detail"] != detail:
-            raise SystemExit(f"{out} contiene una misura con dettaglio {saved['detail']}: usa un altro file")
+        if any(saved[key] != value for key, value in about.items()):
+            raise SystemExit(f"{out} contiene un'altra misura ({saved['dataset']}, {saved['detail']}): usa un altro file")
         done = {item["log"]: item for item in saved["scores"]}
-    waiting = [log for log in logs if log not in done]
     failed: dict[str, str] = {}
     with ThreadPoolExecutor(workers) as pool:
-        jobs = {pool.submit(measure, api, folder, log, detail): log for log in waiting}
+        jobs = {pool.submit(measure, api, folder, log, detail): log for log in logs if log not in done}
         for job in as_completed(jobs):
             log = jobs[job]
             try:
@@ -280,40 +330,102 @@ def run(api: str, detail: str, out: Path, workers: int, only: list[str], every: 
                 continue
             done[log] = asdict(found)
             print(f"{log} P {found.positive:.3f} N {found.negative:.3f} F {found.f:.3f} {found.seconds:.0f}s", flush=True)
-            _save(out, detail, done)
+            body = {**about, "server_peak_mb": peak_memory(server), "scores": [done[name] for name in sorted(done)]}
+            out.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{len(done)} log misurati, {len(failed)} non riusciti")
     return 1 if failed else 0
 
 
-def _save(out: Path, detail: str, done: dict[str, dict]) -> None:
-    body = {"dataset": DATASET, "detail": detail, "scores": [done[log] for log in sorted(done)]}
-    out.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+def peak_memory(server: int | None) -> int | None:
+    """Il picco di memoria, in MB, del processo piu' grande fra quelli del server (``--server-pid``)."""
+    if server is None:
+        return None
+    peaks: list[int] = []
+    waiting = [server]
+    while waiting:
+        process = Path("/proc") / str(waiting.pop())
+        try:
+            status = (process / "status").read_text(encoding="ascii")
+            children = " ".join(path.read_text(encoding="ascii") for path in process.glob("task/*/children"))
+        except OSError:
+            continue
+        peaks += [int(line.split()[1]) // 1024 for line in status.splitlines() if line.startswith("VmHWM")]
+        waiting += [int(child) for child in children.split()]
+    return max(peaks, default=None)
 
 
 # --------------------------------------------------------------------------- #
 # Lettura dei risultati
 # --------------------------------------------------------------------------- #
 
+PARTS = ("positive", "negative", "f")
+
+
+def average(scores: Iterable[Score]) -> tuple[float, float, float]:
+    """Positivi, negativi e punteggio in percentuale: la media di F, non la F delle medie."""
+    kept = list(scores)
+    positive, negative, final = (100 * fmean(getattr(item, part) for item in kept) for part in PARTS)
+    return positive, negative, final
+
+
+def by_feature(scores: Iterable[Score]) -> dict[tuple[str, str], list[Score]]:
+    """I log con la stessa caratteristica allo stesso valore."""
+    groups: dict[tuple[str, str], list[Score]] = defaultdict(list)
+    for item in scores:
+        for name, value in zip(FEATURES, features_of(item.log), strict=False):
+            groups[name, value].append(item)
+    return dict(sorted(groups.items(), key=lambda group: (FEATURES.index(group[0][0]), group[0][1])))
+
+
+def load(path: Path) -> tuple[dict[str, Any], list[Score]]:
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return saved, [Score(**item) for item in saved["scores"]]
+
+
+def _percent(value: float | None) -> str:
+    return "n.d." if value is None else f"{value:.1f}%"
+
 
 def report(path: Path) -> None:
-    saved = json.loads(path.read_text(encoding="utf-8"))
-    scores = [Score(**item) for item in saved["scores"]]
-    whole = len(scores) == 288
-    print(f"# {saved['dataset']}, dettaglio {saved['detail']}: {len(scores)} log su 288{'' if whole else ' (PARZIALE)'}\n")
+    saved, scores = load(path)
+    partial = "" if len(scores) == saved["logs"] else " (PARZIALE)"
+    print(f"# {saved['dataset']}, dettaglio {saved['detail']}: {len(scores)} log su {saved['logs']}{partial}\n")
     print("| Algoritmo | Positivi | Negativi | Punteggio |\n| --- | --- | --- | --- |")
-    rows = {**PUBLISHED, "**DeliR**": tuple(100 * fmean(getattr(s, part) for s in scores) for part in ("positive", "negative", "f"))}
-    for name, (positive, negative, final) in sorted(rows.items(), key=lambda row: -row[1][2]):
-        print(f"| {name} | {positive:.1f}% | {negative:.1f}% | {final:.1f}% |")
-    seconds = [s.seconds for s in scores]
-    print(f"\nTempo per log: mediana {median(seconds):.1f} s, massimo {max(seconds):.1f} s. Parita': {100 * fmean(s.ties for s in scores):.1f}%.")
-    print("\n| Caratteristica | Valore | Log | Positivi | Negativi | Punteggio |\n| --- | --- | --- | --- | --- | --- |")
-    for position, feature in enumerate(FEATURES):
-        by_value: dict[str, list[Score]] = defaultdict(list)
-        for item in scores:
-            by_value[item.log.rsplit("_", 1)[1][position]].append(item)
-        for value, group in sorted(by_value.items()):
-            parts = " | ".join(f"{100 * fmean(getattr(s, part) for s in group):.1f}%" for part in ("positive", "negative", "f"))
-            print(f"| {feature} | {value} | {len(group)} | {parts} |")
+    rows = {**EDITIONS[saved["dataset"]].published, "**DeliR**": average(scores)}
+    for name, row in sorted(rows.items(), key=lambda item: -item[1][2]):
+        print(f"| {name} | {' | '.join(map(_percent, row))} |")
+    seconds = [item.seconds for item in scores]
+    print(f"\nTempo per log: mediana {median(seconds):.1f} s, massimo {max(seconds):.1f} s. "
+          f"Memoria massima: {saved['server_peak_mb'] or 'n.d.'} MB. Parita': {100 * fmean(s.ties for s in scores):.1f}%.")
+    groups = by_feature(scores)
+    if groups:
+        print("\n| Caratteristica | Valore | Log | Positivi | Negativi | Punteggio |\n| --- | --- | --- | --- | --- | --- |")
+    for (feature, value), group in groups.items():
+        print(f"| {feature} | {value} | {len(group)} | {' | '.join(map(_percent, average(group)))} |")
+
+
+def compare(before: Path, after: Path) -> int:
+    """Le differenze fra due versioni sugli stessi log; esce con 1 se una e' un peggioramento oltre la soglia."""
+    (first, old), (second, new) = load(before), load(after)
+    if (first["dataset"], first["detail"]) != (second["dataset"], second["detail"]):
+        raise SystemExit("le due misure non sono sulla stessa edizione e con lo stesso dettaglio")
+    common = {item.log for item in old} & {item.log for item in new}
+    if not common:
+        raise SystemExit("le due misure non hanno log in comune")
+    old, new = ([item for item in scores if item.log in common] for scores in (old, new))
+    worse = 0
+    print(f"# {first['dataset']}: {len(common)} log in comune\n\n| Gruppo | Prima | Dopo | Differenza |\n| --- | --- | --- | --- |")
+    groups = [("tutti", old, new, MAX_DROP)]
+    now = by_feature(new)
+    groups += [(f"{name} {value}", group, now[name, value], MAX_FEATURE_DROP) for (name, value), group in by_feature(old).items()]
+    for name, was, is_now, allowed in groups:
+        change = average(is_now)[2] - average(was)[2]
+        worse += change < -allowed
+        print(f"| {name} | {average(was)[2]:.1f}% | {average(is_now)[2]:.1f}% | {change:+.1f}{' PEGGIORA' if change < -allowed else ''} |")
+    for label, scores, saved in (("prima", old, first), ("dopo", new, second)):
+        print(f"\n{label}: mediana {median(item.seconds for item in scores):.1f} s, massimo {max(item.seconds for item in scores):.1f} s, "
+              f"memoria {saved['server_peak_mb'] or 'n.d.'} MB")
+    return 1 if worse else 0
 
 
 # --------------------------------------------------------------------------- #
@@ -328,35 +440,41 @@ def _trace_miner(folder: Path, log: str) -> Score:
 
     seen = list(dict.fromkeys(read_traces(folder, TRAINING, log)))
 
-    def fit(traces: list[Trace]) -> list[float]:
+    def needed(traces: list[Trace]) -> list[int]:
         # Il costo dell'allineamento, un punto per ogni passo in piu' o in meno: e' la regola che
         # rida' i numeri pubblicati. Normalizzarlo sulla lunghezza del caso li cambia (F 91-92%).
-        return [-float(cost) for cost in process.cdist(traces, seen, scorer=Indel.distance).min(axis=1)]
+        return [int(cost) for cost in process.cdist(traces, seen, scorer=Indel.distance).min(axis=1)]
 
-    test, base = (fit(read_traces(folder, archive, test_log(log))) for archive in (TEST, BASE))
-    return score(log, test, base, read_truth(folder, test_log(log)))
+    test, base = test_cases(folder, log)
+    return score(log, needed(test), needed(base) if base else [1] * len(test), read_truth(folder, test_log(log)))
 
 
 def _flower_miner(folder: Path, log: str) -> Score:
     """Il miner «Flower»: ammette tutto, quindi ogni coppia e' in parita'."""
     truth = read_truth(folder, test_log(log))
-    return score(log, [1.0] * len(truth), [1.0] * len(truth), truth)
+    return score(log, [0] * len(truth), [0 if EDITIONS[edition_of(log)].paired else 1] * len(truth), truth)
 
 
-def check() -> int:
+def check(editions: Iterable[str], out: Path | None) -> int:
     """I miner banali del concorso rifatti qui: se il punteggio non e' quello pubblicato, il metro e' sbagliato."""
-    folder = dataset_dir()
-    logs = training_logs(folder)
     miners: dict[str, Callable[[Path, str], Score]] = {"Trace": _trace_miner, "Flower": _flower_miner}
     wrong = 0
+    found: dict[str, dict[str, list[float]]] = {}
     with ProcessPoolExecutor() as pool:
-        for name, miner in miners.items():
-            scores = list(pool.map(partial(miner, folder), logs, chunksize=8))
-            mine = tuple(100 * fmean(getattr(s, part) for s in scores) for part in ("positive", "negative", "f"))
-            gap = max(abs(a - b) for a, b in zip(mine, PUBLISHED[name], strict=True))
-            wrong += gap > 1
-            print(f"{name}: qui {mine[0]:.1f} / {mine[1]:.1f} / {mine[2]:.1f}, pubblicato "
-                  f"{' / '.join(map(str, PUBLISHED[name]))}, scarto massimo {gap:.1f} punti")
+        for edition in editions:
+            folder = dataset_dir(edition)
+            for name, miner in miners.items():
+                mine = average(pool.map(partial(miner, folder), training_logs(folder), chunksize=4))
+                found.setdefault(edition, {})[name] = [round(value, 2) for value in mine]
+                published = EDITIONS[edition].published.get(name)
+                line = f"{edition} {name}: qui {' / '.join(map(_percent, mine))}"
+                if published:
+                    gap = max(abs(a - b) for a, b in zip(mine, published, strict=True) if b is not None)
+                    wrong += gap > 1
+                    line += f", pubblicato {' / '.join(map(_percent, published))}, scarto massimo {gap:.1f} punti"
+                print(line, flush=True)
+    if out:
+        out.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")
     return 1 if wrong else 0
 
 
@@ -364,21 +482,30 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     running = commands.add_parser("run")
+    running.add_argument("edition", choices=sorted({*EDITIONS, *HOLDOUT}))
     running.add_argument("--api", default="http://127.0.0.1:8000")
     running.add_argument("--detail", choices=("essential", "balanced", "detailed"), default="balanced")
     running.add_argument("--out", type=Path, required=True)
     running.add_argument("--workers", type=int, default=3)
     running.add_argument("--only", nargs="*", default=[], help="codici dei log, es. 00000000")
     running.add_argument("--every", type=int, default=1, help="un log ogni N, per una prova veloce")
+    running.add_argument("--server-pid", type=int, help="il processo di DeliR, per misurarne la memoria")
     commands.add_parser("report").add_argument("source", type=Path)
-    commands.add_parser("check")
+    comparing = commands.add_parser("compare")
+    comparing.add_argument("before", type=Path)
+    comparing.add_argument("after", type=Path)
+    checking = commands.add_parser("check")
+    checking.add_argument("editions", nargs="*", default=["pdc2022", "pdc2025"])
+    checking.add_argument("--out", type=Path)
     args = parser.parse_args()
     if args.command == "run":
-        return run(args.api, args.detail, args.out, args.workers, args.only, args.every)
+        return run(args.edition, args.api, args.detail, args.out, args.workers, args.only, args.every, args.server_pid)
     if args.command == "report":
         report(args.source)
         return 0
-    return check()
+    if args.command == "compare":
+        return compare(args.before, args.after)
+    return check(args.editions, args.out)
 
 
 if __name__ == "__main__":
