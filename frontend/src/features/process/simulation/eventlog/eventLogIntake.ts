@@ -1,4 +1,6 @@
-import { applyEventLogMapping, exceededLimit, fetchEventLogPreview, uploadEventLog } from "./eventLogApi";
+import { HttpError } from "@/lib/http";
+
+import { applyEventLogMapping, exceededLimit, fetchEventLogPreview, fetchEventLogs, uploadEventLog } from "./eventLogApi";
 import { draftIssues, toColumnMapping } from "./eventLogMapping";
 import { detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
 import type { ColumnMapping, EventLog, EventLogAnalysis } from "./eventLogTypes";
@@ -71,6 +73,15 @@ export async function intakeEventLog(processId: string, file: File, onProgress: 
     mapping = automaticMapping(sample.columns, [sample, ...further].flatMap((page) => page.sample_rows));
   }
   if (!mapping) return { log, analysis: null };
-  const applied = await applyEventLogMapping(log.id, { mapping });
+  let applied: EventLogAnalysis | EventLog;
+  try {
+    applied = await applyEventLogMapping(log.id, { mapping, seenMappedAt: log.mapped_at });
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.status !== 409) throw error;
+    // Un collega ha analizzato lo stesso file nel frattempo: vale la sua scelta.
+    const saved = (await fetchEventLogs(processId)).find((one) => one.id === log.id);
+    if (!saved) throw error;
+    return { log: saved, analysis: null };
+  }
   return "event_log" in applied ? { log: applied.event_log, analysis: applied } : { log: applied, analysis: null };
 }

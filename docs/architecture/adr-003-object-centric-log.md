@@ -1,7 +1,7 @@
 # ADR-003: il log a oggetti
 
 Data: 24 dicembre 2026
-Stato: **proposta**, da confermare con la prima PR di OC-M1. Le decisioni si cambiano qui, non nel codice.
+Stato: **confermata** con OC-M1 (24 dicembre 2026), con le precisazioni di § «Che cosa ha precisato OC-M1». Le decisioni si cambiano qui, non nel codice.
 
 ## In breve
 
@@ -76,6 +76,18 @@ spostano: hanno un processo e un tipo di oggetto.
 Tipi di oggetto, cardinalità dichiarate e cicli di vita detti nelle interviste diventano concetti in `kg_entity` e `kg_relation`, con la frase che
 li prova. Gli oggetti del log (l'ordine 4507000339) non entrano nel grafo: sono milioni e sono dati, non conoscenza. Dichiarato e osservato
 restano separati e si confrontano.
+
+## Che cosa ha precisato OC-M1
+
+- Il codice è `backend/eventlog/objects.py`: `object_log` controlla i riferimenti e conta quelli che non tornano, `project` dà la vista con la sua
+  perdita, `cardinalities` conta i legami scritti fra oggetti. CSV e XES passano tutti da lì.
+- **L'identità di un evento è la sua riga nel file.** La cella si legge da `Table.cell`: nessun motore calcola più la posizione da solo.
+- **Gli oggetti di una riga li indica il consulente**, colonna per colonna. DeliR non li deduce e non li propone.
+- **Due oggetti sulla stessa riga non sono un legame fra loro.** Un ordine e un fornitore che compaiono insieme non bastano per dire che uno
+  appartiene all'altro. Per questo la tabella dei legami confermati nasce in OC-M3, con chi la riempie: vuota non proverebbe niente.
+- In Postgres c'è `workspace_event_log_object_types`: tipi, colonne e conteggi di ogni log. I singoli oggetti si rileggono dal file (D3).
+- Indicare altri oggetti non cambia la vista per caso, salvo i doppioni: due righe uguali su fatture diverse non sono più la stessa cosa.
+- D4 (il log sotto il progetto) resta da fare in OC-M2, quando un file porta più processi.
 
 ## Alternative scartate
 

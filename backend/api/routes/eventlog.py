@@ -252,7 +252,7 @@ def apply_event_log_mapping(
         if isinstance(applied, EventLogResponse):
             response.status_code = 202
         return applied
-    except storage.JobRunning as exc:
+    except (storage.JobRunning, storage.MappingChanged) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except EventLogNotFound as exc:
         raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc

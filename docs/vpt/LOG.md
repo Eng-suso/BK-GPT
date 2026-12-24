@@ -3024,3 +3024,30 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   `simplify` a mano, senza modifiche. `security-review` non serve: nessun cambio di accesso ai dati.
 - Skill: code-review, simplify.
 - Prossimo: OC-M1, dal primo passo di `CORE-OC-MIGRATION.md`.
+
+## 2026-12-24 — OC-M1 modello canonico a oggetti — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. CSV e XES passano da un log a oggetti (`eventlog/objects.py`); i motori leggono la vista per caso.
+  Il consulente indica quali altre colonne sono oggetti e ne legge quantità, eventi collegati e casi che riuniscono percorsi distinti.
+- Criteri: 1) baseline identica sui tre log; 2) proiezioni contate a mano e 25 log casuali uguali a `ocel_reference.py`; 3) legami verso oggetti che non
+  ci sono contati in `Integrity`; 4) migrazione `0061` avanti e indietro, con RLS; 5) BPI 2019 +6%, memoria uguale (`CORE-OC-BENCHMARK.md` § 5).
+- Prove di chiusura:
+  1. unità: `test_objects.py`, 43 casi;
+  2. integrazione con Postgres: 1.237 prove su event log, isolamento e server;
+  3. sicurezza: rotte senza accesso, id di un'altra azienda, colonne ostili; la tabella nuova rifiuta letture e scritture di un'altra azienda anche
+     senza filtro nella query; il ruolo dell'app non la può eliminare;
+  4. end-to-end: `e2e-fullstack/event-log.spec.ts`, dal browser a Postgres;
+  5. frontend e backend: la stessa prova usa le rotte vere; campi ed errori 409 e 422 controllati dai due lati;
+  6. persistenza: oggetti uguali dopo aver ricaricato la pagina e letti da un processo nuovo;
+  7. più consulenti: sei salvataggi insieme sullo stesso log, ne passa uno e gli altri lo sanno; più aziende insieme (`test_eventlog_load.py`).
+- Trovato e corretto: due consulenti che salvavano le colonne dello stesso log si cancellavano il lavoro in silenzio; un'intestazione molto lunga o un
+  carattere nullo nel nome di un oggetto fermava il salvataggio; la lettura era più lenta del limite.
+- CI rossa anche su `main`: nella riproduzione della simulazione l'orologio perdeva l'ultimo spostamento del cursore se arrivava entro 100 ms dal
+  precedente. Corretto in `useReplay.ts`, con una prova che prima falliva.
+- Rimandato a OC-M3: la tabella dei legami confermati (ADR-003, «Che cosa ha precisato OC-M1»).
+- Gate UX: `ux/OC-M1/`, desktop e mobile, aperte e lette.
+- Branch degli altri: #305, #306 e #307 sono entrate in `main` durante il lavoro, unite qui; la migrazione viene dopo la loro `0060`.
+- Review: `code-review` (nome di oggetto oltre 64 caratteri: corretto), `simplify` a mano senza modifiche. `security-review` a mano: il comando non parte
+  senza `origin/HEAD`; controllati permessi, RLS, contenuto ostile e limiti, nessun rilievo.
+- Skill: react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review.
+- Prossimo: OC-M2, importazione OCEL 2.0.

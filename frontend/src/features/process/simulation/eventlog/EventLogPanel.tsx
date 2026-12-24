@@ -6,7 +6,7 @@ import { ArrowLeft, Trash2, Upload, X } from "lucide-react";
 
 import { ConfirmDialog, EmptyState, InlineNotice } from "@/components/feedback";
 import { ProgressBar, StatTile } from "@/components/data";
-import { httpErrorMessage } from "@/lib/http";
+import { HttpError, httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { Surface } from "@/ui/surface";
@@ -55,6 +55,7 @@ import { ConformanceStep } from "./ConformanceStep";
 import { CoverageForm } from "./CoverageForm";
 import { DocumentsStep } from "./DocumentsStep";
 import { DrawingStep } from "./DrawingStep";
+import { LogObjects, ObjectColumns } from "./LogObjects";
 import { RulesStep } from "./RulesStep";
 import { RealVsSimulatedStep } from "./RealVsSimulatedStep";
 import { measuredTimes } from "./realVsSimulated";
@@ -233,6 +234,9 @@ function EventLogWizard({ log, onClose, onDecorations }: {
   const [delimiter, setDelimiter] = React.useState<Delimiter | null>(null);
   // Finche' non si tocca nulla vale il mapping salvato: arriva anche dopo, da un'analisi in sottofondo.
   const [edited, setDraft] = React.useState<MappingDraft | null>(null);
+  // Il salvataggio da cui parte la modifica: la lista si rilegge da sola, e quello di un collega non deve passare per visto.
+  const [seen, setSeen] = React.useState<{ mappedAt: string | null } | null>(null);
+  const seenMappedAt = seen ? seen.mappedAt : log.mapped_at;
   const draftInput = React.useMemo(
     () => edited ?? (log.mapping ? draftFromMapping(log.mapping) : suggestColumns(log.columns)),
     [edited, log.mapping, log.columns],
@@ -253,6 +257,7 @@ function EventLogWizard({ log, onClose, onDecorations }: {
   const preview = useEventLogPreview(log.id, delimiter, page * pageSize, pageSize);
   const stored = useEventLogAnalysis(log);
   const apply = useApplyEventLogMapping(processId, log.id);
+  const logs = useEventLogs(processId);
   const templates = useEventLogTemplates();
   const model = useQuery({
     queryKey: ["workspace", "simulation-template", process.bpmnModelId],
@@ -291,7 +296,17 @@ function EventLogWizard({ log, onClose, onDecorations }: {
     if (patch.pattern !== undefined) setManualDateFormat(true);
     if (patch.decimal !== undefined || patch.thousands !== undefined) setManualNumberFormat(true);
     setDraft((current) => ({ ...(current ?? draftInput), ...patch }));
+    setSeen((current) => current ?? { mappedAt: log.mapped_at });
     setTemplateId(null);
+  };
+  // Di un'analisi in sottofondo l'ora del salvataggio arriva dopo, con il log.
+  const keepSaved = (done: EventLogAnalysis | EventLog) => setSeen("event_log" in done ? { mappedAt: done.event_log.mapped_at } : null);
+  const reload = () => {
+    apply.reset();
+    setDraft(null);
+    setSeen(null);
+    setTemplateId(null);
+    void logs.refetch();
   };
 
   const run = (matches?: { activityMatches?: Record<string, string | null>; resourceMatches?: Record<string, string | null> }, mapping?: ColumnMapping) =>
@@ -302,8 +317,14 @@ function EventLogWizard({ log, onClose, onDecorations }: {
         delimiter: delimiter ?? undefined,
         activityMatches: matches?.activityMatches ?? (analysis?.activities.confirmed ? matchesFrom(analysis.activities.matches, (m) => m.activity) : undefined),
         resourceMatches: matches?.resourceMatches ?? (analysis?.resources.confirmed ? matchesFrom(analysis.resources.matches, (m) => m.resource) : undefined),
+        seenMappedAt,
       },
-      { onSuccess: () => setStep((current) => (current === "formats" || current === "columns" ? "results" : current)) },
+      {
+        onSuccess: (done) => {
+          keepSaved(done);
+          setStep((current) => (current === "formats" || current === "columns" ? "results" : current));
+        },
+      },
     );
   // La scelta vale per questo file: con un template si passa al mapping modificato.
   const chooseData = (choice: Partial<MappingDraft>) => {
@@ -317,7 +338,12 @@ function EventLogWizard({ log, onClose, onDecorations }: {
     setManualNumberFormat(true);
     setDraft(draftFromMapping(template.mapping));
     setTemplateId(template.id);
-    apply.mutate({ templateId: template.id, delimiter: delimiter ?? undefined }, { onSuccess: () => setStep("results") });
+    apply.mutate({ templateId: template.id, delimiter: delimiter ?? undefined, seenMappedAt }, {
+      onSuccess: (done) => {
+        keepSaved(done);
+        setStep("results");
+      },
+    });
   };
 
   const available = (name: Step) => name === "columns" || name === "formats" || Boolean(result);
@@ -369,7 +395,10 @@ function EventLogWizard({ log, onClose, onDecorations }: {
           <h3 className="sim-eventlog-section-title">{t(`simulation.eventLog.step.${shown}`)}</h3>
 
           {apply.isError && (
-            <InlineNotice tone="error" title={t("simulation.eventLog.applyFailed")}>
+            <InlineNotice tone="error" title={t("simulation.eventLog.applyFailed")}
+              action={apply.error instanceof HttpError && apply.error.status === 409
+                ? <Button size="sm" variant="outline" onClick={reload}>{t("simulation.eventLog.reload")}</Button>
+                : undefined}>
               {httpErrorMessage(apply.error, t("simulation.eventLog.applyFailed"))}
             </InlineNotice>
           )}
@@ -678,6 +707,7 @@ function ColumnsForm({ draft, columns, onChange }: {
         <ColumnSelect label={t("simulation.eventLog.field.cost")} value={draft.cost} columns={columns} optional onChange={(cost) => onChange({ cost })} />
         <AttributeList level="case" items={draft.caseAttributes} columns={columns} onChange={(caseAttributes) => onChange({ caseAttributes })} />
         <AttributeList level="event" items={draft.eventAttributes} columns={columns} onChange={(eventAttributes) => onChange({ eventAttributes })} />
+        <ObjectColumns items={draft.objects} columns={columns.filter((column) => draft.caseId.join() !== column)} onChange={(objects) => onChange({ objects })} />
       </details>
     </div>
   );
@@ -844,6 +874,7 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
           onApply={onChoice}
         />
       )}
+      <LogObjects objects={analysis.objects} />
       {quality.issues.length > 0 ? (
         <ul className="sim-eventlog-issues" aria-label={t("simulation.eventLog.issues")}>
           {quality.issues.map((issue) => (

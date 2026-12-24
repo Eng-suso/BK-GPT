@@ -10,7 +10,7 @@ import json
 import time
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from sqlalchemy import delete, func, select
@@ -28,6 +28,7 @@ from backend.schemas.eventlog import (
     EventLogResponse,
     EventLogTemplateRef,
     EventLogTemplateResponse,
+    ObjectTypeResponse,
     QualityReportResponse,
     ResourceMatchReportResponse,
 )
@@ -35,6 +36,7 @@ from backend.workspace_database import now_iso, tenant_id, tenant_row
 from backend.workspace_storage import (
     WorkspaceEventLog,
     WorkspaceEventLogLink,
+    WorkspaceEventLogObjectType,
     WorkspaceEventLogPayload,
     WorkspaceEventLogTemplate,
     WorkspaceProcess,
@@ -52,6 +54,24 @@ class JobReplaced(RuntimeError):
 
 class JobRunning(ValueError):
     """Il log ha gia' un'analisi in corso."""
+
+
+class MappingChanged(ValueError):
+    """Chi salva e' partito da un mapping che nel frattempo un collega ha cambiato."""
+
+    def __init__(self) -> None:
+        super().__init__("Un collega, o un'altra finestra, ha cambiato le colonne di questo log: ricaricalo prima di salvare.")
+
+
+@dataclass(frozen=True, slots=True)
+class Seen:
+    """Quando era stato salvato il mapping che il consulente aveva davanti; ``None`` = il log non era ancora mappato."""
+
+    mapped_at: str | None
+
+    def check(self, row: WorkspaceEventLog) -> None:
+        if row.mapped_at != self.mapped_at:
+            raise MappingChanged
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +101,9 @@ class AnalysisRecord:
     activities: ActivityMatchReportResponse
     resources: ResourceMatchReportResponse
     summary: dict[str, Any] | None
+    objects: list[ObjectTypeResponse] = field(default_factory=list)
+    #: Assente = chi scrive non parte da una schermata, e non c'e' niente da confrontare.
+    seen: Seen | None = None
 
 
 def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None:
@@ -102,6 +125,7 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
                     existing.columns_json = json.dumps(list(upload.columns))
                     existing.row_count = upload.row_count
                     _clear_analysis(existing)
+                    _forget_objects(session, existing)
                 return _log_response(session, existing), False
             row = WorkspaceEventLog(
                 id=f"elog_{uuid.uuid4().hex}",
@@ -253,6 +277,7 @@ def save_analysis(event_log_id: str, record: AnalysisRecord, *, token: str | Non
 
     Raises:
         JobReplaced: nel frattempo un'altra analisi, o un altro separatore, ha preso il suo posto.
+        MappingChanged: il mapping salvato non e' piu' quello da cui e' partito chi scrive.
     """
     with workspace_connection() as session:
         row = _locked(session, event_log_id)
@@ -263,6 +288,8 @@ def save_analysis(event_log_id: str, record: AnalysisRecord, *, token: str | Non
             raise JobReplaced
         if token is None and job is not None and job.alive:
             raise JobRunning(_RUNNING.format(name=row.name))
+        if record.seen is not None:
+            record.seen.check(row)
         row.delimiter = record.delimiter
         row.status = "mapped"
         row.mapping_json = record.mapping.model_dump_json()
@@ -280,6 +307,15 @@ def save_analysis(event_log_id: str, record: AnalysisRecord, *, token: str | Non
         row.summary_json = json.dumps(record.summary) if record.summary is not None else None
         row.mapped_at = now_iso()
         row.job_json = None
+        _forget_objects(session, row)
+        session.add_all(
+            WorkspaceEventLogObjectType(
+                event_log_id=row.id, name=one.name, tenant_id=row.tenant_id, position=position,
+                columns_json=json.dumps(one.columns), objects=one.objects, events=one.events, left_out=one.left_out,
+                copied=one.copied, copies=one.copies, mixed_json=json.dumps(one.mixed_cases),
+            )
+            for position, one in enumerate(record.objects)
+        )
         session.flush()
         return _analysis_response(session, row)
 
@@ -309,8 +345,8 @@ class Job:
         return self.status == "running" and time.time() - self.beat < JOB_SILENCE_SECONDS
 
 
-def start_job(event_log_id: str, token: str) -> EventLogResponse | None:
-    """Prenota il log per un'analisi. ``None`` se non c'e'; ``JobRunning`` se ne ha gia' una."""
+def start_job(event_log_id: str, token: str, seen: Seen | None = None) -> EventLogResponse | None:
+    """Prenota il log per un'analisi. ``None`` se non c'e'; ``JobRunning`` se ne ha gia' una, ``MappingChanged`` se e' cambiato."""
     with workspace_connection() as session:
         row = _locked(session, event_log_id)
         if row is None:
@@ -318,6 +354,8 @@ def start_job(event_log_id: str, token: str) -> EventLogResponse | None:
         job = _job(row.job_json)
         if job is not None and job.alive:
             raise JobRunning(_RUNNING.format(name=row.name))
+        if seen is not None:
+            seen.check(row)
         row.job_json = json.dumps(asdict(Job(token, "running", "waiting", 0.0, time.time())))
         session.flush()
         return _log_response(session, row)
@@ -540,6 +578,26 @@ def _clear_analysis(row: WorkspaceEventLog) -> None:
     row.job_json = None
 
 
+def _forget_objects(session: Session, row: WorkspaceEventLog) -> None:
+    session.execute(delete(WorkspaceEventLogObjectType).where(WorkspaceEventLogObjectType.event_log_id == row.id))
+
+
+def _objects_of(session: Session, row: WorkspaceEventLog) -> list[ObjectTypeResponse]:
+    saved = session.scalars(
+        select(WorkspaceEventLogObjectType)
+        .where(WorkspaceEventLogObjectType.tenant_id == tenant_id())
+        .where(WorkspaceEventLogObjectType.event_log_id == row.id)
+        .order_by(WorkspaceEventLogObjectType.position)
+    )
+    return [
+        ObjectTypeResponse(
+            name=one.name, is_case=one.position == 0, columns=json.loads(one.columns_json), objects=one.objects,
+            events=one.events, left_out=one.left_out, copied=one.copied, copies=one.copies, mixed_cases=json.loads(one.mixed_json),
+        )
+        for one in saved
+    ]
+
+
 def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
     template = session.get(WorkspaceEventLogTemplate, row.template_id) if row.template_id else None
     return EventLogResponse(
@@ -572,6 +630,7 @@ def _analysis_response(session: Session, row: WorkspaceEventLog) -> EventLogAnal
         activities=ActivityMatchReportResponse.model_validate_json(row.match_json),
         resources=ResourceMatchReportResponse.model_validate_json(row.resource_match_json),
         summary=json.loads(row.summary_json) if row.summary_json else None,
+        objects=_objects_of(session, row),
     )
 
 

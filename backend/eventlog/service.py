@@ -22,8 +22,6 @@ from backend.eventlog.habits import Habits
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
-    EventLogDiagnosticsResponse,
-    EventLogTimingsResponse,
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
     ConformanceCaseResponse,
@@ -38,11 +36,14 @@ from backend.schemas.eventlog import (
     EventLogAnalysisResponse,
     EventLogComparisonResponse,
     EventLogConformanceResponse,
+    EventLogDiagnosticsResponse,
     EventLogDocumentsResponse,
     EventLogPreviewResponse,
     EventLogResponse,
+    EventLogTimingsResponse,
     MeasuredParameterResponse,
     MeasuredParametersResponse,
+    ObjectTypeResponse,
     QualityReportResponse,
     ResourceMatchReportResponse,
     UnusedPathResponse,
@@ -142,6 +143,7 @@ def apply_mapping(
         EventLogNotFound, TemplateNotFound: non esistono nel tenant.
         MappingError: il mapping cita colonne che il file non ha.
         ValueError: l'abbinamento cita elementi o risorse che il modello non ha.
+        storage.MappingChanged: un collega ha salvato un altro mapping nel frattempo.
     """
     log, file = _file(event_log_id, request.delimiter)
     template_id = request.template_id
@@ -215,6 +217,14 @@ def apply_mapping(
             events_without_resource=result.events_without_resource,
         ),
         summary=result.summary,
+        objects=[
+            ObjectTypeResponse(
+                name=one.name, is_case=one.is_case, columns=list(one.columns), objects=one.objects, events=one.events,
+                left_out=one.loss.left_out, copied=one.loss.copied, copies=one.loss.copies, mixed_cases=one.loss.mixed_cases,
+            )
+            for one in quality.objects
+        ],
+        seen=seen_mapping(request),
     ), token=token)
     if saved is None:
         # Cancellato fra la lettura e la scrittura.
@@ -556,6 +566,10 @@ def check_request(log: EventLogResponse, request: ApplyEventLogMappingRequest) -
     # Con un altro separatore le colonne sono altre: lo dira' la lettura.
     if request.delimiter in (None, log.delimiter):
         check_columns(mapping, log.columns)
+
+
+def seen_mapping(request: ApplyEventLogMappingRequest) -> storage.Seen | None:
+    return storage.Seen(request.seen_mapped_at) if "seen_mapped_at" in request.model_fields_set else None
 
 
 def _requested_mapping(request: ApplyEventLogMappingRequest) -> ColumnMapping:

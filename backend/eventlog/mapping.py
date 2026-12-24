@@ -14,9 +14,12 @@ Con solo ``end`` (o solo transizioni complete) l'inizio resta ignoto.
 
 from __future__ import annotations
 
+import gc
 import re
+import threading
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
@@ -26,7 +29,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
-from backend.eventlog.readers import PROGRESS_ROWS, OnProgress, Table
+from backend.eventlog.objects import EventObject, ObjectEvent, ObjectLog, ObjectRef, ObjectType, loss, object_log, project
+from backend.eventlog.readers import FIRST_ROW, PROGRESS_ROWS, OnProgress, Table
 
 AttributeType = Literal["number", "text", "category", "date"]
 _START_WORDS = {"start", "begin", "started", "inizio", "avvio"}
@@ -42,6 +46,14 @@ class AttributeColumn(_Spec):
     column: str = Field(min_length=1)
     name: str = Field(min_length=1, max_length=64)
     type: AttributeType = "text"
+
+
+class ObjectColumn(_Spec):
+    """Un'altra cosa a cui l'evento si riferisce, oltre al caso: una fattura, un fornitore, un macchinario."""
+
+    column: str = Field(min_length=1)
+    # Si legge nelle analisi e si salva: niente nomi vuoti, niente carattere nullo (Postgres lo rifiuta).
+    name: str = Field(max_length=64, pattern=r"^[^\x00]*[^\x00\s][^\x00]*$")
 
 
 class TimestampFormat(_Spec):
@@ -102,6 +114,7 @@ class ColumnMapping(_Spec):
     cost: str | None = None
     case_attributes: tuple[AttributeColumn, ...] = ()
     event_attributes: tuple[AttributeColumn, ...] = ()
+    objects: tuple[ObjectColumn, ...] = Field(default=(), max_length=20)
     timestamps: TimestampFormat = TimestampFormat()
     numbers: NumberFormat = NumberFormat()
     # Separatore quando caso o attivita' vengono da piu' colonne.
@@ -129,7 +142,17 @@ class ColumnMapping(_Spec):
         duplicated = sorted({n for n in names if names.count(n) > 1})
         if duplicated:
             raise ValueError(f"attributi con lo stesso nome: {', '.join(duplicated)}")
+        types = [self.case_type(), *(item.name for item in self.objects)]
+        repeated = sorted({name for name in types if types.count(name) > 1})
+        if repeated:
+            raise ValueError(f"oggetti con lo stesso nome: {', '.join(repeated)}")
+        if self.case_id in {(item.column,) for item in self.objects}:
+            raise ValueError("la colonna del caso è già un oggetto: non serve aggiungerla")
         return self
+
+    def case_type(self) -> str:
+        """Il caso visto come tipo di oggetto: ha il nome delle sue colonne."""
+        return self.joiner.join(self.case_id).replace("\x00", "")
 
     def structure(self) -> set[str]:
         """Le colonne che dicono quale caso, quale passo e quando: non descrivono il caso."""
@@ -140,6 +163,7 @@ class ColumnMapping(_Spec):
         used = {*self.case_id, *self.activity}
         used |= {c for c in (self.start, self.enable, self.end, self.timestamp, self.lifecycle, self.resource, self.role, self.cost) if c}
         used |= {a.column for a in self.case_attributes + self.event_attributes}
+        used |= {item.column for item in self.objects}
         return used
 
 
@@ -220,6 +244,8 @@ class QualityReport:
     #: Prima e ultima data senza quelle isolate: il periodo da proporre al consulente.
     usual_start: datetime | None = None
     usual_end: datetime | None = None
+    #: I tipi di oggetto del log, il caso per primo.
+    objects: tuple[ObjectType, ...] = ()
 
     @property
     def rows_excluded(self) -> int:
@@ -258,6 +284,36 @@ def check_columns(mapping: ColumnMapping, columns: Iterable[str]) -> None:
         raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
 
 
+_pauses = 0
+_pause = threading.Lock()
+
+
+@contextmanager
+def _without_cycle_collector() -> Iterator[None]:
+    """Il raccoglitore di cicli fermo mentre nascono gli eventi.
+
+    Sono milioni, restano tutti e non formano cicli: lui li ripassa di continuo senza liberare niente, ed era
+    meta' del tempo. Vale per tutto il processo, quindi con piu' log insieme riparte quando finisce l'ultimo.
+    """
+    global _pauses
+    with _pause:
+        if _pauses == 0 and not gc.isenabled():
+            paused = False  # lo ha fermato qualcun altro: non tocca a noi riaccenderlo
+        else:
+            paused = True
+            _pauses += 1
+            gc.disable()
+    try:
+        yield
+    finally:
+        if paused:
+            with _pause:
+                _pauses -= 1
+                if _pauses == 0:
+                    gc.enable()
+
+
+@_without_cycle_collector()
 def apply_mapping(
     table: Table,
     mapping: ColumnMapping,
@@ -285,13 +341,20 @@ def apply_mapping(
             moments[value] = _parse_time(value, mapping.timestamps.pattern, zone)
         return moments[value]
 
-    raw: list[tuple[int, CanonicalEvent, str | None]] = []  # (riga, evento, transizione)
-    case_attributes: dict[str, dict[str, AttributeValue]] = defaultdict(dict)
+    # Due elenchi paralleli e non coppie: su un milione di righe un oggetto in piu' per riga si sente.
+    raw: list[ObjectEvent] = []
+    transitions: list[str | None] = []
+    case_type = mapping.case_type()
+    objects: dict[ObjectRef, dict[str, AttributeValue]] = {}
+    # Gli eventi con gli stessi oggetti condividono lo stesso riferimento, non una copia a testa.
+    # Accanto, gli attributi del caso: una ricerca sola per riga.
+    touched: dict[str | tuple[str, ...], tuple[tuple[EventObject, ...], dict[str, AttributeValue]]] = {}
+    object_types = (case_type, *(item.name for item in mapping.objects))
     seen: set[tuple[str, ...]] = set()
     identical: set[int] = set()
 
     for position, row in enumerate(table.rows):
-        line = position + 2  # 1 = intestazione
+        line = position + FIRST_ROW
         if on_progress is not None and position % PROGRESS_ROWS == 0:
             on_progress(position / len(table.rows))
         case_id = joined(row, mapping.case_id)
@@ -358,41 +421,74 @@ def apply_mapping(
                 issues.add("unreadable_number", line)
 
         attributes = _attributes(row, mapping.event_attributes, cell, mapping, zone, issues, line)
+        codes = (case_id, *[cell(row, item.column) for item in mapping.objects]) if mapping.objects else case_id
+        found = touched.get(codes)
+        if found is None:
+            refs = tuple([
+                ObjectRef(name, code)
+                for name, code in zip(object_types, codes if isinstance(codes, tuple) else (codes,), strict=True) if code
+            ])
+            for ref in refs:
+                objects.setdefault(ref, {})
+            found = touched[codes] = (tuple([EventObject(ref) for ref in refs]), objects[refs[0]])
+        concerned, known = found
         for name, value in _attributes(row, mapping.case_attributes, cell, mapping, zone, issues, line).items():
-            known = case_attributes[case_id]
             if name in known and known[name] != value:
                 issues.add("case_attribute_conflict", line)
             else:
                 known.setdefault(name, value)
 
-        raw.append((
-            line,
-            CanonicalEvent(
-                case_id=case_id,
-                activity=activity,
-                end=when,
-                start=start,
-                enabled=enabled,
-                resource=cell(row, mapping.resource) or None,
-                role=cell(row, mapping.role) or None,
-                cost=cost,
-                attributes=attributes,
-                source_row=line,
-            ),
-            transition,
+        raw.append(ObjectEvent(
+            source_row=line,
+            activity=activity,
+            end=when,
+            objects=concerned,
+            start=start,
+            enabled=enabled,
+            resource=cell(row, mapping.resource) or None,
+            role=cell(row, mapping.role) or None,
+            cost=cost,
+            attributes=attributes,
         ))
+        transitions.append(transition)
 
-    events = _pair_transitions(raw, issues) if mapping.lifecycle else [event for _, event, _ in raw]
-    events = _repeated_events(events, issues, merge=mapping.merge_repeated, identical=identical)
-    events, usual = _covered_events(events, mapping, zone, issues)
+    happened = _pair_transitions(raw, transitions, issues) if mapping.lifecycle else raw
+    happened = _repeated_events(happened, issues, merge=mapping.merge_repeated, identical=identical)
+    if objects:
+        whole = object_log("real", happened, objects, source_name=source_name)
+        seen_by_case = project(whole, case_type).log
+    else:
+        whole = object_log("real", (), {}, source_name=source_name)
+        seen_by_case = EventLog("real", (), source_name=source_name)
+    events, usual = _covered_events(list(seen_by_case.events), mapping, zone, issues)
     kept = {event.case_id for event in events}
     log = EventLog(
         origin="real",
         events=tuple(events),
-        case_attributes={case: dict(values) for case, values in case_attributes.items() if case in kept},
+        case_attributes={case: values for case, values in seen_by_case.case_attributes.items() if case in kept},
         source_name=source_name,
     )
-    return log, _report(table, log, issues, usual)
+    report = _report(table, log, issues, usual)
+    report.objects = _object_types(whole, mapping, {event.source_row for event in events})
+    return log, report
+
+
+def _object_types(whole: ObjectLog, mapping: ColumnMapping, rows: set[int | None]) -> tuple[ObjectType, ...]:
+    """I tipi di oggetto negli eventi rimasti dopo le esclusioni, il caso per primo."""
+    if not mapping.objects or not rows:
+        return ()
+    events = [event for event in whole.events if event.source_row in rows]
+    kept = object_log(whole.origin, events, {one.object: {} for event in events for one in event.objects})
+    counted = kept.types()
+    columns = {mapping.case_type(): mapping.case_id, **{item.name: (item.column,) for item in mapping.objects}}
+    found = []
+    for name, source in columns.items():
+        lost = loss(kept, name)
+        found.append(ObjectType(
+            name=name, is_case=name == mapping.case_type(), columns=source, objects=counted.get(name, 0),
+            events=len(events) - lost.left_out, loss=lost,
+        ))
+    return tuple(found)
 
 
 def _covered_events(
@@ -429,56 +525,53 @@ def _covered_events(
     return events, usual
 
 
-def _pair_transitions(raw: list[tuple[int, CanonicalEvent, str | None]], issues: _Issues) -> list[CanonicalEvent]:
+def _pair_transitions(raw: list[ObjectEvent], transitions: list[str | None], issues: _Issues) -> list[ObjectEvent]:
     """Ricompone start/complete per caso e attivita', nell'ordine del tempo."""
-    open_starts: dict[tuple[str, str], list[tuple[int, CanonicalEvent]]] = defaultdict(list)
-    events: list[CanonicalEvent] = []
-    for line, event, transition in sorted(raw, key=lambda item: (item[1].end, item[0])):
-        key = (event.case_id, event.activity)
+    open_starts: dict[tuple[EventObject, str], list[ObjectEvent]] = defaultdict(list)
+    events: list[ObjectEvent] = []
+    for event, transition in sorted(zip(raw, transitions, strict=True), key=lambda item: (item[0].end, item[0].source_row)):
+        # Il caso e' sempre il primo; gli altri oggetti possono comparire solo alla fine.
+        key = (event.objects[0], event.activity)
         if transition == "start":
-            open_starts[key].append((line, event))
-            continue
-        if open_starts[key]:
-            _, started = open_starts[key].pop(0)
-            events.append(_with_start(event, started.end, merge=started))
+            open_starts[key].append(event)
+        elif open_starts[key]:
+            events.append(_started(event, open_starts[key].pop(0)))
         else:
             events.append(event)
     for pending in open_starts.values():
-        for line, _ in pending:
-            issues.add("unpaired_start", line)
+        for event in pending:
+            issues.add("unpaired_start", event.source_row)
     return events
 
 
-def _with_start(event: CanonicalEvent, start: datetime, *, merge: CanonicalEvent) -> CanonicalEvent:
-    return CanonicalEvent(
-        case_id=event.case_id,
-        activity=event.activity,
-        end=event.end,
-        start=start,
-        enabled=event.enabled or merge.enabled,
-        resource=event.resource or merge.resource,
-        role=event.role or merge.role,
-        cost=event.cost if event.cost is not None else merge.cost,
-        attributes={**merge.attributes, **event.attributes},
-        source_row=event.source_row,
+def _started(event: ObjectEvent, start: ObjectEvent) -> ObjectEvent:
+    """Il completamento con l'inizio dell'altra riga, e i dati che solo quella aveva."""
+    return event._replace(
+        start=start.end,
+        objects=event.objects if event.objects == start.objects else tuple(dict.fromkeys(event.objects + start.objects)),
+        enabled=event.enabled or start.enabled,
+        resource=event.resource or start.resource,
+        role=event.role or start.role,
+        cost=event.cost if event.cost is not None else start.cost,
+        attributes={**start.attributes, **event.attributes},
     )
 
 
-def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bool, identical: set[int]) -> list[CanonicalEvent]:
+def _repeated_events(events: list[ObjectEvent], issues: _Issues, *, merge: bool, identical: set[int]) -> list[ObjectEvent]:
     """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``.
 
     ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: sono gia' segnalate.
     """
     seen: set[tuple] = set()
-    kept: list[CanonicalEvent] = []
+    kept: list[ObjectEvent] = []
     for event in events:
-        key = (event.case_id, event.activity, event.start, event.end, event.resource)
+        key = (event.objects, event.activity, event.start, event.end, event.resource)
         if key in seen:
             if merge:
-                issues.add("merged_duplicate", event.source_row or 0)
+                issues.add("merged_duplicate", event.source_row)
                 continue
             if event.source_row not in identical:
-                issues.add("possible_duplicate", event.source_row or 0)
+                issues.add("possible_duplicate", event.source_row)
         seen.add(key)
         kept.append(event)
     return kept

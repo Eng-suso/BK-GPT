@@ -1,18 +1,20 @@
 # Dove siamo adesso
 
-## Log a oggetti: OC-M0 fatta, prossima OC-M1 (2026-12-24)
+## Log a oggetti: OC-M1 fatta, prossima OC-M2 (2026-12-24)
 
-Branch `claude/blissful-ptolemy-pnwde4`. Il motore non è cambiato: audit, decisioni e misure di partenza.
+Branch `claude/blissful-ptolemy-pnwde4`. CSV e XES passano da un log a oggetti; le schermate rispondono come prima.
 
-- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato e criteri di OC-M1), [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md)
-  (componenti), [`CORE-OC-MIGRATION.md`](./CORE-OC-MIGRATION.md) (passi), [ADR-003](../architecture/adr-003-object-centric-log.md) (decisioni).
-- **Primo passo di OC-M1**: un solo punto di lettura per `table.rows[event.source_row - 2]`; poi log a oggetti e `project()`, con CSV e XES che
-  passano da lì. `scripts/case_baseline.py check` deve restare identico su `bench-oc/bpic2019-demo`, `bpic2017`, `bpic2019`.
-- **Trappole**: la seconda dipendenza dal caso è la riga del file, non solo `case_id`. Il ciclo di vita conosce solo inizio e fine: BPI 2017 perde
-  metà delle righe. BPI 2019 vuole 7,6 GB: una misura alla volta.
-- **Chi cambia il disegno dai dati** cambia le risposte `drawing` e `groups`: le ricongela nella stessa PR, altrimenti la CI è rossa. Migrazione `0060`
-  presa dalla PR #305.
-- **Aperto**: accesso a `www.ocel-standard.org` per gli schemi ufficiali. Kubernetes BPI 2027 è holdout: non scaricarlo.
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, prove di chiusura), [`CORE-OC-MIGRATION.md`](./CORE-OC-MIGRATION.md) (passi),
+  [ADR-003](../architecture/adr-003-object-centric-log.md) (decisioni, con le precisazioni di OC-M1).
+- **Codice**: `backend/eventlog/objects.py` (modello, integrità, `project`, perdita, cardinalità), `mapping.py` (`ColumnMapping.objects`),
+  `readers.py` (`Table.cell`: nessun motore conta più le righe del file), migrazione workspace `0061_event_log_objects`.
+- **Schermate**: `eventlog/LogObjects.tsx`. «Oggetti collegati» si scelgono in Colonne e si leggono in Qualità e KPI. Schermate: `ux/OC-M1/`.
+- **Più consulenti**: chi salva le colonne manda `seen_mapped_at`; se un collega ha salvato prima, riceve 409 e «Ricarica il log».
+- **Primo passo di OC-M2**: OCEL 2.0 in entrata (JSON, XML, SQLite) verso `object_log`, validato con gli schemi di `www.ocel-standard.org` (accesso
+  aperto). Misurare per prima la riapertura di un log grande (ADR-003 D3) e il ciclo di vita completo di BPI 2017.
+- **Trappole**: BPI 2019 vuole 7,6 GB: una misura alla volta e a macchina ferma, altrimenti i tempi non dicono niente. In `mapping.py` ogni oggetto in
+  più creato per riga si paga: metà di quel tempo è la pulizia della memoria.
+- **Chi cambia il disegno dai dati** cambia `drawing` e `groups`: li ricongela nella stessa PR. Kubernetes BPI 2027 è holdout: non scaricarlo.
 
 ## CORE-M10 impatto economico (in corso dal 2026-12-24)
 

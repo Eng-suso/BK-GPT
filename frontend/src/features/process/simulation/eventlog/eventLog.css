@@ -46,6 +46,7 @@
 .sim-eventlog-multi li { display: inline-flex; align-items: center; gap: 2px; padding-left: 8px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--font-size-100); }
 .sim-eventlog-shape label { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-100); }
 .sim-eventlog-attribute { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.sim-eventlog-attribute[data-object] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 .sim-eventlog-attribute-column { align-self: center; font-size: var(--font-size-100); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sim-eventlog-template { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .sim-eventlog-preview { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-control); max-width: 100%; }
@@ -70,6 +71,7 @@
 @container (min-width: 960px) {
   .sim-eventlog-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
+.sim-log-objects { display: grid; gap: 8px; min-width: 0; }
 .sim-eventlog-issues { display: grid; gap: 4px; font-size: var(--font-size-100); }
 .sim-eventlog-issues li { display: grid; gap: 4px; padding: 6px 0 6px 10px; border-inline-start: 2px solid var(--domain-validation-warning-border); }
 .sim-eventlog-issues li[data-excludes] { border-inline-start-color: var(--domain-validation-fail-border); }

@@ -342,6 +342,72 @@ describe("EventLogPanel", () => {
     expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(0);
   });
 
+  it("sends the related objects and shows how many events each one touches", async () => {
+    routes({ "POST /v1/workspace/event-logs/elog_1/mapping": { ...ANALYSIS, objects: [
+      { name: "Ordine", is_case: true, columns: ["Ordine"], objects: 3, events: 6, left_out: 0, copied: 0, copies: 0, mixed_cases: { Fattura: 1 } },
+      { name: "Fattura", is_case: false, columns: ["Fattura"], objects: 2, events: 4, left_out: 2, copied: 0, copies: 0, mixed_cases: {} },
+    ] } });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByText("Altri dati utili, se presenti nel file"));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Aggiungi un oggetto collegato" }), "Utente");
+    const rename = async (value: string) => {
+      const name = within(screen.getByRole("group", { name: "Oggetti collegati" })).getByRole("textbox", { name: "Nome" });
+      await user.clear(name);
+      await user.type(name, value);
+      await user.click(screen.getByRole("button", { name: "Avanti" }));
+    };
+    // Il caso è già un oggetto con quel nome.
+    await rename("Ordine");
+    expect(screen.getByText("nomi diversi per oggetti diversi e per il caso")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Applica il mapping" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Indietro" }));
+    await user.click(screen.getByText("Altri dati utili, se presenti nel file"));
+    await rename("Fattura");
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    const objects = await screen.findByRole("region", { name: "Oggetti collegati" });
+    expect(within(objects).getByRole("row", { name: "Fattura 2 4 2" })).toBeInTheDocument();
+    expect(within(objects).getByText("1 caso con più oggetti «Fattura» nella stessa attività")).toBeInTheDocument();
+    const [, sent] = calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0]!;
+    expect((sent as { body: { mapping: { objects: unknown } } }).body.mapping.objects).toEqual([{ column: "Utente", name: "Fattura" }]);
+  });
+
+  it("stops when a colleague has changed the columns, and starts again from theirs", async () => {
+    const mine = { ...ANALYSIS.event_log };
+    const theirs = { ...mine, mapping: { ...MAPPING, resource: null }, mapped_at: "2026-10-07T11:00:00Z" };
+    const overrides: Record<string, unknown> = { "GET /v1/workspace/processes/acquisti/event-logs": [mine] };
+    routes(overrides);
+    const answer = http.getMockImplementation()!;
+    http.mockImplementation(async (path: string, options?: { method?: string; body?: { seen_mapped_at: string | null } }) => {
+      if (options?.method === "POST" && path.endsWith("/mapping") && options.body!.seen_mapped_at !== theirs.mapped_at) {
+        overrides["GET /v1/workspace/processes/acquisti/event-logs"] = [theirs];
+        throw new HttpError(409, "conflict", { ok: false, error: { code: "conflict", message: "Un collega ha cambiato le colonne." } });
+      }
+      return answer(path, options);
+    });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sezione del registro" }), "columns");
+    const people = () => screen.getByRole("combobox", { name: /^Risorsa/ });
+    expect(people()).toHaveValue("Utente");
+    await user.selectOptions(people(), "Ordine");
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    await user.click(await screen.findByRole("button", { name: "Ricarica il log" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sezione del registro" }), "columns");
+    await waitFor(() => expect(people()).toHaveValue(""));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    await waitFor(() => expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(2));
+    const sent = calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { seen_mapped_at: string } }).body.seen_mapped_at);
+    expect(sent).toEqual([mine.mapped_at, theirs.mapped_at]);
+  });
+
   it("sends the activity and resource matches decided by the consultant", async () => {
     routes({
       "GET /v1/workspace/processes/acquisti/event-logs": [ANALYSIS.event_log],

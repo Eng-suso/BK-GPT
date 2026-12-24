@@ -20,8 +20,8 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | Milestone | Fatta quando | Dati di prova | Stato |
 | --- | --- | --- | --- |
 | **OC-M0** Audit e baseline | ogni componente classificato; risposte di oggi congelate e ricontrollabili | BPI 2017, BPI 2019, PDC | fatta |
-| **OC-M1** Modello canonico | integrità dei riferimenti, cardinalità giuste, nessuna perdita silenziosa, stesse risposte sulle proiezioni equivalenti | baseline di M0 | prossima |
-| **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | da fare |
+| **OC-M1** Modello canonico | integrità dei riferimenti, cardinalità giuste, nessuna perdita silenziosa, stesse risposte sulle proiezioni equivalenti | baseline di M0 | fatta |
+| **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | prossima |
 | **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | da fare |
 | **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | da fare |
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | da fare |
@@ -67,7 +67,7 @@ integrazione, API, sicurezza, interfaccia ed end-to-end; misure di funzione e di
 4. Tabelle nuove con RLS e prova di isolamento fra clienti; migrazione avanti e indietro.
 5. Memoria e tempo su BPI 2019 non oltre il 10% sopra la baseline, sulla stessa macchina e con gli stessi processi.
 
-Aperto per OC-M1 e OC-M2: gli schemi ufficiali stanno su `www.ocel-standard.org`, che la rete dell'ambiente di lavoro blocca. Serve l'accesso.
+Gli schemi ufficiali stanno su `www.ocel-standard.org`: accesso approvato da Sohayb il 2026-12-24, si usano in OC-M2.
 
 ## Riferimenti
 

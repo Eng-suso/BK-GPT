@@ -1,4 +1,4 @@
-import type { AttributeColumn, AttributeType, ColumnMapping } from "./eventLogTypes";
+import type { AttributeColumn, AttributeType, ColumnMapping, ObjectColumn } from "./eventLogTypes";
 
 /**
  * La bozza del mapping che il wizard modifica, e la sua traduzione nel
@@ -24,6 +24,8 @@ export type MappingDraft = {
   cost: string;
   caseAttributes: AttributeColumn[];
   eventAttributes: AttributeColumn[];
+  /** Le altre cose a cui un evento si riferisce: fatture, fornitori, macchinari. */
+  objects: ObjectColumn[];
   pattern: string;
   timezone: string;
   decimal: "." | ",";
@@ -38,9 +40,12 @@ export type MappingDraft = {
   dropCutCases: boolean;
 };
 
-export type DraftIssue = "caseId" | "activity" | "end" | "timestamp" | "attributeName" | "attributeNameDuplicate";
+export type DraftIssue = "caseId" | "activity" | "end" | "timestamp" | "attributeName" | "attributeNameDuplicate" | "objectName" | "objectNameDuplicate";
 
 export const DEFAULT_TIMEZONE = "Europe/Rome";
+
+/** Il separatore con cui il backend unisce le colonne del caso (`ColumnMapping.joiner`). */
+const CASE_JOINER = " · ";
 
 export function emptyDraft(): MappingDraft {
   return {
@@ -57,6 +62,7 @@ export function emptyDraft(): MappingDraft {
     cost: "",
     caseAttributes: [],
     eventAttributes: [],
+    objects: [],
     pattern: "",
     timezone: DEFAULT_TIMEZONE,
     decimal: ".",
@@ -85,6 +91,7 @@ export function draftFromMapping(mapping: ColumnMapping): MappingDraft {
     cost: mapping.cost ?? "",
     caseAttributes: mapping.case_attributes.map((a) => ({ ...a })),
     eventAttributes: mapping.event_attributes.map((a) => ({ ...a })),
+    objects: (mapping.objects ?? []).map((one) => ({ ...one })),
     pattern: mapping.timestamps.pattern ?? "",
     timezone: mapping.timestamps.timezone,
     decimal: mapping.numbers.decimal,
@@ -116,6 +123,7 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     event_attributes: draft.eventAttributes,
     timestamps: { pattern: orNull(draft.pattern), timezone: draft.timezone || DEFAULT_TIMEZONE },
     numbers: { decimal: draft.decimal, thousands: draft.thousands },
+    ...(draft.objects.length ? { objects: draft.objects } : {}),
     ...(draft.mergeRepeated ? { merge_repeated: true } : {}),
     ...(draft.keepIdentical ? { keep_identical: true } : {}),
     ...(draft.since || draft.until ? { period: { since: orNull(draft.since), until: orNull(draft.until) } } : {}),
@@ -134,6 +142,10 @@ export function draftIssues(draft: MappingDraft): DraftIssue[] {
   if (attributes.some((a) => !a.name.trim())) issues.push("attributeName");
   const names = attributes.map((a) => a.name.trim()).filter(Boolean);
   if (new Set(names).size !== names.length) issues.push("attributeNameDuplicate");
+  if (draft.objects.some((one) => !one.name.trim())) issues.push("objectName");
+  // Il caso è un oggetto anche lui, con il nome delle sue colonne.
+  const objects = [draft.caseId.join(CASE_JOINER), ...draft.objects.map((one) => one.name.trim())].filter(Boolean);
+  if (new Set(objects).size !== objects.length) issues.push("objectNameDuplicate");
   return issues;
 }
 
@@ -152,6 +164,7 @@ export function usedColumns(draft: MappingDraft): Set<string> {
     ...single.filter((value): value is string => Boolean(value)),
     ...mapping.case_attributes.map((a) => a.column),
     ...mapping.event_attributes.map((a) => a.column),
+    ...(mapping.objects ?? []).map((one) => one.column),
   ]);
 }
 

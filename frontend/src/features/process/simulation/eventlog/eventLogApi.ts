@@ -104,6 +104,7 @@ export async function applyEventLogMapping(eventLogId: string, input: ApplyMappi
       delimiter: input.delimiter,
       activity_matches: input.activityMatches,
       resource_matches: input.resourceMatches,
+      seen_mapped_at: input.seenMappedAt,
     },
   });
   return z.union([eventLogAnalysisSchema, eventLogSchema]).parse(raw);

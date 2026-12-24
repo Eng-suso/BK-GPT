@@ -1569,6 +1569,7 @@
         "compare": "Reale e simulato"
       },
       "applyFailed": "Il mapping non è stato applicato",
+      "reload": "Ricarica il log",
       "previewFailed": "Anteprima non disponibile con questo separatore",
       "next": "Avanti",
       "previous": "Indietro",
@@ -1581,7 +1582,9 @@
         "end": "la colonna di fine",
         "timestamp": "la colonna del timestamp",
         "attributeName": "il nome di un attributo",
-        "attributeNameDuplicate": "nomi diversi per attributi diversi"
+        "attributeNameDuplicate": "nomi diversi per attributi diversi",
+        "objectName": "il nome di un oggetto",
+        "objectNameDuplicate": "nomi diversi per oggetti diversi e per il caso"
       },
       "template": "Template di mapping",
       "templateNone": "Nessun template",
@@ -1615,6 +1618,22 @@
       "shape": {
         "interval": "Una riga per esecuzione, con inizio e fine",
         "transition": "Una riga per transizione (inizio, completamento)"
+      },
+      "objects": {
+        "title": "Oggetti collegati",
+        "hint": "Colonne che indicano un documento, un fornitore o un altro elemento a cui l'evento si riferisce.",
+        "name": "Nome",
+        "add": "Aggiungi un oggetto collegato",
+        "case": "Identificativo del caso",
+        "column": {
+          "object": "Oggetto",
+          "count": "Quantità",
+          "events": "Eventi collegati",
+          "leftOut": "Eventi non collegati"
+        },
+        "mixed_one": "{{count}} caso con più oggetti «{{name}}» nella stessa attività",
+        "mixed_other": "{{count}} casi con più oggetti «{{name}}» nella stessa attività",
+        "mixedHint": "In questi casi tempi e sequenze riuniscono percorsi distinti."
       },
       "attributes": {
         "case": "Attributi del caso",

@@ -34,6 +34,7 @@ def apply_mapping(
 
     Raises:
         JobRunning: il log ha gia' un'analisi in corso.
+        MappingChanged: un collega ha salvato un altro mapping nel frattempo.
         Le stesse di ``service.apply_mapping``; un errore che si scopre solo leggendo
         un file grande si trova invece in ``EventLogResponse.job``.
     """
@@ -44,7 +45,7 @@ def apply_mapping(
         return service.apply_mapping(event_log_id, request)
     service.check_request(log, request)
     token = uuid.uuid4().hex
-    started = storage.start_job(event_log_id, token)
+    started = storage.start_job(event_log_id, token, service.seen_mapping(request))
     if started is None:
         raise service.EventLogNotFound(event_log_id)
     # Il contesto della richiesta (tenant e consulente) vale anche nel thread.

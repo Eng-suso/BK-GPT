@@ -1567,6 +1567,7 @@
         "compare": "Real and simulated"
       },
       "applyFailed": "The mapping was not applied",
+      "reload": "Reload the log",
       "previewFailed": "Preview not available with this separator",
       "next": "Next",
       "previous": "Back",
@@ -1579,7 +1580,9 @@
         "end": "the end column",
         "timestamp": "the timestamp column",
         "attributeName": "a name for every attribute",
-        "attributeNameDuplicate": "different names for different attributes"
+        "attributeNameDuplicate": "different names for different attributes",
+        "objectName": "a name for every object",
+        "objectNameDuplicate": "different names for different objects and for the case"
       },
       "template": "Mapping template",
       "templateNone": "No template",
@@ -1613,6 +1616,22 @@
       "shape": {
         "interval": "One row per execution, with start and end",
         "transition": "One row per transition (start, complete)"
+      },
+      "objects": {
+        "title": "Related objects",
+        "hint": "Columns that identify a document, a supplier or another item the event refers to.",
+        "name": "Name",
+        "add": "Add a related object",
+        "case": "Case identifier",
+        "column": {
+          "object": "Object",
+          "count": "Quantity",
+          "events": "Related events",
+          "leftOut": "Unrelated events"
+        },
+        "mixed_one": "{{count}} case with several “{{name}}” objects in the same activity",
+        "mixed_other": "{{count}} cases with several “{{name}}” objects in the same activity",
+        "mixedHint": "In these cases times and sequences combine separate paths."
       },
       "attributes": {
         "case": "Case attributes",

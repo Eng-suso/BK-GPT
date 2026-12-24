@@ -98,6 +98,9 @@ class ApplyEventLogMappingRequest(BaseModel):
     # Risorsa del log -> risorsa del modello (None = ignorata). Assente: solo
     # nomi identici.
     resource_matches: dict[str, str | None] | None = None
+    # Il ``mapped_at`` del log che il consulente aveva davanti (null = non ancora mappato): se un collega
+    # ha salvato nel frattempo la richiesta si ferma. Assente: nessun confronto.
+    seen_mapped_at: str | None = None
 
     @model_validator(mode="after")
     def _one_source(self):
@@ -175,6 +178,23 @@ class ResourceMatchReportResponse(BaseModel):
     events_without_resource: int
 
 
+class ObjectTypeResponse(BaseModel):
+    """Un tipo di oggetto del log, e che cosa si perde guardando il log da li'."""
+
+    name: str
+    is_case: bool
+    columns: list[str]
+    objects: int
+    # Eventi che ne riguardano almeno uno.
+    events: int
+    left_out: int
+    # Eventi che ne riguardano piu' d'uno, e le righe in piu' che ne nascerebbero.
+    copied: int
+    copies: int
+    # Per altro tipo: casi in cui la stessa attivita' torna su oggetti diversi.
+    mixed_cases: dict[str, int]
+
+
 class EventLogAnalysisResponse(BaseModel):
     event_log: EventLogResponse
     quality: QualityReportResponse
@@ -182,6 +202,8 @@ class EventLogAnalysisResponse(BaseModel):
     resources: ResourceMatchReportResponse
     # Gli stessi KPI di un run simulato; None se nessun evento e' valido.
     summary: dict[str, Any] | None
+    # Il caso e gli altri oggetti indicati dal consulente; vuoto se non ne ha indicati.
+    objects: list[ObjectTypeResponse] = []
 
 
 class ConformanceDeviationResponse(BaseModel):

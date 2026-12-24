@@ -233,7 +233,7 @@ def rule_cases(
 
 def condition_columns(log: EventLog, table: Table, mapping: ColumnMapping) -> tuple[ColumnChoice, ...]:
     """Le colonne su cui si puo' mettere una condizione: non quelle di caso, passo e tempi."""
-    first_rows = [table.rows[events[0].source_row - 2] for events in log.cases().values() if events[0].source_row]
+    first_rows = [row for events in log.cases().values() if (row := table.row_of(events[0])) is not None]
     choices = []
     for position, name in enumerate(table.header):
         if name in mapping.structure():
@@ -324,7 +324,7 @@ class _Checker:
     def _applies(self, condition: RuleCondition, events: Case) -> Verdict | None:
         """``None`` se la regola riguarda il caso; altrimenti l'esito che ne segue."""
         position = self._table.header.index(condition.column)
-        values = {self._table.rows[event.source_row - 2][position].strip() for event in events if event.source_row} - {""}
+        values = self._table.values(events, position)
         if not values:
             return Verdict("unknown", "no_value")
         answers: set[bool | None] = {_meets(condition, value, self._mapping) for value in values}
