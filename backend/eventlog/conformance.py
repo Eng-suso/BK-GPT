@@ -871,7 +871,7 @@ def _median_without(ordered: list[float], excluded: list[int]) -> float:
     return (nth((kept - 1) // 2) + nth(kept // 2)) / 2
 
 
-def _replay_variant(
+def replay_variant(
     net: PetriNet, mapping: Mapping[str, str | None], activities: tuple[str, ...], cases: int
 ) -> tuple[VariantConformance, tuple[str, ...], bool]:
     """Una variante sulla rete: i suoi conteggi, gli elementi riprodotti e se e' arrivata alla fine."""
@@ -908,33 +908,6 @@ def _replay_variant(
         unmodeled=tuple(unmodeled),
     )
     return variant, tuple(elements), final[SINK] > 0
-
-
-@dataclass(frozen=True, slots=True)
-class CaseConformance:
-    case_id: str
-    variant: VariantConformance
-
-
-def conformance_by_case(
-    log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None], *, max_variants: int = DEFAULT_MAX_VARIANTS
-) -> tuple[list[CaseConformance], int]:
-    """L'aderenza di ogni caso, i meno aderenti prima, e quanti casi restano fuori dal tetto di varianti.
-
-    Lo stesso replay di ``check_conformance``, caso per caso.
-
-    Raises:
-        ConformanceModelError: Se il BPMN non si puo' riprodurre.
-    """
-    net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
-    paths = {case: tuple(event.activity for event in events) for case, events in log.cases().items()}
-    kept = {
-        activities: _replay_variant(net, mapping, activities, cases)[0]
-        for activities, cases in Counter(paths.values()).most_common(max_variants)
-    }
-    found = [CaseConformance(case, kept[activities]) for case, activities in paths.items() if activities in kept]
-    found.sort(key=lambda item: (item.variant.fitness, item.case_id))
-    return found, len(paths) - len(found)
 
 
 def check_conformance(
@@ -982,7 +955,7 @@ def check_conformance(
         warnings.append(ConformanceWarning("mapped_to_non_activity", {"activities": ", ".join(off_process)}))
 
     for activities, cases in kept:
-        variant, elements, ended = _replay_variant(net, mapping, activities, cases)
+        variant, elements, ended = replay_variant(net, mapping, activities, cases)
         observed.update(elements)
         replayed[elements] += cases
         if ended:

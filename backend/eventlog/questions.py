@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
-from backend.eventlog import analysis, comparisons, conformance, documents, links, rules, split
+from backend.eventlog import alignment, analysis, comparisons, conformance, documents, links, rules, split
 from backend.eventlog.kpi import summarize
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.periods import cases_started
@@ -37,13 +37,11 @@ def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None])
     return conformance.check_conformance(log, bpmn_xml, matches)
 
 
-def replay_cases(
-    prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None], offset: int, limit: int
-) -> tuple[int, int, list[conformance.CaseConformance]]:
-    """Casi riprodotti, casi esclusi e una pagina dei primi, dal meno aderente."""
+def count_corrections(
+    prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]
+) -> alignment.CaseCorrections:
     log, _, _ = prepared.mapped()
-    found, excluded = conformance.conformance_by_case(log, bpmn_xml, matches)
-    return len(found), excluded, found[offset:offset + limit]
+    return alignment.corrections_by_case(log, bpmn_xml, matches)
 
 
 def check_rules(prepared: Prepared, **choices: Any) -> rules.RulesReport:

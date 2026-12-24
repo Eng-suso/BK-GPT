@@ -330,7 +330,7 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
-def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: int) -> T:
+def _replay[T](replay: _Replayable, question: Callable[..., T]) -> T:
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
         # motore (``_model_targets``): si riproduce lo stesso.
@@ -338,32 +338,25 @@ def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: int) 
             replay.file, replay.mapping, question,
             bpmn_xml=get_engine().prepare_bpmn(replay.bpmn_xml),
             matches={m.activity: m.element_id for m in replay.analysis.activities.matches},
-            **choices,
         )
     except ConformanceModelError as exc:
         raise ConformanceUnavailable("model_not_replayable", str(exc)) from exc
 
 
 def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> ConformanceCasesResponse:
-    """L'aderenza di ogni caso al BPMN corrente, una pagina alla volta, i meno aderenti prima.
+    """Quante correzioni servono a ogni caso per seguire il BPMN corrente, una pagina alla volta.
 
     Raises:
         EventLogNotFound, ConformanceUnavailable: come ``conformance``.
     """
-    total, excluded, page = _replay(_replayable(event_log_id), questions.replay_cases, offset=offset, limit=limit)
+    found = _replay(_replayable(event_log_id), questions.count_corrections)
     return ConformanceCasesResponse(
-        total=total,
-        excluded_cases=excluded,
+        total=len(found.cases),
+        exact=found.exact,
+        excluded_cases=found.excluded_cases,
         cases=[
-            ConformanceCaseResponse(
-                case_id=item.case_id,
-                fitness=item.variant.fitness,
-                fits=item.variant.fits,
-                out_of_order=list(item.variant.out_of_order),
-                waiting=list(item.variant.waiting),
-                unmodeled=list(item.variant.unmodeled),
-            )
-            for item in page
+            ConformanceCaseResponse(case_id=case, corrections=corrections)
+            for case, corrections in found.cases[offset:offset + limit]
         ],
     )
 

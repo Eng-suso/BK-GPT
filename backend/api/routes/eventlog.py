@@ -258,7 +258,7 @@ def list_event_log_conformance_cases(
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=DEFAULT_MAX_VARIANTS),
 ) -> ConformanceCasesResponse:
-    """L'aderenza al BPMN caso per caso, i meno aderenti prima."""
+    """Le correzioni che servono a ogni caso per seguire il BPMN, chi ne chiede di piu' prima."""
     try:
         return conformance_cases(event_log_id, offset=offset, limit=limit)
     except EventLogNotFound as exc:

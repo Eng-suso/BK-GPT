@@ -267,18 +267,17 @@ class EventLogConformanceResponse(BaseModel):
 
 class ConformanceCaseResponse(BaseModel):
     case_id: str
-    fitness: float
-    fits: bool
-    out_of_order: list[str]
-    waiting: list[str]
-    unmodeled: list[str]
+    # I passi da togliere o aggiungere perche' il caso segua il disegno: zero se lo segue.
+    corrections: int
 
 
 class ConformanceCasesResponse(BaseModel):
-    """L'aderenza caso per caso, i meno aderenti prima."""
+    """Le correzioni caso per caso, chi ne chiede di piu' prima."""
 
     total: int
-    # I casi delle varianti piu' rare, oltre il tetto del replay.
+    # Vero: il minimo possibile. Falso: una stima, il disegno ha rami che si incrociano.
+    exact: bool
+    # I casi delle varianti piu' rare che la stima non riproduce.
     excluded_cases: int
     cases: list[ConformanceCaseResponse]
 
