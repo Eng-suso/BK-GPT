@@ -1,5 +1,5 @@
 {
- "schema_version": "process_understanding.v1",
+ "schema_version": "1.0",
  "language": "it",
  "title": "Ciclo passivo",
  "objective": "Gestire richiesta di acquisto, ordine, ricevimento, fattura e pagamento.",
@@ -949,23 +949,6 @@
    ]
   },
   {
-   "id": "ev_end_pagamento",
-   "label": "Pagamento programmato",
-   "type": "end",
-   "direction": "throw",
-   "timing": null,
-   "definition": null,
-   "condition": null,
-   "actor_ids": [
-    "administration"
-   ],
-   "triggers": [],
-   "parallel_multiple": false,
-   "source_evidence": [
-    "Se i dati coincidono, programma il pagamento alla scadenza."
-   ]
-  },
-  {
    "id": "ev_fattura_registrata",
    "label": "Fattura registrata e contabilizzata",
    "type": "end",
@@ -1257,7 +1240,8 @@
    "triggers": [],
    "parallel_multiple": false,
    "source_evidence": [
-    "Se i documenti coincidono, procede secondo la scadenza di pagamento."
+    "Se i documenti coincidono, procede secondo la scadenza di pagamento.",
+    "Se i dati coincidono, programma il pagamento alla scadenza."
    ]
   },
   {
@@ -1514,58 +1498,6 @@
    "source_evidence": [
     "L’Ufficio Acquisti prende in carico la RDA",
     "L’Ufficio Acquisti può rimandare indietro la RDA se manca una specifica tecnica, se il codice fornitore non è corretto o se l’articolo non è acquistabile da quel canale."
-   ]
-  },
-  {
-   "id": "richiedere_offerte_se_necessario",
-   "label": "Richiedere offerte se necessario",
-   "description": "L’Ufficio Acquisti richiede offerte quando necessario; per vere urgenze può emettere l’ordine subito senza confronto completo tra fornitori, purché vi sia una motivazione.",
-   "actor_ids": [
-    "acquisti"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "RDA presa in carico"
-   ],
-   "outputs": [
-    "Offerte, se richieste"
-   ],
-   "source_evidence": [
-    "chiede offerte se necessario",
-    "Per urgenze vere può emettere l’ordine subito, anche senza confronto completo tra fornitori, ma serve motivazione."
-   ]
-  },
-  {
-   "id": "selezionare_fornitore_creare_ordine",
-   "label": "Selezionare il fornitore e creare l’ordine",
-   "description": "L’Ufficio Acquisti seleziona il fornitore e crea l’ordine di acquisto. Per urgenze vere l’ordine può essere emesso senza confronto completo tra fornitori, con motivazione.",
-   "actor_ids": [
-    "acquisti"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "RDA",
-    "Offerte, se richieste",
-    "Motivazione dell’urgenza, se applicabile"
-   ],
-   "outputs": [
-    "Ordine di acquisto"
-   ],
-   "source_evidence": [
-    "seleziona il fornitore e crea l’ordine di acquisto.",
-    "Per urgenze vere può emettere l’ordine subito, anche senza confronto completo tra fornitori, ma serve motivazione."
    ]
   },
   {
@@ -1953,38 +1885,6 @@
    ]
   },
   {
-   "id": "s_caricare_e_movimentare",
-   "label": "Registrare il carico e movimentare il materiale",
-   "description": "Nel gestionale il magazzino registra il carico collegandolo all’ordine, inserisce quantità ricevuta, ubicazione, lotto se previsto, data e numero DDT, stampa l’etichetta interna e porta il materiale nello scaffale o nell’area dedicata. Per le urgenze di produzione può portarlo direttamente in reparto prima del carico definitivo, annotandolo su un foglio o segnalandolo via mail.",
-   "actor_ids": [
-    "magazziniere"
-   ],
-   "type": "user_task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "DDT",
-    "Ordine di acquisto",
-    "Quantità effettivamente ricevuta",
-    "Via libera della qualità, se necessario"
-   ],
-   "outputs": [
-    "Carico registrato",
-    "Etichetta interna",
-    "Materiale movimentato",
-    "Annotazione su foglio o mail per urgenza, se applicabile"
-   ],
-   "source_evidence": [
-    "Nel gestionale registriamo il carico collegandolo all’ordine: inseriamo quantità ricevuta, ubicazione, lotto se previsto, data e numero DDT.",
-    "Stampiamo l’etichetta interna con codice e posizione. Poi movimentiamo fisicamente il materiale nello scaffale o nell’area dedicata.",
-    "Per le urgenze di produzione può capitare che il materiale venga portato direttamente in reparto prima del carico definitivo."
-   ]
-  },
-  {
    "id": "s_chiedere_chiarimenti",
    "label": "Chiedere chiarimenti ai buyer",
    "description": "Se fattura e quantità non tornano, gli addetti alle fatture chiedono chiarimenti ai buyer.",
@@ -2242,36 +2142,6 @@
    ]
   },
   {
-   "id": "selezionare_offerta",
-   "label": "Selezionare l’offerta",
-   "description": "Valutare costo totale e rischio di consegna, non soltanto il prezzo più basso. Per fornitori nuovi controllare anche qualifica, certificazioni e storico qualità, se esiste. Annotare l’esito nel confronto e, per importi sopra soglia, allegare il confronto alla richiesta di autorizzazione.",
-   "actor_ids": [
-    "buyer"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "Confronto offerte",
-    "Esito verifica tecnica",
-    "Via libera tecnico scritto, se richiesto"
-   ],
-   "outputs": [
-    "Offerta selezionata",
-    "Confronto offerte aggiornato",
-    "Richiesta di autorizzazione, sopra soglia"
-   ],
-   "source_evidence": [
-    "Di solito valutiamo il costo totale e il rischio di consegna.",
-    "Per fornitori nuovi controlliamo anche qualifica, certificazioni e storico qualità, se esiste.",
-    "L’esito viene annotato nel confronto; per importi sopra soglia allego il confronto alla richiesta di autorizzazione."
-   ]
-  },
-  {
    "id": "negoziare_condizioni",
    "label": "Negoziare le condizioni",
    "description": "Contattare i fornitori più competitivi, quasi sempre via e-mail e telefono, per chiedere riduzioni di prezzo, assorbimento del trasporto, miglioramento della consegna o pagamento a 60 giorni. Per lavorazioni meccaniche negoziare anche il costo di attrezzaggio; per volumi annuali proporre uno sconto progressivo.",
@@ -2361,36 +2231,6 @@
    ],
    "source_evidence": [
     "L’ordine passa nel workflow approvativo in base al valore."
-   ]
-  },
-  {
-   "id": "inviare_ordine",
-   "label": "Inviare l’ordine al fornitore",
-   "description": "Dopo l’approvazione, inviare l’ordine al fornitore via e-mail dall’ERP; per alcuni fornitori il sistema manda automaticamente il PDF.",
-   "actor_ids": [
-    "buyer",
-    "acquirente",
-    "acquisti"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "Ordine approvato",
-    "ordine_acquisto"
-   ],
-   "outputs": [
-    "Ordine inviato",
-    "ordine_acquisto_inviato"
-   ],
-   "source_evidence": [
-    "Una volta approvato, lo invio al fornitore via e-mail dall’ERP; per alcuni fornitori il sistema manda automaticamente il PDF.",
-    "Il fornitore riceve l’ordine via portale o e-mail e dovrebbe confermarlo.",
-    "L'Ufficio Acquisti lo invia al fornitore via e-mail, oppure tramite portale per alcuni fornitori principali. L'ordine ha un numero progressivo"
    ]
   },
   {
@@ -2641,30 +2481,6 @@
    ]
   },
   {
-   "id": "s_inserire_richiesta",
-   "label": "Inserire la richiesta di acquisto",
-   "description": "Il richiedente inserisce nel gestionale ERP la richiesta con codice materiale o descrizione libera, quantità, centro di costo, data richiesta e, se disponibile, fornitore suggerito. Per materiali a catalogo la richiesta può essere generata dall’MRP.",
-   "actor_ids": [
-    "richiedente",
-    "mrp"
-   ],
-   "type": "user_task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": true,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [],
-   "outputs": [
-    "Richiesta di acquisto"
-   ],
-   "source_evidence": [
-    "Il richiedente inserisce una richiesta di acquisto nel gestionale ERP, indicando codice materiale o descrizione libera, quantità, centro di costo, data richiesta e, se disponibile, il fornitore suggerito.",
-    "Per i materiali a catalogo, spesso la richiesta viene generata direttamente dall’MRP."
-   ]
-  },
-  {
    "id": "s_verificare_fabbisogno",
    "label": "Verificare fabbisogno e budget",
    "description": "Il responsabile di reparto verifica che il fabbisogno sia effettivo e che ci sia budget.",
@@ -2815,36 +2631,12 @@
    ]
   },
   {
-   "id": "s_richiedere_offerte",
-   "label": "Richiedere offerte ai fornitori",
-   "description": "In base all’importo e alla tipologia, l’acquirente richiede un’offerta a uno o più fornitori. Per acquisti ricorrenti e di basso valore può usare fornitori abituali senza gara formale, purché rientrino nelle condizioni concordate.",
-   "actor_ids": [
-    "acquirente"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": true,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "Richiesta di acquisto"
-   ],
-   "outputs": [
-    "Richiesta di offerta"
-   ],
-   "source_evidence": [
-    "in base all’importo e alla tipologia, fa una richiesta di offerta a uno o più fornitori.",
-    "Per acquisti ricorrenti e di basso valore possiamo anche usare fornitori abituali senza fare ogni volta una gara formale, purché rientrino nelle condizioni concordate."
-   ]
-  },
-  {
    "id": "s_selezionare_offerta",
    "label": "Selezionare l’offerta",
    "description": "L’acquirente seleziona l’offerta da usare per l’ordine.",
    "actor_ids": [
-    "acquirente"
+    "acquirente",
+    "buyer"
    ],
    "type": "task",
    "called_process": null,
@@ -2854,13 +2646,21 @@
    "compensates_step_id": null,
    "multiplicity": "single",
    "inputs": [
-    "Offerta ricevuta"
+    "Offerta ricevuta",
+    "Confronto offerte",
+    "Esito verifica tecnica",
+    "Via libera tecnico scritto, se richiesto"
    ],
    "outputs": [
-    "Offerta selezionata"
+    "Offerta selezionata",
+    "Confronto offerte aggiornato",
+    "Richiesta di autorizzazione, sopra soglia"
    ],
    "source_evidence": [
-    "Una volta scelta l’offerta, l’acquirente crea l’ordine nell’ERP."
+    "Una volta scelta l’offerta, l’acquirente crea l’ordine nell’ERP.",
+    "Di solito valutiamo il costo totale e il rischio di consegna.",
+    "Per fornitori nuovi controlliamo anche qualifica, certificazioni e storico qualità, se esiste.",
+    "L’esito viene annotato nel confronto; per importi sopra soglia allego il confronto alla richiesta di autorizzazione."
    ]
   },
   {
@@ -2962,55 +2762,6 @@
    ]
   },
   {
-   "id": "s_confermare_prestazione",
-   "label": "Confermare l’avvenuta prestazione",
-   "description": "Per i servizi, il richiedente conferma l’avvenuta prestazione.",
-   "actor_ids": [
-    "richiedente"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": true,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "Ordine di acquisto",
-    "Prestazione del servizio"
-   ],
-   "outputs": [
-    "Conferma della prestazione"
-   ],
-   "source_evidence": [
-    "per i servizi il richiedente conferma l’avvenuta prestazione."
-   ]
-  },
-  {
-   "id": "s_programmare_pagamento",
-   "label": "Programmare il pagamento",
-   "description": "Se i dati coincidono, l’Amministrazione programma il pagamento alla scadenza.",
-   "actor_ids": [
-    "administration"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": true,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "Fattura elettronica verificata"
-   ],
-   "outputs": [
-    "Pagamento programmato"
-   ],
-   "source_evidence": [
-    "Se i dati coincidono, programma il pagamento alla scadenza."
-   ]
-  },
-  {
    "id": "s_chiarire_differenza",
    "label": "Chiarire la differenza in fattura",
    "description": "In caso di differenza di prezzo, quantità o IVA, la fattura torna alla Direzione Acquisti o al richiedente per chiarimento.",
@@ -3034,28 +2785,6 @@
    ],
    "source_evidence": [
     "Se c’è una differenza di prezzo, quantità o IVA, la fattura resta bloccata e torna alla Direzione Acquisti o al richiedente per chiarimento."
-   ]
-  },
-  {
-   "id": "s_compilare_richiesta",
-   "label": "Inserire la richiesta di acquisto",
-   "description": "Il responsabile di reparto inserisce nel gestionale ERP la richiesta con articolo, quantità, centro di costo e data richiesta.",
-   "actor_ids": [
-    "responsabile_reparto"
-   ],
-   "type": "user_task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [],
-   "outputs": [
-    "richiesta_acquisto"
-   ],
-   "source_evidence": [
-    "il responsabile di reparto inserisce una richiesta di acquisto nel gestionale ERP, indicando articolo, quantita', centro di costo e data richiesta."
    ]
   },
   {
@@ -3097,35 +2826,19 @@
    "compensates_step_id": null,
    "multiplicity": "single",
    "inputs": [
-    "richiesta_acquisto_approvata"
+    "richiesta_acquisto_approvata",
+    "RDA",
+    "Offerte, se richieste",
+    "Motivazione dell’urgenza, se applicabile"
    ],
    "outputs": [
-    "ordine_acquisto"
+    "ordine_acquisto",
+    "Ordine di acquisto"
    ],
    "source_evidence": [
-    "chiede eventualmente offerte ai fornitori, sceglie il fornitore e trasforma la richiesta in ordine di acquisto."
-   ]
-  },
-  {
-   "id": "s_confermare_servizio",
-   "label": "Confermare l'avvenuta prestazione",
-   "description": "Per i servizi, il responsabile che ha richiesto il servizio conferma l'avvenuta prestazione, normalmente tramite e-mail o approvazione nel sistema.",
-   "actor_ids": [
-    "responsabile_servizio"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [],
-   "outputs": [
-    "conferma_prestazione"
-   ],
-   "source_evidence": [
-    "Per i servizi non c'e' entrata merce di magazzino: il responsabile che ha richiesto il servizio deve fare una conferma di avvenuta prestazione, normalmente tramite e-mail o approvazione nel sistema."
+    "chiede eventualmente offerte ai fornitori, sceglie il fornitore e trasforma la richiesta in ordine di acquisto.",
+    "seleziona il fornitore e crea l’ordine di acquisto.",
+    "Per urgenze vere può emettere l’ordine subito, anche senza confronto completo tra fornitori, ma serve motivazione."
    ]
   },
   {
@@ -3278,85 +2991,6 @@
    ]
   },
   {
-   "id": "s_sbloccare_fattura",
-   "label": "Togliere il blocco tecnico con conferma documentata",
-   "description": "Contabilità fornitori può togliere il blocco tecnico solo dopo una conferma documentata, ad esempio entrata registrata dal magazzino o conferma scritta dell'Ufficio Acquisti sul nuovo prezzo. Non può autorizzare variazioni commerciali; per importi rilevanti serve anche l'approvazione del responsabile acquisti o del direttore di funzione secondo deleghe.",
-   "actor_ids": [
-    "addetta_contabilita_fornitori"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "conferma_documentata",
-    "approvazione_responsabile_acquisti_o_direttore"
-   ],
-   "outputs": [
-    "fattura_sbloccata"
-   ],
-   "source_evidence": [
-    "Noi possiamo togliere il blocco tecnico solo quando abbiamo una conferma documentata.",
-    "Per importi rilevanti serve anche l'approvazione del responsabile acquisti o del direttore di funzione, secondo le deleghe."
-   ]
-  },
-  {
-   "id": "s_registrare_fattura",
-   "label": "Registrare la fattura nel gestionale",
-   "description": "Si inseriscono data documento, data ricezione SDI, numero fattura, fornitore, imponibile, IVA, conto contabile, centro di costo e scadenza. Per le fatture legate a ordine molti dati sono proposti automaticamente; si controllano comunque conto IVA e condizioni di pagamento. Il salvataggio genera la registrazione contabile e collega alla scrittura il file XML e l'eventuale PDF di cortesia.",
-   "actor_ids": [
-    "addetta_contabilita_fornitori"
-   ],
-   "type": "user_task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "fattura_elettronica",
-    "esito_controllo_tre_vie",
-    "approvazione_responsabile_costo"
-   ],
-   "outputs": [
-    "fattura_registrata",
-    "scrittura_contabile"
-   ],
-   "source_evidence": [
-    "Registriamo la fattura nel gestionale: data documento, data ricezione SDI, numero fattura, fornitore, imponibile, IVA, conto contabile, centro di costo e scadenza.",
-    "Controlliamo comunque il conto IVA e le condizioni di pagamento, perche' possono incidere sulla scadenza.",
-    "Dopo il salvataggio, il sistema genera la registrazione contabile: debito verso fornitore, costo o conto transitorio merci da ricevere, e IVA a credito."
-   ]
-  },
-  {
-   "id": "inserire_richiesta_acquisto",
-   "label": "Inserire la richiesta di acquisto",
-   "description": "Inserire nel gestionale ERP la richiesta indicando centro di costo, commessa se applicabile, quantità e data desiderata.",
-   "actor_ids": [
-    "responsabile_richiedente"
-   ],
-   "type": "user_task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": false,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "Fabbisogno d’acquisto"
-   ],
-   "outputs": [
-    "richiesta_acquisto"
-   ],
-   "source_evidence": [
-    "Il responsabile inserisce una richiesta di acquisto nel gestionale ERP, indicando centro di costo, commessa se applicabile, quantità e data desiderata."
-   ]
-  },
-  {
    "id": "valutare_fornitore_e_modalita",
    "label": "Valutare contratto e modalità d’acquisto",
    "description": "Verificare se esiste un contratto o un fornitore già qualificato e procedere con richiesta d’offerta oppure con ordine diretto nei limiti delle deleghe.",
@@ -3382,10 +3016,13 @@
   },
   {
    "id": "richiedere_offerta",
-   "label": "Richiedere un’offerta",
+   "label": "Richiedere offerte e allegare i preventivi",
    "description": "Richiedere un’offerta al fornitore quando questa modalità è scelta da Procurement.",
    "actor_ids": [
-    "procurement"
+    "procurement",
+    "buyer",
+    "acquisti",
+    "acquirente"
    ],
    "type": "task",
    "called_process": null,
@@ -3395,13 +3032,23 @@
    "compensates_step_id": null,
    "multiplicity": "single",
    "inputs": [
-    "richiesta_acquisto"
+    "richiesta_acquisto",
+    "RDA presa in carico",
+    "Richiesta di acquisto"
    ],
    "outputs": [
-    "offerta"
+    "offerta",
+    "preventivi",
+    "Offerte, se richieste",
+    "Richiesta di offerta"
    ],
    "source_evidence": [
-    "procede con richiesta d’offerta"
+    "procede con richiesta d’offerta",
+    "per acquisti fuori catalogo il buyer richiede offerte, di solito via e-mail, e allega i preventivi alla richiesta o all’ordine.",
+    "chiede offerte se necessario",
+    "Per urgenze vere può emettere l’ordine subito, anche senza confronto completo tra fornitori, ma serve motivazione.",
+    "in base all’importo e alla tipologia, fa una richiesta di offerta a uno o più fornitori.",
+    "Per acquisti ricorrenti e di basso valore possiamo anche usare fornitori abituali senza fare ogni volta una gara formale, purché rientrino nelle condizioni concordate."
    ]
   },
   {
@@ -3436,7 +3083,10 @@
    "description": "Emettere l’ordine dall’ERP e inviarlo al fornitore via e-mail o, per alcuni fornitori principali, tramite portale.",
    "actor_ids": [
     "procurement",
-    "erp"
+    "erp",
+    "buyer",
+    "acquirente",
+    "acquisti"
    ],
    "type": "task",
    "called_process": null,
@@ -3447,13 +3097,20 @@
    "multiplicity": "single",
    "inputs": [
     "richiesta_acquisto",
-    "esito_approvazioni_acquisto"
-   ],
-   "outputs": [
+    "esito_approvazioni_acquisto",
+    "Ordine approvato",
     "ordine_acquisto"
    ],
+   "outputs": [
+    "ordine_acquisto",
+    "Ordine inviato",
+    "ordine_acquisto_inviato"
+   ],
    "source_evidence": [
-    "L’ordine viene emesso dall’ERP e inviato al fornitore via e-mail o, per alcuni fornitori principali, tramite portale."
+    "L’ordine viene emesso dall’ERP e inviato al fornitore via e-mail o, per alcuni fornitori principali, tramite portale.",
+    "Una volta approvato, lo invio al fornitore via e-mail dall’ERP; per alcuni fornitori il sistema manda automaticamente il PDF.",
+    "Il fornitore riceve l’ordine via portale o e-mail e dovrebbe confermarlo.",
+    "L'Ufficio Acquisti lo invia al fornitore via e-mail, oppure tramite portale per alcuni fornitori principali. L'ordine ha un numero progressivo"
    ]
   },
   {
@@ -3559,7 +3216,8 @@
    "label": "Controllare e registrare l'entrata merce",
    "description": "Per il materiale di produzione, registrare il carico a magazzino.",
    "actor_ids": [
-    "magazzino"
+    "magazzino",
+    "magazziniere"
    ],
    "type": "task",
    "called_process": null,
@@ -3575,7 +3233,9 @@
     "Merce",
     "Ordine di acquisto",
     "documento_trasporto",
-    "Beni consegnati"
+    "Beni consegnati",
+    "Quantità effettivamente ricevuta",
+    "Via libera della qualità, se necessario"
    ],
    "outputs": [
     "ricevimento_merce",
@@ -3585,7 +3245,11 @@
     "Segnalazione di eventuali differenze qualitative o quantitative",
     "entrata_merce",
     "nota_problema_merce",
-    "Registrazione di ricevimento"
+    "Registrazione di ricevimento",
+    "Carico registrato",
+    "Etichetta interna",
+    "Materiale movimentato",
+    "Annotazione su foglio o mail per urgenza, se applicabile"
    ],
    "source_evidence": [
     "Per il materiale di produzione il magazzino registra il carico",
@@ -3593,7 +3257,10 @@
     "Al ricevimento, il Magazzino registra il DDT in ERP",
     "Quando la merce arriva, il magazzino registra il ricevimento e segnala eventuali differenze qualitative o quantitative.",
     "il magazzino controlla fisicamente colli, quantita' e, per quanto possibile, la conformita' rispetto al documento di trasporto. Registra l'entrata merce nel gestionale, collegandola all'ordine. Se ci sono problemi evidenti, ad esempio merce danneggiata o quantita' inferiore, il magazzino inserisce una nota e informa l'Ufficio Acquisti.",
-    "Alla consegna, il magazzino registra il ricevimento"
+    "Alla consegna, il magazzino registra il ricevimento",
+    "Nel gestionale registriamo il carico collegandolo all’ordine: inseriamo quantità ricevuta, ubicazione, lotto se previsto, data e numero DDT.",
+    "Stampiamo l’etichetta interna con codice e posizione. Poi movimentiamo fisicamente il materiale nello scaffale o nell’area dedicata.",
+    "Per le urgenze di produzione può capitare che il materiale venga portato direttamente in reparto prima del carico definitivo."
    ]
   },
   {
@@ -3601,7 +3268,9 @@
    "label": "Confermare l’esecuzione della prestazione",
    "description": "Per i servizi, confermare che la prestazione sia stata eseguita.",
    "actor_ids": [
-    "referente_interno_prestazione"
+    "referente_interno_prestazione",
+    "richiedente",
+    "responsabile_servizio"
    ],
    "type": "task",
    "called_process": null,
@@ -3611,22 +3280,28 @@
    "compensates_step_id": null,
    "multiplicity": "single",
    "inputs": [
-    "prestazione di servizio"
+    "prestazione di servizio",
+    "Ordine di acquisto",
+    "Prestazione del servizio"
    ],
    "outputs": [
-    "conferma_prestazione"
+    "conferma_prestazione",
+    "Conferma della prestazione"
    ],
    "source_evidence": [
-    "per i servizi il responsabile interno deve confermare che la prestazione sia stata eseguita."
+    "per i servizi il responsabile interno deve confermare che la prestazione sia stata eseguita.",
+    "per i servizi il richiedente conferma l’avvenuta prestazione.",
+    "Per i servizi non c'e' entrata merce di magazzino: il responsabile che ha richiesto il servizio deve fare una conferma di avvenuta prestazione, normalmente tramite e-mail o approvazione nel sistema."
    ]
   },
   {
    "id": "registrare_fattura",
-   "label": "Registrare la fattura",
+   "label": "Registrare la fattura nel gestionale",
    "description": "Registrare la fattura nell’ERP; la registrazione genera automaticamente una scadenza sulla base delle condizioni presenti nell’anagrafica fornitore o riportate nell’ordine.",
    "actor_ids": [
     "afc",
-    "erp"
+    "erp",
+    "addetta_contabilita_fornitori"
    ],
    "type": "task",
    "called_process": null,
@@ -3638,14 +3313,21 @@
    "inputs": [
     "fattura acquisita",
     "esito verifica formale",
-    "esito corrispondenza"
+    "esito corrispondenza",
+    "fattura_elettronica",
+    "esito_controllo_tre_vie",
+    "approvazione_responsabile_costo"
    ],
    "outputs": [
     "fattura_registrata",
-    "scadenza_fornitore"
+    "scadenza_fornitore",
+    "scrittura_contabile"
    ],
    "source_evidence": [
-    "Ogni fattura registrata genera automaticamente una scadenza, sulla base delle condizioni presenti nell’anagrafica fornitore o riportate nell’ordine."
+    "Ogni fattura registrata genera automaticamente una scadenza, sulla base delle condizioni presenti nell’anagrafica fornitore o riportate nell’ordine.",
+    "Registriamo la fattura nel gestionale: data documento, data ricezione SDI, numero fattura, fornitore, imponibile, IVA, conto contabile, centro di costo e scadenza.",
+    "Controlliamo comunque il conto IVA e le condizioni di pagamento, perche' possono incidere sulla scadenza.",
+    "Dopo il salvataggio, il sistema genera la registrazione contabile: debito verso fornitore, costo o conto transitorio merci da ricevere, e IVA a credito."
    ]
   },
   {
@@ -5014,7 +4696,11 @@
    "description": "Manutenzione compila la richiesta e, per gli acquisti normali, allega scheda tecnica, codice del componente ed eventualmente foto e manuale dell’impianto.",
    "actor_ids": [
     "manutentore_turno",
-    "manutenzione"
+    "manutenzione",
+    "richiedente",
+    "responsabile_richiedente",
+    "responsabile_reparto",
+    "mrp"
    ],
    "type": "task",
    "called_process": null,
@@ -5024,16 +4710,24 @@
    "compensates_step_id": null,
    "multiplicity": "single",
    "inputs": [
-    "richiesta_manutpro"
+    "richiesta_manutpro",
+    "Fabbisogno d’acquisto"
    ],
    "outputs": [
     "richiesta_acquisto",
     "scheda_tecnica",
     "foto_componente",
-    "manuale_impianto"
+    "manuale_impianto",
+    "Richiesta di acquisto"
    ],
    "source_evidence": [
-    "Il manutentore o io compiliamo una richiesta di acquisto. Per gli acquisti normali alleghiamo la scheda tecnica, il codice del componente, eventualmente foto e manuale dell’impianto."
+    "Il manutentore o io compiliamo una richiesta di acquisto. Per gli acquisti normali alleghiamo la scheda tecnica, il codice del componente, eventualmente foto e manuale dell’impianto.",
+    "Il richiedente compila una richiesta di acquisto in SAP, indicando materiale o servizio, quantità, data desiderata, centro di costo e, se disponibile, il fornitore suggerito.",
+    "Per i materiali codificati seleziona l’anagrafica già esistente; per acquisti non ricorrenti, soprattutto servizi, inserisce una descrizione libera.",
+    "Il responsabile inserisce una richiesta di acquisto nel gestionale ERP, indicando centro di costo, commessa se applicabile, quantità e data desiderata.",
+    "il responsabile di reparto inserisce una richiesta di acquisto nel gestionale ERP, indicando articolo, quantita', centro di costo e data richiesta.",
+    "Il richiedente inserisce una richiesta di acquisto nel gestionale ERP, indicando codice materiale o descrizione libera, quantità, centro di costo, data richiesta e, se disponibile, il fornitore suggerito.",
+    "Per i materiali a catalogo, spesso la richiesta viene generata direttamente dall’MRP."
    ]
   },
   {
@@ -5581,11 +5275,15 @@
    "multiplicity": "single",
    "inputs": [
     "fattura_elettronica",
-    "esito_abbinamento_fattura"
+    "esito_abbinamento_fattura",
+    "Fattura elettronica verificata"
    ],
-   "outputs": [],
+   "outputs": [
+    "Pagamento programmato"
+   ],
    "source_evidence": [
-    "Se i documenti coincidono, procede secondo la scadenza di pagamento."
+    "Se i documenti coincidono, procede secondo la scadenza di pagamento.",
+    "Se i dati coincidono, programma il pagamento alla scadenza."
    ]
   },
   {
@@ -5610,29 +5308,6 @@
    "outputs": [],
    "source_evidence": [
     "Noi veniamo ricontattati solo se manca la conferma tecnica, se il prezzo è diverso dall’ordine o se il DDT è stato firmato ma il ricambio poi non ha risolto il guasto."
-   ]
-  },
-  {
-   "id": "compilare_richiesta",
-   "label": "Compilare la richiesta di acquisto",
-   "description": "Il richiedente compila la richiesta in SAP indicando materiale o servizio, quantità, data desiderata, centro di costo e, se disponibile, il fornitore suggerito. Per materiali codificati seleziona l’anagrafica esistente; per acquisti non ricorrenti inserisce una descrizione libera.",
-   "actor_ids": [
-    "richiedente"
-   ],
-   "type": "user_task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": true,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [],
-   "outputs": [
-    "richiesta_acquisto"
-   ],
-   "source_evidence": [
-    "Il richiedente compila una richiesta di acquisto in SAP, indicando materiale o servizio, quantità, data desiderata, centro di costo e, se disponibile, il fornitore suggerito.",
-    "Per i materiali codificati seleziona l’anagrafica già esistente; per acquisti non ricorrenti, soprattutto servizi, inserisce una descrizione libera."
    ]
   },
   {
@@ -5758,30 +5433,6 @@
    "source_evidence": [
     "Il buyer verifica se esiste un contratto quadro, una source list o un fornitore già qualificato.",
     "Per le categorie standard SAP propone il fornitore e le condizioni contrattuali"
-   ]
-  },
-  {
-   "id": "richiedere_offerte",
-   "label": "Richiedere offerte e allegare i preventivi",
-   "description": "Per acquisti fuori catalogo il buyer richiede offerte, di solito via e-mail, e allega i preventivi alla richiesta o all’ordine.",
-   "actor_ids": [
-    "buyer"
-   ],
-   "type": "task",
-   "called_process": null,
-   "event_trigger": null,
-   "event_condition": null,
-   "interrupting": true,
-   "compensates_step_id": null,
-   "multiplicity": "single",
-   "inputs": [
-    "richiesta_acquisto"
-   ],
-   "outputs": [
-    "preventivi"
-   ],
-   "source_evidence": [
-    "per acquisti fuori catalogo il buyer richiede offerte, di solito via e-mail, e allega i preventivi alla richiesta o all’ordine."
    ]
   },
   {
@@ -6193,10 +5844,11 @@
   },
   {
    "id": "rilasciare_blocco_fattura",
-   "label": "Rilasciare il blocco della fattura",
+   "label": "Togliere il blocco tecnico con conferma documentata",
    "description": "Accounts payable rilascia il blocco dopo la risoluzione dell’eccezione.",
    "actor_ids": [
-    "accounts_payable"
+    "accounts_payable",
+    "addetta_contabilita_fornitori"
    ],
    "type": "task",
    "called_process": null,
@@ -6206,13 +5858,17 @@
    "compensates_step_id": null,
    "multiplicity": "single",
    "inputs": [
-    "eccezione_risolta"
+    "eccezione_risolta",
+    "conferma_documentata",
+    "approvazione_responsabile_acquisti_o_direttore"
    ],
    "outputs": [
     "fattura_sbloccata"
    ],
    "source_evidence": [
-    "Solo quando l’eccezione viene risolta, accounts payable rilascia il blocco."
+    "Solo quando l’eccezione viene risolta, accounts payable rilascia il blocco.",
+    "Noi possiamo togliere il blocco tecnico solo quando abbiamo una conferma documentata.",
+    "Per importi rilevanti serve anche l'approvazione del responsabile acquisti o del direttore di funzione, secondo le deleghe."
    ]
   },
   {
@@ -6324,15 +5980,9 @@
   "s_verificare_ddt_riferimento",
   "s_controllare_scarico_quantita",
   "s_confrontare_e_firmare",
-  "s_caricare_e_movimentare",
   "verificare_fabbisogno",
   "inserire_rda",
   "approvare_rda_produzione",
-  "controllare_budget",
-  "prendere_in_carico_rda",
-  "richiedere_offerte_se_necessario",
-  "selezionare_fornitore_creare_ordine",
-  "verificare_fonte_fornitura",
   "verificare_rda",
   "approvare_rda",
   "verificare_condizioni_esistenti",
@@ -6340,7 +5990,17 @@
   "attesa_offerte",
   "registrare_confrontare_offerte",
   "verificare_conformita_tecnica",
-  "selezionare_offerta",
+  "compila_richiesta_acquisto",
+  "controllare_budget",
+  "prendere_in_carico_rda",
+  "verificare_fonte_fornitura",
+  "s_verificare_fabbisogno",
+  "s_verificare_contratto",
+  "s_verificare_qualifica",
+  "s_approvare_richiesta",
+  "valutare_fornitore_e_modalita",
+  "richiedere_offerta",
+  "s_selezionare_offerta",
   "negoziare_condizioni",
   "creare_ordine",
   "approvare_ordine",
@@ -6352,10 +6012,9 @@
   "s_approvare_centro_costo",
   "s_approvare_operations",
   "s_approvare_cfo",
-  "s_compilare_richiesta",
-  "s_approvare_richiesta",
   "s_selezionare_fornitore_ordine",
-  "inviare_ordine",
+  "verificare_approvazioni_acquisto",
+  "emettere_inviare_ordine",
   "attesa_conferma",
   "confrontare_conferma",
   "monitorare_ordine",
@@ -6367,24 +6026,28 @@
   "registrare_abbinare_fattura",
   "proporre_pagamento",
   "autorizzare_pagamento",
-  "s_confermare_prestazione",
-  "inviare_fattura",
-  "acquisire_registrare_fattura",
-  "eseguire_three_way_match",
-  "contabilizzare_fattura",
-  "selezionare_fatture_scadute",
-  "inserire_richiesta_acquisto",
-  "valutare_fornitore_e_modalita",
-  "verificare_approvazioni_acquisto",
-  "emettere_inviare_ordine",
+  "confermare_prestazione",
   "attesa_fattura_sdi",
   "s_depositare_inoltrare_fattura",
   "s_controllare_coda_fatture",
   "acquisire_fattura",
   "verificare_formalmente_fattura",
+  "inviare_fattura",
+  "acquisire_registrare_fattura",
+  "eseguire_three_way_match",
+  "contabilizzare_fattura",
+  "approva_richiesta_manutenzione",
+  "emettere_ordine_gamma",
+  "comunicare_numero_ordine",
+  "ricevere_e_registrare_ddt",
+  "verificare_materiale",
+  "montare_e_collaudare",
+  "chiudere_ordine_lavoro",
   "abbinare_fattura",
   "registrare_fattura",
   "estrarre_esaminare_scadenzario",
+  "ev_fattura_registrata",
+  "selezionare_fatture_scadute",
   "preparare_proposta_pagamento",
   "modificare_proposta_pagamento",
   "confrontare_budget_tesoreria",
@@ -6396,14 +6059,8 @@
   "chiusura_partite",
   "verificare_autorizzare_file",
   "eseguire_pagamento",
-  "s_registrare_fattura",
-  "ev_fattura_registrata",
-  "s_programmare_pagamento",
   "s_chiarire_differenza",
   "procedere_pagamento",
-  "s_inserire_richiesta",
-  "s_verificare_fabbisogno",
-  "s_verificare_contratto",
   "start_preparazione",
   "selezionare_scadenze",
   "verificare_variazione_iban",
@@ -6419,21 +6076,9 @@
   "contattare_fornitore_urgenza",
   "avvisare_compere_urgenza",
   "controlla_disponibilita_magazzino",
-  "compilare_richiesta",
-  "s_verificare_qualifica",
-  "s_richiedere_offerte",
-  "s_selezionare_offerta",
   "scaricare_e_confrontare_movimenti",
   "importare_estratto_abbinarlo",
-  "verificare_abbinamenti",
-  "compila_richiesta_acquisto",
-  "approva_richiesta_manutenzione",
-  "emettere_ordine_gamma",
-  "comunicare_numero_ordine",
-  "ricevere_e_registrare_ddt",
-  "verificare_materiale",
-  "montare_e_collaudare",
-  "chiudere_ordine_lavoro"
+  "verificare_abbinamenti"
  ],
  "decisions": [
   {
@@ -6657,7 +6302,7 @@
      "id": "rda_ok_acquisti",
      "label": "RDA presa in carico",
      "condition": "Non ricorrono le carenze indicate per il rinvio.",
-     "target_ref": "richiedere_offerte_se_necessario",
+     "target_ref": "richiedere_offerta",
      "target_path_id": "main",
      "rejoins_at": null,
      "ends_process": false,
@@ -6707,7 +6352,7 @@
      "id": "offerte",
      "label": "Richiedere offerte se necessario",
      "condition": "È necessario chiedere offerte prima di selezionare il fornitore.",
-     "target_ref": "selezionare_fornitore_creare_ordine",
+     "target_ref": "s_selezionare_fornitore_ordine",
      "target_path_id": "main",
      "rejoins_at": null,
      "ends_process": false,
@@ -6721,7 +6366,7 @@
      "id": "urgenza_ordine",
      "label": "Emettere subito l’ordine urgente",
      "condition": "È un’urgenza vera; si può emettere l’ordine senza confronto completo tra fornitori, con motivazione.",
-     "target_ref": "selezionare_fornitore_creare_ordine",
+     "target_ref": "s_selezionare_fornitore_ordine",
      "target_path_id": "urgenza",
      "rejoins_at": null,
      "ends_process": false,
@@ -7074,7 +6719,7 @@
      "condition": "Il materiale è soggetto a controllo qualità.",
      "target_ref": "s_attendere_qualita",
      "target_path_id": null,
-     "rejoins_at": "s_caricare_e_movimentare",
+     "rejoins_at": "registrare_carico_merce",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -7086,7 +6731,7 @@
      "id": "o_qualita_no",
      "label": "No, non è previsto il controllo qualità",
      "condition": "Il materiale non rientra tra quelli soggetti a controllo qualità.",
-     "target_ref": "s_caricare_e_movimentare",
+     "target_ref": "registrare_carico_merce",
      "target_path_id": null,
      "rejoins_at": null,
      "ends_process": false,
@@ -7106,14 +6751,17 @@
    "gateway_type": "exclusive",
    "role": "split",
    "actor_ids": [
-    "ufficio_fatture"
+    "ufficio_fatture",
+    "administration"
    ],
    "activation_condition": null,
    "instantiate": false,
    "event_gateway_type": "exclusive",
    "outcomes": [
     "Fattura e quantità non tornano",
-    "Nessuna incongruenza segnalata"
+    "Nessuna incongruenza segnalata",
+    "Coerenti",
+    "Non coerenti"
    ],
    "outcome_details": [
     {
@@ -7141,10 +6789,39 @@
      "is_default": false,
      "certainty": "inferred",
      "source_evidence": []
+    },
+    {
+     "id": "out_fattura_coerente",
+     "label": "Coerenti",
+     "condition": "Non risultano quantità o prezzi non coerenti.",
+     "target_ref": "ev_fine_controllo_fattura",
+     "target_path_id": null,
+     "rejoins_at": null,
+     "ends_process": true,
+     "is_default": false,
+     "certainty": "inferred",
+     "source_evidence": [
+      "se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
+     ]
+    },
+    {
+     "id": "out_fattura_non_coerente",
+     "label": "Non coerenti",
+     "condition": "Sono rilevate quantità o prezzi non coerenti.",
+     "target_ref": "st_contattare_fornitore",
+     "target_path_id": "path_discrepanza_fattura",
+     "rejoins_at": null,
+     "ends_process": false,
+     "is_default": false,
+     "certainty": "explicit",
+     "source_evidence": [
+      "se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
+     ]
     }
    ],
    "source_evidence": [
-    "Se fattura e quantità non tornano, di solito quelli delle fatture chiedono chiarimenti ai buyer"
+    "Se fattura e quantità non tornano, di solito quelli delle fatture chiedono chiarimenti ai buyer",
+    "L’amministrazione riceve la fattura e fa il controllo con ordine e DDT; se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
    ]
   },
   {
@@ -7372,7 +7049,7 @@
      "id": "tecnica_ok",
      "label": "Sì, proseguire",
      "condition": "L’offerta rispetta disegno, materiale, trattamenti e tolleranze, oppure l’alternativa ha via libera scritto.",
-     "target_ref": "selezionare_offerta",
+     "target_ref": "s_selezionare_offerta",
      "target_path_id": null,
      "rejoins_at": null,
      "ends_process": false,
@@ -7572,7 +7249,7 @@
      "id": "d_qualificato_si",
      "label": "Fornitore già qualificato",
      "condition": "Il fornitore proposto è già qualificato.",
-     "target_ref": "s_richiedere_offerte",
+     "target_ref": "richiedere_offerta",
      "target_path_id": null,
      "rejoins_at": null,
      "ends_process": false,
@@ -7588,7 +7265,7 @@
      "condition": "Il fornitore non è presente nell’anagrafica.",
      "target_ref": "s_avviare_qualifica",
      "target_path_id": null,
-     "rejoins_at": "s_richiedere_offerte",
+     "rejoins_at": "richiedere_offerta",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -7628,7 +7305,7 @@
      "condition": "La valutazione è positiva.",
      "target_ref": "s_creare_anagrafica_pagabile",
      "target_path_id": null,
-     "rejoins_at": "s_richiedere_offerte",
+     "rejoins_at": "richiedere_offerta",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -7640,7 +7317,7 @@
      "id": "d_esito_riserva",
      "label": "Qualifica con riserva",
      "condition": "Manca una certificazione non essenziale e serve fare un acquisto urgente; la qualifica è limitata a un ordine o a una categoria merceologica e ha una scadenza.",
-     "target_ref": "s_richiedere_offerte",
+     "target_ref": "richiedere_offerta",
      "target_path_id": null,
      "rejoins_at": null,
      "ends_process": false,
@@ -7692,7 +7369,7 @@
      "id": "d_sourcing_offerta",
      "label": "Richiedere offerta",
      "condition": "In base all’importo e alla tipologia si richiede un’offerta a uno o più fornitori.",
-     "target_ref": "s_richiedere_offerte",
+     "target_ref": "richiedere_offerta",
      "target_path_id": null,
      "rejoins_at": "s_selezionare_offerta",
      "ends_process": false,
@@ -7745,7 +7422,7 @@
      "condition": "Il valore totale dell’ordine, al netto IVA, è pari o inferiore a 10.000 euro.",
      "target_ref": "s_approvare_ordine_direzione",
      "target_path_id": null,
-     "rejoins_at": "inviare_ordine",
+     "rejoins_at": "emettere_inviare_ordine",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -7759,7 +7436,7 @@
      "condition": "Il valore totale dell’ordine, al netto IVA, supera 10.000 euro.",
      "target_ref": "s_approvare_centro_costo",
      "target_path_id": null,
-     "rejoins_at": "inviare_ordine",
+     "rejoins_at": "emettere_inviare_ordine",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -7795,7 +7472,7 @@
      "condition": "La natura della spesa indirizza l’approvazione al Direttore Operations.",
      "target_ref": "s_approvare_operations",
      "target_path_id": null,
-     "rejoins_at": "inviare_ordine",
+     "rejoins_at": "emettere_inviare_ordine",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -7809,7 +7486,7 @@
      "condition": "La natura della spesa indirizza l’approvazione al CFO.",
      "target_ref": "s_approvare_cfo",
      "target_path_id": null,
-     "rejoins_at": "inviare_ordine",
+     "rejoins_at": "emettere_inviare_ordine",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -7858,7 +7535,7 @@
      "id": "d_servizi",
      "label": "Servizi",
      "condition": "La fornitura riguarda servizi.",
-     "target_ref": "s_confermare_prestazione",
+     "target_ref": "confermare_prestazione",
      "target_path_id": null,
      "rejoins_at": "abbinare_fattura",
      "ends_process": false,
@@ -7894,7 +7571,7 @@
      "id": "d_match_ok",
      "label": "Dati coincidenti",
      "condition": "I dati confrontati coincidono.",
-     "target_ref": "s_programmare_pagamento",
+     "target_ref": "procedere_pagamento",
      "target_path_id": null,
      "rejoins_at": null,
      "ends_process": true,
@@ -7960,7 +7637,7 @@
      "id": "out_servizio",
      "label": "Servizio: confermare l'avvenuta prestazione",
      "condition": "La fornitura è un servizio.",
-     "target_ref": "s_confermare_servizio",
+     "target_ref": "confermare_prestazione",
      "target_path_id": null,
      "rejoins_at": "abbinare_fattura",
      "ends_process": false,
@@ -8096,7 +7773,7 @@
      "condition": "La fattura rientra nei casi citati e non esiste un ordine standard.",
      "target_ref": "s_chiedere_approvazione_senza_ordine",
      "target_path_id": "p_fattura_senza_ordine_standard",
-     "rejoins_at": "s_registrare_fattura",
+     "rejoins_at": "registrare_fattura",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -8144,7 +7821,7 @@
      "id": "out_controllo_ok",
      "label": "Coincidenza o scostamento tollerato: proseguire",
      "condition": "I valori coincidono oppure la differenza rientra nelle tolleranze configurate.",
-     "target_ref": "s_registrare_fattura",
+     "target_ref": "registrare_fattura",
      "target_path_id": null,
      "rejoins_at": null,
      "ends_process": false,
@@ -8160,7 +7837,7 @@
      "condition": "Manca l'entrata merce registrata.",
      "target_ref": "s_contattare_magazzino",
      "target_path_id": "p_entrata_mancante",
-     "rejoins_at": "s_sbloccare_fattura",
+     "rejoins_at": "rilasciare_blocco_fattura",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -8175,7 +7852,7 @@
      "condition": "Il prezzo della fattura è diverso dall'ordine.",
      "target_ref": "s_verificare_prezzo_acquisti",
      "target_path_id": "p_prezzo_diverso",
-     "rejoins_at": "s_sbloccare_fattura",
+     "rejoins_at": "rilasciare_blocco_fattura",
      "ends_process": false,
      "is_default": false,
      "certainty": "explicit",
@@ -8187,7 +7864,7 @@
      "id": "out_differenza_sopra_soglia",
      "label": "Differenza sopra soglia o altra verifica: mantenere il blocco",
      "condition": "La differenza supera la soglia o la fattura necessita di verifica.",
-     "target_ref": "s_sbloccare_fattura",
+     "target_ref": "rilasciare_blocco_fattura",
      "target_path_id": "p_fattura_bloccata",
      "rejoins_at": null,
      "ends_process": false,
@@ -9317,56 +8994,6 @@
    ]
   },
   {
-   "id": "gw_fattura_coerente",
-   "label": "Coerenza fattura con ordine e DDT",
-   "question": "Quantità e prezzi della fattura sono coerenti?",
-   "gateway_type": "exclusive",
-   "role": "split",
-   "actor_ids": [
-    "administration"
-   ],
-   "activation_condition": null,
-   "instantiate": false,
-   "event_gateway_type": "exclusive",
-   "outcomes": [
-    "Coerenti",
-    "Non coerenti"
-   ],
-   "outcome_details": [
-    {
-     "id": "out_fattura_coerente",
-     "label": "Coerenti",
-     "condition": "Non risultano quantità o prezzi non coerenti.",
-     "target_ref": "ev_fine_controllo_fattura",
-     "target_path_id": null,
-     "rejoins_at": null,
-     "ends_process": true,
-     "is_default": false,
-     "certainty": "inferred",
-     "source_evidence": [
-      "se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
-     ]
-    },
-    {
-     "id": "out_fattura_non_coerente",
-     "label": "Non coerenti",
-     "condition": "Sono rilevate quantità o prezzi non coerenti.",
-     "target_ref": "st_contattare_fornitore",
-     "target_path_id": "path_discrepanza_fattura",
-     "rejoins_at": null,
-     "ends_process": false,
-     "is_default": false,
-     "certainty": "explicit",
-     "source_evidence": [
-      "se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
-     ]
-    }
-   ],
-   "source_evidence": [
-    "L’amministrazione riceve la fattura e fa il controllo con ordine e DDT; se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
-   ]
-  },
-  {
    "id": "tipo_ricambio_urgenza",
    "label": "Valutare se il caso è urgente",
    "question": "Il ricambio è standard e non urgente oppure si tratta di un fermo macchina urgente?",
@@ -9754,7 +9381,7 @@
      "id": "fuori_catalogo",
      "label": "Acquisto fuori catalogo",
      "condition": "L’acquisto è fuori catalogo.",
-     "target_ref": "richiedere_offerte",
+     "target_ref": "richiedere_offerta",
      "target_path_id": "acquisto_fuori_catalogo",
      "rejoins_at": "creare_ordine",
      "ends_process": false,
@@ -12968,7 +12595,7 @@
     "to_participant_id": "partecipante_fornitore",
     "from_actor_id": "acquisti",
     "to_actor_id": "fornitore",
-    "source_ref": "selezionare_fornitore_creare_ordine",
+    "source_ref": "s_selezionare_fornitore_ordine",
     "target_ref": null,
     "artifact": "Ordine di acquisto",
     "trigger": "Creazione dell’ordine",
@@ -12998,7 +12625,7 @@
     "to_participant_id": "part_fornitore",
     "from_actor_id": "acquisti",
     "to_actor_id": "fornitore",
-    "source_ref": "inviare_ordine",
+    "source_ref": "emettere_inviare_ordine",
     "target_ref": null,
     "artifact": "ordine_acquisto",
     "trigger": "Invio via e-mail o portale",
@@ -13091,7 +12718,7 @@
     "to_participant_id": "participant_supplier",
     "from_actor_id": "buyer",
     "to_actor_id": "fornitore",
-    "source_ref": "inviare_ordine",
+    "source_ref": "emettere_inviare_ordine",
     "target_ref": "attesa_conferma",
     "artifact": "Ordine di acquisto",
     "trigger": "Ordine approvato",
@@ -13136,7 +12763,7 @@
     "to_participant_id": "part_fornitore",
     "from_actor_id": "acquirente",
     "to_actor_id": "fornitore",
-    "source_ref": "s_richiedere_offerte",
+    "source_ref": "richiedere_offerta",
     "target_ref": null,
     "artifact": "Richiesta di offerta",
     "trigger": "Richiesta di offerta",
@@ -13166,7 +12793,7 @@
     "to_participant_id": "part_fornitore",
     "from_actor_id": "acquirente",
     "to_actor_id": "fornitore",
-    "source_ref": "inviare_ordine",
+    "source_ref": "emettere_inviare_ordine",
     "target_ref": null,
     "artifact": "Ordine di acquisto",
     "trigger": "Ordine approvato",
@@ -13346,7 +12973,7 @@
     "to_participant_id": "part_azienda",
     "from_actor_id": "fornitore",
     "to_actor_id": "logistica_ingresso",
-    "source_ref": "inviare_ordine",
+    "source_ref": "emettere_inviare_ordine",
     "target_ref": "st_registrare_arrivo",
     "artifact": "Materiale e documenti di consegna",
     "trigger": "Consegna del fornitore",
@@ -14042,7 +13669,7 @@
    ]
   },
   {
-   "step": "selezionare_fornitore_creare_ordine",
+   "step": "s_selezionare_fornitore_ordine",
    "input": [
     "RDA",
     "Offerte se necessarie"
@@ -14104,7 +13731,7 @@
    ]
   },
   {
-   "step": "s_caricare_e_movimentare",
+   "step": "registrare_carico_merce",
    "input": [
     "DDT",
     "Ordine",
@@ -14209,7 +13836,7 @@
    ]
   },
   {
-   "step": "s_inserire_richiesta",
+   "step": "compila_richiesta_acquisto",
    "input": [
     "Fabbisogno"
    ],
@@ -14248,7 +13875,7 @@
    ]
   },
   {
-   "step": "s_programmare_pagamento",
+   "step": "procedere_pagamento",
    "input": [
     "Fattura elettronica verificata"
    ],
@@ -14257,7 +13884,7 @@
    ]
   },
   {
-   "step": "s_compilare_richiesta",
+   "step": "compila_richiesta_acquisto",
    "input": [
     "fabbisogno"
    ],
@@ -14286,7 +13913,7 @@
    ]
   },
   {
-   "step": "s_confermare_servizio",
+   "step": "confermare_prestazione",
    "input": [],
    "output": [
     "conferma_prestazione"
@@ -14313,7 +13940,7 @@
    ]
   },
   {
-   "step": "s_registrare_fattura",
+   "step": "registrare_fattura",
    "input": [
     "fattura_elettronica",
     "esito_controllo_tre_vie"
@@ -14324,7 +13951,7 @@
    ]
   },
   {
-   "step": "inserire_richiesta_acquisto",
+   "step": "compila_richiesta_acquisto",
    "input": [
     "Fabbisogno d’acquisto"
    ],
@@ -14600,7 +14227,7 @@
    ]
   },
   {
-   "step": "compilare_richiesta",
+   "step": "compila_richiesta_acquisto",
    "input": [],
    "output": [
     "richiesta_acquisto"
@@ -14734,7 +14361,7 @@
    "trigger": "Urgenza di produzione prima del carico definitivo.",
    "handling": "Portare il materiale in reparto e annotare il passaggio",
    "kind": "conditional",
-   "attached_to_step_id": "s_caricare_e_movimentare",
+   "attached_to_step_id": "registrare_carico_merce",
    "interrupting": false,
    "is_defined": true
   },
@@ -14764,7 +14391,7 @@
    "trigger": "Acquisto urgente in cui l’ordine è emesso dopo la consegna.",
    "handling": null,
    "kind": "conditional",
-   "attached_to_step_id": "inviare_ordine",
+   "attached_to_step_id": "emettere_inviare_ordine",
    "interrupting": false,
    "is_defined": false
   },
@@ -15215,7 +14842,7 @@
    ],
    "pass_condition": "Offerta conforme o alternativa con via libera tecnico scritto.",
    "fail_condition": "Conformità non verificata o via libera tecnico mancante.",
-   "pass_target_ref": "selezionare_offerta",
+   "pass_target_ref": "s_selezionare_offerta",
    "fail_target_ref": null,
    "source_evidence": [
     "verificare al richiedente o all’Ufficio Tecnico che l’offerta rispetti disegno, materiale, trattamenti e tolleranze.",
@@ -15342,7 +14969,7 @@
    ],
    "pass_condition": "I dati coincidono.",
    "fail_condition": "C’è una differenza di prezzo, quantità o IVA; la fattura resta bloccata e torna per chiarimento.",
-   "pass_target_ref": "s_programmare_pagamento",
+   "pass_target_ref": "procedere_pagamento",
    "fail_target_ref": "s_chiarire_differenza",
    "source_evidence": [
     "Se i dati coincidono, programma il pagamento alla scadenza.",
@@ -15396,8 +15023,8 @@
    ],
    "pass_condition": "I valori coincidono oppure la differenza rientra nelle tolleranze configurate.",
    "fail_condition": "Differenza sopra soglia o entrata merce mancante; la fattura resta bloccata per verifica.",
-   "pass_target_ref": "s_registrare_fattura",
-   "fail_target_ref": "s_sbloccare_fattura",
+   "pass_target_ref": "registrare_fattura",
+   "fail_target_ref": "rilasciare_blocco_fattura",
    "source_evidence": [
     "Facciamo il controllo a tre vie: ordine, entrata merce e fattura.",
     "Sopra soglia, oppure se manca l'entrata merce, il documento resta nello stato “bloccato per verifica”."
@@ -15414,7 +15041,7 @@
    ],
    "pass_condition": "È acquisita l'approvazione del responsabile acquisti o del direttore di funzione secondo le deleghe.",
    "fail_condition": "Approvazione aggiuntiva non acquisita.",
-   "pass_target_ref": "s_sbloccare_fattura",
+   "pass_target_ref": "rilasciare_blocco_fattura",
    "fail_target_ref": null,
    "source_evidence": [
     "Per importi rilevanti serve anche l'approvazione del responsabile acquisti o del direttore di funzione, secondo le deleghe."
@@ -15945,8 +15572,8 @@
    "condition": "Si tratta di un’urgenza vera.",
    "consequence": "L’Ufficio Acquisti può emettere subito l’ordine anche senza confronto completo tra fornitori, ma deve esserci una motivazione.",
    "applies_to_ids": [
-    "richiedere_offerte_se_necessario",
-    "selezionare_fornitore_creare_ordine"
+    "richiedere_offerta",
+    "s_selezionare_fornitore_ordine"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -15999,7 +15626,7 @@
    "consequence": "La mancanza viene annotata sul DDT prima della firma e si avvisano i buyer; il carico dovrebbe riflettere la quantità effettivamente ricevuta.",
    "applies_to_ids": [
     "s_gestire_mancanza",
-    "s_caricare_e_movimentare"
+    "registrare_carico_merce"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16040,7 +15667,7 @@
    "consequence": "Il carico a magazzino avviene dopo il via libera della qualità.",
    "applies_to_ids": [
     "s_attendere_qualita",
-    "s_caricare_e_movimentare"
+    "registrare_carico_merce"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16053,7 +15680,7 @@
    "condition": "È presente un’urgenza di produzione.",
    "consequence": "Il materiale può essere portato direttamente in reparto prima del carico definitivo e il passaggio viene annotato su un foglio o segnalato via mail.",
    "applies_to_ids": [
-    "s_caricare_e_movimentare"
+    "registrare_carico_merce"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16134,7 +15761,7 @@
    "condition": "Confronto e selezione delle offerte.",
    "consequence": "Non scegliere necessariamente il prezzo più basso; considerare costo totale e rischio di consegna.",
    "applies_to_ids": [
-    "selezionare_offerta"
+    "s_selezionare_offerta"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16147,7 +15774,7 @@
    "condition": "Il fornitore è nuovo.",
    "consequence": "Controllare qualifica, certificazioni e storico qualità, se esiste.",
    "applies_to_ids": [
-    "selezionare_offerta"
+    "s_selezionare_offerta"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16160,7 +15787,7 @@
    "condition": "Importo sopra soglia.",
    "consequence": "Allegare il confronto offerte alla richiesta di autorizzazione.",
    "applies_to_ids": [
-    "selezionare_offerta"
+    "s_selezionare_offerta"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16257,7 +15884,7 @@
    "condition": "Acquisto ricorrente e di basso valore, con fornitore abituale che rientra nelle condizioni concordate.",
    "consequence": "È possibile non fare ogni volta una gara formale.",
    "applies_to_ids": [
-    "s_richiedere_offerte",
+    "richiedere_offerta",
     "creare_ordine"
    ],
    "certainty": "explicit",
@@ -16305,7 +15932,7 @@
    "consequence": "L’Amministrazione programma il pagamento alla scadenza; se differiscono prezzo, quantità o IVA la fattura resta bloccata e torna per chiarimento.",
    "applies_to_ids": [
     "abbinare_fattura",
-    "s_programmare_pagamento",
+    "procedere_pagamento",
     "s_chiarire_differenza"
    ],
    "certainty": "explicit",
@@ -16346,7 +15973,7 @@
    "condition": "La fattura è bloccata e si è ottenuta una conferma documentata.",
    "consequence": "Contabilità fornitori può togliere il blocco tecnico; non può autorizzare autonomamente una variazione commerciale.",
    "applies_to_ids": [
-    "s_sbloccare_fattura"
+    "rilasciare_blocco_fattura"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16360,7 +15987,7 @@
    "condition": "La variazione è di importo rilevante.",
    "consequence": "Serve anche l'approvazione del responsabile acquisti o del direttore di funzione secondo le deleghe.",
    "applies_to_ids": [
-    "s_sbloccare_fattura"
+    "rilasciare_blocco_fattura"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -16373,7 +16000,7 @@
    "condition": "Registrazione della fattura.",
    "consequence": "Contabilità controlla le condizioni di pagamento perché possono incidere sulla scadenza.",
    "applies_to_ids": [
-    "s_registrare_fattura"
+    "registrare_fattura"
    ],
    "certainty": "explicit",
    "source_evidence": [
@@ -17176,15 +16803,9 @@
   "s_controllare_scarico_quantita",
   "s_confrontare_e_firmare",
   "g_materiale_soggetto_qualita",
-  "s_caricare_e_movimentare",
   "verificare_fabbisogno",
   "inserire_rda",
   "approvare_rda_produzione",
-  "controllare_budget",
-  "prendere_in_carico_rda",
-  "richiedere_offerte_se_necessario",
-  "selezionare_fornitore_creare_ordine",
-  "verificare_fonte_fornitura",
   "verificare_rda",
   "approvare_rda",
   "verificare_condizioni_esistenti",
@@ -17192,7 +16813,17 @@
   "attesa_offerte",
   "registrare_confrontare_offerte",
   "verificare_conformita_tecnica",
-  "selezionare_offerta",
+  "compila_richiesta_acquisto",
+  "controllare_budget",
+  "prendere_in_carico_rda",
+  "verificare_fonte_fornitura",
+  "s_verificare_fabbisogno",
+  "s_verificare_contratto",
+  "s_verificare_qualifica",
+  "s_approvare_richiesta",
+  "valutare_fornitore_e_modalita",
+  "richiedere_offerta",
+  "s_selezionare_offerta",
   "negoziare_condizioni",
   "creare_ordine",
   "approvare_ordine",
@@ -17204,10 +16835,9 @@
   "s_approvare_centro_costo",
   "s_approvare_operations",
   "s_approvare_cfo",
-  "s_compilare_richiesta",
-  "s_approvare_richiesta",
   "s_selezionare_fornitore_ordine",
-  "inviare_ordine",
+  "verificare_approvazioni_acquisto",
+  "emettere_inviare_ordine",
   "attesa_conferma",
   "confrontare_conferma",
   "monitorare_ordine",
@@ -17220,25 +16850,27 @@
   "registrare_abbinare_fattura",
   "proporre_pagamento",
   "autorizzare_pagamento",
-  "s_confermare_prestazione",
-  "inviare_fattura",
-  "acquisire_registrare_fattura",
-  "eseguire_three_way_match",
-  "contabilizzare_fattura",
-  "selezionare_fatture_scadute",
-  "inserire_richiesta_acquisto",
-  "valutare_fornitore_e_modalita",
-  "verificare_approvazioni_acquisto",
-  "emettere_inviare_ordine",
+  "confermare_prestazione",
   "attesa_fattura_sdi",
   "s_depositare_inoltrare_fattura",
   "s_controllare_coda_fatture",
   "acquisire_fattura",
   "verificare_formalmente_fattura",
+  "inviare_fattura",
+  "acquisire_registrare_fattura",
+  "eseguire_three_way_match",
+  "contabilizzare_fattura",
+  "emettere_ordine_gamma",
+  "ricevere_e_registrare_ddt",
+  "verificare_materiale",
+  "montare_e_collaudare",
+  "chiudere_ordine_lavoro",
   "abbinare_fattura",
   "end_pagamento",
   "registrare_fattura",
   "estrarre_esaminare_scadenzario",
+  "ev_fattura_registrata",
+  "selezionare_fatture_scadute",
   "preparare_proposta_pagamento",
   "modificare_proposta_pagamento",
   "confrontare_budget_tesoreria",
@@ -17250,20 +16882,13 @@
   "chiusura_partite",
   "verificare_autorizzare_file",
   "eseguire_pagamento",
-  "s_registrare_fattura",
-  "ev_fattura_registrata",
   "ev_fine_ricevimento",
-  "s_programmare_pagamento",
-  "ev_end_pagamento",
   "st_sbloccare_lotto",
   "st_rendere_disponibile",
   "ev_fine_disponibile",
   "procedere_pagamento",
   "end_fattura_abbinata",
   "ev_start_richiesta",
-  "s_inserire_richiesta",
-  "s_verificare_fabbisogno",
-  "s_verificare_contratto",
   "start_preparazione",
   "selezionare_scadenze",
   "decision_liquidita",
@@ -17280,10 +16905,6 @@
   "scegliere_ricambio_tecnico",
   "contattare_fornitore_urgenza",
   "avvisare_compere_urgenza",
-  "compilare_richiesta",
-  "s_verificare_qualifica",
-  "s_richiedere_offerte",
-  "s_selezionare_offerta",
   "attesa_estratto",
   "scaricare_e_confrontare_movimenti",
   "decision_stato_pagamento",
@@ -17292,12 +16913,7 @@
   "decision_abbinamento",
   "registrare_chiusura_partite",
   "aggiornare_prospetto_cassa",
-  "end_pagamento_riconciliato",
-  "emettere_ordine_gamma",
-  "ricevere_e_registrare_ddt",
-  "verificare_materiale",
-  "montare_e_collaudare",
-  "chiudere_ordine_lavoro"
+  "end_pagamento_riconciliato"
  ],
  "alternative_paths": [
   {
@@ -17343,8 +16959,8 @@
    "label": "Acquisto urgente senza confronto completo",
    "trigger_or_condition": "Urgenza vera; è necessaria una motivazione.",
    "sequence": [
-    "richiedere_offerte_se_necessario",
-    "selezionare_fornitore_creare_ordine"
+    "richiedere_offerta",
+    "s_selezionare_fornitore_ordine"
    ],
    "rejoins_at": "registrare_carico_merce",
    "ends_at": null,
@@ -17429,9 +17045,9 @@
    "trigger_or_condition": "Il materiale è soggetto a controllo qualità.",
    "sequence": [
     "s_attendere_qualita",
-    "s_caricare_e_movimentare"
+    "registrare_carico_merce"
    ],
-   "rejoins_at": "s_caricare_e_movimentare",
+   "rejoins_at": "registrare_carico_merce",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17492,7 +17108,7 @@
     "attesa_offerte",
     "registrare_confrontare_offerte",
     "verificare_conformita_tecnica",
-    "selezionare_offerta",
+    "s_selezionare_offerta",
     "negoziare_condizioni",
     "creare_ordine"
    ],
@@ -17539,7 +17155,7 @@
     "s_valutare_documentazione_fornitore",
     "s_creare_anagrafica_pagabile"
    ],
-   "rejoins_at": "s_richiedere_offerte",
+   "rejoins_at": "richiedere_offerta",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17551,7 +17167,7 @@
     "s_approvare_centro_costo",
     "s_approvare_operations"
    ],
-   "rejoins_at": "inviare_ordine",
+   "rejoins_at": "emettere_inviare_ordine",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17562,7 +17178,7 @@
    "sequence": [
     "s_valutare_documentazione_fornitore"
    ],
-   "rejoins_at": "s_richiedere_offerte",
+   "rejoins_at": "richiedere_offerta",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17586,7 +17202,7 @@
     "s_identificare_fattura",
     "s_chiedere_approvazione_senza_ordine"
    ],
-   "rejoins_at": "s_registrare_fattura",
+   "rejoins_at": "registrare_fattura",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17597,7 +17213,7 @@
    "sequence": [
     "s_chiedere_approvazione_senza_ordine"
    ],
-   "rejoins_at": "s_registrare_fattura",
+   "rejoins_at": "registrare_fattura",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17607,9 +17223,9 @@
    "trigger_or_condition": "Manca l'entrata merce registrata; può essere arrivata senza caricamento o la fattura può essere anticipata.",
    "sequence": [
     "s_contattare_magazzino",
-    "s_sbloccare_fattura"
+    "rilasciare_blocco_fattura"
    ],
-   "rejoins_at": "s_registrare_fattura",
+   "rejoins_at": "registrare_fattura",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17619,9 +17235,9 @@
    "trigger_or_condition": "Il prezzo fatturato è diverso dall'ordine.",
    "sequence": [
     "s_verificare_prezzo_acquisti",
-    "s_sbloccare_fattura"
+    "rilasciare_blocco_fattura"
    ],
-   "rejoins_at": "s_registrare_fattura",
+   "rejoins_at": "registrare_fattura",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17630,9 +17246,9 @@
    "label": "Fattura bloccata per verifica",
    "trigger_or_condition": "Differenza sopra soglia o altro elemento che richiede verifica.",
    "sequence": [
-    "s_sbloccare_fattura"
+    "rilasciare_blocco_fattura"
    ],
-   "rejoins_at": "s_registrare_fattura",
+   "rejoins_at": "registrare_fattura",
    "ends_at": null,
    "is_confirmed": true
   },
@@ -17822,7 +17438,7 @@
    "trigger_or_condition": "È ricevuta la fattura e si effettua il controllo con ordine e DDT.",
    "sequence": [
     "abbinare_fattura",
-    "gw_fattura_coerente"
+    "g_fattura_coerente"
    ],
    "rejoins_at": null,
    "ends_at": "ev_fine_controllo_fattura",
@@ -17973,7 +17589,7 @@
    "label": "Richiesta di offerte per acquisto fuori catalogo",
    "trigger_or_condition": "L’acquisto è fuori catalogo.",
    "sequence": [
-    "richiedere_offerte"
+    "richiedere_offerta"
    ],
    "rejoins_at": "creare_ordine",
    "ends_at": null,
@@ -18139,7 +17755,7 @@
    "label": "Chiarimenti preliminari via e-mail o telefono",
    "trigger_or_condition": "In alcuni casi prima della registrazione formale della richiesta.",
    "sequence": [],
-   "rejoins_at": "compilare_richiesta",
+   "rejoins_at": "compila_richiesta_acquisto",
    "ends_at": null,
    "is_confirmed": true
   }
@@ -18220,7 +17836,7 @@
   {
    "id": "edge_acquisti_offerte",
    "source_id": "prendere_in_carico_rda",
-   "target_id": "richiedere_offerte_se_necessario",
+   "target_id": "richiedere_offerta",
    "label": "La RDA presa in carico prosegue alla gestione delle offerte, se necessaria.",
    "condition": "RDA utilizzabile dall’Ufficio Acquisti.",
    "kind": "sequence",
@@ -18231,8 +17847,8 @@
   },
   {
    "id": "edge_offerte_ordine",
-   "source_id": "richiedere_offerte_se_necessario",
-   "target_id": "selezionare_fornitore_creare_ordine",
+   "source_id": "richiedere_offerta",
+   "target_id": "s_selezionare_fornitore_ordine",
    "label": "Dopo le offerte, se richieste, si seleziona il fornitore e si crea l’ordine.",
    "condition": null,
    "kind": "sequence",
@@ -18243,7 +17859,7 @@
   },
   {
    "id": "edge_order_receipt",
-   "source_id": "selezionare_fornitore_creare_ordine",
+   "source_id": "s_selezionare_fornitore_ordine",
    "target_id": "registrare_carico_merce",
    "label": "L’ordine avvia la fornitura; al suo arrivo il magazzino registra la merce.",
    "condition": null,
@@ -18262,7 +17878,8 @@
    "kind": "sequence",
    "path_id": "main",
    "source_evidence": [
-    "Dopo il ricevimento, l’amministrazione riceve la fattura"
+    "Dopo il ricevimento, l’amministrazione riceve la fattura",
+    "i dati di ricevimento servono a quelli delle fatture per confrontare fattura, ordine e merce ricevuta."
    ]
   },
   {
@@ -18600,7 +18217,7 @@
   {
    "id": "f_25",
    "source_id": "s_attendere_qualita",
-   "target_id": "s_caricare_e_movimentare",
+   "target_id": "registrare_carico_merce",
    "label": "Ottenuto il via libera, il magazzino registra il carico e movimenta il materiale.",
    "condition": null,
    "kind": "sequence",
@@ -18613,24 +18230,12 @@
   {
    "id": "f_26",
    "source_id": "g_materiale_soggetto_qualita",
-   "target_id": "s_caricare_e_movimentare",
+   "target_id": "registrare_carico_merce",
    "label": "Se il materiale non è soggetto a controllo qualità, si procede al carico.",
    "condition": "Materiale non soggetto a controllo qualità.",
    "kind": "sequence",
    "path_id": null,
    "source_evidence": []
-  },
-  {
-   "id": "f_27",
-   "source_id": "s_caricare_e_movimentare",
-   "target_id": "abbinare_fattura",
-   "label": "I dati di ricevimento registrati sono usati dagli addetti alle fatture per il confronto.",
-   "condition": null,
-   "kind": "sequence",
-   "path_id": null,
-   "source_evidence": [
-    "i dati di ricevimento servono a quelli delle fatture per confrontare fattura, ordine e merce ricevuta."
-   ]
   },
   {
    "id": "f_28",
@@ -18641,7 +18246,8 @@
    "kind": "sequence",
    "path_id": null,
    "source_evidence": [
-    "Se fattura e quantità non tornano"
+    "Se fattura e quantità non tornano",
+    "L’amministrazione riceve la fattura e fa il controllo con ordine e DDT; se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
    ]
   },
   {
@@ -18895,7 +18501,7 @@
   {
    "id": "edge_tecnica_ok",
    "source_id": "gw_conformita_tecnica",
-   "target_id": "selezionare_offerta",
+   "target_id": "s_selezionare_offerta",
    "label": "Offerta conforme o alternativa autorizzata: si seleziona l’offerta.",
    "condition": "Conformità verificata e, se necessario, via libera scritto.",
    "kind": "sequence",
@@ -18906,7 +18512,7 @@
   },
   {
    "id": "edge_selezione_trattativa",
-   "source_id": "selezionare_offerta",
+   "source_id": "s_selezionare_offerta",
    "target_id": "negoziare_condizioni",
    "label": "Dopo il confronto si contattano i fornitori più competitivi per trattare.",
    "condition": null,
@@ -18943,7 +18549,7 @@
   {
    "id": "edge_approvare_inviare",
    "source_id": "approvare_ordine",
-   "target_id": "inviare_ordine",
+   "target_id": "emettere_inviare_ordine",
    "label": "L’ordine approvato viene inviato al fornitore.",
    "condition": "Ordine approvato.",
    "kind": "sequence",
@@ -18954,7 +18560,7 @@
   },
   {
    "id": "edge_invio_attesa_conferma",
-   "source_id": "inviare_ordine",
+   "source_id": "emettere_inviare_ordine",
    "target_id": "attesa_conferma",
    "label": "Dopo l’invio si attende la conferma del fornitore.",
    "condition": null,
@@ -19172,7 +18778,7 @@
   {
    "id": "edge_start_request",
    "source_id": "ev_start_richiesta",
-   "target_id": "s_inserire_richiesta",
+   "target_id": "compila_richiesta_acquisto",
    "label": "Il fabbisogno avvia l’inserimento della richiesta",
    "condition": null,
    "kind": "sequence",
@@ -19183,7 +18789,7 @@
   },
   {
    "id": "edge_request_verify",
-   "source_id": "s_inserire_richiesta",
+   "source_id": "compila_richiesta_acquisto",
    "target_id": "s_verificare_fabbisogno",
    "label": "La richiesta inserita viene verificata dal responsabile di reparto",
    "condition": null,
@@ -19232,7 +18838,7 @@
   {
    "id": "edge_supplier_qualified_offer",
    "source_id": "s_verificare_qualifica",
-   "target_id": "s_richiedere_offerte",
+   "target_id": "richiedere_offerta",
    "label": "Il fornitore è già qualificato e si procede al sourcing",
    "condition": "Fornitore già qualificato",
    "kind": "sequence",
@@ -19280,7 +18886,7 @@
   {
    "id": "edge_anagrafica_sourcing",
    "source_id": "s_creare_anagrafica_pagabile",
-   "target_id": "s_richiedere_offerte",
+   "target_id": "richiedere_offerta",
    "label": "Il fornitore qualificato può essere utilizzato per il sourcing",
    "condition": null,
    "kind": "sequence",
@@ -19303,7 +18909,7 @@
   },
   {
    "id": "edge_request_offer_select",
-   "source_id": "s_richiedere_offerte",
+   "source_id": "richiedere_offerta",
    "target_id": "s_selezionare_offerta",
    "label": "Le offerte ricevute consentono la selezione",
    "condition": "Quando si richiedono offerte",
@@ -19340,7 +18946,7 @@
   {
    "id": "edge_low_approval",
    "source_id": "s_approvare_ordine_direzione",
-   "target_id": "inviare_ordine",
+   "target_id": "emettere_inviare_ordine",
    "label": "L’ordine approvato fino a 10.000 euro viene inviato al fornitore",
    "condition": "Valore totale al netto IVA fino a 10.000 euro",
    "kind": "sequence",
@@ -19364,7 +18970,7 @@
   {
    "id": "edge_operations_send",
    "source_id": "s_approvare_operations",
-   "target_id": "inviare_ordine",
+   "target_id": "emettere_inviare_ordine",
    "label": "Dopo approvazione Operations l’ordine viene inviato",
    "condition": "La natura della spesa indirizza al Direttore Operations",
    "kind": "sequence",
@@ -19376,7 +18982,7 @@
   {
    "id": "edge_cfo_send",
    "source_id": "s_approvare_cfo",
-   "target_id": "inviare_ordine",
+   "target_id": "emettere_inviare_ordine",
    "label": "Dopo approvazione CFO l’ordine viene inviato",
    "condition": "La natura della spesa indirizza al CFO",
    "kind": "sequence",
@@ -19387,7 +18993,7 @@
   },
   {
    "id": "edge_send_receipt",
-   "source_id": "inviare_ordine",
+   "source_id": "emettere_inviare_ordine",
    "target_id": "d_tipo_consegna",
    "label": "Dopo l’ordine si procede alla consegna dei beni o alla prestazione del servizio",
    "condition": null,
@@ -19411,7 +19017,7 @@
   },
   {
    "id": "edge_service_match",
-   "source_id": "s_confermare_prestazione",
+   "source_id": "confermare_prestazione",
    "target_id": "abbinare_fattura",
    "label": "La prestazione confermata è confrontata con ordine e fattura",
    "condition": "Fornitura di servizi",
@@ -19436,8 +19042,8 @@
   },
   {
    "id": "edge_match_payment",
-   "source_id": "s_programmare_pagamento",
-   "target_id": "ev_end_pagamento",
+   "source_id": "procedere_pagamento",
+   "target_id": "end_fattura_abbinata",
    "label": "La programmazione del pagamento conclude il percorso descritto",
    "condition": "Dati coincidenti",
    "kind": "sequence",
@@ -19459,18 +19065,19 @@
   {
    "id": "e_start_richiesta",
    "source_id": "avvio_fabbisogno",
-   "target_id": "s_compilare_richiesta",
+   "target_id": "compila_richiesta_acquisto",
    "label": "Il fabbisogno avvia la richiesta d'acquisto.",
    "condition": null,
    "kind": "sequence",
    "path_id": null,
    "source_evidence": [
-    "Il processo parte dal fabbisogno."
+    "Il processo parte dal fabbisogno.",
+    "Il fabbisogno nasce normalmente"
    ]
   },
   {
    "id": "e_richiesta_approvazione",
-   "source_id": "s_compilare_richiesta",
+   "source_id": "compila_richiesta_acquisto",
    "target_id": "s_approvare_richiesta",
    "label": "La richiesta compilata viene sottoposta al responsabile di funzione.",
    "condition": null,
@@ -19495,7 +19102,7 @@
   {
    "id": "e_acquisti_ordine",
    "source_id": "s_selezionare_fornitore_ordine",
-   "target_id": "inviare_ordine",
+   "target_id": "emettere_inviare_ordine",
    "label": "L'ordine predisposto viene inviato al fornitore.",
    "condition": null,
    "kind": "sequence",
@@ -19506,7 +19113,7 @@
   },
   {
    "id": "e_ordine_fornitura",
-   "source_id": "inviare_ordine",
+   "source_id": "emettere_inviare_ordine",
    "target_id": "registrare_carico_merce",
    "label": "La consegna della merce consente il controllo e la registrazione dell'entrata.",
    "condition": "Quando la fornitura è merce.",
@@ -19518,14 +19125,15 @@
   },
   {
    "id": "e_ordine_fattura",
-   "source_id": "inviare_ordine",
+   "source_id": "emettere_inviare_ordine",
    "target_id": "attesa_fattura_sdi",
    "label": "La fattura elettronica del fornitore arriva tramite SDI.",
    "condition": null,
    "kind": "message",
    "path_id": null,
    "source_evidence": [
-    "Le fatture elettroniche arrivano tramite lo SDI"
+    "Le fatture elettroniche arrivano tramite lo SDI",
+    "Cosa avviene alla ricezione della fattura?"
    ]
   },
   {
@@ -19542,8 +19150,8 @@
   },
   {
    "id": "e_servizio_conferma",
-   "source_id": "inviare_ordine",
-   "target_id": "s_confermare_servizio",
+   "source_id": "emettere_inviare_ordine",
+   "target_id": "confermare_prestazione",
    "label": "Per i servizi il responsabile richiedente conferma la prestazione invece dell'entrata di magazzino.",
    "condition": "Quando la fornitura è un servizio.",
    "kind": "sequence",
@@ -19554,7 +19162,7 @@
   },
   {
    "id": "e_conferma_fattura",
-   "source_id": "s_confermare_servizio",
+   "source_id": "confermare_prestazione",
    "target_id": "attesa_fattura_sdi",
    "label": "La prestazione confermata precede i controlli sulla fattura ricevuta.",
    "condition": null,
@@ -19637,7 +19245,7 @@
   {
    "id": "e_controllo_registrazione",
    "source_id": "abbinare_fattura",
-   "target_id": "s_registrare_fattura",
+   "target_id": "registrare_fattura",
    "label": "Se i valori coincidono o rientrano nelle tolleranze, si procede alla registrazione.",
    "condition": "Controllo superato, anche con eventuale segnalazione per scostamento tollerato.",
    "kind": "sequence",
@@ -19673,7 +19281,7 @@
   {
    "id": "e_magazzino_sblocco",
    "source_id": "s_contattare_magazzino",
-   "target_id": "s_sbloccare_fattura",
+   "target_id": "rilasciare_blocco_fattura",
    "label": "L'esito della verifica o la registrazione dell'entrata può fornire conferma per lo sblocco.",
    "condition": "È disponibile conferma documentata.",
    "kind": "sequence",
@@ -19685,7 +19293,7 @@
   {
    "id": "e_acquisti_sblocco",
    "source_id": "s_verificare_prezzo_acquisti",
-   "target_id": "s_sbloccare_fattura",
+   "target_id": "rilasciare_blocco_fattura",
    "label": "La conferma scritta del nuovo prezzo consente di valutare lo sblocco tecnico.",
    "condition": "È disponibile conferma documentata.",
    "kind": "sequence",
@@ -19696,8 +19304,8 @@
   },
   {
    "id": "e_sblocco_registrazione",
-   "source_id": "s_sbloccare_fattura",
-   "target_id": "s_registrare_fattura",
+   "source_id": "rilasciare_blocco_fattura",
+   "target_id": "registrare_fattura",
    "label": "Dopo conferma documentata e approvazioni necessarie, la fattura può procedere alla registrazione.",
    "condition": "Blocco tecnico rimosso.",
    "kind": "sequence",
@@ -19708,7 +19316,7 @@
   },
   {
    "id": "e_registrazione_fine",
-   "source_id": "s_registrare_fattura",
+   "source_id": "registrare_fattura",
    "target_id": "ev_fattura_registrata",
    "label": "Il salvataggio porta la fattura allo stato registrato e contabilizzato.",
    "condition": null,
@@ -19719,20 +19327,8 @@
    ]
   },
   {
-   "id": "edge_start_request",
-   "source_id": "avvio_fabbisogno",
-   "target_id": "inserire_richiesta_acquisto",
-   "label": "Il fabbisogno avvia l’inserimento della richiesta.",
-   "condition": null,
-   "kind": "sequence",
-   "path_id": null,
-   "source_evidence": [
-    "Il fabbisogno nasce normalmente"
-   ]
-  },
-  {
    "id": "edge_request_procurement",
-   "source_id": "inserire_richiesta_acquisto",
+   "source_id": "compila_richiesta_acquisto",
    "target_id": "valutare_fornitore_e_modalita",
    "label": "La richiesta inserita è presa in carico da Procurement.",
    "condition": null,
@@ -19788,18 +19384,6 @@
    "path_id": null,
    "source_evidence": [
     "Per acquisti sopra certe soglie serve l’approvazione"
-   ]
-  },
-  {
-   "id": "edge_order_invoice",
-   "source_id": "emettere_inviare_ordine",
-   "target_id": "attesa_fattura_sdi",
-   "label": "Dopo l’acquisto si attende l’arrivo della fattura elettronica.",
-   "condition": null,
-   "kind": "sequence",
-   "path_id": null,
-   "source_evidence": [
-    "Cosa avviene alla ricezione della fattura?"
    ]
   },
   {
@@ -20553,7 +20137,7 @@
   },
   {
    "id": "edge_start_arrivo",
-   "source_id": "inviare_ordine",
+   "source_id": "emettere_inviare_ordine",
    "target_id": "st_registrare_arrivo",
    "label": "La consegna avvia la registrazione dell’arrivo.",
    "condition": null,
@@ -20800,20 +20384,8 @@
    ]
   },
   {
-   "id": "edge_fattura_gateway",
-   "source_id": "abbinare_fattura",
-   "target_id": "gw_fattura_coerente",
-   "label": "Il confronto con ordine e DDT determina se coinvolgere Acquisti.",
-   "condition": null,
-   "kind": "sequence",
-   "path_id": "path_fattura",
-   "source_evidence": [
-    "L’amministrazione riceve la fattura e fa il controllo con ordine e DDT; se ci sono quantità o prezzi non coerenti, coinvolge Acquisti."
-   ]
-  },
-  {
    "id": "edge_fattura_coerente",
-   "source_id": "gw_fattura_coerente",
+   "source_id": "g_fattura_coerente",
    "target_id": "ev_fine_controllo_fattura",
    "label": "In assenza di incoerenze si conclude il controllo descritto.",
    "condition": "Quantità e prezzi coerenti.",
@@ -20823,7 +20395,7 @@
   },
   {
    "id": "edge_fattura_noncoerente",
-   "source_id": "gw_fattura_coerente",
+   "source_id": "g_fattura_coerente",
    "target_id": "st_contattare_fornitore",
    "label": "Le incoerenze comportano il coinvolgimento di Acquisti; il passaggio successivo non è dettagliato dalla fonte.",
    "condition": "Quantità o prezzi non coerenti.",
@@ -21221,7 +20793,7 @@
   {
    "id": "edge_start_request",
    "source_id": "inizio_richiesta_registrata",
-   "target_id": "compilare_richiesta",
+   "target_id": "compila_richiesta_acquisto",
    "label": "La richiesta registrata avvia il flusso formalizzato.",
    "condition": null,
    "kind": "sequence",
@@ -21232,7 +20804,7 @@
   },
   {
    "id": "edge_request_budget",
-   "source_id": "compilare_richiesta",
+   "source_id": "compila_richiesta_acquisto",
    "target_id": "controllare_budget",
    "label": "La richiesta salvata è sottoposta al controllo budget automatico.",
    "condition": null,
@@ -21329,7 +20901,7 @@
   },
   {
    "id": "edge_quote_order",
-   "source_id": "richiedere_offerte",
+   "source_id": "richiedere_offerta",
    "target_id": "creare_ordine",
    "label": "Le offerte e i preventivi sono disponibili per l’ordine.",
    "condition": "Acquisto fuori catalogo",
@@ -22386,7 +21958,7 @@
    "confidence": "high"
   },
   {
-   "element": "s_caricare_e_movimentare",
+   "element": "registrare_carico_merce",
    "hint": "La registrazione nel gestionale e la stampa automatica dell’etichetta restano parte dell’attività; non modellare notifiche o registrazioni automatiche come task separati.",
    "confidence": "high"
   },
@@ -22783,7 +22355,7 @@
   },
   {
    "id": "ordine_percorso_da_confermare",
-   "finding": "Le fonti non collegano all'inizio del processo 38 passaggi del percorso principale (\"Richiesta di acquisto avviata\", \"Inserire la richiesta di acquisto\", \"Verificare fabbisogno e budget\", \"Verificare contratto quadro o listino\", \"Avvio della preparazione periodica dei pagamenti\", \"Selezionare le scadenze da valutare\" e altri 32): la loro posizione non si deduce da cio' che le voci raccontano, e sono in coda al percorso.",
+   "finding": "Le fonti non collegano all'inizio del processo 26 passaggi del percorso principale (\"Richiesta di acquisto avviata\", \"Avvio della preparazione periodica dei pagamenti\", \"Selezionare le scadenze da valutare\", \"Valutare la liquidità disponibile\", \"Verificare se l’IBAN è cambiato recentemente\", \"Generare la proposta di pagamento\" e altri 20): la loro posizione non si deduce da cio' che le voci raccontano, e sono in coda al percorso.",
    "category": "scope",
    "severity": "warning",
    "recommendation": "Conferma dove si collocano nel processo, o quale passaggio li precede."
@@ -22918,6 +22490,21 @@
    "reason": "Entrambe descrivono l’arrivo della fattura elettronica tramite SDI."
   },
   {
+   "id": "compilare_richiesta",
+   "kind": "step",
+   "absorbed_ids": [
+    "inserire_richiesta_acquisto",
+    "s_compilare_richiesta",
+    "s_inserire_richiesta"
+   ],
+   "absorbed_labels": [
+    "Inserire la richiesta di acquisto",
+    "Inserire la richiesta di acquisto",
+    "Inserire la richiesta di acquisto"
+   ],
+   "reason": "Sono passaggi di inserimento della richiesta di acquisto nei rispettivi gestionali, svolti dal richiedente o da chi ne ricopre il ruolo."
+  },
+  {
    "id": "creare_ordine",
    "kind": "step",
    "absorbed_ids": [
@@ -22978,6 +22565,140 @@
     "Controllare fattura, ordine e DDT"
    ],
    "reason": "Descrivono il controllo o abbinamento della fattura con ordine e documenti di ricevimento da parte delle funzioni amministrative."
+  },
+  {
+   "id": "confermare_prestazione",
+   "kind": "step",
+   "absorbed_ids": [
+    "s_confermare_prestazione",
+    "s_confermare_servizio"
+   ],
+   "absorbed_labels": [
+    "Confermare l’avvenuta prestazione",
+    "Confermare l'avvenuta prestazione"
+   ],
+   "reason": "Sono conferme dell’avvenuta prestazione di un servizio da parte del richiedente o del referente interno."
+  },
+  {
+   "id": "end_fattura_abbinata",
+   "kind": "event",
+   "absorbed_ids": [
+    "ev_end_pagamento"
+   ],
+   "absorbed_labels": [
+    "Pagamento programmato"
+   ],
+   "reason": "Entrambe le voci descrivono l’esito in cui, verificata la corrispondenza dei dati o dei documenti, il pagamento viene avviato secondo scadenza."
+  },
+  {
+   "id": "compila_richiesta_acquisto",
+   "kind": "step",
+   "absorbed_ids": [
+    "compilare_richiesta"
+   ],
+   "absorbed_labels": [],
+   "reason": "Entrambi descrivono la compilazione della richiesta di acquisto da parte del richiedente; la manutenzione è una specifica fonte del fabbisogno."
+  },
+  {
+   "id": "richiedere_offerta",
+   "kind": "step",
+   "absorbed_ids": [
+    "richiedere_offerte",
+    "richiedere_offerte_se_necessario",
+    "s_richiedere_offerte"
+   ],
+   "absorbed_labels": [
+    "Richiedere un’offerta",
+    "Richiedere offerte se necessario",
+    "Richiedere offerte ai fornitori"
+   ],
+   "reason": "Le voci descrivono la richiesta di offerte ai fornitori da parte degli acquisti, anche se prevista solo in determinate modalità o circostanze."
+  },
+  {
+   "id": "s_selezionare_offerta",
+   "kind": "step",
+   "absorbed_ids": [
+    "selezionare_offerta"
+   ],
+   "absorbed_labels": [],
+   "reason": "Entrambe descrivono la scelta dell’offerta da usare per l’acquisto."
+  },
+  {
+   "id": "s_selezionare_fornitore_ordine",
+   "kind": "step",
+   "absorbed_ids": [
+    "selezionare_fornitore_creare_ordine"
+   ],
+   "absorbed_labels": [
+    "Selezionare il fornitore e creare l’ordine"
+   ],
+   "reason": "Entrambe descrivono l’Ufficio Acquisti che sceglie il fornitore e trasforma la richiesta in un ordine."
+  },
+  {
+   "id": "emettere_inviare_ordine",
+   "kind": "step",
+   "absorbed_ids": [
+    "inviare_ordine"
+   ],
+   "absorbed_labels": [
+    "Inviare l’ordine al fornitore"
+   ],
+   "reason": "Entrambe descrivono l’invio dell’ordine approvato al fornitore da parte della funzione acquisti."
+  },
+  {
+   "id": "registrare_carico_merce",
+   "kind": "step",
+   "absorbed_ids": [
+    "s_caricare_e_movimentare"
+   ],
+   "absorbed_labels": [
+    "Registrare il carico e movimentare il materiale"
+   ],
+   "reason": "Entrambi descrivono il magazzino che registra a gestionale l’entrata o il carico del materiale; uno ne dà i dettagli operativi e l’altro lo riassume."
+  },
+  {
+   "id": "registrare_fattura",
+   "kind": "step",
+   "absorbed_ids": [
+    "s_registrare_fattura"
+   ],
+   "absorbed_labels": [
+    "Registrare la fattura"
+   ],
+   "reason": "Entrambe le voci descrivono la registrazione della fattura nel gestionale da parte della funzione contabilità fornitori/AFC."
+  },
+  {
+   "id": "rilasciare_blocco_fattura",
+   "kind": "step",
+   "absorbed_ids": [
+    "s_sbloccare_fattura"
+   ],
+   "absorbed_labels": [
+    "Rilasciare il blocco della fattura"
+   ],
+   "reason": "Entrambe descrivono il rilascio del blocco della fattura da parte della contabilità fornitori dopo aver ricevuto conferma o risolto l’eccezione."
+  },
+  {
+   "id": "procedere_pagamento",
+   "kind": "step",
+   "absorbed_ids": [
+    "s_programmare_pagamento"
+   ],
+   "absorbed_labels": [
+    "Programmare il pagamento"
+   ],
+   "reason": "Entrambe descrivono l’attività dell’Amministrazione di procedere al pagamento secondo scadenza dopo aver verificato la corrispondenza dei dati o dei documenti."
+  },
+  {
+   "id": "g_fattura_coerente",
+   "kind": "decision",
+   "absorbed_ids": [
+    "gw_fattura_coerente"
+   ],
+   "absorbed_labels": [
+    "Coerenza fattura con ordine e DDT"
+   ],
+   "reason": "Entrambe descrivono il confronto della fattura con i dati dell’ordine e del ricevimento, riportato da una voce come controllo di quantità e dall’altra anche di prezzi."
   }
  ],
  "structure": {
@@ -23176,7 +22897,7 @@
   "phases": [
    {
     "id": "fase_1",
-    "label": "Richiesta e fabbisogno",
+    "label": "Richiesta e approvazione",
     "step_ids": [
      "rilevare_fabbisogno",
      "verificare_disponibilita",
@@ -23185,139 +22906,119 @@
      "verificare_fabbisogno",
      "inserire_rda",
      "approvare_rda_produzione",
+     "verificare_rda",
+     "approvare_rda",
      "controllare_budget",
-     "s_compilare_richiesta",
-     "s_approvare_richiesta",
-     "inserire_richiesta_acquisto",
-     "s_inserire_richiesta",
      "s_verificare_fabbisogno",
+     "sospendere_rda",
      "apri_richiesta_manutpro",
      "verifica_guasto_componente",
      "scegliere_ricambio_tecnico",
      "avvisare_compere_urgenza",
-     "compilare_richiesta",
+     "controlla_disponibilita_magazzino",
      "compila_richiesta_acquisto",
      "approva_richiesta_manutenzione",
-     "controlla_disponibilita_magazzino",
      "decidere_alternativa_urgente",
-     "richiedi_equivalente",
-     "autorizzare_acquisto_fuori_orario",
      "correggere_imputazione",
      "richiedere_variazione_budget",
      "verificare_fondi_alternativi",
      "aggiornare_rieseguire_richiesta",
-     "prendere_in_carico_rda"
+     "autorizzare_acquisto_fuori_orario"
     ]
    },
    {
     "id": "fase_2",
-    "label": "Sourcing e offerte",
+    "label": "Sourcing e qualifica fornitori",
     "step_ids": [
-     "valutare_fornitore_e_modalita",
-     "s_verificare_contratto",
-     "verificare_rda",
-     "approvare_rda",
-     "sospendere_rda",
      "verificare_condizioni_esistenti",
-     "verificare_fonte_fornitura",
-     "richiedere_offerta",
-     "richiedere_offerte",
-     "richiedere_offerte_se_necessario",
-     "s_verificare_qualifica",
-     "s_avviare_qualifica",
-     "s_valutare_documentazione_fornitore",
-     "s_creare_anagrafica_pagabile",
-     "s_richiedere_offerte",
      "preparare_richiesta_offerta",
      "registrare_confrontare_offerte",
      "verificare_conformita_tecnica",
-     "selezionare_offerta",
      "negoziare_condizioni",
-     "selezionare_scadenze",
+     "verificare_fonte_fornitura",
+     "s_verificare_contratto",
+     "s_verificare_qualifica",
+     "s_selezionare_offerta",
+     "valutare_fornitore_e_modalita",
+     "s_avviare_qualifica",
+     "s_valutare_documentazione_fornitore",
+     "s_creare_anagrafica_pagabile",
+     "richiedere_offerta",
+     "richiedi_equivalente",
      "chiamare_fornitore_urgente",
-     "s_selezionare_offerta"
-    ]
-   },
-   {
-    "id": "fase_3",
-    "label": "Ordine e approvazione",
-    "step_ids": [
-     "s_emettere_ordine",
-     "selezionare_fornitore_creare_ordine",
-     "s_selezionare_fornitore_ordine",
-     "creare_ordine",
-     "emettere_ordine_gamma",
-     "emettere_inviare_ordine",
-     "verificare_approvazioni_acquisto",
-     "approvare_ordine",
-     "avviare_workflow_approvazione",
-     "valutare_ordine",
-     "s_approvare_ordine_direzione",
-     "s_approvare_centro_costo",
-     "s_approvare_operations",
-     "s_approvare_cfo",
-     "rilasciare_ordine",
-     "trasmettere_ordine_edi",
-     "inviare_ordine",
-     "inviare_ordine_email",
-     "comunicare_numero_ordine",
-     "regolarizzare_ordine",
-     "regolarizzare_acquisto_lunedi",
-     "valutare_compensazione_posizioni"
-    ]
-   },
-   {
-    "id": "fase_4",
-    "label": "Conferma e monitoraggio ordine",
-    "step_ids": [
-     "confrontare_conferma",
-     "monitorare_ordine",
-     "sollecitare_conferma",
-     "chiedere_valutazione_data",
-     "valutare_data",
-     "negoziare_rimedio_consegna",
-     "inviare_sollecito",
-     "modificare_ordine_respinto",
-     "valutare_conferma_ordine",
      "contattare_fornitore_urgenza"
     ]
    },
    {
-    "id": "fase_5",
-    "label": "Ricevimento della merce",
+    "id": "fase_3",
+    "label": "Ordine e conferma fornitore",
+    "step_ids": [
+     "s_emettere_ordine",
+     "prendere_in_carico_rda",
+     "creare_ordine",
+     "approvare_ordine",
+     "avviare_workflow_approvazione",
+     "valutare_ordine",
+     "rilasciare_ordine",
+     "trasmettere_ordine_edi",
+     "s_approvare_ordine_direzione",
+     "s_approvare_centro_costo",
+     "s_approvare_operations",
+     "s_approvare_cfo",
+     "s_approvare_richiesta",
+     "s_selezionare_fornitore_ordine",
+     "confrontare_conferma",
+     "monitorare_ordine",
+     "verificare_approvazioni_acquisto",
+     "emettere_inviare_ordine",
+     "emettere_ordine_gamma",
+     "comunicare_numero_ordine",
+     "regolarizzare_ordine",
+     "regolarizzare_acquisto_lunedi",
+     "inviare_sollecito",
+     "modificare_ordine_respinto",
+     "inviare_ordine_email",
+     "valutare_conferma_ordine",
+     "sollecitare_conferma",
+     "chiedere_valutazione_data",
+     "valutare_data",
+     "negoziare_rimedio_consegna"
+    ]
+   },
+   {
+    "id": "fase_4",
+    "label": "Ricevimento e registrazione merce",
     "step_ids": [
      "s_indirizzare_consegna",
      "s_verificare_ddt_riferimento",
      "s_controllare_scarico_quantita",
      "s_confrontare_e_firmare",
-     "s_caricare_e_movimentare",
      "st_registrare_arrivo",
      "registrare_carico_merce",
      "s_cercare_riferimento",
      "s_gestire_mancanza",
      "s_gestire_eccedenza",
-     "s_mettere_quarantena",
-     "s_decidere_difformita",
-     "s_preparare_reso",
-     "s_attendere_ritiro",
      "s_recuperare_bolla",
-     "ricevere_e_registrare_ddt",
-     "s_confermare_prestazione",
-     "s_confermare_servizio",
-     "confermare_prestazione",
-     "registrare_accettazione_servizio"
+     "ricevere_e_registrare_ddt"
     ]
    },
    {
-    "id": "fase_6",
-    "label": "Controllo e disponibilità",
+    "id": "fase_5",
+    "label": "Controllo qualità e accettazione",
     "step_ids": [
      "st_estrarre_lista",
      "st_controllare_materiale",
      "verificare_qualita",
+     "s_mettere_quarantena",
+     "s_decidere_difformita",
+     "s_preparare_reso",
+     "s_attendere_ritiro",
      "s_attendere_qualita",
      "st_sbloccare_lotto",
      "st_rendere_disponibile",
+     "verificare_materiale",
+     "montare_e_collaudare",
+     "chiudere_ordine_lavoro",
      "st_preparare_deroga",
      "st_valutare_deroga",
      "st_rilevare_nonconformita",
@@ -23328,95 +23029,99 @@
      "st_ricevere_verifica_esterna",
      "segnalare_non_conformita",
      "contestare_fornitore",
-     "verificare_materiale",
-     "montare_e_collaudare",
-     "chiudere_ordine_lavoro",
+     "confermare_prestazione",
+     "inviare_rapporto_intervento",
      "verificare_servizio_esterno",
-     "inviare_rapporto_intervento"
+     "registrare_accettazione_servizio",
+     "s_chiedere_chiarimenti"
     ]
    },
    {
-    "id": "fase_7",
-    "label": "Fattura e controlli",
+    "id": "fase_6",
+    "label": "Acquisizione e controllo fattura",
     "step_ids": [
-     "registrare_abbinare_fattura",
      "inviare_fattura",
      "acquisire_registrare_fattura",
      "eseguire_three_way_match",
-     "contabilizzare_fattura",
+     "registrare_abbinare_fattura",
      "s_depositare_inoltrare_fattura",
      "s_controllare_coda_fatture",
      "acquisire_fattura",
      "verificare_formalmente_fattura",
      "abbinare_fattura",
-     "registrare_fattura",
-     "s_registrare_fattura",
      "s_identificare_fattura",
      "s_chiedere_approvazione_senza_ordine",
      "s_contattare_magazzino",
      "s_verificare_prezzo_acquisti",
-     "s_sbloccare_fattura",
+     "bloccare_fattura"
+    ]
+   },
+   {
+    "id": "fase_7",
+    "label": "Risoluzione e registrazione fattura",
+    "step_ids": [
+     "contabilizzare_fattura",
      "s_chiarire_differenza",
+     "registrare_fattura",
      "richiedere_evidenze_fattura_bloccata",
-     "bloccare_fattura",
+     "valutare_compensazione_posizioni",
+     "ricontattare_manutenzione",
      "analizzare_eccezione_fattura",
      "risolvere_eccezione_fattura",
      "rilasciare_blocco_fattura",
-     "ricontattare_manutenzione",
-     "s_chiedere_chiarimenti"
+     "correggere_scarto_bancario"
     ]
    },
    {
     "id": "fase_8",
-    "label": "Preparazione pagamenti",
+    "label": "Proposta e autorizzazione pagamento",
     "step_ids": [
      "proporre_pagamento",
-     "autorizzare_pagamento",
      "selezionare_fatture_scadute",
-     "s_programmare_pagamento",
-     "procedere_pagamento",
      "estrarre_esaminare_scadenzario",
      "preparare_proposta_pagamento",
      "modificare_proposta_pagamento",
      "confrontare_budget_tesoreria",
      "esportare_inviare_proposta",
      "verificare_approvare_proposta",
+     "procedere_pagamento",
+     "selezionare_scadenze",
+     "generare_proposta_xml",
+     "verificare_variazione_iban",
+     "gestire_variazione_iban",
      "preparare_elenco_priorita",
      "annotare_rinvio",
      "segnalare_dati_mancanti",
      "predisporre_bonifico_manual",
      "inviare_promemoria",
-     "verificare_variazione_iban",
-     "gestire_variazione_iban",
-     "aggiornare_anagrafica_e_rigenerare",
-     "generare_proposta_xml",
      "verificare_autorizzare_file",
+     "autorizzare_pagamento",
+     "caricare_file_sepa",
+     "autorizzare_bonifico",
+     "autorizzare_seconda_firma",
      "caricare_file_portale",
      "controllare_file_portale",
      "inviare_riepilogo_autorizzazione",
-     "autorizzare_distinta",
-     "autorizzare_seconda_firma"
+     "autorizzare_distinta"
     ]
    },
    {
     "id": "fase_9",
-    "label": "Esecuzione e riconciliazione",
+    "label": "Esecuzione e riconciliazione pagamento",
     "step_ids": [
-     "caricare_file_sepa",
-     "autorizzare_bonifico",
      "eseguire_pagamento",
      "riconciliare_pagamenti",
      "scaricare_e_confrontare_movimenti",
      "importare_estratto_abbinarlo",
      "verificare_abbinamenti",
      "registrare_chiusura_partite",
-     "riconciliare_pagamenti_pianificati",
      "aggiornare_prospetto_cassa",
+     "riconciliare_pagamenti_pianificati",
      "annullare_distinta_bonifico_urgente",
      "registrare_pagamento_respinto",
      "riaprire_partita",
      "richiedere_coordinate_corrette",
-     "correggere_scarto_bancario",
+     "aggiornare_anagrafica_e_rigenerare",
      "aprire_segnalazione_differenze"
     ]
    }
@@ -23424,286 +23129,7 @@
  },
  "drawn_elsewhere": false,
  "integrated_notes": {},
- "quality_report": {
-  "schema_version": "ProcessUnderstandingQualityReport.v1",
-  "overall_score": 1,
-  "dimension_scores": [
-   {
-    "dimension": "scope_boundaries",
-    "score": 3,
-    "findings": [
-     "Lo scope tenta di coprire l’intero ciclo passivo e più sottoprocessi, ma mescola prospettive e perimetri di fonti diverse senza una delimitazione coerente.",
-     "La sequenza e il main_success_path concatenano percorsi alternativi e processi indipendenti; vari passaggi risultano in coda anziché in un percorso operativo ordinato."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "actor_responsibility",
-    "score": 4,
-    "findings": [
-     "Molti task hanno owner, ma attori e sistemi sono duplicati o incoerenti e diversi task assegnano responsabilità multiple senza distinguere esecutore e approvatore.",
-     "La responsabilità della creazione dell’ordine è dichiarata non esplicitata, ma il task è comunque assegnato a buyer e acquirente."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "pool_lane_separation",
-    "score": 1,
-    "findings": [
-     "La topologia contiene pool duplicati e sovrapposti per la stessa azienda, acquisti e fornitore; alcune lane fanno riferimento a pool o participant non coerenti.",
-     "Sistemi sono alternati tra lane e black box; ruoli interni sono collocati in pool separati o attribuiti al pool sbagliato. La topologia non permette una lettura affidabile dei partecipanti."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "main_path_clarity",
-    "score": 1,
-    "findings": [
-     "La sequenza include numerosi rami alternativi uno dopo l’altro e non descrive una progressione lineare dal fabbisogno alla chiusura della partita.",
-     "Sono presenti flussi incompatibili o duplicati: ricevimento prima della RDA, più inizi e terminazioni, e attività di pagamento sia periodiche sia per singola fattura."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "decision_gateway_quality",
-    "score": 2,
-    "findings": [
-     "I diagnostici rilevano esiti con target non definiti, gateway senza uscite sufficienti e gateway che non dividono o uniscono il flusso.",
-     "Alcuni esiti puntano a endpoint impropri o non pertinenti, per esempio l’uso di materiale alternativo verso un end di pagamento; soglie e rami non descritti sono talvolta resi come percorsi deterministici."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "alternative_exception_paths",
-    "score": 3,
-    "findings": [
-     "Le eccezioni sono ampiamente raccolte, ma diverse alternative hanno sequenze vuote o gestione non definita pur essendo inserite nella topologia operativa.",
-     "I casi di approvazione, budget, resi, fatture bloccate e pagamenti respinti sono rappresentati in più versioni e con punti di rientro contraddittori."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "document_data_rules",
-    "score": 5,
-    "findings": [
-     "Sono presenti requisiti documentali e regole dettagliate, ma alcuni owner o destinatari non sono coerenti con le fonti e alcuni requisiti fondono casi distinti.",
-     "Le conseguenze di controlli importanti, come una deroga respinta o un errore nel controllo del portale, restano senza destinazione operativa."
-    ],
-    "blocking": false
-   },
-   {
-    "dimension": "handoffs",
-    "score": 4,
-    "findings": [
-     "Molti passaggi tra ruoli e fornitori sono identificati, ma la molteplicità di rappresentazioni duplicate rende incerto quale handoff appartenga al percorso da modellare.",
-     "Sono presenti message flow con partecipanti incoerenti o con sorgenti e destinazioni non definite, nonché passaggi interni aziendali modellati come scambi tra pool."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "flow_edge_readability",
-    "score": 2,
-    "findings": [
-     "Le label sono spesso leggibili singolarmente, ma 297 archi descrivono percorsi duplicati e confliggenti; molte frecce non possono essere interpretate come un unico flusso.",
-     "Sono presenti edge che puntano a riferimenti non definiti, loop inferiti o terminazioni che interrompono il percorso senza giustificazione operativa."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "consultant_summary_quality",
-    "score": 2,
-    "findings": [
-     "Il contenuto è una raccolta molto estesa di estrazioni e varianti, non un sommario consulenziale approvabile: non emerge una vista unica e governata del processo.",
-     "Le stesse fasi sono ripetute con nomi e attori diversi, rendendo poco distinguibili processo principale, sottoprocessi, prassi e punti da chiarire."
-    ],
-    "blocking": true
-   },
-   {
-    "dimension": "bpmn_compilability",
-    "score": 1,
-    "findings": [
-     "I diagnostici strutturali segnalano target di gateway non definiti e i warning BPMN riportano gateway malformati e problemi di soundness.",
-     "La combinazione di topologie duplicate, lane incoerenti, flussi scollegati e più percorsi principali rende la generazione BPMN fuorviante e potenzialmente illegale."
-    ],
-    "blocking": true
-   }
-  ],
-  "blocking_issues": [
-   {
-    "id": "B1",
-    "severity": "blocking",
-    "category": "bpmn_compilability",
-    "message": "I diagnostici riportano esiti di gateway con target non definiti e gateway senza uscite sufficienti o senza funzione di split/join; il modello non è strutturalmente affidabile per la generazione BPMN.",
-    "recommendation": "Rivedere le decisioni e i relativi target, eliminando o completando gli esiti non collegati e verificando la coerenza dei gateway."
-   },
-   {
-    "id": "B2",
-    "severity": "blocking",
-    "category": "pool_lane_separation",
-    "message": "bpmn_topology contiene numerosi pool duplicati e sovrapposti per l’organizzazione interna e per gli stessi partecipanti esterni; le lane sono associate a pool e participant incoerenti.",
-    "recommendation": "Consolidare bpmn_topology.pools e bpmn_topology.lanes in una topologia unica, con ruoli interni in lane della stessa organizzazione e partecipanti esterni distinti."
-   },
-   {
-    "id": "B3",
-    "severity": "blocking",
-    "category": "main_path_clarity",
-    "message": "sequence e main_success_path concatenano flussi alternativi e sottoprocessi non collegati, inclusi ricevimento prima della richiesta e fasi di pagamento periodico mescolate al ciclo della singola fattura.",
-    "recommendation": "Ricostruire sequence e main_success_path come percorso principale coerente; spostare varianti e processi periodici in alternative_paths o out_of_scope_alternatives."
-   },
-   {
-    "id": "B4",
-    "severity": "blocking",
-    "category": "flow_edge_readability",
-    "message": "I flow_edges contengono duplicati e collegamenti tra versioni differenti dello stesso processo, inclusi edge con riferimenti non definiti o destinazioni improprie; l’insieme non rappresenta un grafo BPMN leggibile.",
-    "recommendation": "Normalizzare flow_edges rispetto a un solo insieme di steps, decisions, events e participants; rimuovere gli archi duplicati o non validi."
-   },
-   {
-    "id": "B5",
-    "severity": "blocking",
-    "category": "actor_responsibility",
-    "message": "La duplicazione di attori e task con owner multipli rende ambigua l’assegnazione operativa; in particolare la creazione dell’ordine è descritta come non assegnata ma attribuita a più ruoli.",
-    "recommendation": "Correggere steps[*].actor_ids e actors, distinguendo l’esecutore effettivo dagli approvatori e mantenendo espliciti i casi in cui l’owner resta da confermare."
-   },
-   {
-    "id": "StructuralBlocker_1",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito esito_acquisto della decisione decisione_alternativa_materiale punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_2",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito approvazione_sola_produzione della decisione decisione_approvazioni punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_3",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito approvazione_con_stabilimento della decisione decisione_approvazioni punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_4",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito percorso_investimento della decisione decisione_approvazioni punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_5",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito budget_disponibile della decisione decisione_budget punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_6",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito rda_ok_acquisti della decisione decisione_rda_acquisti punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_7",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito offerte della decisione decisione_offerte_urgenza punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_8",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito fattura_coincidente della decisione decisione_controllo_fattura punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_9",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito documenti_coincidenti della decisione esito_abbinamento punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   },
-   {
-    "id": "StructuralBlocker_10",
-    "severity": "blocking",
-    "category": "structural_diagnostic",
-    "message": "Esito documenti_da_chiarire della decisione esito_abbinamento punta a un target non definito.",
-    "recommendation": "Correggere il piano prima della generazione BPMN."
-   }
-  ],
-  "warnings": [
-   {
-    "id": "W1",
-    "severity": "warning",
-    "category": "source_fidelity",
-    "message": "Alcuni percorsi sono completati con assunzioni non sufficientemente circoscritte, tra cui esiti e rientri di deroga, budget, fatture bloccate e alternative di materiale.",
-    "recommendation": "Verificare assumptions e alternative_paths: lasciare non definiti i passaggi non attestati oppure marcarli esplicitamente come inferred senza trasformarli in regole operative certe."
-   },
-   {
-    "id": "W2",
-    "severity": "warning",
-    "category": "scope_boundaries",
-    "message": "Il processo combina informazioni di più interviste e sistemi (SAP, ERP, Gamma, ManutPro) senza chiarire se rappresenti un processo aziendale integrato o viste distinte.",
-    "recommendation": "Correggere scope, boundaries e narrative_focus per dichiarare il livello di integrazione e separare i sottoprocessi specifici quando non è attestato un flusso comune."
-   },
-   {
-    "id": "W3",
-    "severity": "warning",
-    "category": "document_data_rules",
-    "message": "Regole e controlli rilevanti sono presenti, ma alcuni rami non esplicitano conseguenze o owner, in particolare esito negativo del portale, approvazione rifiutata e variazioni di IBAN.",
-    "recommendation": "Completare controls[*], decisions[*] e document_requirements[*] solo dove le fonti attribuiscono owner, condizioni e conseguenze; altrimenti mantenere i punti come unknowns."
-   }
-  ],
-  "improvement_actions": [
-   {
-    "id": "A1",
-    "priority": "high",
-    "target_field": "bpmn_topology.pools; bpmn_topology.lanes; participants",
-    "action": "Consolidare i contenitori BPMN in un solo pool aziendale con lane coerenti e pool black-box separati per gli esterni effettivamente coinvolti; correggere tutti i riferimenti parent_pool_id e pool_id."
-   },
-   {
-    "id": "A2",
-    "priority": "high",
-    "target_field": "sequence; main_success_path; alternative_paths; out_of_scope_alternatives",
-    "action": "Separare il percorso principale dai sottoprocessi di ricevimento, qualità, manutenzione e pagamento periodico; rimuovere la concatenazione dei rami alternativi dalla sequenza principale."
-   },
-   {
-    "id": "A3",
-    "priority": "high",
-    "target_field": "decisions[*].outcome_details; flow_edges; structural_diagnostics",
-    "action": "Per ogni gateway assegnare destinazioni esistenti e coerenti, almeno due uscite quando si tratta di split, e rimuovere i riferimenti a target non definiti o a end event impropri."
-   },
-   {
-    "id": "A4",
-    "priority": "high",
-    "target_field": "flow_edges; handoffs; bpmn_topology.message_flows",
-    "action": "Eliminare edge e message flow duplicati o incompatibili e mantenere label, partecipanti e riferimenti allineati al grafo normalizzato."
-   },
-   {
-    "id": "A5",
-    "priority": "high",
-    "target_field": "steps[*].actor_ids; actors; participants[*].actor_id",
-    "action": "Normalizzare gli attori duplicati e assegnare a ogni task un owner operativo coerente; non attribuire owner provvisori come certi quando le fonti non li identificano."
-   },
-   {
-    "id": "A6",
-    "priority": "medium",
-    "target_field": "assumptions; unknowns; alternative_paths; exceptions",
-    "action": "Rendere esplicite come non risolte le destinazioni e i punti di rientro non attestati, evitando di modellare assunzioni come percorso confermato."
-   },
-   {
-    "id": "A7",
-    "priority": "medium",
-    "target_field": "scope; boundaries; narrative_focus",
-    "action": "Precisare se il deliverable è un ciclo passivo integrato o una raccolta di sottoprocessi e distinguere le attività fuori dal perimetro del singolo caso."
-   }
-  ],
-  "approval_recommendation": "needs_auto_revision"
- },
+ "quality_report": null,
  "confidence": {
   "overall": "medium",
   "weak_points": [
