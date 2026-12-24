@@ -28,7 +28,7 @@ Modello:
   sbagliava confini (intestazione comune, finali corti). Ora le righe sono numerate dal runtime e il router indica prima e ultima.
   Solo router: 60 letture su 60 giuste (54 con piu' interviste o una, 6 senza), 3-5 s con quattro interviste. Chat vera: 8 letture su 9
   complete; in quella con tre su quattro lo specialista ha salvato la mancante. Un livello di ragionamento piu' alto portava a 7-12 s: scartato.
-- Non misurato: la risposta finale di quel turno (oltre tre minuti, poi limite di spesa OpenAI).
+- Non misurato: la risposta finale di quel turno (a 2 minuti non c'era ancora, poi limite di spesa OpenAI).
 - `simplify`: una condizione semplificata.
 
 ## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
