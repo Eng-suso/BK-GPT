@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from sqlalchemy import event
@@ -79,6 +80,22 @@ def test_the_server_survives_a_calculation_that_dies(large):
     assert workbench.run(_file(CSV), None, questions.preview).row_count > 0
 
 
+def _quit_later(_prepared: workbench.Prepared) -> None:
+    time.sleep(1.0)
+    os._exit(1)
+
+
+def test_who_was_only_waiting_does_not_fall_with_the_calculation_that_dies(large):
+    workbench.run(_file(CSV), None, questions.preview)
+    with ThreadPoolExecutor(3) as people:
+        guilty = people.submit(workbench.run, _file(CSV), None, _quit_later)
+        time.sleep(0.3)
+        waiting = [people.submit(workbench.run, _file(CSV), None, questions.preview) for _ in range(2)]
+        assert [answer.result().row_count > 0 for answer in waiting] == [True, True]
+        with pytest.raises(workbench.WorkbenchLost):
+            guilty.result()
+
+
 def test_a_large_log_is_analysed_in_the_background(client, large):
     headers = _tenant()
     log_id = _upload(client, headers, _process(client, headers)).json()["id"]
@@ -129,6 +146,27 @@ def test_one_analysis_at_a_time_and_a_silent_one_can_be_restarted(client, large,
     job = client.get(f"/v1/workspace/event-logs/{log_id}", headers=headers).json()["job"]
     assert job == {"status": "failed", "stage": "waiting", "share": 0.0, "error": storage.JOB_INTERRUPTED}
     assert client.post(url, json={"mapping": MAPPING}, headers=headers).status_code == 202
+
+
+def test_an_analysis_given_up_never_overwrites_the_one_that_replaced_it(client, large, monkeypatch):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/mapping"
+    started = []
+    monkeypatch.setattr(jobs._watchers, "submit", lambda run, *work: started.append((run, work)))
+    old = {**MAPPING, "resource": None}
+    assert client.post(url, json={"mapping": old}, headers=headers).status_code == 202
+    monkeypatch.setattr(storage, "JOB_SILENCE_SECONDS", -1.0)
+    assert client.post(url, json={"mapping": MAPPING}, headers=headers).status_code == 202
+    monkeypatch.undo()
+    monkeypatch.setattr(workbench, "INLINE_BYTES", 0)
+
+    # Finisce prima la nuova; quella vecchia arriva tardi e non scrive niente.
+    for run, work in reversed(started):
+        run(*work)
+    log = _finished(client, headers, log_id)
+    assert log["status"] == "mapped" and log["job"] is None
+    assert log["mapping"]["resource"] == MAPPING["resource"]
 
 
 def test_xes_keeps_a_lower_limit_and_says_what_to_do(client, monkeypatch):

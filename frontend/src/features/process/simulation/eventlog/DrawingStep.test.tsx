@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +35,7 @@ function split(path: string): EventLogSplit {
     processes: made.filter((item) => item.value === value).map((item, index) => ({ id: `new_${value}_${index}`, name: item.name })),
   });
   return {
-    columns: [{ name: "Tipo", groups: 2 }], column, detail: (query.get("detail") ?? "balanced") as EventLogSplit["detail"],
+    columns: [{ name: "Tipo", groups: 2 }, { name: "Sede", groups: 3 }], column, detail: (query.get("detail") ?? "balanced") as EventLogSplit["detail"],
     groups: column ? [group("Merci", 80), group("Servizi", 40)] : [group(null, 122)],
     other_groups: 0, ungrouped_cases: column ? 2 : 0,
   };
@@ -58,11 +58,26 @@ describe("DrawingStep", () => {
     });
   });
 
+  it("splits by more than one column", async () => {
+    const user = userEvent.setup();
+    renderStep();
+    await screen.findByRole("option", { name: "Tipo (2 gruppi)" });
+    expect(screen.queryByLabelText("Dimensione aggiuntiva")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Segmentazione"), "Tipo");
+    await user.selectOptions(await screen.findByLabelText("Dimensione aggiuntiva"), "Sede");
+    await waitFor(() => expect(http).toHaveBeenCalledWith(expect.stringContaining("column=Tipo&also=Sede"), undefined));
+    await user.click((await screen.findAllByRole("button", { name: /Crea il processo per/ }))[0]!);
+    await waitFor(() => expect(made).toMatchObject([{ column: "Tipo", also: ["Sede"], value: "Merci" }]));
+
+    await user.selectOptions(screen.getByLabelText("Segmentazione"), "");
+    expect(screen.queryByLabelText("Dimensione aggiuntiva")).toBeNull();
+  });
+
   it("creates one process per group, one after the other", async () => {
     const user = userEvent.setup();
     renderStep();
     await screen.findByRole("option", { name: "Tipo (2 gruppi)" });
-    await user.selectOptions(screen.getByLabelText("Dividi i casi per"), "Tipo");
+    await user.selectOptions(screen.getByLabelText("Segmentazione"), "Tipo");
     await user.click(await screen.findByRole("button", { name: "Crea tutti (2)" }));
 
     expect(await screen.findByRole("link", { name: "Apri il disegno di Acquisti – Merci" })).toHaveAttribute("href", "/projects/p1/processes/new_Merci_0?view=canvas");
@@ -78,9 +93,9 @@ describe("DrawingStep", () => {
     const user = userEvent.setup();
     renderStep();
     await screen.findByRole("option", { name: "Tipo (2 gruppi)" });
-    await user.selectOptions(screen.getByLabelText("Dividi i casi per"), "Tipo");
-    expect(await screen.findByText(/2 casi non stanno in nessun gruppo: in «Tipo»/)).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Merci/ })).getByText("1 raro escluso")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Segmentazione"), "Tipo");
+    expect(await screen.findByText(/2 casi non assegnati: valore di «Tipo»/)).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Merci/ })).getByText("1 esclusa")).toBeInTheDocument();
     expect(screen.getAllByText(/Annulla \(2\)/)).toHaveLength(2);
   });
 

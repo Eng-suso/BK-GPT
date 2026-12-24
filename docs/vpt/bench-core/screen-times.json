@@ -1,0 +1,183 @@
+{
+  "captured_at": "2026-12-24T13:23:48.699Z",
+  "process": "http://127.0.0.1:3030/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-88",
+  "screen": {
+    "populations": [
+      "Casi conclusi 183.385",
+      "Casi annullati 8592",
+      "Casi aperti 59.486"
+    ],
+    "times": {
+      "Create Purchase Order Item → Record Goods Receipt": {
+        "Totale 234.227 casi": [
+          "15g 11h",
+          "10g",
+          "34g 2h"
+        ],
+        "3-way match, invoice before GR · Standard PO 205.479 casi": [
+          "15g 6h",
+          "9g 18h",
+          "33g 1h"
+        ],
+        "Consignment · Standard PO 13.465 casi": [
+          "23g 14h",
+          "19g 23h",
+          "46g"
+        ],
+        "3-way match, invoice after GR · Standard PO 13.580 casi": [
+          "9g 23h",
+          "3g 11h",
+          "27g 22h"
+        ],
+        "2-way match · Framework order 0 casi": [
+          "Meno di 10 tempi misurati"
+        ],
+        "3-way match, invoice before GR · EC Purchase order 797 casi": [
+          "16g 11h",
+          "6g 23h",
+          "45g 19h"
+        ],
+        "3-way match, invoice after GR · EC Purchase order 513 casi": [
+          "27g 4h",
+          "14g 19h",
+          "69g 17h"
+        ],
+        "3-way match, invoice after GR · Framework order 393 casi": [
+          "30g 1h",
+          "13g 10h",
+          "84g 7h"
+        ]
+      },
+      "Vendor creates invoice → Record Invoice Receipt": {
+        "Totale 207.718 casi": [
+          "18g 11h",
+          "9g 14h",
+          "45g 10h"
+        ],
+        "3-way match, invoice before GR · Standard PO 195.679 casi": [
+          "17g 18h",
+          "9g 7h",
+          "42g 17h"
+        ],
+        "Consignment · Standard PO 0 casi": [
+          "Meno di 10 tempi misurati"
+        ],
+        "3-way match, invoice after GR · Standard PO 9796 casi": [
+          "29g 10h",
+          "23g 11h",
+          "62g 13h"
+        ],
+        "2-way match · Framework order 643 casi": [
+          "19g 22h",
+          "12g 11h",
+          "35g 11h"
+        ],
+        "3-way match, invoice before GR · EC Purchase order 740 casi": [
+          "37g 10h",
+          "33g 17h",
+          "65g 12h"
+        ],
+        "3-way match, invoice after GR · EC Purchase order 496 casi": [
+          "35g 7h",
+          "28g 13h",
+          "67g 4h"
+        ],
+        "3-way match, invoice after GR · Framework order 364 casi": [
+          "34g 1h",
+          "24g 14h",
+          "76g 3h"
+        ]
+      },
+      "Record Invoice Receipt → Clear Invoice": {
+        "Totale 183.020 casi": [
+          "48g 4h",
+          "42g 1h",
+          "97g 2h"
+        ],
+        "3-way match, invoice before GR · Standard PO 172.397 casi": [
+          "49g 4h",
+          "42g 23h",
+          "97g 21h"
+        ],
+        "Consignment · Standard PO 0 casi": [
+          "Meno di 10 tempi misurati"
+        ],
+        "3-way match, invoice after GR · Standard PO 8837 casi": [
+          "34g",
+          "27g 7h",
+          "71g 1h"
+        ],
+        "2-way match · Framework order 289 casi": [
+          "10g 1h",
+          "5g 5h",
+          "22g"
+        ],
+        "3-way match, invoice before GR · EC Purchase order 714 casi": [
+          "24g",
+          "20g 21h",
+          "45g 3h"
+        ],
+        "3-way match, invoice after GR · EC Purchase order 438 casi": [
+          "21g 8h",
+          "19g 19h",
+          "44g 6h"
+        ],
+        "3-way match, invoice after GR · Framework order 345 casi": [
+          "30g 8h",
+          "22g 23h",
+          "71g 2h"
+        ]
+      },
+      "Record Goods Receipt → Clear Invoice": {
+        "Totale 182.544 casi": [
+          "65g 19h",
+          "63g",
+          "107g 2h"
+        ],
+        "3-way match, invoice before GR · Standard PO 172.208 casi": [
+          "65g 23h",
+          "63g",
+          "107g 5h"
+        ],
+        "Consignment · Standard PO 0 casi": [
+          "Meno di 10 tempi misurati"
+        ],
+        "3-way match, invoice after GR · Standard PO 8840 casi": [
+          "66g 6h",
+          "64g 9h",
+          "103g 23h"
+        ],
+        "2-way match · Framework order 0 casi": [
+          "Meno di 10 tempi misurati"
+        ],
+        "3-way match, invoice before GR · EC Purchase order 713 casi": [
+          "49g 22h",
+          "50g",
+          "79g 5h"
+        ],
+        "3-way match, invoice after GR · EC Purchase order 438 casi": [
+          "39g 14h",
+          "36g 3h",
+          "72g 2h"
+        ],
+        "3-way match, invoice after GR · Framework order 345 casi": [
+          "51g 7h",
+          "38g 1h",
+          "97g 13h"
+        ]
+      }
+    }
+  },
+  "seconds": {
+    "apertura dei tempi": 6.9,
+    "popolazioni": 6.9,
+    "segmentazione dei tempi": 5.2,
+    "Create Purchase Order Item → Record Goods Receipt": 3.5,
+    "Vendor creates invoice → Record Invoice Receipt": 4,
+    "Record Invoice Receipt → Clear Invoice": 4.5,
+    "Record Goods Receipt → Clear Invoice": 6
+  },
+  "errors": [
+    "400 /v1/workspace/bpmn-models/purchase-to-pay-88-bpmn/simulation-template"
+  ]
+}

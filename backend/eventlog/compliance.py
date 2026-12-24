@@ -51,12 +51,13 @@ def rules_of(process_id: str) -> ComplianceRulesResponse:
 
 
 def save_rules(process_id: str, request: SaveComplianceRulesRequest) -> ComplianceRulesResponse:
-    """Sostituisce le regole del processo.
+    """Sostituisce le regole del processo. Una regola uguale a una precedente non si ripete.
 
     Raises:
         ProcessNotFound: il processo non esiste nel tenant.
         RulesChanged: ``revision`` non e' piu' quella salvata.
     """
+    rules = [item for at, item in enumerate(request.rules) if all(item.rule != before.rule for before in request.rules[:at])]
     try:
         with workspace_connection() as session:
             if tenant_row(session, WorkspaceProcess, process_id) is None:
@@ -71,13 +72,13 @@ def save_rules(process_id: str, request: SaveComplianceRulesRequest) -> Complian
             closed_by = request.closed_by
             if closed_by is None:
                 closed_by = json.loads(row.rules_json)["closed_by"] if row.rules_json else []
-            row.rules_json = json.dumps({"closed_by": closed_by, "rules": [rule.model_dump() for rule in request.rules]})
+            row.rules_json = json.dumps({"closed_by": closed_by, "rules": [rule.model_dump() for rule in rules]})
             row.revision = request.revision + 1
             row.updated_at = now_iso()
     except IntegrityError as exc:
         # Due primi salvataggi insieme: ha vinto l'altro.
         raise RulesChanged from exc
-    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=closed_by, rules=request.rules)
+    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=closed_by, rules=rules)
 
 
 def check(event_log_id: str) -> ComplianceResponse:

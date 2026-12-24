@@ -1,0 +1,102 @@
+{
+  "users": 1,
+  "cases": 270000,
+  "events": 1592282,
+  "seed": 1,
+  "wall_seconds": 108.6,
+  "requests": 70,
+  "wrong": [],
+  "over_budget": [],
+  "seconds": {
+    "M1 gruppi": {
+      "count": 1,
+      "p50": 0.995,
+      "p95": 0.995,
+      "max": 0.995
+    },
+    "M2 aderenza": {
+      "count": 1,
+      "p50": 7.444,
+      "p95": 7.444,
+      "max": 7.444
+    },
+    "M2 regole": {
+      "count": 1,
+      "p50": 3.0,
+      "p95": 3.0,
+      "max": 3.0
+    },
+    "M3 tempi": {
+      "count": 1,
+      "p50": 20.14,
+      "p95": 20.14,
+      "max": 20.14
+    },
+    "M4-M5 documenti": {
+      "count": 1,
+      "p50": 26.732,
+      "p95": 26.732,
+      "max": 26.732
+    },
+    "M6 diagnosi": {
+      "count": 1,
+      "p50": 8.508,
+      "p95": 8.508,
+      "max": 8.508
+    },
+    "caricamento": {
+      "count": 2,
+      "p50": 8.24,
+      "p95": 8.24,
+      "max": 8.24
+    },
+    "creazione del processo": {
+      "count": 3,
+      "p50": 2.85,
+      "p95": 3.047,
+      "max": 3.047
+    },
+    "log": {
+      "count": 53,
+      "p50": 0.008,
+      "p95": 0.011,
+      "max": 0.052
+    },
+    "mapping": {
+      "count": 1,
+      "p50": 0.056,
+      "p95": 0.056,
+      "max": 0.056
+    },
+    "nuovo cliente": {
+      "count": 1,
+      "p50": 0.04,
+      "p95": 0.04,
+      "max": 0.04
+    },
+    "nuovo processo": {
+      "count": 1,
+      "p50": 0.076,
+      "p95": 0.076,
+      "max": 0.076
+    },
+    "nuovo progetto": {
+      "count": 1,
+      "p50": 0.073,
+      "p95": 0.073,
+      "max": 0.073
+    },
+    "processi": {
+      "count": 1,
+      "p50": 0.012,
+      "p95": 0.012,
+      "max": 0.012
+    },
+    "regole": {
+      "count": 1,
+      "p50": 0.053,
+      "p95": 0.053,
+      "max": 0.053
+    }
+  }
+}

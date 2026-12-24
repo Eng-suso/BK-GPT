@@ -67,6 +67,16 @@ def test_a_violation_opens_its_case(client):
     assert "Attivita" not in opened["events"][0]["details"]
 
 
+def test_the_same_rule_saved_twice_stays_one(client):
+    headers = _tenant()
+    process_id, log_id = _mapped(client, headers)
+    other = {**PAY_AFTER_APPROVAL, "id": "r3", "rule": {**PAY_AFTER_APPROVAL["rule"], "step": "Paga fornitore", "other": "Approva ordine"}}
+    saved = _save(client, headers, process_id, PAY_AFTER_APPROVAL, {**PAY_AFTER_APPROVAL, "id": "r2", "text": ""}, other).json()
+    assert [rule["id"] for rule in saved["rules"]] == ["r1", "r3"]
+    body = client.get(f"/v1/workspace/event-logs/{log_id}/compliance", headers=headers).json()
+    assert [rule["id"] for rule in body["rules"]] == ["r1", "r3"]
+
+
 def test_rules_belong_to_the_process_and_check_the_next_log_too(client):
     headers = _tenant()
     process_id, _ = _mapped(client, headers)

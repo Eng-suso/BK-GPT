@@ -371,6 +371,23 @@ class DurationWindow(WeekPeriod):
     provenance: Provenance | None = None
 
 
+class BatchSchedule(_Strict):
+    """CORE-M7: l'attivita' parte a lotti, nei giorni scelti alla stessa ora.
+
+    "I pagamenti partono il giovedi' alle 17": quello che e' pronto prima aspetta
+    il lotto. Lo applica il runner DeliR (``ops/prosimos/runner/batch_schedule.py``).
+    """
+
+    days: tuple[Weekday, ...] = Field(min_length=1, max_length=7)
+    time: str = Field(pattern=_TIME.pattern)
+    provenance: Provenance | None = None
+
+    @model_validator(mode="after")
+    def _days_once(self):
+        _unique("giorno del lotto", list(self.days))
+        return self
+
+
 class Activity(_Strict):
     element_id: str = Field(min_length=1)
     name: str = ""
@@ -379,6 +396,7 @@ class Activity(_Strict):
     skip: Skip | None = None
     rework: Rework | None = None
     duration_windows: tuple[DurationWindow, ...] = Field(default=(), max_length=21)
+    batch: BatchSchedule | None = None
     # SIM-11f: una multi-istanza con un numero fisso: ogni caso la esegue
     # ``instances`` volte, una dopo l'altra o in parallelo (``ir/instances.py``).
     instances: int = Field(default=1, ge=1, le=50)

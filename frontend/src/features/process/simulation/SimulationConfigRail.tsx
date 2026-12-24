@@ -47,6 +47,7 @@ import { ArrivalMonths } from "./ArrivalMonthsPanel";
 import { withBandAttribute } from "./arrivalBands";
 import { DurationByCategory } from "./DurationByCategory";
 import { DurationWindows } from "./DurationWindowsPanel";
+import { TaskBatch } from "./TaskBatch";
 import { TaskInstances } from "./TaskInstances";
 import { WaitsSection } from "./WaitsSection";
 import { FlowRules } from "./FlowRulesPanel";
@@ -503,7 +504,7 @@ export function SimulationConfigRail({
               {template.tasks.map((task) => {
                 const cfg = draft.tasks[task.element_id];
                 if (!cfg) return null;
-                const hasAdvanced = Boolean(cfg.durationBy || cfg.durationWindows?.length || cfg.instances || cfg.removable || cfg.outcome || cfg.skip || cfg.rework || cfg.fixedCost !== undefined || cfg.otherAssignments?.length || cfg.claims?.length);
+                const hasAdvanced = Boolean(cfg.durationBy || cfg.durationWindows?.length || cfg.batch || cfg.instances || cfg.removable || cfg.outcome || cfg.skip || cfg.rework || cfg.fixedCost !== undefined || cfg.otherAssignments?.length || cfg.claims?.length);
                 return (
                   <li
                     key={task.element_id}
@@ -566,6 +567,12 @@ export function SimulationConfigRail({
                       onChange={(next) => patch({ tasks: { ...draft.tasks, [task.element_id]: next } })}
                     />
                     <DurationWindows
+                      elementId={task.element_id}
+                      taskName={task.name}
+                      task={cfg}
+                      onChange={(next) => patch({ tasks: { ...draft.tasks, [task.element_id]: next } })}
+                    />
+                    <TaskBatch
                       elementId={task.element_id}
                       taskName={task.name}
                       task={cfg}

@@ -15,11 +15,13 @@ from backend.eventlog import (
     analysis,
     comparisons,
     conformance,
+    diagnostics,
     documents,
     links,
     measured,
     rules,
     split,
+    timings,
 )
 from backend.eventlog.kpi import summarize
 from backend.eventlog.model import CanonicalEvent, EventLog
@@ -42,6 +44,16 @@ def compare(prepared: Prepared, **choices: Any) -> comparisons.Comparison:
     return comparisons.compare_groups(log, prepared.table, mapping, **choices)
 
 
+def diagnose(prepared: Prepared, **choices: Any) -> diagnostics.Diagnostics:
+    log, mapping, _ = prepared.mapped()
+    return diagnostics.diagnose(log, prepared.table, mapping, **choices)
+
+
+def measure_times(prepared: Prepared, **choices: Any) -> timings.Timings:
+    log, mapping, _ = prepared.mapped()
+    return timings.measure_times(log, prepared.table, mapping, **choices)
+
+
 def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]) -> conformance.ConformanceResult:
     log, _, _ = prepared.mapped()
     return conformance.check_conformance(log, bpmn_xml, matches)
@@ -62,7 +74,7 @@ def measure(prepared: Prepared, **choices: Any) -> list[measured.Measured]:
 
 def check_rules(prepared: Prepared, **choices: Any) -> rules.RulesReport:
     log, mapping, _ = prepared.mapped()
-    return rules.check_rules(log, prepared.table, mapping, **choices)
+    return rules.check_rules(log, prepared.table, mapping, known=prepared.answers, **choices)
 
 
 def rule_cases(prepared: Prepared, **choices: Any) -> tuple[int, list[rules.CaseVerdict]]:

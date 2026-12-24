@@ -134,6 +134,15 @@ def compile_for_prosimos(model: SimulationModel) -> dict:
         # Sezione DeliR, ignorata da Prosimos: il runner applica le fasce (SIM-33b).
         payload["delir_duration_windows"] = windows
 
+    batches = {
+        activity.element_id: {"days": list(activity.batch.days), "time": activity.batch.time}
+        for activity in model.activities
+        if activity.batch
+    }
+    if batches:
+        # Sezione DeliR, ignorata da Prosimos: il runner tiene i casi fino al lotto (CORE-M7).
+        payload["delir_batch_schedules"] = batches
+
     branch_rules = [
         {"id": _rule_id(gateway.element_id, branch.flow_id), "rules": _rules(branch.condition)}
         for gateway in model.gateways

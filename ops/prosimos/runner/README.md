@@ -31,6 +31,10 @@ come stringhe JSON doppiamente codificate, `StatsFilename`, `LogsFilename`) più
   avvolge `TaskEvent.__init__` e riscala la durata campionata
   (`duration_windows.py`). La patch è scritta per prosimos 2.1.0: con un'altra
   versione la sezione si rifiuta con un `400`.
+- `BatchSchedules`: quante attività partono a lotti, in giorni e ora fissi
+  (`delir_batch_schedules`, CORE-M7). Il runner sposta l'ingresso in coda al
+  lotto successivo (`batch_schedule.py`); nel log resta il momento in cui il
+  caso era pronto. Stessa versione di prosimos, stesso `400` con un'altra.
 
 - `EventLogCsv` (solo con `inlineLog=1`): il log degli eventi. L'adapter lo
   chiede sempre: con piu' repliche del runner un secondo `GET` del file puo'

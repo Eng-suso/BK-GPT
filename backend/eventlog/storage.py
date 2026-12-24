@@ -43,6 +43,13 @@ from backend.workspace_storage import (
 )
 
 
+_RUNNING = "Il log «{name}» è già in analisi: aspetta che finisca."
+
+
+class JobReplaced(RuntimeError):
+    """L'analisi finita non e' piu' quella che il log aspetta: il suo risultato non si scrive."""
+
+
 class JobRunning(ValueError):
     """Il log ha gia' un'analisi in corso."""
 
@@ -241,11 +248,21 @@ def _payload(event_log_id: str) -> bytes:
         return payload.payload
 
 
-def save_analysis(event_log_id: str, record: AnalysisRecord) -> EventLogAnalysisResponse | None:
+def save_analysis(event_log_id: str, record: AnalysisRecord, *, token: str | None = None) -> EventLogAnalysisResponse | None:
+    """Salva l'analisi. Con ``token`` solo se il log e' ancora di quell'analisi in sottofondo.
+
+    Raises:
+        JobReplaced: nel frattempo un'altra analisi, o un altro separatore, ha preso il suo posto.
+    """
     with workspace_connection() as session:
-        row = tenant_row(session, WorkspaceEventLog, event_log_id)
+        row = _locked(session, event_log_id)
         if row is None:
             return None
+        job = _job(row.job_json)
+        if token is not None and (job is None or job.token != token):
+            raise JobReplaced
+        if token is None and job is not None and job.alive:
+            raise JobRunning(_RUNNING.format(name=row.name))
         row.delimiter = record.delimiter
         row.status = "mapped"
         row.mapping_json = record.mapping.model_dump_json()
@@ -300,7 +317,7 @@ def start_job(event_log_id: str, token: str) -> EventLogResponse | None:
             return None
         job = _job(row.job_json)
         if job is not None and job.alive:
-            raise JobRunning(f"Il log «{row.name}» è già in analisi: aspetta che finisca.")
+            raise JobRunning(_RUNNING.format(name=row.name))
         row.job_json = json.dumps(asdict(Job(token, "running", "waiting", 0.0, time.time())))
         session.flush()
         return _log_response(session, row)

@@ -12,6 +12,8 @@ import {
   fetchEventLogPreview,
   fetchEventLogs,
   fetchEventLogSplit,
+  fetchEventLogDiagnostics,
+  fetchEventLogTimings,
   fetchEventLogTemplates,
   fetchMeasuredParameters,
   fetchProjectEventLogs,
@@ -20,7 +22,7 @@ import {
 } from "./eventLogApi";
 import { intakeEventLog } from "./eventLogIntake";
 import { latestMappedLog } from "./realVsSimulated";
-import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit } from "./eventLogTypes";
+import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit, DiagnosticChoices, TimingChoices } from "./eventLogTypes";
 
 export const eventLogKeys = {
   list: (processId: string) => ["workspace", "event-logs", processId] as const,
@@ -108,11 +110,31 @@ export function useEventLogComparison(eventLogId: string, mappedAt: string | nul
   });
 }
 
-/** I gruppi di una colonna, con il disegno che ognuno avrebbe. Intanto resta a schermo la risposta di prima. */
-export function useEventLogSplit(eventLogId: string, mappedAt: string | null, column: string | null, detail: DrawingDetail) {
+export function useEventLogDiagnostics(eventLogId: string, mappedAt: string | null, choices: DiagnosticChoices) {
   return useQuery({
-    queryKey: [...eventLogKeys.split(eventLogId), mappedAt, column, detail] as const,
-    queryFn: (): Promise<EventLogSplit> => fetchEventLogSplit(eventLogId, column, detail),
+    queryKey: ["workspace", "event-log-diagnostics", eventLogId, mappedAt, choices] as const,
+    queryFn: () => fetchEventLogDiagnostics(eventLogId, choices),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+export function useEventLogTimings(eventLogId: string, mappedAt: string | null, choices: TimingChoices) {
+  return useQuery({
+    queryKey: ["workspace", "event-log-timings", eventLogId, mappedAt, choices] as const,
+    queryFn: () => fetchEventLogTimings(eventLogId, choices),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** I gruppi di una colonna, con il disegno che ognuno avrebbe. Intanto resta a schermo la risposta di prima. */
+export function useEventLogSplit(eventLogId: string, mappedAt: string | null, columns: string[], detail: DrawingDetail) {
+  return useQuery({
+    queryKey: [...eventLogKeys.split(eventLogId), mappedAt, columns, detail] as const,
+    queryFn: (): Promise<EventLogSplit> => fetchEventLogSplit(eventLogId, columns, detail),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     retry: false,

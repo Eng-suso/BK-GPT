@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,9 +33,14 @@ function answer(path: string) {
       outcomes: [outcome("only", 90, 90, 90), outcome("more_second", 3, 3, 6), outcome("no_second", 5, 5, 0), outcome("recent", 2, 2, 0)],
       wait: { cases: 90, typical: 40 * DAY, average: 42 * DAY, p90: 80 * DAY },
       early: 0, early_cases: 0, repeated_cases: 0,
+      balance: asked.get("amount") ? { cases: 95, balanced: 80, over: Number(asked.get("tolerance_percent")) >= 2 ? 0 : 6, under: 4, ahead: 3, unknown: 2 } : null,
     }],
     references: ["Numero"],
     reference: asked.get("reference"),
+    amounts: ["Importo"],
+    flat_amounts: ["Valore ordine"],
+    copies: 3,
+    amount: asked.get("amount"),
   };
 }
 
@@ -73,7 +78,7 @@ describe("DocumentsStep", () => {
     const user = renderStep();
     await user.click(await screen.findByRole("button", { name: /Più «Paga fattura» che/ }));
     await user.click(await screen.findByRole("button", { name: "PO-7" }));
-    expect(await screen.findAllByText("Conta per l'esito")).toHaveLength(2);
+    expect(await screen.findAllByText("Evento determinante")).toHaveLength(2);
     expect(calls().find((path) => path.includes("/documents/cases"))).toContain("pair=0&finding=more_second");
   });
 
@@ -125,9 +130,37 @@ describe("DocumentsStep", () => {
   });
 
   it("asks which steps are documents when their names do not say it", async () => {
-    http.mockResolvedValue({ cases: 3, steps: ["Apri", "Chiudi"], kinds: [], pairs: [], references: [], reference: null });
+    http.mockResolvedValue({ cases: 3, steps: ["Apri", "Chiudi"], kinds: [], pairs: [], references: [], reference: null, amounts: [], flat_amounts: [], amount: null, copies: 0 });
     renderStep();
     expect(await screen.findByText(/non riconosco documenti/)).toBeInTheDocument();
     expect(screen.getByLabelText("Documento 1")).toBeVisible();
+  });
+
+  it("stays open while the choices are not finished: the document number comes after the steps", async () => {
+    http.mockImplementation(async (path: string) => (path.includes("step=") ? answer(path) : { cases: 100, steps: STEPS, kinds: [], pairs: [], references: [], reference: null, amounts: [], flat_amounts: [], amount: null, copies: 0 }));
+    const user = renderStep();
+    await user.selectOptions(await screen.findByLabelText("Documento 1"), "Registra fattura");
+    await user.selectOptions(screen.getByLabelText("Documento 2"), "Paga fattura");
+    expect(await screen.findByLabelText("Numero del documento")).toBeVisible();
+  });
+
+  it("compares the totals within the tolerance the client accepts", async () => {
+    const user = renderStep();
+    await user.selectOptions(await screen.findByLabelText("Importo o quantità"), "Valore ordine");
+    expect(await screen.findByText("«Valore ordine»: stesso valore su tutti i documenti del caso")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Importo o quantità"), "Nessun confronto");
+    await waitFor(() => expect(screen.queryByLabelText("Tolleranza (%)")).toBeNull());
+    await user.selectOptions(screen.getByLabelText("Importo o quantità"), "Importo");
+
+    expect(await screen.findByText("80 di 95 casi")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Totale «Paga fattura» superiore a «Registra fattura»/ })).toHaveTextContent("6 casi");
+    expect(screen.getByText(/2 casi non confrontabili/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Tolleranza (%)"), "2.5{Enter}");
+    await waitFor(() => expect(screen.queryByRole("button", { name: /superiore a/ })).toBeNull());
+    expect(calls().at(-1)).toContain("amount=Importo&tolerance_percent=2.5&tolerance_value=0");
+    // Le registrazioni ripetute si contano una volta solo se lo decide il consulente.
+    await user.click(screen.getByRole("checkbox", { name: "Conteggio unico dei documenti ripetuti" }));
+    await waitFor(() => expect(calls().at(-1)).toContain("once=true"));
   });
 });

@@ -6,7 +6,7 @@ import { http } from "@/lib/http";
 
 import { savedRuleSchema } from "./eventlog/rulesApi";
 import { spreadSchema } from "./eventlog/eventLogTypes";
-import { ruleSentence } from "./eventlog/ruleView";
+import { ruleConditions, ruleSentence } from "./eventlog/ruleView";
 import { formatDuration } from "./simulationResults";
 import type { ScenarioDelta } from "./scenarioWorkspace";
 
@@ -84,7 +84,7 @@ export function ruleWords(t: T, rule: RuleEffect, lang: Lang): { sentence: strin
     detail: t(`${KEY}.detail.${rule.status}`, {
       after: number(rule.proposed_violated), cases: number(rule.proposed_cases),
       before: number(rule.today_violated), casesToday: number(rule.today_cases),
-      column: rule.rule.when?.column ?? "",
+      column: ruleConditions(rule.rule).map((condition) => condition.column).join(", "),
     }),
   };
 }

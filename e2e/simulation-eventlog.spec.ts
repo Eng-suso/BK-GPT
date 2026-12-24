@@ -102,6 +102,22 @@ const checkedRules = (rules: { id: string; text: string; rule: unknown }[]) => (
   revision: rules.length, cases: 3, concluded: 3, closed_by: ["Archivia"], other_endings: [], steps: ["Verifica documentazione", "Approva richiesta", "Archivia"],
   rules: rules.map((rule) => ({ ...rule, counts: { violated: 1, respected: 2, unknown: 0, not_applicable: 0 }, reasons: { missing: 1 }, problem: null })),
 });
+const splitGroups = (query: URLSearchParams) => {
+  const columns = [query.get("column"), ...query.getAll("also")].filter(Boolean);
+  const group = (value: string | null, cases: number, left: number) => ({
+    value, cases, events: cases * 3, steps: ["Verifica documentazione", "Approva richiesta", "Archivia"],
+    left_out: Array.from({ length: left }, (_, index) => ({ activity: `Rettifica ${index + 1}`, cases: 2 })), processes: [],
+  });
+  return {
+    columns: [{ name: "Tipo documento", groups: 2 }, { name: "Sede", groups: 2 }], column: columns.join(" · ") || null, detail: "balanced",
+    groups: columns.length < 2 ? [group(null, 310, 2)] : [group("Ordine standard · Milano", 180, 1), group("Ordine standard · Roma", 90, 2), group("Ordine quadro · Milano", 38, 0)],
+    other_groups: 0, ungrouped_cases: columns.length < 2 ? 0 : 2,
+  };
+};
+const RULE_COLUMNS = [
+  { name: "Tipo documento", number: false, minimum: null, maximum: null, values: ["Ordine quadro", "Ordine standard"] },
+  { name: "Importo", number: true, minimum: 100, maximum: 48_000, values: [] },
+];
 const RULE_CASE = { case_id: "P-3", events: [
   { activity: "Verifica documentazione", start: null, end: "2026-01-07T09:30:00Z", person: "anna", row: 8, details: { Sede: "Milano" } },
   { activity: "Archivia", start: null, end: "2026-01-07T10:00:00Z", person: "luca", row: 9, details: { Sede: "Milano" } },
@@ -109,6 +125,7 @@ const RULE_CASE = { case_id: "P-3", events: [
 
 const documents = (reference: string | null) => ({
   cases: 3, steps: ["Registra fattura", "Annulla fattura", "Paga fattura"], references: ["Numero fattura"], reference,
+  amounts: [], flat_amounts: [], amount: null, copies: 0,
   kinds: [
     { step: "Registra fattura", cancelled_by: "Annulla fattura", recorded: 4, cancelled: 1, stray_cancellations: 0 },
     { step: "Paga fattura", cancelled_by: null, recorded: 4, cancelled: 0, stray_cancellations: 0 },
@@ -116,7 +133,7 @@ const documents = (reference: string | null) => ({
   pairs: [{
     first: "Registra fattura", second: "Paga fattura", firsts: 3, seconds: 4,
     outcomes: [{ outcome: reference ? "reference" : "only", cases: 2, firsts: 2, seconds: 2 }, { outcome: "first_cancelled", cases: 1, firsts: 1, seconds: 2 }],
-    wait: { cases: 2, typical: 2_592_000, average: 2_592_000, p90: 5_184_000 }, early: 0, early_cases: 0, repeated_cases: 0,
+    wait: { cases: 2, typical: 2_592_000, average: 2_592_000, p90: 5_184_000 }, early: 0, early_cases: 0, repeated_cases: 0, balance: null,
   }],
 });
 
@@ -149,7 +166,8 @@ async function fixture(page: Page, logs: unknown[], options: { runs?: unknown[];
     else if (path === "/v1/workspace/event-logs/elog_e2e/conformance") data = CONFORMANCE;
     else if (path === "/v1/workspace/processes/eventlog-process/compliance-rules") { rules = request.postDataJSON().rules; data = { revision: rules.length, closed_by: [], rules }; }
     else if (path === "/v1/workspace/event-logs/elog_e2e/compliance") data = checkedRules(rules);
-    else if (path.endsWith("/compliance/words")) data = { steps: checkedRules([]).steps, people: true, columns: [] };
+    else if (path.endsWith("/groups")) data = splitGroups(new URL(request.url()).searchParams);
+    else if (path.endsWith("/compliance/words")) data = { steps: checkedRules([]).steps, people: true, columns: RULE_COLUMNS };
     else if (path.endsWith("/compliance/interpret")) data = { rules: [RULE], not_understood: null };
     else if (path.endsWith("/compliance/cases")) data = { total: 1, cases: [{ case_id: "P-3", reason: "missing", rows: [9] }] };
     else if (path.endsWith("/documents/cases")) data = { total: 1, cases: [{ case_id: "P-3", rows: [9] }] };
@@ -324,21 +342,59 @@ test("client rules: a sentence, its confirmation, and the case that breaks it", 
   await dock(page).getByRole("button", { name: /Regole$/ }).click();
 
   const step = dock(page).getByRole("region", { name: "Regole", exact: true });
-  await step.getByLabel("Scrivi una regola").fill("Non si archivia senza approvazione");
-  await step.getByRole("button", { name: "Leggi la regola" }).click();
-  const proposal = step.getByRole("region", { name: "Ho capito così. È giusto?" });
-  await expect(proposal).toContainText("Prima di «Archivia» deve esserci già stato «Approva richiesta».");
-  await proposal.getByRole("button", { name: "Salva e controlla" }).click();
+  await step.getByLabel("Nuova regola").fill("Non si archivia senza approvazione");
+  await step.getByRole("button", { name: "Interpreta testo" }).click();
+  const proposal = step.getByRole("region", { name: "Regola interpretata" });
+  await expect(proposal).toContainText("«Archivia» richiede «Approva richiesta» come attività precedente.");
+  await proposal.getByRole("button", { name: "Salva e verifica" }).click();
 
   await expect(step.getByText("Violata", { exact: true })).toBeVisible();
-  await step.getByRole("button", { name: "1 caso la viola" }).click();
+  await step.getByRole("button", { name: "1 caso in violazione" }).click();
   await step.getByRole("button", { name: /P-3/ }).click();
-  await expect(step.getByRole("region", { name: "Che cosa è successo nel caso P-3" }).getByText("Conta per l'esito")).toBeInViewport();
+  await expect(step.getByRole("region", { name: "Sequenza eventi del caso P-3" }).getByText("Evento determinante")).toBeInViewport();
   await expectPlainLanguage(step);
 
   const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(results.violations).toEqual([]);
   await shoot(page, testInfo, "rules");
+});
+
+test("process models: one for each combination of two columns", async ({ page }, testInfo) => {
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Processo rilevato$/ }).click();
+  await dock(page).getByRole("combobox", { name: "Segmentazione" }).selectOption("Tipo documento");
+  await dock(page).getByRole("combobox", { name: "Dimensione aggiuntiva" }).selectOption("Sede");
+  const table = dock(page).getByRole("region", { name: "Gruppi e modelli" });
+  await expect(table.getByRole("rowheader")).toHaveText(["Ordine standard · Milano", "Ordine standard · Roma", "Ordine quadro · Milano"]);
+  const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await shoot(page, testInfo, "segmentation");
+});
+
+test("client rules: one step for each occurrence, and conditions that must all hold", async ({ page }, testInfo) => {
+  await fixture(page, [ANALYSIS.event_log]);
+  await page.goto(`${studio}/dashboard/42?panel=eventLog`);
+  await dock(page).getByRole("button", { name: /^sap-export\.csv/ }).click();
+  await dock(page).getByRole("button", { name: /Regole$/ }).click();
+  const step = dock(page).getByRole("region", { name: "Regole", exact: true });
+  await step.getByRole("button", { name: "Configura regola" }).click();
+  await step.getByRole("combobox", { name: "Attività precedente" }).selectOption("Approva richiesta");
+  await step.getByRole("combobox", { name: "Attività successiva" }).selectOption("Archivia");
+  await step.getByRole("combobox", { name: "Corrispondenza" }).selectOption("each");
+  await step.getByRole("combobox", { name: "Condizione" }).selectOption("Tipo documento");
+  await step.getByRole("combobox", { name: "Valore" }).selectOption("Ordine standard");
+  await step.getByRole("button", { name: "Aggiungi condizione" }).click();
+  await step.getByRole("combobox", { name: "Condizione aggiuntiva", exact: true }).selectOption("Importo");
+  await step.getByRole("spinbutton", { name: "Valore" }).fill("10000");
+  await expect(step).toContainText("Ogni «Archivia» richiede un «Approva richiesta» precedente distinto, se Tipo documento uguale a «Ordine standard» e Importo almeno 10.000.");
+  await expectPlainLanguage(step);
+  const results = await new AxeBuilder({ page }).include(".sim-studio-dock").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations).toEqual([]);
+  await shoot(page, testInfo, "rule-conditions");
+  await step.getByRole("button", { name: "Salva e verifica" }).click();
+  await expect(step.getByText("Violata", { exact: true })).toBeVisible();
 });
 
 test("deliveries and invoices: the answer first, the case behind it, then the document number", async ({ page }, testInfo) => {
@@ -353,7 +409,7 @@ test("deliveries and invoices: the answer first, the case behind it, then the do
   await found.press("Enter");
   await expect(found).toHaveAttribute("aria-expanded", "true");
   await step.getByRole("button", { name: "P-3", exact: true }).click();
-  await expect(step.getByRole("region", { name: "Che cosa è successo nel caso P-3" }).getByText("Conta per l'esito")).toBeInViewport();
+  await expect(step.getByRole("region", { name: "Sequenza eventi del caso P-3" }).getByText("Evento determinante")).toBeInViewport();
   await expectPlainLanguage(step);
 
   await step.getByText("Cambia i documenti").click();
@@ -445,6 +501,7 @@ test("import results: what the log cannot tell is not measurable, and doubtful e
   await expect(step.getByText("Non misurabile")).toHaveCount(2);
   await expect(step).toContainText("12 righe escluse");
   await expect(step).toContainText("tenuti tutti");
+  await expect(step.getByRole("button", { name: "Mantieni tutte le righe" })).toBeVisible();
   await shoot(page, testInfo, "results-complete-only");
 });
 

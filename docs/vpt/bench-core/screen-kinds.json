@@ -1,0 +1,17 @@
+{
+  "captured_at": "2026-12-24T14:00:03.866Z",
+  "process": "http://127.0.0.1:3030/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-88",
+  "screen": {
+    "kinds": [
+      "«Delete Purchase Order Item» e «Clear Invoice» incompatibili nello stesso caso. Violata 277 casi in violazione 183.139 casi conformi 8561 casi non determinabili 59.486 casi esclusi 8561 casi: caso non concluso 277 casi: attività incompatibili entrambe presenti Modifica Elimina",
+      "«Remove Payment Block» richiede «Clear Invoice» come evento immediatamente successivo. Violata 2191 casi in violazione 47.515 casi conformi 6103 casi non determinabili 195.654 casi esclusi 5234 casi: caso non concluso 2055 casi: evento immediatamente successivo diverso 869 casi: stesso orario, sequenza non determinabile 136 casi: attività assente Modifica Elimina"
+    ]
+  },
+  "seconds": {
+    "not_together": 3.9,
+    "right_after": 4.2
+  },
+  "errors": [
+    "400 /v1/workspace/bpmn-models/purchase-to-pay-88-bpmn/simulation-template"
+  ]
+}

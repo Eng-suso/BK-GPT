@@ -62,6 +62,7 @@ from prosimos.simulation_engine import SimBPMEnv, execute_full_process, run_simu
 from prosimos.simulation_properties_parser import parse_datetime
 from prosimos.simulation_setup import SimDiffSetup
 
+import batch_schedule
 import duration_windows
 from arrival_bands import ATTRIBUTE_SECTION, MONTHS_SECTION, SECTION, arrival_plan, band_label, parse_months, weekly_intervals
 
@@ -216,7 +217,8 @@ def simulate(model: bytes, scenario: bytes, cases: int, start_date: str | None, 
         bands = _arrival_bands(scenario)
         months = _arrival_months(scenario, bands)
         windows = _duration_windows(scenario)
-        with duration_windows.applied(windows):
+        batches = _batch_schedules(scenario)
+        with duration_windows.applied(windows), batch_schedule.applied(batches):
             if bands is None:
                 run_simulation(
                     str(model_path),
@@ -249,22 +251,33 @@ def simulate(model: bytes, scenario: bytes, cases: int, start_date: str | None, 
         "ArrivalMonths": len(months),
         # SIM-33b: le attivita' con durate per fascia oraria che il runner ha applicato.
         "DurationWindows": len(windows),
+        # CORE-M7: le attivita' che il runner ha fatto partire a lotti.
+        "BatchSchedules": len(batches),
     }
 
 
 def _duration_windows(scenario: bytes) -> dict[str, duration_windows.Intervals]:
+    return _delir_section(scenario, duration_windows, duration_windows.parse_windows)
+
+
+def _batch_schedules(scenario: bytes) -> dict[str, batch_schedule.Schedule]:
+    return _delir_section(scenario, batch_schedule, batch_schedule.parse_schedules)
+
+
+def _delir_section(scenario: bytes, patch, parse) -> dict:
+    """La sezione DeliR che ``patch`` applica al motore; assente, vuota. Raises: ``BadRequest`` se non e' valida."""
     try:
         payload = json.loads(scenario)
     except ValueError:
         return {}
-    raw = payload.get(duration_windows.SECTION) if isinstance(payload, dict) else None
+    raw = payload.get(patch.SECTION) if isinstance(payload, dict) else None
     if raw is None:
         return {}
     try:
-        duration_windows.check_engine()
-        return duration_windows.parse_windows(raw)
+        patch.check_engine()
+        return parse(raw)
     except (ValueError, KeyError, TypeError) as exc:
-        raise BadRequest(f"{duration_windows.SECTION} non valido: {exc}") from exc
+        raise BadRequest(f"{patch.SECTION} non valido: {exc}") from exc
 
 
 def _simulate_with_arrivals(model_path: Path, scenario_path: Path, cases: int, start_date: str | None,

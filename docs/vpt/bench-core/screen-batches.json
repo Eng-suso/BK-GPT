@@ -1,0 +1,32 @@
+{
+ "Senza lotti": {
+  "run": 172,
+  "durata": [
+   "8h 31 min",
+   "in media per caso",
+   "P50 1h 26 min",
+   "P90 17h 25 min",
+   "P95 2g 18h"
+  ]
+ },
+ "Ogni giorno feriale, ore 17": {
+  "run": 173,
+  "durata": [
+   "1g 13h",
+   "in media per caso",
+   "P50 23h 14 min",
+   "P90 3g 1h",
+   "P95 3g 17h"
+  ]
+ },
+ "Solo giovedì, ore 17": {
+  "run": 174,
+  "durata": [
+   "3g 8h",
+   "in media per caso",
+   "P50 2g 20h",
+   "P90 6g 22h",
+   "P95 7g"
+  ]
+ }
+}
