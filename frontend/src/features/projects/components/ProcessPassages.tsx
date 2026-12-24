@@ -62,7 +62,7 @@ export function PassageList({ clientId, passages, indirect, setAside, rejected, 
   return (
     <section aria-labelledby={title} className="passage-list grid gap-3 border-t border-border p-4 sm:px-5">
       <div>
-        <h4 id={title} ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">{t("passages.title")}</h4>
+        <h3 id={title} ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">{t("passages.title")}</h3>
         {passages.length ? <p className="text-xs text-muted-foreground">{t("passages.summary", { seen, total: passages.length })} {agreed > 0 ? t("passages.agreed", { count: agreed }) : null} {t("passages.hint")}</p> : <p className="text-xs text-muted-foreground">{t("passages.none")}</p>}
       </div>
       <AddPassage key={focusId} clientId={clientId} processes={processes} passages={drawn} focusId={focusId} onAdded={toList} />
