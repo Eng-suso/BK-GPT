@@ -118,6 +118,8 @@ class Score:
     seconds: float = 0.0
     steps_drawn: int = 0
     steps_left_out: int = 0
+    #: Le correzioni di qualche caso sono contate per eccesso: il voto resta quello che DeliR da', ma va saputo.
+    estimated: bool = False
 
     @property
     def f(self) -> float:
@@ -266,25 +268,23 @@ class Delir:
             time.sleep(0.5)
         raise RuntimeError(f"il log {log} non e' stato analizzato in tempo")
 
-    def distances(self, log: str, *, paired: bool) -> dict[str, Distance]:
-        """Quanto si allontana ogni caso, letto una pagina alla volta.
+    def distances(self, log: str, *, paired: bool) -> tuple[dict[str, Distance], bool]:
+        """Quanto si allontana ogni caso, letto una pagina alla volta, e se le correzioni sono esatte.
 
         Senza casi base la domanda e' se il processo ammette il caso: zero se segue il disegno e non e' insolito.
         """
         found: dict[str, Distance] = {}
-        total = 1
+        total, exact = 1, True
         while len(found) < total:
             page = self.call("GET", f"/event-logs/{log}/conformance/cases", params={"offset": len(found), "limit": PAGE})
-            if not page["exact"]:
-                raise RuntimeError("correzioni stimate e non esatte: il voto non sarebbe quello del concorso")
             if not page["cases"]:
                 raise RuntimeError(f"letti {len(found)} casi su {total}")
-            total = page["total"]
+            total, exact = page["total"], exact and page["exact"]
             found.update(
                 (case["case_id"], (case["corrections"], case["rarity"] if paired else float(case["unusual"])))
                 for case in page["cases"]
             )
-        return found
+        return found, exact
 
 
 def measure(api: str, folder: Path, log: str, detail: str) -> Score:
@@ -298,7 +298,7 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
         made = delir.call("POST", f"/event-logs/{source}/processes", json={"name": log, "detail": detail})
         delir.wait(made["event_log"]["id"])
         named = [*((f"test {n}", t) for n, t in enumerate(test)), *((f"base {n}", t) for n, t in enumerate(base))]
-        needed = delir.distances(delir.load(made["process"]["id"], "prova.xes", to_xes(named)), paired=bool(base))
+        needed, exact = delir.distances(delir.load(made["process"]["id"], "prova.xes", to_xes(named)), paired=bool(base))
     seconds = time.monotonic() - began
 
     def distances(kind: str, cases: list[tuple[str, ...]]) -> list[Distance]:
@@ -314,6 +314,7 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
         seconds=round(seconds, 2),
         steps_drawn=len(group["steps"]),
         steps_left_out=len(group["left_out"]),
+        estimated=not exact,
     )
 
 
