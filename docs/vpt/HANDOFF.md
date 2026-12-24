@@ -1,5 +1,18 @@
 # Dove siamo adesso
 
+## Dieci interviste sul modello vero: in corso (2026-12-24)
+
+Branch `claude/sleepy-galileo-g7a3l5`, senza PR. Prima prova dal vivo di CANVAS-FASI, con dieci interviste sintetiche
+(`tests/fixtures/interviews/ciclo_passivo/`). Il piano ottenuto è in `tests/fixtures/live_plans/`: 85 attori riuniti in 15 ruoli,
+9 fasi sensate, ma 192 passaggi con molti doppioni.
+
+- Corretti: generazione interrotta da un'attesa ripetuta; vista d'insieme rifiutata per troppe frecce; quattro fogli di fase su nove
+  vuoti; «conforme» dichiarato con le fonti illeggibili; un id sbagliato faceva scartare un intero gruppo di doppioni.
+- **Non provato dal vivo**: la rilettura dei doppioni fase per fase (`unify_within_phases`). Il progetto OpenAI ha raggiunto di nuovo il limite.
+- Aperti: vista d'insieme larga (23% per vederla intera) e fasi affollate finché restano i doppioni; il disegno di questo piano
+  richiede 24-45 secondi. «Integra nel disegno» non è ancora stato provato dal vivo.
+- Schermate: `ux/canvas-fasi-vivo/`.
+
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
 
 Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del piano aperto o chiuso.

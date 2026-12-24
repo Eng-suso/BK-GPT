@@ -18,6 +18,14 @@ Modello:
 
 ---
 
+## 2026-12-24 — CANVAS-FASI, prova sul modello vero — in corso
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Richiesta di Sohayb: provare dal vivo dopo aver alzato il limite di spesa.
+- Misura: dieci interviste sintetiche, 85 attori in 15 ruoli, 9 fasi, 192 passaggi. Vista d'insieme da 81 a 52 frecce; fogli disegnati da 5 a 9 su 9.
+- Correzioni e parti aperte: `HANDOFF.md`. Simulazione equivalente con e senza strada comune: `tests/bpmn/test_process_phases.py`.
+- Gate UX: schermate aperte e lette, **non superato** (doppioni, vista troppo larga). Mobile non rifatto. Code review non ancora eseguita.
+- Prossimo passo: ripetere la sintesi quando il modello risponde, contare i passaggi rimasti, poi stringere la vista d'insieme.
+
 ## 2026-12-23 — Scheda del progetto, lavagna e chat (riscontro di Sohayb) — fatto
 
 - Branch: `claude/upbeat-davinci-w0qcav`. Skill: `ui-ux-designer`, `react-ui-patterns`, `react-flow-node-ts`, `code-review`,
