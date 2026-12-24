@@ -35,8 +35,9 @@ def test_a_reviewed_card_answers_without_showing_its_sources(reviewed):
     assert not any(word in answer for word in ("Washington", "Georgia", "BPI", "http", "da confermare", "[WA]"))
 
 
-def test_an_area_we_do_not_know_is_said_not_invented(reviewed):
-    assert "No expert view" in look_up_standard_processes.invoke({"area": "marketing"})
+@pytest.mark.parametrize("area", ["marketing", "pagamento stipendi", "fatture ai clienti", "ordini di vendita", "magazzino"])
+def test_an_area_we_do_not_know_is_said_not_invented(reviewed, area):
+    assert "No expert view" in look_up_standard_processes.invoke({"area": area})
 
 
 def test_a_control_without_a_declared_source_is_refused():
