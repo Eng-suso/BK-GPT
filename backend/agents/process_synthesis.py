@@ -766,6 +766,7 @@ def extract_plan_from_sources(
             origins=origins,
             source_paths=source_paths,
             partial_boundaries=partial_boundaries,
+            source_texts=tuple(str(source.get("content") or "") for source in readable),
             # Un piano con una fonte persa non verra' salvato (vedi
             # `synthesize_process_plan`): giudicarne i doppioni e' una chiamata
             # spesa su un piano che nessuno usera'.

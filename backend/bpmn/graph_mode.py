@@ -110,10 +110,16 @@ def compile_graph(
     # Un ciclo su un solo passaggio e' il marcatore di loop dell'attivita'
     # (OMG BPMN 2.0, 10.3.8: standardLoopCharacteristics).
     looping = {loop.repeated_steps[0] for loop in process.loops if len(loop.repeated_steps) == 1}
+    # Un piano a cui DeliR ha dato ruoli o fasi viene dalle fonti, non da un
+    # modello gia' disegnato: chi svolge il passaggio ne dice il tipo, e ogni
+    # freccia dice da dove viene.
+    shaped = process.has_structure
+    performers = process.actors if shaped else []
+    decisions = {decision.id for decision in process.decisions}
     for step in process.steps:
         node = BPMNFlowNode(
             id=xml_id(step.id, "Task", used_ids),
-            type=c._task_type(step, []),
+            type=c._task_type(step, performers),
             calledElement=step.called_process if step.type == "call_activity" else None,
             name=step.label,
             laneId=lane_for_step(step, process.actors, actor_lane_map),
@@ -174,11 +180,14 @@ def compile_graph(
         source, target = compiled.get(edge.source_id), compiled.get(edge.target_id)
         if not source or not target:
             continue
-        flow = registry.add(source, target, name=edge.label or None)
+        origin = [source_ref_id("flow_edges", edge.id)] if shaped and edge.id else None
+        flow = registry.add(source, target, name=edge.label or None, source_refs=origin)
         if flow is None:
             continue
-        # Il nome che il modello da' al flusso si vede, da qualunque nodo parta.
-        flow.visibleName = bool(edge.label)
+        # Il nome che un modello gia' disegnato da' al flusso si vede, da qualunque nodo
+        # parta. In un piano nato dalle fonti e' una frase che spiega la freccia: si
+        # legge sulle uscite di una decisione, altrove riempirebbe il foglio di testo.
+        flow.visibleName = bool(edge.label) and (process.drawn_elsewhere or edge.source_id in decisions)
         outcome = outcome_by_pair.get((edge.source_id, edge.target_id))
         if edge.condition and not (outcome and outcome.is_default):
             flow.conditionExpression = edge.condition
