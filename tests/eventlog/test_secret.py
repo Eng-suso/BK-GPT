@@ -35,6 +35,7 @@ from backend.eventlog.mapping import ColumnMapping, TimestampFormat, apply_mappi
 from backend.eventlog.readers import Table, read_table
 from backend.eventlog.rules import Rule, RuleCondition, check_rules
 from backend.eventlog.split import split_groups
+from backend.eventlog.timings import measure_times
 from backend.simulation.drawing_effects import rule_effect
 from scripts.documents_reference import flat, outcomes
 from tests.eventlog.test_discovery import _allows, build_petri_net
@@ -349,3 +350,31 @@ def test_m7_the_rules_before_and_after_the_change(dice: random.Random) -> None:
         assert (found.status == "kept") == (after[0] == 0 and (after[1] > 0 or before[1] == 0))
         if after[0] and not before[0]:
             assert found.status == "broken"
+
+
+def test_populations_and_times_match_an_independent_count(dice: random.Random) -> None:
+    rows: list[Row] = []
+    for case in range(400):
+        group = dice.choice(("nord", "sud"))
+        rows += [(f"c{case}", step, case * 100 + at, group, "1") for at, step in enumerate(dice.choices("abcdx", k=dice.randint(1, 6)))]
+    want: Counter[str] = Counter()
+    waits: dict[str, list[int]] = {"nord": [], "sud": []}
+    for events in _by_case(rows).values():
+        steps = [event[1] for event in events]
+        last = next((step for step in reversed(steps) if step in "dx"), None)
+        want["open" if last is None else "cancelled" if last == "x" else "concluded"] += 1
+        if last == "d" and "a" in steps and "b" in steps[steps.index("a"):]:
+            waits[events[0][3]].append(steps.index("b", steps.index("a")) - steps.index("a"))
+
+    result = measure_times(
+        *_read(rows), MAPPING, pairs=[("a", "b")], population="concluded",
+        closed_by=["d"], cancelled_by=["x"], group_by=["gruppo"],
+    )
+    assert result.populations == want
+    found = {segment.value: segment for segment in result.pairs[0].segments}
+    unit = _read([("c", "a", 0, "g", "1"), ("c", "b", 1, "g", "1")])[0].events
+    second = (unit[1].end - unit[0].end).total_seconds()
+    for group, measured in waits.items():
+        assert found[group].measured == len(measured)
+        if len(measured) >= 10:
+            assert found[group].spread is not None and found[group].spread.average == pytest.approx(second * sum(measured) / len(measured))

@@ -356,6 +356,44 @@ class EventLogComparisonResponse(BaseModel):
     parity: ComparisonParityResponse | None
 
 
+class SegmentTimeResponse(BaseModel):
+    value: str
+    cases: int
+    # None con troppo pochi tempi misurati.
+    spread: ComparisonSpreadResponse | None
+    measured: int
+
+
+class PairTimeResponse(BaseModel):
+    first: str
+    then: str
+    spread: ComparisonSpreadResponse | None
+    unfinished: int
+    overlapping: int
+    segments: list[SegmentTimeResponse]
+
+
+class CasePopulationsResponse(BaseModel):
+    concluded: int
+    cancelled: int
+    open: int
+
+
+class EventLogTimingsResponse(BaseModel):
+    """Tempi fra coppie di attivita', per popolazione di casi e per segmento."""
+
+    cases: int
+    closed_by: list[str]
+    cancelled_by: list[str]
+    # Ogni caso sta in una sola: la somma e' ``cases``.
+    populations: CasePopulationsResponse
+    steps: list[str]
+    columns: list[str]
+    pairs: list[PairTimeResponse]
+    other_segments: int
+    unassigned: int
+
+
 class DocumentKindResponse(BaseModel):
     step: str
     cancelled_by: str | None

@@ -19,6 +19,7 @@ from backend.eventlog.links import Finding as LinkFinding
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
+    timings,
     EventLogNotFound,
     MAX_EVENT_LOG_BYTES,
     EventLogTooLarge,
@@ -32,6 +33,7 @@ from backend.eventlog.service import (
     upload_event_log,
 )
 from backend.rate_limits import FILE_SLOTS, UPLOAD
+from backend.eventlog.timings import MAX_PAIRS, Population
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     ChooseLinkRequest,
@@ -49,6 +51,7 @@ from backend.schemas.eventlog import (
     EventLogResponse,
     EventLogSplitResponse,
     EventLogTemplateResponse,
+    EventLogTimingsResponse,
     LinkedCasesResponse,
     ProcessLinksResponse,
     SaveEventLogTemplateRequest,
@@ -275,6 +278,32 @@ def get_event_log_comparison(
     """Tempi fra due passi, passi ripetuti e gruppi di casi a confronto, anche a parita' di gruppo."""
     with _choices_on_log():
         return comparison(event_log_id, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step)
+
+
+def _pairs(
+    first: list[str] = Query([], max_length=MAX_PAIRS),
+    then: list[str] = Query([], max_length=MAX_PAIRS, description="Una per ogni ``first``, nello stesso ordine."),
+) -> list[tuple[str, str]]:
+    if len(first) != len(then):
+        raise HTTPException(status_code=422, detail="Ogni tempo richiede un'attività iniziale e una finale.")
+    return list(zip(first, then, strict=True))
+
+
+@router.get("/event-logs/{event_log_id}/timings")
+def get_event_log_timings(
+    event_log_id: str,
+    pairs: list[tuple[str, str]] = Depends(_pairs),
+    population: Population | None = Query(None),
+    closed_by: list[str] = Query([]),
+    cancelled_by: list[str] = Query([]),
+    group_by: list[str] = Query([], max_length=3),
+) -> EventLogTimingsResponse:
+    """Tempi fra coppie di attivita', per popolazione (conclusi, annullati, aperti) e per segmento."""
+    with _choices_on_log():
+        return timings(
+            event_log_id, pairs=pairs, population=population,
+            closed_by=closed_by, cancelled_by=cancelled_by, group_by=group_by,
+        )
 
 
 def _document_kinds(

@@ -177,7 +177,7 @@ def compare_groups(
     durations = {case: seconds for case, seconds in case_durations(log).items() if not set(closing).isdisjoint(names[case])}
     repeated = {case for case, activities in names.items() if len(set(activities)) < len(activities)}
     having = {case for case in durations if step in names[case]} if step else None
-    waits, unfinished, overlapping = _between(cases, first, then) if first and then else ({}, 0, 0)
+    waits, unfinished, overlapping = between(cases, first, then) if first and then else ({}, 0, 0)
     groups, other_groups = _groups(group_of, durations, waits, repeated, having) if group_of else ((), 0)
 
     return Comparison(
@@ -238,7 +238,7 @@ def combined(columns: list[dict[str, str]]) -> dict[str, str]:
     }
 
 
-def _between(cases: Cases, first: str, then: str) -> tuple[dict[str, float], int, int]:
+def between(cases: Cases, first: str, then: str) -> tuple[dict[str, float], int, int]:
     """Secondi dalla prima volta che ``first`` finisce alla prima volta che ``then`` finisce dopo di lui.
 
     Con gli inizi nel log due passi possono sovrapporsi, e ``then`` finire mentre

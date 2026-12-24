@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
+from typing import Any
 from datetime import date
 
 from backend.eventlog import questions, storage, workbench
@@ -20,6 +21,7 @@ from backend.eventlog.documents import DocumentKind, Finding
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
+    EventLogTimingsResponse,
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
     ConformanceDeviationResponse,
@@ -253,6 +255,18 @@ def comparison(
         file, mapping, questions.compare, closed_by=tuple(closed_by), group_by=tuple(group_by), first=first, then=then, step=step
     )
     return EventLogComparisonResponse.model_validate(asdict(result))
+
+
+def timings(event_log_id: str, **choices: Any) -> EventLogTimingsResponse:
+    """I tempi fra le attivita' scelte (``timings.measure_times``), con il mapping salvato.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        UnknownChoice: una scelta cita un'attivita' o una colonna che il log non ha.
+        ValueError: il log non e' mappato o non ha eventi validi.
+    """
+    _log, file, mapping = mapped_log(event_log_id)
+    return EventLogTimingsResponse.model_validate(asdict(workbench.run(file, mapping, questions.measure_times, **choices)))
 
 
 def documents(event_log_id: str, *, kinds: Sequence[DocumentKind], reference: str | None) -> EventLogDocumentsResponse:
