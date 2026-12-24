@@ -1,5 +1,17 @@
 # Dove siamo adesso
 
+## Divisione di un processo grande: proposta, scelta, una scheda per processo (2026-12-24, fatto)
+
+Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
+
+- **Schermate** (`frontend/src/features/process/split/`): avviso sul processo che conviene dividere, vista `?view=split` «Suddivisione» con
+  struttura, livello di dettaglio e processi modificabili (nome, unità, unisci, dividi), poi «Mappa dei processi» e schede in alto.
+- **Backend**: `workspace_services/process_split.py`, `workspace_database/process_splits.py`, `bpmn/parts.py`, migrazione workspace `0057_process_split`.
+- Il disegno di un processo nato da qui si genera la prima volta che si apre (`ProcessDrawing.tsx`): da 2 a 35 secondi, senza modello.
+- Corretto intanto: nei disegni in sola lettura (Review, Simulazione, mappa) il clic su un elemento finiva sullo sfondo.
+- **Restano**: F2, collegamenti salvati e frecce fra i processi nati dalla suddivisione; la prova con un consulente vero.
+- Prova: `pytest tests/workspace/test_process_split_api.py tests/bpmn/test_process_parts.py`, `e2e/process-split.spec.ts`. Schermate: `ux/divisione-processo/`.
+
 ## SIM-PRE: simulazione precompilata dalle interviste (2026-12-24, manca la prova col modello)
 
 PR #298. Regole di Sohayb: DeliR prepara, il consulente cambia quello che vuole quando vuole; niente
@@ -31,9 +43,7 @@ Branch `claude/sleepy-galileo-g7a3l5`, unione chiesta da Sohayb. Prima prova dal
 - Doppioni riletti fase per fase dal vivo: da 187 a 176 passaggi. Percorso completo: 425 s, 44 rilievi di conformità; «Integra nel
   disegno» **non riuscito** perché il progetto OpenAI ha raggiunto di nuovo il limite.
 - Da controllare: «Contabilizzare la fattura» prosegue in «Ordine e conferma fornitore», un passaggio sospetto.
-- **Prossimo passo, richiesto da Sohayb**: processi separati e collegati (ADR-002 § 9). Fatta la proposta dei confini
-  (`backend/agents/process_split.py`), non ancora collegata a API e schermata. Seguono collegamenti salvati, domanda al
-  consulente con livello di dettaglio, creazione dei processi, apertura in una scheda.
+- Processi separati, richiesti da Sohayb: fatti (sezione in cima). Mancano i collegamenti salvati (F2).
 - Sohayb ha confermato i sei processi come riferimento. DeliR parla da esperto e non nomina il catalogo (`EXPERT_VOICE`, `graphs/common.py`).
 - Scheda esperta degli acquisti (`backend/frameworks/expertise/acquisti.json`, lettura in `docs/product/schede-esperte/acquisti.md`): 30
   passaggi, 24 controlli (19 da due guide pubbliche, 5 da confermare), 19 indicatori, 28 domande. **Resta fuori dalle chat finché Sohayb non la
