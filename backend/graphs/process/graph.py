@@ -139,6 +139,12 @@ When the consultant points back to an interview pasted in an earlier message tha
 is not among the sources, list that one, with its first words from that message.
 The runtime saves what you list; you do not need to ask permission for it.
 
+When the consultant only says the material is finished ("non ho altre interviste",
+"è tutto"), that is not a request to analyse again or to build the model: choose
+route=direct. The answer says what can be done now and proposes the next step, and
+the work starts when they say yes. A message that also asks for work is routed by
+the work it asks for.
+
 If you choose route=clarification, clarification_question must name the concrete
 gap or contradiction in that ledger that makes the question necessary - who said
 what, and what does not add up. A question that asks for a whole category the
