@@ -24,6 +24,7 @@ from numpy.typing import NDArray
 
 from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS, SINK, SOURCE, PetriNet, build_petri_net, replay_variant
 from backend.eventlog.discovery import Block, Groups, Kind
+from backend.eventlog.habits import Habits
 from backend.eventlog.model import EventLog
 
 Trace = tuple[str, ...]
@@ -383,19 +384,30 @@ def _node(block: Block) -> _Node:
 
 
 @dataclass(frozen=True, slots=True)
+class CaseCorrection:
+    case_id: str
+    corrections: int
+    #: I passi che rompono un'abitudine del log da cui viene il disegno; ``None`` se non viene da un log.
+    unusual_steps: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class CaseCorrections:
     #: Falso: il disegno non e' fatto di blocchi e i numeri sono la stima del replay.
     exact: bool
-    #: Caso e correzioni, chi ne chiede di piu' prima.
-    cases: tuple[tuple[str, int], ...]
+    #: Chi ne chiede di piu' prima.
+    cases: tuple[CaseCorrection, ...]
     #: I casi delle varianti piu' rare, che non si contano.
     excluded_cases: int
 
 
-def corrections_by_case(log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None]) -> CaseCorrections:
+def corrections_by_case(
+    log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None], *, habits: Habits | None = None
+) -> CaseCorrections:
     """Quante correzioni servono a ogni caso per seguire il disegno; zero se lo segue gia'.
 
     ``mapping`` e' quello di ``check_conformance``: un'attivita' fuori dal disegno e' una correzione.
+    ``habits`` distingue i casi con le stesse correzioni: prima chi rompe piu' abitudini.
 
     Raises:
         ConformanceModelError: Se il BPMN non si puo' riprodurre.
@@ -414,6 +426,7 @@ def corrections_by_case(log: EventLog, bpmn_xml: str, mapping: Mapping[str, str 
             variant, _, _ = replay_variant(net, mapping, path, cases)
             outside = sum(activity in variant.unmodeled for activity in path)
             needed[path] = variant.missing + variant.remaining + outside
-    found = [(case, needed[path]) for case, path in paths.items() if path in needed]
-    found.sort(key=lambda item: (-item[1], item[0]))
+    unusual = {path: habits.broken_by(path) if habits else None for path in needed}
+    found = [CaseCorrection(case, needed[path], unusual[path]) for case, path in paths.items() if path in needed]
+    found.sort(key=lambda case: (-case.corrections, -(case.unusual_steps or 0), case.case_id))
     return CaseCorrections(block is not None, tuple(found), len(paths) - len(found))

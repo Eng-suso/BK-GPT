@@ -269,6 +269,8 @@ class ConformanceCaseResponse(BaseModel):
     case_id: str
     # I passi da togliere o aggiungere perche' il caso segua il disegno: zero se lo segue.
     corrections: int
+    # I passi insoliti rispetto al log da cui viene il disegno. ``None``: il disegno non viene da un log.
+    unusual_steps: int | None
 
 
 class ConformanceCasesResponse(BaseModel):

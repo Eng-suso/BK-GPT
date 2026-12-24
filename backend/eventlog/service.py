@@ -12,12 +12,14 @@ from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
+from typing import Any
 
 from backend.eventlog import questions, storage, workbench
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
 from backend.eventlog.documents import DocumentKind, Finding
+from backend.eventlog.habits import Habits
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
@@ -334,7 +336,16 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
-def _replay[T](replay: _Replayable, question: Callable[..., T]) -> T:
+def _habits(process_id: str) -> Habits | None:
+    """Le abitudini del log da cui e' stato ricavato il disegno del processo, se viene da un log."""
+    source = next((log for log in storage.list_event_logs(process_id) or [] if log.origin and log.mapped_at), None)
+    if source is None:
+        return None
+    _, file, mapping = mapped_log(source.id)
+    return workbench.run(file, mapping, questions.learn_habits)
+
+
+def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: Any) -> T:
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
         # motore (``_model_targets``): si riproduce lo stesso.
@@ -342,6 +353,7 @@ def _replay[T](replay: _Replayable, question: Callable[..., T]) -> T:
             replay.file, replay.mapping, question,
             bpmn_xml=get_engine().prepare_bpmn(replay.bpmn_xml),
             matches={m.activity: m.element_id for m in replay.analysis.activities.matches},
+            **choices,
         )
     except ConformanceModelError as exc:
         raise ConformanceUnavailable("model_not_replayable", str(exc)) from exc
@@ -353,14 +365,14 @@ def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> Conforma
     Raises:
         EventLogNotFound, ConformanceUnavailable: come ``conformance``.
     """
-    found = _replay(_replayable(event_log_id), questions.count_corrections)
+    replay = _replayable(event_log_id)
+    found = _replay(replay, questions.count_corrections, usual=_habits(replay.log.process_id))
     return ConformanceCasesResponse(
         total=len(found.cases),
         exact=found.exact,
         excluded_cases=found.excluded_cases,
         cases=[
-            ConformanceCaseResponse(case_id=case, corrections=corrections)
-            for case, corrections in found.cases[offset:offset + limit]
+            ConformanceCaseResponse(**asdict(case)) for case in found.cases[offset:offset + limit]
         ],
     )
 

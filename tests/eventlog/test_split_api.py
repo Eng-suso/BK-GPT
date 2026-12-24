@@ -94,6 +94,9 @@ def test_a_group_becomes_a_process_of_its_own(client):
     conformance = client.get(f"/v1/workspace/event-logs/{new_log['id']}/conformance", headers=headers)
     assert conformance.status_code == 200, conformance.text
     assert conformance.json()["fitness"] == 1.0
+    # Il disegno viene da questi casi: nessuno e' insolito rispetto a se stesso.
+    cases = client.get(f"/v1/workspace/event-logs/{new_log['id']}/conformance/cases", headers=headers).json()["cases"]
+    assert cases and {(case["corrections"], case["unusual_steps"]) for case in cases} == {(0, 0)}
     # Il log di partenza non e' toccato, e ora sa quale processo ne e' nato.
     assert client.get(f"/v1/workspace/processes/{process_id}/event-logs", headers=headers).json() == before
     groups = _groups(client, headers, log_id, column="Tipo").json()["groups"]
