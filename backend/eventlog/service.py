@@ -8,7 +8,7 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 
@@ -22,6 +22,8 @@ from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
+    ConformanceCaseResponse,
+    ConformanceCasesResponse,
     ConformanceDeviationResponse,
     ConformancePrecisionResponse,
     ConformanceStepImpactResponse,
@@ -297,19 +299,19 @@ CONFORMANCE_VARIANTS_IN_RESPONSE = 50
 CONFORMANCE_UNUSED_PATHS_IN_RESPONSE = 10
 
 
-def conformance(event_log_id: str) -> EventLogConformanceResponse:
-    """I casi reali del log riprodotti sul BPMN corrente del processo.
+@dataclass(frozen=True, slots=True)
+class _Replayable:
+    """Un log mappato e il BPMN corrente del suo processo, pronti per il replay."""
 
-    Usa il mapping delle colonne e l'abbinamento attivita'-elementi salvati
-    dall'ultimo ``apply_mapping``: e' il consulente che ha deciso quale
-    attivita' del log e' quale elemento del modello, e il replay non lo
-    ridecide.
+    log: EventLogResponse
+    file: workbench.LogFile
+    mapping: ColumnMapping
+    analysis: EventLogAnalysisResponse
+    bpmn_xml: str
+    bpmn_version_id: int | None
 
-    Raises:
-        EventLogNotFound: il log non esiste nel tenant.
-        ConformanceUnavailable: log non mappato, processo senza BPMN, o BPMN
-            che non si puo' riprodurre.
-    """
+
+def _replayable(event_log_id: str) -> _Replayable:
     # I controlli economici prima di leggere e analizzare il file.
     log = storage.get_event_log(event_log_id)
     if log is None:
@@ -324,25 +326,71 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
     xml = (model or {}).get("xml") or ""
     if not xml.strip():
         raise ConformanceUnavailable("no_model", "Il processo non ha ancora un BPMN da confrontare con il log.")
-
     log, file, mapping = mapped_log(event_log_id)
-    matches = {m.activity: m.element_id for m in analysis.activities.matches}
+    return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
+
+
+def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: int) -> T:
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
         # motore (``_model_targets``): si riproduce lo stesso.
-        result = workbench.run(
-            file, mapping, questions.replay, bpmn_xml=get_engine().prepare_bpmn(xml), matches=matches
+        return workbench.run(
+            replay.file, replay.mapping, question,
+            bpmn_xml=get_engine().prepare_bpmn(replay.bpmn_xml),
+            matches={m.activity: m.element_id for m in replay.analysis.activities.matches},
+            **choices,
         )
     except ConformanceModelError as exc:
         raise ConformanceUnavailable("model_not_replayable", str(exc)) from exc
 
+
+def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> ConformanceCasesResponse:
+    """L'aderenza di ogni caso al BPMN corrente, una pagina alla volta, i meno aderenti prima.
+
+    Raises:
+        EventLogNotFound, ConformanceUnavailable: come ``conformance``.
+    """
+    total, excluded, page = _replay(_replayable(event_log_id), questions.replay_cases, offset=offset, limit=limit)
+    return ConformanceCasesResponse(
+        total=total,
+        excluded_cases=excluded,
+        cases=[
+            ConformanceCaseResponse(
+                case_id=item.case_id,
+                fitness=item.variant.fitness,
+                fits=item.variant.fits,
+                out_of_order=list(item.variant.out_of_order),
+                waiting=list(item.variant.waiting),
+                unmodeled=list(item.variant.unmodeled),
+            )
+            for item in page
+        ],
+    )
+
+
+def conformance(event_log_id: str) -> EventLogConformanceResponse:
+    """I casi reali del log riprodotti sul BPMN corrente del processo.
+
+    Usa il mapping delle colonne e l'abbinamento attivita'-elementi salvati
+    dall'ultimo ``apply_mapping``: e' il consulente che ha deciso quale
+    attivita' del log e' quale elemento del modello, e il replay non lo
+    ridecide.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        ConformanceUnavailable: log non mappato, processo senza BPMN, o BPMN
+            che non si puo' riprodurre.
+    """
+    replay = _replayable(event_log_id)
+    result = _replay(replay, questions.replay)
+    log, analysis = replay.log, replay.analysis
+
     # Un BPMN cambiato dopo l'abbinamento si legge dalle due versioni nella risposta.
-    bpmn_version_id = (model or {}).get("version_id")
     names = {m.element_id: m.name for m in analysis.activities.unobserved_elements}
     names.update({d.element_id: d.name for d in result.deviations})
     return EventLogConformanceResponse(
         event_log=log,
-        bpmn_version_id=bpmn_version_id,
+        bpmn_version_id=replay.bpmn_version_id,
         mapping_bpmn_version_id=analysis.activities.bpmn_version_id,
         fitness=result.fitness,
         precision=ConformancePrecisionResponse(

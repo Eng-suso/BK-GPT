@@ -265,6 +265,24 @@ class EventLogConformanceResponse(BaseModel):
     warnings: list[ConformanceWarningResponse]
 
 
+class ConformanceCaseResponse(BaseModel):
+    case_id: str
+    fitness: float
+    fits: bool
+    out_of_order: list[str]
+    waiting: list[str]
+    unmodeled: list[str]
+
+
+class ConformanceCasesResponse(BaseModel):
+    """L'aderenza caso per caso, i meno aderenti prima."""
+
+    total: int
+    # I casi delle varianti piu' rare, oltre il tetto del replay.
+    excluded_cases: int
+    cases: list[ConformanceCaseResponse]
+
+
 class SaveEventLogTemplateRequest(BaseModel):
     """Salva un mapping. Con ``template_key`` aggiunge una versione a un template esistente."""
 

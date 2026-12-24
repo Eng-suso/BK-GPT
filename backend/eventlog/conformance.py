@@ -871,6 +871,72 @@ def _median_without(ordered: list[float], excluded: list[int]) -> float:
     return (nth((kept - 1) // 2) + nth(kept // 2)) / 2
 
 
+def _replay_variant(
+    net: PetriNet, mapping: Mapping[str, str | None], activities: tuple[str, ...], cases: int
+) -> tuple[VariantConformance, tuple[str, ...], bool]:
+    """Una variante sulla rete: i suoi conteggi, gli elementi riprodotti e se e' arrivata alla fine."""
+    elements: list[str] = []
+    unmodeled: list[str] = []
+    for activity in activities:
+        element = mapping.get(activity)
+        if element and element in net.by_element:
+            elements.append(element)
+        elif activity not in unmodeled:
+            unmodeled.append(activity)
+    tally, out_of_order, final = replay_trace(net, elements)
+    # Alla fine arriva un token per ogni punto in cui il disegno finisce; quelli in
+    # piu' vengono da un passo rifatto e non sono previsti: restano.
+    surplus = min(tally.missing, max(final[SINK] - 1, 0))
+    consumed = tally.consumed + max(final[SINK] - surplus, 1)
+    missing = tally.missing + (0 if final[SINK] else 1)
+    remaining_places = [p for p, c in final.items() if c and p != SINK for _ in range(c)]
+    remaining = len(remaining_places) + surplus
+    # Un token che puo' ancora arrivare alla fine da solo non aspetta nessuna attivita'.
+    waiting = tuple(dict.fromkeys(
+        net.waiting_element.get(p, p) for p in remaining_places if not (final[SINK] and net.leads_to_end(p))
+    ))
+    variant = VariantConformance(
+        activities=activities,
+        cases=cases,
+        fitness=_fitness(tally.produced, consumed, missing, remaining),
+        produced=tally.produced,
+        consumed=consumed,
+        missing=missing,
+        remaining=remaining,
+        out_of_order=tuple(out_of_order),
+        waiting=waiting,
+        unmodeled=tuple(unmodeled),
+    )
+    return variant, tuple(elements), final[SINK] > 0
+
+
+@dataclass(frozen=True, slots=True)
+class CaseConformance:
+    case_id: str
+    variant: VariantConformance
+
+
+def conformance_by_case(
+    log: EventLog, bpmn_xml: str, mapping: Mapping[str, str | None], *, max_variants: int = DEFAULT_MAX_VARIANTS
+) -> tuple[list[CaseConformance], int]:
+    """L'aderenza di ogni caso, i meno aderenti prima, e quanti casi restano fuori dal tetto di varianti.
+
+    Lo stesso replay di ``check_conformance``, caso per caso.
+
+    Raises:
+        ConformanceModelError: Se il BPMN non si puo' riprodurre.
+    """
+    net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
+    paths = {case: tuple(event.activity for event in events) for case, events in log.cases().items()}
+    kept = {
+        activities: _replay_variant(net, mapping, activities, cases)[0]
+        for activities, cases in Counter(paths.values()).most_common(max_variants)
+    }
+    found = [CaseConformance(case, kept[activities]) for case, activities in paths.items() if activities in kept]
+    found.sort(key=lambda item: (item.variant.fitness, item.case_id))
+    return found, len(paths) - len(found)
+
+
 def check_conformance(
     log: EventLog,
     bpmn_xml: str,
@@ -916,55 +982,23 @@ def check_conformance(
         warnings.append(ConformanceWarning("mapped_to_non_activity", {"activities": ", ".join(off_process)}))
 
     for activities, cases in kept:
-        elements: list[str] = []
-        unmodeled: list[str] = []
-        for activity in activities:
-            element = mapping.get(activity)
-            if element and element in known:
-                elements.append(element)
-            elif activity not in unmodeled:
-                unmodeled.append(activity)
+        variant, elements, ended = _replay_variant(net, mapping, activities, cases)
         observed.update(elements)
-        replayed[tuple(elements)] += cases
-        tally, out_of_order, final = replay_trace(net, elements)
-        # Alla fine arriva un token per ogni punto in cui il disegno finisce; quelli in
-        # piu' vengono da un passo rifatto e non sono previsti: restano.
-        surplus = min(tally.missing, max(final[SINK] - 1, 0))
-        consumed = tally.consumed + max(final[SINK] - surplus, 1)
-        missing = tally.missing + (0 if final[SINK] else 1)
-        if final[SINK]:
+        replayed[elements] += cases
+        if ended:
             finished.add(activities)
-        remaining_places = [p for p, c in final.items() if c and p != SINK for _ in range(c)]
-        remaining = len(remaining_places) + surplus
-        # Un token che puo' ancora arrivare alla fine da solo non aspetta nessuna attivita'.
-        waiting_elements = tuple(dict.fromkeys(
-            net.waiting_element.get(p, p) for p in remaining_places if not (final[SINK] and net.leads_to_end(p))
-        ))
-
-        variant = VariantConformance(
-            activities=activities,
-            cases=cases,
-            fitness=_fitness(tally.produced, consumed, missing, remaining),
-            produced=tally.produced,
-            consumed=consumed,
-            missing=missing,
-            remaining=remaining,
-            out_of_order=tuple(out_of_order),
-            waiting=waiting_elements,
-            unmodeled=tuple(unmodeled),
-        )
         results.append(variant)
-        for name in unmodeled:
+        for name in variant.unmodeled:
             unmodeled_cases[name] += cases
-        for element in set(out_of_order):
+        for element in set(variant.out_of_order):
             out_of_order_cases[element] += cases
-        for element in waiting_elements:
+        for element in variant.waiting:
             waiting_cases[element] += cases
-        for element in set(out_of_order) | set(waiting_elements):
+        for element in set(variant.out_of_order) | set(variant.waiting):
             affected_cases[element] += cases
         if variant.fits:
             fitting += cases
-        for index, value in enumerate((tally.produced, consumed, missing, remaining)):
+        for index, value in enumerate((variant.produced, variant.consumed, variant.missing, variant.remaining)):
             totals[index] += value * cases
 
     deviations = tuple(

@@ -37,6 +37,15 @@ def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None])
     return conformance.check_conformance(log, bpmn_xml, matches)
 
 
+def replay_cases(
+    prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None], offset: int, limit: int
+) -> tuple[int, int, list[conformance.CaseConformance]]:
+    """Casi riprodotti, casi esclusi e una pagina dei primi, dal meno aderente."""
+    log, _, _ = prepared.mapped()
+    found, excluded = conformance.conformance_by_case(log, bpmn_xml, matches)
+    return len(found), excluded, found[offset:offset + limit]
+
+
 def check_rules(prepared: Prepared, **choices: Any) -> rules.RulesReport:
     log, mapping, _ = prepared.mapped()
     return rules.check_rules(log, prepared.table, mapping, **choices)

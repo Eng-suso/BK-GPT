@@ -447,6 +447,16 @@ def test_conformance_replays_the_cases_on_the_process_model(client):
     # Due casi non bastano per dire una durata tipica.
     assert body["step_impacts"] == []
 
+    # Caso per caso, il meno aderente prima: gli stessi due esiti.
+    url = f"/v1/workspace/event-logs/{log_id}/conformance/cases"
+    listed = client.get(url, headers=headers).json()
+    assert (listed["total"], listed["excluded_cases"]) == (2, 0)
+    assert [(case["case_id"], case["fits"]) for case in listed["cases"]] == [("PO-2 · 1", False), ("PO-1 · 1", True)]
+    by_path = {len(variant["activities"]): variant["fitness"] for variant in body["variants"]}
+    assert [case["fitness"] for case in listed["cases"]] == [by_path[2], by_path[3]]
+    assert client.get(url, params={"offset": 1}, headers=headers).json()["cases"] == listed["cases"][1:]
+    assert client.get(url, headers=_tenant()).status_code == 404
+
 
 def test_conformance_of_another_tenant_log_is_not_found(client):
     headers = _tenant()
