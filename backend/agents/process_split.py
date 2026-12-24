@@ -49,7 +49,7 @@ def propose_split(plan: ProcessUnderstanding) -> SplitProposal:
     phases = plan.structure.phases if plan.structure else []
     if not phases:
         return _single("Il lavoro si legge in un disegno solo.")
-    leaders = _leading_units(plan, phases)
+    leaders = leading_units(plan, phases)
     groups: list[list[int]] = []
     for index, phase in enumerate(phases):
         # Una fase di pochi passaggi, o senza un'unita' che la guidi, resta con quella prima.
@@ -89,7 +89,7 @@ def _name(phases: list[ProcessPhase]) -> str:
     return max(phases, key=lambda phase: len(phase.step_ids)).label
 
 
-def _leading_units(plan: ProcessUnderstanding, phases: list[ProcessPhase]) -> list[str | None]:
+def leading_units(plan: ProcessUnderstanding, phases: list[ProcessPhase]) -> list[str | None]:
     """Per ogni fase l'unita' interna che svolge piu' passaggi, contata una volta per passaggio."""
     kinds = {actor.id: actor.kind for actor in plan.actors}
     names = {actor.id: actor.label for actor in plan.actors if actor.kind not in _NOT_A_UNIT}
