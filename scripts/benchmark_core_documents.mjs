@@ -65,6 +65,14 @@ try {
       await settled();
     }
     read.with_amounts = await outcome();
+    const once = step.getByRole("checkbox", { name: "Conteggio unico dei documenti ripetuti" });
+    if (await once.count()) {
+      read.copies = flat(await step.getByText(/già presenti nello stesso caso/).allInnerTexts());
+      await once.click();
+      await page.waitForTimeout(300);
+      await settled();
+      read.counted_once = await outcome();
+    }
   }
   const how = step.getByText("Come sono stati abbinati");
   if (await how.count()) await how.first().click();

@@ -1,6 +1,6 @@
 {
   "file": "acquisti",
-  "process": "http://127.0.0.1:3030/projects/acquisti-2026-12-24t13-36-45-progetto/processes/acquisti-17",
+  "process": "http://127.0.0.1:3030/projects/acquisti-2026-12-24t14-00-47-progetto/processes/acquisti-33",
   "recognized": {
     "case": [
       "case"
@@ -18,35 +18,48 @@
   ],
   "without_amounts": {
     "tiles": [
-      "Abbinati 20% 385 di 1941",
-      "Tempo di solito (mediana) 3g 4h 9 su 10 entro 8g 8h"
+      "Abbinati 100% 1941 di 1941",
+      "Tempo di solito (mediana) 4g 6h 9 su 10 entro 10g 12h"
     ],
     "found": [
-      "Più «Execute Payment» che «Create Invoice Receipt» 79 casi Può essere un acconto, una rata o un doppione. Il file non dice quale va con quale.",
-      "Più «Create Invoice Receipt» che «Execute Payment» 520 casi Uno può coprirne più d'uno, come una fattura mensile. Il file non dice quali."
+      "Più «Execute Payment» per lo stesso numero 79 casi Può essere un doppione o un pagamento a rate."
     ],
     "proofs": [
-      "Uno per tipo nel caso: l'unico abbinamento possibile277",
-      "Tanti quanti: il primo con il primo, dedotto dall'ordine108"
+      "Stesso numero di documento: certo1941"
     ]
   },
   "amounts": [
-    "Importi e quantità Confronto tra i totali dei documenti di ogni caso. L'importo abbina anche un documento a più documenti, se la combinazione possibile è una sola. Importo o quantità Nessun confronto invoice amount"
+    "Importi e quantità Confronto tra i totali dei documenti di ogni caso. L'importo abbina anche un documento a più documenti, se la combinazione possibile è una sola. Importo o quantità Nessun confronto amount"
   ],
   "with_amounts": {
     "tiles": [
-      "Abbinati 20% 385 di 1941",
+      "Abbinati 100% 1941 di 1941",
       "Totali coincidenti 35% 328 di 927 casi",
-      "Tempo di solito (mediana) 3g 4h 9 su 10 entro 8g 8h"
+      "Tempo di solito (mediana) 4g 6h 9 su 10 entro 10g 12h"
     ],
     "found": [
       "Totale «Execute Payment» superiore a «Create Invoice Receipt» 79 casi Differenza oltre la tolleranza impostata.",
-      "Totale «Execute Payment» inferiore a «Create Invoice Receipt» 520 casi Differenza oltre la tolleranza impostata: importo residuo o documento parziale.",
-      "Importi compatibili con più abbinamenti 599 casi Più combinazioni di documenti danno lo stesso totale: abbinamento non determinabile."
+      "Più «Execute Payment» per lo stesso numero 79 casi Può essere un doppione o un pagamento a rate.",
+      "Totale «Execute Payment» inferiore a «Create Invoice Receipt» 520 casi Differenza oltre la tolleranza impostata: importo residuo o documento parziale."
     ],
     "proofs": [
-      "Importo coincidente: unica combinazione possibile277",
-      "Tanti quanti: il primo con il primo, dedotto dall'ordine108"
+      "Stesso numero di documento: certo1941"
+    ]
+  },
+  "copies": [
+    "1253 registrazioni con numero e importo già presenti nello stesso caso"
+  ],
+  "counted_once": {
+    "tiles": [
+      "Abbinati 100% 1941 di 1941",
+      "Totali coincidenti 100% 927 di 927 casi",
+      "Tempo di solito (mediana) 4g 6h 9 su 10 entro 10g 12h"
+    ],
+    "found": [
+      "Più «Execute Payment» per lo stesso numero 79 casi Può essere un doppione o un pagamento a rate."
+    ],
+    "proofs": [
+      "Stesso numero di documento: certo1941"
     ]
   }
 }

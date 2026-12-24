@@ -244,6 +244,36 @@ if (only.includes("times")) {
   await shot("12-tempi", times.getByRole("region", { name: PAIRS[0].join(" → ") }));
 }
 
+// I due tipi di regola che il report non usa: attività incompatibili e sequenza immediata.
+if (only.includes("kinds")) {
+  const rules = dock.getByRole("region", { name: "Regole", exact: true });
+  const checked = () => dock.locator('section[aria-label="Regole"]:not([aria-busy])').waitFor({ timeout: LONG });
+  await goTo("Regole");
+  await rules.waitFor();
+  await checked();
+  screen.kinds = [];
+  for (const [kind, labels, steps] of [
+    ["not_together", ["Prima attività", "Seconda attività"], ["Delete Purchase Order Item", "Clear Invoice"]],
+    ["right_after", ["Attività iniziale", "Attività immediatamente successiva"], ["Remove Payment Block", "Clear Invoice"]],
+  ]) {
+    const cards = rules.locator(".sim-rules > li");
+    const before = await cards.count();
+    await step(kind, async () => {
+      await rules.getByRole("button", { name: "Configura regola" }).click();
+      const form = rules.getByRole("region", { name: "Configura regola" }).locator("form");
+      const field = (name) => form.locator("label").filter({ has: page.getByText(name, { exact: true }) }).locator("select").first();
+      await field("Tipo di regola").selectOption(kind);
+      for (const [index, label] of labels.entries()) await field(label).selectOption(steps[index]);
+      await shot(`15-${kind}-modulo`, form);
+      await form.getByRole("button", { name: "Salva e verifica" }).click();
+      await cards.nth(before).waitFor({ timeout: LONG });
+      await checked();
+    });
+    screen.kinds.push(flat([await cards.nth(before).innerText()])[0]);
+    await shot(`16-${kind}`, cards.nth(before));
+  }
+}
+
 // Scostamenti per impatto e lotti, a parita' dei gruppi del report.
 if (only.includes("diagnostics")) {
   const wanted = dock.getByRole("group", { name: "Scostamenti per impatto" });
