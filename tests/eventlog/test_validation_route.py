@@ -85,7 +85,7 @@ def test_twins_are_compared_together_only_when_the_log_has_one_name_for_them(mon
         "sameNameActivities": [{"name": "Approva", "els": ["T1", "T2"]}],
     }}
 
-    assert [event.activity for event in fidelity._simulated_log(run, 1, observed).events] == expected
+    assert [event.activity for event in fidelity.simulated_log(run, 1, observed).events] == expected
 
 
 def test_a_twin_is_recognized_even_when_the_one_the_log_matched_never_ran(monkeypatch):
@@ -96,4 +96,4 @@ def test_a_twin_is_recognized_even_when_the_one_the_log_matched_never_ran(monkey
         "sameNameActivities": [{"name": "Approva", "els": ["T1", "T2"]}],
     }}
 
-    assert [event.activity for event in fidelity._simulated_log(run, 1, {"Approva": "T1"}).events] == ["T1"]
+    assert [event.activity for event in fidelity.simulated_log(run, 1, {"Approva": "T1"}).events] == ["T1"]

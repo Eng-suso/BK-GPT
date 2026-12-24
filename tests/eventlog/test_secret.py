@@ -35,6 +35,7 @@ from backend.eventlog.mapping import ColumnMapping, TimestampFormat, apply_mappi
 from backend.eventlog.readers import Table, read_table
 from backend.eventlog.rules import Rule, check_rules
 from backend.eventlog.split import split_groups
+from backend.simulation.drawing_effects import rule_effect
 from scripts.documents_reference import flat, outcomes
 from tests.eventlog.test_discovery import _allows, build_petri_net
 
@@ -255,7 +256,9 @@ def test_m5b_the_passage_between_two_logs(dice: random.Random) -> None:
     assert link == turned and swapped is False and turned_swapped is True
 
     kinds = Counter(kind for kind, _ in truth.values())
-    assert (link.order, link.after, link.during, link.before) == ("clear", kinds["after"], kinds["during"], kinds["before"])
+    # Il verso e' chiaro se almeno quattro ordini su cinque cominciano dal primo file: il caso puo' darne di meno.
+    order = "clear" if kinds["before"] * 5 <= len(truth) else "mixed"
+    assert (link.order, link.after, link.during, link.before) == (order, kinds["after"], kinds["during"], kinds["before"])
     assert link.wait.typical == pytest.approx(median(waits)) and link.wait.average == pytest.approx(fmean(waits))
     assert link.received.linked == link.received.cases == len(truth)
     for side in (link.sent, link.received):
@@ -277,3 +280,51 @@ def test_m5b_unrelated_logs_are_not_linked(dice: random.Random) -> None:
                 for n in range(60) for _ in range(dice.randint(1, 3))]
 
     assert find_link(read_codes(*_read(rows("AX")), MAPPING), read_codes(*_read(rows("BY")), MAPPING)) is None
+
+
+# M7. La proposta disegnata, sui casi simulati -----------------------------------
+
+
+def test_m7_the_rules_before_and_after_the_change(dice: random.Random) -> None:
+    """La proposta toglie un passo e ne rinomina un altro: l'esito e' quello contato a mano sui due elenchi."""
+    names = {"a": "Verifica", "b": "Firma", "c": "Archivia"}
+    gone = dice.choice([None, "a", "b"])
+
+    def cases(steps: str) -> list[Row]:
+        # Tutti passano da «inizio»: un caso senza passi non lascerebbe righe da nessuna parte.
+        rows = []
+        for case in range(60):
+            moments = sorted(dice.sample(range(300_000), dice.randint(1, 5)))
+            rows += [(f"c{case}", step, at, "", "") for step, at in zip(["inizio", *(dice.choice(steps) for _ in moments[1:])], moments, strict=True)]
+        return rows
+
+    today = cases("abc")
+    proposed = cases("".join(step for step in "abc" if step != gone))
+    log, _ = _read(today)
+    other, _ = _read([(case, names.get(step, step), *rest) for case, step, *rest in proposed])  # type: ignore[misc]
+    in_proposed = {step: name for step, name in names.items() if step != gone}
+
+    def count(rows: list[Row], kind: str) -> tuple[int, int]:
+        broken = asked = 0
+        for events in _by_case(rows).values():
+            when = {step: [at for _, name, at, *_ in events if name == step] for step in "abc"}
+            if kind == "must_happen":
+                asked, broken = asked + 1, broken + (not when["a"])
+            elif kind == "at_most":
+                asked, broken = asked + 1, broken + (len(when["a"]) > 1)
+            elif kind == "before" and when["b"]:
+                asked, broken = asked + 1, broken + (not when["a"] or min(when["a"]) > min(when["b"]))
+            elif kind == "after" and when["a"]:
+                asked, broken = asked + 1, broken + (not when["b"] or max(when["b"]) < max(when["a"]))
+        return broken, asked
+
+    for rule in (Rule(kind="must_happen", step="a"), Rule(kind="at_most", step="a", times=1),
+                 Rule(kind="before", step="a", other="b"), Rule(kind="after", step="a", other="b")):
+        found = rule_effect(rule, log, other, in_today=lambda step: step, in_proposed=in_proposed.get)
+        before, after = count(today, rule.kind), count(proposed, rule.kind)
+        assert found.today is not None and found.proposed is not None
+        assert (found.today.violated, found.today.cases) == before
+        assert (found.proposed.violated, found.proposed.cases) == after
+        assert (found.status == "kept") == (after[0] == 0 and (after[1] > 0 or before[1] == 0))
+        if after[0] and not before[0]:
+            assert found.status == "broken"

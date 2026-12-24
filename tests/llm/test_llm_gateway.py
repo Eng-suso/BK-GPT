@@ -477,6 +477,7 @@ class TestIlRegistroDeiCompiti:
         for task in (
             LlmTask.PLAN_EXTRACTION,
             LlmTask.PLAN_UNIFICATION,
+            LlmTask.PLAN_STRUCTURE,
             LlmTask.CONFORMANCE_AUDIT,
         ):
             assert profile_for(task).retry is False

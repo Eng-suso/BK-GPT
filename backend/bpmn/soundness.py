@@ -103,11 +103,16 @@ def analyze_control_flow(model: BPMNSemanticModel) -> ControlFlowReport:
         report.errors.append(ControlFlowIssue("no_start_event", None, None, "il processo non ha un evento iniziale."))
     if not ends:
         report.errors.append(ControlFlowIssue("no_end_event", None, None, "il processo non ha un evento finale."))
-    if len(starts) > 1:
+    # Un sottoprocesso ha il suo inizio: piu' d'uno conta solo nello stesso disegno.
+    per_view: dict[str | None, int] = {}
+    for start in starts:
+        view = nodes_by_id[start].parentId
+        per_view[view] = per_view.get(view, 0) + 1
+    if max(per_view.values(), default=0) > 1:
         report.warnings.append(
             ControlFlowIssue(
                 "multiple_start_events", None, None,
-                f"il processo ha {len(starts)} eventi iniziali: verificare che sia voluto.",
+                f"il processo ha {max(per_view.values())} eventi iniziali: verificare che sia voluto.",
             )
         )
 

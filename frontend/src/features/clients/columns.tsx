@@ -1,4 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
+import { firstBrief } from "@/lib/brief";
 import type { TFunction } from "i18next";
 import { Archive, ArrowRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
@@ -68,7 +69,7 @@ export function buildClientColumns(
       header: t("list.columns.nextActivity"),
       cell: ({ getValue }) => (
         <span className="block max-w-[260px] truncate text-foreground">
-          {getValue<string>()}
+          {firstBrief(getValue<string>())}
         </span>
       ),
     },

@@ -95,7 +95,20 @@ def setup_api_error_handlers(app: FastAPI) -> None:
         request.state.request_id = request_id
         request.state.started_at = perf_counter()
 
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception as exc:  # noqa: BLE001 - confine HTTP: risposta 500 esplicita
+            # Starlette risponde ai guasti imprevisti fuori da ogni middleware, CORS
+            # compreso: senza intestazioni il browser legge «rete irraggiungibile»
+            # e la causa sparisce. Qui la risposta passa ancora dal CORS.
+            logger.exception("guasto non gestito (request_id=%s)", request_id)
+            return api_error_response(
+                request,
+                status_code=500,
+                code="server_error",
+                message="Errore interno del server.",
+                detail=exc.__class__.__name__,
+            )
         response.headers[REQUEST_ID_HEADER] = request_id
         return response
 

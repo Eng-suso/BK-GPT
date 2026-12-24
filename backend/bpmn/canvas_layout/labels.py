@@ -33,7 +33,7 @@ def _branch_label(points, width, height, boxes, labels, routes, container, lane_
     candidates = []
     for a, b in pairwise(points):
         cx, cy = (a[0]+b[0])/2, (a[1]+b[1])/2
-        for gap in (8, 20, 36, 52, 68, 100, 140):
+        for gap in (8, 14, 20, 36, 52, 68, 100, 140):
             if a[1] == b[1]:
                 candidates += [Box(cx-width/2, cy-height-gap, width, height), Box(cx-width/2, cy+gap, width, height)]
             else:
@@ -44,7 +44,7 @@ def _branch_label(points, width, height, boxes, labels, routes, container, lane_
     for a, b in pairwise(points):
         cx, cy = (a[0]+b[0])/2, (a[1]+b[1])/2
         for shift in (24, -24, 48, -48, 72, -72, 96, -96):
-            for gap in (8, 20, 36, 52, 68, 100, 140):
+            for gap in (8, 14, 20, 36, 52, 68, 100, 140):
                 if a[1] == b[1]:
                     candidates += [Box(cx+shift-width/2, cy-height-gap, width, height), Box(cx+shift-width/2, cy+gap, width, height)]
                 else:

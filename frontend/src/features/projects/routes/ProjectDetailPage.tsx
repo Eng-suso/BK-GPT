@@ -2,30 +2,24 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  AlertTriangle,
   Archive,
   ArrowRight,
   FileText,
   MessageSquare,
   MoreHorizontal,
-  Package,
   Pencil,
   Plus,
-  Target,
   Trash2,
+  Upload,
 } from "lucide-react";
 import type { TFunction } from "i18next";
 
 import { PageHeader } from "@/components/layout";
-import { ProgressBar, NavRow, Meter } from "@/components/data";
+import { NavRow, Meter } from "@/components/data";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { HttpError } from "@/lib/http";
 import { StatusIndicator } from "@/components/status";
-import {
-  DetailPanel,
-  DetailPanelKeyValue,
-  DetailPanelSection,
-} from "@/components/panel";
+import { DetailPanel } from "@/components/panel";
 import { Button } from "@/ui/button";
 import {
   DropdownMenu,
@@ -39,7 +33,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { ROUTES } from "@/app/routes";
 import { cn } from "@/lib/utils";
 import { useHorizontalOverflow } from "@/lib/hooks/useHorizontalOverflow";
-import { formatDateRange } from "@/lib/date";
 import { ChatExperience } from "@/features/chat/ChatExperience";
 import {
   RecordLifecycleDialog,
@@ -54,7 +47,16 @@ import {
   useProjectSourcesQuery,
   useProjectDecisionsQuery,
 } from "../api";
-import { MilestoneTracker } from "../components/MilestoneTracker";
+import {
+  Deliverables,
+  Milestones,
+  NextSteps,
+  Objective,
+  OpenIssues,
+  ProjectFrame,
+  ProjectStanding,
+} from "../components/ProjectSections";
+import { SourceUploadDialog } from "../components/SourceUploadDialog";
 import { SourcesPanel } from "../components/SourcesPanel";
 import { ProcessFormDialog } from "../components/ProcessFormDialog";
 import { ProjectFormDialog } from "../components/ProjectFormDialog";
@@ -72,7 +74,7 @@ import {
  */
 export function ProjectDetailPage(): React.JSX.Element {
   const { projectId = "" } = useParams();
-  const { t, i18n } = useTranslation("projects");
+  const { t } = useTranslation("projects");
   // Il vocabolario del ciclo di vita vive in `common`: e' lo stesso per cliente,
   // progetto e processo, e va detto con le stesse parole ovunque si agisca.
   const { t: tCommon } = useTranslation("common");
@@ -81,6 +83,8 @@ export function ProjectDetailPage(): React.JSX.Element {
   const [formOpen, setFormOpen] = useState(false);
   // Nuova `key` a ogni apertura: il form riparte dal progetto appena caricato.
   const [formSession, setFormSession] = useState(0);
+  // Della pagina, non della panoramica: cambiare scheda non butta via un caricamento a meta'.
+  const [uploading, setUploading] = useState(false);
   const openForm = useCallback(() => {
     setFormSession((session) => session + 1);
     setFormOpen(true);
@@ -292,7 +296,7 @@ export function ProjectDetailPage(): React.JSX.Element {
               sources={sourcesQ.data ?? []}
               onOpenProcess={openProcess}
               onOpenSources={() => setTab("sources")}
-              onEdit={openForm}
+              onUpload={() => setUploading(true)}
             />
           </TabsContent>
           <TabsContent value="chat" className="min-h-0 flex-1">
@@ -332,88 +336,27 @@ export function ProjectDetailPage(): React.JSX.Element {
           tab !== "chat" && "panel:flex panel:overflow-y-auto",
         )}
       >
-        {/* Riepilogo: solo cio' che il record dice davvero. Le milestone si
-            contano, non si colorano a caso: segnarle sta nella panoramica, dove
-            c'e' spazio per la riga intera e per la data. */}
-        <DetailPanelSection title={t("detail.panel.summary")}>
-          <DetailPanelKeyValue
-            rows={[
-              {
-                label: t("detail.panel.lead"),
-                value: project.lead || t("list.owner.unassignedLead"),
-              },
-              {
-                label: t("detail.panel.dates"),
-                value:
-                  formatDateRange(
-                    project.startDate,
-                    project.endDate,
-                    i18n.language,
-                  ) || t("detail.panel.noDates"),
-              },
-              { label: t("list.columns.phase"), value: project.phase },
-              {
-                label: t("list.columns.status"),
-                value: (
-                  <StatusIndicator
-                    tone={projectStatusTone(project.status)}
-                    label={project.status}
-                  />
-                ),
-              },
-              {
-                label: t("detail.actions.estimate"),
-                value: <ProgressBar value={project.progress} label={t("detail.actions.estimate")} width={72} />,
-              },
-              {
-                label: t("detail.panel.milestones"),
-                value:
-                  project.milestones.length === 0
-                    ? "—"
-                    : t("detail.milestones.reached", {
-                        done: project.milestones.filter(
-                          (milestone) => milestone.status === "done",
-                        ).length,
-                        total: project.milestones.length,
-                      }),
-              },
-              {
-                label: t("list.columns.processes"),
-                value: String(
-                  project.processes || project.processItems.length,
-                ),
-              },
-              {
-                label: t("detail.tabs.sources"),
-                value: String(sourcesQ.data?.length ?? 0),
-              },
-            ]}
-          />
-        </DetailPanelSection>
-
-        {tab !== "overview" && project.nextStep && (
-          <DetailPanelSection title={t("detail.panel.nextStep")}>
-            <p className="text-xs leading-relaxed text-foreground">{project.nextStep}</p>
-          </DetailPanelSection>
-        )}
-
-        {tab !== "overview" && project.openIssues.length > 0 && (
-          <DetailPanelSection title={t("detail.panel.openIssues")}>
-            <BulletList
-              items={project.openIssues}
-              icon={AlertTriangle}
-              iconClassName="text-[var(--color-status-warning)]"
-            />
-          </DetailPanelSection>
-        )}
-
-        {tab !== "overview" && project.deliverables.length > 0 && (
-          <DetailPanelSection title={t("detail.panel.deliverables")}>
-            <BulletList items={project.deliverables} icon={Package} />
-          </DetailPanelSection>
-        )}
+        {/* A che punto siamo, chi e quando. I conteggi (processi, fonti, tappe)
+            stanno gia' nelle schede: ripeterli qui era rumore. */}
+        <div className="flex flex-col gap-5 pb-6">
+          <ProjectStanding project={project} />
+          <ProjectFrame project={project} />
+          {tab !== "overview" && (
+            <>
+              <NextSteps project={project} />
+              <OpenIssues project={project} />
+            </>
+          )}
+        </div>
       </DetailPanel>
 
+      <SourceUploadDialog
+        open={uploading}
+        onOpenChange={setUploading}
+        projectId={project.id}
+        client={{ id: project.clientId, name: project.client }}
+        processes={project.processItems}
+      />
       <ProjectFormDialog
         key={formSession}
         open={formOpen}
@@ -440,15 +383,7 @@ export function ProjectDetailPage(): React.JSX.Element {
   );
 }
 
-/**
- * Displays the project's objective, recent processes, and recent decisions.
- *
- * @param project - The project whose overview content is displayed
- * @param decisions - Decisions associated with the project
- * @param onOpenProcess - Handles selection of a process
- * @param onEdit - Opens the project objective editor
- */
-
+/** La panoramica: a che punto siamo e cosa fare, poi la mappa, poi il resto dell'incarico. */
 function OverviewTab({
   project,
   decisions,
@@ -456,7 +391,7 @@ function OverviewTab({
   sources,
   onOpenProcess,
   onOpenSources,
-  onEdit,
+  onUpload,
 }: {
   project: Project;
   decisions: React.ReactNode;
@@ -464,34 +399,55 @@ function OverviewTab({
   sources: ProjectSource[];
   onOpenProcess: (p: ProjectProcess) => void;
   onOpenSources: () => void;
-  onEdit: () => void;
+  onUpload: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
   return (
     <div className="flex flex-col gap-6">
+      <div className="ui-surface ui-surface-panel grid gap-x-8 gap-y-5 p-4 md:grid-cols-2 xl:grid-cols-3 panel:grid-cols-2">
+        <NextSteps project={project} />
+        <OpenIssues project={project} />
+        <ProjectStanding project={project} className="panel:hidden" />
+      </div>
       <ProjectProcessOverview project={project} />
-      <section className="ui-surface ui-surface-panel flex flex-col gap-3 p-4 [overflow-wrap:anywhere]">
-        <div>
-          <h2 className="eyebrow">{t("detail.panel.nextStep")}</h2>
-          {project.nextStep.trim() ? (
-            <p className="mt-1 text-base font-semibold">{project.nextStep}</p>
-          ) : (
-            <Button variant="outline" size="sm" onClick={onEdit}>{t("detail.actions.setNext")}</Button>
-          )}
-        </div>
-        {project.openIssues.length > 0 && (
-          <div>
-            <h3 className="eyebrow">{t("detail.panel.openIssues")}</h3>
-            <BulletList items={project.openIssues} icon={AlertTriangle} />
-          </div>
-        )}
-      </section>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Block title={t("detail.overview.decisions")} action={
-          <Button variant="ghost" size="sm" onClick={onDecisions}>
-            {t("detail.decisions.all")} <ArrowRight />
-          </Button>
-        }>
+        <Milestones project={project} />
+        <Deliverables project={project} />
+        <Block
+          title={t("detail.overview.sources")}
+          action={
+            <div className="flex items-center gap-1">
+              {sources.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={onOpenSources}>
+                  {t("detail.sources.seeAll", { count: sources.length })}
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={onUpload}>
+                <Upload aria-hidden /> {t("detail.sources.add")}
+              </Button>
+            </div>
+          }
+        >
+          {sources.length === 0 ? (
+            <EmptyState variant="inline" title={t("detail.sources.empty")} description={t("detail.sources.emptyDescription")} />
+          ) : (
+            sources.slice(0, 5).map((source) => (
+              <div key={source.id} className="flex items-center gap-2 border-b border-border/60 py-2 text-xs last:border-b-0">
+                <FileText aria-hidden className="size-3.5 flex-none text-muted-foreground" />
+                <span className="min-w-0 truncate text-foreground">{source.name}</span>
+                <span className="ml-auto flex-none text-micro text-muted-foreground">{source.type}</span>
+              </div>
+            ))
+          )}
+        </Block>
+        <Block
+          title={t("detail.overview.decisions")}
+          action={
+            <Button variant="ghost" size="sm" onClick={onDecisions}>
+              {t("detail.decisions.all")} <ArrowRight />
+            </Button>
+          }
+        >
           {decisions}
         </Block>
         <Block title={t("detail.overview.processes")}>
@@ -507,172 +463,20 @@ function OverviewTab({
                 meta={`${p.stage} · ${p.owner}`}
                 trailing={
                   <>
-                    <Meter
-                      label={t("detail.actions.coverage", { name: p.name })}
-                      value={p.readiness}
-                      showValue={false}
-                      height={4}
-                      className="w-16"
-                    />
-                    <b className="text-xs tabular-nums text-foreground">
-                      {Math.round(p.readiness / 10)}/10
-                    </b>
+                    <Meter label={t("detail.actions.coverage", { name: p.name })} value={p.readiness} showValue={false} height={4} className="w-16" />
+                    <b className="text-xs tabular-nums text-foreground">{Math.round(p.readiness / 10)}/10</b>
                   </>
                 }
               />
             ))
           )}
         </Block>
-
-      </div>
-
-      <ObjectiveBlock objective={project.objective} onEdit={onEdit} />
-
-      <Block title={t("detail.overview.milestones")}>
-        <MilestoneTracker
-          projectId={project.id}
-          milestones={project.milestones}
-        />
-      </Block>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Le fonti si vedevano solo nella loro scheda. Su cosa poggia il
-            lavoro e' contesto di panoramica, non un archivio separato. */}
-        <Block
-          title={t("detail.overview.sources")}
-          action={
-            sources.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-mt-1 h-7 px-2 text-xs"
-                onClick={onOpenSources}
-              >
-                {t("detail.sources.seeAll", { count: sources.length })}
-              </Button>
-            )
-          }
-        >
-          {sources.length === 0 ? (
-            <EmptyState
-              variant="inline"
-              title={t("detail.sources.empty")}
-              description={t("detail.sources.emptyDescription")}
-            />
-          ) : (
-            sources.slice(0, 5).map((source) => (
-              <div
-                key={source.id}
-                className="flex items-center gap-2 border-b border-border/60 py-2 text-xs last:border-b-0"
-              >
-                <FileText
-                  aria-hidden
-                  className="size-3.5 flex-none text-muted-foreground"
-                />
-                <span className="min-w-0 truncate text-foreground">
-                  {source.name}
-                </span>
-                <span className="ml-auto flex-none text-micro text-muted-foreground">
-                  {source.type}
-                </span>
-              </div>
-            ))
-          )}
-        </Block>
-
-        <Block title={t("detail.overview.deliverables")}>
-          {project.deliverables.length === 0 ? (
-            <EmptyState
-              variant="inline"
-              title={t("detail.deliverables.empty")}
-            />
-          ) : (
-            <BulletList items={project.deliverables} icon={Package} />
-          )}
-        </Block>
+        <div className="flex flex-col gap-6">
+          <Objective project={project} />
+          <ProjectFrame project={project} className="panel:hidden" />
+        </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Renders a short list of record entries, one line each.
- *
- * @param items - The entries to list
- * @param icon - The icon standing for this kind of entry
- * @param iconClassName - Extra classes for the icon, to tone it
- * @returns The list element
- */
-function BulletList({
-  items,
-  icon: Icon,
-  iconClassName,
-}: {
-  items: string[];
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
-  iconClassName?: string;
-}): React.JSX.Element {
-  return (
-    <ul className="flex flex-col">
-      {items.map((item, index) => (
-        <li
-          key={`${item}-${index}`}
-          className="flex items-start gap-2 border-b border-border/60 py-2 text-xs leading-relaxed text-foreground last:border-b-0"
-        >
-          <Icon
-            aria-hidden
-            className={cn(
-              "mt-0.5 size-3.5 flex-none text-muted-foreground",
-              iconClassName,
-            )}
-          />
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * Displays the project objective and provides an action to edit or add it.
- *
- * @param objective - The current project objective, if available
- * @param onEdit - Called when the edit or add action is selected
- */
-function ObjectiveBlock({
-  objective,
-  onEdit,
-}: {
-  objective: string;
-  onEdit: () => void;
-}): React.JSX.Element {
-  const { t } = useTranslation("projects");
-  return (
-    <section className="flex flex-col ui-surface ui-surface-panel p-4">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="eyebrow flex items-center gap-1.5">
-          <Target className="size-3.5" />
-          {t("detail.overview.objective")}
-        </h3>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-mt-1 h-7 px-2 text-xs"
-          onClick={onEdit}
-        >
-          <Pencil /> {objective ? t("detail.actions.edit") : t("detail.objective.add")}
-        </Button>
-      </div>
-      {objective ? (
-        <p className="mt-2 max-w-[70ch] text-body-sm leading-relaxed text-foreground">
-          {objective}
-        </p>
-      ) : (
-        <p className="mt-2 max-w-[70ch] text-xs leading-relaxed text-muted-foreground">
-          {t("detail.objective.empty")}
-        </p>
-      )}
-    </section>
   );
 }
 

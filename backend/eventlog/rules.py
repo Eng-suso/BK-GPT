@@ -228,13 +228,25 @@ def condition_columns(log: EventLog, table: Table, mapping: ColumnMapping) -> tu
     return tuple(choices)
 
 
+def count_outcomes(log: EventLog, rule: Rule) -> Counter[Outcome]:
+    """Gli esiti di una regola sui casi di una simulazione: tutti arrivano in fondo, nessuno e' tagliato.
+
+    Un passo che la simulazione non fa non e' un errore: e' un passo che non c'e'. La
+    condizione della regola non si guarda, perche' un caso simulato non ha quelle colonne.
+    """
+    checker = _Checker(log, Table((), ()), None, (), whole=True)
+    return Counter(verdict.outcome for _, verdict in checker.verdicts(rule.model_copy(update={"when": None})))
+
+
 # --------------------------------------------------------------------------- #
 # Il controllo di un caso
 # --------------------------------------------------------------------------- #
 
 
 class _Checker:
-    def __init__(self, log: EventLog, table: Table, mapping: ColumnMapping, closed_by: Sequence[str]) -> None:
+    def __init__(
+        self, log: EventLog, table: Table, mapping: ColumnMapping | None, closed_by: Sequence[str], *, whole: bool = False
+    ) -> None:
         self.cases = log.cases()
         self.steps = tuple(name for name, _ in Counter(event.activity for event in log.events).most_common())
         self._table = table
@@ -246,7 +258,9 @@ class _Checker:
             case for case, events in self.cases.items() if any(event.activity in self.closed_by for event in events)
         }
         period = usual_period(log.events)
-        self._cut_at_start, _ = cut_cases(self.cases, period)
+        if whole:
+            self.concluded = set(self.cases)
+        self._cut_at_start = set[str]() if whole else cut_cases(self.cases, period)[0]
         self._log_end = period[1] if period else max((event.end for event in log.events), default=None)
 
     def problem(self, rule: Rule) -> Problem | None:
@@ -255,7 +269,7 @@ class _Checker:
                 return Problem("unknown_step", step)
         if rule.when is not None and rule.when.column not in self._table.header:
             return Problem("unknown_column", rule.when.column)
-        if rule.kind == "different_people" and self._mapping.resource is None:
+        if rule.kind == "different_people" and (self._mapping is None or self._mapping.resource is None):
             return Problem("no_people_column")
         return None
 
@@ -371,11 +385,11 @@ class _Checker:
         return Verdict("respected", rows=_rows([ones[0], others[0]]))
 
 
-def _meets(condition: RuleCondition, value: str, mapping: ColumnMapping) -> bool | None:
+def _meets(condition: RuleCondition, value: str, mapping: ColumnMapping | None) -> bool | None:
     """Se il valore soddisfa la condizione; ``None`` se serviva un numero e non lo e'."""
     if condition.value is not None:
         return (value.casefold() == condition.value.casefold()) == (condition.operator == "is")
-    number = parse_number(value, mapping.numbers)
+    number = parse_number(value, mapping.numbers) if mapping else None
     if number is None:
         return None
     limit = condition.number

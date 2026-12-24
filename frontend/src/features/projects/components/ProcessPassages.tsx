@@ -12,7 +12,7 @@ import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import {
-  LINKED_CASES_PER_PAGE, useChooseLink, useLinkedCases,
+  LINKED_CASES_PER_PAGE, PASSAGE_TONES, useChooseLink, useLinkedCases,
   type LinkFinding, type Passage, type ProcessLink, type ProcessLog, type SetAside,
 } from "../processLinks";
 
@@ -25,9 +25,20 @@ const countOf = (link: ProcessLink, finding: LinkFinding) =>
 
 type Logs = Map<string, ProcessLog>;
 
-export function PassageBadge({ passage }: { passage: Passage }) {
+function PassageBadge({ passage }: { passage: Passage }) {
   const { t } = useTranslation("projects");
   return <Badge variant="outline" className="passage-badge" data-state={passage.state}>{t(`passages.state.${passage.state}`)}</Badge>;
+}
+
+/** Che cosa vogliono dire i tratti delle frecce che si vedono. */
+export function PassageLegend({ passages }: { passages: Passage[] }) {
+  const { t } = useTranslation("projects");
+  const has = (tone: "green" | "red" | undefined) => passages.some(({ state }) => PASSAGE_TONES[state] === tone);
+  return <>
+    {has("green") && <span className="flex items-center gap-2"><span className="architecture-legend-line" data-tone="green" aria-hidden="true" />{t("passages.legend.seen")}</span>}
+    {has("red") && <span className="flex items-center gap-2"><span className="architecture-legend-line" data-tone="red" aria-hidden="true" />{t("passages.legend.contradicted")}</span>}
+    {has(undefined) && <span className="flex items-center gap-2"><span className="architecture-legend-line" aria-hidden="true" />{t("architecture.suggestedLegend")}</span>}
+  </>;
 }
 
 /** Le frecce una per una, a parole: lo stato, quanti casi, quanto si aspetta. */

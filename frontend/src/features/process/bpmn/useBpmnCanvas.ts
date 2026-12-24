@@ -29,6 +29,7 @@ import {
 import { applyProvenanceMarkers, splitTraceability, withTraceability } from "./provenance";
 import { assertBpmnXml, downloadBpmn, loadInitialModel } from "./xml";
 import { normalizeImportedBpmn } from "./normalizeImportedBpmn";
+import type { CanvasSheets } from "../components/CanvasSheetBar";
 import { diffCanvasModels, hasCanvasChanges, type CanvasChanges } from "./canvasChanges";
 
 /** A change that reached the canvas from outside (the agent, another tab). */
@@ -38,6 +39,7 @@ export type RecentCanvasChange = {
   previousVersionId: number | null;
 };
 
+const OVERVIEW: CanvasSheets = { open: null, trail: [], siblings: [] };
 const RECENT_CHANGE_MARKER = "delir-recent-change";
 import type {
   BpmnCanvasService,
@@ -47,6 +49,7 @@ import type {
   BpmnFactory,
   BpmnModeler,
   BpmnModeling,
+  BpmnSheetModeler,
   SelectedBpmnElement,
 } from "./types";
 
@@ -110,6 +113,9 @@ export type UseBpmnCanvas = ReturnType<typeof useBpmnCanvasUi> & {
    * dice invece di non fare niente.
    */
   focusSourceRef: (sourceRef: string) => boolean;
+  sheets: CanvasSheets;
+  /** Apre una fase, o torna alla vista d'insieme con `null`. */
+  openSheet: (sheet: string | null) => void;
 };
 
 export function useBpmnCanvas({
@@ -120,7 +126,7 @@ export function useBpmnCanvas({
 }: UseBpmnCanvasArgs): UseBpmnCanvas {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const modelerRef = useRef<BpmnModeler | null>(null);
+  const modelerRef = useRef<BpmnSheetModeler | null>(null);
   const focusedElementIdRef = useRef<string | null>(null);
   const hasUnsavedChangesRef = useRef(false);
   const isImportingRef = useRef(false);
@@ -159,6 +165,8 @@ export function useBpmnCanvas({
   const [hasConflict, setHasConflict] = useState(false);
   const [selectedElement, setSelectedElement] =
     useState<SelectedBpmnElement | null>(null);
+  const [sheets, setSheets] = useState<CanvasSheets>(OVERVIEW);
+  const recentChangeRef = useRef<RecentCanvasChange | null>(null);
   const [renameTarget,setRenameTarget]=useState<{id:string;name:string}|null>(null);
   const presentation = useBpmnCanvasUi(modelerRef, isReady);
 
@@ -169,6 +177,8 @@ export function useBpmnCanvas({
   useEffect(() => {
     onBaseVersionChangeRef.current = onBaseVersionChange;
   }, [onBaseVersionChange]);
+
+  useEffect(() => { recentChangeRef.current = recentChange; }, [recentChange]);
 
   function markRecentChange(modeler: BpmnModeler, changes: CanvasChanges | null) {
     const canvas = modeler.get("canvas") as { addMarker: (id: string, marker: string) => void };
@@ -273,7 +283,8 @@ export function useBpmnCanvas({
     fitTimerRef.current = window.setTimeout(() => {
       fitTimerRef.current = null;
       if (document.hidden || !modelerRef.current) return;
-      frameCanvasForReading(modelerRef.current);
+      const { open, siblings } = modelerRef.current.sheets;
+      frameCanvasForReading(modelerRef.current, !open && siblings.length > 0);
       if (focusedElementIdRef.current) {
         const registry = modelerRef.current.get("elementRegistry") as BpmnElementRegistry;
         const element = registry.get?.(focusedElementIdRef.current);
@@ -287,6 +298,7 @@ export function useBpmnCanvas({
     if (!modelerRef.current) return;
     setIsEmptyModel(!hasDiagramContent(modelerRef.current));
     setElements(readCanvasElements(modelerRef.current));
+    setSheets(modelerRef.current.sheets);
     setCreationTools(readCreationTools(modelerRef.current));
     const registry = modelerRef.current.get("elementRegistry") as BpmnElementRegistry;
     setSelectedElement((previous) => {
@@ -298,12 +310,43 @@ export function useBpmnCanvas({
     // Ogni punto che importa un XML passa di qui: e' il momento in cui i segni
     // di provenance vanno riletti dal disegno appena caricato.
     try {
-      provenanceIndexRef.current = applyProvenanceMarkers(modelerRef.current);
+      provenanceIndexRef.current = applyProvenanceMarkers(modelerRef.current, modelerRef.current.offSheet());
     } catch (err) {
       console.warn("[bpmn] provenance markers failed", err);
       provenanceIndexRef.current = new Map();
     }
   }, []);
+
+  /**
+   * Cambia foglio. Le modifiche fatte su quello di prima restano nel disegno,
+   * salvate o no; `focus` e' l'elemento da mostrare sul foglio nuovo.
+   */
+  const openSheet = useCallback(async (sheet: string | null, focus: string | null = null) => {
+    const modeler = modelerRef.current;
+    if (!modeler || isImportingRef.current) return;
+    isImportingRef.current = true;
+    try {
+      await modeler.openSheet(sheet);
+      if (modelerRef.current !== modeler) return;
+      setRenameTarget(null);
+      setSelectedElement(null);
+      setError(null);
+      focusedElementIdRef.current = focus;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : i18n.t("process:canvas.sheets.openFailed"));
+    } finally {
+      isImportingRef.current = false;
+    }
+    if (modelerRef.current !== modeler) return;
+    syncEmptiness();
+    markRecentChange(modeler, recentChangeRef.current?.changes ?? null);
+    scheduleCanvasOpening();
+    // Il pannello e la tastiera ripartono dal foglio nuovo.
+    const element = focus && (modeler.get("elementRegistry") as BpmnElementRegistry).get?.(focus);
+    if (element) (modeler.get("selection") as { select: (element: unknown) => void }).select(element);
+    (modeler.get("canvas") as { focus?: () => void }).focus?.();
+    scheduleUnsavedCheck();
+  }, [scheduleCanvasOpening, scheduleUnsavedCheck, syncEmptiness]);
 
   const loadVersions = useCallback(async () => {
     try {
@@ -319,7 +362,7 @@ export function useBpmnCanvas({
     if (!containerRef.current) return;
 
     let isMounted = true;
-    let ownedModeler: BpmnModeler | null = null;
+    let ownedModeler: BpmnSheetModeler | null = null;
     setIsReady(false);
     focusedElementIdRef.current = null;
     setVersions([]);
@@ -334,7 +377,7 @@ export function useBpmnCanvas({
 
         const modeler = new Modeler({
           container: containerRef.current,
-        }) as BpmnModeler;
+        });
 
         ownedModeler = modeler;
         modelerRef.current = modeler;
@@ -383,10 +426,14 @@ export function useBpmnCanvas({
           setSelectedElement(readSelectedElement(selected));
         });
 
-        eventBus.on("element.dblclick",(event?:unknown)=>{
+        eventBus.on("delir.rename",(event?:unknown)=>{
           const selected=(event as {element?:BpmnElementSelection&{labelTarget?:BpmnElementSelection}}).element;
           const element=selected?.labelTarget??selected;
           if(element?.businessObject&&!["bpmn:Process","bpmn:Collaboration"].includes(element.type))setRenameTarget({id:element.id,name:element.businessObject.name??""});
+        });
+        eventBus.on("delir.sheet.open", (event?: unknown) => {
+          const element = (event as { element?: { id: string } }).element;
+          if (element) void openSheet(element.id);
         });
         scheduleCanvasOpening();
 
@@ -427,6 +474,7 @@ export function useBpmnCanvas({
     scheduleUnsavedCheck,
     scheduleCanvasOpening,
     syncEmptiness,
+    openSheet,
   ]);
 
   useEffect(() => {
@@ -788,7 +836,13 @@ export function useBpmnCanvas({
     if (!modeler) return false;
     const registry = modeler.get("elementRegistry") as BpmnElementRegistry;
     const element = registry.get?.(elementId);
-    if (!element) return false;
+    if (!element) {
+      // Sta su un altro foglio: si apre quello, e si mostra l'elemento li'.
+      const sheet = modeler.sheetOf(elementId);
+      if (sheet === undefined || sheet === modeler.sheets.open) return false;
+      void openSheet(sheet, elementId);
+      return true;
+    }
     const selection = modeler.get("selection") as { select: (element: unknown) => void };
     const canvasService = modeler.get("canvas") as {
       scrollToElement?: (element: unknown, padding?: number) => void;
@@ -797,7 +851,7 @@ export function useBpmnCanvas({
     selection.select(element);
     canvasService.scrollToElement?.(element, 40);
     return true;
-  }, []);
+  }, [openSheet]);
 
   const focusSourceRef = useCallback((sourceRef: string) => {
     const id = provenanceIndexRef.current.get(sourceRef)?.[0];
@@ -860,5 +914,12 @@ export function useBpmnCanvas({
     zoomFit,
     zoomReadable,
     focusSourceRef,
+    sheets,
+    openSheet: (sheet: string | null) => {
+      // Tornando indietro si ritrova la fase da cui si viene.
+      const { trail } = sheets;
+      const at = trail.findIndex((step) => step.id === sheet);
+      void openSheet(sheet, trail[at + 1]?.id ?? null);
+    },
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changedElements, comparisonCount, predictedSnapshot, scenarioDeltas, scenarioRuns, scenarioValue, type ScenarioWorkspace, type WorkspaceScenario } from "./scenarioWorkspace";
+import { changedElements, comparisonCount, predictedSnapshot, runDrawing, scenarioDeltas, scenarioRuns, scenarioValue, type ScenarioWorkspace, type WorkspaceScenario } from "./scenarioWorkspace";
 import type { SimulationRun } from "./simulationTypes";
 
 const scenario = (id: number, kind: WorkspaceScenario["kind"], revision = 1, patch: WorkspaceScenario["patch"] = []): WorkspaceScenario => ({
@@ -179,5 +179,28 @@ describe("predictedSnapshot (SIM-28)", () => {
     const asIs = scenarioRuns(WORKSPACE, AS_IS, runs);
     const alt = scenarioRuns(WORKSPACE, ALT, runs);
     expect(predictedSnapshot(asIs, alt, scenarioDeltas(asIs, alt, runs)).cycle).toEqual({ as_is: 100, alternative: 80 });
+  });
+});
+
+describe("a scenario born from a To-Be drawing", () => {
+  const drawn: WorkspaceScenario = { ...ALT, drawing: { proposal_id: "p", bpmn_xml: "<to-be/>", fingerprint: "to-be", base_fingerprint: "today" } };
+  const workspace: ScenarioWorkspace = { ...WORKSPACE, bpmn_fingerprint: "today", alternatives: [drawn] };
+
+  it("is up to date on its own drawing and compares with the one it started from", () => {
+    const runs = [run(1, 100, { bpmn: "today" }), run(2, 80, { bpmn: "to-be" })];
+    const [asIs, toBe] = [scenarioRuns(workspace, AS_IS, runs), scenarioRuns(workspace, drawn, runs)];
+    expect([asIs.status, toBe.status, toBe.bpmnChanged]).toEqual(["current", "current", false]);
+    const deltas = scenarioDeltas(asIs, toBe, runs);
+    expect(deltas.mismatch).toBe(false);
+    expect(deltas.kpis.cycle).toEqual({ kind: "single", delta: -20, direction: "better" });
+    expect(runDrawing(workspace, runs[1])).toBe("<to-be/>");
+    expect(runDrawing(workspace, runs[0])).toBeNull();
+    expect(runDrawing(workspace, run(2, 80, { bpmn: "other" }))).toBeNull();
+  });
+
+  it("does not compare with a process of today that has changed since", () => {
+    const later = { ...workspace, bpmn_fingerprint: "tomorrow" };
+    const runs = [run(1, 100, { bpmn: "tomorrow" }), run(2, 80, { bpmn: "to-be" })];
+    expect(scenarioDeltas(scenarioRuns(later, AS_IS, runs), scenarioRuns(later, drawn, runs), runs).mismatch).toBe(true);
   });
 });

@@ -178,6 +178,12 @@ export function usePassages(clientId: string, processes: ProjectProcess[], bound
 /** Il tono di una freccia: continua se i dati la mostrano, rossa se la smentiscono, tratteggiata se e' solo un nome. */
 export const PASSAGE_TONES = { confirmed: "green", found: "green", contradicted: "red", unverified: undefined } as const;
 
+/** Una freccia fra aree ne riassume tante: smentita se una lo e', vista nei dati solo se lo sono tutte. */
+export function weakestState(one: PassageState, other: PassageState): PassageState {
+  const order: PassageState[] = ["contradicted", "unverified", "found", "confirmed"];
+  return order[Math.min(order.indexOf(one), order.indexOf(other))];
+}
+
 /** A che passo della catena sta ogni nodo, dal primo in poi. */
 export function chainSteps(links: { from: string; to: string }[]): Map<string, number> {
   const steps = new Map(links.flatMap(link => [[link.from, 1], [link.to, 1]]));

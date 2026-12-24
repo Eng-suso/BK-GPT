@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 from backend.api.route_limits import limited
 from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS, FILE_SLOTS, UPLOAD
@@ -10,6 +11,10 @@ from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 
 from backend.schemas.workspace import (
+    MapLayoutResponse,
+    RenameProcessGroupRequest,
+    RenameProcessGroupResponse,
+    SaveMapLayoutRequest,
     ConformanceStatusResponse,
     AnswerBpmnReviewQuestionRequest,
     ApproveBpmnReviewResponse,
@@ -53,6 +58,7 @@ from backend.schemas.workspace import (
     WorkspaceNotificationsResponse,
     WorkspaceSearchHit,
 )
+from backend.llm import OperationKind, operation
 from backend.llm.budget import require_usage_available
 from backend.security import AuthPrincipal, require_admin_principal, require_principal
 from backend.workspace_services.bpmn_draft import (
@@ -87,7 +93,10 @@ from backend.workspace_database import (
     get_project,
     list_archive,
     list_bpmn_versions,
+    get_client_map_layout,
     list_clients,
+    rename_process_group,
+    save_client_map_layout,
     list_client_processes,
     list_project_decisions,
     list_project_processes,
@@ -657,7 +666,41 @@ def update_workspace_project(project_id: str, request: UpdateProjectRequest) -> 
         Persists the project changes.
     """
     try:
-        return ProjectResponse(**update_project(project_id, **request.model_dump(exclude_unset=True)))
+        # Cio' che cambia da qui l'ha scelto il consulente: DeliR non lo tocca piu'
+        # finche' non glielo restituisce.
+        return ProjectResponse(
+            **update_project(project_id, **request.model_dump(exclude_unset=True), decided_by="consultant")
+        )
+    except ValueError as exc:
+        raise _edit_error(exc) from exc
+
+
+@router.get("/clients/{client_id}/map-layout")
+def get_workspace_map_layout(client_id: str) -> MapLayoutResponse:
+    """Dove il consulente ha messo i riquadri della mappa dei processi del cliente."""
+    try:
+        return MapLayoutResponse(views=get_client_map_layout(client_id))
+    except ValueError as exc:
+        raise _edit_error(exc) from exc
+
+
+@router.put("/clients/{client_id}/map-layout")
+def save_workspace_map_layout(client_id: str, request: SaveMapLayoutRequest) -> MapLayoutResponse:
+    """Salva la disposizione di una vista; senza riquadri torna quella automatica."""
+    boxes = {key: box.model_dump() for key, box in request.boxes.items()}
+    try:
+        return MapLayoutResponse(views=save_client_map_layout(client_id, request.view, boxes))
+    except ValueError as exc:
+        raise _edit_error(exc) from exc
+
+
+@router.post("/clients/{client_id}/process-groups/rename")
+def rename_workspace_process_group(client_id: str, request: RenameProcessGroupRequest) -> RenameProcessGroupResponse:
+    """Rinomina un'area o un macroprocesso su tutti i processi del cliente."""
+    try:
+        return RenameProcessGroupResponse(
+            changed=rename_process_group(client_id, request.kind, request.current, request.label)
+        )
     except ValueError as exc:
         raise _edit_error(exc) from exc
 
@@ -1220,7 +1263,10 @@ def generate_workspace_bpmn_draft(process_id: str) -> BpmnDraftResponse:
     # scrittura del canvas e gira nel worker, cosi' chi ha premuto il
     # bottone vede il processo in pochi secondi invece di aspettare una
     # chiamata per fonte.
-    result = generate_bpmn_draft(process_id)
+    # Se le fonti sono cambiate il piano si rilegge col modello: quella spesa
+    # appartiene a questo comando.
+    with operation(OperationKind.BPMN_DRAFT, process_id=process_id):
+        result = generate_bpmn_draft(process_id)
 
     if result.reason_code in {"process_not_found", "missing_bpmn_model", "model_disappeared"}:
         raise HTTPException(status_code=404, detail=result.reason)
@@ -1308,7 +1354,12 @@ def repair_workspace_process_from_conformance(process_id: str) -> BpmnDraftRespo
     Side effects:
         Nuova versione del piano e del canvas; chiamate al modello.
     """
-    result = generate_verified_bpmn_draft(process_id)
+    with operation(OperationKind.BPMN_DRAFT, process_id=process_id):
+        result = generate_verified_bpmn_draft(process_id)
+    if result.repair_failure:
+        # Il disegno c'e' ancora, ma e' quello di prima: dirlo riuscito farebbe
+        # cercare al consulente dei punti che nessuno ha integrato.
+        result = replace(result, status="failed", reason_code="plan_synthesis_failed", reason=result.repair_failure)
     if result.reason_code in {"process_not_found", "missing_bpmn_model", "model_disappeared"}:
         raise HTTPException(status_code=404, detail=result.reason)
     model = get_bpmn_model(result.bpmn_model_id) if result.ok else None
@@ -1342,7 +1393,8 @@ def run_workspace_process_conformance_audit(process_id: str) -> ConformanceStatu
 
     # Richiesto a mano: si rifa' anche se quello registrato descrive gia' questo
     # stato. E' il bottone «Confronta ora», e deve confrontare.
-    report = audit_process_conformance(process_id, force=True)
+    with operation(OperationKind.CONFORMANCE_AUDIT, process_id=process_id):
+        report = audit_process_conformance(process_id, force=True)
     if report is None:
         raise HTTPException(status_code=404, detail=f"Processo non trovato: {process_id}")
     return ConformanceStatusResponse(

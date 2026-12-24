@@ -75,6 +75,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `source_reconcile` | `llm_chat` | Affermazioni di due fonti | Confronto fra fonti |
 | `plan_quality` | `llm_chat` | Piano di processo estratto | |
 | `plan_unification` | `llm_chat` | Piani di più fonti | |
+| `plan_structure` | `llm_chat` | Ruoli e attività del piano | Solo per i processi grandi: quante corsie e quali fasi |
 | `conformance_audit` | `llm_chat` | Piano + estratti delle fonti | |
 | `entity_resolution` | `llm_chat` | Nomi di entità (persone, ruoli, sistemi) | Solo i casi che il codice non chiude |
 | `retrieval_rerank` | `llm_chat` | Frammenti recuperati + domanda | |
@@ -88,6 +89,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `simulation_what_if` | `llm_chat` | Frase del consulente + id dello scenario | |
 | `simulation_narrative` | `llm_chat` | KPI già calcolati (segnaposti) | Non scrive cifre proprie |
 | `compliance_rule` | `llm_chat` | Frase del consulente + nomi dei passi e delle colonne del log | Nessun valore del file: né casi, né persone, né importi |
+| `project_tracking` | `llm_chat` | Scheda dell'incarico + ultimo scambio in chat | Dopo un turno in autonomia Auto; aggiorna fase, stato, avanzamento e prossimo passo |
 | `embedding` | `llm_embedding` | Frammenti di testo | |
 | `transcription` | `transcription` | Audio | |
 | `live_transcription` | `transcription_live` | Audio dal microfono | WebSocket diretto, non passa dal gateway |

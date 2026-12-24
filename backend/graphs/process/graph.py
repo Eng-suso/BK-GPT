@@ -124,6 +124,11 @@ The evidence ledger below is what this process already knows, voice by voice.
 Read it before routing: what is in the ledger is not missing, and a pass that
 re-collects it is a wasted pass.
 
+When the consultant only announces or hands over material ("ti carico le
+interviste", "ora ti mando gli appunti") and nothing in the message or in its
+attachments can be read yet, choose route=direct: there is no evidence to
+collect, and a specialist pass would report on an empty process.
+
 evidence_in_message: before routing, ask what the consultant just handed you.
 Evidence is content about how the process works, from whoever knows it: an
 interview, a workshop, a call, meeting notes, an excerpt of a document, or a fact

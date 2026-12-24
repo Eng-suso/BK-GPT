@@ -207,3 +207,23 @@ def test_the_map_opens_again_without_reading_the_files(chain, monkeypatch):
     body = company.links()
     assert {item["process_id"]: item["state"] for item in body["processes"]}[late] == "failed"
     assert body["links"] == first["links"]
+
+
+def test_what_a_change_in_a_process_reaches(chain):
+    """M7: dai passaggi trovati nei dati, i processi che ricevono i casi, uno dopo l'altro."""
+    company, buy, store, pay = chain
+
+    def reached(process: str) -> list[dict]:
+        model = company.client.get(f"/v1/workspace/processes/{process}", headers=company.headers).json()["bpmn_model_id"]
+        answer = company.client.get(f"/v1/workspace/bpmn-models/{model}/downstream-processes", headers=company.headers)
+        assert answer.status_code == 200, answer.text
+        assert company.client.get(f"/v1/workspace/bpmn-models/{model}/downstream-processes", headers=_tenant()).status_code == 404
+        return answer.json()["processes"]
+
+    first, second = reached(buy)
+    assert (first["process_id"], first["name"], first["from_name"], first["steps"]) == (store, "Magazzino", "Acquisti", 1)
+    assert (first["linked"], first["after"], first["wait"]["typical"]) == (29, 29, 3 * 86400)
+    # Ai pagamenti si arriva passando dal magazzino: due passaggi, non una freccia diretta.
+    assert (second["process_id"], second["from_name"], second["steps"]) == (pay, "Magazzino", 2)
+    assert [item["process_id"] for item in reached(store)] == [pay]
+    assert reached(pay) == []

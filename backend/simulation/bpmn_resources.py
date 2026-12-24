@@ -63,8 +63,16 @@ def describe_bpmn_resources(xml: str, task_ids: set[str]) -> list[ScenarioTempla
             leaves = [lane for lane in members if len(ancestry(lane)) == deepest]
             if len(leaves) == 1:
                 owners[task_id] = leaves[0]
+        # Lo stesso ruolo ha una corsia in ogni fase in cui lavora: e' una risorsa
+        # sola, con la stessa agenda.
+        role_of: dict[ET.Element, ET.Element] = {}
+        first_by_name: dict[str, ET.Element] = {}
         for lane in lanes:
-            lane_tasks = [task_id for task_id, owner in owners.items() if owner is lane]
+            lane_set = parent.get(lane)
+            in_phase = lane_set is not None and parent[lane_set].tag == NS + "subProcess" and bool(lane.get("name"))
+            role_of[lane] = first_by_name.setdefault(lane.get("name", ""), lane) if in_phase else lane
+        for lane in lanes:
+            lane_tasks = [task_id for task_id, owner in owners.items() if role_of[owner] is lane]
             lane_id = lane.get("id")
             if not lane_id or not lane_tasks:
                 continue

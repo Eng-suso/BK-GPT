@@ -10,7 +10,7 @@ describe("PostureSelector", () => {
     render(
       <PostureSelector scopeType="process" value="auto" detected={null} onChange={vi.fn()} />,
     );
-    await userEvent.click(screen.getByRole("button", { name: /postura/i }));
+    await userEvent.click(screen.getByRole("button", { name: /che lavoro/i }));
 
     const options = screen.getAllByRole("menuitemradio").map((item) => item.textContent ?? "");
     expect(options.map((text) => text.split(/(?=[A-Z][a-z])/)[0])).toEqual([
@@ -26,14 +26,14 @@ describe("PostureSelector", () => {
     render(
       <PostureSelector scopeType="process" value="auto" detected="improve" onChange={vi.fn()} />,
     );
-    expect(screen.getByRole("button", { name: /postura/i })).toHaveTextContent("Migliora · auto");
+    expect(screen.getByRole("button", { name: /che lavoro/i })).toHaveTextContent("Migliora · auto");
   });
 
   it("una postura scelta dal consulente si mostra senza 'auto'", () => {
     render(
       <PostureSelector scopeType="canvas" value="review" detected="map" onChange={vi.fn()} />,
     );
-    expect(screen.getByRole("button", { name: /postura/i })).toHaveTextContent(/^Review$/);
+    expect(screen.getByRole("button", { name: /che lavoro/i })).toHaveTextContent(/^Review$/);
   });
 });
 
@@ -50,6 +50,6 @@ describe("AutonomySelector e ReasoningSelector", () => {
   it("il ragionamento e' un controllo a parte con lo stato a vista", () => {
     render(<ReasoningSelector value="high" onChange={vi.fn()} />);
     // Il testo a vista e' solo il livello; il nome accessibile dice anche cosa regola.
-    expect(screen.getByRole("button", { name: "Ragionamento: Profondo" })).toHaveTextContent("Profondo");
+    expect(screen.getByRole("button", { name: "Quanto ci pensa: Profondo" })).toHaveTextContent("Profondo");
   });
 });

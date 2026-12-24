@@ -40,6 +40,7 @@ from backend.memory import person_confirmed
 from backend.security import AuthPrincipal, require_admin_principal, require_principal
 from backend.services import degradation_counters
 from backend.services.agent_runtime import (
+    ANSWER_COMPLETE,
     ChatScopeFields,
     build_trace_context,
     scope_fields,
@@ -495,6 +496,19 @@ def chat_turn_events(
         scope=request.scope,
     )
 
+    def save_answer() -> None:
+        """Archivia la risposta intera, una volta sola."""
+        nonlocal persisted
+        if persisted:
+            return
+        append_chat_message(
+            thread_id=thread_id,
+            role="assistant",
+            content="".join(response_parts),
+            model_name=request.model_name,
+        )
+        persisted = True
+
     try:
         yield AgentStreamEvent(
             type="start",
@@ -523,6 +537,9 @@ def chat_turn_events(
             if event.type == "delta" and event.content:
                 response_parts.append(event.content)
 
+            if event.type == "trace" and event.payload.get("event_type") == ANSWER_COMPLETE:
+                save_answer()
+
             yield event.model_dump_json() + "\n"
 
             if event.type == "error":
@@ -535,13 +552,7 @@ def chat_turn_events(
             scope_type=fields.get("scope_type"),
         )
         record_visual_output(answer=response_message, scope_type=fields.get("scope_type"))
-        append_chat_message(
-            thread_id=thread_id,
-            role="assistant",
-            content=response_message,
-            model_name=request.model_name,
-        )
-        persisted = True
+        save_answer()
         yield AgentStreamEvent(
             type="done",
             request_id=trace_context.request_id,

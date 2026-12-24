@@ -38,6 +38,8 @@ class WorkspaceClient(WorkspaceBase):
     # consultabile in archivio. `archived_at` vuoto = attivo.
     archived_at: Mapped[str | None] = mapped_column(String, index=True)
     archive_reason: Mapped[str | None] = mapped_column(Text)
+    # Dove il consulente ha messo i riquadri della mappa dei processi, per vista.
+    map_layout_json: Mapped[str | None] = mapped_column(Text)
 
     projects: Mapped[list["WorkspaceProject"]] = relationship(
         back_populates="client",
@@ -72,6 +74,9 @@ class WorkspaceProject(WorkspaceBase):
     milestones_json: Mapped[str] = mapped_column(Text, nullable=False)
     open_issues_json: Mapped[str] = mapped_column(Text, nullable=False)
     deliverables_json: Mapped[str] = mapped_column(Text, nullable=False)
+    # Per ogni campo seguito da DeliR, chi l'ha deciso, quando e perche'
+    # (`PROJECT_TRACKED_FIELDS`). Vuoto = mai deciso da nessuno.
+    tracking_json: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[str | None] = mapped_column(String, index=True)
     archive_reason: Mapped[str | None] = mapped_column(Text)
 
@@ -364,6 +369,10 @@ class WorkspaceSimulationScenario(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
     # SIM-28: l'alternativa implementata, con la previsione e i KPI osservati prima e dopo.
     outcome_json: Mapped[str | None] = mapped_column(Text)
+    # Una proposta To-Be: il suo disegno, e l'impronta di quello di oggi da cui e' partita.
+    proposal_id: Mapped[str | None] = mapped_column(Text)
+    bpmn_xml: Mapped[str | None] = mapped_column(Text)
+    base_fingerprint: Mapped[str | None] = mapped_column(Text)
 
 
 class WorkspaceEventLog(WorkspaceBase):
