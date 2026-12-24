@@ -335,6 +335,14 @@ def split_order(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counte
     part_of = {step: index for index, part in enumerate(parts) for step in part}
     split: list[Counter[Trace]] = [Counter() for _ in parts]
     for trace, times in log.items():
+        order = [part_of[step] for step in trace]
+        if order == sorted(order):  # Quasi tutti: niente da scegliere.
+            begin = 0
+            for index in range(len(parts)):
+                end = begin + order.count(index)
+                split[index][trace[begin:end]] += times
+                begin = end
+            continue
         # best[k]: passi tenuti finora se si e' arrivati alla parte k; chosen: da quale parte si veniva.
         best = [0] * len(parts)
         chosen: list[list[int]] = []

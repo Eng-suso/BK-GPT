@@ -6,7 +6,7 @@ si leggono dal log da cui viene il disegno:
 
 - le regole fra due passi che valgono quasi sempre, le relazioni del Log Skeleton (Verbeek,
   Medeiros de Carvalho, 2018);
-- quanto sorprende ogni passo dopo i tre che lo precedono, con la stima di Witten e Bell.
+- quanto sorprende ogni passo dopo i quattro che lo precedono, con la stima di Witten e Bell.
 
 Quante eccezioni ammette un'abitudine, e da quanta sorpresa un caso e' insolito, lo decide il
 log: valgono i limiti che distinguono meglio i casi veri tenuti da parte dagli stessi alterati.
@@ -15,30 +15,30 @@ log: valgono i limiti che distinguono meglio i casi veri tenuti da parte dagli s
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from math import inf, log2
 
 import numpy as np
 from numpy.typing import NDArray
 
-from backend.eventlog.trial import held_out
+from backend.eventlog.trial import held_out, worth
 
 Trace = tuple[str, ...]
 
 #: Quote provate di casi che possono rompere un'abitudine: gli errori di registrazione. ``None``: nessuna regola.
 _EXCEPTIONS = (0.003, 0.0, 0.01, 0.03, None)
 #: Sorprese provate, in bit: a 10 un passo e' successo circa una volta su mille in quel punto.
-_LIMITS = (inf, 10.0, 8.7, 7.9, 7.2, 6.5, 5.8, 5.0, 4.3, 3.6)
-#: Un falso allarme pesa come quattro casi alterati non visti.
-_FALSE_ALARM = 4
+_LIMITS = (inf, 14.0, 12.5, 11.0, 10.0, 9.3, 8.7, 7.9, 7.2, 6.5, 5.8, 5.0, 4.3, 3.6)
 #: Casi che servono per dire che e' un'abitudine e non una coincidenza.
 _MIN_CASES = 15
+#: Casi tenuti da parte che servono per scegliere i limiti.
+_MIN_COMPARED = 5
 #: Le sequenze piu' frequenti bastano a impararle.
 _MAX_VARIANTS = 20_000
 #: Le regole crescono con il quadrato dei passi: oltre, valgono fra i piu' frequenti.
 _MAX_STEPS = 100
-_CONTEXT = 3
+_CONTEXT = 4
 _BEGIN, _END = "", "\0"
 
 
@@ -54,8 +54,12 @@ class Habits:
     limit: float = inf
 
     def rarity(self, case: Trace) -> float:
-        """Quanto il caso e' lontano dalle abitudini: la sorpresa di ogni passo e le regole rotte."""
-        return sum(self._surprises(case)) + self._rules_broken(case)
+        """Quanto il caso e' lontano dalle abitudini, in media per passo: la sorpresa e le regole rotte.
+
+        In media, perche' altrimenti un caso normale ma lungo sembrerebbe piu' raro di uno breve e sbagliato.
+        """
+        surprises = self._surprises(case)
+        return (sum(surprises) + self._rules_broken(case)) / len(surprises)
 
     def unusual(self, case: Trace) -> bool:
         return self._rules_broken(case) > 0 or max(self._surprises(case)) > self.limit
@@ -77,28 +81,32 @@ class Habits:
         return found
 
 
-def learn(variants: Counter[Trace]) -> Habits:
-    """Le abitudini dei casi, con i limiti scelti sul log stesso. Lo stesso log da' sempre le stesse."""
-    exceptions, limit = _limits(variants)
+def learn(variants: Counter[Trace], *, follows: Callable[[Trace], bool] | None = None) -> Habits:
+    """Le abitudini dei casi, con i limiti scelti sul log stesso. Lo stesso log da' sempre le stesse.
+
+    ``follows`` dice se un caso segue il disegno: le abitudini servono dove il disegno non basta, e i
+    limiti si scelgono sui casi che ammette. Senza, su tutti.
+    """
+    exceptions, limit = _limits(variants, follows or (lambda case: True))
     return _learned(variants, (exceptions,), limit)[0]
 
 
-def _limits(variants: Counter[Trace]) -> tuple[float | None, float]:
-    used, pairs = held_out(variants)
+def _limits(variants: Counter[Trace], follows: Callable[[Trace], bool]) -> tuple[float | None, float]:
+    trial = held_out(variants)
     best = 0.0
     chosen: tuple[float | None, float] = (_EXCEPTIONS[0], inf)
-    if not pairs:
+    if trial is None or len(trial.real) < _MIN_COMPARED:
         return chosen
     # La sorpresa non dipende dalle eccezioni: si calcola una volta.
-    tried = _learned(used, _EXCEPTIONS, inf)
-    peaks = np.array([[max(tried[0]._surprises(case)) for case in pair] for pair in pairs])
+    tried = _learned(trial.used, _EXCEPTIONS, inf)
+    groups = [(len(cases), [case for case in cases if follows(case)]) for cases in (trial.real, trial.altered)]
+    peaks = [np.array([max(tried[0]._surprises(case)) for case in admitted]) for _, admitted in groups]
     for exceptions, habits in zip(_EXCEPTIONS, tried, strict=True):
-        broken = np.array([[habits._rules_broken(case) > 0 for case in pair] for pair in pairs])
+        broken = [np.array([habits._rules_broken(case) > 0 for case in admitted], bool) for _, admitted in groups]
         for limit in _LIMITS:
-            unusual = broken | (peaks > limit)
-            worth = (1 - unusual[:, 0].mean()) ** _FALSE_ALARM * unusual[:, 1].mean()
-            if worth > best:
-                best, chosen = worth, (exceptions, limit)
+            usual = (int((~(b | (p > limit))).sum()) / size for b, p, (size, _) in zip(broken, peaks, groups, strict=True))
+            if (value := worth(*usual)) > best:
+                best, chosen = value, (exceptions, limit)
     return chosen
 
 
