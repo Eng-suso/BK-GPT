@@ -387,6 +387,8 @@ in cache e con i due lucchetti; nome confrontato con i log di sviluppo e con gli
 | `ocel-container-logistics`, `ocel-order-management`, `ocel-procure-to-pay`, `ocel-state-aware`, `ocel-standard-collection`, `ocel-lrms-simulated` | sviluppo | object-centric per VPT-07 e OC-01; fuori dal benchmark piatto di G3b |
 | `ocel-steel-logistics` | sviluppo | unico OCEL reale (acciaieria) per VPT-07 e OC-01 |
 | `bpic-ocel2` | sviluppo | BPIC 2014 (Rabobank) e 2016 (UWV) per OC-01; BPIC 2017 e 2019 sono gli stessi log di `bpic2017-full` e `bpic2019`. I BPIC 2015 non sono nel manifest |
+| `bpic2027-modeler` | sviluppo | BPI Challenge 2027, Camunda Modeler: log reale a oggetti per CORE-OC |
+| BPI Challenge 2027, Kubernetes | holdout (roadmap Object-Centric, 2026-12-24) | non sta nel manifest: non si scarica e non si apre finché la configurazione di OC-M12 non è congelata (`CORE-OC-BENCHMARK.md`) |
 | `existential-drifts`, `cdrift-set`, `cdlg-drift-val` | sviluppo | sintetici con drift noti per DRIFT-01 e B8 |
 | `at-kde` | sviluppo | il codice degli arrivi per B3.1; `LoanAppInflation` è il processo Loan_Application di sviluppo |
 | `kronos-waiting-time` | codice; esclusi i file con i nomi del primo set | log di prova del codice; quelli con il nome di un holdout non si aprono |

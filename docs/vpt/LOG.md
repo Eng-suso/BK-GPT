@@ -3008,3 +3008,19 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   dal prompt). `security-review` non serve.
 - Skill: code-review, simplify.
 - Prossimo: token di `alternativa` e `fiducia` (75-76k ciascuno, deleghe a experiment e twin).
+
+## 2026-12-24 — OC-M0 log a oggetti: audit e misure di partenza — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Nessuna modifica ai motori né alle schermate.
+- Fatto: ADR-003, `CORE-OC-ROADMAP`, `-ARCHITECTURE`, `-MIGRATION`, `-BENCHMARK`, `-TEST-MATRIX`; `scripts/case_baseline.py` (risposte dei dieci
+  motori congelate e riconfrontate, in CI sul log del repository); `scripts/ocel_reference.py` (conteggi dei log a oggetti e perdita con un caso
+  solo, che chiude `VPT-07`); BPI 2027 Camunda Modeler nel catalogo, Kubernetes dichiarato holdout.
+- Misure: `CORE-OC-BENCHMARK.md`. Suite prima di iniziare (eventlog, conformità, BPMN, Knowledge Graph, evidenze, simulazione, server): 3.795
+  passati, 35 saltati.
+- Branch degli altri controllati: #305, #306 e #307 sono lavori aperti con prove rosse, bozze o conflitti. Non uniti. La #302 è entrata durante il lavoro:
+  la baseline è ricongelata dopo, e cambiano solo disegno e gruppi.
+- Gate UX: non applicabile, nessuna schermata cambiata.
+- Review: `code-review` (nei conteggi SQLite i legami da eventi non dichiarati sparivano; ruoli e cardinalità fermi ai primi 40: corretti),
+  `simplify` a mano, senza modifiche. `security-review` non serve: nessun cambio di accesso ai dati.
+- Skill: code-review, simplify.
+- Prossimo: OC-M1, dal primo passo di `CORE-OC-MIGRATION.md`.

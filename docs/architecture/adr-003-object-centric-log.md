@@ -1,0 +1,94 @@
+# ADR-003: il log a oggetti
+
+Data: 24 dicembre 2026
+Stato: **proposta**, da confermare con la prima PR di OC-M1. Le decisioni si cambiano qui, non nel codice.
+
+## In breve
+
+- DeliR passa da «ogni evento ha un caso» a «ogni evento tocca uno o più oggetti». Il caso resta: è la vista del log dal punto di
+  vista di un tipo di oggetto.
+- Esiste **un solo modello canonico**. I motori di oggi non si riscrivono: ricevono la vista di un tipo di oggetto.
+- Il file caricato resta la verità. Il log a oggetti si ricostruisce dal file e dalle scelte del consulente, come oggi.
+- In Postgres vanno le decisioni e i conteggi, non una riga per evento.
+
+## Perché
+
+Con un caso solo si perde informazione, misurata su cinque log ([`CORE-OC-BENCHMARK.md`](../vpt/CORE-OC-BENCHMARK.md) § 3). Due esempi:
+
+- ordini cliente, visti per ordine: 14.442 eventi su 21.008 spariscono, perché riguardano solo articoli o pacchi;
+- gli stessi dati visti per articolo: 39.927 righe in più, e ogni somma le conterebbe più volte.
+
+## D1. Un modello canonico, compatibile con OCEL 2.0
+
+Evento, oggetto, tipo di evento, tipo di oggetto, legame evento-oggetto e oggetto-oggetto con ruolo, attributi degli oggetti nel tempo.
+Il modello di OCEL 2.0 basta per quasi tutto. DeliR aggiunge tre cose che lo standard non ha:
+
+| Aggiunta | Perché | All'esportazione OCEL 2.0 |
+| --- | --- | --- |
+| periodo di validità sui legami fra oggetti | nella tabella `object_object` dello standard non c'è una data; BPI 2027 la consegna in un file a parte | il legame resta, le date vanno in un file accanto e l'esportazione lo dice |
+| certezza del legame: scritto nel file, dedotto, ambiguo, non determinabile | un legame dedotto non si mostra mai come certo | si esportano i legami scritti e quelli confermati |
+| prova: file, riga, colonna, frase dell'intervista | ogni legame si deve poter ricondurre alla fonte | file accanto |
+
+Un evento con più oggetti è **un evento solo** con più legami. Nessuna copia nel modello.
+
+## D2. I motori leggono una proiezione
+
+`project(tipo di oggetto) -> EventLog` produce la vista di oggi: un caso per oggetto di quel tipo. Con la vista arrivano sempre tre conteggi:
+eventi lasciati fuori, eventi presenti in più casi, casi che mescolano storie separate. L'evento conserva la sua identità, così chi somma
+conta ogni evento una volta sola.
+
+Oggi i motori hanno **due** dipendenze dal caso, non una:
+
+1. `event.case_id` e `EventLog.cases()`;
+2. la riga del file: diagnosi, documenti, regole, confronti e dettaglio del caso leggono la cella `table.rows[event.source_row - 2]`.
+
+La proiezione deve quindi fornire anche le colonne. In OC-M1 la lettura della cella passa da un punto solo; altrimenti
+i motori funzionerebbero solo con i file CSV e XES.
+
+Un log CSV o XES è il caso più semplice: un tipo di oggetto, un oggetto per caso. La sua proiezione deve dare **le stesse risposte di oggi**,
+e lo si controlla con la baseline congelata.
+
+## D3. In Postgres le decisioni, non gli eventi
+
+Prova del 24 dicembre 2026, Postgres 16 della macchina di test, dimensioni di BPI 2019 a oggetti (1.595.923 eventi, 330.685 oggetti,
+5.984.602 legami), valori generati, tabelle senza WAL:
+
+| | Una riga per evento, oggetto e legame | File e scelte, come oggi |
+| --- | --- | --- |
+| Spazio per un log | 1.127 MB, indici compresi | il file: 88 MB compresso |
+| Scrittura | 16 s in SQL puro, senza lettura del file | nessuna |
+| Rischio | due verità: file e tabelle possono divergere | rilettura quando il log non è in memoria |
+
+Si salvano, con `tenant_id` e RLS come la migrazione `0047`: tipi, ruoli, conteggi, legami confermati o rifiutati dal consulente, regole di
+collegamento, versione della lettura. Gli eventi si ricostruiscono nel processo di calcolo (`workbench.py`), che tiene l'ultimo log.
+
+Si torna su questa decisione se una di queste misure lo chiede: riapertura di un log grande oltre 60 s in OC-M2, o dati incrementali che non
+stanno in un file per consegna. La rilettura oggi costa 65 s per BPI 2017 intero: il limite è già vicino, e OC-M2 lo deve misurare per primo.
+
+## D4. Il log appartiene al cliente, le viste ai processi
+
+Oggi un log sta sotto un processo (`workspace_event_logs.process_id`). Un log a oggetti ne copre diversi: ordini, consegne e pagamenti sono
+processi distinti. Il log a oggetti si lega al progetto, e ogni processo indica il tipo di oggetto da cui guarda. I log già caricati non si
+spostano: hanno un processo e un tipo di oggetto.
+
+## D5. Knowledge Graph: concetti, non istanze
+
+Tipi di oggetto, cardinalità dichiarate e cicli di vita detti nelle interviste diventano concetti in `kg_entity` e `kg_relation`, con la frase che
+li prova. Gli oggetti del log (l'ordine 4507000339) non entrano nel grafo: sono milioni e sono dati, non conoscenza. Dichiarato e osservato
+restano separati e si confrontano.
+
+## Alternative scartate
+
+| Alternativa | Perché no |
+| --- | --- |
+| Motori nuovi accanto a quelli di oggi | due risposte alla stessa domanda, due manutenzioni |
+| Aggiungere a `CanonicalEvent` un elenco di casi | l'evento si duplica in ogni motore che raggruppa; le somme sbagliano senza avviso |
+| PM4Py nel prodotto | licenza AGPL; resta come riferimento indipendente fuori dal prodotto, come già per la conformità |
+| Database a grafo per gli eventi | Neo4j oggi è una proiezione ricostruibile di Postgres; una terza copia degli eventi non serve a nessuna domanda della roadmap |
+
+## Conseguenze
+
+- `workspace_event_logs` guadagna una versione della lettura; nessuna tabella di oggi si elimina in OC-M1.
+- `scripts/core_flat_logs.py`, che appiattisce due OCEL a mano e mette sul primo ordine una fattura che ne copre più d'uno, si elimina quando
+  esiste la proiezione vera.
+- `documents.py` riconosce i documenti da parole come «fattura» e «goods»: un suggerimento scritto nel motore. Passa alla configurazione in OC-M3.
