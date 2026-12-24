@@ -17,7 +17,6 @@ from backend.eventlog import questions, storage, workbench
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
-from backend.eventlog.documents import DocumentKind, Finding
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
@@ -269,7 +268,7 @@ def timings(event_log_id: str, **choices: Any) -> EventLogTimingsResponse:
     return EventLogTimingsResponse.model_validate(asdict(workbench.run(file, mapping, questions.measure_times, **choices)))
 
 
-def documents(event_log_id: str, *, kinds: Sequence[DocumentKind], reference: str | None) -> EventLogDocumentsResponse:
+def documents(event_log_id: str, **choices: Any) -> EventLogDocumentsResponse:
     """I documenti del log associati fra loro (``documents.match_documents``), con il mapping salvato.
 
     Raises:
@@ -277,20 +276,14 @@ def documents(event_log_id: str, *, kinds: Sequence[DocumentKind], reference: st
         UnknownChoice, ValueError: una scelta non vale, o il log non e' mappato.
     """
     _log, file, mapping = mapped_log(event_log_id)
-    report = workbench.run(file, mapping, questions.match_documents, kinds=tuple(kinds), reference=reference)
+    report = workbench.run(file, mapping, questions.match_documents, **choices)
     return EventLogDocumentsResponse.model_validate(asdict(report))
 
 
-def document_cases(
-    event_log_id: str, *,
-    kinds: Sequence[DocumentKind], reference: str | None, pair: int, finding: Finding, offset: int, limit: int,
-) -> DocumentCasesResponse:
+def document_cases(event_log_id: str, **choices: Any) -> DocumentCasesResponse:
     """I casi con quell'esito, una pagina alla volta. Raises: come ``documents``."""
     _log, file, mapping = mapped_log(event_log_id)
-    total, page = workbench.run(
-        file, mapping, questions.document_cases,
-        kinds=tuple(kinds), reference=reference, pair=pair, finding=finding, offset=offset, limit=limit,
-    )
+    total, page = workbench.run(file, mapping, questions.document_cases, **choices)
     return DocumentCasesResponse(total=total, cases=[DocumentCaseResponse(case_id=c.case_id, rows=list(c.rows)) for c in page])
 
 

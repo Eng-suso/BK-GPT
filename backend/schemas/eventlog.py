@@ -410,6 +410,17 @@ class DocumentOutcomeResponse(BaseModel):
     seconds: int
 
 
+class DocumentBalanceResponse(BaseModel):
+    """I totali dei casi con documenti di entrambi i tipi: la somma degli esiti e' ``cases``."""
+
+    cases: int
+    balanced: int
+    over: int
+    under: int
+    ahead: int
+    unknown: int
+
+
 class DocumentPairResponse(BaseModel):
     first: str
     second: str
@@ -423,6 +434,7 @@ class DocumentPairResponse(BaseModel):
     early: int
     early_cases: int
     repeated_cases: int
+    balance: DocumentBalanceResponse | None
 
 
 class EventLogDocumentsResponse(BaseModel):
@@ -435,6 +447,9 @@ class EventLogDocumentsResponse(BaseModel):
     pairs: list[DocumentPairResponse]
     references: list[str]
     reference: str | None
+    amounts: list[str]
+    flat_amounts: list[str]
+    amount: str | None
 
 
 class DocumentCaseResponse(BaseModel):

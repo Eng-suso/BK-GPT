@@ -5,7 +5,7 @@ import zlib
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import cast, get_args
+from typing import Any, cast, get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -13,6 +13,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from backend.api.route_limits import limited
 from backend.eventlog import drawn_processes, jobs, process_links, storage
 from backend.eventlog.comparisons import UnknownChoice
+from backend.eventlog.amounts import Tolerance
 from backend.eventlog.documents import MAX_KINDS, DocumentKind, Finding
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
 from backend.eventlog.links import Finding as LinkFinding
@@ -315,15 +316,25 @@ def _document_kinds(
     return [DocumentKind(name, cancel or None) for name, cancel in zip(step, cancelled_by or [""] * len(step), strict=True)]
 
 
+def _document_choices(
+    kinds: list[DocumentKind] = Depends(_document_kinds),
+    reference: str | None = Query(None, max_length=500),
+    amount: str | None = Query(None, max_length=500, description="La colonna con importo o quantita' del documento."),
+    tolerance_percent: float = Query(0, ge=0, le=100, allow_inf_nan=False),
+    tolerance_value: float = Query(0, ge=0, allow_inf_nan=False),
+) -> dict[str, Any]:
+    tolerance = Tolerance(share=tolerance_percent / 100, absolute=tolerance_value)
+    return {"kinds": tuple(kinds), "reference": reference, "amount": amount, "tolerance": tolerance}
+
+
 @router.get("/event-logs/{event_log_id}/documents")
 def get_event_log_documents(
     event_log_id: str,
-    kinds: list[DocumentKind] = Depends(_document_kinds),
-    reference: str | None = Query(None, max_length=500),
+    choices: dict[str, Any] = Depends(_document_choices),
 ) -> EventLogDocumentsResponse:
     """Consegne, fatture e pagamenti associati fra loro. Senza passi scelti, quelli riconosciuti dal nome."""
     with _choices_on_log():
-        return documents(event_log_id, kinds=kinds, reference=reference)
+        return documents(event_log_id, **choices)
 
 
 @router.get("/event-logs/{event_log_id}/documents/cases")
@@ -331,16 +342,13 @@ def list_event_log_document_cases(
     event_log_id: str,
     finding: Finding,
     pair: int = Query(ge=0, lt=MAX_KINDS - 1),
-    kinds: list[DocumentKind] = Depends(_document_kinds),
-    reference: str | None = Query(None, max_length=500),
+    choices: dict[str, Any] = Depends(_document_choices),
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
 ) -> DocumentCasesResponse:
     """I casi in cui fra due documenti succede ``finding``, con le righe che lo provano."""
     with _choices_on_log():
-        return document_cases(
-            event_log_id, kinds=kinds, reference=reference, pair=pair, finding=finding, offset=offset, limit=limit
-        )
+        return document_cases(event_log_id, **choices, pair=pair, finding=finding, offset=offset, limit=limit)
 
 
 @router.get("/event-logs/{event_log_id}/groups")

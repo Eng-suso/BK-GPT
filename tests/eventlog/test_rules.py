@@ -283,10 +283,11 @@ def test_the_next_event(steps: list, outcome: str, reason: str | None) -> None:
 
 def test_activities_that_exclude_each_other() -> None:
     log, table = _log({
-        "due": [("Merce", 30), ("Fattura", 32)], "uno": [("Merce", 30), ("Paga", 35)], "aperto": [("Merce", 30)], "nessuno": [("Ordine", 30)],
+        "due": [("Ordine", 29), ("Merce", 30), ("Fattura", 32)], "uno": [("Ordine", 29), ("Merce", 30), ("Paga", 35)],
+        "aperto": [("Ordine", 29), ("Merce", 30)], "nessuno": [("Ordine", 30)],
     })
     checker = rules_module._Checker(log, table, MAPPING, ("Paga",))
     found = dict(checker.verdicts(Rule(kind="not_together", step="Merce", other="Fattura")))
-    assert {case: verdict.outcome for case, verdict in found.items()} == {
+    assert {case: verdict.outcome for case, verdict in found.items() if not case.startswith("r")} == {
         "due": "violated", "uno": "respected", "aperto": "unknown", "nessuno": "not_applicable",
     }

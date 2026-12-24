@@ -6,13 +6,17 @@ qualunque processo); qui ogni documento riceve un esito solo rispetto al
 successivo, cosi' i conti tornano sempre:
 
 - **associato**, con la forza della prova: lo stesso numero di documento
-  (``reference``), l'unico possibile nel caso (``only``), o dedotto dall'ordine
-  quando sono tanti quanti (``order``);
+  (``reference``), l'unica combinazione in cui gli importi tornano (``amount``),
+  l'unico possibile nel caso (``only``), o dedotto dall'ordine quando sono tanti
+  quanti (``order``);
 - **non associabile**, con il motivo (``Unlinked``).
 
 Quando i numeri non tornano e il file non ha un riferimento non si sceglie: due
 fatture e un pagamento possono essere un acconto, una fattura cumulativa o un
 errore, e il file non lo dice.
+
+Con una colonna di importi o quantita' si confrontano anche i totali di ogni caso,
+entro la tolleranza scelta (``Balance``): non serve sapere quale va con quale.
 """
 
 from __future__ import annotations
@@ -22,11 +26,13 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from math import fsum
 from typing import Literal, get_args
 
+from backend.eventlog.amounts import Tolerance, match_amounts
 from backend.eventlog.comparisons import Spread, UnknownChoice, spread_of
 from backend.eventlog.kpi import percentile
-from backend.eventlog.mapping import ColumnMapping
+from backend.eventlog.mapping import ColumnMapping, parse_number
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.readers import Table
 
@@ -35,12 +41,15 @@ MAX_KINDS = 4
 #: Una colonna e' il numero del documento se distingue i documenti di uno stesso caso
 #: e torna uguale sul documento successivo, almeno in questa quota di casi.
 MIN_REFERENCE_SHARE = 0.5
+#: Una colonna numerica e' l'importo del documento se cambia da un documento all'altro dello stesso
+#: tipo, almeno in questa quota di casi. Altrimenti puo' descrivere il caso, e sommarla conterebbe due volte: si avverte.
+MIN_AMOUNT_SHARE = 0.05
 
 #: Il file "finisce" quando sono passati quasi tutti gli eventi: poche date sbagliate
 #: nel futuro farebbero sembrare in ritardo tutto quello che era ancora in corso.
 LOG_END_SHARE = 0.999
 
-Linked = Literal["reference", "only", "order"]
+Linked = Literal["reference", "amount", "only", "order"]
 Unlinked = Literal[
     "more_first",  # piu' documenti prima che dopo: quale resta scoperto non si sa
     "more_second",  # piu' documenti dopo che prima
@@ -50,12 +59,15 @@ Unlinked = Literal[
     "no_first",  # il precedente non c'e'
     "first_cancelled",  # i precedenti c'erano: annullati, ne lasciano scoperti dei successivi
     "other_reference",  # ci sono da entrambe le parti, con numeri diversi
+    "several_ways",  # gli importi tornano in piu' di un modo
 ]
 Outcome = Literal[Linked, Unlinked]
 OUTCOMES: tuple[Outcome, ...] = (*get_args(Linked), *get_args(Unlinked))
 #: ``early``: il documento successivo e' registrato prima del precedente. Si aggiunge all'esito, non lo sostituisce.
 #: ``repeated``: lo stesso numero sta su piu' documenti successivi che precedenti, per esempio due pagamenti di una fattura.
-Finding = Literal[Outcome, "early", "repeated"]
+#: ``over``, ``under``, ``ahead``: i totali del caso (``Balance``).
+Compared = Literal["over", "under", "ahead"]
+Finding = Literal[Outcome, "early", "repeated", Compared]
 
 def _begins(*words: str) -> re.Pattern[str]:
     """Una parola che comincia cosi': "paga" non e' in "propaga"."""
@@ -102,6 +114,21 @@ class OutcomeTotals:
 
 
 @dataclass(frozen=True, slots=True)
+class Balance:
+    """I totali dei casi che hanno documenti di entrambi i tipi."""
+
+    cases: int
+    balanced: int
+    #: Il totale dei successivi supera quello dei precedenti, oltre la tolleranza.
+    over: int
+    under: int
+    #: Alla fine torna, ma a un certo punto i successivi superavano i precedenti gia' registrati.
+    ahead: int
+    #: Casi con un importo mancante o non numerico: non si confrontano.
+    unknown: int
+
+
+@dataclass(frozen=True, slots=True)
 class PairReport:
     first: str
     second: str
@@ -116,6 +143,8 @@ class PairReport:
     early_cases: int
     #: Casi con lo stesso numero su piu' documenti successivi che precedenti.
     repeated_cases: int
+    #: ``None`` senza una colonna di importi.
+    balance: Balance | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +156,11 @@ class DocumentsReport:
     #: Le colonne che possono essere il numero del documento.
     references: tuple[str, ...]
     reference: str | None
+    #: Le colonne che possono essere l'importo o la quantita' del documento.
+    amounts: tuple[str, ...]
+    #: Colonne numeriche uguali su tutti i documenti di un caso: non dicono l'importo del singolo.
+    flat_amounts: tuple[str, ...]
+    amount: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +175,7 @@ class _Document:
     end: datetime
     row: int | None
     reference: str
+    amount: float | None = None
     #: La riga dell'annullamento.
     cancelled_at: int | None = None
 
@@ -194,14 +229,15 @@ def suggest_kinds(log: EventLog) -> tuple[DocumentKind, ...]:
 def match_documents(
     log: EventLog, table: Table, mapping: ColumnMapping, *,
     kinds: Sequence[DocumentKind] = (), reference: str | None = None,
+    amount: str | None = None, tolerance: Tolerance = Tolerance(),
 ) -> DocumentsReport:
     """Tutti i documenti del log con il loro esito. Senza scelte, i documenti riconosciuti dal nome.
 
     Raises:
-        UnknownChoice: un passo che il log non ha, o una colonna che non e' il numero del documento.
+        UnknownChoice: un passo che il log non ha, o una colonna che non e' il numero o l'importo del documento.
         ValueError: il log non ha eventi validi.
     """
-    matcher = _Matcher(log, table, mapping, kinds, reference)
+    matcher = _Matcher(log, table, mapping, kinds, reference, amount, tolerance)
     return DocumentsReport(
         cases=len(log.cases()),
         steps=matcher.steps,
@@ -209,18 +245,28 @@ def match_documents(
         pairs=tuple(matcher.pair(position) for position in range(len(matcher.kinds) - 1)),
         references=matcher.references,
         reference=reference,
+        amounts=matcher.amounts,
+        flat_amounts=matcher.flat_amounts,
+        amount=amount,
     )
 
 
 def document_cases(
     log: EventLog, table: Table, mapping: ColumnMapping, *,
     kinds: Sequence[DocumentKind], reference: str | None, pair: int, finding: Finding, offset: int, limit: int,
+    amount: str | None = None, tolerance: Tolerance = Tolerance(),
 ) -> tuple[int, list[FoundCase]]:
     """Quanti casi hanno quell'esito fra due documenti, e una pagina di loro."""
-    matcher = _Matcher(log, table, mapping, kinds, reference)
+    matcher = _Matcher(log, table, mapping, kinds, reference, amount, tolerance)
     if pair >= len(matcher.kinds) - 1:
         raise UnknownChoice("Questi due documenti non sono fra quelli scelti.")
     rows: dict[str, list[int]] = {}
+    if finding in get_args(Compared):
+        for case, state in matcher.balances(pair):
+            if state == finding:
+                compared = [document.row for stack in matcher.stacks(case, pair) for document in stack.valid]
+                rows[case] = sorted(row for row in compared if row is not None)
+        return len(rows), [FoundCase(case, tuple(found)) for case, found in list(rows.items())[offset:offset + limit]]
     for case, part in matcher.parts(pair):
         if finding == "early":
             documents = [document for link in _early(part) for document in link]
@@ -240,6 +286,7 @@ def document_cases(
 class _Matcher:
     def __init__(
         self, log: EventLog, table: Table, mapping: ColumnMapping, kinds: Sequence[DocumentKind], reference: str | None,
+        amount: str | None = None, tolerance: Tolerance = Tolerance(),
     ) -> None:
         if not log.events:
             raise ValueError("Il log non contiene eventi validi: non ci sono documenti da associare.")
@@ -248,9 +295,15 @@ class _Matcher:
         self._check_kinds()
         self._table = table
         self._cases = log.cases()
-        self.references = self._reference_columns(mapping)
+        self.amounts, self.flat_amounts, decimals = self._amount_columns(mapping)
+        self.references = tuple(name for name in self._reference_columns(mapping) if name not in decimals)
         if reference is not None and reference not in self.references:
             raise UnknownChoice(f"La colonna «{reference}» non distingue un documento dall'altro.")
+        if amount is not None and amount not in (*self.amounts, *self.flat_amounts):
+            raise UnknownChoice(f"La colonna «{amount}» non contiene importi o quantità.")
+        self._mapping = mapping
+        self._tolerance = tolerance
+        self._amount = table.header.index(amount) if amount is not None else None
         column = table.header.index(reference) if reference is not None else None
         self._stacks = {case: self._read(events, column) for case, events in self._cases.items()}
         moments = sorted(event.end for event in log.events)
@@ -278,7 +331,10 @@ class _Matcher:
         cancels = {kind.cancelled_by: stack for kind, stack in zip(self.kinds, stacks, strict=True) if kind.cancelled_by}
         for event in events:
             if (stack := records.get(event.activity)) is not None:
-                stack.valid.append(_Document(event.end, event.source_row, self._cell(event, column)))
+                stack.valid.append(_Document(
+                    event.end, event.source_row, self._cell(event, column),
+                    parse_number(self._cell(event, self._amount), self._mapping.numbers) if self._amount is not None else None,
+                ))
             elif (stack := cancels.get(event.activity)) is not None:
                 stack.cancel(self._cell(event, column), event.source_row)
         return stacks
@@ -308,6 +364,58 @@ class _Matcher:
         return tuple(
             self._table.header[column] for column in columns
             if both[column] and apart[column] >= several * MIN_REFERENCE_SHARE and shared[column] >= both[column] * MIN_REFERENCE_SHARE
+        )
+
+    def _amount_columns(self, mapping: ColumnMapping) -> tuple[tuple[str, ...], tuple[str, ...], set[str]]:
+        """Le colonne numeriche: quelle che cambiano da un documento all'altro, quelle uguali su tutto il caso, e quali hanno decimali.
+
+        Un numero con i decimali e' un importo: due documenti con lo stesso importo non hanno per questo lo stesso numero.
+        """
+        skipped = mapping.structure() | {mapping.resource, mapping.role}
+        chosen = {kind.step for kind in self.kinds}
+        repeated: list[list[CanonicalEvent]] = []
+        values: dict[int, set[str]] = {position: set() for position, name in enumerate(self._table.header) if name not in skipped}
+        for events in self._cases.values():
+            by_kind: dict[str, list[CanonicalEvent]] = defaultdict(list)
+            for event in events:
+                if event.activity in chosen and event.source_row:
+                    by_kind[event.activity].append(event)
+                    row = self._table.rows[event.source_row - 2]
+                    for position, seen in values.items():
+                        seen.add(row[position])
+            repeated += [group for group in by_kind.values() if len(group) > 1]
+        own: list[str] = []
+        flat: list[str] = []
+        decimals: set[str] = set()
+        for position, seen in values.items():
+            texts = {text.strip() for text in seen} - {""}
+            if len(texts) < 2 or any(parse_number(text, mapping.numbers) is None for text in texts):
+                continue
+            if any(mapping.numbers.decimal in text for text in texts):
+                decimals.add(self._table.header[position])
+            differ = sum(len({self._cell(event, position) for event in group}) > 1 for group in repeated)
+            (own if differ >= len(repeated) * MIN_AMOUNT_SHARE else flat).append(self._table.header[position])
+        return tuple(own), tuple(flat), decimals
+
+    def stacks(self, case: str, position: int) -> tuple[_Stack, _Stack]:
+        return self._stacks[case][position], self._stacks[case][position + 1]
+
+    def balances(self, position: int) -> Iterator[tuple[str, Literal["balanced", "unknown", Compared]]]:
+        """Caso per caso, se i totali dei due documenti tornano. Solo dove ci sono entrambi."""
+        if self._amount is None:
+            return
+        for case in self._stacks:
+            first, second = self.stacks(case, position)
+            if first.valid and second.valid:
+                yield case, _balance(first.valid, second.valid, self._tolerance)
+
+    def _balance_report(self, position: int) -> Balance | None:
+        if self._amount is None:
+            return None
+        found = Counter(state for _, state in self.balances(position))
+        return Balance(
+            cases=found.total(), balanced=found["balanced"], over=found["over"], under=found["under"],
+            ahead=found["ahead"], unknown=found["unknown"],
         )
 
     def totals(self) -> tuple[KindTotals, ...]:
@@ -354,6 +462,7 @@ class _Matcher:
             early=early,
             early_cases=len(early_cases),
             repeated_cases=len(repeated_cases),
+            balance=self._balance_report(position),
         )
 
     def parts(self, position: int) -> Iterator[tuple[str, _Part]]:
@@ -361,7 +470,7 @@ class _Matcher:
         found: list[tuple[str, _Part]] = []
         for case, stacks in self._stacks.items():
             first, second = stacks[position], stacks[position + 1]
-            found += [(case, part) for part in _match(first, second)]
+            found += [(case, part) for part in _match(first, second, self._tolerance)]
         waits = [
             wait for _, part in found for one, other in _links(part) if (wait := (other.end - one.end).total_seconds()) >= 0
         ]
@@ -385,7 +494,36 @@ class _Matcher:
         return self._stacks[case][side].cancelled if side is not None else []
 
 
-def _match(first: _Stack, second: _Stack) -> Iterator[_Part]:
+def _balance(firsts: list[_Document], seconds: list[_Document], tolerance: Tolerance) -> Literal["balanced", "unknown", Compared]:
+    before = [(document.end, document.amount) for document in firsts if document.amount is not None]
+    after = [(document.end, document.amount) for document in seconds if document.amount is not None]
+    if len(before) < len(firsts) or len(after) < len(seconds):
+        return "unknown"
+    due = fsum(amount for _, amount in before)
+    gap = fsum(amount for _, amount in after) - due
+    if abs(gap) > tolerance.of(due):
+        return "over" if gap > 0 else "under"
+    for moment, _ in after:
+        so_far = fsum(amount for end, amount in before if end <= moment)
+        if fsum(amount for end, amount in after if end <= moment) - so_far > tolerance.of(due):
+            return "ahead"
+    return "balanced"
+
+
+def _by_amount(firsts: list[_Document], seconds: list[_Document], tolerance: Tolerance) -> Iterator[_Part]:
+    """Le parti che gli importi dimostrano; se ne manca uno, un'altra combinazione potrebbe essere quella giusta."""
+    ones = [document.amount for document in firsts if document.amount is not None]
+    others = [document.amount for document in seconds if document.amount is not None]
+    if len(ones) < len(firsts) or len(others) < len(seconds):
+        return
+    found = match_amounts(ones, others, tolerance)
+    outcomes: tuple[tuple[Outcome, tuple], ...] = (("amount", found.certain), ("order", found.by_order), ("several_ways", found.ambiguous))
+    for outcome, groups in outcomes:
+        for before, after in groups:
+            yield _Part(outcome, [firsts[position] for position in before], [seconds[position] for position in after])
+
+
+def _match(first: _Stack, second: _Stack, tolerance: Tolerance) -> Iterator[_Part]:
     firsts, seconds = first.valid, second.valid
     shared = {document.reference for document in firsts} & {document.reference for document in seconds} - {""}
     for reference in sorted(shared):
@@ -396,6 +534,10 @@ def _match(first: _Stack, second: _Stack) -> Iterator[_Part]:
         )
     firsts = [document for document in firsts if document.reference not in shared]
     seconds = [document for document in seconds if document.reference not in shared]
+    for part in _by_amount(firsts, seconds, tolerance):
+        yield part
+        firsts = [document for document in firsts if all(document is not known for known in part.firsts)]
+        seconds = [document for document in seconds if all(document is not known for known in part.seconds)]
     if not firsts and not seconds:
         return
     outcome: Outcome
@@ -422,7 +564,10 @@ def _could_be(cancelled: list[_Document], uncovered: list[_Document]) -> int:
 
 def _links(part: _Part) -> Iterator[tuple[_Document, _Document]]:
     """Le coppie associate. Con piu' documenti sotto lo stesso numero, ogni successivo parte dal primo."""
-    if part.outcome == "reference" and len(part.firsts) != len(part.seconds):
+    if part.outcome == "amount":
+        # Un gruppo ha un documento solo da almeno una delle due parti.
+        yield from ((first, second) for first in part.firsts for second in part.seconds)
+    elif part.outcome == "reference" and len(part.firsts) != len(part.seconds):
         yield from ((part.firsts[0], second) for second in part.seconds)
     elif part.outcome in get_args(Linked):
         yield from zip(part.firsts, part.seconds, strict=True)
