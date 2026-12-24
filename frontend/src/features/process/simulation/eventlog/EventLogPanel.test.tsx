@@ -340,6 +340,38 @@ describe("EventLogPanel", () => {
     expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(0);
   });
 
+  it("sends the related objects and shows how many events each one touches", async () => {
+    routes({ "POST /v1/workspace/event-logs/elog_1/mapping": { ...ANALYSIS, objects: [
+      { name: "Ordine", is_case: true, columns: ["Ordine"], objects: 3, events: 6, left_out: 0, copied: 0, copies: 0, mixed_cases: { Fattura: 1 } },
+      { name: "Fattura", is_case: false, columns: ["Fattura"], objects: 2, events: 4, left_out: 2, copied: 0, copies: 0, mixed_cases: {} },
+    ] } });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByText("Altri dati utili, se presenti nel file"));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Aggiungi un oggetto collegato" }), "Utente");
+    const rename = async (value: string) => {
+      const name = within(screen.getByRole("group", { name: "Oggetti collegati" })).getByRole("textbox", { name: "Nome" });
+      await user.clear(name);
+      await user.type(name, value);
+      await user.click(screen.getByRole("button", { name: "Avanti" }));
+    };
+    // Il caso è già un oggetto con quel nome.
+    await rename("Ordine");
+    expect(screen.getByText("nomi diversi per oggetti diversi e per il caso")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Applica il mapping" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Indietro" }));
+    await user.click(screen.getByText("Altri dati utili, se presenti nel file"));
+    await rename("Fattura");
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    const objects = await screen.findByRole("region", { name: "Oggetti collegati" });
+    expect(within(objects).getByRole("row", { name: "Fattura 2 4 2" })).toBeInTheDocument();
+    expect(within(objects).getByText("1 caso con più oggetti «Fattura» nella stessa attività")).toBeInTheDocument();
+    const [, sent] = calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0]!;
+    expect((sent as { body: { mapping: { objects: unknown } } }).body.mapping.objects).toEqual([{ column: "Utente", name: "Fattura" }]);
+  });
+
   it("stops when a colleague has changed the columns, and starts again from theirs", async () => {
     const mine = { ...ANALYSIS.event_log };
     const theirs = { ...mine, mapping: { ...MAPPING, resource: null }, mapped_at: "2026-10-07T11:00:00Z" };

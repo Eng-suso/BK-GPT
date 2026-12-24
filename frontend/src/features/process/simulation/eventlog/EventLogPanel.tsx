@@ -54,6 +54,7 @@ import { ConformanceStep } from "./ConformanceStep";
 import { CoverageForm } from "./CoverageForm";
 import { DocumentsStep } from "./DocumentsStep";
 import { DrawingStep } from "./DrawingStep";
+import { LogObjects, ObjectColumns } from "./LogObjects";
 import { RulesStep } from "./RulesStep";
 import { RealVsSimulatedStep } from "./RealVsSimulatedStep";
 import { measuredTimes } from "./realVsSimulated";
@@ -686,6 +687,7 @@ function ColumnsForm({ draft, columns, onChange }: {
         <ColumnSelect label={t("simulation.eventLog.field.cost")} value={draft.cost} columns={columns} optional onChange={(cost) => onChange({ cost })} />
         <AttributeList level="case" items={draft.caseAttributes} columns={columns} onChange={(caseAttributes) => onChange({ caseAttributes })} />
         <AttributeList level="event" items={draft.eventAttributes} columns={columns} onChange={(eventAttributes) => onChange({ eventAttributes })} />
+        <ObjectColumns items={draft.objects} columns={columns} onChange={(objects) => onChange({ objects })} />
       </details>
     </div>
   );
@@ -825,6 +827,7 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
           onApply={onChoice}
         />
       )}
+      <LogObjects objects={analysis.objects} />
       {quality.issues.length > 0 ? (
         <ul className="sim-eventlog-issues" aria-label={t("simulation.eventLog.issues")}>
           {quality.issues.map((issue) => (

@@ -18,6 +18,9 @@ const attributeColumnSchema = z.object({
   type: z.enum(ATTRIBUTE_TYPES),
 });
 
+const objectColumnSchema = z.object({ column: z.string(), name: z.string() });
+export type ObjectColumn = z.infer<typeof objectColumnSchema>;
+
 export const columnMappingSchema = z.object({
   case_id: z.array(z.string()).min(1),
   activity: z.array(z.string()).min(1),
@@ -31,6 +34,7 @@ export const columnMappingSchema = z.object({
   cost: z.string().nullable().optional(),
   case_attributes: z.array(attributeColumnSchema).default([]),
   event_attributes: z.array(attributeColumnSchema).default([]),
+  objects: z.array(objectColumnSchema).optional(),
   timestamps: z.object({ pattern: z.string().nullable().optional(), timezone: z.string() }),
   numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
   joiner: z.string().optional(),
@@ -170,12 +174,25 @@ export const eventLogSummarySchema = z
   .loose();
 export type EventLogSummary = z.infer<typeof eventLogSummarySchema>;
 
+/** Un tipo di oggetto del log (il caso, una fattura, un fornitore) e gli eventi che lo riguardano. */
+const logObjectSchema = z.object({
+  name: z.string(),
+  is_case: z.boolean(),
+  objects: z.number(),
+  events: z.number(),
+  left_out: z.number(),
+  /** Per altro oggetto: i casi in cui la stessa attività torna su oggetti diversi. */
+  mixed_cases: z.record(z.string(), z.number()),
+});
+export type LogObject = z.infer<typeof logObjectSchema>;
+
 export const eventLogAnalysisSchema = z.object({
   event_log: eventLogSchema,
   quality: qualityReportSchema,
   activities: activityReportSchema,
   resources: resourceReportSchema,
   summary: eventLogSummarySchema.nullable(),
+  objects: z.array(logObjectSchema).default([]),
 });
 export type EventLogAnalysis = z.infer<typeof eventLogAnalysisSchema>;
 
