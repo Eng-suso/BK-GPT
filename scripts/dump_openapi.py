@@ -22,6 +22,7 @@ TRACKED_COMPONENTS = [
     "ProjectResponse",
     "MilestoneModel",
     "ProjectProcessResponse",
+    "MacroProcessResponse",
     "ProjectSourceResponse",
     "UploadedSourceResponse",
     "ProjectDecisionResponse",

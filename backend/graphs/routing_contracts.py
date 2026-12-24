@@ -168,6 +168,12 @@ class MessageEvidence(BaseModel):
         description="Chi porta l'informazione, nome e cognome. Non chi fa le domande.",
     )
     occurred_on: str | None = Field(default=None, description="Data AAAA-MM-GG, se dichiarata.")
+    first_line: int | None = Field(
+        default=None,
+        description="Numero [n] della prima riga dell'evidenza nell'ultimo messaggio, intestazione compresa. "
+        "Nullo se sta in un messaggio precedente.",
+    )
+    last_line: int | None = Field(default=None, description="Numero [n] della sua ultima riga.")
     starts_with: str = Field(description="Le prime 6-12 parole dell'evidenza, copiate dal messaggio.")
     ends_with: str = Field(default="", description="Le ultime 6-12 parole dell'evidenza, copiate dal messaggio.")
 

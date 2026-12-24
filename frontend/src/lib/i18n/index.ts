@@ -1,10 +1,6 @@
 import i18next, { type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import enChat from "@/locales/en/chat.json";
-import enClients from "@/locales/en/clients.json";
-import enCommon from "@/locales/en/common.json";
-import enProjects from "@/locales/en/projects.json";
 import itChat from "@/locales/it/chat.json";
 import itClients from "@/locales/it/clients.json";
 import itCommon from "@/locales/it/common.json";
@@ -33,16 +29,20 @@ function initialLanguage(): Language {
  * etichette della Simulazione in italiano e in inglese prima di vedere la
  * tabella. Le schermate che lo usano lo chiedono insieme al proprio codice
  * (`src/app/screens.tsx`), quindi non aggiunge un'attesa alla loro apertura.
+ *
+ * L'inglese arriva tutto da qui: l'italiano e' la lingua di partenza e di
+ * riserva, quindi sta nel pacchetto; chi lo usa non scarica anche l'altra.
  */
-const processBundles = import.meta.glob<{ default: Record<string, unknown> }>(
-  "../../locales/*/process.json",
-);
+const lazyBundles = import.meta.glob<{ default: Record<string, unknown> }>([
+  "../../locales/it/process.json",
+  "../../locales/en/*.json",
+]);
 
 const lazyNamespaces: BackendModule = {
   type: "backend",
   init() {},
   read(language, namespace, callback) {
-    const load = namespace === "process" ? processBundles[`../../locales/${language}/process.json`] : undefined;
+    const load = lazyBundles[`../../locales/${language}/${namespace}.json`];
     if (!load) {
       callback(null, {});
       return;
@@ -64,14 +64,8 @@ const initialized = i18n.use(lazyNamespaces).use(initReactI18next).init({
       clients: itClients,
       chat: itChat,
     },
-    en: {
-      common: enCommon,
-      projects: enProjects,
-      clients: enClients,
-      chat: enChat,
-    },
   },
-  // Le lingue qui sopra sono parziali: quello che manca (`process`) lo porta
+  // Quello che manca qui sopra (`process` e tutto l'inglese) lo porta
   // `lazyNamespaces` alla prima richiesta.
   partialBundledLanguages: true,
   ns: ["common", "projects", "clients", "chat"],
@@ -80,6 +74,16 @@ const initialized = i18n.use(lazyNamespaces).use(initReactI18next).init({
   defaultNS: "common",
   interpolation: { escapeValue: false },
 });
+
+/**
+ * Si risolve quando le parole della lingua scelta sono in memoria: si disegna
+ * dopo, altrimenti chi lavora in inglese vedrebbe prima l'italiano. Se il file
+ * non arriva si risolve lo stesso, e restano le parole italiane.
+ */
+export const translationsReady: Promise<void> = initialized.then(
+  () => undefined,
+  () => undefined,
+);
 
 /**
  * Porta giu' le traduzioni di canvas e Simulazione per la lingua corrente.

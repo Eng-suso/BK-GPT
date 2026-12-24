@@ -25,7 +25,7 @@ from backend.agents.evidence_brief import (
 from backend.agents.process_snapshot import build_process_snapshot
 from backend.agents.process_synthesis import ensure_process_plan
 from backend.graphs.consulting.skill_context import load_markdown_skills, tool_prompt_block
-from backend.graphs.process.evidence_intake import register_message_evidence
+from backend.graphs.process.evidence_intake import numbered_lines, register_message_evidence
 from backend.graphs.process.nodes import load_process_context
 from backend.graphs.process.report import build_process_report
 from backend.graphs.process.state import ProcessState
@@ -136,13 +136,23 @@ the consultant states in their own words ("in magazzino registrano a fine turno"
 Recognize it by what it is. The consultant will not call it "evidence", will not
 say it is the second or third interview, and earlier interviews will not mention
 the new person: none of that makes it less an interview. List one item per
-source, copying its first and last words so the runtime can cut the original text.
+source, with the [n] numbers of its first and last line and its first and last
+words, so the runtime can cut the original text. One message can carry several
+sources: a new heading, date or interviewee starts another one, never merge two.
+List all of them from the first line of the message to the last. "Ho la quarta e
+ultima" does not mean the others are saved: only what is in the ledger is saved.
 Not evidence: a request, an opinion on your answer, an instruction or a decision
 on how to work ("non ho altre interviste", "partiamo dagli acquisti"),
 your own previous answers pasted back, or a source already listed in the ledger.
 When the consultant points back to an interview pasted in an earlier message that
 is not among the sources, list that one, with its first words from that message.
 The runtime saves what you list; you do not need to ask permission for it.
+
+When the consultant only says the material is finished ("non ho altre interviste",
+"è tutto"), that is not a request to analyse again or to build the model: choose
+route=direct. The answer says what can be done now and proposes the next step, and
+the work starts when they say yes. A message that also asks for work is routed by
+the work it asks for.
 
 If you choose route=clarification, clarification_question must name the concrete
 gap or contradiction in that ledger that makes the question necessary - who said
@@ -594,8 +604,8 @@ def build_process_router(llm):
                             # cosa e' gia' stato fatto in questo stesso turno.
                             "Work already done this turn:\n"
                             f"{specialist_findings_digest(state)}\n\n"
-                            "Latest user request:\n"
-                            f"{user_text}"
+                            "Latest user request (the [n] line numbers are the runtime's, not the user's):\n"
+                            f"{numbered_lines(user_text)}"
                         )
                     ),
                 ],

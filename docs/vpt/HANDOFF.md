@@ -23,6 +23,18 @@ Branch `claude/sleepy-galileo-g7a3l5`, senza PR. Prima prova dal vivo di CANVAS-
   richiede 24-45 secondi. «Integra nel disegno» non è ancora stato provato dal vivo.
 - Schermate: `ux/canvas-fasi-vivo/`.
 
+## Architettura dei processi: F1 pronto (2026-12-23)
+
+I macroprocessi sono oggetti: padre, responsabile, posto e processi in ordine (ADR-002, D1 e D2). Backend in
+`backend/workspace_database/macro_processes.py`, API `/v1/workspace/clients/{id}/macro-processes`, migrazione workspace
+`0056_macro_processes` (le vecchie etichette diventano macroprocessi). A schermo: Panoramica del progetto → Macroprocessi,
+sulla lavagna della PR #292: `ProcessBoard.tsx` (gruppi, ordine, responsabile) e `MacroProcessDialog.tsx`. Rinominare dalla lavagna o dalla
+finestra cambia lo stesso oggetto e il riquadro resta al suo posto (`map_layout.py`). La scheda del processo li scrive per nome.
+Ogni scrittura passa da `lock_companies`: usarla anche per i collegamenti di F2.
+
+F1 è sul branch `claude/sweet-hopper-l0d8xk`, PR aperta con il via di Sohayb. Prossimo: F2, collegamenti
+salvati e confermabili. Prima di creare tabelle rileggere `event_log_links` (M5b).
+
 ## Scheda del progetto e chat dal riscontro di Sohayb (2026-12-23)
 
 Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del piano aperto o chiuso.
@@ -37,16 +49,15 @@ Branch `claude/upbeat-davinci-w0qcav`, PR #292. Nessun punto scientifico del pia
 Provato con il modello vero (chat di consulente, progetto e processo). Le frecce di M5b stanno sulla lavagna: `ProcessBoard.tsx` riceve i `Passage`.
 Su `main` falliscono già 4 prove E2E fuori dalla CI ordinaria: `satin-materials` («remains usable», 2) e `pitch-screenshots` (2).
 
-## Matrice BPI: M7 pronto (2026-12-23)
+## Matrice BPI: M7 fatto (2026-12-23, PR #291)
 
-M1-M5b sono su `main` (M5b con la PR #286). M7 «To-Be misurato» è sul branch `claude/sweet-hopper-l0d8xk`, PR da aprire con il
-via di Sohayb. Una proposta disegnata si apre con «Misura l'effetto» dalla review o dal pannello Scenari: DeliR chiede solo i
+M1-M5b e M7 sono su `main` (M7 «To-Be misurato» con la PR #291). Una proposta disegnata si apre con «Misura l'effetto» dalla review o dal pannello Scenari: DeliR chiede solo i
 valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backend/simulation/drawings.py` (scenario dal disegno) e
 `drawing_effects.py` (regole e processi a valle), migrazione workspace `0054_scenario_drawing`. A schermo
 `ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
 Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
 
-Prossimi, nell'ordine: F1-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+Prossimi, nell'ordine: F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
 
 ## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
 
@@ -64,8 +75,12 @@ PR 289 (`claude/pensive-ritchie-tk9cdh`). Il router dichiara l'evidenza portata 
 (`evidence_in_message`), il runtime ne ritaglia il testo originale e lo mette agli atti prima degli specialisti
 (`backend/graphs/process/evidence_intake.py`); la risposta (`report.py`) rilegge il registro e porta solo le fonti che
 usa, chiuse sotto il testo. Provato sul modello vero (gpt-6-luna) con le quattro interviste MECNOVA (azienda fittizia):
-tutte riconosciute e salvate senza dirlo. **Da fare**: dopo "non ho altre interviste" risponde l'agente del processo,
-non `report.py`, e non propone un passo concreto. Copre solo la chat del processo: non
+tutte riconosciute e salvate senza dirlo. A "non ho altre interviste" DeliR dice cosa si puo' fare, il
+punto aperto che pesa di piu' e propone un passo, senza avviare la modellazione da solo (4 prove su 4).
+Piu' interviste in un solo messaggio si
+riconoscono e si tagliano per numero di riga (`numbered_lines`, `_by_lines`). **Da fare**: con quattro interviste insieme la
+risposta e' giusta ma arriva dopo 138 s (una prova): fonti salvate a 7 s, affermazioni a circa 60 s, poi altri 70 s di
+specialista prima del rapporto, senza niente di nuovo a schermo. Capire cosa fa in quei 70 s e ridurlo. Copre solo la chat del processo: non
 quelle di progetto e consulente. I messaggi gia' salvati tengono il vecchio elenco lungo.
 
 ## Architettura dei processi: F0 fatto (2026-12-23)
