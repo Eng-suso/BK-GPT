@@ -1031,8 +1031,8 @@ def branch_choices(
     known = set(net.by_element)
     traces: Counter[tuple[str, ...]] = Counter()
     for events in log.cases().values():
-        elements = (mapping.get(event.activity) for event in events)
-        traces[tuple(e for e in elements if e and e in known)] += 1
+        matched = (mapping.get(event.activity) for event in events)
+        traces[tuple(e for e in matched if e and e in known)] += 1
 
     taken: dict[str, dict[str, int]] = {}
     for transition in net.transitions:
