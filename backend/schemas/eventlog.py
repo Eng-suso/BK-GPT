@@ -427,6 +427,26 @@ class DocumentCasesResponse(BaseModel):
     cases: list[DocumentCaseResponse]
 
 
+class MeasuredParameterResponse(BaseModel):
+    """Un valore della simulazione misurato sui casi reali, nell'unita' della bozza."""
+
+    kind: Literal["arrival", "duration", "headcount", "branch"]
+    # Attivita', ruolo o ramo; assente per gli arrivi. Per un ramo, ``parent_id`` e' la decisione.
+    target_id: str | None = None
+    parent_id: str | None = None
+    value: float
+    observations: int
+    # Perche' va guardato prima di usarlo; vuoto = si puo' inserire subito.
+    reasons: list[Literal["few_cases", "outside_calendar", "partial_fit"]] = Field(default_factory=list)
+
+
+class MeasuredParametersResponse(BaseModel):
+    """I valori misurati sull'ultimo event log analizzato del processo; ``event_log`` assente se non ce n'e'."""
+
+    event_log: EventLogResponse | None = None
+    parameters: list[MeasuredParameterResponse] = Field(default_factory=list)
+
+
 DrawingDetail = Literal["essential", "balanced", "detailed"]
 
 

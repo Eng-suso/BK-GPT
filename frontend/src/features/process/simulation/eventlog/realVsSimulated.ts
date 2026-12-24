@@ -1,5 +1,5 @@
 /**
- * Reale contro simulato (B2): i KPI del log reale accanto a quelli di un run,
+ * Reale e simulato (B2): i KPI del log reale accanto a quelli di un run,
  * per l'intero processo e per attivita'. Entrambi i lati vengono dallo stesso
  * calcolo del backend (`summarize_log_events`), quindi qui si confronta e basta:
  * nessun KPI viene ricalcolato.

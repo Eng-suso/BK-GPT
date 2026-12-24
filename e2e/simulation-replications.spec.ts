@@ -112,7 +112,7 @@ test("the results show each KPI of the group with its interval", async ({ page }
   await page.goto(`${studio}/workspace/41?panel=overview`);
   const section = page.locator("[data-sim-replications]");
   await expect(section).toContainText("Ripetizioni completate: 3 di 3.");
-  await expect(section).toContainText("Durata media del caso");
+  await expect(section).toContainText("Tempo di attraversamento medio");
   await expect(section).toContainText("±");
   const axe = await new AxeBuilder({ page }).include("[data-sim-replications]").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);
@@ -127,12 +127,12 @@ test("the comparison says whether B is better across replications, with the inte
   const section = page.locator("[data-sim-replication-delta]");
   await expect(section).toContainText("Differenza sulle ripetizioni");
   await expect(section).toContainText("stessi seed");
-  const cycle = section.getByRole("row", { name: /Durata media del caso/ });
+  const cycle = section.getByRole("row", { name: /Tempo di attraversamento medio/ });
   await expect(cycle).toContainText("B migliore");
   await expect(cycle).toContainText("±");
   await expect(section.getByRole("columnheader", { name: "Probabilità che B sia migliore" })).toBeVisible();
   await expect(cycle.locator("[data-sim-replication-prob]")).toContainText("%");
-  await expect(section.getByRole("row", { name: /Costo per caso/ })).toContainText("Differenza non certa");
+  await expect(section.getByRole("row", { name: /Costo medio per caso/ })).toContainText("Differenza non certa");
   await section.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `.tmp/replication-delta-${testInfo.project.name}.png` });
   const axe = await new AxeBuilder({ page }).include("[data-sim-replication-delta]").withTags(["wcag2a", "wcag2aa"]).analyze();

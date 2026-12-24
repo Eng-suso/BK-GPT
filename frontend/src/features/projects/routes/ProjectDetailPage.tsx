@@ -57,6 +57,7 @@ import {
   ProjectStanding,
 } from "../components/ProjectSections";
 import { SourceUploadDialog } from "../components/SourceUploadDialog";
+import { useProjectEventLogs } from "@/features/process/simulation/eventlog/useEventLogImport";
 import { SourcesPanel } from "../components/SourcesPanel";
 import { ProcessFormDialog } from "../components/ProcessFormDialog";
 import { ProjectFormDialog } from "../components/ProjectFormDialog";
@@ -147,6 +148,15 @@ export function ProjectDetailPage(): React.JSX.Element {
   const openProcess = useCallback(
     (p: ProjectProcess) =>
       navigate(ROUTES.projects.process(projectId, p.id)),
+    [navigate, projectId],
+  );
+
+  const eventLogsQ = useProjectEventLogs(projectId);
+  const openSimulation = useCallback(
+    (processId: string, eventLogId: string | null) =>
+      navigate(eventLogId
+        ? `${ROUTES.projects.simulation(projectId, processId, "workspace")}?panel=eventLog&log=${encodeURIComponent(eventLogId)}`
+        : ROUTES.projects.simulation(projectId, processId, "scenario")),
     [navigate, projectId],
   );
 
@@ -322,6 +332,8 @@ export function ProjectDetailPage(): React.JSX.Element {
               sources={sourcesQ.data ?? []}
               processes={project.processItems}
               onOpenProcess={openProcess}
+              eventLogs={eventLogsQ.data}
+              onOpenSimulation={openSimulation}
             />
           </TabsContent>
           <TabsContent value="decisions">

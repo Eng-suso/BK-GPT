@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ProjectProcess, SourceRole } from "@/contracts/workspace";
+import { ProgressBar } from "@/components/data";
 import { HttpError, httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 import {
@@ -12,6 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui/dialog";
+import { canBeEventLog, EventLogTooLarge, looksLikeEventLog, type IntakeOutcome } from "@/features/process/simulation/eventlog/eventLogIntake";
+import { useEventLogIntake } from "@/features/process/simulation/eventlog/useEventLogImport";
 import { useUploadClientSourceMutation, useUploadProjectSourceMutation } from "../api";
 
 /** Il caricamento di una fonte: lo stesso dalla scheda Fonti e dalla Panoramica. */
@@ -21,6 +24,7 @@ export function SourceUploadDialog({
   projectId,
   client,
   processes,
+  onOpenSimulation,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,6 +32,8 @@ export function SourceUploadDialog({
   projectId: string | null;
   client: { id: string; name: string };
   processes: ProjectProcess[];
+  /** Apre la simulazione del processo: la revisione dei parametri, o la preparazione di quel log. */
+  onOpenSimulation?: (processId: string, eventLogId: string | null) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
   const [file, setFile] = useState<File | null>(null);
@@ -38,8 +44,32 @@ export function SourceUploadDialog({
   const upload = useUploadProjectSourceMutation(projectId ?? "");
   // P1.16: un file per tutto il cliente compare nelle Fonti di ogni suo progetto.
   const clientUpload = useUploadClientSourceMutation(client.id);
-  const uploading = upload.isPending || clientUpload.isPending;
+  const intake = useEventLogIntake();
+  // Che cosa contiene il file: DeliR lo riconosce dalle colonne, il consulente può cambiarlo.
+  const [content, setContent] = useState<"document" | "event_log">("document");
+  const [processId, setProcessId] = useState("");
+  const [share, setShare] = useState(0);
+  const [outcome, setOutcome] = useState<IntakeOutcome | null>(null);
+  const chosenFile = useRef<File | null>(null);
+  // Un event log descrive un processo: con uno solo è già scelto.
+  const logProcess = processId || (processes.length === 1 ? processes[0].id : "");
+  const offersLog = file !== null && canBeEventLog(file.name);
+  const xes = file !== null && /\.xes$/i.test(file.name);
+  const asLog = offersLog && (xes || content === "event_log");
+  const uploading = upload.isPending || clientUpload.isPending || intake.isPending;
   const uploadError = upload.error ?? clientUpload.error;
+
+  const chooseFile = (next: File | null) => {
+    setFile(next);
+    setContent("document");
+    intake.reset();
+    chosenFile.current = next;
+    if (next && projectId) {
+      void looksLikeEventLog(next).then((yes) => {
+        if (yes && chosenFile.current === next) setContent("event_log");
+      }, () => undefined);
+    }
+  };
 
   const addRole = (role: SourceRole, enabled: boolean) => {
     setRoles((current) =>
@@ -54,9 +84,20 @@ export function SourceUploadDialog({
     setScopeValue(defaultScope);
     upload.reset();
     clientUpload.reset();
+    intake.reset();
+    setContent("document");
+    setProcessId("");
+    setOutcome(null);
+    chosenFile.current = null;
   };
 
   const submitUpload = () => {
+    if (asLog) {
+      if (!file || !logProcess) return;
+      setShare(0);
+      intake.mutate({ processId: logProcess, file, onProgress: setShare }, { onSuccess: setOutcome });
+      return;
+    }
     if (!file || roles.length === 0) return;
     const [scopeType, scopeId] = scopeValue.split(":", 2) as ["client" | "project" | "process", string];
     if (scopeType === "client") {
@@ -86,7 +127,16 @@ export function SourceUploadDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form
+        {outcome ? (
+          <EventLogOutcome
+            outcome={outcome}
+            onClose={closeUpload}
+            onOpen={onOpenSimulation && ((eventLogId) => {
+              closeUpload();
+              onOpenSimulation(outcome.log.process_id, eventLogId);
+            })}
+          />
+        ) : <form
           className="flex min-w-0 flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -98,15 +148,54 @@ export function SourceUploadDialog({
             <input
               type="file"
               required
-              accept=".pdf,.docx,.xlsx,.csv,.pptx,.txt,.md"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              accept={projectId ? ".pdf,.docx,.xlsx,.csv,.tsv,.pptx,.txt,.md,.xes" : ".pdf,.docx,.xlsx,.csv,.pptx,.txt,.md"}
+              onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
               className="w-full min-w-0 rounded-md border border-border p-2 text-sm"
             />
             <span className="text-xs font-normal text-muted-foreground">
-              {t("detail.sources.fileHint")}
+              {t(projectId ? "detail.sources.fileHintLog" : "detail.sources.fileHint")}
             </span>
           </label>
 
+          {projectId && offersLog ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-medium">{t("detail.sources.eventLog.content")}</legend>
+              {(["document", "event_log"] as const).map((value) => (
+                <label key={value} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="source-content"
+                    className="mt-0.5"
+                    checked={(asLog ? "event_log" : "document") === value}
+                    disabled={xes && value === "document"}
+                    onChange={() => setContent(value)}
+                  />
+                  <span>
+                    {t(`detail.sources.eventLog.kind.${value}`)}
+                    <span className="block text-xs text-muted-foreground">{t(`detail.sources.eventLog.kindHint.${value}`)}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+
+          {asLog ? (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              {t("detail.sources.eventLog.process")}
+              <select
+                required
+                value={logProcess}
+                onChange={(event) => setProcessId(event.target.value)}
+                className="h-9 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm"
+              >
+                <option value="" disabled>{t("detail.sources.eventLog.chooseProcess")}</option>
+                {processes.map((process) => <option key={process.id} value={process.id}>{process.name}</option>)}
+              </select>
+              {processes.length === 0 ? (
+                <span className="text-xs font-normal text-muted-foreground">{t("detail.sources.eventLog.noProcess")}</span>
+              ) : null}
+            </label>
+          ) : <>
           <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">{t("detail.sources.useQuestion")}</legend>
             {([
@@ -155,6 +244,21 @@ export function SourceUploadDialog({
               {t("detail.sources.wholeClient", { name: client.name })}
             </p>
           )}
+          </>}
+
+          {intake.isPending ? (
+            <div className="flex flex-col gap-1.5">
+              <p role="status" className="text-sm">{t(share < 1 ? "detail.sources.eventLog.sending" : "detail.sources.eventLog.analysing")}</p>
+              <ProgressBar value={Math.round(share * 100)} label={t("detail.sources.eventLog.sending")} width={220} />
+            </div>
+          ) : null}
+          {intake.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {intake.error instanceof EventLogTooLarge
+                ? t("detail.sources.eventLog.tooLarge", { limit: intake.error.limit })
+                : httpErrorMessage(intake.error, t("detail.sources.eventLog.failed"))}
+            </p>
+          ) : null}
 
           {uploadError ? (
             <p role="alert" className="text-sm text-destructive">
@@ -171,13 +275,62 @@ export function SourceUploadDialog({
             <Button
               type="button"
               onClick={submitUpload}
-              disabled={!file || roles.length === 0 || uploading}
+              disabled={!file || uploading || (asLog ? !logProcess : roles.length === 0)}
             >
               {uploading ? t("detail.sources.uploading") : t("detail.sources.upload")}
             </Button>
           </DialogFooter>
-        </form>
+        </form>}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Che cosa ha trovato DeliR nell'event log, e il passo successivo. */
+function EventLogOutcome({ outcome: { log, analysis }, onOpen, onClose }: {
+  outcome: IntakeOutcome;
+  onOpen?: (eventLogId: string | null) => void;
+  onClose: () => void;
+}): React.JSX.Element {
+  const { t, i18n } = useTranslation("projects");
+  const number = (value: number) => new Intl.NumberFormat(i18n.language).format(value);
+  // Analizzato (adesso o in passato), in analisi, o in attesa che si scelgano le colonne.
+  const state = analysis || (log.status === "mapped" && !log.job) ? "ready" : log.job?.status === "running" ? "running" : "columns";
+  const matched = analysis?.activities.matches.filter((match) => match.element_id).length ?? 0;
+  const incomplete = analysis !== null && matched < analysis.activities.matches.length;
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div role="status" className="flex flex-col gap-1">
+        <p className="text-sm font-medium break-words">{log.name}</p>
+        <p className="text-sm text-muted-foreground">{t(`detail.sources.eventLog.outcome.${state}`)}</p>
+      </div>
+      {analysis ? (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+          {([
+            ["cases", number(analysis.quality.cases)],
+            ["events", number(analysis.quality.events)],
+            ["matched", t("detail.sources.eventLog.matchedOf", { matched: number(matched), total: number(analysis.activities.matches.length) })],
+            ["excluded", number(analysis.quality.rows_excluded)],
+          ] as const).map(([key, value]) => (
+            <div key={key}>
+              <dt className="text-xs text-muted-foreground">{t(`detail.sources.eventLog.figure.${key}`)}</dt>
+              <dd className="m-0 font-medium tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {incomplete ? <p className="text-sm text-muted-foreground">{t("detail.sources.eventLog.matchHint")}</p> : null}
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onClose}>{t("detail.sources.eventLog.close")}</Button>
+        {onOpen && incomplete ? (
+          <Button type="button" variant="outline" onClick={() => onOpen(log.id)}>{t("detail.sources.eventLog.openMatches")}</Button>
+        ) : null}
+        {onOpen && state !== "running" ? (
+          <Button type="button" onClick={() => onOpen(state === "ready" ? null : log.id)}>
+            {t(state === "ready" ? "detail.sources.eventLog.openReview" : "detail.sources.eventLog.openColumns")}
+          </Button>
+        ) : null}
+      </DialogFooter>
+    </div>
   );
 }

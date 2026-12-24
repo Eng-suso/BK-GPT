@@ -26,7 +26,7 @@ _STOPWORDS = {
     "quella", "sono", "viene", "vengono", "essere", "fare", "come", "anche", "dopo", "prima", "ogni",
     "with", "from", "that", "this", "into", "then", "each",
 }
-_NUMBERS = {"un": 1, "uno": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6, "sette": 7,
+NUMBER_WORDS = {"un": 1, "uno": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6, "sette": 7,
             "otto": 8, "nove": 9, "dieci": 10, "quindici": 15, "venti": 20, "trenta": 30}
 _UNITS = (
     (r"minut[oi]|min\b", 60),
@@ -35,7 +35,7 @@ _UNITS = (
     (r"settiman[ae]", 604_800),
 )
 _DURATION = re.compile(
-    r"(?P<amount>\d+(?:[.,]\d+)?|" + "|".join(_NUMBERS) + r")\s*(?:'\s*)?(?P<unit>"
+    r"(?P<amount>\d+(?:[.,]\d+)?|" + "|".join(NUMBER_WORDS) + r")\s*(?:'\s*)?(?P<unit>"
     + "|".join(pattern for pattern, _ in _UNITS) + r")",
     re.IGNORECASE,
 )
@@ -87,7 +87,7 @@ def duration_hint(text: str) -> DurationHint | None:
     if match is None:
         return None
     raw = match.group("amount").lower()
-    amount = float(_NUMBERS[raw]) if raw in _NUMBERS else float(raw.replace(",", "."))
+    amount = float(NUMBER_WORDS[raw]) if raw in NUMBER_WORDS else float(raw.replace(",", "."))
     unit = match.group("unit").lower()
     factor = next(f for pattern, f in _UNITS if re.fullmatch(pattern, unit, re.IGNORECASE))
     return DurationHint(text=match.group(0), seconds=amount * factor)

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
@@ -33,6 +34,7 @@ import {
 } from "../api";
 import type { SourceAcquisitionStatus, SourceRole } from "@/contracts/workspace";
 import { HttpError, httpErrorMessage } from "@/lib/http";
+import type { EventLog } from "@/features/process/simulation/eventlog/eventLogTypes";
 import { SourceClaimsSection } from "./SourceClaimsSection";
 import { SourceRelationsSection } from "./SourceRelationsSection";
 import { SourceUploadDialog } from "./SourceUploadDialog";
@@ -74,12 +76,17 @@ export function SourcesPanel({
   sources,
   processes,
   onOpenProcess,
+  eventLogs = [],
+  onOpenSimulation,
 }: {
   projectId: string | null;
   client: { id: string; name: string };
   sources: ProjectSource[];
   processes: ProjectProcess[];
   onOpenProcess?: (process: ProjectProcess) => void;
+  /** Gli event log dei processi del progetto, accanto ai documenti. */
+  eventLogs?: EventLog[];
+  onOpenSimulation?: (processId: string, eventLogId: string | null) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("projects");
   const roleLabel: Record<SourceRole, string> = {
@@ -116,6 +123,11 @@ export function SourcesPanel({
           .toLowerCase()
           .includes(query)),
   );
+
+  // Il filtro per tipo riguarda i documenti: con un tipo scelto gli event log non c'entrano.
+  const visibleLogs = eventLogs.filter((log) =>
+    filters.activeCount === 0 &&
+    (query === "" || `${log.name} ${processById.get(log.process_id)?.name ?? ""}`.toLowerCase().includes(query)));
 
   const openSource = sources.find((source) => source.id === openSourceId) ?? null;
   const openProcess = openSource?.processId
@@ -164,7 +176,7 @@ export function SourcesPanel({
         />
         <div className="flex items-center gap-2">
           <p className="text-xs text-muted-foreground tabular-nums">
-            {t("detail.sources.shown", { shown: visible.length, total: sources.length })}
+            {t("detail.sources.shown", { shown: visible.length + visibleLogs.length, total: sources.length + eventLogs.length })}
           </p>
           <Button size="sm" onClick={() => setUploadOpen(true)}>
             <Plus aria-hidden /> {t("detail.sources.add")}
@@ -172,14 +184,41 @@ export function SourcesPanel({
         </div>
       </div>
 
-      {sources.length === 0 ? (
+      {visibleLogs.length > 0 ? (
+        <section className="flex flex-col gap-1.5" aria-label={t("detail.sources.eventLog.heading")}>
+          <h3 className="text-xs font-medium text-muted-foreground">{t("detail.sources.eventLog.heading")}</h3>
+          <ul className="flex flex-col ui-surface ui-surface-panel">
+            {visibleLogs.map((log) => (
+              <li key={log.id} className="border-b border-border/60 last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => onOpenSimulation?.(log.process_id, log.id)}
+                  aria-label={`${t("detail.sources.eventLog.open")}: ${log.name}`}
+                  className="flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  <FileSpreadsheet aria-hidden className="mt-0.5 size-4 flex-none text-muted-foreground" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body-sm font-medium text-foreground">{log.name}</span>
+                    <span className="block truncate text-micro text-muted-foreground">
+                      {[eventLogState(log, t), t("detail.sources.eventLog.rows", { count: log.row_count }), processById.get(log.process_id)?.name].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <ArrowRight aria-hidden className="mt-0.5 size-4 flex-none text-muted-foreground" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {sources.length + eventLogs.length === 0 ? (
         <EmptyState
           variant="inline"
           icon={FileText}
           title={t("detail.sources.empty")}
           description={t("detail.sources.emptyDescription")}
         />
-      ) : visible.length === 0 ? (
+      ) : visible.length + visibleLogs.length === 0 ? (
         <EmptyState
           variant="inline"
           title={t("detail.sources.noResults")}
@@ -196,7 +235,7 @@ export function SourcesPanel({
             </Button>
           }
         />
-      ) : (
+      ) : visible.length === 0 ? null : (
         <ul className="flex flex-col ui-surface ui-surface-panel">
           {visible.map((source) => {
             const Icon = iconForType(source.type);
@@ -399,7 +438,7 @@ export function SourcesPanel({
         </DialogContent>
       </Dialog>
 
-      <SourceUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} projectId={projectId} client={client} processes={processes} />
+      <SourceUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} projectId={projectId} client={client} processes={processes} onOpenSimulation={onOpenSimulation} />
     </div>
   );
 }
@@ -424,6 +463,12 @@ function AcquisitionBadge({ status }: { status: SourceAcquisitionStatus }): Reac
       {t(`detail.sources.acquisition.${status}`)}
     </span>
   );
+}
+
+function eventLogState(log: EventLog, t: TFunction<"projects">): string {
+  if (log.job?.status === "running") return t("detail.sources.eventLog.state.running", { percent: Math.round(log.job.share * 100) });
+  if (log.job) return t("detail.sources.eventLog.state.failed");
+  return t(`detail.sources.eventLog.state.${log.status}`);
 }
 
 function DetailRow({

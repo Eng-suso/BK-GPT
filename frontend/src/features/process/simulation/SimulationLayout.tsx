@@ -93,6 +93,8 @@ export function SimulationLayout(): React.JSX.Element {
   const navigateWorkspace = React.useCallback((nextPanel: SimulationPanel | null, id: number | null = activeRunId) => {
     const query = new URLSearchParams(location.search);
     query.delete("run");
+    // Il log con cui si è arrivati dalle Fonti: riaprendo il pannello si riparte dall'elenco.
+    query.delete("log");
     query.set("view", nextPanel === "compare" ? "compare" : analysisViewRef.current);
     if (nextPanel) query.set("panel", nextPanel); else query.set("panel", "none");
     const search = query.toString();

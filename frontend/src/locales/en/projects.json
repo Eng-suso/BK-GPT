@@ -263,7 +263,53 @@
       },
       "clientWide": "Whole client",
       "appliesTo": "Applies to",
-      "wholeClient": "The whole client “{{name}}”"
+      "wholeClient": "The whole client “{{name}}”",
+      "eventLog": {
+        "content": "File content",
+        "kind": {
+          "document": "Document",
+          "event_log": "Event log"
+        },
+        "kindHint": {
+          "document": "Text or table to consult and quote.",
+          "event_log": "Activities performed on each case, with date and time. Feeds process analysis and simulation."
+        },
+        "process": "Process",
+        "chooseProcess": "Select the process",
+        "noProcess": "Create a process in the project first.",
+        "sending": "Uploading the event log",
+        "analysing": "Analysing the event log",
+        "tooLarge": "The file exceeds the {{limit}} MB limit.",
+        "failed": "The event log could not be uploaded.",
+        "outcome": {
+          "ready": "Event log analysed. Measured values are available in Parameter review.",
+          "running": "Event log uploaded. The analysis continues in the background: its status is shown in Sources.",
+          "columns": "Event log uploaded. Columns or date format must be set before the analysis."
+        },
+        "figure": {
+          "cases": "Cases",
+          "events": "Events",
+          "matched": "Activities matched to the model",
+          "excluded": "Excluded rows"
+        },
+        "matchedOf": "{{matched}} of {{total}}",
+        "matchHint": "Unmatched activities do not contribute to the measured values.",
+        "close": "Close",
+        "openMatches": "Complete matching",
+        "openReview": "Open Parameter review",
+        "openColumns": "Complete data preparation",
+        "heading": "Event logs",
+        "open": "Open event log",
+        "rows_one": "{{count}} row",
+        "rows_other": "{{count}} rows",
+        "state": {
+          "running": "Analysis in progress, {{percent}}%",
+          "failed": "Analysis stopped",
+          "uploaded": "To be completed",
+          "mapped": "Analysed"
+        }
+      },
+      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT or Markdown · up to 25 MB. Event logs: CSV up to 200 MB, XES up to 25 MB"
     },
     "decisions": {
       "all": "View all",

@@ -334,6 +334,7 @@ export function ScenarioBuilderPage({ embedded = false, onDecorations }: { embed
             template={template}
             templateLoading={templateLoading}
             claims={claims}
+            review={lab.selectedScenario?.kind === "alternative" ? undefined : { parameters: lab.parameters, loading: lab.parametersLoading, measured: lab.measured }}
             draft={draft}
             onDraftChange={updateDraft}
             isRunning={isRunning}

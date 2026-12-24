@@ -449,8 +449,9 @@ def observed(screen: dict) -> dict[str, str]:
         values |= {f"{prefix}.{key}": " | ".join(cells) for key, cells in screen["comparisons"][name].items()}
     values |= {f"cut.{key}": value for key, value in screen["cut"].items()}
     if "holdout" in screen:
-        values["holdout.mean.real"] = screen["holdout"]["Durata media di un caso"][0]
-        values["holdout.p90.real"] = screen["holdout"]["9 casi su 10 si chiudono entro"][0]
+        # Media e 90° percentile, in quest'ordine: le letture pubblicate hanno i nomi che la schermata aveva quel giorno.
+        mean, p90 = screen["holdout"].values()
+        values["holdout.mean.real"], values["holdout.p90.real"] = mean[0], p90[0]
     return values
 
 

@@ -32,6 +32,7 @@ from backend.eventlog.documents import DocumentKind, document_cases, match_docum
 from backend.eventlog.drawing import draw
 from backend.eventlog.links import find_link, link_cases, read_codes
 from backend.eventlog.mapping import ColumnMapping, TimestampFormat, apply_mapping
+from backend.eventlog.measured import WorkingTime
 from backend.eventlog.readers import Table, read_table
 from backend.eventlog.rules import Rule, check_rules
 from backend.eventlog.split import split_groups
@@ -328,3 +329,22 @@ def test_m7_the_rules_before_and_after_the_change(dice: random.Random) -> None:
         assert (found.status == "kept") == (after[0] == 0 and (after[1] > 0 or before[1] == 0))
         if after[0] and not before[0]:
             assert found.status == "broken"
+
+
+def test_working_time_matches_a_count_of_every_minute(dice):
+    """Orari a caso, anche sovrapposti: il calcolo a formula contro il conto minuto per minuto."""
+    windows = []
+    for _ in range(dice.randint(1, 8)):
+        day, begin = dice.randrange(7), dice.randrange(0, 1380)
+        windows.append((day * 1440 + begin, day * 1440 + dice.randint(begin + 1, 1440)))
+    calendar = WorkingTime([(start * 60, end * 60) for start, end in windows])
+    first = datetime(2026, 1, 1) + timedelta(minutes=dice.randrange(100_000))
+    for _ in range(5):
+        end = first + timedelta(minutes=dice.randrange(20_000))
+        minutes = 0
+        moment = first
+        while moment < end:
+            of_week = moment.weekday() * 1440 + moment.hour * 60 + moment.minute
+            minutes += any(a <= of_week < b for a, b in windows)
+            moment += timedelta(minutes=1)
+        assert calendar.between(first, end) == minutes * 60
