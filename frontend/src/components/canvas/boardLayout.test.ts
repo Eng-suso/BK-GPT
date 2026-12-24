@@ -98,4 +98,35 @@ describe("links", () => {
       expect(Math.hypot(there.x - back.x, there.y - back.y)).toBeCloseTo(LANE * 2);
     }
   });
+
+  describe("with a chain longer than the view", () => {
+    const row = ["a", "b", "c", "d", "e", "f"].map((id) => ({ key: itemKey(null, id), groupId: null }));
+    const keys = row.map((item) => item.key);
+    const chain = keys.slice(1).map((key, index) => ({ from: keys[index], to: key, label: "", quiet: true }));
+
+    it("turns to a second row, next to where the first one ends", () => {
+      const boxes = layoutBoard({ groups: [], items: row, links: chain, width: 1100 });
+      const [a, b, c, d, e, f] = keys.map((key) => boxes[key]);
+      expect(Math.max(...keys.map((key) => boxes[key].x + boxes[key].w))).toBeLessThanOrEqual(1100);
+      expect(a.x < b.x && b.x < c.x && a.y === c.y).toBe(true);
+      expect(d.x === c.x && d.y > c.y).toBe(true);
+      expect(f.x < e.x && e.x < d.x).toBe(true);
+    });
+
+    it("stays in one column on a phone", () => {
+      const across = [...chain, { from: keys[0], to: keys[2], label: "", quiet: true }, { from: keys[0], to: keys[4], label: "", quiet: true }];
+      const boxes = layoutBoard({ groups: [], items: row, links: across, width: 400 });
+      expect(Math.max(...keys.map((key) => boxes[key].x + boxes[key].w))).toBeLessThanOrEqual(400);
+      expect(keys.every((key, index) => !index || boxes[key].y > boxes[keys[index - 1]].y)).toBe(true);
+    });
+  });
+
+  it("goes over a box on the same row, and between two rows", () => {
+    const [one, two, three] = [0, 200, 400].map((x) => ({ x, y: 100, w: 100, h: 50 }));
+    expect(routeLink(one, three, [two]).at(0.5).y).toBeLessThan(two.y);
+    expect(routeLink(three, one, [two]).at(0.5).y).toBeGreaterThan(two.y + two.h);
+    const below = { x: 400, y: 260, w: 100, h: 50 };
+    const middle = routeLink(one, below, [two, { ...two, y: 260 }]).at(0.5).y;
+    expect(middle > 150 && middle < 260).toBe(true);
+  });
 });

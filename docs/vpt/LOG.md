@@ -18,7 +18,19 @@ Modello:
 
 ---
 
-## 2026-12-24 — ARCH-02 F2: collegamenti fra processi salvati e confermabili — fatto, pull request aperta
+## 2026-12-24 — ARCH-02 F2: i quattro limiti rimasti — fatto
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill (già caricate nella sessione): `react-ui-patterns`, `ui-ux-designer`,
+  `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review` (rilettura a mano, un rilievo corretto).
+- Collegamento a mano: «Aggiungi collegamento», e «Rimuovi» per quelli che ha messo solo il consulente.
+- Suddivisioni già fatte: la migrazione 0059 dà gli stessi collegamenti di una suddivisione fatta oggi e non tocca le decisioni
+  (`pytest tests/workspace/test_split_handoffs_migration.py`).
+- Mappa: sei processi e 15 collegamenti interi a 1440 px e sul telefono, senza scorrere e con i nomi leggibili.
+- Migrazioni al rilascio: nessun passo a mano, il servizio `migrate` le applica prima che parta l'app.
+- Rilievo corretto: un ritorno aggiunto a mano avrebbe rovesciato l'ordine della mappa → il server lo riconosce.
+- Schermate: `docs/vpt/ux/F2-limiti/`. Prossimo passo: F3.
+
+## 2026-12-24 — ARCH-02 F2: collegamenti fra processi salvati e confermabili — fatto, PR #303
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill (caricate nella sessione): `react-best-practices`, `ui-ux-designer`, `react-ui-patterns`,
   `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `security-review`; `simplify` a mano.

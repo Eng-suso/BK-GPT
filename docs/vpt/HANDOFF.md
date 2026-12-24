@@ -1,14 +1,15 @@
 # Dove siamo adesso
 
-## F2: collegamenti fra processi salvati e confermabili (2026-12-24, pull request aperta)
+## F2: collegamenti fra processi salvati e confermabili (2026-12-24, PR #303)
 
-Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. L'unione la decide Sohayb.
+Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. I quattro limiti rimasti sono corretti in una seconda pull request.
 
 - **Backend**: `workspace_database/process_handoffs.py`, `api/routes/process_handoffs.py`, `bpmn/boundaries.py`, migrazione workspace
-  `0058_process_handoffs`. Con la 0057 va applicata al prossimo rilascio.
+  `0058_process_handoffs` e `0059_split_handoffs` (suddivisioni già fatte): le applica `migrate` al rilascio.
 - **Schermate**: `features/projects/processLinks.ts` (regole), `savedHandoffs.ts`, `components/ProcessPassages.tsx` (elenco e decisioni).
-- **Restano**: F3; aggiungere a mano un collegamento che nessuno ha suggerito; con molti processi la mappa va scorsa.
-- Prova: `pytest tests/workspace/test_process_handoffs_api.py tests/bpmn/test_boundaries.py`, `e2e/process-links.spec.ts`. Schermate: `ux/F2/`.
+- **Mappe**: una catena più larga della vista gira a capo (`canvas/boardLayout.ts`); il riquadro cresce da 400 a 600 px se serve.
+- **Resta**: F3.
+- Prova: `pytest tests/workspace/test_process_handoffs_api.py tests/bpmn/test_boundaries.py`, `e2e/process-links.spec.ts`. Schermate: `ux/F2/`, `ux/F2-limiti/`.
 
 ## Motori generici: CORE-M0…M7 fatti, manca M8 (2026-12-24)
 

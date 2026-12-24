@@ -52,7 +52,7 @@ async function open(page: Page, info: TestInfo, handoffs: ReturnType<typeof save
       const [from, to] = path.split("/").slice(-2);
       calls.push({ method: request.method(), path, body: request.postDataJSON() });
       handoffs = handoffs.filter(item => item.from_process_id !== from || item.to_process_id !== to);
-      if (request.method() === "PUT") handoffs.push(saved(from, to, request.postDataJSON().state));
+      if (request.method() === "PUT") handoffs.push(saved(from, to, request.postDataJSON().state, from === "richieste" && to === "audit" ? "consultant" : "name"));
       return route.fulfill({ status: 204 });
     }
     if (path.endsWith("/map-layout")) return route.fulfill({ json: { views: {} } });
@@ -145,4 +145,21 @@ test("the chain of a process tells each handoff with its proof", async ({ page }
   await expect(page.getByRole("region", { name: "Catena di lavoro" }).locator(".board-link[data-tone='green']")).toHaveCount(1);
   await expect(page.getByText(/1000 casi di Ordini su 1000 arrivano da Richieste/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("catena.png"), fullPage: true, animations: "disabled", scale: "css" });
+});
+
+test("the consultant adds a link nobody suggested, and removes it", async ({ page }, info) => {
+  const { landscape, calls } = await open(page, info);
+  await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
+  const list = page.getByRole("region", { name: "Collegamenti fra processi" });
+  await list.getByRole("button", { name: "Aggiungi collegamento" }).click();
+  await list.getByLabel("Processo di partenza").selectOption("Richieste");
+  await list.getByLabel("Processo di arrivo").selectOption("Verifica fornitori");
+  await list.getByRole("button", { name: "Aggiungi", exact: true }).click();
+  const row = list.locator("li", { hasText: "Indicato dal consulente." });
+  await expect(row).toContainText("Confermato dal consulente");
+  await page.reload();
+  await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
+  await list.getByRole("button", { name: "Rimuovi: Richieste → Verifica fornitori" }).click();
+  await expect(row).toHaveCount(0);
+  expect(calls.map(({ method }) => method)).toEqual(["PUT", "DELETE"]);
 });

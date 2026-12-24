@@ -74,7 +74,7 @@ function FlowNote({ state, empty, hint }: { state: ScopedProcesses; empty: strin
 }
 
 /** Freccia per freccia: che cosa ne dicono i dati e che cosa ha deciso il consulente. */
-function PassageProof({ clientId, state }: { clientId: string; state: ScopedProcesses }) {
+function PassageProof({ clientId, state, scoped = state, focusId }: { clientId: string; state: ScopedProcesses; /** Tutti i processi in vista, quando `state` ne mostra una parte. */ scoped?: ScopedProcesses; focusId?: string }) {
   const { t } = useTranslation("projects");
   const { links, handoffs, passages, setAside, rejected } = state;
   const some = passages.length + setAside.length + rejected.length > 0;
@@ -85,7 +85,7 @@ function PassageProof({ clientId, state }: { clientId: string; state: ScopedProc
     <>
       {links.isPending && some ? <p role="status" className="px-4 py-3 text-xs text-muted-foreground">{t("passages.checking")}</p> : null}
       {links.isError ? <InlineNotice tone="error" className="m-3" title={t("passages.failed")} action={<Button size="sm" variant="outline" onClick={() => void links.refetch()}>{t("passages.retry")}</Button>} /> : null}
-      {some ? <PassageList clientId={clientId} passages={passages} indirect={state.indirect} setAside={setAside} rejected={rejected} logs={state.logs} /> : null}
+      {some || scoped.processes.length > 1 ? <PassageList clientId={clientId} passages={passages} indirect={state.indirect} setAside={setAside} rejected={rejected} logs={state.logs} processes={scoped.processes} drawn={scoped.passages} focusId={focusId} /> : null}
     </>
   );
 }
@@ -196,7 +196,7 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
           <TabsContent value="chain">
             <h3 className="px-4 py-2 text-sm font-semibold">{t("architecture.chainFocus", { process: process.name })}</h3>
             <ProcessBoard {...common} view="chain" focusId={process.id} label={t("architecture.chain")} processes={chain.processes} grouping={null} passages={chain.passages} footer={<span className="flex flex-wrap items-center gap-2"><FlowNote state={chain} empty="architecture.noNeighbors" hint="architecture.chainHint" /></span>} />
-            <PassageProof clientId={project.clientId} state={chain} />
+            <PassageProof clientId={project.clientId} state={chain} scoped={state} focusId={process.id} />
           </TabsContent>
         </Tabs>
       </Surface>

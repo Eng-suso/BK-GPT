@@ -78,6 +78,8 @@ type Gesture = {
 
 const MIN_HEIGHT = 280;
 const MAX_HEIGHT = 900;
+/** Finche' il consulente non sceglie un'altezza, il riquadro cresce col contenuto fino a qui. */
+const AUTO_HEIGHT = { min: 400, max: 600 };
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 1.6;
 /** Sotto questa misura i nomi non si leggono: meglio scorrere che rimpicciolire. */
@@ -105,7 +107,10 @@ function fitView(bounds: Box, size: { w: number; h: number }, readable: number):
 export function Board(props: BoardProps): React.JSX.Element {
   const { t } = useTranslation("common");
   const [expanded, setExpanded] = useState(false);
-  const [height, resize] = usePanelSize(`board-${props.name}`, 400, MIN_HEIGHT, MAX_HEIGHT);
+  const [needed, setNeeded] = useState(AUTO_HEIGHT.min);
+  // Zero: nessuna altezza scelta.
+  const [chosen, resize] = usePanelSize(`board-${props.name}`, 0, MIN_HEIGHT, MAX_HEIGHT);
+  const height = chosen || needed;
   const start = useRef({ y: 0, height: 0 });
 
   return (
@@ -114,7 +119,7 @@ export function Board(props: BoardProps): React.JSX.Element {
         <div className="board-placeholder" style={{ height: 160 }} />
       ) : (
         <>
-          <BoardSurface key={props.focusKey} {...props} height={height} expanded={false} onToggleExpanded={() => setExpanded(true)} />
+          <BoardSurface key={props.focusKey} {...props} height={height} onNeeds={setNeeded} expanded={false} onToggleExpanded={() => setExpanded(true)} />
           <div
             role="separator"
             tabIndex={0}
@@ -177,9 +182,10 @@ function BoardSurface({
   toolbar,
   footer,
   height,
+  onNeeds,
   expanded,
   onToggleExpanded,
-}: BoardProps & { height: number | null; expanded: boolean; onToggleExpanded: () => void }): React.JSX.Element {
+}: BoardProps & { height: number | null; onNeeds?: (height: number) => void; expanded: boolean; onToggleExpanded: () => void }): React.JSX.Element {
   const { t } = useTranslation("common");
   const arrow = useId();
   const arrowOf = (tone?: string) => (tone ? `${arrow}-${tone}` : arrow);
@@ -207,6 +213,11 @@ function BoardSurface({
     () => layoutBoard({ groups, items, links, saved, width: columns }),
     [groups, items, links, saved, columns],
   );
+  // Quanto basta per vedere tutto alla misura in cui i nomi si leggono. Aspetta la larghezza vera.
+  const needs = size.w ? clamp(Math.ceil(boundsOf(Object.values(rest)).h * READABLE_ZOOM) + 48, AUTO_HEIGHT.min, AUTO_HEIGHT.max) : null;
+  useEffect(() => {
+    if (needs !== null) onNeeds?.(needs);
+  }, [needs, onNeeds]);
   const itemOf = useMemo(() => new Map(items.map((item) => [item.key, item])), [items]);
   const groupOf = useMemo(() => new Map(groups.map((group) => [groupKey(group.id), group])), [groups]);
 
