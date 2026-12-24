@@ -23,6 +23,12 @@ class Paths:
         self._ids: dict[tuple, int] = {}
         self._shapes: list[tuple] = []
         self._ends: list[bool] = []
+        #: Un bit per ogni passo, e quali passi ha ogni resto: dove un passo non c'e' non si cerca.
+        self._bits: dict[str, int] = {}
+        self._has: list[int] = []
+        #: I passi che si possono fare subito da ogni resto.
+        self._opens: list[int] = []
+        self._steps_on: dict[tuple[int, str], frozenset[int]] = {}
         self._next: dict[int, dict[str, set[int]]] = {}
         self._moves: dict[frozenset[int], dict[str, frozenset[int]]] = {}
         self._id(("all", ()))  # _DONE: niente da fare.
@@ -37,13 +43,21 @@ class Paths:
             prefix, state = pending.pop()
             if not prefix.then:
                 continue
-            onward = self._onward(state)
-            allowed += prefix.continuing * len(onward)
+            allowed += prefix.continuing * self._open_steps(state)
             for step, following in prefix.then.items():
-                if step in onward:
+                if after := self._step(state, step):
                     used += prefix.continuing
-                    pending.append((following, onward[step]))
+                    pending.append((following, after))
         return used / allowed if allowed else 0.0
+
+    def admits(self, trace: Trace) -> bool:
+        """Se il disegno permette il caso cosi' com'e'."""
+        state = self._start
+        for step in trace:
+            state = self._step(state, step)
+            if not state:
+                return False
+        return any(self._ends[rest] for rest in state)
 
     def corrections(self, trace: Trace, *, patience: int, then_only: int = 0) -> int | None:
         """Passi in piu' e in meno rispetto alla strada piu' vicina: il minimo, come ``alignment.Corrections``.
@@ -62,7 +76,7 @@ class Paths:
                 if at == size:
                     if any(self._ends[rest] for rest in state):
                         return spent
-                elif (after := self._onward(state).get(trace[at])) is not None and (at + 1, after) not in seen:
+                elif (after := self._step(state, trace[at])) and (at + 1, after) not in seen:
                     seen.add((at + 1, after))
                     waiting.append((at + 1, after))
             if len(seen) > patience:
@@ -82,7 +96,7 @@ class Paths:
         return None
 
     def kept_results(self) -> int:
-        return len(self._shapes) + len(self._moves)
+        return len(self._shapes) + len(self._moves) + len(self._steps_on)
 
     @cached_property
     def steps(self) -> frozenset[str]:
@@ -97,6 +111,22 @@ class Paths:
                     together[step] |= rests
             found = self._moves[state] = {step: frozenset(rests) for step, rests in together.items()}
         return found
+
+    def _step(self, state: frozenset[int], step: str) -> frozenset[int]:
+        """Come ``_onward`` per un passo solo: quasi sempre basta, e costa molto meno. Vuoto se non si puo' fare."""
+        known = self._moves.get(state)
+        if known is not None:
+            return known.get(step, frozenset())
+        if len(state) == 1:
+            return self._one(next(iter(state)), step)
+        return frozenset().union(*(self._one(rest, step) for rest in state))
+
+    def _open_steps(self, state: frozenset[int]) -> int:
+        """Quanti passi diversi si possono fare da qui."""
+        found = 0
+        for rest in state:
+            found |= self._opens[rest]
+        return found.bit_count()
 
     # I resti: ("step", nome), ("any", resti), ("row", resti in fila), ("all", resti insieme),
     # ("path", percorso, nodo, resto del nodo). Un percorso e' (figli, dove si va da ognuno).
@@ -149,6 +179,8 @@ class Paths:
             found = self._ids[shape] = len(self._shapes)
             self._shapes.append(shape)
             self._ends.append(self._may_end(shape))
+            self._has.append(self._steps_of(shape))
+            self._opens.append(self._first_of(shape))
         return found
 
     def _may_end(self, shape: tuple) -> bool:
@@ -162,6 +194,61 @@ class Paths:
             case ("row" | "all", rests):
                 return all(self._ends[rest] for rest in rests)
         raise AssertionError(shape)
+
+    def _steps_of(self, shape: tuple) -> int:
+        if shape[0] == "step":
+            return self._bits.setdefault(shape[1], 1 << len(self._bits))
+        # Da un percorso si puo' tornare a tutti i suoi nodi: valgono tutti.
+        inside = (*shape[1][0], shape[3]) if shape[0] == "path" else shape[1]
+        found = 0
+        for rest in inside:
+            found |= self._has[rest]
+        return found
+
+    def _first_of(self, shape: tuple) -> int:
+        match shape:
+            case ("step", name):
+                return self._bits[name]
+            case ("path", (children, onward), at, inside):
+                rests = (inside, *(children[node] for node in onward[at][0])) if self._ends[inside] else (inside,)
+            case (_, rests):
+                pass
+        found = 0
+        for rest in rests:
+            found |= self._opens[rest]
+            if shape[0] == "row" and not self._ends[rest]:
+                break
+        return found
+
+    def _one(self, rest: int, step: str) -> frozenset[int]:
+        """Che cosa resta di ``rest`` dopo ``step``: le stesse regole di ``_after``, per un passo solo."""
+        if not self._has[rest] & self._bits.get(step, 0):
+            return frozenset()
+        found = self._steps_on.get((rest, step))
+        if found is not None:
+            return found
+        reached: set[int] = set()
+        match self._shapes[rest]:
+            case ("step", _):
+                reached.add(_DONE)
+            case ("any", rests):
+                reached.update(*(self._one(one, step) for one in rests))
+            case ("row", rests):
+                for at, one in enumerate(rests):
+                    reached.update(self._row((then, *rests[at + 1:])) for then in self._one(one, step))
+                    if not self._ends[one]:
+                        break
+            case ("all", rests):
+                for at, one in enumerate(rests):
+                    reached.update(self._all((*rests[:at], then, *rests[at + 1:])) for then in self._one(one, step))
+            case ("path", (children, onward) as path, at, inside):
+                entered = [(at, inside)]
+                if self._ends[inside]:
+                    entered += [(node, children[node]) for node in onward[at][0]]
+                for node, one in entered:
+                    reached.update(self._id(("path", path, node, then)) for then in self._one(one, step))
+        found = self._steps_on[rest, step] = frozenset(reached)
+        return found
 
     def _after(self, rest: int) -> dict[str, set[int]]:
         found = self._next.get(rest)
