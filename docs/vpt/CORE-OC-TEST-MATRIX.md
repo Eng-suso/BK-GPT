@@ -20,6 +20,9 @@ Le prove della CI non provano i log interi: per questo `check` a mano è obbliga
 
 ## Prove nuove per milestone
 
+Le sette prove di chiusura della [roadmap](./CORE-OC-ROADMAP.md) valgono per tutte, comprese persistenza e più consulenti insieme. La tabella
+dice che cosa si aggiunge milestone per milestone; un trattino indica che bastano quelle.
+
 | | Unità | Integrazione e API | Sicurezza | Interfaccia | Riferimento indipendente |
 | --- | --- | --- | --- | --- | --- |
 | M1 | integrità, cardinalità, proiezioni contate a mano, casi generati | migrazione, rilettura identica | RLS fra clienti sulle tabelle nuove | — | `ocel_reference.py` |

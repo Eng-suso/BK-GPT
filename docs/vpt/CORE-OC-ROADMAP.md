@@ -39,6 +39,20 @@ CORE-M0…M7 fatte; le 16 regole pubblicate tornano 16 su 16 anche nella baselin
 CORE-M9 diventa OC-M10; CORE-M10 (in corso, PR #305) e M11 confluiscono in OC-M11. I punti `VPT-07` e `OC-01` del piano sono assorbiti:
 la perdita da appiattimento è misurata qui (OC-M0), la simulazione a oggetti è OC-M9.
 
+## Chiusura di ogni milestone (Sohayb, 2026-12-24)
+
+Da OC-M1 in poi nessuna milestone si chiude senza **tutte** queste prove, sulla sua funzione, con l'esito scritto nel `LOG.md`:
+
+1. unità;
+2. integrazione, con Postgres vero;
+3. sicurezza: senza accesso, con l'id di un'altra azienda, con contenuto ostile;
+4. end-to-end, dal browser al database;
+5. chiamate API fra frontend e backend: il frontend usa la rotta vera e le due parti concordano su campi ed errori;
+6. persistenza: i dati ci sono ancora, uguali, dopo aver ricaricato la pagina e riavviato il server;
+7. più consulenti insieme, sullo stesso progetto e su progetti diversi: nessuna modifica persa in silenzio, nessun doppione, nessun dato di altri.
+
+Se una milestone non ha una parte visibile, la prova passa dalla schermata che già usa quel motore.
+
 ## Come si lavora in ogni milestone
 
 Analisi del codice; ricerca e riferimenti; criteri di accettazione; implementazione a passi; eliminazione di ciò che è sostituito; prove di unità,

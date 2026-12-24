@@ -3,57 +3,7 @@
   "mapping": {
    "sha256": "e0ad927474d819bef40872d04822d420d36cb9cae6f0514706dc7b5a13ce7825",
    "values": {
-    "case_attributes": {
-     "Application_1000086665": {
-      "LoanGoal": "Other, see explanation",
-      "RequestedAmount": 5000.0
-     },
-     "Application_1000158214": {
-      "LoanGoal": "Home improvement",
-      "RequestedAmount": 12500.0
-     },
-     "Application_1000311556": {
-      "LoanGoal": "Car",
-      "RequestedAmount": 45000.0
-     },
-     "Application_1000334415": {
-      "LoanGoal": "Other, see explanation",
-      "RequestedAmount": 5000.0
-     },
-     "Application_1000339879": {
-      "LoanGoal": "Existing loan takeover",
-      "RequestedAmount": 37500.0
-     },
-     "Application_100034150": {
-      "LoanGoal": "Existing loan takeover",
-      "RequestedAmount": 5000.0
-     },
-     "Application_1000386745": {
-      "LoanGoal": "Car",
-      "RequestedAmount": 5000.0
-     },
-     "Application_1000474975": {
-      "LoanGoal": "Other, see explanation",
-      "RequestedAmount": 50000.0
-     },
-     "Application_1000557783": {
-      "LoanGoal": "Home improvement",
-      "RequestedAmount": 10000.0
-     },
-     "Application_1000604502": {
-      "LoanGoal": "Other, see explanation",
-      "RequestedAmount": 10000.0
-     },
-     "Application_1000610355": {
-      "LoanGoal": "Not speficied",
-      "RequestedAmount": 10000.0
-     },
-     "Application_1000647090": {
-      "LoanGoal": "Existing loan takeover",
-      "RequestedAmount": 6500.0
-     },
-     "…": 31497
-    },
+    "case_attributes": "31509 casi",
     "quality": {
      "rows_read": 1202267,
      "events": 475306,
@@ -1376,21 +1326,7 @@
   "codes": {
    "sha256": "f7caf24313245ad32c24fa275841b1ceb75b2152a96b3f255b2411e1be24df6c",
    "values": {
-    "cases": [
-     "Application_652823628",
-     "Application_1691306052",
-     "Application_428409768",
-     "Application_1746793196",
-     "Application_828200680",
-     "Application_1085880569",
-     "Application_1266995739",
-     "Application_1878239836",
-     "Application_619403287",
-     "Application_1710223761",
-     "Application_1529124572",
-     "Application_387012864",
-     "… altri 31497"
-    ],
+    "cases": "31509 casi",
     "starts": [
      1451641875.0,
      1451643372.0,
@@ -1544,7 +1480,7 @@
    }
   },
   "groups": {
-   "sha256": "c57cf926d22499aa5416f645e69655a0d56f9d16d2768ee2ddbd24ea9fb9fd8e",
+   "sha256": "ec9cf159be131effd478a071a71e35bd559b5949954c38e5ac406e97e1bb197f",
    "values": {
     "columns": [
      [
@@ -1601,28 +1537,6 @@
           "links": []
          },
          {
-          "kind": "choice",
-          "times": 28120,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 3493,
-            "name": "W_Handle leads",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 24627,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
           "kind": "parallel",
           "times": 28120,
           "name": "",
@@ -1661,14 +1575,42 @@
          },
          {
           "kind": "step",
-          "times": 28103,
+          "times": 28120,
           "name": "A_Accepted",
           "children": [],
           "links": []
          },
          {
-          "kind": "flow",
+          "kind": "step",
           "times": 28120,
+          "name": "O_Create Offer",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "O_Created",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "O_Sent (mail and online)",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "A_Complete",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "flow",
+          "times": 28077,
           "name": "",
           "children": [
            {
@@ -1680,46 +1622,31 @@
            },
            {
             "kind": "step",
-            "times": 27977,
-            "name": "A_Complete",
+            "times": 3539,
+            "name": "A_Denied",
             "children": [],
             "links": []
            },
            {
-            "kind": "parallel",
-            "times": 38220,
+            "kind": "sequence",
+            "times": 37920,
             "name": "",
             "children": [
              {
               "kind": "choice",
-              "times": 38220,
+              "times": 37920,
               "name": "",
               "children": [
                {
-                "kind": "loop",
-                "times": 17479,
-                "name": "",
-                "children": [
-                 {
-                  "kind": "step",
-                  "times": 21275,
-                  "name": "A_Incomplete",
-                  "children": [],
-                  "links": []
-                 },
-                 {
-                  "kind": "nothing",
-                  "times": 3796,
-                  "name": "",
-                  "children": [],
-                  "links": []
-                 }
-                ],
+                "kind": "step",
+                "times": 17383,
+                "name": "A_Incomplete",
+                "children": [],
                 "links": []
                },
                {
                 "kind": "nothing",
-                "times": 20741,
+                "times": 20537,
                 "name": "",
                 "children": [],
                 "links": []
@@ -1728,40 +1655,10 @@
               "links": []
              },
              {
-              "kind": "choice",
-              "times": 38220,
-              "name": "",
-              "children": [
-               {
-                "kind": "loop",
-                "times": 31228,
-                "name": "",
-                "children": [
-                 {
-                  "kind": "step",
-                  "times": 34413,
-                  "name": "A_Validating",
-                  "children": [],
-                  "links": []
-                 },
-                 {
-                  "kind": "nothing",
-                  "times": 3185,
-                  "name": "",
-                  "children": [],
-                  "links": []
-                 }
-                ],
-                "links": []
-               },
-               {
-                "kind": "nothing",
-                "times": 6992,
-                "name": "",
-                "children": [],
-                "links": []
-               }
-              ],
+              "kind": "step",
+              "times": 31120,
+              "name": "A_Validating",
+              "children": [],
               "links": []
              }
             ],
@@ -1782,23 +1679,46 @@
             "links": []
            },
            {
-            "kind": "step",
-            "times": 19785,
-            "name": "O_Cancelled",
-            "children": [],
+            "kind": "choice",
+            "times": 16080,
+            "name": "",
+            "children": [
+             {
+              "kind": "loop",
+              "times": 14805,
+              "name": "",
+              "children": [
+               {
+                "kind": "step",
+                "times": 19108,
+                "name": "O_Cancelled",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "nothing",
+                "times": 4303,
+                "name": "",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": []
+             },
+             {
+              "kind": "nothing",
+              "times": 0,
+              "name": "",
+              "children": [],
+              "links": []
+             }
+            ],
             "links": []
            },
            {
             "kind": "step",
-            "times": 39158,
-            "name": "O_Create Offer",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 39158,
-            "name": "O_Created",
+            "times": 4458,
+            "name": "O_Refused",
             "children": [],
             "links": []
            },
@@ -1811,52 +1731,24 @@
            },
            {
             "kind": "step",
-            "times": 36105,
-            "name": "O_Sent (mail and online)",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 1848,
-            "name": "O_Sent (online only)",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
             "times": 2579,
             "name": "W_Call incomplete files",
             "children": [],
             "links": []
            },
-           "… altri 1"
+           {
+            "kind": "step",
+            "times": 13904,
+            "name": "W_Validate application",
+            "children": [],
+            "links": []
+           }
           ],
           "links": [
            [
-            6,
-            7,
-            39158
-           ],
-           [
-            7,
-            9,
-            32658
-           ],
-           [
-            null,
-            6,
-            28120
-           ],
-           [
-            9,
-            1,
-            27610
-           ],
-           [
             2,
-            8,
-            19865
+            7,
+            20062
            ],
            [
             4,
@@ -1864,24 +1756,24 @@
             14743
            ],
            [
-            12,
+            9,
             2,
-            13859
+            13857
            ],
            [
             5,
             null,
-            13807
+            13787
            ],
            [
-            8,
+            7,
             2,
-            11470
+            11507
            ],
            [
             2,
             4,
-            10863
+            10867
            ],
            [
             3,
@@ -1893,67 +1785,28 @@
             5,
             9598
            ],
-           "… altri 31"
+           [
+            null,
+            2,
+            9199
+           ],
+           [
+            null,
+            9,
+            9058
+           ],
+           [
+            null,
+            0,
+            8463
+           ],
+           [
+            3,
+            5,
+            4174
+           ],
+           "… altri 7"
           ]
-         },
-         {
-          "kind": "choice",
-          "times": 28120,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 3539,
-            "name": "A_Denied",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 24581,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 28120,
-          "name": "",
-          "children": [
-           {
-            "kind": "loop",
-            "times": 3507,
-            "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 4458,
-              "name": "O_Refused",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 951,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 24613,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
          }
         ],
         "links": []
@@ -1971,9 +1824,17 @@
         "O_Returned",
         "W_Complete application",
         "A_Pending",
-        "… altri 10"
+        "… altri 8"
        ],
        "left_out": [
+        {
+         "activity": "W_Handle leads",
+         "cases": 3493
+        },
+        {
+         "activity": "O_Sent (online only)",
+         "cases": 1628
+        },
         {
          "activity": "W_Call after offers",
          "cases": 286
@@ -2039,251 +1900,35 @@
           "links": []
          },
          {
-          "kind": "flow",
+          "kind": "step",
           "times": 3389,
+          "name": "O_Create Offer",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 3389,
+          "name": "O_Created",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "choice",
+          "times": 3385,
           "name": "",
           "children": [
            {
             "kind": "step",
-            "times": 689,
-            "name": "A_Cancelled",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 3385,
-            "name": "A_Complete",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "parallel",
-            "times": 4685,
-            "name": "",
-            "children": [
-             {
-              "kind": "choice",
-              "times": 4685,
-              "name": "",
-              "children": [
-               {
-                "kind": "loop",
-                "times": 1607,
-                "name": "",
-                "children": [
-                 {
-                  "kind": "step",
-                  "times": 1780,
-                  "name": "A_Incomplete",
-                  "children": [],
-                  "links": []
-                 },
-                 {
-                  "kind": "nothing",
-                  "times": 173,
-                  "name": "",
-                  "children": [],
-                  "links": []
-                 }
-                ],
-                "links": []
-               },
-               {
-                "kind": "nothing",
-                "times": 3078,
-                "name": "",
-                "children": [],
-                "links": []
-               }
-              ],
-              "links": []
-             },
-             {
-              "kind": "choice",
-              "times": 4685,
-              "name": "",
-              "children": [
-               {
-                "kind": "loop",
-                "times": 4118,
-                "name": "",
-                "children": [
-                 {
-                  "kind": "step",
-                  "times": 4403,
-                  "name": "A_Validating",
-                  "children": [],
-                  "links": []
-                 },
-                 {
-                  "kind": "nothing",
-                  "times": 285,
-                  "name": "",
-                  "children": [],
-                  "links": []
-                 }
-                ],
-                "links": []
-               },
-               {
-                "kind": "nothing",
-                "times": 567,
-                "name": "",
-                "children": [],
-                "links": []
-               }
-              ],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 2485,
-            "name": "A_Pending",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 2485,
-            "name": "O_Accepted",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 1113,
-            "name": "O_Cancelled",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 3837,
-            "name": "O_Create Offer",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 3837,
-            "name": "O_Created",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 2883,
-            "name": "O_Returned",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 3602,
+            "times": 3289,
             "name": "O_Sent (mail and online)",
             "children": [],
             "links": []
            },
            {
             "kind": "step",
-            "times": 178,
+            "times": 96,
             "name": "O_Sent (online only)",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 214,
-            "name": "W_Call incomplete files",
-            "children": [],
-            "links": []
-           },
-           "… altri 1"
-          ],
-          "links": [
-           [
-            6,
-            7,
-            3837
-           ],
-           [
-            7,
-            9,
-            3554
-           ],
-           [
-            null,
-            6,
-            3389
-           ],
-           [
-            9,
-            1,
-            3302
-           ],
-           [
-            2,
-            8,
-            2845
-           ],
-           [
-            4,
-            3,
-            2485
-           ],
-           [
-            3,
-            null,
-            2223
-           ],
-           [
-            12,
-            2,
-            1936
-           ],
-           [
-            8,
-            4,
-            1423
-           ],
-           [
-            1,
-            12,
-            1306
-           ],
-           [
-            1,
-            2,
-            1292
-           ],
-           [
-            8,
-            2,
-            1086
-           ],
-           "… altri 44"
-          ]
-         },
-         {
-          "kind": "choice",
-          "times": 3389,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 213,
-            "name": "A_Denied",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 3176,
-            "name": "",
             "children": [],
             "links": []
            }
@@ -2291,26 +1936,33 @@
           "links": []
          },
          {
+          "kind": "step",
+          "times": 3183,
+          "name": "A_Complete",
+          "children": [],
+          "links": []
+         },
+         {
           "kind": "choice",
-          "times": 3389,
+          "times": 3388,
           "name": "",
           "children": [
            {
-            "kind": "loop",
-            "times": 213,
+            "kind": "sequence",
+            "times": 599,
             "name": "",
             "children": [
              {
               "kind": "step",
-              "times": 237,
-              "name": "O_Refused",
+              "times": 597,
+              "name": "A_Cancelled",
               "children": [],
               "links": []
              },
              {
-              "kind": "nothing",
-              "times": 24,
-              "name": "",
+              "kind": "step",
+              "times": 588,
+              "name": "O_Cancelled",
               "children": [],
               "links": []
              }
@@ -2318,10 +1970,167 @@
             "links": []
            },
            {
-            "kind": "nothing",
-            "times": 3176,
+            "kind": "sequence",
+            "times": 2789,
             "name": "",
-            "children": [],
+            "children": [
+             {
+              "kind": "choice",
+              "times": 2789,
+              "name": "",
+              "children": [
+               {
+                "kind": "step",
+                "times": 1400,
+                "name": "W_Validate application",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "nothing",
+                "times": 1389,
+                "name": "",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": []
+             },
+             {
+              "kind": "flow",
+              "times": 2786,
+              "name": "",
+              "children": [
+               {
+                "kind": "step",
+                "times": 1774,
+                "name": "A_Incomplete",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "step",
+                "times": 4395,
+                "name": "A_Validating",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "step",
+                "times": 2875,
+                "name": "O_Returned",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "step",
+                "times": 214,
+                "name": "W_Call incomplete files",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": [
+               [
+                null,
+                1,
+                2786
+               ],
+               [
+                1,
+                2,
+                2723
+               ],
+               [
+                2,
+                null,
+                1545
+               ],
+               [
+                0,
+                1,
+                1469
+               ],
+               [
+                1,
+                null,
+                1083
+               ],
+               [
+                2,
+                0,
+                1005
+               ],
+               [
+                1,
+                0,
+                555
+               ],
+               [
+                3,
+                0,
+                214
+               ],
+               [
+                2,
+                3,
+                180
+               ]
+              ]
+             },
+             {
+              "kind": "choice",
+              "times": 2698,
+              "name": "",
+              "children": [
+               {
+                "kind": "sequence",
+                "times": 213,
+                "name": "",
+                "children": [
+                 {
+                  "kind": "step",
+                  "times": 213,
+                  "name": "A_Denied",
+                  "children": [],
+                  "links": []
+                 },
+                 {
+                  "kind": "step",
+                  "times": 213,
+                  "name": "O_Refused",
+                  "children": [],
+                  "links": []
+                 }
+                ],
+                "links": []
+               },
+               {
+                "kind": "sequence",
+                "times": 2485,
+                "name": "",
+                "children": [
+                 {
+                  "kind": "step",
+                  "times": 2485,
+                  "name": "O_Accepted",
+                  "children": [],
+                  "links": []
+                 },
+                 {
+                  "kind": "step",
+                  "times": 2485,
+                  "name": "A_Pending",
+                  "children": [],
+                  "links": []
+                 }
+                ],
+                "links": []
+               }
+              ],
+              "links": []
+             }
+            ],
             "links": []
            }
           ],
@@ -2363,7 +2172,7 @@
    }
   },
   "drawing": {
-   "sha256": "42f16382b8eccfe3c2bc4730f990f036d45077030e2f0920e4eb76fb790f029f",
+   "sha256": "458cf26986045f3b99eaa499584491cabebc7fd69b6862944dc4aac20257806a",
    "values": {
     "block": {
      "kind": "sequence",
@@ -2466,278 +2275,54 @@
        "links": []
       },
       {
-       "kind": "flow",
+       "kind": "step",
        "times": 31509,
-       "name": "",
-       "children": [
-        {
-         "kind": "step",
-         "times": 10431,
-         "name": "A_Cancelled",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 31362,
-         "name": "A_Complete",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "parallel",
-         "times": 42905,
-         "name": "",
-         "children": [
-          {
-           "kind": "choice",
-           "times": 42905,
-           "name": "",
-           "children": [
-            {
-             "kind": "loop",
-             "times": 19086,
-             "name": "",
-             "children": [
-              {
-               "kind": "step",
-               "times": 23055,
-               "name": "A_Incomplete",
-               "children": [],
-               "links": []
-              },
-              {
-               "kind": "nothing",
-               "times": 3969,
-               "name": "",
-               "children": [],
-               "links": []
-              }
-             ],
-             "links": []
-            },
-            {
-             "kind": "nothing",
-             "times": 23819,
-             "name": "",
-             "children": [],
-             "links": []
-            }
-           ],
-           "links": []
-          },
-          {
-           "kind": "choice",
-           "times": 42905,
-           "name": "",
-           "children": [
-            {
-             "kind": "loop",
-             "times": 35346,
-             "name": "",
-             "children": [
-              {
-               "kind": "step",
-               "times": 38816,
-               "name": "A_Validating",
-               "children": [],
-               "links": []
-              },
-              {
-               "kind": "nothing",
-               "times": 3470,
-               "name": "",
-               "children": [],
-               "links": []
-              }
-             ],
-             "links": []
-            },
-            {
-             "kind": "nothing",
-             "times": 7559,
-             "name": "",
-             "children": [],
-             "links": []
-            }
-           ],
-           "links": []
-          }
-         ],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 17228,
-         "name": "A_Pending",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 17228,
-         "name": "O_Accepted",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 20898,
-         "name": "O_Cancelled",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 42995,
-         "name": "O_Create Offer",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 42995,
-         "name": "O_Created",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 23305,
-         "name": "O_Returned",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 39707,
-         "name": "O_Sent (mail and online)",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 2026,
-         "name": "O_Sent (online only)",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "step",
-         "times": 2793,
-         "name": "W_Call incomplete files",
-         "children": [],
-         "links": []
-        },
-        "… altri 1"
-       ],
-       "links": [
-        [
-         6,
-         7,
-         42995
-        ],
-        [
-         7,
-         9,
-         36212
-        ],
-        [
-         null,
-         6,
-         31509
-        ],
-        [
-         9,
-         1,
-         30912
-        ],
-        [
-         2,
-         8,
-         22710
-        ],
-        [
-         4,
-         3,
-         17228
-        ],
-        [
-         12,
-         2,
-         15795
-        ],
-        [
-         5,
-         null,
-         14741
-        ],
-        [
-         3,
-         null,
-         12792
-        ],
-        [
-         8,
-         2,
-         12556
-        ],
-        [
-         2,
-         4,
-         11925
-        ],
-        [
-         0,
-         5,
-         10270
-        ],
-        "… altri 31"
-       ]
+       "name": "O_Create Offer",
+       "children": [],
+       "links": []
       },
       {
-       "kind": "choice",
+       "kind": "step",
        "times": 31509,
-       "name": "",
-       "children": [
-        {
-         "kind": "step",
-         "times": 3752,
-         "name": "A_Denied",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "nothing",
-         "times": 27757,
-         "name": "",
-         "children": [],
-         "links": []
-        }
-       ],
+       "name": "O_Created",
+       "children": [],
+       "links": []
+      },
+      {
+       "kind": "step",
+       "times": 30961,
+       "name": "O_Sent (mail and online)",
+       "children": [],
+       "links": []
+      },
+      {
+       "kind": "step",
+       "times": 27538,
+       "name": "A_Complete",
+       "children": [],
        "links": []
       },
       {
        "kind": "choice",
-       "times": 31509,
+       "times": 31459,
        "name": "",
        "children": [
         {
-         "kind": "loop",
-         "times": 3720,
+         "kind": "sequence",
+         "times": 9617,
          "name": "",
          "children": [
           {
            "kind": "step",
-           "times": 4695,
-           "name": "O_Refused",
+           "times": 9514,
+           "name": "A_Cancelled",
            "children": [],
            "links": []
           },
           {
-           "kind": "nothing",
-           "times": 975,
-           "name": "",
+           "kind": "step",
+           "times": 9518,
+           "name": "O_Cancelled",
            "children": [],
            "links": []
           }
@@ -2745,10 +2330,178 @@
          "links": []
         },
         {
-         "kind": "nothing",
-         "times": 27789,
+         "kind": "sequence",
+         "times": 21842,
          "name": "",
-         "children": [],
+         "children": [
+          {
+           "kind": "choice",
+           "times": 21842,
+           "name": "",
+           "children": [
+            {
+             "kind": "step",
+             "times": 10881,
+             "name": "W_Validate application",
+             "children": [],
+             "links": []
+            },
+            {
+             "kind": "nothing",
+             "times": 10961,
+             "name": "",
+             "children": [],
+             "links": []
+            }
+           ],
+           "links": []
+          },
+          {
+           "kind": "flow",
+           "times": 21694,
+           "name": "",
+           "children": [
+            {
+             "kind": "parallel",
+             "times": 37156,
+             "name": "",
+             "children": [
+              {
+               "kind": "choice",
+               "times": 37156,
+               "name": "",
+               "children": [
+                {
+                 "kind": "loop",
+                 "times": 16225,
+                 "name": "",
+                 "children": [
+                  {
+                   "kind": "step",
+                   "times": 22922,
+                   "name": "A_Incomplete",
+                   "children": [],
+                   "links": []
+                  },
+                  {
+                   "kind": "nothing",
+                   "times": 6697,
+                   "name": "",
+                   "children": [],
+                   "links": []
+                  }
+                 ],
+                 "links": []
+                },
+                {
+                 "kind": "nothing",
+                 "times": 20931,
+                 "name": "",
+                 "children": [],
+                 "links": []
+                }
+               ],
+               "links": []
+              },
+              {
+               "kind": "step",
+               "times": 33559,
+               "name": "A_Validating",
+               "children": [],
+               "links": []
+              }
+             ],
+             "links": []
+            },
+            {
+             "kind": "step",
+             "times": 23141,
+             "name": "O_Returned",
+             "children": [],
+             "links": []
+            }
+           ],
+           "links": [
+            [
+             0,
+             1,
+             23042
+            ],
+            [
+             null,
+             0,
+             21691
+            ],
+            [
+             1,
+             0,
+             15465
+            ],
+            [
+             0,
+             null,
+             14114
+            ],
+            [
+             1,
+             null,
+             7580
+            ]
+           ]
+          },
+          {
+           "kind": "choice",
+           "times": 20947,
+           "name": "",
+           "children": [
+            {
+             "kind": "sequence",
+             "times": 3730,
+             "name": "",
+             "children": [
+              {
+               "kind": "step",
+               "times": 3730,
+               "name": "A_Denied",
+               "children": [],
+               "links": []
+              },
+              {
+               "kind": "step",
+               "times": 3718,
+               "name": "O_Refused",
+               "children": [],
+               "links": []
+              }
+             ],
+             "links": []
+            },
+            {
+             "kind": "sequence",
+             "times": 17217,
+             "name": "",
+             "children": [
+              {
+               "kind": "step",
+               "times": 17217,
+               "name": "O_Accepted",
+               "children": [],
+               "links": []
+              },
+              {
+               "kind": "step",
+               "times": 17217,
+               "name": "A_Pending",
+               "children": [],
+               "links": []
+              }
+             ],
+             "links": []
+            }
+           ],
+           "links": []
+          }
+         ],
          "links": []
         }
        ],
@@ -2757,27 +2510,13 @@
      ],
      "links": []
     },
-    "bpmn_sha256": "7fde388afa08c6156ac408a3e3732b054e2b6c85236218316e4023988e73058b",
+    "bpmn_sha256": "c6951104f87f89b6d884fae93e389560275ee4ebc69206af91da8b92362484d1",
     "conformance": {
-     "fitness": 0.9993504127,
+     "fitness": 0.9759457868,
      "precision": {
-      "allowed": 2392209,
-      "unused": 1264087,
+      "allowed": 749750,
+      "unused": 123595,
       "unused_paths": [
-       {
-        "after_id": "Passo_64",
-        "after": "O_Sent (mail and online)",
-        "element_id": "Passo_169",
-        "name": "O_Refused",
-        "cases": 38691
-       },
-       {
-        "after_id": "Passo_117",
-        "after": "A_Validating",
-        "element_id": "Passo_169",
-        "name": "O_Refused",
-        "cases": 37061
-       },
        {
         "after_id": "Passo_2",
         "after": "A_Create Application",
@@ -2786,73 +2525,23 @@
         "cases": 31509
        },
        {
-        "after_id": "Passo_87",
+        "after_id": "Passo_40",
         "after": "A_Complete",
-        "element_id": "Passo_104",
+        "element_id": "Passo_69",
         "name": "A_Incomplete",
-        "cases": 31115
+        "cases": 27392
        },
        {
-        "after_id": "Passo_87",
-        "after": "A_Complete",
-        "element_id": "Passo_136",
-        "name": "O_Returned",
-        "cases": 31115
-       },
-       {
-        "after_id": "Passo_87",
-        "after": "A_Complete",
-        "element_id": "Passo_145",
-        "name": "O_Accepted",
-        "cases": 31115
-       },
-       {
-        "after_id": "Passo_87",
-        "after": "A_Complete",
-        "element_id": "Passo_147",
-        "name": "W_Call incomplete files",
-        "cases": 31115
-       },
-       {
-        "after_id": "Passo_87",
-        "after": "A_Complete",
-        "element_id": "Passo_169",
-        "name": "O_Refused",
-        "cases": 31115
-       },
-       {
-        "after_id": "Passo_136",
-        "after": "O_Returned",
-        "element_id": "Passo_169",
-        "name": "O_Refused",
-        "cases": 22292
-       },
-       {
-        "after_id": "Passo_104",
-        "after": "A_Incomplete",
-        "element_id": "Passo_147",
-        "name": "W_Call incomplete files",
-        "cases": 21913
-       },
-       {
-        "after_id": "Passo_104",
-        "after": "A_Incomplete",
-        "element_id": "Passo_169",
-        "name": "O_Refused",
-        "cases": 21913
-       },
-       {
-        "after_id": "Passo_133",
+        "after_id": "Passo_53",
         "after": "W_Validate application",
-        "element_id": "Passo_169",
-        "name": "O_Refused",
-        "cases": 15098
-       },
-       "… altri 15"
+        "element_id": "Passo_69",
+        "name": "A_Incomplete",
+        "cases": 8192
+       }
       ]
      },
      "cases": 31509,
-     "fitting_cases": 29363,
+     "fitting_cases": 15611,
      "variants": [
       {
        "activities": [
@@ -2870,8 +2559,8 @@
        ],
        "cases": 2177,
        "fitness": 1.0,
-       "produced": 50,
-       "consumed": 50,
+       "produced": 29,
+       "consumed": 29,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -2893,8 +2582,8 @@
        ],
        "cases": 1917,
        "fitness": 1.0,
-       "produced": 49,
-       "consumed": 49,
+       "produced": 28,
+       "consumed": 28,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -2916,8 +2605,8 @@
        ],
        "cases": 1242,
        "fitness": 1.0,
-       "produced": 49,
-       "consumed": 49,
+       "produced": 28,
+       "consumed": 28,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -2941,8 +2630,8 @@
        ],
        "cases": 676,
        "fitness": 1.0,
-       "produced": 69,
-       "consumed": 69,
+       "produced": 48,
+       "consumed": 48,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -2967,8 +2656,8 @@
        ],
        "cases": 616,
        "fitness": 1.0,
-       "produced": 70,
-       "consumed": 70,
+       "produced": 49,
+       "consumed": 49,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -2992,8 +2681,8 @@
        ],
        "cases": 494,
        "fitness": 1.0,
-       "produced": 69,
-       "consumed": 69,
+       "produced": 48,
+       "consumed": 48,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3017,13 +2706,18 @@
         "… altri 1"
        ],
        "cases": 490,
-       "fitness": 1.0,
-       "produced": 87,
-       "consumed": 87,
-       "missing": 0,
-       "remaining": 0,
-       "out_of_order": [],
-       "waiting": [],
+       "fitness": 0.9730519481,
+       "produced": 56,
+       "consumed": 55,
+       "missing": 1,
+       "remaining": 2,
+       "out_of_order": [
+        "Passo_96"
+       ],
+       "waiting": [
+        "Passo_76",
+        "Parallelo_61"
+       ],
        "unmodeled": []
       },
       {
@@ -3043,8 +2737,8 @@
        ],
        "cases": 475,
        "fitness": 1.0,
-       "produced": 69,
-       "consumed": 69,
+       "produced": 48,
+       "consumed": 48,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3067,8 +2761,8 @@
        ],
        "cases": 470,
        "fitness": 1.0,
-       "produced": 50,
-       "consumed": 50,
+       "produced": 29,
+       "consumed": 29,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3093,8 +2787,8 @@
        ],
        "cases": 439,
        "fitness": 1.0,
-       "produced": 91,
-       "consumed": 91,
+       "produced": 62,
+       "consumed": 62,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3118,8 +2812,8 @@
        ],
        "cases": 431,
        "fitness": 1.0,
-       "produced": 51,
-       "consumed": 51,
+       "produced": 30,
+       "consumed": 30,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3143,122 +2837,143 @@
         "… altri 2"
        ],
        "cases": 414,
-       "fitness": 1.0,
-       "produced": 88,
-       "consumed": 88,
-       "missing": 0,
-       "remaining": 0,
-       "out_of_order": [],
-       "waiting": [],
+       "fitness": 0.9735275689,
+       "produced": 57,
+       "consumed": 56,
+       "missing": 1,
+       "remaining": 2,
+       "out_of_order": [
+        "Passo_96"
+       ],
+       "waiting": [
+        "Passo_76",
+        "Parallelo_61"
+       ],
        "unmodeled": []
       },
       "… altri 5544"
      ],
      "deviations": [
       {
-       "element_id": "Passo_57",
+       "element_id": "Passo_34",
+       "name": "O_Create Offer",
+       "executed_out_of_order": 8559,
+       "left_waiting": 0,
+       "cases_affected": 8559
+      },
+      {
+       "element_id": "Passo_47",
        "name": "O_Cancelled",
-       "executed_out_of_order": 970,
-       "left_waiting": 0,
-       "cases_affected": 970
+       "executed_out_of_order": 7934,
+       "left_waiting": 161,
+       "cases_affected": 7934
       },
       {
-       "element_id": "Gateway_End_phase_3_Scelta_41_merge",
-       "name": "Gateway_End_phase_3_Scelta_41_merge",
+       "element_id": "Passo_40",
+       "name": "A_Complete",
+       "executed_out_of_order": 450,
+       "left_waiting": 6938,
+       "cases_affected": 7250
+      },
+      {
+       "element_id": "Parallelo_61",
+       "name": "Parallelo_61",
        "executed_out_of_order": 0,
-       "left_waiting": 510,
-       "cases_affected": 510
+       "left_waiting": 6900,
+       "cases_affected": 6900
       },
       {
-       "element_id": "Passo_64",
+       "element_id": "Passo_76",
+       "name": "A_Validating",
+       "executed_out_of_order": 2194,
+       "left_waiting": 3445,
+       "cases_affected": 5583
+      },
+      {
+       "element_id": "Passo_53",
+       "name": "W_Validate application",
+       "executed_out_of_order": 3697,
+       "left_waiting": 0,
+       "cases_affected": 3697
+      },
+      {
+       "element_id": "Passo_38",
        "name": "O_Sent (mail and online)",
-       "executed_out_of_order": 374,
-       "left_waiting": 0,
-       "cases_affected": 374
-      },
-      {
-       "element_id": "Scelta_102",
-       "name": "Scelta_102",
        "executed_out_of_order": 0,
-       "left_waiting": 183,
-       "cases_affected": 183
+       "left_waiting": 2852,
+       "cases_affected": 2852
       },
       {
-       "element_id": "Scelta_115",
-       "name": "Scelta_115",
-       "executed_out_of_order": 0,
-       "left_waiting": 166,
-       "cases_affected": 166
-      },
-      {
-       "element_id": "Passo_84",
-       "name": "A_Cancelled",
-       "executed_out_of_order": 135,
+       "element_id": "Passo_96",
+       "name": "O_Accepted",
+       "executed_out_of_order": 2578,
        "left_waiting": 0,
-       "cases_affected": 135
+       "cases_affected": 2578
       },
       {
        "element_id": "Scelta_51",
        "name": "Scelta_51",
        "executed_out_of_order": 0,
-       "left_waiting": 65,
-       "cases_affected": 65
+       "left_waiting": 2513,
+       "cases_affected": 2513
       },
       {
-       "element_id": "Scelta_89",
-       "name": "Scelta_89",
+       "element_id": "Scelta_67",
+       "name": "Scelta_67",
        "executed_out_of_order": 0,
-       "left_waiting": 56,
-       "cases_affected": 56
+       "left_waiting": 1817,
+       "cases_affected": 1817
       },
       {
-       "element_id": "Scelta_111",
-       "name": "Scelta_111",
+       "element_id": "Scelta_63",
+       "name": "Scelta_63",
        "executed_out_of_order": 0,
-       "left_waiting": 50,
-       "cases_affected": 50
+       "left_waiting": 1395,
+       "cases_affected": 1395
       },
       {
-       "element_id": "Scelta_25",
-       "name": "Scelta_25",
-       "executed_out_of_order": 0,
-       "left_waiting": 35,
-       "cases_affected": 35
-      },
-      {
-       "element_id": "Passo_27",
-       "name": "W_Complete application",
-       "executed_out_of_order": 35,
+       "element_id": "Passo_45",
+       "name": "A_Cancelled",
+       "executed_out_of_order": 1124,
        "left_waiting": 0,
-       "cases_affected": 35
+       "cases_affected": 1124
       },
-      {
-       "element_id": "Scelta_98",
-       "name": "Scelta_98",
-       "executed_out_of_order": 0,
-       "left_waiting": 31,
-       "cases_affected": 31
-      },
-      "… altri 9"
+      "… altri 8"
      ],
      "unmodeled_activities": {
+      "O_Sent (online only)": 1800,
       "W_Assess potential fraud": 268,
-      "W_Call after offers": 341
+      "W_Call after offers": 341,
+      "W_Call incomplete files": 2660
      },
      "step_impacts": [
       {
+       "activity": "W_Call incomplete files",
+       "cases_with": 2659,
+       "cases_without": 28758,
+       "typical_with": 1484196.123,
+       "typical_without": 1686776.294
+      },
+      {
+       "activity": "O_Sent (online only)",
+       "cases_with": 1786,
+       "cases_without": 29631,
+       "typical_with": 1801423.314,
+       "typical_without": 1641479.235
+      },
+      {
        "activity": "W_Call after offers",
        "cases_with": 341,
-       "cases_without": 31168,
+       "cases_without": 31076,
        "typical_with": 417146.362,
-       "typical_without": 1668105.801
+       "typical_without": 1669167.02
       },
       {
        "activity": "W_Assess potential fraud",
        "cases_with": 268,
-       "cases_without": 31241,
+       "cases_without": 31149,
        "typical_with": 1809412.29,
-       "typical_without": 1645147.241
+       "typical_without": 1645519.035
       }
      ],
      "unobserved_elements": [],
@@ -3269,59 +2984,31 @@
     "corrections": {
      "exact": true,
      "cases": [
-      [
-       "Application_1198737809",
-       5
-      ],
-      [
-       "Application_1331645730",
-       4
-      ],
-      [
-       "Application_2145481541",
-       4
-      ],
-      [
-       "Application_104058265",
-       3
-      ],
-      [
-       "Application_1221023187",
-       3
-      ],
-      [
-       "Application_1221917431",
-       3
-      ],
-      [
-       "Application_1290395170",
-       3
-      ],
-      [
-       "Application_1292983087",
-       3
-      ],
-      [
-       "Application_1352970596",
-       3
-      ],
-      [
-       "Application_1417307867",
-       3
-      ],
-      [
-       "Application_1496645833",
-       3
-      ],
-      [
-       "Application_1554722104",
-       3
-      ],
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
       "… altri 31497"
      ],
      "excluded_cases": 0
     },
     "left_out": [
+     {
+      "activity": "W_Call incomplete files",
+      "cases": 2660
+     },
+     {
+      "activity": "O_Sent (online only)",
+      "cases": 1800
+     },
      {
       "activity": "W_Call after offers",
       "cases": 341
@@ -3342,30 +3029,10 @@
      },
      {
       "kind": "duration",
-      "target_id": "Passo_133",
-      "parent_id": null,
-      "value": 3437.616915,
-      "observations": 15848,
-      "reasons": [
-       "outside_calendar"
-      ]
-     },
-     {
-      "kind": "duration",
       "target_id": "Passo_14",
       "parent_id": null,
       "value": 22.38471027,
       "observations": 3493,
-      "reasons": [
-       "outside_calendar"
-      ]
-     },
-     {
-      "kind": "duration",
-      "target_id": "Passo_147",
-      "parent_id": null,
-      "value": 10571.99937,
-      "observations": 2793,
       "reasons": [
        "outside_calendar"
       ]
@@ -3381,62 +3048,80 @@
       ]
      },
      {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_102_to_Scelta_101",
-      "parent_id": "Scelta_102",
-      "value": 17.37,
-      "observations": 21704,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_102_to_Scelta_99",
-      "parent_id": "Scelta_102",
-      "value": 82.63,
-      "observations": 21704,
-      "reasons": []
+      "kind": "duration",
+      "target_id": "Passo_53",
+      "parent_id": null,
+      "value": 3437.616915,
+      "observations": 15848,
+      "reasons": [
+       "outside_calendar"
+      ]
      },
      {
       "kind": "branch",
       "target_id": "Flow_Scelta_11_to_Passo_14",
       "parent_id": "Scelta_11",
-      "value": 11.07,
-      "observations": 29929,
+      "value": 10.83,
+      "observations": 16414,
       "reasons": []
      },
      {
       "kind": "branch",
       "target_id": "Flow_Scelta_11_to_Scelta_12",
       "parent_id": "Scelta_11",
-      "value": 88.93,
-      "observations": 29929,
+      "value": 89.17,
+      "observations": 16414,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_111_to_Scelta_114",
-      "parent_id": "Scelta_111",
-      "value": 80.23,
-      "observations": 41769,
+      "target_id": "Flow_Scelta_24_to_Passo_27",
+      "parent_id": "Scelta_24",
+      "value": 59.62,
+      "observations": 16414,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_111_to_Scelta_112",
-      "parent_id": "Scelta_111",
-      "value": 19.77,
-      "observations": 41769,
+      "target_id": "Flow_Scelta_24_to_Scelta_25",
+      "parent_id": "Scelta_24",
+      "value": 40.38,
+      "observations": 16414,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_115_to_Scelta_114",
-      "parent_id": "Scelta_115",
-      "value": 8.92,
-      "observations": 36796,
+      "target_id": "Flow_Scelta_4_to_Passo_7",
+      "parent_id": "Scelta_4",
+      "value": 65.01,
+      "observations": 16414,
       "reasons": []
      },
-     "… altri 50"
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_4_to_Scelta_5",
+      "parent_id": "Scelta_4",
+      "value": 34.99,
+      "observations": 16414,
+      "reasons": []
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_42_to_Passo_45",
+      "parent_id": "Scelta_42",
+      "value": 42.47,
+      "observations": 16414,
+      "reasons": []
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_42_to_Scelta_50",
+      "parent_id": "Scelta_42",
+      "value": 57.53,
+      "observations": 16414,
+      "reasons": []
+     },
+     "… altri 12"
     ],
     "steps": [
      "A_Accepted",
@@ -3451,33 +3136,33 @@
      "A_Submitted",
      "W_Complete application",
      "A_Pending",
-     "… altri 10"
+     "… altri 8"
     ]
    }
   }
  },
  "run": {
-  "commit": "0878c066e62e4346c18c1e3a9203f6f7ddc2866e",
+  "commit": "2f6d0731792675a0b11a9778c4f02ca73b2bb47e",
   "engine_changes": false,
-  "ran_at": "2026-12-24T19:35:06+00:00",
+  "ran_at": "2026-12-24T19:56:48+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
-  "workers": 2,
-  "peak_mb": 5644,
+  "workers": 1,
+  "peak_mb": 5645,
   "seconds": {
-   "read": 52.91,
-   "map": 12.19,
+   "read": 56.39,
+   "map": 14.52,
    "mapping": 0.0,
-   "kpi": 4.96,
-   "comparisons": 2.86,
-   "timings": 0.91,
-   "diagnostics": 8.61,
-   "documents": 2.87,
-   "rules": 2.44,
-   "codes": 2.96,
-   "groups": 4.28,
-   "drawing": 91.77
+   "kpi": 6.82,
+   "comparisons": 4.89,
+   "timings": 1.17,
+   "diagnostics": 10.0,
+   "documents": 3.35,
+   "rules": 3.68,
+   "codes": 3.05,
+   "groups": 10.65,
+   "drawing": 27.84
   }
  }
 }

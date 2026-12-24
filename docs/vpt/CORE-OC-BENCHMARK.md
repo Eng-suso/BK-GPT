@@ -1,6 +1,6 @@
 # Object-Centric: numeri di partenza
 
-Misure di OC-M0, 2026-12-24, sul codice di `main` `b5122a4f` (il motore non è cambiato durante le misure). I file stanno in `bench-oc/`.
+Misure di OC-M0, 2026-12-24, sul codice di `main` dopo la PR #302 (`aca73d69`). I file stanno in `bench-oc/` e `bench-pdc/`.
 
 ## 1. Dataset
 
@@ -19,22 +19,24 @@ MD5 di tutti i file verificati allo scarico. Gli estratti (`bpic2019-demo`) non 
 ## 2. Risposte congelate dei motori
 
 `scripts/case_baseline.py` fa rispondere i dieci motori con le stesse scelte e ne salva l'impronta e i valori. Due esecuzioni con un ordinamento
-interno diverso danno le stesse impronte (verificato su tutti e dieci i motori con BPI 2019).
+interno diverso danno le stesse impronte (provato su BPI 2019 intero, tutti e dieci i motori).
 
 | Log | Righe lette | Eventi tenuti | Casi | Casi che seguono il disegno | Fitness | Precision | Tempo | Memoria |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| BPI 2019 demo | 19.476 | 19.466 | 3.427 | 2.844 | 0,990 | 0,970 | 2 s | 0,2 GB |
-| BPI 2017 | 1.202.267 | 475.306 | 31.509 | 29.363 | 0,999 | 0,472 | 187 s | 5,6 GB |
-| BPI 2019 | 1.595.923 | 1.595.923 | 251.734 | 201.277 | 0,995 | 0,893 | 283 s | 7,6 GB |
+| BPI 2019 demo | 19.476 | 19.466 | 3.427 | 2.879 | 0,991 | 0,999 | 3 s | 0,2 GB |
+| BPI 2017 | 1.202.267 | 475.306 | 31.509 | 15.611 | 0,976 | 0,835 | 142 s | 5,6 GB |
+| BPI 2019 | 1.595.923 | 1.595.923 | 251.734 | 170.672 | 0,972 | 1,000 | 319 s | 7,6 GB |
 
 Disegno al livello «Equilibrato». Tempo e memoria su 4 processori con altre misure in corso: sono un ordine di grandezza. Il confronto del 10% di
 OC-M1 va fatto a macchina libera, prima e dopo.
 
 - **BPI 2017 perde metà delle righe.** 598.734 hanno uno stato che DeliR non conosce (sospensione, ripresa, assegnazione) e 86.365 sono inizi senza
   fine. DeliR lo dichiara. È la prima cosa da risolvere in OC-M2.
-- **BPI 2019, regole pubblicate:** in misura sul nuovo `main`.
+- **BPI 2019, regole pubblicate:** 16 su 16 uguali al calcolo indipendente, tenendo le righe uguali.
 - Popolazioni di BPI 2019: 183.646 conclusi, 8.593 annullati, 59.495 aperti. `CORE-ROADMAP.md` dice 183.385, 8.592 e 59.486 perché lì si escludono i
   casi fuori periodo.
+- **Che cosa ha cambiato la PR #302:** solo il disegno e i gruppi; gli altri otto motori danno le stesse impronte sui tre log. Il disegno segue meno
+  casi per intero ed è più preciso: su BPI 2017 da 29.363 a 15.611 casi, con la precision da 0,472 a 0,835. È la scelta del livello «Equilibrato».
 - I due XES superano i 25 MB ammessi dal caricamento: qui si misurano gli stessi motori, senza passare dallo schermo. Il percorso dallo schermo
   resta quello di `bench-core/`.
 
@@ -79,10 +81,19 @@ fra oggetti senza data; le date stanno in una tabella a parte.
 
 Dal prodotto (API, database, disegno, conformità), livello «Dettagliato», `scripts/benchmark_pdc.py`.
 
-In misura sul nuovo `main`; i numeri precedenti sono in `HANDOFF.md`, BENCH-PDC.
+| Edizione | Log | Positivi % | Negativi % | F | Tempo mediano per log |
+| --- | --- | --- | --- | --- | --- |
+| 2016 | 10 su 10 | 90,0 | 100,0 | 94,1 | 7,2 s |
+| 2017 | 10 su 10 | 97,0 | 81,0 | 86,0 | 7,9 s |
+| 2019 | 10 su 10 | 94,4 | 95,1 | 94,6 | 11,5 s |
+| 2020 | 9 su 192 | 96,9 | 94,2 | 95,2 | 14,4 s |
+| 2021 | 11 su 480 | 94,3 | 99,1 | 96,5 | 9,6 s |
+| 2022 | 11 su 480 | 92,9 | 93,6 | 93,2 | 12,4 s |
+| 2025 | 10 su 288 | 90,0 | 89,3 | 89,6 | 17,8 s |
 
 Le edizioni non si confrontano fra loro. Un campione prende un log ogni N nell'ordine del concorso: dà un ordine di grandezza, non il punteggio
-dell'edizione. Per confrontare una modifica si rifanno gli stessi log e si usa `compare`. La PR #302 cambia questo metodo: quando si unisce, si ricongela.
+dell'edizione. Per confrontare una modifica si
+rifanno gli stessi log e si usa `compare`.
 
 ## 5. Limiti
 
