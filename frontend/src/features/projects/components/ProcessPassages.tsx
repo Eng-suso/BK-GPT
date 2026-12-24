@@ -7,6 +7,7 @@ import { ROUTES } from "@/app/routes";
 import { InlineNotice } from "@/components/feedback";
 import { useLang } from "@/features/process/simulation/eventlog/useLang";
 import { formatCount, formatDuration } from "@/features/process/simulation/simulationResults";
+import type { ProjectProcess } from "@/contracts/workspace";
 import { httpErrorMessage } from "@/lib/http";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
@@ -16,6 +17,7 @@ import {
   type LinkFinding, type Passage, type ProcessLink, type ProcessLog, type SetAside,
 } from "../processLinks";
 import { useDecideHandoff } from "../savedHandoffs";
+import { AddPassage } from "./AddPassage";
 
 /** Prima cio' che puo' costare di piu'; i casi regolari in fondo. */
 const FINDINGS: LinkFinding[] = ["before", "not_arrived", "no_origin", "during", "after"];
@@ -43,10 +45,13 @@ export function PassageLegend({ passages }: { passages: Passage[] }) {
   </>;
 }
 
-type PassageListProps = { clientId: string; passages: Passage[]; indirect: number; setAside: SetAside; rejected: SetAside; logs: Logs };
+type PassageListProps = { clientId: string; passages: Passage[]; indirect: number; setAside: SetAside; rejected: SetAside; logs: Logs;
+  /** Fra quali processi il consulente puo' aggiungere un collegamento, e quelli gia' disegnati. */
+  processes: ProjectProcess[]; drawn: Passage[]; focusId?: string;
+};
 
 /** Le frecce una per una, a parole: lo stato, quanti casi, quanto si aspetta, e la decisione del consulente. */
-export function PassageList({ clientId, passages, indirect, setAside, rejected, logs }: PassageListProps) {
+export function PassageList({ clientId, passages, indirect, setAside, rejected, logs, processes, drawn, focusId }: PassageListProps) {
   const { t } = useTranslation("projects");
   const title = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -58,8 +63,9 @@ export function PassageList({ clientId, passages, indirect, setAside, rejected, 
     <section aria-labelledby={title} className="passage-list grid gap-3 border-t border-border p-4 sm:px-5">
       <div>
         <h4 id={title} ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">{t("passages.title")}</h4>
-        <p className="text-xs text-muted-foreground">{t("passages.summary", { seen, total: passages.length })} {agreed > 0 ? t("passages.agreed", { count: agreed }) : null} {t("passages.hint")}</p>
+        {passages.length ? <p className="text-xs text-muted-foreground">{t("passages.summary", { seen, total: passages.length })} {agreed > 0 ? t("passages.agreed", { count: agreed }) : null} {t("passages.hint")}</p> : <p className="text-xs text-muted-foreground">{t("passages.none")}</p>}
       </div>
+      <AddPassage key={focusId} clientId={clientId} processes={processes} passages={drawn} focusId={focusId} onAdded={toList} />
       <ul className="grid gap-2">
         {passages.map(passage => (
           <li key={passage.from.id + ">" + passage.to.id} className="passage-item grid grid-cols-[minmax(0,1fr)] gap-2 p-3" data-state={passage.state}>
@@ -82,28 +88,35 @@ export function PassageList({ clientId, passages, indirect, setAside, rejected, 
   );
 }
 
+/** La freccia c'e' solo perche' l'ha messa il consulente: tolta la sua parola, non resta. */
+const byHand = ({ saved, state, events, link }: Passage) =>
+  saved?.origin === "consultant" && saved.state === "confirmed" && state === "agreed" && !events.length && !link?.chosen;
+
 /** Da dove viene una freccia che nessun evento comune spiega, o perche' e' di nuovo da confermare. */
 function PassageOrigin({ passage }: { passage: Passage }) {
   const { t } = useTranslation("projects");
   const { saved } = passage;
   if (!saved) return null;
   if (saved.missing_events.length) return <p className="text-xs font-medium">{t("passages.eventGone", { count: saved.missing_events.length, names: saved.missing_events.join(", ") })}</p>;
+  if (byHand(passage)) return <p className="text-xs text-muted-foreground">{t("passages.byHand")}</p>;
   return saved.origin === "split" ? <p className="text-xs text-muted-foreground">{t(saved.goes_back ? "passages.fromSplitBack" : "passages.fromSplit")}</p> : null;
 }
 
 /** I pulsanti della decisione, primi nella riga: vale anche senza dati, e si puo' cambiare quando si vuole. */
-function Decision({ clientId, passage: { from, to, saved }, onRejected }: { clientId: string; passage: Passage; onRejected: () => void }) {
+function Decision({ clientId, passage, onRejected }: { clientId: string; passage: Passage; onRejected: () => void }) {
   const { t } = useTranslation("projects");
+  const { from, to, saved } = passage;
   const decide = useDecideHandoff(clientId, from.id, to.id);
+  const added = byHand(passage);
   const pair = t("passages.pair", { from: from.name, to: to.name });
   const confirmed = saved?.state === "confirmed";
   return (
     <>
-      <Button size="sm" variant="outline" aria-label={`${t(confirmed ? "passages.undo" : "passages.confirm")}: ${pair}`} disabled={decide.isPending} onClick={() => decide.mutate(confirmed ? "undo" : "confirmed")}>
+      {added ? null : <Button size="sm" variant="outline" aria-label={`${t(confirmed ? "passages.undo" : "passages.confirm")}: ${pair}`} disabled={decide.isPending} onClick={() => decide.mutate(confirmed ? "undo" : "confirmed")}>
         {confirmed ? null : <Check aria-hidden />}{t(confirmed ? "passages.undo" : "passages.confirm")}
-      </Button>
-      <Button size="sm" variant="outline" aria-label={`${t("passages.reject")}: ${pair}`} disabled={decide.isPending} onClick={() => decide.mutate("rejected", { onSuccess: onRejected })}>
-        <X aria-hidden />{t("passages.reject")}
+      </Button>}
+      <Button size="sm" variant="outline" aria-label={`${t(added ? "passages.remove" : "passages.reject")}: ${pair}`} disabled={decide.isPending} onClick={() => decide.mutate(added ? "undo" : "rejected", { onSuccess: onRejected })}>
+        <X aria-hidden />{t(added ? "passages.remove" : "passages.reject")}
       </Button>
       {decide.isError ? <InlineNotice tone="error" className="order-last basis-full" title={t("passages.saveFailed")}>{httpErrorMessage(decide.error, t("passages.saveFailed"))}</InlineNotice> : null}
     </>

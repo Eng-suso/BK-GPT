@@ -29,6 +29,7 @@
 [data-state="unverified"] { --passage-tone: var(--color-text-secondary); }
 .passage-badge { color: var(--passage-tone); border-color: color-mix(in srgb, var(--passage-tone) 40%, var(--border)); }
 .passage-item { border: 1px solid var(--border); border-left: 3px solid color-mix(in srgb, var(--passage-tone) 70%, var(--border)); border-radius: var(--radius-md); min-width: 0; }
+.passage-add { border: 1px solid var(--border); border-radius: var(--radius-md); }
 .passage-evidence, .passage-detail { min-width: 0; }
 .passage-finding {
   display: grid;

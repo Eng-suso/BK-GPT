@@ -20,6 +20,7 @@ const HOUR = 3600;
 const process = (id: string, name: string) => ({ id, name, projectId: "p1", bpmnModelId: id, owner: "", readiness: 0, stage: "AS-IS", status: "Bozza" }) as ProjectProcess;
 const buy = process("buy", "Acquisti");
 const store = process("store", "Magazzino");
+const bills = process("bills", "Fatture");
 const ready = (id: string, columns: string[]): ProcessLog => ({ process_id: id, state: "ready", name: id, columns, timezone: "UTC" });
 const logs = new Map([["buy", ready("buy", ["ID ordine", "Fornitore"])], ["store", ready("store", ["Consegna", "Rif. ordine"])]]);
 const side = (over = {}) => ({ cases: 1200, linked: 1180, missing: 0, outside: 0, uncoded: 0, ...over });
@@ -34,7 +35,7 @@ const saved = (state: SavedHandoff["state"]): SavedHandoff => ({ from_process_id
 
 function show(passage: Passage, known = logs, setAside: SetAside = [], rejected: SetAside = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} setAside={setAside} rejected={rejected} logs={known} /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} setAside={setAside} rejected={rejected} logs={known} processes={[buy, store, bills]} drawn={[passage]} /></MemoryRouter></QueryClientProvider>);
   return userEvent.setup();
 }
 
@@ -162,5 +163,28 @@ describe("PassageList", () => {
     await i18n.changeLanguage("en");
     show(confirmed);
     expect(screen.getByText(/1,180 of 1,200 cases in Magazzino come from Acquisti/)).toBeVisible();
+  });
+
+  it("adds a link nobody suggested, without offering one that is already there", async () => {
+    http.mockResolvedValue(undefined);
+    const user = show(confirmed);
+    await user.click(screen.getByRole("button", { name: "Aggiungi collegamento" }));
+    const target = screen.getByRole("combobox", { name: "Processo di arrivo" });
+    expect(target).toBeDisabled();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Processo di partenza" }), "Acquisti");
+    expect(within(target).getAllByRole("option").map(option => option.textContent)).toEqual(["Seleziona un processo", "Fatture"]);
+    await user.selectOptions(target, "Fatture");
+    await user.click(screen.getByRole("button", { name: "Aggiungi" }));
+    await waitFor(() => expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-handoffs/buy/bills", { method: "PUT", body: { state: "confirmed" } }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Collegamenti fra processi" })).toHaveFocus());
+  });
+
+  it("removes a link that only the consultant put there", async () => {
+    http.mockResolvedValue(undefined);
+    const user = show({ ...confirmed, events: [], link: null, state: "agreed", reason: "no_data", saved: { ...saved("confirmed"), origin: "consultant" } });
+    expect(screen.getByText("Indicato dal consulente.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Rifiuta|conferma/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Rimuovi: Acquisti → Magazzino" }));
+    await waitFor(() => expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-handoffs/buy/store", { method: "DELETE" }));
   });
 });
