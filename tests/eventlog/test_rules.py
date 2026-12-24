@@ -62,6 +62,32 @@ def test_a_step_must_come_before_another() -> None:
     }
 
 
+def test_each_occurrence_can_need_a_step_of_its_own() -> None:
+    cases: dict[str, list[Step]] = {
+        "due_e_due": [("Merce", 31), ("Merce", 32), ("Paga", 40), ("Paga", 41)],
+        "una_sola": [("Merce", 31), ("Paga", 40), ("Paga", 41)],
+        "tardi": [("Merce", 31), ("Paga", 40), ("Paga", 41), ("Merce", 42)],
+        "senza": [("Ordine", 30), ("Paga", 40)],
+        "stessa_ora": [("Merce", 31), ("Paga", 40), ("Merce", 41), ("Paga", 41)],
+        # La seconda merce, alla stessa ora, non puo' coprire tutti e due i pagamenti che restano.
+        "comunque_no": [("Merce", 41), ("Paga", 41), ("Paga", 41, "bea")],
+        "non_pagato": [("Ordine", 30), ("Merce", 31)],
+        "gia_iniziato": [("Merce", 0.5), ("Paga", 1), ("Paga", 1.5)],
+    }
+    assert _verdicts(Rule(kind="before", step="Merce", other="Paga", each=True), cases) == {
+        "due_e_due": ("respected", None),
+        "una_sola": ("violated", "too_few"),
+        "tardi": ("violated", "wrong_order"),
+        "senza": ("violated", "missing"),
+        "stessa_ora": ("unknown", "same_time"),
+        "comunque_no": ("violated", "too_few"),
+        "non_pagato": ("not_applicable", None),
+        "gia_iniziato": ("unknown", "cut_at_start"),
+    }
+    # Senza il conteggio basta la prima merce.
+    assert _verdicts(Rule(kind="before", step="Merce", other="Paga"), cases)["una_sola"] == ("respected", None)
+
+
 def test_a_missing_step_is_a_violation_only_when_the_case_is_over() -> None:
     rule = Rule(kind="must_happen", step="Merce")
     assert _verdicts(rule, {
@@ -142,6 +168,26 @@ def test_a_condition_limits_the_rule_to_some_cases() -> None:
     }
 
 
+def test_all_the_conditions_must_hold() -> None:
+    rule = Rule(
+        kind="must_happen", step="Merce",
+        when=RuleCondition(column="importo", operator="at_least", number=1000),
+        also=(RuleCondition(column="persona", operator="is", value="Bea"),),
+    )
+    def bad(person: str) -> list[Step]:
+        return [("Ordine", 30, person), ("Paga", 35, person)]
+
+    assert _verdicts(rule, {"tutte": bad("bea"), "una": bad("carlo"), "vuoto": bad("bea"), "vuoto_ma_no": bad("carlo")}, {
+        "tutte": "2.000,00", "una": "2.000,00", "vuoto": "", "vuoto_ma_no": "",
+    }) == {
+        "tutte": ("violated", "missing"),
+        "una": ("not_applicable", None),
+        "vuoto": ("unknown", "no_value"),
+        # Il valore che manca non conta: l'altra condizione esclude gia' il caso.
+        "vuoto_ma_no": ("not_applicable", None),
+    }
+
+
 def test_a_condition_on_a_value_ignores_the_case_of_letters() -> None:
     cases: dict[str, list[Step]] = {"si": [("Ordine", 30), ("Paga", 35)], "no": [("Ordine", 30), ("Paga", 35)]}
     for operator, expected in (("is", ("violated", "not_applicable")), ("is_not", ("not_applicable", "violated"))):
@@ -188,6 +234,8 @@ def test_condition_columns_say_what_they_contain() -> None:
     {"kind": "must_happen", "step": "Merce", "other": "Paga"},
     {"kind": "before", "step": "Merce", "other": "Merce"},
     {"kind": "before", "step": "Merce", "other": "Paga", "within_days": 3},
+    {"kind": "after", "step": "Merce", "other": "Paga", "each": True},
+    {"kind": "must_happen", "step": "Merce", "also": [{"column": "importo", "operator": "is", "value": "10"}]},
     {"kind": "at_most", "step": "Merce"},
     {"kind": "must_happen", "step": "Merce", "when": {"column": "importo", "operator": "is"}},
     {"kind": "must_happen", "step": "Merce", "when": {"column": "importo", "operator": "at_least", "value": "10"}},

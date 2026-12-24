@@ -38,13 +38,15 @@ Outcome = Literal["respected", "violated", "unknown", "not_applicable"]
 OUTCOMES: tuple[Outcome, ...] = ("violated", "unknown", "respected", "not_applicable")
 Reason = Literal[
     # violata
-    "missing", "happened", "wrong_order", "late", "too_many", "same_person",
+    "missing", "happened", "wrong_order", "too_few", "late", "too_many", "same_person",
     # non si puo' sapere
     "still_open", "cut_at_start", "same_time", "no_person", "no_value", "changing_value", "not_a_number",
 ]
 ProblemCode = Literal["unknown_step", "unknown_column", "no_people_column"]
 
 MAX_RULES = 30
+#: Le condizioni di una regola oltre alla prima.
+MAX_MORE_CONDITIONS = 4
 #: Cosi' molti gestionali scrivono «nessuno»: due passi con questo nome non li ha fatti la stessa persona.
 NOBODY = frozenset({"none", "null", "n/a", "na", "nan", "nd", "n.d.", "-", "unknown", "sconosciuto", "nessuno"})
 #: Colonne con piu' valori di cosi' non si scelgono da un elenco.
@@ -84,9 +86,13 @@ class Rule(_Spec):
     other: str | None = Field(default=None, min_length=1, max_length=500)
     #: Solo ``after``: entro quanti giorni di calendario.
     within_days: float | None = Field(default=None, gt=0, le=3650)
+    #: Solo ``before``: ogni ``other`` vuole uno ``step`` precedente tutto suo, non basta il primo.
+    each: bool = False
     #: Solo ``at_most``.
     times: int | None = Field(default=None, ge=1, le=1000)
     when: RuleCondition | None = None
+    #: Altre condizioni: la regola vale solo per i casi che le soddisfano tutte.
+    also: tuple[RuleCondition, ...] = Field(default=(), max_length=MAX_MORE_CONDITIONS)
 
     @model_validator(mode="after")
     def _matches_its_kind(self) -> Self:
@@ -96,9 +102,17 @@ class Rule(_Spec):
             raise ValueError("i due passi della regola devono essere diversi")
         if self.within_days is not None and self.kind != "after":
             raise ValueError("i giorni si indicano solo per un passo che deve arrivare dopo")
+        if self.also and self.when is None:
+            raise ValueError("la prima condizione va in «when»")
+        if self.each and self.kind != "before":
+            raise ValueError("un passo per ognuno si chiede solo per un passo che deve venire prima")
         if (self.times is not None) != (self.kind == "at_most"):
             raise ValueError("le volte si indicano solo, e sempre, per «al massimo»")
         return self
+
+    @property
+    def conditions(self) -> tuple[RuleCondition, ...]:
+        return (self.when, *self.also) if self.when else ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,7 +249,7 @@ def count_outcomes(log: EventLog, rule: Rule) -> Counter[Outcome]:
     condizione della regola non si guarda, perche' un caso simulato non ha quelle colonne.
     """
     checker = _Checker(log, Table((), ()), None, (), whole=True)
-    return Counter(verdict.outcome for _, verdict in checker.verdicts(rule.model_copy(update={"when": None})))
+    return Counter(verdict.outcome for _, verdict in checker.verdicts(rule.model_copy(update={"when": None, "also": ()})))
 
 
 # --------------------------------------------------------------------------- #
@@ -267,8 +281,9 @@ class _Checker:
         for step in (rule.step, rule.other):
             if step is not None and step not in self.steps:
                 return Problem("unknown_step", step)
-        if rule.when is not None and rule.when.column not in self._table.header:
-            return Problem("unknown_column", rule.when.column)
+        for condition in rule.conditions:
+            if condition.column not in self._table.header:
+                return Problem("unknown_column", condition.column)
         if rule.kind == "different_people" and (self._mapping is None or self._mapping.resource is None):
             return Problem("no_people_column")
         return None
@@ -284,9 +299,14 @@ class _Checker:
         }[rule.kind]
         found = []
         for case, events in self.cases.items():
-            verdict = self._applies(rule.when, events) if rule.when else None
+            verdict = self._concerns(rule.conditions, events)
             found.append((case, verdict or check(rule, case, events)))
         return found
+
+    def _concerns(self, conditions: Sequence[RuleCondition], events: Case) -> Verdict | None:
+        """Una condizione falsa basta a escludere il caso, anche se di un'altra non si sa il valore."""
+        verdicts = [verdict for condition in conditions if (verdict := self._applies(condition, events))]
+        return next((verdict for verdict in verdicts if verdict.outcome == "not_applicable"), verdicts[0] if verdicts else None)
 
     def _applies(self, condition: RuleCondition, events: Case) -> Verdict | None:
         """``None`` se la regola riguarda il caso; altrimenti l'esito che ne segue."""
@@ -334,6 +354,8 @@ class _Checker:
         later = _of(events, rule.other)
         if not later:
             return Verdict("not_applicable")
+        if rule.each:
+            return self._before_each(case, _of(events, rule.step), later)
         first = min(later, key=_begin)
         done = _of(events, rule.step)
         early = [event for event in done if event.end < _begin(first)]
@@ -346,6 +368,21 @@ class _Checker:
         if unseen:
             return unseen
         return Verdict("violated", "wrong_order" if done else "missing", _rows([first, *done[:1]]))
+
+    def _before_each(self, case: str, done: Case, later: Case) -> Verdict:
+        """Ogni ``later`` consuma uno dei ``done`` finiti prima: due pagamenti chiedono due fatture."""
+        uncovered = _uncovered(done, later, together=False)
+        if not uncovered:
+            return Verdict("respected", rows=_rows([*done, *later]))
+        # Quelli scoperti anche contando i passi alla stessa ora lo sono di sicuro.
+        surely = _uncovered(done, later, together=True)
+        if not surely:
+            return Verdict("unknown", "same_time", _rows([*done, *uncovered]))
+        unseen = self._unseen(case, after=False)
+        if unseen:
+            return unseen
+        reason: Reason = "missing" if not done else "too_few" if len(done) < len(later) else "wrong_order"
+        return Verdict("violated", reason, _rows([*surely, *done]))
 
     def _after(self, rule: Rule, case: str, events: Case) -> Verdict:
         """Ogni volta che ``step`` finisce, ``other`` arriva dopo, entro i giorni indicati. Vale l'esito peggiore."""
@@ -405,6 +442,18 @@ def _meets(condition: RuleCondition, value: str, mapping: ColumnMapping | None) 
 
 def _of(events: Case, step: str) -> Case:
     return [event for event in events if event.activity == step]
+
+
+def _uncovered(done: Case, later: Case, *, together: bool) -> Case:
+    """I ``later`` a cui non resta un ``done`` finito prima; ``together`` conta anche la stessa ora."""
+    ends = sorted(event.end for event in done)
+    used, left = 0, []
+    for event in sorted(later, key=_begin):
+        if used < len(ends) and (ends[used] < _begin(event) or (together and ends[used] == _begin(event))):
+            used += 1
+        else:
+            left.append(event)
+    return left
 
 
 def _begin(event: CanonicalEvent) -> datetime:

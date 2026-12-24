@@ -29,9 +29,14 @@ def _effect(rule: Rule, today: EventLog, proposed: EventLog, *, drawn: str = "ab
 
 
 MANY = 50
+TWO_CONDITIONS = Rule(
+    kind="must_happen", step="b", when=RuleCondition(column="Importo", operator="more_than", number=5000),
+    also=(RuleCondition(column="Sede", operator="is", value="Roma"),),
+)
 
 
 @pytest.mark.parametrize(("rule", "today", "proposed", "status"), [
+    (TWO_CONDITIONS, ["abc"], ["ac"], "condition"),
     (Rule(kind="must_happen", step="b"), ["abc"], ["abc"], "kept"),
     (Rule(kind="must_happen", step="b"), ["abc"], ["ac"], "broken"),
     (Rule(kind="must_happen", step="b"), ["ac"], ["ac"], "as_today"),

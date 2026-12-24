@@ -33,7 +33,7 @@ from backend.eventlog.drawing import draw
 from backend.eventlog.links import find_link, link_cases, read_codes
 from backend.eventlog.mapping import ColumnMapping, TimestampFormat, apply_mapping
 from backend.eventlog.readers import Table, read_table
-from backend.eventlog.rules import Rule, check_rules
+from backend.eventlog.rules import Rule, RuleCondition, check_rules
 from backend.eventlog.split import split_groups
 from backend.simulation.drawing_effects import rule_effect
 from scripts.documents_reference import flat, outcomes
@@ -144,12 +144,16 @@ def test_m3_rules(dice: random.Random) -> None:
     for case in range(60):
         moments = sorted(dice.sample(range(300_000), dice.randint(2, 7)))
         steps = ["ordine", *(dice.choice("abc") for _ in moments[2:]), "paga"]
-        rows += [(f"c{case}", step, at, "", "") for step, at in zip(steps, moments, strict=True)]
-    rows += [("s", step, at, "", "") for at, step in enumerate(("ordine", "a", "b", "c", "paga"))]
+        group, number = dice.choice(("nord", "sud")), dice.choice(("1", "2"))
+        rows += [(f"c{case}", step, at, group, number) for step, at in zip(steps, moments, strict=True)]
+    rows += [("s", step, at, "nord", "1") for at, step in enumerate(("ordine", "a", "b", "c", "paga"))]
     limit = dice.randint(1, 60)
     asked = [
         Rule(kind="must_happen", step="a"), Rule(kind="must_not_happen", step="b"), Rule(kind="at_most", step="c", times=1),
         Rule(kind="before", step="a", other="b"), Rule(kind="after", step="a", other="b", within_days=limit),
+        Rule(kind="before", step="a", other="b", each=True),
+        Rule(kind="must_happen", step="a", when=RuleCondition(column="gruppo", operator="is", value="nord"),
+             also=(RuleCondition(column="numero", operator="is_not", value="1"),)),
     ]
     want: list[Counter[str]] = [Counter() for _ in asked]
     for events in _by_case(rows).values():
@@ -160,6 +164,10 @@ def test_m3_rules(dice: random.Random) -> None:
         want[3]["not_applicable" if not when["b"] else "respected" if when["a"] and when["a"][0] < when["b"][0] else "violated"] += 1
         kept = [any(at < later <= at + limit * 1440 for later in when["b"]) for at in when["a"]]
         want[4]["not_applicable" if not kept else "respected" if all(kept) else "violated"] += 1
+        covered = all(sum(at < later for at in when["a"]) > place for place, later in enumerate(sorted(when["b"])))
+        want[5]["not_applicable" if not when["b"] else "respected" if covered else "violated"] += 1
+        mine = events[0][3] == "nord" and events[0][4] != "1"
+        want[6]["not_applicable" if not mine else "respected" if when["a"] else "violated"] += 1
 
     report = check_rules(*_read(rows), MAPPING, rules=asked, closed_by=("paga",))
     assert [Counter({key: n for key, n in result.counts.items() if n}) for result in report.results] == want
