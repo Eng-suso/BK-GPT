@@ -225,6 +225,58 @@ if (only.includes("rules")) {
   await shot("10-caso", first.locator(".sim-rule-timeline"));
 }
 
+// I tempi del report, sul periodo che il report dichiara, segmento per segmento.
+if (only.includes("times")) {
+  const { period } = reference("bpic2019");
+  const outside = results.getByRole("listitem").filter({ hasText: "fuori dal periodo scelto" });
+  if (!(await outside.count())) await step("periodo del report", async () => {
+    await results.getByLabel("Dal giorno", { exact: true }).fill(period.since);
+    await results.getByLabel("Al giorno", { exact: true }).fill(period.until);
+    await results.getByRole("button", { name: "Analizza solo questo periodo" }).click();
+    await outside.waitFor({ timeout: LONG });
+  });
+  const times = dock.getByRole("group", { name: "Tempi per popolazione e segmento" });
+  const settled = () => dock.locator('[aria-label="Tempi per popolazione e segmento"]:not([aria-busy])').waitFor({ timeout: LONG });
+  const pick = async (label, value) => { await times.getByRole("combobox", { name: label, exact: true }).selectOption(value); await settled(); };
+  await step("apertura dei tempi", async () => {
+    await goTo("Confronti");
+    await times.getByLabel("Attività iniziale").waitFor({ timeout: LONG });
+    await settled();
+  });
+  // Un caso puo' chiudersi in un modo solo, qui: con il pagamento. La riga eliminata lo annulla.
+  await step("popolazioni", async () => {
+    await dock.getByRole("region", { name: "Confronti" }).getByLabel("Un caso è concluso quando c'è il passo").selectOption("Clear Invoice");
+    await settled();
+    await pick("Attività di annullamento", "Delete Purchase Order Item");
+  });
+  screen.populations = flat(await times.locator(".sim-eventlog-tiles > *").allInnerTexts());
+  await shot("11-popolazioni", times.getByRole("heading"));
+  await step("segmentazione dei tempi", async () => {
+    await pick("Segmentazione", "Item Category");
+    await pick("Dimensione aggiuntiva", "Document Type");
+  });
+  const PAIRS = [
+    ["Create Purchase Order Item", "Record Goods Receipt"], ["Vendor creates invoice", "Record Invoice Receipt"],
+    ["Record Invoice Receipt", "Clear Invoice"], ["Record Goods Receipt", "Clear Invoice"],
+  ];
+  screen.times = {};
+  for (const [first, then] of PAIRS) {
+    const name = `${first} → ${then}`;
+    await step(name, async () => {
+      await times.getByRole("combobox", { name: "Attività iniziale", exact: true }).selectOption(first);
+      await times.getByRole("combobox", { name: "Attività finale", exact: true }).selectOption(then);
+      await times.getByRole("button", { name: "Aggiungi intervallo" }).click();
+      await times.getByRole("region", { name }).waitFor({ timeout: LONG });
+      await settled();
+    });
+    const rows = await times.getByRole("region", { name }).locator("tbody tr").all();
+    screen.times[name] = Object.fromEntries(await Promise.all(rows.map(async (row) => [
+      flat([await row.getByRole("rowheader").innerText()])[0], flat(await row.getByRole("cell").allInnerTexts()),
+    ])));
+  }
+  await shot("12-tempi", times.getByRole("region", { name: PAIRS[0].join(" → ") }));
+}
+
 await browser.close();
 writeFileSync(`${args.out}/screen-${only.join("-")}.json`, `${JSON.stringify({ captured_at: new Date().toISOString(), process: processUrl, screen, seconds, errors: [...new Set(errors)] }, null, 2)}\n`);
 console.log(JSON.stringify(screen.models ?? [], null, 1), errors);
