@@ -6,7 +6,7 @@ from collections import Counter
 import pytest
 
 from backend.eventlog.adaptive import adaptive_with
-from backend.eventlog.alignment import _node
+from backend.eventlog.alignment import Corrections, _node
 from backend.eventlog.balance import balance, discover_balanced
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.paths import Paths
@@ -91,3 +91,13 @@ def test_a_touch_up_never_cuts_the_only_way_to_an_activity() -> None:
     links = ((None, 0, 1), (0, 1, 1), (1, 2, 1), (0, 2, 1), (2, None, 1))
     cut = [found.links for found in touch_ups(Block("flow", 1, children=steps, links=links)) if found.kind == "flow" and found.children == steps]
     assert cut == [tuple(link for link in links if link != (0, 2, 1))]
+
+
+def test_a_repetition_that_half_of_the_cases_do_stays_in_the_drawing():
+    def case(notes: int, *checked: str) -> tuple[str, ...]:
+        return ("Apri", *checked, *("Emetti",) * notes, *("Salda",) * notes, "Chiudi")
+
+    log = Counter({case(1, "Verifica"): 24, case(2, "Verifica"): 19, case(2): 4, case(1): 3})
+    corrections = Corrections(discover_balanced(log))
+
+    assert [corrections.of(case) for case in log] == [0, 0, 0, 0]

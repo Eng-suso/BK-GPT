@@ -3,11 +3,14 @@
 Lo stesso log ammette molti disegni. Uno che permette tutto spiega ogni caso e non dice niente; uno
 con la sola strada piu' frequente dice molto e spiega pochi casi. Si provano piu' quote di passi e di
 percorsi rari, con i due metodi di ricavare i blocchi, e si tiene il disegno con la media armonica
-piu' alta fra due misure note:
+piu' alta fra copertura e precision. La copertura e' la media di due quote:
 
 - **trace fitness**: 1 - correzioni / (passi del caso + strada piu' corta del disegno), media sui casi.
   Conta tutti i passi: uno lasciato fuori dal disegno e' una correzione;
-- **precision**: quanto di cio' che il disegno permette succede davvero (``Paths.precision``).
+- **casi seguiti per intero**: senza, un giro che fa meta' dei casi si potrebbe togliere, perche' a ogni
+  caso costa poche correzioni; per chi legge, meta' dei casi normali sarebbero deviazioni.
+
+La precision dice quanto di cio' che il disegno permette succede davvero (``Paths.precision``).
 
 Il migliore si ritocca poi un pezzo alla volta (``touch_up``), finche' la misura sale.
 """
@@ -113,7 +116,7 @@ def _harmonic(one: float, other: float) -> float:
 
 
 def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0) -> float:
-    """``balance`` di un disegno di prova: 0 appena non puo' piu' arrivare a ``at_least``.
+    """La media armonica fra copertura e precision: 0 appena non puo' piu' arrivare a ``at_least``.
 
     I casi molto lontani dal disegno si contano per eccesso: cercarne il minimo costerebbe minuti.
     """
@@ -121,16 +124,16 @@ def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0
     precision = paths.precision(log)
     known = block.steps()
     shortest = _cost(paths, ())
-    fitness = 1.0
-    if _harmonic(fitness, precision) < at_least:
+    covered = 1.0
+    if _harmonic(covered, precision) < at_least:
         return 0.0
     for trace, times in log.most_common():
         kept = tuple(step for step in trace if step in known)
         cost = _cost(paths, kept) + len(trace) - len(kept)
-        fitness -= times * cost / max(len(trace) + shortest, 1) / log.total()
-        if _harmonic(max(fitness, 0.0), precision) < at_least:
+        covered -= times / log.total() * (cost / max(len(trace) + shortest, 1) + (cost > 0)) / 2
+        if _harmonic(max(covered, 0.0), precision) < at_least:
             return 0.0
-    return _harmonic(max(fitness, 0.0), precision)
+    return _harmonic(max(covered, 0.0), precision)
 
 
 def _cost(paths: Paths, trace: tuple[str, ...]) -> int:
