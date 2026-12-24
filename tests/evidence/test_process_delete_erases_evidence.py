@@ -7,6 +7,9 @@ contro il database workspace di adesso. Cancellato "Ciclo passivo", lo slug
 vecchio processo canonical e con lui claim, fonti, chunk ed episodi - dati che
 l'utente aveva cancellato.
 
+Dal 2026-12-23 un id nuovo ha una coda casuale e non si ripete piu'. I dati salvati
+prima possono ancora incontrarne uno uguale: qui l'id senza coda lo fa succedere.
+
 Il percorso e' quello vero: tool dell'agente -> coda di ingestion -> worker ->
 Neo4j, e `workspace_database.delete_process` come lo chiama la route.
 
@@ -103,9 +106,10 @@ def _neo4j_nodes(**props) -> int:
 
 
 @pytest.fixture()
-def workspace():
+def workspace(monkeypatch):
     from backend.security import reset_current_tenant_id, set_current_tenant_id
 
+    monkeypatch.setattr("backend.workspace_database.registry.new_id", lambda readable: readable)
     token = set_current_tenant_id(f"t-{uuid.uuid4().hex[:8]}")
     suffix = uuid.uuid4().hex[:8]
     client = wd.create_client(name=f"Rinaldi Srl {suffix}")

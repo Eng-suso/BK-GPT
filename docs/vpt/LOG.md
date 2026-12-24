@@ -20,7 +20,7 @@ Modello:
 
 ## 2026-12-24 — SIM-PRE: event log dalle Fonti, dichiarato e misurato — in attesa della prova col modello
 
-- Branch: `claude/sweet-hopper-l0d8xk`, senza PR. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
+- Branch: `claude/sweet-hopper-l0d8xk`, PR #298. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
   `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`; rilettura con le regole di `code-review`.
 - Percorso vero nel browser, server e database veri, senza modello: l'estratto BPI (19.466 eventi) caricato dalle Fonti è riconosciuto e analizzato in
   1,4 s; un file con orari dà 6, 10, 14, 18 e 22 minuti, i valori con cui è stato costruito, e un arrivo ogni 48 minuti.
@@ -36,7 +36,7 @@ Modello:
 
 ## 2026-12-24 — SIM-PRE: indicatori con un nome solo e «Revisione parametri» — in corso
 
-- Branch: `claude/sweet-hopper-l0d8xk`, senza PR. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
+- Branch: `claude/sweet-hopper-l0d8xk`, PR #298. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`,
   `react-state-management`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`. `code-review` da fare prima della PR.
 - Meta: meno di 10 minuti dalle interviste al primo risultato, senza compilare campi → **non misurata**: il progetto OpenAI risponde 429
   (limite di spesa). Provato con un modello finto e, nel browser, con risposte finte.
@@ -53,6 +53,18 @@ Modello:
 - Niente tolto: le sezioni dello scenario di prima ci sono tutte, dopo la nuova. La sezione aperta all'inizio cambia solo se ci sono valori letti.
 - Schermate: `docs/vpt/ux/KPI/`, `docs/vpt/ux/SIM-PRE/`.
 - Prossimo passo: prova col modello vero e misura del tempo, poi event log dalle Fonti.
+
+## 2026-12-24 — Chat: attesa con piu' interviste insieme — in corso
+
+- Branch: `claude/pensive-ritchie-tk9cdh`. Richiesta di Sohayb. Nessuna skill frontend: nessuna schermata toccata.
+- Causa, misurata chiamata per chiamata (138 s): estrazione 49 s; registro riletto e trovato vuoto, perche' si riempie da una coda;
+  stesse affermazioni riscritte con `extract_process_claims`, 39 s; sintesi che non salva nulla, 29 s.
+- Cosa e' cambiato: il salvataggio consegna le affermazioni al turno, con le citazioni riscontrate; il rapporto non aspetta la coda
+  se le ha gia'; la sintesi si fa prima di modellare, non a ogni fonte.
+- Misura (gpt-6-luna, quattro interviste in un messaggio): 76 s e 96 s, quattro fonti, 31 e 29 affermazioni. Nella seconda la sintesi
+  c'era ancora: istruzione chiarita dopo. Verifica interrotta dal limite di spesa OpenAI: una lettura chiusa a 65 s senza sintesi,
+  risposta finale non vista.
+- Prossimo passo: ripetere la misura; poi estrazione in parallelo, una chiamata per intervista.
 
 ## 2026-12-24 — Chat del processo: regola aggiornata e interviste doppie — fatto
 
@@ -435,7 +447,18 @@ Modello:
 - Test: 475 frontend, 32 e2e desktop e 25 mobile. Schermate lette in `ux/kpi-domande`.
 - Non toccato: "Attesa media" non somma le attese sugli eventi del disegno; "a costo invariato" anche senza costi.
 
-## 2026-12-23 — SEC-27 sessione — PR in corso
+## 2026-12-23 — Prova con due account — su `main` (PR #285)
+
+- Meta: un account con in mano tutti gli id di un altro non legge, non cambia e non scopre niente.
+- Trovato: il secondo consulente a creare «Lavazza» riceveva l'id `lavazza-2`, visibile nell'indirizzo, e sapeva che un altro
+  lo segue già. Corretto con una coda casuale. Nessun'altra perdita su tutte le rotte con un id.
+- La prova legge le rotte dall'app: ha segnalato da sola una rotta entrata lo stesso giorno con un'altra PR.
+- Errore di processo, corretto con la PR #283: la #282 è entrata pochi minuti dopo la #258 con una seconda migrazione 0051, e da `main`
+  il database non si aggiornava più. Prima di un merge si guarda se `main` è avanti, non solo se la CI è verde.
+- Code review: 2 rilievi, corretti (due richieste insieme creavano due clienti uguali; il seed si fermava su un database usato).
+- Skill: code-review. Prossimo: le prove sul server (SEC-19, 20, 22, 23, 24).
+
+## 2026-12-23 — SEC-27 sessione — su `main` (PR #282)
 
 - Trovato: dopo «Esci» il token restava valido fino alla scadenza e una sessione copiata si rinnovava per sempre; una scheda
   aperta restava aperta; disegni e scenari dei clienti restavano nel browser; una sessione rifiutata lasciava la pagina piena di errori.

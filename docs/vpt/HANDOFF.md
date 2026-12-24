@@ -2,7 +2,7 @@
 
 ## SIM-PRE: simulazione precompilata dalle interviste (2026-12-24, manca la prova col modello)
 
-Branch `claude/sweet-hopper-l0d8xk`, senza PR. Regole di Sohayb: DeliR prepara, il consulente cambia quello che vuole quando vuole; niente
+PR #298. Regole di Sohayb: DeliR prepara, il consulente cambia quello che vuole quando vuole; niente
 va tolto, solo riorganizzato; nomi da prodotto enterprise, niente frasi. Vale anche per gli indicatori.
 
 - **Indicatori**: un nome solo per ogni KPI in tutte le schermate (tabella nella voce di `LOG.md`). La definizione sta nel testo di aiuto.
@@ -17,7 +17,7 @@ va tolto, solo riorganizzato; nomi da prodotto enterprise, niente frasi. Vale an
   «Conferma tutti» salta la riga. Il costo orario non si ricava: una colonna «importo» è spesso il valore dell'ordine.
 - **Sezioni dell'event log** in quattro gruppi: Preparazione dati, Analisi del processo, Conformità, Validazione. Nessuna tolta.
 - **Resta una cosa sola**: la prova col modello vero e il cronometro sul percorso (meta: meno di 10 minuti). Il progetto OpenAI rispondeva 429 per
-  limite di spesa: senza modello restano solo le durate citate accanto al nome dell'attività, da scegliere a mano. Poi PR e merge, se Sohayb lo chiede.
+  limite di spesa: senza modello restano solo le durate citate accanto al nome dell'attività, da scegliere a mano.
 - Attenzione: con un server di prova acceso sullo stesso database `test_simulation_queue.py` fallisce, perché il suo worker prende i run dei test.
 
 ## Chat del processo: regola aggiornata e interviste doppie (2026-12-24)
@@ -88,9 +88,10 @@ usa, chiuse sotto il testo. Provato sul modello vero (gpt-6-luna) con le quattro
 tutte riconosciute e salvate senza dirlo. A "non ho altre interviste" DeliR dice cosa si puo' fare, il
 punto aperto che pesa di piu' e propone un passo, senza avviare la modellazione da solo (4 prove su 4).
 Piu' interviste in un solo messaggio si
-riconoscono e si tagliano per numero di riga (`numbered_lines`, `_by_lines`). **Da fare**: con quattro interviste insieme la
-risposta e' giusta ma arriva dopo 138 s (una prova): fonti salvate a 7 s, affermazioni a circa 60 s, poi altri 70 s di
-specialista prima del rapporto, senza niente di nuovo a schermo. Capire cosa fa in quei 70 s e ridurlo. Copre solo la chat del processo: non
+riconoscono e si tagliano per numero di riga (`numbered_lines`, `_by_lines`). Con quattro interviste insieme la risposta
+arrivava a 138 s: lo specialista riscriveva le affermazioni gia' salvate. Ora 76 e 96 s (due prove). **Da fare**: misurare
+l'ultima correzione (sintesi solo prima di modellare: vista una volta, senza la risposta finale); poi leggere le interviste in
+parallelo, perche' l'estrazione e' una sola scrittura di 35-55 s. Copre solo la chat del processo: non
 quelle di progetto e consulente. I messaggi gia' salvati tengono il vecchio elenco lungo.
 
 ## Architettura dei processi: F0 fatto (2026-12-23)
@@ -226,7 +227,7 @@ CI verde; quelli di esercizio solo con la prova raccolta sulla VM.
 | SEC-21 container e supply chain | **PASS**, su `main` (PR #273) | impronte fisse, nessun privilegio, i file caricati in un container a parte, scansione e prova dello stack in CI. Vedi sotto |
 | SEC-25 invii, log e tracing | **PASS**, su `main` (PR #277) | log senza testi dei clienti, client fissati sul registro, rete senza uscita tranne `egress`. Vedi sotto |
 | SEC-26 abuso e limiti | **PASS**, su `main` (PR #280) | ritmo per account e per indirizzo, posti insieme, spazio dei file, code eque. Vedi sotto |
-| SEC-27 sessione | **PASS** nel codice, PR in corso | uscire chiude la sessione sul server; un'ora senza attività o 24 ore dall'accesso e si rientra. Vedi sotto |
+| SEC-27 sessione | **PASS**, su `main` (PR #282) | uscire chiude la sessione sul server; un'ora senza attività o 24 ore dall'accesso e si rientra. Vedi sotto |
 | SEC-19, 20, 22, 23, 24 esercizio | aspettano Sohayb | porte e TLS, cifratura dei volumi, secrets, backup remoto con restore, DPA e retention: servono la VM e i contratti |
 
 **SEC-27, com'è fatto.**
@@ -295,7 +296,7 @@ coda di ingestion perde il testo a lavoro finito. Prova: `tests/evidence/test_ep
 
 **SEC-06, cosa sapere.** Una tabella nuova con `tenant_id` e senza policy fa fallire
 `tests/workspace/test_workspace_rls.py`. Un id scelto dal browser può essere già di un altro spazio e il database lo
-nasconde: chi inserisce lo cerca con `across_tenants` (vedi `unique_id`, `create_chat_session`). Le tabelle dei
+nasconde: chi inserisce lo cerca con `across_tenants` (vedi `create_chat_session`). Le tabelle dei
 checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
 
 **Seconda review (2026-12-22, commit `2494f27`), su `main` (PR #264).** Due rischi nuovi e due buchi della CI:
@@ -307,7 +308,18 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
   dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7).
 - Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
 - `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
-Ancora chiesto dalla review: prova end-to-end con due account veri, e le prove sulla VM (SEC-19, 20, 22, 23, 24).
+Ancora chiesto dalla review: le prove sulla VM (SEC-19, 20, 22, 23, 24).
+
+**Prova con due account (2026-12-23), su `main` (PR #285).** Tre livelli:
+- `tests/server/test_two_accounts_every_route.py`: legge le rotte dall'app e, per ognuna con un id, chiede con l'accesso
+  di Bruno la cosa di Anna e una inventata. Le due risposte devono essere uguali e i dati di Anna restare com'erano.
+  **Una rotta nuova con un id entra da sola:** se chiede un corpo, aggiungilo a `BODIES`; se usa un id nuovo, a `Account.fill`.
+  Prova anche gli id nel corpo, elenchi e ricerca, il contesto che la chat dà al modello, la chiusura dell'account.
+- `e2e-auth/two-accounts.spec.ts`: due persone col login vero di Supabase, anche una dopo l'altra sullo stesso computer (CI).
+- Trovato e corretto: gli id numerati (`lavazza-2`) dicevano a un consulente che un altro segue già quel cliente. Ora ogni
+  id ha una coda casuale (`new_id`). Quelli già salvati restano. Il seed degli e2e la toglie: le spec aprono indirizzi fissi.
+- Resta: simulazioni, scenari, versioni e modelli di colonne hanno un numero progressivo comune a tutti. Dice quanto lavora
+  la piattaforma nel suo insieme, non chi né su cosa.
 
 **Terza review (2026-12-22, commit `6bbcd27c`).** Conferma RLS, backup e percorsi in scrittura; non vede ancora SEC-11.
 I due residui che indicava (SEC-28 in lettura e cancellazione, SEC-30) sono corretti; resta la lista delle prove su AWS.
@@ -378,7 +390,7 @@ veri: è la prova del controllo, e gira in CI (job «Container images»). Doclin
 - Una vulnerabilità grave già corretta nelle nostre immagini ferma la CI. Se non ci tocca, va in `.trivyignore.yaml` con
   motivo e scadenza. Postgres, Neo4j e docling non sono scansionate: le corregge solo chi le pubblica.
 
-**Prossimo, in codice:** SEC-27, e la prova end-to-end con due account. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
+**Prossimo, in codice:** niente di aperto. SEC-19, 20, 22, 23, 24 aspettano Sohayb (server,
 contratti con i fornitori).
 
 ## DRIFT-01

@@ -4,13 +4,12 @@ serializzate, ora, tenant, id e slug.
 
 import json
 import re
+import secrets
 from datetime import UTC, datetime
 from typing import TypeVar
 
-from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
-from backend.local_store import across_tenants
 from backend.security import get_current_tenant_id
 from backend.workspace_milestones import normalise_milestones
 from backend.workspace_storage import WorkspaceBase
@@ -84,18 +83,10 @@ def normalize_name(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
-def unique_id(session: Session, model: type[WorkspaceBase], base_id: str) -> str:
-    """Il primo id libero. Le chiavi sono uniche fra tutti gli spazi, quindi si guarda li'.
+def new_id(readable: str) -> str:
+    """Un id leggibile con una coda casuale, che non dice niente degli altri spazi.
 
-    Si legge solo la chiave: la riga di un altro non entra nella sessione.
+    Le chiavi sono uniche fra tutti i consulenti: con un numero progressivo, chi si
+    vedeva dare `lavazza-2` sapeva che un altro segue gia' quel cliente.
     """
-    candidate = base_id
-    suffix = 2
-    key = inspect(model).primary_key[0]
-
-    with across_tenants(session):
-        while session.scalar(select(key).where(key == candidate)) is not None:
-            candidate = f"{base_id}-{suffix}"
-            suffix += 1
-
-    return candidate
+    return f"{readable}-{secrets.token_hex(5)}"

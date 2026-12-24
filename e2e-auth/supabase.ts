@@ -21,6 +21,8 @@ export function localSupabase(): LocalSupabase {
 
 /** L'utente di prova: esiste solo nel Supabase locale, creato dal global setup. */
 export const CONSULTANT = { email: 'consulente.e2e@delir.test', password: 'password-e2e-lunga-123' };
+/** Una collega ammessa: un altro account, quindi un altro spazio di lavoro. */
+export const COLLEAGUE = { email: 'collega.e2e@delir.test', password: 'password-e2e-lunga-789' };
 /** Ha un account in Supabase ma non e' fra le persone ammesse (`DELIR_ALLOWED_EMAILS`). */
 export const OUTSIDER = { email: 'esterno.e2e@altro.test', password: 'password-e2e-lunga-456' };
 export const TENANT = 'local';
