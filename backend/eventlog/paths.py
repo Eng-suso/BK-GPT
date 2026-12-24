@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from functools import cached_property
+from math import inf
 
 from backend.eventlog.discovery import Block, Trace
 
 _LOOP_LINKS = ((None, 0, 1), (0, 1, 1), (1, 0, 1), (0, None, 1))
 _DONE = 0
+_NOWHERE: frozenset[int] = frozenset()
 
 
 class Paths:
@@ -23,10 +25,8 @@ class Paths:
         self._ids: dict[tuple, int] = {}
         self._shapes: list[tuple] = []
         self._ends: list[bool] = []
-        #: Un bit per ogni passo, e quali passi ha ogni resto: dove un passo non c'e' non si cerca.
+        #: Un bit per ogni passo, e quali passi si possono fare subito da ogni resto: gli altri non si cercano.
         self._bits: dict[str, int] = {}
-        self._has: list[int] = []
-        #: I passi che si possono fare subito da ogni resto.
         self._opens: list[int] = []
         self._steps_on: dict[tuple[int, str], frozenset[int]] = {}
         self._next: dict[int, dict[str, set[int]]] = {}
@@ -34,9 +34,13 @@ class Paths:
         self._id(("all", ()))  # _DONE: niente da fare.
         self._start = frozenset({self._of(block)})
 
-    def precision(self, log: Counter[Trace]) -> float:
-        """Quanto di cio' che il disegno permette succede davvero, sui passi che il disegno ha. 0 se non permette niente."""
-        starts = _Prefix.of(log, self.steps)
+    def precision(self, log: Counter[Trace], *, starts: Starts | None = None) -> float:
+        """Quanto di cio' che il disegno permette succede davvero, sui passi che il disegno ha. 0 se non permette niente.
+
+        ``starts``: gli inizi di tutti i casi, se ci sono gia': valgono quando il disegno ha tutti i passi.
+        """
+        if starts is None or not self.steps >= starts.steps:
+            starts = Starts.of(log, self.steps)
         allowed = used = 0
         pending = [(starts, self._start)]
         while pending:
@@ -58,6 +62,19 @@ class Paths:
             if not state:
                 return False
         return any(self._ends[rest] for rest in state)
+
+    def admitted(self, cases: Starts, *, at_most: float = inf) -> int:
+        """Quanti casi il disegno permette. Superato ``at_most`` smette di contare."""
+        found = 0
+        pending = [(cases, self._start)]
+        while pending and found <= at_most:
+            start, state = pending.pop()
+            if start.ending and any(self._ends[rest] for rest in state):
+                found += start.ending
+            for step, following in start.then.items():
+                if after := self._step(state, step):
+                    pending.append((following, after))
+        return found
 
     def corrections(self, trace: Trace, *, patience: int, then_only: int = 0) -> int | None:
         """Passi in piu' e in meno rispetto alla strada piu' vicina: il minimo, come ``alignment.Corrections``.
@@ -119,10 +136,10 @@ class Paths:
         """Come ``_onward`` per un passo solo: quasi sempre basta, e costa molto meno. Vuoto se non si puo' fare."""
         known = self._moves.get(state)
         if known is not None:
-            return known.get(step, frozenset())
+            return known.get(step, _NOWHERE)
         if len(state) == 1:
             return self._one(next(iter(state)), step)
-        return frozenset().union(*(self._one(rest, step) for rest in state))
+        return _NOWHERE.union(*(self._one(rest, step) for rest in state))
 
     def _open_steps(self, state: frozenset[int]) -> int:
         """Quanti passi diversi si possono fare da qui."""
@@ -182,7 +199,6 @@ class Paths:
             found = self._ids[shape] = len(self._shapes)
             self._shapes.append(shape)
             self._ends.append(self._may_end(shape))
-            self._has.append(self._steps_of(shape))
             self._opens.append(self._first_of(shape))
         return found
 
@@ -198,20 +214,10 @@ class Paths:
                 return all(self._ends[rest] for rest in rests)
         raise AssertionError(shape)
 
-    def _steps_of(self, shape: tuple) -> int:
-        if shape[0] == "step":
-            return self._bits.setdefault(shape[1], 1 << len(self._bits))
-        # Da un percorso si puo' tornare a tutti i suoi nodi: valgono tutti.
-        inside = (*shape[1][0], shape[3]) if shape[0] == "path" else shape[1]
-        found = 0
-        for rest in inside:
-            found |= self._has[rest]
-        return found
-
     def _first_of(self, shape: tuple) -> int:
         match shape:
             case ("step", name):
-                return self._bits[name]
+                return self._bits.setdefault(name, 1 << len(self._bits))
             case ("path", (children, onward), at, inside):
                 rests = (inside, *(children[node] for node in onward[at][0])) if self._ends[inside] else (inside,)
             case (_, rests):
@@ -225,31 +231,36 @@ class Paths:
 
     def _one(self, rest: int, step: str) -> frozenset[int]:
         """Che cosa resta di ``rest`` dopo ``step``: le stesse regole di ``_after``, per un passo solo."""
-        if not self._has[rest] & self._bits.get(step, 0):
-            return frozenset()
+        opens, bit = self._opens, self._bits.get(step, 0)
+        if not opens[rest] & bit:
+            return _NOWHERE
         found = self._steps_on.get((rest, step))
         if found is not None:
             return found
+        # Un ramo in cui il passo non si puo' fare subito non si guarda nemmeno: sono quasi tutti.
         reached: set[int] = set()
         match self._shapes[rest]:
             case ("step", _):
                 reached.add(_DONE)
             case ("any", rests):
-                reached.update(*(self._one(one, step) for one in rests))
+                reached.update(*(self._one(one, step) for one in rests if opens[one] & bit))
             case ("row", rests):
                 for at, one in enumerate(rests):
-                    reached.update(self._row((then, *rests[at + 1:])) for then in self._one(one, step))
+                    if opens[one] & bit:
+                        reached.update(self._row((then, *rests[at + 1:])) for then in self._one(one, step))
                     if not self._ends[one]:
                         break
             case ("all", rests):
                 for at, one in enumerate(rests):
-                    reached.update(self._all((*rests[:at], then, *rests[at + 1:])) for then in self._one(one, step))
+                    if opens[one] & bit:
+                        reached.update(self._all((*rests[:at], then, *rests[at + 1:])) for then in self._one(one, step))
             case ("path", (children, onward) as path, at, inside):
                 entered = [(at, inside)]
                 if self._ends[inside]:
                     entered += [(node, children[node]) for node in onward[at][0]]
                 for node, one in entered:
-                    reached.update(self._id(("path", path, node, then)) for then in self._one(one, step))
+                    if opens[one] & bit:
+                        reached.update(self._id(("path", path, node, then)) for then in self._one(one, step))
         found = self._steps_on[rest, step] = frozenset(reached)
         return found
 
@@ -286,22 +297,27 @@ class Paths:
         return found
 
 
-class _Prefix:
-    """Un inizio comune a piu' casi: quanti vanno avanti, e con quale passo."""
+class Starts:
+    """Un inizio comune a piu' casi: quanti finiscono li', quanti vanno avanti, e con quale passo."""
 
-    __slots__ = ("continuing", "then")
+    __slots__ = ("continuing", "ending", "steps", "then")
 
     def __init__(self) -> None:
-        self.continuing = 0
-        self.then: dict[str, _Prefix] = {}
+        self.continuing = self.ending = 0
+        self.then: dict[str, Starts] = {}
+        #: I passi che ci sono, scritti solo sull'inizio da cui si parte.
+        self.steps: frozenset[str] = frozenset()
 
     @classmethod
-    def of(cls, log: Counter[Trace], steps: frozenset[str]) -> _Prefix:
+    def of(cls, log: Counter[Trace], steps: frozenset[str] | None = None) -> Starts:
+        """Gli inizi dei casi; con ``steps``, dei soli passi indicati."""
         root = cls()
         for trace, times in log.items():
             node = root
             for step in trace:
-                if step in steps:
+                if steps is None or step in steps:
                     node.continuing += times
                     node = node.then.setdefault(step, cls())
+            node.ending += times
+        root.steps = frozenset(step for trace in log for step in trace if steps is None or step in steps)
         return root

@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from itertools import accumulate
+from math import inf
+
+from backend.eventlog.paths import Paths, Starts
 
 Trace = tuple[str, ...]
 
@@ -18,16 +22,40 @@ _ALTERATIONS = 4
 _FALSE_ALARM = 2
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class Trial:
     #: I casi da cui si impara.
     used: Counter[Trace]
     real: tuple[Trace, ...]
     altered: tuple[Trace, ...]
 
-    def worth(self, accepts: Callable[[Trace], bool]) -> float:
-        """Quanto una scelta distingue i casi veri dagli alterati, fra 0 e 1."""
-        return worth(sum(map(accepts, self.real)) / len(self.real), sum(map(accepts, self.altered)) / max(len(self.altered), 1))
+    def worth(self, drawing: Paths, *, beat: float = -1.0) -> float:
+        """Quanto un disegno distingue i casi veri dagli alterati, fra 0 e 1.
+
+        Se non puo' superare ``beat`` si ferma prima: torna un valore che non lo supera, non il suo.
+        """
+        real = drawing.admitted(self._real) / len(self.real)
+        if (best := worth(real, 0)) <= beat:
+            return best
+        # Mezzo caso di margine: un arrotondamento non deve decidere fra due disegni pari.
+        enough = len(self.altered) * (1 - beat / best) + 0.5 if beat > 0 else inf
+        return worth(real, drawing.admitted(self._altered, at_most=enough) / len(self.altered))
+
+    def precision(self, drawing: Paths) -> float:
+        """Quanto di cio' che il disegno permette succede nei casi da cui si impara."""
+        return drawing.precision(self.used, starts=self._used)
+
+    @cached_property
+    def _used(self) -> Starts:
+        return Starts.of(self.used)
+
+    @cached_property
+    def _real(self) -> Starts:
+        return Starts.of(Counter(self.real))
+
+    @cached_property
+    def _altered(self) -> Starts:
+        return Starts.of(Counter(self.altered))
 
 
 def worth(real: float, altered: float) -> float:
