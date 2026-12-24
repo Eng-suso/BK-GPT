@@ -452,8 +452,8 @@ def test_conformance_replays_the_cases_on_the_process_model(client):
     listed = client.get(url, headers=headers).json()
     assert (listed["total"], listed["exact"], listed["excluded_cases"]) == (2, True, 0)
     assert listed["cases"] == [
-        {"case_id": "PO-2 · 1", "corrections": 1, "unusual_steps": None},
-        {"case_id": "PO-1 · 1", "corrections": 0, "unusual_steps": None},
+        {"case_id": "PO-2 · 1", "corrections": 1, "unusual": None, "rarity": None},
+        {"case_id": "PO-1 · 1", "corrections": 0, "unusual": None, "rarity": None},
     ]
     assert client.get(url, params={"offset": 1}, headers=headers).json()["cases"] == listed["cases"][1:]
     assert client.get(url, headers=_tenant()).status_code == 404

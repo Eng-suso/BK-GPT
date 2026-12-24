@@ -387,8 +387,9 @@ def _node(block: Block) -> _Node:
 class CaseCorrection:
     case_id: str
     corrections: int
-    #: I passi che rompono un'abitudine del log da cui viene il disegno; ``None`` se non viene da un log.
-    unusual_steps: int | None
+    #: Rispetto alle abitudini del log da cui viene il disegno; ``None`` se non viene da un log.
+    unusual: bool | None = None
+    rarity: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,7 +408,7 @@ def corrections_by_case(
     """Quante correzioni servono a ogni caso per seguire il disegno; zero se lo segue gia'.
 
     ``mapping`` e' quello di ``check_conformance``: un'attivita' fuori dal disegno e' una correzione.
-    ``habits`` distingue i casi con le stesse correzioni: prima chi rompe piu' abitudini.
+    ``habits`` distingue i casi con le stesse correzioni: prima i piu' rari.
 
     Raises:
         ConformanceModelError: Se il BPMN non si puo' riprodurre.
@@ -426,7 +427,7 @@ def corrections_by_case(
             variant, _, _ = replay_variant(net, mapping, path, cases)
             outside = sum(activity in variant.unmodeled for activity in path)
             needed[path] = variant.missing + variant.remaining + outside
-    unusual = {path: habits.broken_by(path) if habits else None for path in needed}
-    found = [CaseCorrection(case, needed[path], unusual[path]) for case, path in paths.items() if path in needed]
-    found.sort(key=lambda case: (-case.corrections, -(case.unusual_steps or 0), case.case_id))
+    usual = {path: (habits.unusual(path), habits.rarity(path)) if habits else () for path in needed}
+    found = [CaseCorrection(case, needed[path], *usual[path]) for case, path in paths.items() if path in needed]
+    found.sort(key=lambda case: (-case.corrections, -(case.rarity or 0), case.case_id))
     return CaseCorrections(block is not None, tuple(found), len(paths) - len(found))
