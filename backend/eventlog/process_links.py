@@ -164,6 +164,17 @@ def reset(client_id: str, process_id: str, other_id: str) -> None:
     storage.forget_link_choice(one.log.id, other.log.id)
 
 
+def rejoin(client_id: str, process_id: str, other_id: str) -> None:
+    """Toglie «non sono collegati», se il consulente l'aveva detto; un codice comune scelto da lui resta."""
+    try:
+        one, other = _two(client_id, process_id, other_id)
+    except ProcessNotFound:
+        return
+    chosen, columns = _choice(one.log, other.log, storage.link_choices([one.log.id, other.log.id]))
+    if chosen and columns is None:
+        storage.forget_link_choice(one.log.id, other.log.id)
+
+
 def cases(
     client_id: str, process_id: str, other_id: str, *, finding: Finding, offset: int, limit: int
 ) -> LinkedCasesResponse:

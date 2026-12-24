@@ -135,10 +135,11 @@
 
 .board-links { position: absolute; overflow: visible; width: 1px; height: 1px; pointer-events: none; }
 .board-link { fill: none; stroke: color-mix(in srgb, var(--primary) 72%, var(--foreground)); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.board-link[data-related="true"] { stroke-width: 2.25; stroke-dasharray: none; }
 .board-link[data-related="false"], .board-link-label[data-related="false"] { opacity: .35; }
 .board-link[data-tone] { stroke: var(--board-tone); }
-.board-link[data-tone="green"] { stroke-width: 1.8; stroke-dasharray: none; }
+.board-link:is([data-tone="green"], [data-tone="blue"]) { stroke-width: 1.8; stroke-dasharray: none; }
+/* In evidenza si ingrossa e basta: pieno o tratteggiato dice se e' confermato. */
+.board-link[data-related="true"] { stroke-width: 2.25; }
 .board-links marker[data-tone] path { fill: var(--board-tone); }
 .board-links marker:not([data-tone]) path { fill: color-mix(in srgb, var(--primary) 72%, var(--foreground)); }
 .board-link-label {

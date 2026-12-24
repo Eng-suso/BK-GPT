@@ -30,15 +30,17 @@ function useScopedProcesses(project: Project, scope: Scope) {
   const found = company ? (query.data ?? NONE) : project.processItems;
   const processes = useMemo(() => withoutDivided(found), [found]);
   const { boundaries, busy, failed } = useProcessBoundaries(processes);
-  const { passages, indirect, setAside, logs, query: links } = usePassages(project.clientId, processes, boundaries);
+  const { passages, indirect, setAside, rejected, logs, query: links, handoffs } = usePassages(project.clientId, processes, boundaries);
   return {
     processes,
     boundaries,
     passages,
     indirect,
     setAside,
+    rejected,
     logs,
     links,
+    handoffs,
     failed,
     busy: busy || (company && query.isPending),
     missing: company && query.isError,
@@ -71,14 +73,21 @@ function FlowNote({ state, empty, hint }: { state: ScopedProcesses; empty: strin
   );
 }
 
-/** Che cosa dicono i dati, freccia per freccia. */
-function PassageProof({ clientId, state }: { clientId: string; state: ScopedProcesses }) {
+/** Freccia per freccia: che cosa ne dicono i dati e che cosa ha deciso il consulente. */
+function PassageProof({ clientId, state, scoped = state, focusId }: { clientId: string; state: ScopedProcesses; /** Tutti i processi in vista, quando `state` ne mostra una parte. */ scoped?: ScopedProcesses; focusId?: string }) {
   const { t } = useTranslation("projects");
-  const { links, passages, setAside } = state;
-  if (links.isPending) return passages.length ? <p role="status" className="px-4 py-3 text-xs text-muted-foreground">{t("passages.checking")}</p> : null;
-  if (links.isError) return <InlineNotice tone="error" className="m-3" title={t("passages.failed")} action={<Button size="sm" variant="outline" onClick={() => void links.refetch()}>{t("passages.retry")}</Button>} />;
-  if (!passages.length && !setAside.length) return null;
-  return <PassageList clientId={clientId} passages={passages} indirect={state.indirect} setAside={setAside} logs={state.logs} />;
+  const { links, handoffs, passages, setAside, rejected } = state;
+  const some = passages.length + setAside.length + rejected.length > 0;
+  // Senza le decisioni salvate una freccia rifiutata tornerebbe da sola: prima si dice che mancano.
+  if (handoffs.isError) return <InlineNotice tone="error" className="m-3" title={t("passages.savedFailed")} action={<Button size="sm" variant="outline" onClick={() => void handoffs.refetch()}>{t("passages.retry")}</Button>} />;
+  if (handoffs.isPending) return null;
+  return (
+    <>
+      {links.isPending && some ? <p role="status" className="px-4 py-3 text-xs text-muted-foreground">{t("passages.checking")}</p> : null}
+      {links.isError ? <InlineNotice tone="error" className="m-3" title={t("passages.failed")} action={<Button size="sm" variant="outline" onClick={() => void links.refetch()}>{t("passages.retry")}</Button>} /> : null}
+      {some || scoped.processes.length > 1 ? <PassageList clientId={clientId} passages={passages} indirect={state.indirect} setAside={setAside} rejected={rejected} logs={state.logs} processes={scoped.processes} drawn={scoped.passages} focusId={focusId} /> : null}
+    </>
+  );
 }
 
 export function ProjectProcessOverview({ project }: { project: Project }) {
@@ -96,7 +105,7 @@ export function ProjectProcessOverview({ project }: { project: Project }) {
         </div>
       </header>
       <Tabs value={view} onValueChange={value => setView(value as typeof view)} className="gap-0">
-        <TabsList variant="line" aria-label={t("architecture.landscape")} className="mx-4">
+        <TabsList variant="line" aria-label={t("architecture.landscape")} className="mx-4 max-sm:mx-2 max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs">
           <TabsTrigger value="area">{t("architecture.areas")}</TabsTrigger>
           <TabsTrigger value="macro">{t("architecture.macros")}</TabsTrigger>
           <TabsTrigger value="dependencies">{t("architecture.projectDependencies")}</TabsTrigger>
@@ -155,8 +164,8 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
   const chain = useMemo(() => {
     const passages = state.passages.filter(({ from, to }) => from.id === process?.id || to.id === process?.id);
     const around = new Set([process?.id, ...passages.flatMap(({ from, to }) => [from.id, to.id])]);
-    const setAside = state.setAside.filter((pair) => pair.some(({ id }) => id === process?.id));
-    return { ...state, passages, setAside, indirect: 0, processes: processes.filter((item) => around.has(item.id)) };
+    const [setAside, rejected] = [state.setAside, state.rejected].map((pairs) => pairs.filter((pair) => pair.some(({ id }) => id === process?.id)));
+    return { ...state, passages, setAside, rejected, indirect: 0, processes: processes.filter((item) => around.has(item.id)) };
   }, [state, processes, process?.id]);
   if (!process) return <EmptyState variant="inline" title={t("architecture.empty")} />;
 
@@ -187,7 +196,7 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
           <TabsContent value="chain">
             <h3 className="px-4 py-2 text-sm font-semibold">{t("architecture.chainFocus", { process: process.name })}</h3>
             <ProcessBoard {...common} view="chain" focusId={process.id} label={t("architecture.chain")} processes={chain.processes} grouping={null} passages={chain.passages} footer={<span className="flex flex-wrap items-center gap-2"><FlowNote state={chain} empty="architecture.noNeighbors" hint="architecture.chainHint" /></span>} />
-            <PassageProof clientId={project.clientId} state={chain} />
+            <PassageProof clientId={project.clientId} state={chain} scoped={state} focusId={process.id} />
           </TabsContent>
         </Tabs>
       </Surface>
@@ -200,6 +209,8 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
         <dl className="grid gap-3 text-sm">
           {(["input", "output"] as const).map((direction) => {
             const rows = ports.filter((port) => port.direction === direction);
+            // Collegati senza un evento con lo stesso nome: dalla suddivisione, dai dati o dal consulente.
+            const unnamed = chain.passages.filter((passage) => (direction === "input" ? passage.to : passage.from).id === process.id && !passage.events.length);
             return (
               <div key={direction} className="border-t border-border pt-3">
                 <dt className="text-xs text-muted-foreground">{t(`architecture.${direction}`)}</dt>
@@ -214,7 +225,14 @@ export function ProjectProcessArchitecture({ project }: { project: Project }) {
                       })}
                     </dd>
                   );
-                }) : <dd className="mt-1">—</dd>}
+                }) : null}
+                {unnamed.map((passage) => (
+                  <dd key={passage.from.id + ">" + passage.to.id} className="mt-1 break-words">
+                    <span className="block">{(direction === "input" ? passage.from : passage.to).name}</span>
+                    <span className="block text-xs text-muted-foreground">{t(`passages.state.${passage.state}`)}</span>
+                  </dd>
+                ))}
+                {rows.length + unnamed.length ? null : <dd className="mt-1">—</dd>}
               </div>
             );
           })}

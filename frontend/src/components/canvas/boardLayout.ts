@@ -10,7 +10,7 @@ import dagre from "@dagrejs/dagre";
 export type Box = { x: number; y: number; w: number; h: number };
 export type Boxes = Record<string, Box>;
 /** Senza tono il collegamento e' solo suggerito: tratteggiato. */
-export type BoardLink = { from: string; to: string; label: string; tone?: "green" | "red" };
+export type BoardLink = { from: string; to: string; label: string; tone?: "green" | "blue" | "red"; /** Torna indietro: si disegna, ma non decide chi viene prima. */ back?: boolean; /** Il nome lo legge solo chi non vede il tratto. */ quiet?: boolean };
 
 export const groupKey = (groupId: string) => `g:${groupId}`;
 export const itemKey = (groupId: string | null, itemId: string) => `i:${groupId ?? ""}|${itemId}`;
@@ -23,6 +23,8 @@ const GAP = 12;
 const LINK_GAP = 56;
 const BETWEEN = 48;
 const RANK = 156;
+/** Senza nomi sulle frecce i riquadri stanno piu' vicini. */
+const QUIET_RANK = 80;
 
 type Input = {
   groups: { id: string }[];
@@ -82,8 +84,10 @@ function arrange(sizes: { key: string; w: number; h: number }[], links: BoardLin
   const linked = new Set(real.flatMap((link) => [link.from, link.to]));
   if (!linked.size) return shelves(sizes, width, 0);
 
+  const wide = width >= 640;
+  const gap = wide ? (real.every((link) => link.quiet) ? QUIET_RANK : RANK) : LINK_GAP + 24;
   const graph = new dagre.graphlib.Graph({ multigraph: true });
-  graph.setGraph({ rankdir: width >= 640 ? "LR" : "TB", ranksep: width >= 640 ? RANK : LINK_GAP + 24, nodesep: BETWEEN });
+  graph.setGraph({ rankdir: wide ? "LR" : "TB", ranksep: gap, nodesep: BETWEEN });
   graph.setDefaultEdgeLabel(() => ({}));
   for (const size of sizes) if (linked.has(size.key)) graph.setNode(size.key, { width: size.w, height: size.h });
   for (const [index, link] of real.entries()) graph.setEdge(link.from, link.to, {}, String(index));
@@ -100,10 +104,56 @@ function arrange(sizes: { key: string; w: number; h: number }[], links: BoardLin
     box.x -= bounds.x;
     box.y -= bounds.y;
   }
+  if (bounds.w > width) Object.assign(placed, wide ? inTurns(placed, gap, width) : inOneColumn(placed));
+  const used = boundsOf(Object.values(placed));
   return {
     ...placed,
-    ...shelves(sizes.filter((size) => !linked.has(size.key)), Math.max(width, bounds.w), bounds.h + BETWEEN),
+    ...shelves(sizes.filter((size) => !linked.has(size.key)), Math.max(width, used.w), used.h + BETWEEN),
   };
+}
+
+/**
+ * Una catena piu' lunga della vista gira a capo: la prima riga va a destra, la
+ * seconda torna a sinistra. Chi viene dopo resta accanto o sotto, mai lontano.
+ */
+function inTurns(placed: Boxes, gap: number, width: number): Boxes {
+  const ranks = new Map<number, [string, Box][]>();
+  for (const entry of Object.entries(placed)) {
+    const center = Math.round(entry[1].x + entry[1].w / 2);
+    ranks.set(center, [...(ranks.get(center) ?? []), entry]);
+  }
+  const steps = [...ranks].sort(([one], [other]) => one - other).map(([, members]) => members.sort(([, one], [, other]) => one.y - other.y));
+  const column = Math.max(...Object.values(placed).map((box) => box.w));
+  const columns = Math.max(1, Math.floor((width + gap) / (column + gap)));
+  const next: Boxes = {};
+  let top = 0;
+  for (let first = 0; first < steps.length; first += columns) {
+    const row = steps.slice(first, first + columns);
+    const heights = row.map((members) => members.reduce((sum, [, box]) => sum + box.h, BETWEEN * (members.length - 1)));
+    const tall = Math.max(...heights);
+    const back = (first / columns) % 2 === 1;
+    for (const [index, members] of row.entries()) {
+      const place = back ? columns - 1 - index : index;
+      let y = top + (tall - heights[index]) / 2;
+      for (const [key, box] of members) {
+        next[key] = { ...box, x: place * (column + gap) + (column - box.w) / 2, y };
+        y += box.h + BETWEEN;
+      }
+    }
+    top += tall + BETWEEN * 2;
+  }
+  return next;
+}
+
+/** Sul telefono: uno sotto l'altro, nell'ordine del lavoro. */
+function inOneColumn(placed: Boxes): Boxes {
+  const next: Boxes = {};
+  let y = 0;
+  for (const [key, box] of Object.entries(placed).sort(([, one], [, other]) => one.y - other.y || one.x - other.x)) {
+    next[key] = { ...box, x: 0, y };
+    y += box.h + LINK_GAP;
+  }
+  return next;
 }
 
 /** Chi consegna sta sopra chi riceve: cosi' i passaggi vanno in giu' senza scavalcare nessuno. */
@@ -140,10 +190,11 @@ export function layoutBoard({ groups, items, links, saved = {}, width }: Input):
     const group = groupOf.get(key);
     return group === undefined || group === null ? key : groupKey(group);
   };
-  const groupLinks = links.map((link) => ({ ...link, from: inside(link.from), to: inside(link.to) }));
+  const onward = links.map((link) => (link.back ? { ...link, from: link.to, to: link.from } : link));
+  const groupLinks = onward.map((link) => ({ ...link, from: inside(link.from), to: inside(link.to) }));
 
   const plans = groups.map((group) => {
-    const members = inWorkOrder(items.filter((item) => item.groupId === group.id), links);
+    const members = inWorkOrder(items.filter((item) => item.groupId === group.id), onward);
     const keys = new Set(members.map((item) => item.key));
     const gap = links.some((link) => keys.has(link.from) && keys.has(link.to)) ? LINK_GAP : GAP;
     const columns = gap === GAP && members.length > 4 ? 2 : 1;
@@ -206,41 +257,68 @@ function curve(a: Point, c: Point, d: Point, b: Point): Route {
 
 /** Quanto si allarga una curva che passa di fianco a un riquadro in mezzo. */
 const DETOUR = 120;
+/** Quanto si alza, o si abbassa, una curva che scavalca un riquadro sulla stessa riga. */
+const ARC = 72;
 
 /**
  * La curva fra due riquadri, dal lato piu' vicino al lato piu' vicino.
  *
  * Fra due riquadri in colonna con un terzo in mezzo la linea dritta sparirebbe
- * dietro: in quel caso gira di fianco.
+ * dietro: in quel caso gira di fianco. Fra due riquadri in fila lo scavalca: sopra
+ * chi va a destra, sotto chi torna a sinistra. `lane` la sposta di lato: andata e ritorno
+ * sulla stessa curva, tratteggiati, sembrerebbero una linea piena.
  */
-export function routeLink(from: Box, to: Box, others: Box[] = []): Route {
+export function routeLink(from: Box, to: Box, others: Box[] = [], lane = 0): Route {
   const horizontal = to.x >= from.x + from.w || from.x >= to.x + to.w;
   if (!horizontal) {
     const [x1, x2] = [from.x + from.w / 2, to.x + to.w / 2].sort((p, q) => p - q);
     const [top, bottom] = from.y < to.y ? [from, to] : [to, from];
     const gap = { x: x1 - 1, y: top.y + top.h, w: x2 - x1 + 2, h: bottom.y - top.y - top.h };
     if (others.some((box) => overlaps(box, gap))) {
-      const a = { x: from.x + from.w, y: from.y + from.h / 2 };
-      const b = { x: to.x + to.w, y: to.y + to.h / 2 };
-      const out = Math.max(a.x, b.x) + DETOUR;
+      const a = { x: from.x + from.w, y: from.y + from.h / 2 + lane };
+      const b = { x: to.x + to.w, y: to.y + to.h / 2 + lane };
+      const out = Math.max(a.x, b.x) + DETOUR + lane;
       return curve(a, { x: out, y: a.y }, { x: out, y: b.y }, b);
+    }
+  }
+  if (horizontal) {
+    const [left, right] = from.x < to.x ? [from, to] : [to, from];
+    const [y1, y2] = [from.y + from.h / 2, to.y + to.h / 2].sort((p, q) => p - q);
+    const gap = { x: left.x + left.w, y: y1 - 1, w: right.x - left.x - left.w, h: y2 - y1 + 2 };
+    if (others.some((box) => overlaps(box, gap))) {
+      const [top, bottom] = from.y < to.y ? [from, to] : [to, from];
+      const between = bottom.y - top.y - top.h;
+      const [ax, bx] = [from.x + from.w / 2 + lane, to.x + to.w / 2 + lane];
+      if (between >= BETWEEN) {
+        // Su due righe diverse passa nello spazio fra l'una e l'altra.
+        const down = from === top;
+        const [ay, by] = down ? [from.y + from.h, to.y] : [from.y, to.y + to.h];
+        const middle = (ay + by) / 2 + lane;
+        return curve({ x: ax, y: ay }, { x: ax, y: middle }, { x: bx, y: middle }, { x: bx, y: by });
+      }
+      const over = from.x < to.x;
+      const edge = over ? Math.min(from.y, to.y) - ARC : Math.max(from.y + from.h, to.y + to.h) + ARC;
+      return curve({ x: ax, y: over ? from.y : from.y + from.h }, { x: ax, y: edge }, { x: bx, y: edge }, { x: bx, y: over ? to.y : to.y + to.h });
     }
   }
   const forward = horizontal ? to.x >= from.x : to.y >= from.y;
   const [a, b] = horizontal
     ? [
-        { x: forward ? from.x + from.w : from.x, y: from.y + from.h / 2 },
-        { x: forward ? to.x : to.x + to.w, y: to.y + to.h / 2 },
+        { x: forward ? from.x + from.w : from.x, y: from.y + from.h / 2 + lane },
+        { x: forward ? to.x : to.x + to.w, y: to.y + to.h / 2 + lane },
       ]
     : [
-        { x: from.x + from.w / 2, y: forward ? from.y + from.h : from.y },
-        { x: to.x + to.w / 2, y: forward ? to.y : to.y + to.h },
+        { x: from.x + from.w / 2 + lane, y: forward ? from.y + from.h : from.y },
+        { x: to.x + to.w / 2 + lane, y: forward ? to.y : to.y + to.h },
       ];
   const bend = Math.max(24, Math.abs(horizontal ? b.x - a.x : b.y - a.y) / 2) * (forward ? 1 : -1);
   const c = horizontal ? { x: a.x + bend, y: a.y } : { x: a.x, y: a.y + bend };
   const d = horizontal ? { x: b.x - bend, y: b.y } : { x: b.x, y: b.y - bend };
   return curve(a, c, d, b);
 }
+
+/** Quanto si scosta una freccia quando c'e' anche quella opposta. */
+export const LANE = 9;
 
 export const LABEL = { h: 24, maxWidth: 140 };
 

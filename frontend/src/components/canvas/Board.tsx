@@ -17,6 +17,7 @@ import {
   minimumGroup,
   PAD,
   placeLabel,
+  LANE,
   routeLink,
   type BoardLink,
   type Box,
@@ -77,6 +78,8 @@ type Gesture = {
 
 const MIN_HEIGHT = 280;
 const MAX_HEIGHT = 900;
+/** Finche' il consulente non sceglie un'altezza, il riquadro cresce col contenuto fino a qui. */
+const AUTO_HEIGHT = { min: 400, max: 600 };
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 1.6;
 /** Sotto questa misura i nomi non si leggono: meglio scorrere che rimpicciolire. */
@@ -104,7 +107,10 @@ function fitView(bounds: Box, size: { w: number; h: number }, readable: number):
 export function Board(props: BoardProps): React.JSX.Element {
   const { t } = useTranslation("common");
   const [expanded, setExpanded] = useState(false);
-  const [height, resize] = usePanelSize(`board-${props.name}`, 400, MIN_HEIGHT, MAX_HEIGHT);
+  const [needed, setNeeded] = useState(AUTO_HEIGHT.min);
+  // Zero: nessuna altezza scelta.
+  const [chosen, resize] = usePanelSize(`board-${props.name}`, 0, MIN_HEIGHT, MAX_HEIGHT);
+  const height = chosen || needed;
   const start = useRef({ y: 0, height: 0 });
 
   return (
@@ -113,7 +119,7 @@ export function Board(props: BoardProps): React.JSX.Element {
         <div className="board-placeholder" style={{ height: 160 }} />
       ) : (
         <>
-          <BoardSurface key={props.focusKey} {...props} height={height} expanded={false} onToggleExpanded={() => setExpanded(true)} />
+          <BoardSurface key={props.focusKey} {...props} height={height} onNeeds={setNeeded} expanded={false} onToggleExpanded={() => setExpanded(true)} />
           <div
             role="separator"
             tabIndex={0}
@@ -176,9 +182,10 @@ function BoardSurface({
   toolbar,
   footer,
   height,
+  onNeeds,
   expanded,
   onToggleExpanded,
-}: BoardProps & { height: number | null; expanded: boolean; onToggleExpanded: () => void }): React.JSX.Element {
+}: BoardProps & { height: number | null; onNeeds?: (height: number) => void; expanded: boolean; onToggleExpanded: () => void }): React.JSX.Element {
   const { t } = useTranslation("common");
   const arrow = useId();
   const arrowOf = (tone?: string) => (tone ? `${arrow}-${tone}` : arrow);
@@ -206,6 +213,11 @@ function BoardSurface({
     () => layoutBoard({ groups, items, links, saved, width: columns }),
     [groups, items, links, saved, columns],
   );
+  // Quanto basta per vedere tutto alla misura in cui i nomi si leggono. Aspetta la larghezza vera.
+  const needs = size.w ? clamp(Math.ceil(boundsOf(Object.values(rest)).h * READABLE_ZOOM) + 48, AUTO_HEIGHT.min, AUTO_HEIGHT.max) : null;
+  useEffect(() => {
+    if (needs !== null) onNeeds?.(needs);
+  }, [needs, onNeeds]);
   const itemOf = useMemo(() => new Map(items.map((item) => [item.key, item])), [items]);
   const groupOf = useMemo(() => new Map(groups.map((group) => [groupKey(group.id), group])), [groups]);
 
@@ -355,15 +367,16 @@ function BoardSurface({
 
   const active = hovered ?? items.find((item) => item.id === selectedId)?.key ?? null;
   const labels: Box[] = [];
+  const bothWays = new Set(links.map((link) => `${link.from}|${link.to}`));
   const drawn = links.flatMap((link, index) => {
     const from = boxes[link.from];
     const to = boxes[link.to];
     if (!from || !to || link.from === link.to) return [];
     const others = groupOf.has(link.from) ? [] : items.flatMap((item) => (item.key === link.from || item.key === link.to ? [] : [boxes[item.key]]));
-    const route = routeLink(from, to, others);
+    const route = routeLink(from, to, others, bothWays.has(`${link.to}|${link.from}`) ? (link.from < link.to ? -LANE : LANE) : 0);
     const around = Object.entries(boxes).flatMap(([key, box]) => (groupOf.has(key) && itemOf.has(link.from) ? [] : [box]));
-    const at = placeLabel(route, link.label, [...labels, ...around]);
-    labels.push(at);
+    const at = link.quiet ? null : placeLabel(route, link.label, [...labels, ...around]);
+    if (at) labels.push(at);
     const related = active === null ? undefined : link.from === active || link.to === active;
     return [{ ...link, id: `${index}-${link.from}-${link.to}`, path: route.path, at, related }];
   });
@@ -423,7 +436,7 @@ function BoardSurface({
           })}
           <svg className="board-links" aria-hidden="true">
             <defs>
-              {[undefined, "green", "red"].map((tone) => (
+              {[undefined, "green", "blue", "red"].map((tone) => (
                 <marker key={tone ?? ""} id={arrowOf(tone)} data-tone={tone} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0.5 L7.5,4 L0,7.5 z" /></marker>
               ))}
             </defs>
@@ -459,11 +472,11 @@ function BoardSurface({
               )}
             </div>
           ))}
-          {drawn.map((link) => (
+          {drawn.map((link) => (link.at ? (
             <span key={link.id} aria-hidden="true" title={link.label} data-related={link.related} className="board-link-label" style={place(link.at)}>
               <span className="truncate">{link.label}</span>
             </span>
-          ))}
+          ) : null))}
         </div>
         {target ? <p role="status" className="board-drop">{t("board.drop", { name: target.label })}</p> : null}
       </div>

@@ -1,7 +1,7 @@
 # ADR-002: dal singolo processo all'architettura dei processi
 
 Data: 23 dicembre 2026
-Stato: **confermata da Sohayb il 23 dicembre 2026**, con le tre decisioni del § 7. F0 e F1 sono fatti; F2-F7 da fare.
+Stato: **confermata da Sohayb il 23 dicembre 2026**, con le tre decisioni del § 7. F0, F1 e F2 sono fatti; F3-F7 da fare.
 
 ## In breve
 
@@ -94,6 +94,7 @@ erDiagram
   può stare in più macroprocessi, come già oggi.
 - **`process_links`**: tipo (consegna o richiamo), processo ed elemento di partenza e di arrivo, stato (`suggested`,
   `confirmed`, `rejected`), origine (nome, agente, event log, consulente), prova.
+  Come è fatto in F2: `workspace_process_handoffs`, una riga per coppia ordinata di processi, vedi § 10.
 - **`client_resources`** e **`process_resources`**: organico, costo e calendario una volta sola per cliente, e quale risorsa
   di ogni processo vi corrisponde.
 
@@ -228,5 +229,24 @@ pagina non è leggibile in automatico.
 - Il livello di dettaglio sta nel piano (`ProcessStructure.detail`): `phases` mostra le fasi, `steps` tutti i passaggi.
 - La mappa usa Call Activity e mostra l'ordine del lavoro; i ritorni li dice ogni processo con le sue fini.
 
-**Non fatto.** I collegamenti salvati e confermabili (F2): sulle lavagne del progetto fra i processi nati da una suddivisione non
-ci sono ancora frecce. Una modifica al processo completo non passa da sola ai processi separati: la schermata lo segnala.
+**Non fatto.** Una modifica al processo completo non passa da sola ai processi separati: la schermata lo segnala.
+
+## 10. F2: collegamenti salvati e confermabili (24 dicembre 2026)
+
+- **Che cosa si salva.** `workspace_process_handoffs`: processo di partenza, processo di arrivo, stato (`suggested`, `confirmed`,
+  `rejected`), origine (`split`, `name`, `consultant`), se il lavoro torna indietro, gli eventi su cui poggia. Una freccia suggerita dai
+  nomi o vista negli event log si ricalcola ogni volta e ha una riga solo quando il consulente decide.
+- **Suddivisione.** I collegamenti nascono insieme ai processi, prima dei disegni. Ripetere o cambiare la scelta aggiorna i suggeriti e
+  lascia le decisioni.
+- **Evento tolto.** Una conferma vale finché almeno uno dei suoi eventi è nei disegni. Si controlla leggendo i disegni, non salvandoli: vale
+  per ogni strada che li cambia, e rimettere l'evento riporta la conferma. Un rifiuto non dipende dai disegni.
+- **Consulente e dati.** I dati che mostrano il collegamento prevalgono sull'etichetta del consulente. Una conferma toglie «non sono collegati».
+  Un collegamento rifiutato non si disegna e non porta l'effetto di una proposta agli altri processi.
+- **Interfaccia.** `GET`, `PUT` e `DELETE /v1/workspace/clients/{id}/process-handoffs`; Conferma, Annulla conferma, Rifiuta e Ripristina
+  nell'elenco sotto le mappe.
+
+**Non fatto.** Il collegamento unisce due processi, non due elementi. Non c'è il tipo «richiamo»: `calledElement` si ricava ancora come in F0.
+
+**Completato lo stesso giorno.** «Aggiungi collegamento» nell'elenco sotto le mappe, per ciò che nessuno ha suggerito; se il lavoro arriva già
+dall'uno all'altro, il collegamento opposto si salva come ritorno. La migrazione `0059_split_handoffs` dà i collegamenti alle suddivisioni
+già fatte, leggendoli dalle fini «Prosegue in…» dei loro piani. Le migrazioni le applica il servizio `migrate` a ogni rilascio, prima dell'app.

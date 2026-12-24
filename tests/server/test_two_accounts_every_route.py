@@ -119,6 +119,8 @@ class Account:
                    json={"mapping": {"case_id": ["Bolla"], "activity": ["Passo"], "end": "Fine"}}))
         self.put(f"{W}/clients/{ids['client_id']}/process-links/{ids['process_id']}/{ids['other_id']}",
                  {"column": MAPPING["case_id"][0], "other_column": "Ordine"})
+        self.put(f"{W}/clients/{ids['client_id']}/process-handoffs/{ids['process_id']}/{ids['other_id']}",
+                 {"state": "confirmed"})
         ids["macro_process_id"] = _ok(p.post(
             f"{W}/clients/{ids['client_id']}/macro-processes",
             json={"name": f"Macroprocesso {spy}", "process_ids": [ids["process_id"], ids["other_id"]]}))["id"]
@@ -222,6 +224,7 @@ BODIES: dict[str, Body] = {
     "POST /clients/{client_id}/macro-processes": lambda a: {"json": {"name": "Intruso"}},
     "PATCH /macro-processes/{macro_process_id}": lambda a: {"json": {"name": "Preso"}},
     "PUT /clients/{client_id}/process-links/{process_id}/{other_id}": lambda a: {"json": {}},
+    "PUT /clients/{client_id}/process-handoffs/{process_id}/{other_id}": lambda a: {"json": {"state": "rejected"}},
     "GET /clients/{client_id}/process-links/{process_id}/{other_id}/cases": lambda a: {"params": {"finding": "after"}},
     "GET /event-logs/{event_log_id}/validation": lambda a: {"params": {"run_ids": a.ids["run_id"]}},
     "POST /processes/{process_id}/event-logs": lambda a: {"files": {"file": ("x.csv", ERP_CSV.encode(), "text/csv")}},

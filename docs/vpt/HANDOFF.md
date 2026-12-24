@@ -1,5 +1,16 @@
 # Dove siamo adesso
 
+## F2: collegamenti fra processi salvati e confermabili (2026-12-24, PR #303)
+
+Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. I quattro limiti rimasti sono corretti in una seconda pull request.
+
+- **Backend**: `workspace_database/process_handoffs.py`, `api/routes/process_handoffs.py`, `bpmn/boundaries.py`, migrazione workspace
+  `0058_process_handoffs` e `0059_split_handoffs` (suddivisioni già fatte): le applica `migrate` al rilascio.
+- **Schermate**: `features/projects/processLinks.ts` (regole), `savedHandoffs.ts`, `components/ProcessPassages.tsx` (elenco e decisioni).
+- **Mappe**: una catena più larga della vista gira a capo (`canvas/boardLayout.ts`); il riquadro cresce da 400 a 600 px se serve.
+- **Resta**: F3.
+- Prova: `pytest tests/workspace/test_process_handoffs_api.py tests/bpmn/test_boundaries.py`, `e2e/process-links.spec.ts`. Schermate: `ux/F2/`, `ux/F2-limiti/`.
+
 ## Motori generici: CORE-M0…M7 fatti, manca M8 (2026-12-24)
 
 Branch `claude/happy-carson-5hj02b`, PR #301. Stato, misure, limiti e prove: [`CORE-ROADMAP.md`](./CORE-ROADMAP.md).
@@ -20,7 +31,7 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
 - **Backend**: `workspace_services/process_split.py`, `workspace_database/process_splits.py`, `bpmn/parts.py`, migrazione workspace `0057_process_split`.
 - Il disegno di un processo nato da qui si genera la prima volta che si apre (`ProcessDrawing.tsx`): da 2 a 35 secondi, senza modello.
 - Corretto intanto: nei disegni in sola lettura (Review, Simulazione, mappa) il clic su un elemento finiva sullo sfondo.
-- **Restano**: F2, collegamenti salvati e frecce fra i processi nati dalla suddivisione; la prova con un consulente vero.
+- **Resta**: la prova con un consulente vero.
 - Prova: `pytest tests/workspace/test_process_split_api.py tests/bpmn/test_process_parts.py`, `e2e/process-split.spec.ts`. Schermate: `ux/divisione-processo/`.
 
 ## BENCH-PDC: disegno dai dati oltre lo stato dell'arte (2026-12-24, in corso)

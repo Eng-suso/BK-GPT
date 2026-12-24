@@ -115,7 +115,8 @@ def _parts(process: dict, plan: ProcessUnderstanding, request: SplitDecisionRequ
         )
         for index, (name, one) in enumerate(zip(names, request.processes, strict=True), start=1)
     ]
-    plans = cut_into_parts(plan, wanted, request.detail).plans
+    cut = cut_into_parts(plan, wanted, request.detail)
+    plans, place = cut.plans, {part.id: index for index, part in enumerate(wanted)}
     sources = _own_sources(process)
     return [
         NewPart(
@@ -126,6 +127,7 @@ def _parts(process: dict, plan: ProcessUnderstanding, request: SplitDecisionRequ
                 process_understanding=plans[part.id].model_copy(deep=True), judged=True,
             ),
             extracts=extracts,
+            hands_to=[(place[target], cut.ending(source, target)) for source, target in cut.handoffs if source == part.id],
         )
         for part, one in zip(wanted, request.processes, strict=True)
         for extracts in [_extracts(plans[part.id], sources)]

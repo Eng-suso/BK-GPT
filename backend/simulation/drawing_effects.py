@@ -32,7 +32,7 @@ from backend.schemas.simulation import ScenarioTemplateResponse
 from backend.simulation.drawings import template_of
 from backend.simulation.scenarios import ScenarioNotFound, bpmn_fingerprint, get_scenario_workspace
 from backend.simulation.storage import get_simulation_run
-from backend.workspace_database import get_process, get_project, list_client_processes
+from backend.workspace_database import get_process, get_project, list_client_processes, rejected_handoffs
 
 #: Le peggiori prima: e' l'ordine in cui il consulente le legge.
 STATUSES: tuple[RuleStatus, ...] = ("broken", "idle", "condition", "people", "not_drawn", "as_today", "kept")
@@ -262,11 +262,16 @@ def process_downstream(process_id: str) -> DownstreamResponse:
         return DownstreamResponse(processes=[])
     client_id = project["client_id"]
     names = {item["id"]: item["name"] for item in list_client_processes(client_id)}
+    # Un passaggio che il consulente ha rifiutato non porta l'effetto di una proposta piu' avanti.
+    rejected = rejected_handoffs(client_id)
     return DownstreamResponse(processes=[
         DownstreamProcessResponse(
             process_id=item.link.to_process_id, name=names[item.link.to_process_id],
             from_name=names[item.link.from_process_id], steps=item.steps,
             linked=item.link.received.linked, after=item.link.after, wait=item.link.wait,
         )
-        for item in downstream(process_id, process_links.company_links(client_id).links)
+        for item in downstream(process_id, (
+            link for link in process_links.company_links(client_id).links
+            if (link.from_process_id, link.to_process_id) not in rejected
+        ))
     ])

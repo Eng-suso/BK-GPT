@@ -22,7 +22,7 @@
     "landscapeError": "Impossibile leggere i processi dell’azienda.",
     "partialCompany": "La mappa aziendale non è disponibile. Stai vedendo i processi del progetto.",
     "overview": "Mappa delle interdipendenze",
-    "suggestedLegend": "DeliR ha riconosciuto questi passaggi dai diagrammi. Controlla che siano giusti.",
+    "suggestedLegend": "Riconosciuto da DeliR, da verificare",
     "emptyLinks": "Nessun passaggio riconosciuto nei flussi disponibili.",
     "processCount_one": "{{count}} processo",
     "processCount_other": "{{count}} processi",
@@ -480,7 +480,7 @@
     }
   },
   "passages": {
-    "title": "Che cosa dicono i dati",
+    "title": "Collegamenti fra processi",
     "hint": "DeliR confronta gli event log dei processi e cerca gli stessi codici, per esempio il numero d’ordine.",
     "checking": "Controllo delle frecce nei dati in corso… La prima volta, con file grandi, può servire un minuto.",
     "failed": "Non è stato possibile controllare le frecce nei dati",
@@ -489,7 +489,8 @@
       "confirmed": "Confermato dai dati",
       "found": "Trovato nei dati",
       "contradicted": "Smentito dai dati",
-      "unverified": "Da verificare"
+      "unverified": "Da verificare",
+      "agreed": "Confermato dal consulente"
     },
     "legend": {
       "seen": "Visto nei dati",
@@ -547,6 +548,29 @@
     "save": "Usa queste colonne",
     "separate": "Non sono collegati",
     "auto": "Torna al riconoscimento automatico",
-    "saveFailed": "La scelta non è stata salvata"
+    "saveFailed": "La scelta non è stata salvata",
+    "agreed_one": "Confermati dal consulente: {{count}}.",
+    "agreed_other": "Confermati dal consulente: {{count}}.",
+    "add": "Aggiungi collegamento",
+    "addFrom": "Processo di partenza",
+    "addTo": "Processo di arrivo",
+    "pickProcess": "Seleziona un processo",
+    "addSave": "Aggiungi",
+    "addCancel": "Annulla",
+    "addNone": "Collegamenti già presenti verso tutti i processi in elenco.",
+    "addFailed": "Il collegamento non è stato aggiunto",
+    "byHand": "Indicato dal consulente.",
+    "remove": "Rimuovi",
+    "none": "Nessun collegamento presente.",
+    "fromSplitBack": "Ricavato dalla suddivisione del processo. Ritorno a un processo precedente.",
+    "fromSplit": "Ricavato dalla suddivisione del processo.",
+    "eventGone_one": "Evento «{{names}}» non più presente nei disegni: collegamento da confermare di nuovo.",
+    "eventGone_other": "Eventi non più presenti nei disegni: {{names}}. Collegamento da confermare di nuovo.",
+    "confirm": "Conferma",
+    "undo": "Annulla conferma",
+    "reject": "Rifiuta",
+    "restore": "Ripristina",
+    "rejected": "Collegamento rifiutato: {{from}} → {{to}}.",
+    "savedFailed": "Impossibile leggere i collegamenti confermati"
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ProjectProcess } from "@/contracts/workspace";
 import { chainSteps, readPassages, type ProcessLink, type ProcessLinks, type ProcessLog } from "./processLinks";
+import type { SavedHandoff } from "./savedHandoffs";
 
 const process = (id: string) => ({ id, name: id.toUpperCase(), projectId: "p", bpmnModelId: id, owner: "", readiness: 0, stage: "AS-IS", status: "Bozza" }) as ProjectProcess;
 const processes = ["a", "b", "c"].map(process);
@@ -73,6 +74,41 @@ describe("readPassages", () => {
 
   it("draws two events between the same processes as one arrow", () => {
     expect(only(data(), [...drawn, { from: "a", to: "b", label: "Ordine urgente" }]).events).toEqual(["Ordine emesso", "Ordine urgente"]);
+  });
+
+  describe("with what the consultant decided", () => {
+    const saved = (from: string, to: string, over: Partial<SavedHandoff> = {}): SavedHandoff => ({ from_process_id: from, to_process_id: to, state: "confirmed", origin: "name", goes_back: false, missing_events: [], ...over });
+    const read = (answer: ProcessLinks | undefined, ...kept: SavedHandoff[]) => readPassages(processes, drawn, answer, kept);
+
+    it.each([
+      ["no code is shared", data(), "agreed"],
+      ["the data is still being read", undefined, "agreed"],
+      ["the data goes the other way", data({ links: [link("b", "a")] }), "agreed"],
+      ["the data shows it too", data({ links: [link("a", "b")] }), "confirmed"],
+      ["the two files were said to be separate", data({ separate: [{ process_id: "a", other_process_id: "b" }] }), "contradicted"],
+    ] as const)("a confirmed arrow when %s", (_, answer, state) => {
+      expect(read(answer, saved("a", "b")).passages.map(item => item.state)).toEqual([state]);
+    });
+
+    it("draws a link that no event and no data explain", () => {
+      const { passages } = read(data(), saved("b", "c", { state: "suggested", origin: "split" }));
+      expect(passages.map(item => [item.from.id, item.to.id, item.state, item.events.length])).toEqual([["a", "b", "unverified", 1], ["b", "c", "unverified", 0]]);
+    });
+
+    it("takes a rejected arrow away, but not the opposite one the data shows", () => {
+      const refused = saved("a", "b", { state: "rejected" });
+      expect(read(data({ links: [link("a", "b")] }), refused)).toMatchObject({ passages: [], rejected: [[{ id: "a" }, { id: "b" }]] });
+      expect(read(data({ links: [link("b", "a")] }), refused).passages.map(item => [item.from.id, item.to.id, item.state])).toEqual([["b", "a", "found"]]);
+    });
+
+    it("does not let a return decide who comes first", () => {
+      const back = saved("b", "a", { state: "suggested", origin: "split", goes_back: true });
+      expect(read(data(), back).passages.map(item => [item.from.id, item.to.id])).toEqual([["a", "b"], ["b", "a"]]);
+    });
+
+    it("ignores a link with a process out of view", () => {
+      expect(read(data(), saved("c", "elsewhere"), saved("elsewhere", "a", { state: "rejected" }))).toMatchObject({ passages: [{ from: { id: "a" } }], rejected: [] });
+    });
   });
 });
 

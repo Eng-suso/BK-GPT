@@ -39,6 +39,10 @@ from backend.process_understanding import (
 _EVENT_TYPES = {"startEvent": "start", "endEvent": "end"}
 
 
+def _ending_id(part: str) -> str:
+    return f"continues_{part}"
+
+
 class EmptyPart(ValueError):
     """Una parte in cui il disegno non mette nessun passaggio: non puo' essere un processo."""
 
@@ -49,6 +53,10 @@ class ProcessParts:
 
     plans: dict[str, ProcessUnderstanding]
     handoffs: list[tuple[str, str]] = field(default_factory=list)
+
+    def ending(self, source: str, target: str) -> str:
+        """Il nome della fine con cui ``source`` passa il lavoro a ``target``."""
+        return next(event.label for event in self.plans[source].events if event.id == _ending_id(target))
 
 
 def cut_into_parts(plan: ProcessUnderstanding, parts: list[ProcessPhase], detail: str = "phases") -> ProcessParts:
@@ -270,7 +278,7 @@ class _Cut:
             if self.scope[flow.sourceRef] != part:
                 continue
             target = self.scope[flow.targetRef]
-            ending = f"continues_{target}"
+            ending = _ending_id(target)
             if all(event.id != ending for event in self.events):
                 self.events.append(ProcessEvent(
                     id=ending, label=self.words["goes_to"].format(phase=self.name[target]),
