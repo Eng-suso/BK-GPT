@@ -10,7 +10,7 @@ import dagre from "@dagrejs/dagre";
 export type Box = { x: number; y: number; w: number; h: number };
 export type Boxes = Record<string, Box>;
 /** Senza tono il collegamento e' solo suggerito: tratteggiato. */
-export type BoardLink = { from: string; to: string; label: string; tone?: "green" | "red" };
+export type BoardLink = { from: string; to: string; label: string; tone?: "green" | "blue" | "red"; /** Torna indietro: si disegna, ma non decide chi viene prima. */ back?: boolean; /** Il nome lo legge solo chi non vede il tratto. */ quiet?: boolean };
 
 export const groupKey = (groupId: string) => `g:${groupId}`;
 export const itemKey = (groupId: string | null, itemId: string) => `i:${groupId ?? ""}|${itemId}`;
@@ -140,10 +140,11 @@ export function layoutBoard({ groups, items, links, saved = {}, width }: Input):
     const group = groupOf.get(key);
     return group === undefined || group === null ? key : groupKey(group);
   };
-  const groupLinks = links.map((link) => ({ ...link, from: inside(link.from), to: inside(link.to) }));
+  const onward = links.map((link) => (link.back ? { ...link, from: link.to, to: link.from } : link));
+  const groupLinks = onward.map((link) => ({ ...link, from: inside(link.from), to: inside(link.to) }));
 
   const plans = groups.map((group) => {
-    const members = inWorkOrder(items.filter((item) => item.groupId === group.id), links);
+    const members = inWorkOrder(items.filter((item) => item.groupId === group.id), onward);
     const keys = new Set(members.map((item) => item.key));
     const gap = links.some((link) => keys.has(link.from) && keys.has(link.to)) ? LINK_GAP : GAP;
     const columns = gap === GAP && members.length > 4 ? 2 : 1;
@@ -211,36 +212,40 @@ const DETOUR = 120;
  * La curva fra due riquadri, dal lato piu' vicino al lato piu' vicino.
  *
  * Fra due riquadri in colonna con un terzo in mezzo la linea dritta sparirebbe
- * dietro: in quel caso gira di fianco.
+ * dietro: in quel caso gira di fianco. `lane` la sposta di lato: andata e ritorno
+ * sulla stessa curva, tratteggiati, sembrerebbero una linea piena.
  */
-export function routeLink(from: Box, to: Box, others: Box[] = []): Route {
+export function routeLink(from: Box, to: Box, others: Box[] = [], lane = 0): Route {
   const horizontal = to.x >= from.x + from.w || from.x >= to.x + to.w;
   if (!horizontal) {
     const [x1, x2] = [from.x + from.w / 2, to.x + to.w / 2].sort((p, q) => p - q);
     const [top, bottom] = from.y < to.y ? [from, to] : [to, from];
     const gap = { x: x1 - 1, y: top.y + top.h, w: x2 - x1 + 2, h: bottom.y - top.y - top.h };
     if (others.some((box) => overlaps(box, gap))) {
-      const a = { x: from.x + from.w, y: from.y + from.h / 2 };
-      const b = { x: to.x + to.w, y: to.y + to.h / 2 };
-      const out = Math.max(a.x, b.x) + DETOUR;
+      const a = { x: from.x + from.w, y: from.y + from.h / 2 + lane };
+      const b = { x: to.x + to.w, y: to.y + to.h / 2 + lane };
+      const out = Math.max(a.x, b.x) + DETOUR + lane;
       return curve(a, { x: out, y: a.y }, { x: out, y: b.y }, b);
     }
   }
   const forward = horizontal ? to.x >= from.x : to.y >= from.y;
   const [a, b] = horizontal
     ? [
-        { x: forward ? from.x + from.w : from.x, y: from.y + from.h / 2 },
-        { x: forward ? to.x : to.x + to.w, y: to.y + to.h / 2 },
+        { x: forward ? from.x + from.w : from.x, y: from.y + from.h / 2 + lane },
+        { x: forward ? to.x : to.x + to.w, y: to.y + to.h / 2 + lane },
       ]
     : [
-        { x: from.x + from.w / 2, y: forward ? from.y + from.h : from.y },
-        { x: to.x + to.w / 2, y: forward ? to.y : to.y + to.h },
+        { x: from.x + from.w / 2 + lane, y: forward ? from.y + from.h : from.y },
+        { x: to.x + to.w / 2 + lane, y: forward ? to.y : to.y + to.h },
       ];
   const bend = Math.max(24, Math.abs(horizontal ? b.x - a.x : b.y - a.y) / 2) * (forward ? 1 : -1);
   const c = horizontal ? { x: a.x + bend, y: a.y } : { x: a.x, y: a.y + bend };
   const d = horizontal ? { x: b.x - bend, y: b.y } : { x: b.x, y: b.y - bend };
   return curve(a, c, d, b);
 }
+
+/** Quanto si scosta una freccia quando c'e' anche quella opposta. */
+export const LANE = 9;
 
 export const LABEL = { h: 24, maxWidth: 140 };
 

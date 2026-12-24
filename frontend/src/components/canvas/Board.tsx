@@ -17,6 +17,7 @@ import {
   minimumGroup,
   PAD,
   placeLabel,
+  LANE,
   routeLink,
   type BoardLink,
   type Box,
@@ -355,15 +356,16 @@ function BoardSurface({
 
   const active = hovered ?? items.find((item) => item.id === selectedId)?.key ?? null;
   const labels: Box[] = [];
+  const bothWays = new Set(links.map((link) => `${link.from}|${link.to}`));
   const drawn = links.flatMap((link, index) => {
     const from = boxes[link.from];
     const to = boxes[link.to];
     if (!from || !to || link.from === link.to) return [];
     const others = groupOf.has(link.from) ? [] : items.flatMap((item) => (item.key === link.from || item.key === link.to ? [] : [boxes[item.key]]));
-    const route = routeLink(from, to, others);
+    const route = routeLink(from, to, others, bothWays.has(`${link.to}|${link.from}`) ? (link.from < link.to ? -LANE : LANE) : 0);
     const around = Object.entries(boxes).flatMap(([key, box]) => (groupOf.has(key) && itemOf.has(link.from) ? [] : [box]));
-    const at = placeLabel(route, link.label, [...labels, ...around]);
-    labels.push(at);
+    const at = link.quiet ? null : placeLabel(route, link.label, [...labels, ...around]);
+    if (at) labels.push(at);
     const related = active === null ? undefined : link.from === active || link.to === active;
     return [{ ...link, id: `${index}-${link.from}-${link.to}`, path: route.path, at, related }];
   });
@@ -423,7 +425,7 @@ function BoardSurface({
           })}
           <svg className="board-links" aria-hidden="true">
             <defs>
-              {[undefined, "green", "red"].map((tone) => (
+              {[undefined, "green", "blue", "red"].map((tone) => (
                 <marker key={tone ?? ""} id={arrowOf(tone)} data-tone={tone} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0.5 L7.5,4 L0,7.5 z" /></marker>
               ))}
             </defs>
@@ -459,11 +461,11 @@ function BoardSurface({
               )}
             </div>
           ))}
-          {drawn.map((link) => (
+          {drawn.map((link) => (link.at ? (
             <span key={link.id} aria-hidden="true" title={link.label} data-related={link.related} className="board-link-label" style={place(link.at)}>
               <span className="truncate">{link.label}</span>
             </span>
-          ))}
+          ) : null))}
         </div>
         {target ? <p role="status" className="board-drop">{t("board.drop", { name: target.label })}</p> : null}
       </div>
