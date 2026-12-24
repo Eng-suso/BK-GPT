@@ -18,6 +18,14 @@ Modello:
 
 ---
 
+## 2026-12-24 — Unione delle pull request aperte (#274, #302, #305, #306, #307)
+
+- Chieste da Sohayb insieme; una sola CI sul ramo della #306. I rami delle altre sessioni non sono stati toccati.
+- #305: la migrazione 0060 partiva dalla 0058, che ha già la 0059 → ora segue la 0059. Compito `financial_impact` nel documento dei
+  fornitori; corpo valido per la sua rotta nella prova fra due account.
+- #307: dipendenza mancante in `SimulationStudio`; la prova della Review cerca il comando con il nome nuovo.
+- #274: il servizio documenti 1.43 scrive il formato 1.13, che `docling-core` 2.109 non legge → 2.110 insieme al servizio.
+
 ## 2026-12-24 — ARCH-02 F3: pagina del macroprocesso — fatto
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill: `ui-ux-pro-max`, `frontend-developer`, `tailwind-design-system`; già caricate nella sessione
@@ -30,7 +38,8 @@ Modello:
 - Review: 5 rilievi, corretti con la loro prova: la proposta di dividere spariva arrivando da un macroprocesso; un aggiornamento non riuscito
   toglieva la pagina; Indietro segnava il processo sbagliato; oltre 500 riquadri si perdevano le posizioni degli altri macroprocessi;
   eliminando compariva «non trovato». `security-review` non serve: nessun accesso ai dati cambiato.
-- CI, Safari: al ritorno la riga era 60 px più in alto. La mappa nasceva alta il minimo e cresceva dopo → si misura prima di mostrarsi.
+- CI, Safari: al ritorno la riga era 60 px più in alto. Il punto si ripristinava prima che la mappa avesse la sua altezza → la mappa si
+  misura prima di mostrarsi e il punto si ripristina al fotogramma dopo. Riprodotto con lo schermo dell'iPhone 14 in Chromium.
 - Altre sessioni aperte (#302, #305): in comune solo `HANDOFF.md`.
 - Limiti: ADR-002 § 11. Schermate: `docs/vpt/ux/F3/`.
 
