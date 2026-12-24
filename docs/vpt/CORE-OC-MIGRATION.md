@@ -31,10 +31,11 @@ M4 può partire dopo M1, ma la prova con un consulente vero è di Sohayb (come C
 
 | PR | Tocca | Che cosa fare |
 | --- | --- | --- |
-| [#302](https://github.com/eng-suso/bk-gpt/pull/302) disegno dai dati | `discovery`, `adaptive`, livello «Equilibrato» | quando si unisce, `drawing` e `groups` cambiano apposta: ricongelare lì |
 | [#305](https://github.com/eng-suso/bk-gpt/pull/305) impatto economico | `backend/financial`, migrazione `0060` | OC-M1 usa il numero di migrazione successivo; OC-M11 parte da lì |
 | [#306](https://github.com/eng-suso/bk-gpt/pull/306) macroprocesso | mappa e canvas | nessun conflitto previsto |
 | [#307](https://github.com/eng-suso/bk-gpt/pull/307) event log sul canvas | `eventlog/*` nel frontend | unirla prima di toccare il selettore di OC-M5 |
+
+La PR #302 (disegno dai dati) è entrata durante l'audit: la baseline è congelata dopo. Una PR che cambia il disegno ricongela `drawing` e `groups`.
 
 ## Che cosa si elimina
 

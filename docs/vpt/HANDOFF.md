@@ -10,7 +10,8 @@ Branch `claude/blissful-ptolemy-pnwde4`. Il motore non è cambiato: audit, decis
   passano da lì. `scripts/case_baseline.py check` deve restare identico su `bench-oc/bpic2019-demo`, `bpic2017`, `bpic2019`.
 - **Trappole**: la seconda dipendenza dal caso è la riga del file, non solo `case_id`. Il ciclo di vita conosce solo inizio e fine: BPI 2017 perde
   metà delle righe. BPI 2019 vuole 7,6 GB: una misura alla volta.
-- **Quando si unisce la PR #302** le risposte `drawing` e `groups` cambiano apposta: ricongelarle in quella PR. Migrazione `0060` presa dalla PR #305.
+- **Chi cambia il disegno dai dati** cambia le risposte `drawing` e `groups`: le ricongela nella stessa PR, altrimenti la CI è rossa. Migrazione `0060`
+  presa dalla PR #305.
 - **Aperto**: accesso a `www.ocel-standard.org` per gli schemi ufficiali. Kubernetes BPI 2027 è holdout: non scaricarlo.
 
 ## F2: collegamenti fra processi salvati e confermabili (2026-12-24, PR #303)

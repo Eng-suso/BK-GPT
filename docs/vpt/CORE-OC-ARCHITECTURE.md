@@ -1,6 +1,6 @@
 # Object-Centric: com'è fatto oggi e che cosa cambia
 
-Audit di OC-M0, commit `b5122a4f`, 2026-12-24. Decisioni: [ADR-003](../architecture/adr-003-object-centric-log.md).
+Audit di OC-M0, commit `b5122a4f`, aggiornato alla PR #302 (`aca73d69`), 2026-12-24. Decisioni: [ADR-003](../architecture/adr-003-object-centric-log.md).
 Milestone: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md).
 
 ## 1. Da dove passa il caso
@@ -39,7 +39,7 @@ file CSV/XES ─ readers ─► Table ─ mapping(case_id obbligatorio) ─► E
 | `service.py`, `storage.py` | Estendi | M1, M2 | log del progetto, versione della lettura, legami confermati |
 | `kpi.py`, `comparisons.py`, `timings.py`, `periods.py`, `coverage.py` | Riusa | M7 | sulle proiezioni; i tempi fra oggetti sono misure nuove accanto |
 | `diagnostics.py` | Estendi | M7, M8 | tempi di sincronizzazione; associazioni con tasso di falsi allarmi |
-| `discovery.py`, `adaptive.py`, `drawing.py` | Riusa | M5 | un disegno per tipo di oggetto |
+| `discovery.py`, `adaptive.py`, `balance.py`, `habits.py`, `paths.py`, `touch_up.py`, `trial.py`, `drawing.py` | Riusa | M5 | un disegno per tipo di oggetto |
 | `split.py`, `drawn_processes.py` | Estendi | M5 | un processo per tipo di oggetto oltre che per gruppo |
 | `conformance.py`, `alignment.py`, `bpmn_match.py` | Riusa | M5, M6 | per tipo di oggetto; lavorano su varianti, non sul significato del caso |
 | `rules.py`, `compliance.py` | Estendi | M6 | regole fra oggetti e di cardinalità; le 16 di BPI 2019 restano |

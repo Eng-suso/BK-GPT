@@ -7,7 +7,7 @@
 | Risposte dei dieci motori sul log del repository | `tests/eventlog/test_case_baseline.py` | CI |
 | Risposte su BPI 2017 e BPI 2019 interi | `scripts/case_baseline.py check docs/vpt/bench-oc/bpic2017.json` (e `bpic2019.json`) | a mano, prima di unire una milestone |
 | Conteggi dei log a oggetti | `tests/eventlog/test_ocel_reference.py`; `scripts/ocel_reference.py measure --all` | CI; a mano |
-| Disegno sul Process Discovery Contest | `scripts/benchmark_pdc.py run` e `compare` con `bench-oc/pdc*.json` | a mano, se cambia il disegno |
+| Disegno sul Process Discovery Contest | `scripts/benchmark_pdc.py run` e `compare` con `bench-pdc/pdc*.json` | a mano, se cambia il disegno |
 | Le 16 regole pubblicate | `tests/eventlog/test_published_reference.py`; `scripts/published_reference_delir.py` | CI; a mano |
 | Conformità contro PM4Py | `tests/eventlog/pm4py_reference.json` | CI |
 | Log con risposta nota, generati a caso | `test_secret.py` | CI |

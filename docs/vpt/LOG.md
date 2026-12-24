@@ -2980,7 +2980,8 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   solo, che chiude `VPT-07`); BPI 2027 Camunda Modeler nel catalogo, Kubernetes dichiarato holdout.
 - Misure: `CORE-OC-BENCHMARK.md`. Suite prima di iniziare (eventlog, conformità, BPMN, Knowledge Graph, evidenze, simulazione, server): 3.795
   passati, 35 saltati.
-- Branch degli altri controllati: #302, #305, #306 e #307 sono lavori aperti con prove rosse, bozze o conflitti. Non uniti.
+- Branch degli altri controllati: #305, #306 e #307 sono lavori aperti con prove rosse, bozze o conflitti. Non uniti. La #302 è entrata durante il lavoro:
+  la baseline è ricongelata dopo, e cambiano solo disegno e gruppi.
 - Gate UX: non applicabile, nessuna schermata cambiata.
 - Review: `code-review` (nei conteggi SQLite i legami da eventi non dichiarati sparivano; ruoli e cardinalità fermi ai primi 40: corretti),
   `simplify` a mano, senza modifiche. `security-review` non serve: nessun cambio di accesso ai dati.
