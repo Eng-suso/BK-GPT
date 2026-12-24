@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections import Counter
 
-from backend.eventlog import adaptive
+import pytest
+
+
+from backend.eventlog import split
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.alignment import Corrections
 from backend.eventlog.habits import learn
@@ -56,9 +59,10 @@ def test_a_log_with_very_many_steps_keeps_the_rules_of_the_frequent_ones():
     assert habits.rarity(CROSSED) > habits.rarity(("a", "m", "n", "o", "x"))
 
 
-def test_a_drawing_is_remembered_without_keeping_the_cases():
-    adaptive._DRAWN.clear()
-    first = discover_adaptive(FAR)
+@pytest.mark.parametrize("detail", ["essential", "balanced", "detailed"])
+def test_a_drawing_is_remembered_without_keeping_the_cases(detail):
+    split._DRAWN.clear()
+    first = split._drawn(FAR, detail)
 
-    assert discover_adaptive(Counter(dict(reversed(FAR.items())))) is first
-    assert all(isinstance(key, bytes) for key in adaptive._DRAWN)
+    assert split._drawn(Counter(dict(reversed(FAR.items()))), detail) is first
+    assert all(isinstance(key, bytes) for key in split._DRAWN)

@@ -13,9 +13,11 @@ import io
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Literal
 
 from backend.eventlog.adaptive import discover_adaptive
+from backend.eventlog.balance import discover_balanced, only
 from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.mapping import ColumnMapping
@@ -25,23 +27,17 @@ from backend.eventlog.readers import Table
 Detail = Literal["essential", "balanced", "detailed"]
 
 
-@dataclass(frozen=True, slots=True)
-class _Level:
-    #: Un passo entra nel disegno se compare almeno in questa quota di casi.
-    step_share: float
-    #: Quanto un passaggio deve essere raro per non decidere la forma (``discover``). ``None``: lo sceglie il log.
-    rare: float | None
+#: Un passo entra nel disegno se compare almeno in questa quota di casi. "essential" ignora anche i
+#: passaggi meno frequenti (``discover``). "detailed" sceglie da solo quanto semplificare: il disegno che
+#: distingue meglio i casi veri da quelli alterati (``adaptive``). "balanced" sceglie passi e percorsi
+#: insieme: piu' casi spiegati possibile senza strade che nessuno prende (``balance``).
+_STEP_SHARE: dict[Detail, float] = {"essential": 0.10, "balanced": 0.0, "detailed": 0.01}
+_ESSENTIAL_RARE = 0.40
 
-
-#: "balanced" e "detailed" scelgono da soli quanto semplificare le strade: il disegno che distingue
-#: meglio i casi veri da quelli alterati (``adaptive``). Cambia quanti passi rari ci entrano: con quelli
-#: sotto il 5% dei casi Sepsis e le multe hanno molti piu' incroci, senza spiegare piu' casi.
-_LEVELS: dict[Detail, _Level] = {
-    "essential": _Level(step_share=0.10, rare=0.40),
-    "balanced": _Level(step_share=0.05, rare=None),
-    "detailed": _Level(step_share=0.01, rare=None),
-}
-
+#: Gli ultimi disegni calcolati, per impronta dei casi: chi guarda i gruppi poi ne crea i processi.
+#: L'impronta, non i casi, che possono occupare molta memoria.
+_DRAWN: dict[bytes, Block] = {}
+_MAX_DRAWN = 32
 
 #: Oltre, il disegno non si legge piu' e impaginarlo dura minuti: restano i passi piu' frequenti.
 MAX_STEPS = 60
@@ -171,24 +167,39 @@ def _group(log: EventLog, value: str | None, cases: Iterable[str], detail: Detai
 
 
 def _sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
-    level = _LEVELS[detail]
     by_case = log.cases()
     variants = Counter(tuple(event.activity for event in by_case[case]) for case in cases)
     having: Counter[str] = Counter()
     for trace, times in variants.items():
         for step in set(trace):
             having[step] += times
-    enough = variants.total() * level.step_share
+    enough = variants.total() * _STEP_SHARE[detail]
     ordered = sorted(having.items(), key=lambda item: (-item[1], item[0]))
     # Tanti passi, tutti rari: meglio il piu' frequente che un foglio vuoto.
     kept = {step for step, count in ordered[:MAX_STEPS] if count >= enough} or {ordered[0][0]}
-    visible: Counter[tuple[str, ...]] = Counter()
-    for trace, times in variants.items():
-        visible[tuple(step for step in trace if step in kept)] += times
-    block = discover_adaptive(visible) if level.rare is None else discover(visible, rare=level.rare)
-    drawn = block.steps()
+    block = _drawn(only(variants, kept), detail)
+    steps = block.steps()
     return Sketch(
         block=block,
-        steps=tuple(step for step, _ in ordered if step in drawn),
-        left_out=tuple(StepCases(step, count) for step, count in ordered if step not in drawn),
+        steps=tuple(step for step, _ in ordered if step in steps),
+        left_out=tuple(StepCases(step, count) for step, count in ordered if step not in steps),
     )
+
+
+def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
+    mark = sha256(detail.encode())
+    for item in sorted(variants.items()):
+        mark.update(repr(item).encode())
+    key = mark.digest()
+    block = _DRAWN.get(key)
+    if block is None:
+        if detail == "balanced":
+            block = discover_balanced(variants)
+        elif detail == "detailed":
+            block = discover_adaptive(variants)
+        else:
+            block = discover(variants, rare=_ESSENTIAL_RARE)
+        _DRAWN[key] = block
+        while len(_DRAWN) > _MAX_DRAWN:
+            _DRAWN.pop(next(iter(_DRAWN)), None)
+    return block

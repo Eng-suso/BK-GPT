@@ -23,7 +23,6 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from hashlib import sha256
 from itertools import pairwise
 from math import lgamma
 
@@ -53,9 +52,6 @@ _ORDERED = 5.5
 _TOGETHER_SHARE = 0.05
 #: Un quarto del confronto basta a scartare i disegni peggiori; questi restano per il confronto intero.
 _FINALISTS = 3
-#: Gli ultimi disegni calcolati, per impronta del log.
-_DRAWN: dict[bytes, Block] = {}
-_MAX_DRAWN = 32
 
 
 def discover_adaptive(variants: Variants) -> Block:
@@ -64,21 +60,11 @@ def discover_adaptive(variants: Variants) -> Block:
     Lo stesso log da' sempre lo stesso disegno.
     """
     log = Counter(dict(sorted((trace, times) for trace, times in variants.items() if times)))
-    # Chi guarda i gruppi di un log poi ne crea il processo: il secondo disegno e' lo stesso.
-    # Si ricorda con l'impronta del log, non con i suoi casi, che possono occupare molta memoria.
-    mark = sha256()
-    for item in log.items():
-        mark.update(repr(item).encode())
-    key = mark.digest()
-    block = _DRAWN.get(key)
-    if block is None:
-        block = _DRAWN[key] = _mined(log, _best_share(log))
-        while len(_DRAWN) > _MAX_DRAWN:
-            _DRAWN.pop(next(iter(_DRAWN)), None)
-    return block
+    return adaptive_with(log, _best_share(log))
 
 
-def _mined(log: Counter[Trace], share: float) -> Block:
+def adaptive_with(log: Counter[Trace], share: float) -> Block:
+    """I blocchi con una quota data."""
     return tidy(_AdaptiveMiner(share).mine(log))
 
 
@@ -98,7 +84,7 @@ def _best_share(log: Counter[Trace]) -> float:
     # ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare.
     drawings: dict[Block, list[float]] = {}
     for share in SHARES:
-        drawings.setdefault(_mined(used, share), []).append(share)
+        drawings.setdefault(adaptive_with(used, share), []).append(share)
     finalists = list(drawings)
     if len(finalists) > _FINALISTS:
         first = {block: _told_apart(block, trial[::4]) for block in finalists}
