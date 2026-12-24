@@ -141,6 +141,7 @@ export function runRequestBody(input: CreateSimulationRunInput) {
       duration_windows: task.durationWindows?.map((w) => ({
         from_day: w.fromDay, to_day: w.toDay, begin: w.begin, end: w.end, factor: w.factor,
       })),
+      batch: task.batch,
       instances: task.instances,
       outcome: task.outcome,
       removable: task.removable,

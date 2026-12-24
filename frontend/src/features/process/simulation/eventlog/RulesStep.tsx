@@ -34,6 +34,8 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
   const failed = check.isError ? check : words.isError ? words : null;
 
   const store = (rules: SavedRule[], closedBy: string[] | null = null) => save.mutateAsync({ revision: result?.revision ?? 0, closedBy, rules });
+  // Una regola uguale a una gia' salvata non si aggiunge: il server ne tiene una.
+  const repeated = save.isSuccess && save.data.rules.length < save.variables.rules.length;
   const saved = result?.rules ?? [];
 
   return (
@@ -58,6 +60,7 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
               {httpErrorMessage(save.error, t(`${KEY}.saveFailed`))}
             </InlineNotice>
           )}
+          <div aria-live="polite">{repeated && <InlineNotice title={t(`${KEY}.repeated`)}>{t(`${KEY}.repeatedHint`)}</InlineNotice>}</div>
           {saved.length === 0 ? <p className="sim-eventlog-hint">{t(`${KEY}.empty`)}</p> : (
             <>
               <h3 className="sim-eventlog-title">{t(`${KEY}.list`)}</h3>

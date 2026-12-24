@@ -11,16 +11,18 @@ import hashlib
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
+from typing import Any
 from datetime import date
 
 from backend.eventlog import questions, storage, workbench
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
-from backend.eventlog.documents import DocumentKind, Finding
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.readers import EventLogFileError
 from backend.schemas.eventlog import (
+    EventLogDiagnosticsResponse,
+    EventLogTimingsResponse,
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
     ConformanceCaseResponse,
@@ -129,9 +131,11 @@ def preview_event_log(event_log_id: str, delimiter: str | None = None, *, offset
 
 
 def apply_mapping(
-    event_log_id: str, request: ApplyEventLogMappingRequest, *, follow: int | None = None
+    event_log_id: str, request: ApplyEventLogMappingRequest, *, follow: int | None = None, token: str | None = None
 ) -> EventLogAnalysisResponse:
     """Applica il mapping (o il template) al file e salva qualita', abbinamento e KPI.
+
+    ``follow`` e ``token`` sono dell'analisi in sottofondo (``jobs``): il numero con cui seguirla e il suo segno sul log.
 
     Raises:
         EventLogNotFound, TemplateNotFound: non esistono nel tenant.
@@ -210,7 +214,7 @@ def apply_mapping(
             events_without_resource=result.events_without_resource,
         ),
         summary=result.summary,
-    ))
+    ), token=token)
     if saved is None:
         # Cancellato fra la lettura e la scrittura.
         raise EventLogNotFound(event_log_id)
@@ -261,7 +265,25 @@ def comparison(
     return EventLogComparisonResponse.model_validate(asdict(result))
 
 
-def documents(event_log_id: str, *, kinds: Sequence[DocumentKind], reference: str | None) -> EventLogDocumentsResponse:
+def diagnostics(event_log_id: str, **choices: Any) -> EventLogDiagnosticsResponse:
+    """Lotti, ricorrenze e scostamenti (``diagnostics.diagnose``). Raises: come ``timings``."""
+    _log, file, mapping = mapped_log(event_log_id)
+    return EventLogDiagnosticsResponse.model_validate(asdict(workbench.run(file, mapping, questions.diagnose, **choices)))
+
+
+def timings(event_log_id: str, **choices: Any) -> EventLogTimingsResponse:
+    """I tempi fra le attivita' scelte (``timings.measure_times``), con il mapping salvato.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        UnknownChoice: una scelta cita un'attivita' o una colonna che il log non ha.
+        ValueError: il log non e' mappato o non ha eventi validi.
+    """
+    _log, file, mapping = mapped_log(event_log_id)
+    return EventLogTimingsResponse.model_validate(asdict(workbench.run(file, mapping, questions.measure_times, **choices)))
+
+
+def documents(event_log_id: str, **choices: Any) -> EventLogDocumentsResponse:
     """I documenti del log associati fra loro (``documents.match_documents``), con il mapping salvato.
 
     Raises:
@@ -269,20 +291,14 @@ def documents(event_log_id: str, *, kinds: Sequence[DocumentKind], reference: st
         UnknownChoice, ValueError: una scelta non vale, o il log non e' mappato.
     """
     _log, file, mapping = mapped_log(event_log_id)
-    report = workbench.run(file, mapping, questions.match_documents, kinds=tuple(kinds), reference=reference)
+    report = workbench.run(file, mapping, questions.match_documents, **choices)
     return EventLogDocumentsResponse.model_validate(asdict(report))
 
 
-def document_cases(
-    event_log_id: str, *,
-    kinds: Sequence[DocumentKind], reference: str | None, pair: int, finding: Finding, offset: int, limit: int,
-) -> DocumentCasesResponse:
+def document_cases(event_log_id: str, **choices: Any) -> DocumentCasesResponse:
     """I casi con quell'esito, una pagina alla volta. Raises: come ``documents``."""
     _log, file, mapping = mapped_log(event_log_id)
-    total, page = workbench.run(
-        file, mapping, questions.document_cases,
-        kinds=tuple(kinds), reference=reference, pair=pair, finding=finding, offset=offset, limit=limit,
-    )
+    total, page = workbench.run(file, mapping, questions.document_cases, **choices)
     return DocumentCasesResponse(total=total, cases=[DocumentCaseResponse(case_id=c.case_id, rows=list(c.rows)) for c in page])
 
 

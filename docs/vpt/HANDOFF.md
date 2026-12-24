@@ -10,6 +10,17 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. L'un
 - **Restano**: F3; aggiungere a mano un collegamento che nessuno ha suggerito; con molti processi la mappa va scorsa.
 - Prova: `pytest tests/workspace/test_process_handoffs_api.py tests/bpmn/test_boundaries.py`, `e2e/process-links.spec.ts`. Schermate: `ux/F2/`.
 
+## Motori generici: CORE-M0…M7 fatti, manca M8 (2026-12-24)
+
+Branch `claude/happy-carson-5hj02b`, PR #301. Stato, misure, limiti e prove: [`CORE-ROADMAP.md`](./CORE-ROADMAP.md).
+Confronto con Celonis, KPMG, PwC e i vincitori: [`MATRICE-BPIC19.md`](./MATRICE-BPIC19.md).
+
+- Prossimo: **CORE-M8**, un consulente vero senza aiuto. È di Sohayb.
+- Aperti: con il metodo adattivo la precision scende a 0,282 su un gruppo grande e a 0,128 su uno piccolo, e creare i processi è 2,5 volte più lento; limite di 200 MB (prima di alzarlo misurare la memoria); la traduzione da una frase non conosce le forme
+  nuove di regola (credito OpenAI finito, 429; il prompt non si cambia senza provarlo).
+- Parole: «Consegne e fatture» parla di acquisti in una funzione che vale per tutti; il testo introduttivo di quel passo è ancora discorsivo.
+- In locale: un backend acceso sullo stesso database prende le simulazioni dei test della coda. Spegnerlo prima della suite.
+
 ## Divisione di un processo grande: proposta, scelta, una scheda per processo (2026-12-24, fatto)
 
 Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.

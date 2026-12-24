@@ -190,6 +190,12 @@ def _sanitize_duration_windows(raw: Any) -> Any:
     return kept[:MAX_WINDOWS] if kept else ...
 
 
+def _sanitize_batch(raw: Any) -> Any:
+    if not _obj(raw) or not isinstance(raw.get("days"), list) or not isinstance(raw.get("time"), str):
+        return ...
+    return {"days": [day for day in WEEKDAYS if day in raw["days"]], "time": raw["time"]}
+
+
 def _sanitize_tasks(raw: Any) -> dict[str, Any]:
     if not _obj(raw):
         return {}
@@ -205,6 +211,8 @@ def _sanitize_tasks(raw: Any) -> dict[str, Any]:
             clean = _compact({**clean, "outcome": _sanitize_outcome(task.get("outcome"))})
         if "durationWindows" in task:
             clean = _compact({**clean, "durationWindows": _sanitize_duration_windows(task.get("durationWindows"))})
+        if "batch" in task:
+            clean = _compact({**clean, "batch": _sanitize_batch(task.get("batch"))})
         out[element_id] = clean
     return out
 
@@ -625,6 +633,7 @@ def _task(element_id: str, task: dict[str, Any], attributes: list[dict[str, Any]
             {"from_day": w["fromDay"], "to_day": w["toDay"], "begin": w["begin"], "end": w["end"], "factor": 1 + w["percent"] / 100}
             for w in windows
         ] if windows else ...,
+        "batch": task["batch"] if _truthy(task.get("batch")) else ...,
         "instances": task["instances"] if _is_number(task.get("instances")) and task["instances"] > 1 else ...,
         "outcome": _outcome(task["outcome"]) if _truthy(task.get("outcome")) else ...,
         "removable": True if _truthy(task.get("removable")) else ...,

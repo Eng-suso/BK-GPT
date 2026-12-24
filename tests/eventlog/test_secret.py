@@ -28,14 +28,16 @@ import pytest
 
 from backend.eventlog.comparisons import compare_groups
 from backend.eventlog.discovery import discover
+from backend.eventlog.diagnostics import diagnose
 from backend.eventlog.documents import DocumentKind, document_cases, match_documents
 from backend.eventlog.drawing import draw
 from backend.eventlog.links import find_link, link_cases, read_codes
 from backend.eventlog.mapping import ColumnMapping, TimestampFormat, apply_mapping
 from backend.eventlog.measured import WorkingTime
 from backend.eventlog.readers import Table, read_table
-from backend.eventlog.rules import Rule, check_rules
+from backend.eventlog.rules import Rule, RuleCondition, check_rules
 from backend.eventlog.split import split_groups
+from backend.eventlog.timings import measure_times
 from backend.simulation.drawing_effects import rule_effect
 from scripts.documents_reference import flat, outcomes
 from tests.eventlog.test_discovery import _allows, build_petri_net
@@ -145,12 +147,17 @@ def test_m3_rules(dice: random.Random) -> None:
     for case in range(60):
         moments = sorted(dice.sample(range(300_000), dice.randint(2, 7)))
         steps = ["ordine", *(dice.choice("abc") for _ in moments[2:]), "paga"]
-        rows += [(f"c{case}", step, at, "", "") for step, at in zip(steps, moments, strict=True)]
-    rows += [("s", step, at, "", "") for at, step in enumerate(("ordine", "a", "b", "c", "paga"))]
+        group, number = dice.choice(("nord", "sud")), dice.choice(("1", "2"))
+        rows += [(f"c{case}", step, at, group, number) for step, at in zip(steps, moments, strict=True)]
+    rows += [("s", step, at, "nord", "1") for at, step in enumerate(("ordine", "a", "b", "c", "paga"))]
     limit = dice.randint(1, 60)
     asked = [
         Rule(kind="must_happen", step="a"), Rule(kind="must_not_happen", step="b"), Rule(kind="at_most", step="c", times=1),
         Rule(kind="before", step="a", other="b"), Rule(kind="after", step="a", other="b", within_days=limit),
+        Rule(kind="before", step="a", other="b", each=True),
+        Rule(kind="must_happen", step="a", when=RuleCondition(column="gruppo", operator="is", value="nord"),
+             also=(RuleCondition(column="numero", operator="is_not", value="1"),)),
+        Rule(kind="not_together", step="a", other="b"), Rule(kind="right_after", step="a", other="b"),
     ]
     want: list[Counter[str]] = [Counter() for _ in asked]
     for events in _by_case(rows).values():
@@ -161,6 +168,14 @@ def test_m3_rules(dice: random.Random) -> None:
         want[3]["not_applicable" if not when["b"] else "respected" if when["a"] and when["a"][0] < when["b"][0] else "violated"] += 1
         kept = [any(at < later <= at + limit * 1440 for later in when["b"]) for at in when["a"]]
         want[4]["not_applicable" if not kept else "respected" if all(kept) else "violated"] += 1
+        covered = all(sum(at < later for at in when["a"]) > place for place, later in enumerate(sorted(when["b"])))
+        want[5]["not_applicable" if not when["b"] else "respected" if covered else "violated"] += 1
+        mine = events[0][3] == "nord" and events[0][4] != "1"
+        want[6]["not_applicable" if not mine else "respected" if when["a"] else "violated"] += 1
+        want[7]["violated" if when["a"] and when["b"] else "respected" if when["a"] or when["b"] else "not_applicable"] += 1
+        names = [name for _, name, *_ in events]
+        nexts = [following for name, following in zip(names, names[1:], strict=False) if name == "a"]
+        want[8]["not_applicable" if not nexts else "respected" if set(nexts) == {"b"} else "violated"] += 1
 
     report = check_rules(*_read(rows), MAPPING, rules=asked, closed_by=("paga",))
     assert [Counter({key: n for key, n in result.counts.items() if n}) for result in report.results] == want
@@ -176,6 +191,19 @@ def test_m4_every_case_is_in_one_group(dice: random.Random) -> None:
     result = split_groups(*_read(rows), MAPPING, column="gruppo", detail="balanced")
     assert {group.value: group.cases for group in result.groups} == Counter(events[0][3] for events in cases.values())
     assert result.ungrouped_cases == result.other_groups == 0
+
+
+def test_m4_two_columns_make_the_groups_together(dice: random.Random) -> None:
+    rows: list[Row] = []
+    for case in range(300):
+        group, number = dice.choice(("nord", "sud", "")), dice.choice(("1", "2"))
+        rows += [(f"c{case}", step, case * 100 + at, group, number) for at, step in enumerate(dice.choices("abcd", k=4))]
+    pairs = Counter((events[0][3], events[0][4]) for events in _by_case(rows).values())
+    want = {f"{group} · {number}": count for (group, number), count in pairs.items() if group and count >= 10}
+
+    result = split_groups(*_read(rows), MAPPING, column="gruppo", also=("numero",), detail="balanced")
+    assert {group.value: group.cases for group in result.groups} == want
+    assert result.ungrouped_cases == sum(count for (group, _), count in pairs.items() if not group)
 
 
 def test_m4_the_full_drawing_admits_every_case(dice: random.Random) -> None:
@@ -227,6 +255,41 @@ def test_m5_the_number_of_the_document_finds_the_true_links(dice: random.Random)
     assert sum(item.firsts for item in pair.outcomes if item.outcome == "no_second") == alone
     total, page = document_cases(log, table, MAPPING, kinds=kinds, reference="numero", pair=0, finding="repeated", offset=0, limit=100)
     assert (total, {found.case_id for found in page}) == (len(twice), twice)
+
+
+def test_core_m5_the_totals_of_every_case(dice: random.Random) -> None:
+    """Il saldo rifatto da capo: chi supera, chi resta sotto, chi torna solo alla fine."""
+    rows: list[Row] = []
+    expected: Counter[str] = Counter()
+    for case in range(60):
+        moments = sorted(dice.sample(range(300_000), dice.randint(2, 6)))
+        documents = [(dice.choice(("fattura", "paga")), at, dice.randint(1, 4)) for at in moments]
+        rows += [(f"c{case}", step, at, "", str(amount)) for step, at, amount in documents]
+        if {step for step, *_ in documents} != {"fattura", "paga"}:
+            continue
+        running, highest = 0, 0
+        for step, _, amount in documents:
+            running += amount if step == "paga" else -amount
+            highest = max(highest, running)
+        expected["over" if running > 0 else "under" if running < 0 else "ahead" if highest > 0 else "balanced"] += 1
+    kinds = [DocumentKind("fattura"), DocumentKind("paga")]
+    balance = match_documents(*_read(rows), MAPPING, kinds=kinds, amount="numero").pairs[0].balance
+    assert balance is not None and balance.unknown == 0
+    assert {name: getattr(balance, name) for name in ("over", "under", "ahead", "balanced")} == {name: expected[name] for name in ("over", "under", "ahead", "balanced")}
+
+
+def test_core_m6_the_batches_of_every_activity(dice: random.Random) -> None:
+    """Lotti messi apposta: quanti, quanto grandi e quanto distanti lo sa chi scrive i dati."""
+    every, size, runs = dice.randint(60, 5000), dice.randint(3, 12), dice.randint(3, 15)
+    rows: list[Row] = [(f"c{run}/{case}", "paga", 10 + run * every, "", "") for run in range(runs) for case in range(size)]
+    # Fuori dai lotti: ognuna in un minuto suo.
+    alone = dice.randint(20, 60)
+    rows += [(f"solo{one}", "paga", 10_000_000 + 3 * one, "", "") for one in range(alone)]
+    dice.shuffle(rows)
+    log, table = _read(rows)
+    [found] = diagnose(log, table, MAPPING).recurrences
+    assert (found.batches, found.batch_size, found.batch_every) == (runs, size, every * 60)
+    assert found.batched_share == pytest.approx(runs * size / (runs * size + alone))
 
 
 def test_m5b_the_passage_between_two_logs(dice: random.Random) -> None:
@@ -329,6 +392,34 @@ def test_m7_the_rules_before_and_after_the_change(dice: random.Random) -> None:
         assert (found.status == "kept") == (after[0] == 0 and (after[1] > 0 or before[1] == 0))
         if after[0] and not before[0]:
             assert found.status == "broken"
+
+
+def test_populations_and_times_match_an_independent_count(dice: random.Random) -> None:
+    rows: list[Row] = []
+    for case in range(400):
+        group = dice.choice(("nord", "sud"))
+        rows += [(f"c{case}", step, case * 100 + at, group, "1") for at, step in enumerate(dice.choices("abcdx", k=dice.randint(1, 6)))]
+    want: Counter[str] = Counter()
+    waits: dict[str, list[int]] = {"nord": [], "sud": []}
+    for events in _by_case(rows).values():
+        steps = [event[1] for event in events]
+        last = next((step for step in reversed(steps) if step in "dx"), None)
+        want["open" if last is None else "cancelled" if last == "x" else "concluded"] += 1
+        if last == "d" and "a" in steps and "b" in steps[steps.index("a"):]:
+            waits[events[0][3]].append(steps.index("b", steps.index("a")) - steps.index("a"))
+
+    result = measure_times(
+        *_read(rows), MAPPING, pairs=[("a", "b")], population="concluded",
+        closed_by=["d"], cancelled_by=["x"], group_by=["gruppo"],
+    )
+    assert result.populations == want
+    found = {segment.value: segment for segment in result.pairs[0].segments}
+    unit = _read([("c", "a", 0, "g", "1"), ("c", "b", 1, "g", "1")])[0].events
+    second = (unit[1].end - unit[0].end).total_seconds()
+    for group, measured in waits.items():
+        assert found[group].measured == len(measured)
+        if len(measured) >= 10:
+            assert found[group].spread is not None and found[group].spread.average == pytest.approx(second * sum(measured) / len(measured))
 
 
 def test_working_time_matches_a_count_of_every_minute(dice):

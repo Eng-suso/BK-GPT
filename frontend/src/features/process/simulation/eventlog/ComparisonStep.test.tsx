@@ -15,6 +15,10 @@ vi.mock("@/lib/http", async () => {
   return { ...actual, http: (path: string) => http(path) };
 });
 
+// Hanno le loro chiamate e le loro prove (SegmentTimes.test.tsx, LogDiagnostics.test.tsx).
+vi.mock("./LogDiagnostics", () => ({ LogDiagnostics: () => null }));
+vi.mock("./SegmentTimes", () => ({ SegmentTimes: () => null }));
+
 const { ComparisonStep } = await import("./ComparisonStep");
 
 const DAY = 86_400;

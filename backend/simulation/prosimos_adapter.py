@@ -106,6 +106,13 @@ async def run_prosimos_simulation(
             "Il motore non applica le durate per fascia oraria: serve il runner DeliR (ops/prosimos/runner)."
         )
 
+    # CORE-M7: lo stesso per le attivita' che partono a lotti.
+    batches = request.scenario.payload.get("delir_batch_schedules") or {}
+    if batches and payload.get("BatchSchedules") != len(batches):
+        raise ProsimosError(
+            "Il motore non applica le partenze a lotti: serve il runner DeliR (ops/prosimos/runner)."
+        )
+
     # Dopo i controlli specifici, il motore stesso: un servizio che non dichiara
     # una versione 2.x non e' il runner DeliR e ignorerebbe parti dello scenario.
     version = payload.get("EngineVersion")

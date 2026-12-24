@@ -207,7 +207,7 @@ def _simulate_with_replay(process: dict) -> int:
     from backend.simulation.models import ProsimosScenario, ProsimosSimulationResult
     from backend.simulation.storage import complete_simulation_run, create_simulation_run
 
-    run = create_simulation_run(
+    run, _ = create_simulation_run(
         bpmn_model_id=process["bpmn_model_id"],
         process_id=process["id"],
         scenario_name="Baseline AS-IS",

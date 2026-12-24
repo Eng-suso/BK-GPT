@@ -1,0 +1,139 @@
+{
+  "captured_at": "2026-12-24T13:13:43.264Z",
+  "process": "http://127.0.0.1:3030/projects/bpi-2019-2026-12-24t12-59-13-progetto/processes/purchase-to-pay-88",
+  "screen": {
+    "rules": [
+      {
+        "id": 1,
+        "violated": 26,
+        "unknown": 0,
+        "published_cases": 26,
+        "matches": true
+      },
+      {
+        "id": 2,
+        "violated": 3,
+        "unknown": 2,
+        "published_cases": 3,
+        "matches": true
+      },
+      {
+        "id": 3,
+        "violated": 35,
+        "unknown": 0,
+        "published_cases": 35,
+        "matches": true
+      },
+      {
+        "id": 4,
+        "violated": 423,
+        "unknown": 0,
+        "published_cases": 423,
+        "matches": true
+      },
+      {
+        "id": 5,
+        "violated": 80,
+        "unknown": 10,
+        "published_cases": 80,
+        "matches": true
+      },
+      {
+        "id": 6,
+        "violated": 533,
+        "unknown": 0,
+        "published_cases": 533,
+        "matches": true
+      },
+      {
+        "id": 7,
+        "violated": 2,
+        "unknown": 0,
+        "published_cases": 2,
+        "matches": true
+      },
+      {
+        "id": 8,
+        "violated": 101,
+        "unknown": 0,
+        "published_cases": 101,
+        "matches": true
+      },
+      {
+        "id": 9,
+        "violated": 17,
+        "unknown": 0,
+        "published_cases": 17,
+        "matches": true
+      },
+      {
+        "id": 10,
+        "violated": 1,
+        "unknown": 0,
+        "published_cases": 1,
+        "matches": true
+      },
+      {
+        "id": 11,
+        "violated": 1570,
+        "unknown": 58,
+        "published_cases": 1570,
+        "matches": true
+      },
+      {
+        "id": 12,
+        "violated": 399,
+        "unknown": 1,
+        "published_cases": 399,
+        "matches": true
+      },
+      {
+        "id": 13,
+        "violated": 4896,
+        "unknown": 0,
+        "published_cases": 4896,
+        "matches": true
+      },
+      {
+        "id": 14,
+        "violated": 653,
+        "unknown": 0,
+        "published_cases": 653,
+        "matches": true
+      },
+      {
+        "id": 15,
+        "violated": 53497,
+        "unknown": 0,
+        "published_cases": 53497,
+        "matches": true
+      },
+      {
+        "id": 16,
+        "violated": 0,
+        "unknown": 0,
+        "published_cases": 0,
+        "matches": true
+      }
+    ]
+  },
+  "seconds": {
+    "regola 4": 8.4,
+    "regola 5": 8.7,
+    "regola 6": 10.7,
+    "regola 7": 11.8,
+    "regola 8": 14.3,
+    "regola 9": 13.8,
+    "regola 10": 15.7,
+    "regola 11": 19.3,
+    "regola 12": 16.8,
+    "regola 13": 20.8,
+    "regola 14": 22.4,
+    "regola 15": 22.9,
+    "regola 16": 26.4,
+    "lettura delle regole": 0.1
+  },
+  "errors": [
+    "400 /v1/workspace/bpmn-models/purchase-to-pay-88-bpmn/simulation-template"
+  ]
+}

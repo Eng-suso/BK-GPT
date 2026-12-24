@@ -339,6 +339,16 @@ export function useScenarioLab(): ScenarioLab {
     return saveChain.current;
   }, [persist]);
   React.useEffect(() => () => { void flushSave(); }, [flushSave]);
+  // Chi chiude o ricarica con una modifica in attesa la perderebbe: il salvataggio parte e il browser chiede conferma.
+  React.useEffect(() => {
+    if (!isSaving) return undefined;
+    const warn = (event: BeforeUnloadEvent) => {
+      void flushSave();
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isSaving, flushSave]);
 
   const updateDraft = React.useCallback(
     (next: ScenarioDraft) => {
@@ -351,6 +361,8 @@ export function useScenarioLab(): ScenarioLab {
       if (selectedScenario.kind === "baseline") saveScenarioDraft(bpmnModelId, next);
       setPending((all) => ({ ...all, [selectedScenario.id]: next }));
       queued.current = { id: selectedScenario.id, draft: next };
+      // Da qui, non da quando parte la richiesta: fino ad allora la modifica non è salvata.
+      setIsSaving(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => { void flushSave(); }, SAVE_DELAY_MS);
     },

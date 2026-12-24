@@ -129,7 +129,6 @@ def test_valid_loop_with_exit_and_multiple_ends_pass():
 
 def test_preflight_runs_before_storage_even_with_client_idempotency_key(monkeypatch):
     storage = Mock(side_effect=AssertionError("Invalid model reached storage"))
-    monkeypatch.setattr("backend.simulation.service.find_active_run_by_key", storage)
     monkeypatch.setattr("backend.simulation.service.create_simulation_run", storage)
     bpmn = BpmnModelResponse(
         id="model", process_id="process", name="Synthetic", xml=model()

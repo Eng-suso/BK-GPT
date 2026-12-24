@@ -1,0 +1,303 @@
+{
+ "source": "Diba, Remy, Pufahl, Performance and Compliance Analysis of Procurement Processes, BPI Challenge 2019: tabella 2 (p. 15), testo e figure 9 e 11 (p. 18-20)",
+ "dataset": {
+  "id": "bpic2019",
+  "md5": "4eb909242351193a61e1c15b9c3cc814",
+  "cases": 251734,
+  "events": 1595923
+ },
+ "period": {
+  "since": "2018-01-01",
+  "until": "2019-01-31"
+ },
+ "groups": {
+  "dopo_ec": {
+   "Item Category": {
+    "is": "3-way match, invoice after GR"
+   },
+   "Document Type": {
+    "is": "EC Purchase order"
+   }
+  },
+  "dopo": {
+   "Item Category": {
+    "is": "3-way match, invoice after GR"
+   },
+   "Document Type": {
+    "is_not": "EC Purchase order"
+   }
+  },
+  "prima_ec": {
+   "Item Category": {
+    "is": "3-way match, invoice before GR"
+   },
+   "Document Type": {
+    "is": "EC Purchase order"
+   }
+  },
+  "prima": {
+   "Item Category": {
+    "is": "3-way match, invoice before GR"
+   },
+   "Document Type": {
+    "is_not": "EC Purchase order"
+   }
+  },
+  "due_vie": {
+   "Item Category": {
+    "is": "2-way match"
+   }
+  },
+  "deposito": {
+   "Item Category": {
+    "is": "Consignment"
+   }
+  }
+ },
+ "rules": [
+  {
+   "id": 1,
+   "group": "dopo_ec",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 31,
+    "percent": 5.8
+   }
+  },
+  {
+   "id": 2,
+   "group": "dopo_ec",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 3,
+    "percent": 0.67
+   }
+  },
+  {
+   "id": 3,
+   "group": "dopo_ec",
+   "step": "Record Goods Receipt",
+   "other": "Record Invoice Receipt",
+   "each": true,
+   "reported": {
+    "violations": 55,
+    "percent": 6.88
+   }
+  },
+  {
+   "id": 4,
+   "group": "dopo",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 534,
+    "percent": 4.58
+   }
+  },
+  {
+   "id": 5,
+   "group": "dopo",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 91,
+    "percent": 0.87
+   }
+  },
+  {
+   "id": 6,
+   "group": "dopo",
+   "step": "Record Goods Receipt",
+   "other": "Record Invoice Receipt",
+   "each": true,
+   "reported": {
+    "violations": 861,
+    "percent": 5.02
+   }
+  },
+  {
+   "id": 7,
+   "group": "prima_ec",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 3,
+    "percent": 0.28
+   }
+  },
+  {
+   "id": 8,
+   "group": "prima_ec",
+   "step": "Set Payment Block",
+   "other": "Remove Payment Block",
+   "each": true,
+   "reported": {
+    "violations": 101,
+    "percent": 100.0
+   }
+  },
+  {
+   "id": 9,
+   "group": "prima_ec",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 18,
+    "percent": 2.36
+   }
+  },
+  {
+   "id": 10,
+   "group": "prima_ec",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": false,
+   "reported": {
+    "violations": 1,
+    "percent": 0.14
+   }
+  },
+  {
+   "id": 11,
+   "group": "prima",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 1670,
+    "percent": 0.91
+   }
+  },
+  {
+   "id": 12,
+   "group": "prima",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": false,
+   "reported": {
+    "violations": 399,
+    "percent": 0.23
+   }
+  },
+  {
+   "id": 13,
+   "group": "prima",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 5552,
+    "percent": 2.83
+   }
+  },
+  {
+   "id": 14,
+   "group": "prima",
+   "step": "Record Goods Receipt",
+   "other": "Clear Invoice",
+   "each": false,
+   "reported": {
+    "violations": 653,
+    "percent": 0.38
+   }
+  },
+  {
+   "id": 15,
+   "group": "prima",
+   "step": "Set Payment Block",
+   "other": "Remove Payment Block",
+   "each": true,
+   "reported": {
+    "violations": 54532,
+    "percent": 99.98
+   }
+  },
+  {
+   "id": 16,
+   "group": "due_vie",
+   "step": "Record Invoice Receipt",
+   "other": "Clear Invoice",
+   "each": true,
+   "reported": {
+    "violations": 0,
+    "percent": 0.0
+   }
+  }
+ ],
+ "waits": [
+  {
+   "group": "prima",
+   "from": [
+    "Create Purchase Order Item"
+   ],
+   "to": "Record Goods Receipt",
+   "reported": {
+    "mean": 15,
+    "median": 10
+   }
+  },
+  {
+   "group": "prima",
+   "from": [
+    "Vendor creates invoice"
+   ],
+   "to": "Record Invoice Receipt",
+   "reported": {
+    "mean": 20,
+    "median": 9
+   }
+  },
+  {
+   "group": "prima",
+   "from": [
+    "Record Invoice Receipt"
+   ],
+   "to": "Clear Invoice",
+   "reported": {
+    "mean": 49,
+    "median": 42
+   }
+  },
+  {
+   "group": "prima",
+   "from": [
+    "Record Goods Receipt"
+   ],
+   "to": "Clear Invoice",
+   "reported": {
+    "mean": 63,
+    "median": 56
+   }
+  },
+  {
+   "group": "prima_ec",
+   "from": [
+    "Create Purchase Order Item"
+   ],
+   "to": "Record Goods Receipt",
+   "reported": {
+    "mean": 13,
+    "median": 7
+   }
+  },
+  {
+   "group": "deposito",
+   "from": [
+    "Create Purchase Order Item"
+   ],
+   "to": "Record Goods Receipt",
+   "reported": {
+    "mean": 20,
+    "median": 16
+   }
+  }
+ ]
+}

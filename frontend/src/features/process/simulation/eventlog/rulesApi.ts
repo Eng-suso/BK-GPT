@@ -4,7 +4,7 @@ import { http } from "@/lib/http";
 
 const BASE = "/v1/workspace";
 
-export const RULE_KINDS = ["before", "after", "must_happen", "must_not_happen", "at_most", "different_people"] as const;
+export const RULE_KINDS = ["before", "after", "must_happen", "must_not_happen", "at_most", "different_people", "not_together", "right_after"] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 export const NUMBER_OPERATORS = ["at_least", "more_than", "at_most", "less_than"] as const;
 export const VALUE_OPERATORS = ["is", "is_not"] as const;
@@ -13,19 +13,25 @@ export type RuleOperator = (typeof NUMBER_OPERATORS)[number] | (typeof VALUE_OPE
 export const OUTCOMES = ["violated", "respected", "unknown", "not_applicable"] as const;
 export type RuleOutcome = (typeof OUTCOMES)[number];
 
+const conditionSchema = z.object({
+  column: z.string(),
+  operator: z.enum([...NUMBER_OPERATORS, ...VALUE_OPERATORS]),
+  value: z.string().nullable(),
+  number: z.number().nullable(),
+});
+export type RuleCondition = z.infer<typeof conditionSchema>;
+
 /** Una regola che il codice sa controllare (backend: eventlog.rules.Rule). */
 const ruleSchema = z.object({
   kind: z.enum(RULE_KINDS),
   step: z.string(),
   other: z.string().nullable(),
   within_days: z.number().nullable(),
+  each: z.boolean().optional(),
   times: z.number().nullable(),
-  when: z.object({
-    column: z.string(),
-    operator: z.enum([...NUMBER_OPERATORS, ...VALUE_OPERATORS]),
-    value: z.string().nullable(),
-    number: z.number().nullable(),
-  }).nullable(),
+  when: conditionSchema.nullable(),
+  /** Altre condizioni, tutte da soddisfare insieme a `when`. */
+  also: z.array(conditionSchema).optional(),
 });
 export type Rule = z.infer<typeof ruleSchema>;
 

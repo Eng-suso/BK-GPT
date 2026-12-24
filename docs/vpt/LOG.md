@@ -32,6 +32,34 @@ Modello:
 - Limiti: ADR-002 § 10. Schermate: `docs/vpt/ux/F2/`.
 - Prossimo passo: unione quando Sohayb la chiede, poi F3.
 
+## 2026-12-24 — CORE-M0…M7 — fatto
+
+- Branch: `claude/happy-carson-5hj02b`, PR #301. Skill: `react-ui-patterns`, `code-review`.
+- Meta: le analisi del vincitore BPI 2019 dalle schermate, su almeno due domini → raggiunta; misure e limiti in `CORE-ROADMAP.md`.
+- Ripetibilità (Sohayb, 2026-12-24): due persone insieme su quattro processi diversi, nessuna differenza e nessun doppione.
+- Iterazioni sui doppi invii: 1) stesso processo da due schede → due processi, corretto con un turno per gruppo di casi; 2) stessa simulazione
+  tre volte insieme → 5 aziende su 10 con un doppione, controllo spostato sotto il lock della coda → 0 su 10; 3) con 25 aziende ancora 2, invii
+  arrivati a simulazione già finita, finestra di tre secondi → 0 su 25.
+- Trovato dalla prova dal browser a Postgres: il riquadro «Cambia i documenti» si chiudeva a metà delle scelte. Corretto.
+- Prove sul codice unito a `main`: 5.719 pytest, 1.174 vitest, 148 Playwright desktop e 14 mobile, percorso intero su Postgres. Nessun fallimento.
+- Gate UX: `ux/CORE-M0`…`ux/CORE-M7`, `ux/CORE-ANY`. Mobile non fotografato per CORE-M7.
+- Confronto con i lavori pubblicati: `MATRICE-BPIC19.md`. Non dimostra «meglio di Celonis» come prodotto.
+- Trovato e non toccato: oltre 500 progetti in uno spazio l'elenco è tagliato e la ricerca guarda solo quelli mostrati.
+- Prossimo passo: CORE-M8, con un consulente vero.
+
+## 2026-12-24 — CORE-M0 e CORE-M2 — in corso
+
+- Branch: `claude/happy-carson-5hj02b`. Skill: `react-ui-patterns`, `code-review`.
+- Meta: le 16 regole della tabella 2 del vincitore BPI 2019 → 16 su 16 con il calcolo indipendente e 16 su 16 con il motore di DeliR
+  (comandi in `CORE-ROADMAP.md`, dataset intero, MD5 verificato).
+- Iterazioni: 1) con le righe uguali tolte → 9 su 16; 2) tenute tutte → 16 su 16; 3) motore di DeliR con conteggio e più condizioni → 16 su 16.
+- Cosa è cambiato: scelta «Mantieni tutte le righe»; regole con un passo distinto per ogni occorrenza e fino a cinque condizioni.
+- Gate UX: `ux/CORE-M0`, `ux/CORE-M2`. Una voce di lista era tagliata: accorciata.
+- Linguaggio (Sohayb, 2026-12-24: tecnico ma chiaro, niente frasi): riscritto tutto il passo «Regole». Un'altra sessione lavora sugli indicatori e sul
+  riordino dei passi dell'event log (`claude/sweet-hopper-l0d8xk`): divisione dei file concordata per iscritto, nessuna etichetta in comune.
+- Limiti: i tempi del report tornano solo in parte; gli importi del dataset non bastano per i vincoli economici.
+- Prossimo passo: popolazioni di casi (CORE-M0), poi CORE-M3.
+
 ## 2026-12-24 — ARCH-02: dividere un processo grande e aprire ogni processo nella sua scheda — fatto
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill (caricate nella sessione): `ui-ux-designer`, `react-ui-patterns`, `react-state-management`,

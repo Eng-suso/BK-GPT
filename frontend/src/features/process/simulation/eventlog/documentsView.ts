@@ -17,6 +17,7 @@ export function freeSteps(steps: string[], kinds: DocumentKind[], keep: string):
 function casesWith(pair: DocumentPair, finding: Finding): number {
   if (finding === "early") return pair.early_cases;
   if (finding === "repeated") return pair.repeated_cases;
+  if (finding === "over" || finding === "under" || finding === "ahead") return pair.balance?.[finding] ?? 0;
   return pair.outcomes.find((item) => item.outcome === finding)?.cases ?? 0;
 }
 

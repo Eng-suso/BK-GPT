@@ -469,7 +469,14 @@
               ]
             ]
           },
-          "instances": 3
+          "instances": 3,
+          "batch": {
+            "days": [
+              "MONDAY",
+              "THURSDAY"
+            ],
+            "time": "17:00"
+          }
         },
         "T2": {
           "meanMinutes": 40,
@@ -799,6 +806,13 @@
                 ]
               ]
             }
+          },
+          "batch": {
+            "days": [
+              "MONDAY",
+              "THURSDAY"
+            ],
+            "time": "17:00"
           }
         },
         {
@@ -1174,7 +1188,8 @@
               "end": "09:00",
               "percent": "tanto"
             }
-          ]
+          ],
+          "batch": "venerdi"
         },
         "T2": {
           "meanMinutes": 12,
@@ -1197,7 +1212,15 @@
               "percent": 15
             }
           ],
-          "instances": null
+          "instances": null,
+          "batch": {
+            "days": [
+              "FRIDAY",
+              "MOON",
+              "MONDAY"
+            ],
+            "time": "08:30"
+          }
         }
       },
       "gateways": {
@@ -1283,7 +1306,14 @@
               "end": "09:00",
               "factor": 1.15
             }
-          ]
+          ],
+          "batch": {
+            "days": [
+              "MONDAY",
+              "FRIDAY"
+            ],
+            "time": "08:30"
+          }
         }
       ],
       "gateways": [
