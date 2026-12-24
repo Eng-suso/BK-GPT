@@ -1388,12 +1388,14 @@ def _add_loop_flows(
     node_by_id = {node.id: node for node in nodes}
     for loop in process.loops:
         repeated = [step_id for step_id in loop.repeated_steps if step_id in step_node_by_original_id]
-        if len(repeated) == 1:
+        node = node_by_id.get(step_node_by_original_id[repeated[0]]) if len(repeated) == 1 else None
+        if len(repeated) == 1 and node is None:
+            continue
+        if node is not None and node.type in ACTIVITY_NODE_TYPES:
             # A single repeated activity is a self-loop, not a back-edge through
-            # earlier steps: render it as a standard-loop activity marker.
-            node = node_by_id.get(step_node_by_original_id[repeated[0]])
-            if node is None:
-                continue
+            # earlier steps: render it as a standard-loop activity marker. A
+            # repeated wait is an event, which has no such marker (OMG BPMN 2.0,
+            # 10.3.8): it goes back through a decision like a longer loop.
             if node.loopCharacteristics != "none":
                 warnings.append(
                     f"Loop '{loop.label}' sullo step '{node.name}' che e' gia' un'attivita "
@@ -1413,8 +1415,8 @@ def _add_loop_flows(
             if ref not in node.sourceRefs:
                 node.sourceRefs.append(ref)
             continue
-        if len(repeated) < 2:
-            warnings.append(f"Loop '{loop.label}' presente ma non mappabile su almeno due step.")
+        if not repeated:
+            warnings.append(f"Loop '{loop.label}' presente ma non mappabile su nessuno step.")
             continue
         tail = step_node_by_original_id[repeated[-1]]
         head = step_node_by_original_id[repeated[0]]
