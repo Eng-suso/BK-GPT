@@ -19,12 +19,11 @@ comuni nei processi veri, e una quota fissa per i percorsi rari ne sbaglia una q
 
 from __future__ import annotations
 
-import random
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import accumulate, pairwise
+from itertools import pairwise
 from math import lgamma
 
 from backend.eventlog.alignment import Corrections
@@ -41,6 +40,7 @@ from backend.eventlog.discovery import (
     split_together,
     tidy,
 )
+from backend.eventlog.trial import held_out
 
 #: Le quote provate: sotto, un passaggio e' un errore di registrazione.
 SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
@@ -49,8 +49,6 @@ SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
 _ORDERED = 5.5
 #: Due passi stanno insieme solo se i loro due ordini sono almeno questa quota delle volte che succedono.
 _TOGETHER_SHARE = 0.05
-#: Casi usati per scegliere la quota, e quanti (casi ed eventi) si tengono da parte per il confronto.
-_TRIED_CASES, _HELD_OUT, _HELD_OUT_EVENTS = 5_000, 200, 10_000
 #: Un quarto del confronto basta a scartare i disegni peggiori; questi restano per il confronto intero.
 _FINALISTS = 3
 
@@ -74,17 +72,9 @@ def _mined(log: Counter[Trace], share: float) -> Block:
 
 
 def _best_share(log: Counter[Trace]) -> float:
-    draw = random.Random(0)  # noqa: S311 - un campione ripetibile, non un segreto
-    cases = [trace for trace in sorted(log) if trace for _ in range(log[trace])]
-    draw.shuffle(cases)
-    cases = cases[:_TRIED_CASES]
-    # Casi lunghi si confrontano piu' lentamente: se ne tengono meno, a parita' di eventi.
-    events = list(accumulate(map(len, cases[:min(_HELD_OUT, len(cases) // 3)])))
-    held = cases[:max(sum(total <= _HELD_OUT_EVENTS for total in events), min(1, len(events)))]
-    pairs = [(case, altered) for case in held if (altered := _altered(case, draw)) is not None]
+    used, pairs = held_out(log)
     if not pairs:
         return SHARES[0]
-    used = Counter(cases[len(held):])
     # Quote vicine danno spesso lo stesso disegno, che si giudica una volta. Vale quella in mezzo:
     # ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare.
     drawings: dict[Block, list[float]] = {}
@@ -99,22 +89,6 @@ def _best_share(log: Counter[Trace]) -> float:
         finalists.sort(key=lambda block: (_told_apart(block, pairs), drawings[block]))
     shares = drawings[finalists[-1]]
     return shares[len(shares) // 2]
-
-
-def _altered(case: Trace, draw: random.Random) -> Trace | None:
-    """Lo stesso caso con un passo tolto, spostato o ripetuto; ``None`` se non cambia mai."""
-    for _ in range(10):
-        steps = list(case)
-        at = draw.randrange(len(steps))
-        kind = draw.random()
-        step = steps[at]
-        if kind < 0.6:
-            del steps[at]
-        if kind >= 0.4:
-            steps.insert(draw.randrange(len(steps) + 1), step)
-        if tuple(steps) != case:
-            return tuple(steps)
-    return None
 
 
 def _told_apart(block: Block, pairs: Sequence[tuple[Trace, Trace]]) -> float:

@@ -7,9 +7,10 @@ from collections import Counter
 
 import pytest
 
-from backend.eventlog.adaptive import _altered, discover_adaptive
+from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import Block, discover
+from backend.eventlog.trial import _altered
 
 Trace = tuple[str, ...]
 
