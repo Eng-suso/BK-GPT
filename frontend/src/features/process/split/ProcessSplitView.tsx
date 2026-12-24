@@ -51,6 +51,7 @@ function SplitForm({ state, onReload, onDone, onCancel }: { state: SplitState; o
   const separate = choice === "separate";
   const problem = separate ? problemOf(groups) : null;
   const archived = archivedBy(state.decision, separate ? groups : []);
+  const redrawn = detail !== (state.decision?.detail ?? "phases") && (!separate || Boolean(state.decision));
   const units = [...new Set(state.proposal.map(one => one.unit).filter(Boolean))];
   const conflict = save.error instanceof HttpError && save.error.status === 409;
   const change = (at: number, fields: Partial<SplitGroup>) => setGroups(now => now.map((group, index) => index === at ? { ...group, ...fields } : group));
@@ -92,6 +93,7 @@ function SplitForm({ state, onReload, onDone, onCancel }: { state: SplitState; o
     </section>}
     <footer>
       {archived.length > 0 && <InlineNotice tone="warning" title={t("split.archives", { names: archived.join(", ") })}>{t("split.archivesHelp")}</InlineNotice>}
+      {redrawn && <InlineNotice title={t("split.redraw")}>{t("split.redrawHelp")}</InlineNotice>}
       {save.isError && <InlineNotice tone="error" title={t(conflict ? "split.conflict" : "split.error")} action={conflict ? <Button type="button" size="sm" variant="outline" onClick={() => void onReload().then(save.reset)}>{t("split.reload")}</Button> : undefined}>{t(conflict ? "split.conflictHelp" : "split.errorHelp")}</InlineNotice>}
       <div className="split-actions">
         <Button type="submit" className="min-h-11" disabled={Boolean(problem) || save.isPending || conflict} aria-describedby={problem ? `${formId}-problem` : undefined}>{save.isPending ? <><Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" />{t("split.saving")}</> : t(state.decision ? "split.update" : separate ? "split.create" : "split.keep", { count: groups.length })}</Button>

@@ -3831,6 +3831,8 @@
     "saving": "Salvataggio in corso",
     "cancel": "Annulla",
     "edit": "Modifica suddivisione",
+    "redraw": "I disegni verranno rigenerati",
+    "redrawHelp": "Le modifiche fatte a mano restano nella cronologia delle versioni.",
     "archives": "Processi da archiviare: {{names}}",
     "archivesHelp": "Restano consultabili e ripristinabili dall'archivio.",
     "invalid": {

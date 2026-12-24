@@ -3829,6 +3829,8 @@
     "saving": "Saving",
     "cancel": "Cancel",
     "edit": "Edit breakdown",
+    "redraw": "The drawings will be regenerated",
+    "redrawHelp": "Manual changes stay in the version history.",
     "archives": "Processes to archive: {{names}}",
     "archivesHelp": "They stay available and can be restored from the archive.",
     "invalid": {

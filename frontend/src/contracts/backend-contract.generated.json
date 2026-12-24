@@ -100,6 +100,7 @@
         "project_id": "string",
         "project_name": "string?",
         "readiness": "integer",
+        "split": "ProcessSplitSummary?",
         "stage": "string",
         "status": "string"
       }

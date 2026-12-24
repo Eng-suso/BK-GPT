@@ -42,10 +42,10 @@ export function problemOf(groups: SplitGroup[]): "few" | "blank" | "twin" | null
   return new Set(groups.map(group => plain(group.name))).size < groups.length ? "twin" : null;
 }
 
-/** I processi già nati che la nuova scelta non prevede più. */
+/** I processi già nati che la nuova scelta non prevede più, o i cui passaggi nel frattempo sono cambiati. */
 export function archivedBy(decision: SplitState["decision"], groups: SplitGroup[]): string[] {
   const kept = new Set(groups.map(group => group.phase_ids.join("\n")));
-  return (decision?.processes ?? []).filter(process => !kept.has(process.phase_ids.join("\n"))).map(process => process.name);
+  return (decision?.processes ?? []).filter(process => process.outdated || !kept.has(process.phase_ids.join("\n"))).map(process => process.name);
 }
 
 export type SplitFamily = { origin: ProjectProcess; parts: ProjectProcess[] };

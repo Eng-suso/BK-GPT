@@ -38,6 +38,8 @@ class DecidedProcess(SplitProcess):
     process_id: str
     #: La casella che lo rappresenta nella vista d'insieme.
     node_id: str
+    #: I suoi passaggi, nel processo completo, sono cambiati: riconfermare la suddivisione ne crea uno nuovo.
+    outdated: bool
 
 
 class SplitDecision(BaseModel):

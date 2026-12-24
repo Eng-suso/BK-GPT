@@ -17,7 +17,7 @@ const splitSchema = z.object({
     choice: z.enum(["separate", "single"]),
     detail: z.enum(["phases", "steps"]),
     outdated: z.boolean(),
-    processes: z.array(groupSchema.extend({ process_id: z.string(), node_id: z.string() })),
+    processes: z.array(groupSchema.extend({ process_id: z.string(), node_id: z.string(), outdated: z.boolean() })),
   }).nullable(),
   overview_xml: z.string().nullable(),
 });

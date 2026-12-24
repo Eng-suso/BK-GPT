@@ -229,7 +229,8 @@
       "fase_1"
      ],
      "process_id": "pr1",
-     "node_id": "richiesta_e_approvazione_39923d0419"
+     "node_id": "richiesta_e_approvazione_39923d0419",
+    "outdated": false
     },
     {
      "name": "Ordine e conferma fornitore",
@@ -239,7 +240,8 @@
       "fase_3"
      ],
      "process_id": "pr2",
-     "node_id": "ordine_e_conferma_fornitore_4a9e371f7f"
+     "node_id": "ordine_e_conferma_fornitore_4a9e371f7f",
+    "outdated": false
     },
     {
      "name": "Ricevimento e registrazione merce",
@@ -248,7 +250,8 @@
       "fase_4"
      ],
      "process_id": "pr3",
-     "node_id": "ricevimento_e_registrazione_merce_d9630b91a2"
+     "node_id": "ricevimento_e_registrazione_merce_d9630b91a2",
+    "outdated": false
     },
     {
      "name": "Controllo qualità e accettazione",
@@ -257,7 +260,8 @@
       "fase_5"
      ],
      "process_id": "pr4",
-     "node_id": "controllo_qualit_e_accettazione_b2cf659f07"
+     "node_id": "controllo_qualit_e_accettazione_b2cf659f07",
+    "outdated": false
     },
     {
      "name": "Acquisizione e controllo fattura",
@@ -267,7 +271,8 @@
       "fase_7"
      ],
      "process_id": "pr5",
-     "node_id": "acquisizione_e_controllo_fattura_47f84314b5"
+     "node_id": "acquisizione_e_controllo_fattura_47f84314b5",
+    "outdated": false
     },
     {
      "name": "Proposta e autorizzazione pagamento",
@@ -277,7 +282,8 @@
       "fase_9"
      ],
      "process_id": "pr6",
-     "node_id": "proposta_e_autorizzazione_pagamento_5444f0ebd3"
+     "node_id": "proposta_e_autorizzazione_pagamento_5444f0ebd3",
+    "outdated": false
     }
    ],
    "outdated": false

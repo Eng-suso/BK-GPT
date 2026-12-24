@@ -196,7 +196,10 @@ def test_new_work_in_the_whole_process_is_told_after_the_split(big):
     changed["steps"][0]["label"] = "Rilevare il fabbisogno in reparto"
     with acting_as(big.tenant):
         wd.revise_bpmn_review(f"{big.origin}-bpmn", changed, "Corretto")
-    assert big.split()["decision"]["outdated"] is True
+    decision = big.split()["decision"]
+    assert decision["outdated"] is True
+    # Solo il processo con quel passaggio: riconfermando, gli altri restano gli stessi.
+    assert [one["outdated"] for one in decision["processes"]].count(True) == 1
 
 
 def test_nobody_else_sees_or_splits_it(big):

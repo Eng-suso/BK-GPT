@@ -14,7 +14,7 @@ const proposal = [
 ];
 const decision = (ids: string[][]) => ({
   choice: "separate" as const, detail: "phases" as const, outdated: false,
-  processes: ids.map((phase_ids, index) => ({ name: `Scelto ${index}`, unit: "", phase_ids, process_id: `p${index}`, node_id: `n${index}` })),
+  processes: ids.map((phase_ids, index) => ({ name: `Scelto ${index}`, unit: "", phase_ids, process_id: `p${index}`, node_id: `n${index}`, outdated: false })),
 });
 
 describe("i processi che nascerebbero", () => {
@@ -48,6 +48,8 @@ describe("i processi che nascerebbero", () => {
   it("archivia solo i processi con fasi diverse da prima", () => {
     const before = decision([["f1"], ["f2", "f3"]]);
     expect(archivedBy(before, [{ ...proposal[0], name: "Altro nome" }, proposal[1]])).toEqual([]);
+    before.processes[1].outdated = true;
+    expect(archivedBy(before, proposal)).toEqual(["Scelto 1"]);
     expect(archivedBy(before, [])).toEqual(["Scelto 0", "Scelto 1"]);
   });
 });

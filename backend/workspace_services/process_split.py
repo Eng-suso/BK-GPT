@@ -177,15 +177,15 @@ def _decision(
     # Un processo che il consulente ha poi archiviato o eliminato non e' piu' nella suddivisione.
     living = [(part, one) for part, one in found if one is not None and one["archived_at"] is None]
     overview, node_of = _overview(process["name"], plan, [one for _, one in living])
-    outdated = any(part["fingerprint"] != _fingerprint(plan, part["phase_ids"]) for part in record["parts"])
+    outdated = [part["fingerprint"] != _fingerprint(plan, part["phase_ids"]) for part, _ in living]
     return SplitDecision(
-        choice=record["choice"], detail=record["detail"], outdated=outdated,
+        choice=record["choice"], detail=record["detail"], outdated=any(outdated),
         processes=[
             DecidedProcess(
                 process_id=one["id"], name=one["name"], unit=one["process_area"],
-                phase_ids=part["phase_ids"], node_id=node_of[one["id"]],
+                phase_ids=part["phase_ids"], node_id=node_of[one["id"]], outdated=changed,
             )
-            for part, one in living
+            for (part, one), changed in zip(living, outdated, strict=True)
         ],
     ), overview
 
