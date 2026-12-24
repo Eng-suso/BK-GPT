@@ -6,6 +6,7 @@ import { http } from "@/lib/http";
 import { spreadSchema } from "@/features/process/simulation/eventlog/eventLogTypes";
 import { projectKeys } from "./api";
 import { processHandoffs, type Boundaries, type Handoff } from "./processHandoffs";
+import { useSavedHandoffs, type SavedHandoff } from "./savedHandoffs";
 
 const sideSchema = z.object({ cases: z.number(), linked: z.number(), missing: z.number(), outside: z.number(), uncoded: z.number() });
 const linkSchema = z.object({
@@ -93,8 +94,11 @@ export function useChooseLink(clientId: string, from: string, to: string) {
   });
 }
 
-/** Che cosa dicono i dati di una freccia. `found`: nessuno l'aveva disegnata, la mostrano i dati. */
-export type PassageState = "confirmed" | "found" | "contradicted" | "unverified";
+/**
+ * Che cosa si sa di una freccia. `confirmed`: la mostrano i dati. `found`: la mostrano solo loro, nessuno
+ * l'aveva disegnata. `agreed`: l'ha confermata il consulente, e i dati non la mostrano.
+ */
+export type PassageState = "confirmed" | "found" | "agreed" | "contradicted" | "unverified";
 /** Perche' una freccia non si puo' verificare, o in che modo i dati la smentiscono. */
 export type PassageReason = "reversed" | "no_cases" | "mixed" | "no_code" | "separate" | "no_data" | "failed" | "checking" | null;
 export type Passage = {
@@ -107,15 +111,20 @@ export type Passage = {
   link: ProcessLink | null;
   /** I processi senza dati utilizzabili, quando mancano. */
   missing: ProjectProcess[];
+  /** Il collegamento salvato: da dove viene e che cosa ne ha detto il consulente. */
+  saved: SavedHandoff | null;
 };
 
-export type SetAside = (readonly [ProjectProcess, ProjectProcess])[];
+type Pair = readonly [ProjectProcess, ProjectProcess];
+export type SetAside = Pair[];
 
 /**
- * Le frecce della mappa: quelle suggerite dai nomi, con quello che ne dicono i dati, e quelle che si vedono
- * solo nei dati. Un collegamento che passa da un altro processo non e' una freccia in piu': si conta soltanto.
+ * Le frecce della mappa: quelle suggerite dai nomi o dalla suddivisione di un processo, quelle confermate dal
+ * consulente e quelle che si vedono solo nei dati, ognuna con quello che ne dicono i dati. Una freccia
+ * rifiutata non si disegna, ma si puo' rimettere. Un collegamento che passa da un altro processo non e' una
+ * freccia in piu': si conta soltanto.
  */
-export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], data: ProcessLinks | undefined): { passages: Passage[]; indirect: number; setAside: SetAside } {
+export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], data: ProcessLinks | undefined, saved: SavedHandoff[] = []): { passages: Passage[]; indirect: number; setAside: SetAside; rejected: Pair[] } {
   const byId = new Map(processes.map(process => [process.id, process]));
   const pair = (from: string, to: string) => JSON.stringify([from, to]);
   const events = new Map<string, { from: string; to: string; events: string[] }>();
@@ -124,6 +133,18 @@ export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], d
     item.events.push(label);
     events.set(pair(from, to), item);
   }
+  const decided = new Map(saved.map(item => [pair(item.from_process_id, item.to_process_id), item]));
+  const refused = (from: string, to: string) => decided.get(pair(from, to))?.state === "rejected";
+  const rejected: Pair[] = [];
+  for (const [key, { from_process_id: from, to_process_id: to, state }] of decided) {
+    const [one, other] = [byId.get(from), byId.get(to)];
+    if (!one || !other) continue;
+    if (state !== "rejected") events.set(key, events.get(key) ?? { from, to, events: [] });
+    else {
+      events.delete(key);
+      rejected.push([one, other]);
+    }
+  }
   const links = new Map((data?.links ?? []).map(link => [pair(link.from_process_id, link.to_process_id), link]));
   const separate = new Set((data?.separate ?? []).flatMap(item => [pair(item.process_id, item.other_process_id), pair(item.other_process_id, item.process_id)]));
   const logs = new Map((data?.processes ?? []).map(log => [log.process_id, log]));
@@ -131,7 +152,7 @@ export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], d
   let indirect = 0;
   for (const link of data?.links ?? []) {
     const { from_process_id: from, to_process_id: to } = link;
-    if (!byId.has(from) || !byId.has(to) || events.has(pair(from, to)) || events.has(pair(to, from))) continue;
+    if (!byId.has(from) || !byId.has(to) || refused(from, to) || events.has(pair(from, to)) || events.has(pair(to, from))) continue;
     // Un codice scelto dal consulente resta in vista anche se non collega niente: da qui si corregge.
     if (link.chosen || (link.order === "clear" && !link.through)) events.set(pair(from, to), { from, to, events: [] });
     else if (link.order === "clear") indirect += 1;
@@ -145,7 +166,12 @@ export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], d
     const link = links.get(pair(from.id, to.id)) ?? links.get(pair(to.id, from.id)) ?? null;
     const states = [from, to].map(process => logs.get(process.id)?.state);
     const missing = [from, to].filter((_, index) => states[index] !== "ready");
-    const told = (state: PassageState, reason: PassageReason): Passage => ({ from, to, events: item.events, state, reason, link, missing: data ? missing : [] });
+    const known = decided.get(pair(from.id, to.id)) ?? null;
+    const told = (state: PassageState, reason: PassageReason): Passage => ({
+      from, to, events: item.events, reason, link, missing: data ? missing : [], saved: known,
+      // La parola del consulente vale finche' i dati non mostrano la freccia da soli, o lui non dice il contrario.
+      state: known?.state === "confirmed" && reason !== null && reason !== "separate" ? "agreed" : state,
+    });
     if (!data) passages.push(told("unverified", "checking"));
     else if (separate.has(pair(from.id, to.id))) passages.push(told("contradicted", "separate"));
     else if (link?.order === "clear") passages.push(link.from_process_id === from.id ? told(item.events.length ? "confirmed" : "found", null) : told("contradicted", "reversed"));
@@ -160,27 +186,32 @@ export function readPassages(processes: ProjectProcess[], handoffs: Handoff[], d
     return one && other && !drawn ? [[one, other] as const] : [];
   });
   // Nell'ordine in cui il lavoro passa, lo stesso del disegno.
-  const steps = chainSteps(passages.map(({ from, to }) => ({ from: from.id, to: to.id })));
+  const steps = chainSteps(passages.map(({ from, to, saved: known }) => (known?.goes_back ? { from: to.id, to: from.id } : { from: from.id, to: to.id })));
   passages.sort((one, other) => steps.get(one.from.id)! - steps.get(other.from.id)! || steps.get(one.to.id)! - steps.get(other.to.id)!);
-  return { passages, indirect, setAside };
+  return { passages, indirect, setAside, rejected };
 }
 
 /** Le frecce fra i processi in vista, con quello che ne dicono i dati dell'azienda. */
 export function usePassages(clientId: string, processes: ProjectProcess[], boundaries: Boundaries) {
   const query = useProcessLinks(clientId);
+  const handoffs = useSavedHandoffs(clientId);
+  const read = readPassages(processes, processHandoffs(boundaries), query.data, handoffs.data);
   return {
-    ...readPassages(processes, processHandoffs(boundaries), query.data),
+    ...read,
+    // Se i dati non rispondono lo dice l'avviso sopra l'elenco: nessuna riga resta «in corso».
+    passages: query.isError ? read.passages.map(passage => ({ ...passage, reason: null })) : read.passages,
     logs: new Map((query.data?.processes ?? []).map(log => [log.process_id, log])),
     query,
+    handoffs,
   };
 }
 
-/** Il tono di una freccia: continua se i dati la mostrano, rossa se la smentiscono, tratteggiata se e' solo un nome. */
-export const PASSAGE_TONES = { confirmed: "green", found: "green", contradicted: "red", unverified: undefined } as const;
+/** Il tono di una freccia: continua se i dati la mostrano o il consulente l'ha confermata, rossa se la smentiscono, tratteggiata se e' solo suggerita. */
+export const PASSAGE_TONES = { confirmed: "green", found: "green", agreed: "blue", contradicted: "red", unverified: undefined } as const;
 
 /** Una freccia fra aree ne riassume tante: smentita se una lo e', vista nei dati solo se lo sono tutte. */
 export function weakestState(one: PassageState, other: PassageState): PassageState {
-  const order: PassageState[] = ["contradicted", "unverified", "found", "confirmed"];
+  const order: PassageState[] = ["contradicted", "unverified", "agreed", "found", "confirmed"];
   return order[Math.min(order.indexOf(one), order.indexOf(other))];
 }
 

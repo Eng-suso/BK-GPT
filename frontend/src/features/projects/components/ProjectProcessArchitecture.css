@@ -16,13 +16,15 @@
   border: 1px solid color-mix(in srgb, var(--primary) 17%, var(--border));
 }
 
-/* Vista nei dati: linea piena. Smentita: rossa. Senza tono: solo suggerita dal nome. */
+/* Vista nei dati: verde piena. Confermata dal consulente: blu piena. Smentita: rossa. Senza tono: solo suggerita dal nome. */
 .architecture-legend-line { flex: none; width: 1.5rem; border-top: 1px dashed var(--primary); }
 .architecture-legend-line[data-tone="green"] { border-top: 2px solid var(--teal-700, #17736c); }
+.architecture-legend-line[data-tone="blue"] { border-top: 2px solid var(--primary); }
 .architecture-legend-line[data-tone="red"] { border-top-color: var(--rose-700, #a63358); }
 
 /* Le frecce una per una: che cosa dicono i dati, i casi che lo provano, il codice comune. */
 [data-state="confirmed"], [data-state="found"] { --passage-tone: var(--teal-700, #17736c); }
+[data-state="agreed"] { --passage-tone: var(--primary); }
 [data-state="contradicted"] { --passage-tone: var(--rose-700, #a63358); }
 [data-state="unverified"] { --passage-tone: var(--color-text-secondary); }
 .passage-badge { color: var(--passage-tone); border-color: color-mix(in srgb, var(--passage-tone) 40%, var(--border)); }

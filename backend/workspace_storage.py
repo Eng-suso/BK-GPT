@@ -164,6 +164,32 @@ class WorkspaceMacroProcessMember(WorkspaceBase):
     macro_process: Mapped[WorkspaceMacroProcess] = relationship(lazy="joined")
 
 
+class WorkspaceProcessHandoff(WorkspaceBase):
+    """Un processo passa il lavoro a un altro: da dove si sa, e che cosa ne ha detto il consulente (ADR-002, F2)."""
+
+    __tablename__ = "workspace_process_handoffs"
+    __table_args__ = (
+        CheckConstraint("state IN ('suggested', 'confirmed', 'rejected')", name="ck_process_handoff_state"),
+        CheckConstraint("origin IN ('split', 'name', 'consultant')", name="ck_process_handoff_origin"),
+        CheckConstraint("from_process_id <> to_process_id", name="ck_process_handoff_two_processes"),
+    )
+
+    from_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    to_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    state: Mapped[str] = mapped_column(String, nullable=False)
+    origin: Mapped[str] = mapped_column(String, nullable=False)
+    #: Il lavoro torna a un processo che viene prima: un respinto, una correzione.
+    goes_back: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    #: I nomi degli eventi che collegavano i due disegni quando si e' deciso.
+    events_json: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceImpactReviewAction(WorkspaceBase):
     """Consultant hypotheses and follow-ups, separate from the As-Is authority."""
 

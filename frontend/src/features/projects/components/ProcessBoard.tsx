@@ -127,24 +127,28 @@ export function ProcessBoard({
 
     const keysOf = new Map<string, string[]>();
     for (const item of items) keysOf.set(item.id, [...(keysOf.get(item.id) ?? []), item.key]);
-    const joined = new Map<string, { from: string; to: string; state: Passage["state"]; labels: string[] }>();
-    for (const { from: source, to: target, events, state, link } of passages) {
+    const joined = new Map<string, { from: string; to: string; state: Passage["state"]; back: boolean; labels: string[] }>();
+    for (const { from: source, to: target, events, state, link, saved: kept } of passages) {
       const [from, to] = [source, target].map((process) => {
         const area = placementKey(process.processArea ?? "");
         return betweenGroups ? (area ? groupKey(area) : undefined) : keysOf.get(process.id)?.[0];
       });
       if (!from || !to || from === to) continue;
       const key = `${from}→${to}`;
-      const known = joined.get(key) ?? { from, to, state, labels: [] };
+      const known = joined.get(key) ?? { from, to, state, back: true, labels: [] };
+      known.back &&= kept?.goes_back ?? false;
       known.state = weakestState(known.state, state);
       // Nella rete dei processi una freccia vista nei dati dice l'attesa: il nome del passaggio sta nell'elenco sotto.
       const waited = view === "dependencies" && PASSAGE_TONES[state] === "green" && link?.wait ? [formatDuration(link.wait.typical, lang)] : null;
-      for (const name of waited ?? (events.length ? events : [t("passages.state.found")])) {
+      for (const name of waited ?? (events.length ? events : state === "found" ? [t("passages.state.found")] : [])) {
         if (!known.labels.some((label) => placementKey(label) === placementKey(name))) known.labels.push(name);
       }
       joined.set(key, known);
     }
-    const links = [...joined.values()].map(({ from, to, state, labels }): BoardLink => ({ from, to, label: labels.join(" · "), tone: PASSAGE_TONES[state] }));
+    const links = [...joined.values()].map(({ from, to, state, back, labels }): BoardLink => ({
+      // Senza un evento o un'attesa da dire, lo stato lo dice gia' il tratto.
+      from, to, back, quiet: !labels.length, label: labels.join(" · ") || t(`passages.state.${state}`), tone: PASSAGE_TONES[state],
+    }));
     return { groups, items, links };
   }, [processes, macros, grouping, passages, betweenGroups, hrefOf, focusId, view, lang, t]);
 

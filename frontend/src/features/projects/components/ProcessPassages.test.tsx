@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectProcess } from "@/contracts/workspace";
 import { i18n } from "@/lib/i18n";
 import type { Passage, ProcessLink, ProcessLog, SetAside } from "../processLinks";
+import type { SavedHandoff } from "../savedHandoffs";
 
 const http = vi.fn();
 vi.mock("@/lib/http", async () => {
@@ -27,11 +28,13 @@ const link: ProcessLink = {
   sent: side({ missing: 15, outside: 5 }), received: side({ missing: 20 }), after: 1100, during: 73, before: 7,
   wait: { cases: 1100, typical: 50 * HOUR, average: 60 * HOUR, p90: 9 * 24 * HOUR }, through: null,
 };
-const confirmed: Passage = { from: buy, to: store, events: ["Ordine emesso"], state: "confirmed", reason: null, link, missing: [] };
+const confirmed: Passage = { from: buy, to: store, events: ["Ordine emesso"], state: "confirmed", reason: null, link, missing: [], saved: null };
 
-function show(passage: Passage, known = logs, setAside: SetAside = []) {
+const saved = (state: SavedHandoff["state"]): SavedHandoff => ({ from_process_id: "buy", to_process_id: "store", state, origin: "name", goes_back: false, missing_events: [] });
+
+function show(passage: Passage, known = logs, setAside: SetAside = [], rejected: SetAside = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} setAside={setAside} logs={known} /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter><PassageList clientId="acme" passages={[passage]} indirect={0} setAside={setAside} rejected={rejected} logs={known} /></MemoryRouter></QueryClientProvider>);
   return userEvent.setup();
 }
 
@@ -116,6 +119,43 @@ describe("PassageList", () => {
   it("links to the upload of the process that has no data", () => {
     show({ ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] }, new Map([...logs, ["store", { ...logs.get("store")!, state: "no_log" as const }]]));
     expect(screen.getByRole("link", { name: "Carica i dati di Magazzino" })).toHaveAttribute("href", "/projects/p1/processes/store/simulation/workspace?panel=eventLog");
+  });
+
+  it("lets the consultant confirm a link that has no data, and take it back", async () => {
+    http.mockRejectedValueOnce(new Error("rete")).mockResolvedValue(undefined);
+    const bare: Passage = { ...confirmed, state: "unverified", reason: "no_data", link: null, missing: [store] };
+    const user = show(bare);
+    await user.click(screen.getByRole("button", { name: "Conferma: Acquisti → Magazzino" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("La scelta non è stata salvata");
+    await user.click(screen.getByRole("button", { name: "Conferma: Acquisti → Magazzino" }));
+    expect(http).toHaveBeenLastCalledWith("/v1/workspace/clients/acme/process-handoffs/buy/store", { method: "PUT", body: { state: "confirmed" } });
+  });
+
+  it("shows a confirmation as the consultant's word and undoes it", async () => {
+    http.mockResolvedValue(undefined);
+    const user = show({ ...confirmed, state: "agreed", reason: "no_code", link: null, saved: saved("confirmed") });
+    expect(screen.getByText("Confermato dal consulente")).toBeVisible();
+    expect(screen.getByText(/Confermati dal consulente: 1\./)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Annulla conferma: Acquisti → Magazzino" }));
+    expect(http).toHaveBeenCalledWith("/v1/workspace/clients/acme/process-handoffs/buy/store", { method: "DELETE" });
+  });
+
+  it("rejects a link, moves the focus to the list, and restores one", async () => {
+    http.mockResolvedValue(undefined);
+    const user = show(confirmed, logs, [], [[store, process("pay", "Pagamenti")]]);
+    await user.click(screen.getByRole("button", { name: "Rifiuta: Acquisti → Magazzino" }));
+    expect(http).toHaveBeenLastCalledWith("/v1/workspace/clients/acme/process-handoffs/buy/store", { method: "PUT", body: { state: "rejected" } });
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Collegamenti fra processi" })).toHaveFocus());
+    expect(screen.getByText(/Collegamento rifiutato: Magazzino → Pagamenti/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Ripristina: Magazzino → Pagamenti" }));
+    expect(http).toHaveBeenLastCalledWith("/v1/workspace/clients/acme/process-handoffs/store/pay", { method: "DELETE" });
+  });
+
+  it("says why a confirmed link needs confirming again, and where a split one comes from", () => {
+    show({ ...confirmed, events: [], state: "unverified", reason: "no_code", link: null, saved: { ...saved("suggested"), missing_events: ["Ordine emesso"] } });
+    expect(screen.getByText("Evento «Ordine emesso» non più presente nei disegni: collegamento da confermare di nuovo.")).toBeVisible();
+    show({ ...confirmed, events: [], state: "unverified", reason: "no_code", link: null, saved: { ...saved("suggested"), origin: "split" } });
+    expect(screen.getByText("Ricavato dalla suddivisione del processo.")).toBeVisible();
   });
 
   it("reads in English too", async () => {

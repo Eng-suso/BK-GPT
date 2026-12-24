@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupKey, itemKey, layoutBoard, minimumGroup, placeLabel, routeLink, type Box } from "./boardLayout";
+import { groupKey, itemKey, LANE, layoutBoard, minimumGroup, placeLabel, routeLink, type Box } from "./boardLayout";
 
 const groups = [{ id: "acquisti" }, { id: "logistica" }, { id: "vendite" }];
 const items = [
@@ -81,5 +81,21 @@ describe("links", () => {
     const route = routeLink(from, { x: 400, y: 0, w: 100, h: 50 });
     const first = placeLabel(route, "Ordine", []);
     expect(overlap(first, placeLabel(route, "Merce", [first]))).toBe(false);
+  });
+
+  it("draws a return without letting it decide who comes first", () => {
+    const row = ["c", "a", "b"].map((id) => ({ key: itemKey(null, id), groupId: null }));
+    const [c, a, b] = row.map((item) => item.key);
+    const links = [{ from: a, to: b, label: "" }, { from: b, to: c, label: "" }, { from: c, to: a, label: "", back: true }, { from: b, to: a, label: "", back: true }];
+    const boxes = layoutBoard({ groups: [], items: row, links, width: 1100 });
+    expect(boxes[a].x).toBeLessThan(boxes[b].x);
+    expect(boxes[b].x).toBeLessThan(boxes[c].x);
+  });
+
+  it("keeps the way there and the way back apart", () => {
+    for (const other of [{ x: 400, y: 0, w: 100, h: 50 }, { x: 0, y: 400, w: 100, h: 50 }]) {
+      const [there, back] = [routeLink(from, other, [], -LANE).at(0.5), routeLink(other, from, [], LANE).at(0.5)];
+      expect(Math.hypot(there.x - back.x, there.y - back.y)).toBeCloseTo(LANE * 2);
+    }
   });
 });
