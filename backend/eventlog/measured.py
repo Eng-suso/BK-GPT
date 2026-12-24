@@ -163,8 +163,10 @@ def activity_durations(
         if not element or event.start is None:
             continue
         start, end = local(event.start), local(event.end)
-        clock[element].append(max(0.0, (end - start).total_seconds()))
-        worked[element] += calendar.between(start, end)
+        clock[element].append(max(0.0, (end - start).total_seconds() - event.paused()))
+        worked[element] += calendar.between(start, end) - sum(
+            calendar.between(local(since), local(until)) for since, until in event.pauses
+        )
         if not (calendar.open_at(start) and calendar.open_at(end)):
             outside[element] += 1
         if start.time() != time(0) or end.time() != time(0):

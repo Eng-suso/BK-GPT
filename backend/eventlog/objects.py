@@ -50,6 +50,8 @@ class ObjectEvent(NamedTuple):
     resource: str | None = None
     role: str | None = None
     cost: float | None = None
+    # Le sospensioni fra inizio e fine, se il log le registra: in quei periodi non si lavorava.
+    pauses: tuple[tuple[datetime, datetime], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,7 +197,7 @@ def project(log: ObjectLog, object_type: str) -> Projection:
     events = tuple([
         CanonicalEvent(
             case, event.activity, event.end, event.start, event.enabled, event.resource, event.role, event.cost,
-            event.attributes, event.source_row,
+            event.attributes, event.source_row, event.pauses,
         )
         for event, cases in zip(log.events, viewed, strict=True) for case in cases
     ])

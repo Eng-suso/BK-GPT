@@ -7,8 +7,8 @@ conteggio e le prime righe del file in cui succede.
 
 Due forme di timestamp:
 - ``start`` + ``end``: una riga per esecuzione, con inizio e fine;
-- ``timestamp`` + ``lifecycle``: una riga per transizione (start/complete), come
-  in XES; le coppie si ricompongono per caso e attivita', in ordine.
+- ``timestamp`` + ``lifecycle``: una riga per passaggio (pianificata, avviata, sospesa,
+  completata...), come in XES; le esecuzioni si ricompongono in ``lifecycle.py``.
 Con solo ``end`` (o solo transizioni complete) l'inizio resta ignoto.
 """
 
@@ -17,7 +17,7 @@ from __future__ import annotations
 import gc
 import re
 import threading
-from collections import defaultdict
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
+from backend.eventlog.lifecycle import LifecycleState, Phase, executions, phase_of
 from backend.eventlog.linked import LinkedRows
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
 from backend.eventlog.objects import EventObject, ObjectEvent, ObjectLog, ObjectRef, ObjectType, loss, object_log, project
@@ -35,8 +36,6 @@ from backend.eventlog.ocel import Broken
 from backend.eventlog.readers import FIRST_ROW, PROGRESS_ROWS, OnProgress, Table
 
 AttributeType = Literal["number", "text", "category", "date"]
-_START_WORDS = {"start", "begin", "started", "inizio", "avvio"}
-_COMPLETE_WORDS = {"complete", "completed", "end", "fine", "completato"}
 _SAMPLE_ROWS = 5
 
 
@@ -100,6 +99,13 @@ class Period(_Spec):
         return self
 
 
+class LifecycleValue(_Spec):
+    """Che cosa significa un valore della colonna del ciclo di vita, quando lo decide il consulente."""
+
+    value: str = Field(max_length=200)
+    phase: Phase
+
+
 class ColumnMapping(_Spec):
     """Che cosa significa ogni colonna della tabella."""
 
@@ -111,6 +117,8 @@ class ColumnMapping(_Spec):
     enable: str | None = None
     timestamp: str | None = None
     lifecycle: str | None = None
+    # Solo i valori con un significato diverso da quello dello standard.
+    lifecycle_values: tuple[LifecycleValue, ...] = Field(default=(), max_length=100)
     resource: str | None = None
     role: str | None = None
     cost: str | None = None
@@ -140,6 +148,8 @@ class ColumnMapping(_Spec):
             raise ValueError("il ciclo di vita si usa con la colonna timestamp, non con inizio e fine")
         if by_transition and self.start:
             raise ValueError("con timestamp e ciclo di vita non serve la colonna di inizio")
+        if self.lifecycle_values and not self.lifecycle:
+            raise ValueError("i valori del ciclo di vita servono solo con la sua colonna")
         names = [a.name for a in self.case_attributes + self.event_attributes]
         duplicated = sorted({n for n in names if names.count(n) > 1})
         if duplicated:
@@ -184,6 +194,10 @@ IssueCode = Literal[
     "possible_duplicate",
     "merged_duplicate",
     "unpaired_start",
+    "never_started",
+    "interrupted",
+    "cancelled",
+    "out_of_sequence",
     "unknown_lifecycle",
     "unreadable_number",
     "unreadable_date",
@@ -217,7 +231,11 @@ _MESSAGES: dict[IssueCode, str] = {
     "possible_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa, ma altri dati diversi: tenuti tutti.",
     "merged_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, per scelta del consulente.",
     "unpaired_start": "Inizi senza completamento: esecuzioni non concluse, escluse.",
-    "unknown_lifecycle": "Valori del ciclo di vita diversi da inizio/completamento: righe escluse.",
+    "never_started": "Attività pianificate e mai avviate: escluse.",
+    "interrupted": "Attività avviate e interrotte prima del completamento: escluse.",
+    "cancelled": "Attività annullate prima dell'avvio: escluse.",
+    "out_of_sequence": "Passaggi del ciclo di vita senza un'attività in corso a cui riferirsi: ignorati.",
+    "unknown_lifecycle": "Valori del ciclo di vita senza un significato assegnato: righe escluse.",
     "unreadable_number": "Numeri non leggibili: valore lasciato vuoto.",
     "unreadable_date": "Date negli attributi non leggibili: valore lasciato vuoto.",
     "case_attribute_conflict": "Attributo del caso con valori diversi nello stesso caso: tenuto il primo.",
@@ -240,7 +258,8 @@ _MESSAGES: dict[IssueCode, str] = {
 }
 _EXCLUDING: set[IssueCode] = {
     "missing_case_id", "missing_activity", "missing_timestamp", "unreadable_timestamp",
-    "end_before_start", "duplicate_event", "merged_duplicate", "unpaired_start", "unknown_lifecycle",
+    "end_before_start", "duplicate_event", "merged_duplicate", "unpaired_start", "never_started", "interrupted",
+    "cancelled", "out_of_sequence", "unknown_lifecycle",
     "dropped_outside_period", "dropped_cut", "repeated_event_id",
 }
 
@@ -268,6 +287,8 @@ class QualityReport:
     #: Prima e ultima data senza quelle isolate: il periodo da proporre al consulente.
     usual_start: datetime | None = None
     usual_end: datetime | None = None
+    #: Ogni valore della colonna del ciclo di vita, dal piu' frequente.
+    lifecycle: tuple[LifecycleState, ...] = ()
     #: I tipi di oggetto del log, il caso per primo.
     objects: tuple[ObjectType, ...] = ()
 
@@ -391,7 +412,10 @@ def apply_mapping(
 
     # Due elenchi paralleli e non coppie: su un milione di righe un oggetto in piu' per riga si sente.
     raw: list[ObjectEvent] = []
-    transitions: list[str | None] = []
+    steps: list[Phase] = []
+    meanings: dict[str, Phase] = {item.value: item.phase for item in mapping.lifecycle_values}
+    phases: dict[str, Phase | None] = {}
+    lifecycle_rows: Counter[str] = Counter()
     case_type = mapping.case_type()
     objects: dict[ObjectRef, dict[str, AttributeValue]] = {ref: {} for ref in linked.refs.values()} if linked else {}
     # Gli eventi con gli stessi oggetti condividono lo stesso riferimento, non una copia a testa.
@@ -441,16 +465,16 @@ def apply_mapping(
                 issues.add("unreadable_timestamp", line)
                 continue
 
-        transition: str | None = None
+        phase: Phase = "complete"
         if mapping.lifecycle:
-            lifecycle = cell(row, mapping.lifecycle).lower()
-            if lifecycle in _START_WORDS:
-                transition = "start"
-            elif lifecycle in _COMPLETE_WORDS or lifecycle == "":
-                transition = "complete"
-            else:
+            written = cell(row, mapping.lifecycle)
+            if written not in phases:
+                phases[written] = phase_of(written, meanings)
+            lifecycle_rows[written] += 1
+            if (meaning := phases[written]) is None:
                 issues.add("unknown_lifecycle", line)
                 continue
+            phase = meaning
 
         # Una riga e' una copia solo se e' uguale in tutte le colonne del file, anche in
         # quelle non mappate: due consegne registrate insieme differiscono magari solo li'.
@@ -509,9 +533,9 @@ def apply_mapping(
             cost=cost,
             attributes=attributes,
         ))
-        transitions.append(transition)
+        steps.append(phase)
 
-    happened = _pair_transitions(raw, transitions, issues, by_case=linked is None) if mapping.lifecycle else raw
+    happened = executions(raw, steps, issues.add, by_case=linked is None) if mapping.lifecycle else raw
     outside: set[int] = set()
     if linked is not None:
         outside = {event.source_row for event in happened if all(one.object.type != case_type for one in event.objects)}
@@ -541,6 +565,7 @@ def apply_mapping(
     report = _report(table, log, issues, usual)
     if linked is not None and "repeated_event_id" in linked.broken:
         report.rows_read += linked.broken["repeated_event_id"].count
+    report.lifecycle = tuple([LifecycleState(value, count, phases[value]) for value, count in lifecycle_rows.most_common()])
     report.objects = _object_types(whole, mapping, {event.source_row for event in events} | outside, linked)
     return log, report
 
@@ -609,43 +634,6 @@ def _covered_events(
         if case in at_end:
             issues.add("cut_at_end", kept[case][-1].source_row or 0)
     return events, usual
-
-
-def _pair_transitions(
-    raw: list[ObjectEvent], transitions: list[str | None], issues: _Issues, *, by_case: bool
-) -> list[ObjectEvent]:
-    """Ricompone start/complete per caso e attivita', nell'ordine del tempo.
-
-    Senza ``by_case`` il file elenca lui gli oggetti di ogni evento: inizio e fine devono riguardare gli stessi.
-    """
-    open_starts: dict[tuple[EventObject | tuple[EventObject, ...], str], list[ObjectEvent]] = defaultdict(list)
-    events: list[ObjectEvent] = []
-    for event, transition in sorted(zip(raw, transitions, strict=True), key=lambda item: (item[0].end, item[0].source_row)):
-        # Il caso e' sempre il primo; gli altri oggetti possono comparire solo alla fine.
-        key = (event.objects[0] if by_case else event.objects, event.activity)
-        if transition == "start":
-            open_starts[key].append(event)
-        elif open_starts[key]:
-            events.append(_started(event, open_starts[key].pop(0)))
-        else:
-            events.append(event)
-    for pending in open_starts.values():
-        for event in pending:
-            issues.add("unpaired_start", event.source_row)
-    return events
-
-
-def _started(event: ObjectEvent, start: ObjectEvent) -> ObjectEvent:
-    """Il completamento con l'inizio dell'altra riga, e i dati che solo quella aveva."""
-    return event._replace(
-        start=start.end,
-        objects=event.objects if event.objects == start.objects else tuple(dict.fromkeys(event.objects + start.objects)),
-        enabled=event.enabled or start.enabled,
-        resource=event.resource or start.resource,
-        role=event.role or start.role,
-        cost=event.cost if event.cost is not None else start.cost,
-        attributes={**start.attributes, **event.attributes},
-    )
 
 
 def _repeated_events(

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.bpmn_match import MatchReason
 from backend.eventlog.documents import Outcome as DocumentOutcome
+from backend.eventlog.lifecycle import Phase
 from backend.eventlog.links import Order as LinkOrder
 from backend.eventlog.mapping import ColumnMapping, IssueCode
 
@@ -127,6 +128,14 @@ class QualityIssueResponse(BaseModel):
     excludes_rows: bool
 
 
+class LifecycleStateResponse(BaseModel):
+    """Un valore della colonna del ciclo di vita, e il significato con cui e' stato letto."""
+
+    value: str
+    rows: int
+    phase: Phase | None
+
+
 class QualityReportResponse(BaseModel):
     rows_read: int
     rows_excluded: int
@@ -141,6 +150,7 @@ class QualityReportResponse(BaseModel):
     # Il periodo senza le date isolate; assente nei report salvati prima che si calcolasse.
     usual_start: datetime | None = None
     usual_end: datetime | None = None
+    lifecycle: list[LifecycleStateResponse] = Field(default_factory=list)
 
 
 class ActivityMatchResponse(BaseModel):

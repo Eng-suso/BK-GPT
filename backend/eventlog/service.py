@@ -45,6 +45,7 @@ from backend.schemas.eventlog import (
     EventLogPreviewResponse,
     EventLogResponse,
     EventLogTimingsResponse,
+    LifecycleStateResponse,
     MeasuredParameterResponse,
     MeasuredParametersResponse,
     ObjectTypeChoice,
@@ -196,6 +197,7 @@ def apply_mapping(
             ],
             usual_start=quality.usual_start,
             usual_end=quality.usual_end,
+            lifecycle=[LifecycleStateResponse(value=one.value, rows=one.rows, phase=one.phase) for one in quality.lifecycle],
         ),
         activities=ActivityMatchReportResponse(
             bpmn_version_id=bpmn_version_id,

@@ -701,6 +701,18 @@ def test_an_object_log_goes_from_the_file_to_the_database_and_back_out(client):
     assert client.get(f"/v1/workspace/event-logs/{log['id']}/ocel", headers=_tenant()).status_code == 404
 
 
+def test_a_process_drawn_from_an_object_log_has_its_own_object_log(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers), OCEL, "acquisti.json").json()
+    address = f"/v1/workspace/event-logs/{log['id']}"
+    assert client.post(f"{address}/mapping", json={"mapping": OCEL_MAPPING}, headers=headers).status_code == 200
+    drawn = client.post(f"{address}/processes", json={"name": "Ordini"}, headers=headers)
+    assert drawn.status_code == 201, drawn.text
+    part = drawn.json()["event_log"]
+    assert (part["format"], part["name"], part["row_count"], part["status"]) == ("ocel-json", "acquisti.json", 5, "mapped")
+    assert part["columns"] == log["columns"]
+
+
 def test_a_table_leaves_as_an_object_log_only_after_its_columns_are_chosen(client):
     headers = _tenant()
     process_id = _process(client, headers)

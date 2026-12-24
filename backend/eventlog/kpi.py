@@ -12,6 +12,8 @@ confronto. Cio' che un log reale non sa non diventa zero:
   lavorazione, quindi tutte e due sono assenti. Se l'inizio c'e' solo su una parte
   degli eventi si misurano dove c'e': per attivita' sugli eventi che lo hanno, per
   il processo sui casi che lo hanno su ogni evento (``timedCases``);
+- **sospensioni**: il tempo fra una sospensione e la ripresa e' attesa, non lavorazione
+  (``paused``), se il log le registra;
 - **utilizzo**: senza calendari di disponibilita' non si misura: assente;
 - **costo**: somma dei costi degli eventi se la colonna e' mappata, altrimenti assente.
 """
@@ -51,6 +53,7 @@ def to_log_events(log: EventLog) -> list[LogEvent]:
                 start=start if start is not None else enable,
                 end=end,
                 resource=event.resource or "",
+                paused=event.paused(),
             ))
             previous_end = end if previous_end is None else max(previous_end, end)
     return events
@@ -92,6 +95,8 @@ def summarize(log: EventLog, name_to_element_id: dict[str, str] | None = None) -
     summary["timing"] = timing(log)
     if summary["timing"] != "start_and_end":
         _keep_measured_times(summary, log, timed)
+    if any(event.pauses for event in log.events):
+        summary["paused"] = {"avg": sum(event.paused for event in timed) / len(log.cases())}
     summary["firstEnableObserved"] = all(events[0].enabled is not None for events in log.cases().values())
     summary["enablementObserved"] = all(event.enabled is not None for event in log.events)
     summary["source"] = log.origin
