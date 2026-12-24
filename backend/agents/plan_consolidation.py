@@ -1350,7 +1350,9 @@ def unify_within_phases(
     Side effects:
         Una chiamata al modello per ogni fase con almeno due voci, in parallelo.
     """
-    data = consolidation.process.model_dump(mode="json")
+    # Le fasi si restituiscono a parte, gia' senza i passaggi assorbiti: dentro il
+    # piano sarebbero riferimenti rotti, e la riscrittura si annullerebbe.
+    data = consolidation.process.model_dump(mode="json", exclude={"structure"})
     alias = {old: item.id for item in consolidation.unified for old in item.absorbed_ids if item.kind != "actor"}
     alias |= {item["to_id"]: item["from_id"] for item in consolidation.handoffs if item["to_id"] not in _node_ids(data)}
     voices: dict[str, list[str]] = {}

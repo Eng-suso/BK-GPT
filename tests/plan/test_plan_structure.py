@@ -227,6 +227,7 @@ def test_doubles_the_first_reading_missed_are_found_phase_by_phase():
     origins = {f"step:{item}": [f"voce {item}"] for item in ids}
     first = consolidate_plan(_same_request(ids), process_name="Acquisti", origins=origins)
     phases = [ProcessPhase(id="f1", label="Richiesta", step_ids=ids[:2]), ProcessPhase(id="f2", label="Ordine", step_ids=ids[2:])]
+    first.process.structure = ProcessStructure(phases=phases)
     asked = []
 
     def unifier(request):
