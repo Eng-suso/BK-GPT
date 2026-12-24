@@ -128,6 +128,49 @@
       ]
     },
     {
+      "id": "pdc2025",
+      "title": "Process Discovery Contest 2025: 288 log di addestramento, 96 coppie di prova, verità e modelli",
+      "mode": "fetch",
+      "license": "CC0-1.0",
+      "source": "https://doi.org/10.4121/7212a73a-1eac-4a08-8c01-973dca020822.v1",
+      "files": [
+        {
+          "file": "Training Logs.zip",
+          "url": "https://data.4tu.nl/file/7212a73a-1eac-4a08-8c01-973dca020822/fcbc8d2f-42cf-4349-bb81-7f3e43ffef02",
+          "md5": "445adf204e43ddfa8589c86a36eeb0a6",
+          "bytes": 8530906
+        },
+        {
+          "file": "Test Logs.zip",
+          "url": "https://data.4tu.nl/file/7212a73a-1eac-4a08-8c01-973dca020822/a75fba8e-dc91-4e60-a998-c355eb95d215",
+          "md5": "9417b099e0c6d9620ee113f8d42a5d93",
+          "bytes": 3206564
+        },
+        {
+          "file": "Base Logs.zip",
+          "url": "https://data.4tu.nl/file/7212a73a-1eac-4a08-8c01-973dca020822/5b9f6ee5-c5d2-4a48-b5bc-43a3773be34e",
+          "md5": "59918d57b7f13e6f186fcf6899c97389",
+          "bytes": 3205758
+        },
+        {
+          "file": "Ground Truth Logs.zip",
+          "url": "https://data.4tu.nl/file/7212a73a-1eac-4a08-8c01-973dca020822/387a4851-022b-404a-b832-ff3cc3fd6a90",
+          "md5": "32a18818fe437c2f6be5c2dec9dd540e",
+          "bytes": 3352152
+        },
+        {
+          "file": "Models.zip",
+          "url": "https://data.4tu.nl/file/7212a73a-1eac-4a08-8c01-973dca020822/8d96cf23-af49-4dbc-8a23-8786d341aba4",
+          "md5": "db5d0e9cce7cd583f546c2b08a8fefaa",
+          "bytes": 653582
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: discovery e aderenza di DeliR contro i risultati ufficiali del concorso"
+      ]
+    },
+    {
       "id": "bpic2013-incidents",
       "title": "BPI Challenge 2013, incidenti (Volvo IT)",
       "mode": "fetch",
