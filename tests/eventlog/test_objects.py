@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import random
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from pydantic import ValidationError
 
-from backend.eventlog.mapping import ColumnMapping, apply_mapping
+from backend.eventlog.mapping import ColumnMapping, ObjectColumn, Period, apply_mapping
 from backend.eventlog.objects import (
     Cardinality,
     EventObject,
@@ -17,6 +18,7 @@ from backend.eventlog.objects import (
     ObjectLink,
     ObjectLog,
     ObjectRef,
+    ObjectType,
     Relation,
     UnknownObjectType,
     cardinalities,
@@ -205,3 +207,72 @@ def test_a_file_without_usable_rows_is_an_empty_log():
 
     assert log.events == ()
     assert quality.events == 0
+
+
+# --------------------------------------------------------------------------- #
+# Dal file del consulente
+# --------------------------------------------------------------------------- #
+
+FILE = Table(("ordine", "passo", "fine", "fattura", "fornitore"), (
+    ("o1", "Crea ordine", "2026-01-05T09:00", "", "f"),
+    ("o1", "Registra fattura", "2026-01-06T09:00", "100", "f"),
+    ("o1", "Registra fattura", "2026-01-07T09:00", "101", "f"),
+    ("o2", "Crea ordine", "2026-01-05T10:00", "", "f"),
+    ("o2", "Registra fattura", "2026-01-08T09:00", "100", "f"),
+    ("o3", "Crea ordine", "2026-01-05T11:00", "", ""),
+))
+PLAIN = ColumnMapping(case_id=("ordine",), activity=("passo",), end="fine")
+WITH_OBJECTS = PLAIN.model_copy(update={"objects": (
+    ObjectColumn(column="fattura", name="Fattura"), ObjectColumn(column="fornitore", name="Fornitore"),
+)})
+
+
+def test_the_objects_of_a_file_are_counted_and_the_case_view_does_not_change():
+    plain, without = apply_mapping(FILE, PLAIN)
+    log, quality = apply_mapping(FILE, WITH_OBJECTS)
+
+    assert without.objects == ()
+    assert log.events == plain.events
+    assert quality.objects == (
+        # o1 ha due fatture: vista per ordine, la stessa attività mescola due storie.
+        ObjectType("ordine", True, ("ordine",), 3, 6, Loss(mixed_cases={"Fattura": 1})),
+        # La fattura 100 è di due ordini.
+        ObjectType("Fattura", False, ("fattura",), 2, 3, Loss(left_out=3, mixed_cases={"ordine": 1})),
+        ObjectType("Fornitore", False, ("fornitore",), 1, 5, Loss(left_out=1, mixed_cases={"Fattura": 1, "ordine": 1})),
+    )
+
+
+def test_excluded_cases_take_their_objects_with_them():
+    _, quality = apply_mapping(FILE, WITH_OBJECTS.model_copy(update={"period": Period(until=date(2026, 1, 7))}))
+
+    assert quality.cases == 2
+    assert {one.name: (one.objects, one.events) for one in quality.objects} == {"ordine": (2, 4), "Fattura": (2, 2), "Fornitore": (1, 3)}
+
+
+def test_a_start_and_its_end_are_one_event_even_if_only_one_names_the_invoice():
+    table = Table(("ordine", "passo", "quando", "fase", "fattura"), (
+        ("o1", "Paga", "2026-01-05T09:00", "start", ""),
+        ("o1", "Paga", "2026-01-05T10:00", "complete", "100"),
+        ("o1", "Paga", "2026-01-06T09:00", "start", "101"),
+        ("o1", "Paga", "2026-01-06T10:00", "complete", ""),
+    ))
+    mapping = ColumnMapping(
+        case_id=("ordine",), activity=("passo",), timestamp="quando", lifecycle="fase",
+        objects=(ObjectColumn(column="fattura", name="Fattura"),),
+    )
+
+    log, quality = apply_mapping(table, mapping)
+
+    assert [(e.start is not None, e.source_row) for e in log.events] == [(True, 3), (True, 5)]
+    assert [(one.name, one.objects, one.events) for one in quality.objects] == [("ordine", 1, 2), ("Fattura", 2, 2)]
+
+
+@pytest.mark.parametrize(("objects", "problem"), [
+    ([{"column": "fattura", "name": "ordine"}], "stesso nome"),
+    ([{"column": "fattura", "name": "X"}, {"column": "fornitore", "name": "X"}], "stesso nome"),
+    ([{"column": "ordine", "name": "Pratica"}], "già un oggetto"),
+    ([{"column": "fattura", "name": f"n{number}"} for number in range(21)], "20"),
+])
+def test_object_choices_that_make_no_sense_are_refused(objects, problem):
+    with pytest.raises(ValidationError, match=problem):
+        ColumnMapping.model_validate({**PLAIN.model_dump(), "objects": objects})

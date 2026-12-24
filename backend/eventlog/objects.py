@@ -163,6 +163,19 @@ class Projection:
     loss: Loss
 
 
+@dataclass(frozen=True, slots=True)
+class ObjectType:
+    """Un tipo di oggetto del log: quanti sono e che cosa succede scegliendolo come punto di vista."""
+
+    name: str
+    #: E' il caso scelto dal consulente: da qui lo guardano oggi tutti i motori.
+    is_case: bool
+    columns: tuple[str, ...]
+    objects: int
+    events: int
+    loss: Loss
+
+
 class UnknownObjectType(ValueError):
     """Il log non ha oggetti di questo tipo."""
 
@@ -176,34 +189,38 @@ def project(log: ObjectLog, object_type: str) -> Projection:
     attributes = {ref.id: values for ref, values in log.objects.items() if ref.type == object_type}
     if not attributes:
         raise UnknownObjectType(f"Il log non contiene oggetti di tipo «{object_type}».")
+    events = tuple([_seen_from(case, event) for event in log.events for case in _cases(event, object_type)])
+    present = {event.case_id for event in events}
+    return Projection(EventLog(
+        origin=log.origin,
+        events=events,
+        case_attributes={case: values for case, values in attributes.items() if values and case in present},
+        source_name=log.source_name,
+    ), loss(log, object_type))
+
+
+def loss(log: ObjectLog, object_type: str) -> Loss:
     left_out = copied = copies = 0
     seen: dict[tuple[str, str, str], frozenset[str]] = {}
     mixed: dict[str, set[str]] = defaultdict(set)
-    events: list[CanonicalEvent] = []
     for event in log.events:
-        # Lo stesso oggetto con due ruoli e' un caso solo.
-        cases = dict.fromkeys(one.object.id for one in event.objects if one.object.type == object_type)
+        cases = _cases(event, object_type)
         if not cases:
             left_out += 1
             continue
         copied += len(cases) > 1
         copies += len(cases) - 1
-        events += [_seen_from(case, event) for case in cases]
         if len(event.objects) > 1:
             for other, others in _others(event, object_type).items():
                 for case in cases:
                     if seen.setdefault((case, event.activity, other), others) != others:
                         mixed[other].add(case)
-    present = {event.case_id for event in events}
-    return Projection(
-        EventLog(
-            origin=log.origin,
-            events=tuple(events),
-            case_attributes={case: values for case, values in attributes.items() if values and case in present},
-            source_name=log.source_name,
-        ),
-        Loss(left_out, copied, copies, {other: len(cases) for other, cases in sorted(mixed.items())}),
-    )
+    return Loss(left_out, copied, copies, {other: len(cases) for other, cases in sorted(mixed.items())})
+
+
+def _cases(event: ObjectEvent, object_type: str) -> list[str]:
+    # Lo stesso oggetto con due ruoli e' un caso solo.
+    return list(dict.fromkeys([one.object.id for one in event.objects if one.object.type == object_type]))
 
 
 def _others(event: ObjectEvent, object_type: str) -> dict[str, frozenset[str]]:

@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
 from backend.eventlog.model import AttributeValue, CanonicalEvent, EventLog
-from backend.eventlog.objects import EventObject, ObjectEvent, ObjectRef, object_log, project
+from backend.eventlog.objects import EventObject, ObjectEvent, ObjectLog, ObjectRef, ObjectType, loss, object_log, project
 from backend.eventlog.readers import FIRST_ROW, PROGRESS_ROWS, OnProgress, Table
 
 AttributeType = Literal["number", "text", "category", "date"]
@@ -43,6 +43,13 @@ class AttributeColumn(_Spec):
     column: str = Field(min_length=1)
     name: str = Field(min_length=1, max_length=64)
     type: AttributeType = "text"
+
+
+class ObjectColumn(_Spec):
+    """Un'altra cosa a cui l'evento si riferisce, oltre al caso: una fattura, un fornitore, un macchinario."""
+
+    column: str = Field(min_length=1)
+    name: str = Field(min_length=1, max_length=64)
 
 
 class TimestampFormat(_Spec):
@@ -103,6 +110,7 @@ class ColumnMapping(_Spec):
     cost: str | None = None
     case_attributes: tuple[AttributeColumn, ...] = ()
     event_attributes: tuple[AttributeColumn, ...] = ()
+    objects: tuple[ObjectColumn, ...] = Field(default=(), max_length=20)
     timestamps: TimestampFormat = TimestampFormat()
     numbers: NumberFormat = NumberFormat()
     # Separatore quando caso o attivita' vengono da piu' colonne.
@@ -130,7 +138,17 @@ class ColumnMapping(_Spec):
         duplicated = sorted({n for n in names if names.count(n) > 1})
         if duplicated:
             raise ValueError(f"attributi con lo stesso nome: {', '.join(duplicated)}")
+        types = [self.case_type(), *(item.name for item in self.objects)]
+        repeated = sorted({name for name in types if types.count(name) > 1})
+        if repeated:
+            raise ValueError(f"oggetti con lo stesso nome: {', '.join(repeated)}")
+        if self.case_id in {(item.column,) for item in self.objects}:
+            raise ValueError("la colonna del caso è già un oggetto: non serve aggiungerla")
         return self
+
+    def case_type(self) -> str:
+        """Il caso visto come tipo di oggetto: ha il nome delle sue colonne."""
+        return self.joiner.join(self.case_id)
 
     def structure(self) -> set[str]:
         """Le colonne che dicono quale caso, quale passo e quando: non descrivono il caso."""
@@ -141,6 +159,7 @@ class ColumnMapping(_Spec):
         used = {*self.case_id, *self.activity}
         used |= {c for c in (self.start, self.enable, self.end, self.timestamp, self.lifecycle, self.resource, self.role, self.cost) if c}
         used |= {a.column for a in self.case_attributes + self.event_attributes}
+        used |= {item.column for item in self.objects}
         return used
 
 
@@ -221,6 +240,8 @@ class QualityReport:
     #: Prima e ultima data senza quelle isolate: il periodo da proporre al consulente.
     usual_start: datetime | None = None
     usual_end: datetime | None = None
+    #: I tipi di oggetto del log, il caso per primo.
+    objects: tuple[ObjectType, ...] = ()
 
     @property
     def rows_excluded(self) -> int:
@@ -287,10 +308,11 @@ def apply_mapping(
         return moments[value]
 
     raw: list[tuple[ObjectEvent, str | None]] = []  # (evento, transizione)
-    case_type = mapping.joiner.join(mapping.case_id)
+    case_type = mapping.case_type()
     objects: dict[ObjectRef, dict[str, AttributeValue]] = {}
-    # Gli eventi dello stesso caso condividono lo stesso riferimento, non una copia a testa.
-    touched: dict[str, tuple[EventObject, ...]] = {}
+    # Gli eventi con gli stessi oggetti condividono lo stesso riferimento, non una copia a testa.
+    touched: dict[tuple[str, ...], tuple[EventObject, ...]] = {}
+    object_types = (case_type, *(item.name for item in mapping.objects))
     seen: set[tuple[str, ...]] = set()
     identical: set[int] = set()
 
@@ -362,11 +384,14 @@ def apply_mapping(
                 issues.add("unreadable_number", line)
 
         attributes = _attributes(row, mapping.event_attributes, cell, mapping, zone, issues, line)
-        if case_id not in touched:
-            case = ObjectRef(case_type, case_id)
-            touched[case_id] = (EventObject(case),)
-            objects[case] = {}
-        known = objects[touched[case_id][0].object]
+        codes = (case_id, *[cell(row, item.column) for item in mapping.objects]) if mapping.objects else (case_id,)
+        if codes not in touched:
+            touched[codes] = tuple(
+                EventObject(ObjectRef(name, code)) for name, code in zip(object_types, codes, strict=True) if code
+            )
+            for one in touched[codes]:
+                objects.setdefault(one.object, {})
+        known = objects[touched[codes][0].object]
         for name, value in _attributes(row, mapping.case_attributes, cell, mapping, zone, issues, line).items():
             if name in known and known[name] != value:
                 issues.add("case_attribute_conflict", line)
@@ -378,7 +403,7 @@ def apply_mapping(
                 source_row=line,
                 activity=activity,
                 end=when,
-                objects=touched[case_id],
+                objects=touched[codes],
                 start=start,
                 enabled=enabled,
                 resource=cell(row, mapping.resource) or None,
@@ -392,8 +417,10 @@ def apply_mapping(
     happened = _pair_transitions(raw, issues) if mapping.lifecycle else [event for event, _ in raw]
     happened = _repeated_events(happened, issues, merge=mapping.merge_repeated, identical=identical)
     if objects:
-        seen_by_case = project(object_log("real", happened, objects, source_name=source_name), case_type).log
+        whole = object_log("real", happened, objects, source_name=source_name)
+        seen_by_case = project(whole, case_type).log
     else:
+        whole = object_log("real", (), {}, source_name=source_name)
         seen_by_case = EventLog("real", (), source_name=source_name)
     events, usual = _covered_events(list(seen_by_case.events), mapping, zone, issues)
     kept = {event.case_id for event in events}
@@ -403,7 +430,27 @@ def apply_mapping(
         case_attributes={case: values for case, values in seen_by_case.case_attributes.items() if case in kept},
         source_name=source_name,
     )
-    return log, _report(table, log, issues, usual)
+    report = _report(table, log, issues, usual)
+    report.objects = _object_types(whole, mapping, {event.source_row for event in events})
+    return log, report
+
+
+def _object_types(whole: ObjectLog, mapping: ColumnMapping, rows: set[int | None]) -> tuple[ObjectType, ...]:
+    """I tipi di oggetto negli eventi rimasti dopo le esclusioni, il caso per primo."""
+    if not mapping.objects or not rows:
+        return ()
+    events = [event for event in whole.events if event.source_row in rows]
+    kept = object_log(whole.origin, events, {one.object: {} for event in events for one in event.objects})
+    counted = kept.types()
+    columns = {mapping.case_type(): mapping.case_id, **{item.name: (item.column,) for item in mapping.objects}}
+    found = []
+    for name, source in columns.items():
+        lost = loss(kept, name)
+        found.append(ObjectType(
+            name=name, is_case=name == mapping.case_type(), columns=source, objects=counted.get(name, 0),
+            events=len(events) - lost.left_out, loss=lost,
+        ))
+    return tuple(found)
 
 
 def _covered_events(
@@ -441,11 +488,12 @@ def _covered_events(
 
 
 def _pair_transitions(raw: list[tuple[ObjectEvent, str | None]], issues: _Issues) -> list[ObjectEvent]:
-    """Ricompone start/complete per oggetti toccati e attivita', nell'ordine del tempo."""
-    open_starts: dict[tuple[tuple[EventObject, ...], str], list[ObjectEvent]] = defaultdict(list)
+    """Ricompone start/complete per caso e attivita', nell'ordine del tempo."""
+    open_starts: dict[tuple[EventObject, str], list[ObjectEvent]] = defaultdict(list)
     events: list[ObjectEvent] = []
     for event, transition in sorted(raw, key=lambda item: (item[0].end, item[0].source_row)):
-        key = (event.objects, event.activity)
+        # Il caso e' sempre il primo; gli altri oggetti possono comparire solo alla fine.
+        key = (event.objects[0], event.activity)
         if transition == "start":
             open_starts[key].append(event)
         elif open_starts[key]:
@@ -463,6 +511,7 @@ def _started(event: ObjectEvent, start: ObjectEvent) -> ObjectEvent:
     return replace(
         event,
         start=start.end,
+        objects=event.objects if event.objects == start.objects else tuple(dict.fromkeys(event.objects + start.objects)),
         enabled=event.enabled or start.enabled,
         resource=event.resource or start.resource,
         role=event.role or start.role,
