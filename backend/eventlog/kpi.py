@@ -95,12 +95,19 @@ def summarize(log: EventLog, name_to_element_id: dict[str, str] | None = None) -
     summary["timing"] = timing(log)
     if summary["timing"] != "start_and_end":
         _keep_measured_times(summary, log, timed)
-    if any(event.pauses for event in log.events):
-        summary["paused"] = {"avg": sum(event.paused for event in timed) / len(log.cases())}
+    if (pauses := _pauses(log)) is not None:
+        summary["paused"] = {"avg": pauses}
     summary["firstEnableObserved"] = all(events[0].enabled is not None for events in log.cases().values())
     summary["enablementObserved"] = all(event.enabled is not None for event in log.events)
     summary["source"] = log.origin
     return summary
+
+
+def _pauses(log: EventLog) -> float | None:
+    """La parte dell'attesa media passata in sospensione, sugli stessi casi dell'attesa."""
+    whole = [events for events in log.cases().values() if all(event.start is not None for event in events)]
+    total = sum(event.paused() for events in whole for event in events)
+    return total / len(whole) if total else None
 
 
 def _keep_measured_times(summary: dict, log: EventLog, enabled: list[LogEvent]) -> None:

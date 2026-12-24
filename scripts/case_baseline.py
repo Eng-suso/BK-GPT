@@ -137,9 +137,9 @@ def _tasks(xml: str) -> Iterable[tuple[str, str]]:
 
 
 def _quality(prepared: Prepared) -> dict[str, Any]:
-    """Il report di qualita'. Gli oggetti collegati ci sono solo se il mapping li indica: vuoti non sono una risposta diversa."""
+    """Il report di qualita'. Oggetti e ciclo di vita ci sono solo se il mapping li indica: vuoti non sono una risposta diversa."""
     found: dict[str, Any] = plain(prepared.quality)
-    return found if found["objects"] else {name: value for name, value in found.items() if name != "objects"}
+    return {name: value for name, value in found.items() if value or name not in ("objects", "lifecycle")}
 
 
 ENGINES: dict[str, Callable[[Prepared, Config], Any]] = {
