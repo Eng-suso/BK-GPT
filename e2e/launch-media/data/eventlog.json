@@ -6,6 +6,7 @@
   "format": "csv",
   "delimiter": ";",
   "byte_size": 382675,
+  "content_hash": "abc",
   "row_count": 3861,
   "columns": [
    "Pratica",
@@ -124,6 +125,7 @@
    "format": "csv",
    "delimiter": ";",
    "byte_size": 382675,
+   "content_hash": "abc",
    "row_count": 3861,
    "columns": [
     "Pratica",

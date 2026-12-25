@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 const COLUMNS = ["case_id", "activity", "start", "end", "user"];
 const LOG = {
-  id: "elog_1", process_id: "proc-1", name: "fatture-2026.csv", format: "csv", delimiter: ";", byte_size: 200, row_count: 3600, columns: COLUMNS,
+  id: "elog_1", process_id: "proc-1", name: "fatture-2026.csv", format: "csv", delimiter: ";", byte_size: 200, content_hash: "abc", row_count: 3600, columns: COLUMNS,
   status: "uploaded", mapping: null, template: null, created_at: "2026-12-24T08:00:00Z", mapped_at: null,
 };
 const csv = (date: string) => `${COLUMNS.join(";")}\n1;Verifica fattura;${date} 09:00;${date} 09:20;anna\n`;
