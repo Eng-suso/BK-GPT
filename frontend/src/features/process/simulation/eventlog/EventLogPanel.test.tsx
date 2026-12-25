@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -121,7 +122,7 @@ const MODEL = {
 };
 
 const MB = 1024 * 1024;
-const LIMITS = { table: 200 * MB, xlsx: 25 * MB, xes: 200 * MB, ocel: 200 * MB, linked: 200 * MB, events: 1_600_000 };
+const LIMITS = { table: 200 * MB, xlsx: 25 * MB, xlsx_rows: 300_000, xes: 200 * MB, ocel: 200 * MB, linked: 200 * MB, events: 1_600_000 };
 
 function routes(overrides: Record<string, unknown> = {}) {
   http.mockImplementation(async (path: string, options?: { method?: string }) => {
@@ -823,6 +824,38 @@ describe("EventLogPanel", () => {
       const { body } = calls("POST", "/v1/workspace/processes/acquisti/event-log-tables")[0][1] as { body: FormData };
       expect(body.getAll("files")).toHaveLength(1);
       expect(JSON.parse(body.get("choices") as string).tables).toMatchObject([{ file: "erp.xlsx", sheet: "Ordini" }]);
+    });
+
+    it("un file scelto dopo non lascia a schermo i fogli di quello prima", async () => {
+      routes({ ...saved, "POST /v1/workspace/event-log-tables/columns": SHEETS });
+      const user = userEvent.setup();
+      renderPanel();
+      const input = await screen.findByLabelText("File dell'event log");
+      await user.upload(input, excel());
+      expect(await screen.findByText("2 fogli con dati")).toBeInTheDocument();
+      routes({ "POST /v1/workspace/event-log-tables/columns": [{ ...SHEETS[0], file: "altro.xlsx", sheet: null }] });
+      await user.upload(input, excel("altro.xlsx"));
+      expect(await screen.findByText("Il file non è stato caricato")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Analizza il foglio/ })).not.toBeInTheDocument();
+    });
+
+    it("compresso si apre per sceglierne il foglio", async () => {
+      const bytes = new Uint8Array(gzipSync("PK"));
+      // jsdom non ha `File.stream`.
+      const packed = Object.assign(new File([bytes], "erp.xlsx.gz"), { stream: () => new Response(bytes).body });
+      routes({ ...saved, "POST /v1/workspace/event-log-tables/columns": SHEETS });
+      renderPanel();
+      await userEvent.setup().upload(await screen.findByLabelText("File dell'event log"), packed);
+      expect(await screen.findByText("2 fogli con dati")).toBeInTheDocument();
+      const sent = (calls("POST", "/v1/workspace/event-log-tables/columns")[0][1] as { body: FormData }).body.get("files") as File;
+      expect([sent.name, sent.size]).toEqual(["erp.xlsx", 2]);
+    });
+
+    it("due fogli dello stesso file si distinguono nell'elenco", async () => {
+      routes({ "GET /v1/workspace/processes/acquisti/event-logs": [SAVED, { ...SAVED, id: "elog_9", sheet: "2025" }] });
+      renderPanel();
+      expect(await screen.findByRole("button", { name: "Elimina erp.xlsx · Ordini" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Elimina erp.xlsx · 2025" })).toBeInTheDocument();
     });
   });
 

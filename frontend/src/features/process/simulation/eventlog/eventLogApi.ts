@@ -51,7 +51,7 @@ const MB = 1024 * 1024;
 const COMPRESSED_FROM_MB = 4;
 
 /** I file che si caricano come event log. Uno già compresso (`.gz`) si apre all'arrivo. */
-const LOG_ONLY = /\.(xes|json|jsonocel|xml|xmlocel|sqlite|sqlite3)(\.gz)?$|\.(csv|tsv|txt)\.gz$/i;
+const LOG_ONLY = /\.(xes|json|jsonocel|xml|xmlocel|sqlite|sqlite3)(\.gz)?$|\.(csv|tsv|txt|xlsx)\.gz$/i;
 export const EVENT_LOG_FILES = ".csv,.tsv,.txt,.xlsx,.xes,.json,.jsonocel,.xml,.xmlocel,.sqlite,.sqlite3,.gz";
 
 /** Un file che per DeliR può essere solo un event log, non un documento. */
@@ -60,7 +60,8 @@ export function isOnlyEventLog(name: string): boolean {
 }
 
 const TABLES_ONLY = /\.(csv|tsv|txt|xlsx)$/i;
-const WORKBOOK = /\.xlsx$/i;
+const WORKBOOK = /\.xlsx(\.gz)?$/i;
+const PACKED = /\.gz$/i;
 const MAX_TABLES = 20;
 
 /** Un Excel: ogni suo foglio è una tabella. */
@@ -77,8 +78,16 @@ export function tablesProblem(files: Pick<File, "name" | "size">[], limits: Even
 
 /** L'inizio del file basta a riconoscere le colonne; si taglia a fine riga. */
 const HEAD_BYTES = 64 * 1024;
+const NAME_LENGTH = 255;
+
+/** Il nome come lo conserva il server, che toglie i caratteri che non si vedono; un file già compresso arriva aperto. */
+function sentName(file: File): string {
+  const plain = file.name.replace(PACKED, "").replace(/[\p{C}\p{Z}]/gu, (one) => (one === " " ? one : ""));
+  return Array.from(plain).slice(0, NAME_LENGTH).join("");
+}
 
 async function headOf(file: File): Promise<Blob> {
+  if (PACKED.test(file.name)) return new Blob([await new Response(file.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()]);
   // Un Excel è un archivio: a metà non si apre.
   if (file.size <= HEAD_BYTES || isWorkbook(file.name)) return file;
   const bytes = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
@@ -90,7 +99,7 @@ async function headOf(file: File): Promise<Blob> {
 
 export async function fetchTableColumns(files: File[]): Promise<TableColumns[]> {
   const body = new FormData();
-  for (const file of files) body.append("files", await headOf(file), file.name);
+  for (const file of files) body.append("files", await headOf(file), sentName(file));
   return tableColumnsListSchema.parse(await httpUpload<unknown>(`${BASE}/event-log-tables/columns`, body));
 }
 
@@ -101,10 +110,16 @@ export async function fetchLinkedTables(eventLogId: string): Promise<SavedLinked
 export async function uploadLinkedTables(processId: string, files: File[], choices: LinkedTablesChoices, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
   const body = new FormData();
   // Un foglio escluso può lasciare fuori il suo file.
-  const wanted = files.filter((file) => choices.tables.some((table) => table.file === file.name));
-  const packed = wanted.some((file) => file.size > COMPRESSED_FROM_MB * MB) && typeof CompressionStream !== "undefined";
+  const wanted = files.filter((file) => choices.tables.some((table) => table.file === sentName(file)));
+  const packed = wanted.some((file) => file.size > COMPRESSED_FROM_MB * MB || PACKED.test(file.name)) && typeof CompressionStream !== "undefined";
   if (packed) body.append("compression", "gzip");
-  for (const file of wanted) body.append("files", packed ? await gzipped(file) : file, file.name);
+  let sent = 0;
+  for (const file of wanted) {
+    const part = packed ? await gzipped(file) : file;
+    sent += part.size;
+    body.append("files", part, sentName(file));
+  }
+  if (sent > SENT_MB * MB) throw new UploadTooHeavy();
   body.append("choices", JSON.stringify(choices));
   return uploadedEventLogSchema.parse(await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-log-tables`, body, onProgress));
 }
@@ -119,20 +134,17 @@ export async function shareEventLog(processId: string, eventLogId: string): Prom
   return eventLogSchema.parse(await http<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs/shared`, { method: "POST", body: { event_log_id: eventLogId } }));
 }
 
-function gzipped(file: File): Promise<Blob> {
+async function gzipped(file: File): Promise<Blob> {
+  if (PACKED.test(file.name)) return file;
   return new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
 }
 
 /** Un log grande parte compresso: pesa un decimo e passa dai proxy che fermano gli invii oltre 100 MB. */
 export async function eventLogUploadForm(file: File): Promise<FormData> {
   const body = new FormData();
-  if (/\.gz$/i.test(file.name)) {
+  if (PACKED.test(file.name) || (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined")) {
     body.append("compression", "gzip");
-    body.append("file", file, file.name.replace(/\.gz$/i, ""));
-  } else if (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined") {
-    const packed = await gzipped(file);
-    body.append("compression", "gzip");
-    body.append("file", packed, file.name);
+    body.append("file", await gzipped(file), file.name.replace(PACKED, ""));
   } else {
     body.append("file", file);
   }
@@ -146,7 +158,7 @@ export async function fetchEventLogLimits(): Promise<EventLogLimits> {
 /** Il limite superato dal file, in MB, o null se si può caricare: un file troppo grande si ferma prima di spedirlo. Senza i limiti decide il server. */
 export function exceededLimit(file: Pick<File, "name" | "size">, limits: EventLogLimits | undefined): number | null {
   if (!limits) return null;
-  const name = file.name.replace(/\.gz$/i, "");
+  const name = file.name.replace(PACKED, "");
   const limit = /\.xes$/i.test(name) ? limits.xes : isWorkbook(name) ? limits.xlsx : isOnlyEventLog(name) ? limits.ocel : limits.table;
   return file.size > limit ? Math.floor(limit / MB) : null;
 }

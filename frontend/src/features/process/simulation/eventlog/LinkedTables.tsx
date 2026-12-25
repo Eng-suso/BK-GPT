@@ -7,6 +7,7 @@ import { httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
+import { UploadTooHeavy } from "./eventLogApi";
 import type { EventLog } from "./eventLogTypes";
 import {
   dateColumns,
@@ -85,7 +86,7 @@ function LinksForm({ initial, processId, source, onSaved }: { initial: LinkedDra
         <ZoneAndNumbers value={draft} onChange={(change) => setDraft((current) => ({ ...current, ...change }))} />
       </details>
       {save.isError && (
-        <InlineNotice tone="error" title={t(`${KEY}.failed`)}>{httpErrorMessage(save.error, t(`${KEY}.failed`))}</InlineNotice>
+        <InlineNotice tone="error" title={t(`${KEY}.failed`)}>{save.error instanceof UploadTooHeavy ? t("simulation.eventLog.tooHeavy") : httpErrorMessage(save.error, t(`${KEY}.failed`))}</InlineNotice>
       )}
       {save.isPending && "files" in source && (
         <Progress label={sent < 1 ? t(`${KEY}.sending`, { count: source.files.length }) : t("simulation.eventLog.received")} share={sent} />

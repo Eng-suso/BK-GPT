@@ -34,6 +34,7 @@ import {
   type EventLogJob,
   type EventLogTemplate,
   isObjectLog,
+  logName,
 } from "./eventLogTypes";
 import { EVENT_LOG_FILES, exceededLimit, isWorkbook, tablesProblem, UploadTooHeavy } from "./eventLogApi";
 import {
@@ -121,6 +122,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
     if (files.length === 0) return;
     upload.reset();
     sheets.reset();
+    setWorkbook(null);
     setTooLarge(null);
     const problem = files.length > 1 ? tablesProblem(files, limits.data) : null;
     setNotLinkable(problem);
@@ -201,13 +203,13 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
           {logs.data.map((log) => (
             <li key={log.id}>
               <button type="button" className="sim-eventlog-item" onClick={() => setSelectedId(log.id)}>
-                <strong>{log.sheet ? `${log.name} · ${log.sheet}` : log.name}</strong>
+                <strong>{logName(log)}</strong>
                 <span>
                   {t(isObjectLog(log) ? "simulation.eventLog.objectLog.rows" : "simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}
                   {log.template ? ` · ${log.template.name} v${log.template.version}` : ""}
                 </span>
               </button>
-              <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.delete", { name: log.name })} disabled={remove.isPending} onClick={() => setDeleting(log)}>
+              <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.delete", { name: logName(log) })} disabled={remove.isPending} onClick={() => setDeleting(log)}>
                 <Trash2 aria-hidden className="size-4" />
               </Button>
             </li>
@@ -218,7 +220,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title={t("simulation.eventLog.deleteTitle", { name: deleting?.name ?? "" })}
+        title={t("simulation.eventLog.deleteTitle", { name: deleting ? logName(deleting) : "" })}
         description={t("simulation.eventLog.deleteDescription")}
         confirmLabel={t("simulation.eventLog.deleteConfirm")}
         destructive
@@ -385,7 +387,7 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
       <div className="sim-eventlog-head">
         <Button size="sm" variant="outline" onClick={onClose}><ArrowLeft aria-hidden className="size-4" />{t("simulation.eventLog.back")}</Button>
         <div className="sim-eventlog-file">
-          <strong title={log.name}>{log.name}</strong>
+          <strong title={logName(log)}>{logName(log)}</strong>
           <span>{t(objectLog ? "simulation.eventLog.objectLog.rows" : "simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}</span>
         </div>
       </div>

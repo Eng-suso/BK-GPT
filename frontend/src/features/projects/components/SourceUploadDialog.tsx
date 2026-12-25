@@ -16,7 +16,7 @@ import {
 import { EVENT_LOG_FILES, isOnlyEventLog, isWorkbook, UploadTooHeavy } from "@/features/process/simulation/eventlog/eventLogApi";
 import { canBeEventLog, EventLogTooLarge, looksLikeEventLog, looksLikeEventLogColumns, type IntakeOutcome } from "@/features/process/simulation/eventlog/eventLogIntake";
 import { useEventLogIntake, useEventLogLimits, useReadSheets } from "@/features/process/simulation/eventlog/useEventLogImport";
-import type { EventLogLimits } from "@/features/process/simulation/eventlog/eventLogTypes";
+import { logName, type EventLogLimits } from "@/features/process/simulation/eventlog/eventLogTypes";
 import { useUploadClientSourceMutation, useUploadProjectSourceMutation } from "../api";
 
 /** Il caricamento di una fonte: lo stesso dalla scheda Fonti e dalla Panoramica. */
@@ -57,6 +57,8 @@ export function SourceUploadDialog({
   const [share, setShare] = useState(0);
   const [outcome, setOutcome] = useState<IntakeOutcome | null>(null);
   const chosenFile = useRef<File | null>(null);
+  // Quello che dice il consulente vale più di quello che si riconosce dopo.
+  const contentChosen = useRef(false);
   // Un event log descrive un processo: con uno solo è già scelto.
   const logProcess = processId || (processes.length === 1 ? processes[0].id : "");
   const offersLog = file !== null && canBeEventLog(file.name);
@@ -70,6 +72,7 @@ export function SourceUploadDialog({
     setContent("document");
     intake.reset();
     chosenFile.current = next;
+    contentChosen.current = false;
     sheets.reset();
     setSheet("");
     if (next && projectId && isWorkbook(next.name)) {
@@ -77,12 +80,12 @@ export function SourceUploadDialog({
         onSuccess: (found) => {
           const log = found.find((one) => looksLikeEventLogColumns(one.columns));
           setSheet((log ?? found[0])?.sheet ?? "");
-          if (log) setContent("event_log");
+          if (log && !contentChosen.current) setContent("event_log");
         },
       });
     } else if (next && projectId) {
       void looksLikeEventLog(next).then((yes) => {
-        if (yes && chosenFile.current === next) setContent("event_log");
+        if (yes && chosenFile.current === next && !contentChosen.current) setContent("event_log");
       }, () => undefined);
     }
   };
@@ -187,7 +190,7 @@ export function SourceUploadDialog({
                     className="mt-0.5"
                     checked={(asLog ? "event_log" : "document") === value}
                     disabled={onlyLog && value === "document"}
-                    onChange={() => setContent(value)}
+                    onChange={() => { contentChosen.current = true; setContent(value); }}
                   />
                   <span>
                     {t(`detail.sources.eventLog.kind.${value}`)}
@@ -345,7 +348,7 @@ function EventLogOutcome({ outcome: { log, analysis }, onOpen, onClose }: {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div role="status" className="flex flex-col gap-1">
-        <p className="text-sm font-medium break-words">{log.name}</p>
+        <p className="text-sm font-medium break-words">{logName(log)}</p>
         <p className="text-sm text-muted-foreground">{t(`detail.sources.eventLog.outcome.${state}`)}</p>
       </div>
       {analysis ? (
