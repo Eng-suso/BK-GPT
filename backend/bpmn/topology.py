@@ -24,8 +24,12 @@ from typing import Literal
 from backend.process_understanding import (
     BpmnParticipantTopology,
     ProcessActor,
+    ProcessDecision,
+    ProcessEvent,
     ProcessParticipant,
     ProcessRole,
+    ProcessStep,
+    ProcessUnderstanding,
 )
 
 PoolRendering = Literal["expanded", "black_box", "out_of_scope"]
@@ -177,6 +181,99 @@ def by_role(resolved: PoolTopology, roles: list[ProcessRole], actors: list[Proce
             replace(flow, from_pool_key=new_key(flow.from_pool_key), to_pool_key=new_key(flow.to_pool_key))
             for flow in resolved.message_flows
         ),
+    )
+
+
+def pool_of_elements(process: ProcessUnderstanding, resolved: PoolTopology) -> dict[str, str]:
+    """The pool whose process draws each step, event, decision and exception.
+
+    An element belongs where its performer works: the pool of their lane, which
+    is where the element is placed, or else the pool that lists them. One that
+    names nobody drawn (a gateway, an end event, the work of a black box) belongs
+    where the flow reaches it from, or else where it leads: left in the primary
+    pool it would break the flow of another.
+    """
+    primary = resolved.primary_pool
+    if primary is None:
+        return {}
+    drawn = {pool.key for pool in resolved.pools if pool.is_primary or pool.rendering == "expanded"}
+    by_lane: dict[str, str] = {}
+    for lane in resolved.lanes:
+        for actor_id in lane.actor_ids:
+            by_lane.setdefault(actor_id, lane.pool_key if lane.pool_key in drawn else primary.key)
+    by_pool = {actor_id: pool for actor_id, pool in resolved.actor_to_pool.items() if pool in drawn}
+    owner: dict[str, str] = {}
+    elements: list[ProcessStep | ProcessEvent | ProcessDecision] = [*process.steps, *process.events, *process.decisions]
+    for element in elements:
+        homes = [home[actor_id] for home in (by_lane, by_pool) for actor_id in element.actor_ids if actor_id in home]
+        if homes:
+            owner[element.id] = homes[0]
+    sequences = [(edge.source_id, edge.target_id) for edge in process.flow_edges if edge.kind == "sequence"]
+    hosts = [(item.attached_to_step_id, item.id) for item in process.exceptions if item.attached_to_step_id]
+    links = [*hosts, *sequences, *((target, source) for source, target in sequences)]
+    found = True
+    while found:
+        found = False
+        for known, unowned in links:
+            if known in owner and unowned not in owner:
+                owner[unowned], found = owner[known], True
+    return owner
+
+
+def joined_by_sequence(resolved: PoolTopology, process: ProcessUnderstanding) -> PoolTopology:
+    """Pools the work passes through directly become lanes of one pool.
+
+    A sequence flow cannot leave its pool (OMG BPMN 2.0, 7.6.1). When the sources
+    tell a single thread that goes from the customer to the company and back,
+    separate processes would need starts, waits and ends nobody told: one process
+    with a lane for each party keeps every told step and adds nothing. Pools that
+    only exchange messages stay pools.
+    """
+    owner = pool_of_elements(process, resolved)
+    group = {pool.key: pool.key for pool in resolved.pools}
+    for edge in process.flow_edges:
+        source, target = owner.get(edge.source_id), owner.get(edge.target_id)
+        if edge.kind != "sequence" or source is None or target is None:
+            continue
+        kept, merged = group[source], group[target]
+        group = {key: kept if value == merged else value for key, value in group.items()}
+    members = {pool.key: [other for other in resolved.pools if group[other.key] == group[pool.key]] for pool in resolved.pools}
+    if all(len(together) == 1 for together in members.values()):
+        return resolved
+
+    head = {key: next((p for p in together if p.is_primary), together[0]).key for key, together in members.items()}
+    pools: list[ResolvedPool] = []
+    lanes: list[ResolvedLane] = []
+    warnings = list(resolved.warnings)
+    placed = {actor for lane in resolved.lanes for actor in lane.actor_ids}
+    for pool in resolved.pools:
+        together = members[pool.key]
+        own_lanes = [lane for lane in resolved.lanes if lane.pool_key == pool.key]
+        lanes += [replace(lane, pool_key=head[pool.key]) for lane in own_lanes]
+        if len(together) == 1:
+            pools.append(pool)
+            continue
+        others = tuple(actor for actor in pool.actor_ids if actor not in placed)
+        if others:
+            lanes.append(ResolvedLane(key=pool.key, label=pool.label, pool_key=head[pool.key], actor_ids=others))
+        if head[pool.key] == pool.key:
+            pools.append(replace(
+                pool, label=process.title or pool.label, participant_id=None,
+                actor_ids=tuple(actor for one in together for actor in one.actor_ids),
+            ))
+            names = ", ".join(one.label for one in together)
+            warnings.append(f"Il lavoro passa direttamente fra {names}: sono corsie dello stesso processo.")
+    return replace(
+        resolved,
+        pools=tuple(pools),
+        lanes=tuple(lanes),
+        actor_to_pool=_actor_pool_index(pools),
+        # A message between two parties now in one pool cannot be drawn: `finalize_message_flows` says so.
+        message_flows=tuple(
+            replace(flow, from_pool_key=head.get(flow.from_pool_key or ""), to_pool_key=head.get(flow.to_pool_key or ""))
+            for flow in resolved.message_flows
+        ),
+        warnings=warnings,
     )
 
 
