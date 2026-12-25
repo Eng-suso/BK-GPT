@@ -39,6 +39,8 @@ _FIRST_CASES, _FINAL_CASES, _FINALISTS = 300, 2_000, 5
 _FIRST_EVENTS = 5_000
 #: Un ritocco si tiene se migliora la misura almeno di tanto, e quanti se ne provano in tutto.
 _WORTH, _TOUCH_UPS = 0.001, 1_500
+#: Ogni ritocco rilegge i casi di prova: con casi da migliaia di passi se ne provano meno, o non finirebbe mai.
+_TOUCH_UP_EVENTS = 2_500_000
 #: Situazioni guardate per ogni caso di prova, e quante se ne seguono dopo.
 _PATIENCE, _THEN_ONLY = 300, 10
 
@@ -81,13 +83,14 @@ def _touched_up(block: Block, log: Counter[tuple[str, ...]]) -> Block:
     """Il disegno dopo i ritocchi che, uno dopo l'altro, migliorano la misura."""
     score = _trial(block, log)
     seen = {block}
+    enough = min(_TOUCH_UPS, _TOUCH_UP_EVENTS // max(sum(len(trace) * times for trace, times in log.items()), 1))
     better = True
     while better:
         better = False
         for candidate in map(tidy, touch_ups(block)):
             if candidate in seen or not candidate.steps():
                 continue
-            if len(seen) > _TOUCH_UPS:
+            if len(seen) > enough:
                 return block
             seen.add(candidate)
             found = _trial(candidate, log, at_least=score + _WORTH)
