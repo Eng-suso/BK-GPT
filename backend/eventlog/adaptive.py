@@ -47,6 +47,7 @@ from backend.eventlog.discovery import (
     tidy,
 )
 from backend.eventlog.passes import passes
+from backend.eventlog.refine import refined
 from backend.eventlog.roles import Role, likely_roles, role_of, together
 from backend.eventlog.trial import Trial, held_out
 from backend.eventlog.unfinished import finished
@@ -82,9 +83,11 @@ def discover_adaptive(variants: Variants) -> Block:
     found = _apart(_best_share(trial, _Cases(trial.used), ()), trial)
     for role in found.roles:
         log = role.apart(log)
-    drawing = together(adaptive_with(log, found.share))
+    drawing = adaptive_with(log, found.share)
     # Con i casi tenuti da parte di nuovo nel log il disegno puo' cambiare forma: se peggiora vale quello provato.
-    return drawing if trial.worth(drawing) >= found.distinguishes - _WORSE else found.block
+    if trial.worth(together(drawing)) < found.distinguishes - _WORSE:
+        drawing, log = adaptive_with(found.cases.log, found.share), found.cases.log
+    return together(refined(drawing, trial, log))
 
 
 def adaptive_with(log: Counter[Trace], share: float) -> Block:

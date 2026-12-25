@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import accumulate
@@ -20,6 +20,8 @@ Trace = tuple[str, ...]
 _TRIED_CASES, _HELD_OUT, _HELD_OUT_EVENTS = 5_000, 200, 10_000
 #: Versioni alterate di ogni caso tenuto da parte: con una sola il giudizio dipende dalla fortuna.
 _ALTERATIONS = 4
+#: Per l'esame piu' largo: casi gia' visti e alterazioni di ognuno.
+_WIDER_CASES, _WIDER_ALTERATIONS = 1_500, 2
 #: Un caso vero rifiutato pesa come due casi alterati non visti.
 _FALSE_ALARM = 2
 
@@ -49,8 +51,17 @@ class Trial:
         return Paths(drawing).precision(self.used, starts=self._used)
 
     @cached_property
+    def cases(self) -> Counter[Trace]:
+        """I casi veri tenuti da parte, contati."""
+        return Counter(self.real)
+
+    def admitted(self, drawing: Block, cases: Mapping[Trace, int]) -> int:
+        """Quanti di questi casi il disegno permette."""
+        return self._judging[0].admitted(drawing, cases.items())
+
+    @cached_property
     def _judging(self) -> tuple[Verdicts, list[tuple[Trace, int]], list[tuple[Trace, int]]]:
-        return Verdicts(), list(Counter(self.real).items()), list(Counter(self.altered).items())
+        return Verdicts(), list(self.cases.items()), list(Counter(self.altered).items())
 
     @cached_property
     def _used(self) -> Starts:
@@ -76,6 +87,14 @@ def held_out(log: Counter[Trace]) -> Trial | None:
     held = cases[:max(sum(total <= _HELD_OUT_EVENTS for total in events), min(1, len(events)))]
     altered = alterations(held, _ALTERATIONS)
     return Trial(Counter(cases[len(held):]), tuple(held), tuple(altered)) if held and altered else None
+
+
+def wider(trial: Trial) -> Trial:
+    """Un esame con molti piu' casi: anche quelli da cui si e' imparato, alterati di nuovo."""
+    learned = sorted(trial.used.elements())
+    random.Random(2).shuffle(learned)  # noqa: S311 - un campione ripetibile, non un segreto
+    real = tuple(learned[:_WIDER_CASES]) + trial.real
+    return Trial(trial.used, real, tuple(alterations(real, _WIDER_ALTERATIONS)))
 
 
 def alterations(cases: Sequence[Trace], each: int) -> list[Trace]:
