@@ -4,6 +4,7 @@ import json
 import random
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from xml.etree import ElementTree
 
 import pytest
 from fastapi.testclient import TestClient
@@ -282,3 +283,17 @@ def test_wrong_requests_say_why(client):
     assert _get(client, stranger, log_id).status_code == 404
     assert _get(client, stranger, log_id, "/drawing", object_type="Ordine").status_code == 404
     assert _create(client, stranger, log_id, name="x", object_type="Ordine").status_code == 404
+
+
+def test_hostile_names_stay_text_in_the_drawing_and_in_the_new_process(client):
+    headers = _tenant()
+    kind, step = '<script>alert("1")</script> & \'x\'', ']]><task id="falso"/> "Ordina" & co'
+    content = order_log(6).decode().replace('"Articolo"', json.dumps(kind)).replace('"Ordina"', json.dumps(step)).encode()
+    log_id = _upload(client, headers, _process(client, headers), content, name="ordini.json").json()["id"]
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": _mapping().model_dump(mode="json")}, headers=headers)
+    drawing = _get(client, headers, log_id, "/drawing", object_type=kind).json()
+    names = {node.get("name") for node in ElementTree.fromstring(drawing["bpmn_xml"]).iter()}
+    assert step in names and "falso" not in {node.get("id") for node in ElementTree.fromstring(drawing["bpmn_xml"]).iter()}
+    made = _create(client, headers, log_id, name="Prova", object_type=kind)
+    assert made.status_code == 201, made.text
+    assert made.json()["event_log"]["origin"]["object_type"] == kind
