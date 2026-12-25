@@ -5,12 +5,13 @@ from __future__ import annotations
 import random
 from collections import Counter
 
-from backend.eventlog.adaptive import discover_adaptive
+from backend.eventlog.adaptive import adaptive_with, discover_adaptive
 from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import Block
 from backend.eventlog.memory_paths import with_memory
 from backend.eventlog.paths import Paths
 from backend.eventlog.sharing import ways_to_share
+from backend.eventlog.trial import alterations
 
 
 def _rounds(cases: int, rng: random.Random) -> Counter[tuple[str, ...]]:
@@ -87,3 +88,29 @@ def test_corrections_are_exact_when_two_branches_share_a_step():
     assert corrections.of(("a", "x", "b")) == 1
     assert corrections.of(("b", "x", "x", "a")) == 4
     assert corrections.exact
+
+
+def test_remembering_only_narrows_the_drawing_even_among_errors():
+    log = _rounds(600, random.Random(2))
+    rng = random.Random(5)
+    for case in rng.choices(sorted(log), k=60):
+        at = rng.randrange(len(case))
+        log[(*case[:at], *case[at + 1:])] += 1
+
+    plain, remembering = (adaptive_with(log, 0.05, memory=memory) for memory in (False, True))
+
+    assert len(list(remembering.steps())) == len(list(plain.steps()))
+    alone, narrower = Paths(plain), Paths(remembering)
+    cases = [*log, *alterations(sorted(log), 3)]
+    assert all(alone.admits(case) for case in cases if narrower.admits(case))
+    assert sum(map(narrower.admits, cases)) < sum(map(alone.admits, cases))
+
+
+def test_a_copy_born_from_one_error_is_not_drawn():
+    log = _rounds(600, random.Random(3))
+    log["urgente", "controlla", "firma", "posta"] += 1
+
+    drawing = Paths(adaptive_with(log, 0.05, memory=True))
+
+    assert not drawing.admits(("urgente", "controlla", "firma", "posta"))
+    assert drawing.admits(("urgente", "controlla", "firma", "corriere"))
