@@ -187,13 +187,15 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
 
 
 def _remembering(plain: _Found) -> _Found:
-    """Lo stesso disegno con percorsi che ricordano da dove si arriva, se distingue meglio: ha piu' nodi, e si legge peggio."""
+    """Lo stesso disegno con percorsi che ricordano da dove si arriva, se non distingue peggio.
+
+    Un caso alterato cambia un passo solo e quasi mai rompe un legame lontano: l'esame non vede il guadagno, e non lo si
+    chiede. La prova sta nei casi (``memory_paths``), e ricordare toglie strade senza aggiungerne.
+    """
     at = SHARES.index(plain.share)
-    tried = _best_share(plain.trial, _Cases(plain.cases.log, memory=True, known=plain.cases.known), plain.roles, SHARES[max(at - 1, 0):at + 2])
-    if tried.block == plain.block or not tried.reaches(plain.worth - _PROMISING):
-        return plain
-    tried = _best_share(plain.trial, tried.cases, plain.roles, known=tried)
-    return tried if tried.reaches(plain.worth + _GAIN) else plain
+    cases = _Cases(plain.cases.log, memory=True, known=plain.cases.known)
+    tried = _best_share(plain.trial, cases, plain.roles, SHARES[max(at - 1, 0):at + 2])
+    return tried if tried.reaches(plain.worth) else plain
 
 
 # --------------------------------------------------------------------------- #
@@ -267,8 +269,8 @@ class _Cases:
         return ("parallel", self.split(split_together, parts)) if len(parts) > 1 else None
 
     @cached_property
-    def path(self) -> tuple[_Parts, list[_Cases], Counter[_Link]]:
-        """I nodi del percorso, che cosa succede dentro ognuno e i passaggi dall'uno all'altro.
+    def path(self) -> tuple[_Parts, list[int], list[_Cases], Counter[_Link]]:
+        """I nodi del percorso, di quale nodo e' ogni copia, che cosa succede dentro ognuno e i passaggi dall'uno all'altro.
 
         I passi che lavorano insieme sono un nodo solo.
         """
@@ -303,7 +305,7 @@ class _Cases:
                 inside[at][done] += times
             for link in pairwise([None, *copies, None]):
                 passages[link] += times
-        return [parts[node] for node in node_of], list(map(self._part, inside)), passages
+        return parts, node_of, list(map(self._part, inside)), passages
 
 
 @dataclass(frozen=True, slots=True)
@@ -355,43 +357,98 @@ class _AdaptiveMiner:
 
     def _path(self, cases: _Cases) -> Block:
         """Ogni passo con quelli che lo seguono."""
-        parts, inside, passages = cases.path
-        children = tuple(
-            Block("step", done.total, next(iter(part))) if len(part) == 1 else self.mine(done)
-            for part, done in zip(parts, inside, strict=True)
-        )
-        return Block("flow", cases.total, children=children, links=self._links(passages, parts))
-
-    def _links(self, passages: Counter[_Link], parts: _Parts) -> tuple[tuple[int | None, int | None, int], ...]:
-        """I passaggi non rari, piu' i piu' frequenti che servono perche' ogni nodo stia su una strada intera.
-
-        Una copia si visita poco, e anche un errore solo sembra frequente: li' un passaggio deve superare gli errori
-        attesi con un margine. Non serve mai piu' di quanto si chiede al nodo intero. Gli arrivi si contano sempre sul
-        nodo intero: una copia nasce proprio dalla sua provenienza, e ogni passaggio che ci arriva sembra frequente.
-        """
-        of: dict[int | None, frozenset[str] | None] = {None: None, **dict(enumerate(parts))}
-        leaving: Counter[int | None] = Counter()
-        leaving_all: Counter[frozenset[str] | None] = Counter()
-        arriving: Counter[frozenset[str] | None] = Counter()
+        nodes, node_of, inside, passages = cases.path
+        between: Counter[_Link] = Counter()
         for (begin, end), times in passages.items():
-            leaving[begin] += times
-            leaving_all[of[begin]] += times
-            arriving[of[end]] += times
+            between[None if begin is None else node_of[begin], None if end is None else node_of[end]] += times
+        links = self._links(between, len(nodes))
+        if len(node_of) > len(nodes):
+            links = self._links_of_copies(passages, node_of, between, links)
+        used = sorted({at for link in links for at in link if at is not None})
+        place: dict[int | None, int | None] = {None: None, **{copy: at for at, copy in enumerate(used)}}
+        children = tuple(
+            Block("step", inside[copy].total, next(iter(part))) if len(part := nodes[node_of[copy]]) == 1 else self.mine(inside[copy])
+            for copy in used
+        )
+        return Block("flow", cases.total, children=children, links=tuple(
+            (place[begin], place[end], passages[begin, end])
+            for begin, end in sorted(links, key=lambda link: (-passages[link], str(link)))
+        ))
 
-        def rare(begin: int | None, end: int | None, times: int) -> bool:
-            errors = self.share * min(leaving[begin], arriving[of[end]])
-            return times < min(errors + _MARGIN * sqrt(errors), self.share * min(leaving_all[of[begin]], arriving[of[end]]))
-
-        kept = {link for link, times in passages.items() if not rare(*link, times)}
+    def _links(self, passages: Counter[_Link], size: int) -> set[_Link]:
+        """I passaggi non rari, piu' i piu' frequenti che servono perche' ogni nodo stia su una strada intera."""
+        leaving, arriving = _ends(passages)
+        kept = {
+            link for link, times in passages.items() if times >= self.share * min(leaving[link[0]], arriving[link[1]])
+        }
         for near, far in ((0, 1), (1, 0)):
-            while missing := set(range(len(parts))) - _touched(kept, near):
+            while missing := set(range(size)) - _touched(kept, near):
                 reached = _touched(kept, near) | {None}
                 kept.add(max(
                     (link for link in passages if link[near] in reached and link[far] in missing),
                     key=lambda link: (passages[link], str(link)),
                 ))
-        ordered = sorted(kept, key=lambda link: (-passages[link], str(link)))
-        return tuple((begin, end, passages[begin, end]) for begin, end in ordered)
+        return kept
+
+    def _links_of_copies(
+        self, passages: Counter[_Link], node_of: list[int], between: Counter[_Link], links: set[_Link]
+    ) -> set[_Link]:
+        """I passaggi fra le copie: solo quelli che valgono gia' fra i nodi, perche' ricordare restringe e non allarga.
+
+        Una copia si visita poco, e anche un errore solo sembra frequente: un passaggio deve superare gli errori attesi
+        con un margine. Chi resta fuori da ogni strada intera era nato da un errore e sparisce, ma di ogni nodo resta
+        almeno una copia.
+        """
+        of: dict[int | None, int | None] = {None: None, **dict(enumerate(node_of))}
+        leaving, visits = _ends(passages)
+        leaving_node, arriving_node = _ends(between)
+
+        def frequent(link: _Link, times: int) -> bool:
+            begin, end = link
+            if leaving[begin] == leaving_node[of[begin]]:
+                return True
+            errors = self.share * min(leaving[begin], arriving_node[of[end]])
+            return times >= errors + _MARGIN * sqrt(errors)
+
+        allowed = Counter({link: times for link, times in passages.items() if (of[link[0]], of[link[1]]) in links})
+        kept = {link for link, times in allowed.items() if frequent(link, times)}
+        while True:
+            whole = (_touched(kept, 0) & _touched(kept, 1)) - {None}
+            missing = set(node_of) - {of[copy] for copy in whole}
+            if not missing:
+                return {link for link in kept if all(at is None or at in whole for at in link)}
+            copy = max((copy for copy, node in enumerate(node_of) if node in missing), key=lambda copy: (visits[copy], -copy))
+            for near in (0, 1):
+                kept |= _strongest_way(passages, _touched(kept, near) | {None}, copy, near)
+
+
+def _ends(passages: Counter[_Link]) -> tuple[Counter[int | None], Counter[int | None]]:
+    """Quante volte si esce da ogni nodo, e quante ci si arriva."""
+    leaving: Counter[int | None] = Counter()
+    arriving: Counter[int | None] = Counter()
+    for (begin, end), times in passages.items():
+        leaving[begin] += times
+        arriving[end] += times
+    return leaving, arriving
+
+
+def _strongest_way(passages: Counter[_Link], reached: set[int | None], goal: int, near: int) -> set[_Link]:
+    """I passaggi piu' frequenti che portano a ``goal`` da dove si e' gia' arrivati."""
+    came: dict[int | None, _Link] = {}
+    known = set(reached)
+    while goal not in known:
+        link = max(
+            (link for link in passages if link[near] in known and link[1 - near] not in known),
+            key=lambda link: (passages[link], str(link)),
+        )
+        came[link[1 - near]] = link
+        known.add(link[1 - near])
+    way: set[_Link] = set()
+    at: int | None = goal
+    while at in came:
+        way.add(came[at])
+        at = came[at][near]
+    return way
 
 
 def _touched(links: set[tuple[int | None, int | None]], near: int) -> set[int | None]:
