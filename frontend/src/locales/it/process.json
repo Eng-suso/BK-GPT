@@ -1594,6 +1594,8 @@
         "end": "Fine (o completamento)",
         "start": "Inizio",
         "enable": "Abilitazione",
+        "document": "Documento collegato",
+        "documentHint": "Quando un caso ne ha più d'uno, ad esempio più fatture per un ordine. Ogni documento viene controllato separatamente. Le righe che riguardano l'intero caso restano senza documento.",
         "enableHint": "Quando l'attività è diventata eseguibile, se il sistema lo registra (es. enable_time nei log esportati da DeliR). Senza, l'attesa prima della prima attività non si misura.",
         "timestamp": "Timestamp",
         "lifecycle": "Ciclo di vita (inizio/completamento)",

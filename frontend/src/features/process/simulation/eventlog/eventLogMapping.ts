@@ -19,6 +19,8 @@ export type MappingDraft = {
   enable: string;
   timestamp: string;
   lifecycle: string;
+  /** Il secondo documento, quando un caso ne ha piu' d'uno: le fatture di un ordine. */
+  document: string;
   resource: string;
   role: string;
   cost: string;
@@ -52,6 +54,7 @@ export function emptyDraft(): MappingDraft {
     enable: "",
     timestamp: "",
     lifecycle: "",
+    document: "",
     resource: "",
     role: "",
     cost: "",
@@ -80,6 +83,7 @@ export function draftFromMapping(mapping: ColumnMapping): MappingDraft {
     enable: mapping.enable ?? "",
     timestamp: mapping.timestamp ?? "",
     lifecycle: mapping.lifecycle ?? "",
+    document: mapping.document ?? "",
     resource: mapping.resource ?? "",
     role: mapping.role ?? "",
     cost: mapping.cost ?? "",
@@ -109,6 +113,7 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     enable: interval ? orNull(draft.enable) : null,
     timestamp: interval ? null : orNull(draft.timestamp),
     lifecycle: interval ? null : orNull(draft.lifecycle),
+    ...(draft.document ? { document: draft.document } : {}),
     resource: orNull(draft.resource),
     role: orNull(draft.role),
     cost: orNull(draft.cost),
@@ -145,7 +150,7 @@ export function toTemplateMapping(draft: MappingDraft): ColumnMapping {
 /** Le colonne che il mapping usa: per segnalarle nell'anteprima. */
 export function usedColumns(draft: MappingDraft): Set<string> {
   const mapping = toColumnMapping(draft);
-  const single = [mapping.start, mapping.enable, mapping.end, mapping.timestamp, mapping.lifecycle, mapping.resource, mapping.role, mapping.cost];
+  const single = [mapping.start, mapping.enable, mapping.end, mapping.timestamp, mapping.lifecycle, mapping.document, mapping.resource, mapping.role, mapping.cost];
   return new Set([
     ...mapping.case_id,
     ...mapping.activity,

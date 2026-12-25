@@ -1592,6 +1592,8 @@
         "end": "End (or completion)",
         "start": "Start",
         "enable": "Enablement",
+        "document": "Linked document",
+        "documentHint": "When a case has more than one, for example several invoices for one order. Each document is checked separately. Rows about the whole case have no document.",
         "enableHint": "When the activity became ready to run, if the system records it (e.g. enable_time in logs exported from DeliR). Without it, waiting before the first activity is not measured.",
         "timestamp": "Timestamp",
         "lifecycle": "Lifecycle (start/complete)",

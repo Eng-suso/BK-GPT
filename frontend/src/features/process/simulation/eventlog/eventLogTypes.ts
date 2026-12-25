@@ -26,6 +26,7 @@ export const columnMappingSchema = z.object({
   enable: z.string().nullable().optional(),
   timestamp: z.string().nullable().optional(),
   lifecycle: z.string().nullable().optional(),
+  document: z.string().nullable().optional(),
   resource: z.string().nullable().optional(),
   role: z.string().nullable().optional(),
   cost: z.string().nullable().optional(),

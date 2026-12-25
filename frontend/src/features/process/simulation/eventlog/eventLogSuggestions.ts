@@ -7,6 +7,7 @@ const aliases: Record<string, string[]> = {
   end: ["end", "endtime", "endtimestamp", "completedat", "completiontime", "fine", "datafine", "orafine", "completamento"],
   timestamp: ["timestamp", "timetimestamp", "eventtime", "datetime", "dataora", "dataevento", "quando", "when", "eventtimestamp"],
   lifecycle: ["lifecycle", "lifecycletransition", "transition", "statoevento"],
+  document: ["fattura", "idfattura", "numerofattura", "invoice", "invoiceid", "invoicenumber", "consegna", "idconsegna", "delivery", "deliveryid"],
   resource: ["resource", "orgresource", "user", "utente", "operatore", "esecutore", "employee", "dipendente"],
   role: ["role", "orgrole", "ruolo"],
   // Un importo e' di solito il valore del documento: sommato come costo dell'attivita' darebbe un totale senza senso.
@@ -29,6 +30,7 @@ export function suggestColumns(columns: string[]): MappingDraft {
   draft.enable = find("enable");
   draft.timestamp = find("timestamp");
   draft.lifecycle = find("lifecycle");
+  draft.document = find("document");
   draft.resource = find("resource");
   draft.role = find("role");
   draft.cost = find("cost");

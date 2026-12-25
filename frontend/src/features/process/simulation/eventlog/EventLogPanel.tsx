@@ -626,10 +626,11 @@ function ColumnsForm({ draft, columns, onChange }: {
     <div className="sim-eventlog-form">
       <p className="sim-eventlog-hint">{t("simulation.eventLog.mappingHelp")}</p>
       <h3 className="sim-eventlog-title">{t("simulation.eventLog.requiredColumns")}</h3>
-      <MultiColumn label={t("simulation.eventLog.field.caseId")} values={draft.caseId} columns={columns} onChange={(caseId) => onChange({ caseId })} />
+      <MultiColumn label={t("simulation.eventLog.field.caseId")} values={draft.caseId} columns={columns} onChange={(caseId) => onChange({ caseId, document: caseId.includes(draft.document) ? "" : draft.document })} />
       <p className="sim-eventlog-hint">{t("simulation.eventLog.caseHelp")}</p>
-      <MultiColumn label={t("simulation.eventLog.field.activity")} values={draft.activity} columns={columns} onChange={(activity) => onChange({ activity })} />
+      <MultiColumn label={t("simulation.eventLog.field.activity")} values={draft.activity} columns={columns} onChange={(activity) => onChange({ activity, document: activity.includes(draft.document) ? "" : draft.document })} />
       <p className="sim-eventlog-hint">{t("simulation.eventLog.activityHelp")}</p>
+      <ColumnSelect label={t("simulation.eventLog.field.document")} hint={t("simulation.eventLog.field.documentHint")} value={draft.document} columns={columns.filter((column) => !draft.caseId.includes(column) && !draft.activity.includes(column))} optional onChange={(document) => onChange({ document })} />
       <fieldset className="sim-eventlog-shape">
         <legend>{t("simulation.eventLog.field.timeShape")}</legend>
         {(["interval", "transition"] as const).map((shape) => (

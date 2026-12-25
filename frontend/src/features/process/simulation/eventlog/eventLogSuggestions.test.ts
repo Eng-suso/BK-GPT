@@ -9,6 +9,12 @@ describe("event log import suggestions", () => {
     expect(suggestColumns(["Codice", "Descrizione", "Data"]).caseId).toEqual([]);
   });
 
+  it("prefills the linked document when the file names one", () => {
+    expect(suggestColumns(["Ordine", "Fattura", "Passo", "Momento"])).toMatchObject({ caseId: ["Ordine"], document: "Fattura" });
+    expect(suggestColumns(["Ordine", "Fattura", "Consegna", "Passo"]).document).toBe("");
+    expect(suggestColumns(["Ordine", "Passo"]).document).toBe("");
+  });
+
   it("detects clear date formats and requests a choice for ambiguous dates", () => {
     expect(detectDateFormat(["23/11/2026 14:30", "24/11/2026 15:00"])).toEqual({ pattern: "%d/%m/%Y %H:%M", ambiguous: false });
     expect(detectDateFormat(["11/23/2026 14:30"])).toEqual({ pattern: "%m/%d/%Y %H:%M", ambiguous: false });
