@@ -15,6 +15,7 @@ from backend.settings import settings
 from backend.workspace_storage import WorkspaceEventLogPayload
 from backend.eventlog import jobs, limits, questions, storage, workbench
 from backend.eventlog.mapping import ColumnMapping
+from backend.eventlog.readers import TooManyRows
 from tests.eventlog.test_eventlog_api import MAPPING, _process, _tenant, _upload, client  # noqa: F401
 from tests.eventlog.test_eventlog_import import ERP_CSV
 
@@ -145,6 +146,15 @@ def test_one_analysis_at_a_time_and_a_silent_one_can_be_restarted(client, large,
     job = client.get(f"/v1/workspace/event-logs/{log_id}", headers=headers).json()["job"]
     assert job == {"status": "failed", "stage": "waiting", "share": 0.0, "error": storage.JOB_INTERRUPTED}
     assert client.post(url, json={"mapping": MAPPING}, headers=headers).status_code == 202
+
+
+def test_a_log_with_too_many_events_says_so_from_the_other_process(large):
+    with pytest.raises(TooManyRows, match="più di 3 eventi"):
+        workbench.run(_file(CSV, []), None, _too_many)
+
+
+def _too_many(_prepared):
+    raise TooManyRows(3)
 
 
 def test_two_consultants_on_two_large_logs_do_not_reread_them(large, monkeypatch):

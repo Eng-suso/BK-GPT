@@ -10,6 +10,10 @@
   "activities": 42,
   "resources": 627
  },
+ "budget": {
+  "peak_mb": 1900,
+  "seconds": 600
+ },
  "mapping": {
   "case_id": [
    "case:concept:name"

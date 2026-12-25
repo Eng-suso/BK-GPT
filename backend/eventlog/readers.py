@@ -50,8 +50,12 @@ class TooManyRows(EventLogFileError):
     """Il log ha piu' eventi di quanti questa macchina ne analizza."""
 
     def __init__(self, limit: int) -> None:
-        said = f"{limit:,}".replace(",", ".")
-        super().__init__(f"Il file ha più di {said} eventi, il massimo analizzabile qui: dividilo per periodo o per società.")
+        # Il numero resta in ``args``: con quello l'errore si ricrea passando dal processo dei log grandi al server.
+        super().__init__(limit)
+
+    def __str__(self) -> str:
+        said = f"{self.args[0]:,}".replace(",", ".")
+        return f"Il file ha più di {said} eventi, il massimo analizzabile qui: dividilo per periodo o per società."
 
 
 @dataclass(frozen=True, slots=True)

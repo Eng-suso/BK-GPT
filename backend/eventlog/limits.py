@@ -48,7 +48,7 @@ class LogLimits:
 #: Per memoria della macchina, in GB (``settings.machine_memory_gb``).
 _BY_MACHINE: dict[int, LogLimits] = {
     16: LogLimits(
-        table=200 * MB, xes=400 * MB, workbook=15 * MB, objects=200 * MB, linked=100 * MB,
+        table=200 * MB, xes=400 * MB, workbook=15 * MB, objects=200 * MB, linked=75 * MB,
         events=1_600_000, sheet_rows=300_000, open_logs=1,
     ),
     32: LogLimits(
