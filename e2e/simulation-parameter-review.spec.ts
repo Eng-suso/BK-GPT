@@ -26,7 +26,7 @@ const parameters = { sources: 2, method: "llm", proposals: [
   { kind: "headcount", target_id: "bpmn-lane-buyer", parent_id: null, suggested: 0, alternatives: [said(5, 3, "in ufficio siamo in tre persone")] },
 ] };
 
-const LOG = { id: "elog_1", process_id: "review-process", name: "fatture-2026.csv", format: "csv", delimiter: ";", byte_size: 200, content_hash: "abc", row_count: 3600, columns: ["case_id"],
+const LOG = { id: "elog_1", process_id: "review-process", name: "fatture-2026.csv", format: "csv", delimiter: ";", byte_size: 200, stored_size: 200, content_hash: "abc", row_count: 3600, columns: ["case_id"],
   status: "mapped", mapping: null, template: null, created_at: "2026-12-24T07:00:00Z", mapped_at: "2026-12-24T07:01:00Z" };
 const real = (kind: string, target_id: string | null, value: number, observations = 1200, reasons: string[] = []) => ({ kind, target_id, parent_id: null, value, observations, reasons });
 const measured = { event_log: LOG, parameters: [
