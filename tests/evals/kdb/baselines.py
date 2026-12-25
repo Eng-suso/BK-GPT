@@ -39,13 +39,16 @@ def outcome(instance_id: str, engine: str) -> Outcome | None:
     seconds = row["seconds"] - row["waited_seconds"]
     if row["plan"] is None:
         return Outcome(None, error=row["error"], seconds=seconds)
+    glossary = _read("glossary", instance_id)
+    if not glossary and not instance_id.startswith("golden:"):
+        raise FileNotFoundError(f"{instance_id}: manca il glossario, esegui `benchmark_kdb translate`")
     xml, error = row["xml"], ""
     if engine != "B0":
         try:
             xml = draw(ProcessUnderstanding.model_validate(row["plan"]), TITLE, engine)
         except Exception as failure:  # noqa: BLE001 - un motore che cade su un piano e' un risultato, e vale zero
             xml, error = None, f"{type(failure).__name__}: {failure}"[:300]
-    return Outcome(xml, plan=row["plan"], glossary=_read("glossary", instance_id), error=error, seconds=seconds)
+    return Outcome(xml, plan=row["plan"], glossary=glossary, error=error, seconds=seconds)
 
 
 def scored(datasets: list[str], engine: str) -> Iterator[tuple[Instance, Outcome, Report]]:
@@ -81,7 +84,8 @@ def operations(instance_ids: Iterable[str]) -> dict:
 
 def headline(report: Mapping) -> dict[str, float]:
     """I numeri di un processo su cui si confrontano due motori."""
-    values = {name: counts["f1"] for name, counts in (report.get("counts") or {}).items()}
+    # Niente da trovare e niente trovato: come nelle tabelle, il caso non dice nulla.
+    values = {n: c["f1"] for n, c in (report.get("counts") or {}).items() if c["produced"] or c["expected"]}
     for view, found in (report.get("behaviour") or {}).items():
         values |= {f"behaviour_{view}_{name}": found[name] for name in ("f1", "balanced") if found.get(name) is not None}
     if "similarity" in report:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -11,9 +12,9 @@ import httpx
 import pytest
 
 from backend.process_understanding import ProcessUnderstanding
-from scripts.benchmark_kdb import PLANS, RESULTS
+from scripts.benchmark_kdb import PLANS, RESULTS, main
 from scripts.kdb_pace import paced
-from tests.evals.kdb import corpus
+from tests.evals.kdb import baselines, corpus
 from tests.evals.kdb.engines import draw, use_miner
 from tests.evals.kdb.evaluate import told_order
 from tests.evals.kdb.live import labels_of
@@ -85,14 +86,50 @@ def test_ogni_motore_disegna_un_bpmn_valido_e_sempre_lo_stesso(plan: ProcessUnde
     assert plan.model_dump_json() == before, "il piano congelato non si tocca"
 
 
-@pytest.mark.parametrize("engine", ["B0", "B1", "B2"])
-def test_l_esperimento_precedente_si_rifa_identico(engine: str) -> None:
+@pytest.mark.parametrize(("engine", "lost", "useless", "gateways"), [("B0", 53, 9, 54), ("B1", 9, 0, 148), ("B2", 9, 2, 218), ("B3", 9, 3, 244)])
+def test_i_disegni_congelati_si_misurano_sempre_uguale(engine: str, lost: int, useless: int, gateways: int) -> None:
+    """I numeri dell'esperimento precedente. Si rileggono i BPMN: motori e compilatore del prodotto vanno avanti."""
     frozen = json.loads((RESULTS / "previous" / f"{engine}.json").read_text(encoding="utf-8"))
-    for row in frozen:
-        found = ProcessUnderstanding.model_validate_json((PLANS / f"{row['plan']}.plan.json").read_text(encoding="utf-8"))
-        xml = draw(found, row["plan"] + ".plan", engine)
-        assert told_order(found.model_dump(mode="json"), read_model(xml))["steps_lost"] == row["steps_lost"]
-        assert bpmn_quality(xml)["gateways"] == row["gateways"]
+    total = [0, 0, 0]
+    with zipfile.ZipFile(RESULTS / "previous" / f"{engine}.bpmn.zip") as book:
+        for row in frozen:
+            plan = json.loads((PLANS / f"{row['plan']}.plan.json").read_text(encoding="utf-8"))
+            xml = book.read(f"{row['plan']}.bpmn").decode("utf-8")
+            quality = bpmn_quality(xml)
+            found = [told_order(plan, read_model(xml))["steps_lost"], quality["gateways_1_1"], quality["gateways"]]
+            assert found == [row["steps_lost"], row["gateways_1_1"], row["gateways"]], row["plan"]
+            total = [a + b for a, b in zip(total, found, strict=True)]
+    assert total == [lost, useless, gateways]
+
+
+def test_un_motore_congelato_rifiuta_un_miner_diverso(capsys) -> None:
+    for arguments in (["previous", "--engine", "B2"], ["previous", "--engine", "B3", "--eventlog", str(corpus.ROOT)]):
+        with pytest.raises(SystemExit):
+            main(arguments)
+    assert "commit" in capsys.readouterr().err
+
+
+def test_ogni_testo_letto_dal_valutatore_si_traduce() -> None:
+    plan = {
+        "steps": [{"label": "Invia", "inputs": ["Ordine"], "outputs": ["Conferma"]}],
+        "decisions": [{"question": "Va bene?", "outcome_details": [{"label": "Si", "condition": "Importo sotto soglia"}]}],
+    }
+    assert {"Invia", "Ordine", "Conferma", "Va bene?", "Si", "Importo sotto soglia"} == set(labels_of(plan, []))
+
+
+def test_un_piano_senza_glossario_non_si_misura(monkeypatch, tmp_path: Path) -> None:
+    (tmp_path / "live").mkdir()
+    row = {"plan": {}, "xml": BOXED, "error": "", "seconds": 1, "waited_seconds": 0}
+    (tmp_path / "live" / "pmo_01.json").write_text(json.dumps(row), encoding="utf-8")
+    monkeypatch.setattr(baselines, "FROZEN", tmp_path)
+    with pytest.raises(FileNotFoundError, match="glossario"):
+        baselines.outcome("pmo:01", "B0")
+    assert baselines.outcome("pmo:02", "B0") is None
+
+
+def test_dove_non_c_e_niente_da_trovare_il_confronto_tace() -> None:
+    nothing, wrong = Counts().as_dict(), Counts(0, 2, 0).as_dict()
+    assert baselines.headline({"counts": {"loop": nothing, "lane": wrong}}) == {"lane": 0.0}
 
 
 def test_il_miner_non_si_cambia_a_giro_iniziato(plan: ProcessUnderstanding, tmp_path: Path) -> None:

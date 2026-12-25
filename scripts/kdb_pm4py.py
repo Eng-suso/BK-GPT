@@ -149,11 +149,15 @@ def _alone(job: dict) -> dict:
     child = multiprocessing.get_context("fork").Process(target=work)
     child.start()
     theirs.close()
+    # L'allarme dentro il figlio non interrompe il solutore nativo: la scadenza vera e' qui.
     try:
-        return mine.recv()
+        if mine.poll(2 * SECONDS):
+            return mine.recv()
+        return {"id": job["id"], "f": None, "error": "oltre il limite: tempo"}
     except EOFError:
         return {"id": job["id"], "f": None, "error": "oltre il limite: memoria"}
     finally:
+        child.kill()
         child.join()
 
 

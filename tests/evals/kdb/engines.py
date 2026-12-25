@@ -7,12 +7,12 @@ tutti nello stesso compilatore. Cambia solo chi decide la struttura:
 | --- | --- |
 | `B0` | il prodotto di oggi: il compilatore sul piano cosi' com'e' |
 | `B1` | i legami raccontati, ricongiunti e disegnati senza miner |
-| `B2` | gli stessi legami letti dal miner di `main` come casi raccontati |
-| `B3` | come B2, col miner del ramo PDC al commit congelato in KD-M0 |
+| `B2` | gli stessi legami letti dal miner di `main` al commit `MAIN_MINER` come casi raccontati |
+| `B3` | come B2, col miner del ramo PDC al commit `PDC_MINER` |
 
 `B1` e `B2` vengono dall'esperimento `experiments/miner_interviste/prova.py`
 (commit 31a31bbd) e ne riproducono i numeri. `B3` e' lo stesso codice di `B2`:
-il miner lo sceglie chi avvia il giro (`use_miner`).
+il miner si legge dal suo commit (`use_miner`), non dal checkout, che cambia.
 """
 
 from __future__ import annotations
@@ -30,6 +30,11 @@ from backend.process_understanding import (
     ProcessFlowEdge,
     ProcessUnderstanding,
 )
+
+
+MAIN_MINER = "05fc9fd2"
+PDC_MINER = "10529f20"
+MINERS = {"B2": MAIN_MINER, "B3": PDC_MINER}
 
 
 def use_miner(eventlog: Path) -> None:

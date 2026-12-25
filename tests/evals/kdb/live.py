@@ -76,26 +76,32 @@ def run_one(instance_id: str, target: Path) -> None:
     started = perf_counter()
     with _test_model() as (payer, pace):
         failures: list[str] = []
+        done = result = None
         for _ in range(ATTEMPTS):
-            done = run_product(case)
+            try:
+                done = run_product(case)
+            except Exception as failure:  # noqa: BLE001 - un prodotto che cade e' un esito, e vale zero
+                failures.append(f"eccezione {type(failure).__name__}: {failure}"[:400])
+                continue
             result = done.result
             if result.ok:
                 break
             failures.append(f"{result.reason_code}: {result.reason}"[:400])
+    ok = result is not None and result.ok
     row = {
         "instance": instance_id,
         "model": live_llm.TEST_LLM_MODEL,
         "timeout_seconds": [settings.model_timeout_seconds, settings.model_timeout_max_seconds],
         "seconds": round(perf_counter() - started, 2),
         "waited_seconds": round(pace.waited, 2),
-        "status": result.status,
-        "error": "" if result.ok else failures[-1],
+        "status": result.status if result else "crashed",
+        "error": "" if ok else failures[-1],
         "failures": failures,
-        "metrics": dict(result.metrics or {}),
+        "metrics": dict(result.metrics or {}) if result else {},
         "usage": _usage(payer),
-        "repairs": result.conformance_repairs,
-        "plan": done.snapshot.process_understanding if done.snapshot and result.ok else None,
-        "xml": done.canvas_xml if result.ok else None,
+        "repairs": result.conformance_repairs if result else 0,
+        "plan": done.snapshot.process_understanding if ok and done and done.snapshot else None,
+        "xml": done.canvas_xml if ok and done else None,
     }
     target.write_text(json.dumps(row, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -136,6 +142,11 @@ def labels_of(plan: dict, xmls: Iterable[str]) -> list[str]:
     for kind in ("steps", "events", "actors", "data_objects", "decisions"):
         for item in plan.get(kind) or []:
             found |= {item.get(name) for name in ("label", "name", "question") if isinstance(item.get(name), str)}
+    for step in plan.get("steps") or []:
+        found |= {*(step.get("inputs") or []), *(step.get("outputs") or [])}
+    for decision in plan.get("decisions") or []:
+        for outcome in decision.get("outcome_details") or []:
+            found |= {outcome.get("condition"), outcome.get("label")}
     for item in plan.get("unknowns") or []:
         found |= {item.get("question"), item.get("grounded_in")}
     return sorted(text for text in found if text and text.strip())

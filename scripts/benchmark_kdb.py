@@ -26,6 +26,7 @@ from tests.evals.bef4llm import Model
 from tests.evals.graph_metrics import compare, load_golden_cases, parse_bpmn
 from tests.evals.kdb import corpus
 from tests.evals.kdb.baselines import ENGINES, compare_engines, headline, operations, scored
+from tests.evals.kdb.engines import MINERS, draw, use_miner
 from tests.evals.kdb.evaluate import Outcome, aggregate, score, told_order
 from tests.evals.kdb.published import rescore
 from tests.evals.kdb.quality import bpmn_quality
@@ -45,6 +46,17 @@ def _write(name: str, data: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"scritto {path.relative_to(corpus.ROOT)}")
+
+
+def _commit(folder: Path) -> str:
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=folder, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _zip_drawings(name: str, drawings: dict[str, str]) -> None:
+    with zipfile.ZipFile(RESULTS / name, "w", zipfile.ZIP_DEFLATED) as book:
+        for key, xml in drawings.items():
+            # Data fissa: lo stesso giro produce lo stesso file.
+            book.writestr(zipfile.ZipInfo(f"{key}.bpmn"), xml, zipfile.ZIP_DEFLATED)
 
 
 def published_pet(_: argparse.Namespace) -> None:
@@ -121,13 +133,12 @@ def kourani_report(args: argparse.Namespace) -> None:
 
 def previous_experiment(args: argparse.Namespace) -> None:
     """L'esperimento che ha aperto la roadmap: due processi, otto piani estratti, lo stesso compilatore."""
-    from tests.evals.kdb.engines import draw
-
     cases = {case.case_id.split("_")[0]: case for case in load_golden_cases(corpus.ROOT / "tests" / "golden")}
-    rows = []
+    rows, drawings = [], {}
     for path in sorted(PLANS.glob("*.plan.json")):
         plan = ProcessUnderstanding.model_validate_json(path.read_text(encoding="utf-8"))
         xml = draw(plan, path.stem, args.engine)
+        drawings[path.name.removesuffix(".plan.json")] = xml
         found = compare(parse_bpmn(xml), cases[path.name.split("_")[0]]).as_dict()
         quality = bpmn_quality(xml)
         rows.append(
@@ -139,6 +150,7 @@ def previous_experiment(args: argparse.Namespace) -> None:
             }
         )
     _write(f"previous/{args.engine}.json", rows)
+    _zip_drawings(f"previous/{args.engine}.bpmn.zip", drawings)
 
 
 def live(args: argparse.Namespace) -> None:
@@ -165,7 +177,10 @@ def baselines(args: argparse.Namespace) -> None:
         folder = f"baselines/{dataset}"
         table = {
             "engine": args.engine,
-            "commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
+            "commit": _commit(corpus.ROOT),
+            "miner": MINERS.get(args.engine),
+            # Chiamate e mai tornate: non sono nella media, quindi si dichiarano.
+            "missing": sorted({item.id for item in corpus.load(dataset)} - {instance.id for instance, _, _ in done}),
             "splits": sorted({instance.split for instance, _, _ in done}),
             "summary": aggregate(reports),
             "processes": [report.as_dict() for report in reports],
@@ -173,11 +188,9 @@ def baselines(args: argparse.Namespace) -> None:
         if args.engine == "B0":
             table["operations"] = operations(instance.id for instance, _, _ in done)
         _write(f"{folder}/{args.engine}.json", table)
-        with zipfile.ZipFile(RESULTS / folder / f"{args.engine}.bpmn.zip", "w", zipfile.ZIP_DEFLATED) as book:
-            for instance, found, _ in done:
-                if found.xml:
-                    # Data fissa: lo stesso giro produce lo stesso file.
-                    book.writestr(zipfile.ZipInfo(f"{instance.id.replace(':', '_')}.bpmn"), found.xml, zipfile.ZIP_DEFLATED)
+        _zip_drawings(
+            f"{folder}/{args.engine}.bpmn.zip", {i.id.replace(":", "_"): found.xml for i, found, _ in done if found.xml}
+        )
 
 
 def _exact_labels(model: Model) -> set[str]:
@@ -255,13 +268,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--datasets", default="golden,pmo,pet,ambiguity")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--engine", choices=ENGINES, default="B0")
-    parser.add_argument("--eventlog", type=Path, help="per B3: la cartella backend/eventlog del ramo PDC congelato")
+    parser.add_argument("--eventlog", type=Path, help="per B2 e B3: backend/eventlog in un worktree al commit congelato")
     args = parser.parse_args(argv)
-    if (args.engine == "B3") != bool(args.eventlog):
-        parser.error("B3 vuole --eventlog, e solo lui")
+    if (args.engine in MINERS) != bool(args.eventlog):
+        parser.error(f"--eventlog serve a {', '.join(MINERS)}, e solo a loro")
     if args.eventlog:
-        from tests.evals.kdb.engines import use_miner
-
+        found = _commit(args.eventlog)
+        if not found.startswith(MINERS[args.engine]):
+            parser.error(f"{args.engine} legge il miner al commit {MINERS[args.engine]}, non a {found[:8]}")
         use_miner(args.eventlog)
     if args.file is None and (args.command in {"live", "translate"} or args.command.startswith("kourani")):
         parser.error(f"{args.command} vuole un file")

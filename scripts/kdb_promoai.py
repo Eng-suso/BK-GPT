@@ -31,6 +31,7 @@ from kdb_pace import paced
 
 def generate(job: dict, target: Path, url: str, model: str, gap: float, turns: Path) -> str:
     import requests
+    from promoai.general_utils.llm_connection import BaseLLMError
     from promoai.main import generate_model_from_text
 
     path = target / f"{job['id'].replace(':', '_')}.json"
@@ -50,6 +51,8 @@ def generate(job: dict, target: Path, url: str, model: str, gap: float, turns: P
             found.export_bpmn(str(file))
             xml = file.read_text(encoding="utf-8")
     except Exception as failure:  # noqa: BLE001 - un guasto del metodo e' un risultato
+        if isinstance(failure, BaseLLMError):
+            return f"{job['id']}: il fornitore non risponde, da rifare: {type(failure).__name__}"
         error = f"{type(failure).__name__}: {failure}"[:400]
     row = {
         "instance": job["id"],
