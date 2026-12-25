@@ -722,6 +722,8 @@ class LifecycleResponse(BaseModel):
     objects: int
     events: int
     activities: int
+    # Per altro tipo: gli oggetti in cui la stessa attivita' torna su oggetti diversi di quel tipo.
+    mixed: dict[str, int]
     # I processi gia' creati da questo ciclo di vita.
     processes: list[DrawnProcessRef]
 

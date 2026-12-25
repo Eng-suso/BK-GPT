@@ -1,6 +1,7 @@
 """I cicli di vita di un log a oggetti: conti fatti a mano su due ordini, tre articoli e due pacchi."""
 
 import json
+import random
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
@@ -14,6 +15,7 @@ from backend.eventlog.mapping import ColumnMapping, apply_mapping
 from backend.eventlog.objects import UnknownObjectType
 from backend.eventlog.readers import read_table
 from backend.eventlog.workbench import Prepared
+from scripts.ocel_reference import Event, Object, count
 from tests.eventlog.test_eventlog_api import _process, _tenant, _upload
 
 EVENTS = (
@@ -84,8 +86,39 @@ def test_a_lifecycle_is_the_log_opened_from_that_type(kind):
     whole = questions.split_groups(opened, column=None, detail="balanced").groups[0]
     drawn = draw_lifecycle(_prepared(order_log(4), _mapping()), object_type=kind, detail="balanced")
     assert drawn.objects == whole.cases
-    assert [step.activity for step in drawn.steps] == list(whole.sketch.steps) == list(drawn.drawing.elements)
+    assert {step.activity for step in drawn.steps} == set(whole.sketch.steps) == set(drawn.drawing.elements)
     assert drawn == draw_lifecycle(opened, object_type=kind, detail="balanced")
+
+
+def test_the_steps_are_listed_in_the_order_they_happen():
+    drawn = draw_lifecycle(_prepared(order_log(4), _mapping()), object_type="Articolo", detail="balanced")
+    assert [step.activity for step in drawn.steps] == ["Ordina", "Preleva", "Spedisci"]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_sync_copies_and_mixed_objects_match_the_independent_count(seed):
+    """``scripts/ocel_reference.py`` conta sul file, senza passare dal motore."""
+    chance = random.Random(seed)
+    data = json.loads(order_log(3))
+    codes = [one["id"] for one in data["objects"] if one["type"] != "Reclamo"]
+    for event in data["events"]:
+        event["type"] = chance.choice(["Ordina", "Preleva"])
+        event["relationships"] = [{"objectId": code, "qualifier": ""} for code in chance.sample(codes, chance.randint(1, 5))]
+    kind = {one["id"]: one["type"] for one in data["objects"]}
+    known = count(
+        [Object(one["id"], one["type"], 0, 0, []) for one in data["objects"]],
+        [Event(one["id"], one["type"], [(link["objectId"], "") for link in one["relationships"]]) for one in data["events"]],
+    )
+    case = next(iter({kind[link["objectId"]] for link in data["events"][0]["relationships"]}))
+    found = lifecycles(_prepared(json.dumps(data).encode(), _mapping(case)))
+    for one in found.types:
+        theirs = known["as_one_case"][one.name]
+        assert one.events == len(data["events"]) - theirs["left_out"]
+        assert one.mixed == theirs["mixed_cases"]
+        assert sum(t.several for a in found.activities for t in a.touches if t.object_type == one.name) == theirs["copied"]
+    assert any(one.mixed for one in found.types)
+    together = [len({kind[link["objectId"]] for link in event["relationships"]}) > 1 for event in data["events"]]
+    assert sum(one.together for one in found.activities) == sum(together)
 
 
 def test_a_type_without_events_or_unknown_is_not_drawn():

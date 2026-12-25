@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from backend.eventlog.drawing import Drawing, draw
-from backend.eventlog.mapping import ColumnMapping, ObjectColumn, apply_mapping
+from backend.eventlog.mapping import ColumnMapping, ObjectColumn, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.objects import UnknownObjectType
 from backend.eventlog.readers import Table
@@ -34,6 +34,8 @@ class Lifecycle:
     objects: int
     events: int
     activities: int
+    #: Per altro tipo: gli oggetti in cui la stessa attivita' torna su oggetti diversi di quel tipo (``Loss.mixed_cases``).
+    mixed: dict[str, int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +95,7 @@ def draw_lifecycle(prepared: Prepared, *, object_type: str, detail: Detail) -> D
     key = ("lifecycle", object_type, detail)
     known = prepared.answers.get(key)
     if known is None:
-        log = _seen(prepared, _view(prepared, object_type))
+        log, _ = _seen(prepared, _view(prepared, object_type))
         made = _sketch(log, object_type, detail)
         having: Counter[str] = Counter()
         places: Counter[str] = Counter()
@@ -121,7 +123,7 @@ def cut_lifecycle(prepared: Prepared, *, object_type: str, detail: Detail) -> tu
     Raises: come ``draw_lifecycle``.
     """
     view = _view(prepared, object_type)
-    log = _seen(prepared, view)
+    log, _ = _seen(prepared, view)
     if not log.events:
         raise _nothing(object_type)
     return cut_out(log, prepared.table, view, column=None, value=None, detail=detail), view
@@ -167,9 +169,9 @@ def _view(prepared: Prepared, object_type: str) -> ColumnMapping:
     return seen_from(mapping, prepared.table, object_type)
 
 
-def _seen(prepared: Prepared, view: ColumnMapping) -> EventLog:
-    log, mapping, _ = prepared.mapped()
-    return log if view is mapping else apply_mapping(prepared.table, view)[0]
+def _seen(prepared: Prepared, view: ColumnMapping) -> tuple[EventLog, QualityReport]:
+    log, mapping, quality = prepared.mapped()
+    return (log, quality) if view is mapping else apply_mapping(prepared.table, view)
 
 
 def _sketch(log: EventLog, object_type: str, detail: Detail) -> Sketch:
@@ -194,7 +196,7 @@ def _read(prepared: Prepared) -> Lifecycles:
     events: Counter[str] = Counter()
     together: Counter[str] = Counter()
     for name in _names(prepared):
-        log = _seen(prepared, _view(prepared, name))
+        log, quality = _seen(prepared, _view(prepared, name))
         if not log.events:
             continue
         on_row = Counter(event.source_row for event in log.events)
@@ -212,7 +214,8 @@ def _read(prepared: Prepared) -> Lifecycles:
             counts[2] = max(counts[2], objects)
         for activity, (seen, several, most) in touched.items():
             touches.setdefault(activity, []).append(Touch(name, seen, several, most))
-        types.append(Lifecycle(name, name == mapping.case_type(), len(log.cases()), len(on_row), len(touched)))
+        mixed = next((one.loss.mixed_cases for one in quality.objects if one.is_case), {})
+        types.append(Lifecycle(name, name == mapping.case_type(), len(log.cases()), len(on_row), len(touched), mixed))
     return Lifecycles(tuple(types), tuple(
         Activity(name, count, together[name], tuple(sorted(touches[name], key=lambda touch: -touch.events)))
         for name, count in sorted(events.items(), key=lambda item: (-item[1], item[0]))

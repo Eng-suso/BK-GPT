@@ -23,6 +23,8 @@ Ogni comando aggiunge i suoi numeri allo stesso file; ``summary`` li raccoglie i
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import random
 import sys
@@ -39,9 +41,6 @@ SAMPLE, LONGEST = 200, 60
 PATIENCE = 5.0
 #: Eventi, i primi nel tempo, su cui si misurano le reti intere: contengono tutto cio' che e' successo prima di ognuno.
 WINDOW = 150
-
-#: Dopo questi secondi ocpa lascia un evento a metà e risponde come se la rete non potesse più proseguire.
-OCPA_PATIENCE = 60
 
 Net = dict[str, Any]
 
@@ -242,7 +241,7 @@ def whole(data: dict[str, Any], only: list[str], window: int, method: str) -> di
     model_enabled: dict[int, set[str]] = {}
     contexts = []
     slow = 0
-    for at, (step, objects) in enumerate(events):
+    for at, (step, _) in enumerate(events):
         around = {(kind, i) for one in (*before[at], at) for kind, ids in events[one][1].items() for i in ids}
         context: dict[str, Counter[tuple[str, ...]]] = {}
         for kind, i in sorted(around):
@@ -255,11 +254,12 @@ def whole(data: dict[str, Any], only: list[str], window: int, method: str) -> di
             continue
         binding = [(events[one][0], {kind: list(ids) for kind, ids in events[one][1].items()}) for one in sorted(before[at])]
         began = time.monotonic()
-        (_, found), _ = ocpa.calculate_single_event(context, binding, only, net)
-        took = time.monotonic() - began
-        if took >= OCPA_PATIENCE:
-            raise SystemExit(f"{method}: ocpa ha rinunciato a un evento; il numero non varrebbe, serve una finestra più corta.")
-        slow = max(slow, round(took))
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            (_, found), _ = ocpa.calculate_single_event(context, binding, only, net)
+        # Oltre 70.000 stati ocpa lascia l'evento a metà, lo stampa e risponde con quello che ha trovato fin lì.
+        if "Aborting" in said.getvalue():
+            raise SystemExit(f"{method}: ocpa ha rinunciato a un evento e il numero non varrebbe: serve una finestra più corta.")
+        slow = max(slow, round(time.monotonic() - began))
         model_enabled[key] = found
     precisions, fits = [], []
     for key in contexts:

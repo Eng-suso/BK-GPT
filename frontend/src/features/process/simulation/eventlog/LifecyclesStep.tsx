@@ -150,12 +150,18 @@ function LifecycleView({ log, type, activities, selected, heading, onSelect, onO
   onSelect: (activity: string | null) => void; onOpen: Open; onBack: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation("process");
+  const lang = useLang();
   const [detail, setDetail] = React.useState<DrawingDetail>("balanced");
   const drawing = useLifecycleDrawing(log.id, log.mapped_at, type.name, detail);
   return (
     <>
       <div><Button size="sm" variant="ghost" onClick={onBack}><ArrowLeft aria-hidden className="size-4" />{t(`${KEY}.back`)}</Button></div>
       <h4 ref={heading} tabIndex={-1} className="sim-eventlog-title">{t(`${KEY}.title`, { name: type.name })}</h4>
+      {Object.entries(type.mixed).map(([name, count]) => (
+        <InlineNotice key={name} tone="warning" title={t(`${KEY}.mixed`, { count, value: formatCount(count, lang), type: type.name, name })}>
+          {t("simulation.eventLog.objects.mixedHint")}
+        </InlineNotice>
+      ))}
       <label className="sim-field">
         <span>{t(`${DRAWING}.detail.label`)}</span>
         <select value={detail} onChange={(event) => setDetail(event.target.value as DrawingDetail)}>

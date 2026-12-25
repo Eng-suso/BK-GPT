@@ -36,7 +36,7 @@ const touch = (object_type: string, most = 1) => ({ object_type, events: 2, seve
 let made: { object_type: string }[] = [];
 const overview = (together = 2) => ({
   types: ["Ordine", "Articolo"].map((name, index) => ({
-    name, is_case: index === 0, objects: 2 + index, events: 4 + index, activities: 2,
+    name, is_case: index === 0, objects: 2 + index, events: 4 + index, activities: 2, mixed: index === 0 ? { Articolo: 1 } : {},
     processes: made.filter((one) => one.object_type === name).map(() => ({ id: "new", name: `Vendite – ${name}` })),
   })),
   activities: [
@@ -82,6 +82,7 @@ describe("LifecyclesStep", () => {
 
     await user.click(screen.getByRole("button", { name: "Apri il ciclo di vita di Ordine" }));
     expect(screen.getByRole("heading", { name: "Ciclo di vita: Ordine" })).toHaveFocus();
+    expect(screen.getByText("1 oggetto «Ordine» con più oggetti «Articolo» nella stessa attività")).toBeVisible();
     const canvas = await screen.findByRole("region", { name: "canvas" });
     expect(canvas).toHaveAttribute("data-shared", "T1");
     expect(screen.getByRole("row", { name: /^Preleva/ })).toHaveTextContent("Esclusa dal modello");

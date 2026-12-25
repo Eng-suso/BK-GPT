@@ -10,8 +10,8 @@ import { newProcess } from '../scripts/core_screen.mjs';
 
 const GIRO: [string, string][] = [
   ['Registra ordine', 'O1 A1 A2'], ['Registra ordine', 'O2 A3'], ['Preleva articolo', 'A1'], ['Preleva articolo', 'A2'], ['Preleva articolo', 'A3'],
-  // Un pacco con articoli di due ordini.
-  ['Spedisci pacco', 'P1 A1 A3'], ['Spedisci pacco', 'P2 A2'], ['Consegna pacco', 'P1 A1 A3'], ['Consegna pacco', 'P2 A2'], ['Incassa ordine', 'O1'], ['Incassa ordine', 'O2'],
+  // Un pacco con articoli di due ordini; il primo articolo arriva in due consegne.
+  ['Spedisci pacco', 'P1 A1 A3'], ['Spedisci pacco', 'P2 A2'], ['Consegna pacco', 'P1 A1 A3'], ['Consegna pacco', 'P2 A2 A1'], ['Incassa ordine', 'O1'], ['Incassa ordine', 'O2'],
 ];
 const TIPI: Record<string, string> = { O: 'Ordine', A: 'Articolo', P: 'Pacco' };
 
@@ -68,6 +68,7 @@ test('dagli oggetti del log ai loro cicli di vita, e da lì a un processo', asyn
   await test.step('da un ciclo di vita a un altro, passando da un’attività condivisa', async () => {
     await step(page).getByRole('button', { name: 'Apri il ciclo di vita di Articolo', exact: true }).click();
     await expect(title(page, 'Articolo')).toBeFocused();
+    await expect(step(page).getByText('20 oggetti «Articolo» con più oggetti «Pacco» nella stessa attività')).toBeVisible();
     await expect(step(page).locator('.djs-shape.review-document')).toHaveCount(3);
     await step(page).getByRole('button', { name: /^Apri il ciclo di vita di Pacco su Spedisci pacco/ }).click();
     await expect(title(page, 'Pacco')).toBeFocused();

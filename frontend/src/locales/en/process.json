@@ -2375,6 +2375,8 @@
         "one": "1",
         "upTo": "up to {{value}}",
         "goTo": "Open the lifecycle of {{name}} at {{activity}} (objects per event: {{many}})",
+        "mixed_one": "{{value}} “{{type}}” object with several “{{name}}” objects in the same activity",
+        "mixed_other": "{{value}} “{{type}}” objects with several “{{name}}” objects in the same activity",
         "back": "All lifecycles",
         "title": "Lifecycle: {{name}}",
         "drawing": "Building the model. Objects with thousands of events can take a minute.",

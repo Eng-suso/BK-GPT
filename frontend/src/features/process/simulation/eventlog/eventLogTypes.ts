@@ -413,7 +413,9 @@ export type SplitGroup = EventLogSplit["groups"][number];
 /** I cicli di vita dei tipi di oggetto, e gli oggetti di ognuno in ogni attività. */
 export const lifecyclesSchema = z.object({
   types: z.array(z.object({
-    name: z.string(), is_case: z.boolean(), objects: z.number(), events: z.number(), activities: z.number(), processes: z.array(drawnProcessSchema),
+    name: z.string(), is_case: z.boolean(), objects: z.number(), events: z.number(), activities: z.number(),
+    /** Per altro tipo: gli oggetti in cui la stessa attività torna su oggetti diversi. */
+    mixed: z.record(z.string(), z.number()), processes: z.array(drawnProcessSchema),
   })),
   activities: z.array(z.object({
     name: z.string(), events: z.number(), /** Eventi che riguardano almeno due tipi. */ together: z.number(),
