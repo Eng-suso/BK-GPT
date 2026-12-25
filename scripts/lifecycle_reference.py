@@ -40,6 +40,9 @@ PATIENCE = 5.0
 #: Eventi, i primi nel tempo, su cui si misurano le reti intere: contengono tutto cio' che e' successo prima di ognuno.
 WINDOW = 150
 
+#: Dopo questi secondi ocpa lascia un evento a metà e risponde come se la rete non potesse più proseguire.
+OCPA_PATIENCE = 60
+
 Net = dict[str, Any]
 
 
@@ -253,7 +256,10 @@ def whole(data: dict[str, Any], only: list[str], window: int, method: str) -> di
         binding = [(events[one][0], {kind: list(ids) for kind, ids in events[one][1].items()}) for one in sorted(before[at])]
         began = time.monotonic()
         (_, found), _ = ocpa.calculate_single_event(context, binding, only, net)
-        slow = max(slow, round(time.monotonic() - began))
+        took = time.monotonic() - began
+        if took >= OCPA_PATIENCE:
+            raise SystemExit(f"{method}: ocpa ha rinunciato a un evento; il numero non varrebbe, serve una finestra più corta.")
+        slow = max(slow, round(took))
         model_enabled[key] = found
     precisions, fits = [], []
     for key in contexts:

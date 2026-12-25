@@ -70,7 +70,7 @@ class Lifecycles:
 class DrawnLifecycle:
     objects: int
     drawing: Drawing
-    #: I passi del disegno con gli oggetti che li hanno, dal piu' comune, e quelli troppo rari per starci.
+    #: I passi del disegno con gli oggetti che li hanno, nell'ordine in cui di solito accadono, e quelli troppo rari per starci.
     steps: tuple[StepCases, ...]
     left_out: tuple[StepCases, ...]
 
@@ -95,11 +95,21 @@ def draw_lifecycle(prepared: Prepared, *, object_type: str, detail: Detail) -> D
     if known is None:
         log = _seen(prepared, _view(prepared, object_type))
         made = _sketch(log, object_type, detail)
-        having = Counter(step for paths in log.paths().values() for step in {step for path in paths for step in path})
+        having: Counter[str] = Counter()
+        places: Counter[str] = Counter()
+        for paths in log.paths().values():
+            first: dict[str, int] = {}
+            for path in paths:
+                for at, step in enumerate(path):
+                    first[step] = min(at, first.get(step, at))
+            having.update(first.keys())
+            places.update(first)
+        # Nell'ordine in cui di solito accadono: cosi' l'elenco si legge come il disegno.
+        in_order = sorted(made.steps, key=lambda step: (places[step] / having[step], step))
         known = prepared.answers[key] = DrawnLifecycle(
             objects=len(log.cases()),
             drawing=draw(made.block, name=object_type),
-            steps=tuple(StepCases(step, having[step]) for step in made.steps),
+            steps=tuple(StepCases(step, having[step]) for step in in_order),
             left_out=made.left_out,
         )
     return known

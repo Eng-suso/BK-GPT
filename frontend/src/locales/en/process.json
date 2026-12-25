@@ -2348,7 +2348,7 @@
         "documentsHead": "Documents"
       },
       "lifecycles": {
-        "intro": "One model for each object in the log. A single model would distort counts and sequences: shared activities appear in the lifecycle of every object involved.",
+        "intro": "One model for each object type. A single model would distort counts and sequences: shared activities appear in the lifecycle of every object involved.",
         "loading": "Analysing the objects in the log…",
         "failed": "Lifecycles not available",
         "types": "Objects and models",
@@ -2362,7 +2362,7 @@
           "sharedEvents": "Shared events",
           "touches": "Objects per event",
           "having": "Objects",
-          "sharedWith": "Shared with"
+          "sharedWith": "Shared with (objects per event)"
         },
         "open": "Open",
         "openLabel": "Open the lifecycle of {{name}}",

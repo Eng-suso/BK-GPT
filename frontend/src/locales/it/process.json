@@ -2350,7 +2350,7 @@
         "documentsHead": "Documenti"
       },
       "lifecycles": {
-        "intro": "Un modello per ogni oggetto del log. Un modello unico altererebbe conteggi e sequenze: le attività condivise compaiono nel ciclo di vita di ogni oggetto coinvolto.",
+        "intro": "Un modello per ogni tipo di oggetto. Un modello unico altererebbe conteggi e sequenze: le attività condivise compaiono nel ciclo di vita di ogni oggetto coinvolto.",
         "loading": "Analisi degli oggetti del log…",
         "failed": "Cicli di vita non disponibili",
         "types": "Oggetti e modelli",
@@ -2364,7 +2364,7 @@
           "sharedEvents": "Eventi condivisi",
           "touches": "Oggetti per evento",
           "having": "Oggetti",
-          "sharedWith": "Condivisa con"
+          "sharedWith": "Condivisa con (oggetti per evento)"
         },
         "open": "Apri",
         "openLabel": "Apri il ciclo di vita di {{name}}",
