@@ -8,7 +8,14 @@ from dataclasses import dataclass, field
 
 from backend.bpmn._helpers import json_documentation, source_ref_id, xml_id
 from backend.bpmn.models import BPMNFlowNode, BPMNLane, BPMNMessageFlow, BPMNParticipant
-from backend.bpmn.topology import PoolTopology, ResolvedPool, by_role, resolve_pool_topology
+from backend.bpmn.topology import (
+    PoolTopology,
+    ResolvedPool,
+    by_role,
+    joined_by_sequence,
+    pool_of_elements,
+    resolve_pool_topology,
+)
 from backend.process_understanding import ProcessActor, ProcessStep, ProcessUnderstanding
 
 @dataclass
@@ -32,9 +39,9 @@ class CollaborationLayer:
     pool_id_by_key: dict[str, str]
     external_actor_ids: set[str]
     warnings: list[str] = field(default_factory=list)
-    # The process of each actor that works in an expanded pool other than the
+    # The process of each plan element drawn in an expanded pool other than the
     # primary one. Empty unless the plan's topology is authoritative.
-    process_by_actor: dict[str, str] = field(default_factory=dict)
+    process_by_element: dict[str, str] = field(default_factory=dict)
 
 
 def build_collaboration_layer(
@@ -61,6 +68,8 @@ def build_collaboration_layer(
         authoritative=authoritative,
         working_actor_ids=frozenset(actor_id for step in process.steps for actor_id in step.actor_ids),
     )
+    if authoritative:
+        resolved = joined_by_sequence(resolved, process)
     roles = process.structure.roles if process.structure and not authoritative else []
     if roles:
         resolved = by_role(resolved, roles, process.actors)
@@ -131,9 +140,9 @@ def build_collaboration_layer(
     else:
         lanes, actor_lane_map = _lanes_for_primary_pool(resolved, primary, process.actors, used_ids)
         _add_lanes_for_unplaced_performers(process, resolved, primary, lanes, actor_lane_map, used_ids)
-    process_by_actor = {
-        actor_id: process_by_pool[pool_key]
-        for actor_id, pool_key in resolved.actor_to_pool.items()
+    process_by_element = {
+        element_id: process_by_pool[pool_key]
+        for element_id, pool_key in (pool_of_elements(process, resolved).items() if process_by_pool else ())
         if pool_key in process_by_pool
     }
     external_actor_ids = {
@@ -162,7 +171,7 @@ def build_collaboration_layer(
         pool_id_by_key=pool_id_by_key,
         external_actor_ids=external_actor_ids,
         warnings=list(resolved.warnings),
-        process_by_actor=process_by_actor,
+        process_by_element=process_by_element,
     )
 
 

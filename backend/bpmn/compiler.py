@@ -186,7 +186,7 @@ def build_bpmn_semantic_model(
             registry=registry,
             actor_lane_map=actor_lane_map,
             gateway_by_decision_id=gateway_by_decision_id,
-            process_by_actor=collaboration.process_by_actor,
+            process_by_element=collaboration.process_by_element,
         )
         warnings.extend(unsynchronized_parallel_meetings(nodes, registry.flows))
         detached = _add_detached_activities(
