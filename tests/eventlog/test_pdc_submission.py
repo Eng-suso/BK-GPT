@@ -58,3 +58,10 @@ def test_logs_of_different_length_are_refused():
     model = pdc_submission.discover(USUAL * 60)
     with pytest.raises(ValueError, match="2 casi e quello base 1"):
         pdc_submission.classify(model, USUAL, USUAL[:1])
+
+
+def test_a_case_without_steps_is_judged_like_the_others():
+    model = pdc_submission.discover(USUAL * 60)
+
+    # Vuoto contro giusto, giusto contro vuoto, vuoto contro vuoto.
+    assert pdc_submission.classify(model, [(), USUAL[0], ()], [USUAL[0], (), ()]) == [False, True, False]

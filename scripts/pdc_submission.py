@@ -20,6 +20,7 @@ import pickle
 import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from math import inf
 from pathlib import Path
 from xml.etree.ElementTree import Element, ElementTree, SubElement, register_namespace
 
@@ -31,6 +32,7 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("WORKSPACE_DATABASE_URL", "postgresql+psycopg://nessuno@127.0.0.1:1/nessuno")
 
 from backend.eventlog import questions, workbench  # noqa: E402
+from backend.eventlog.alignment import Corrections, drawn_blocks  # noqa: E402
 from backend.eventlog.drawing import draw  # noqa: E402
 from backend.eventlog.habits import Habits  # noqa: E402
 from backend.eventlog.mapping import ColumnMapping, apply_mapping  # noqa: E402
@@ -67,6 +69,11 @@ def classify(model: Model, test: Sequence[Trace], base: Sequence[Trace]) -> list
     away: dict[int, Distance] = {
         int(case.case_id): distance(both[int(case.case_id)], case.corrections, case.rarity) for case in found.cases
     }
+    if len(away) < len(both):
+        # Un caso senza passi non entra in un event log: si misura da se'.
+        block = drawn_blocks(model.bpmn_xml, model.matches)
+        empty = distance((), Corrections(block).of(()) if block else inf, model.habits.rarity(()))
+        away = {n: empty for n, case in enumerate(both) if not case} | away
     return [away[n] < away[n + len(test)] for n in range(len(test))]
 
 
