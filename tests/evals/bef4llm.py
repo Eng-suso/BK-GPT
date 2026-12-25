@@ -74,11 +74,21 @@ def _schema() -> etree.XMLSchema:
     return etree.XMLSchema(etree.parse(str(XSD_DIR / "BPMN20.xsd")))
 
 
+def read_xml(xml: str) -> etree._Element:
+    """Un BPMN scritto da altri: niente DTD, entita' o rete."""
+    root = etree.fromstring(
+        xml.strip().encode("utf-8"), etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)
+    )
+    if root.getroottree().docinfo.doctype:
+        raise ValueError("un BPMN non dichiara un DTD")
+    return root
+
+
 def validity(xml: str) -> tuple[float, list[str]]:
     """`Q_val`: 1.0 se l'XML si legge e passa lo schema, altrimenti 0.0 e perche'."""
     try:
-        document = etree.fromstring(xml.strip().encode("utf-8"))
-    except etree.XMLSyntaxError as error:
+        document = read_xml(xml)
+    except (etree.XMLSyntaxError, ValueError) as error:
         return 0.0, [f"XML illeggibile: {error}"]
     schema = _schema()
     if schema.validate(document):
@@ -97,6 +107,9 @@ class Node:
     process: str
     attached_to: str = ""
     message: bool = False
+    interrupting: bool = True
+    terminate: bool = False
+    lane: str = ""
 
     @property
     def is_activity(self) -> bool:
@@ -129,6 +142,7 @@ class Model:
     message_flows: list[tuple[str, str]] = field(default_factory=list)
     processes: list[str] = field(default_factory=list)
     participants: dict[str, str] = field(default_factory=dict)
+    pool_names: dict[str, str] = field(default_factory=dict)
     dangling_flows: int = 0
 
     def incoming(self, node_id: str) -> list[str]:
@@ -166,11 +180,16 @@ def _local(tag: object) -> str:
 
 def parse(xml: str) -> Model:
     """Il `Model` di un BPMN 2.0 che ha gia' passato `validity`."""
-    root = etree.fromstring(xml.strip().encode("utf-8"))
+    root = read_xml(xml)
     model = Model()
     for process in root.iter(f"{{{BPMN_NS}}}process"):
         process_id = str(process.get("id") or "")
         model.processes.append(process_id)
+        lanes = {
+            str(ref.text).strip(): str(lane.get("name") or "").strip()
+            for lane in process.iter(f"{{{BPMN_NS}}}lane")
+            for ref in lane.findall(f"{{{BPMN_NS}}}flowNodeRef")
+        }
         for element in process:
             tag = _local(element.tag)
             element_id = element.get("id")
@@ -183,6 +202,9 @@ def parse(xml: str) -> Model:
                 process=process_id,
                 attached_to=str(element.get("attachedToRef") or ""),
                 message=element.find(f"{{{BPMN_NS}}}messageEventDefinition") is not None,
+                interrupting=element.get("cancelActivity") != "false",
+                terminate=element.find(f"{{{BPMN_NS}}}terminateEventDefinition") is not None,
+                lane=lanes.get(element_id, ""),
             )
         for flow in process.findall(f"{{{BPMN_NS}}}sequenceFlow"):
             source, target = flow.get("sourceRef"), flow.get("targetRef")
@@ -192,6 +214,7 @@ def parse(xml: str) -> Model:
                 model.dangling_flows += 1
     for participant in root.iter(f"{{{BPMN_NS}}}participant"):
         model.participants[str(participant.get("id"))] = str(participant.get("processRef") or "")
+        model.pool_names[str(participant.get("id"))] = str(participant.get("name") or "").strip()
     for flow in root.iter(f"{{{BPMN_NS}}}messageFlow"):
         model.message_flows.append((str(flow.get("sourceRef")), str(flow.get("targetRef"))))
     return model
