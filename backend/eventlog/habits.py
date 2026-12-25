@@ -9,6 +9,9 @@ si leggono dal log da cui viene il disegno:
 - quanto sorprende ogni passo dopo i quattro che lo precedono, con la stima di Witten e Bell;
 - le condizioni che legano piu' di due passi (``combinations``).
 
+Quando piu' rami vanno avanti insieme, i passi di uno si infilano fra quelli dell'altro e coprono cio' che
+conta: quanto un caso e' raro si legge ramo per ramo (``_Branch``).
+
 Quante eccezioni ammette un'abitudine, e da quanta sorpresa un caso e' insolito, lo decide il
 log: valgono i limiti che distinguono meglio i casi veri tenuti da parte dagli stessi alterati.
 """
@@ -16,14 +19,17 @@ log: valgono i limiti che distinguono meglio i casi veri tenuti da parte dagli s
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
+from itertools import permutations
 from math import inf, log2
 
 import numpy as np
 from numpy.typing import NDArray
 
 from backend.eventlog.combinations import Combinations
+from backend.eventlog.discovery import Block
+from backend.eventlog.paths import Paths
 from backend.eventlog.trial import Trial, held_out, worth
 from backend.eventlog.unfinished import finished
 
@@ -48,6 +54,35 @@ _BEGIN, _END = "", "\0"
 
 
 @dataclass(frozen=True)
+class _Branch:
+    """Un ramo che nel disegno va avanti insieme ad altri: i suoi passi, e che cosa li segue senza quelli degli altri."""
+
+    own: frozenset[str]
+    #: I passi degli altri rami.
+    others: frozenset[str]
+    after: Mapping[Trace, Counter[str]]
+    #: I passi dopo cui il ramo puo' cominciare o riprendere: li' anche non passarci dice qualcosa.
+    opens: frozenset[str]
+
+    @classmethod
+    def learned(cls, own: frozenset[str], others: frozenset[str], variants: Counter[Trace]) -> _Branch:
+        seen: Counter[Trace] = Counter()
+        for trace, times in variants.most_common(_MAX_VARIANTS):
+            seen[tuple(step for step in trace if step not in others)] += times
+        after = _what_follows(seen)
+        opens = frozenset(path[0] for path, then in after.items() if len(path) == 1 and not own.isdisjoint(then))
+        return cls(own, others, after, opens)
+
+    def surprises(self, case: Trace) -> Iterator[tuple[int, float]]:
+        """La sorpresa dei passi che dicono qualcosa di questo ramo, con il loro posto nel caso; la fine e' l'ultimo."""
+        places = [at for at, step in enumerate(case) if step not in self.others]
+        path = (_BEGIN, *(case[at] for at in places), _END)
+        for at, place in enumerate([*places, len(case)], start=1):
+            if path[at] in self.own or path[at - 1] in self.own or path[at - 1] in self.opens:
+                yield place, _surprise(self.after, path, at)
+
+
+@dataclass(frozen=True)
 class Habits:
     #: Il posto in ``rules`` di ogni passo che ha regole.
     known: Mapping[str, int]
@@ -60,6 +95,8 @@ class Habits:
     #: Le combinazioni che non capitano mai, se servono, e quanta prova basta.
     combinations: Combinations | None = None
     proof: float = inf
+    #: I rami che vanno avanti insieme. Vuoto: il caso si legge tutto di fila.
+    branches: tuple[_Branch, ...] = ()
 
     def rarity(self, case: Trace) -> float:
         """Quanto il caso e' lontano dalle abitudini, in media per passo: la sorpresa e le regole rotte.
@@ -67,7 +104,11 @@ class Habits:
         In media, perche' altrimenti un caso normale ma lungo sembrerebbe piu' raro di uno breve e sbagliato.
         """
         surprises = self._surprises(case)
-        return (sum(surprises) + self._rules_broken(case)) / len(surprises)
+        in_branches = [found for branch in self.branches for found in branch.surprises(case)]
+        # Un passo che nessun ramo spiega vale per quello che lo precede nel caso.
+        explained = {place for place, _ in in_branches}
+        whole = sum(surprise for place, surprise in enumerate(surprises) if place not in explained)
+        return (whole + sum(surprise for _, surprise in in_branches) + self._rules_broken(case)) / len(surprises)
 
     def unusual(self, case: Trace) -> bool:
         if self._rules_broken(case) > 0 or max(self._surprises(case)) > self.limit:
@@ -80,30 +121,34 @@ class Habits:
         return int((broken & self.rules).any(axis=(0, 2)).sum())
 
     def _surprises(self, case: Trace) -> list[float]:
-        found = []
         path = (_BEGIN, *case, _END)
-        for at in range(1, len(path)):
-            chance = 1 / max(len(self.after.get((), ())), 1)
-            for length in range(min(at, _CONTEXT) + 1):
-                if seen := self.after.get(path[at - length:at]):
-                    chance = (seen[path[at]] + len(seen) * chance) / (seen.total() + len(seen))
-            found.append(-log2(chance))
-        return found
+        return [_surprise(self.after, path, at) for at in range(1, len(path))]
 
 
-def learn(variants: Counter[Trace], *, follows: Callable[[Trace], bool] | None = None) -> Habits:
+def _surprise(after: Mapping[Trace, Counter[str]], path: Trace, at: int) -> float:
+    """Quanto e' raro, in bit, il passo in quel posto dopo quelli che lo precedono."""
+    chance = 1 / max(len(after.get((), ())), 1)
+    for length in range(min(at, _CONTEXT) + 1):
+        if seen := after.get(path[at - length:at]):
+            chance = (seen[path[at]] + len(seen) * chance) / (seen.total() + len(seen))
+    return -log2(chance)
+
+
+def learn(variants: Counter[Trace], *, drawing: Block | None = None) -> Habits:
     """Le abitudini dei casi, con i limiti scelti sul log stesso. Lo stesso log da' sempre le stesse.
 
-    ``follows`` dice se un caso segue il disegno: le abitudini servono dove il disegno non basta, e i
-    limiti si scelgono sui casi che ammette. Senza, su tutti. Le pratiche interrotte non insegnano niente.
+    Le abitudini servono dove ``drawing`` non basta: i limiti si scelgono sui casi che ammette, e i suoi rami
+    paralleli dicono quali passi vanno letti insieme. Senza, su tutti i casi e tutti i passi. Le pratiche interrotte non insegnano niente.
     """
     cases = finished(variants)
     trial = held_out(cases)
     if trial is None or len(trial.real) < _MIN_COMPARED:
         return _learned(cases, (_EXCEPTIONS[0],), inf)[0]
-    accepted = follows or (lambda case: True)
+    accepted: Callable[[Trace], bool] = Paths(drawing).admits if drawing is not None else (lambda case: True)
     exceptions, limit = _limits(trial, accepted)
     habits = _learned(cases, (exceptions,), limit)[0]
+    if drawing is not None:
+        habits = replace(habits, branches=tuple(_Branch.learned(own, others, cases) for own, others in _side_by_side(drawing)))
     # Le combinazioni costano di piu' da imparare: si aggiungono solo se servono oltre a tutto il resto.
     proof = _proof(trial, lambda case: accepted(case) and not habits.unusual(case))
     return habits if proof is None else replace(habits, combinations=Combinations.of(cases), proof=proof)
@@ -150,17 +195,14 @@ def _learned(variants: Counter[Trace], exceptions: tuple[float | None, ...], lim
     known = {step: at for at, step in enumerate(frequent)}
     against = np.zeros((6, len(known), len(known)))
     having = np.zeros(len(known))
-    after: defaultdict[Trace, Counter[str]] = defaultdict(Counter)
     cases = 0
-    for trace, times in variants.most_common(_MAX_VARIANTS):
+    usual = Counter(dict(variants.most_common(_MAX_VARIANTS)))
+    after = _what_follows(usual)
+    for trace, times in usual.items():
         broken, present = _broken(trace, known)
         against += times * broken
         having += times * present
         cases += times
-        path = (_BEGIN, *trace, _END)
-        for at in range(1, len(path)):
-            for length in range(min(at, _CONTEXT) + 1):
-                after[path[at - length:at]][path[at]] += times
     first, other = having[:, None], having[None, :]
     fewer = np.broadcast_to(np.minimum(first, other), against[0].shape)
     more = np.broadcast_to(np.maximum(first, other), against[0].shape)
@@ -175,6 +217,36 @@ def _learned(variants: Counter[Trace], exceptions: tuple[float | None, ...], lim
         Habits(known, proven & (against <= share * chances) if share is not None else np.zeros_like(proven), after, limit)
         for share in exceptions
     ]
+
+
+def _what_follows(variants: Counter[Trace]) -> Mapping[Trace, Counter[str]]:
+    """Che cosa segue ogni sequenza di al piu' ``_CONTEXT`` passi."""
+    after: defaultdict[Trace, Counter[str]] = defaultdict(Counter)
+    for trace, times in variants.items():
+        path = (_BEGIN, *trace, _END)
+        for at in range(1, len(path)):
+            for length in range(min(at, _CONTEXT) + 1):
+                after[path[at - length:at]][path[at]] += times
+    return after
+
+
+def _side_by_side(drawing: Block) -> list[tuple[frozenset[str], frozenset[str]]]:
+    """I passi che hanno gli stessi altri in parallelo, con questi. Due passi che stanno anche in fila non lo sono."""
+    beside: defaultdict[str, set[str]] = defaultdict(set)
+    in_line: defaultdict[str, set[str]] = defaultdict(set)
+
+    def steps_of(block: Block) -> frozenset[str]:
+        parts = [steps_of(child) for child in block.children]
+        relation = beside if block.kind == "parallel" else in_line
+        for part, other in permutations(parts, 2):
+            for step in part:
+                relation[step] |= other
+        return frozenset({block.name}) if block.kind == "step" else frozenset().union(*parts)
+
+    together: defaultdict[frozenset[str], set[str]] = defaultdict(set)
+    for step in steps_of(drawing):
+        together[frozenset(beside[step] - in_line[step] - {step})].add(step)
+    return sorted(((frozenset(own), others) for others, own in together.items() if others), key=lambda pair: sorted(pair[0]))
 
 
 def _broken(trace: Trace, known: Mapping[str, int]) -> tuple[NDArray[np.bool_], NDArray[np.bool_]]:

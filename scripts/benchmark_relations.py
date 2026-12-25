@@ -255,8 +255,9 @@ def _in_engine(training: list[Order], tested: list[Order], way: str, seed: int) 
         errors = random.Random(seed).sample(sorted(log.elements()), log.total() // 10)  # noqa: S311
         log -= Counter(errors)
         log += Counter(alterations(errors, 1))
-    paths = Paths(_drawn(log, "detailed"))
-    habits = learn(log, follows=paths.admits)
+    drawing = _drawn(log, "detailed")
+    paths = Paths(drawing)
+    habits = learn(log, drawing=drawing)
     return [all(paths.admits(case) and not habits.unusual(case) for case in cases(order)) for order in tested]
 
 

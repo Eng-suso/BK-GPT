@@ -2847,7 +2847,7 @@
    }
   },
   "drawing": {
-   "sha256": "83f429671984bbc8e0cf24816a5e65438ec68d334b33f5e13a76628a2444d568",
+   "sha256": "8aad96d1ba87be73d67bb9b9273a46321f1e60cd611ed30640cf288f1d29d81b",
    "values": {
     "block": {
      "kind": "sequence",
@@ -3566,27 +3566,27 @@
   }
  },
  "run": {
-  "commit": "5d17302651105d14ac8f5fa14cc1f292945bf2e4",
-  "engine_changes": false,
-  "ran_at": "2026-12-25T09:28:17+00:00",
+  "commit": "1bf455a32873ea36297ecaa47b386f68f7eb26b0",
+  "engine_changes": true,
+  "ran_at": "2026-12-25T10:36:12+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 226,
+  "peak_mb": 223,
   "seconds": {
-   "read": 0.07,
-   "map": 0.16,
+   "read": 0.04,
+   "map": 0.14,
    "mapping": 0.0,
-   "kpi": 0.08,
-   "comparisons": 0.09,
-   "timings": 0.04,
-   "diagnostics": 0.14,
-   "documents": 0.4,
-   "rules": 0.12,
+   "kpi": 0.06,
+   "comparisons": 0.06,
+   "timings": 0.03,
+   "diagnostics": 0.11,
+   "documents": 0.28,
+   "rules": 0.09,
    "codes": 0.03,
-   "groups": 0.66,
-   "drawing": 0.75
+   "groups": 0.53,
+   "drawing": 0.68
   }
  }
 }

@@ -67,7 +67,7 @@ def test_a_condition_between_three_steps_is_learned():
 
 def test_the_condition_makes_a_case_unusual_even_if_the_drawing_allows_it():
     log = Counter(_conditional(0, 800))
-    habits = learn(log, follows=Paths(discover_adaptive(log)).admits)
+    habits = learn(log, drawing=discover_adaptive(log))
 
     assert habits.unusual(("Apri", "Perizia", "Calcola", "Scrivi", "Sollecito", "Firma", "Chiudi"))
     assert not any(map(habits.unusual, _conditional(1, 200)))

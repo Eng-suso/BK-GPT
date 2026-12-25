@@ -83,7 +83,7 @@ def learn_habits(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | 
     named: Counter[tuple[str, ...]] = Counter()
     for path, cases in paths.items():
         named[alignment.on_drawing(path, matches)] += cases
-    return habits.learn(named, follows=alignment.follows_drawing(bpmn_xml, matches))
+    return habits.learn(named, drawing=alignment.drawn_blocks(bpmn_xml, matches))
 
 
 def measure(prepared: Prepared, **choices: Any) -> list[measured.Measured]:

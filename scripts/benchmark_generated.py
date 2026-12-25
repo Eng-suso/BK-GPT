@@ -192,7 +192,7 @@ def measure(seed: int, detail: str = "detailed", drawing: Callable[[Counter[Trac
     block = drawing(made.training) if drawing else _drawn(made.training, detail)
     seconds = perf_counter() - start
     paths = Paths(block)
-    habits = learn(made.training, follows=paths.admits)
+    habits = learn(made.training, drawing=drawing)
     right: dict[bool, list[bool]] = {True: [], False: []}
     for trace, good in made.tested:
         right[good].append((paths.admits(trace) and not habits.unusual(trace)) == good)

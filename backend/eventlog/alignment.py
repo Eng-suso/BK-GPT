@@ -16,7 +16,7 @@ sono la stima del replay, e chi legge lo sa (``CaseCorrections.exact``).
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from math import inf
@@ -477,10 +477,9 @@ class CaseCorrections:
     excluded_cases: int
 
 
-def follows_drawing(bpmn_xml: str, mapping: Mapping[str, str | None]) -> Callable[[Trace], bool] | None:
-    """Se il disegno ammette un caso, con i nomi di ``on_drawing``; ``None`` se non e' fatto di blocchi."""
-    block = blocks_of(build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v)))
-    return Paths(block).admits if block is not None else None
+def drawn_blocks(bpmn_xml: str, mapping: Mapping[str, str | None]) -> Block | None:
+    """I blocchi del disegno, con i nomi di ``on_drawing``; ``None`` se non e' fatto di blocchi."""
+    return blocks_of(build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v)))
 
 
 def on_drawing(path: Trace, mapping: Mapping[str, str | None]) -> Trace:
