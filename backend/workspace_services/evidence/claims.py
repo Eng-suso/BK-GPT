@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 from backend.llm import LlmTask
 from backend.llm import run as llm_run
 from backend.memory.provenance import exact_span
+from backend.workspace_services.evidence.xlsx_colors import color_words
 
 # Una porzione lunga (una tabella intera, un paragrafo fiume) si tronca: per
 # capire cosa afferma bastano le prime righe, e il resto costerebbe token senza
@@ -52,6 +53,9 @@ Regole:
   sostiene. Non riassumere e non correggere la citazione.
 - Non inventare e non dedurre oltre il testo. Se una porzione non dice niente
   su come si lavora (un indice, un'intestazione, un numero di pagina), saltala.
+- Accanto alla posizione puo' esserci il colore della cella. Chi scrive lo usa
+  come un segno, ma che cosa significhi lo dice solo il documento (una legenda, una
+  frase): se lo dice, l'affermazione ne tiene conto; se non lo dice, non dedurlo.
 - Se il documento non afferma niente sul lavoro, restituisci una lista vuota.
 """
 
@@ -106,7 +110,9 @@ def render_segments(segments: list[dict[str, Any]]) -> tuple[str, dict[int, dict
     readable = [segment for segment in segments if str(segment.get("text") or "").strip()]
     for position, segment in enumerate(readable):
         clipped = str(segment.get("text") or "").strip()[:MAX_SEGMENT_CHARS]
-        line = f"[S{segment['ordinal']}] ({segment.get('ref') or segment.get('anchor_ref')}) {clipped}"
+        color = color_words(segment.get("attributes") or {})
+        where = f"{segment.get('ref') or segment.get('anchor_ref')}{f', {color}' if color else ''}"
+        line = f"[S{segment['ordinal']}] ({where}) {clipped}"
         if used + len(line) > MAX_INPUT_CHARS:
             # Si smette qui: le porzioni mostrate restano un tratto continuo del
             # documento, senza buchi che il modello non saprebbe di avere.

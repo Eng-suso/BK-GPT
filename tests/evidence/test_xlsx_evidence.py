@@ -9,6 +9,8 @@ import zipfile
 import pytest
 from openpyxl import Workbook
 from openpyxl.comments import Comment
+from openpyxl.formatting.rule import CellIsRule
+from openpyxl.styles import Color, Font, PatternFill
 from openpyxl.worksheet.table import Table
 
 from backend.workspace_services.evidence.canonical import SourceUnreadable
@@ -17,6 +19,7 @@ from backend.workspace_services.evidence.xlsx import (
     render_text,
     sheet_ref,
 )
+from backend.workspace_services.evidence.xlsx_colors import CellColors, color_name
 from backend.workspace_services.source_ingestion import SourceFileError, parse_source_file
 
 
@@ -267,10 +270,76 @@ def test_upload_parsing_carries_the_evidence_with_the_text():
 
     parsed = parse_source_file("registro.xlsx", _save(workbook), None)
 
-    assert parsed.parser == "openpyxl-structural/1"
+    assert parsed.parser == "openpyxl-structural/2"
     assert parsed.evidence is not None
     assert parsed.evidence.segment("Ordini!B7").text == "Ordine 42"
     assert "7: B=Ordine 42" in parsed.text
 
     with pytest.raises(SourceFileError, match="non è valido"):
         parse_source_file("registro.xlsx", b"PK not really", None)
+
+
+def _colored(sheet, coordinate: str, value: object, *, fill: Color | None = None, font: Color | None = None) -> None:
+    sheet[coordinate] = value
+    if fill is not None:
+        sheet[coordinate].fill = PatternFill("solid", fgColor=fill)
+    if font is not None:
+        sheet[coordinate].font = Font(color=font)
+
+
+def test_the_colors_people_use_as_a_sign_are_kept_and_shown():
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Marzo"
+    red = Color(rgb="FFFF0000")
+    _colored(sheet, "A1", "Ordine 42", fill=red)
+    _colored(sheet, "B1", "richiamare subito", fill=red)
+    _colored(sheet, "A2", "Ordine 43")
+    _colored(sheet, "B2", "in attesa", font=Color(theme=9))
+    _colored(sheet, "A3", "Ordine 44", fill=Color(rgb="FFD9D9D9"), font=Color(rgb="FF000000"))
+    sheet["C3"] = "sito"
+    sheet["C3"].hyperlink = "https://example.com"
+    sheet["C3"].font = Font(color="FF0563C1")
+
+    source = parse_xlsx(_save(workbook))
+
+    assert source.segment("Marzo!A1").attributes["fill_color"] == "rosso"
+    assert source.segment("Marzo!B2").attributes["font_color"] == "arancione"
+    # Grigio, nero e il blu dei collegamenti non sono un segno.
+    for ref in ("Marzo!A2", "Marzo!A3", "Marzo!C3"):
+        assert not {"fill_color", "font_color"} & set(source.segment(ref).attributes)
+    # Il testo da citare resta quello scritto nella cella.
+    assert source.segment("Marzo!B1").text == "richiamare subito"
+    lines = render_text(source).splitlines()
+    assert lines[1] == "1 [sfondo rosso]: A=Ordine 42 | B=richiamare subito"
+    assert lines[2] == "2: A=Ordine 43 | B=in attesa [testo arancione]"
+
+
+@pytest.mark.parametrize(("rgb", "tint", "name"), [
+    ("FF0000", 0, "rosso"), ("C00000", 0, "rosso"), ("FFC7CE", 0, "rosso"), ("FFC000", 0, "arancione"),
+    ("FFFF00", 0, "giallo"), ("FFF2CC", 0, "giallo"), ("92D050", 0, "verde"), ("C6EFCE", 0, "verde"),
+    ("00B0F0", 0, "azzurro"), ("4472C4", 0.8, "azzurro"), ("002060", 0, "blu"), ("7030A0", 0, "viola"),
+    ("FF99CC", 0, "rosa"), ("833C0B", 0, "marrone"),
+    ("FFFFFF", 0, None), ("000000", 0, None), ("D9D9D9", 0, None), ("E7E6E6", 0, None), ("4472C4", 1, None),
+])
+def test_a_color_has_the_name_a_person_would_say(rgb, tint, name):
+    assert color_name(rgb, tint=tint) == name
+
+
+@pytest.mark.parametrize("theme", [b"", b"<rotto", b"<a/>", b"\xff\xfe"])
+def test_a_broken_theme_does_not_stop_the_reading(theme):
+    workbook = Workbook()
+    workbook.loaded_theme = theme
+    _colored(workbook.active, "A1", "x", fill=Color(theme=7))
+    assert CellColors(workbook).of(workbook.active["A1"]) == {"fill_color": "arancione"}
+
+
+def test_colors_that_come_from_rules_are_declared_missing():
+    workbook = Workbook()
+    workbook.active["A1"] = 5
+    workbook.active.conditional_formatting.add(
+        "A1:A9", CellIsRule(operator="greaterThan", formula=["3"], fill=PatternFill("solid", bgColor="FFFF0000"))
+    )
+    source = parse_xlsx(_save(workbook))
+    assert "conditional_colors_not_read" in {issue.code for issue in source.issues}
+    assert source.status != "partial"

@@ -106,3 +106,10 @@ def test_a_long_document_says_how_many_segments_were_left_out():
     assert len(shown) + left_out == len(long_segments)
     # Un tratto continuo dall'inizio: niente buchi nel mezzo.
     assert sorted(shown) == list(range(len(shown)))
+
+
+def test_the_color_of_a_cell_is_shown_next_to_its_place_not_in_its_words():
+    rendered, _, _ = render_segments(
+        [{"ordinal": 0, "ref": "Marzo!A1", "text": "Ordine 42", "attributes": {"fill_color": "rosso"}}]
+    )
+    assert rendered == "[S0] (Marzo!A1, sfondo rosso) Ordine 42"
