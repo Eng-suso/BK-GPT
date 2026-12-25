@@ -21,7 +21,7 @@ import logging
 import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -491,6 +491,9 @@ def write_claim(
     scope_level: str = "stated_scope",
     epistemic_status: str = "reported",
     evidence_id: str | None = None,
+    created_by: Literal["agent", "consultant"] = "agent",
+    concepts: list[dict[str, Any]] | None = None,
+    supersedes_id: str | None = None,
     tx: Session | None = None,
 ) -> str:
     """Scrive un `kg_claim` con la sua provenance (0015).
@@ -502,6 +505,8 @@ def write_claim(
     citazione col testo sorgente; qui si registra il verdetto.
     `evidence_id` e' la porzione di un file che lo sostiene (0018): da li'
     l'arco `Evidence -SUPPORTS-> Claim`.
+    `concepts` sono i fatti del modello a oggetti che la frase dice (0024):
+    restano in Postgres, perche' contengono nomi del cliente (B+).
     """
     process_area = _enum(process_area, _PROCESS_AREAS, "other")
     claim_status = _enum(claim_status, _CLAIM_STATUS, "partial")
@@ -516,11 +521,12 @@ def write_claim(
                     " statement, process_area, claim_status, linked_element_hint, "
                     " confidence, source_ids, attributed_to, source_name, topic, "
                     " assertion, qualifiers, quote, quote_verified, scope_label, "
-                    " scope_level, epistemic_status, evidence_id, created_by) "
+                    " scope_level, epistemic_status, evidence_id, created_by, concepts, supersedes_id) "
                     "VALUES (:c,:cl,:p,:pr,'client',:st,:pa,:cs,:hint,:conf,"
                     "        CAST(:src AS uuid[]),:att,:sname,:topic,:assertion,"
                     "        CAST(:quals AS text[]),:quote,:qver,"
-                    "        :slabel,:slevel,:epi,CAST(:ev AS uuid),'agent') RETURNING id"
+                    "        :slabel,:slevel,:epi,CAST(:ev AS uuid),:by,CAST(:concepts AS jsonb),"
+                    "        CAST(:supersedes AS uuid)) RETURNING id"
                 ),
                 {
                     "c": str(consultant_id), "cl": str(client_id),
@@ -536,6 +542,8 @@ def write_claim(
                     "qver": bool(quote_verified), "slabel": scope_label or "",
                     "slevel": scope_level, "epi": epistemic_status,
                     "ev": str(evidence_id) if evidence_id else None,
+                    "by": created_by, "supersedes": supersedes_id,
+                    "concepts": json.dumps(concepts, ensure_ascii=False) if concepts is not None else None,
                 },
             ).one().id
         )
@@ -571,6 +579,18 @@ def write_claim(
                 consultant_id=consultant_id, client_id=client_id,
             )
         return claim_id
+
+
+def retire_claim(consultant_id: str, client_id: str, claim_id: str, *, tx: Session) -> None:
+    """Un'affermazione non vale piu': resta nella storia, esce dalle letture e da Neo4j."""
+    tx.execute(
+        text("UPDATE kg_claim SET status = 'deprecated', updated_at = now() WHERE id = CAST(:id AS uuid)"),
+        {"id": claim_id},
+    )
+    _emit(
+        tx, aggregate_type="claim", aggregate_id=claim_id, consultant_id=consultant_id, client_id=client_id, op="delete",
+        payload={"kind": "node_delete", "label": "Claim", "id_prop": "claim_id", "id_value": claim_id},
+    )
 
 
 def _claims_of_source(
