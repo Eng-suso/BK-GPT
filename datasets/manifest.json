@@ -1424,6 +1424,69 @@
         "BENCH-PDC: confronto con i miner pubblicati"
       ],
       "collection": "discovery"
+    },
+    {
+      "id": "bpic2013-closed-problems",
+      "title": "BPI Challenge 2013, problemi chiusi (Volvo IT)",
+      "mode": "fetch",
+      "license": "4TU General Terms of Use",
+      "kind": "dataset",
+      "source": "https://doi.org/10.4121/uuid:c2c3b154-ab26-4b31-a0e8-8f2350ddac11",
+      "files": [
+        {
+          "file": "BPI_Challenge_2013_closed_problems.xes.gz",
+          "url": "https://data.4tu.nl/file/1987a2a6-9f5b-4b14-8d26-ab7056b17929/8b99119d-9525-452e-bc8f-236ac76fa9c9",
+          "md5": "4f9c35942f42cb90d911ee4936bbad87",
+          "bytes": 186515
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: classifica dei log reali"
+      ],
+      "collection": "discovery"
+    },
+    {
+      "id": "bpic2013-open-problems",
+      "title": "BPI Challenge 2013, problemi aperti (Volvo IT)",
+      "mode": "fetch",
+      "license": "4TU General Terms of Use",
+      "kind": "dataset",
+      "source": "https://doi.org/10.4121/uuid:3537c19d-6c64-4b1d-815d-915ab0e479da",
+      "files": [
+        {
+          "file": "BPI_Challenge_2013_open_problems.xes.gz",
+          "url": "https://data.4tu.nl/file/7aafbf5b-97ae-48ba-bd0a-4d973a68cd35/0647ad1a-fa73-4376-bdb4-1b253576c3a1",
+          "md5": "9663e544a2292edf1fe369747736e7b4",
+          "bytes": 68697
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: classifica dei log reali"
+      ],
+      "collection": "discovery"
+    },
+    {
+      "id": "discovery-scalability-logs",
+      "title": "Benchmarking logs to test scalability of process discovery algorithms, con le reti CPN che li generano",
+      "mode": "fetch",
+      "license": "4TU General Terms of Use",
+      "kind": "dataset",
+      "source": "https://doi.org/10.4121/uuid:1cc41f8a-3557-499a-8b34-880c1251bd6e",
+      "files": [
+        {
+          "file": "data.zip",
+          "url": "https://data.4tu.nl/file/63de59d4-2638-45d7-bbef-785d5e3823ca/33838d50-4006-4e5e-9ceb-49ee70cce2bc",
+          "md5": "a0ceda17a699af1732b8bdaa40e80827",
+          "bytes": 155001566
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: tempi e memoria fino a milioni di eventi"
+      ],
+      "collection": "discovery"
     }
   ]
 }

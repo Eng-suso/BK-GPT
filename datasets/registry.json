@@ -329,7 +329,58 @@
    "ground_truth": "no",
    "split": "validation",
    "used_in_development": false,
-   "note": "Mancano i due log «problemi» (aperti e chiusi): serve doi.org per trovarne gli archivi."
+   "related": [
+    "bpic2013-closed-problems",
+    "bpic2013-open-problems"
+   ]
+  },
+  {
+   "id": "bpic2013-closed-problems",
+   "group": "B",
+   "family": "volvo-it",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false,
+   "related": [
+    "bpic2013-incidents",
+    "bpic2013-open-problems"
+   ],
+   "measured": {
+    "sha256": {
+     "BPI_Challenge_2013_closed_problems.xes.gz": "6d2a6c64666621dd258765cabe38c013b5a8c59cc42b55d4191ddf57b6da072f"
+    },
+    "logs": 1,
+    "events": 6660,
+    "cases": 1487,
+    "variants": 183,
+    "activities": 4
+   }
+  },
+  {
+   "id": "bpic2013-open-problems",
+   "group": "B",
+   "family": "volvo-it",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false,
+   "related": [
+    "bpic2013-incidents",
+    "bpic2013-closed-problems"
+   ],
+   "measured": {
+    "sha256": {
+     "BPI_Challenge_2013_open_problems.xes.gz": "71cedbecdef25255af32f73719e75f43f4cf183f1e8c08e03687b684f3174190"
+    },
+    "logs": 1,
+    "events": 2351,
+    "cases": 819,
+    "variants": 108,
+    "activities": 3
+   }
   },
   {
    "id": "bpic2020",
@@ -418,6 +469,17 @@
     "sepsis-cases",
     "bpic2013-incidents"
    ]
+  },
+  {
+   "id": "discovery-scalability-logs",
+   "group": "C",
+   "family": "scalabilita-cpn",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello generatore pubblicato",
+   "split": "development",
+   "used_in_development": false,
+   "note": "Per tempi e memoria, non per la qualità."
   },
   {
    "id": "ocel-order-management",
