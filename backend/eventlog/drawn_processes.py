@@ -145,6 +145,7 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
         if stored is None:
             raise EventLogNotFound(event_log_id)
         new_log, _ = stored
+        workbench.written(workbench.LogFile(new_log.name, content_hash, len(part.payload), part.delimiter, load=lambda: part.payload))
         # Periodo e casi tagliati sono gia' stati scelti: rifarli sul gruppo ne toglierebbe altri.
         applied = jobs.apply_mapping(new_log.id, ApplyEventLogMappingRequest(
             mapping=mapping.model_copy(update={"period": None, "drop_cut_cases": False}),

@@ -39,7 +39,7 @@ from typing import Any, Literal
 from backend.eventlog.cycles import without_cycle_collector
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
-from backend.eventlog.readers import Table, read_uploaded_table
+from backend.eventlog.readers import Table, read_table, read_uploaded_table
 from backend.eventlog.recent import Recent
 
 INLINE_BYTES = 4 * 1024 * 1024
@@ -234,6 +234,14 @@ def _at_hand(file: LogFile, mapping: ColumnMapping | None) -> Prepared:
         return _read(file)
     key = (file.name, file.content_hash, file.delimiter, mapping.model_dump_json())
     return _small.get(key, lambda: _with_events(_read(file).table, mapping, file.name))
+
+
+def written(file: LogFile) -> None:
+    """Tiene pronto un file piccolo che ha scritto DeliR: non viene da fuori, e si legge senza il processo isolato."""
+    if not is_large(file.byte_size):
+        _small.get(
+            (file.name, file.content_hash, file.delimiter), lambda: Prepared(read_table(file.name, file.load(), file.delimiter))
+        )
 
 
 def _read(file: LogFile) -> Prepared:
