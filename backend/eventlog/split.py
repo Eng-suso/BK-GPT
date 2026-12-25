@@ -44,8 +44,9 @@ _ESSENTIAL_RARE = 0.40
 _DRAWN: dict[bytes, Block] = {}
 _MAX_DRAWN = 32
 
-#: Oltre, il disegno non si legge piu' e impaginarlo dura minuti: restano i passi piu' frequenti.
-MAX_STEPS = 60
+#: Oltre, restano i passi piu' frequenti: un disegno semplificato non si legge piu'. Quello dettagliato si chiede per
+#: vedere tutto, e i passi che mancano farebbero sembrare irregolari casi normali: si ferma dove impaginare dura troppo.
+MAX_STEPS: dict[Detail, int] = {"essential": 60, "balanced": 60, "detailed": 100}
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,7 +212,7 @@ def sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
     enough = inside.total() * _STEP_SHARE[detail]
     ordered = sorted(having.items(), key=lambda item: (-item[1], item[0]))
     # Tanti passi, tutti rari: meglio il piu' frequente che un foglio vuoto.
-    kept = {step for step, count in ordered[:MAX_STEPS] if count >= enough} or {ordered[0][0]}
+    kept = {step for step, count in ordered[:MAX_STEPS[detail]] if count >= enough} or {ordered[0][0]}
     block = _drawn(only(variants, kept), detail)
     steps = block.steps()
     return Sketch(

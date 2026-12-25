@@ -2421,7 +2421,7 @@
         "inside": "Included",
         "outside": "Excluded for low frequency",
         "outsideStep": "{{activity}} ({{cases}})",
-        "outsideNote": "A model contains at most 60 activities. Excluded activities stay in the log and count as outside the model in the conformance analysis.",
+        "outsideNote": "A model contains at most 60 activities, 100 at the “Complete” level. Excluded activities stay in the log and count as outside the model in the conformance analysis.",
         "create": "Create the process",
         "createLabel": "Create the process for {{group}}",
         "createAll": "Create all ({{count}})",
