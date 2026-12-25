@@ -22,6 +22,7 @@ from backend.settings import settings
 from tests.agents.test_product_language import _thin_understanding
 from tests.eventlog.test_eventlog_api import BPMN, MAPPING
 from tests.eventlog.test_eventlog_import import ERP_CSV
+from tests.eventlog.test_linked_tables import CHOICES, FILES
 from tests.server.test_account_isolation import Person, api, signing_key  # noqa: F401 - fixture
 from tests.simulation.test_drawing_scenarios import _run as run_scenario
 
@@ -228,6 +229,11 @@ BODIES: dict[str, Body] = {
     "GET /clients/{client_id}/process-links/{process_id}/{other_id}/cases": lambda a: {"params": {"finding": "after"}},
     "GET /event-logs/{event_log_id}/validation": lambda a: {"params": {"run_ids": a.ids["run_id"]}},
     "POST /processes/{process_id}/event-logs": lambda a: {"files": {"file": ("x.csv", ERP_CSV.encode(), "text/csv")}},
+    "POST /processes/{process_id}/event-log-tables": lambda a: {
+        "files": [("files", one) for one in FILES], "data": {"choices": json.dumps(CHOICES)}},
+    "POST /event-logs/{event_log_id}/tables": lambda a: {"json": CHOICES},
+    # Il processo e il log sono tutti e due di Anna.
+    "POST /processes/{process_id}/event-logs/shared": lambda a: {"json": {"event_log_id": a.ids["event_log_id"]}},
     "POST /event-logs/{event_log_id}/processes": lambda a: {"json": {"name": "Intruso"}},
     "POST /event-logs/{event_log_id}/mapping": lambda a: {"json": {"mapping": MAPPING}},
     "PUT /processes/{process_id}/compliance-rules": lambda a: {"json": {"revision": 1, "rules": []}},
@@ -355,6 +361,8 @@ def test_annas_ids_do_not_enter_through_the_body(anna, bruno):
             f"{W}/projects/{b['project_id']}/decisions", json={"title": "x", "process_id": a["process_id"]}),
         "modello di colonne": p.post(
             f"{W}/event-logs/{b['event_log_id']}/mapping", json={"template_id": a["template_id"]}),
+        "log di un altro processo": p.post(
+            f"{W}/processes/{b['process_id']}/event-logs/shared", json={"event_log_id": a["event_log_id"]}),
         "simulazione da confrontare": p.get(
             f"{W}/event-logs/{b['event_log_id']}/validation", params={"run_ids": a["run_id"]}),
         "esito dello scenario": p._client.put(
