@@ -18,6 +18,17 @@ Modello:
 
 ---
 
+## 2026-12-25 — BENCH-PDC: programma di ricerca, registro dei log e reti generate — in corso
+
+- #313 unita in `main`. Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**.
+- Registro dei log con divisioni congelate; un log chiuso si scarica solo con un motivo scritto. **Due log chiusi della simulazione, BPI 2015
+  Municipality 1 e Road Traffic Fines, erano stati aperti per errore** dallo sviluppo della discovery: `datasets/access_log.jsonl`, `PROTOCOL.md` § 2.
+- Generatore di reti che non sono blocchi: automi 99,0, reti 98,4, ordini parziali 96,5 (40 processi ognuno, semi di sviluppo).
+- Iterazioni: H2 tolleranza delle combinazioni, 2017 96,1 → 97,3 ma 2021 98,2 → 97,8, riaperta; H3 soglia «mai», scartata; H4 occorrenze, sospesa.
+- Test: 1.725 di `tests/eventlog` passati con H2. Nessuna modifica visibile al cliente.
+- Decisione aperta per Sohayb: se i due log aperti restano prova della simulazione.
+- Prossimo passo: i casi veri che H2 rifiuta sul 2021, poi gli ordini parziali.
+
 ## 2026-12-25 — BENCH-PDC: percorsi distinti, rarità per ramo, tempi — in corso
 
 - Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**: 2016 97,8, 2017 96,1, 2019 97,1, 2022 97,1; raggiunto su

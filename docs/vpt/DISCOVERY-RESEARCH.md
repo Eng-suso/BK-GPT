@@ -74,12 +74,24 @@ Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma s
 | # | Errore | Ipotesi | Sviluppo | Conferma | Decisione |
 |---|---|---|---|---|---|
 | H1 | 2025: con rami paralleli un caso strano non spicca | La rarità si legge ramo per ramo | metà A | 2025 intero 98,0 → 98,6 (comprende altre modifiche) | tenuta |
-| H2 | Generati con errori e scelte legate: 90,3 | La regola è provata ma si spegne: i casi alterati dell'esame non la violano mai. A pari valore resta, e in un log con errori pochi casi contrari sono errori | semi 4000–4039: 96,2 → 98,4; A 2017: 97,3 → 99,1; A 2021: 98,2 → 98,1 | B 2020: 99,0 → 99,2; B 2021: 98,5 → 98,9; 2016, 2017, 2019 uguali; semi 9000–9059: 98,8 → 98,9 | tenuta |
+| H2 | Generati con errori e scelte legate: 90,3 | La regola è provata ma si spegne: i casi alterati dell'esame non la violano mai. A pari valore resta, e in un log con errori pochi casi contrari sono errori | semi 4000–4039: 96,2 → 98,4; A 2017: 97,3 → 99,1; A 2021: 98,2 → 98,1 | B 2020: 99,0 → 99,2; B 2021: 98,5 → 98,9; 2016, 2017, 2019 uguali; semi 9000–9059: 98,8 → 98,9 | **riaperta, non va in `main`**: sul prodotto rifiuta casi veri (sotto) |
 | H2b | come H2 | Tolleranza doppia o quadrupla | A 2021: 97,4 e 95,4 | | scartata |
 | H2c | come H2 | A pari valore solo la soglia più severa | A 2017: 97,3, nessun guadagno | | scartata |
 | H2d | come H2 | Imparare le combinazioni dai soli casi che il disegno ammette | semi 4000–4039: 96,6 come senza | | scartata: più codice, nessun guadagno |
 | H3 | Reti: con errori nel log passano casi sbagliati | Gli errori superano la soglia «mai» delle combinazioni (2%): alzarla a 5, 10, 20% | ordini parziali 96,5 → 96,6 / 96,3 / 96,3; reti 98,4 → 98,5 / 98,5 / 98,2; automi 99,0 → 99,1 / 99,0 / 98,9 | | scartata |
 | H4 | Reti e alberi: con doppioni passano casi sbagliati | Distinguere la prima e la seconda volta della stessa attività nelle combinazioni | semi 0–39: alberi 97,9 → 98,5, reti 98,4 → 98,6, altre uguali; PDC metà A: 2016, 2017, 2019 uguali, 2020 98,6 → 98,7, 2021 98,1 → 97,9 | semi 9100–9139: alberi 98,8 → 99,1, ordini parziali 96,2 → 96,3, altre uguali | sospesa: il guadagno sui generati si conferma ma sul PDC è nullo, e imparare passa da 0,6 a 2,0 s sul 2020. Si riprende se costa meno |
+
+**H2 sul prodotto**, stessi log prima e dopo (`ed738d43` → `9d10bd4d`):
+
+| Edizione | Log | F prima | F dopo | Log peggiori / migliori |
+|---|---:|---:|---:|---:|
+| 2016, 2019 | 20 | 97,84 e 97,06 | uguali | 0 / 0 |
+| 2017 | 10 | 96,14 | 97,25 | 0 / 1 (`pdc_2017_8`) |
+| 2020 | 17 | 99,55 | 99,45 | 5 / 0 |
+| 2021 | 21 | 98,18 | 97,78 | 4 / 2 |
+
+Il guadagno sul 2017 è un log solo; su 2020 e 2021 calano i positivi. In laboratorio la metà B del 2021 saliva: il laboratorio non basta, si decide
+sul prodotto. Prossima prova: capire quali casi veri rifiuta su `pdc2021_1110111`, `_0200111`, `_0201013`, `_1111111`.
 
 ## Prima misura fuori dalla forma che DeliR sa disegnare
 
