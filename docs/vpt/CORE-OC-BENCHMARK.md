@@ -176,7 +176,8 @@ per ordine d'acquisto (130 s), nessuna differenza e nessun doppione (`bench-oc/a
 
 Prima il motore si fermava al primo verso in cui i conti tornavano e non guardava se tornavano anche in un altro modo.
 
-**Tempo e memoria.** Tre tabelle, 1,75 milioni di righe, 75 MB (il massimo su 16 GB): 12,8 s e 0,9 GB, in un processo a parte. Un Excel di 40 fogli: 1,1 s.
+**Tempo e memoria.** Tre tabelle, 1,75 milioni di righe, 75 MB (il massimo su 16 GB): 12,8 s e 0,9 GB, in un processo a parte. Un Excel di 40 fogli: 1,1 s. Una tabella di 20.000
+righe e 120 colonne senza una chiave: 2,8 s.
 
 **Regressione.** BPI 2017, BPI 2019 intero e l'estratto pubblico: stesse risposte dai 10 motori.
 

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { newProcess } from '../scripts/core_screen.mjs';
@@ -69,6 +70,8 @@ test('i collegamenti dimostrati sono compilati, quelli dubbi si confermano', asy
     await shot(page, 'collegamenti-provati', picked.getByText('Oggetti collegati', { exact: true }));
     await expect(picked.getByText('Numeri progressivi, comuni a più tabelle.')).toBeVisible();
     await shot(page, 'collegamento-da-confermare', picked.getByText('Collegamenti da confermare', { exact: true }));
+    const { violations } = await new AxeBuilder({ page }).include('.sim-linked-table').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(violations.map((one) => [one.id, one.nodes[0].html])).toEqual([]);
     await picked.getByRole('button', { name: 'Collega «collo» a spedizioni.csv' }).click();
     await expect(picked.getByText('Collegamenti da confermare', { exact: true })).toHaveCount(0);
     await addDate(picked, 'prelevata', 'Preleva');
