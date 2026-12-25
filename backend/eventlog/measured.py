@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from statistics import median
@@ -126,7 +126,7 @@ def measure(
 
     return [
         *_arrival(log, calendar, local, since, until),
-        *_durations(log, matches, calendar, local),
+        *activity_durations(log, matches, calendar, local),
         *_people(log, matches, roles, local),
         *_branches(log, bpmn_xml, matches),
     ]
@@ -150,7 +150,10 @@ def _arrival(log, calendar, local, since, until) -> list[Measured]:
     return [Measured("arrival", None, None, worked / (len(starts) - 1) / 60, len(starts), _reasons(len(starts)))]
 
 
-def _durations(log, matches, calendar, local) -> list[Measured]:
+def activity_durations(
+    log: EventLog, matches: Mapping[str, str | None], calendar: WorkingTime, local: Callable[[datetime], datetime]
+) -> list[Measured]:
+    """Quanto dura in media ogni elemento a cui ``matches`` abbina un'attivita' del log."""
     clock: dict[str, list[float]] = defaultdict(list)
     worked: dict[str, float] = defaultdict(float)
     outside: Counter[str] = Counter()
@@ -160,8 +163,10 @@ def _durations(log, matches, calendar, local) -> list[Measured]:
         if not element or event.start is None:
             continue
         start, end = local(event.start), local(event.end)
-        clock[element].append(max(0.0, (end - start).total_seconds()))
-        worked[element] += calendar.between(start, end)
+        clock[element].append(max(0.0, (end - start).total_seconds() - event.paused()))
+        worked[element] += calendar.between(start, end) - sum(
+            calendar.between(local(since), local(until)) for since, until in event.pauses
+        )
         if not (calendar.open_at(start) and calendar.open_at(end)):
             outside[element] += 1
         if start.time() != time(0) or end.time() != time(0):

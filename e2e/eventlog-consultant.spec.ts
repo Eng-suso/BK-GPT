@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseLogSection } from "./eventLogSection";
 import { IDS } from "./launch-media/demo";
 import { installDemoApi } from "./launch-media/mockApi";
 
@@ -15,7 +16,7 @@ test("consultant can inspect all event log rows without choosing a separator", a
   await page.getByRole("button", { name: "Analisi", exact: true }).click();
   await page.getByRole("menuitem", { name: "Event log", exact: true }).click();
   await page.getByRole("button", { name: /^export-workflow-acquisti\.csv/ }).first().click();
-  await page.getByRole("button", { name: "Colonne", exact: true }).click();
+  await chooseLogSection(page, "Colonne");
   await expect(page.getByRole("region", { name: "Righe dell'event log" })).toBeVisible();
   await expect(page.getByText("120 righe nel file")).toBeVisible();
   await page.getByRole("button", { name: "Esplora tutto il file" }).click();

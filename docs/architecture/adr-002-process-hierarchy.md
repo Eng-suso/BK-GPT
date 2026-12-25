@@ -1,7 +1,7 @@
 # ADR-002: dal singolo processo all'architettura dei processi
 
 Data: 23 dicembre 2026
-Stato: **confermata da Sohayb il 23 dicembre 2026**, con le tre decisioni del § 7. F0, F1 e F2 sono fatti; F3-F7 da fare.
+Stato: **confermata da Sohayb il 23 dicembre 2026**, con le tre decisioni del § 7. F0-F3 sono fatti; F4-F7 da fare.
 
 ## In breve
 
@@ -160,7 +160,7 @@ Le forme del canvas non cambiano. Si riusano `ProjectProcessArchitecture` e `Com
 | F0 (fatto 2026-12-23) | nomi duplicati nel log; `calledElement` valido | P0, prima della beta | due attività omonime hanno KPI distinti; un disegno con processo richiamato si salva |
 | F1 (fatto 2026-12-23) | macroprocessi e membri | P0 | processo in due macroprocessi, tre livelli, ciclo rifiutato e isolamento fra tenant provati su PostgreSQL |
 | F2 | collegamenti salvati e confermabili | P0 (era P1) | conferma e rifiuto restano dopo il ricaricamento; togliere l'evento riporta il collegamento da verificare |
-| F3 | pagina del macroprocesso e drill-down | P0 | gate UX desktop e mobile; da macroprocesso a canvas e ritorno senza perdere il punto |
+| F3 (fatto, § 11) | pagina del macroprocesso e drill-down | P0 | gate UX desktop e mobile; da macroprocesso a canvas e ritorno senza perdere il punto |
 | F4 | discovery dei confini | P1 | confini e consegne confrontati con un P2P annotato a mano; soglia da fissare prima della misura |
 | F5 | risorse condivise e simulazione integrata | P1 (era P2) | catena composta uguale al modello unico scritto a mano, entro l'IC; KPI locali che tornano col totale |
 | F6 | scenario su tutta la catena | P2 | un cambio locale mostra effetto locale e globale con intervallo |
@@ -250,3 +250,17 @@ pagina non è leggibile in automatico.
 **Completato lo stesso giorno.** «Aggiungi collegamento» nell'elenco sotto le mappe, per ciò che nessuno ha suggerito; se il lavoro arriva già
 dall'uno all'altro, il collegamento opposto si salva come ritorno. La migrazione `0059_split_handoffs` dà i collegamenti alle suddivisioni
 già fatte, leggendoli dalle fini «Prosegue in…» dei loro piani. Le migrazioni le applica il servizio `migrate` a ogni rilascio, prima dell'app.
+
+## 11. F3: pagina del macroprocesso (24 dicembre 2026)
+
+- **Pagina.** `/clients/:clientId/macro-processes/:macroId`: mappa dei suoi processi con i collegamenti, elenco nell'ordine in cui si
+  lavora (responsabile, stato, da chi riceve, a chi consegna, a chi rimanda), macroprocessi contenuti, collegamenti da confermare.
+  I processi dei macroprocessi contenuti stanno in fondo; un processo diviso lo rappresentano le sue parti.
+- **Dal disegno.** L'indirizzo porta `?macro=`: sopra il disegno ci sono il macroprocesso e gli altri suoi processi. Se il processo non sta più
+  in quel macroprocesso, l'indirizzo vale come prima, con le schede della suddivisione.
+- **Ritorno.** Scorrimento, ingrandimento e ultimo processo aperto si tengono in memoria, non nel server: sono di chi guarda, in quella scheda.
+- **Riquadri.** Le posizioni stanno nella vista `inside`, separate per macroprocesso. Nessuna migrazione.
+- **Si arriva** dalla pagina del cliente, dalla mappa «Macroprocessi» del progetto e dalla «Mappa dei processi» di una suddivisione.
+
+**Non fatto.** Ricaricando la pagina il punto si perde. Passando da Simulazione o Consegna, il ritorno di quelle pagine porta al processo senza
+il macroprocesso; il tasto Indietro del browser lo ritrova.

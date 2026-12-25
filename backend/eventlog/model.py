@@ -33,11 +33,17 @@ class CanonicalEvent:
     role: str | None = None
     cost: float | None = None
     attributes: dict[str, AttributeValue] = field(default_factory=dict)
-    # Il secondo documento a cui l'evento appartiene, per esempio la fattura di un ordine.
-    # ``None``: e' del caso intero.
-    document: str | None = None
     # Riga del file da cui viene (1 = intestazione): per ritrovarla nel report.
     source_row: int | None = None
+    # Le sospensioni fra inizio e fine, se il log le registra: in quei periodi non si lavorava.
+    pauses: tuple[tuple[datetime, datetime], ...] = ()
+    # Gli oggetti dell'evento di cui il consulente vuole i percorsi distinti: le fatture di un ordine.
+    # Vuoto: l'evento e' del caso intero.
+    documents: tuple[str, ...] = ()
+
+    def paused(self) -> float:
+        """I secondi di sospensione. Le sospensioni di un'esecuzione non si sovrappongono."""
+        return sum((until - since).total_seconds() for since, until in self.pauses)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,9 +74,9 @@ class EventLog:
         """
         found = {}
         for case, events in self.cases().items():
-            documents = dict.fromkeys(event.document for event in events if event.document is not None)
+            documents = dict.fromkeys(document for event in events for document in event.documents)
             found[case] = [
-                tuple(event.activity for event in events if event.document in (None, document)) for document in documents or [None]
+                tuple(event.activity for event in events if not event.documents or document in event.documents) for document in documents or [None]
             ]
         return found
 

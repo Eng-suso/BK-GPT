@@ -10,21 +10,24 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
-from typing import Any
 from datetime import date
+from pathlib import PurePath
+from typing import Any
 
-from backend.eventlog import questions, storage, workbench
+from backend.eventlog import linked_tables, questions, storage, workbench
 from backend.eventlog.alignment import CaseCorrections
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.conformance import ConformanceModelError
+from backend.eventlog.export import Exported
 from backend.eventlog.habits import Habits
+from backend.eventlog.linked_tables import LinkedTables
 from backend.eventlog.mapping import ColumnMapping, check_columns
-from backend.eventlog.readers import EventLogFileError
+from backend.eventlog.ocel_reading import SUFFIXES as OCEL_SUFFIXES
+from backend.eventlog.ocel_writing import OcelFormat
+from backend.eventlog.readers import UNSUPPORTED, EventLogFileError, read_uploaded_table
 from backend.eventlog.recent import Recent
 from backend.schemas.eventlog import (
-    EventLogDiagnosticsResponse,
-    EventLogTimingsResponse,
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
     ConformanceCaseResponse,
@@ -39,13 +42,20 @@ from backend.schemas.eventlog import (
     EventLogAnalysisResponse,
     EventLogComparisonResponse,
     EventLogConformanceResponse,
+    EventLogDiagnosticsResponse,
     EventLogDocumentsResponse,
     EventLogPreviewResponse,
     EventLogResponse,
+    EventLogTimingsResponse,
+    LifecycleStateResponse,
     MeasuredParameterResponse,
     MeasuredParametersResponse,
+    ObjectTypeChoice,
+    ObjectTypeResponse,
     QualityReportResponse,
+    LinkedTablesResponse,
     ResourceMatchReportResponse,
+    TableColumnsResponse,
     UnusedPathResponse,
     UploadedEventLogResponse,
 )
@@ -61,8 +71,11 @@ MAX_EVENT_LOG_BYTES = 200 * _MB
 #: L'XML si legge tutto insieme e in memoria pesa molte volte il file.
 MAX_XES_BYTES = 25 * _MB
 EVENT_LOG_TOO_LARGE = f"Il file supera il limite di {MAX_EVENT_LOG_BYTES // _MB} MB per i log."
-_XES_HAS_NO_DELIMITER = "Un file XES non ha separatore."
-SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes")
+_NO_DELIMITER = "Solo un file CSV ha un separatore."
+#: Quante righe di una tabella bastano a riconoscerne le colonne.
+_SAMPLE_ROWS = 5
+_HEAD_BYTES = 64 * 1024
+SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes", *OCEL_SUFFIXES)
 
 
 class EventLogTooLarge(ValueError):
@@ -102,9 +115,13 @@ def upload_event_log(
             f"Un file XES può arrivare a {MAX_XES_BYTES // _MB} MB: esporta lo stesso log in CSV, fino a {MAX_EVENT_LOG_BYTES // _MB} MB."
         )
     if not filename.lower().endswith(SUPPORTED_SUFFIXES):
-        raise EventLogFileError("Formato non supportato: servono CSV o XES.")
-    if delimiter is not None and filename.lower().endswith(".xes"):
-        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+        raise EventLogFileError(UNSUPPORTED)
+    if delimiter is not None and filename.lower().endswith((".xes", *OCEL_SUFFIXES)):
+        raise EventLogFileError(_NO_DELIMITER)
+    return _store(process_id, filename, payload, delimiter)
+
+
+def _store(process_id: str, filename: str, payload: bytes, delimiter: str | None = None) -> UploadedEventLogResponse | None:
     content_hash = hashlib.sha256(payload).hexdigest()
     ensure_storage_room(len(payload), content_hash=content_hash, log_of_process=process_id)
     file = workbench.LogFile(filename, content_hash, len(payload), delimiter, load=lambda: payload)
@@ -126,6 +143,101 @@ def upload_event_log(
     return UploadedEventLogResponse(**log.model_dump(), created=created, preview=_preview_response(first))
 
 
+def table_columns(files: Sequence[tuple[str, bytes]]) -> list[TableColumnsResponse]:
+    """Le colonne e le prime righe di ogni tabella. Basta l'inizio di ogni file.
+
+    Raises:
+        EventLogFileError: una tabella non si legge; il messaggio dice quale.
+    """
+    found = []
+    for name, content in files:
+        try:
+            table = read_uploaded_table(_only_tables(name), _head(content))
+        except EventLogFileError as exc:
+            raise EventLogFileError(f"{name}: {exc}") from exc
+        found.append(TableColumnsResponse(
+            file=name, columns=list(table.header), sample_rows=[list(row) for row in table.rows[:_SAMPLE_ROWS]]
+        ))
+    return found
+
+
+def _head(content: bytes) -> bytes:
+    """L'inizio del file, fino a una fine riga: un carattere tagliato a meta' farebbe sbagliare la codifica."""
+    if len(content) <= _HEAD_BYTES:
+        return content
+    # In UTF-16 la fine riga occupa due byte: si tiene un numero pari di byte.
+    end = -1 if content.startswith((b"\xff\xfe", b"\xfe\xff")) else content.rfind(b"\n", 0, _HEAD_BYTES)
+    return content[:end + 1 or _HEAD_BYTES]
+
+
+def upload_linked_tables(
+    process_id: str, files: Sequence[tuple[str, bytes]], choices: LinkedTables
+) -> UploadedEventLogResponse | None:
+    """Piu' tabelle conservate come un solo log a oggetti, insieme alle scelte che le collegano.
+
+    Raises:
+        Le stesse di ``upload_event_log``.
+        ValueError: i file non sono quelli delle scelte.
+    """
+    if [name for name, _ in files] != [table.file for table in choices.tables]:
+        raise ValueError("I file caricati non sono quelli delle tabelle indicate.")
+    for name, _ in files:
+        _only_tables(name)
+    payload = linked_tables.packed(files, choices)
+    if len(payload) > MAX_EVENT_LOG_BYTES:
+        raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
+    others = len(files) - 1
+    stem = PurePath(files[0][0]).stem[:200]
+    name = stem if not others else f"{stem} e un'altra tabella" if others == 1 else f"{stem} e altre {others} tabelle"
+    return _store(process_id, f"{name}{linked_tables.SUFFIX}", payload)
+
+
+def linked_tables_of(event_log_id: str) -> LinkedTablesResponse:
+    """Le tabelle e le scelte di un log gia' caricato, per rivederle senza ricaricare i file.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        EventLogFileError: il log non viene da tabelle collegate.
+    """
+    _, choices, files = _tables_of(event_log_id)
+    return LinkedTablesResponse(tables=table_columns(files), choices=choices)
+
+
+def relink_tables(event_log_id: str, choices: LinkedTables) -> UploadedEventLogResponse | None:
+    """Gli stessi file con altre scelte: un log nuovo, perche' quello di prima ha gia' le sue analisi."""
+    log, _, files = _tables_of(event_log_id)
+    return upload_linked_tables(log.process_id, files, choices)
+
+
+def _tables_of(event_log_id: str) -> tuple[EventLogResponse, LinkedTables, list[tuple[str, bytes]]]:
+    log, file = _file(event_log_id, None)
+    if log.format != linked_tables.FORMAT:
+        raise EventLogFileError("Questo log non viene da tabelle collegate.")
+    choices, files = linked_tables.unpacked(file.load())
+    return log, choices, files
+
+
+def _only_tables(name: str) -> str:
+    if not name.lower().endswith((".csv", ".tsv", ".txt")):
+        raise EventLogFileError(f"{name}: le tabelle collegate si caricano in CSV.")
+    return name
+
+
+def share_event_log(process_id: str, event_log_id: str) -> tuple[EventLogResponse, bool] | None:
+    """Un log del progetto usato anche da un altro processo, che ne sceglie il suo punto di vista.
+
+    ``None`` se il processo o il log non sono dello stesso progetto del tenant.
+
+    Raises:
+        StorageQuotaExceeded: lo spazio dell'account e' finito.
+    """
+    log = storage.log_of_same_project(process_id, event_log_id)
+    if log is None:
+        return None
+    ensure_storage_room(log.byte_size, content_hash=log.content_hash, log_of_process=process_id)
+    return storage.share_event_log(process_id, event_log_id)
+
+
 def preview_event_log(event_log_id: str, delimiter: str | None = None, *, offset: int = 0, limit: int = 20) -> EventLogPreviewResponse:
     """L'anteprima del file con un altro separatore, senza cambiare nulla."""
     _log, file = _file(event_log_id, delimiter)
@@ -143,6 +255,7 @@ def apply_mapping(
         EventLogNotFound, TemplateNotFound: non esistono nel tenant.
         MappingError: il mapping cita colonne che il file non ha.
         ValueError: l'abbinamento cita elementi o risorse che il modello non ha.
+        storage.MappingChanged: un collega ha salvato un altro mapping nel frattempo.
     """
     log, file = _file(event_log_id, request.delimiter)
     template_id = request.template_id
@@ -190,6 +303,7 @@ def apply_mapping(
             ],
             usual_start=quality.usual_start,
             usual_end=quality.usual_end,
+            lifecycle=[LifecycleStateResponse(value=one.value, rows=one.rows, phase=one.phase) for one in quality.lifecycle],
         ),
         activities=ActivityMatchReportResponse(
             bpmn_version_id=bpmn_version_id,
@@ -216,6 +330,14 @@ def apply_mapping(
             events_without_resource=result.events_without_resource,
         ),
         summary=result.summary,
+        objects=[
+            ObjectTypeResponse(
+                name=one.name, is_case=one.is_case, columns=list(one.columns), objects=one.objects, events=one.events,
+                left_out=one.loss.left_out, copied=one.loss.copied, copies=one.loss.copies, mixed_cases=one.loss.mixed_cases,
+            )
+            for one in quality.objects
+        ],
+        seen=seen_mapping(request),
     ), token=token)
     if saved is None:
         # Cancellato fra la lettura e la scrittura.
@@ -507,6 +629,11 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
 _measured: Recent[list[MeasuredParameterResponse]] = Recent(64)
 
 
+def latest_mapped(logs: Sequence[EventLogResponse]) -> EventLogResponse | None:
+    """L'ultimo log analizzato. Un file ancora in analisi non ha un esito: vale il precedente."""
+    return max((log for log in logs if log.status == "mapped" and log.mapped_at), key=lambda log: log.mapped_at or "", default=None)
+
+
 def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
     """I valori della simulazione misurati sull'ultimo log analizzato del processo.
 
@@ -515,14 +642,13 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
     logs = storage.list_event_logs(process_id)
     if logs is None:
         return None
-    # Un file ancora in analisi non ha un esito: vale il precedente.
-    mapped = [log for log in logs if log.status == "mapped" and log.mapped_at]
+    latest = latest_mapped(logs)
     process = get_process(process_id)
     model = get_bpmn_model(process["bpmn_model_id"]) if process else None
     xml = (model or {}).get("xml") or ""
-    if not mapped or not xml.strip():
+    if latest is None or not xml.strip():
         return MeasuredParametersResponse()
-    log, file, mapping = mapped_log(max(mapped, key=lambda item: item.mapped_at or "").id)
+    log, file, mapping = mapped_log(latest.id)
     analysis = storage.get_analysis(log.id)
     if analysis is None:
         return MeasuredParametersResponse()
@@ -564,11 +690,15 @@ def check_request(log: EventLogResponse, request: ApplyEventLogMappingRequest) -
         TemplateNotFound, MappingError, EventLogFileError: come ``apply_mapping``.
     """
     mapping = _requested_mapping(request)
-    if request.delimiter is not None and log.format == "xes":
-        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    if request.delimiter is not None and log.format != "csv":
+        raise EventLogFileError(_NO_DELIMITER)
     # Con un altro separatore le colonne sono altre: lo dira' la lettura.
     if request.delimiter in (None, log.delimiter):
         check_columns(mapping, log.columns)
+
+
+def seen_mapping(request: ApplyEventLogMappingRequest) -> storage.Seen | None:
+    return storage.Seen(request.seen_mapped_at) if "seen_mapped_at" in request.model_fields_set else None
 
 
 def _requested_mapping(request: ApplyEventLogMappingRequest) -> ColumnMapping:
@@ -579,6 +709,28 @@ def _requested_mapping(request: ApplyEventLogMappingRequest) -> ColumnMapping:
     if template is None:
         raise TemplateNotFound(request.template_id)
     return template.mapping
+
+
+@dataclass(frozen=True, slots=True)
+class ExportedLog:
+    filename: str
+    file: Exported
+
+
+def export_ocel(event_log_id: str, format: OcelFormat) -> ExportedLog:
+    """Il log nello standard OCEL 2.0. Un log a oggetti esce intero, gli altri con il mapping salvato.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        ValueError: un log a tabella non e' ancora mappato.
+    """
+    log, file = _file(event_log_id, None)
+    if log.format not in ("csv", "xes"):
+        exported = workbench.run(file, None, questions.export_ocel, format=format)
+    else:
+        log, file, mapping = mapped_log(event_log_id)
+        exported = workbench.run(file, mapping, questions.export_ocel, format=format)
+    return ExportedLog(f"{PurePath(log.name).stem}.{exported.extension}", exported)
 
 
 def mapped_log(event_log_id: str) -> tuple[EventLogResponse, workbench.LogFile, ColumnMapping]:
@@ -596,8 +748,8 @@ def _file(event_log_id: str, delimiter: str | None) -> tuple[EventLogResponse, w
     log, file = found
     if delimiter is None:
         return log, file
-    if log.format == "xes":
-        raise EventLogFileError(_XES_HAS_NO_DELIMITER)
+    if log.format != "csv":
+        raise EventLogFileError(_NO_DELIMITER)
     return log, replace(file, delimiter=delimiter)
 
 
@@ -635,4 +787,7 @@ def _preview_response(value: Preview) -> EventLogPreviewResponse:
         columns=list(value.columns),
         row_count=value.row_count,
         sample_rows=[list(row) for row in value.sample_rows],
+        object_types=[
+            ObjectTypeChoice(name=name, objects=objects, events=events) for name, (objects, events) in value.object_types.items()
+        ],
     )

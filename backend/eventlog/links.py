@@ -117,15 +117,14 @@ def read_codes(log: EventLog, table: Table, mapping: ColumnMapping, *, wanted: S
     skipped = times | {*mapping.activity, mapping.cost, mapping.resource}
     recognised = {
         name for position, name in enumerate(table.header)
-        if name not in skipped and _looks_like_codes(row[position] for row in table.rows)
+        if name not in skipped and _looks_like_codes(table.column(position))
     }
     positions = {name: position for position, name in enumerate(table.header) if name in recognised or name in wanted}
     found: dict[str, dict[str, list[int]]] = {name: defaultdict(list) for name in positions}
     cases = log.cases()
     for index, events in enumerate(cases.values()):
-        rows = [table.rows[event.source_row - 2] for event in events if event.source_row]
         for name, position in positions.items():
-            for code in {_code(row[position]) for row in rows}:
+            for code in {_code(one) for event in events for one in table.codes(event, position)}:
                 if code:
                     found[name][code].append(index)
     return LogCodes(

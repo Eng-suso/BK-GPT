@@ -56,3 +56,15 @@ const PROJECT_STATUS_RANK: Record<Project["status"], number> = {
 export function projectStatusRank(status: Project["status"]): number {
   return PROJECT_STATUS_RANK[status] ?? 99;
 }
+
+// Gli stati arrivano dal backend (`backend/workspace_defaults.py`): sono valori, restano in italiano anche in inglese.
+const PROCESS_STATUS_TONE: Record<ProjectProcess["status"], StatusTone> = {
+  "In corso": "ok",
+  "Da validare": "pending",
+  Validato: "ok",
+  Bozza: "neutral",
+};
+
+export function processStatusTone(status: ProjectProcess["status"]): StatusTone {
+  return PROCESS_STATUS_TONE[status] ?? "neutral";
+}

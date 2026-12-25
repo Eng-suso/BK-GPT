@@ -12,7 +12,7 @@ import { FlaskConical, ArrowLeft, Users, MessagesSquare, Workflow, Focus, GitPul
 
 import { WorkspaceContextBar, WorkspaceDisclosure } from "@/components/layout/CanvasWorkspace";
 import { ErrorState } from "@/components/feedback";
-import { StatusIndicator, type StatusTone } from "@/components/status";
+import { StatusIndicator } from "@/components/status";
 import { Badge } from "@/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/ui/tabs";
 import { Button } from "@/ui/button";
@@ -21,20 +21,13 @@ import { Skeleton } from "@/ui/skeleton";
 import { ROUTES } from "@/app/routes";
 import { useProjectQuery } from "@/features/projects/api";
 import { ProcessFormDialog } from "@/features/projects/components/ProcessFormDialog";
-import type { ProjectProcess } from "@/contracts/workspace";
+import { MacroProcessBar } from "@/features/projects/components/MacroProcessBar";
+import { useMacroTrail } from "@/features/projects/macroTrail";
+import { processStatusTone } from "@/features/projects/types";
 import { useProcessSplitQuery } from "../split/api";
 import { SplitBar } from "../split/SplitBar";
+import { familyOf } from "../split/splitPlan";
 import { ProcessWorkspace, type ProcessView } from "../ProcessWorkspace";
-
-// Le chiavi sono il vocabolario degli stati che arriva dal backend
-// (`backend/workspace_defaults.py`), non testo da leggere: restano in italiano
-// anche quando l'interfaccia e' in inglese, perche' sono valori, non parole.
-const PROCESS_STATUS_TONE: Record<ProjectProcess["status"], StatusTone> = {
-  "In corso": "ok",
-  "Da validare": "pending",
-  Validato: "ok",
-  Bozza: "neutral",
-};
 
 // Discussion leads (chat-driven modelling), then the model. Simulation is its
 // own section now, reached from the header button; `?view=simulation` redirects.
@@ -65,6 +58,7 @@ export function ProcessStudioPage(): React.JSX.Element {
 
   const projectQ = useProjectQuery(projectId);
   const splitQ = useProcessSplitQuery(processId);
+  const trail = useMacroTrail(projectQ.data?.clientId ?? "", searchParams.get("macro"), processId);
   const rawView = searchParams.get("view");
   const view = parseView(rawView);
   // Simulation moved to its own section — keep old `?view=simulation` links working.
@@ -148,19 +142,20 @@ export function ProcessStudioPage(): React.JSX.Element {
     );
   }
 
+  const backLabel = trail.macro ? t("macroPage.backTo", { ns: "projects", name: trail.macro.name }) : t("actions.backToProject");
   // Un processo di una fase sola non ha niente da suddividere.
   const views = VIEWS.filter((v) => v !== "split" || view === "split" || (splitQ.data?.phases.length ?? 0) > 1);
 
   return (
     <Tabs value={view} onValueChange={setView} className="h-full min-h-0 gap-0">
-      <WorkspaceContextBar className="process-studio-header" title={process.name} navigation={<div className="flex shrink-0 items-center gap-2"><Button variant="ghost" size="icon-sm" onClick={backToProject} aria-label={t("actions.backToProject")} title={t("actions.backToProject")}><ArrowLeft aria-hidden className="size-4" /></Button><Badge variant="secondary" className="process-stage-badge">{process.stage}</Badge></div>} primaryActions={<TabsList variant="navigation" aria-label={t("actions.views")}>
+      <WorkspaceContextBar className="process-studio-header" title={process.name} navigation={<div className="flex shrink-0 items-center gap-2"><Button variant="ghost" size="icon-sm" onClick={() => trail.macro ? navigate(trail.back) : backToProject()} aria-label={backLabel} title={backLabel}><ArrowLeft aria-hidden className="size-4" /></Button><Badge variant="secondary" className="process-stage-badge">{process.stage}</Badge></div>} primaryActions={<TabsList variant="navigation" aria-label={t("actions.views")}>
           {views.map((v) => { const Icon = VIEW_ICON[v]; const label = v === "canvas" && process.stage === "AS-IS" ? t("review.asIs") : t(`tabs.${v}`); return <TabsTrigger key={v} value={v} aria-label={label} title={label}><Icon aria-hidden /><span className="process-view-label">{label}</span></TabsTrigger>; })}
         </TabsList>} actions={<>
 
         <WorkspaceDisclosure label={t("canvas.documentDetails")} contentClassName="process-document-details">
           <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap gap-2 text-xs text-muted-foreground"><Link to={ROUTES.projects.list}>{t("breadcrumb.projects")}</Link><span aria-hidden>/</span><Link to={ROUTES.projects.detail(project.id)}>{project.name}</Link></nav>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <StatusIndicator tone={PROCESS_STATUS_TONE[process.status] ?? "neutral"} label={process.status} />
+            <StatusIndicator tone={processStatusTone(process.status)} label={process.status} />
             <Badge variant="secondary">{process.stage}</Badge>
             <span className="inline-flex items-center gap-1.5"><Users aria-hidden className="size-3.5" />{process.owner}</span>
             <Badge variant="outline" className="tabular-nums">{t("side.summary.readiness")} {process.readiness}%</Badge>
@@ -184,7 +179,9 @@ export function ProcessStudioPage(): React.JSX.Element {
       </>} />
 
       {editing ? <ProcessFormDialog open onOpenChange={setEditing} projectId={project.id} process={process} /> : null}
-      <SplitBar project={project} process={process} view={view} split={splitQ.data} />
+      {trail.macro ? <MacroProcessBar macro={trail.macro} processes={trail.processes} back={trail.back} processId={process.id} view={view === "split" ? "canvas" : view} /> : null}
+      {/* Le schede della suddivisione cedono il posto a quelle del macroprocesso; la proposta di dividere resta. */}
+      {trail.pending || (trail.macro && familyOf(project.processItems, process.id)) ? null : <SplitBar project={project} process={process} view={view} split={splitQ.data} />}
       <TabsContent value={view} className="min-h-0 flex-1">
         <ProcessWorkspace
           project={project}

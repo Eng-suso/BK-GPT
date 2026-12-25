@@ -1,11 +1,12 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, Combine, Loader2, Pencil, Scissors } from "lucide-react";
+import { ArrowRight, Combine, Layers, Loader2, Pencil, Scissors } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { ROUTES } from "@/app/routes";
 import { ErrorState, InlineNotice } from "@/components/feedback";
 import type { ProjectProcess } from "@/contracts/workspace";
+import { useMacroProcessesQuery } from "@/features/projects/api";
 import { HttpError } from "@/lib/http";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
@@ -19,7 +20,7 @@ import "../review/review.css";
 import "./split.css";
 
 /** Uno o più processi: la proposta con le sue ragioni, la scelta del consulente, e poi la vista d'insieme. */
-export function ProcessSplitView({ process }: { process: ProjectProcess }) {
+export function ProcessSplitView({ process, clientId }: { process: ProjectProcess; clientId: string }) {
   const { t } = useTranslation("process");
   const query = useProcessSplitQuery(process.id);
   const [editing, setEditing] = useState(false);
@@ -27,7 +28,7 @@ export function ProcessSplitView({ process }: { process: ProjectProcess }) {
   if (query.isError) return <div className="split-page"><ErrorState title={t("split.loadError")} onRetry={() => void query.refetch()} /></div>;
   const state = query.data;
   if (state.phases.length < 2) return <div className="split-page"><h2>{t("split.title")}</h2><p className="text-sm text-muted-foreground">{t("split.reason.none")}</p></div>;
-  if (state.decision && !editing) return <SplitResult process={process} state={state} decision={state.decision} onEdit={() => setEditing(true)} />;
+  if (state.decision && !editing) return <SplitResult process={process} clientId={clientId} state={state} decision={state.decision} onEdit={() => setEditing(true)} />;
   return <SplitForm key={state.plan_version} state={state} onReload={query.refetch} onDone={() => setEditing(false)} onCancel={state.decision ? () => setEditing(false) : undefined} />;
 }
 
@@ -104,9 +105,12 @@ function SplitForm({ state, onReload, onDone, onCancel }: { state: SplitState; o
   </form>;
 }
 
-function SplitResult({ process, state, decision, onEdit }: { process: ProjectProcess; state: SplitState; decision: NonNullable<SplitState["decision"]>; onEdit: () => void }) {
+function SplitResult({ process, clientId, state, decision, onEdit }: { process: ProjectProcess; clientId: string; state: SplitState; decision: NonNullable<SplitState["decision"]>; onEdit: () => void }) {
   const { t } = useTranslation("process");
   const navigate = useNavigate();
+  const macros = useMacroProcessesQuery(clientId, decision.choice === "separate");
+  // Il piu' interno fra quelli che li contengono tutti: l'elenco mette ogni padre prima dei figli.
+  const macro = macros.data?.filter(one => decision.processes.every(part => one.process_ids.includes(part.process_id))).at(-1);
   const hrefOf = (id: string) => `${ROUTES.projects.process(process.projectId, id)}?view=canvas`;
   const nodes = useMemo(() => decision.processes.map(one => ({ id: one.node_id, name: one.name, type: "callActivity", owner: one.unit, refs: [], notes: "" })), [decision.processes]);
   const open = (nodeId: string) => { const one = decision.processes.find(item => item.node_id === nodeId); if (one) navigate(hrefOf(one.process_id)); };
@@ -116,7 +120,7 @@ function SplitResult({ process, state, decision, onEdit }: { process: ProjectPro
     <Button asChild className="min-h-11 w-fit"><Link to={hrefOf(process.id)}>{t("split.openCanvas")}<ArrowRight aria-hidden /></Link></Button>
   </div>;
   return <div className="split-page split-page--wide">
-    <header className="split-heading"><div><h2>{t("split.overview")}</h2><p className="text-sm text-muted-foreground">{t("split.overviewHelp")}</p></div>{edit}</header>
+    <header className="split-heading"><div><h2>{t("split.overview")}</h2><p className="text-sm text-muted-foreground">{t("split.overviewHelp")}</p></div><div className="flex flex-wrap gap-2">{macro && <Button variant="outline" className="min-h-11" asChild><Link to={ROUTES.clients.macroProcess(clientId, macro.id)}><Layers aria-hidden />{t("macroPage.open", { ns: "projects" })}</Link></Button>}{edit}</div></header>
     {decision.outdated && <InlineNotice tone="warning" title={t("split.outdated")}>{t("split.outdatedHelp")}</InlineNotice>}
     <div className="split-overview"><ReviewCanvas xml={state.overview_xml} nodes={nodes} selected={null} upstream={[]} downstream={[]} documents={[]} focusImpact={false} onSelect={open} /></div>
     <ol className="split-list" aria-label={t("split.processes")}>

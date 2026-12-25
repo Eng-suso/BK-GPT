@@ -1,0 +1,375 @@
+{
+ "note": "Acquisti interi, tutte le righe. Le regole sono le 16 pubblicate di docs/vpt/bench-storico/bpic2019.json, nello stesso ordine.",
+ "dataset": "bpic2019",
+ "file": "BPI_Challenge_2019.xes",
+ "md5": "4eb909242351193a61e1c15b9c3cc814",
+ "mapping": {
+  "case_id": [
+   "case:concept:name"
+  ],
+  "activity": [
+   "concept:name"
+  ],
+  "end": "time:timestamp",
+  "resource": "org:resource",
+  "case_attributes": [
+   {
+    "column": "case:Item Category",
+    "name": "Item Category",
+    "type": "category"
+   }
+  ],
+  "timestamps": {
+   "timezone": "UTC"
+  },
+  "keep_identical": true
+ },
+ "comparisons": {
+  "closed_by": [
+   "Clear Invoice"
+  ],
+  "group_by": [
+   "case:Item Category"
+  ],
+  "first": "Record Goods Receipt",
+  "then": "Record Invoice Receipt",
+  "step": "Remove Payment Block"
+ },
+ "timings": {
+  "pairs": [
+   [
+    "Create Purchase Order Item",
+    "Record Goods Receipt"
+   ],
+   [
+    "Record Invoice Receipt",
+    "Clear Invoice"
+   ]
+  ],
+  "population": "concluded",
+  "closed_by": [
+   "Clear Invoice"
+  ],
+  "cancelled_by": [
+   "Delete Purchase Order Item"
+  ],
+  "group_by": [
+   "case:Item Category"
+  ]
+ },
+ "diagnostics": {
+  "closed_by": [
+   "Clear Invoice"
+  ],
+  "shared_by": "case:Purchasing Document",
+  "group_by": [
+   "case:Item Category"
+  ]
+ },
+ "documents": {
+  "kinds": [
+   {
+    "step": "Record Goods Receipt",
+    "cancelled_by": "Cancel Goods Receipt"
+   },
+   {
+    "step": "Record Invoice Receipt",
+    "cancelled_by": "Cancel Invoice Receipt"
+   },
+   {
+    "step": "Clear Invoice"
+   }
+  ]
+ },
+ "rules": {
+  "closed_by": [],
+  "rules": [
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice after GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Invoice Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice after GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Record Invoice Receipt",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice after GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice after GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Invoice Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice after GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Record Invoice Receipt",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice after GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Invoice Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Set Payment Block",
+    "other": "Remove Payment Block",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Clear Invoice",
+    "each": false,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Invoice Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Invoice Receipt",
+    "other": "Clear Invoice",
+    "each": false,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Goods Receipt",
+    "other": "Clear Invoice",
+    "each": false,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Set Payment Block",
+    "other": "Remove Payment Block",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "3-way match, invoice before GR"
+    },
+    "also": [
+     {
+      "column": "case:Document Type",
+      "operator": "is_not",
+      "value": "EC Purchase order"
+     }
+    ]
+   },
+   {
+    "kind": "before",
+    "step": "Record Invoice Receipt",
+    "other": "Clear Invoice",
+    "each": true,
+    "when": {
+     "column": "case:Item Category",
+     "operator": "is",
+     "value": "2-way match"
+    },
+    "also": []
+   }
+  ]
+ },
+ "groups": {
+  "column": "case:Item Category",
+  "detail": "balanced"
+ }
+}

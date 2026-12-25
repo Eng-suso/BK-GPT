@@ -1,0 +1,3101 @@
+{
+ "answers": {
+  "mapping": {
+   "sha256": "7503838f302ccfa3f3084c4f36fbc331b1ee0fae00bc724b00f11cc1b9622262",
+   "values": {
+    "case_attributes": "31509 casi",
+    "quality": {
+     "activities": 24,
+     "cases": 31509,
+     "events": 475306,
+     "events_without_start": 433444,
+     "issues": [
+      {
+       "code": "interrupted",
+       "count": 85224,
+       "excludes_rows": true,
+       "message": "Attività avviate e interrotte prima del completamento: escluse.",
+       "rows": [
+        14,
+        1188,
+        268,
+        686,
+        379
+       ]
+      },
+      {
+       "code": "cancelled",
+       "count": 21844,
+       "excludes_rows": true,
+       "message": "Attività annullate prima dell'avvio: escluse.",
+       "rows": [
+        5,
+        45,
+        76,
+        205,
+        226
+       ]
+      },
+      {
+       "code": "unpaired_start",
+       "count": 124,
+       "excludes_rows": true,
+       "message": "Inizi senza completamento: esecuzioni non concluse, escluse.",
+       "rows": [
+        325604,
+        98043,
+        570197,
+        569195,
+        567018
+       ]
+      },
+      {
+       "code": "never_started",
+       "count": 50,
+       "excludes_rows": true,
+       "message": "Attività pianificate e mai avviate: escluse.",
+       "rows": [
+        1135071,
+        1139870,
+        1153344,
+        1158311,
+        1151316
+       ]
+      }
+     ],
+     "lifecycle": [
+      {
+       "phase": "complete",
+       "rows": 475306,
+       "value": "complete"
+      },
+      {
+       "phase": "suspend",
+       "rows": 215402,
+       "value": "suspend"
+      },
+      {
+       "phase": "schedule",
+       "rows": 149104,
+       "value": "schedule"
+      },
+      {
+       "phase": "start",
+       "rows": 128227,
+       "value": "start"
+      },
+      {
+       "phase": "resume",
+       "rows": 127160,
+       "value": "resume"
+      },
+      {
+       "phase": "abort",
+       "rows": 85224,
+       "value": "ate_abort"
+      },
+      {
+       "phase": "cancel",
+       "rows": 21844,
+       "value": "withdraw"
+      }
+     ],
+     "period_end": "2017-02-01T14:00:30.347000+00:00",
+     "period_start": "2016-01-01T09:51:15.304000+00:00",
+     "resources": 144,
+     "rows_read": 1202267,
+     "usual_end": "2017-02-01T14:00:30.347000+00:00",
+     "usual_start": "2016-01-01T09:51:15.304000+00:00"
+    }
+   }
+  },
+  "kpi": {
+   "sha256": "94261ce5c6c62e8c5607e5979ba91c8b1de63209070543beb3497045ebe993b5",
+   "values": {
+    "bottleneck": null,
+    "byActivity": [
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": 0.0763,
+      "count": 2793,
+      "cycleContributionPct": 0.0198,
+      "el": null,
+      "name": "W_Call incomplete files",
+      "processing": {
+       "avg": 755.6895124,
+       "p95": 1810.9246
+      },
+      "queue": {
+       "avg": 0.0,
+       "max": 1
+      },
+      "timedCount": 2793,
+      "utilizationPct": 0,
+      "wait": {
+       "avg": 421774.7683,
+       "p95": 2543919.32
+      }
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": 0.0082,
+      "count": 282,
+      "cycleContributionPct": 0.0016,
+      "el": null,
+      "name": "W_Assess potential fraud",
+      "processing": {
+       "avg": 8483.854294,
+       "p95": 45917.7743
+      },
+      "queue": {
+       "avg": 0.025,
+       "max": 2
+      },
+      "timedCount": 282,
+      "utilizationPct": 0,
+      "wait": {
+       "avg": 325918.6037,
+       "p95": 1348428.691
+      }
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": 0.2589,
+      "count": 15848,
+      "cycleContributionPct": 0.0385,
+      "el": null,
+      "name": "W_Validate application",
+      "processing": {
+       "avg": 1421.640148,
+       "p95": 3885.06425
+      },
+      "queue": {
+       "avg": 0.0,
+       "max": 1
+      },
+      "timedCount": 15848,
+      "utilizationPct": 0,
+      "wait": {
+       "avg": 142971.2379,
+       "p95": 511490.3901
+      }
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": 0.0018,
+      "count": 342,
+      "cycleContributionPct": 0.0007,
+      "el": null,
+      "name": "W_Call after offers",
+      "processing": {
+       "avg": 392.8419561,
+       "p95": 1095.10365
+      },
+      "queue": {
+       "avg": 0.078,
+       "max": 3
+      },
+      "timedCount": 342,
+      "utilizationPct": 0,
+      "wait": {
+       "avg": 116337.5806,
+       "p95": 637388.4988
+      }
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": 0.3583,
+      "count": 19104,
+      "cycleContributionPct": 0.0256,
+      "el": null,
+      "name": "W_Complete application",
+      "processing": {
+       "avg": 804.95458,
+       "p95": 1653.28145
+      },
+      "queue": {
+       "avg": 25.256,
+       "max": 139
+      },
+      "timedCount": 19104,
+      "utilizationPct": 0,
+      "wait": {
+       "avg": 78798.15255,
+       "p95": 285058.428
+      }
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": 0.106,
+      "count": 3493,
+      "cycleContributionPct": 0.0013,
+      "el": null,
+      "name": "W_Handle leads",
+      "processing": {
+       "avg": 252.9978809,
+       "p95": 446.7388
+      },
+      "queue": {
+       "avg": 2.166,
+       "max": 23
+      },
+      "timedCount": 3493,
+      "utilizationPct": 0,
+      "wait": {
+       "avg": 22373.78256,
+       "p95": 85513.9708
+      }
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": null,
+      "count": 31509,
+      "cycleContributionPct": null,
+      "el": null,
+      "name": "A_Create Application",
+      "processing": null,
+      "queue": null,
+      "timedCount": 0,
+      "utilizationPct": 0,
+      "wait": null
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": null,
+      "count": 20423,
+      "cycleContributionPct": null,
+      "el": null,
+      "name": "A_Submitted",
+      "processing": null,
+      "queue": null,
+      "timedCount": 0,
+      "utilizationPct": 0,
+      "wait": null
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": null,
+      "count": 31509,
+      "cycleContributionPct": null,
+      "el": null,
+      "name": "A_Concept",
+      "processing": null,
+      "queue": null,
+      "timedCount": 0,
+      "utilizationPct": 0,
+      "wait": null
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": null,
+      "count": 31509,
+      "cycleContributionPct": null,
+      "el": null,
+      "name": "A_Accepted",
+      "processing": null,
+      "queue": null,
+      "timedCount": 0,
+      "utilizationPct": 0,
+      "wait": null
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": null,
+      "count": 42995,
+      "cycleContributionPct": null,
+      "el": null,
+      "name": "O_Create Offer",
+      "processing": null,
+      "queue": null,
+      "timedCount": 0,
+      "utilizationPct": 0,
+      "wait": null
+     },
+     {
+      "avgCost": 0.0,
+      "casesAffectedPct": null,
+      "count": 42995,
+      "cycleContributionPct": null,
+      "el": null,
+      "name": "O_Created",
+      "processing": null,
+      "queue": null,
+      "timedCount": 0,
+      "utilizationPct": 0,
+      "wait": null
+     },
+     "… altri 12"
+    ],
+    "byResource": [],
+    "casesCompleted": 31509,
+    "cost": null,
+    "cycle": {
+     "avg": 1887513.923,
+     "p50": 1646729.402,
+     "p90": 3023674.566,
+     "p95": 3656189.655
+    },
+    "enablementObserved": false,
+    "firstEnableObserved": false,
+    "processing": null,
+    "source": "real",
+    "throughputPerHour": 3.306,
+    "timedCases": 0,
+    "…": 2
+   }
+  },
+  "comparisons": {
+   "sha256": "ab25ceb927f6be1243ad176f5b72617160a3ef7942ebfb0f3a6dccfb428475b3",
+   "values": {
+    "cases": 31509,
+    "concluded": 31411,
+    "closed_by": [
+     "A_Pending",
+     "A_Denied",
+     "A_Cancelled"
+    ],
+    "other_endings": [
+     {
+      "activity": "A_Complete",
+      "cases": 30
+     },
+     {
+      "activity": "A_Incomplete",
+      "cases": 29
+     },
+     {
+      "activity": "O_Sent (mail and online)",
+      "cases": 20
+     },
+     {
+      "activity": "O_Sent (online only)",
+      "cases": 12
+     },
+     {
+      "activity": "A_Validating",
+      "cases": 3
+     }
+    ],
+    "steps": [
+     "O_Create Offer",
+     "O_Created",
+     "O_Sent (mail and online)",
+     "A_Validating",
+     "A_Create Application",
+     "A_Concept",
+     "A_Accepted",
+     "A_Complete",
+     "O_Returned",
+     "A_Incomplete",
+     "O_Cancelled",
+     "A_Submitted",
+     "… altri 12"
+    ],
+    "columns": [
+     "case:LoanGoal",
+     "case:ApplicationType",
+     "case:RequestedAmount"
+    ],
+    "repeats": [
+     {
+      "activity": "A_Validating",
+      "cases": 11669,
+      "extra": 16946
+     },
+     {
+      "activity": "O_Create Offer",
+      "cases": 8559,
+      "extra": 11486
+     },
+     {
+      "activity": "O_Created",
+      "cases": 8559,
+      "extra": 11486
+     },
+     {
+      "activity": "O_Sent (mail and online)",
+      "cases": 6834,
+      "extra": 8657
+     },
+     {
+      "activity": "A_Incomplete",
+      "cases": 5686,
+      "extra": 8052
+     },
+     {
+      "activity": "O_Cancelled",
+      "cases": 3867,
+      "extra": 5216
+     },
+     {
+      "activity": "W_Validate application",
+      "cases": 3697,
+      "extra": 4936
+     },
+     {
+      "activity": "O_Returned",
+      "cases": 1493,
+      "extra": 1537
+     },
+     {
+      "activity": "O_Refused",
+      "cases": 777,
+      "extra": 975
+     },
+     {
+      "activity": "O_Sent (online only)",
+      "cases": 171,
+      "extra": 226
+     },
+     {
+      "activity": "W_Call incomplete files",
+      "cases": 129,
+      "extra": 133
+     },
+     {
+      "activity": "W_Assess potential fraud",
+      "cases": 13,
+      "extra": 14
+     },
+     "… altri 3"
+    ],
+    "repeated_cases": 16234,
+    "transition": {
+     "spread": {
+      "cases": 17228,
+      "typical": 1193189.237,
+      "average": 1455123.229,
+      "p90": 2668058.494
+     },
+     "unfinished": 14281,
+     "overlapping": 0
+    },
+    "groups": [
+     {
+      "value": "Car",
+      "duration": {
+       "cases": 9307,
+       "typical": 1464576.701,
+       "average": 1788468.153,
+       "p90": 2930888.131
+      },
+      "transition": {
+       "cases": 4787,
+       "typical": 1020354.745,
+       "average": 1245195.649,
+       "p90": 2327998.938
+      },
+      "repeated_share": 0.4814655636,
+      "step_share": 0.4334371978
+     },
+     {
+      "value": "Home improvement",
+      "duration": {
+       "cases": 7646,
+       "typical": 1725974.934,
+       "average": 1935309.157,
+       "p90": 3065809.775
+      },
+      "transition": {
+       "cases": 4491,
+       "typical": 1270939.418,
+       "average": 1498865.579,
+       "p90": 2664857.235
+      },
+      "repeated_share": 0.5163484175,
+      "step_share": 0.4972534659
+     },
+     {
+      "value": "Existing loan takeover",
+      "duration": {
+       "cases": 5574,
+       "typical": 1825643.086,
+       "average": 2021125.294,
+       "p90": 3210415.937
+      },
+      "transition": {
+       "cases": 3074,
+       "typical": 1361924.74,
+       "average": 1660039.355,
+       "p90": 2937398.767
+      },
+      "repeated_share": 0.5540007176,
+      "step_share": 0.5120200933
+     },
+     {
+      "value": "Other, see explanation",
+      "duration": {
+       "cases": 2976,
+       "typical": 1704047.728,
+       "average": 1898235.814,
+       "p90": 3019068.419
+      },
+      "transition": {
+       "cases": 1510,
+       "typical": 1200069.57,
+       "average": 1429529.341,
+       "p90": 2582613.964
+      },
+      "repeated_share": 0.4912634409,
+      "step_share": 0.4512768817
+     },
+     {
+      "value": "Unknown",
+      "duration": {
+       "cases": 2363,
+       "typical": 1281085.459,
+       "average": 1576110.027,
+       "p90": 2674071.2
+      },
+      "transition": {
+       "cases": 1509,
+       "typical": 1111655.202,
+       "average": 1311700.277,
+       "p90": 2489412.394
+      },
+      "repeated_share": 0.5298349556,
+      "step_share": 0.5209479475
+     },
+     {
+      "value": "Not speficied",
+      "duration": {
+       "cases": 1058,
+       "typical": 2055829.581,
+       "average": 2050654.63,
+       "p90": 3177873.526
+      },
+      "transition": {
+       "cases": 439,
+       "typical": 1274005.973,
+       "average": 1532923.439,
+       "p90": 2621328.001
+      },
+      "repeated_share": 0.5434782609,
+      "step_share": 0.3922495274
+     },
+     {
+      "value": "Remaining debt home",
+      "duration": {
+       "cases": 835,
+       "typical": 2585215.313,
+       "average": 2521341.095,
+       "p90": 4402755.84
+      },
+      "transition": {
+       "cases": 544,
+       "typical": 2119949.513,
+       "average": 2521197.7,
+       "p90": 4660749.225
+      },
+      "repeated_share": 0.7293413174,
+      "step_share": 0.6646706587
+     },
+     {
+      "value": "Extra spending limit",
+      "duration": {
+       "cases": 623,
+       "typical": 1538047.162,
+       "average": 1785274.498,
+       "p90": 2922808.496
+      },
+      "transition": {
+       "cases": 331,
+       "typical": 1091230.64,
+       "average": 1285670.139,
+       "p90": 2390186.676
+      },
+      "repeated_share": 0.4446227929,
+      "step_share": 0.4333868379
+     },
+     {
+      "value": "Caravan / Camper",
+      "duration": {
+       "cases": 369,
+       "typical": 1293061.913,
+       "average": 1657123.781,
+       "p90": 2885990.129
+      },
+      "transition": {
+       "cases": 210,
+       "typical": 928365.4275,
+       "average": 1187265.747,
+       "p90": 2067836.712
+      },
+      "repeated_share": 0.4796747967,
+      "step_share": 0.4417344173
+     },
+     {
+      "value": "Motorcycle",
+      "duration": {
+       "cases": 275,
+       "typical": 1468569.149,
+       "average": 1750452.306,
+       "p90": 2914080.009
+      },
+      "transition": {
+       "cases": 138,
+       "typical": 1017231.855,
+       "average": 1233905.438,
+       "p90": 2320086.596
+      },
+      "repeated_share": 0.4509090909,
+      "step_share": 0.44
+     },
+     {
+      "value": "Boat",
+      "duration": {
+       "cases": 201,
+       "typical": 1539649.902,
+       "average": 1835751.124,
+       "p90": 2863226.256
+      },
+      "transition": {
+       "cases": 115,
+       "typical": 1119291.608,
+       "average": 1211550.019,
+       "p90": 2166264.494
+      },
+      "repeated_share": 0.4776119403,
+      "step_share": 0.447761194
+     },
+     {
+      "value": "Tax payments",
+      "duration": {
+       "cases": 152,
+       "typical": 1629039.644,
+       "average": 1962959.699,
+       "p90": 3196889.192
+      },
+      "transition": {
+       "cases": 72,
+       "typical": 1154759.399,
+       "average": 1320054.645,
+       "p90": 2147354.477
+      },
+      "repeated_share": 0.4605263158,
+      "step_share": 0.4605263158
+     },
+     "… altri 1"
+    ],
+    "other_groups": 1,
+    "effect": {
+     "cases_with": 14958,
+     "cases_without": 16453,
+     "typical": -1167605.544,
+     "average": -195096.2749,
+     "average_margin": 24692.91381
+    },
+    "…": 1
+   }
+  },
+  "timings": {
+   "sha256": "0c9a3020815dcba37ea50937b9b289028f10795aacf14f7bfb291c2d69c0f1a4",
+   "values": {
+    "cases": 31509,
+    "closed_by": [
+     "A_Pending",
+     "A_Denied"
+    ],
+    "cancelled_by": [
+     "A_Cancelled"
+    ],
+    "populations": {
+     "cancelled": 10431,
+     "concluded": 20980,
+     "open": 98
+    },
+    "steps": [
+     "O_Create Offer",
+     "O_Created",
+     "O_Sent (mail and online)",
+     "A_Validating",
+     "A_Create Application",
+     "A_Concept",
+     "A_Accepted",
+     "A_Complete",
+     "O_Returned",
+     "A_Incomplete",
+     "O_Cancelled",
+     "A_Submitted",
+     "… altri 12"
+    ],
+    "columns": [
+     "case:LoanGoal",
+     "case:ApplicationType",
+     "case:RequestedAmount"
+    ],
+    "pairs": [
+     {
+      "first": "A_Create Application",
+      "then": "A_Accepted",
+      "spread": {
+       "cases": 20980,
+       "typical": 71525.157,
+       "average": 116313.9636,
+       "p90": 262346.8331
+      },
+      "unfinished": 0,
+      "overlapping": 0,
+      "segments": [
+       {
+        "value": "New credit",
+        "cases": 18282,
+        "spread": {
+         "cases": 18282,
+         "typical": 75168.335,
+         "average": 122140.3234,
+         "p90": 267862.433
+        },
+        "measured": 18282
+       },
+       {
+        "value": "Limit raise",
+        "cases": 2698,
+        "spread": {
+         "cases": 2698,
+         "typical": 6681.421,
+         "average": 76833.78915,
+         "p90": 193621.6178
+        },
+        "measured": 2698
+       }
+      ]
+     },
+     {
+      "first": "O_Created",
+      "then": "O_Returned",
+      "spread": {
+       "cases": 20764,
+       "typical": 676935.669,
+       "average": 863709.425,
+       "p90": 1567238.946
+      },
+      "unfinished": 216,
+      "overlapping": 0,
+      "segments": [
+       {
+        "value": "New credit",
+        "cases": 18282,
+        "spread": {
+         "cases": 18073,
+         "typical": 682711.902,
+         "average": 880740.7948,
+         "p90": 1628763.212
+        },
+        "measured": 18073
+       },
+       {
+        "value": "Limit raise",
+        "cases": 2698,
+        "spread": {
+         "cases": 2691,
+         "typical": 601738.158,
+         "average": 749325.2011,
+         "p90": 1299998.246
+        },
+        "measured": 2691
+       }
+      ]
+     }
+    ],
+    "other_segments": 0,
+    "unassigned": 0
+   }
+  },
+  "diagnostics": {
+   "sha256": "6a285d8df27929b48663d780b5db1c4e777540846d1b6f4ab75df36bcf88a588",
+   "values": {
+    "cases": 31509,
+    "concluded": 31411,
+    "closed_by": [
+     "A_Pending",
+     "A_Denied",
+     "A_Cancelled"
+    ],
+    "shared_columns": [],
+    "segment_columns": [
+     "case:LoanGoal",
+     "case:ApplicationType",
+     "case:RequestedAmount"
+    ],
+    "recurrences": [
+     {
+      "activity": "O_Create Offer",
+      "executions": 42995,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.2169787185,
+       0.1966740319,
+       0.1705081986,
+       0.1626933364,
+       0.1541109431,
+       0.0946389115,
+       0.004395859984
+      ]
+     },
+     {
+      "activity": "O_Created",
+      "executions": 42995,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.2169787185,
+       0.1966740319,
+       0.1705081986,
+       0.1626933364,
+       0.1541109431,
+       0.0946389115,
+       0.004395859984
+      ]
+     },
+     {
+      "activity": "O_Sent (mail and online)",
+      "executions": 39707,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.2178960889,
+       0.1960611479,
+       0.1696426323,
+       0.1621628428,
+       0.1528949555,
+       0.09668320447,
+       0.004659128113
+      ]
+     },
+     {
+      "activity": "A_Validating",
+      "executions": 38816,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.1715272053,
+       0.1790241138,
+       0.2434820692,
+       0.1817291838,
+       0.1952030091,
+       0.02869950536,
+       0.0003349134378
+      ]
+     },
+     {
+      "activity": "A_Create Application",
+      "executions": 31509,
+      "distinct": null,
+      "day_only": false,
+      "batches": 19,
+      "batched_share": 0.001872480878,
+      "batch_size": 3,
+      "batch_every": 868800.0,
+      "weekdays": [
+       0.2038147831,
+       0.1693167032,
+       0.1669046939,
+       0.1561776001,
+       0.1433241296,
+       0.08927607985,
+       0.07118601035
+      ]
+     },
+     {
+      "activity": "A_Concept",
+      "executions": 31509,
+      "distinct": null,
+      "day_only": false,
+      "batches": 2,
+      "batched_share": 0.0001904217843,
+      "batch_size": 3.0,
+      "batch_every": 1213980.0,
+      "weekdays": [
+       0.2154305119,
+       0.1692849662,
+       0.1669999048,
+       0.1570344981,
+       0.1437367101,
+       0.08753054683,
+       0.05998286204
+      ]
+     },
+     {
+      "activity": "A_Accepted",
+      "executions": 31509,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.2178107842,
+       0.2004189279,
+       0.173886826,
+       0.1681424355,
+       0.1431019709,
+       0.09121203466,
+       0.005427020851
+      ]
+     },
+     {
+      "activity": "A_Complete",
+      "executions": 31362,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.2153880492,
+       0.1999872457,
+       0.1757540973,
+       0.1678145526,
+       0.1437408329,
+       0.09202219246,
+       0.005293029781
+      ]
+     },
+     {
+      "activity": "O_Returned",
+      "executions": 23305,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.1764428234,
+       0.1755846385,
+       0.2757777301,
+       0.1731817207,
+       0.1921476078,
+       0.006822570264,
+       4.290924694e-05
+      ]
+     },
+     {
+      "activity": "A_Incomplete",
+      "executions": 23055,
+      "distinct": null,
+      "day_only": false,
+      "batches": 0,
+      "batched_share": 0.0,
+      "batch_size": null,
+      "batch_every": null,
+      "weekdays": [
+       0.189459987,
+       0.197744524,
+       0.2118412492,
+       0.1923227066,
+       0.1949251789,
+       0.00863153329,
+       0.00507482108
+      ]
+     },
+     {
+      "activity": "O_Cancelled",
+      "executions": 20898,
+      "distinct": null,
+      "day_only": false,
+      "batches": 386,
+      "batched_share": 0.4605703895,
+      "batch_size": 19.0,
+      "batch_every": 86400.0,
+      "weekdays": [
+       0.2159536798,
+       0.1403962102,
+       0.09910039238,
+       0.191597282,
+       0.1799215236,
+       0.09924394679,
+       0.07378696526
+      ]
+     },
+     {
+      "activity": "A_Submitted",
+      "executions": 20423,
+      "distinct": null,
+      "day_only": false,
+      "batches": 18,
+      "batched_share": 0.002742006561,
+      "batch_size": 3.0,
+      "batch_every": 701460.0,
+      "weekdays": [
+       0.1784262841,
+       0.1653038241,
+       0.163345248,
+       0.1517406845,
+       0.1343093571,
+       0.09729226852,
+       0.1095823336
+      ]
+     },
+     "… altri 12"
+    ],
+    "deviations": [
+     {
+      "kind": "present",
+      "activity": "O_Cancelled",
+      "cases": 15676,
+      "share": 0.4990608386,
+      "extra": 1469149.902,
+      "impact": 23030393860.0,
+      "segments": 2
+     },
+     {
+      "kind": "repeated",
+      "activity": "O_Cancelled",
+      "cases": 3867,
+      "share": 0.1231097386,
+      "extra": 1169877.083,
+      "impact": 4523914681.0,
+      "segments": 2
+     },
+     {
+      "kind": "repeated",
+      "activity": "O_Create Offer",
+      "cases": 8511,
+      "share": 0.2709560345,
+      "extra": 526275.8473,
+      "impact": 4479133736.0,
+      "segments": 2
+     },
+     {
+      "kind": "repeated",
+      "activity": "O_Created",
+      "cases": 8511,
+      "share": 0.2709560345,
+      "extra": 526275.8473,
+      "impact": 4479133736.0,
+      "segments": 2
+     },
+     {
+      "kind": "repeated",
+      "activity": "O_Sent (mail and online)",
+      "cases": 6795,
+      "share": 0.2163254911,
+      "extra": 604948.3809,
+      "impact": 4110624248.0,
+      "segments": 2
+     },
+     {
+      "kind": "present",
+      "activity": "W_Handle leads",
+      "cases": 3473,
+      "share": 0.1105663621,
+      "extra": 500330.562,
+      "impact": 1737648042.0,
+      "segments": 1
+     },
+     {
+      "kind": "repeated",
+      "activity": "A_Incomplete",
+      "cases": 5660,
+      "share": 0.1801916526,
+      "extra": 182607.0886,
+      "impact": 1033556121.0,
+      "segments": 2
+     },
+     {
+      "kind": "repeated",
+      "activity": "O_Returned",
+      "cases": 1490,
+      "share": 0.04743561173,
+      "extra": 230443.5841,
+      "impact": 343360940.3,
+      "segments": 2
+     },
+     {
+      "kind": "present",
+      "activity": "O_Sent (online only)",
+      "cases": 1785,
+      "share": 0.05682722613,
+      "extra": 128442.6268,
+      "impact": 229270088.8,
+      "segments": 2
+     },
+     {
+      "kind": "repeated",
+      "activity": "O_Sent (online only)",
+      "cases": 163,
+      "share": 0.005189264907,
+      "extra": 578486.292,
+      "impact": 94293265.6,
+      "segments": 1
+     },
+     {
+      "kind": "present",
+      "activity": "W_Assess potential fraud",
+      "cases": 264,
+      "share": 0.008404698991,
+      "extra": 70301.566,
+      "impact": 18559613.42,
+      "segments": 1
+     },
+     {
+      "kind": "repeated",
+      "activity": "W_Call incomplete files",
+      "cases": 129,
+      "share": 0.004106841552,
+      "extra": 110170.2505,
+      "impact": 14211962.31,
+      "segments": 2
+     }
+    ]
+   }
+  },
+  "documents": {
+   "sha256": "8922b279b589c640eb082866ebb451d14dd27a6b4fcd1010b0e9d3c0d6c75ab6",
+   "values": {
+    "cases": 31509,
+    "steps": [
+     "O_Create Offer",
+     "O_Created",
+     "O_Sent (mail and online)",
+     "A_Validating",
+     "A_Create Application",
+     "A_Concept",
+     "A_Accepted",
+     "A_Complete",
+     "O_Returned",
+     "A_Incomplete",
+     "O_Cancelled",
+     "A_Submitted",
+     "… altri 12"
+    ],
+    "kinds": [
+     {
+      "step": "O_Created",
+      "cancelled_by": "O_Cancelled",
+      "recorded": 42995,
+      "cancelled": 20898,
+      "stray_cancellations": 0
+     },
+     {
+      "step": "O_Returned",
+      "cancelled_by": null,
+      "recorded": 23305,
+      "cancelled": 0,
+      "stray_cancellations": 0
+     }
+    ],
+    "pairs": [
+     {
+      "first": "O_Created",
+      "second": "O_Returned",
+      "firsts": 22097,
+      "seconds": 23305,
+      "outcomes": [
+       {
+        "outcome": "reference",
+        "cases": 20793,
+        "firsts": 20850,
+        "seconds": 20850
+       },
+       {
+        "outcome": "no_second",
+        "cases": 958,
+        "firsts": 1210,
+        "seconds": 0
+       },
+       {
+        "outcome": "recent",
+        "cases": 23,
+        "firsts": 33,
+        "seconds": 0
+       },
+       {
+        "outcome": "first_cancelled",
+        "cases": 2395,
+        "firsts": 0,
+        "seconds": 2451
+       },
+       {
+        "outcome": "other_reference",
+        "cases": 4,
+        "firsts": 4,
+        "seconds": 4
+       }
+      ],
+      "wait": {
+       "cases": 20850,
+       "typical": 609397.5365,
+       "average": 762159.3793,
+       "p90": 1364561.211
+      },
+      "early": 0,
+      "early_cases": 0,
+      "repeated_cases": 0,
+      "balance": null
+     }
+    ],
+    "references": [
+     "OfferID"
+    ],
+    "reference": "OfferID",
+    "amounts": [],
+    "flat_amounts": [
+     "case:RequestedAmount"
+    ],
+    "amount": null,
+    "copies": 0
+   }
+  },
+  "rules": {
+   "sha256": "0d4a18df557fc13d166876ce63c26fa14be86c92706e7e3574d962326d3bca26",
+   "values": {
+    "cases": 31509,
+    "concluded": 31411,
+    "closed_by": [
+     "A_Pending",
+     "A_Denied",
+     "A_Cancelled"
+    ],
+    "other_endings": [
+     [
+      "A_Complete",
+      30
+     ],
+     [
+      "A_Incomplete",
+      29
+     ],
+     [
+      "O_Sent (mail and online)",
+      20
+     ],
+     [
+      "O_Sent (online only)",
+      12
+     ],
+     [
+      "A_Validating",
+      3
+     ]
+    ],
+    "steps": [
+     "O_Create Offer",
+     "O_Created",
+     "O_Sent (mail and online)",
+     "A_Validating",
+     "A_Create Application",
+     "A_Concept",
+     "A_Accepted",
+     "A_Complete",
+     "O_Returned",
+     "A_Incomplete",
+     "O_Cancelled",
+     "A_Submitted",
+     "… altri 12"
+    ],
+    "results": [
+     {
+      "counts": {
+       "not_applicable": 14281,
+       "respected": 17228,
+       "unknown": 0,
+       "violated": 0
+      },
+      "reasons": {},
+      "problem": null
+     },
+     {
+      "counts": {
+       "not_applicable": 10529,
+       "respected": 20980,
+       "unknown": 0,
+       "violated": 0
+      },
+      "reasons": {},
+      "problem": null
+     },
+     {
+      "counts": {
+       "not_applicable": 0,
+       "respected": 30812,
+       "unknown": 0,
+       "violated": 697
+      },
+      "reasons": {
+       "late": 697
+      },
+      "problem": null
+     },
+     {
+      "counts": {
+       "not_applicable": 0,
+       "respected": 31509,
+       "unknown": 0,
+       "violated": 0
+      },
+      "reasons": {},
+      "problem": null
+     },
+     {
+      "counts": {
+       "not_applicable": 0,
+       "respected": 22900,
+       "unknown": 50,
+       "violated": 8559
+      },
+      "reasons": {
+       "still_open": 50,
+       "too_many": 8559
+      },
+      "problem": null
+     },
+     {
+      "counts": {
+       "not_applicable": 14281,
+       "respected": 17151,
+       "unknown": 0,
+       "violated": 77
+      },
+      "reasons": {
+       "same_person": 77
+      },
+      "problem": null
+     },
+     {
+      "counts": {
+       "not_applicable": 3389,
+       "respected": 28120,
+       "unknown": 0,
+       "violated": 0
+      },
+      "reasons": {},
+      "problem": null
+     }
+    ]
+   }
+  },
+  "codes": {
+   "sha256": "f7caf24313245ad32c24fa275841b1ceb75b2152a96b3f255b2411e1be24df6c",
+   "values": {
+    "cases": "31509 casi",
+    "starts": [
+     1451641875.0,
+     1451643372.0,
+     1451647178.0,
+     1451651694.0,
+     1451653204.0,
+     1451653520.0,
+     1451654540.0,
+     1451655326.0,
+     1451657596.0,
+     1451658201.0,
+     1451659357.0,
+     1451664001.0,
+     "… altri 31497"
+    ],
+    "ends": [
+     1452786551.0,
+     1452173390.0,
+     1452754814.0,
+     1453983531.0,
+     1454396421.0,
+     1456729249.0,
+     1452354533.0,
+     1452504653.0,
+     1453449811.0,
+     1454396435.0,
+     1453886739.0,
+     1454396437.0,
+     "… altri 31497"
+    ],
+    "columns": {
+     "EventID": {
+      "application_1000086665": [
+       17695
+      ],
+      "application_1000158214": [
+       11437
+      ],
+      "application_1000311556": [
+       7287
+      ],
+      "application_1000334415": [
+       21944
+      ],
+      "application_1000339879": [
+       5987
+      ],
+      "application_100034150": [
+       4291
+      ],
+      "application_1000386745": [
+       28688
+      ],
+      "application_1000474975": [
+       12845
+      ],
+      "application_1000557783": [
+       5357
+      ],
+      "application_1000604502": [
+       29647
+      ],
+      "application_1000610355": [
+       29050
+      ],
+      "application_1000647090": [
+       4430
+      ],
+      "…": 475294
+     },
+     "OfferID": {
+      "offer_1000096910": [
+       17825
+      ],
+      "offer_1000145087": [
+       27394
+      ],
+      "offer_1000159595": [
+       25623
+      ],
+      "offer_1000226917": [
+       19844
+      ],
+      "offer_100030769": [
+       9327
+      ],
+      "offer_1000329580": [
+       3994
+      ],
+      "offer_1000360919": [
+       20019
+      ],
+      "offer_1000373613": [
+       4633
+      ],
+      "offer_1000377420": [
+       28056
+      ],
+      "offer_1000572979": [
+       13358
+      ],
+      "offer_1000681710": [
+       2075
+      ],
+      "offer_1000683509": [
+       17843
+      ],
+      "…": 42983
+     },
+     "case:concept:name": {
+      "application_1000086665": [
+       17695
+      ],
+      "application_1000158214": [
+       11437
+      ],
+      "application_1000311556": [
+       7287
+      ],
+      "application_1000334415": [
+       21944
+      ],
+      "application_1000339879": [
+       5987
+      ],
+      "application_100034150": [
+       4291
+      ],
+      "application_1000386745": [
+       28688
+      ],
+      "application_1000474975": [
+       12845
+      ],
+      "application_1000557783": [
+       5357
+      ],
+      "application_1000604502": [
+       29647
+      ],
+      "application_1000610355": [
+       29050
+      ],
+      "application_1000647090": [
+       4430
+      ],
+      "…": 31497
+     }
+    },
+    "only_if_chosen": []
+   }
+  },
+  "groups": {
+   "sha256": "506ec0c440dea7b62d91436833e9ebd9c843df94470a2f62931c30fe8ea721ff",
+   "values": {
+    "columns": [
+     [
+      "case:ApplicationType",
+      2
+     ],
+     [
+      "case:LoanGoal",
+      13
+     ],
+     [
+      "case:RequestedAmount",
+      113
+     ]
+    ],
+    "groups": [
+     {
+      "value": "New credit",
+      "cases": 28120,
+      "events": 429717,
+      "sketch": {
+       "block": {
+        "kind": "sequence",
+        "times": 28120,
+        "name": "",
+        "children": [
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "A_Create Application",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "choice",
+          "times": 28120,
+          "name": "",
+          "children": [
+           {
+            "kind": "step",
+            "times": 20423,
+            "name": "A_Submitted",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "nothing",
+            "times": 7697,
+            "name": "",
+            "children": [],
+            "links": []
+           }
+          ],
+          "links": []
+         },
+         {
+          "kind": "parallel",
+          "times": 28120,
+          "name": "",
+          "children": [
+           {
+            "kind": "step",
+            "times": 28120,
+            "name": "A_Concept",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "choice",
+            "times": 28120,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 17008,
+              "name": "W_Complete application",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "nothing",
+              "times": 11112,
+              "name": "",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": []
+           }
+          ],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "A_Accepted",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "O_Create Offer",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "O_Created",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "O_Sent (mail and online)",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 28120,
+          "name": "A_Complete",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "flow",
+          "times": 28071,
+          "name": "",
+          "children": [
+           {
+            "kind": "step",
+            "times": 9742,
+            "name": "A_Cancelled",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 3539,
+            "name": "A_Denied",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 31426,
+            "name": "A_Validating",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 14743,
+            "name": "A_Pending",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 14743,
+            "name": "O_Accepted",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 19078,
+            "name": "O_Cancelled",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 4458,
+            "name": "O_Refused",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 20422,
+            "name": "O_Returned",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 13903,
+            "name": "W_Validate application",
+            "children": [],
+            "links": []
+           }
+          ],
+          "links": [
+           [
+            2,
+            7,
+            20300
+           ],
+           [
+            4,
+            3,
+            14743
+           ],
+           [
+            8,
+            2,
+            13870
+           ],
+           [
+            5,
+            null,
+            13775
+           ],
+           [
+            3,
+            null,
+            10569
+           ],
+           [
+            null,
+            2,
+            10354
+           ],
+           [
+            0,
+            5,
+            9598
+           ],
+           [
+            null,
+            0,
+            8558
+           ],
+           [
+            null,
+            8,
+            8176
+           ],
+           [
+            5,
+            5,
+            4296
+           ],
+           [
+            3,
+            5,
+            4174
+           ],
+           [
+            7,
+            4,
+            3865
+           ],
+           "… altri 4"
+          ]
+         }
+        ],
+        "links": []
+       },
+       "steps": [
+        "A_Accepted",
+        "A_Concept",
+        "A_Create Application",
+        "O_Create Offer",
+        "O_Created",
+        "A_Complete",
+        "O_Sent (mail and online)",
+        "A_Submitted",
+        "A_Validating",
+        "O_Returned",
+        "W_Complete application",
+        "A_Pending",
+        "… altri 6"
+       ],
+       "left_out": [
+        {
+         "activity": "A_Incomplete",
+         "cases": 13680
+        },
+        {
+         "activity": "W_Handle leads",
+         "cases": 3493
+        },
+        {
+         "activity": "W_Call incomplete files",
+         "cases": 2456
+        },
+        {
+         "activity": "O_Sent (online only)",
+         "cases": 1628
+        },
+        {
+         "activity": "W_Call after offers",
+         "cases": 286
+        },
+        {
+         "activity": "W_Assess potential fraud",
+         "cases": 264
+        }
+       ]
+      }
+     },
+     {
+      "value": "Limit raise",
+      "cases": 3389,
+      "events": 45589,
+      "sketch": {
+       "block": {
+        "kind": "sequence",
+        "times": 3389,
+        "name": "",
+        "children": [
+         {
+          "kind": "step",
+          "times": 3389,
+          "name": "A_Create Application",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 3389,
+          "name": "A_Concept",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "choice",
+          "times": 3389,
+          "name": "",
+          "children": [
+           {
+            "kind": "step",
+            "times": 2078,
+            "name": "W_Complete application",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "nothing",
+            "times": 1311,
+            "name": "",
+            "children": [],
+            "links": []
+           }
+          ],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 3389,
+          "name": "A_Accepted",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 3389,
+          "name": "O_Create Offer",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 3389,
+          "name": "O_Created",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 3311,
+          "name": "O_Sent (mail and online)",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "step",
+          "times": 3197,
+          "name": "A_Complete",
+          "children": [],
+          "links": []
+         },
+         {
+          "kind": "choice",
+          "times": 3385,
+          "name": "",
+          "children": [
+           {
+            "kind": "parallel",
+            "times": 599,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 599,
+              "name": "A_Cancelled",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "step",
+              "times": 599,
+              "name": "O_Cancelled",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": []
+           },
+           {
+            "kind": "sequence",
+            "times": 2786,
+            "name": "",
+            "children": [
+             {
+              "kind": "loop",
+              "times": 2786,
+              "name": "",
+              "children": [
+               {
+                "kind": "sequence",
+                "times": 4402,
+                "name": "",
+                "children": [
+                 {
+                  "kind": "choice",
+                  "times": 4402,
+                  "name": "",
+                  "children": [
+                   {
+                    "kind": "step",
+                    "times": 1941,
+                    "name": "W_Validate application",
+                    "children": [],
+                    "links": []
+                   },
+                   {
+                    "kind": "nothing",
+                    "times": 2461,
+                    "name": "",
+                    "children": [],
+                    "links": []
+                   }
+                  ],
+                  "links": []
+                 },
+                 {
+                  "kind": "step",
+                  "times": 4394,
+                  "name": "A_Validating",
+                  "children": [],
+                  "links": []
+                 },
+                 {
+                  "kind": "choice",
+                  "times": 4402,
+                  "name": "",
+                  "children": [
+                   {
+                    "kind": "step",
+                    "times": 2731,
+                    "name": "O_Returned",
+                    "children": [],
+                    "links": []
+                   },
+                   {
+                    "kind": "nothing",
+                    "times": 1671,
+                    "name": "",
+                    "children": [],
+                    "links": []
+                   }
+                  ],
+                  "links": []
+                 }
+                ],
+                "links": []
+               },
+               {
+                "kind": "step",
+                "times": 1774,
+                "name": "A_Incomplete",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": []
+             },
+             {
+              "kind": "step",
+              "times": 2485,
+              "name": "O_Accepted",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "step",
+              "times": 2485,
+              "name": "A_Pending",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": []
+           }
+          ],
+          "links": []
+         }
+        ],
+        "links": []
+       },
+       "steps": [
+        "A_Accepted",
+        "A_Concept",
+        "A_Create Application",
+        "O_Create Offer",
+        "O_Created",
+        "A_Complete",
+        "O_Sent (mail and online)",
+        "A_Validating",
+        "O_Returned",
+        "A_Pending",
+        "O_Accepted",
+        "W_Complete application",
+        "… altri 4"
+       ],
+       "left_out": [
+        {
+         "activity": "A_Denied",
+         "cases": 213
+        },
+        {
+         "activity": "O_Refused",
+         "cases": 213
+        },
+        {
+         "activity": "W_Call incomplete files",
+         "cases": 204
+        },
+        {
+         "activity": "O_Sent (online only)",
+         "cases": 172
+        },
+        {
+         "activity": "W_Call after offers",
+         "cases": 55
+        },
+        {
+         "activity": "W_Assess potential fraud",
+         "cases": 4
+        }
+       ]
+      }
+     }
+    ],
+    "other_groups": 0,
+    "ungrouped_cases": 0
+   }
+  },
+  "drawing": {
+   "sha256": "c3ea4585c7a5de8752c1ff2e7d3edbe626e2730371ec2db95baabfe40383c79b",
+   "values": {
+    "block": {
+     "kind": "sequence",
+     "times": 31509,
+     "name": "",
+     "children": [
+      {
+       "kind": "step",
+       "times": 31509,
+       "name": "A_Create Application",
+       "children": [],
+       "links": []
+      },
+      {
+       "kind": "choice",
+       "times": 31509,
+       "name": "",
+       "children": [
+        {
+         "kind": "step",
+         "times": 20423,
+         "name": "A_Submitted",
+         "children": [],
+         "links": []
+        },
+        {
+         "kind": "nothing",
+         "times": 11086,
+         "name": "",
+         "children": [],
+         "links": []
+        }
+       ],
+       "links": []
+      },
+      {
+       "kind": "parallel",
+       "times": 31509,
+       "name": "",
+       "children": [
+        {
+         "kind": "step",
+         "times": 31509,
+         "name": "A_Concept",
+         "children": [],
+         "links": []
+        },
+        {
+         "kind": "choice",
+         "times": 31509,
+         "name": "",
+         "children": [
+          {
+           "kind": "step",
+           "times": 19086,
+           "name": "W_Complete application",
+           "children": [],
+           "links": []
+          },
+          {
+           "kind": "nothing",
+           "times": 12423,
+           "name": "",
+           "children": [],
+           "links": []
+          }
+         ],
+         "links": []
+        }
+       ],
+       "links": []
+      },
+      {
+       "kind": "step",
+       "times": 31509,
+       "name": "A_Accepted",
+       "children": [],
+       "links": []
+      },
+      {
+       "kind": "step",
+       "times": 31509,
+       "name": "O_Create Offer",
+       "children": [],
+       "links": []
+      },
+      {
+       "kind": "step",
+       "times": 31509,
+       "name": "O_Created",
+       "children": [],
+       "links": []
+      },
+      {
+       "kind": "parallel",
+       "times": 31509,
+       "name": "",
+       "children": [
+        {
+         "kind": "step",
+         "times": 31509,
+         "name": "O_Sent (mail and online)",
+         "children": [],
+         "links": []
+        },
+        {
+         "kind": "step",
+         "times": 31509,
+         "name": "A_Complete",
+         "children": [],
+         "links": []
+        }
+       ],
+       "links": []
+      },
+      {
+       "kind": "choice",
+       "times": 31509,
+       "name": "",
+       "children": [
+        {
+         "kind": "sequence",
+         "times": 9609,
+         "name": "",
+         "children": [
+          {
+           "kind": "step",
+           "times": 9609,
+           "name": "A_Cancelled",
+           "children": [],
+           "links": []
+          },
+          {
+           "kind": "step",
+           "times": 9609,
+           "name": "O_Cancelled",
+           "children": [],
+           "links": []
+          }
+         ],
+         "links": []
+        },
+        {
+         "kind": "sequence",
+         "times": 21849,
+         "name": "",
+         "children": [
+          {
+           "kind": "flow",
+           "times": 21694,
+           "name": "",
+           "children": [
+            {
+             "kind": "sequence",
+             "times": 42763,
+             "name": "",
+             "children": [
+              {
+               "kind": "choice",
+               "times": 42763,
+               "name": "",
+               "children": [
+                {
+                 "kind": "step",
+                 "times": 19089,
+                 "name": "A_Incomplete",
+                 "children": [],
+                 "links": []
+                },
+                {
+                 "kind": "nothing",
+                 "times": 23674,
+                 "name": "",
+                 "children": [],
+                 "links": []
+                }
+               ],
+               "links": []
+              },
+              {
+               "kind": "step",
+               "times": 35388,
+               "name": "A_Validating",
+               "children": [],
+               "links": []
+              }
+             ],
+             "links": []
+            },
+            {
+             "kind": "step",
+             "times": 23144,
+             "name": "O_Returned",
+             "children": [],
+             "links": []
+            },
+            {
+             "kind": "step",
+             "times": 15817,
+             "name": "W_Validate application",
+             "children": [],
+             "links": []
+            }
+           ],
+           "links": [
+            [
+             0,
+             1,
+             23045
+            ],
+            [
+             2,
+             0,
+             15783
+            ],
+            [
+             1,
+             0,
+             14972
+            ],
+            [
+             0,
+             null,
+             14107
+            ],
+            [
+             null,
+             0,
+             12008
+            ],
+            [
+             null,
+             2,
+             9684
+            ],
+            [
+             1,
+             null,
+             7560
+            ]
+           ]
+          },
+          {
+           "kind": "choice",
+           "times": 21849,
+           "name": "",
+           "children": [
+            {
+             "kind": "sequence",
+             "times": 3730,
+             "name": "",
+             "children": [
+              {
+               "kind": "step",
+               "times": 3730,
+               "name": "A_Denied",
+               "children": [],
+               "links": []
+              },
+              {
+               "kind": "step",
+               "times": 3730,
+               "name": "O_Refused",
+               "children": [],
+               "links": []
+              }
+             ],
+             "links": []
+            },
+            {
+             "kind": "sequence",
+             "times": 17218,
+             "name": "",
+             "children": [
+              {
+               "kind": "step",
+               "times": 17218,
+               "name": "O_Accepted",
+               "children": [],
+               "links": []
+              },
+              {
+               "kind": "step",
+               "times": 17218,
+               "name": "A_Pending",
+               "children": [],
+               "links": []
+              }
+             ],
+             "links": []
+            }
+           ],
+           "links": []
+          }
+         ],
+         "links": []
+        }
+       ],
+       "links": []
+      }
+     ],
+     "links": []
+    },
+    "bpmn_sha256": "40f31b64adb9613175b731fdfe730870a5f29c4015b670bfec99e8d5c47de3cd",
+    "conformance": {
+     "fitness": 0.9688768813,
+     "precision": {
+      "allowed": 670088,
+      "unused": 72820,
+      "unused_paths": [
+       {
+        "after_id": "Passo_37",
+        "after": "A_Complete",
+        "element_id": "Passo_56",
+        "name": "A_Incomplete",
+        "cases": 27391
+       },
+       {
+        "after_id": "Passo_65",
+        "after": "W_Validate application",
+        "element_id": "Passo_56",
+        "name": "A_Incomplete",
+        "cases": 7300
+       },
+       {
+        "after_id": "Passo_37",
+        "after": "A_Complete",
+        "element_id": "Passo_34",
+        "name": "O_Sent (mail and online)",
+        "cases": 415
+       }
+      ]
+     },
+     "cases": 31509,
+     "fitting_cases": 12827,
+     "variants": [
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "A_Concept",
+        "W_Complete application",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Cancelled",
+        "O_Cancelled"
+       ],
+       "cases": 2177,
+       "fitness": 1.0,
+       "produced": 29,
+       "consumed": 29,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Cancelled",
+        "O_Cancelled"
+       ],
+       "cases": 1917,
+       "fitness": 1.0,
+       "produced": 28,
+       "consumed": 28,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "W_Complete application",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Cancelled",
+        "O_Cancelled"
+       ],
+       "cases": 1242,
+       "fitness": 1.0,
+       "produced": 28,
+       "consumed": 28,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Validating",
+        "O_Returned",
+        "O_Accepted",
+        "A_Pending"
+       ],
+       "cases": 676,
+       "fitness": 1.0,
+       "produced": 43,
+       "consumed": 43,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "A_Concept",
+        "W_Complete application",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Validating",
+        "O_Returned",
+        "O_Accepted",
+        "… altri 1"
+       ],
+       "cases": 616,
+       "fitness": 1.0,
+       "produced": 44,
+       "consumed": 44,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Concept",
+        "W_Complete application",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Validating",
+        "O_Returned",
+        "O_Accepted",
+        "A_Pending"
+       ],
+       "cases": 494,
+       "fitness": 1.0,
+       "produced": 43,
+       "consumed": 43,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Validating",
+        "O_Returned",
+        "A_Incomplete",
+        "O_Accepted",
+        "… altri 1"
+       ],
+       "cases": 490,
+       "fitness": 0.9772727273,
+       "produced": 44,
+       "consumed": 44,
+       "missing": 1,
+       "remaining": 1,
+       "out_of_order": [
+        "Passo_82"
+       ],
+       "waiting": [
+        "Scelta_54"
+       ],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "W_Complete application",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Validating",
+        "O_Returned",
+        "O_Accepted",
+        "A_Pending"
+       ],
+       "cases": 475,
+       "fitness": 1.0,
+       "produced": 43,
+       "consumed": 43,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "W_Handle leads",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Cancelled",
+        "O_Cancelled"
+       ],
+       "cases": 470,
+       "fitness": 1.0,
+       "produced": 28,
+       "consumed": 28,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "W_Handle leads"
+       ]
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Validating",
+        "O_Returned",
+        "A_Incomplete",
+        "A_Validating",
+        "… altri 2"
+       ],
+       "cases": 439,
+       "fitness": 1.0,
+       "produced": 51,
+       "consumed": 51,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "W_Handle leads",
+        "W_Complete application",
+        "A_Concept",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Cancelled",
+        "O_Cancelled"
+       ],
+       "cases": 431,
+       "fitness": 1.0,
+       "produced": 29,
+       "consumed": 29,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "W_Handle leads"
+       ]
+      },
+      {
+       "activities": [
+        "A_Create Application",
+        "A_Submitted",
+        "A_Concept",
+        "W_Complete application",
+        "A_Accepted",
+        "O_Create Offer",
+        "O_Created",
+        "O_Sent (mail and online)",
+        "A_Complete",
+        "A_Validating",
+        "O_Returned",
+        "A_Incomplete",
+        "… altri 2"
+       ],
+       "cases": 414,
+       "fitness": 0.9777777778,
+       "produced": 45,
+       "consumed": 45,
+       "missing": 1,
+       "remaining": 1,
+       "out_of_order": [
+        "Passo_82"
+       ],
+       "waiting": [
+        "Scelta_54"
+       ],
+       "unmodeled": []
+      },
+      "… altri 5867"
+     ],
+     "deviations": [
+      {
+       "element_id": "Passo_27",
+       "name": "O_Create Offer",
+       "executed_out_of_order": 8559,
+       "left_waiting": 0,
+       "cases_affected": 8559
+      },
+      {
+       "element_id": "Passo_45",
+       "name": "O_Cancelled",
+       "executed_out_of_order": 7934,
+       "left_waiting": 161,
+       "cases_affected": 7934
+      },
+      {
+       "element_id": "Parallelo_32",
+       "name": "Parallelo_32",
+       "executed_out_of_order": 0,
+       "left_waiting": 7285,
+       "cases_affected": 7285
+      },
+      {
+       "element_id": "Passo_37",
+       "name": "A_Complete",
+       "executed_out_of_order": 0,
+       "left_waiting": 6834,
+       "cases_affected": 6834
+      },
+      {
+       "element_id": "Scelta_54",
+       "name": "Scelta_54",
+       "executed_out_of_order": 0,
+       "left_waiting": 6113,
+       "cases_affected": 6113
+      },
+      {
+       "element_id": "Passo_65",
+       "name": "W_Validate application",
+       "executed_out_of_order": 4851,
+       "left_waiting": 0,
+       "cases_affected": 4851
+      },
+      {
+       "element_id": "Scelta_62",
+       "name": "Scelta_62",
+       "executed_out_of_order": 0,
+       "left_waiting": 4529,
+       "cases_affected": 4529
+      },
+      {
+       "element_id": "Passo_56",
+       "name": "A_Incomplete",
+       "executed_out_of_order": 4227,
+       "left_waiting": 0,
+       "cases_affected": 4227
+      },
+      {
+       "element_id": "Scelta_48",
+       "name": "Scelta_48",
+       "executed_out_of_order": 0,
+       "left_waiting": 2693,
+       "cases_affected": 2693
+      },
+      {
+       "element_id": "Parallelo_31",
+       "name": "Parallelo_31",
+       "executed_out_of_order": 0,
+       "left_waiting": 2577,
+       "cases_affected": 2577
+      },
+      {
+       "element_id": "Passo_82",
+       "name": "O_Accepted",
+       "executed_out_of_order": 2537,
+       "left_waiting": 0,
+       "cases_affected": 2537
+      },
+      {
+       "element_id": "Passo_43",
+       "name": "A_Cancelled",
+       "executed_out_of_order": 1202,
+       "left_waiting": 0,
+       "cases_affected": 1202
+      },
+      "… altri 8"
+     ],
+     "unmodeled_activities": {
+      "O_Sent (online only)": 1800,
+      "W_Assess potential fraud": 268,
+      "W_Call after offers": 341,
+      "W_Call incomplete files": 2660,
+      "W_Handle leads": 3493
+     },
+     "step_impacts": [
+      {
+       "activity": "W_Handle leads",
+       "cases_with": 3473,
+       "cases_without": 27944,
+       "typical_with": 2201768.435,
+       "typical_without": 1604214.704
+      },
+      {
+       "activity": "W_Call incomplete files",
+       "cases_with": 2659,
+       "cases_without": 28758,
+       "typical_with": 1484196.123,
+       "typical_without": 1686776.294
+      },
+      {
+       "activity": "O_Sent (online only)",
+       "cases_with": 1786,
+       "cases_without": 29631,
+       "typical_with": 1801423.314,
+       "typical_without": 1641479.235
+      },
+      {
+       "activity": "W_Call after offers",
+       "cases_with": 341,
+       "cases_without": 31076,
+       "typical_with": 417146.362,
+       "typical_without": 1669167.02
+      },
+      {
+       "activity": "W_Assess potential fraud",
+       "cases_with": 268,
+       "cases_without": 31149,
+       "typical_with": 1809412.29,
+       "typical_without": 1645519.035
+      }
+     ],
+     "unobserved_elements": [],
+     "excluded_variants": 0,
+     "excluded_cases": 0,
+     "warnings": []
+    },
+    "corrections": {
+     "exact": true,
+     "cases": [
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "(un caso)",
+      "… altri 31497"
+     ],
+     "excluded_cases": 0
+    },
+    "left_out": [
+     {
+      "activity": "W_Handle leads",
+      "cases": 3493
+     },
+     {
+      "activity": "W_Call incomplete files",
+      "cases": 2660
+     },
+     {
+      "activity": "O_Sent (online only)",
+      "cases": 1800
+     },
+     {
+      "activity": "W_Call after offers",
+      "cases": 341
+     },
+     {
+      "activity": "W_Assess potential fraud",
+      "cases": 268
+     }
+    ],
+    "measured": [
+     {
+      "kind": "arrival",
+      "target_id": null,
+      "parent_id": null,
+      "value": 3.974506314,
+      "observations": 31509,
+      "reasons": []
+     },
+     {
+      "kind": "duration",
+      "target_id": "Passo_20",
+      "parent_id": null,
+      "value": 13.41590967,
+      "observations": 19104,
+      "reasons": [
+       "outside_calendar"
+      ]
+     },
+     {
+      "kind": "duration",
+      "target_id": "Passo_65",
+      "parent_id": null,
+      "value": 23.69400247,
+      "observations": 15848,
+      "reasons": [
+       "outside_calendar"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_17_to_Passo_20",
+      "parent_id": "Scelta_17",
+      "value": 59.68,
+      "observations": 15079,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_17_to_Scelta_18",
+      "parent_id": "Scelta_17",
+      "value": 40.32,
+      "observations": 15079,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_4_to_Passo_7",
+      "parent_id": "Scelta_4",
+      "value": 64.98,
+      "observations": 15079,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_4_to_Scelta_5",
+      "parent_id": "Scelta_4",
+      "value": 35.02,
+      "observations": 15079,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_40_to_Passo_43",
+      "parent_id": "Scelta_40",
+      "value": 46.23,
+      "observations": 15079,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_40_to_Scelta_50",
+      "parent_id": "Scelta_40",
+      "value": 53.77,
+      "observations": 15079,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_50_to_Scelta_48",
+      "parent_id": "Scelta_50",
+      "value": 67.11,
+      "observations": 8108,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_50_to_Passo_65",
+      "parent_id": "Scelta_50",
+      "value": 32.89,
+      "observations": 8108,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     {
+      "kind": "branch",
+      "target_id": "Flow_Scelta_53_to_Passo_56",
+      "parent_id": "Scelta_53",
+      "value": 25.16,
+      "observations": 10834,
+      "reasons": [
+       "partial_fit"
+      ]
+     },
+     "… altri 7"
+    ],
+    "steps": [
+     "A_Accepted",
+     "A_Concept",
+     "A_Create Application",
+     "O_Create Offer",
+     "O_Created",
+     "A_Complete",
+     "O_Sent (mail and online)",
+     "A_Validating",
+     "O_Returned",
+     "A_Submitted",
+     "W_Complete application",
+     "A_Pending",
+     "… altri 7"
+    ]
+   }
+  }
+ },
+ "run": {
+  "commit": "d4d3e125d2d1ad9d5ebddb1861462060daeda95a",
+  "engine_changes": false,
+  "ran_at": "2026-12-25T08:12:37+00:00",
+  "python": "3.14.6",
+  "machine": "x86_64",
+  "processors": 4,
+  "workers": 1,
+  "peak_mb": 5644,
+  "seconds": {
+   "read": 55.08,
+   "map": 20.79,
+   "mapping": 0.0,
+   "kpi": 6.78,
+   "comparisons": 4.45,
+   "timings": 1.3,
+   "diagnostics": 11.46,
+   "documents": 3.14,
+   "rules": 2.89,
+   "codes": 3.84,
+   "groups": 10.38,
+   "drawing": 29.36
+  }
+ }
+}

@@ -25,6 +25,7 @@ const { EventLogPanel } = await import("./EventLogPanel");
 const SECTION = {
   projectId: "p2p",
   processId: "acquisti",
+  project: { id: "p2p", clientId: "acme" },
   process: { id: "acquisti", bpmnModelId: "acquisti-bpmn", name: "Acquisti" },
   runs: [],
 } as unknown as SimulationSectionValue;
@@ -36,6 +37,7 @@ const LOG = {
   name: "erp.csv",
   format: "csv",
   delimiter: ";",
+  content_hash: "aa",
   byte_size: 120,
   row_count: 3,
   columns: COLUMNS,
@@ -134,6 +136,7 @@ function routes(overrides: Record<string, unknown> = {}) {
         firstWaitSimulated: null, quality: { rowsExcluded: 0, eventsWithoutStart: 0 },
         provenance: { eventLogId: "elog_1", runs: [{ runId: 7, seed: 1, engine: "Prosimos", engineVersion: "1", startDate: "2026-11-23T00:00:00+00:00", warmupCases: 0 }] },
       };
+      case "GET /v1/workspace/projects/p2p/event-logs": return [LOG];
       case "GET /v1/workspace/event-log-templates": return [];
       case "POST /v1/workspace/bpmn-models/acquisti-bpmn/simulation-template": return MODEL;
       case "POST /v1/workspace/event-logs/elog_1/mapping": return ANALYSIS;
@@ -232,7 +235,9 @@ describe("EventLogPanel", () => {
     expect(sent.template_id).toBeUndefined();
 
     expect(await screen.findByText(/righe senza identificativo del caso/)).toBeInTheDocument();
-    expect(screen.getByText(/non quando è iniziata/)).toBeInTheDocument();
+    expect(screen.getByText(/orari di inizio disponibili non bastano/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Vedi i motivi" }));
+    expect(screen.getByRole("heading", { name: "Qualità dei dati" })).toHaveFocus();
     // Attesa e lavorazione non si sanno: mai "0", anche se l'analisi salvata lo dice ancora.
     expect(screen.getAllByText("Non misurabile")).toHaveLength(2);
     expect(screen.getByText("Non nel log")).toBeInTheDocument();
@@ -340,6 +345,72 @@ describe("EventLogPanel", () => {
     expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(0);
   });
 
+  it("sends the related objects and shows how many events each one touches", async () => {
+    routes({ "POST /v1/workspace/event-logs/elog_1/mapping": { ...ANALYSIS, objects: [
+      { name: "Ordine", is_case: true, columns: ["Ordine"], objects: 3, events: 6, left_out: 0, copied: 0, copies: 0, mixed_cases: { Fattura: 1 } },
+      { name: "Fattura", is_case: false, columns: ["Fattura"], objects: 2, events: 4, left_out: 2, copied: 0, copies: 0, mixed_cases: {} },
+    ] } });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByText("Altri dati utili, se presenti nel file"));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Aggiungi un oggetto collegato" }), "Utente");
+    const rename = async (value: string) => {
+      const name = within(screen.getByRole("group", { name: "Oggetti collegati" })).getByRole("textbox", { name: "Nome" });
+      await user.clear(name);
+      await user.type(name, value);
+      await user.click(screen.getByRole("button", { name: "Avanti" }));
+    };
+    // Il caso è già un oggetto con quel nome.
+    await rename("Ordine");
+    expect(screen.getByText("nomi diversi per oggetti diversi e per il caso")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Applica il mapping" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Indietro" }));
+    await user.click(screen.getByText("Altri dati utili, se presenti nel file"));
+    await rename("Fattura");
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    const objects = await screen.findByRole("region", { name: "Oggetti collegati" });
+    expect(within(objects).getByRole("row", { name: "Fattura 2 4 2" })).toBeInTheDocument();
+    expect(within(objects).getByText("1 caso con più oggetti «Fattura» nella stessa attività")).toBeInTheDocument();
+    const [, sent] = calls("POST", "/v1/workspace/event-logs/elog_1/mapping")[0]!;
+    expect((sent as { body: { mapping: { objects: unknown } } }).body.mapping.objects).toEqual([{ column: "Utente", name: "Fattura" }]);
+  });
+
+  it("stops when a colleague has changed the columns, and starts again from theirs", async () => {
+    const mine = { ...ANALYSIS.event_log };
+    const theirs = { ...mine, mapping: { ...MAPPING, resource: null }, mapped_at: "2026-10-07T11:00:00Z" };
+    const overrides: Record<string, unknown> = { "GET /v1/workspace/processes/acquisti/event-logs": [mine] };
+    routes(overrides);
+    const answer = http.getMockImplementation()!;
+    http.mockImplementation(async (path: string, options?: { method?: string; body?: { seen_mapped_at: string | null } }) => {
+      if (options?.method === "POST" && path.endsWith("/mapping") && options.body!.seen_mapped_at !== theirs.mapped_at) {
+        overrides["GET /v1/workspace/processes/acquisti/event-logs"] = [theirs];
+        throw new HttpError(409, "conflict", { ok: false, error: { code: "conflict", message: "Un collega ha cambiato le colonne." } });
+      }
+      return answer(path, options);
+    });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sezione del registro" }), "columns");
+    const people = () => screen.getByRole("combobox", { name: /^Risorsa/ });
+    expect(people()).toHaveValue("Utente");
+    await user.selectOptions(people(), "Ordine");
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    await user.click(await screen.findByRole("button", { name: "Ricarica il log" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Sezione del registro" }), "columns");
+    await waitFor(() => expect(people()).toHaveValue(""));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    await waitFor(() => expect(calls("POST", "/v1/workspace/event-logs/elog_1/mapping")).toHaveLength(2));
+    const sent = calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { seen_mapped_at: string } }).body.seen_mapped_at);
+    expect(sent).toEqual([mine.mapped_at, theirs.mapped_at]);
+  });
+
   it("sends the activity and resource matches decided by the consultant", async () => {
     routes({
       "GET /v1/workspace/processes/acquisti/event-logs": [ANALYSIS.event_log],
@@ -349,7 +420,7 @@ describe("EventLogPanel", () => {
     renderPanel();
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Attività$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "activities");
     await user.selectOptions(await screen.findByLabelText("Elemento del BPMN per Approva"), "T2");
     await user.click(screen.getByRole("button", { name: "Conferma l'abbinamento" }));
 
@@ -358,7 +429,7 @@ describe("EventLogPanel", () => {
     expect(sent.activity_matches).toEqual({ "Ricevi richiesta": "T1", Approva: "T2" });
     expect(sent.mapping).toEqual(MAPPING);
 
-    await user.click(screen.getByRole("button", { name: /Risorse$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "resources");
     await user.selectOptions(await screen.findByLabelText("Risorsa del modello per anna"), "lane-1");
     await user.click(screen.getByRole("button", { name: "Conferma l'abbinamento" }));
 
@@ -380,7 +451,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, runs: [RUN], activeRunId: 7 } as unknown as SimulationSectionValue, onDecorations);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
 
     expect(await screen.findByText("Confronto con il log reale")).toBeInTheDocument();
 
@@ -415,7 +486,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, runs: [first, second], activeRunId: 8 } as unknown as SimulationSectionValue);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
     await waitFor(() => expect(calls("GET", "/v1/workspace/event-logs/elog_1/validation")).toHaveLength(2));
     expect(http.mock.calls.some(([path]) => path.includes("run_ids=7&run_ids=8"))).toBe(true);
   });
@@ -434,7 +505,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, runs: [{ ...RUN, request: { start_date: null } }], activeRunId: 7 } as unknown as SimulationSectionValue);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
     expect((await screen.findAllByText("Simulazioni senza data di inizio")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("row", { name: /Tempo di attraversamento medio/ })).not.toBeInTheDocument();
   });
@@ -449,7 +520,7 @@ describe("EventLogPanel", () => {
     renderPanel({ ...SECTION, openPanel } as unknown as SimulationSectionValue);
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Reale e simulato$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "compare");
     expect(await screen.findByText("Nessun run completato da confrontare")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Scenario" }));
     expect(openPanel).toHaveBeenCalledWith("scenario");
@@ -504,12 +575,12 @@ describe("EventLogPanel", () => {
     renderPanel();
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
-    await user.click(await screen.findByRole("button", { name: /Formati$/ }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sezione del registro" }), "formats");
     await user.click(await screen.findByRole("button", { name: "Applica il mapping" }));
 
     expect(await screen.findByRole("progressbar", { name: /Controllo 3 righe/ })).toHaveAttribute("aria-valuenow", "42");
     expect(screen.getByText(/Puoi chiudere questa pagina/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Risultati|Qualità/ })).toBeDisabled();
+    expect(screen.getByRole("option", { name: "Qualità e KPI" })).toBeDisabled();
 
     logs = [ANALYSIS.event_log];
     expect(await screen.findByRole("region", { name: "Qualità e KPI" }, { timeout: 3000 })).toBeInTheDocument();
@@ -526,7 +597,7 @@ describe("EventLogPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: /^erp\.csv.*analisi interrotta/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(error);
-    expect(screen.getByRole("button", { name: /Formati$/ })).toBeEnabled();
+    expect(screen.getByRole("option", { name: "Formati" })).toBeEnabled();
   });
 
   it("stops a file over the limit before sending it", async () => {
@@ -540,5 +611,151 @@ describe("EventLogPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("supera il limite di 25 MB");
     expect(screen.getByRole("alert")).toHaveTextContent("CSV");
     expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs")).toHaveLength(0);
+  });
+
+  describe("log a oggetti OCEL 2.0", () => {
+    const columns = ["ocel:activity", "ocel:timestamp", "resource", "Ordine", "Ordine · importo", "Fattura"];
+    const log = { ...LOG, name: "acquisti.json", format: "ocel-json", delimiter: null, columns };
+    const preview = {
+      format: "ocel-json", delimiter: null, columns, row_count: 3,
+      sample_rows: [["Crea ordine", "2026-01-05T09:10:00+00:00", "anna", "PO-1", "500", ""]],
+      object_types: [{ name: "Ordine", objects: 2, events: 5 }, { name: "Fattura", objects: 3, events: 9 }, { name: "Listino", objects: 7, events: 0 }],
+    };
+    const mapped = { ...ANALYSIS, event_log: { ...ANALYSIS.event_log, ...log, status: "mapped", mapped_at: "2026-10-07T10:01:00Z" } };
+    const open = async () => {
+      routes({
+        "GET /v1/workspace/processes/acquisti/event-logs": [log],
+        "GET /v1/workspace/event-logs/elog_1/preview": preview,
+        "POST /v1/workspace/event-logs/elog_1/mapping": mapped,
+      });
+      renderPanel();
+      await userEvent.click(await screen.findByRole("button", { name: /^acquisti.json/ }));
+    };
+
+    it("chiede solo il tipo di oggetto e manda attività e momento dello standard", async () => {
+      await open();
+      const analyse = await screen.findByRole("button", { name: "Avvia analisi" });
+      const type = await screen.findByRole("radio", { name: "Ordine" });
+      expect(analyse).toBeDisabled();
+      expect(screen.getByRole("radio", { name: "Listino" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Formati" })).toBeNull();
+      expect(screen.queryByText(/Separatore/)).toBeNull();
+      await userEvent.click(type);
+      await userEvent.click(analyse);
+      await waitFor(() => expect(http).toHaveBeenCalledWith("/v1/workspace/event-logs/elog_1/mapping", expect.anything()));
+      const sent = http.mock.calls.find(([path]) => String(path).endsWith("/mapping"))![1].body.mapping;
+      expect(sent).toMatchObject({ case_id: ["Ordine"], activity: ["ocel:activity"], timestamp: "ocel:timestamp", end: null, resource: "resource" });
+      expect(await screen.findByText("Esportazione OCEL 2.0")).toBeInTheDocument();
+    });
+
+    it("non propone come oggetti da aggiungere quelli che il file ha già", async () => {
+      await open();
+      await screen.findByRole("radio", { name: "Ordine" });
+      await userEvent.click(screen.getByText("Altri dati utili, se presenti nel file"));
+      const add = screen.getByRole("combobox", { name: "Aggiungi un oggetto collegato" });
+      expect(within(add).queryByRole("option", { name: "Fattura" })).toBeNull();
+      expect(within(add).getByRole("option", { name: "resource" })).toBeInTheDocument();
+    });
+  });
+
+  describe("più tabelle collegate", () => {
+    const TABLES = [
+      { file: "ordini.csv", columns: ["numero", "creato"], sample_rows: [["O1", "05/01/2026"], ["O2", "06/01/2026"]] },
+      { file: "fatture.csv", columns: ["fattura", "ordine", "emessa"], sample_rows: [["F1", "O1", "31/01/2026"]] },
+    ];
+    const LINKED = { ...LOG, id: "elog_9", name: "ordini e un'altra tabella.zip", format: "linked-tables", delimiter: null, columns: ["ocel:activity", "ocel:timestamp"] };
+    const linkedPreview = { format: "linked-tables", delimiter: null, columns: LINKED.columns, row_count: 3, sample_rows: [], object_types: [{ name: "Ordine", objects: 2, events: 3 }] };
+    const file = (name: string) => new File(["a,b\n1,2\n"], name, { type: "text/csv" });
+
+    it("manda le scelte del consulente e apre il log ricavato", async () => {
+      routes({
+        "POST /v1/workspace/event-log-tables/columns": TABLES,
+        "POST /v1/workspace/processes/acquisti/event-log-tables": { ...LINKED, created: true, preview: linkedPreview },
+        "GET /v1/workspace/processes/acquisti/event-logs": [LINKED],
+        "GET /v1/workspace/event-logs/elog_9/preview": linkedPreview,
+      });
+      const user = userEvent.setup();
+      renderPanel();
+      await user.upload(await screen.findByLabelText("File dell'event log"), [file("ordini.csv"), file("fatture.csv")]);
+      const save = await screen.findByRole("button", { name: "Collega e continua" });
+      expect(save).toBeDisabled();
+      expect(screen.getByText(/almeno una data di un evento/)).toBeInTheDocument();
+
+      const card = (name: string) => within(screen.getByText(name, { selector: "strong" }).closest("details")!);
+      await user.type(card("ordini.csv").getByLabelText("Oggetto descritto da ogni riga"), "Ordine");
+      await user.selectOptions(card("ordini.csv").getByLabelText("Codice dell'oggetto"), "numero");
+      await user.selectOptions(card("ordini.csv").getByLabelText("Aggiungi una data"), "creato");
+      await user.type(card("ordini.csv").getByLabelText("Attività"), "Crea ordine");
+      // 05/01/2026 è gennaio o maggio: lo dice il consulente.
+      expect(screen.getByText("ordini.csv: formato di «creato»")).toBeInTheDocument();
+      await user.selectOptions(card("ordini.csv").getByLabelText("Formato di «creato»"), "%d/%m/%Y");
+
+      await user.click(screen.getByText("fatture.csv", { selector: "strong" }));
+      await user.selectOptions(card("fatture.csv").getByLabelText("Aggiungi un oggetto collegato"), "ordine");
+      await user.clear(card("fatture.csv").getByLabelText("Nome"));
+      await user.type(card("fatture.csv").getByLabelText("Nome"), "ordine");
+      expect(screen.getByText(/di cui si conosce solo il codice: ordine/)).toBeInTheDocument();
+      await user.clear(card("fatture.csv").getByLabelText("Nome"));
+      await user.type(card("fatture.csv").getByLabelText("Nome"), "Ordine");
+      await user.selectOptions(card("fatture.csv").getByLabelText("Aggiungi una data"), "emessa");
+      await user.type(card("fatture.csv").getByLabelText("Attività"), "Emetti fattura");
+      await user.click(save);
+
+      expect(await screen.findByText("ordini e un'altra tabella.zip")).toBeInTheDocument();
+      const sent = calls("POST", "/v1/workspace/processes/acquisti/event-log-tables")[0][1] as { body: FormData };
+      expect(sent.body.getAll("files")).toHaveLength(2);
+      expect(JSON.parse(sent.body.get("choices") as string)).toEqual({
+        tables: [
+          { file: "ordini.csv", type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } },
+          { file: "fatture.csv", type: null, id: null, links: [{ column: "ordine", type: "Ordine" }], events: [{ column: "emessa", activity: "Emetti fattura", activity_column: null }], resource: null, attributes: [], dates: { emessa: "%d/%m/%Y" } },
+        ],
+        timezone: "Europe/Rome",
+        numbers: { decimal: ".", thousands: "" },
+      });
+    });
+
+    it("riparte dai collegamenti salvati e non rispedisce i file", async () => {
+      const choices = {
+        tables: [{ file: "ordini.csv", type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } }],
+        timezone: "UTC", numbers: { decimal: ",", thousands: "." },
+      };
+      routes({
+        "GET /v1/workspace/processes/acquisti/event-logs": [LINKED],
+        "GET /v1/workspace/event-logs/elog_9/preview": linkedPreview,
+        "GET /v1/workspace/event-logs/elog_9/tables": { tables: [TABLES[0]], choices },
+        "POST /v1/workspace/event-logs/elog_9/tables": { ...LINKED, created: false, preview: linkedPreview },
+      });
+      const user = userEvent.setup();
+      renderPanel();
+      await user.click(await screen.findByRole("button", { name: /^ordini e un'altra/ }));
+      await user.click(await screen.findByRole("button", { name: "Rivedi i collegamenti" }));
+      expect(await screen.findByLabelText("Attività")).toHaveValue("Crea ordine");
+      await user.click(screen.getByRole("button", { name: "Collega e continua" }));
+      await waitFor(() => expect(calls("POST", "/v1/workspace/event-logs/elog_9/tables")).toHaveLength(1));
+      expect((calls("POST", "/v1/workspace/event-logs/elog_9/tables")[0][1] as { body: unknown }).body).toEqual(choices);
+    });
+
+    it("ferma i file che non sono tabelle prima di spedirli", async () => {
+      routes();
+      renderPanel();
+      await userEvent.setup().upload(await screen.findByLabelText("File dell'event log"), [file("ordini.csv"), file("log.xes")]);
+      expect(await screen.findByText(/servono solo tabelle CSV/)).toBeInTheDocument();
+      expect(calls("POST", "/v1/workspace/event-log-tables/columns")).toHaveLength(0);
+    });
+  });
+
+  it("usa in questo processo il log di un altro processo del progetto", async () => {
+    const other = { ...LOG, id: "elog_5", process_id: "fatture", name: "fatture.json", format: "ocel-json", content_hash: "bb" };
+    routes({
+      "GET /v1/workspace/projects/p2p/event-logs": [LOG, other, { ...other, id: "elog_6", process_id: "resi" }],
+      "GET /v1/workspace/clients/acme/processes": [],
+      "POST /v1/workspace/processes/acquisti/event-logs/shared": { ...other, id: "elog_7", process_id: "acquisti" },
+    });
+    renderPanel();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Usa «fatture.json» in questo processo" }));
+    await waitFor(() => expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs/shared")).toHaveLength(1));
+    expect((calls("POST", "/v1/workspace/processes/acquisti/event-logs/shared")[0][1] as { body: unknown }).body).toEqual({ event_log_id: "elog_5" });
+    // Anche l'elenco del progetto, che vedono gli altri processi, si rilegge.
+    await waitFor(() => expect(calls("GET", "/v1/workspace/projects/p2p/event-logs").length).toBeGreaterThan(1));
   });
 });

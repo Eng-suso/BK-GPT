@@ -1,5 +1,35 @@
 # Dove siamo adesso
 
+## Log a oggetti: OC-M2 fatta, prossima OC-M3 (2026-12-25)
+
+Branch `claude/blissful-ptolemy-pnwde4`. Entrano OCEL 2.0 (JSON, XML, SQLite), più tabelle collegate e il ciclo di vita intero; esce OCEL 2.0.
+
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, prove di chiusura), [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6 (numeri),
+  [ADR-003](../architecture/adr-003-object-centric-log.md) (decisioni, con le precisazioni di OC-M1 e OC-M2).
+- **Codice** (`backend/eventlog/`): `ocel.py` (contenuto e regole), `ocel_reading.py`, `ocel_writing.py`, `linked.py` (log a oggetti come tabella),
+  `linked_tables.py` (più tabelle), `lifecycle.py` (stati), `formats.py`. Nessuna migrazione nuova.
+- **Schermate** (`simulation/eventlog/`): `LinkedTables.tsx`, `ProjectLogs.tsx`, `ObjectLog.tsx`, `LifecycleStates.tsx`. Schermate: `ux/OC-M2/`.
+- **Primo passo di OC-M3**: scoprire i legami fra tabelle e misurarli su Order Management e Procure to Pay, dove la verità è scritta nel file e si
+  nasconde al motore. Poi la tabella dei legami confermati (`CORE-OC-MIGRATION.md`, passo 7). Oggi i legami li indica solo il consulente.
+- **Limiti aperti**: 200 MB per log; un processo creato da un gruppo può pesare circa 12 volte le tabelle da cui viene, e oltre 200 MB si rifiuta.
+- **Trappole**: BPI 2019 vuole 7,6 GB, una misura alla volta. Gli e2e full-stack vogliono un database con i soli dati di `npm run seed:e2e`:
+  sul database usato per altre prove `every-screen` e `chat-turn` falliscono.
+- **Chi cambia il disegno dai dati** cambia `drawing` e `groups`: li ricongela nella stessa PR. Kubernetes BPI 2027 è holdout: non scaricarlo.
+
+## CORE-M10 impatto economico (in corso dal 2026-12-24)
+
+Branch `claude/ecstatic-ptolemy-pxypk3`. Ordine deciso da Sohayb: M10, CORE-FONTI (interviste, documenti, event log), M11, M9. M8 è suo.
+Tabella e mete: [`CORE-ROADMAP.md`](./CORE-ROADMAP.md), «Dopo M7». Unione autorizzata a CI verde.
+
+## F3: pagina del macroprocesso (2026-12-24, fatto)
+
+Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 11. Nessuna migrazione.
+
+- **Schermate** (`frontend/src/features/projects/`): `routes/MacroProcessPage.tsx`, `components/MacroProcessBar.tsx` (sopra il disegno),
+  `components/ClientMacroProcesses.tsx` (pagina del cliente). Il punto da ritrovare: `macroPlace.ts`, `macroTrail.ts`.
+- **Prossimo**: F4 e seguenti dell'ADR, se Sohayb li chiede; la prova con un consulente vero.
+- Prova: `e2e/macro-process-page.spec.ts`. Schermate: `ux/F3/`.
+
 ## F2: collegamenti fra processi salvati e confermabili (2026-12-24, PR #303)
 
 Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. I quattro limiti rimasti sono corretti in una seconda pull request.
@@ -8,7 +38,6 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 10. I qu
   `0058_process_handoffs` e `0059_split_handoffs` (suddivisioni già fatte): le applica `migrate` al rilascio.
 - **Schermate**: `features/projects/processLinks.ts` (regole), `savedHandoffs.ts`, `components/ProcessPassages.tsx` (elenco e decisioni).
 - **Mappe**: una catena più larga della vista gira a capo (`canvas/boardLayout.ts`); il riquadro cresce da 400 a 600 px se serve.
-- **Resta**: F3.
 - Prova: `pytest tests/workspace/test_process_handoffs_api.py tests/bpmn/test_boundaries.py`, `e2e/process-links.spec.ts`. Schermate: `ux/F2/`, `ux/F2-limiti/`.
 
 ## Motori generici: CORE-M0…M7 fatti, manca M8 (2026-12-24)
@@ -71,15 +100,16 @@ Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `
   | Un caso = una coppia ordine-fattura | 100,0 | 100,0 | 99,7 | 99,6 |
 
   Oggi con più fatture per ordine sfugge circa una fattura irregolare su tre: i passi di fatture diverse si mescolano e sembrano ripetizioni.
-  Le coppie **sono nel prodotto** (`EventLog.paths`): «Documento collegato» nella preparazione del file, proposto da solo se la colonna
-  si riconosce. Passi e casi si contano una volta; un caso e' regolare se lo e' ogni suo documento. Il file deve dire di quale documento e' ogni riga.
+  Le coppie **sono nel prodotto** (`EventLog.paths`): si appoggiano agli **oggetti collegati** di OC-M1 (`ColumnMapping.separate`,
+  `CanonicalEvent.documents`). In «Qualità e KPI» l'avviso «N casi con più oggetti «Fattura» nella stessa attività» ha l'azione «Distingui i percorsi»;
+  vale anche per i log OCEL e le tabelle collegate. Passi e casi si contano una volta; un caso e' regolare se lo e' ogni suo documento. Il file deve dire di quale documento e' ogni riga.
   - Dalle API, 4 aziende generate per relazione (semi 700-703), con il documento: 100 / 100 / 100 / 100; senza: 100 / 95,1 / 100 / 96,2.
   - Log pubblici, motore da solo (`--public`; qui non c'e' verita': casi veri mai visti contro gli stessi alterati), F senza -> con documento:
     ordini-articoli 1:n 83,3 -> 95,3; articoli-pacchi n:1 97,3 = 97,3; offerte-ordini 1:n 97,1 -> 98,9; ordini-consegne 1:n 99,1 -> **97,4 (peggio)**;
     ordini-trasporti 1:1 96,8 = 96,8; trasporti-container 1:n 68,5 -> 98,3; trasporti-navi n:m 84,1 -> 89,5.
   - **98 non ancora raggiunto sui log pubblici.** Causa vista su ordini-articoli: i percorsi veri ma rari (1%) sono rifiutati, e con piu' documenti
-    per caso il rischio si somma. Un evento che riguarda piu' documenti dello stesso caso ha una riga per documento e nei KPI conta piu' volte.
-  - Schermate: `docs/vpt/ux/linked-document/`, rifatte con `scripts/relations_screen.mjs`. Da sistemare: nei percorsi fuori disegno si legge
+    per caso il rischio si somma. In un CSV un evento che riguarda piu' documenti ha una riga per documento e nei KPI conta piu' volte; in un log OCEL no.
+  - Schermate: `docs/vpt/ux/percorsi-distinti/`, rifatte con `scripts/relations_screen.mjs`. Da sistemare: nei percorsi fuori disegno si legge
     «Manca: Fattura pagata» anche se il passo c'e', solo prima del tempo.
 - **Poche inversioni non fanno piu' un parallelo** (`ordered.py`, livelli essenziale e bilanciato): 12 fatture su 746 pagate prima dell'approvazione
   finivano nel disegno e l'aderenza diceva 100%. Ora restano deviazioni. BPIC 2019 identico in tutti e 6 i gruppi. **Scartato**: togliere le strade
@@ -195,7 +225,7 @@ valori di ciò che oggi non esiste, crea lo scenario e lo simula. Backend `backe
 `ProposalScenarioDialog.tsx`, `ScenarioEffects.tsx`; le stesse frasi finiscono nel documento di decisione (`decisionRecord.ts`).
 Prova: `scripts/to_be_reference.py`, `bench-bpic2019/to-be.json`. Limiti nella voce M7 di `LOG.md`.
 
-Prossimi, nell'ordine: SIM-PRE, F2-F3 (processi collegati), M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
+Prossimi, nell'ordine: SIM-PRE, M6 (previsioni sui casi aperti). Poi resta solo V1, che chiede un cliente vero.
 
 ## Processi grandi letti a fasi: CANVAS-FASI fatto (2026-12-23, PR #290)
 
@@ -1479,3 +1509,27 @@ uv run python tests/simulation/benchmark/run_baseline.py bpic2013_incidents
   `studio.css`). Estenderlo a tutti i pannelli di analisi richiede un gate UX su ciascuno.
 - Seguito proposto: un `formatSigned` comune (oggi copiato in `ValidationReport`,
   `decisionRecord`, `ScenarioWorkspacePanel`, `ReplicationDelta`).
+
+## Event log e canvas
+
+Branch `feat/simulation-canvas-eventlog` con base `b5122a4f`. La vista iniziale usa tutta la larghezza dello studio. «Affianca canvas» conserva il log e la sezione aperti. Il separatore permette di adattare la larghezza su desktop. Su mobile il canvas precede il registro in una vista compatta. Le evidenziazioni di conformità e degli scarti aprono il canvas.
+
+Verifica con le 1.202.267 righe di BPI 2017, a 1440 e 390 px. Controllati i KPI, il collegamento ai motivi delle esclusioni, il passaggio fra registro e canvas e il ritorno all'elenco. Schermate in `docs/vpt/ux/event-log-layout/`. Build riuscita, 101 test Vitest e 26 test Playwright desktop e mobile passati. Ripetuti anche i 2 test di conformità dopo la verifica della selezione di un'attività dal canvas.
+
+## Controlli del canvas, KPI e replay
+
+I controlli BPMN di Simulazione e Review riusano un gruppo flottante. «Adatta» centra il diagramma nel riquadro. Con Event log aperto la larghezza si regola dal separatore. I KPI usano un solo titolo per metrica, con accenti blu e ambra per la coda. Nel replay i marker avanzano sui segmenti delle frecce e raggruppano i casi ravvicinati. Le code restano sulle attività come conteggi.
+
+Verificati 48 test Vitest e 6 test Playwright desktop e mobile, inclusa una transizione con 100 casi nello stesso punto. Demo sintetica di 60 casi completata da Prosimos 2.1 e verificata sul build servito dalla porta Cloud 3000. Il progetto «Demo replay · dati sintetici» contiene l'esecuzione #1. Le schermate sono in `docs/vpt/ux/canvas-controls/`. L'accesso HTTP richiede la porta 3000 nelle anteprime del Cloud.
+
+## KPI dinamici nello studio
+
+Il pannello Metriche mostra il contesto del processo una volta sola e dà più spazio alle sei misure. In Osserva le barre usano fino a 18 campioni del replay già raggiunti. In Intera esecuzione restano i valori del riepilogo. La timeline si può usare con il pannello aperto. Su mobile il pannello esce dalla barra scorrevole e lascia utilizzabile il controllo di riproduzione.
+
+Build riuscita e 8 verifiche Playwright su desktop e mobile. Sul build servito dalla porta Cloud 3000, la demo Prosimos da 60 richieste mostra il cambiamento dei valori e dello storico sia andando avanti sia tornando all'inizio. Schermate in `docs/vpt/ux/kpi-trends/`.
+
+## Card KPI sul canvas
+
+Il pannello Metriche resta com'era. Le analisi sulla tela hanno un titolo singolo, una lettura principale più grande e una superficie appena colorata con la tinta del grafico. Le serie temporali evidenziano l'ultimo campione disponibile. Rimangono le unità utili e la tabella in «Visualizza dati». I colori del layout esistente restano salvati. I nuovi layout distinguono durata, code, carico e costi.
+
+Verifica sulla demo Prosimos a 1440 e 390 px, anche scorrendo al punto senza casi chiusi. Sei test Playwright passati. Schermate in `docs/vpt/ux/canvas-kpi/`.

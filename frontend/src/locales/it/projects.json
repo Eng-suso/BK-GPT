@@ -309,7 +309,7 @@
           "mapped": "Analizzato"
         }
       },
-      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT o Markdown · massimo 25 MB. Event log: CSV fino a 200 MB, XES fino a 25 MB"
+      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT o Markdown · massimo 25 MB. Event log: CSV e OCEL 2.0 fino a 200 MB, XES fino a 25 MB"
     },
     "decisions": {
       "all": "Vedi tutte",
@@ -478,6 +478,30 @@
       "createDescription": "Crea il record del processo e il suo modello BPMN vuoto. Non disegna nulla.",
       "editDescription": "Nome, stato e responsabile. Il diagramma resta com’è."
     }
+  },
+  "macroPage": {
+    "loading": "Caricamento del macroprocesso",
+    "loadError": "Impossibile leggere il macroprocesso.",
+    "listError": "Impossibile leggere i macroprocessi del cliente.",
+    "missing": "Macroprocesso non trovato",
+    "missingBody": "Il macroprocesso è stato eliminato o appartiene a un altro cliente.",
+    "toClient": "Apri il cliente",
+    "clients": "Clienti",
+    "client": "Cliente",
+    "edit": "Modifica",
+    "open": "Apri macroprocesso",
+    "map": "Mappa del macroprocesso",
+    "processes": "Processi in ordine di lavoro",
+    "children": "Macroprocessi contenuti",
+    "receives": "Riceve da",
+    "delivers": "Consegna a",
+    "sendsBack": "Rimanda a",
+    "noLinks": "Nessun collegamento riconosciuto fra questi processi.",
+    "empty": "Nessun processo in questo macroprocesso.",
+    "addProcesses": "Aggiungi processi",
+    "noneYet": "Nessun macroprocesso definito.",
+    "tabs": "Processi di «{{name}}»",
+    "backTo": "Torna a «{{name}}»"
   },
   "passages": {
     "title": "Collegamenti fra processi",

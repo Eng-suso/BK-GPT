@@ -2,7 +2,7 @@
  "dataset": "pdc2025",
  "detail": "detailed",
  "logs": 288,
- "server_peak_mb": 674,
+ "server_peak_mb": 1113,
  "failed": {},
  "scores": [
   {
@@ -10,7 +10,7 @@
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 13.27,
+   "seconds": 18.29,
    "steps_drawn": 20,
    "steps_left_out": 0
   },
@@ -19,25 +19,25 @@
    "positive": 0.928,
    "negative": 0.934,
    "ties": 0.0,
-   "seconds": 16.93,
+   "seconds": 13.12,
    "steps_drawn": 18,
    "steps_left_out": 0
   },
   {
    "log": "pdc2025_01001110",
-   "positive": 0.85,
-   "negative": 0.85,
+   "positive": 0.846,
+   "negative": 0.84,
    "ties": 0.0,
-   "seconds": 32.23,
+   "seconds": 17.29,
    "steps_drawn": 29,
    "steps_left_out": 0
   },
   {
    "log": "pdc2025_01110100",
-   "positive": 0.834,
-   "negative": 0.868,
+   "positive": 0.94,
+   "negative": 0.942,
    "ties": 0.0,
-   "seconds": 37.27,
+   "seconds": 19.99,
    "steps_drawn": 26,
    "steps_left_out": 0
   },
@@ -46,7 +46,7 @@
    "positive": 0.99,
    "negative": 0.982,
    "ties": 0.0,
-   "seconds": 33.54,
+   "seconds": 24.55,
    "steps_drawn": 32,
    "steps_left_out": 0
   },
@@ -55,7 +55,7 @@
    "positive": 0.996,
    "negative": 0.994,
    "ties": 0.0,
-   "seconds": 17.59,
+   "seconds": 10.96,
    "steps_drawn": 20,
    "steps_left_out": 0
   },
@@ -64,7 +64,7 @@
    "positive": 0.998,
    "negative": 0.994,
    "ties": 0.0,
-   "seconds": 14.71,
+   "seconds": 9.04,
    "steps_drawn": 20,
    "steps_left_out": 0
   },
@@ -73,25 +73,25 @@
    "positive": 0.796,
    "negative": 0.774,
    "ties": 0.0,
-   "seconds": 57.16,
+   "seconds": 30.5,
    "steps_drawn": 29,
    "steps_left_out": 0
   },
   {
    "log": "pdc2025_11110110",
-   "positive": 0.942,
-   "negative": 0.92,
+   "positive": 0.928,
+   "negative": 0.912,
    "ties": 0.0,
-   "seconds": 29.55,
+   "seconds": 15.89,
    "steps_drawn": 26,
    "steps_left_out": 0
   },
   {
    "log": "pdc2025_12011100",
-   "positive": 0.576,
-   "negative": 0.564,
+   "positive": 0.574,
+   "negative": 0.562,
    "ties": 0.0,
-   "seconds": 112.33,
+   "seconds": 61.41,
    "steps_drawn": 29,
    "steps_left_out": 0
   }

@@ -47,7 +47,7 @@ def _measure(log: EventLog) -> _Measures:
         first_starts.append(first_start)
         last_ends.append(max(event.end for _, event in timed))
         cycles.append((last_ends[-1] - first_start).total_seconds())
-        processing.append(sum(max(0.0, (event.end - start).total_seconds()) for start, event in timed))
+        processing.append(sum(max(0.0, (event.end - start).total_seconds() - event.paused()) for start, event in timed))
         previous_end = first.end
         gap = 0.0
         for start, event in timed[1:]:

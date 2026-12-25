@@ -13,7 +13,6 @@ import json
 import os
 import sys
 from collections.abc import Callable, Iterable, Iterator
-from itertools import islice
 from pathlib import Path
 from typing import Any, cast
 
@@ -36,7 +35,6 @@ from backend.workspace_services.evidence.confined import (
 
 # Un codice che chi lancia non riconosce vuol dire "non e' colpa del file".
 _EXIT_MACHINE = 13
-_ROWS_PER_VALUE = 1_000
 
 
 class _AnswerNotWritten(Exception):
@@ -93,13 +91,9 @@ def _text_and_evidence(payload: bytes, extension: str) -> tuple[str, CanonicalSo
 
 
 def _event_log(payload: bytes, filename: str, delimiter: str | None) -> Iterator[Any]:
-    """Prima l'intestazione, poi gli eventi a blocchi: uno per riga costerebbe il doppio del tempo."""
-    from backend.eventlog.readers import stream_table
+    from backend.eventlog.readers import stream_values
 
-    table, rows = stream_table(filename, payload, delimiter)
-    yield {"header": table.header, "delimiter": table.delimiter, "format": table.format}
-    while block := list(islice(rows, _ROWS_PER_VALUE)):
-        yield block
+    return stream_values(filename, payload, delimiter)
 
 
 _TASKS: dict[str, Callable[..., Iterator[Any]]] = {

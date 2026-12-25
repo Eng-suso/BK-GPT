@@ -1,13 +1,12 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { DeliRCanvas as Viewer, DeliRCanvas as NavigatedViewer } from "../../canvas-engine/DeliRCanvas";
-import { Maximize2, Minus, Plus } from "lucide-react";
 
 import "diagram-js/assets/diagram-js.css";
 import "@/features/process/canvas-engine/canvas.css";
 
-import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
+import { CanvasViewControls } from "../../components/CanvasViewControls";
 import { CanvasSheetBar } from "../../components/CanvasSheetBar";
 import { isPhase, type PhaseCandidate } from "../../bpmn/provenance";
 import { useViewerSheets } from "../../canvas-engine/useViewerSheets";
@@ -171,9 +170,16 @@ export function SimulationCanvas({
   React.useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => {
+    let visible = el.clientWidth > 0 && el.clientHeight > 0;
+    const observer = new ResizeObserver(([entry]) => {
+      const wasVisible = visible;
+      visible = entry.contentRect.width > 0 && entry.contentRect.height > 0;
       const viewer = viewerRef.current;
-      if (viewer && ready) window.requestAnimationFrame(() => svc<BpmnCanvas>(viewer, "canvas")?.resized?.());
+      if (viewer && ready && visible) window.requestAnimationFrame(() => {
+        if (viewerRef.current !== viewer || !visible) return;
+        if (!wasVisible) fitCanvas(viewer);
+        else svc<BpmnCanvas>(viewer, "canvas")?.resized?.();
+      });
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -269,47 +275,17 @@ export function SimulationCanvas({
 
   return (
     <div className={cn("simulation-bpmn-view relative flex min-h-0 flex-col", className)}>
-      {(!sharedCanvas || toolbarStart) && <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-2.5 py-2">
-        {toolbarStart}
-        <div hidden={sharedCanvas} className="ml-auto flex items-center gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="size-8 p-0 text-muted-foreground"
-            onClick={() => nudgeZoom(1 / 1.2)}
-            disabled={!ready}
-            aria-label={t("simulation.diagram.zoomOut")}
-          >
-            <Minus aria-hidden className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="size-8 p-0 text-muted-foreground"
-            onClick={() => nudgeZoom(1.2)}
-            disabled={!ready}
-            aria-label={t("simulation.diagram.zoomIn")}
-          >
-            <Plus aria-hidden className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="size-8 p-0 text-muted-foreground"
-            onClick={() => viewerRef.current && fitCanvas(viewerRef.current)}
-            disabled={!ready}
-            aria-label={t("simulation.diagram.fit")}
-          >
-            <Maximize2 aria-hidden className="size-3.5" />
-          </Button>
+      {toolbarStart && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-[var(--material-toolbar)] px-2.5 py-1">
+          {toolbarStart}
         </div>
-      </div>}
-
+      )}
       <CanvasSheetBar sheets={sheets} disabled={!ready} onOpen={(sheet) => { onSelectElement?.(null); void openSheet(sheet); }} />
       <div ref={containerRef} tabIndex={sharedCanvas ? 0 : undefined} role={sharedCanvas ? "region" : undefined} aria-label={sharedCanvas ? t("simulation.diagram.title") : undefined} className="min-h-0 w-full flex-1 overflow-hidden bg-card" />
+
+      {!sharedCanvas && bpmnXml && !error && (
+        <CanvasViewControls disabled={!ready} onZoomOut={() => nudgeZoom(1 / 1.2)} onZoomIn={() => nudgeZoom(1.2)} onFit={() => { if (viewerRef.current) fitCanvas(viewerRef.current); }} />
+      )}
 
       {!bpmnXml && <p role="status" className="absolute inset-0 flex items-center justify-center bg-card text-sm text-muted-foreground">{t("simulation.diagram.noModel")}</p>}
       {error && (

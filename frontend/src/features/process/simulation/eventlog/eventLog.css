@@ -1,5 +1,5 @@
-/* Wizard di import degli event log, nel dock dello studio di simulazione. */
-.sim-eventlog { display: grid; gap: 14px; min-width: 0; }
+/* Area di lavoro per importazione e analisi degli event log. */
+.sim-eventlog { display: grid; gap: 10px; min-width: 0; }
 .sim-eventlog-hint { font-size: var(--font-size-100); line-height: 1.55; color: var(--muted-foreground); }
 .sim-eventlog-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .sim-eventlog-progress { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card); font-size: var(--font-size-200); }
@@ -10,15 +10,32 @@
 .sim-eventlog-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sim-eventlog-item:hover, .sim-eventlog-item:focus-visible { border-color: var(--ring); }
 .sim-eventlog-item:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.sim-eventlog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--font-size-200); min-width: 0; }
-.sim-eventlog-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sim-eventlog-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.sim-eventlog-group { display: block; padding: 0 8px; font-size: var(--font-size-75); font-weight: 600; color: var(--muted-foreground); }
-.sim-eventlog-steps { display: flex; flex-wrap: wrap; gap: 4px; }
-.sim-eventlog-steps button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; border-radius: var(--radius-control); font-size: var(--font-size-100); color: var(--muted-foreground); }
-.sim-eventlog-steps button[aria-current="step"] { background: var(--secondary); color: var(--foreground); font-weight: 600; }
+.sim-eventlog-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.sim-eventlog-file { display: grid; min-width: 0; gap: 2px; }
+.sim-eventlog-file strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-300); }
+.sim-eventlog-file span { font-size: var(--font-size-100); color: var(--muted-foreground); }
+.sim-eventlog-layout { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 10px 16px; min-width: 0; container-type: inline-size; }
+.sim-eventlog-content { grid-column: 1 / -1; display: grid; min-width: 0; align-content: start; gap: 10px; }
+.sim-eventlog-section-title { font-size: var(--font-size-350); font-weight: 600; }
+.sim-eventlog-navigation { grid-column: 1 / -1; min-width: 0; }
+.sim-eventlog-section-picker { display: grid; }
+.sim-eventlog-groups { display: none; }
+.sim-eventlog-group { display: block; padding: 0 8px; margin-bottom: 4px; font-size: var(--font-size-100); font-weight: 600; color: var(--muted-foreground); }
+.sim-eventlog-steps button { display: block; min-height: 36px; width: 100%; padding: 6px 8px; border-radius: var(--radius-control); text-align: start; font-size: var(--font-size-100); color: var(--foreground); }
+.sim-eventlog-steps button:hover:not(:disabled):not([aria-current]) { background: var(--muted); }
+.sim-eventlog-steps button[aria-current="step"] { box-shadow: inset 3px 0 var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--card)); color: var(--foreground); font-weight: 600; }
 .sim-eventlog-steps button:disabled { opacity: 0.45; cursor: not-allowed; }
-.sim-eventlog-steps button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sim-eventlog-steps button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@container (min-width: 760px) {
+  .sim-eventlog-navigation { grid-column: 1; grid-row: 1; width: 13rem; align-self: start; position: sticky; top: 0; max-height: min(65vh, 42rem); overflow-y: auto; }
+  .sim-eventlog-content { grid-column: 2; grid-row: 1; padding-inline-start: 20px; border-inline-start: 1px solid var(--border); }
+  .sim-eventlog-section-picker { display: none; }
+  .sim-eventlog-groups { display: grid; gap: 8px; padding: 2px; }
+  .sim-eventlog-groups > li + li { border-block-start: 1px solid var(--border); padding-block-start: 8px; }
+  .sim-eventlog-group { color: var(--foreground); font-weight: 700; }
+  .sim-eventlog-steps { display: grid; gap: 2px; }
+  .sim-eventlog-steps button { min-height: 32px; }
+}
 .sim-eventlog-step { display: grid; gap: 12px; min-width: 0; }
 .sim-eventlog-title { font-size: var(--font-size-200); font-weight: 600; }
 .sim-eventlog-form { display: grid; gap: 10px; }
@@ -29,6 +46,7 @@
 .sim-eventlog-multi li { display: inline-flex; align-items: center; gap: 2px; padding-left: 8px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--font-size-100); }
 .sim-eventlog-shape label { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-100); }
 .sim-eventlog-attribute { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.sim-eventlog-attribute[data-object] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 .sim-eventlog-attribute-column { align-self: center; font-size: var(--font-size-100); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sim-eventlog-template { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .sim-eventlog-preview { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-control); max-width: 100%; }
@@ -46,12 +64,27 @@
 .sim-eventlog-advanced > .sim-field, .sim-eventlog-advanced > .sim-eventlog-attributes { margin-top: 10px; }
 .sim-eventlog-preview { max-height: min(54vh, 600px); overflow: auto; }
 .sim-eventlog-preview thead { position: sticky; top: 0; z-index: 1; }
-.sim-eventlog-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.sim-eventlog-issues { display: grid; gap: 6px; font-size: var(--font-size-100); }
-/* Qualita' del log con i token di dominio: righe escluse = fail, valori corretti o scartati = warning. */
-.sim-eventlog-issues li { display: grid; gap: 2px; padding: 6px 8px; border-left: 3px solid var(--domain-validation-warning-border); background: var(--domain-validation-warning-surface); color: var(--domain-validation-warning-text); border-radius: 0 6px 6px 0; }
-.sim-eventlog-issues li[data-excludes] { border-left-color: var(--domain-validation-fail-border); background: var(--domain-validation-fail-surface); color: var(--domain-validation-fail-text); }
-.sim-eventlog-issues span { color: var(--muted-foreground); }
+.sim-eventlog-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.sim-eventlog-tiles > .ui-surface-inset { padding: 8px 0; border: 0; border-block-end: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+.sim-eventlog-tiles > .ui-surface-inset strong { font-size: var(--font-size-300); white-space: normal; }
+.sim-eventlog-tiles > .ui-surface-inset span { white-space: normal; }
+@container (min-width: 960px) {
+  .sim-eventlog-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+}
+.sim-log-objects { display: grid; gap: 8px; min-width: 0; }
+.sim-eventlog-issues { display: grid; gap: 4px; font-size: var(--font-size-100); }
+.sim-eventlog-issues li { display: grid; gap: 4px; padding: 6px 0 6px 10px; border-inline-start: 2px solid var(--domain-validation-warning-border); }
+.sim-eventlog-issues li[data-excludes] { border-inline-start-color: var(--domain-validation-fail-border); }
+.sim-eventlog-issues details { color: var(--muted-foreground); }
+.sim-eventlog-issues summary { cursor: pointer; }
+.sim-eventlog-template-settings[open] > summary { margin-bottom: 8px; }
+.sim-eventlog-step > .ui-inline-notice { padding: 6px 0; border: 0; background: transparent; }
+.sim-eventlog-step > .sim-eventlog-exclusions { border: 1px solid var(--domain-validation-warning-border); border-radius: var(--radius-control); padding: 8px 12px; background: var(--domain-validation-warning-surface); color: var(--domain-validation-warning-text); }
+.sim-eventlog-outcomes { display: grid; gap: 8px; padding: 12px; }
+.sim-eventlog-outcomes .sim-eventlog-tiles { gap: 4px 12px; }
+.sim-eventlog-outcomes .sim-eventlog-tiles > .sim-eventlog-primary-metric { padding: 8px 10px; border: 0; border-radius: var(--radius-control); background: color-mix(in srgb, var(--primary) 9%, var(--card)); }
+.sim-eventlog-tiles > .sim-eventlog-primary-metric strong { color: var(--primary); font-size: var(--font-size-500); }
+.sim-eventlog-outcomes .ui-inline-notice { padding: 6px 0 0; border: 0; background: transparent; }
 .sim-eventlog-matches th, .sim-eventlog-matches td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 .sim-eventlog-matches thead th { font-weight: 600; color: var(--muted-foreground); }
 .sim-eventlog-matches tbody th { font-weight: 500; overflow-wrap: anywhere; }
@@ -182,3 +215,18 @@
 .sim-documents-found > li > button > span { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--font-size-100); }
 .sim-documents-found .sim-rule-cases { padding-left: 8px; }
 .sim-segment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-object-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; }
+.sim-linked-table { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card); }
+.sim-linked-table > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 12px; cursor: pointer; font-size: var(--font-size-200); overflow-wrap: anywhere; }
+.sim-linked-table > summary::-webkit-details-marker { display: none; }
+.sim-linked-table > summary svg { align-self: center; flex: none; }
+.sim-linked-table[open] > summary svg { transform: rotate(90deg); }
+.sim-linked-table > summary span { font-size: var(--font-size-100); color: var(--muted-foreground); }
+.sim-linked-table > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.sim-linked-table > .sim-eventlog-form { padding: 0 12px 12px; min-width: 0; }
+.sim-linked-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 10px; }
+@media (max-width: 640px) {
+  .sim-eventlog-attribute[data-event] { grid-template-columns: minmax(0, 1fr) auto; }
+  .sim-eventlog-attribute[data-event] > .sim-field { grid-column: 1 / -1; }
+  .sim-eventlog-attribute[data-event] > button { grid-column: 2; grid-row: 1; }
+}

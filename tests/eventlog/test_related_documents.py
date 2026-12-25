@@ -11,14 +11,14 @@ from backend.eventlog.alignment import corrections_by_case
 from backend.eventlog.conformance import check_conformance
 from backend.eventlog.drawing import draw
 from backend.eventlog.kpi import summarize
-from backend.eventlog.mapping import ColumnMapping, apply_mapping
+from backend.eventlog.mapping import ColumnMapping, MappingError, apply_mapping
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.readers import Table
 from backend.eventlog.split import split_groups
 
 BEGIN = datetime(2026, 1, 1, tzinfo=UTC)
 MAPPING = ColumnMapping.model_validate({
-    "case_id": ["Ordine"], "activity": ["Passo"], "timestamp": "Quando", "lifecycle": "Stato", "document": "Fattura",
+    "case_id": ["Ordine"], "activity": ["Passo"], "timestamp": "Quando", "lifecycle": "Stato", "objects": [{"column": "Fattura", "name": "Fattura"}], "separate": "Fattura",
 })
 
 
@@ -26,7 +26,7 @@ def _log(orders: dict[str, str], *, documents: bool = True) -> EventLog:
     """``R1 R2 A1``: registra la 1, registra la 2, approva la 1. Senza numero il passo e' dell'ordine."""
     names = {"O": "Ordina", "R": "Registra", "A": "Approva", "C": "Chiudi"}
     return EventLog(origin="real", events=tuple(
-        CanonicalEvent(order, names[step[0]], BEGIN + timedelta(hours=at), document=(step[1:] or None) if documents else None)
+        CanonicalEvent(order, names[step[0]], BEGIN + timedelta(hours=at), documents=(step[1:],) if documents and step[1:] else ())
         for order, steps in orders.items() for at, step in enumerate(steps.split())
     ))
 
@@ -76,8 +76,8 @@ def test_start_and_end_of_a_step_belong_to_the_same_document():
         rows=tuple((order, step, f"2026-01-01T{at}", state, bill) for order, step, at, state, bill in rows), format="csv",
     )
     log, _ = apply_mapping(table, MAPPING)
-    assert {event.document: event.end - event.start for event in log.events if event.start} == {
-        "F1": timedelta(hours=1), "F2": timedelta(minutes=5),
+    assert {event.documents: event.end - event.start for event in log.events if event.start} == {
+        ("F1",): timedelta(hours=1), ("F2",): timedelta(minutes=5),
     }
 
 
@@ -90,6 +90,10 @@ def test_two_invoices_registered_together_are_not_copies():
     assert len(log.events) == 2 and not quality.issues
 
 
-def test_the_document_is_not_the_case_itself():
-    with pytest.raises(ValidationError, match="documento collegato"):
-        ColumnMapping.model_validate({"case_id": ["Ordine"], "activity": ["Passo"], "end": "Fine", "document": "Ordine"})
+def test_paths_are_separated_only_by_a_linked_object():
+    mapping = {"case_id": ["Ordine"], "activity": ["Passo"], "end": "Quando"}
+    with pytest.raises(ValidationError, match="diverso dal caso"):
+        ColumnMapping.model_validate({**mapping, "separate": "Ordine"})
+    table = Table(header=("Ordine", "Passo", "Quando"), rows=(("1", "Registra", "2026-01-01T10:00"),), format="csv")
+    with pytest.raises(MappingError, match="Fattura"):
+        apply_mapping(table, ColumnMapping.model_validate({**mapping, "separate": "Fattura"}))

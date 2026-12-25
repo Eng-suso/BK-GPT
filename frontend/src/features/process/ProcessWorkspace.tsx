@@ -38,7 +38,7 @@ type ProcessWorkspaceProps = {
  */
 export function ProcessWorkspace(props: ProcessWorkspaceProps): React.JSX.Element {
   const { process, project, view } = props;
-  if (view === "split") return <ProcessSplitView key={process.id} process={process} />;
+  if (view === "split") return <ProcessSplitView key={process.id} process={process} clientId={project.clientId} />;
   const workspace = view === "review" || view === "tobe"
     ? <ProcessReviewWorkspace key={process.id} projectId={project.id} processName={process.name} processId={process.id} bpmnModelId={process.bpmnModelId} mode={view} onModeChange={props.onReviewModeChange} onSimulation={props.onOpenSimulation} />
     : <ModelingProcessWorkspace {...props} />;

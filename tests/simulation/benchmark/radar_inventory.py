@@ -139,6 +139,7 @@ ORIGINS: dict[str, Origin] = {
     "ocel-standard-collection": Origin("misto", "collezione ocel-standard.org", "vari"),
     "ocel-lrms-simulated": Origin("sintetico", "O2C, P2P, assunzioni, ospedale (simulati)", "vari"),
     "bpic-ocel2": Origin("reale", "BPIC 2014 (Rabobank), 2016 (UWV), 2017 (banca di BPIC 2012), 2019", "vari"),
+    "bpic2027-modeler": Origin("reale", "sviluppo di Camunda Modeler su GitHub", "software"),
     "existential-drifts": Origin("sintetico", "log con drift generati", "nessuno"),
     "cdrift-set": Origin("sintetico", "log con drift generati", "nessuno"),
     "cdlg-drift-val": Origin("sintetico", "log con drift generati da CDLG", "nessuno"),

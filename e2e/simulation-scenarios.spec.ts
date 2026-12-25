@@ -192,7 +192,7 @@ async function fixture(page: Page, workspace: Workspace, runs: unknown[] = [], p
     }
     else if (path.endsWith("/ws-model")) data = { id: "ws-model", process_id: "ws-process", name: "Ciclo passivo", xml };
     else if (path.endsWith("/processes/ws-process/event-logs")) data = [{
-      id: "elog-1", process_id: "ws-process", name: "erp.csv", format: "csv", delimiter: ";", byte_size: 100, row_count: 80,
+      id: "elog-1", process_id: "ws-process", name: "erp.csv", format: "csv", delimiter: ";", byte_size: 100, content_hash: "abc", row_count: 80,
       columns: ["Caso"], status: "mapped", mapping: null, template: null, created_at: "2026-02-01T00:00:00Z", mapped_at: "2026-02-01T00:00:00Z",
     }];
     await route.fulfill({ json: data });

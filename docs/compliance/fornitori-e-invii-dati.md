@@ -86,6 +86,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `thread_summary` | `llm_chat` | Messaggi più vecchi del thread | Riassunto del contesto, non la risposta |
 | `eval_judge` | `llm_chat` | Output dell'agente sui casi di test | Solo eval, mai in produzione |
 | `claim_matching` | `llm_chat` | Affermazioni + nomi delle attività | |
+| `financial_impact` | `llm_chat` | Affermazioni con un numero + nomi di attività | Numeri e unità ricontrollati dal codice |
 | `simulation_parameters` | `llm_chat` | Affermazioni con un numero + nomi di attività, ruoli e rami | Numeri e unità ricontrollati dal codice |
 | `simulation_what_if` | `llm_chat` | Frase del consulente + id dello scenario | |
 | `simulation_narrative` | `llm_chat` | KPI già calcolati (segnaposti) | Non scrive cifre proprie |

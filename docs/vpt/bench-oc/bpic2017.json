@@ -1,0 +1,143 @@
+{
+ "note": "Richieste di prestito intere. Ciclo di vita intero: sospensioni fuori dalla lavorazione, attività interrotte e annullate escluse e contate.",
+ "dataset": "bpic2017-full",
+ "file": "BPI Challenge 2017.xes.gz",
+ "md5": "10b37a2f78e870d78406198403ff13d2",
+ "mapping": {
+  "case_id": [
+   "case:concept:name"
+  ],
+  "activity": [
+   "concept:name"
+  ],
+  "timestamp": "time:timestamp",
+  "lifecycle": "lifecycle:transition",
+  "resource": "org:resource",
+  "case_attributes": [
+   {
+    "column": "case:LoanGoal",
+    "name": "LoanGoal",
+    "type": "category"
+   },
+   {
+    "column": "case:RequestedAmount",
+    "name": "RequestedAmount",
+    "type": "number"
+   }
+  ],
+  "timestamps": {
+   "timezone": "UTC"
+  }
+ },
+ "comparisons": {
+  "closed_by": [
+   "A_Pending",
+   "A_Denied",
+   "A_Cancelled"
+  ],
+  "group_by": [
+   "case:LoanGoal"
+  ],
+  "first": "A_Accepted",
+  "then": "O_Accepted",
+  "step": "A_Incomplete"
+ },
+ "timings": {
+  "pairs": [
+   [
+    "A_Create Application",
+    "A_Accepted"
+   ],
+   [
+    "O_Created",
+    "O_Returned"
+   ]
+  ],
+  "population": "concluded",
+  "closed_by": [
+   "A_Pending",
+   "A_Denied"
+  ],
+  "cancelled_by": [
+   "A_Cancelled"
+  ],
+  "group_by": [
+   "case:ApplicationType"
+  ]
+ },
+ "diagnostics": {
+  "closed_by": [
+   "A_Pending",
+   "A_Denied",
+   "A_Cancelled"
+  ],
+  "group_by": [
+   "case:ApplicationType"
+  ]
+ },
+ "documents": {
+  "kinds": [
+   {
+    "step": "O_Created",
+    "cancelled_by": "O_Cancelled"
+   },
+   {
+    "step": "O_Returned"
+   }
+  ],
+  "reference": "OfferID"
+ },
+ "rules": {
+  "closed_by": [
+   "A_Pending",
+   "A_Denied",
+   "A_Cancelled"
+  ],
+  "rules": [
+   {
+    "kind": "before",
+    "step": "O_Returned",
+    "other": "O_Accepted"
+   },
+   {
+    "kind": "not_together",
+    "step": "A_Pending",
+    "other": "A_Denied"
+   },
+   {
+    "kind": "after",
+    "step": "A_Accepted",
+    "other": "O_Created",
+    "within_days": 1
+   },
+   {
+    "kind": "must_happen",
+    "step": "A_Accepted"
+   },
+   {
+    "kind": "at_most",
+    "step": "O_Created",
+    "times": 1
+   },
+   {
+    "kind": "different_people",
+    "step": "A_Accepted",
+    "other": "O_Accepted"
+   },
+   {
+    "kind": "right_after",
+    "step": "O_Create Offer",
+    "other": "O_Created",
+    "when": {
+     "column": "case:ApplicationType",
+     "operator": "is",
+     "value": "New credit"
+    }
+   }
+  ]
+ },
+ "groups": {
+  "column": "case:ApplicationType",
+  "detail": "balanced"
+ }
+}

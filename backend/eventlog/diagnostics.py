@@ -142,7 +142,7 @@ def _shared_columns(cases: Cases, table: Table, mapping: ColumnMapping) -> tuple
         births = Counter[tuple[str, datetime]]()
         changing = 0
         for events in cases.values():
-            seen = {table.rows[event.source_row - 2][position].strip() for event in events if event.source_row} - {""}
+            seen = table.values(events, position)
             changing += len(seen) > 1
             if len(seen) == 1:
                 value = seen.pop()
@@ -176,7 +176,7 @@ def _recurrence(activity: str, events: list[CanonicalEvent], table: Table, posit
     if position is not None:
         # Senza documento la riga vale per se'.
         distinct = len({
-            (table.rows[event.source_row - 2][position].strip() or event.case_id, event.end, event.resource)
+            (table.cell(event, position) or event.case_id, event.end, event.resource)
             for event in events if event.source_row
         })
     return Recurrence(

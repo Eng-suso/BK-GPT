@@ -1,0 +1,146 @@
+{
+ "note": "Estratto degli imballaggi, nel repository: la stessa prova gira in CI (tests/eventlog/test_case_baseline.py).",
+ "dataset": "bpic2019-demo",
+ "file": "acquisti-imballaggi.csv",
+ "md5": "1eb98635a61149dec3dd690c965721a5",
+ "mapping": {
+  "case_id": [
+   "ID ordine"
+  ],
+  "activity": [
+   "Attività"
+  ],
+  "end": "Data ora",
+  "resource": "Utente",
+  "cost": "Valore ordine EUR",
+  "case_attributes": [
+   {
+    "column": "Fornitore",
+    "name": "Fornitore",
+    "type": "category"
+   }
+  ],
+  "timestamps": {
+   "timezone": "UTC"
+  }
+ },
+ "comparisons": {
+  "closed_by": [
+   "Paga fattura"
+  ],
+  "group_by": [
+   "Fornitore",
+   "Categoria"
+  ],
+  "first": "Registra consegna",
+  "then": "Registra fattura",
+  "step": "Sblocca pagamento"
+ },
+ "timings": {
+  "pairs": [
+   [
+    "Crea ordine",
+    "Registra consegna"
+   ],
+   [
+    "Registra fattura",
+    "Paga fattura"
+   ]
+  ],
+  "population": "concluded",
+  "closed_by": [
+   "Paga fattura"
+  ],
+  "cancelled_by": [
+   "Cancella ordine"
+  ],
+  "group_by": [
+   "Fornitore"
+  ]
+ },
+ "diagnostics": {
+  "closed_by": [
+   "Paga fattura"
+  ],
+  "shared_by": "Numero documento",
+  "group_by": [
+   "Fornitore"
+  ]
+ },
+ "documents": {
+  "kinds": [
+   {
+    "step": "Registra consegna",
+    "cancelled_by": "Annulla consegna"
+   },
+   {
+    "step": "Registra fattura",
+    "cancelled_by": "Annulla fattura registrata"
+   },
+   {
+    "step": "Paga fattura"
+   }
+  ]
+ },
+ "rules": {
+  "closed_by": [
+   "Paga fattura"
+  ],
+  "rules": [
+   {
+    "kind": "before",
+    "step": "Registra consegna",
+    "other": "Paga fattura",
+    "each": true
+   },
+   {
+    "kind": "before",
+    "step": "Registra fattura",
+    "other": "Paga fattura",
+    "when": {
+     "column": "Valore ordine EUR",
+     "operator": "at_least",
+     "number": 1000
+    }
+   },
+   {
+    "kind": "after",
+    "step": "Registra fattura",
+    "other": "Paga fattura",
+    "within_days": 60
+   },
+   {
+    "kind": "must_happen",
+    "step": "Registra consegna"
+   },
+   {
+    "kind": "must_not_happen",
+    "step": "Modifica prezzo"
+   },
+   {
+    "kind": "at_most",
+    "step": "Modifica quantità",
+    "times": 1
+   },
+   {
+    "kind": "different_people",
+    "step": "Crea ordine",
+    "other": "Registra fattura"
+   },
+   {
+    "kind": "not_together",
+    "step": "Cancella ordine",
+    "other": "Paga fattura"
+   },
+   {
+    "kind": "right_after",
+    "step": "Registra consegna",
+    "other": "Registra fattura"
+   }
+  ]
+ },
+ "groups": {
+  "column": "Categoria",
+  "detail": "balanced"
+ }
+}

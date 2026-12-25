@@ -1,4 +1,4 @@
-# Motori generici: roadmap CORE (M0-M8)
+# Motori generici: roadmap CORE (M0-M11)
 
 Direzione di Sohayb, 2026-12-24: riprodurre le analisi del team vincitore della BPI Challenge 2019, poi superarle,
 con **motori che non conoscono il dominio**. Una fattura è configurazione, non codice. Si estendono i motori che ci sono:
@@ -18,6 +18,22 @@ Stato al 2026-12-24. Ogni numero è letto dalle schermate di DeliR (`bench-core/
 | CORE-M6 Diagnosi | scostamenti ordinati per casi × durata aggiuntiva, a parità di segmento; lotti e ricorrenze | «Remove Payment Block» 50.521 casi, +16g 23h; «Clear Invoice» 99% in lotti, giovedì 75% | differenza osservata, non causa | fatto |
 | CORE-M7 Lotti nella simulazione | giorni e ora di partenza di un'attività | attraversamento 8h 31m → 1g 13h → 3g 8h (mai, ogni giorno, solo giovedì) | provato su un processo di acquisto disegnato da DeliR | fatto |
 | CORE-M8 Prova con un consulente | — | — | serve un consulente vero, senza aiuto | Sohayb |
+
+## Dopo M7: dalle analisi alla decisione (M9, M10, M11, fonti)
+
+Direzione di Sohayb, 2026-12-24: DeliR serve i consulenti BPM e Operations. Il ciclo da completare è comprendere, diagnosticare,
+**quantificare**, simulare, decidere. Una funzione entra se risolve un problema del consulente e del suo cliente, non perché l'aveva
+un partecipante alla BPI Challenge. L'ordine di lavoro chiesto è quello della tabella; M8 resta di Sohayb e non blocca gli altri.
+
+| Ordine | Blocco | Domanda del cliente | Meta | Stato |
+| --- | --- | --- | --- | --- |
+| 1 | CORE-M10 Impatto economico | Quanto ci costa questa inefficienza, e quanto vale ridurla? | tempi, costi, capacità liberata e risparmio di cassa distinti; funziona con un event log e **senza**, da interviste, documenti e stime dichiarate; ogni valore porta la sua origine; totali uguali a un calcolo indipendente | in corso |
+| 2 | CORE-FONTI Interviste, documenti ed event log | Come funziona il processo, quando i dati sono pochi? | i percorsi raccontati nelle fonti entrano negli stessi motori dell'event log; misurato se con pochi dati il processo ricostruito migliora (è un'ipotesi: vale anche la risposta «no») | da fare |
+| 3 | CORE-M11 Costrutti BPMN | Stiamo rappresentando bene il processo? | solo dove il limite attuale rende sbagliata un'analisi o una simulazione, con la prova di quale e di quanto | da fare |
+| 4 | CORE-M9 Previsioni sui casi aperti | Quali casi supereranno la scadenza? | durata residua con intervallo; batte la media semplice su mesi mai visti; sotto i dati sufficienti non prevede e lo dice | da fare |
+
+Per ogni blocco: unità, integrazione con PostgreSQL vero, API fra interfaccia e server, sicurezza e isolamento fra aziende, code e worker,
+persistenza dopo il riavvio, latenza e disponibilità sotto carico, percorso intero nel browser. Poi CI verde e unione.
 
 ## Prove, da M0 a M7
 
@@ -56,7 +72,8 @@ Gli altri tre gruppi (829, 611, 494 casi) hanno ora precision 0,391, 0,240 e 0,1
 Stesso percorso, nessuna modifica al codice. `scripts/benchmark_core_any_process.mjs` lo fa fare a **due persone insieme** su ogni file e
 confronta le schermate; intanto carica il file due volte, crea il processo da due schede, salva due volte la regola.
 Su quattro processi (rimborsi assicurativi, crediti universitari, richieste di prestito BPI 2012, ordini cliente): nessuna differenza,
-nessun doppione (`bench-core/any-process.json`).
+nessun doppione (`bench-core/any-process.json`). Un log a oggetti si indica con il tipo da cui guardarlo, per esempio `ordini.json#orders`
+(`bench-oc/any-process.json`).
 
 ```bash
 node scripts/benchmark_core_any_process.mjs --file <file.csv> --file <altro.csv> --out <cartella>

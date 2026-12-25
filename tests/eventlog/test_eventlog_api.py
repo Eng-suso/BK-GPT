@@ -1,11 +1,21 @@
 """API di import degli event log: upload, anteprima, mapping, template, tenant."""
 
+import json
+import subprocess
+import sys
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 
 from backend.eventlog import questions
+from backend.eventlog.ocel_reading import read_ocel
+from backend.security import acting_as
+from backend.workspace_storage import workspace_connection
 from tests.eventlog.test_eventlog_import import ERP_CSV
 
 BPMN = """<?xml version="1.0" encoding="UTF-8"?>
@@ -540,3 +550,225 @@ def test_comparison_reads_the_mapped_log_and_explains_bad_choices(client):
     assert body["transition"]["spread"]["typical"] > 0
     assert client.get(url, params={"step": "Inventato"}, headers=headers).status_code == 422
     assert client.get(url, headers=_tenant()).status_code == 404
+
+
+def test_a_colleague_s_mapping_is_not_overwritten_in_silence(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers)).json()
+    url = f"/v1/workspace/event-logs/{log['id']}"
+
+    def save(seen: str | None, **changes):
+        return client.post(f"{url}/mapping", headers=headers, json={"mapping": {**MAPPING, **changes}, "seen_mapped_at": seen})
+
+    # Due consulenti aprono lo stesso log non ancora mappato: vince il primo che salva.
+    first = save(None)
+    assert first.status_code == 200, first.text
+    second = save(None, resource=None)
+    assert second.status_code == 409
+    assert "collega" in second.json()["error"]["message"]
+    kept = client.get(url, headers=headers).json()
+    assert kept["mapping"]["resource"] == MAPPING["resource"]
+
+    # Ricaricato il log, la modifica passa.
+    assert save(kept["mapped_at"], resource=None).status_code == 200
+    assert client.get(url, headers=headers).json()["mapping"]["resource"] is None
+
+
+def test_of_many_consultants_saving_together_exactly_one_wins(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers)).json()
+
+    def save(number: int) -> int:
+        body = {"mapping": {**MAPPING, "joiner": f"-{number}-"}, "seen_mapped_at": None}
+        return client.post(f"/v1/workspace/event-logs/{log['id']}/mapping", headers=headers, json=body).status_code
+
+    with ThreadPoolExecutor(max_workers=6) as consultants:
+        answers = list(consultants.map(save, range(6)))
+
+    assert sorted(answers) == [200, 409, 409, 409, 409, 409]
+    saved = client.get(f"/v1/workspace/event-logs/{log['id']}", headers=headers).json()
+    assert saved["mapping"]["joiner"] == f"-{answers.index(200)}-"
+
+
+OBJECTS = {"objects": [{"column": "Utente", "name": "Persona"}, {"column": "Paese", "name": "Paese"}]}
+
+
+def _objects(client, headers, log_id: str) -> list[dict]:
+    answer = client.get(f"/v1/workspace/event-logs/{log_id}/analysis", headers=headers)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["objects"]
+
+
+def test_the_objects_of_a_log_stay_after_a_restart_and_follow_the_mapping(client):
+    headers = _tenant()
+    process = _process(client, headers)
+    log_id = _upload(client, headers, process).json()["id"]
+    url = f"/v1/workspace/event-logs/{log_id}/mapping"
+    applied = client.post(url, headers=headers, json={"mapping": {**MAPPING, **OBJECTS}})
+    assert applied.status_code == 200, applied.text
+    saved = applied.json()["objects"]
+    assert [(one["name"], one["is_case"]) for one in saved] == [("Ordine · Riga", True), ("Persona", False), ("Paese", False)]
+    assert saved[0]["events"] == applied.json()["quality"]["events"]
+
+    # Un processo nuovo, senza niente in memoria: legge le stesse cose dal database.
+    fresh = subprocess.run(
+        [sys.executable, "-c", (
+            "import json, sys; from backend.eventlog import storage; from backend.security import acting_as\n"
+            "with acting_as(sys.argv[1]): print(storage.get_analysis(sys.argv[2]).model_dump_json(include={'objects'}))"
+        ), headers["X-DeliR-Tenant-ID"], log_id],
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(fresh.stdout.splitlines()[-1])["objects"] == saved == _objects(client, headers, log_id)
+
+    # Tolti dal mapping, non restano quelli di prima; con un altro separatore il log torna da mappare.
+    assert client.post(url, headers=headers, json={"mapping": MAPPING}).json()["objects"] == []
+    assert _objects(client, headers, log_id) == []
+
+
+def test_a_different_separator_forgets_the_objects_read_with_the_old_one(client):
+    headers = _tenant()
+    process = _process(client, headers)
+    payload = b"caso|passo;fine|sede;x\nC1|A;2026-01-05T09:00:00|Roma;x\n"
+    log_id = _upload(client, headers, process, payload, delimiter="|").json()["id"]
+    mapped = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={"mapping": {
+        "case_id": ["caso"], "activity": ["caso"], "end": "passo;fine", "timestamps": {"pattern": "A;%Y-%m-%dT%H:%M:%S"},
+        "objects": [{"column": "sede;x", "name": "Sede"}],
+    }})
+    assert [one["objects"] for one in mapped.json()["objects"]] == [1, 1]
+
+    assert _upload(client, headers, process, payload, delimiter=";").json()["status"] == "uploaded"
+    assert _saved_objects(headers) == 0
+
+
+def test_the_objects_of_a_log_belong_to_its_company_and_go_with_it(client):
+    mine, theirs = _tenant(), _tenant()
+    log_id = _upload(client, mine, _process(client, mine)).json()["id"]
+    client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=mine, json={"mapping": {**MAPPING, **OBJECTS}})
+
+    # Una query senza nessun filtro: è il database a separare le aziende.
+    assert (_saved_objects(mine), _saved_objects(theirs)) == (3, 0)
+    with acting_as(theirs["X-DeliR-Tenant-ID"]), pytest.raises(ProgrammingError, match="row-level security"):
+        with workspace_connection() as session:
+            session.execute(text(
+                "INSERT INTO workspace_event_log_object_types"
+                " (event_log_id, name, tenant_id, position, columns_json, objects, events, left_out, copied, copies, mixed_json)"
+                " VALUES (:log, 'Intruso', :tenant, 9, '[]', 0, 0, 0, 0, 0, '{}')"
+            ), {"log": log_id, "tenant": mine["X-DeliR-Tenant-ID"]})
+
+    assert client.delete(f"/v1/workspace/event-logs/{log_id}", headers=mine).status_code in {200, 204}
+    assert _saved_objects(mine) == 0
+
+
+def _saved_objects(headers: dict[str, str]) -> int:
+    with acting_as(headers["X-DeliR-Tenant-ID"]), workspace_connection() as session:
+        return session.execute(text("SELECT count(*) FROM workspace_event_log_object_types")).scalar_one()
+
+
+def test_object_columns_the_file_does_not_have_are_refused(client):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    answer = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={
+        "mapping": {**MAPPING, "objects": [{"column": "'; DROP TABLE workspace_event_logs; --", "name": "x"}]},
+    })
+    assert answer.status_code == 422
+    assert client.get(f"/v1/workspace/event-logs/{log_id}", headers=headers).json()["status"] == "uploaded"
+
+
+def test_very_long_headings_do_not_stop_the_objects_from_being_saved(client):
+    headers = _tenant()
+    heading = " ".join(uuid.uuid4().hex for _ in range(300)) + "\x00"
+    payload = f"{heading};passo;fine;sede\nC1;A;2026-01-05T09:00:00;Roma\n".encode()
+    log_id = _upload(client, headers, _process(client, headers), payload).json()["id"]
+    mapped = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={"mapping": {
+        "case_id": [heading], "activity": ["passo"], "end": "fine", "objects": [{"column": "sede", "name": "Sede"}],
+    }})
+    assert mapped.status_code == 200, mapped.text
+    assert [one["name"] for one in _objects(client, headers, log_id)] == [heading.rstrip("\x00"), "Sede"]
+
+
+@pytest.mark.parametrize("name", ["a\x00b", "   "])
+def test_object_names_that_cannot_be_read_or_stored_are_refused(client, name):
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    answer = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", headers=headers, json={
+        "mapping": {**MAPPING, "objects": [{"column": "Paese", "name": name}]},
+    })
+    assert answer.status_code == 422
+
+
+# --------------------------------------------------------------------------- #
+# OCEL 2.0
+# --------------------------------------------------------------------------- #
+
+OCEL = (Path(__file__).parents[1] / "fixtures" / "ocel" / "running-example.json").read_bytes()
+OCEL_MAPPING = {"case_id": ["Purchase Order"], "activity": ["ocel:activity"], "timestamp": "ocel:timestamp"}
+
+
+def test_an_object_log_goes_from_the_file_to_the_database_and_back_out(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    uploaded = _upload(client, headers, process_id, OCEL, "acquisti.json")
+    assert uploaded.status_code == 201, uploaded.text
+    log = uploaded.json()
+    assert (log["format"], log["row_count"], log["delimiter"]) == ("ocel-json", 13, None)
+
+    mapped = client.post(f"/v1/workspace/event-logs/{log['id']}/mapping", json={"mapping": OCEL_MAPPING}, headers=headers)
+    assert mapped.status_code == 200, mapped.text
+    assert (mapped.json()["quality"]["events"], mapped.json()["quality"]["cases"]) == (5, 2)
+    saved = client.get(f"/v1/workspace/event-logs/{log['id']}/analysis", headers=headers).json()
+    assert saved == mapped.json()
+    assert [(one["name"], one["objects"]) for one in saved["objects"]] == [
+        ("Purchase Order", 2), ("Invoice", 3), ("Payment", 3), ("Purchase Requisition", 1),
+    ]
+
+    for format in ("json", "xml", "sqlite"):
+        out = client.get(f"/v1/workspace/event-logs/{log['id']}/ocel", params={"format": format}, headers=headers)
+        assert out.status_code == 200, out.text
+        assert out.headers["content-disposition"] == f"attachment; filename*=UTF-8''acquisti.{format}"
+        assert read_ocel(f"a.{format}", out.content) == read_ocel("a.json", OCEL)
+    # Un altro cliente non vede il log, neanche per scaricarlo.
+    assert client.get(f"/v1/workspace/event-logs/{log['id']}/ocel", headers=_tenant()).status_code == 404
+
+
+def test_a_process_drawn_from_an_object_log_has_its_own_object_log(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers), OCEL, "acquisti.json").json()
+    address = f"/v1/workspace/event-logs/{log['id']}"
+    assert client.post(f"{address}/mapping", json={"mapping": OCEL_MAPPING}, headers=headers).status_code == 200
+    drawn = client.post(f"{address}/processes", json={"name": "Ordini"}, headers=headers)
+    assert drawn.status_code == 201, drawn.text
+    part = drawn.json()["event_log"]
+    assert (part["format"], part["name"], part["row_count"], part["status"]) == ("ocel-json", "acquisti.json", 5, "mapped")
+    assert part["columns"] == log["columns"]
+
+
+def test_a_table_leaves_as_an_object_log_only_after_its_columns_are_chosen(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log = _upload(client, headers, process_id).json()
+    address = f"/v1/workspace/event-logs/{log['id']}"
+    assert client.get(f"{address}/ocel", headers=headers).status_code == 409
+    assert client.post(f"{address}/mapping", json={"mapping": MAPPING}, headers=headers).status_code == 200
+    out = client.get(f"{address}/ocel", headers=headers)
+    assert out.status_code == 200
+    assert list(read_ocel("a.json", out.content).object_types) == ["Ordine · Riga"]
+
+
+@pytest.mark.parametrize(("name", "payload"), [
+    ("a.xml", b"<html/>"), ("a.sqlite", b"SQLite format 3\x00 rotto"), ("a.json", b'{"clienti": [1]}'),
+])
+def test_a_file_that_is_not_an_object_log_is_refused_with_the_reason(client, name, payload):
+    headers = _tenant()
+    refused = _upload(client, headers, _process(client, headers), payload, name)
+    assert refused.status_code == 415
+    assert "OCEL" in refused.text or "SQLite" in refused.text
+
+
+def test_an_object_log_has_no_separator_and_its_case_is_an_object(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers), OCEL, "acquisti.json").json()
+    address = f"/v1/workspace/event-logs/{log['id']}"
+    assert client.get(f"{address}/preview", params={"delimiter": ";"}, headers=headers).status_code == 422
+    wrong = client.post(f"{address}/mapping", json={"mapping": {**OCEL_MAPPING, "case_id": ["po_creator"]}}, headers=headers)
+    assert wrong.status_code == 422
+    assert "tipo di oggetto" in wrong.text

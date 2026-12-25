@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { http, httpUpload } from "@/lib/http";
+import { http, httpBlob, httpUpload } from "@/lib/http";
 
 import {
   comparisonSchema,
@@ -15,6 +15,11 @@ import {
   eventLogTemplateListSchema,
   eventLogTemplateSchema,
   uploadedEventLogSchema,
+  savedLinkedTablesSchema,
+  tableColumnsListSchema,
+  type LinkedTablesChoices,
+  type SavedLinkedTables,
+  type TableColumns,
   type ApplyMappingInput,
   type ColumnMapping,
   type Comparison,
@@ -43,11 +48,78 @@ const MB = 1024 * 1024;
 /** Sotto questa misura comprimere non fa guadagnare tempo. */
 const COMPRESSED_FROM_MB = 4;
 
+/** I file che si caricano come event log. Uno già compresso (`.gz`) si apre all'arrivo. */
+const LOG_ONLY = /\.(xes|json|jsonocel|xml|xmlocel|sqlite|sqlite3)(\.gz)?$|\.(csv|tsv|txt)\.gz$/i;
+export const EVENT_LOG_FILES = ".csv,.tsv,.txt,.xes,.json,.jsonocel,.xml,.xmlocel,.sqlite,.sqlite3,.gz";
+
+/** Un file che per DeliR può essere solo un event log, non un documento. */
+export function isOnlyEventLog(name: string): boolean {
+  return LOG_ONLY.test(name);
+}
+
+const TABLES_ONLY = /\.(csv|tsv|txt)$/i;
+const MAX_TABLES = 20;
+
+/** Perché questi file non si possono collegare, o null se si può. */
+export function tablesProblem(files: Pick<File, "name" | "size">[]): "notTables" | "tooMany" | "tooLarge" | null {
+  if (!files.every((file) => TABLES_ONLY.test(file.name))) return "notTables";
+  if (files.length > MAX_TABLES) return "tooMany";
+  return files.reduce((total, file) => total + file.size, 0) > MAX_LOG_MB * MB ? "tooLarge" : null;
+}
+
+/** L'inizio del file basta a riconoscere le colonne; si taglia a fine riga. */
+const HEAD_BYTES = 64 * 1024;
+
+async function headOf(file: File): Promise<Blob> {
+  if (file.size <= HEAD_BYTES) return file;
+  const bytes = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+  const wide = bytes[0] === 0xff || bytes[0] === 0xfe;
+  const end = bytes.lastIndexOf(10);
+  // In UTF-16 la fine riga occupa due byte: si tiene un numero pari di byte.
+  return new Blob([bytes.slice(0, wide || end < 0 ? HEAD_BYTES : end + 1)]);
+}
+
+export async function fetchTableColumns(files: File[]): Promise<TableColumns[]> {
+  const body = new FormData();
+  for (const file of files) body.append("files", await headOf(file), file.name);
+  return tableColumnsListSchema.parse(await httpUpload<unknown>(`${BASE}/event-log-tables/columns`, body));
+}
+
+export async function fetchLinkedTables(eventLogId: string): Promise<SavedLinkedTables> {
+  return savedLinkedTablesSchema.parse(await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/tables`));
+}
+
+export async function uploadLinkedTables(processId: string, files: File[], choices: LinkedTablesChoices, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
+  const body = new FormData();
+  const packed = files.some((file) => file.size > COMPRESSED_FROM_MB * MB) && typeof CompressionStream !== "undefined";
+  if (packed) body.append("compression", "gzip");
+  for (const file of files) body.append("files", packed ? await gzipped(file) : file, file.name);
+  body.append("choices", JSON.stringify(choices));
+  return uploadedEventLogSchema.parse(await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-log-tables`, body, onProgress));
+}
+
+/** Gli stessi file con altri collegamenti: nasce un log nuovo, quello di prima resta. */
+export async function changeLinkedTables(eventLogId: string, choices: LinkedTablesChoices): Promise<UploadedEventLog> {
+  return uploadedEventLogSchema.parse(await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/tables`, { method: "POST", body: choices }));
+}
+
+/** Un log di un altro processo del progetto, usato anche in questo. */
+export async function shareEventLog(processId: string, eventLogId: string): Promise<EventLog> {
+  return eventLogSchema.parse(await http<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs/shared`, { method: "POST", body: { event_log_id: eventLogId } }));
+}
+
+function gzipped(file: File): Promise<Blob> {
+  return new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+}
+
 /** Un log grande parte compresso: pesa un decimo e passa dai proxy che fermano gli invii oltre 100 MB. */
 export async function eventLogUploadForm(file: File): Promise<FormData> {
   const body = new FormData();
-  if (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined") {
-    const packed = await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  if (/\.gz$/i.test(file.name)) {
+    body.append("compression", "gzip");
+    body.append("file", file, file.name.replace(/\.gz$/i, ""));
+  } else if (file.size > COMPRESSED_FROM_MB * MB && typeof CompressionStream !== "undefined") {
+    const packed = await gzipped(file);
     body.append("compression", "gzip");
     body.append("file", packed, file.name);
   } else {
@@ -62,7 +134,7 @@ const MAX_XES_MB = 25;
 
 /** Il limite superato dal file, in MB, o null se si puo' caricare. */
 export function exceededLimit(file: Pick<File, "name" | "size">): number | null {
-  const limit = file.name.toLowerCase().endsWith(".xes") ? MAX_XES_MB : MAX_LOG_MB;
+  const limit = /\.xes(\.gz)?$/i.test(file.name) ? MAX_XES_MB : MAX_LOG_MB;
   return file.size > limit * MB ? limit : null;
 }
 
@@ -94,6 +166,18 @@ export async function fetchEventLogPreview(eventLogId: string, delimiter?: Delim
   return eventLogPreviewSchema.parse(raw);
 }
 
+export const OCEL_DOWNLOADS = ["json", "xml", "sqlite"] as const;
+export type OcelDownload = (typeof OCEL_DOWNLOADS)[number];
+
+export async function downloadOcel(log: Pick<EventLog, "id" | "name">, format: OcelDownload): Promise<void> {
+  const url = URL.createObjectURL(await httpBlob(`${BASE}/event-logs/${encodeURIComponent(log.id)}/ocel?format=${format}`));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${log.name.replace(/\.[^.]+$/, "")}.${format}`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /** L'analisi pronta, oppure - per un file grande - il log con la sua analisi avviata (`job`). */
 export async function applyEventLogMapping(eventLogId: string, input: ApplyMappingInput): Promise<EventLogAnalysis | EventLog> {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/mapping`, {
@@ -104,6 +188,7 @@ export async function applyEventLogMapping(eventLogId: string, input: ApplyMappi
       delimiter: input.delimiter,
       activity_matches: input.activityMatches,
       resource_matches: input.resourceMatches,
+      seen_mapped_at: input.seenMappedAt,
     },
   });
   return z.union([eventLogAnalysisSchema, eventLogSchema]).parse(raw);

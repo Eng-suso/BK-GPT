@@ -90,13 +90,23 @@ export function usePlayhead(engine: ReplayEngine | null): number {
     if (!engine) return;
     // subscribeTick fires immediately, so a fresh engine resets `t` on its own.
     let last = 0;
-    return engine.subscribeTick((tNow) => {
-      const now = performance.now();
-      if (now - last >= 100 || tNow === 0 || tNow >= engine.durationSec) {
-        last = now;
-        setT(tNow);
-      }
+    let pending: number | undefined;
+    const show = () => {
+      window.clearTimeout(pending);
+      pending = undefined;
+      last = performance.now();
+      setT(engine.now);
+    };
+    const unsubscribe = engine.subscribeTick((tNow) => {
+      const wait = 100 - (performance.now() - last);
+      if (wait <= 0 || tNow === 0 || tNow >= engine.durationSec) show();
+      // A paused engine sends no further tick: without this the last seek would never show.
+      else pending ??= window.setTimeout(show, wait);
     });
+    return () => {
+      window.clearTimeout(pending);
+      unsubscribe();
+    };
   }, [engine]);
 
   return t;

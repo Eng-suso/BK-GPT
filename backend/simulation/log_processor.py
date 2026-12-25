@@ -371,8 +371,8 @@ def _warm_summary(
         run_end=run_end,
         duration=max(1.0, run_end - run_start),
     )
-    work = sum(max(0.0, ev.end - ev.start) for ev in events)
-    kept = sum(max(0.0, ev.end - ev.start) for ev in measured)
+    work = sum(ev.worked for ev in events)
+    kept = sum(ev.worked for ev in measured)
     share = kept / work if work > 0 else 1.0
     cases = len(by_case)
     total = float(summary["cost"]["total"]) * share
@@ -449,8 +449,8 @@ def _build_summary(
         last_end = max(ev.end for ev in case_events)
         cycle = max(0.0, last_end - first_enable)
         cycles.append(cycle)
-        waits.append(sum(max(0.0, ev.start - ev.enable) for ev in case_events))
-        procs.append(sum(max(0.0, ev.end - ev.start) for ev in case_events))
+        waits.append(sum(ev.waited for ev in case_events))
+        procs.append(sum(ev.worked for ev in case_events))
         case_cycle_total += cycle
     cycles.sort()
     waits.sort()
@@ -483,8 +483,8 @@ def _build_summary(
 
     by_activity_out: list[dict] = []
     for name, act_events in by_activity.items():
-        act_waits = sorted(max(0.0, ev.start - ev.enable) for ev in act_events)
-        act_procs = sorted(max(0.0, ev.end - ev.start) for ev in act_events)
+        act_waits = sorted(ev.waited for ev in act_events)
+        act_procs = sorted(ev.worked for ev in act_events)
         spans = [(ev.enable, ev.start) for ev in act_events]
         queue_avg, queue_max = _time_weighted_queue(spans, run_start, run_end)
         act_wait_total = sum(act_waits)
@@ -492,7 +492,7 @@ def _build_summary(
         act_pools = {pool_key(ev.resource) for ev in act_events}
         act_utilization = max((util_by_pool.get(p, 0.0) for p in act_pools), default=0.0)
         affected_cases = {
-            ev.case_id for ev in act_events if (ev.start - ev.enable) > _QUEUE_EPSILON_SEC
+            ev.case_id for ev in act_events if ev.waited > _QUEUE_EPSILON_SEC
         }
         prosimos_row = task_rows.get(name, {})
         by_activity_out.append(
@@ -597,7 +597,7 @@ def _diagnose_bottleneck(
     best: dict | None = None
     for row in by_activity_out:
         act_events = by_activity.get(row["name"], [])
-        act_wait_total = sum(max(0.0, ev.start - ev.enable) for ev in act_events)
+        act_wait_total = sum(ev.waited for ev in act_events)
         act_pools = {pool_key(ev.resource) for ev in act_events}
         act_utilization = max((util_by_pool.get(p, 0.0) for p in act_pools), default=0.0)
 
@@ -751,7 +751,7 @@ def _build_replay(
     # the curve converge to summary.cost.total rather than to a wall-clock recompute.
     wall_proc_total: dict[str, float] = defaultdict(float)
     for ev in events:
-        wall_proc_total[ev.activity] += max(0.0, ev.end - ev.start)
+        wall_proc_total[ev.activity] += ev.worked
     finished = sorted(events, key=lambda ev: ev.end)
     g_cost = [0.0] * points
     acc = 0.0
@@ -761,7 +761,7 @@ def _build_replay(
         while ptr < len(finished) and finished[ptr].end <= t:
             ev = finished[ptr]
             denom = wall_proc_total.get(ev.activity) or 1.0
-            share = max(0.0, ev.end - ev.start) / denom
+            share = ev.worked / denom
             acc += activity_cost.get(ev.activity, 0.0) * share
             ptr += 1
         g_cost[i] = round(acc, 2)

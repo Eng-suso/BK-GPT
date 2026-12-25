@@ -1,11 +1,13 @@
 """Import degli event log reali sui processi (SIM-15) e template di mapping."""
 
 import gzip
+import json
 import zlib
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, cast, get_args
+from urllib.parse import quote
 
 from fastapi import (
     APIRouter,
@@ -16,6 +18,8 @@ from fastapi import (
     Response,
     UploadFile,
 )
+from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from backend.api.route_limits import limited
@@ -25,12 +29,15 @@ from backend.eventlog.amounts import Tolerance
 from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS
 from backend.eventlog.documents import MAX_KINDS, DocumentKind, Finding
 from backend.eventlog.fidelity import MappedLogNotFound, fidelity_against_runs
+from backend.eventlog.linked_tables import MAX_TABLES, LinkedTables
 from backend.eventlog.links import Finding as LinkFinding
 from backend.eventlog.mapping import MappingError
+from backend.eventlog.ocel_writing import OcelFormat
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
     diagnostics,
     timings,
+    EVENT_LOG_TOO_LARGE,
     MAX_EVENT_LOG_BYTES,
     EventLogNotFound,
     EventLogTooLarge,
@@ -41,9 +48,15 @@ from backend.eventlog.service import (
     conformance_cases,
     document_cases,
     documents,
+    export_ocel,
+    linked_tables_of,
     measured_parameters,
     preview_event_log,
+    relink_tables,
+    share_event_log,
+    table_columns,
     upload_event_log,
+    upload_linked_tables,
 )
 from backend.rate_limits import FILE_SLOTS, UPLOAD
 from backend.eventlog.timings import MAX_PAIRS, Population
@@ -52,6 +65,7 @@ from backend.schemas.eventlog import (
     ChooseLinkRequest,
     ConformanceCasesResponse,
     Delimiter,
+    LinkedTablesResponse,
     DocumentCasesResponse,
     MAX_MORE_COLUMNS,
     DrawingDetail,
@@ -71,6 +85,8 @@ from backend.schemas.eventlog import (
     MeasuredParametersResponse,
     ProcessLinksResponse,
     SaveEventLogTemplateRequest,
+    ShareEventLogRequest,
+    TableColumnsResponse,
     UploadedEventLogResponse,
 )
 from backend.security import require_principal
@@ -92,7 +108,7 @@ class _UploadForm:
     delimiter: Delimiter | None
     compressed: bool
 
-    def payload(self) -> bytes:
+    def payload(self, limit: int = MAX_EVENT_LOG_BYTES + 1) -> bytes:
         """Il file com'era sul computer di chi lo carica, al piu' un byte oltre il limite.
 
         Il browser comprime i log grandi: pesano un decimo, e passano dai proxy che
@@ -100,10 +116,10 @@ class _UploadForm:
         fatto per esplodere si ferma li'.
         """
         if not self.compressed:
-            return self.file.file.read(MAX_EVENT_LOG_BYTES + 1)
+            return self.file.file.read(limit)
         try:
             with gzip.GzipFile(fileobj=self.file.file, mode="rb") as opened:
-                return opened.read(MAX_EVENT_LOG_BYTES + 1)
+                return opened.read(limit)
         except (OSError, EOFError, zlib.error) as exc:
             raise HTTPException(status_code=422, detail="Il file è arrivato incompleto: caricalo di nuovo.") from exc
 
@@ -123,6 +139,32 @@ async def _upload_form(request: Request) -> AsyncIterator[_UploadForm]:
         yield _UploadForm(
             cast(UploadFile, file), cast(Delimiter | None, delimiter), compressed=form.get("compression") == "gzip"
         )
+
+
+@dataclass(frozen=True, slots=True)
+class _TablesForm:
+    files: list[tuple[str, bytes]]
+    choices: str | None
+
+
+async def _tables_form(request: Request) -> AsyncIterator[_TablesForm]:
+    """Le tabelle da collegare, lette a mano per lo stesso motivo di ``_upload_form``."""
+    async with request.form(max_files=MAX_TABLES, max_fields=2) as form:
+        compressed = form.get("compression") == "gzip"
+        room = MAX_EVENT_LOG_BYTES
+        files: list[tuple[str, bytes]] = []
+        for file in form.getlist("files"):
+            if not isinstance(file, StarletteUploadFile):
+                continue
+            content = await run_in_threadpool(_UploadForm(cast(UploadFile, file), None, compressed).payload, room + 1)
+            room -= len(content)
+            if room < 0:
+                raise HTTPException(status_code=413, detail=EVENT_LOG_TOO_LARGE)
+            files.append((clean_filename(file.filename), content))
+        if not files:
+            raise HTTPException(status_code=422, detail="Scegli le tabelle da caricare.")
+        choices = form.get("choices")
+        yield _TablesForm(files, choices if isinstance(choices, str) else None)
 
 
 _UPLOAD_BODY = {
@@ -168,7 +210,7 @@ def upload_process_event_log(
     response: Response,
     form: _UploadForm = Depends(_upload_form),
 ) -> UploadedEventLogResponse:
-    """Carica un CSV o XES: lo conserva e restituisce colonne, separatore e prime righe."""
+    """Carica un CSV, un XES o un OCEL 2.0 (JSON, XML, SQLite): lo conserva e restituisce colonne, separatore e prime righe."""
     payload = form.payload()
     try:
         uploaded = upload_event_log(process_id, clean_filename(form.file.filename), payload, form.delimiter)
@@ -181,6 +223,108 @@ def upload_process_event_log(
     if not uploaded.created:
         response.status_code = 200
     return uploaded
+
+
+_TABLES_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["files"],
+                    "properties": {
+                        "files": {"type": "array", "items": {"type": "string", "format": "binary"}, "maxItems": MAX_TABLES},
+                        "compression": {"type": "string", "enum": ["gzip"]},
+                        "choices": {"type": "string", "description": "LinkedTables in JSON"},
+                    },
+                }
+            }
+        },
+    }
+}
+
+
+@router.post(
+    "/event-log-tables/columns", dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))], openapi_extra=_TABLES_BODY
+)
+def read_table_columns(form: _TablesForm = Depends(_tables_form)) -> list[TableColumnsResponse]:
+    """Le colonne di ogni tabella da collegare. Non conserva niente: basta l'inizio di ogni file."""
+    try:
+        return table_columns(form.files)
+    except EventLogFileError as exc:
+        raise HTTPException(status_code=415, detail=str(exc)) from exc
+
+
+@router.post(
+    "/processes/{process_id}/event-log-tables",
+    response_model=UploadedEventLogResponse,
+    status_code=201,
+    dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))],
+    openapi_extra=_TABLES_BODY,
+)
+def upload_process_tables(
+    process_id: str, response: Response, form: _TablesForm = Depends(_tables_form)
+) -> UploadedEventLogResponse:
+    """Carica piu' tabelle collegate da un codice e ne fa un solo log a oggetti."""
+    return _joined(response, form.choices, lambda choices: upload_linked_tables(process_id, form.files, choices), _PROCESS_NOT_FOUND)
+
+
+@router.get("/event-logs/{event_log_id}/tables")
+def read_linked_tables(event_log_id: str) -> LinkedTablesResponse:
+    """Le tabelle di un log e le scelte con cui sono collegate."""
+    try:
+        return linked_tables_of(event_log_id)
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except EventLogFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/event-logs/{event_log_id}/tables", status_code=201, dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))]
+)
+def change_linked_tables(event_log_id: str, request: dict[str, Any], response: Response) -> UploadedEventLogResponse:
+    """Gli stessi file con altre scelte: nasce un log nuovo, e quello di prima resta con le sue analisi."""
+    return _joined(response, json.dumps(request), lambda choices: relink_tables(event_log_id, choices), _LOG_NOT_FOUND)
+
+
+def _joined(
+    response: Response, written: str | None, join: Callable[[LinkedTables], UploadedEventLogResponse | None], not_found: str
+) -> UploadedEventLogResponse:
+    try:
+        uploaded = join(LinkedTables.model_validate_json(written or ""))
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=_said(exc)) from exc
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=not_found) from exc
+    except EventLogTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except (EventLogFileError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if uploaded is None:
+        raise HTTPException(status_code=404, detail=not_found)
+    if not uploaded.created:
+        response.status_code = 200
+    return uploaded
+
+
+def _said(exc: ValidationError) -> str:
+    """Le nostre frasi, senza la struttura interna di chi controlla i dati."""
+    ours = [str(error["ctx"]["error"]) for error in exc.errors() if error["type"] == "value_error"]
+    return ". ".join(ours) if ours else "Le scelte sulle tabelle non sono valide."
+
+
+@router.post("/processes/{process_id}/event-logs/shared", status_code=201)
+def use_project_event_log(process_id: str, request: ShareEventLogRequest, response: Response) -> EventLogResponse:
+    """Usa in questo processo un log gia' caricato in un altro processo del progetto."""
+    shared = share_event_log(process_id, request.event_log_id)
+    if shared is None:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND)
+    log, created = shared
+    if not created:
+        response.status_code = 200
+    return log
 
 
 @router.get("/processes/{process_id}/event-logs")
@@ -252,7 +396,7 @@ def apply_event_log_mapping(
         if isinstance(applied, EventLogResponse):
             response.status_code = 202
         return applied
-    except storage.JobRunning as exc:
+    except (storage.JobRunning, storage.MappingChanged) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except EventLogNotFound as exc:
         raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
@@ -416,6 +560,18 @@ def list_event_log_document_cases(
     """I casi in cui fra due documenti succede ``finding``, con le righe che lo provano."""
     with _choices_on_log():
         return document_cases(event_log_id, **choices, pair=pair, finding=finding, offset=offset, limit=limit)
+
+
+@router.get("/event-logs/{event_log_id}/ocel")
+def export_event_log_ocel(event_log_id: str, format: OcelFormat = Query("json")) -> Response:
+    """Il log nello standard OCEL 2.0, per aprirlo in un altro strumento."""
+    with _choices_on_log():
+        export = export_ocel(event_log_id, format)
+    return Response(content=export.file.content, media_type=export.file.media_type, headers={
+        # Il nome del file del cliente puo' avere accenti: nell'intestazione entrano solo codificati.
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(export.filename)}",
+        "X-Content-SHA256": export.file.sha256,
+    })
 
 
 @router.get("/event-logs/{event_log_id}/groups")

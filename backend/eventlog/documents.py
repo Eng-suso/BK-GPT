@@ -330,9 +330,7 @@ class _Matcher:
             raise UnknownChoice("Ogni passo può comparire una volta sola: un documento diverso dall'altro e dal suo annullamento.")
 
     def _cell(self, event: CanonicalEvent, column: int | None) -> str:
-        if column is None or not event.source_row:
-            return ""
-        return self._table.rows[event.source_row - 2][column].strip()
+        return self._table.cell(event, column) if column is not None else ""
 
     def _read(self, events: list[CanonicalEvent], column: int | None) -> tuple[_Stack, ...]:
         stacks = tuple(_Stack() for _ in self.kinds)
@@ -408,15 +406,14 @@ class _Matcher:
             for event in events:
                 if event.activity in chosen and event.source_row:
                     by_kind[event.activity].append(event)
-                    row = self._table.rows[event.source_row - 2]
                     for position, seen in values.items():
-                        seen.add(row[position])
+                        seen.add(self._cell(event, position))
             repeated += [group for group in by_kind.values() if len(group) > 1]
         own: list[str] = []
         flat: list[str] = []
         decimals: set[str] = set()
         for position, seen in values.items():
-            texts = {text.strip() for text in seen} - {""}
+            texts = seen - {""}
             if len(texts) < 2 or any(parse_number(text, mapping.numbers) is None for text in texts):
                 continue
             if any(mapping.numbers.decimal in text for text in texts):

@@ -124,7 +124,7 @@ class MapBox(BaseModel):
     h: float = Field(ge=40, le=4_000, allow_inf_nan=False)
 
 
-MapView = Literal["area", "macro", "dependencies", "map", "chain"]
+MapView = Literal["area", "macro", "dependencies", "map", "chain", "inside"]
 
 
 class SaveMapLayoutRequest(BaseModel):

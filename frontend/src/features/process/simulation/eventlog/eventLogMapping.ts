@@ -1,4 +1,4 @@
-import type { AttributeColumn, AttributeType, ColumnMapping } from "./eventLogTypes";
+import type { AttributeColumn, AttributeType, ColumnMapping, LifecycleValue, ObjectColumn } from "./eventLogTypes";
 
 /**
  * La bozza del mapping che il wizard modifica, e la sua traduzione nel
@@ -19,13 +19,17 @@ export type MappingDraft = {
   enable: string;
   timestamp: string;
   lifecycle: string;
-  /** Il secondo documento, quando un caso ne ha piu' d'uno: le fatture di un ordine. */
-  document: string;
+  /** I valori del ciclo di vita a cui il consulente ha dato un significato. */
+  lifecycleValues: LifecycleValue[];
   resource: string;
   role: string;
   cost: string;
   caseAttributes: AttributeColumn[];
   eventAttributes: AttributeColumn[];
+  /** Le altre cose a cui un evento si riferisce: fatture, fornitori, macchinari. */
+  objects: ObjectColumn[];
+  /** L'oggetto di cui ogni caso tiene distinti i percorsi; vuoto = un percorso solo. */
+  separate: string;
   pattern: string;
   timezone: string;
   decimal: "." | ",";
@@ -40,9 +44,12 @@ export type MappingDraft = {
   dropCutCases: boolean;
 };
 
-export type DraftIssue = "caseId" | "activity" | "end" | "timestamp" | "attributeName" | "attributeNameDuplicate";
+export type DraftIssue = "caseId" | "activity" | "end" | "timestamp" | "attributeName" | "attributeNameDuplicate" | "objectName" | "objectNameDuplicate";
 
 export const DEFAULT_TIMEZONE = "Europe/Rome";
+
+/** Il separatore con cui il backend unisce le colonne del caso (`ColumnMapping.joiner`). */
+const CASE_JOINER = " · ";
 
 export function emptyDraft(): MappingDraft {
   return {
@@ -54,12 +61,14 @@ export function emptyDraft(): MappingDraft {
     enable: "",
     timestamp: "",
     lifecycle: "",
-    document: "",
+    lifecycleValues: [],
     resource: "",
     role: "",
     cost: "",
     caseAttributes: [],
     eventAttributes: [],
+    objects: [],
+    separate: "",
     pattern: "",
     timezone: DEFAULT_TIMEZONE,
     decimal: ".",
@@ -83,12 +92,14 @@ export function draftFromMapping(mapping: ColumnMapping): MappingDraft {
     enable: mapping.enable ?? "",
     timestamp: mapping.timestamp ?? "",
     lifecycle: mapping.lifecycle ?? "",
-    document: mapping.document ?? "",
+    lifecycleValues: (mapping.lifecycle_values ?? []).map((one) => ({ ...one })),
     resource: mapping.resource ?? "",
     role: mapping.role ?? "",
     cost: mapping.cost ?? "",
     caseAttributes: mapping.case_attributes.map((a) => ({ ...a })),
     eventAttributes: mapping.event_attributes.map((a) => ({ ...a })),
+    objects: (mapping.objects ?? []).map((one) => ({ ...one })),
+    separate: mapping.separate ?? "",
     pattern: mapping.timestamps.pattern ?? "",
     timezone: mapping.timestamps.timezone,
     decimal: mapping.numbers.decimal,
@@ -113,7 +124,6 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     enable: interval ? orNull(draft.enable) : null,
     timestamp: interval ? null : orNull(draft.timestamp),
     lifecycle: interval ? null : orNull(draft.lifecycle),
-    ...(draft.document ? { document: draft.document } : {}),
     resource: orNull(draft.resource),
     role: orNull(draft.role),
     cost: orNull(draft.cost),
@@ -121,6 +131,9 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     event_attributes: draft.eventAttributes,
     timestamps: { pattern: orNull(draft.pattern), timezone: draft.timezone || DEFAULT_TIMEZONE },
     numbers: { decimal: draft.decimal, thousands: draft.thousands },
+    ...(!interval && draft.lifecycle && draft.lifecycleValues.length ? { lifecycle_values: draft.lifecycleValues } : {}),
+    ...(draft.objects.length ? { objects: draft.objects } : {}),
+    ...(draft.separate ? { separate: draft.separate } : {}),
     ...(draft.mergeRepeated ? { merge_repeated: true } : {}),
     ...(draft.keepIdentical ? { keep_identical: true } : {}),
     ...(draft.since || draft.until ? { period: { since: orNull(draft.since), until: orNull(draft.until) } } : {}),
@@ -139,6 +152,10 @@ export function draftIssues(draft: MappingDraft): DraftIssue[] {
   if (attributes.some((a) => !a.name.trim())) issues.push("attributeName");
   const names = attributes.map((a) => a.name.trim()).filter(Boolean);
   if (new Set(names).size !== names.length) issues.push("attributeNameDuplicate");
+  if (draft.objects.some((one) => !one.name.trim())) issues.push("objectName");
+  // Il caso è un oggetto anche lui, con il nome delle sue colonne.
+  const objects = [draft.caseId.join(CASE_JOINER), ...draft.objects.map((one) => one.name.trim())].filter(Boolean);
+  if (new Set(objects).size !== objects.length) issues.push("objectNameDuplicate");
   return issues;
 }
 
@@ -150,13 +167,14 @@ export function toTemplateMapping(draft: MappingDraft): ColumnMapping {
 /** Le colonne che il mapping usa: per segnalarle nell'anteprima. */
 export function usedColumns(draft: MappingDraft): Set<string> {
   const mapping = toColumnMapping(draft);
-  const single = [mapping.start, mapping.enable, mapping.end, mapping.timestamp, mapping.lifecycle, mapping.document, mapping.resource, mapping.role, mapping.cost];
+  const single = [mapping.start, mapping.enable, mapping.end, mapping.timestamp, mapping.lifecycle, mapping.resource, mapping.role, mapping.cost];
   return new Set([
     ...mapping.case_id,
     ...mapping.activity,
     ...single.filter((value): value is string => Boolean(value)),
     ...mapping.case_attributes.map((a) => a.column),
     ...mapping.event_attributes.map((a) => a.column),
+    ...(mapping.objects ?? []).map((one) => one.column),
   ]);
 }
 

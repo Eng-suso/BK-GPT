@@ -10,9 +10,9 @@ describe("event log import suggestions", () => {
   });
 
   it("prefills the linked document when the file names one", () => {
-    expect(suggestColumns(["Ordine", "Fattura", "Passo", "Momento"])).toMatchObject({ caseId: ["Ordine"], document: "Fattura", timestamp: "Momento" });
-    expect(suggestColumns(["Ordine", "Fattura", "Consegna", "Passo"]).document).toBe("");
-    expect(suggestColumns(["Ordine", "Passo"]).document).toBe("");
+    expect(suggestColumns(["Ordine", "Fattura", "Passo", "Momento"])).toMatchObject({ caseId: ["Ordine"], objects: [{ column: "Fattura", name: "Fattura" }], timestamp: "Momento" });
+    expect(suggestColumns(["Ordine", "Fattura", "Consegna", "Passo"]).objects).toEqual([]);
+    expect(suggestColumns(["Ordine", "Passo"]).objects).toEqual([]);
   });
 
   it("detects clear date formats and requests a choice for ambiguous dates", () => {

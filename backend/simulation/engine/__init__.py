@@ -77,6 +77,16 @@ class LogEvent:
     # Gli attributi che il motore scrive accanto all'evento (del caso o
     # dell'evento): il valore del caso a quell'evento, come testo.
     attributes: dict[str, str] = field(default_factory=dict)
+    # Secondi fra inizio e fine in cui il lavoro era sospeso. Solo i log reali li registrano: e' attesa, non lavoro.
+    paused: float = 0.0
+
+    @property
+    def waited(self) -> float:
+        return max(0.0, self.start - self.enable) + self.paused
+
+    @property
+    def worked(self) -> float:
+        return max(0.0, self.end - self.start - self.paused)
 
 
 def after_warmup(events: list[LogEvent], warmup_cases: int) -> list[LogEvent]:

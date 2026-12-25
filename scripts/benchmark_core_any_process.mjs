@@ -1,7 +1,9 @@
 /**
  * Lo stesso percorso su un processo qualsiasi, ripetuto: stessi risultati, nessun doppione, nessuna scelta scritta qui.
  *
- *   node scripts/benchmark_core_any_process.mjs --file reclami.csv --file prestiti.csv --out docs/vpt/bench-core
+ *   node scripts/benchmark_core_any_process.mjs --file reclami.csv --file "ordini.json#orders" --out docs/vpt/bench-core
+ *
+ * Di un log a oggetti (OCEL 2.0) si indica dopo «#» il tipo di oggetto da analizzare: lo sceglie il consulente.
  *
  * Per ogni file due persone lavorano insieme, ognuna nel suo progetto nuovo. Ognuna rifa' le azioni che si
  * ripetono per sbaglio: il file caricato due volte, la stessa regola salvata due volte, il processo creato
@@ -26,7 +28,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "it-IT", timezoneId: "Europe/Rome" });
 await context.addInitScript((tenant) => sessionStorage.setItem("delir:session-tenant-id", tenant), args.tenant);
 
-async function work(file, who) {
+async function work(file, object, who) {
   const name = basename(file).replace(/\.\w+$/, "");
   const page = await context.newPage();
   page.setDefaultTimeout(LONG);
@@ -43,8 +45,8 @@ async function work(file, who) {
     const url = await newProcess(page, args.app, `${name} ${who} ${Date.now()}`, name);
     const panel = `${url}/simulation?panel=eventLog`;
     await page.goto(panel);
-    read.recognized = await uploadLog(page, dock, file, LONG);
-    await applyMapping(dock, results, LONG);
+    read.recognized = await uploadLog(page, dock, file, LONG, object);
+    await applyMapping(dock, results, LONG, object);
     read.quality = flat([await results.innerText()])[0];
 
     // Lo stesso file un'altra volta: ritrova il log, con la sua analisi.
@@ -53,7 +55,7 @@ async function work(file, who) {
     await logs.first().waitFor();
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), dock.getByRole("button", { name: "Carica event log" }).first().click()]);
     await chooser.setFiles(file);
-    await dock.getByRole("button", { name: /Colonne$/ }).waitFor();
+    await dock.getByRole("button", { name: object ? /Oggetto da analizzare$/ : /Colonne$/ }).waitFor();
     await page.goto(panel);
     await logs.first().waitFor();
     twice.logs = await logs.count();
@@ -137,13 +139,14 @@ async function work(file, who) {
   return { read, twice, errors };
 }
 
-const report = await Promise.all(args.file.map(async (file) => {
+const report = await Promise.all(args.file.map(async (chosen) => {
+  const [file, object] = chosen.split("#");
   const start = performance.now();
-  const [first, second] = await Promise.all([work(file, "A"), work(file, "B")]);
+  const [first, second] = await Promise.all([work(file, object, "A"), work(file, object, "B")]);
   const different = Object.keys({ ...first.read, ...second.read }).filter((key) => !isDeepStrictEqual(first.read[key], second.read[key]));
   const single = [first, second].every(({ twice }) => twice.logs === 1 && twice.processes === 1 && twice.rules === 1 && twice.quality_unchanged);
   const errors = [...first.errors, ...second.errors];
-  return { file: basename(file), passed: single && !different.length && !errors.length, seconds: Math.round((performance.now() - start) / 1000), different, twice: [first.twice, second.twice], errors, screen: first.read };
+  return { file: basename(file), object, passed: single && !different.length && !errors.length, seconds: Math.round((performance.now() - start) / 1000), different, twice: [first.twice, second.twice], errors, screen: first.read };
 }));
 await browser.close();
 writeFileSync(`${args.out}/any-process.json`, `${JSON.stringify(report, null, 2)}\n`);

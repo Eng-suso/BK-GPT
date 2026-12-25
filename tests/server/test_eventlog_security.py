@@ -5,16 +5,18 @@ Le rotte si leggono dall'app, non da un elenco: una rotta nuova entra da sola in
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
 
 from tests.eventlog.test_eventlog_api import MAPPING
 from tests.eventlog.test_eventlog_import import ERP_CSV
+from tests.eventlog.test_linked_tables import CHOICES, FILES
 from tests.server.test_account_isolation import _client_with_project, anna, api, bruno, pytestmark, signing_key  # noqa: F401
 
 PLACES = re.compile(r"{(\w+)}")
-WORDS = ("/event-logs", "/compliance-rules", "/event-log-templates")
+WORDS = ("/event-logs", "/event-log-tables", "/compliance-rules", "/event-log-templates", "/financial-impact")
 
 
 def _routes(app) -> list[tuple[str, str]]:
@@ -39,9 +41,12 @@ def _log_of(person) -> dict[str, str]:
 #: Richieste valide: chi e' fuori deve essere fermato dal permesso, non da un modulo compilato male.
 BODIES = {
     "/mapping": {"mapping": MAPPING},
+    "/tables": CHOICES,
+    "/event-logs/shared": {"event_log_id": "elog_1"},
     "/processes": {"name": "Copia", "detail": "balanced"},
     "/compliance/interpret": {"sentence": "non si paga senza approvazione"},
     "/compliance-rules": {"revision": 0, "rules": []},
+    "/financial-impact": {"revision": 0, "items": []},
 }
 PARAMS = {"rule_id": "r1", "case_id": "1", "pair": 0, "finding": "only", "result_id": 1, "run_ids": 1}
 
@@ -51,6 +56,8 @@ def _ask(client, method: str, path: str, ids: dict[str, str], headers: dict[str,
     body = next((body for ending, body in BODIES.items() if path.endswith(ending)), None)
     if method == "POST" and path.endswith("/{process_id}/event-logs"):
         return client.request(method, url, files={"file": ("erp.csv", ERP_CSV.encode(), "text/csv")}, headers=headers)
+    if path.endswith("/event-log-tables"):
+        return client.request(method, url, files=[("files", one) for one in FILES], data={"choices": json.dumps(CHOICES)}, headers=headers)
     return client.request(method, url, params=PARAMS, json=body, headers=headers)
 
 

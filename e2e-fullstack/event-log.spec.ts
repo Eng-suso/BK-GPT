@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { chooseLogSection } from '../e2e/eventLogSection';
 import { applyMapping, newProcess, uploadLog } from '../scripts/core_screen.mjs';
 
 /**
@@ -59,6 +60,57 @@ test('un file qualsiasi diventa modello, regole, abbinamenti, diagnosi e scenari
     const logs = dock(page).getByRole('button', { name: /^pratiche/ });
     await expect(logs).toHaveCount(1);
     await logs.click();
+  });
+
+  await test.step('due consulenti cambiano le colonne insieme: il secondo lo sa, e la scelta del primo resta', async () => {
+    const other = await context.newPage();
+    await other.goto(`${url}/simulation?panel=eventLog`);
+    await dock(other).getByRole('button', { name: /^pratiche/ }).click();
+    const people = (tab: Page) => dock(tab).getByRole('combobox', { name: /^Risorsa/ });
+    const columns = async (tab: Page) => {
+      await chooseLogSection(tab, 'Colonne');
+      if (!(await people(tab).isVisible())) await dock(tab).getByText('Altri dati utili, se presenti nel file').click();
+    };
+    const choose = async (tab: Page, column: string) => {
+      await columns(tab);
+      await people(tab).selectOption(column);
+    };
+    // Tutti e due partono dallo stesso salvataggio.
+    await choose(page, 'sede');
+    await choose(other, 'nota');
+    await applyMapping(dock(page), step(page, 'Qualità e KPI'), 30_000);
+    await dock(other).getByRole('button', { name: 'Avanti' }).click();
+    await dock(other).getByRole('button', { name: 'Applica il mapping' }).click();
+    await expect(dock(other).getByText(/^Un collega, o un'altra finestra/)).toBeVisible();
+    await dock(other).getByRole('button', { name: 'Ricarica il log' }).click();
+    await columns(other);
+    await expect(people(other)).toHaveValue('sede');
+    // Dal salvataggio del collega si riparte, e la scelta resta anche ricaricando la pagina.
+    await choose(other, 'chi');
+    await applyMapping(dock(other), step(other, 'Qualità e KPI'), 30_000);
+    await other.close();
+    await page.goto(`${url}/simulation?panel=eventLog`);
+    await dock(page).getByRole('button', { name: /^pratiche/ }).click();
+    await columns(page);
+    await expect(people(page)).toHaveValue('chi');
+  });
+
+  await test.step('OC-M1: una colonna diventa un oggetto collegato, contato e conservato', async () => {
+    await dock(page).getByRole('combobox', { name: 'Aggiungi un oggetto collegato' }).selectOption('nota');
+    const results = step(page, 'Qualità e KPI');
+    await applyMapping(dock(page), results, 30_000);
+    const objects = results.getByRole('region', { name: 'Oggetti collegati' });
+    const events = CASES * 7 - UNCHECKED + COPIES;
+    const documents = CASES * 4 + COPIES;
+    const check = async () => {
+      await expect(objects.getByRole('row', { name: new RegExp(`^pratica.* ${CASES} ${events} 0$`) })).toBeVisible();
+      await expect(objects.getByRole('row', { name: `nota ${CASES * 2} ${documents} ${events - documents}` })).toBeVisible();
+      await expect(objects.getByText(`${CASES} casi con più oggetti «nota» nella stessa attività`)).toBeVisible();
+    };
+    await check();
+    await page.goto(`${url}/simulation?panel=eventLog`);
+    await dock(page).getByRole('button', { name: /^pratiche/ }).click();
+    await check();
   });
 
   let drawn = '';

@@ -18,6 +18,68 @@ Modello:
 
 ---
 
+## 2026-12-25 — OC-M2 importazione a oggetti — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Il consulente carica un log OCEL 2.0 o più tabelle collegate, sceglie da quale oggetto guardare, usa lo
+  stesso log in più processi del progetto e lo esporta in OCEL 2.0. Gli stati di un'attività (sospesa, ripresa, annullata) si leggono e si correggono.
+- Meta: conteggi uguali al riferimento → sì su Order Management, Procure to Pay, BPI 2017, BPI 2019 e Camunda Modeler. Standard in uscita → 24 vincoli
+  su 24 e rilettura con PM4Py. BPI 2017: righe con stato sconosciuto da 598.734 a 0. Numeri in `CORE-OC-BENCHMARK.md` § 6.
+- Prove di chiusura:
+  1. unità: `test_ocel.py`, `test_linked_tables.py`, `test_lifecycle.py`;
+  2. integrazione con Postgres: tutta la suite, 6.364 prove passate; frontend 1.222;
+  3. sicurezza: ogni rotta nuova senza accesso e con l'id di un'altra azienda; XML con entità, SQLite manomesso o rovinato, migliaia di tipi, celle ostili;
+  4. end-to-end: tutte le prove full-stack, con `object-log`, `linked-tables` e `lifecycle` nuove;
+  5. frontend e backend: le stesse prove usano le rotte vere, errori compresi;
+  6. persistenza: risultati identici dopo il riavvio del server; un log cancellato in un processo resta negli altri;
+  7. più consulenti: lo stesso log condiviso da molti insieme resta uno; due che cambiano le stesse scelte, il secondo è avvisato; due persone su due
+     processi interi senza differenze.
+- Review: `code-review`, 7 rilievi corretti, ognuno con la sua causa. I principali: tabelle collegate oltre 10 MB rifiutate (la risposta del lettore era
+  sette volte il file: ora si uniscono dopo la lettura, provato fino a 16 MB); limite di 27 MB invece di 200; log condiviso senza il suo file se un
+  collega lo cancellava in quel momento; elenco dei log del progetto non aggiornato.
+- La prova «ogni rotta fra due aziende» ha segnalato due rotte nuove senza una richiesta valida: aggiunte.
+- `simplify` e `security-review` a mano, senza rilievi; regole ast-grep pulite.
+- Gli schemi JSON e XSD non sono più sul sito dello standard: come si è provato è scritto in `CORE-OC-ROADMAP.md`.
+- Gate UX: `ux/OC-M2/`, desktop e mobile, aperte e lette.
+- Skill: react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review, simplify.
+- Prossimo: OC-M3, entità e legami.
+
+## 2026-12-24 — Unione delle pull request aperte (#274, #302, #305, #306, #307)
+
+- Chieste da Sohayb insieme; una sola CI sul ramo della #306. I rami delle altre sessioni non sono stati toccati.
+- #305: la migrazione 0060 partiva dalla 0058, che ha già la 0059 → ora segue la 0059. Compito `financial_impact` nel documento dei
+  fornitori; corpo valido per la sua rotta nella prova fra due account.
+- #307: dipendenza mancante in `SimulationStudio`; la prova della Review cerca il comando con il nome nuovo.
+- #274: il servizio documenti 1.43 scrive il formato 1.13, che `docling-core` 2.109 non legge → 2.110 insieme al servizio.
+
+## 2026-12-24 — ARCH-02 F3: pagina del macroprocesso — fatto
+
+- Branch: `claude/sleepy-galileo-g7a3l5`. Skill: `ui-ux-pro-max`, `frontend-developer`, `tailwind-design-system`; già caricate nella sessione
+  `react-ui-patterns`, `ui-ux-designer`, `accessibility-compliance-accessibility-audit`, `ui-visual-validator`, `code-review`, `simplify`.
+- Meta: gate UX desktop e mobile; da macroprocesso a canvas e ritorno senza perdere il punto → raggiunta. `e2e/macro-process-page.spec.ts`
+  confronta scorrimento e ingrandimento prima e dopo, con la freccia in alto e con Indietro del browser, su desktop e telefono.
+- Provato con il backend vero sui sei processi e 15 collegamenti del ciclo passivo.
+- Iterazioni: 1) titoli dei collegamenti fuori ordine per i lettori di schermo → corretti; 2) il nome di un processo non sembrava apribile →
+  freccia; 3) dopo un ritorno il tutto schermo ripartiva con l'inquadratura del riquadro piccolo → riparte intero.
+- Review: 5 rilievi, corretti con la loro prova: la proposta di dividere spariva arrivando da un macroprocesso; un aggiornamento non riuscito
+  toglieva la pagina; Indietro segnava il processo sbagliato; oltre 500 riquadri si perdevano le posizioni degli altri macroprocessi;
+  eliminando compariva «non trovato». `security-review` non serve: nessun accesso ai dati cambiato.
+- CI, Safari: al ritorno la riga era 60 px più in alto. Il punto si ripristinava prima che la mappa avesse la sua altezza → la mappa si
+  misura prima di mostrarsi e il punto si ripristina al fotogramma dopo. Riprodotto con lo schermo dell'iPhone 14 in Chromium.
+- Altre sessioni aperte (#302, #305): in comune solo `HANDOFF.md`.
+- Limiti: ADR-002 § 11. Schermate: `docs/vpt/ux/F3/`.
+
+## 2026-12-24 — Controlli del canvas, KPI e replay
+
+- Il canvas BPMN in Simulazione e Review condivide i controlli flottanti. Rimossa la riga dedicata allo zoom, mantenuta la navigazione fra le fasi. Titoli dei KPI semplificati e colore riservato ai gruppi di metriche e alle code.
+- Il replay segue le geometrie delle singole frecce. I casi vicini condividono un marker e restano sul tracciato nelle curve e attraverso i gateway. Con movimento ridotto il marker è statico sulla freccia.
+- Build riuscita. 48 test Vitest e 6 Playwright passati. Demo Prosimos 2.1 completata con 60 casi sintetici, verificata sul build locale. Schermate in `ux/canvas-controls/`.
+
+## 2026-12-24 — Event log leggibile con canvas affiancabile
+
+- Branch `feat/simulation-canvas-eventlog`, base `b5122a4f`. Skill usate `ui-ux-designer`, `frontend-dev-guidelines`, `react-ui-patterns`, `web-design-guidelines`, `ui-visual-validator`, `accessibility-compliance-accessibility-audit`.
+- Quattro gruppi di lavoro, un menu nelle viste strette e un comando per mostrare il canvas durante l'analisi. I tempi osservati usano una superficie del prodotto con enfasi sulla durata del caso. Le righe di esempio e il riuso delle impostazioni si aprono su richiesta.
+- Prova su BPI 2017 a 1440 e 390 px, anche con canvas. Schermate in `ux/event-log-layout/`. Build riuscita, 101 test Vitest e 26 test Playwright passati su Chromium desktop e mobile. La verifica mirata di selezione di un'attività con Event log aperto passa su entrambi.
+
 ## 2026-12-24 — ARCH-02 F2: i quattro limiti rimasti — fatto
 
 - Branch: `claude/sleepy-galileo-g7a3l5`. Skill (già caricate nella sessione): `react-ui-patterns`, `ui-ux-designer`,
@@ -2971,3 +3033,46 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   dal prompt). `security-review` non serve.
 - Skill: code-review, simplify.
 - Prossimo: token di `alternativa` e `fiducia` (75-76k ciascuno, deleghe a experiment e twin).
+
+## 2026-12-24 — OC-M0 log a oggetti: audit e misure di partenza — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Nessuna modifica ai motori né alle schermate.
+- Fatto: ADR-003, `CORE-OC-ROADMAP`, `-ARCHITECTURE`, `-MIGRATION`, `-BENCHMARK`, `-TEST-MATRIX`; `scripts/case_baseline.py` (risposte dei dieci
+  motori congelate e riconfrontate, in CI sul log del repository); `scripts/ocel_reference.py` (conteggi dei log a oggetti e perdita con un caso
+  solo, che chiude `VPT-07`); BPI 2027 Camunda Modeler nel catalogo, Kubernetes dichiarato holdout.
+- Misure: `CORE-OC-BENCHMARK.md`. Suite prima di iniziare (eventlog, conformità, BPMN, Knowledge Graph, evidenze, simulazione, server): 3.795
+  passati, 35 saltati.
+- Branch degli altri controllati: #305, #306 e #307 sono lavori aperti con prove rosse, bozze o conflitti. Non uniti. La #302 è entrata durante il lavoro:
+  la baseline è ricongelata dopo, e cambiano solo disegno e gruppi.
+- Gate UX: non applicabile, nessuna schermata cambiata.
+- Review: `code-review` (nei conteggi SQLite i legami da eventi non dichiarati sparivano; ruoli e cardinalità fermi ai primi 40: corretti),
+  `simplify` a mano, senza modifiche. `security-review` non serve: nessun cambio di accesso ai dati.
+- Skill: code-review, simplify.
+- Prossimo: OC-M1, dal primo passo di `CORE-OC-MIGRATION.md`.
+
+## 2026-12-24 — OC-M1 modello canonico a oggetti — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. CSV e XES passano da un log a oggetti (`eventlog/objects.py`); i motori leggono la vista per caso.
+  Il consulente indica quali altre colonne sono oggetti e ne legge quantità, eventi collegati e casi che riuniscono percorsi distinti.
+- Criteri: 1) baseline identica sui tre log; 2) proiezioni contate a mano e 25 log casuali uguali a `ocel_reference.py`; 3) legami verso oggetti che non
+  ci sono contati in `Integrity`; 4) migrazione `0061` avanti e indietro, con RLS; 5) BPI 2019 +6%, memoria uguale (`CORE-OC-BENCHMARK.md` § 5).
+- Prove di chiusura:
+  1. unità: `test_objects.py`, 43 casi;
+  2. integrazione con Postgres: 1.237 prove su event log, isolamento e server;
+  3. sicurezza: rotte senza accesso, id di un'altra azienda, colonne ostili; la tabella nuova rifiuta letture e scritture di un'altra azienda anche
+     senza filtro nella query; il ruolo dell'app non la può eliminare;
+  4. end-to-end: `e2e-fullstack/event-log.spec.ts`, dal browser a Postgres;
+  5. frontend e backend: la stessa prova usa le rotte vere; campi ed errori 409 e 422 controllati dai due lati;
+  6. persistenza: oggetti uguali dopo aver ricaricato la pagina e letti da un processo nuovo;
+  7. più consulenti: sei salvataggi insieme sullo stesso log, ne passa uno e gli altri lo sanno; più aziende insieme (`test_eventlog_load.py`).
+- Trovato e corretto: due consulenti che salvavano le colonne dello stesso log si cancellavano il lavoro in silenzio; un'intestazione molto lunga o un
+  carattere nullo nel nome di un oggetto fermava il salvataggio; la lettura era più lenta del limite.
+- CI rossa anche su `main`: nella riproduzione della simulazione l'orologio perdeva l'ultimo spostamento del cursore se arrivava entro 100 ms dal
+  precedente. Corretto in `useReplay.ts`, con una prova che prima falliva.
+- Rimandato a OC-M3: la tabella dei legami confermati (ADR-003, «Che cosa ha precisato OC-M1»).
+- Gate UX: `ux/OC-M1/`, desktop e mobile, aperte e lette.
+- Branch degli altri: #305, #306 e #307 sono entrate in `main` durante il lavoro, unite qui; la migrazione viene dopo la loro `0060`.
+- Review: `code-review` (nome di oggetto oltre 64 caratteri: corretto), `simplify` a mano senza modifiche. `security-review` a mano: il comando non parte
+  senza `origin/HEAD`; controllati permessi, RLS, contenuto ostile e limiti, nessun rilievo.
+- Skill: react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review.
+- Prossimo: OC-M2, importazione OCEL 2.0.

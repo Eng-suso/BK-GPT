@@ -276,7 +276,7 @@ def _in_product(training: list[Order], tested: list[Order], way: str, api: str) 
         "case_id": ["Ordine"], "activity": ["Passo"], "end": "Momento", "timestamps": {"pattern": "%Y-%m-%d %H:%M"},
     }
     if way == "coppie":
-        mapping["document"] = "Fattura"
+        mapping |= {"objects": [{"column": "Fattura", "name": "Fattura"}], "separate": "Fattura"}
     else:
         training, tested = ([Order(tuple((step, None) for step in order.whole()[0])) for order in ones] for ones in (training, tested))
     with Delir(api) as delir:

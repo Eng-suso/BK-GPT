@@ -40,6 +40,7 @@ from backend.api.routes.simulation import router as simulation_router
 from backend.api.routes.simulation_scenarios import router as simulation_scenarios_router
 from backend.api.routes.compliance import router as compliance_router
 from backend.api.routes.eventlog import router as eventlog_router
+from backend.api.routes.financial_impact import router as financial_impact_router
 from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
@@ -464,7 +465,7 @@ app.add_middleware(
     message=FILE_TOO_LARGE_MESSAGE,
     exceptions=[
         BodyLimit(
-            re.compile(r"/v1/workspace/processes/[^/]+/event-logs"),
+            re.compile(r"/v1/workspace/processes/[^/]+/(event-logs|event-log-tables)"),
             MAX_EVENT_LOG_BYTES + MULTIPART_MARGIN_BYTES,
             EVENT_LOG_TOO_LARGE,
         )
@@ -502,6 +503,7 @@ app.include_router(simulation_router)
 app.include_router(simulation_scenarios_router)
 app.include_router(eventlog_router)
 app.include_router(compliance_router)
+app.include_router(financial_impact_router)
 app.include_router(memory_router)
 app.include_router(usage_router)
 app.include_router(observability_router)

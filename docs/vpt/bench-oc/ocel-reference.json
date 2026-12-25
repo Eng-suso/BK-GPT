@@ -1,0 +1,701 @@
+{
+ "ocel-order-management/order-management.json": {
+  "totals": {
+   "changing_object_attributes": 20,
+   "event_relations": 147463,
+   "events": 21008,
+   "events_without_objects": 0,
+   "object_relations": 28391,
+   "object_relations_to_nowhere": 0,
+   "object_values": 18604,
+   "objects": 10840,
+   "objects_without_events": 0,
+   "repeated_event_ids": 0,
+   "repeated_event_relations": 0,
+   "repeated_object_ids": 0,
+   "repeated_object_relations": 0
+  },
+  "event_types": 11,
+  "objects_per_type": {
+   "items": 7659,
+   "orders": 2000,
+   "packages": 1128,
+   "products": 20,
+   "employees": 18,
+   "customers": 15
+  },
+  "roles": {
+   "items: item": 60935,
+   "products: product": 54697,
+   "employees: employee": 10747,
+   "orders: order": 6566,
+   "customers: customer": 4000,
+   "employees: shipper": 2567,
+   "packages: shipped package": 2567,
+   "employees: sales person": 2000,
+   "employees: packer": 1128,
+   "packages: creates": 1128,
+   "employees: forwarder": 1128
+  },
+  "as_one_case": {
+   "orders": {
+    "left_out": 14442,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {}
+   },
+   "items": {
+    "left_out": 0,
+    "copied": 9667,
+    "copies": 39927,
+    "mixed_cases": {}
+   },
+   "packages": {
+    "left_out": 17313,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {}
+   },
+   "customers": {
+    "left_out": 17008,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "employees": 15,
+     "items": 15,
+     "orders": 15,
+     "products": 15
+    }
+   },
+   "products": {
+    "left_out": 0,
+    "copied": 9580,
+    "copies": 33689,
+    "mixed_cases": {
+     "customers": 20,
+     "employees": 20,
+     "items": 20,
+     "orders": 20,
+     "packages": 20
+    }
+   },
+   "employees": {
+    "left_out": 4566,
+    "copied": 1050,
+    "copies": 1050,
+    "mixed_cases": {
+     "customers": 5,
+     "items": 18,
+     "orders": 5,
+     "packages": 13,
+     "products": 18
+    }
+   }
+  },
+  "cardinalities": {
+   "orders -> comprises -> items": {
+    "pairs": 7659,
+    "most_targets": 16,
+    "most_sources": 1,
+    "observed": "1:N"
+   },
+   "items -> is a -> products": {
+    "pairs": 7659,
+    "most_targets": 1,
+    "most_sources": 433,
+    "observed": "N:1"
+   },
+   "packages -> contains -> items": {
+    "pairs": 7659,
+    "most_targets": 20,
+    "most_sources": 1,
+    "observed": "1:N"
+   },
+   "customers -> places -> orders": {
+    "pairs": 2000,
+    "most_targets": 152,
+    "most_sources": 1,
+    "observed": "1:N"
+   },
+   "packages -> forwarded by -> employees": {
+    "pairs": 1128,
+    "most_targets": 1,
+    "most_sources": 155,
+    "observed": "N:1"
+   },
+   "packages -> packed by -> employees": {
+    "pairs": 1128,
+    "most_targets": 1,
+    "most_sources": 177,
+    "observed": "N:1"
+   },
+   "packages -> shipped by -> employees": {
+    "pairs": 1128,
+    "most_targets": 1,
+    "most_sources": 208,
+    "observed": "N:1"
+   },
+   "customers -> primarySalesRep -> employees": {
+    "pairs": 15,
+    "most_targets": 1,
+    "most_sources": 4,
+    "observed": "N:1"
+   },
+   "customers -> secondarySalesRep -> employees": {
+    "pairs": 15,
+    "most_targets": 1,
+    "most_sources": 5,
+    "observed": "N:1"
+   }
+  }
+ },
+ "ocel-procure-to-pay/procure_to_pay.json": {
+  "totals": {
+   "changing_object_attributes": 22156,
+   "event_relations": 35927,
+   "events": 14671,
+   "events_without_objects": 0,
+   "object_relations": 16757,
+   "object_relations_to_nowhere": 0,
+   "object_values": 117378,
+   "objects": 9054,
+   "objects_without_events": 0,
+   "repeated_event_ids": 0,
+   "repeated_event_relations": 0,
+   "repeated_object_ids": 0,
+   "repeated_object_relations": 0
+  },
+  "event_types": 10,
+  "objects_per_type": {
+   "goods receipt": 1941,
+   "material": 1807,
+   "purchase_order": 1598,
+   "invoice receipt": 927,
+   "payment": 927,
+   "purchase_requisition": 927,
+   "quotation": 927
+  },
+  "roles": {
+   "goods receipt: goods receipt": 10361,
+   "purchase_order: purchase_order": 9230,
+   "invoice receipt: invoice receipt": 5048,
+   "quotation: quotation": 4123,
+   "material: material": 3614,
+   "purchase_requisition: purchase_requisition": 2385,
+   "payment: payment": 1166
+  },
+  "as_one_case": {
+   "goods receipt": {
+    "left_out": 5581,
+    "copied": 730,
+    "copies": 1271,
+    "mixed_cases": {
+     "purchase_order": 1241
+    }
+   },
+   "invoice receipt": {
+    "left_out": 9623,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "goods receipt": 582
+    }
+   },
+   "material": {
+    "left_out": 13213,
+    "copied": 1090,
+    "copies": 2156,
+    "mixed_cases": {}
+   },
+   "payment": {
+    "left_out": 13505,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {}
+   },
+   "purchase_order": {
+    "left_out": 6267,
+    "copied": 537,
+    "copies": 826,
+    "mixed_cases": {
+     "goods receipt": 1253
+    }
+   },
+   "purchase_requisition": {
+    "left_out": 12286,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {}
+   },
+   "quotation": {
+    "left_out": 10548,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "purchase_order": 433
+    }
+   }
+  },
+  "cardinalities": {
+   "goods receipt -> Good Receipts of Purchase Order -> purchase_order": {
+    "pairs": 1941,
+    "most_targets": 1,
+    "most_sources": 4,
+    "observed": "N:1"
+   },
+   "goods receipt -> goods_receipt_pm -> payment": {
+    "pairs": 1941,
+    "most_targets": 1,
+    "most_sources": 4,
+    "observed": "N:1"
+   },
+   "purchase_order -> Materials of Purchase Order -> material": {
+    "pairs": 1807,
+    "most_targets": 4,
+    "most_sources": 1,
+    "observed": "1:N"
+   },
+   "purchase_requisition -> assigned_materials of PR -> material": {
+    "pairs": 1807,
+    "most_targets": 4,
+    "most_sources": 1,
+    "observed": "1:N"
+   },
+   "quotation -> Materials of Quotation -> material": {
+    "pairs": 1807,
+    "most_targets": 4,
+    "most_sources": 1,
+    "observed": "1:N"
+   },
+   "purchase_order -> order_pm -> payment": {
+    "pairs": 1598,
+    "most_targets": 1,
+    "most_sources": 4,
+    "observed": "N:1"
+   },
+   "quotation -> Purchase Order of Quotation -> purchase_order": {
+    "pairs": 1598,
+    "most_targets": 4,
+    "most_sources": 1,
+    "observed": "1:N"
+   },
+   "goods receipt -> Invoice Receipt of Goods Receipt -> invoice receipt": {
+    "pairs": 927,
+    "most_targets": 1,
+    "most_sources": 1,
+    "observed": "1:1"
+   },
+   "invoice receipt -> invoice_receipt_pm -> payment": {
+    "pairs": 927,
+    "most_targets": 1,
+    "most_sources": 1,
+    "observed": "1:1"
+   },
+   "purchase_order -> Invoice Receipts of Purchase Order -> invoice receipt": {
+    "pairs": 927,
+    "most_targets": 1,
+    "most_sources": 1,
+    "observed": "1:1"
+   },
+   "purchase_requisition -> Quotation of PR -> quotation": {
+    "pairs": 927,
+    "most_targets": 1,
+    "most_sources": 1,
+    "observed": "1:1"
+   },
+   "goods receipt -> Materials of Goods Receipt -> material": {
+    "pairs": 550,
+    "most_targets": 4,
+    "most_sources": 1,
+    "observed": "1:N"
+   }
+  }
+ },
+ "bpic-ocel2/BPIC17_ocel2.json": {
+  "totals": {
+   "changing_object_attributes": 0,
+   "event_relations": 2404534,
+   "events": 1202267,
+   "events_without_objects": 0,
+   "object_relations": 0,
+   "object_relations_to_nowhere": 0,
+   "object_values": 0,
+   "objects": 106162,
+   "objects_without_events": 0,
+   "repeated_event_ids": 0,
+   "repeated_event_relations": 0,
+   "repeated_object_ids": 0,
+   "repeated_object_relations": 0
+  },
+  "event_types": 26,
+  "objects_per_type": {
+   "Offer": 42995,
+   "Application": 31509,
+   "Workflow": 31509,
+   "Case_R": 149
+  },
+  "roles": {
+   "Case_R: (senza ruolo)": 1202267,
+   "Workflow: (senza ruolo)": 768823,
+   "Application: (senza ruolo)": 239595,
+   "Offer: (senza ruolo)": 193849
+  },
+  "as_one_case": {
+   "Application": {
+    "left_out": 962672,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "Case_R": 11132
+    }
+   },
+   "Workflow": {
+    "left_out": 433444,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "Case_R": 31438
+    }
+   },
+   "Offer": {
+    "left_out": 1008418,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {}
+   },
+   "Case_R": {
+    "left_out": 0,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "Application": 144,
+     "Offer": 144,
+     "Workflow": 147
+    }
+   }
+  },
+  "cardinalities": {}
+ },
+ "bpic-ocel2/BPIC19_ocel2.json": {
+  "totals": {
+   "changing_object_attributes": 0,
+   "event_relations": 5984602,
+   "events": 1595923,
+   "events_without_objects": 0,
+   "object_relations": 0,
+   "object_relations_to_nowhere": 0,
+   "object_values": 0,
+   "objects": 330685,
+   "objects_without_events": 0,
+   "repeated_event_ids": 0,
+   "repeated_event_relations": 0,
+   "repeated_object_ids": 0,
+   "repeated_object_relations": 0
+  },
+  "event_types": 42,
+  "objects_per_type": {
+   "POItem": 251734,
+   "PO": 76349,
+   "Vendor": 1975,
+   "Resource": 627
+  },
+  "roles": {
+   "Vendor: (senza ruolo)": 1595923,
+   "PO: (senza ruolo)": 1595923,
+   "POItem: (senza ruolo)": 1595923,
+   "Resource: (senza ruolo)": 1196833
+  },
+  "as_one_case": {
+   "PO": {
+    "left_out": 0,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "POItem": 28249,
+     "Resource": 15374
+    }
+   },
+   "POItem": {
+    "left_out": 0,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "Resource": 11514
+    }
+   },
+   "Resource": {
+    "left_out": 399090,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "PO": 569,
+     "POItem": 580,
+     "Vendor": 503
+    }
+   },
+   "Vendor": {
+    "left_out": 0,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "PO": 1405,
+     "POItem": 1538,
+     "Resource": 1500
+    }
+   }
+  },
+  "cardinalities": {}
+ },
+ "bpic2027-modeler/modeler/release/full/modeler.ocel.sqlite": {
+  "totals": {
+   "changing_object_attributes": 1232,
+   "event_relations": 297742,
+   "events": 134883,
+   "events_without_objects": 0,
+   "object_relations": 41494,
+   "object_relations_to_nowhere": 0,
+   "object_values": 78593,
+   "objects": 18611,
+   "objects_without_events": 3447,
+   "repeated_event_ids": 0,
+   "repeated_event_relations": 0,
+   "repeated_object_ids": 0,
+   "repeated_object_relations": 0,
+   "object_relations_from_nowhere": 0,
+   "event_relations_from_nowhere": 0
+  },
+  "event_types": 63,
+  "objects_per_type": {
+   "commit": 5813,
+   "issue": 3556,
+   "file": 3401,
+   "pull_request": 2785,
+   "external_issue": 1894,
+   "user": 1027,
+   "release": 127,
+   "issue_type": 4,
+   "team": 3,
+   "project": 1
+  },
+  "roles": {
+   "user: actor": 118894,
+   "issue: timeline_event": 69452,
+   "pull_request: timeline_event": 59090,
+   "user: created": 6341,
+   "commit: timeline_event": 5998,
+   "user: committer": 5998,
+   "user: assignee": 5657,
+   "user: requested_reviewer": 4808,
+   "issue: created": 3556,
+   "issue: source": 2797,
+   "pull_request: created": 2785,
+   "release: release": 2579,
+   "pull_request: source": 2248,
+   "external_issue: source": 2095,
+   "team: requested_team": 1746,
+   "commit: commit": 1500,
+   "commit: head": 1236,
+   "pull_request: closer": 696,
+   "issue_type: issue_type": 46,
+   "external_issue: closer": 37,
+   "issue: duplicate": 31,
+   "issue: parent": 31,
+   "issue: sub_issue": 31,
+   "issue: duplicate_of": 22,
+   "external_issue: parent": 19,
+   "issue: linked": 9,
+   "pull_request: linked": 9,
+   "external_issue: linked": 8,
+   "external_issue: blocked_by": 4,
+   "external_issue: duplicate": 4,
+   "issue_type: previous_issue_type": 4,
+   "external_issue: sub_issue": 3,
+   "external_issue: blocking": 3,
+   "issue: canonical": 2,
+   "project: project": 2,
+   "pull_request: duplicate": 1
+  },
+  "as_one_case": {
+   "pull_request": {
+    "left_out": 70525,
+    "copied": 471,
+    "copies": 471,
+    "mixed_cases": {
+     "commit": 926,
+     "external_issue": 27,
+     "issue": 366,
+     "team": 33,
+     "user": 2464
+    }
+   },
+   "user": {
+    "left_out": 3650,
+    "copied": 7781,
+    "copies": 7781,
+    "mixed_cases": {
+     "commit": 94,
+     "external_issue": 69,
+     "issue": 278,
+     "issue_type": 4,
+     "pull_request": 136,
+     "team": 7
+    }
+   },
+   "commit": {
+    "left_out": 126149,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "issue": 129,
+     "pull_request": 104,
+     "user": 1
+    }
+   },
+   "team": {
+    "left_out": 133137,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "pull_request": 3,
+     "user": 3
+    }
+   },
+   "file": {
+    "left_out": 134883,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {}
+   },
+   "issue": {
+    "left_out": 61024,
+    "copied": 2072,
+    "copies": 2072,
+    "mixed_cases": {
+     "commit": 197,
+     "external_issue": 412,
+     "pull_request": 355,
+     "user": 3160
+    }
+   },
+   "external_issue": {
+    "left_out": 132710,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "issue": 128,
+     "pull_request": 10,
+     "user": 40
+    }
+   },
+   "issue_type": {
+    "left_out": 134837,
+    "copied": 4,
+    "copies": 4,
+    "mixed_cases": {
+     "issue": 4,
+     "user": 4
+    }
+   },
+   "project": {
+    "left_out": 134881,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {}
+   },
+   "release": {
+    "left_out": 132304,
+    "copied": 0,
+    "copies": 0,
+    "mixed_cases": {
+     "pull_request": 113
+    }
+   }
+  },
+  "cardinalities": {
+   "pull_request -> changed -> file": {
+    "pairs": 16551,
+    "most_targets": 476,
+    "most_sources": 775,
+    "observed": "N:M"
+   },
+   "pull_request -> requested_reviewer -> user": {
+    "pairs": 4236,
+    "most_targets": 8,
+    "most_sources": 804,
+    "observed": "N:M"
+   },
+   "issue -> created -> user": {
+    "pairs": 3556,
+    "most_targets": 1,
+    "most_sources": 654,
+    "observed": "N:1"
+   },
+   "pull_request -> created -> user": {
+    "pairs": 2785,
+    "most_targets": 1,
+    "most_sources": 578,
+    "observed": "N:1"
+   },
+   "issue -> assignee -> user": {
+    "pairs": 2785,
+    "most_targets": 5,
+    "most_sources": 470,
+    "observed": "N:M"
+   },
+   "issue -> referenced_by -> issue": {
+    "pairs": 1955,
+    "most_targets": 23,
+    "most_sources": 62,
+    "observed": "N:M"
+   },
+   "external_issue -> created -> user": {
+    "pairs": 1894,
+    "most_targets": 1,
+    "most_sources": 270,
+    "observed": "N:1"
+   },
+   "issue -> referenced_by -> external_issue": {
+    "pairs": 1890,
+    "most_targets": 14,
+    "most_sources": 8,
+    "observed": "N:M"
+   },
+   "issue -> referenced_by -> pull_request": {
+    "pairs": 1778,
+    "most_targets": 11,
+    "most_sources": 12,
+    "observed": "N:M"
+   },
+   "pull_request -> assignee -> user": {
+    "pairs": 1604,
+    "most_targets": 4,
+    "most_sources": 380,
+    "observed": "N:M"
+   },
+   "pull_request -> requested_team -> team": {
+    "pairs": 943,
+    "most_targets": 2,
+    "most_sources": 905,
+    "observed": "N:M"
+   },
+   "pull_request -> referenced_by -> issue": {
+    "pairs": 842,
+    "most_targets": 12,
+    "most_sources": 7,
+    "observed": "N:M"
+   },
+   "pull_request -> referenced_by -> pull_request": {
+    "pairs": 470,
+    "most_targets": 8,
+    "most_sources": 5,
+    "observed": "N:M"
+   },
+   "pull_request -> referenced_by -> external_issue": {
+    "pairs": 205,
+    "most_targets": 7,
+    "most_sources": 5,
+    "observed": "N:M"
+   }
+  }
+ }
+}

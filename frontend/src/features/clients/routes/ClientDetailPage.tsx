@@ -10,6 +10,7 @@ import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { ROUTES } from "@/app/routes";
 import { useClientSourcesQuery } from "@/features/projects/api";
+import { ClientMacroProcesses } from "@/features/projects/components/ClientMacroProcesses";
 import { SourcesPanel } from "@/features/projects/components/SourcesPanel";
 import { useClientsQuery } from "../api";
 import { clientStatusTone } from "../types";
@@ -97,6 +98,8 @@ export function ClientDetailPage(): React.JSX.Element {
           </Button>
         }
       />
+
+      <ClientMacroProcesses clientId={client.id} />
 
       <section aria-labelledby={sourcesHeadingId} className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1">

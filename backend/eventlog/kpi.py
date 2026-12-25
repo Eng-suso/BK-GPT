@@ -12,6 +12,8 @@ confronto. Cio' che un log reale non sa non diventa zero:
   lavorazione, quindi tutte e due sono assenti. Se l'inizio c'e' solo su una parte
   degli eventi si misurano dove c'e': per attivita' sugli eventi che lo hanno, per
   il processo sui casi che lo hanno su ogni evento (``timedCases``);
+- **sospensioni**: il tempo fra una sospensione e la ripresa e' attesa, non lavorazione
+  (``paused``), se il log le registra;
 - **utilizzo**: senza calendari di disponibilita' non si misura: assente;
 - **costo**: somma dei costi degli eventi se la colonna e' mappata, altrimenti assente.
 """
@@ -51,6 +53,7 @@ def to_log_events(log: EventLog) -> list[LogEvent]:
                 start=start if start is not None else enable,
                 end=end,
                 resource=event.resource or "",
+                paused=event.paused(),
             ))
             previous_end = end if previous_end is None else max(previous_end, end)
     return events
@@ -92,10 +95,19 @@ def summarize(log: EventLog, name_to_element_id: dict[str, str] | None = None) -
     summary["timing"] = timing(log)
     if summary["timing"] != "start_and_end":
         _keep_measured_times(summary, log, timed)
+    if (pauses := _pauses(log)) is not None:
+        summary["paused"] = {"avg": pauses}
     summary["firstEnableObserved"] = all(events[0].enabled is not None for events in log.cases().values())
     summary["enablementObserved"] = all(event.enabled is not None for event in log.events)
     summary["source"] = log.origin
     return summary
+
+
+def _pauses(log: EventLog) -> float | None:
+    """La parte dell'attesa media passata in sospensione, sugli stessi casi dell'attesa."""
+    whole = [events for events in log.cases().values() if all(event.start is not None for event in events)]
+    total = sum(event.paused() for events in whole for event in events)
+    return total / len(whole) if total else None
 
 
 def _keep_measured_times(summary: dict, log: EventLog, enabled: list[LogEvent]) -> None:
@@ -126,8 +138,9 @@ def _keep_measured_times(summary: dict, log: EventLog, enabled: list[LogEvent]) 
 
 
 def _cost(events: tuple[CanonicalEvent, ...], cases: int) -> dict | None:
-    costs = [event.cost for event in events if event.cost is not None]
+    # Un evento presente in piu' casi e' costato una volta sola.
+    costs = {event.source_row or -position: event.cost for position, event in enumerate(events, 1) if event.cost is not None}
     if not costs:
         return None
-    total = sum(costs)
+    total = sum(costs.values())
     return {"total": total, "perCase": total / cases if cases else None, "eventsWithCost": len(costs)}
