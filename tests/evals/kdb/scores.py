@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import random
 import statistics
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
@@ -74,3 +75,29 @@ def percentile(values: list[float], share: float) -> float:
     """Il valore sotto cui sta almeno la quota `share` delle misure (nearest-rank)."""
     ordered = sorted(values)
     return ordered[max(0, math.ceil(share * len(ordered)) - 1)]
+
+
+def paired_difference(
+    first: Mapping[str, float], second: Mapping[str, float], family: Mapping[str, str], rounds: int = 5000
+) -> dict | None:
+    """`second - first` sulle stesse istanze, con l'intervallo bootstrap al 95%.
+
+    Si ricampionano le famiglie e non le istanze: due racconti dello stesso
+    processo non sono due prove indipendenti. Seme fisso: stessa risposta sempre.
+    """
+    groups: dict[str, list[float]] = defaultdict(list)
+    for instance in sorted(first.keys() & second.keys()):
+        groups[family[instance]].append(second[instance] - first[instance])
+    if len(groups) < 2:
+        return None
+    means = [statistics.mean(values) for values in groups.values()]
+    dice = random.Random(0)
+    drawn = [statistics.mean(dice.choices(means, k=len(means))) for _ in range(rounds)]
+    low, high = percentile(drawn, 0.025), percentile(drawn, 0.975)
+    return {
+        "difference": round(statistics.mean(means), 4),
+        "low": round(low, 4),
+        "high": round(high, 4),
+        "families": len(groups),
+        "proven": low > 0 or high < 0,
+    }

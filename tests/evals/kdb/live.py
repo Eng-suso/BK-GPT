@@ -16,14 +16,20 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-from scripts.kdb_pace import paced
+from pydantic import BaseModel
+
+from backend.process_understanding import ProcessUnderstanding
+from scripts.kdb_pace import Pace, paced
 from tests.evals.kdb import corpus
+from tests.evals.kdb.reading import read_model
 
 TITLE = "Processo descritto"
 TIMEOUT = 1800
@@ -39,33 +45,42 @@ def file_name(instance_id: str) -> str:
     return instance_id.replace(":", "_") + ".json"
 
 
-def run_one(instance_id: str, target: Path) -> None:
-    """Un'istanza dal testo al canvas salvato. Un guasto si congela come guasto."""
+@contextmanager
+def _test_model() -> Iterator[tuple[str, Pace]]:
+    """Il modello dei test al passo concesso; rende chi paga, per ritrovarne le righe nel registro."""
     import pytest
 
     from backend.llm import OperationKind, operation
     from tests import live_llm
-    from tests.evals.l1_golden.product_run import run_product
 
     if not (live_llm.ENABLED and live_llm.TEST_LLM_CONFIGURED):
         raise SystemExit(live_llm.provider_missing_reason())
+    host = urlsplit(live_llm.TEST_LLM_BASE_URL).hostname or ""
+    payer = f"kdb-{uuid.uuid4().hex}"
+    with pytest.MonkeyPatch.context() as patch:
+        live_llm.use_test_llm(patch)
+        with paced(host, TURNS, GAP) as pace, operation(OperationKind.EVAL, user_id=payer):
+            yield payer, pace
+
+
+def run_one(instance_id: str, target: Path) -> None:
+    """Un'istanza dal testo al canvas salvato. Un guasto si congela come guasto."""
+    from tests import live_llm
+    from tests.evals.l1_golden.product_run import run_product
+
     dataset = instance_id.split(":")[0]
     instance = next(item for item in corpus.load(dataset) if item.id == instance_id)
     sources = [{"id": s.name, "name": s.name, "content": s.content} for s in instance.sources]
     case = SimpleNamespace(case_id=instance.id, process_name=TITLE, source_texts=lambda: sources)
-    payer = f"kdb-{uuid.uuid4().hex}"  # chi paga e' questa corsa: ritrova le sue righe nel registro
     started = perf_counter()
-    with pytest.MonkeyPatch.context() as patch:
-        live_llm.use_test_llm(patch)
-        host = urlsplit(live_llm.TEST_LLM_BASE_URL).hostname or ""
-        with paced(host, TURNS, GAP) as pace, operation(OperationKind.EVAL, user_id=payer):
-            failures = []
-            for _ in range(ATTEMPTS):
-                done = run_product(case)
-                result = done.result
-                if result.ok:
-                    break
-                failures.append(f"{result.reason_code}: {result.reason}"[:400])
+    with _test_model() as (payer, pace):
+        failures: list[str] = []
+        for _ in range(ATTEMPTS):
+            done = run_product(case)
+            result = done.result
+            if result.ok:
+                break
+            failures.append(f"{result.reason_code}: {result.reason}"[:400])
     row = {
         "instance": instance_id,
         "model": live_llm.TEST_LLM_MODEL,
@@ -99,23 +114,96 @@ def _usage(payer: str) -> dict:
     }
 
 
+class Translation(BaseModel):
+    """Le etichette in inglese, nello stesso ordine e nello stesso numero."""
+
+    english: list[str]
+
+
+TRANSLATE = """You translate the labels of an Italian business process diagram into English.
+Translate each entry of the numbered list literally and concisely, keeping activity labels in the
+imperative ("Approva ordine" -> "Approve order"). Do not merge, drop, explain or reorder entries.
+Copy an entry that is already English. Return exactly one translation per entry, in the same order."""
+CHUNK = 60
+
+
+def labels_of(plan: dict, xmls: Iterable[str]) -> list[str]:
+    """Ogni testo che il valutatore confrontera' con un riferimento inglese."""
+    found = {text for xml in xmls for node in read_model(xml).nodes.values() for text in (node.name, node.lane)}
+    found |= {text for xml in xmls for text in read_model(xml).pool_names.values()}
+    for kind in ("steps", "events", "actors", "data_objects", "decisions"):
+        for item in plan.get(kind) or []:
+            found |= {item.get(name) for name in ("label", "name", "question") if isinstance(item.get(name), str)}
+    for item in plan.get("unknowns") or []:
+        found |= {item.get("question"), item.get("grounded_in")}
+    return sorted(text for text in found if text and text.strip())
+
+
+def translate(source: Path, target: Path) -> None:
+    """Il glossario di un esito congelato. Chi traduce vede solo le etichette: ne' il testo ne' il riferimento."""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
+    from backend.llm import LlmTask
+    from backend.llm import run as llm_run
+    from tests.evals.kdb.engines import draw
+
+    row = json.loads(source.read_text(encoding="utf-8"))
+    plan = ProcessUnderstanding.model_validate(row["plan"])
+    labels = labels_of(row["plan"], [row["xml"], *(draw(plan, TITLE, engine) for engine in ("B1", "B2"))])
+    glossary: dict[str, str] = {}
+    with _test_model():
+        for start in range(0, len(labels), CHUNK):
+            part = labels[start : start + CHUNK]
+            asked = "\n".join(f"{number}. {label}" for number, label in enumerate(part, 1))
+            for _ in range(ATTEMPTS):
+                answer = llm_run(
+                    task=LlmTask.EVAL_JUDGE,
+                    messages=[SystemMessage(content=TRANSLATE), HumanMessage(content=asked)],
+                    output=Translation,
+                    input_characters=len(asked),
+                )
+                if len(answer.english) == len(part):
+                    break
+            else:
+                raise ValueError(f"{source.name}: la traduzione non ha {len(part)} voci")
+            glossary |= dict(zip(part, answer.english, strict=True))
+    target.write_text(json.dumps(glossary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def translate_all(folder: Path, workers: int) -> None:
+    """Un glossario per ogni esito riuscito; il golden e' gia' in italiano come il suo riferimento."""
+    target = folder.parent / "glossary"
+    target.mkdir(parents=True, exist_ok=True)
+    done = [path for path in sorted(folder.glob("*.json")) if json.loads(path.read_text(encoding="utf-8"))["plan"]]
+    waiting = [p for p in done if not p.name.startswith("golden_") and not (target / p.name).exists()]
+    _launch([(path.stem, ["translate", str(path), str(target / path.name)]) for path in waiting], workers)
+
+
 def run_all(datasets: list[str], folder: Path, workers: int) -> None:
     """Tutte le istanze di A e B che non hanno ancora un esito."""
     folder.mkdir(parents=True, exist_ok=True)
     waiting = [i.id for name in datasets for i in corpus.load(name) if not (folder / file_name(i.id)).exists()]
 
-    def launch(instance_id: str) -> str:
-        command = [sys.executable, "-m", "tests.evals.kdb.live", instance_id, str(folder / file_name(instance_id))]
+    _launch([(name, [name, str(folder / file_name(name))]) for name in waiting], workers)
+
+
+def _launch(jobs: list[tuple[str, list[str]]], workers: int) -> None:
+    def launch(job: tuple[str, list[str]]) -> str:
+        name, arguments = job
+        command = [sys.executable, "-m", "tests.evals.kdb.live", *arguments]
         try:
             done = subprocess.run(command, cwd=corpus.ROOT, capture_output=True, text=True, timeout=TIMEOUT, check=False)
         except subprocess.TimeoutExpired:
-            return f"{instance_id}: oltre {TIMEOUT} s"
-        return f"{instance_id}: " + ("ok" if done.returncode == 0 else done.stderr.strip().splitlines()[-1][:300])
+            return f"{name}: oltre {TIMEOUT} s"
+        return f"{name}: " + ("ok" if done.returncode == 0 else done.stderr.strip().splitlines()[-1][:300])
 
     with ThreadPoolExecutor(workers) as pool:
-        for line in pool.map(launch, waiting):
+        for line in pool.map(launch, jobs):
             print(line, flush=True)
 
 
 if __name__ == "__main__":
-    run_one(sys.argv[1], Path(sys.argv[2]))
+    if sys.argv[1] == "translate":
+        translate(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        run_one(sys.argv[1], Path(sys.argv[2]))

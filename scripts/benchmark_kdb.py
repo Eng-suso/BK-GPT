@@ -16,12 +16,13 @@ import argparse
 import csv
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.graph_metrics import compare, load_golden_cases, parse_bpmn
 from tests.evals.kdb import corpus
-from tests.evals.kdb.evaluate import told_order
+from tests.evals.kdb.evaluate import aggregate, told_order
 from tests.evals.kdb.published import rescore
 from tests.evals.kdb.quality import bpmn_quality
 from tests.evals.kdb.reading import read_model
@@ -140,7 +141,51 @@ def live(args: argparse.Namespace) -> None:
     run_all(args.datasets.split(","), args.file, args.workers)
 
 
+def translate(args: argparse.Namespace) -> None:
+    """Il glossario inglese degli esiti congelati in `file`."""
+    from tests.evals.kdb.live import translate_all
+
+    translate_all(args.file, args.workers)
+
+
+def baselines(args: argparse.Namespace) -> None:
+    """Un motore sugli esiti congelati, un dataset alla volta: tabella, un rapporto per processo, i BPMN."""
+    from tests.evals.kdb.baselines import scored
+
+    for dataset in args.datasets.split(","):
+        done = list(scored([dataset], args.engine))
+        if not done:
+            continue
+        reports = [report for _, _, report in done]
+        folder = f"baselines/{dataset}"
+        _write(f"{folder}/{args.engine}.json", {"engine": args.engine, "summary": aggregate(reports), "processes": [r.as_dict() for r in reports]})
+        with zipfile.ZipFile(RESULTS / folder / f"{args.engine}.bpmn.zip", "w", zipfile.ZIP_DEFLATED) as book:
+            for instance, found, _ in done:
+                if found.xml:
+                    # Data fissa: lo stesso giro produce lo stesso file.
+                    book.writestr(zipfile.ZipInfo(f"{instance.id.replace(':', '_')}.bpmn"), found.xml, zipfile.ZIP_DEFLATED)
+
+
+def compare_baselines(_: argparse.Namespace) -> None:
+    """Ogni motore contro il prodotto di oggi, a coppie, sullo stesso processo."""
+    from tests.evals.kdb.baselines import ENGINES, compare_engines
+
+    table: dict[str, dict] = {}
+    for folder in sorted((RESULTS / "baselines").iterdir()):
+        rows = {
+            engine: json.loads((folder / f"{engine}.json").read_text(encoding="utf-8"))["processes"]
+            for engine in ENGINES
+            if (folder / f"{engine}.json").exists()
+        }
+        if "B0" in rows:
+            table[folder.name] = {f"{e} - B0": compare_engines(rows["B0"], rows[e]) for e in rows if e != "B0"}
+    _write("confronto.json", table)
+
+
 COMMANDS = {
+    "translate": translate,
+    "baselines": baselines,
+    "compare": compare_baselines,
     "live": live,
     "published-pet": published_pet,
     "kourani-jobs": kourani_jobs,
@@ -155,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("file", type=Path, nargs="?")
     parser.add_argument("--datasets", default="golden,pmo,pet,ambiguity")
     parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--engine", choices=("B0", "B1", "B2", "B3"), default="B0")
+    parser.add_argument("--engine", choices=("B0", "B1", "B2", "B3", "S1"), default="B0")
     parser.add_argument("--eventlog", type=Path, help="per B3: la cartella backend/eventlog del ramo PDC congelato")
     args = parser.parse_args(argv)
     if (args.engine == "B3") != bool(args.eventlog):
@@ -164,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         from tests.evals.kdb.engines import use_miner
 
         use_miner(args.eventlog)
-    if args.file is None and (args.command == "live" or args.command.startswith("kourani")):
+    if args.file is None and (args.command in {"live", "translate"} or args.command.startswith("kourani")):
         parser.error(f"{args.command} vuole un file")
     COMMANDS[args.command](args)
     return 0
