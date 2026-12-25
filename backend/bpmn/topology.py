@@ -24,8 +24,11 @@ from typing import Literal
 from backend.process_understanding import (
     BpmnParticipantTopology,
     ProcessActor,
+    ProcessDecision,
+    ProcessEvent,
     ProcessParticipant,
     ProcessRole,
+    ProcessStep,
     ProcessUnderstanding,
 )
 
@@ -200,7 +203,8 @@ def pool_of_elements(process: ProcessUnderstanding, resolved: PoolTopology) -> d
             by_lane.setdefault(actor_id, lane.pool_key if lane.pool_key in drawn else primary.key)
     by_pool = {actor_id: pool for actor_id, pool in resolved.actor_to_pool.items() if pool in drawn}
     owner: dict[str, str] = {}
-    for element in [*process.steps, *process.events, *process.decisions]:
+    elements: list[ProcessStep | ProcessEvent | ProcessDecision] = [*process.steps, *process.events, *process.decisions]
+    for element in elements:
         homes = [home[actor_id] for home in (by_lane, by_pool) for actor_id in element.actor_ids if actor_id in home]
         if homes:
             owner[element.id] = homes[0]
