@@ -346,7 +346,8 @@ def build_scope_system_prompt(state: dict, *, compact_canvas_patch: bool = False
                     "della discovery.",
                     "Il lavoro disponibile qui e' il perimetro del portfolio: concordare "
                     "quali processi entrano in scope e registrarli con "
-                    "create_project_process. La discovery di un processo comincia dopo, "
+                    "create_project_process, o tutti insieme con aree, macroprocessi e "
+                    "passaggi con set_up_process_structure. La discovery di un processo comincia dopo, "
                     "nella chat processo, quando il consulente lo decide.",
                 ]
             )
