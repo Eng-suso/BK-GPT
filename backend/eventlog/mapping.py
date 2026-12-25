@@ -14,11 +14,8 @@ Con solo ``end`` (o solo transizioni complete) l'inizio resta ignoto.
 
 from __future__ import annotations
 
-import gc
-import threading
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
@@ -27,6 +24,7 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
+from backend.eventlog.cycles import without_cycle_collector
 from backend.eventlog.formats import AttributeColumn, NumberFormat, Spec, TimestampFormat, parse_number, parse_time
 from backend.eventlog.lifecycle import LifecycleState, Phase, executions, phase_of
 from backend.eventlog.linked import LinkedRows
@@ -304,36 +302,7 @@ def check_columns(mapping: ColumnMapping, columns: Iterable[str]) -> None:
         raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
 
 
-_pauses = 0
-_pause = threading.Lock()
-
-
-@contextmanager
-def _without_cycle_collector() -> Iterator[None]:
-    """Il raccoglitore di cicli fermo mentre nascono gli eventi.
-
-    Sono milioni, restano tutti e non formano cicli: lui li ripassa di continuo senza liberare niente, ed era
-    meta' del tempo. Vale per tutto il processo, quindi con piu' log insieme riparte quando finisce l'ultimo.
-    """
-    global _pauses
-    with _pause:
-        if _pauses == 0 and not gc.isenabled():
-            paused = False  # lo ha fermato qualcun altro: non tocca a noi riaccenderlo
-        else:
-            paused = True
-            _pauses += 1
-            gc.disable()
-    try:
-        yield
-    finally:
-        if paused:
-            with _pause:
-                _pauses -= 1
-                if _pauses == 0:
-                    gc.enable()
-
-
-@_without_cycle_collector()
+@without_cycle_collector()
 def apply_mapping(
     table: Table,
     mapping: ColumnMapping,

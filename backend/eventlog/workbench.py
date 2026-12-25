@@ -36,6 +36,7 @@ from multiprocessing.sharedctypes import SynchronizedArray
 from pathlib import Path
 from typing import Any, Literal
 
+from backend.eventlog.cycles import without_cycle_collector
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.readers import Table, read_uploaded_table
@@ -222,7 +223,8 @@ def run[T](
         WorkbenchLost: il processo dei log grandi si e' interrotto.
     """
     if not is_large(file.byte_size):
-        return work(_at_hand(file, mapping), **kwargs)
+        with without_cycle_collector():
+            return work(_at_hand(file, mapping), **kwargs)
     return _workbench.run(file, mapping, work, kwargs, follow or ticket())
 
 
