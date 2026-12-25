@@ -9,9 +9,10 @@ from backend.concepts import comparison, model, reading
 from backend.concepts.facts import Fact
 from backend.eventlog import service as eventlog_service
 from backend.eventlog import workbench
-from backend.eventlog.mapping import MappingError
+from backend.eventlog.mapping import ColumnMapping, MappingError
 from backend.eventlog.readers import EventLogFileError
-from backend.eventlog.seen_objects import seen_objects
+from backend.eventlog.recent import Recent
+from backend.eventlog.seen_objects import SeenObjects, seen_objects
 from backend.eventlog.storage import logs_in_use
 from backend.memory import scope
 from backend.memory.knowledge_graph import concepts as store
@@ -32,6 +33,10 @@ from backend.schemas.concepts import (
     StatedQuantityResponse,
     StatementResponse,
 )
+
+
+#: I conteggi dei log confrontati per ultimi: una correzione al modello non rilegge i file.
+_counted: Recent[SeenObjects] = Recent(256)
 
 
 class ProjectNotFound(LookupError):
@@ -77,9 +82,9 @@ def read_sources(project_id: str) -> ReadSourcesResponse:
 
 
 def decide(project_id: str, request: DecideConceptRequest) -> None:
-    """Raises: ProjectNotFound; store.DecisionChanged."""
+    """Raises: ProjectNotFound; store.DecisionChanged; store.AlreadyThere."""
     fact: Fact = request.fact
-    store.decide(_scope(project_id), fact, fact.sentence(), accepted=request.accepted, replaces=request.replaces)
+    store.decide(_scope(project_id), fact, fact.sentence(), accepted=request.accepted, replaces=request.replaces, adds=request.adds)
 
 
 def forget(project_id: str, decision_id: str) -> bool:
@@ -111,11 +116,11 @@ def compare_with_data(project_id: str) -> ObjectComparisonResponse:
         )
         try:
             _, file, mapping = eventlog_service.mapped_log(log.id)
-            seen = workbench.run(file, mapping, seen_objects)
+            seen = _seen(file, mapping)
         except eventlog_service.EventLogNotFound:
             continue  # tolto da un collega mentre si leggeva
-        except (EventLogFileError, MappingError) as exc:
-            # Un file rovinato non toglie il confronto con gli altri.
+        except (EventLogFileError, MappingError, workbench.WorkbenchLost) as exc:
+            # Un file rovinato o troppo grande non toglie il confronto con gli altri.
             logs.append(found.model_copy(update={"unreadable": str(exc)}))
             continue
         result = comparison.compare(built, [comparison.LogObjects(log.id, log.name, process_id, names[process_id], seen)])
@@ -134,19 +139,26 @@ def compare_with_data(project_id: str) -> ObjectComparisonResponse:
     return ObjectComparisonResponse(logs=logs)
 
 
+def _seen(file: workbench.LogFile, mapping: ColumnMapping) -> SeenObjects:
+    """Lo stesso file letto allo stesso modo ha gli stessi conteggi."""
+    key = file.name, file.content_hash, file.delimiter, file.sheet, mapping.model_dump_json()
+    return _counted.get(key, lambda: workbench.run(file, mapping, seen_objects))
+
+
 def _object(one: model.ConceptObject) -> ConceptObjectResponse:
     return ConceptObjectResponse(
         key=one.key, name=one.name, other_names=one.other_names, statement_ids=[said.id for said in one.statements],
         decision_id=one.decision.id if one.decision else None,
         items=[
             ConceptItemResponse(
-                kind=item.kind, name=item.fact.name, detail=item.fact.detail, statement_ids=[said.id for said in item.statements],
+                kind=item.kind, name=item.fact.name, detail=", ".join(item.details) or None, statement_ids=[said.id for said in item.statements],
                 decision_id=item.decision.id if item.decision else None,
             )
             for item in one.items
         ],
         data_type=one.in_data.fact.name if one.in_data else None,
         data_type_decision_id=one.in_data.id if one.in_data else None,
+        name_decision_id=one.named.id if one.named else None,
         joined=[JoinedNameResponse(decision_id=choice.id, name=choice.fact.object) for choice in one.joined],
     )
 

@@ -125,6 +125,9 @@ def _grounded(item: _ModelFact, statement: Statement) -> Fact | None:
 
     def said(name: str) -> float:
         wanted = meaning(name)
+        if not wanted:
+            # Un nome in un altro alfabeto non ha parole da confrontare: si cerca com'e' scritto.
+            return float(name.casefold() in f"{statement.text} {statement.quote}".casefold())
         return sum(any(word == other or same_word(word, other) for other in heard) for word in wanted) / len(wanted)
 
     # Un'attivita' cambia forma («rende», «reso»): ne basta meta'. Gli altri nomi devono esserci per intero.

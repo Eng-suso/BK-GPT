@@ -455,10 +455,10 @@ def verify_large_body_sender(authorization: str) -> None:
         verify_bearer(authorization)
 
 
-# Le schermate di un event log; l'OCEL si scarica come file e la sua risposta non e' JSON.
+# Le schermate di un event log e il modello a oggetti; l'OCEL si scarica come file e la sua risposta non e' JSON.
 app.add_middleware(
     LongAnswerMiddleware,
-    paths=re.compile(r"/v1/workspace/(event-log|processes/[^/]+/(event-log|measured|financial-impact)|clients/[^/]+/process-links).*(?<!/ocel)"),
+    paths=re.compile(r"/v1/workspace/(event-log|processes/[^/]+/(event-log|measured|financial-impact)|clients/[^/]+/process-links|projects/[^/]+/object-model/(comparison|read)).*(?<!/ocel)"),
 )
 app.add_middleware(
     IdentityBeforeBodyMiddleware,

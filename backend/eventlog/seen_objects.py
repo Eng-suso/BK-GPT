@@ -66,10 +66,11 @@ def _seen(prepared: Prepared) -> SeenObjects:
         together = _together([(types[link.target], link.target) for link in event.links if link.target in types] for event in source.events)
         return _count(codes, {**together, **written})
     columns = [(item.name, prepared.table.header.index(item.column)) for item in mapping.objects]
-    rows = [
-        [(mapping.case_type(), event.case_id), *((name, code) for name, at in columns if (code := prepared.table.cell(event, at)))]
+    # Un log ripete la stessa riga di codici a ogni evento: se ne tiene una.
+    rows = {
+        ((mapping.case_type(), event.case_id), *((name, code) for name, at in columns if (code := prepared.table.cell(event, at))))
         for event in log.events
-    ]
+    }
     codes = {name: set() for name in (mapping.case_type(), *(name for name, _ in columns))}
     for row in rows:
         for name, code in row:

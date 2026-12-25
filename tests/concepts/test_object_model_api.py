@@ -15,6 +15,7 @@ from sqlalchemy import text
 from backend.concepts import reading
 from backend.concepts.facts import Fact
 from backend.db import canonical_session
+from backend.eventlog import workbench
 from backend.memory import scope
 from backend.memory.knowledge_graph import canonical
 from backend.security import acting_as
@@ -62,8 +63,8 @@ class Project:
         names = {item["key"]: item["name"] for item in model["objects"]}
         return next(s for pair in model["links"] for s in pair if (names[s["object"]], names[s["other"]]) == (one, other))
 
-    def decide(self, fact: dict, *, accepted: bool = True, replaces: str | None = None):
-        return self.person.post(f"{self.url}/decisions", json={"fact": fact, "accepted": accepted, "replaces": replaces})
+    def decide(self, fact: dict, *, accepted: bool = True, replaces: str | None = None, adds: bool = False):
+        return self.person.post(f"{self.url}/decisions", json={"fact": fact, "accepted": accepted, "replaces": replaces, "adds": adds})
 
     def told(self, sentences: list[str], *, source: str = "Intervista.docx", workspace_source_id: str | None = None) -> None:
         """Le affermazioni come le scrive il worker delle fonti."""
@@ -170,6 +171,40 @@ def test_a_choice_can_be_changed_undone_and_removed(anna, model_reads):
     assert anna.names() == ["consegna", "fattura", "ordine"]
 
 
+def test_a_name_can_be_corrected_more_than_once(anna):
+    ok(anna.decide({"kind": "object", "object": "ordini"}))
+    for name in ("Ordine", "ORDINE", "Ordine cliente", "Ordine"):
+        shown = anna.model()["objects"][0]
+        ok(anna.decide({"kind": "same", "object": shown["name"], "name": name}, replaces=shown["name_decision_id"]))
+        assert anna.names() == [name]
+    assert anna.decide({"kind": "same", "object": "Ordine", "name": "Altro"}).status_code == 409
+
+
+def test_after_joining_two_names_a_choice_can_still_change(anna):
+    for name in ("fattura", "invoice"):
+        ok(anna.decide({"kind": "link", "object": "ordine", "name": name, "quantity": "many"}))
+    ok(anna.decide({"kind": "same", "object": "invoice", "name": "fattura"}))
+    seen = anna.side("ordine", "fattura")["decision_id"]
+    ok(anna.decide({"kind": "link", "object": "ordine", "name": "fattura", "quantity": "one"}, replaces=seen))
+    assert anna.side("ordine", "fattura")["quantity"] == "one"
+
+
+def test_what_was_removed_can_be_added_again_by_hand(anna):
+    ok(anna.decide({"kind": "link", "object": "ordine", "name": "fornitore"}, adds=True))
+    ok(anna.decide({"kind": "object", "object": "fornitore"}, accepted=False))
+    assert anna.model()["links"] == []
+    ok(anna.decide({"kind": "link", "object": "consegna", "name": "fornitore"}, adds=True))
+    model = anna.model()
+    assert model["removed"] == [] and len(model["links"]) == 2
+    again = anna.decide({"kind": "link", "object": "consegna", "name": "fornitore", "quantity": "one"}, adds=True)
+    assert again.status_code == 409 and "già presente" in again.text
+
+
+@pytest.mark.parametrize("fact", [{"kind": "same", "object": "a1", "name": "b2"}, {"kind": "in_data", "object": "ordine", "name": "Order"}])
+def test_a_name_or_a_match_is_undone_not_refused(anna, fact):
+    assert anna.decide(fact, accepted=False).status_code == 422
+
+
 def test_what_was_removed_is_not_quoted_as_knowledge_and_the_history_stays(anna):
     ok(anna.decide({"kind": "object", "object": "lotto"}, accepted=False))
     ok(anna.decide({"kind": "object", "object": "ordine"}))
@@ -257,6 +292,29 @@ def test_the_consultant_says_which_data_type_is_the_object(anna):
     [log] = ok(anna.person.get(f"{anna.url}/comparison"))["logs"]
     [check] = [one for one in log["checks"] if one["finding"] == "broken"]
     assert check["broken"] == len(truth["several"]) and log["undeclared"] == []
+
+
+def test_a_log_is_counted_once_and_one_too_big_does_not_hide_the_page(anna, monkeypatch):
+    ok(anna.decide({"kind": "link", "object": "ordine", "name": "fattura", "quantity": "one"}))
+    rows, _ = rows_with_truth()
+    anna.events([{**row, "Fattura": row["Fattura"] and f"{uuid.uuid4().hex[:4]}{row['Fattura']}"} for row in rows], [("Fattura", "Fattura")])
+    run, asked = workbench.run, []
+
+    def lost(*args, **kwargs):
+        raise workbench.WorkbenchLost
+
+    def counted(*args, **kwargs):
+        asked.append(args)
+        return run(*args, **kwargs)
+
+    monkeypatch.setattr(workbench, "run", lost)
+    [log] = ok(anna.person.get(f"{anna.url}/comparison"))["logs"]
+    assert "troppo grande" in log["unreadable"] and log["checks"] == []
+    monkeypatch.setattr(workbench, "run", counted)
+    first = ok(anna.person.get(f"{anna.url}/comparison"))
+    ok(anna.decide({"kind": "object", "object": "consegna"}))
+    assert ok(anna.person.get(f"{anna.url}/comparison")) == first and first["logs"][0]["checks"]
+    assert len(asked) == 1
 
 
 # --------------------------------------------------------------------------- #

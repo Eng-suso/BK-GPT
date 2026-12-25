@@ -118,7 +118,8 @@ def _matched(objects: Sequence[ConceptObject], log: LogObjects) -> list[Match]:
             found.append(Match(one.key, log.log_id, wanted, free.pop(wanted), chosen=True))
     taken = {one.key for one in found}
     for one in objects:
-        if one.key in taken or one.in_data is not None:
+        # La scelta del consulente vale dove il log ha quel tipo: negli altri log resta il nome.
+        if one.key in taken:
             continue
         same = next((name for name in free if any(same_name(name, mine) for mine in (one.name, *one.other_names))), None)
         if same is not None:
