@@ -70,3 +70,34 @@ describe("caseFacts", () => {
     expect(facts.events.map((item) => item.details)).toEqual([[["Nota", "x"]], []]);
   });
 });
+
+describe("rules between objects", () => {
+  const base = { other: null, within_days: null, times: null, when: null };
+  const ARTICLES = { type: "Articolo", every: true };
+  const RULES: [Rule, string][] = [
+    [{ ...base, kind: "before", step: "Preleva", other: "Spedisci", object_type: "Pacco", linked: ARTICLES },
+      "Pacco: «Spedisci» richiede «Preleva» come attività precedente su tutti gli oggetti «Articolo» collegati."],
+    [{ ...base, kind: "after", step: "Ordina", other: "Ordina", within_days: 3, linked: { ...ARTICLES, every: false } },
+      "«Ordina» richiede «Ordina» come attività successiva entro 3 giorni su almeno un oggetto «Articolo» collegato."],
+    [{ ...base, kind: "linked_count", step: null, linked: ARTICLES, minimum: 1, times: 4 }, "Articolo collegati: minimo 1, massimo 4."],
+    [{ ...base, kind: "linked_count", step: "Spedisci", linked: ARTICLES, times: 4 }, "Articolo per ogni «Spedisci»: massimo 4."],
+    [{ ...base, kind: "with_all", step: "Spedisci", linked: ARTICLES }, "«Spedisci» richiede la presenza di tutti gli oggetti «Articolo» collegati."],
+    [{ ...base, kind: "not_while", step: "Paga", other: "Blocca", until: "Sblocca" }, "«Paga» vietata dopo «Blocca» fino a «Sblocca»."],
+    [{ ...base, kind: "linked_amount", step: null, linked: ARTICLES, amount: { column: "Totale", linked_column: "Prezzo", total: "equal", tolerance_percent: 2 } },
+      "totale di «Prezzo» degli oggetti «Articolo» collegati uguale a «Totale» (tolleranza 2%)."],
+    [{ ...base, kind: "at_most", step: "Paga", times: 1, object_type: "Fattura" }, "Fattura: «Paga»: massimo 1 esecuzione per oggetto."],
+  ];
+
+  it.each(RULES)("says the rule and gives it back unchanged: %#", async (rule, words) => {
+    expect(await sentence(rule)).toBe(words);
+    expect(ruleFromDraft(draftFromRule(rule))).toEqual(rule);
+  });
+
+  it("is not ready without the linked object, its limits or its amounts", () => {
+    const [count, state, amount] = [2, 5, 6].map((index) => draftFromRule(RULES[index]![0]));
+    for (const draft of [
+      { ...count!, linked: "" }, { ...count!, minimum: "", times: "" }, { ...count!, minimum: "5" }, { ...count!, times: "1.5" },
+      { ...state!, until: "Blocca" }, { ...state!, step: "" }, { ...amount!, column: "" }, { ...amount!, tolerance: "101" },
+    ]) expect(ruleFromDraft(draft)).toBeNull();
+  });
+});

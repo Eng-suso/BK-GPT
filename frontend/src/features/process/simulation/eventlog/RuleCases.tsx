@@ -10,25 +10,30 @@ import { Skeleton } from "@/ui/skeleton";
 import { formatCount } from "../simulationResults";
 import { useLang } from "./useLang";
 import type { EventLog } from "./eventLogTypes";
-import { caseFacts } from "./ruleView";
-import type { RuleOutcome } from "./rulesApi";
+import { caseFacts, reasonWords } from "./ruleView";
+import type { RuleOutcome, SavedRule } from "./rulesApi";
 import { CASES_PER_PAGE, useOpenedCase, useRuleCases } from "./useRules";
 
 const KEY = "simulation.eventLog.rules";
 
 /** I casi con un certo esito di una regola: perche', e un clic per aprirli. */
-export function RuleCases({ log, revision, ruleId, outcome }: { log: EventLog; revision: number; ruleId: string; outcome: RuleOutcome }): React.JSX.Element {
+export function RuleCases({ log, revision, rule, outcome }: { log: EventLog; revision: number; rule: SavedRule; outcome: RuleOutcome }): React.JSX.Element {
   const { t } = useTranslation("process");
   const [page, setPage] = React.useState(0);
-  const query = useRuleCases(log, revision, ruleId, outcome, page);
-  return <CaseList log={log} label={t(`${KEY}.casesOf.${outcome}`)} query={query} page={page} onPage={setPage} />;
+  const query = useRuleCases(log, revision, rule.id, outcome, page);
+  return <CaseList log={log} objectType={rule.rule.object_type ?? null} linkedType={rule.rule.linked?.type ?? null}
+    label={t(`${KEY}.${rule.rule.object_type ? "objectsOf" : "casesOf"}.${outcome}`)} query={query} page={page} onPage={setPage} />;
 }
 
-type CasePage = { total: number; cases: { case_id: string; reason?: string | null; rows: number[] }[] };
+type CasePage = { total: number; cases: { case_id: string; reason?: string | null; rows: number[]; linked?: string[] }[] };
 
 /** Una pagina di casi; ognuno si apre sulle righe che provano perche' e' nell'elenco. */
-export function CaseList({ log, label, query, page, onPage }: {
+export function CaseList({ log, objectType = null, linkedType = null, label, query, page, onPage }: {
   log: EventLog;
+  /** Il tipo di oggetto elencato, se non sono i casi del log. */
+  objectType?: string | null;
+  /** Il tipo degli oggetti collegati che provano l'esito. */
+  linkedType?: string | null;
   label: string;
   query: Pick<UseQueryResult<CasePage>, "data" | "error" | "isError" | "isFetching" | "refetch">;
   page: number;
@@ -55,9 +60,14 @@ export function CaseList({ log, label, query, page, onPage }: {
           <li key={item.case_id}>
             <button type="button" aria-expanded={opened === item.case_id} onClick={() => setOpened(opened === item.case_id ? null : item.case_id)}>
               <strong>{item.case_id}</strong>
-              {item.reason && <span>{t(`${KEY}.reason.${item.reason}`)}</span>}
+              {item.reason && <span>{reasonWords(t, item.reason, objectType)}</span>}
             </button>
-            {opened === item.case_id && <CaseTimeline log={log} caseId={item.case_id} proof={item.rows} />}
+            {opened === item.case_id && (
+              <>
+                <CaseTimeline log={log} caseId={item.case_id} objectType={objectType} proof={item.rows} />
+                {linkedType && (item.linked?.length ?? 0) > 0 && <LinkedProof log={log} type={linkedType} codes={item.linked ?? []} proof={item.rows} />}
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -72,6 +82,23 @@ export function CaseList({ log, label, query, page, onPage }: {
   );
 }
 
+/** Gli oggetti collegati che provano l'esito, ognuno con la sua sequenza di eventi. */
+function LinkedProof({ log, type, codes, proof }: { log: EventLog; type: string; codes: string[]; proof: number[] }): React.JSX.Element {
+  const { t } = useTranslation("process");
+  const [opened, setOpened] = React.useState<string | null>(null);
+  return (
+    <div className="sim-rule-case">
+      <p className="sim-eventlog-hint">{t(`${KEY}.linkedProof`, { object: type })}</p>
+      <div className="sim-rule-linked" role="group" aria-label={t(`${KEY}.linkedProof`, { object: type })}>
+        {codes.map((code) => (
+          <Button key={code} size="sm" variant="outline" aria-expanded={opened === code} onClick={() => setOpened(opened === code ? null : code)}>{code}</Button>
+        ))}
+      </div>
+      {opened !== null && <CaseTimeline key={opened} log={log} caseId={opened} objectType={type} proof={proof} />}
+    </div>
+  );
+}
+
 /** Porta in vista il primo evento che prova l'esito: in un caso lungo starebbe sotto il bordo, e nessuno lo cercherebbe. */
 function showProof(list: HTMLDivElement | null): void {
   const proof = list?.querySelector<HTMLElement>("[data-proof]");
@@ -81,9 +108,9 @@ function showProof(list: HTMLDivElement | null): void {
 }
 
 /** Tutto quello che il file dice del caso, in ordine di tempo; gli eventi che provano l'esito sono segnati. */
-function CaseTimeline({ log, caseId, proof }: { log: EventLog; caseId: string; proof: number[] }): React.JSX.Element {
+function CaseTimeline({ log, caseId, objectType, proof }: { log: EventLog; caseId: string; objectType: string | null; proof: number[] }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
-  const query = useOpenedCase(log, caseId);
+  const query = useOpenedCase(log, caseId, objectType);
   const facts = React.useMemo(() => (query.data ? caseFacts(query.data) : null), [query.data]);
   // L'ora del file, non quella di chi guarda.
   const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: log.mapping?.timestamps.timezone });
@@ -93,7 +120,7 @@ function CaseTimeline({ log, caseId, proof }: { log: EventLog; caseId: string; p
   if (!facts) return <Skeleton className="h-16 w-full" />;
   return (
     <div className="sim-rule-case">
-      <div className="sim-rule-timeline" role="region" aria-label={t(`${KEY}.timeline`, { case: caseId })} tabIndex={0} ref={showProof}>
+      <div className="sim-rule-timeline" role="region" aria-label={t(`${KEY}.${objectType ? "objectTimeline" : "timeline"}`, { case: caseId, object: objectType })} tabIndex={0} ref={showProof}>
         <ol>
           {facts.events.map((event, index) => (
             <li key={index} data-proof={(event.row !== null && proof.includes(event.row)) || undefined}>

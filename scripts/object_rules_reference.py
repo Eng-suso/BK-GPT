@@ -217,6 +217,7 @@ def _delir(content: Path, item: Mapping[str, Any]) -> tuple[dict[str, Any], floa
     """Gli esiti di DeliR, oggetto per oggetto. L'unico posto che lo chiama."""
     from backend.eventlog import questions
     from backend.eventlog.mapping import ColumnMapping, apply_mapping
+    from backend.eventlog.object_rules import Views
     from backend.eventlog.readers import read_table
     from backend.eventlog.rules import Rule
     from backend.eventlog.workbench import Prepared
@@ -228,16 +229,15 @@ def _delir(content: Path, item: Mapping[str, Any]) -> tuple[dict[str, Any], floa
     began = time.monotonic()
     report = questions.check_rules(prepared, rules=rules, closed_by=item["closed_by"], endings=item.get("endings", {}))
     seconds = time.monotonic() - began
+    views = Views(prepared, item["closed_by"], item.get("endings", {}))
     answers: dict[str, Any] = {}
     for one, rule, result in zip(item["rules"], rules, report.results, strict=True):
         if result.problem:
             raise SystemExit(f"{one['name']}: {result.problem}")
-        found = {}
-        for outcome in ("violated", "unknown"):
-            _, page = questions.rule_cases(
-                prepared, rule=rule, closed_by=item["closed_by"], endings=item.get("endings", {}), outcome=outcome, offset=0, limit=10**9,
-            )
-            found[outcome] = {verdict.case_id: verdict.reason for verdict in page}
+        found: dict[str, dict[str, Any]] = {"violated": {}, "unknown": {}}
+        for code, verdict in views.verdicts(rule):
+            if verdict.outcome in found:
+                found[verdict.outcome][code] = verdict.reason
         answers[one["name"]] = {"counts": result.counts, **found}
     return answers, seconds
 
@@ -251,10 +251,12 @@ def check(only: list[str], write: bool) -> int:
     for item in config["logs"]:
         if only and item["name"] not in only:
             continue
+        started = time.monotonic()
         path = dataset_path(load_manifest()[item["dataset"]]) / item["file"]
         log = read_xes(path, "case", item["objects"], item["mapping"]["resource"]) if path.suffix == ".xes" else read_ocel(path)
         base = database(log)
         del log
+        print(f"{item['name']}: file letto da SQL in {time.monotonic() - started:.0f} s", flush=True)
         case = "case" if path.suffix == ".xes" else item["mapping"]["case_id"][0]
         delir, seconds = _delir(path, item)
         print(f"{item['name']}: {len(item['rules'])} regole in {seconds:.1f} s", flush=True)

@@ -23,6 +23,8 @@ const WORDS = { steps: ["Ordine", "Merce", "Paga"], people: true, columns: [{ na
 
 /** Un backend finto con le sue regole: chi salva una versione vecchia riceve 409. */
 let server: { revision: number; closed_by: string[]; rules: SavedRule[] };
+let words: object;
+let declared: object[];
 let interpreted: { rules: unknown[]; not_understood: string | null };
 
 function backend(path: string, options?: { method?: string; body?: { revision: number; closed_by: string[] | null; rules: SavedRule[] } }): unknown {
@@ -32,7 +34,8 @@ function backend(path: string, options?: { method?: string; body?: { revision: n
     return server;
   }
   if (path.endsWith("/interpret")) return interpreted;
-  if (path.endsWith("/words")) return WORDS;
+  if (path.endsWith("/words")) return words;
+  if (path.endsWith("/declared")) return declared;
   if (path.includes("/compliance/cases")) return { total: 1, cases: [{ case_id: "PO-7", reason: "missing", rows: [9] }] };
   if (path.includes("/case?")) {
     return { case_id: "PO-7", events: [
@@ -57,6 +60,8 @@ describe("RulesStep", () => {
     await i18n.changeLanguage("it");
     server = { revision: 0, closed_by: [], rules: [] };
     interpreted = { rules: [BEFORE], not_understood: null };
+    words = WORDS;
+    declared = [];
     http.mockReset();
     http.mockImplementation(async (path: string, options?: { method?: string }) => backend(path, options));
   });
@@ -174,5 +179,76 @@ describe("RulesStep", () => {
     await user.click(await screen.findByRole("button", { name: "Elimina" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Elimina" }));
     expect(await screen.findByText(/Nessuna regola configurata/)).toBeInTheDocument();
+  });
+
+  describe("with more than one object", () => {
+    const column = (name: string) => ({ name, number: true, minimum: 1, maximum: 9, values: [] });
+    beforeEach(() => {
+      words = { ...WORDS, objects: [
+        { name: "Pacco", is_case: true, steps: WORDS.steps, columns: [column("Importo")] },
+        { name: "Articolo", is_case: false, steps: ["Preleva", "Merce"], columns: [column("Prezzo")] },
+      ] };
+    });
+
+    it("compares an activity with those of the linked objects", async () => {
+      const user = renderStep();
+      await user.click(await screen.findByRole("button", { name: "Configura regola" }));
+      const form = within(screen.getByRole("region", { name: "Configura regola" }));
+      await user.selectOptions(form.getByLabelText("Attività confrontata"), "Articolo");
+      // L'attività che viene prima è degli articoli, quella dopo del pacco.
+      await user.selectOptions(form.getByLabelText("Attività precedente (Articolo)"), "Preleva");
+      await user.selectOptions(form.getByLabelText("Attività successiva (Pacco)"), "Paga");
+      expect(form.queryByLabelText("Corrispondenza")).toBeNull();
+      expect(form.getByText("«Paga» richiede «Preleva» come attività precedente su tutti gli oggetti «Articolo» collegati.")).toBeInTheDocument();
+      await user.click(form.getByRole("button", { name: "Salva e verifica" }));
+      expect(await screen.findByText("Violata")).toBeInTheDocument();
+      expect(server.rules[0]?.rule).toMatchObject({ kind: "before", step: "Preleva", other: "Paga", linked: { type: "Articolo", every: true } });
+    });
+
+    it("reconciles amounts, with the numbers of each object", async () => {
+      const user = renderStep();
+      await user.click(await screen.findByRole("button", { name: "Configura regola" }));
+      const form = within(screen.getByRole("region", { name: "Configura regola" }));
+      await user.selectOptions(form.getByLabelText("Tipo di regola"), "linked_amount");
+      expect(form.getByRole("button", { name: "Salva e verifica" })).toBeDisabled();
+      await user.selectOptions(form.getByLabelText("Oggetto collegato"), "Articolo");
+      await user.selectOptions(form.getByLabelText("Importo da sommare (Articolo)"), "Prezzo");
+      await user.selectOptions(form.getByLabelText("Importo di riferimento (Pacco)"), "Importo");
+      await user.click(form.getByRole("button", { name: "Salva e verifica" }));
+      expect(await screen.findByText("Violata")).toBeInTheDocument();
+      expect(server.rules[0]?.rule).toMatchObject({ step: null, amount: { column: "Importo", linked_column: "Prezzo", total: "equal", tolerance_percent: 0 } });
+    });
+
+    it("drops what the other object does not have", async () => {
+      const user = renderStep();
+      await user.click(await screen.findByRole("button", { name: "Configura regola" }));
+      const form = within(screen.getByRole("region", { name: "Configura regola" }));
+      await user.selectOptions(form.getByLabelText("Attività precedente"), "Merce");
+      await user.selectOptions(form.getByLabelText("Attività successiva"), "Paga");
+      await user.selectOptions(form.getByLabelText("Oggetto della regola"), "Articolo");
+      expect(form.getByLabelText("Attività precedente")).toHaveValue("Merce");
+      expect(form.getByLabelText("Attività successiva")).toHaveValue("");
+    });
+
+    it("adds a rule stated in an interview, keeps its source and stops proposing it", async () => {
+      const sources = [{ quote: "Un pacco ha almeno un articolo", source: "Intervista.docx", said_by: "Responsabile" }];
+      declared = [
+        { rule: { ...BEFORE, kind: "linked_count", step: null, other: null, minimum: 1, linked: { type: "Articolo", every: true } }, sentence: null, sources },
+        { rule: null, sentence: "Niente pagamento senza merce", sources: [{ ...sources[0], quote: "Niente pagamento senza merce" }] },
+      ];
+      const user = renderStep();
+      const list = within(await screen.findByRole("region", { name: "Regole dichiarate nelle fonti" }));
+      await user.click(list.getByRole("button", { name: /^Aggiungi e verifica/ }));
+      expect(await screen.findByText("Violata")).toBeInTheDocument();
+      expect(server.rules[0]?.sources).toEqual(sources);
+      expect(screen.queryByRole("button", { name: /^Aggiungi e verifica/ })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: /^Interpreta testo:/ }));
+      expect(screen.getByLabelText("Nuova regola")).toHaveValue("Niente pagamento senza merce");
+      await user.click(screen.getByRole("button", { name: "Interpreta testo" }));
+      await user.click(within(await screen.findByRole("region", { name: "Regola interpretata" })).getByRole("button", { name: "Salva e verifica" }));
+      await vi.waitFor(() => expect(server.rules).toHaveLength(2));
+      expect(server.rules[1]?.sources).toEqual([{ ...sources[0], quote: "Niente pagamento senza merce" }]);
+    });
   });
 });
