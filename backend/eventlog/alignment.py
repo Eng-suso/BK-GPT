@@ -29,6 +29,7 @@ from backend.eventlog.discovery import Block, Groups, Kind
 from backend.eventlog.habits import Habits
 from backend.eventlog.model import EventLog
 from backend.eventlog.paths import Paths
+from backend.eventlog.sharing import ways_to_share
 
 Trace = tuple[str, ...]
 _NOTHING = Block("nothing", 0)
@@ -269,6 +270,8 @@ class Corrections:
                     child.of(tuple(step for step, at in zip(trace, places, strict=True) if at == place))
                     for place, child in enumerate(self._children)
                 )
+        if self._block.kind == "parallel" and (ways := ways_to_share(trace, [child._steps for child in self._children])):
+            return min(sum(child.of(mine) for child, mine in zip(self._children, way, strict=True)) for way in ways)
         return self._whole(trace)
 
     def _whole(self, elements: Trace) -> int:

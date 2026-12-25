@@ -7,10 +7,10 @@ Le risposte sono quelle di ``Paths.admits``.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import chain, pairwise, takewhile
+from itertools import pairwise, takewhile
 from math import inf
 
 from backend.eventlog.discovery import Block, Trace
@@ -44,15 +44,15 @@ class Verdicts:
     def _of(self, block: Block) -> _Verdict:
         found = self._known.get(block)
         if found is None:
-            found = self._known[block] = _Verdict(block, [self._of(child) for child in block.children], self._of)
+            found = self._known[block] = _Verdict(block, [self._of(child) for child in block.children])
         return found
 
 
 class _Verdict:
     """Le risposte di un blocco."""
 
-    def __init__(self, block: Block, children: list[_Verdict], of: Callable[[Block], _Verdict]) -> None:
-        self._block, self._children, self._of = block, children, of
+    def __init__(self, block: Block, children: list[_Verdict]) -> None:
+        self._block, self._children = block, children
         self.steps: frozenset[str] = frozenset({block.name}) if block.kind == "step" else frozenset().union(
             *(child.steps for child in children))
         #: Un passo che sta in due figli non dice in quale dei due e' il caso.
@@ -83,33 +83,34 @@ class _Verdict:
         if kind == "choice":
             return any(child.admits(trace) for child in self._children)
         if kind == "parallel":
-            if len(self._branches) == 1:
-                return self._paths.admits(trace)
-            return all(branch.admits(tuple(filter(branch.steps.__contains__, trace))) for branch in self._branches)
+            if self._apart:
+                return all(child.admits(tuple(filter(child.steps.__contains__, trace))) for child in self._children)
+            return self._side_by_side(trace)
         if kind == "sequence" and self._apart:
             return self._in_order(trace)
         return self._visits(trace)
 
     @cached_property
-    def _branches(self) -> list[_Verdict]:
-        """I rami che vanno insieme, uniti quando hanno un passo in comune: ogni gruppo si controlla per conto suo."""
-        if self._apart:
-            return self._children
-        groups: list[list[_Verdict]] = []
-        for child in self._children:
-            sharing = [group for group in groups if any(child.steps & other.steps for other in group)]
-            groups = [group for group in groups if group not in sharing]
-            groups.append([*chain.from_iterable(sharing), child])
-        if len(groups) == 1:
-            return [self]
-        return [
-            group[0] if len(group) == 1 else self._of(Block("parallel", self._block.times, children=tuple(child._block for child in group)))
-            for group in groups
-        ]
-
-    @cached_property
     def _paths(self) -> Paths:
         return Paths(self._block)
+
+    @cached_property
+    def _owners(self) -> dict[str, list[int]]:
+        """I figli che hanno ogni passo."""
+        return {step: [at for at, child in enumerate(self._children) if step in child.steps] for step in self.steps}
+
+    def _side_by_side(self, trace: Trace) -> bool:
+        """Rami con un passo in comune: si seguono insieme, provando per ogni comparsa il ramo di cui puo' essere."""
+        paths = [child._paths for child in self._children]
+        reached = {tuple(path.start for path in paths)}
+        for step in trace:
+            reached = {
+                (*state[:at], after, *state[at + 1:])
+                for at in self._owners[step] for state in reached if (after := paths[at].step(state[at], step))
+            }
+            if not reached:
+                return False
+        return any(all(path.may_end(at) for path, at in zip(paths, state, strict=True)) for state in reached)
 
     def _in_order(self, trace: Trace) -> bool:
         begin = 0
