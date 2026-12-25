@@ -87,7 +87,17 @@ restano separati e si confrontano.
   appartiene all'altro. Per questo la tabella dei legami confermati nasce in OC-M3, con chi la riempie: vuota non proverebbe niente.
 - In Postgres c'è `workspace_event_log_object_types`: tipi, colonne e conteggi di ogni log. I singoli oggetti si rileggono dal file (D3).
 - Indicare altri oggetti non cambia la vista per caso, salvo i doppioni: due righe uguali su fatture diverse non sono più la stessa cosa.
-- D4 (il log sotto il progetto) resta da fare in OC-M2, quando un file porta più processi.
+
+## Che cosa ha precisato OC-M2
+
+- **D3 resta.** Il log a oggetti più grande che si può caricare (150.283 eventi, 156,6 MB, una parte di BPI 2017): dopo il riavvio del server i
+  risultati salvati si rivedono subito, la prima domanda che rilegge il file costa 15,7 s e la seconda 1,0 s. Il limite era 60 s.
+- **D4 fatto senza spostare i log.** Un log caricato in un processo si usa negli altri dello stesso progetto, ognuno con il suo punto di vista. Il
+  file si copia dentro Postgres: cancellare il log in un processo non lo toglie agli altri. Costa spazio in più.
+- **Più tabelle collegate si conservano com'erano**, con le scelte del consulente. Il log si ricostruisce a ogni lettura; cambiare un collegamento
+  crea un log nuovo e lascia quello di prima con le sue analisi. Un codice scritto in una colonna è un legame perché lo dice il consulente.
+- **Un'attività sospesa ha due tempi**, lavoro e sospensione. Il significato di ogni stato si può cambiare; uno sconosciuto resta fuori e si conta.
+- **Un processo creato da un gruppo ha il suo file OCEL**, che per le tabelle collegate pesa circa 12 volte tanto. Oltre 200 MB non si crea.
 
 ## Alternative scartate
 
@@ -101,6 +111,5 @@ restano separati e si confrontano.
 ## Conseguenze
 
 - `workspace_event_logs` guadagna una versione della lettura; nessuna tabella di oggi si elimina in OC-M1.
-- `scripts/core_flat_logs.py`, che appiattisce due OCEL a mano e mette sul primo ordine una fattura che ne copre più d'uno, si elimina quando
-  esiste la proiezione vera.
+- Lo script che appiattiva due OCEL a mano, e metteva sul primo ordine una fattura che ne copre più d'uno, è eliminato in OC-M2: c'è la proiezione.
 - `documents.py` riconosce i documenti da parole come «fattura» e «goods»: un suggerimento scritto nel motore. Passa alla configurazione in OC-M3.

@@ -72,7 +72,8 @@ Gli altri tre gruppi (829, 611, 494 casi) hanno ora precision 0,391, 0,240 e 0,1
 Stesso percorso, nessuna modifica al codice. `scripts/benchmark_core_any_process.mjs` lo fa fare a **due persone insieme** su ogni file e
 confronta le schermate; intanto carica il file due volte, crea il processo da due schede, salva due volte la regola.
 Su quattro processi (rimborsi assicurativi, crediti universitari, richieste di prestito BPI 2012, ordini cliente): nessuna differenza,
-nessun doppione (`bench-core/any-process.json`).
+nessun doppione (`bench-core/any-process.json`). Un log a oggetti si indica con il tipo da cui guardarlo, per esempio `ordini.json#orders`
+(`bench-oc/any-process.json`).
 
 ```bash
 node scripts/benchmark_core_any_process.mjs --file <file.csv> --file <altro.csv> --out <cartella>

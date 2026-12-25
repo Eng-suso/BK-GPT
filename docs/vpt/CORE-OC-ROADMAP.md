@@ -21,8 +21,8 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | --- | --- | --- | --- |
 | **OC-M0** Audit e baseline | ogni componente classificato; risposte di oggi congelate e ricontrollabili | BPI 2017, BPI 2019, PDC | fatta |
 | **OC-M1** Modello canonico | integrità dei riferimenti, cardinalità giuste, nessuna perdita silenziosa, stesse risposte sulle proiezioni equivalenti | baseline di M0 | fatta |
-| **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | prossima |
-| **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | da fare |
+| **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | fatta |
+| **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | prossima |
 | **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | da fare |
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | da fare |
 | **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | da fare |
@@ -67,7 +67,11 @@ integrazione, API, sicurezza, interfaccia ed end-to-end; misure di funzione e di
 4. Tabelle nuove con RLS e prova di isolamento fra clienti; migrazione avanti e indietro.
 5. Memoria e tempo su BPI 2019 non oltre il 10% sopra la baseline, sulla stessa macchina e con gli stessi processi.
 
-Gli schemi ufficiali stanno su `www.ocel-standard.org`: accesso approvato da Sohayb il 2026-12-24, si usano in OC-M2.
+## OC-M2, come si è misurata
+
+Il sito `www.ocel-standard.org` oggi pubblica la specifica 2.1 in PDF e un esempio, ma non più gli schemi JSON e XSD (404). Lo standard si prova
+quindi con: l'esempio della specifica, che è una prova del repository; il validatore relazionale di PM4Py, scritto dal gruppo che cura lo standard;
+la rilettura con PM4Py dei tre formati scritti da DeliR. PM4Py resta fuori dal prodotto. Numeri: `CORE-OC-BENCHMARK.md` § 6.
 
 ## Riferimenti
 
