@@ -95,7 +95,7 @@ def test_a_group_becomes_a_process_of_its_own(client):
     assert made.status_code == 201, made.text
     new_id, new_log = made.json()["process"]["id"], made.json()["event_log"]
     assert new_log["process_id"] == new_id and new_log["status"] == "mapped"
-    assert new_log["origin"] == {"event_log_id": log_id, "column": "Tipo", "value": "Servizi"}
+    assert new_log["origin"] == {"event_log_id": log_id, "column": "Tipo", "value": "Servizi", "object_type": None}
 
     # Ogni passo del disegno e' gia' abbinato e il disegno sa rifare tutti i casi del gruppo.
     conformance = client.get(f"/v1/workspace/event-logs/{new_log['id']}/conformance", headers=headers)
@@ -176,7 +176,7 @@ def test_two_columns_together_make_the_groups_and_their_processes(client):
     made = _create(client, headers, log_id, name="Merci Bari", column="Tipo", also=["Sede"], value="Merci · Bari")
     assert made.status_code == 201, made.text
     assert made.json()["event_log"]["row_count"] == 60
-    assert made.json()["event_log"]["origin"] == {"event_log_id": log_id, "column": "Tipo · Sede", "value": "Merci · Bari"}
+    assert made.json()["event_log"]["origin"] == {"event_log_id": log_id, "column": "Tipo · Sede", "value": "Merci · Bari", "object_type": None}
     groups = _groups(client, headers, log_id, column="Tipo", also=["Sede"]).json()["groups"]
     assert [len(group["processes"]) for group in groups] == [0, 1, 0]
 

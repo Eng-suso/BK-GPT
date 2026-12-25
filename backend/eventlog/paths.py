@@ -54,6 +54,10 @@ class Paths:
                     pending.append((following, after))
         return used / allowed if allowed else 0.0
 
+    def can_start(self, step: str) -> bool:
+        """Se un caso puo' cominciare da questo passo."""
+        return bool(self._step(self._start, step))
+
     def admits(self, trace: Trace) -> bool:
         """Se il disegno permette il caso cosi' com'e'."""
         state = self._start

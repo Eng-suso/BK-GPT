@@ -34,6 +34,7 @@ from backend.eventlog.linked_tables import MAX_TABLES, LinkedTables
 from backend.eventlog.links import Finding as LinkFinding
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.ocel_writing import OcelFormat
+from backend.eventlog.objects import UnknownObjectType
 from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
     diagnostics,
@@ -79,7 +80,9 @@ from backend.schemas.eventlog import (
     EventLogDocumentsResponse,
     EventLogPreviewResponse,
     EventLogResponse,
+    EventLogLifecyclesResponse,
     EventLogSplitResponse,
+    LifecycleDrawingResponse,
     EventLogTemplateResponse,
     EventLogDiagnosticsResponse,
     EventLogTimingsResponse,
@@ -509,7 +512,7 @@ def _choices_on_log() -> Iterator[None]:
         yield
     except EventLogNotFound as exc:
         raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
-    except (EventLogFileError, MappingError, UnknownChoice) as exc:
+    except (EventLogFileError, MappingError, UnknownChoice, UnknownObjectType) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -636,11 +639,29 @@ def get_event_log_groups(
         return drawn_processes.groups(event_log_id, column=column, also=also if column else (), detail=detail)
 
 
+@router.get("/event-logs/{event_log_id}/lifecycles")
+def get_event_log_lifecycles(event_log_id: str) -> EventLogLifecyclesResponse:
+    """Il ciclo di vita di ogni tipo di oggetto, e le attivita' in cui piu' tipi si incontrano."""
+    with _choices_on_log():
+        return drawn_processes.object_lifecycles(event_log_id)
+
+
+@router.get("/event-logs/{event_log_id}/lifecycles/drawing")
+def get_event_log_lifecycle_drawing(
+    event_log_id: str,
+    object_type: str = Query(min_length=1, max_length=500),
+    detail: DrawingDetail = Query("balanced"),
+) -> LifecycleDrawingResponse:
+    """Il BPMN del ciclo di vita di un tipo di oggetto."""
+    with _choices_on_log():
+        return drawn_processes.lifecycle_drawing(event_log_id, object_type=object_type, detail=detail)
+
+
 @router.post(
     "/event-logs/{event_log_id}/processes", status_code=201, dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))]
 )
 def create_process_from_event_log(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessResponse:
-    """Un gruppo di casi diventa un processo dello stesso progetto, con disegno e log."""
+    """Un gruppo di casi o il ciclo di vita di un tipo di oggetto diventa un processo dello stesso progetto, con disegno e log."""
     with _choices_on_log():
         return drawn_processes.create(event_log_id, request)
 
