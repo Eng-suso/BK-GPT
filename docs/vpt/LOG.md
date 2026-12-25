@@ -18,6 +18,35 @@ Modello:
 
 ---
 
+## 2026-12-25 — OC-M4 interviste e Knowledge Graph — costruito, due prove aperte
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Da interviste e documenti DeliR ricava oggetti, relazioni, quantità, attività, ruoli, stati, regole ed
+  eccezioni del progetto, ognuno con la frase che lo dice. Quando arriva un event log, dice quali dichiarazioni tornano e quali no, con quanti e quali
+  oggetti. Il consulente aggiunge, cambia, toglie e rimette tutto, anche senza dati.
+- **Aperto**: 1) la lettura con il modello vero (meta: precisione 0,90, richiamo 0,80, nessun fatto vietato) non è misurata, il progetto OpenAI ha
+  raggiunto il limite di spesa: `python -m scripts.concept_truth` quando è alzato; 2) la prova con un consulente vero, di Sohayb.
+- Meta → misura: contraddizioni con i dati uguali al conteggio fatto a parte su 60 ordini, stessi codici; 1,59 milioni di eventi con le dimensioni di
+  BPI 2019 contati in 4,3 s con 221 MB (`CORE-OC-BENCHMARK.md` § 8).
+- Decisione: nessuna tabella nuova. I fatti stanno nell'affermazione che li dice (`kg_claim.concepts`), il modello si ricompone a ogni lettura
+  (`CORE-OC-ARCHITECTURE.md` § 5).
+- Prove di chiusura:
+  1. unità: `tests/concepts/` e `test_seen_objects.py`; frontend 1.253;
+  2. integrazione con Postgres: tutta la suite, 6.879 prove passate; le tre della coda di simulazione cadono con i gruppi in parallelo e passano da sole;
+  3. sicurezza: rotte senza accesso e con il progetto di un'altra azienda (404), nomi ostili trattati come testo, nessun nome del cliente verso Neo4j;
+  4. end-to-end: 33 prove full-stack su 33, con `object-model` nuova;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: modello, scelte e confronto identici dopo il riavvio del server;
+  7. più consulenti: sullo stesso punto passa una scelta e l'altro riceve 409; su punti diversi si salvano tutte; due aziende insieme restano separate;
+     due letture insieme non scrivono due volte.
+- Review: `code-review`, 14 rilievi, tutti corretti con una prova. I più seri: dopo aver unificato due nomi una scelta non si poteva più cambiare; un
+  oggetto tolto non si poteva riaggiungere; ogni correzione rileggeva tutti gli event log. Qualità e sicurezza riviste a mano, regole ast-grep pulite.
+- Trovato dalla suite: il nuovo compito mancava dal documento dei fornitori AI. Aggiunto.
+- Resta aperto: un codice dentro un testo libero («vedi ordine 45») non si riconosce.
+- Gate UX: `ux/OC-M4/`, desktop e mobile, aperte e lette.
+- Skill: frontend-dev-guidelines, ui-ux-designer, react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review,
+  simplify.
+- Prossimo: OC-M5, disegno a oggetti.
+
 ## 2026-12-25 — OC-M3 entità e legami — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Caricate più tabelle, DeliR trova nei dati il codice di ognuna e i collegamenti con le altre. Quelli dimostrati
