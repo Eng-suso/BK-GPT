@@ -19,7 +19,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.eventlog.mapping import ColumnMapping
-from backend.eventlog.workbench import LogFile, is_large
+from backend.eventlog.compact import Compact, Content
+from backend.eventlog.workbench import INLINE_BYTES, LogFile
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     EventLogAnalysisResponse,
@@ -63,6 +64,10 @@ class MappingChanged(ValueError):
         super().__init__("Un collega, o un'altra finestra, ha cambiato le colonne di questo log: ricaricalo prima di salvare.")
 
 
+#: `WorkspaceEventLogPayload.compression` di un file di `compact.compacted`.
+_ZSTD = "zstd"
+
+
 @dataclass(frozen=True, slots=True)
 class Seen:
     """Quando era stato salvato il mapping che il consulente aveva davanti; ``None`` = il log non era ancora mappato."""
@@ -81,11 +86,12 @@ class NewEventLog:
     format: str
     delimiter: str | None
     content_hash: str
-    payload: bytes
+    payload: Compact
     columns: tuple[str, ...]
     row_count: int
     # True se il separatore l'ha indicato il consulente, non il riconoscimento.
     delimiter_chosen: bool = False
+    sheet: str | None = None
     origin: EventLogOrigin | None = None
 
 
@@ -135,7 +141,9 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
                 format=upload.format,
                 delimiter=upload.delimiter,
                 content_hash=upload.content_hash,
-                byte_size=len(upload.payload),
+                sheet=upload.sheet,
+                byte_size=upload.payload.byte_size,
+                stored_size=len(upload.payload.data),
                 row_count=upload.row_count,
                 columns_json=json.dumps(list(upload.columns)),
                 status="uploaded",
@@ -144,8 +152,10 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
             )
             session.add(row)
             session.flush()
-            _close_after_use(session, len(upload.payload))
-            session.add(WorkspaceEventLogPayload(event_log_id=row.id, tenant_id=row.tenant_id, payload=upload.payload))
+            _close_after_use(session, len(upload.payload.data))
+            session.add(WorkspaceEventLogPayload(
+                event_log_id=row.id, tenant_id=row.tenant_id, payload=upload.payload.data, compression=_ZSTD
+            ))
             session.flush()
             return _log_response(session, row), True
     except IntegrityError:
@@ -160,14 +170,14 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
 
 @dataclass(frozen=True, slots=True)
 class SharedFile:
-    byte_size: int
+    stored_size: int
     content_hash: str
 
 
 def log_of_same_project(process_id: str, event_log_id: str) -> SharedFile | None:
     with workspace_connection() as session:
         found = _same_project(session, process_id, event_log_id)
-        return SharedFile(found.byte_size, found.content_hash) if found is not None else None
+        return SharedFile(found.stored_size, found.content_hash) if found is not None else None
 
 
 def share_event_log(process_id: str, event_log_id: str) -> tuple[EventLogResponse, bool] | None:
@@ -184,13 +194,15 @@ def share_event_log(process_id: str, event_log_id: str) -> tuple[EventLogRespons
                 return _log_response(session, existing), False
             row = WorkspaceEventLog(
                 id=f"elog_{uuid.uuid4().hex}", tenant_id=tenant_id(), process_id=process_id, status="uploaded", created_at=now_iso(),
-                **{name: getattr(source, name) for name in ("name", "format", "delimiter", "content_hash", "byte_size", "row_count", "columns_json")},
+                **{name: getattr(source, name) for name in ("name", "format", "delimiter", "sheet", "content_hash", "byte_size", "stored_size", "row_count", "columns_json")},
             )
             session.add(row)
             session.flush()
-            copied = select(literal(row.id), WorkspaceEventLogPayload.tenant_id, WorkspaceEventLogPayload.payload).where(
+            copied = select(
+                literal(row.id), WorkspaceEventLogPayload.tenant_id, WorkspaceEventLogPayload.payload, WorkspaceEventLogPayload.compression
+            ).where(
                 WorkspaceEventLogPayload.event_log_id == source.id, WorkspaceEventLogPayload.tenant_id == tenant_id())
-            added = insert(WorkspaceEventLogPayload).from_select(["event_log_id", "tenant_id", "payload"], copied)
+            added = insert(WorkspaceEventLogPayload).from_select(["event_log_id", "tenant_id", "payload", "compression"], copied)
             if len(session.scalars(added.returning(WorkspaceEventLogPayload.event_log_id)).all()) != 1:
                 # Un collega l'ha appena cancellato: un log senza il suo file non si aprirebbe.
                 session.rollback()
@@ -303,6 +315,7 @@ def _log_file(row: WorkspaceEventLog) -> LogFile:
         content_hash=row.content_hash,
         byte_size=row.byte_size,
         delimiter=row.delimiter,
+        sheet=row.sheet,
         load=lambda: _payload(event_log_id),
     )
 
@@ -313,20 +326,21 @@ def _close_after_use(session: Session, byte_size: int) -> None:
     Il client di Postgres tiene per ogni connessione un buffer grande quanto il dato piu'
     grande passato, e non lo restituisce: misurati 240 MB a connessione con un file da 120.
     """
-    if is_large(byte_size):
+    if byte_size > INLINE_BYTES:
         session.connection().detach()
 
 
-def _payload(event_log_id: str) -> bytes:
+def _payload(event_log_id: str) -> Content:
     with workspace_connection() as session:
         # Il tenant si controlla anche qui: i byte non escono senza la loro riga.
         row = tenant_row(session, WorkspaceEventLog, event_log_id)
         if row is not None:
-            _close_after_use(session, row.byte_size)
+            _close_after_use(session, row.stored_size)
         payload = session.get(WorkspaceEventLogPayload, event_log_id) if row is not None else None
         if payload is None:
             raise RuntimeError(f"event log {event_log_id} senza file")
-        return payload.payload
+        assert row is not None
+        return Compact(payload.payload, row.byte_size) if payload.compression == _ZSTD else payload.payload
 
 
 def save_analysis(event_log_id: str, record: AnalysisRecord, *, token: str | None = None) -> EventLogAnalysisResponse | None:
@@ -665,6 +679,8 @@ def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
         delimiter=row.delimiter,
         content_hash=row.content_hash,
         byte_size=row.byte_size,
+        stored_size=row.stored_size,
+        sheet=row.sheet,
         row_count=row.row_count,
         columns=json.loads(row.columns_json),
         status=row.status,

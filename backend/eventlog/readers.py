@@ -1,10 +1,11 @@
 """Lettura dei file di event log in tabella: intestazione e righe di testo.
 
 Il mapping (``mapping.py``) decide cosa significa ogni colonna; qui si legge e
-basta. CSV con codifica e separatore riconosciuti; XES appiattito in una riga
-per evento, con gli attributi del trace prefissati ``case:`` come fa la
-convenzione di pm4py, cosi' il mapping li tratta come colonne qualsiasi. OCEL 2.0 in
-una riga per evento, con gli oggetti di ogni riga accanto (``linked.py``).
+basta. CSV con codifica e separatore riconosciuti; Excel, un foglio per tabella
+(``workbook.py``); XES appiattito in una riga per evento, con gli attributi del trace
+prefissati ``case:`` come fa la convenzione di pm4py, cosi' il mapping li tratta come
+colonne qualsiasi (``xes.py``). OCEL 2.0 in una riga per evento, con gli oggetti di ogni
+riga accanto (``linked.py``).
 """
 
 from __future__ import annotations
@@ -12,30 +13,28 @@ from __future__ import annotations
 import csv
 import io
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from itertools import islice
 from typing import Any
-from xml.etree.ElementTree import Element, ParseError
 
-from defusedxml import ElementTree as SafeElementTree
-from defusedxml.common import DefusedXmlException
-
-from backend.eventlog import linked_tables
+from backend.eventlog import linked_tables, workbook
+from backend.eventlog.compact import Compact, Content, opened, size_of, whole
 from backend.eventlog.linked import LinkedRows, linked_rows
 from backend.eventlog.model import CanonicalEvent
 from backend.eventlog.ocel import Broken, BrokenRule, Ocel, checked, from_values, to_values
 from backend.eventlog.ocel_reading import format_of, read_ocel
+from backend.eventlog.xes import stream_xes
 from backend.workspace_services.evidence import confined
 from backend.workspace_services.evidence.canonical import SourceUnreadable
-from backend.workspace_services.evidence.plaintext import text_encoding
+from backend.workspace_services.evidence.plaintext import encoding_of
 
 CANDIDATE_DELIMITERS = ",;\t|"
 _SNIFFED_LINES = 20
 #: Ogni quante righe si dice a che punto e' la lettura.
 PROGRESS_ROWS = 20_000
 _ROWS_PER_VALUE = 1_000
-UNSUPPORTED = "Formato non supportato: servono CSV, XES o OCEL 2.0 (JSON, XML, SQLite)."
+UNSUPPORTED = "Formato non supportato: servono CSV, Excel (.xlsx), XES o OCEL 2.0 (JSON, XML, SQLite)."
 #: La riga 1 del file e' l'intestazione.
 FIRST_ROW = 2
 
@@ -45,6 +44,14 @@ OnProgress = Callable[[float], None]
 
 class EventLogFileError(SourceUnreadable):
     """Il file non si legge come event log; il messaggio dice perche'."""
+
+
+class TooManyRows(EventLogFileError):
+    """Il log ha piu' eventi di quanti questa macchina ne analizza."""
+
+    def __init__(self, limit: int) -> None:
+        said = f"{limit:,}".replace(",", ".")
+        super().__init__(f"Il file ha più di {said} eventi, il massimo analizzabile qui: dividilo per periodo o per società.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,25 +93,58 @@ class Table:
         return {self.cell(event, position) for event in events} - {""}
 
 
-def read_csv(payload: bytes, delimiter: str | None = None) -> Table:
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """Una tabella mentre la si legge: le righe si scorrono una volta sola.
+
+    ``header`` e' completa a righe finite: in XES un attributo puo' comparire solo in fondo. Una riga letta prima e'
+    piu' corta, e le mancano valori vuoti.
+    """
+
+    header: list[str]
+    rows: Iterator[Sequence[str]]
+    format: str
+    delimiter: str | None = None
+
+    def table(self, max_rows: int | None = None) -> Table:
+        """
+        Raises:
+            TooManyRows: le righe sono piu' di ``max_rows``.
+            EventLogFileError: il file si rivela illeggibile mentre lo si scorre.
+        """
+        # Casi, passi e persone si ripetono su migliaia di righe: un solo testo per valore.
+        known: dict[str, str] = {}
+        rows: list[tuple[str, ...]] = []
+        try:
+            for row in self.rows:
+                if max_rows is not None and len(rows) >= max_rows:
+                    raise TooManyRows(max_rows)
+                rows.append(tuple([known.setdefault(cell, cell) for cell in row]))
+        except EventLogFileError:
+            raise
+        except SourceUnreadable as exc:
+            raise EventLogFileError(str(exc)) from exc
+        width = len(self.header)
+        for position, one in enumerate(rows):
+            if len(one) < width:
+                rows[position] = one + ("",) * (width - len(one))
+        return Table(header=tuple(self.header), rows=tuple(rows), delimiter=self.delimiter, format=self.format)
+
+
+def read_csv(content: Content, delimiter: str | None = None) -> Table:
     """Il CSV come tabella. Senza ``delimiter`` lo si riconosce dalle prime righe."""
-    return _whole(*_stream_csv(payload, delimiter))
+    return _stream_csv(content, delimiter).table()
 
 
-def _whole(table: Table, rows: Iterable[Sequence[str]]) -> Table:
-    # Casi, passi e persone si ripetono su migliaia di righe: un solo testo per valore.
-    known: dict[str, str] = {}
-    return replace(table, rows=tuple([tuple([known.setdefault(cell, cell) for cell in row]) for row in rows]))
-
-
-def _stream_csv(payload: bytes, delimiter: str | None) -> tuple[Table, Iterator[tuple[str, ...]]]:
+def _stream_csv(content: Content, delimiter: str | None) -> Reading:
     try:
-        encoding = text_encoding(payload)
+        encoding = encoding_of(lambda: opened(content))
     except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
-    head = "".join(islice(_lines(payload, encoding), _SNIFFED_LINES))
+    with _lines(content, encoding) as lines:
+        head = "".join(islice(lines, _SNIFFED_LINES))
     sep = delimiter or (detect_delimiter(head) if head.strip() else CANDIDATE_DELIMITERS[0])
-    rows = _records(payload, encoding, sep)
+    rows = _records(content, encoding, sep)
     header = next(rows, None)
     if header is None:
         raise EventLogFileError("Il file è vuoto.")
@@ -112,10 +152,14 @@ def _stream_csv(payload: bytes, delimiter: str | None) -> tuple[Table, Iterator[
         raise EventLogFileError(
             "Il file ha una sola colonna: il separatore non è stato riconosciuto. Indicalo a mano."
         )
+    _check_names(header)
+    return Reading(list(header), _csv_events(rows, len(header)), "csv", sep)
+
+
+def _check_names(header: Iterable[str]) -> None:
     duplicates = sorted(name for name, times in Counter(header).items() if times > 1)
     if duplicates:
         raise EventLogFileError(f"Colonne con lo stesso nome: {', '.join(duplicates)}.")
-    return Table(header=header, rows=(), delimiter=sep, format="csv"), _csv_events(rows, len(header))
 
 
 def _csv_events(rows: Iterator[tuple[str, ...]], width: int) -> Iterator[tuple[str, ...]]:
@@ -128,15 +172,15 @@ def _csv_events(rows: Iterator[tuple[str, ...]], width: int) -> Iterator[tuple[s
         yield row + ("",) * (width - len(row))
 
 
-def _lines(payload: bytes, encoding: str) -> io.TextIOWrapper:
+def _lines(content: Content, encoding: str) -> io.TextIOWrapper:
     """Il testo del file riga per riga: un export grande non si tiene decodificato per intero."""
-    return io.TextIOWrapper(io.BytesIO(payload), encoding=encoding, newline="\n")
+    return io.TextIOWrapper(opened(content), encoding=encoding, newline="\n")
 
 
-def _records(payload: bytes, encoding: str, delimiter: str) -> Iterator[tuple[str, ...]]:
+def _records(content: Content, encoding: str, delimiter: str) -> Iterator[tuple[str, ...]]:
     """Le righe non vuote del CSV, con le celle senza spazi ai bordi."""
     try:
-        for row in csv.reader(_lines(payload, encoding), delimiter=delimiter):
+        for row in csv.reader(_lines(content, encoding), delimiter=delimiter):
             cells = tuple([cell.strip() for cell in row])
             if any(cells):
                 yield cells
@@ -155,78 +199,72 @@ def detect_delimiter(text: str) -> str:
         return max(CANDIDATE_DELIMITERS, key=first.count)
 
 
-def read_xes(payload: bytes) -> Table:
+def read_xes(content: Content) -> Table:
     """Il log XES appiattito: una riga per evento, attributi del trace come ``case:<nome>``."""
-    return _whole(*_stream_xes(payload))
+    return stream_table(".xes", content).table()
 
 
-def _stream_xes(payload: bytes) -> tuple[Table, Iterator[tuple[str, ...]]]:
-    # Il file arriva da fuori: defusedxml rifiuta entita' esterne e espansioni
-    # ricorsive (XXE, billion laughs) invece di eseguirle.
+def _stream_workbook(content: Content, sheet: str | None) -> Reading:
     try:
-        root = SafeElementTree.fromstring(payload)
-    except DefusedXmlException as exc:
-        raise EventLogFileError("Il file XES contiene costrutti XML non ammessi (entità o DTD).") from exc
-    except ParseError as exc:
-        raise EventLogFileError("Il file XES non è un XML valido.") from exc
-    traces = [element for element in root if _local(element.tag) == "trace"]
-    if not traces:
-        raise EventLogFileError("Il file XES non contiene tracce.")
-
-    records: list[dict[str, str]] = []
-    # Un dizionario tiene l'ordine e non rilegge tutte le colonne a ogni attributo.
-    columns: dict[str, None] = {}
-    for trace in traces:
-        case_values = {f"case:{key}": value for key, value in _attributes(trace).items()}
-        for event in (element for element in trace if _local(element.tag) == "event"):
-            record = {**case_values, **_attributes(event)}
-            records.append(record)
-            columns.update(dict.fromkeys(record))
-    if not records:
-        raise EventLogFileError("Il file XES non contiene eventi.")
-    header = tuple(columns)
-    rows = (tuple([record.get(column, "") for column in header]) for record in records)
-    return Table(header=header, rows=(), format="xes"), rows
+        header, rows = workbook.sheet_rows(whole(content), sheet)
+    except SourceUnreadable as exc:
+        raise EventLogFileError(str(exc)) from exc
+    _check_names(header)
+    return Reading(header, rows, workbook.FORMAT)
 
 
-def read_table(filename: str, payload: bytes, delimiter: str | None = None) -> Table:
+def read_table(filename: str, content: Content, delimiter: str | None = None, sheet: str | None = None) -> Table:
     if (found := _objects_in(filename)) is not None:
-        return _linked(found, *_object_log(found, filename, payload))
-    return _whole(*stream_table(filename, payload, delimiter))
+        return _linked(found, *_object_log(found, filename, content))
+    return stream_table(filename, content, delimiter, sheet).table()
 
 
-def stream_table(
-    filename: str, payload: bytes, delimiter: str | None = None
-) -> tuple[Table, Iterator[tuple[str, ...]]]:
-    """La tabella senza righe, e le righe una alla volta: un log largo non sta due volte in memoria."""
+def stream_table(filename: str, content: Content, delimiter: str | None = None, sheet: str | None = None) -> Reading:
+    """La tabella con le righe una alla volta: un log largo non sta due volte in memoria."""
     if filename.lower().endswith(".xes"):
-        return _stream_xes(payload)
+        return Reading(*stream_xes(opened(content)), "xes")
+    if workbook.is_workbook(filename):
+        return _stream_workbook(content, sheet)
     if filename.lower().endswith((".csv", ".txt", ".tsv")):
-        return _stream_csv(payload, delimiter)
+        return _stream_csv(content, delimiter)
     raise EventLogFileError(UNSUPPORTED)
 
 
-def stream_values(filename: str, payload: bytes, delimiter: str | None) -> Iterator[Any]:
+def stream_values(filename: str, content: Content, delimiter: str | None, sheet: str | None = None) -> Iterator[Any]:
     """Il file come valori JSON, dal lettore isolato a ``read_uploaded_table``: prima che cos'e', poi il contenuto a blocchi."""
     if (found := _objects_in(filename)) == linked_tables.FORMAT:
         # Le tabelle com'erano: unite pesano molte volte di piu'. Le unisce chi riceve la risposta.
-        spec, files = linked_tables.unpacked(payload)
+        spec, files = linked_tables.unpacked(whole(content))
         yield {"format": found, "choices": spec.model_dump(mode="json")}
-        for name, content in files:
-            table, rows = _stream_csv(content, None)
-            yield {"file": name, "header": table.header}
-            yield from _blocks(rows)
+        for name, reading in _linked_readings(spec, dict(files)):
+            yield {"file": name, "header": reading.header}
+            yield from _blocks(reading.rows)
         return
     if found is not None:
         yield {"format": found}
-        yield from to_values(*_object_log(found, filename, payload))
+        yield from to_values(*_object_log(found, filename, content))
         return
-    table, rows = stream_table(filename, payload, delimiter)
-    yield {"header": table.header, "delimiter": table.delimiter, "format": table.format}
-    yield from _blocks(rows)
+    reading = stream_table(filename, content, delimiter, sheet)
+    yield {"delimiter": reading.delimiter, "format": reading.format}
+    yield from _blocks(reading.rows)
+    yield {"header": reading.header}
 
 
-def _blocks(rows: Iterator[tuple[str, ...]]) -> Iterator[list[tuple[str, ...]]]:
+def _linked_readings(
+    spec: linked_tables.LinkedTables, files: Mapping[str, bytes]
+) -> Iterator[tuple[str, Reading]]:
+    for table in spec.tables:
+        yield table.name(), stream_table(table.file, files[table.file], sheet=table.sheet)
+
+
+def sheet_heads(content: bytes, rows: int) -> Iterator[Any]:
+    """Ogni foglio con dei dati e le sue prime righe, come valori JSON."""
+    for name in workbook.sheets(content):
+        reading = _stream_workbook(content, name)
+        yield {"sheet": name, "header": reading.header, "rows": list(islice(reading.rows, rows))}
+
+
+def _blocks(rows: Iterator[Sequence[str]]) -> Iterator[list[Sequence[str]]]:
     """Una riga per valore costerebbe il doppio del tempo."""
     while block := list(islice(rows, _ROWS_PER_VALUE)):
         yield block
@@ -237,11 +275,11 @@ def _objects_in(filename: str) -> str | None:
     return linked_tables.FORMAT if filename.lower().endswith(linked_tables.SUFFIX) else format_of(filename)
 
 
-def _object_log(found: str, filename: str, payload: bytes) -> tuple[Ocel, dict[BrokenRule, Broken]]:
+def _object_log(found: str, filename: str, content: Content) -> tuple[Ocel, dict[BrokenRule, Broken]]:
     if found != linked_tables.FORMAT:
-        return checked(read_ocel(filename, payload))
-    spec, files = linked_tables.unpacked(payload)
-    return _joined({name: read_csv(content) for name, content in files}, spec)
+        return checked(read_ocel(filename, content))
+    spec, files = linked_tables.unpacked(whole(content))
+    return _joined({name: reading.table() for name, reading in _linked_readings(spec, dict(files))}, spec)
 
 
 def _joined(tables: dict[str, Table], spec: linked_tables.LinkedTables) -> tuple[Ocel, dict[BrokenRule, Broken]]:
@@ -252,16 +290,21 @@ def _joined(tables: dict[str, Table], spec: linked_tables.LinkedTables) -> tuple
 
 def _tables_in(answer: Iterator[Any]) -> dict[str, Table]:
     """Le tabelle mandate da ``stream_values``: di ognuna prima l'intestazione, poi le righe."""
-    heads: dict[str, tuple[str, ...]] = {}
-    rows: dict[str, list[tuple[str, ...]]] = {}
-    file = ""
-    for value in answer:
-        if isinstance(value, dict):
-            file = value["file"]
-            heads[file], rows[file] = tuple(value["header"]), []
-        else:
-            rows[file] += [tuple(row) for row in value]
-    return {name: _whole(Table(header=header, rows=()), rows[name]) for name, header in heads.items()}
+    tables: dict[str, Table] = {}
+    head = next(answer, None)
+    while head is not None:
+        following: list[Any] = []
+
+        def rows(ahead: list[Any] = following) -> Iterator[Sequence[str]]:
+            for value in answer:
+                if isinstance(value, dict):
+                    ahead.append(value)
+                    return
+                yield from value
+
+        tables[head["file"]] = Reading(head["header"], rows(), "csv").table()
+        head = following[0] if following else None
+    return tables
 
 
 def _linked(found: str, log: Ocel, broken: dict[BrokenRule, Broken]) -> Table:
@@ -273,42 +316,65 @@ def _linked(found: str, log: Ocel, broken: dict[BrokenRule, Broken]) -> Table:
 
 
 def read_uploaded_table(
-    filename: str, payload: bytes, delimiter: str | None = None, *, on_progress: OnProgress | None = None
+    filename: str, content: Content, delimiter: str | None = None, *, sheet: str | None = None,
+    max_rows: int | None = None, on_progress: OnProgress | None = None,
 ) -> Table:
     """`read_table` per un file caricato: la lettura gira nel processo isolato (SEC-17).
 
     Raises:
+        TooManyRows: Il file ha piu' di ``max_rows`` eventi.
         EventLogFileError: Il file non si legge come event log.
         confined.ReaderInterrupted: La lettura e' stata fermata; si puo' riprovare.
     """
-    task: confined.Task = "event_log" if len(payload) <= confined.USUAL_FILE_BYTES else "large_event_log"
+    task: confined.Task = "event_log" if size_of(content) <= confined.USUAL_FILE_BYTES else "large_event_log"
     try:
-        answer = confined.read(task, payload, on_progress=on_progress, filename=filename, delimiter=delimiter)
+        answer = confined.read(
+            task, content.data if isinstance(content, Compact) else content, on_progress=on_progress,
+            filename=filename, delimiter=delimiter, sheet=sheet, compact="zstd" if isinstance(content, Compact) else None,
+        )
     except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
-    table = next(answer)
-    if _objects_in(filename) is not None:
-        try:
-            if "choices" in table:
-                spec = linked_tables.LinkedTables.model_validate(table["choices"])
-                return _linked(table["format"], *_joined(_tables_in(answer), spec))
-            return _linked(table["format"], *from_values(answer))
-        except SourceUnreadable as exc:
-            raise EventLogFileError(str(exc)) from exc
-    return _whole(
-        Table(header=tuple(table["header"]), rows=(), delimiter=table["delimiter"], format=table["format"]),
-        (row for rows in answer for row in rows),
-    )
+    about = next(answer)
+    if _objects_in(filename) is None:
+        header: list[str] = []
+        return Reading(header, _rows_in(answer, header), about["format"], about["delimiter"]).table(max_rows)
+    try:
+        if "choices" in about:
+            spec = linked_tables.LinkedTables.model_validate(about["choices"])
+            table = _linked(about["format"], *_joined(_tables_in(answer), spec))
+        else:
+            table = _linked(about["format"], *from_values(answer))
+    except SourceUnreadable as exc:
+        raise EventLogFileError(str(exc)) from exc
+    if max_rows is not None and len(table.rows) > max_rows:
+        raise TooManyRows(max_rows)
+    return table
 
 
-def _attributes(element: Element) -> dict[str, str]:
-    values: dict[str, str] = {}
-    for child in element:
-        key = child.get("key")
-        if key is not None and child.get("value") is not None:
-            values[key] = child.get("value", "")
-    return values
+def _rows_in(answer: Iterator[Any], header: list[str]) -> Iterator[Sequence[str]]:
+    for value in answer:
+        if isinstance(value, dict):
+            header += value["header"]
+        else:
+            yield from value
 
 
-def _local(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1]
+@dataclass(frozen=True, slots=True)
+class SheetHead:
+    sheet: str
+    header: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+
+
+def uploaded_sheets(content: bytes, rows: int) -> list[SheetHead]:
+    """I fogli di un Excel caricato, con le prime righe, letti nel processo isolato.
+
+    Raises:
+        Le stesse di ``read_uploaded_table``.
+    """
+    task: confined.Task = "workbook" if len(content) <= confined.USUAL_FILE_BYTES else "large_workbook"
+    try:
+        found = list(confined.read(task, content, rows=str(rows)))
+    except SourceUnreadable as exc:
+        raise EventLogFileError(str(exc)) from exc
+    return [SheetHead(one["sheet"], tuple(one["header"]), tuple(map(tuple, one["rows"]))) for one in found]

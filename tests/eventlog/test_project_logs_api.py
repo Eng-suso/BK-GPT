@@ -3,11 +3,12 @@
 import gzip
 import json
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import delete
 
-from backend.eventlog import drawn_processes
+from backend.eventlog import limits
 from backend.security import reset_current_tenant_id, set_current_tenant_id
 from backend.workspace_storage import WorkspaceEventLogPayload, workspace_connection
 from tests.eventlog.test_eventlog_api import OCEL, OCEL_MAPPING, _process, _tenant, _upload, client  # noqa: F401
@@ -175,7 +176,7 @@ def test_a_group_too_heavy_to_reopen_does_not_become_a_process(client, monkeypat
     log = _tables(client, headers, process).json()
     client.post(f"/v1/workspace/event-logs/{log['id']}/mapping", json={"mapping": MAPPING}, headers=headers)
     path = f"/v1/workspace/event-logs/{log['id']}/processes"
-    monkeypatch.setattr(drawn_processes, "MAX_EVENT_LOG_BYTES", 100)
+    monkeypatch.setitem(limits._BY_MACHINE, 16, replace(limits.current(), objects=100))
     refused = client.post(path, json={"name": "Tutti"}, headers=headers)
     assert refused.status_code == 409 and "superano il limite" in refused.text
     monkeypatch.undo()

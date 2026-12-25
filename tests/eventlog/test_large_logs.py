@@ -2,19 +2,18 @@
 
 import gzip
 import os
-import re
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import pytest
 from sqlalchemy import event
 
 from backend.settings import settings
 from backend.workspace_storage import WorkspaceEventLogPayload
-from backend.api.routes import eventlog as route
-from backend.eventlog import jobs, questions, service, storage, workbench
+from backend.eventlog import jobs, limits, questions, storage, workbench
 from backend.eventlog.mapping import ColumnMapping
 from tests.eventlog.test_eventlog_api import MAPPING, _process, _tenant, _upload, client  # noqa: F401
 from tests.eventlog.test_eventlog_import import ERP_CSV
@@ -169,15 +168,15 @@ def test_an_analysis_given_up_never_overwrites_the_one_that_replaced_it(client, 
     assert log["mapping"]["resource"] == MAPPING["resource"]
 
 
-def test_xes_keeps_a_lower_limit_and_says_what_to_do(client, monkeypatch):
+def test_every_format_has_its_limit_and_the_refusal_says_it(client, monkeypatch):
     headers = _tenant()
-    monkeypatch.setattr(service, "MAX_XES_BYTES", 10)
+    monkeypatch.setitem(limits._BY_MACHINE, 16, replace(limits.current(), xes=10))
     response = client.post(
         f"/v1/workspace/processes/{_process(client, headers)}/event-logs",
         files={"file": ("erp.xes", b"<log>" + b" " * 20 + b"</log>")}, headers=headers,
     )
     assert response.status_code == 413
-    assert re.search("CSV", response.json()["error"]["message"])
+    assert "per questo formato" in response.json()["error"]["message"]
 
 
 def test_a_log_may_exceed_the_general_limit_but_only_for_who_is_known(client, monkeypatch):
@@ -205,8 +204,7 @@ def test_a_compressed_upload_is_the_same_file(client, monkeypatch):  # noqa: F81
     assert _upload(client, headers, process_id, payload=CSV, compression="gzip").status_code == 422
 
     # Un archivio piccolo che si apre enorme si ferma al limite, senza aprirlo tutto.
-    monkeypatch.setattr(route, "MAX_EVENT_LOG_BYTES", 1000)
-    monkeypatch.setattr(service, "MAX_EVENT_LOG_BYTES", 1000)
+    monkeypatch.setitem(limits._BY_MACHINE, 16, replace(limits.current(), table=1000))
     bomb = _upload(client, headers, process_id, payload=gzip.compress(b"a;b\n" * 100_000), compression="gzip")
     assert bomb.status_code == 413
 

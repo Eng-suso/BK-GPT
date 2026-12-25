@@ -35,11 +35,15 @@ from multiprocessing.sharedctypes import SynchronizedArray
 from pathlib import Path
 from typing import Any, Literal
 
+from backend.eventlog import limits
+from backend.eventlog.compact import Content
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.readers import Table, read_uploaded_table
+from backend.eventlog.workbook import is_workbook
 
 INLINE_BYTES = 4 * 1024 * 1024
+_WORKBOOK_WEIGHT = 10
 IDLE_SECONDS = 600.0
 #: Quante volte riparte un lavoro che aspettava dietro a uno finito male.
 _ATTEMPTS = 3
@@ -64,7 +68,9 @@ class LogFile:
     content_hash: str
     byte_size: int
     delimiter: str | None
-    load: Callable[[], bytes]
+    load: Callable[[], Content]
+    #: Il foglio di un Excel; ``None`` = il primo con dei dati.
+    sheet: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,11 +95,12 @@ class Progress:
     share: float
 
 
-_FileKey = tuple[str, str, str | None]
+_FileKey = tuple[str, str, str | None, str | None]
 
 
-def is_large(byte_size: int) -> bool:
-    return byte_size > INLINE_BYTES
+def is_large(name: str, byte_size: int) -> bool:
+    """Se il file si legge nel processo a parte. Un Excel e' compresso: aperto pesa dieci volte tanto."""
+    return byte_size * (_WORKBOOK_WEIGHT if is_workbook(name) else 1) > INLINE_BYTES
 
 
 # --------------------------------------------------------------------------- #
@@ -112,7 +119,7 @@ class _Workbench:
 
     def run(self, file: LogFile, mapping: ColumnMapping | None, work: Callable[..., Any], kwargs: dict[str, Any],
             ticket: int) -> Any:
-        key = (file.name, file.content_hash, file.delimiter)
+        key = (file.name, file.content_hash, file.delimiter, file.sheet)
         spec = mapping.model_dump_json() if mapping is not None else None
         for left in reversed(range(_ATTEMPTS)):
             pool, progress = self._enter()
@@ -216,14 +223,14 @@ def run[T](
         MappingError: il mapping cita colonne che il file non ha.
         WorkbenchLost: il processo dei log grandi si e' interrotto.
     """
-    if not is_large(file.byte_size):
-        return work(_prepare(file.name, file.load(), file.delimiter, mapping), **kwargs)
+    if not is_large(file.name, file.byte_size):
+        return work(_prepare(file, mapping), **kwargs)
     return _workbench.run(file, mapping, work, kwargs, follow or ticket())
 
 
-def _prepare(name: str, payload: bytes, delimiter: str | None, mapping: ColumnMapping | None) -> Prepared:
-    table = read_uploaded_table(name, payload, delimiter)
-    return Prepared(table) if mapping is None else _with_events(table, mapping, name)
+def _prepare(file: LogFile, mapping: ColumnMapping | None) -> Prepared:
+    table = read_uploaded_table(file.name, file.load(), file.delimiter, sheet=file.sheet, max_rows=limits.current().events)
+    return Prepared(table) if mapping is None else _with_events(table, mapping, file.name)
 
 
 def _with_events(table: Table, mapping: ColumnMapping, name: str) -> Prepared:
@@ -279,7 +286,7 @@ def _leave_with_the_server() -> None:
 
 
 def _serve(
-    number: int, key: _FileKey, spec: str | None, payload: bytes | None, work: Callable[..., Any], kwargs: dict[str, Any]
+    number: int, key: _FileKey, spec: str | None, payload: Content | None, work: Callable[..., Any], kwargs: dict[str, Any]
 ) -> Any:
     global _ticket
     _ticket = number
@@ -290,10 +297,12 @@ def _serve(
         _held.key = _held.spec = _held.prepared = None
         gc.collect()
         _report("reading", 0.0)
-        name, _, delimiter = key
-        _held.prepared = Prepared(read_uploaded_table(name, payload, delimiter, on_progress=_report_reading))
+        name, _, delimiter, sheet = key
+        _held.prepared = Prepared(read_uploaded_table(
+            name, payload, delimiter, sheet=sheet, max_rows=limits.current().events, on_progress=_report_reading
+        ))
         # Il separatore riconosciuto e' quello con cui il file verra' richiesto dopo.
-        _held.key = (name, key[1], _held.prepared.table.delimiter)
+        _held.key = (name, key[1], _held.prepared.table.delimiter, sheet)
     assert _held.prepared is not None
     if spec is not None and _held.spec != spec:
         table = _held.prepared.table

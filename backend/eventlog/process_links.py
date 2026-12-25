@@ -247,7 +247,7 @@ def _codes(used: _Used, choices: dict[tuple[str, str], storage.LinkChoice]) -> L
 def _key(used: _Used) -> _Key:
     """Lo stesso file letto allo stesso modo da' gli stessi casi."""
     mapping = used.log.mapping
-    return used.file.name, used.file.content_hash, used.file.delimiter, mapping.model_dump_json() if mapping else None
+    return used.file.name, used.file.content_hash, used.file.delimiter, used.file.sheet, mapping.model_dump_json() if mapping else None
 
 
 def _same_cases(one: _Used, other: _Used) -> bool:

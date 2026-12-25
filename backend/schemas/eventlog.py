@@ -21,7 +21,7 @@ from backend.eventlog.mapping import ColumnMapping, IssueCode
 EventLogStatus = Literal["uploaded", "mapped"]
 JobStatus = Literal["running", "failed"]
 JobStage = Literal["waiting", "reading", "checking", "measuring"]
-EventLogFormat = Literal["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]
+EventLogFormat = Literal["csv", "xlsx", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]
 # Gli stessi di `readers.CANDIDATE_DELIMITERS`.
 Delimiter = Literal[",", ";", "\t", "|"]
 
@@ -63,6 +63,10 @@ class EventLogResponse(BaseModel):
     # L'impronta del file: due log con la stessa sono lo stesso file su processi diversi.
     content_hash: str
     byte_size: int
+    # Quanto occupa conservato: compresso, senza perdere niente.
+    stored_size: int
+    # Il foglio scelto, se il file e' un Excel con piu' fogli.
+    sheet: str | None = None
     row_count: int
     columns: list[str]
     status: EventLogStatus
@@ -92,10 +96,23 @@ class EventLogPreviewResponse(BaseModel):
     object_types: list[ObjectTypeChoice] = Field(default_factory=list)
 
 
+class EventLogLimitsResponse(BaseModel):
+    """Quanto puo' essere grande un file su questa macchina, in byte, ed eventi analizzabili."""
+
+    table: int
+    xlsx: int
+    xes: int
+    ocel: int
+    linked: int
+    events: int
+
+
 class TableColumnsResponse(BaseModel):
     """Che cosa c'e' in una tabella, prima di dire come si collega alle altre."""
 
     file: str
+    # Il foglio, se il file e' un Excel che ne ha piu' di uno.
+    sheet: str | None = None
     columns: list[str]
     sample_rows: list[list[str]]
 

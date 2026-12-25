@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from hashlib import sha256
 from typing import Literal
 
+from backend.eventlog.compact import Compact, compacted
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.balance import discover_balanced, only
 from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns, combined
@@ -81,7 +82,7 @@ class Split:
 class Part:
     """Un gruppo pronto per diventare un processo."""
 
-    payload: bytes
+    payload: Compact
     format: str
     delimiter: str | None
     rows: int
@@ -142,7 +143,7 @@ def cut_out(
             raise UnknownChoice(f"Nelle colonne scelte non c'è il gruppo «{value}».")
     if table.linked is not None:
         part = _only(table.linked.source, mapping.case_type(), cases)
-        return Part(write(part, "json").content, "ocel-json", None, len(part.events), _sketch(log, cases, detail))
+        return Part(compacted(write(part, "json").content), "ocel-json", None, len(part.events), _sketch(log, cases, detail))
     delimiter = table.delimiter or ","
     out = io.BytesIO()
     # Direttamente in byte: un testo intero in memoria ne occuperebbe quattro volte tanti.
@@ -157,7 +158,8 @@ def cut_out(
             writer.writerow(row)
             rows += 1
     text.flush()
-    return Part(out.getvalue(), "csv", delimiter, rows, _sketch(log, cases, detail))
+    out.seek(0)
+    return Part(compacted(out), "csv", delimiter, rows, _sketch(log, cases, detail))
 
 
 def _only(log: Ocel, case_type: str, cases: set[str]) -> Ocel:

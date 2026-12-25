@@ -7,7 +7,6 @@ oggetti: nella memoria restano solo gli eventi e gli oggetti gia' ridotti all'es
 from __future__ import annotations
 
 import codecs
-import io
 import json
 import re
 import sqlite3
@@ -20,6 +19,7 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
+from backend.eventlog.compact import Content, opened, whole
 from backend.eventlog.ocel import VALUE_TYPES, Link, Ocel, OcelEvent, OcelObject, OcelValue, ValueType, as_text, plain_time
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 
@@ -43,18 +43,18 @@ def format_of(filename: str) -> str | None:
     return next((found for suffix, found in SUFFIXES.items() if name.endswith(suffix)), None)
 
 
-def read_ocel(filename: str, payload: bytes) -> Ocel:
+def read_ocel(filename: str, content: Content) -> Ocel:
     """
     Raises:
         OcelFileError: il file non e' leggibile, o non e' un log OCEL 2.0.
     """
     found = format_of(filename)
     if found == "ocel-json":
-        return read_json(io.BytesIO(payload))
+        return read_json(opened(content))
     if found == "ocel-xml":
-        return read_xml(io.BytesIO(payload))
+        return read_xml(opened(content))
     if found == "ocel-sqlite":
-        return read_sqlite(payload)
+        return read_sqlite(whole(content))
     raise OcelFileError("Formato non supportato: un log OCEL 2.0 è in JSON, XML o SQLite.")
 
 

@@ -77,6 +77,8 @@ class TableEvent(Spec):
 
 class TableChoices(Spec):
     file: str = Field(min_length=1, max_length=255)
+    # Il foglio, se il file e' un Excel: ogni foglio e' una tabella sua.
+    sheet: str | None = Field(default=None, min_length=1, max_length=255)
     # Che cos'e' una riga, e la colonna del suo codice. Senza, la riga racconta solo eventi di altri oggetti.
     type: str | None = Field(default=None, max_length=64, pattern=_NAME)
     id: str | None = Field(default=None, min_length=1)
@@ -90,14 +92,18 @@ class TableChoices(Spec):
     @model_validator(mode="after")
     def _about_something(self):
         if (self.type is None) != (self.id is None):
-            raise ValueError(f"{self.file}: indica sia l'oggetto sia la colonna del suo codice")
+            raise ValueError(f"{self.name()}: indica sia l'oggetto sia la colonna del suo codice")
         if self.type is None and not self.links:
-            raise ValueError(f"{self.file}: indica almeno un oggetto a cui la riga si riferisce")
+            raise ValueError(f"{self.name()}: indica almeno un oggetto a cui la riga si riferisce")
         if len({link.column for link in self.links}) < len(self.links):
-            raise ValueError(f"{self.file}: la stessa colonna è indicata due volte")
+            raise ValueError(f"{self.name()}: la stessa colonna è indicata due volte")
         if len({one.name for one in self.attributes} | {SOURCE}) <= len(self.attributes):
-            raise ValueError(f"{self.file}: due attributi hanno lo stesso nome")
+            raise ValueError(f"{self.name()}: due attributi hanno lo stesso nome")
         return self
+
+    def name(self) -> str:
+        """Il nome della tabella, diverso per ogni foglio dello stesso file."""
+        return f"{self.file} · {self.sheet}" if self.sheet else self.file
 
     def columns(self) -> set[str]:
         named = {one.column for part in (self.links, self.events, self.attributes) for one in part}
@@ -112,8 +118,8 @@ class LinkedTables(Spec):
     @model_validator(mode="after")
     def _with_events(self):
         known_zone(self.timezone)
-        files = [table.file for table in self.tables]
-        if len(set(files)) < len(files):
+        names = [table.name() for table in self.tables]
+        if len(set(names)) < len(names):
             raise ValueError("due tabelle hanno lo stesso nome di file")
         owners = [table.type for table in self.tables if table.type is not None]
         if repeated := sorted({name for name in owners if owners.count(name) > 1}):
@@ -121,6 +127,10 @@ class LinkedTables(Spec):
         if not any(table.events for table in self.tables):
             raise ValueError("indica almeno una colonna con la data di un evento")
         return self
+
+    def files(self) -> list[str]:
+        """I file delle tabelle, una volta ciascuno: piu' fogli possono stare nello stesso."""
+        return list(dict.fromkeys(table.file for table in self.tables))
 
 
 class LinkedTablesError(SourceUnreadable):
@@ -135,15 +145,20 @@ def packed(files: Sequence[tuple[str, bytes]], choices: LinkedTables) -> bytes:
         # `ZipInfo` senza data: lo stesso contenuto da' gli stessi byte, e ricaricarlo ritrova il suo log.
         archive.writestr(zipfile.ZipInfo(_CHOICES), choices.model_dump_json())
         for position, (_, content) in enumerate(files):
-            archive.writestr(zipfile.ZipInfo(f"{position}.csv"), content)
+            archive.writestr(zipfile.ZipInfo(_member(position)), content)
     return out.getvalue()
+
+
+def _member(position: int) -> str:
+    """Il nome del file nel pacchetto: quello vero sta nelle scelte."""
+    return f"{position}.csv"
 
 
 def unpacked(payload: bytes) -> tuple[LinkedTables, list[tuple[str, bytes]]]:
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
             choices = LinkedTables.model_validate_json(archive.read(_CHOICES))
-            return choices, [(table.file, archive.read(f"{position}.csv")) for position, table in enumerate(choices.tables)]
+            return choices, [(name, archive.read(_member(position))) for position, name in enumerate(choices.files())]
     except (zipfile.BadZipFile, KeyError, ValidationError) as exc:
         raise LinkedTablesError("Le tabelle collegate non si leggono: caricale di nuovo.") from exc
 
@@ -154,7 +169,7 @@ def joined(tables: Mapping[str, ReadTable], choices: LinkedTables) -> tuple[Ocel
     Raises:
         LinkedTablesError: una tabella non ha le colonne indicate.
     """
-    readers = [_Rows(table, tables[table.file], choices) for table in choices.tables]
+    readers = [_Rows(table, tables[table.name()], choices) for table in choices.tables]
     owned = {table.type for table in choices.tables if table.type is not None}
     named = object_ids(one for rows in readers for one in rows.mentioned())
     log = Ocel()
@@ -177,7 +192,7 @@ class _Rows:
 
     def __init__(self, choices: TableChoices, table: ReadTable, shared: LinkedTables) -> None:
         if missing := sorted(choices.columns() - set(table.header)):
-            raise LinkedTablesError(f"{choices.file}: colonne non presenti nel file: {', '.join(missing)}.")
+            raise LinkedTablesError(f"{choices.name()}: colonne non presenti nel file: {', '.join(missing)}.")
         self._table = table
         self._choices = choices
         self._at = {name: position for position, name in enumerate(table.header)}
@@ -236,13 +251,13 @@ class _Rows:
             if when is None:
                 self.unread["event_without_date"] += 1
                 continue
-            found = {SOURCE: f"{self._choices.file}, riga {number}", **dict(values)}
+            found = {SOURCE: f"{self._choices.name()}, riga {number}", **dict(values)}
             types: dict[str, ValueType] = {SOURCE: "string", **kinds}
             if self._choices.resource and (person := row[self._at[self._choices.resource]]):
                 found[self._choices.resource] = person
                 types[self._choices.resource] = "string"
             log.event_types.setdefault(activity, {}).update(types)
-            log.events.append(OcelEvent(f"{self._choices.file}:{number}:{position}", activity, when.isoformat(), tuple(found.items()), links))
+            log.events.append(OcelEvent(f"{self._choices.name()}:{number}:{position}", activity, when.isoformat(), tuple(found.items()), links))
 
     def _value(self, raw: str, attribute: AttributeColumn) -> str:
         """Il valore scritto come vuole lo standard; vuoto se la cella non si legge."""

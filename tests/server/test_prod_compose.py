@@ -127,10 +127,11 @@ def test_large_answers_wait_on_the_disk_of_the_file_reader():
 
 
 def test_the_file_reader_takes_the_largest_event_log():
-    from backend.eventlog.service import MAX_EVENT_LOG_BYTES
+    from backend.eventlog.limits import _BY_MACHINE
     from backend.workspace_services.evidence.confined import LARGE_FILE_BYTES
 
-    assert LARGE_FILE_BYTES == MAX_EVENT_LOG_BYTES
+    # Viaggia compresso: un Excel, che compresso lo e' gia', e' il caso peggiore.
+    assert LARGE_FILE_BYTES >= max(limits.workbook for limits in _BY_MACHINE.values())
 
 
 def test_the_file_reader_has_room_for_one_reading():

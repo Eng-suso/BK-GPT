@@ -13,11 +13,12 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 from pathlib import PurePath
-from typing import Any
+from typing import Any, BinaryIO
 
-from backend.eventlog import linked_tables, questions, storage, workbench
+from backend.eventlog import limits, linked_tables, questions, storage, workbench, workbook
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
+from backend.eventlog.compact import Content, ContentTooLarge, compacted, whole
 from backend.eventlog.conformance import ConformanceModelError
 from backend.eventlog.export import Exported
 from backend.eventlog.habits import Habits
@@ -25,7 +26,7 @@ from backend.eventlog.linked_tables import LinkedTables
 from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.ocel_reading import SUFFIXES as OCEL_SUFFIXES
 from backend.eventlog.ocel_writing import OcelFormat
-from backend.eventlog.readers import UNSUPPORTED, EventLogFileError, read_uploaded_table
+from backend.eventlog.readers import UNSUPPORTED, EventLogFileError, read_uploaded_table, uploaded_sheets
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -64,17 +65,12 @@ from backend.simulation.scenario_builder import describe_scenario_template
 from backend.workspace_database import get_bpmn_model, get_process
 from backend.workspace_database.storage_quota import ensure_storage_room
 
-_MB = 1024 * 1024
-#: Un anno di ordini di una multinazionale (1,6 milioni di righe) sono 120 MB.
-MAX_EVENT_LOG_BYTES = 200 * _MB
-#: L'XML si legge tutto insieme e in memoria pesa molte volte il file.
-MAX_XES_BYTES = 25 * _MB
-EVENT_LOG_TOO_LARGE = f"Il file supera il limite di {MAX_EVENT_LOG_BYTES // _MB} MB per i log."
 _NO_DELIMITER = "Solo un file CSV ha un separatore."
 #: Quante righe di una tabella bastano a riconoscerne le colonne.
 _SAMPLE_ROWS = 5
 _HEAD_BYTES = 64 * 1024
-SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes", *OCEL_SUFFIXES)
+_TABLE_SUFFIXES = (".csv", ".tsv", ".txt", workbook.SUFFIX)
+SUPPORTED_SUFFIXES = (*_TABLE_SUFFIXES, ".xes", *OCEL_SUFFIXES)
 
 
 class EventLogTooLarge(ValueError):
@@ -96,34 +92,41 @@ def clean_filename(raw: str | None) -> str:
 
 
 def upload_event_log(
-    process_id: str, filename: str, payload: bytes, delimiter: str | None = None
+    process_id: str, filename: str, content: Content | BinaryIO, delimiter: str | None = None, sheet: str | None = None
 ) -> UploadedEventLogResponse | None:
     """Legge il file, lo conserva sul processo e ne restituisce l'anteprima.
 
-    ``None`` se il processo non esiste nel tenant.
+    ``sheet`` e' il foglio scelto di un Excel che ne ha piu' di uno. ``None`` se il processo non esiste nel tenant.
 
     Raises:
         EventLogTooLarge: oltre il limite dei file caricati.
         EventLogFileError: il file non si legge come event log.
         StorageQuotaExceeded: lo spazio dell'account e' finito.
     """
-    if len(payload) > MAX_EVENT_LOG_BYTES:
-        raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
-    if filename.lower().endswith(".xes") and len(payload) > MAX_XES_BYTES:
-        raise EventLogTooLarge(
-            f"Un file XES può arrivare a {MAX_XES_BYTES // _MB} MB: esporta lo stesso log in CSV, fino a {MAX_EVENT_LOG_BYTES // _MB} MB."
-        )
     if not filename.lower().endswith(SUPPORTED_SUFFIXES):
         raise EventLogFileError(UNSUPPORTED)
-    if delimiter is not None and filename.lower().endswith((".xes", *OCEL_SUFFIXES)):
+    if delimiter is not None and not _has_delimiter(filename):
         raise EventLogFileError(_NO_DELIMITER)
-    return _store(process_id, filename, payload, delimiter)
+    if sheet is not None and not workbook.is_workbook(filename):
+        raise EventLogFileError("Solo un file Excel ha dei fogli.")
+    return _store(process_id, filename, content, delimiter, sheet)
 
 
-def _store(process_id: str, filename: str, payload: bytes, delimiter: str | None = None) -> UploadedEventLogResponse | None:
-    content_hash = hashlib.sha256(payload).hexdigest()
-    ensure_storage_room(len(payload), content_hash=content_hash, log_of_process=process_id)
-    file = workbench.LogFile(filename, content_hash, len(payload), delimiter, load=lambda: payload)
+def _has_delimiter(filename: str) -> bool:
+    return filename.lower().endswith(_TABLE_SUFFIXES) and not workbook.is_workbook(filename)
+
+
+def _store(
+    process_id: str, filename: str, content: Content | BinaryIO, delimiter: str | None = None, sheet: str | None = None
+) -> UploadedEventLogResponse | None:
+    try:
+        payload = compacted(content, limits.current().of(filename))
+    except ContentTooLarge as exc:
+        raise EventLogTooLarge(limits.too_large(filename)) from exc
+    # Due fogli dello stesso Excel sono due log: ognuno ha la sua analisi.
+    content_hash = hashlib.sha256(f"{payload.content_hash}\0{sheet}".encode()).hexdigest() if sheet else payload.content_hash
+    ensure_storage_room(len(payload.data), content_hash=content_hash, log_of_process=process_id)
+    file = workbench.LogFile(filename, content_hash, payload.byte_size, delimiter, load=lambda: payload, sheet=sheet)
     first = workbench.run(file, None, questions.preview)
     stored = storage.store_event_log(storage.NewEventLog(
         process_id=process_id,
@@ -135,6 +138,7 @@ def _store(process_id: str, filename: str, payload: bytes, delimiter: str | None
         columns=first.columns,
         row_count=first.row_count,
         delimiter_chosen=delimiter is not None,
+        sheet=sheet,
     ))
     if stored is None:
         return None
@@ -143,7 +147,7 @@ def _store(process_id: str, filename: str, payload: bytes, delimiter: str | None
 
 
 def table_columns(files: Sequence[tuple[str, bytes]]) -> list[TableColumnsResponse]:
-    """Le colonne e le prime righe di ogni tabella. Basta l'inizio di ogni file.
+    """Le colonne e le prime righe di ogni tabella. Di un CSV basta l'inizio; di un Excel servono tutti i fogli.
 
     Raises:
         EventLogFileError: una tabella non si legge; il messaggio dice quale.
@@ -151,13 +155,30 @@ def table_columns(files: Sequence[tuple[str, bytes]]) -> list[TableColumnsRespon
     found = []
     for name, content in files:
         try:
-            table = read_uploaded_table(_only_tables(name), _head(content))
+            if workbook.is_workbook(_only_tables(name)):
+                found += _sheets_of(name, content)
+                continue
+            table = read_uploaded_table(name, _head(content))
         except EventLogFileError as exc:
             raise EventLogFileError(f"{name}: {exc}") from exc
         found.append(TableColumnsResponse(
             file=name, columns=list(table.header), sample_rows=[list(row) for row in table.rows[:_SAMPLE_ROWS]]
         ))
     return found
+
+
+def _sheets_of(name: str, content: bytes) -> list[TableColumnsResponse]:
+    """Un Excel e' una tabella per foglio. Con un foglio solo il nome del foglio non serve."""
+    heads = uploaded_sheets(content, _SAMPLE_ROWS)
+    if not heads:
+        raise EventLogFileError(workbook.NO_TABLE)
+    return [
+        TableColumnsResponse(
+            file=name, sheet=head.sheet if len(heads) > 1 else None,
+            columns=list(head.header), sample_rows=[list(row) for row in head.rows],
+        )
+        for head in heads
+    ]
 
 
 def _head(content: bytes) -> bytes:
@@ -178,14 +199,12 @@ def upload_linked_tables(
         Le stesse di ``upload_event_log``.
         ValueError: i file non sono quelli delle scelte.
     """
-    if [name for name, _ in files] != [table.file for table in choices.tables]:
+    if [name for name, _ in files] != choices.files():
         raise ValueError("I file caricati non sono quelli delle tabelle indicate.")
     for name, _ in files:
         _only_tables(name)
     payload = linked_tables.packed(files, choices)
-    if len(payload) > MAX_EVENT_LOG_BYTES:
-        raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
-    others = len(files) - 1
+    others = len(choices.tables) - 1
     stem = PurePath(files[0][0]).stem[:200]
     name = stem if not others else f"{stem} e un'altra tabella" if others == 1 else f"{stem} e altre {others} tabelle"
     return _store(process_id, f"{name}{linked_tables.SUFFIX}", payload)
@@ -212,13 +231,13 @@ def _tables_of(event_log_id: str) -> tuple[EventLogResponse, LinkedTables, list[
     log, file = _file(event_log_id, None)
     if log.format != linked_tables.FORMAT:
         raise EventLogFileError("Questo log non viene da tabelle collegate.")
-    choices, files = linked_tables.unpacked(file.load())
+    choices, files = linked_tables.unpacked(whole(file.load()))
     return log, choices, files
 
 
 def _only_tables(name: str) -> str:
-    if not name.lower().endswith((".csv", ".tsv", ".txt")):
-        raise EventLogFileError(f"{name}: le tabelle collegate si caricano in CSV.")
+    if not name.lower().endswith(_TABLE_SUFFIXES):
+        raise EventLogFileError(f"{name}: le tabelle collegate si caricano in CSV o Excel (.xlsx).")
     return name
 
 
@@ -233,7 +252,7 @@ def share_event_log(process_id: str, event_log_id: str) -> tuple[EventLogRespons
     log = storage.log_of_same_project(process_id, event_log_id)
     if log is None:
         return None
-    ensure_storage_room(log.byte_size, content_hash=log.content_hash, log_of_process=process_id)
+    ensure_storage_room(log.stored_size, content_hash=log.content_hash, log_of_process=process_id)
     return storage.share_event_log(process_id, event_log_id)
 
 
@@ -711,7 +730,7 @@ def export_ocel(event_log_id: str, format: OcelFormat) -> ExportedLog:
         ValueError: un log a tabella non e' ancora mappato.
     """
     log, file = _file(event_log_id, None)
-    if log.format not in ("csv", "xes"):
+    if log.format not in ("csv", "xlsx", "xes"):
         exported = workbench.run(file, None, questions.export_ocel, format=format)
     else:
         log, file, mapping = mapped_log(event_log_id)

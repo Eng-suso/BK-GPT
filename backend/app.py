@@ -46,7 +46,7 @@ from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
 from backend.private_logs import learn_routes
 from backend.eventlog import workbench
-from backend.eventlog.service import EVENT_LOG_TOO_LARGE, MAX_EVENT_LOG_BYTES
+from backend.eventlog import limits as event_log_limits
 from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
 from backend.security import (
     SUPABASE_PROVIDER,
@@ -466,8 +466,8 @@ app.add_middleware(
     exceptions=[
         BodyLimit(
             re.compile(r"/v1/workspace/processes/[^/]+/(event-logs|event-log-tables)"),
-            MAX_EVENT_LOG_BYTES + MULTIPART_MARGIN_BYTES,
-            EVENT_LOG_TOO_LARGE,
+            event_log_limits.current().largest() + MULTIPART_MARGIN_BYTES,
+            "Il file supera il limite per gli event log.",
         )
     ],
 )
