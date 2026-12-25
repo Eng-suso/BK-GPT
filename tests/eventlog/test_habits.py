@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import random
 from collections import Counter
 
 import pytest
-
 
 from backend.eventlog import split
 from backend.eventlog.adaptive import discover_adaptive
@@ -57,6 +57,44 @@ def test_a_log_with_very_many_steps_keeps_the_rules_of_the_frequent_ones():
 
     assert len(habits.known) == 100 and {"a", "b", "x", "y"} <= habits.known.keys()
     assert habits.rarity(CROSSED) > habits.rarity(("a", "m", "n", "o", "x"))
+
+
+def _side_by_side(cases: int) -> Counter[tuple[str, ...]]:
+    """Due rami insieme: nel primo chi entra da «a» esce da «x» e chi entra da «b» da «y»; il secondo puo' mancare."""
+    draw = random.Random(3)
+    log: Counter[tuple[str, ...]] = Counter()
+    for _ in range(cases):
+        waiting = [list(draw.choice(("amnx", "bmny"))), list("pqrst") if draw.random() < 0.7 else []]
+        case = ["inizio"]
+        while any(waiting):
+            case.append(draw.choice([branch for branch in waiting if branch]).pop(0))
+        log[(*case, "fine")] += 1
+    return log
+
+
+def test_a_far_choice_is_read_in_its_branch_and_not_through_the_steps_of_the_other():
+    log = _side_by_side(400)
+    drawing = discover_adaptive(log)
+    whole, in_branches = learn(log), learn(log, drawing=drawing)
+    right = ("inizio", "a", "p", "m", "q", "r", "n", "s", "t", "x", "fine")
+    crossed = tuple("y" if step == "x" else step for step in right)
+
+    def gap(habits, surprises):
+        return surprises(habits, crossed) - surprises(habits, right)
+
+    assert {branch.own for branch in in_branches.branches} == {frozenset("abmnxy"), frozenset("pqrst")}
+    assert gap(whole, lambda habits, case: sum(habits._surprises(case))) < 2
+    (first,) = [branch for branch in in_branches.branches if "a" in branch.own]
+    assert gap(in_branches, lambda _, case: sum(found for _, found in first.surprises(case))) > 5
+    assert in_branches.rarity(crossed) > in_branches.rarity(right)
+
+
+def test_a_branch_left_out_weighs_like_a_branch_taken():
+    habits = learn(log := _side_by_side(400), drawing=discover_adaptive(log))
+    (second,) = [branch for branch in habits.branches if "p" in branch.own]
+
+    assert sum(found for _, found in second.surprises(("inizio", "a", "m", "n", "x", "fine"))) > 1
+    assert "inizio" in second.opens
 
 
 @pytest.mark.parametrize("detail", ["essential", "balanced", "detailed"])

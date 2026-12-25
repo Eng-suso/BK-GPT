@@ -12,7 +12,8 @@ piu' indietro. Qui invece:
 - dopo ``IDLE_SECONDS`` senza domande il figlio si chiude e la memoria si libera.
 
 I file sotto ``INLINE_BYTES`` si leggono sul posto: accendere un processo costerebbe
-piu' del calcolo. Il lavoro e' la stessa funzione nei due casi.
+piu' del calcolo. Gli ultimi restano pronti anche qui, e si lasciano andare dopo lo
+stesso tempo. Il lavoro e' la stessa funzione nei due casi.
 
 Il figlio non apre il database e non conosce i tenant: riceve i byte da chi ha gia'
 controllato che il log appartiene a chi lo chiede. Non apre nemmeno il file: lo legge il
@@ -32,16 +33,18 @@ from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from multiprocessing.sharedctypes import SynchronizedArray
 from pathlib import Path
 from typing import Any, Literal
 
 from backend.eventlog import limits
 from backend.eventlog.compact import Content
+from backend.eventlog.cycles import without_cycle_collector
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
-from backend.eventlog.readers import Table, read_uploaded_table
+from backend.eventlog.readers import Table, read_table, read_uploaded_table
+from backend.eventlog.recent import Recent
 from backend.eventlog.workbook import opened_size
 
 INLINE_BYTES = 4 * 1024 * 1024
@@ -101,6 +104,10 @@ class Progress:
 _FileKey = tuple[str, str, str | None, str | None]
 
 
+def _key(file: LogFile) -> _FileKey:
+    return file.name, file.content_hash, file.delimiter, file.sheet
+
+
 def is_large(name: str, byte_size: int) -> bool:
     """Se il file si legge nel processo a parte."""
     return opened_size(name, byte_size) > INLINE_BYTES
@@ -121,7 +128,7 @@ class _Workbench:
 
     def run(self, file: LogFile, mapping: ColumnMapping | None, work: Callable[..., Any], kwargs: dict[str, Any],
             ticket: int) -> Any:
-        key = (file.name, file.content_hash, file.delimiter, file.sheet)
+        key = _key(file)
         spec = mapping.model_dump_json() if mapping is not None else None
         for left in reversed(range(_ATTEMPTS)):
             pool, progress = self._enter()
@@ -221,6 +228,8 @@ class _Benches:
 
 
 _benches = _Benches()
+#: I file piccoli letti e mappati per ultimi. Uno da 4 MB ne occupa circa 45: con la sua tabella, al massimo tre log.
+_small: Recent[Prepared] = Recent(6, idle=IDLE_SECONDS)
 _tickets = itertools.count(1)
 
 
@@ -234,8 +243,9 @@ def progress(number: int) -> Progress:
 
 
 def close() -> None:
-    """Chiude i processi dei log grandi, se ci sono."""
+    """Chiude i processi dei log grandi, se ci sono, e lascia andare i piccoli."""
     _benches.close()
+    _small.clear()
 
 
 def run[T](
@@ -252,13 +262,32 @@ def run[T](
         WorkbenchLost: il processo dei log grandi si e' interrotto.
     """
     if not is_large(file.name, file.byte_size):
-        return work(_prepare(file, mapping), **kwargs)
+        with without_cycle_collector():
+            return work(_at_hand(file, mapping), **kwargs)
     return _benches.of(file).run(file, mapping, work, kwargs, follow or ticket())
 
 
-def _prepare(file: LogFile, mapping: ColumnMapping | None) -> Prepared:
-    table = read_uploaded_table(file.name, file.load(), file.delimiter, sheet=file.sheet, max_rows=file.max_rows)
-    return Prepared(table) if mapping is None else _with_events(table, mapping, file.name)
+def _at_hand(file: LogFile, mapping: ColumnMapping | None) -> Prepared:
+    """Un file piccolo, letto e mappato una volta per tutte le domande che si fanno di seguito."""
+    if mapping is None:
+        return _read(file)
+    return _small.get((*_key(file), mapping.model_dump_json()), lambda: _with_events(_read(file).table, mapping, file.name))
+
+
+def written(file: LogFile) -> None:
+    """Tiene pronto un file piccolo che ha scritto DeliR: non viene da fuori, e si legge senza il processo isolato."""
+    if not is_large(file.name, file.byte_size):
+        _small.get(_key(file), lambda: Prepared(read_table(file.name, file.load(), file.delimiter, file.sheet)))
+
+
+def _read(file: LogFile) -> Prepared:
+    found = _small.get(_key(file), lambda: Prepared(
+        read_uploaded_table(file.name, file.load(), file.delimiter, sheet=file.sheet, max_rows=file.max_rows)
+    ))
+    # Il separatore riconosciuto e' quello con cui il file verra' richiesto dopo.
+    if found.table.delimiter == file.delimiter:
+        return found
+    return _small.get(_key(replace(file, delimiter=found.table.delimiter)), lambda: found)
 
 
 def _with_events(table: Table, mapping: ColumnMapping, name: str) -> Prepared:

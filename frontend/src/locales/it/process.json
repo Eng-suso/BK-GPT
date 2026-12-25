@@ -1633,7 +1633,11 @@
         },
         "mixed_one": "{{count}} caso con più oggetti «{{name}}» nella stessa attività",
         "mixed_other": "{{count}} casi con più oggetti «{{name}}» nella stessa attività",
-        "mixedHint": "In questi casi tempi e sequenze riuniscono percorsi distinti."
+        "mixedHint": "In questi casi tempi e sequenze riuniscono percorsi distinti.",
+        "separate": "Distingui i percorsi per «{{name}}»",
+        "separated": "Percorsi distinti per «{{name}}»",
+        "separatedHint": "Ogni oggetto «{{name}}» è verificato separatamente. Un caso è conforme solo se lo sono tutti i suoi oggetti «{{name}}».",
+        "join": "Riunisci i percorsi"
       },
       "attributes": {
         "case": "Attributi del caso",

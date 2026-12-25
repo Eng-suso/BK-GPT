@@ -125,7 +125,7 @@ def _drawn(prepared: Prepared, config: Config) -> dict[str, Any]:
         "bpmn_sha256": hashlib.sha256(drawing.xml.encode()).hexdigest(),
         "conformance": questions.replay(prepared, **choices),
         "corrections": questions.count_corrections(
-            prepared, **choices, usual=questions.learn_habits(prepared, matches=choices["matches"]),
+            prepared, **choices, usual=questions.learn_habits(prepared, **choices),
         ),
         "measured": questions.measure(prepared, **choices, roles={}, windows=week_windows(None)),
     }

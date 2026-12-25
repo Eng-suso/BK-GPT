@@ -58,7 +58,7 @@ minima di correzioni per ogni caso.
 from __future__ import annotations
 
 from collections import Counter, deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from itertools import combinations
 from statistics import median
@@ -66,6 +66,7 @@ from xml.etree.ElementTree import Element
 
 from defusedxml import ElementTree
 
+from backend.eventlog.bpmn_match import same_steps
 from backend.eventlog.kpi import case_durations
 from backend.eventlog.model import EventLog
 from backend.simulation.unfold import unfold_phases
@@ -104,6 +105,8 @@ MAX_SEARCH_STATES = 4_000
 MAX_SEARCH_DEPTH = 24
 #: Oltre questi stati la strada piu' corta verso la fine non si cerca piu' provando ogni ordine.
 _SHORTEST_STATES = 500
+#: Quante scelte fra riquadri con lo stesso nome si provano, oltre alla prima, per una variante.
+_MAX_PICKS = 60
 #: Le varianti piu' frequenti che si riproducono; le altre si contano come escluse.
 DEFAULT_MAX_VARIANTS = 20_000
 #: Sotto questo numero di casi, da una parte o dall'altra, una durata tipica non si confronta.
@@ -135,7 +138,8 @@ _Key = frozenset[tuple[str, int]]
 @dataclass(frozen=True, slots=True)
 class Transition:
     id: str
-    #: L'elemento BPMN dell'attivita'; ``None`` per una transizione silente.
+    #: L'elemento BPMN dell'attivita'; ``None`` per una transizione silente. Piu' riquadri con lo stesso nome
+    #: hanno qui l'elemento abbinato al log: per il log sono la stessa attivita'.
     element_id: str | None
     consume: tuple[str, ...]
     produce: tuple[str, ...]
@@ -409,6 +413,12 @@ def _subsets(items: list[str]) -> list[tuple[str, ...]]:
     ]
 
 
+def repeated_steps(bpmn_xml: str, matched: Collection[str]) -> dict[str, str]:
+    """``same_steps`` sulle attivita' del disegno."""
+    activities = (element for element in ElementTree.fromstring(bpmn_xml.encode("utf-8")).iter() if _local(element.tag) in ACTIVITY_TAGS)
+    return same_steps({element.attrib["id"]: element.attrib.get("name") or "" for element in activities}, matched)
+
+
 def build_petri_net(bpmn_xml: str, *, relevant_elements: Iterable[str] = ()) -> PetriNet:
     """La rete di Petri del BPMN.
 
@@ -469,13 +479,14 @@ def build_petri_net(bpmn_xml: str, *, relevant_elements: Iterable[str] = ()) -> 
         return out or [SINK]
 
     input_place: dict[str, str] = {}
+    same = same_steps({n: el.attrib.get("name") or "" for n, el in graph.nodes.items() if _local(el.tag) in ACTIVITY_TAGS}, relevant)
     for node_id, element in graph.nodes.items():
         tag = _local(element.tag)
         names[node_id] = (element.attrib.get("name") or "").strip() or node_id
         if tag in ACTIVITY_TAGS:
             place = merged_input(node_id, "in")
             input_place[node_id] = place
-            transitions.append(Transition(f"act:{node_id}", node_id, (place,), tuple(outputs(node_id))))
+            transitions.append(Transition(f"act:{node_id}", same.get(node_id, node_id), (place,), tuple(outputs(node_id))))
 
     for node_id, element in graph.nodes.items():
         tag = _local(element.tag)
@@ -633,60 +644,105 @@ class _Tally:
         _fire(transition, marking)
 
 
-def _enables_any(candidates: list[Transition]) -> Callable[[Marking], bool]:
-    def goal(marking: Marking) -> bool:
-        return any(_enabled(transition, marking) for transition in candidates)
-
-    return goal
-
-
 def _path_to(
-    net: PetriNet, marking: Marking, element: str, future: frozenset[str] = frozenset()
+    net: PetriNet, marking: Marking, wanted: Transition, future: frozenset[str] = frozenset()
 ) -> list[Transition] | None:
-    """Le transizioni silenti che portano a poter fare ``element``."""
-    key = (_key(marking), element, future)
+    """Le transizioni silenti che portano a poter fare ``wanted``."""
+    key = (_key(marking), wanted.id, future)
     if key not in net.paths:
-        candidates = net.by_element[element]
         # La strada piu' corta non passa mai da transizioni che non portano al passo: si saltano.
-        _, before = net.silent_before(tuple(place for t in candidates for place in t.consume))
-        net.paths[key] = _silent_path(net, marking, _enables_any(candidates), future, only=before)
+        _, before = net.silent_before(wanted.consume)
+        net.paths[key] = _silent_path(net, marking, lambda reached: _enabled(wanted, reached), future, only=before)
     return net.paths[key]
 
 
-def _step(net: PetriNet, marking: Marking, tally: _Tally, element: str, future: frozenset[str]) -> bool:
-    """Esegue ``element`` sulla marcatura. ``False`` se il modello non lo consentiva: i token mancanti si aggiungono."""
-    candidates = net.by_element[element]
-    chosen = next((t for t in candidates if _enabled(t, marking)), None)
-    if chosen is None:
-        path = _path_to(net, marking, element, future)
-        if path is not None:
-            for transition in path:
-                tally.fire(transition, marking)
-            chosen = next(t for t in candidates if _enabled(t, marking))
-    allowed = chosen is not None
-    if chosen is None:
-        chosen = candidates[0]
-        _join_done_branches(net, marking, tally, chosen.consume)
-        for place, count in Counter(chosen.consume).items():
-            lacking = count - marking[place]
-            if lacking > 0:
-                tally.missing += lacking
-                marking[place] += lacking
+def _ways(
+    net: PetriNet, marking: Marking, element: str, future: frozenset[str] = frozenset()
+) -> list[tuple[Transition, list[Transition]]]:
+    """Come si puo' fare ``element`` da qui: una strada per ognuno dei suoi riquadri che ci arriva."""
+    paths = [
+        (transition, [] if _enabled(transition, marking) else _path_to(net, marking, transition, future))
+        for transition in net.by_element[element]
+    ]
+    return [(transition, path) for transition, path in paths if path is not None]
+
+
+def _take(way: tuple[Transition, list[Transition]], marking: Marking, tally: _Tally) -> None:
+    transition, path = way
+    for silent in path:
+        tally.fire(silent, marking)
+    tally.fire(transition, marking)
+
+
+def _force(net: PetriNet, marking: Marking, tally: _Tally, element: str) -> None:
+    """Esegue un passo che il modello non consentiva: i token mancanti si aggiungono."""
+    chosen = net.by_element[element][0]
+    _join_done_branches(net, marking, tally, chosen.consume)
+    for place, count in Counter(chosen.consume).items():
+        lacking = count - marking[place]
+        if lacking > 0:
+            tally.missing += lacking
+            marking[place] += lacking
     tally.fire(chosen, marking)
-    return allowed
 
 
 def replay_trace(net: PetriNet, elements: list[str]) -> tuple[_Tally, list[str], Marking]:
     """Riproduce una sequenza di ``element_id``. Restituisce conteggi, elementi
-    eseguiti fuori ordine e la marcatura finale (prima del consumo della fine)."""
+    eseguiti fuori ordine e la marcatura finale (prima del consumo della fine).
+
+    Se un'attivita' sta in piu' riquadri e se ne puo' fare piu' di uno, si provano le scelte e vale la migliore.
+    """
+    best = _replayed(net, elements, ())
+    pending = _other_picks((), best.options)
+    for _ in range(_MAX_PICKS):
+        if not best.wrong or not pending:
+            break
+        picks = pending.pop()
+        found = _replayed(net, elements, picks)
+        pending += _other_picks(picks, found.options)
+        if found.wrong < best.wrong:
+            best = found
+    return best.tally, best.out_of_order, best.marking
+
+
+@dataclass(slots=True)
+class _Replayed:
+    tally: _Tally
+    out_of_order: list[str]
+    marking: Marking
+    #: Quanti riquadri si potevano fare, ogni volta che erano piu' di uno.
+    options: list[int]
+
+    @property
+    def wrong(self) -> int:
+        left = sum(count for place, count in self.marking.items() if place != SINK)
+        return self.tally.missing + left + (not self.marking[SINK])
+
+
+def _replayed(net: PetriNet, elements: list[str], picks: tuple[int, ...]) -> _Replayed:
+    """Una riproduzione. ``picks``: quale riquadro prendere alle prime scelte; poi sempre il primo."""
     marking: Marking = Counter(net.initial)
-    tally = _Tally(produced=sum(net.initial.values()))
-    out_of_order = [
-        element for index, element in enumerate(elements)
-        if not _step(net, marking, tally, element, frozenset(elements[index:]))
+    run = _Replayed(_Tally(produced=sum(net.initial.values())), [], marking, [])
+    for index, element in enumerate(elements):
+        ways = _ways(net, marking, element, frozenset(elements[index:]))
+        pick = 0
+        if len(ways) > 1:
+            pick = picks[len(run.options)] if len(run.options) < len(picks) else 0
+            run.options.append(len(ways))
+        if ways:
+            _take(ways[pick], marking, run.tally)
+        else:
+            _force(net, marking, run.tally, element)
+            run.out_of_order.append(element)
+    _finish(net, marking, run.tally)
+    return run
+
+
+def _other_picks(picks: tuple[int, ...], options: list[int]) -> list[tuple[int, ...]]:
+    return [
+        (*picks, *(0,) * (at - len(picks)), other)
+        for at in range(len(picks), len(options)) for other in range(1, options[at])
     ]
-    _finish(net, marking, tally)
-    return tally, out_of_order, marking
 
 
 def _shortest_end(net: PetriNet, marking: Marking, before: frozenset[str]) -> list[Transition] | None:
@@ -774,7 +830,7 @@ def _join_done_branches(net: PetriNet, marking: Marking, tally: _Tally, towards:
 def _allowed_next(net: PetriNet, marking: Marking) -> frozenset[str]:
     """Le attivita' che il modello permette da qui, passando solo da transizioni silenti."""
     near = {element for place in marking for element in net.reachable_activities.get(place, ())}
-    return frozenset(element for element in near if _path_to(net, marking, element) is not None)
+    return frozenset(element for element in near if _ways(net, marking, element))
 
 
 @dataclass(slots=True)
@@ -802,24 +858,32 @@ def measure_precision(net: PetriNet, traces: Iterable[tuple[tuple[str, ...], int
     seen: set[tuple[str | None, str]] = set()
     missed: Counter[tuple[str | None, str]] = Counter()
     options: dict[_Key, frozenset[str]] = {}
-    pending: list[tuple[_Prefix, str | None, Marking]] = [(root, None, Counter(net.initial))]
+    # Dopo un'attivita' che sta in piu' riquadri il disegno puo' trovarsi in piu' punti: si tengono tutti.
+    pending: list[tuple[_Prefix, str | None, list[Marking]]] = [(root, None, [Counter(net.initial)])]
     while pending:
-        node, last, marking = pending.pop()
+        node, last, markings = pending.pop()
         if not node.then:
             continue
-        key = _key(marking)
-        if key not in options:
-            options[key] = _allowed_next(net, marking)
-        never = options[key] - node.then.keys()
-        allowed += node.continuing * len(options[key])
+        for marking in markings:
+            if (key := _key(marking)) not in options:
+                options[key] = _allowed_next(net, marking)
+        possible = frozenset[str]().union(*(options[_key(marking)] for marking in markings))
+        never = possible - node.then.keys()
+        allowed += node.continuing * len(possible)
         unused += node.continuing * len(never)
         for element in never:
             missed[last, element] += node.continuing
         for element, following in node.then.items():
             seen.add((last, element))
-            after = Counter(marking)
-            if _step(net, after, _Tally(), element, frozenset({element, *_beyond(following)})):
-                pending.append((following, element, after))
+            future = frozenset({element, *_beyond(following)})
+            reached: dict[_Key, Marking] = {}
+            for marking in markings:
+                for way in _ways(net, marking, element, future):
+                    after = Counter(marking)
+                    _take(way, after, _Tally())
+                    reached.setdefault(_key(after), after)
+            if reached:
+                pending.append((following, element, list(reached.values())))
     if not allowed:
         return None
     return Precision(allowed, unused, tuple(
@@ -853,9 +917,9 @@ def _step_impacts(
     durations = case_durations(log)
     concluded = sorted(
         (
-            (durations[case_id], {event.activity for event in events})
-            for case_id, events in log.cases().items()
-            if tuple(event.activity for event in events) in finished
+            (durations[case_id], {step for way in ways for step in way})
+            for case_id, ways in log.paths().items()
+            if all(way in finished for way in ways)
         ),
         key=lambda case: case[0],
     )
@@ -953,9 +1017,12 @@ def check_conformance(
     net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
     known = set(net.by_element)
 
-    variants: Counter[tuple[str, ...]] = Counter(
-        tuple(event.activity for event in events) for events in log.cases().values()
-    )
+    # I casi per insieme di strade: una sola, se il log non dice di quale documento e' ogni evento.
+    ways_of = {case: tuple(sorted(set(ways))) for case, ways in log.paths().items()}
+    grouped = Counter(ways_of.values())
+    variants: Counter[tuple[str, ...]] = Counter()
+    for ways, cases in grouped.items():
+        variants.update(dict.fromkeys(ways, cases))
     ordered = variants.most_common()
     kept, dropped = ordered[:max_variants], ordered[max_variants:]
 
@@ -968,35 +1035,45 @@ def check_conformance(
     replayed: Counter[tuple[str, ...]] = Counter()
     finished: set[tuple[str, ...]] = set()
     totals = [0, 0, 0, 0]
-    fitting = only_unmodeled = events = unmodeled_events = 0
+    fitting = only_unmodeled = 0
     warnings = list(net.warnings)
     off_process = sorted(activity for activity, element in mapping.items() if element and element not in known)
     if off_process:
         warnings.append(ConformanceWarning("mapped_to_non_activity", {"activities": ", ".join(off_process)}))
 
+    by_path: dict[tuple[str, ...], VariantConformance] = {}
     for activities, cases in kept:
         variant, elements, ended = replay_variant(net, mapping, activities, cases)
+        by_path[activities] = variant
         observed.update(elements)
         replayed[elements] += cases
         if ended:
             finished.add(activities)
         results.append(variant)
-        for name in variant.unmodeled:
-            unmodeled_cases[name] += cases
-        for element in set(variant.out_of_order):
-            out_of_order_cases[element] += cases
-        for element in variant.waiting:
-            waiting_cases[element] += cases
-        for element in set(variant.out_of_order) | set(variant.waiting):
-            affected_cases[element] += cases
-        if variant.fits:
-            fitting += cases
-        elif variant.fits_drawn_steps:
-            only_unmodeled += cases
-        events += len(activities) * cases
-        unmodeled_events += (len(activities) - len(elements)) * cases
         for index, value in enumerate((variant.produced, variant.consumed, variant.missing, variant.remaining)):
             totals[index] += value * cases
+
+    excluded = 0
+    for ways, cases in grouped.items():
+        if not all(way in by_path for way in ways):
+            excluded += cases
+            continue
+        replays = [by_path[way] for way in ways]
+        # ``dict.fromkeys`` e non un insieme: a pari conteggio l'ordine resta sempre lo stesso.
+        out_of_order = dict.fromkeys((element for variant in replays for element in variant.out_of_order), cases)
+        waiting = dict.fromkeys((element for variant in replays for element in variant.waiting), cases)
+        unmodeled_cases.update(dict.fromkeys((name for variant in replays for name in variant.unmodeled), cases))
+        out_of_order_cases.update(out_of_order)
+        waiting_cases.update(waiting)
+        affected_cases.update(out_of_order | waiting)
+        if all(variant.fits for variant in replays):
+            fitting += cases
+        elif all(variant.fits_drawn_steps for variant in replays):
+            only_unmodeled += cases
+
+    # Dagli eventi e non dalle strade: con i percorsi distinti un evento comune sta in piu' di una.
+    left_out = {case for case, ways in ways_of.items() if not all(way in by_path for way in ways)} if excluded else ()
+    happened = Counter(event.activity for event in log.events if event.case_id not in left_out)
 
     deviations = tuple(
         sorted(
@@ -1013,7 +1090,7 @@ def check_conformance(
             key=lambda d: (-d.cases_affected, d.name),
         )
     )
-    replayed_cases = sum(cases for _, cases in kept)
+    replayed_cases = grouped.total() - excluded
     if dropped:
         warnings.append(ConformanceWarning("variants_truncated", {"kept": len(kept), "dropped": len(dropped)}))
     return ConformanceResult(
@@ -1022,15 +1099,15 @@ def check_conformance(
         cases=replayed_cases,
         fitting_cases=fitting,
         only_unmodeled_cases=only_unmodeled,
-        events=events,
-        unmodeled_events=unmodeled_events,
+        events=happened.total(),
+        unmodeled_events=sum(happened[activity] for activity in unmodeled_cases),
         variants=tuple(results),
         deviations=deviations,
         unmodeled_activities=dict(unmodeled_cases.most_common()),
         step_impacts=_step_impacts(log, [name for name, _ in unmodeled_cases.most_common()], finished),
         unobserved_elements=tuple(sorted(known - observed)),
         excluded_variants=len(dropped),
-        excluded_cases=sum(cases for _, cases in dropped),
+        excluded_cases=excluded,
         warnings=tuple(warnings),
     )
 
@@ -1052,15 +1129,19 @@ def branch_choices(
 ) -> BranchChoices:
     """Quante volte i casi che seguono il disegno prendono ogni ramo di una decisione esclusiva.
 
+    Con piu' documenti per caso si contano le loro strade: una decisione presa su ogni fattura conta per ogni
+    fattura, e una presa sull'ordine pesa quanto le sue fatture.
+
     Raises:
         ConformanceModelError: Se il BPMN non si puo' riprodurre.
     """
     net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
     known = set(net.by_element)
     traces: Counter[tuple[str, ...]] = Counter()
-    for events in log.cases().values():
-        matched = (mapping.get(event.activity) for event in events)
-        traces[tuple(e for e in matched if e and e in known)] += 1
+    for ways in log.paths().values():
+        for way in ways:
+            matched = (mapping.get(activity) for activity in way)
+            traces[tuple(e for e in matched if e and e in known)] += 1
 
     taken: dict[str, dict[str, int]] = {}
     for transition in net.transitions:

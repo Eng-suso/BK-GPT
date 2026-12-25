@@ -8,7 +8,6 @@ chiamano e traducono le eccezioni in codici HTTP; qui non c'e' HTTP.
 from __future__ import annotations
 
 import hashlib
-from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -16,6 +15,7 @@ from pathlib import PurePath
 from typing import Any, BinaryIO
 
 from backend.eventlog import limits, linked_tables, questions, storage, workbench, workbook
+from backend.eventlog.alignment import CaseCorrections
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.compact import Content, ContentTooLarge, compacted, whole
@@ -27,6 +27,7 @@ from backend.eventlog.mapping import ColumnMapping, check_columns
 from backend.eventlog.ocel_reading import SUFFIXES as OCEL_SUFFIXES
 from backend.eventlog.ocel_writing import OcelFormat
 from backend.eventlog.readers import UNSUPPORTED, EventLogFileError, read_uploaded_table, uploaded_sheets
+from backend.eventlog.recent import Recent
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -496,36 +497,52 @@ def _replayable(event_log_id: str) -> _Replayable:
     return _Replayable(log, file, mapping, analysis, xml, (model or {}).get("version_id"))
 
 
-#: Impararle rilegge un secondo file: si tengono, e cambiano solo con il mapping o gli abbinamenti di quel log.
-_learned: OrderedDict[tuple[str, str, str], Habits] = OrderedDict()
-_LEARNED_KEPT = 8
+def _depends_on(log: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_xml: str) -> tuple[str, ...]:
+    """Il log, i suoi abbinamenti e il disegno: cio' da cui dipende un confronto."""
+    return (
+        log.id, log.mapped_at or "", log.mapping.model_dump_json() if log.mapping else "",
+        analysis.activities.model_dump_json(), hashlib.sha256(bpmn_xml.encode()).hexdigest(),
+    )
 
 
-def _habits(process_id: str) -> Habits | None:
-    """Le abitudini del log da cui e' stato ricavato il disegno del processo, se viene da un log."""
+#: Impararle rilegge un secondo file.
+_learned: Recent[Habits] = Recent(8)
+#: Le correzioni di tutti i casi: l'elenco si legge una pagina alla volta.
+_corrected: Recent[CaseCorrections] = Recent(8)
+
+
+def _source_of_drawing(process_id: str) -> tuple[EventLogResponse, EventLogAnalysisResponse] | None:
+    """Il log da cui e' stato ricavato il disegno del processo, se viene da un log."""
     source = next((log for log in storage.list_event_logs(process_id) or [] if log.origin and log.mapped_at), None)
     analysis = storage.get_analysis(source.id) if source else None
-    if source is None or analysis is None:
-        return None
-    key = (source.id, source.mapped_at or "", analysis.activities.model_dump_json())
-    found = _learned.get(key)
-    if found is None:
+    return (source, analysis) if source and analysis else None
+
+
+def _habits(source: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_xml: str) -> Habits:
+    """Le abitudini del log da cui e' stato ricavato il disegno."""
+    def learn() -> Habits:
         _, file, mapping = mapped_log(source.id)
-        matches = {m.activity: m.element_id for m in analysis.activities.matches}
-        found = _learned[key] = workbench.run(file, mapping, questions.learn_habits, matches=matches)
-        while len(_learned) > _LEARNED_KEPT:
-            _learned.popitem(last=False)
-    return found
+        return _on_drawing(file, mapping, analysis, bpmn_xml, questions.learn_habits)
+
+    return _learned.get(_depends_on(source, analysis, bpmn_xml), learn)
 
 
 def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: Any) -> T:
+    return _on_drawing(replay.file, replay.mapping, replay.analysis, replay.bpmn_xml, question, **choices)
+
+
+def _on_drawing[T](
+    file: workbench.LogFile, mapping: ColumnMapping, analysis: EventLogAnalysisResponse, bpmn_xml: str,
+    question: Callable[..., T], **choices: Any,
+) -> T:
+    """Raises: ConformanceUnavailable se il disegno non si puo' riprodurre."""
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
         # motore (``_model_targets``): si riproduce lo stesso.
         return workbench.run(
-            replay.file, replay.mapping, question,
-            bpmn_xml=get_engine().prepare_bpmn(replay.bpmn_xml),
-            matches={m.activity: m.element_id for m in replay.analysis.activities.matches},
+            file, mapping, question,
+            bpmn_xml=get_engine().prepare_bpmn(bpmn_xml),
+            matches={m.activity: m.element_id for m in analysis.activities.matches},
             **choices,
         )
     except ConformanceModelError as exc:
@@ -539,7 +556,13 @@ def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> Conforma
         EventLogNotFound, ConformanceUnavailable: come ``conformance``.
     """
     replay = _replayable(event_log_id)
-    found = _replay(replay, questions.count_corrections, usual=_habits(replay.log.process_id))
+    source = _source_of_drawing(replay.log.process_id)
+    key = _depends_on(replay.log, replay.analysis, replay.bpmn_xml)
+    if source:
+        key += _depends_on(*source, replay.bpmn_xml)
+    found = _corrected.get(key, lambda: _replay(
+        replay, questions.count_corrections, usual=_habits(*source, replay.bpmn_xml) if source else None
+    ))
     return ConformanceCasesResponse(
         total=len(found.cases),
         exact=found.exact,
@@ -634,8 +657,7 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
 
 
 #: Il replay di un log grande dura secondi e il risultato cambia solo con il log o il disegno.
-_measured: OrderedDict[tuple[str, str, str], list[MeasuredParameterResponse]] = OrderedDict()
-_MEASURED_KEPT = 64
+_measured: Recent[list[MeasuredParameterResponse]] = Recent(64)
 
 
 def latest_mapped(logs: Sequence[EventLogResponse]) -> EventLogResponse | None:
@@ -663,9 +685,13 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
         return MeasuredParametersResponse()
 
     key = (log.id, str(log.mapped_at), hashlib.sha256(xml.encode()).hexdigest())
-    if key in _measured:
-        _measured.move_to_end(key)
-        return MeasuredParametersResponse(event_log=log, parameters=_measured[key])
+    parameters = _measured.get(key, lambda: _measure(file, mapping, analysis, xml))
+    return MeasuredParametersResponse(event_log=log, parameters=parameters)
+
+
+def _measure(
+    file: workbench.LogFile, mapping: ColumnMapping, analysis: EventLogAnalysisResponse, xml: str
+) -> list[MeasuredParameterResponse]:
     prepared = get_engine().prepare_bpmn(xml)
     template = describe_scenario_template(prepared, source_bpmn_xml=xml)
     found = workbench.run(
@@ -678,7 +704,7 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
         windows=week_windows(template.standard_calendar),
     )
     decisions = {(gateway.element_id, branch.flow_id) for gateway in template.gateways for branch in gateway.branches}
-    parameters = [
+    return [
         MeasuredParameterResponse(
             kind=item.kind, target_id=item.target_id, parent_id=item.parent_id, value=round(item.value, 2),
             observations=item.observations, reasons=list(item.reasons),
@@ -686,10 +712,6 @@ def measured_parameters(process_id: str) -> MeasuredParametersResponse | None:
         for item in found
         if item.kind != "branch" or (item.parent_id, item.target_id) in decisions
     ]
-    _measured[key] = parameters
-    while len(_measured) > _MEASURED_KEPT:
-        _measured.popitem(last=False)
-    return MeasuredParametersResponse(event_log=log, parameters=parameters)
 
 
 def check_request(log: EventLogResponse, request: ApplyEventLogMappingRequest) -> None:

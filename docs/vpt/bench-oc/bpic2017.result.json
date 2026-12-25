@@ -1543,7 +1543,7 @@
    }
   },
   "groups": {
-   "sha256": "506ec0c440dea7b62d91436833e9ebd9c843df94470a2f62931c30fe8ea721ff",
+   "sha256": "3c13476d5641ca796c3b932f4621bccb91eaa0286a6cfa8e6bcfd82b9483845f",
    "values": {
     "columns": [
      [
@@ -1691,10 +1691,40 @@
             "links": []
            },
            {
-            "kind": "step",
-            "times": 31426,
-            "name": "A_Validating",
-            "children": [],
+            "kind": "sequence",
+            "times": 40296,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 33370,
+              "name": "A_Validating",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "choice",
+              "times": 40296,
+              "name": "",
+              "children": [
+               {
+                "kind": "step",
+                "times": 19563,
+                "name": "A_Incomplete",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "nothing",
+                "times": 20733,
+                "name": "",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": []
+             }
+            ],
             "links": []
            },
            {
@@ -1782,9 +1812,9 @@
             8558
            ],
            [
-            null,
+            2,
             8,
-            8176
+            4975
            ],
            [
             5,
@@ -1820,13 +1850,9 @@
         "O_Returned",
         "W_Complete application",
         "A_Pending",
-        "… altri 6"
+        "… altri 7"
        ],
        "left_out": [
-        {
-         "activity": "A_Incomplete",
-         "cases": 13680
-        },
         {
          "activity": "W_Handle leads",
          "cases": 3493
@@ -1937,7 +1963,7 @@
           "name": "",
           "children": [
            {
-            "kind": "parallel",
+            "kind": "sequence",
             "times": 599,
             "name": "",
             "children": [
@@ -2109,7 +2135,7 @@
    }
   },
   "drawing": {
-   "sha256": "786c8574f629810811db733ff5ccda39cd043dc3d108cdebeb1970ccdfe33045",
+   "sha256": "363a2763e860516f57c2102cccf535e7d5027651ee02281704c6baf3f00ee4e5",
    "values": {
     "block": {
      "kind": "sequence",
@@ -2264,17 +2290,17 @@
            "children": [
             {
              "kind": "sequence",
-             "times": 42763,
+             "times": 44847,
              "name": "",
              "children": [
               {
                "kind": "choice",
-               "times": 42763,
+               "times": 44847,
                "name": "",
                "children": [
                 {
                  "kind": "step",
-                 "times": 19089,
+                 "times": 21173,
                  "name": "A_Incomplete",
                  "children": [],
                  "links": []
@@ -2291,7 +2317,7 @@
               },
               {
                "kind": "step",
-               "times": 35388,
+               "times": 37472,
                "name": "A_Validating",
                "children": [],
                "links": []
@@ -2413,7 +2439,7 @@
      ],
      "links": []
     },
-    "bpmn_sha256": "40f31b64adb9613175b731fdfe730870a5f29c4015b670bfec99e8d5c47de3cd",
+    "bpmn_sha256": "e1bdb2966f8572cf2b2d4d75d87bd53ecb34eaa4857196c982e7ffd043f10345",
     "conformance": {
      "fitness": 0.9688768813,
      "precision": {
@@ -3088,28 +3114,28 @@
   "resources": 144
  },
  "run": {
-  "commit": "154cfe59b73d273cdc8de5fc614c262d9a9e209c",
-  "engine_changes": true,
-  "ran_at": "2026-12-25T09:58:59+00:00",
+  "commit": "5d60c8e443c5e1cf7a9d317ddd8c187ea357d85f",
+  "engine_changes": false,
+  "ran_at": "2026-12-25T13:35:06+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 1212,
+  "peak_mb": 1216,
   "seconds": {
-   "compress": 2.91,
-   "read": 16.37,
-   "map": 14.31,
+   "compress": 2.61,
+   "read": 14.56,
+   "map": 14.22,
    "mapping": 0.0,
-   "kpi": 5.34,
-   "comparisons": 3.26,
-   "timings": 0.99,
-   "diagnostics": 7.85,
-   "documents": 2.93,
-   "rules": 2.72,
-   "codes": 1.19,
-   "groups": 9.0,
-   "drawing": 24.35
+   "kpi": 6.63,
+   "comparisons": 4.02,
+   "timings": 1.34,
+   "diagnostics": 9.96,
+   "documents": 3.6,
+   "rules": 2.98,
+   "codes": 1.38,
+   "groups": 8.55,
+   "drawing": 26.01
   }
  }
 }

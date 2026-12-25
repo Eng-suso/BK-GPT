@@ -51,7 +51,13 @@ export function ObjectColumns({ items, columns, names, hint, onChange }: {
 }
 
 /** Gli oggetti riconosciuti nel file, e i casi in cui guardare solo il caso mescola percorsi distinti. */
-export function LogObjects({ objects }: { objects: LogObject[] }): React.JSX.Element | null {
+export function LogObjects({ objects, separate, pending, onSeparate }: {
+  objects: LogObject[];
+  /** L'oggetto di cui i percorsi sono già distinti; vuoto = nessuno. */
+  separate: string;
+  pending: boolean;
+  onSeparate: (name: string) => void;
+}): React.JSX.Element | null {
   const { t } = useTranslation("process");
   const lang = useLang();
   if (objects.length === 0) return null;
@@ -76,8 +82,17 @@ export function LogObjects({ objects }: { objects: LogObject[] }): React.JSX.Ele
           </tbody>
         </table>
       </div>
-      {mixed.map(([name, count]) => (
-        <InlineNotice key={name} tone="warning" title={t(`${KEY}.mixed`, { count, name })}>{t(`${KEY}.mixedHint`)}</InlineNotice>
+      {separate && (
+        <InlineNotice tone="info" title={t(`${KEY}.separated`, { name: separate })}>
+          <p>{t(`${KEY}.separatedHint`, { name: separate })}</p>
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => onSeparate("")}>{t(`${KEY}.join`)}</Button>
+        </InlineNotice>
+      )}
+      {mixed.filter(([name]) => name !== separate).map(([name, count]) => (
+        <InlineNotice key={name} tone="warning" title={t(`${KEY}.mixed`, { count, name })}>
+          <p>{t(`${KEY}.mixedHint`)}</p>
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => onSeparate(name)}>{t(`${KEY}.separate`, { name })}</Button>
+        </InlineNotice>
       ))}
     </section>
   );

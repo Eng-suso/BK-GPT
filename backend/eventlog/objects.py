@@ -184,8 +184,10 @@ class UnknownObjectType(ValueError):
     """Il log non ha oggetti di questo tipo."""
 
 
-def project(log: ObjectLog, object_type: str) -> Projection:
+def project(log: ObjectLog, object_type: str, *, separate: str | None = None) -> Projection:
     """Il log con un caso per ogni oggetto del tipo, e quanto si perde a guardarlo cosi'.
+
+    ``separate``: il tipo di oggetto di cui ogni caso tiene distinti i percorsi (``CanonicalEvent.documents``).
 
     Raises:
         UnknownObjectType: nel log non ci sono oggetti di quel tipo.
@@ -194,12 +196,13 @@ def project(log: ObjectLog, object_type: str) -> Projection:
     if not attributes:
         raise UnknownObjectType(f"Il log non contiene oggetti di tipo «{object_type}».")
     viewed = _viewed(log, object_type)
+    apart = _viewed(log, separate) if separate else [()] * len(log.events)
     events = tuple([
         CanonicalEvent(
             case, event.activity, event.end, event.start, event.enabled, event.resource, event.role, event.cost,
-            event.attributes, event.source_row, event.pauses,
+            event.attributes, event.source_row, event.pauses, documents,
         )
-        for event, cases in zip(log.events, viewed, strict=True) for case in cases
+        for event, cases, documents in zip(log.events, viewed, apart, strict=True) for case in cases
     ])
     present = {event.case_id for event in events}
     return Projection(EventLog(

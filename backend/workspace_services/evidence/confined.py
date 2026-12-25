@@ -26,12 +26,13 @@ import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import IO, Any, Literal
-
-import httpx
+from typing import IO, TYPE_CHECKING, Any, Literal
 
 from backend.private_logs import Plain
 from backend.workspace_services.evidence.canonical import SourceUnreadable
+
+if TYPE_CHECKING:
+    import httpx
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +169,9 @@ def _ask_service(
     transport: httpx.BaseTransport | None = None,
 ) -> IO[bytes]:
     """La stessa lettura, chiesta al container dei file."""
+    # Qui e non in cima: il figlio importa questo modulo, e a lui la rete non serve.
+    import httpx
+
     answer = tempfile.TemporaryFile()  # noqa: SIM115 - lo chiude `_values`, o qui sotto
     try:
         with (
