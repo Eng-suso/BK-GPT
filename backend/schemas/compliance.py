@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -10,6 +11,17 @@ from backend.eventlog.rules import MAX_RULES, Outcome, ProblemCode, Reason, Rule
 
 MAX_RULE_TEXT = 400
 MAX_ENDINGS = 20
+MAX_OBJECT_TYPES = 50
+
+
+class RuleSource(BaseModel):
+    """La frase di un'intervista o di un documento da cui viene la regola, com'era quando la si e' aggiunta."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    quote: str = Field(max_length=2000)
+    source: str = Field(max_length=500)
+    said_by: str = Field(default="", max_length=300)
 
 
 class SavedRule(BaseModel):
@@ -19,6 +31,7 @@ class SavedRule(BaseModel):
     #: Le parole con cui il consulente l'ha scritta; vuoto se l'ha composta con le scelte.
     text: str = Field(default="", max_length=MAX_RULE_TEXT)
     rule: Rule
+    sources: list[RuleSource] = Field(default_factory=list, max_length=20)
 
 
 class SaveComplianceRulesRequest(BaseModel):
@@ -29,18 +42,25 @@ class SaveComplianceRulesRequest(BaseModel):
     revision: int = Field(ge=0)
     #: I passi che concludono un caso; ``None`` lascia quelli salvati.
     closed_by: list[str] | None = Field(default=None, max_length=MAX_ENDINGS)
+    #: Per gli altri tipi di oggetto, i passi che li concludono; ``None`` lascia quelli salvati.
+    endings: dict[Annotated[str, Field(min_length=1, max_length=200)], Annotated[list[str], Field(max_length=MAX_ENDINGS)]] | None = Field(
+        default=None, max_length=MAX_OBJECT_TYPES,
+    )
     rules: list[SavedRule] = Field(max_length=MAX_RULES)
 
 
 class ComplianceRulesResponse(BaseModel):
     revision: int
     closed_by: list[str]
+    endings: dict[str, list[str]] = Field(default_factory=dict)
     rules: list[SavedRule]
 
 
 class RuleProblemResponse(BaseModel):
     code: ProblemCode
     name: str | None
+    # Il tipo di oggetto in cui l'attività manca.
+    object: str | None = None
 
 
 class RuleResultResponse(SavedRule):
@@ -55,6 +75,17 @@ class RuleEndingResponse(BaseModel):
     cases: int
 
 
+class RuleObjectResponse(BaseModel):
+    """Un tipo di oggetto diverso dal caso di cui parlano le regole."""
+
+    name: str
+    objects: int
+    concluded: int
+    closed_by: list[str]
+    other_endings: list[RuleEndingResponse]
+    steps: list[str]
+
+
 class ComplianceResponse(BaseModel):
     revision: int
     cases: int
@@ -62,6 +93,8 @@ class ComplianceResponse(BaseModel):
     closed_by: list[str]
     other_endings: list[RuleEndingResponse]
     steps: list[str]
+    objects: list[RuleObjectResponse]
+    endings: dict[str, list[str]]
     rules: list[RuleResultResponse]
 
 
@@ -73,18 +106,29 @@ class RuleColumnResponse(BaseModel):
     values: list[str]
 
 
+class ObjectWordsResponse(BaseModel):
+    name: str
+    is_case: bool
+    steps: list[str]
+    columns: list[RuleColumnResponse]
+
+
 class RuleWordsResponse(BaseModel):
     """Con che cosa si puo' scrivere una regola su questo log."""
 
     steps: list[str]
     columns: list[RuleColumnResponse]
     people: bool
+    # I tipi di oggetto, il caso per primo; vuoto se il log ne ha uno solo.
+    objects: list[ObjectWordsResponse] = Field(default_factory=list)
 
 
 class RuleCaseResponse(BaseModel):
     case_id: str
     reason: Reason | None
     rows: list[int]
+    # Gli oggetti collegati che lo provano.
+    linked: list[str]
 
 
 class RuleCasesResponse(BaseModel):
@@ -117,3 +161,11 @@ class InterpretRuleResponse(BaseModel):
     rules: list[Rule]
     # Le parole della frase che non si sono potute tradurre in una regola.
     not_understood: str | None
+
+
+class DeclaredRuleResponse(BaseModel):
+    """Una regola detta in un'intervista o scritta in un documento: già configurata, o come frase da interpretare."""
+
+    rule: Rule | None
+    sentence: str | None
+    sources: list[RuleSource]

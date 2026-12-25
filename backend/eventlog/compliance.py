@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 
 from sqlalchemy.exc import IntegrityError
 
 from backend.eventlog import questions, workbench
-from backend.eventlog.rules import Outcome
+from backend.eventlog.rules import ColumnChoice, Outcome
 from backend.eventlog.service import EventLogNotFound, mapped_log
 from backend.schemas.compliance import (
     CaseEventResponse,
     ComplianceResponse,
     ComplianceRulesResponse,
+    ObjectWordsResponse,
     OpenedCaseResponse,
     RuleCaseResponse,
     RuleCasesResponse,
     RuleColumnResponse,
     RuleEndingResponse,
+    RuleObjectResponse,
     RuleProblemResponse,
     RuleResultResponse,
     RuleWordsResponse,
@@ -69,16 +72,16 @@ def save_rules(process_id: str, request: SaveComplianceRulesRequest) -> Complian
             if row is None:
                 row = WorkspaceComplianceRules(process_id=process_id, tenant_id=tenant_id(), revision=0)
                 session.add(row)
-            closed_by = request.closed_by
-            if closed_by is None:
-                closed_by = json.loads(row.rules_json)["closed_by"] if row.rules_json else []
-            row.rules_json = json.dumps({"closed_by": closed_by, "rules": [rule.model_dump() for rule in rules]})
+            before = json.loads(row.rules_json) if row.rules_json else {}
+            closed_by = before.get("closed_by", []) if request.closed_by is None else request.closed_by
+            endings = before.get("endings", {}) if request.endings is None else request.endings
+            row.rules_json = json.dumps({"closed_by": closed_by, "endings": endings, "rules": [rule.model_dump() for rule in rules]})
             row.revision = request.revision + 1
             row.updated_at = now_iso()
     except IntegrityError as exc:
         # Due primi salvataggi insieme: ha vinto l'altro.
         raise RulesChanged from exc
-    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=closed_by, rules=rules)
+    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=closed_by, endings=endings, rules=rules)
 
 
 def check(event_log_id: str) -> ComplianceResponse:
@@ -91,7 +94,8 @@ def check(event_log_id: str) -> ComplianceResponse:
     log, file, mapping = mapped_log(event_log_id)
     saved = rules_of(log.process_id)
     report = workbench.run(
-        file, mapping, questions.check_rules, rules=[item.rule for item in saved.rules], closed_by=tuple(saved.closed_by)
+        file, mapping, questions.check_rules, rules=[item.rule for item in saved.rules], closed_by=tuple(saved.closed_by),
+        endings=saved.endings,
     )
     return ComplianceResponse(
         revision=saved.revision,
@@ -100,12 +104,20 @@ def check(event_log_id: str) -> ComplianceResponse:
         closed_by=list(report.closed_by),
         other_endings=[RuleEndingResponse(activity=activity, cases=cases) for activity, cases in report.other_endings],
         steps=list(report.steps),
+        objects=[
+            RuleObjectResponse(
+                name=one.name, objects=one.objects, concluded=one.concluded, closed_by=list(one.closed_by),
+                other_endings=[RuleEndingResponse(activity=activity, cases=cases) for activity, cases in one.other_endings], steps=list(one.steps),
+            )
+            for one in report.objects
+        ],
+        endings=saved.endings,
         rules=[
             RuleResultResponse(
                 **item.model_dump(),
                 counts=result.counts,
                 reasons=result.reasons,
-                problem=RuleProblemResponse(code=result.problem.code, name=result.problem.name) if result.problem else None,
+                problem=RuleProblemResponse(code=result.problem.code, name=result.problem.name, object=result.problem.object) if result.problem else None,
             )
             for item, result in zip(saved.rules, report.results, strict=True)
         ],
@@ -115,17 +127,22 @@ def check(event_log_id: str) -> ComplianceResponse:
 def words(event_log_id: str) -> RuleWordsResponse:
     """Raises: EventLogNotFound, ValueError come ``check``."""
     _log, file, mapping = mapped_log(event_log_id)
-    steps, columns = workbench.run(file, mapping, questions.rule_words)
+    steps, columns, objects = workbench.run(file, mapping, questions.rule_words)
     return RuleWordsResponse(
         steps=steps,
-        columns=[
-            RuleColumnResponse(
-                name=column.name, number=column.number, minimum=column.minimum, maximum=column.maximum, values=list(column.values)
-            )
-            for column in columns
-        ],
+        columns=_columns(columns),
         people=mapping.resource is not None,
+        objects=[
+            ObjectWordsResponse(name=one.name, is_case=one.is_case, steps=list(one.steps), columns=_columns(one.columns)) for one in objects
+        ],
     )
+
+
+def _columns(columns: Iterable[ColumnChoice]) -> list[RuleColumnResponse]:
+    return [
+        RuleColumnResponse(name=column.name, number=column.number, minimum=column.minimum, maximum=column.maximum, values=list(column.values))
+        for column in columns
+    ]
 
 
 def cases(event_log_id: str, rule_id: str, outcome: Outcome, *, offset: int, limit: int) -> RuleCasesResponse:
@@ -142,22 +159,22 @@ def cases(event_log_id: str, rule_id: str, outcome: Outcome, *, offset: int, lim
         raise RuleNotFound(rule_id)
     total, page = workbench.run(
         file, mapping, questions.rule_cases,
-        rule=rule, closed_by=tuple(saved.closed_by), outcome=outcome, offset=offset, limit=limit,
+        rule=rule, closed_by=tuple(saved.closed_by), endings=saved.endings, outcome=outcome, offset=offset, limit=limit,
     )
     return RuleCasesResponse(
-        total=total, cases=[RuleCaseResponse(case_id=c.case_id, reason=c.reason, rows=list(c.rows)) for c in page]
+        total=total, cases=[RuleCaseResponse(case_id=c.case_id, reason=c.reason, rows=list(c.rows), linked=list(c.linked)) for c in page]
     )
 
 
-def open_case(event_log_id: str, case_id: str) -> OpenedCaseResponse:
-    """Tutti gli eventi di un caso.
+def open_case(event_log_id: str, case_id: str, object_type: str | None = None) -> OpenedCaseResponse:
+    """Tutti gli eventi di un caso, o di un oggetto di un altro tipo.
 
     Raises:
         EventLogNotFound: il log non esiste nel tenant, o non ha quel caso.
         ValueError: il log non e' mappato.
     """
     _log, file, mapping = mapped_log(event_log_id)
-    opened = workbench.run(file, mapping, questions.open_case, case_id=case_id)
+    opened = workbench.run(file, mapping, questions.open_case, case_id=case_id, object_type=object_type)
     if opened is None:
         raise EventLogNotFound(case_id)
     return OpenedCaseResponse(case_id=case_id, events=[

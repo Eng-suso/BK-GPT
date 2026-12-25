@@ -1,8 +1,9 @@
 """Le regole di compliance del consulente, controllate caso per caso sul log reale.
 
-Una regola ha una di otto forme (``RuleKind``) e, se serve, una condizione su una
-colonna del file: «prima di «Paga fattura» deve esserci «Registra fattura», solo se
-l'importo e' almeno 10.000». Non serve un disegno.
+Una regola ha una forma (``RuleKind``) e, se serve, una condizione su una colonna del
+file: «prima di «Paga fattura» deve esserci «Registra fattura», solo se l'importo e'
+almeno 10.000». Non serve un disegno. Puo' parlare di un tipo di oggetto diverso dal
+caso, e di quelli collegati: quelle le controlla ``object_rules``.
 
 Ogni caso ha uno di quattro esiti, e nessuno si indovina:
 
@@ -18,7 +19,7 @@ passo puo' ancora arrivare. Quali passi concludono un caso lo decide il consulen
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, Self
@@ -30,19 +31,29 @@ from backend.eventlog.mapping import ColumnMapping, parse_number
 from backend.eventlog.model import CanonicalEvent, EventLog, last_event
 from backend.eventlog.readers import Table
 
-RuleKind = Literal["must_happen", "must_not_happen", "before", "after", "at_most", "different_people", "not_together", "right_after"]
+RuleKind = Literal[
+    "must_happen", "must_not_happen", "before", "after", "at_most", "different_people", "not_together", "right_after",
+    # Hanno bisogno di oggetti collegati, o di uno stato.
+    "linked_count", "with_all", "not_while", "linked_amount",
+]
 #: Le forme che riguardano due passi.
-TWO_STEPS: frozenset[RuleKind] = frozenset({"before", "after", "different_people", "not_together", "right_after"})
+TWO_STEPS: frozenset[RuleKind] = frozenset({"before", "after", "different_people", "not_together", "right_after", "not_while"})
+#: Le forme in cui l'altro passo puo' essere sugli oggetti collegati, e quelle che senza non hanno senso.
+MAY_LINK: frozenset[RuleKind] = frozenset({"before", "after", "different_people", "not_together", "not_while"})
+MUST_LINK: frozenset[RuleKind] = frozenset({"linked_count", "with_all", "linked_amount"})
+#: Le forme che possono non avere un passo: parlano di tutti gli oggetti collegati.
+NO_STEP: frozenset[RuleKind] = frozenset({"linked_count", "linked_amount"})
 Operator = Literal["at_least", "more_than", "at_most", "less_than", "is", "is_not"]
 Outcome = Literal["respected", "violated", "unknown", "not_applicable"]
 OUTCOMES: tuple[Outcome, ...] = ("violated", "unknown", "respected", "not_applicable")
 Reason = Literal[
     # violata
     "missing", "happened", "wrong_order", "too_few", "late", "too_many", "same_person", "both", "not_next",
+    "no_linked", "too_few_linked", "too_many_linked", "not_with_all", "in_state", "amount_over", "amount_under",
     # non si puo' sapere
-    "still_open", "cut_at_start", "same_time", "no_person", "no_value", "changing_value", "not_a_number",
+    "still_open", "cut_at_start", "same_time", "no_person", "no_value", "changing_value", "not_a_number", "unclear_link",
 ]
-ProblemCode = Literal["unknown_step", "unknown_column", "no_people_column"]
+ProblemCode = Literal["unknown_step", "unknown_column", "no_people_column", "unknown_object", "same_object", "step_not_on_object"]
 
 MAX_RULES = 30
 #: Le condizioni di una regola oltre alla prima.
@@ -79,26 +90,55 @@ class RuleCondition(_Spec):
         return self
 
 
+class Linked(_Spec):
+    """L'altro passo si cerca sugli oggetti di questo tipo collegati a quello della regola."""
+
+    type: str = Field(min_length=1, max_length=200)
+    #: Su tutti, o ne basta uno. Conta solo per ``before`` e ``after``.
+    every: bool = True
+
+
+class AmountCheck(_Spec):
+    """L'importo dell'oggetto davanti alla somma degli oggetti collegati."""
+
+    column: str = Field(min_length=1, max_length=200)
+    linked_column: str = Field(min_length=1, max_length=200)
+    #: La somma dei collegati rispetto all'importo dell'oggetto.
+    total: Literal["at_most", "equal", "at_least"]
+    tolerance_percent: float = Field(default=0, ge=0, le=100, allow_inf_nan=False)
+
+
 class Rule(_Spec):
     kind: RuleKind
-    #: Il passo di cui parla la regola; in ``before`` e' quello che deve venire prima.
-    step: str = Field(min_length=1, max_length=500)
+    #: Il passo di cui parla la regola; in ``before`` e' quello che deve venire prima. Manca solo in ``NO_STEP``.
+    step: str | None = Field(default=None, min_length=1, max_length=500)
     other: str | None = Field(default=None, min_length=1, max_length=500)
     #: Solo ``after``: entro quanti giorni di calendario.
     within_days: float | None = Field(default=None, gt=0, le=3650)
     #: Solo ``before``: ogni ``other`` vuole uno ``step`` precedente tutto suo, non basta il primo.
     each: bool = False
-    #: Solo ``at_most``.
+    #: ``at_most``, e il massimo di ``linked_count``.
     times: int | None = Field(default=None, ge=1, le=1000)
+    #: Solo ``linked_count``.
+    minimum: int | None = Field(default=None, ge=1, le=1000)
+    #: Solo ``not_while``: il passo che chiude lo stato aperto da ``other``. Senza, lo stato non finisce.
+    until: str | None = Field(default=None, min_length=1, max_length=500)
+    amount: AmountCheck | None = None
+    #: L'oggetto di cui parla la regola; senza, il caso del log.
+    object_type: str | None = Field(default=None, min_length=1, max_length=200)
+    linked: Linked | None = None
     when: RuleCondition | None = None
     #: Altre condizioni: la regola vale solo per i casi che le soddisfano tutte.
     also: tuple[RuleCondition, ...] = Field(default=(), max_length=MAX_MORE_CONDITIONS)
 
     @model_validator(mode="after")
     def _matches_its_kind(self) -> Self:
+        if self.step is None and self.kind not in NO_STEP:
+            raise ValueError("indica l'attività della regola")
+        self._matches_its_objects()
         if (self.other is not None) != (self.kind in TWO_STEPS):
             raise ValueError("questa forma di regola riguarda " + ("due passi" if self.kind in TWO_STEPS else "un passo solo"))
-        if self.other == self.step:
+        if self.other is not None and self.other == self.step and self.linked is None:
             raise ValueError("i due passi della regola devono essere diversi")
         if self.within_days is not None and self.kind != "after":
             raise ValueError("i giorni si indicano solo per un passo che deve arrivare dopo")
@@ -106,9 +146,35 @@ class Rule(_Spec):
             raise ValueError("la prima condizione va in «when»")
         if self.each and self.kind != "before":
             raise ValueError("un passo per ognuno si chiede solo per un passo che deve venire prima")
-        if (self.times is not None) != (self.kind == "at_most"):
+        if self.kind != "linked_count" and (self.times is not None) != (self.kind == "at_most"):
             raise ValueError("le volte si indicano solo, e sempre, per «al massimo»")
         return self
+
+    def _matches_its_objects(self) -> None:
+        if self.linked is None and self.kind in MUST_LINK:
+            raise ValueError("indica l'oggetto collegato")
+        if self.linked is not None and self.kind not in MAY_LINK | MUST_LINK:
+            raise ValueError("questa forma di regola riguarda un oggetto solo")
+        if self.linked is not None and self.each:
+            raise ValueError("un passo per ognuno si conta sullo stesso oggetto, non su quelli collegati")
+        if (self.amount is not None) != (self.kind == "linked_amount"):
+            raise ValueError("gli importi si indicano solo, e sempre, per il confronto fra importi")
+        if self.kind == "linked_amount" and self.step is not None:
+            raise ValueError("il confronto fra importi non riguarda un'attività")
+        if self.until is not None and (self.kind != "not_while" or self.until == self.other):
+            raise ValueError("la fine di uno stato si indica solo per un'attività vietata in uno stato, diversa dall'inizio")
+        if self.kind != "linked_count":
+            if self.minimum is not None:
+                raise ValueError("il minimo si indica solo per il numero di oggetti collegati")
+        elif self.minimum is None and self.times is None:
+            raise ValueError("indica un minimo, un massimo o tutti e due")
+        elif self.minimum is not None and self.times is not None and self.minimum > self.times:
+            raise ValueError("il minimo non può superare il massimo")
+
+    @property
+    def about_objects(self) -> bool:
+        """Se serve guardare il log da un oggetto diverso dal caso, o gli oggetti collegati."""
+        return self.object_type is not None or self.linked is not None
 
     @property
     def conditions(self) -> tuple[RuleCondition, ...]:
@@ -121,6 +187,8 @@ class Verdict:
     reason: Reason | None = None
     #: Le righe del file che lo dimostrano.
     rows: tuple[int, ...] = ()
+    #: Gli oggetti collegati che lo dimostrano: codici del tipo ``Rule.linked``.
+    linked: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +197,8 @@ class Problem:
 
     code: ProblemCode
     name: str | None = None
+    #: Il tipo di oggetto in cui manca.
+    object: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +210,18 @@ class RuleResult:
 
 
 @dataclass(frozen=True, slots=True)
+class ObjectCases:
+    """Un tipo di oggetto: quanti ne ha il log, quanti sono conclusi e da quali passi."""
+
+    name: str
+    objects: int
+    concluded: int
+    closed_by: tuple[str, ...]
+    other_endings: tuple[tuple[str, int], ...]
+    steps: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RulesReport:
     cases: int
     concluded: int
@@ -148,6 +230,8 @@ class RulesReport:
     other_endings: tuple[tuple[str, int], ...]
     steps: tuple[str, ...]
     results: tuple[RuleResult, ...]
+    #: Gli altri tipi di oggetto di cui le regole parlano.
+    objects: tuple[ObjectCases, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +240,7 @@ class CaseVerdict:
     outcome: Outcome
     reason: Reason | None
     rows: tuple[int, ...]
+    linked: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,7 +272,7 @@ def check_rules(
     ``known`` tiene gli esiti gia' calcolati **su questo stesso log**: aggiungere una regola
     controlla solo quella. Chi lo passa lo butta quando cambia il log o il mapping.
     """
-    checker = _Checker(log, table, mapping, closed_by)
+    checker = Checker(log, table, mapping, closed_by)
     known = {} if known is None else known
     results = []
     for rule in rules:
@@ -195,22 +280,25 @@ def check_rules(
         if key not in known:
             known[key] = _result(checker, rule)
         results.append(known[key])
-    open_ends = Counter(last_event(events).activity for case, events in checker.cases.items() if case not in checker.concluded)
     return RulesReport(
         cases=len(checker.cases),
         concluded=len(checker.concluded),
         closed_by=checker.closed_by,
-        other_endings=tuple(open_ends.most_common(5)),
+        other_endings=checker.other_endings(),
         steps=checker.steps,
         results=tuple(results),
     )
 
 
-def _result(checker: _Checker, rule: Rule) -> RuleResult:
+def _result(checker: Checker, rule: Rule) -> RuleResult:
     problem = checker.problem(rule)
     if problem is not None:
         return RuleResult({}, {}, problem)
-    verdicts = [verdict for _, verdict in checker.verdicts(rule)]
+    return count_verdicts(verdict for _, verdict in checker.verdicts(rule))
+
+
+def count_verdicts(found: Iterable[Verdict]) -> RuleResult:
+    verdicts = list(found)
     counts = Counter(verdict.outcome for verdict in verdicts)
     reasons = Counter(verdict.reason for verdict in verdicts if verdict.reason)
     return RuleResult({outcome: counts[outcome] for outcome in OUTCOMES}, dict(reasons.most_common()))
@@ -221,7 +309,7 @@ def rule_cases(
     closed_by: Sequence[str], outcome: Outcome, offset: int, limit: int,
 ) -> tuple[int, list[CaseVerdict]]:
     """Quanti casi hanno quell'esito, e una pagina di loro."""
-    checker = _Checker(log, table, mapping, closed_by)
+    checker = Checker(log, table, mapping, closed_by)
     if checker.problem(rule) is not None:
         return 0, []
     found = [
@@ -259,7 +347,7 @@ def count_outcomes(log: EventLog, rule: Rule) -> Counter[Outcome]:
     Un passo che la simulazione non fa non e' un errore: e' un passo che non c'e'. La
     condizione della regola non si guarda, perche' un caso simulato non ha quelle colonne.
     """
-    checker = _Checker(log, Table((), ()), None, (), whole=True)
+    checker = Checker(log, Table((), ()), None, (), whole=True)
     return Counter(verdict.outcome for _, verdict in checker.verdicts(rule.model_copy(update={"when": None, "also": ()})))
 
 
@@ -268,14 +356,15 @@ def count_outcomes(log: EventLog, rule: Rule) -> Counter[Outcome]:
 # --------------------------------------------------------------------------- #
 
 
-class _Checker:
+class Checker:
     def __init__(
         self, log: EventLog, table: Table, mapping: ColumnMapping | None, closed_by: Sequence[str], *, whole: bool = False
     ) -> None:
+        self.log_events = log.events
         self.cases = log.cases()
         self.steps = tuple(name for name, _ in Counter(event.activity for event in log.events).most_common())
-        self._table = table
-        self._mapping = mapping
+        self.table = table
+        self.mapping = mapping
         endings = Counter(last_event(events).activity for events in self.cases.values())
         known = tuple(step for step in dict.fromkeys(closed_by) if step in self.steps)
         self.closed_by = known or tuple(step for step, _ in endings.most_common(1))
@@ -288,14 +377,18 @@ class _Checker:
         self._cut_at_start = set[str]() if whole else cut_cases(self.cases, period)[0]
         self._log_end = period[1] if period else max((event.end for event in log.events), default=None)
 
+    def other_endings(self) -> tuple[tuple[str, int], ...]:
+        open_ends = Counter(last_event(events).activity for case, events in self.cases.items() if case not in self.concluded)
+        return tuple(open_ends.most_common(5))
+
     def problem(self, rule: Rule) -> Problem | None:
         for step in (rule.step, rule.other):
             if step is not None and step not in self.steps:
                 return Problem("unknown_step", step)
         for condition in rule.conditions:
-            if condition.column not in self._table.header:
+            if condition.column not in self.table.header:
                 return Problem("unknown_column", condition.column)
-        if rule.kind == "different_people" and (self._mapping is None or self._mapping.resource is None):
+        if rule.kind == "different_people" and (self.mapping is None or self.mapping.resource is None):
             return Problem("no_people_column")
         return None
 
@@ -312,29 +405,29 @@ class _Checker:
         }[rule.kind]
         found = []
         for case, events in self.cases.items():
-            verdict = self._concerns(rule.conditions, events)
+            verdict = self.concerns(rule.conditions, events)
             found.append((case, verdict or check(rule, case, events)))
         return found
 
-    def _concerns(self, conditions: Sequence[RuleCondition], events: Case) -> Verdict | None:
+    def concerns(self, conditions: Sequence[RuleCondition], events: Case) -> Verdict | None:
         """Una condizione falsa basta a escludere il caso, anche se di un'altra non si sa il valore."""
         verdicts = [verdict for condition in conditions if (verdict := self._applies(condition, events))]
         return next((verdict for verdict in verdicts if verdict.outcome == "not_applicable"), verdicts[0] if verdicts else None)
 
     def _applies(self, condition: RuleCondition, events: Case) -> Verdict | None:
         """``None`` se la regola riguarda il caso; altrimenti l'esito che ne segue."""
-        position = self._table.header.index(condition.column)
-        values = self._table.values(events, position)
+        position = self.table.header.index(condition.column)
+        values = self.table.values(events, position)
         if not values:
             return Verdict("unknown", "no_value")
-        answers: set[bool | None] = {_meets(condition, value, self._mapping) for value in values}
+        answers: set[bool | None] = {_meets(condition, value, self.mapping) for value in values}
         if None in answers:
             return Verdict("unknown", "not_a_number")
         if len(answers) > 1:
             return Verdict("unknown", "changing_value")
         return None if answers == {True} else Verdict("not_applicable")
 
-    def _unseen(self, case: str, *, before: bool = True, after: bool = True) -> Verdict | None:
+    def unseen(self, case: str, *, before: bool = True, after: bool = True) -> Verdict | None:
         """Se una parte del caso non si vede, quello che manca potrebbe essere li'."""
         if after and case not in self.concluded:
             return Verdict("unknown", "still_open")
@@ -343,110 +436,112 @@ class _Checker:
         return None
 
     def _must_happen(self, rule: Rule, case: str, events: Case) -> Verdict:
-        done = _of(events, rule.step)
+        done = steps_of(events, rule.step)
         if done:
-            return Verdict("respected", rows=_rows(done[:1]))
-        return self._unseen(case) or Verdict("violated", "missing")
+            return Verdict("respected", rows=rows_of(done[:1]))
+        return self.unseen(case) or Verdict("violated", "missing")
 
     def _must_not_happen(self, rule: Rule, case: str, events: Case) -> Verdict:
-        done = _of(events, rule.step)
+        done = steps_of(events, rule.step)
         if done:
-            return Verdict("violated", "happened", _rows(done))
-        return self._unseen(case) or Verdict("respected")
+            return Verdict("violated", "happened", rows_of(done))
+        return self.unseen(case) or Verdict("respected")
 
     def _at_most(self, rule: Rule, case: str, events: Case) -> Verdict:
         assert rule.times is not None
-        done = _of(events, rule.step)
+        done = steps_of(events, rule.step)
         if len(done) > rule.times:
-            return Verdict("violated", "too_many", _rows(done))
-        return self._unseen(case) or Verdict("respected", rows=_rows(done))
+            return Verdict("violated", "too_many", rows_of(done))
+        return self.unseen(case) or Verdict("respected", rows=rows_of(done))
 
     def _before(self, rule: Rule, case: str, events: Case) -> Verdict:
         """Alla prima volta di ``other``, ``step`` e' gia' finito. Se ``other`` si rifa', vale a maggior ragione."""
         assert rule.other is not None
-        later = _of(events, rule.other)
+        later = steps_of(events, rule.other)
         if not later:
             return Verdict("not_applicable")
         if rule.each:
-            return self._before_each(case, _of(events, rule.step), later)
-        first = min(later, key=_begin)
-        done = _of(events, rule.step)
-        early = [event for event in done if event.end < _begin(first)]
+            return self._before_each(case, steps_of(events, rule.step), later)
+        return self.preceded(case, steps_of(events, rule.step), min(later, key=begin))
+
+    def preceded(self, case: str, done: Case, first: CanonicalEvent) -> Verdict:
+        """Se uno dei ``done`` del caso e' finito prima che ``first`` cominci."""
+        early = [event for event in done if event.end < begin(first)]
         if early:
-            return Verdict("respected", rows=_rows([early[0], first]))
-        together = [event for event in done if event.end == _begin(first)]
+            return Verdict("respected", rows=rows_of([early[0], first]))
+        together = [event for event in done if event.end == begin(first)]
         if together:
-            return Verdict("unknown", "same_time", _rows([together[0], first]))
-        unseen = self._unseen(case, after=False)
+            return Verdict("unknown", "same_time", rows_of([together[0], first]))
+        unseen = self.unseen(case, after=False)
         if unseen:
             return unseen
-        return Verdict("violated", "wrong_order" if done else "missing", _rows([first, *done[:1]]))
+        return Verdict("violated", "wrong_order" if done else "missing", rows_of([first, *done[:1]]))
 
     def _before_each(self, case: str, done: Case, later: Case) -> Verdict:
         """Ogni ``later`` consuma uno dei ``done`` finiti prima: due pagamenti chiedono due fatture."""
         uncovered = _uncovered(done, later, together=False)
         if not uncovered:
-            return Verdict("respected", rows=_rows([*done, *later]))
+            return Verdict("respected", rows=rows_of([*done, *later]))
         # Quelli scoperti anche contando i passi alla stessa ora lo sono di sicuro.
         surely = _uncovered(done, later, together=True)
         if not surely:
-            return Verdict("unknown", "same_time", _rows([*done, *uncovered]))
-        unseen = self._unseen(case, after=False)
+            return Verdict("unknown", "same_time", rows_of([*done, *uncovered]))
+        unseen = self.unseen(case, after=False)
         if unseen:
             return unseen
         reason: Reason = "missing" if not done else "too_few" if len(done) < len(later) else "wrong_order"
-        return Verdict("violated", reason, _rows([*surely, *done]))
+        return Verdict("violated", reason, rows_of([*surely, *done]))
 
     def _after(self, rule: Rule, case: str, events: Case) -> Verdict:
         """Ogni volta che ``step`` finisce, ``other`` arriva dopo, entro i giorni indicati. Vale l'esito peggiore."""
         assert rule.other is not None
-        starts = _of(events, rule.step)
+        starts = steps_of(events, rule.step)
         if not starts:
             return Verdict("not_applicable")
-        followers = sorted(_of(events, rule.other), key=lambda event: event.end)
-        verdicts = [self._followed(rule, case, start, followers) for start in starts]
+        followers = sorted(steps_of(events, rule.other), key=lambda event: event.end)
+        verdicts = [self.followed(rule, case, start, followers) for start in starts]
         return min(verdicts, key=lambda verdict: OUTCOMES.index(verdict.outcome))
 
-    def _followed(self, rule: Rule, case: str, start: CanonicalEvent, followers: Case) -> Verdict:
+    def followed(self, rule: Rule, case: str, start: CanonicalEvent, followers: Case) -> Verdict:
         limit = start.end + timedelta(days=rule.within_days) if rule.within_days is not None else None
         following = next((event for event in followers if event.end > start.end), None)
         if following is not None and (limit is None or following.end <= limit):
-            return Verdict("respected", rows=_rows([start, following]))
+            return Verdict("respected", rows=rows_of([start, following]))
         together = next((event for event in followers if event.end == start.end), None)
         if together is not None:
-            return Verdict("unknown", "same_time", _rows([start, together]))
+            return Verdict("unknown", "same_time", rows_of([start, together]))
         if following is not None:
-            return Verdict("violated", "late", _rows([start, following]))
+            return Verdict("violated", "late", rows_of([start, following]))
         # Non e' arrivato. Il termine scaduto basta, anche se il caso e' aperto.
         if limit is not None and self._log_end is not None and self._log_end > limit:
-            return Verdict("violated", "late" if case not in self.concluded else "missing", _rows([start]))
-        return self._unseen(case, before=False) or Verdict("violated", "missing", _rows([start]))
+            return Verdict("violated", "late" if case not in self.concluded else "missing", rows_of([start]))
+        return self.unseen(case, before=False) or Verdict("violated", "missing", rows_of([start]))
 
     def _different_people(self, rule: Rule, case: str, events: Case) -> Verdict:
         assert rule.other is not None
-        ones, others = _of(events, rule.step), _of(events, rule.other)
+        ones, others = steps_of(events, rule.step), steps_of(events, rule.other)
         if not ones or not others:
             return Verdict("not_applicable")
-        same = next(((a, b) for a in ones for b in others if _person(a) and _person(a) == _person(b)), None)
+        same = next(((a, b) for a in ones for b in others if person(a) and person(a) == person(b)), None)
         if same:
-            return Verdict("violated", "same_person", _rows(same))
-        if not all(map(_person, [*ones, *others])):
-            return Verdict("unknown", "no_person", _rows([event for event in (*ones, *others) if not _person(event)]))
-        return Verdict("respected", rows=_rows([ones[0], others[0]]))
+            return Verdict("violated", "same_person", rows_of(same))
+        if not all(map(person, [*ones, *others])):
+            return Verdict("unknown", "no_person", rows_of([event for event in (*ones, *others) if not person(event)]))
+        return Verdict("respected", rows=rows_of([ones[0], others[0]]))
 
     def _not_together(self, rule: Rule, case: str, events: Case) -> Verdict:
         """In un caso c'e' un passo oppure l'altro."""
         assert rule.other is not None
-        ones, others = _of(events, rule.step), _of(events, rule.other)
+        ones, others = steps_of(events, rule.step), steps_of(events, rule.other)
         if ones and others:
-            return Verdict("violated", "both", _rows([ones[0], others[0]]))
+            return Verdict("violated", "both", rows_of([ones[0], others[0]]))
         if not ones and not others:
             return Verdict("not_applicable")
-        return self._unseen(case) or Verdict("respected", rows=_rows([*ones, *others][:1]))
+        return self.unseen(case) or Verdict("respected", rows=rows_of([*ones, *others][:1]))
 
     def _right_after(self, rule: Rule, case: str, events: Case) -> Verdict:
         """Dopo ogni ``step`` il primo evento del caso e' ``other``. Vale l'esito peggiore."""
-        starts = _of(events, rule.step)
+        starts = steps_of(events, rule.step)
         if not starts:
             return Verdict("not_applicable")
         return min((self._next(rule, case, start, events) for start in starts), key=lambda verdict: OUTCOMES.index(verdict.outcome))
@@ -459,12 +554,12 @@ class _Checker:
         possible = [*together, *(event for event in later if event.end == moment)]
         wanted = [event for event in possible if event.activity == rule.other]
         if possible and len(wanted) == len(possible) and later:
-            return Verdict("respected", rows=_rows([start, wanted[0]]))
+            return Verdict("respected", rows=rows_of([start, wanted[0]]))
         if wanted:
-            return Verdict("unknown", "same_time", _rows([start, *possible]))
+            return Verdict("unknown", "same_time", rows_of([start, *possible]))
         if later:
-            return Verdict("violated", "not_next", _rows([start, *possible]))
-        return self._unseen(case, before=False) or Verdict("violated", "missing", _rows([start]))
+            return Verdict("violated", "not_next", rows_of([start, *possible]))
+        return self.unseen(case, before=False) or Verdict("violated", "missing", rows_of([start]))
 
 
 def _meets(condition: RuleCondition, value: str, mapping: ColumnMapping | None) -> bool | None:
@@ -485,7 +580,7 @@ def _meets(condition: RuleCondition, value: str, mapping: ColumnMapping | None) 
     return number < limit
 
 
-def _of(events: Case, step: str) -> Case:
+def steps_of(events: Case, step: str | None) -> Case:
     return [event for event in events if event.activity == step]
 
 
@@ -493,22 +588,22 @@ def _uncovered(done: Case, later: Case, *, together: bool) -> Case:
     """I ``later`` a cui non resta un ``done`` finito prima; ``together`` conta anche la stessa ora."""
     ends = sorted(event.end for event in done)
     used, left = 0, []
-    for event in sorted(later, key=_begin):
-        if used < len(ends) and (ends[used] < _begin(event) or (together and ends[used] == _begin(event))):
+    for event in sorted(later, key=begin):
+        if used < len(ends) and (ends[used] < begin(event) or (together and ends[used] == begin(event))):
             used += 1
         else:
             left.append(event)
     return left
 
 
-def _begin(event: CanonicalEvent) -> datetime:
+def begin(event: CanonicalEvent) -> datetime:
     return event.start or event.end
 
 
-def _person(event: CanonicalEvent) -> str | None:
+def person(event: CanonicalEvent) -> str | None:
     name = (event.resource or "").strip()
     return name if name and name.casefold() not in NOBODY else None
 
 
-def _rows(events: Sequence[CanonicalEvent]) -> tuple[int, ...]:
+def rows_of(events: Sequence[CanonicalEvent]) -> tuple[int, ...]:
     return tuple(event.source_row for event in events if event.source_row)
