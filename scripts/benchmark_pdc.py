@@ -258,14 +258,14 @@ class Delir:
         return log
 
     def wait(self, log: str) -> None:
-        for _ in range(1200):
+        for _ in range(6000):
             found = self.call("GET", f"/event-logs/{log}")
             if found["status"] == "mapped":
                 return
             job = found.get("job") or {}
             if job.get("status") == "failed":
                 raise RuntimeError(f"analisi non riuscita: {job}")
-            time.sleep(0.5)
+            time.sleep(0.1)
         raise RuntimeError(f"il log {log} non e' stato analizzato in tempo")
 
     def distances(self, log: str, *, paired: bool) -> tuple[dict[str, Distance], bool]:

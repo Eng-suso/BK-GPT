@@ -43,7 +43,7 @@ class CanonicalEvent:
 
     def paused(self) -> float:
         """I secondi di sospensione. Le sospensioni di un'esecuzione non si sovrappongono."""
-        return sum((until - since).total_seconds() for since, until in self.pauses)
+        return sum((until - since).total_seconds() for since, until in self.pauses) if self.pauses else 0.0
 
 
 @dataclass(frozen=True, slots=True)
