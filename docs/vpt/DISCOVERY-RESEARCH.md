@@ -10,7 +10,7 @@ un altro può rifare. Regole del voto e delle prove cieche: [`PROTOCOL.md`](./PR
 | R0 inventario di codice e log | fatto | [`registry.json`](../../datasets/registry.json), qui sotto |
 | R1 baseline e divisioni congelate | fatto | commit `2c39c576`, [`bench-pdc/`](./bench-pdc), [`splits.json`](../../datasets/splits.json) |
 | R2 log pubblici nuovi | in corso | mancano BPI 2013 «problemi» e i log di scalabilità 4TU: il sito `doi.org` non è raggiungibile |
-| R3 generatore con almeno 1.000 processi e tre famiglie | da fare | oggi una famiglia sola, gli alberi di processo (`benchmark_generated.py`) |
+| R3 generatore con almeno 1.000 processi e tre famiglie | in corso | alberi di processo più tre famiglie di reti (`generated_nets.py`): automi, ordini parziali, reti con attese e scelte lontane; mancano rumore per tipo, orari e casi interrotti veri |
 | R4 analisi degli errori | in corso | registro delle ipotesi |
 | R5 letteratura e confronto con altri miner | da fare | |
 | R6 miglioramento | in corso | registro delle ipotesi |
@@ -48,5 +48,20 @@ Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma s
 | H2b | come H2 | Tolleranza doppia o quadrupla | A 2021: 97,4 e 95,4 | | scartata |
 | H2c | come H2 | A pari valore solo la soglia più severa | A 2017: 97,3, nessun guadagno | | scartata |
 | H2d | come H2 | Imparare le combinazioni dai soli casi che il disegno ammette | semi 4000–4039: 96,6 come senza | | scartata: più codice, nessun guadagno |
+| H3 | Reti: con errori nel log passano casi sbagliati | Gli errori superano la soglia «mai» delle combinazioni (2%): alzarla a 5, 10, 20% | ordini parziali 96,5 → 96,6 / 96,3 / 96,3; reti 98,4 → 98,5 / 98,5 / 98,2; automi 99,0 → 99,1 / 99,0 / 98,9 | | scartata |
+| H4 | Reti: con doppioni passano casi sbagliati | Distinguere la prima e la seconda volta della stessa attività nelle combinazioni | ordini parziali 96,5 uguale; reti 98,4 → 98,6; automi 99,0 uguale | | scartata: guadagno piccolo su una famiglia sola |
+
+## Prima misura fuori dalla forma che DeliR sa disegnare
+
+40 processi per famiglia, semi 0–39 (sviluppo), livello dettagliato, algoritmo con H2, 2026-12-25. Un log su due ha il 20% di casi con un errore.
+
+| Famiglia | P | N | F | Log sotto 98 |
+|---|---:|---:|---:|---:|
+| Automi | 99,1 | 99,1 | 99,0 | 4 |
+| Reti con attese e scelte lontane | 99,0 | 97,9 | 98,4 | 13 |
+| Ordini parziali | 98,3 | 95,3 | **96,5** | 20 |
+
+Dove si perde: senza doppioni né errori ogni famiglia sta sopra 99; con tutti e due insieme gli ordini parziali scendono a 93,7. L'errore è quasi
+sempre un caso sbagliato ammesso, di solito un ordine fra due passi che da solo è normale e diventa sbagliato solo insieme a un terzo.
 
 La metà B è già servita a molte conferme: ogni riuso la rende un po' meno indipendente. La prova che conta è 2023, una volta sola.
