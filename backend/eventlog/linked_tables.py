@@ -200,8 +200,9 @@ def joined(tables: Mapping[str, ReadTable], choices: LinkedTables) -> tuple[Ocel
         if kind not in owned:
             log.object_types.setdefault(kind, {})
             log.objects.append(OcelObject(identity, kind, (), ()))
-    _add_pairs(log, (pair for rows in readers for pair in rows.pairs(name)))
     broken: dict[BrokenRule, Broken] = defaultdict(Broken)
+    if lost := _add_pairs(log, (pair for rows in readers for pair in rows.pairs(name))):
+        broken["link_from_nowhere"].count = lost
     if early := _before_linked(log):
         broken["before_linked"].count = early
     for rows in readers:
@@ -249,6 +250,7 @@ def _before_linked(log: Ocel) -> int:
     """Quante righe finiscono prima che cominci l'oggetto che indicano: una fattura chiusa prima del suo ordine.
 
     Non prova che il legame sia sbagliato, e si tiene: di solito e' un codice riusato o una data scritta male.
+    Si confrontano i giorni: una tabella puo' avere l'ora e l'altra no.
     """
     # Le date di una riga sono gli eventi che la riguardano come oggetto suo: il primo legame, senza ruolo.
     first: dict[str, datetime] = {}
@@ -259,21 +261,22 @@ def _before_linked(log: Ocel) -> int:
             first[own] = min(when, first.get(own, when))
             last[own] = max(when, last.get(own, when))
     return sum(
-        any(link.target in first and last[one.id] < first[link.target] for link in one.links if link.target != one.id)
+        any(link.target in first and last[one.id].date() < first[link.target].date() for link in one.links if link.target != one.id)
         for one in log.objects if one.id in last
     )
 
 
-def _add_pairs(log: Ocel, pairs: Iterable[tuple[str, Link]]) -> None:
-    """I legami detti da una tabella di sole corrispondenze: ordine e prodotto sulla stessa riga."""
+def _add_pairs(log: Ocel, pairs: Iterable[tuple[str, Link]]) -> int:
+    """I legami detti da una tabella di sole corrispondenze: ordine e prodotto sulla stessa riga. Quanti partono da un oggetto che non c'e'."""
     found: dict[str, dict[Link, None]] = defaultdict(dict)
     for source, link in pairs:
         found[source][link] = None
     if not found:
-        return
+        return 0
     for position, one in enumerate(log.objects):
         if (links := found.pop(one.id, None)) is not None:
             log.objects[position] = one._replace(links=tuple(dict.fromkeys((*one.links, *links))))
+    return sum(map(len, found.values()))
 
 
 class _Rows:

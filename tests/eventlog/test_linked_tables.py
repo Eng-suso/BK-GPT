@@ -183,8 +183,18 @@ def test_a_table_of_pairs_links_many_to_many():
     assert {one.id: [link.target for link in one.links] for one in log.objects} == {"A1": ["P1", "P2"], "A2": ["P1"], "P1": [], "P2": []}
 
 
+def test_a_pair_that_starts_from_a_missing_order_is_counted():
+    table = read_table("x.zip", packed(
+        [("ordini.csv", b"numero;creato\nA1;2026-01-05\n"), ("coppie.csv", b"ordine;prodotto\nA1;P1\nA9;P2\n")],
+        LinkedTables.model_validate({"tables": [
+            {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+            {"file": "coppie.csv", "links": [{"column": "ordine", "type": "Ordine"}, {"column": "prodotto", "type": "Prodotto"}]},
+        ]})))
+    assert table.linked.broken["link_from_nowhere"].count == 1
+
+
 def test_a_row_closed_before_its_order_exists_is_counted_and_kept():
-    orders, invoices = b"numero;creato\nA1;2026-02-01\nA2;2026-01-01\n", b"fattura;ordine;emessa;pagata\nF1;A1;2026-01-05;2026-01-09\nF2;A1;2026-01-05;2026-02-09\nF3;A2;2026-01-05;\n"
+    orders, invoices = b"numero;creato\nA1;2026-02-01\nA2;2026-01-05 10:00\n", b"fattura;ordine;emessa;pagata\nF1;A1;2026-01-05;2026-01-09\nF2;A1;2026-01-05;2026-02-09\nF3;A2;2026-01-05;\n"
     table = read_table("x.zip", packed([("ordini.csv", orders), ("fatture.csv", invoices)], LinkedTables.model_validate({"tables": [
         {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
         {"file": "fatture.csv", "type": "Fattura", "id": "fattura", "links": [{"column": "ordine", "type": "Ordine"}],

@@ -73,6 +73,8 @@ _NO_DELIMITER = "Solo un file CSV ha un separatore."
 #: Quante righe di una tabella bastano a riconoscerne le colonne.
 _SAMPLE_ROWS = 5
 _HEAD_BYTES = 64 * 1024
+#: Piu' righe di quante ne possa avere un foglio.
+_EVERY_ROW = 1 << 24
 _TABLE_SUFFIXES = (".csv", ".tsv", ".txt", workbook.SUFFIX)
 SUPPORTED_SUFFIXES = (*_TABLE_SUFFIXES, ".xes", *OCEL_SUFFIXES)
 
@@ -218,9 +220,15 @@ def table_relations(files: Sequence[tuple[str, bytes]]) -> list[TableRelationsRe
 
 def _relations(names: list[tuple[str, str | None]], files: dict[str, bytes]) -> Relations:
     tables = []
+    # Un Excel con cinquanta fogli si apre una volta, non cinquanta.
+    opened = {
+        (name, one.sheet): one for name, content in files.items()
+        if sum(file == name for file, _ in names) > 1 and workbook.opened_size(name, len(content)) <= workbench.INLINE_BYTES
+        for one in uploaded_sheets(content, _EVERY_ROW)
+    }
     for name, sheet in names:
         try:
-            read = read_uploaded_table(name, files[name], sheet=sheet)
+            read = opened.get((name, sheet or "")) or read_uploaded_table(name, files[name], sheet=sheet)
         except EventLogFileError:
             if sheet is None:
                 raise
