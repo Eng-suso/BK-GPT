@@ -126,8 +126,9 @@ def test_only_the_pools_the_work_passes_through_are_joined():
 
     assert len(_drawn(model).findall("b:process", NS)) == 2
     assert [flow.name for flow in model.messageFlows] == ["Conferma di pagamento"], (
-        "between two lanes of one process the flow already says it"
+        "between two lanes of one process a message cannot be drawn"
     )
+    assert any("Tessera" in warning for warning in model.model_warnings), "and the consultant is told"
 
 
 def test_an_exception_stays_with_the_step_it_interrupts():

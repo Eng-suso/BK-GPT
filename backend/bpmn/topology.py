@@ -268,11 +268,10 @@ def joined_by_sequence(resolved: PoolTopology, process: ProcessUnderstanding) ->
         pools=tuple(pools),
         lanes=tuple(lanes),
         actor_to_pool=_actor_pool_index(pools),
-        # What two parties of the same process pass each other is already the flow between their lanes.
+        # A message between two parties now in one pool cannot be drawn: `finalize_message_flows` says so.
         message_flows=tuple(
             replace(flow, from_pool_key=head.get(flow.from_pool_key or ""), to_pool_key=head.get(flow.to_pool_key or ""))
             for flow in resolved.message_flows
-            if not (flow.from_pool_key and flow.to_pool_key and head.get(flow.from_pool_key) == head.get(flow.to_pool_key))
         ),
         warnings=warnings,
     )
