@@ -1,0 +1,14 @@
+{
+  "objects": ["richiesta di acquisto", "ordine", "riga d'ordine", "fornitore", "consegna", "fattura"],
+  "optional_objects": ["bolla di consegna", "merce", "pezzo", "macchina"],
+  "links": [
+    ["richiesta di acquisto", "ordine", "many"],
+    ["ordine", "fornitore", "one"],
+    ["ordine", "riga d'ordine", "at_least_one"],
+    ["ordine", "consegna", "many"],
+    ["consegna", "ordine", "one"],
+    ["ordine", "fattura", "one"]
+  ],
+  "forbidden_objects": ["contratto", "preventivo", "pagamento anticipato", "nota di credito", "reso", "lotto"],
+  "forbidden_links": [["fattura", "ordine", "many"], ["ordine", "fattura", "many"], ["consegna", "ordine", "many"], ["ordine", "fornitore", "many"]]
+}

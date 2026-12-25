@@ -23,8 +23,8 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M1** Modello canonico | integrità dei riferimenti, cardinalità giuste, nessuna perdita silenziosa, stesse risposte sulle proiezioni equivalenti | baseline di M0 | fatta |
 | **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | fatta |
 | **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | fatta |
-| **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | prossima |
-| **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | da fare |
+| **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | costruita; restano la misura con il modello vero (limite di spesa OpenAI) e la prova con un consulente |
+| **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | prossima |
 | **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | da fare |
 | **OC-M7** Tempi a oggetti | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma | Order Management, Camunda | da fare |
 | **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
@@ -88,6 +88,20 @@ stanno in un file a parte che il motore non riceve. Sei versioni di ogni log: co
 
 Esito in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 7: tutti e sei rispettati. BPI 2017 e BPI 2019 sono una tabella sola e senza legami da scoprire:
 servono da regressione.
+
+## OC-M4, criteri di accettazione
+
+Scritti prima di misurare. I casi sintetici stanno in `tests/golden/oggetti/`: le interviste da una parte, la verità in un file che il motore non riceve.
+
+1. **Niente senza una frase**: ogni tipo, legame, attività, ruolo, stato, regola ed eccezione porta l'affermazione e la citazione da cui viene.
+   Un nome che la frase non contiene si scarta. Senza dati non compaiono mai codici, eventi o conteggi.
+2. Il modello si legge, si corregge e si completa **senza dati**. All'arrivo di un log le scelte del consulente restano e il confronto si aggiunge.
+3. Cardinalità dichiarata contro osservata: ogni contraddizione è uguale al conteggio fatto a parte, con quanti oggetti la causano e quali. «Più di uno»
+   mai visto nei dati si dice, ma non è una contraddizione.
+4. Due fonti che dicono quantità diverse restano visibili tutte e due, finché il consulente non sceglie.
+5. Nessuna tabella parallela: le letture e le scelte stanno in `kg_claim`, con autore, storia e isolamento che ha già.
+6. Lettura delle interviste sintetiche con il modello vero: almeno 0,90 di precisione e 0,80 di richiamo su tipi e cardinalità; zero fatti fra quelli vietati.
+7. Una prova con un consulente vero, che resta a Sohayb.
 
 ## Riferimenti
 

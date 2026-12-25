@@ -97,6 +97,7 @@ class OperationKind:
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"
+    SOURCE_CONCEPTS = "source_concepts"
     PROJECT_TRACKING = "project_tracking"
 
 
