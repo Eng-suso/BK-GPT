@@ -138,6 +138,10 @@ volta sola, a selezione chiusa, per la valutazione finale (§3).
 | BPIC 2015 Municipality 1 | osservabilità parziale | comune olandese | 4TU, General Terms | metà dei casi per inizio |
 | BPIC 2011 Hospital log | osservabilità parziale | ospedale universitario olandese | 4TU, General Terms | metà dei casi per inizio |
 
+**Aperti per errore** (2026-12-24 e 25): durante lo sviluppo della discovery sono state lette le sequenze di attività di BPIC 2015 Municipality 1 e di
+Road Traffic Fines (§10). Nessun orario, risorsa o attributo, e nessuna scelta della simulazione. Date, uso ed effetti in `datasets/access_log.jsonl`.
+Restano nel lucchetto; se tenerli come prova della simulazione lo decide Sohayb. Per la discovery non valgono più come prova cieca.
+
 ## 3. Holdout: scelta, congelamento, apertura
 
 **Criteri**, dichiarati prima di aprire qualsiasi log:

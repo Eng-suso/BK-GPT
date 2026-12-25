@@ -1,0 +1,52 @@
+# Ricerca sulla discovery del comportamento osservato
+
+Programma chiesto da Sohayb il 2026-12-25: almeno 98 su ogni edizione del Process Discovery Contest e oltre lo stato dell'arte, con prove che
+un altro può rifare. Regole del voto e delle prove cieche: [`PROTOCOL.md`](./PROTOCOL.md) § 14. Numeri correnti: [`HANDOFF.md`](./HANDOFF.md), BENCH-PDC.
+
+## Stato delle fasi
+
+| Fase | Stato | Dove |
+|---|---|---|
+| R0 inventario di codice e log | fatto | [`registry.json`](../../datasets/registry.json), qui sotto |
+| R1 baseline e divisioni congelate | fatto | commit `2c39c576`, [`bench-pdc/`](./bench-pdc), [`splits.json`](../../datasets/splits.json) |
+| R2 log pubblici nuovi | in corso | mancano BPI 2013 «problemi» e i log di scalabilità 4TU: il sito `doi.org` non è raggiungibile |
+| R3 generatore con almeno 1.000 processi e tre famiglie | da fare | oggi una famiglia sola, gli alberi di processo (`benchmark_generated.py`) |
+| R4 analisi degli errori | in corso | registro delle ipotesi |
+| R5 letteratura e confronto con altri miner | da fare | |
+| R6 miglioramento | in corso | registro delle ipotesi |
+| R7 tempi | in corso | |
+| R8–R10 congelamento, prova cieca, documenti finali | da fare | |
+
+## Quattro classifiche, mai sommate
+
+| | Che cosa misura | Log |
+|---|---|---|
+| A | F, positivi, negativi e tempo con la regola del concorso | PDC |
+| B | Casi veri ammessi e casi impossibili rifiutati, verità nota | processi generati |
+| C | Fitness su casi mai visti, precision, semplicità, tempo, memoria. **Mai i negativi**: nei log reali non ci sono casi sbagliati certi | log reali |
+| D | Eventi, oggetti e legami conservati, ordine fra i passi | OCEL |
+
+## Che cosa si può aprire
+
+- **Sviluppo**: si guarda. **Convalida**: si misura, non si guarda dentro. **Finale** e **chiuso**: `fetch_datasets.py` si rifiuta di scaricarli senza
+  un motivo scritto, che finisce in [`access_log.jsonl`](../../datasets/access_log.jsonl).
+- Limite: il blocco ferma gli errori, non chi vuole aggirarlo. Chi sviluppa e chi valuta oggi sono la stessa sessione; per R9 serve un valutatore separato.
+- **Due log chiusi sono stati aperti per errore** il 2026-12-24 e 25 durante lo sviluppo: BPI 2015 Municipality 1 e Road Traffic Fines, sigillati per
+  la simulazione (`PROTOCOL.md` §§ 2 e 10). Lette solo le sequenze di attività, non orari o risorse. Per la discovery non sono più prove cieche. Per la
+  simulazione restano nel lucchetto: se tenerli lo decide Sohayb.
+- La raccolta di *Review and Benchmark* contiene copie filtrate di quei due log: resta chiusa. Per confrontarsi con i suoi numeri servono i soli log non chiusi.
+- Tutto ciò che è stato scelto finora viene dal PDC e dai semi 0–8999: 98 lì non prova che valga altrove.
+
+## Registro delle ipotesi
+
+Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma su ciò che non si è guardato, decisione. «Prima → dopo» è F.
+
+| # | Errore | Ipotesi | Sviluppo | Conferma | Decisione |
+|---|---|---|---|---|---|
+| H1 | 2025: con rami paralleli un caso strano non spicca | La rarità si legge ramo per ramo | metà A | 2025 intero 98,0 → 98,6 (comprende altre modifiche) | tenuta |
+| H2 | Generati con errori e scelte legate: 90,3 | La regola è provata ma si spegne: i casi alterati dell'esame non la violano mai. A pari valore resta, e in un log con errori pochi casi contrari sono errori | semi 4000–4039: 96,2 → 98,4; A 2017: 97,3 → 99,1; A 2021: 98,2 → 98,1 | B 2020: 99,0 → 99,2; B 2021: 98,5 → 98,9; 2016, 2017, 2019 uguali; semi 9000–9059: 98,8 → 98,9 | tenuta |
+| H2b | come H2 | Tolleranza doppia o quadrupla | A 2021: 97,4 e 95,4 | | scartata |
+| H2c | come H2 | A pari valore solo la soglia più severa | A 2017: 97,3, nessun guadagno | | scartata |
+| H2d | come H2 | Imparare le combinazioni dai soli casi che il disegno ammette | semi 4000–4039: 96,6 come senza | | scartata: più codice, nessun guadagno |
+
+La metà B è già servita a molte conferme: ogni riuso la rende un po' meno indipendente. La prova che conta è 2023, una volta sola.
