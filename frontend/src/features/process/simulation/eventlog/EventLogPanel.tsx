@@ -59,6 +59,7 @@ import { DrawingStep } from "./DrawingStep";
 import { LinkedTables, type LinkedSource } from "./LinkedTables";
 import { AttributeList, ColumnSelect, DateFormatSelect, ZoneAndNumbers } from "./MappingFields";
 import { ProjectLogs } from "./ProjectLogs";
+import { LifecyclesStep } from "./LifecyclesStep";
 import { LifecycleStates } from "./LifecycleStates";
 import { LogObjects, ObjectColumns } from "./LogObjects";
 import { SheetChoice } from "./SheetChoice";
@@ -74,7 +75,7 @@ import "./eventLog.css";
 
 const STEP_GROUPS = [
   ["preparation", ["columns", "formats", "activities", "resources"]],
-  ["analysis", ["results", "drawings", "comparisons"]],
+  ["analysis", ["results", "drawings", "lifecycles", "comparisons"]],
   ["conformity", ["conformance", "rules", "documents"]],
   ["validation", ["compare"]],
 ] as const;
@@ -380,7 +381,9 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
     });
   };
 
-  const groups = STEP_GROUPS.map(([group, steps]) => [group, steps.filter((name) => !objectLog || name !== "formats")] as const);
+  // Con un oggetto solo il suo ciclo di vita è già il processo rilevato.
+  const manyObjects = (result?.objects.length ?? 0) > 1;
+  const groups = STEP_GROUPS.map(([group, steps]) => [group, steps.filter((name) => (!objectLog || name !== "formats") && (name !== "lifecycles" || manyObjects))] as const);
   const stepName = (name: Step) => t(`simulation.eventLog.${objectLog && name === "columns" ? "objectLog.step" : `step.${name}`}`);
   const available = (name: Step) => name === "columns" || name === "formats" || Boolean(result);
   return (
@@ -394,7 +397,8 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
       </div>
       {log.origin && (
         <p className="sim-eventlog-hint">
-          {log.origin.column ? t("simulation.eventLog.drawing.origin", { column: log.origin.column, value: log.origin.value }) : t("simulation.eventLog.drawing.originAll")}
+          {log.origin.object_type ? t("simulation.eventLog.lifecycles.origin", { name: log.origin.object_type })
+            : log.origin.column ? t("simulation.eventLog.drawing.origin", { column: log.origin.column, value: log.origin.value }) : t("simulation.eventLog.drawing.originAll")}
         </p>
       )}
       <div className="sim-eventlog-layout">
@@ -527,8 +531,12 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
             <DrawingStep
               key={`drawings-${result.event_log.mapped_at}`}
               log={result.event_log}
-              onNext={() => setStep("activities")}
+              onNext={() => setStep(manyObjects ? "lifecycles" : "activities")}
             />
+          )}
+
+          {shown === "lifecycles" && result && (
+            <LifecyclesStep key={`lifecycles-${result.event_log.mapped_at}`} log={result.event_log} onNext={() => setStep("activities")} />
           )}
 
           {shown === "activities" && result && (

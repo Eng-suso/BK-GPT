@@ -104,7 +104,7 @@ export const eventLogSchema = z.object({
   mapped_at: z.string().nullable(),
   job: eventLogJobSchema.nullable().optional(),
   /** Da quale parte di un altro log viene, se il processo e' nato da un file diviso. */
-  origin: z.object({ event_log_id: z.string(), column: z.string().nullable(), value: z.string().nullable() }).nullable().optional(),
+  origin: z.object({ event_log_id: z.string(), column: z.string().nullable(), value: z.string().nullable(), object_type: z.string().nullable().optional() }).nullable().optional(),
 });
 export type EventLog = z.infer<typeof eventLogSchema>;
 /** Quanto puo' essere grande un file su questa installazione, in byte. */
@@ -410,6 +410,23 @@ export const eventLogSplitSchema = z.object({
 });
 export type EventLogSplit = z.infer<typeof eventLogSplitSchema>;
 export type SplitGroup = EventLogSplit["groups"][number];
+/** I cicli di vita dei tipi di oggetto, e gli oggetti di ognuno in ogni attività. */
+export const lifecyclesSchema = z.object({
+  types: z.array(z.object({
+    name: z.string(), is_case: z.boolean(), objects: z.number(), events: z.number(), activities: z.number(), processes: z.array(drawnProcessSchema),
+  })),
+  activities: z.array(z.object({
+    name: z.string(), events: z.number(), /** Eventi che riguardano almeno due tipi. */ together: z.number(),
+    touches: z.array(z.object({ object_type: z.string(), events: z.number(), several: z.number(), /** Il massimo in un evento. */ most: z.number() })),
+  })),
+});
+export type LifecycleType = z.infer<typeof lifecyclesSchema>["types"][number];
+export type LifecycleActivity = z.infer<typeof lifecyclesSchema>["activities"][number];
+export const lifecycleDrawingSchema = z.object({
+  object_type: z.string(), detail: z.enum(DRAWING_DETAILS), objects: z.number(), bpmn_xml: z.string(),
+  steps: z.array(z.object({ activity: z.string(), /** null: troppo raro per il modello. */ element_id: z.string().nullable(), objects: z.number() })),
+});
+export type LifecycleDrawing = z.infer<typeof lifecycleDrawingSchema>;
 export const drawnProcessResponseSchema = z.object({ process: drawnProcessSchema, event_log: eventLogSchema });
 
 /** Le scelte del consulente; vuoto = non ancora scelto. */

@@ -6,6 +6,8 @@ import {
   applyEventLogMapping,
   changeLinkedTables,
   createProcessFromLog,
+  fetchLifecycleDrawing,
+  fetchLifecycles,
   deleteEventLog,
   fetchEventLogAnalysis,
   fetchEventLogComparison,
@@ -39,6 +41,7 @@ export const eventLogKeys = {
   analysis: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-analysis", eventLogId, mappedAt] as const,
   conformance: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-conformance", eventLogId, mappedAt] as const,
   comparison: (eventLogId: string, mappedAt: string | null, choices: ComparisonChoices) => ["workspace", "event-log-comparison", eventLogId, mappedAt, choices] as const,
+  lifecycles: (eventLogId: string) => ["workspace", "event-log-lifecycles", eventLogId] as const,
   split: (eventLogId: string) => ["workspace", "event-log-split", eventLogId] as const,
   projects: ["workspace", "project-event-logs"] as const,
   project: (projectId: string) => ["workspace", "project-event-logs", projectId] as const,
@@ -159,6 +162,26 @@ export function useEventLogSplit(eventLogId: string, mappedAt: string | null, co
   });
 }
 
+/** Il ciclo di vita di ogni tipo di oggetto e le attività condivise. */
+export function useLifecycles(eventLogId: string, mappedAt: string | null) {
+  return useQuery({
+    queryKey: [...eventLogKeys.lifecycles(eventLogId), mappedAt] as const,
+    queryFn: () => fetchLifecycles(eventLogId),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** Il modello del ciclo di vita di un tipo di oggetto. */
+export function useLifecycleDrawing(eventLogId: string, mappedAt: string | null, objectType: string, detail: DrawingDetail) {
+  return useQuery({
+    queryKey: ["workspace", "event-log-lifecycle-drawing", eventLogId, mappedAt, objectType, detail] as const,
+    queryFn: () => fetchLifecycleDrawing(eventLogId, objectType, detail),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
 /** Un gruppo di casi diventa un processo dello stesso progetto. */
 export function useCreateProcessFromLog(eventLogId: string) {
   const client = useQueryClient();
@@ -166,6 +189,7 @@ export function useCreateProcessFromLog(eventLogId: string) {
     mutationFn: (input: Parameters<typeof createProcessFromLog>[1]) => createProcessFromLog(eventLogId, input),
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: eventLogKeys.split(eventLogId) }),
+      client.invalidateQueries({ queryKey: eventLogKeys.lifecycles(eventLogId) }),
       client.invalidateQueries({ queryKey: projectKeys.all }),
     ]),
   });

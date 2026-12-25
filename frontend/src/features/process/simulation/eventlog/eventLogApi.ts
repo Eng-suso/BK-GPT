@@ -9,6 +9,8 @@ import {
   eventLogAnalysisSchema,
   eventLogListSchema,
   eventLogSplitSchema,
+  lifecycleDrawingSchema,
+  lifecyclesSchema,
   eventLogPreviewSchema,
   eventLogSchema,
   measuredParametersSchema,
@@ -298,9 +300,18 @@ export async function fetchEventLogSplit(eventLogId: string, columns: string[], 
   return eventLogSplitSchema.parse(raw);
 }
 
+export async function fetchLifecycles(eventLogId: string) {
+  return lifecyclesSchema.parse(await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/lifecycles`));
+}
+
+export async function fetchLifecycleDrawing(eventLogId: string, objectType: string, detail: DrawingDetail) {
+  const query = new URLSearchParams({ object_type: objectType, detail });
+  return lifecycleDrawingSchema.parse(await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/lifecycles/drawing?${query}`));
+}
+
 export async function createProcessFromLog(
   eventLogId: string,
-  input: { name: string; column: string | null; also?: string[]; value: string | null; detail: DrawingDetail },
+  input: { name: string; detail: DrawingDetail } & ({ column: string | null; also?: string[]; value: string | null } | { object_type: string }),
 ) {
   const raw = await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/processes`, {
     method: "POST",
