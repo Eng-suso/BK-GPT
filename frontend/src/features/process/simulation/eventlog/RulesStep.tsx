@@ -34,7 +34,7 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
   const pending = save.isPending || check.isFetching;
   const failed = check.isError ? check : words.isError ? words : null;
 
-  // La frase di una fonte da interpretare: la regola che ne esce conserva la fonte.
+  // La frase di una fonte da interpretare: la regola conserva la fonte finché la frase è quella.
   const [asked, setAsked] = React.useState<DeclaredRule | null>(null);
 
   const store = (rules: SavedRule[], finals: { closedBy?: string[]; endings?: Record<string, string[]> } = {}) =>
@@ -58,7 +58,7 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
           <DeclaredRules log={log} saved={saved} pending={pending} onInterpret={setAsked}
             onAdd={({ rule, sources }) => { if (rule) void store([...saved, { id: crypto.randomUUID(), text: "", rule, sources }]).catch(() => undefined); }} />
           <RuleComposer key={asked?.sentence ?? ""} asked={asked?.sentence ?? ""} eventLogId={log.id} words={words.data} pending={pending}
-            onSave={(rules, text) => store([...saved, ...rules.map((rule) => ({ id: crypto.randomUUID(), text, rule, sources: text ? asked?.sources ?? [] : [] }))]).then(() => setAsked(null))} />
+            onSave={(rules, text) => store([...saved, ...rules.map((rule) => ({ id: crypto.randomUUID(), text, rule, sources: asked && text === asked.sentence ? asked.sources : [] }))]).then(() => setAsked(null))} />
           {save.isError && (
             <InlineNotice tone="error" title={t(`${KEY}.saveFailed`)}
               action={save.error instanceof HttpError && save.error.status === 409

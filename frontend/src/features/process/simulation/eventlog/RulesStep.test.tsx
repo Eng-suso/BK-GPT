@@ -250,5 +250,24 @@ describe("RulesStep", () => {
       await vi.waitFor(() => expect(server.rules).toHaveLength(2));
       expect(server.rules[1]?.sources).toEqual([{ ...sources[0], quote: "Niente pagamento senza merce" }]);
     });
+
+    it("keeps proposing the second rule of the same sentence, and gives no source to a sentence that was rewritten", async () => {
+      const sources = [{ quote: "Ogni pacco ha un ordine e un articolo", source: "Intervista.docx", said_by: "" }];
+      const one = (type: string) => ({ rule: { ...BEFORE, kind: "linked_count", step: null, other: null, minimum: 1, linked: { type, every: true } }, sentence: null, sources });
+      declared = [one("Articolo"), one("Ordine"), { rule: null, sentence: "Niente pagamento senza merce", sources }];
+      const user = renderStep();
+      await user.click((await screen.findAllByRole("button", { name: /^Aggiungi e verifica/ }))[0] as HTMLElement);
+      await screen.findByText("Violata");
+      expect(screen.getAllByRole("button", { name: /^Aggiungi e verifica/ })).toHaveLength(1);
+
+      await user.click(screen.getByRole("button", { name: /^Interpreta testo:/ }));
+      await user.clear(screen.getByLabelText("Nuova regola"));
+      await user.type(screen.getByLabelText("Nuova regola"), "altra regola");
+      await user.click(screen.getByRole("button", { name: "Interpreta testo" }));
+      await user.click(within(await screen.findByRole("region", { name: "Regola interpretata" })).getByRole("button", { name: "Salva e verifica" }));
+      await vi.waitFor(() => expect(server.rules).toHaveLength(2));
+      expect(server.rules[1]?.sources).toEqual([]);
+      expect(screen.getByRole("button", { name: /^Interpreta testo:/ })).toBeInTheDocument();
+    });
   });
 });

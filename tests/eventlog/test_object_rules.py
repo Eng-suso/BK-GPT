@@ -152,6 +152,18 @@ def test_a_link_the_data_do_not_explain_gives_no_answer():
     assert found == {"o1": ("unknown", "unclear_link"), "o2": ("unknown", "unclear_link"), "o3": ("respected", None)}
 
 
+def test_an_order_with_a_known_article_is_not_sure_when_another_article_has_no_owner():
+    events = [
+        ("Crea", 0, "", ["o1", "a1"]), ("Crea", 0, "", ["o2", "a2"]), ("Spedisci", 2, "", ["o1", "o2", "a1", "a2", "a4"]),
+        ("Chiudi", 3, "", ["o1"]), ("Chiudi", 3, "", ["o2"]),
+    ]
+    rule = Rule(kind="linked_count", linked=ARTICLES, times=1)
+    assert _outcomes(_prepared(events), rule) == {"o1": ("unknown", "unclear_link"), "o2": ("unknown", "unclear_link")}
+    # Senza l'articolo di nessuno, gli altri si spiegano tutti.
+    events[2] = ("Spedisci", 2, "", ["o1", "o2", "a1", "a2"])
+    assert _outcomes(_prepared(events), rule) == {"o1": ("respected", None), "o2": ("respected", None)}
+
+
 def test_an_open_object_may_still_get_what_is_missing():
     events = [*EVENTS, ("Ordina", 8, "Anna", ["o9"])]
     found = _outcomes(_prepared(events, LINKS), Rule(kind="linked_count", linked=ARTICLES, minimum=1))

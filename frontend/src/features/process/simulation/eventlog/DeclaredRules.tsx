@@ -30,8 +30,7 @@ export function DeclaredRules({ log, saved, pending, onAdd, onInterpret }: {
         action={<Button size="sm" variant="outline" onClick={() => void query.refetch()}>{t("simulation.eventLog.retry")}</Button>} />
     );
   }
-  const known = new Set(saved.flatMap((rule) => (rule.sources ?? []).map((source) => source.quote)));
-  const left = (query.data ?? []).filter((one) => !one.sources.some((source) => known.has(source.quote)));
+  const left = (query.data ?? []).filter((one) => !saved.some((rule) => isFrom(rule, one)));
   if (left.length === 0) return null;
   return (
     <section className="sim-comparison-part" aria-label={t(`${KEY}.declared`)}>
@@ -55,6 +54,13 @@ export function DeclaredRules({ log, saved, pending, onAdd, onInterpret }: {
       </ul>
     </section>
   );
+}
+
+/** Se la regola salvata è quella dichiarata, anche con altri limiti. Una frase sola può dichiararne più d'una. */
+function isFrom({ text, rule, sources = [] }: SavedRule, declared: DeclaredRule): boolean {
+  if (!sources.some((source) => declared.sources.some(({ quote }) => quote === source.quote))) return false;
+  if (!declared.rule) return text === declared.sentence;
+  return !text && (rule.object_type ?? null) === (declared.rule.object_type ?? null) && rule.linked?.type === declared.rule.linked?.type;
 }
 
 /** Le frasi da cui viene una regola, con la fonte e chi le ha dette. */

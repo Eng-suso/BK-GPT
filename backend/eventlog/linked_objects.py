@@ -102,9 +102,12 @@ def _together(rows: Iterable[_Row]) -> dict[tuple[str, str], Pair]:
                         _join(pairs, (one, code), (other, linked))
     unclear: list[tuple[tuple[str, str], str]] = []
     for one, ones, other, others in crowded:
-        for kind, codes, there, around in ((one, ones, other, set(others)), (other, others, one, set(ones))):
+        for kind, codes, there, around in ((one, ones, other, others), (other, others, one, ones)):
             known = pairs.get((kind, there))
-            unclear += [((kind, there), code) for code in codes if known is None or around.isdisjoint(known.of.get(code, ()))]
+            alone = [code for code in codes if known is None or known.of.get(code, set()).isdisjoint(around)]
+            if alone:
+                # Un articolo senza ordine puo' essere di uno qualunque degli ordini dell'evento, anche di chi ne ha gia'.
+                unclear += [((kind, there), code) for code in alone] + [((there, kind), code) for code in around]
     for key, code in unclear:
         pairs.setdefault(key, Pair()).unclear.add(code)
     return pairs
