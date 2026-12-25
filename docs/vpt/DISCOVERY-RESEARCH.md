@@ -49,7 +49,7 @@ Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma s
 | H2c | come H2 | A pari valore solo la soglia più severa | A 2017: 97,3, nessun guadagno | | scartata |
 | H2d | come H2 | Imparare le combinazioni dai soli casi che il disegno ammette | semi 4000–4039: 96,6 come senza | | scartata: più codice, nessun guadagno |
 | H3 | Reti: con errori nel log passano casi sbagliati | Gli errori superano la soglia «mai» delle combinazioni (2%): alzarla a 5, 10, 20% | ordini parziali 96,5 → 96,6 / 96,3 / 96,3; reti 98,4 → 98,5 / 98,5 / 98,2; automi 99,0 → 99,1 / 99,0 / 98,9 | | scartata |
-| H4 | Reti: con doppioni passano casi sbagliati | Distinguere la prima e la seconda volta della stessa attività nelle combinazioni | ordini parziali 96,5 uguale; reti 98,4 → 98,6; automi 99,0 uguale | | scartata: guadagno piccolo su una famiglia sola |
+| H4 | Reti e alberi: con doppioni passano casi sbagliati | Distinguere la prima e la seconda volta della stessa attività nelle combinazioni | semi 0–39: alberi 97,9 → 98,5, reti 98,4 → 98,6, altre uguali; PDC metà A: 2016, 2017, 2019 uguali, 2020 98,6 → 98,7, 2021 98,1 → 97,9 | semi 9100–9139: alberi 98,8 → 99,1, ordini parziali 96,2 → 96,3, altre uguali | sospesa: il guadagno sui generati si conferma ma sul PDC è nullo, e imparare passa da 0,6 a 2,0 s sul 2020. Si riprende se costa meno |
 
 ## Prima misura fuori dalla forma che DeliR sa disegnare
 
