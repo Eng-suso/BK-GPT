@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated": "2026-11-25",
-  "notes": "Catalogo dei dataset di DeliR. 'vendored' = nel repo, sotto 'path'. 'fetch' = si scarica con scripts/fetch_datasets.py nella cache locale, verificato con MD5 o commit. 'academic' = licenza non commerciale: si usa per ricerca e pubblicazioni, mai per numeri in materiali commerciali; si scarica con --allow-noncommercial. 'collection': 'radar' = Research Radar del VPT (docs/vpt/RESEARCH_RADAR.md), collezione separata: non è sviluppo né holdout finché PROTOCOL.md non la dichiara; si scarica con --collection radar.",
+  "updated": "2026-12-25",
+  "notes": "Catalogo dei dataset di DeliR. 'vendored' = nel repo, sotto 'path'. 'fetch' = si scarica con scripts/fetch_datasets.py nella cache locale, verificato con MD5 o commit. 'academic' = licenza non commerciale: si usa per ricerca e pubblicazioni, mai per numeri in materiali commerciali; si scarica con --allow-noncommercial. 'collection': 'radar' = Research Radar del VPT (docs/vpt/RESEARCH_RADAR.md), collezione separata: non è sviluppo né holdout finché PROTOCOL.md non la dichiara; si scarica con --collection radar. 'kdb' = benchmark di Knowledge Discovery (docs/knowledge-discovery/M1-PROTOCOLLO.md). 'sealed' = holdout chiuso: si scarica solo con --open-holdout, dopo il congelamento dell'algoritmo.",
   "datasets": [
     {
       "id": "extraneous-delays-inputs",
@@ -1289,6 +1289,135 @@
         "ANA-01 verità matematica (M/M/1, M/M/c)"
       ],
       "collection": "radar"
+    },
+    {
+      "id": "llm-process-generation",
+      "title": "PET (45 documenti, menzioni/entita'/relazioni), 5 fold e risposte pubblicate dei modelli (Neuberger et al. 2024)",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "nessuna licenza dichiarata nel repo upstream; PET e' MIT",
+      "source": "https://github.com/JulianNeuberger/llm-process-generation",
+      "git": "https://github.com/JulianNeuberger/llm-process-generation.git",
+      "git_commit": "ab009846a4f8976dd9c39c8da14fa251380b2209",
+      "use": [
+        "KD-M1 verita' di estrazione",
+        "KD-M3 baseline pubblicate su PET"
+      ]
+    },
+    {
+      "id": "pet-baselines",
+      "title": "PET: codice e gold standard delle baseline degli autori (Bellan et al. 2022)",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "MIT",
+      "source": "https://github.com/patriziobellan86/PETbaselines",
+      "git": "https://github.com/patriziobellan86/PETbaselines.git",
+      "git_commit": "1eb6a13ae93e844783a5db9aaf940f5a0f587154",
+      "use": [
+        "KD-M1 verita' di estrazione",
+        "KD-M3 baseline pubblicate su PET"
+      ]
+    },
+    {
+      "id": "kourani-llm-process-modeling",
+      "title": "Kourani et al. 2024: 20 processi, log di verita', modelli e punteggi di 16 LLM",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "nessuna licenza dichiarata nel repo upstream",
+      "source": "https://github.com/humam-kourani/EvaluatingLLMsProcessModeling",
+      "git": "https://github.com/humam-kourani/EvaluatingLLMsProcessModeling.git",
+      "git_commit": "0a0f8cbee9defa46163719f8a19abc520f39022a",
+      "use": [
+        "KD-M2 protocollo fitness/precision",
+        "KD-M3 baseline pubblicate"
+      ]
+    },
+    {
+      "id": "mangler-klievtsova",
+      "title": "Mangler, Klievtsova: 24 testi e i BPMN disegnati da piu' persone, con voto 0-5",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "CC-BY-4.0",
+      "source": "https://doi.org/10.5281/zenodo.7783492",
+      "url": "https://zenodo.org/api/records/7783492/files/text_and_bpmn.raw.tgz/content",
+      "file": "text_and_bpmn.raw.tgz",
+      "md5": "a0ce779baefc9667321c4f8be6e01e4b",
+      "bytes": 1659288,
+      "extract": true,
+      "use": [
+        "KD-M3 riferimento umano: quanto si somigliano due persone sullo stesso testo"
+      ]
+    },
+    {
+      "id": "process-ambiguity",
+      "title": "Ambiguita' annotate su 71 descrizioni di processo",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "CC-BY-4.0",
+      "source": "https://doi.org/10.5281/zenodo.15586881",
+      "url": "https://zenodo.org/api/records/15586881/files/Ambiguity%20Annotations%20-%20All%20Descriptions.csv/content",
+      "file": "all.csv",
+      "md5": "6fada565f83b06ace910f33138005391",
+      "bytes": 243317,
+      "use": [
+        "KD-M2 riconoscimento di cio' che il testo non chiarisce"
+      ]
+    },
+    {
+      "id": "bpmn-exercise-corpus",
+      "title": "Open BPMN Exercise Corpus v1.1.0 (testo e BPMN, DE/EN)",
+      "mode": "fetch",
+      "collection": "kdb",
+      "sealed": true,
+      "license": "CC-BY-4.0",
+      "source": "https://doi.org/10.5281/zenodo.24363972",
+      "url": "https://zenodo.org/api/records/24363972/files/BFH-Process-Digitalization/bpmn-exercise-corpus-v1.1.0.zip/content",
+      "file": "corpus.zip",
+      "md5": "ade7e8a87bc7fa930d6c5b49842f4bf2",
+      "bytes": 4593977,
+      "extract": true,
+      "use": [
+        "KD-M9 holdout indipendente: chiuso fino al congelamento dell'algoritmo"
+      ]
+    },
+    {
+      "id": "declare-extraction",
+      "title": "DECON: vincoli Declare da testo (van der Aa et al. 2019)",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "nessuna licenza dichiarata nel repo upstream",
+      "source": "https://github.com/hanvanderaa/declareextraction",
+      "git": "https://github.com/hanvanderaa/declareextraction.git",
+      "git_commit": "e03b696acef2f4a8d2e7bad1f3a147dbbc842ecf",
+      "use": [
+        "KD-M5 vincoli dal testo"
+      ]
+    },
+    {
+      "id": "atdp-extractor",
+      "title": "ATDP: descrizioni di processo annotate (Quishpi et al. 2020)",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "nessuna licenza dichiarata nel repo upstream",
+      "source": "https://github.com/PADS-UPC/atdp-extractor",
+      "git": "https://github.com/PADS-UPC/atdp-extractor.git",
+      "git_commit": "b9d34443a5ba145b9873217cefef0023f7e06dbf",
+      "use": [
+        "KD-M5 vincoli dal testo"
+      ]
+    },
+    {
+      "id": "flow-bench",
+      "title": "IBM Flow-Bench: workflow da richieste in linguaggio naturale",
+      "mode": "fetch",
+      "collection": "kdb",
+      "license": "Apache-2.0",
+      "source": "https://github.com/IBM/flow-bench",
+      "git": "https://github.com/IBM/flow-bench.git",
+      "git_commit": "2e4c1e3a128d27b905ab98baa7b13fe4433c9ce7",
+      "use": [
+        "dataset secondario, KD-M9"
+      ]
     }
   ]
 }
