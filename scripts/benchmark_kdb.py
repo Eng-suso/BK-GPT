@@ -1,0 +1,170 @@
+"""I giri del KDB: baseline pubblicate, motori congelati, tabelle.
+
+    uv run python -m scripts.benchmark_kdb published-pet
+    uv run python -m scripts.benchmark_kdb kourani-jobs /tmp/lavori.json
+    uv run --no-project --python 3.12 --with pm4py==2.7.23.18 \
+        python scripts/kdb_pm4py.py logs /tmp/lavori.json /tmp/misure.json
+    uv run python -m scripts.benchmark_kdb kourani-report /tmp/misure.json
+
+I risultati stanno in `docs/knowledge-discovery/results/`. Il protocollo e' in
+`docs/knowledge-discovery/M1-PROTOCOLLO.md`: qui si esegue, non si decide.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from pathlib import Path
+
+from backend.process_understanding import ProcessUnderstanding
+from tests.evals.graph_metrics import compare, load_golden_cases, parse_bpmn
+from tests.evals.kdb import corpus
+from tests.evals.kdb.evaluate import told_order
+from tests.evals.kdb.published import rescore
+from tests.evals.kdb.quality import bpmn_quality
+from tests.evals.kdb.reading import read_model
+from tests.evals.kdb.scores import Counts
+
+PLANS = corpus.ROOT / "tests" / "fixtures" / "extracted_plans"
+RESULTS = corpus.ROOT / "docs" / "knowledge-discovery" / "results"
+LOGS = "ground_truth/ground_truth_xes_one_trace_per_variant"
+
+
+def _write(name: str, data: object) -> None:
+    path = RESULTS / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"scritto {path.relative_to(corpus.ROOT)}")
+
+
+def published_pet(_: argparse.Namespace) -> None:
+    """Le risposte pubblicate da Neuberger et al. ricontate da noi: tutti i 45 documenti, e solo A+B."""
+    base = corpus.dataset_dir("llm-process-generation")
+    lines = (base / "res/data/pet/all.new.jsonl").read_text(encoding="utf-8").splitlines()
+    documents = {document["id"]: document for document in map(json.loads, lines)}
+    open_ids = {item.id.removeprefix("pet:") for item in corpus.load("pet")}
+    rows = []
+    for task in ("pet-md", "pet-re"):
+        for path in sorted((base / "res" / "answers").rglob(f"{task}/*.json")):
+            meta = json.loads(path.read_text(encoding="utf-8"))[0]["meta"]
+            counts = rescore(path, documents, task)
+            rows.append(
+                {
+                    "task": task,
+                    "model": meta["model"],
+                    "shots": meta["num_shots"],
+                    "file": path.relative_to(base).as_posix(),
+                    "all": sum(counts.values(), Counts()).as_dict(),
+                    "open_splits": sum((value for key, value in counts.items() if key in open_ids), Counts()).as_dict(),
+                }
+            )
+    _write("published/pet.json", rows)
+
+
+def _kourani_scores(base: Path) -> dict[str, dict[str, float]]:
+    with (base / "results_benchmarking" / "quality_scores.csv").open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    return {row[""]: {f"{n:02}": float(row[f"p{n}"]) for n in range(1, 21)} for row in rows}
+
+
+def kourani_jobs(args: argparse.Namespace) -> None:
+    """Un lavoro per ogni rete pubblicata, da misurare con PM4Py contro il log di verita'."""
+    base = corpus.dataset_dir("kourani-llm-process-modeling")
+    jobs = []
+    for model in _kourani_scores(base):
+        nets = base / ("ground_truth/ground_truth_pn" if model == "ground truth" else f"results_benchmarking/{model}/pn")
+        for net in sorted(nets.glob("*.pnml")):
+            jobs.append({"id": f"{model}/{net.stem}", "pnml": str(net), "log": str(base / LOGS / f"{net.stem}.xes")})
+    args.file.write_text(json.dumps(jobs), encoding="utf-8")
+    print(f"{len(jobs)} reti")
+
+
+def kourani_report(args: argparse.Namespace) -> None:
+    """I nostri numeri accanto a quelli pubblicati, processo per processo."""
+    published = _kourani_scores(corpus.dataset_dir("kourani-llm-process-modeling"))
+    measured = {row["id"]: row for row in json.loads(args.file.read_text(encoding="utf-8"))}
+    open_ids = {item.id[-2:] for item in corpus.load("pmo") if item.domain == "kourani"}
+
+    def mean(values: list[float]) -> float:
+        return round(sum(values) / len(values), 4)
+
+    rows = []
+    for model, scores in published.items():
+        ours = {number: measured[key]["f"] for number in scores if (key := f"{model}/{number}") in measured}
+        rows.append(
+            {
+                "model": model,
+                "published": mean(list(scores.values())),
+                "published_open_splits": mean([scores[number] for number in sorted(open_ids)]),
+                "measured": mean(list(ours.values())) if ours else None,
+                "nets": len(ours),
+                "within_0.005": sum(abs(ours[number] - scores[number]) <= 0.005 for number in ours),
+                "per_process": {n: [round(scores[n], 4), round(ours[n], 4)] for n in ours if n in open_ids},
+            }
+        )
+    _write("published/kourani.json", rows)
+
+
+def previous_experiment(args: argparse.Namespace) -> None:
+    """L'esperimento che ha aperto la roadmap: due processi, otto piani estratti, lo stesso compilatore."""
+    from tests.evals.kdb.engines import draw
+
+    cases = {case.case_id.split("_")[0]: case for case in load_golden_cases(corpus.ROOT / "tests" / "golden")}
+    rows = []
+    for path in sorted(PLANS.glob("*.plan.json")):
+        plan = ProcessUnderstanding.model_validate_json(path.read_text(encoding="utf-8"))
+        xml = draw(plan, path.stem, args.engine)
+        found = compare(parse_bpmn(xml), cases[path.name.split("_")[0]]).as_dict()
+        quality = bpmn_quality(xml)
+        rows.append(
+            {
+                "plan": path.name.removesuffix(".plan.json"),
+                "steps_lost": told_order(plan.model_dump(mode="json"), read_model(xml))["steps_lost"],
+                **{name: quality[name] for name in ("gateways", "gateways_1_1", "omg_valid", "sound")},
+                **{name: value for name, value in found.items() if isinstance(value, (bool, float))},
+            }
+        )
+    _write(f"previous/{args.engine}.json", rows)
+
+
+def live(args: argparse.Namespace) -> None:
+    """Il prodotto intero, dal vivo, su A e B: cio' che produce si congela in `file`."""
+    from tests.evals.kdb.live import run_all
+
+    run_all(args.datasets.split(","), args.file, args.workers)
+
+
+COMMANDS = {
+    "live": live,
+    "published-pet": published_pet,
+    "kourani-jobs": kourani_jobs,
+    "kourani-report": kourani_report,
+    "previous": previous_experiment,
+}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=sorted(COMMANDS))
+    parser.add_argument("file", type=Path, nargs="?")
+    parser.add_argument("--datasets", default="golden,pmo,pet,ambiguity")
+    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--engine", choices=("B0", "B1", "B2", "B3"), default="B0")
+    parser.add_argument("--eventlog", type=Path, help="per B3: la cartella backend/eventlog del ramo PDC congelato")
+    args = parser.parse_args(argv)
+    if (args.engine == "B3") != bool(args.eventlog):
+        parser.error("B3 vuole --eventlog, e solo lui")
+    if args.eventlog:
+        from tests.evals.kdb.engines import use_miner
+
+        use_miner(args.eventlog)
+    if args.file is None and (args.command == "live" or args.command.startswith("kourani")):
+        parser.error(f"{args.command} vuole un file")
+    COMMANDS[args.command](args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -16,6 +16,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from tests.evals.bef4llm import Model, Node, optimal_assignment, semantic_label_similarity
+from tests.evals.kdb.reading import SYNTHETIC
 from tests.evals.kdb.scores import Counts, of_sets
 
 MATCH_THRESHOLD = 0.3
@@ -111,6 +112,8 @@ class Reading:
         """(tipo, ruolo, chi lo precede, chi lo segue) per ogni gateway che divide o unisce."""
         found = []
         for node in self.model.gateways:
+            if node.id.startswith(SYNTHETIC):
+                continue
             around = self.before(node.id), self.after(node.id)
             if len(self.forward[node.id]) > 1:
                 found.append((node.gateway_kind, "split", *around))

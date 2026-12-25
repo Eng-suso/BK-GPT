@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from backend.agents.plan_provenance import verify_plan_provenance
-from tests.evals.bef4llm import Model, parse, semantic_metrics
+from tests.evals.bef4llm import Model, semantic_metrics
 from tests.evals.graph_metrics import (
     EVIDENCE_MATCH_THRESHOLD,
     ReferenceCase,
@@ -23,6 +23,7 @@ from tests.evals.kdb.behaviour import compare_behaviour
 from tests.evals.kdb.corpus import ROOT, Instance
 from tests.evals.kdb.pet import compare_knowledge, read_pet
 from tests.evals.kdb.quality import bpmn_quality
+from tests.evals.kdb.reading import read_model
 from tests.evals.kdb.scores import Counts, of_sets, summary
 from tests.evals.kdb.structure import compare_structure, match_names, rename
 
@@ -151,7 +152,7 @@ def score(instance: Instance, outcome: Outcome) -> Report:
     sources = [{"id": s.name, "name": s.name, "content": s.content} for s in instance.sources]
     if outcome.plan:
         report.knowledge = plan_knowledge(outcome.plan, sources)
-    drawn = parse(outcome.xml) if outcome.xml else Model()
+    drawn = read_model(outcome.xml) if outcome.xml else Model()
     if outcome.xml:
         report.quality = bpmn_quality(outcome.xml)
         if outcome.plan:
@@ -166,7 +167,7 @@ def score(instance: Instance, outcome: Outcome) -> Report:
         return report
 
     pet = read_pet(instance.truth.annotations) if instance.dataset == "pet" and instance.truth.annotations else None
-    reference = pet.model if pet else parse(instance.truth.bpmn or "")
+    reference = pet.model if pet else read_model(instance.truth.bpmn or "")
     candidate = rename(drawn, outcome.glossary)
     dimensions = instance.dimensions - {"gateway"} if pet else instance.dimensions
     report.counts, matches = compare_structure(candidate, reference, dimensions)
