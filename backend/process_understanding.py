@@ -3,10 +3,10 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from backend.llm import LlmTask, OperationNotOpen
@@ -51,6 +51,28 @@ class ProcessEvent(BaseModel):
     source_evidence: list[str] = Field(default_factory=list)
 
 
+class ProcessFrequency(BaseModel):
+    """Quanto spesso, e chi lo dice. Sconosciuta e' uno stato, non uno zero ne' una quota media."""
+
+    model_config = ConfigDict(frozen=True)
+
+    basis: Literal["observed", "declared", "estimated", "unknown"] = "unknown"
+    # Quota dei casi, da 0 a 1.
+    share: float | None = Field(default=None, ge=0, le=1)
+    # Come l'ha detto la fonte, quando non ha dato un numero: "di solito", "raramente".
+    wording: str | None = None
+
+    @model_validator(mode="after")
+    def _says_what_it_is(self) -> Self:
+        if self.basis == "unknown" and (self.share is not None or self.wording):
+            raise ValueError("Una frequenza sconosciuta non ha un valore.")
+        if self.basis in ("observed", "estimated") and self.share is None:
+            raise ValueError("Una frequenza osservata o stimata ha un valore.")
+        if self.basis == "declared" and self.share is None and not self.wording:
+            raise ValueError("Una frequenza dichiarata dice un valore o le parole della fonte.")
+        return self
+
+
 class ProcessStep(BaseModel):
     id: str
     label: str
@@ -90,6 +112,10 @@ class ProcessStep(BaseModel):
     inputs: list[str] = Field(default_factory=list)
     outputs: list[str] = Field(default_factory=list)
     source_evidence: list[str] = Field(default_factory=list)
+    # Se il passaggio c'e' in ogni caso, e quanto spesso. `None` e' "nessuno l'ha
+    # detto": non vuol dire facoltativo, ne' mai.
+    presence: SkipJsonSchema[Literal["mandatory", "optional"] | None] = None
+    frequency: SkipJsonSchema[ProcessFrequency | None] = None
 
 
 class ProcessHandoff(BaseModel):
@@ -168,6 +194,36 @@ class ProcessFlowEdge(BaseModel):
     kind: Literal["sequence", "message", "temporal", "data"] = "sequence"
     path_id: str | None = None
     source_evidence: list[str] = Field(default_factory=list)
+
+
+# Che cosa si sa di due elementi del piano. `flow_edges` dice come si disegna; una
+# relazione dice che cosa e' stato affermato, anche quando non determina un disegno.
+RelationKind = Literal[
+    "precedes",  # quando ci sono tutti e due, il primo viene prima: in mezzo puo' esserci altro
+    "next",  # il secondo viene subito dopo il primo
+    "response",  # dopo il primo, prima o poi, il secondo c'e' sempre
+    "together",  # in un caso ci sono tutti e due o nessuno dei due
+    "exclusive",  # mai tutti e due nello stesso giro
+    "parallel",  # si svolgono insieme
+    "unordered",  # ci sono tutti e due, e nessuno sa in quale ordine
+]
+
+
+class ProcessRelation(BaseModel):
+    id: str
+    source_id: str
+    target_id: str
+    kind: RelationKind
+    # Vale solo in questi casi; `None` se la fonte non pone condizioni.
+    condition: str | None = None
+    frequency: ProcessFrequency | None = None
+    source_evidence: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _between_two(self) -> Self:
+        if self.source_id == self.target_id:
+            raise ValueError("Una relazione lega due elementi diversi: un passaggio che si ripete e' un ciclo.")
+        return self
 
 
 class ProcessDecisionOutcome(BaseModel):
@@ -578,6 +634,9 @@ class ProcessUnderstanding(BaseModel):
     out_of_scope_alternatives: list[ProcessPath] = Field(default_factory=list)
     flow_edges: list[ProcessFlowEdge] = Field(default_factory=list)
     loops: list[ProcessLoop] = Field(default_factory=list)
+    # Le relazioni affermate che una freccia non sa dire. Fuori dallo schema
+    # dell'estrattore: finche' non le si misura, l'estrazione resta quella di prima.
+    relations: SkipJsonSchema[list[ProcessRelation]] = Field(default_factory=list)
     actor_relationships: list[ActorRelationship] = Field(default_factory=list)
     bpmn_modeling_hints: list[BpmnModelingHint] = Field(default_factory=list)
     consultant_findings: list[ConsultantFinding] = Field(default_factory=list)
