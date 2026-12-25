@@ -141,6 +141,12 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
   };
 }
 
+/** Il caso scelto è già un oggetto: la sua colonna non resta anche fra quelli collegati. */
+export function withCase(draft: MappingDraft, caseId: string[]): Partial<MappingDraft> {
+  const objects = draft.objects.filter((one) => caseId.length !== 1 || one.column !== caseId[0]);
+  return { caseId, objects, separate: objects.some((one) => one.name === draft.separate) ? draft.separate : "" };
+}
+
 /** Cio' che manca perche' il backend accetti il mapping, nell'ordine del wizard. */
 export function draftIssues(draft: MappingDraft): DraftIssue[] {
   const issues: DraftIssue[] = [];

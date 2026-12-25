@@ -22,6 +22,7 @@ import {
   toColumnMapping,
   toTemplateMapping,
   usedColumns,
+  withCase,
   type DraftIssue,
   type MappingDraft,
 } from "./eventLogMapping";
@@ -679,7 +680,7 @@ function ColumnsForm({ draft, columns, onChange }: {
     <div className="sim-eventlog-form">
       <p className="sim-eventlog-hint">{t("simulation.eventLog.mappingHelp")}</p>
       <h3 className="sim-eventlog-title">{t("simulation.eventLog.requiredColumns")}</h3>
-      <MultiColumn label={t("simulation.eventLog.field.caseId")} values={draft.caseId} columns={columns} onChange={(caseId) => onChange({ caseId })} />
+      <MultiColumn label={t("simulation.eventLog.field.caseId")} values={draft.caseId} columns={columns} onChange={(caseId) => onChange(withCase(draft, caseId))} />
       <p className="sim-eventlog-hint">{t("simulation.eventLog.caseHelp")}</p>
       <MultiColumn label={t("simulation.eventLog.field.activity")} values={draft.activity} columns={columns} onChange={(activity) => onChange({ activity })} />
       <p className="sim-eventlog-hint">{t("simulation.eventLog.activityHelp")}</p>
