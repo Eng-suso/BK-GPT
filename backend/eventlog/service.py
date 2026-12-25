@@ -499,22 +499,27 @@ def _habits(source: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_x
     """Le abitudini del log da cui e' stato ricavato il disegno."""
     def learn() -> Habits:
         _, file, mapping = mapped_log(source.id)
-        return workbench.run(
-            file, mapping, questions.learn_habits,
-            bpmn_xml=get_engine().prepare_bpmn(bpmn_xml), matches={m.activity: m.element_id for m in analysis.activities.matches},
-        )
+        return _on_drawing(file, mapping, analysis, bpmn_xml, questions.learn_habits)
 
     return _learned.get(_depends_on(source, analysis, bpmn_xml), learn)
 
 
 def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: Any) -> T:
+    return _on_drawing(replay.file, replay.mapping, replay.analysis, replay.bpmn_xml, question, **choices)
+
+
+def _on_drawing[T](
+    file: workbench.LogFile, mapping: ColumnMapping, analysis: EventLogAnalysisResponse, bpmn_xml: str,
+    question: Callable[..., T], **choices: Any,
+) -> T:
+    """Raises: ConformanceUnavailable se il disegno non si puo' riprodurre."""
     try:
         # Gli element_id dell'abbinamento vengono dal BPMN normalizzato per il
         # motore (``_model_targets``): si riproduce lo stesso.
         return workbench.run(
-            replay.file, replay.mapping, question,
-            bpmn_xml=get_engine().prepare_bpmn(replay.bpmn_xml),
-            matches={m.activity: m.element_id for m in replay.analysis.activities.matches},
+            file, mapping, question,
+            bpmn_xml=get_engine().prepare_bpmn(bpmn_xml),
+            matches={m.activity: m.element_id for m in analysis.activities.matches},
             **choices,
         )
     except ConformanceModelError as exc:
