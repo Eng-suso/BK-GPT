@@ -85,6 +85,7 @@ Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma s
 | H8b | 2020: con le copie passano più casi sbagliati | Ricordare può solo restringere: un passaggio fra copie vale se vale fra i nodi, e le copie nate da errori spariscono | 2020: 99,3 → 99,7; copie da 58 a 36 nodi | 2021: 98,7 → 98,8; 2022: 97,1 → 98,8 | **tenuta** |
 | H8c | come H8b | Tenere le copie solo se l'esame interno migliora | B 2025 torna a 99,07: gli alterati cambiano un passo solo e non vedono i legami lontani | | scartata |
 | H9 | `pdc2021_0010012`: 30 casi veri rifiutati per 0,003 di vantaggio | Il limite alla sorpresa si tiene solo se supera un errore standard (Breiman, 1984); le regole provate restano | 86,1 → 99,6; 2020 senza la seconda parte perdeva 2 punti su due log | altre uguali | **tenuta** |
+| H10 | `pdc_2017_5`: due passi mai insieme (attesi 109 casi) ma combinazioni spente | Alle combinazioni la stessa tolleranza dello 0,3% delle regole | 2017: 97,3 → 97,8 | 2016: 98,4 → 97,8; 2021: 98,8 → 98,5 | scartata |
 
 **H2 sul prodotto**, stessi log prima e dopo (`ed738d43` → `9d10bd4d`):
 
