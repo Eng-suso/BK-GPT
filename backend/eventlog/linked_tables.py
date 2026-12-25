@@ -126,6 +126,9 @@ class LinkedTables(Spec):
     tables: tuple[TableChoices, ...] = Field(min_length=1, max_length=MAX_TABLES)
     timezone: str = "Europe/Rome"
     numbers: NumberFormat = NumberFormat()
+    # «0012» e «12» sono lo stesso codice. Lo scrive ``packed``: un log conservato prima di questa regola non la dice,
+    # e continua a rispondere com'era quando il consulente l'ha analizzato.
+    codes_alike: bool = False
 
     @model_validator(mode="after")
     def _with_events(self):
@@ -150,12 +153,12 @@ class LinkedTablesError(SourceUnreadable):
 
 
 def packed(files: Sequence[tuple[str, bytes]], choices: LinkedTables) -> bytes:
-    """I file com'erano e le scelte, in un pacchetto uguale a parita' di contenuto."""
+    """I file com'erano e le scelte, in un pacchetto uguale a parita' di contenuto, letto con le regole di oggi."""
     out = io.BytesIO()
     # Non compresso: dal peso del log dipende dove e con quali limiti si legge.
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as archive:
         # `ZipInfo` senza data: lo stesso contenuto da' gli stessi byte, e ricaricarlo ritrova il suo log.
-        archive.writestr(zipfile.ZipInfo(_CHOICES), choices.model_dump_json())
+        archive.writestr(zipfile.ZipInfo(_CHOICES), choices.model_copy(update={"codes_alike": True}).model_dump_json())
         for position, (_, content) in enumerate(files):
             archive.writestr(zipfile.ZipInfo(_member(position)), content)
     return out.getvalue()
@@ -183,7 +186,7 @@ def joined(tables: Mapping[str, ReadTable], choices: LinkedTables) -> tuple[Ocel
     """
     readers = [_Rows(table, tables[table.name()], choices) for table in choices.tables]
     owned = {table.type for table in choices.tables if table.type is not None}
-    codes = _Codes()
+    codes = _Codes(alike=choices.codes_alike)
     for rows in readers:
         for kind, code in rows.owned():
             codes.own(kind, code)
@@ -224,26 +227,26 @@ class _Codes:
     sono due oggetti: allora conta solo la scrittura identica.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, alike: bool) -> None:
+        self._same = same_code if alike else str
         self._owned: dict[tuple[str, _Written], list[_Written]] = defaultdict(list)
         self._known: dict[tuple[str, _Written], str] = {}
 
     def own(self, kind: str, code: _Written) -> None:
         if (kind, code) not in self._known:
             self._known[kind, code] = _LINE.join(code)
-            self._owned[kind, _reduced(code)].append(code)
+            self._owned[kind, self._reduced(code)].append(code)
 
     def of(self, kind: str, code: _Written) -> str:
         if (found := self._known.get((kind, code))) is None:
-            alike = self._owned[kind, _reduced(code)]
+            alike = self._owned[kind, self._reduced(code)]
             if not alike:
                 alike.append(code)
             found = self._known[kind, code] = _LINE.join(alike[0] if len(alike) == 1 else code)
         return found
 
-
-def _reduced(code: _Written) -> _Written:
-    return tuple([same_code(part) for part in code])
+    def _reduced(self, code: _Written) -> _Written:
+        return tuple([self._same(part) for part in code])
 
 
 def _before_linked(log: Ocel) -> int:

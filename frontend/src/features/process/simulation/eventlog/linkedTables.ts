@@ -67,8 +67,10 @@ const position = (index: number) => (index < 0 ? undefined : index);
 
 /** Cambia una tabella: gli oggetti collegati a lei prendono il suo nuovo nome. */
 export function changeTable(draft: LinkedDraft, index: number, change: Partial<TableDraft>): LinkedDraft {
-  const links = change.links?.map((link) => ({
-    ...link, target: position(draft.tables.findIndex((table) => table.type.trim() !== "" && table.type.trim() === link.name.trim())),
+  const called = (link: LinkDraft) => (table: TableDraft) => table.type.trim() === link.name.trim();
+  // Due tabelle possono avere per un momento lo stesso nome: finché il nome non cambia, il collegamento resta alla sua.
+  const links = change.links?.map((link) => (link.target !== undefined && called(link)(draft.tables[link.target]) ? link : {
+    ...link, target: position(draft.tables.findIndex((table) => table.type.trim() !== "" && called(link)(table))),
   }));
   const { type } = change;
   return {
@@ -83,15 +85,23 @@ export function changeTable(draft: LinkedDraft, index: number, change: Partial<T
 const TYPE_LENGTH = 64;
 
 /** «ordini_2026.csv» diventa «Ordini 2026»: un nome da cui partire, che il consulente cambia. */
-function objectName(table: TableColumns): string {
-  const plain = (table.sheet || table.file.replace(/\.[^.]*$/, "")).replace(/_+/g, " ").trim();
-  return Array.from(plain.charAt(0).toUpperCase() + plain.slice(1)).slice(0, TYPE_LENGTH).join("");
+function objectName(table: TableColumns, draft: LinkedDraft): string {
+  const plain = (text: string, room: number) => Array.from(text.replace(/_+/g, " ").trim()).slice(0, room).join("");
+  const stem = table.file.replace(/\.[^.]*$/, "");
+  const name = plain(table.sheet || stem, TYPE_LENGTH);
+  const first = name.charAt(0).toUpperCase() + name.slice(1);
+  const taken = objectNames(draft);
+  if (!taken.includes(first)) return first;
+  // Lo stesso foglio in due Excel: li distingue il nome del file, e se non basta un numero.
+  const half = TYPE_LENGTH / 2 - 4;
+  const names = [`${plain(first, half)} (${plain(stem, half)})`, ...draft.tables.map((_, index) => `${plain(first, TYPE_LENGTH - 4)} ${index + 2}`)];
+  return names.find((one) => !taken.includes(one)) ?? "";
 }
 
 function identified(draft: LinkedDraft, index: number, key: TableRelations["key"]): LinkedDraft {
   const table = draft.tables[index];
   if (table.id || !key) return draft;
-  return changeTable(draft, index, { id: key.columns[0], line: key.columns[1] ?? "", type: table.type || objectName(table) });
+  return changeTable(draft, index, { id: key.columns[0], line: key.columns[1] ?? "", type: table.type || objectName(table, draft) });
 }
 
 const joins = (link: LinkDraft, relation: TableRelation) => link.column === relation.columns[0] && (link.line ?? "") === (relation.columns[1] ?? "");
@@ -101,9 +111,9 @@ export function acceptRelation(draft: LinkedDraft, index: number, relation: Tabl
   if (draft.tables[index].links.some((link) => joins(link, relation))) return draft;
   const known = identified(draft, relation.target, found[relation.target].key);
   const target = known.tables[relation.target];
-  const type = target.type || objectName(target);
+  const type = target.type || objectName(target, known);
   const named = target.type ? known : changeTable(known, relation.target, { type });
-  return changeTable(named, index, { links: [...named.tables[index].links, { column: relation.columns[0], line: relation.columns[1] ?? "", name: type }] });
+  return changeTable(named, index, { links: [...named.tables[index].links, { column: relation.columns[0], line: relation.columns[1] ?? "", name: type, target: relation.target }] });
 }
 
 /** Mette nella bozza solo quello che i valori dimostrano, dove il consulente non ha ancora scelto. */

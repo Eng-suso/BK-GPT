@@ -53,6 +53,19 @@ describe("i collegamenti trovati nei dati", () => {
     expect(linkedIssues(linked).some((issue) => issue.missing === "linkLine")).toBe(false);
   });
 
+  it("due Excel con un foglio dello stesso nome restano due oggetti, ognuno con i suoi collegamenti", () => {
+    const sheet = (file: string, name: string, ...columns: string[]) => ({ ...table(file, ...columns), sheet: name });
+    const draft = newDraft([sheet("nord.xlsx", "GENNAIO", "ordine"), sheet("nord.xlsx", "consegne", "rif"), sheet("sud.xlsx", "GENNAIO", "ordine"), sheet("sud.xlsx", "consegne", "rif")]);
+    const about = (target: number, ...links: TableRelations["relations"]) => ({ file: "", key: key(true, target < 0 ? "ordine" : "rif"), relations: links });
+    const filled = withProven(draft, [about(-1), about(0, relation(0, null, "rif")), about(-1), about(2, relation(2, null, "rif"))]);
+    expect(filled.tables.map((one) => one.type)).toEqual(["GENNAIO", "Consegne", "GENNAIO (sud)", "Consegne (sud)"]);
+    expect(filled.tables[3].links[0]).toMatchObject({ name: "GENNAIO (sud)", target: 2 });
+    // Anche se il consulente dà alle due lo stesso nome e poi lo cambia.
+    const same = changeTable(filled, 2, { type: "GENNAIO" });
+    const touched = changeTable(same, 3, { links: [...same.tables[3].links] });
+    expect(changeTable(touched, 2, { type: "Ordine sud" }).tables[3].links[0].name).toBe("Ordine sud");
+  });
+
   it("si salva e si riapre uguale", () => {
     const linked = changeTable(withProven(DRAFT, FOUND), 0, { events: [{ column: "numero", activity: "Crea", activityColumn: "" }] });
     const choices = toLinkedTables(linked);

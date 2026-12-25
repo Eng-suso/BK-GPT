@@ -116,7 +116,12 @@ def discover(tables: Sequence[SourceTable]) -> Relations:
     keys = _keys(profiles)
     relations = [one for profile in profiles for one in _relations(profile, profiles, keys)]
     rivals = [(one.table, one.columns[0], one.target) for one in relations if one.doubt == "either_way"]
-    relations = [every for one in relations for every in _with_rivals(one, rivals, profiles, keys)]
+    offered = {(one.table, one.columns, one.target) for one in relations}
+    relations = [
+        every for one in relations for every in _with_rivals(one, rivals, profiles, keys)
+        # La tabella rivale puo' essere gia' fra le scelte, per un altro dubbio.
+        if every.target == one.target or (every.table, every.columns, every.target) not in offered
+    ]
     # Un numero di riga gia' spiegato non e' anche il codice di una spedizione.
     lines = {(one.table, one.columns[1]) for one in relations if one.certain and len(one.columns) == 2}
     lines |= {(number, key.columns[1]) for number, key in enumerate(keys) if key is not None and len(key.columns) == 2}

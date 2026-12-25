@@ -110,6 +110,13 @@ def test_the_measured_links_meet_the_criteria():
     assert failures(json.loads(RESULT.read_text(encoding="utf-8"))) == []
 
 
+def test_every_possible_link_is_offered_once():
+    first, second = (_table(name, "c1,c2", *(f"{n},{name}{n % 3}" for n in range(1, 60))) for name in ("t1", "t2"))
+    third = _table("t3", "c1,c2", *(f"{n % 50 + 1},x{n % 4}" for n in range(90)))
+    links = [(one.table, one.columns, one.target) for one in discover([first, second, third]).relations]
+    assert (2, ("c1",), 0) in links and len(links) == len(set(links))
+
+
 def test_a_row_can_refer_to_another_row_of_the_same_table():
     orders = _table("Ordini", "numero,ordine padre", *(f"45{n:05},45{n // 4 + 1:05}" for n in range(1, 60)))
     assert _found(orders) == {("Ordini", "ordine padre", "Ordini"): None}

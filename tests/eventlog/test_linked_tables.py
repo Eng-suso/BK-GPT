@@ -102,7 +102,18 @@ def test_the_same_code_in_two_tables_is_two_objects():
 def test_the_files_stay_as_they_were_and_the_package_is_the_same_every_time():
     package = packed(FILES, _choices())
     assert package == packed(FILES, _choices())
-    assert unpacked(package) == (_choices(), FILES)
+    assert unpacked(package) == (_choices(codes_alike=True), FILES)
+
+
+def test_a_log_kept_before_the_rule_on_codes_still_tells_them_apart():
+    old = BytesIO()
+    with zipfile.ZipFile(old, "w") as archive:
+        archive.writestr("delir.json", json.dumps({"tables": [
+            {"file": "passi.csv", "links": [{"column": "ordine", "type": "Ordine"}], "events": [{"column": "quando", "activity": "Passo"}]}]}))
+        archive.writestr("0.csv", "ordine;quando\n0012;2026-01-05\n12;2026-01-06\n")
+    choices, files = unpacked(old.getvalue())
+    before, now = read_table("x.zip", old.getvalue()), read_table("x.zip", packed(files, choices))
+    assert [len({one.id for one in table.linked.source.objects}) for table in (before, now)] == [2, 1]
 
 
 @pytest.mark.parametrize(("change", "message"), [
