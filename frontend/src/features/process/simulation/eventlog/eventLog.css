@@ -224,6 +224,11 @@
 .sim-linked-table > summary span { font-size: var(--font-size-100); color: var(--muted-foreground); }
 .sim-linked-table > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .sim-linked-table > .sim-eventlog-form { padding: 0 12px 12px; min-width: 0; }
+.sim-linked-facts { grid-column: 1 / -1; display: grid; gap: 6px; }
+.sim-linked-open { display: grid; gap: 10px; }
+.sim-linked-open > li { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
+.sim-linked-candidate { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sim-linked-candidate > button { flex: none; }
 .sim-linked-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 10px; }
 @media (max-width: 640px) {
   .sim-eventlog-attribute[data-event] { grid-template-columns: minmax(0, 1fr) auto; }

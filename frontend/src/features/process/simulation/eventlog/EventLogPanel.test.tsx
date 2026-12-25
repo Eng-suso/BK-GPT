@@ -690,10 +690,64 @@ describe("EventLogPanel", () => {
     const LINKED = { ...LOG, id: "elog_9", name: "ordini e un'altra tabella.zip", format: "linked-tables", delimiter: null, columns: ["ocel:activity", "ocel:timestamp"] };
     const linkedPreview = { format: "linked-tables", delimiter: null, columns: LINKED.columns, row_count: 3, sample_rows: [], object_types: [{ name: "Ordine", objects: 2, events: 3 }] };
     const file = (name: string) => new File(["a,b\n1,2\n"], name, { type: "text/csv" });
+    const KEY_OF = { certain: true, repeated: 0, conflicting: 0, examples: [], without_code: 0 };
+    const NOTHING = TABLES.map((table) => ({ file: table.file, sheet: null, key: null, relations: [] }));
+    const TO_ORDERS = { columns: ["ordine"], target: 0, rows: 40, missing_rows: 1, examples: ["O99"], many: true, doubt: null };
+    const PROVEN = [
+      { file: "ordini.csv", sheet: null, key: { ...KEY_OF, columns: ["numero"], repeated: 3, conflicting: 2, examples: ["O7"] }, relations: [] },
+      { file: "fatture.csv", sheet: null, key: { ...KEY_OF, columns: ["fattura"] }, relations: [TO_ORDERS] },
+    ];
+    const cardOf = (name: string) => within(screen.getByText(name, { selector: "strong" }).closest("details")!);
+    const pick = async (relations: unknown) => {
+      routes({
+        "POST /v1/workspace/event-log-tables/columns": TABLES,
+        "POST /v1/workspace/event-log-tables/relations": relations,
+        "POST /v1/workspace/processes/acquisti/event-log-tables": { ...LINKED, created: true, preview: linkedPreview },
+      });
+      const user = userEvent.setup();
+      renderPanel();
+      await user.upload(await screen.findByLabelText("File dell'event log"), [file("ordini.csv"), file("fatture.csv")]);
+      await screen.findByRole("button", { name: "Collega e continua" });
+      return user;
+    };
+
+    it("compila i collegamenti dimostrati dai dati, con la prova, e seguono il nome dell'oggetto", async () => {
+      const user = await pick(PROVEN);
+      const orders = cardOf("ordini.csv");
+      await waitFor(() => expect(orders.getByLabelText("Codice dell'oggetto")).toHaveValue("numero"));
+      expect(orders.getByText("3 righe con un codice già presente. 2 di queste hanno dati diversi: O7.")).toBeInTheDocument();
+      await user.click(screen.getByText("fatture.csv", { selector: "strong" }));
+      const invoices = cardOf("fatture.csv");
+      expect(invoices.getByLabelText("Oggetto descritto da ogni riga")).toHaveValue("Fatture");
+      expect(invoices.getByText("Codice trovato in ordini.csv per 39 righe su 40. Codici assenti: O99. Più righe per lo stesso oggetto.")).toBeInTheDocument();
+      await user.clear(orders.getByLabelText("Oggetto descritto da ogni riga"));
+      await user.type(orders.getByLabelText("Oggetto descritto da ogni riga"), "Ordine");
+      expect(invoices.getByLabelText("Nome")).toHaveValue("Ordine");
+      expect(screen.queryByText("Collegamenti da confermare")).toBeNull();
+    });
+
+    it("un collegamento dubbio resta fuori finché il consulente non lo sceglie", async () => {
+      const user = await pick([PROVEN[0], { ...PROVEN[1], relations: [{ ...TO_ORDERS, doubt: "small_numbers" }] }]);
+      const invoices = cardOf("fatture.csv");
+      expect(await invoices.findByText(/1 collegamento da confermare/)).toBeInTheDocument();
+      expect(invoices.queryByLabelText("Nome")).toBeNull();
+      await user.click(screen.getByText("fatture.csv", { selector: "strong" }));
+      expect(invoices.getByText("Numeri progressivi, comuni a più tabelle.")).toBeInTheDocument();
+      await user.click(invoices.getByRole("button", { name: "Collega «ordine» a ordini.csv" }));
+      expect(invoices.getByLabelText("Nome")).toHaveValue("Ordini");
+      expect(invoices.queryByText("Collegamenti da confermare")).toBeNull();
+    });
+
+    it("se la ricerca non riesce si collega a mano", async () => {
+      await pick(new HttpError(503, "occupato"));
+      expect(await screen.findByText("Collegamenti non ricercati nei dati")).toBeInTheDocument();
+      expect(cardOf("ordini.csv").getByLabelText("Codice dell'oggetto")).toHaveValue("");
+    });
 
     it("manda le scelte del consulente e apre il log ricavato", async () => {
       routes({
         "POST /v1/workspace/event-log-tables/columns": TABLES,
+        "POST /v1/workspace/event-log-tables/relations": NOTHING,
         "POST /v1/workspace/processes/acquisti/event-log-tables": { ...LINKED, created: true, preview: linkedPreview },
         "GET /v1/workspace/processes/acquisti/event-logs": [LINKED],
         "GET /v1/workspace/event-logs/elog_9/preview": linkedPreview,
@@ -730,8 +784,8 @@ describe("EventLogPanel", () => {
       expect(sent.body.getAll("files")).toHaveLength(2);
       expect(JSON.parse(sent.body.get("choices") as string)).toEqual({
         tables: [
-          { file: "ordini.csv", sheet: null, type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } },
-          { file: "fatture.csv", sheet: null, type: null, id: null, links: [{ column: "ordine", type: "Ordine" }], events: [{ column: "emessa", activity: "Emetti fattura", activity_column: null }], resource: null, attributes: [], dates: { emessa: "%d/%m/%Y" } },
+          { file: "ordini.csv", sheet: null, type: "Ordine", id: "numero", line: null, links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } },
+          { file: "fatture.csv", sheet: null, type: null, id: null, line: null, links: [{ column: "ordine", line: null, type: "Ordine" }], events: [{ column: "emessa", activity: "Emetti fattura", activity_column: null }], resource: null, attributes: [], dates: { emessa: "%d/%m/%Y" } },
         ],
         timezone: "Europe/Rome",
         numbers: { decimal: ".", thousands: "" },
@@ -740,12 +794,13 @@ describe("EventLogPanel", () => {
 
     it("riparte dai collegamenti salvati e non rispedisce i file", async () => {
       const choices = {
-        tables: [{ file: "ordini.csv", sheet: null, type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } }],
+        tables: [{ file: "ordini.csv", sheet: null, type: "Ordine", id: "numero", line: null, links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } }],
         timezone: "UTC", numbers: { decimal: ",", thousands: "." },
       };
       routes({
         "GET /v1/workspace/processes/acquisti/event-logs": [LINKED],
         "GET /v1/workspace/event-logs/elog_9/preview": linkedPreview,
+        "GET /v1/workspace/event-logs/elog_9/tables/relations": [PROVEN[0]],
         "GET /v1/workspace/event-logs/elog_9/tables": { tables: [TABLES[0]], choices },
         "POST /v1/workspace/event-logs/elog_9/tables": { ...LINKED, created: false, preview: linkedPreview },
       });
@@ -804,6 +859,7 @@ describe("EventLogPanel", () => {
     it("oppure collega i fogli, lasciando fuori quelli che non servono", async () => {
       routes({
         "POST /v1/workspace/event-log-tables/columns": SHEETS,
+        "POST /v1/workspace/event-log-tables/relations": SHEETS.map(({ file, sheet }) => ({ file, sheet, key: null, relations: [] })),
         "POST /v1/workspace/processes/acquisti/event-log-tables": { ...SAVED, format: "linked-tables", created: true, preview: PREVIEW },
       });
       const user = userEvent.setup();
