@@ -22,7 +22,7 @@ class StorageQuotaExceeded(RuntimeError):
 def used_storage_bytes() -> int:
     """I byte dei file caricati nello spazio di lavoro corrente, fonti ed event log.
 
-    Lo stesso file in piu' progetti sta sul disco una volta sola e conta una volta.
+    Di un event log contano i byte compressi, quelli che stanno sul disco. Lo stesso file in piu' progetti sta sul disco una volta sola e conta una volta.
     """
     with workspace_connection() as session:
         files = (
@@ -34,7 +34,7 @@ def used_storage_bytes() -> int:
         )
         sources = session.execute(select(func.coalesce(func.sum(files.c.size), 0))).scalar_one()
         logs = session.execute(
-            select(func.coalesce(func.sum(WorkspaceEventLog.byte_size), 0)).where(
+            select(func.coalesce(func.sum(WorkspaceEventLog.stored_size), 0)).where(
                 WorkspaceEventLog.tenant_id == tenant_id()
             )
         ).scalar_one()

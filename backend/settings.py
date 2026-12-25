@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -321,6 +322,8 @@ class Settings(BaseSettings):
     delir_client_ip_header: str = ""
     # Quanti byte di file (fonti ed event log) puo' tenere un account. 0 = nessun tetto.
     account_storage_max_bytes: int = 5 * 1024 * 1024 * 1024
+    # La memoria della macchina: decide quanto possono essere grandi gli event log (`eventlog/limits.py`).
+    machine_memory_gb: Literal[16, 32] = 16
 
     # Chi porta lo schema a head. In sviluppo l'app, a ogni avvio: comodo. In
     # un deploy due container possono partire insieme e migrare in parallelo lo
