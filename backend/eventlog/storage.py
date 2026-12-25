@@ -190,7 +190,11 @@ def share_event_log(process_id: str, event_log_id: str) -> tuple[EventLogRespons
             session.flush()
             copied = select(literal(row.id), WorkspaceEventLogPayload.tenant_id, WorkspaceEventLogPayload.payload).where(
                 WorkspaceEventLogPayload.event_log_id == source.id, WorkspaceEventLogPayload.tenant_id == tenant_id())
-            session.execute(insert(WorkspaceEventLogPayload).from_select(["event_log_id", "tenant_id", "payload"], copied))
+            added = insert(WorkspaceEventLogPayload).from_select(["event_log_id", "tenant_id", "payload"], copied)
+            if len(session.scalars(added.returning(WorkspaceEventLogPayload.event_log_id)).all()) != 1:
+                # Un collega l'ha appena cancellato: un log senza il suo file non si aprirebbe.
+                session.rollback()
+                return None
             return _log_response(session, row), True
     except IntegrityError:
         # Due colleghi insieme: ha vinto l'altro, e la sua riga e' quella giusta.

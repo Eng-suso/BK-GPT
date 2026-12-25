@@ -16,7 +16,7 @@ from pathlib import PurePath
 from backend.eventlog import jobs, questions, storage, workbench
 from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
-from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
+from backend.eventlog.service import MAX_EVENT_LOG_BYTES, EventLogNotFound, clean_filename, mapped_log
 from backend.eventlog.split import Detail
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
@@ -118,6 +118,9 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
     part = workbench.run(
         file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
     )
+    if len(part.payload) > MAX_EVENT_LOG_BYTES:
+        # In OCEL gli stessi dati pesano molto piu' che in tabella: oltre il limite il log non si aprirebbe.
+        raise ValueError("I dati di questo gruppo superano il limite per i log: dividere il log per una colonna con gruppi più piccoli.")
     drawing = draw(part.sketch.block, name=request.name)
     # Sulla mappa sta dove sta il processo da cui viene.
     process = create_process(
