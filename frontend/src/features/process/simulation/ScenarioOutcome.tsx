@@ -7,6 +7,7 @@ import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { cn } from "@/lib/utils";
 
+import { logName } from "./eventlog/eventLogTypes";
 import { useEventLogs } from "./eventlog/useEventLogImport";
 import {
   predictedSnapshot,
@@ -119,7 +120,7 @@ function OutcomeForm({ processId, scenario, onSubmit }: {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {mapped.map((log) => <SelectItem key={log.id} value={log.id}>{log.name}</SelectItem>)}
+                    {mapped.map((log) => <SelectItem key={log.id} value={log.id}>{logName(log)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

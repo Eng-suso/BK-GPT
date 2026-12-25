@@ -440,3 +440,8 @@ const linkedTablesSchema = z.object({
 export type LinkedTablesChoices = z.infer<typeof linkedTablesSchema>;
 export const savedLinkedTablesSchema = z.object({ tables: tableColumnsListSchema, choices: linkedTablesSchema });
 export type SavedLinkedTables = z.infer<typeof savedLinkedTablesSchema>;
+
+/** Il nome di un log negli elenchi: due fogli dello stesso Excel sono due log. */
+export function logName(log: Pick<EventLog, "name" | "sheet">): string {
+  return log.sheet ? `${log.name} · ${log.sheet}` : log.name;
+}

@@ -122,12 +122,12 @@ def from_event_log(process_id: str) -> LogInefficienciesResponse:
     rates = _confirmed_rates(process_id)
 
     def measured(value: float | None) -> Amount | None:
-        return None if value is None else Amount(value=round(value, 4), origin="measured", source=log.name)
+        return None if value is None else Amount(value=round(value, 4), origin="measured", source=log.titled())
 
     items = [(_id(candidate), candidate) for candidate in found.candidates]
     return LogInefficienciesResponse(
         event_log_id=log.id,
-        event_log_name=log.name,
+        event_log_name=log.titled(),
         cases=found.cases,
         since=found.since,
         until=found.until,

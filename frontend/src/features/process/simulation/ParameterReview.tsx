@@ -22,7 +22,7 @@ import {
   type ParameterRow,
   type ParameterStatus,
 } from "./parameterReview";
-import type { MeasuredParameters } from "./eventlog/eventLogTypes";
+import { logName, type MeasuredParameters } from "./eventlog/eventLogTypes";
 import type { ScenarioDraft } from "./simulationScenario";
 import type { ScenarioTemplate, SimulationParameters } from "./simulationTypes";
 
@@ -67,7 +67,7 @@ export function ParameterReview({ template, draft, parameters, loading, measured
     <div className="grid gap-4" data-parameter-review>
       <div className="grid gap-2">
         <p className="text-sm text-muted-foreground">{t("simulation.review.intro")}</p>
-        {log && <p className="text-sm text-foreground">{t("simulation.review.log", { log: log.name })}</p>}
+        {log && <p className="text-sm text-foreground">{t("simulation.review.log", { log: logName(log) })}</p>}
         {loading && <p role="status" className="text-sm text-muted-foreground">{t("simulation.review.loading")}</p>}
         {parameters?.method === "lexical" && parameters.sources > 0 && <p className="text-sm text-[var(--state-warning-text)]">{t("simulation.review.lexical")}</p>}
         <div className="flex flex-wrap items-center gap-2">

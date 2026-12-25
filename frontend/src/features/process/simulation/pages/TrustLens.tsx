@@ -6,6 +6,7 @@ import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
 
 import type { NodeDecoration } from "../canvas/SimulationCanvas";
+import { logName } from "../eventlog/eventLogTypes";
 import { compareRealToSimulated, latestMappedLog, signedPercent } from "../eventlog/realVsSimulated";
 import { useEventLogAnalysis, useEventLogs } from "../eventlog/useEventLogImport";
 import { fetchScenarioTemplate } from "../simulationApi";
@@ -80,7 +81,7 @@ export function TrustLens({ run, selectedEl, onSelect, onDecorations }: {
         </ul>
         <p className="text-xs text-muted-foreground" role="status">
           {logs.isPending || (log && analysis.isPending) ? t("simulation.trust.logLoading")
-            : log ? t("simulation.trust.logUsed", { name: log.name })
+            : log ? t("simulation.trust.logUsed", { name: logName(log) })
               : t("simulation.trust.noLog")}
         </p>
         {!log && !logs.isPending && perspective !== "operations" && openPanel && (

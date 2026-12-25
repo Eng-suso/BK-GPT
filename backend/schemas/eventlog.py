@@ -77,6 +77,10 @@ class EventLogResponse(BaseModel):
     job: EventLogJobResponse | None = None
     origin: EventLogOrigin | None = None
 
+    def titled(self) -> str:
+        """Il nome da mostrare: due fogli dello stesso Excel sono due log."""
+        return f"{self.name} · {self.sheet}" if self.sheet else self.name
+
 
 class ObjectTypeChoice(BaseModel):
     """Un tipo di oggetto di un log OCEL, fra cui il consulente sceglie da dove guardare il processo."""
