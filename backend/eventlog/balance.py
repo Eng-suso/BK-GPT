@@ -27,6 +27,7 @@ from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import Block, Variants, discover, tidy
 from backend.eventlog.ordered import in_usual_order
 from backend.eventlog.paths import Paths
+from backend.eventlog.skipped import skipped_together
 from backend.eventlog.touch_up import recounted, touch_ups
 
 #: Un passo entra se compare almeno in questa quota di casi.
@@ -56,7 +57,7 @@ def discover_balanced(variants: Variants) -> Block:
     sample = _sample(log, _FINAL_CASES)
     length = sum(len(trace) * times for trace, times in log.items()) / log.total()
     first = _sample(log, max(100, min(_FIRST_CASES, int(_FIRST_EVENTS / max(length, 1)))))
-    tried: dict[Block, tuple[frozenset[str], int, float]] = {}
+    tried: dict[Block, tuple[frozenset[str], int, float, bool]] = {}
     for kept in dict.fromkeys(
         frozenset(step for step in ordered if having[step] >= share * log.total()) or frozenset(ordered[:1])
         for share in _STEP_SHARES
@@ -64,19 +65,26 @@ def discover_balanced(variants: Variants) -> Block:
         visible = only(sample, kept)
         for method, mine in enumerate(_METHODS):
             for rare in _RARE:
-                tried.setdefault(mine(visible, rare), (kept, method, rare))
+                found = mine(visible, rare)
+                tried.setdefault(found, (kept, method, rare, False))
+                tried.setdefault(skipped_together(found, visible), (kept, method, rare, True))
     scores: dict[Block, float] = {}
     for block in tried:
         leaders = sorted(scores.values(), reverse=True)[:_FINALISTS]
         scores[block] = _trial(block, first, at_least=leaders[-1] if len(leaders) == _FINALISTS else 0.0)
     best = sorted(tried, key=lambda block: -scores[block])[:_FINALISTS]
     # I finalisti si ricavano di nuovo da tutti i casi: e' il disegno che il consulente vedra'.
-    whole = dict.fromkeys(_METHODS[method](only(log, kept), rare) for kept, method, rare in (tried[block] for block in best))
+    whole = dict.fromkeys(_again(only(log, kept), method, rare, together) for kept, method, rare, together in (tried[block] for block in best))
     drawing = max(whole, key=lambda block: _trial(block, sample))
     touched = _touched_up(drawing, first)
     if _trial(touched, sample) <= _trial(drawing, sample):
         return in_usual_order(drawing, log)
     return in_usual_order(recounted(touched, log), log)
+
+
+def _again(log: Counter[tuple[str, ...]], method: int, rare: float, together: bool) -> Block:
+    found = _METHODS[method](log, rare)
+    return skipped_together(found, log) if together else found
 
 
 def _touched_up(block: Block, log: Counter[tuple[str, ...]]) -> Block:
