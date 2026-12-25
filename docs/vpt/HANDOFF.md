@@ -94,9 +94,10 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
 
 ## BENCH-PDC: disegno dai dati oltre lo stato dell'arte (2026-12-24, in corso)
 
-**Da qui si riparte** (2026-12-25): #313 è in `main`. Programma, log apribili, ipotesi e punteggi da battere: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
-Sul branch, non in `main`: registro dei log, generatore di reti e H2, la tolleranza delle combinazioni. **H2 non si unisce finché non smette di rifiutare
-casi veri su 2020 e 2021.** Poi: ordini parziali (96,5), tempo su 2019-2021, consegna del PDC 2027 entro l'8 gennaio.
+**Da qui si riparte** (2026-12-25, sera): sul branch, da unire, ci sono i percorsi che ricordano (H8), le combinazioni corrette (H2), la cautela sulla
+sorpresa (H9), i due nuovi log chiusi della simulazione e il pacchetto per il PDC 2027. Numeri e ipotesi: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
+F: 2016 98,4 · 2017 **97,3** · 2019 **97,0** · 2020 99,7 · 2021 98,8 · 2022 98,8 · 2025 metà B 99,7. Le tabelle qui sotto sono precedenti.
+Poi: 2017 e 2019, tempo sotto i 4 s, 2025 intero sul prodotto, consegna entro l'8 gennaio (scrive Sohayb a Eric Verbeek).
 
 Branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e negativi almeno al 98% su **tutte** le edizioni del Process
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**

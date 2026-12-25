@@ -26,8 +26,11 @@ Modello:
 - Generatore di reti che non sono blocchi: automi 99,0, reti 98,4, ordini parziali 96,5 (40 processi ognuno, semi di sviluppo).
 - Iterazioni: H2 tolleranza delle combinazioni, 2017 96,1 → 97,3 ma 2021 98,2 → 97,8, riaperta; H3 soglia «mai», scartata; H4 occorrenze, sospesa.
 - Test: 1.725 di `tests/eventlog` passati con H2. Nessuna modifica visibile al cliente.
-- Decisione aperta per Sohayb: se i due log aperti restano prova della simulazione.
-- Prossimo passo: i casi veri che H2 rifiuta sul 2021, poi gli ordini parziali.
+- Decisione di Sohayb: i due log aperti sono sostituiti con due mai toccati, SHP e Techmaster dell'Università di Siviglia, congelati (`PROTOCOL.md` § 15).
+- Consegna del PDC 2027: pacchetto Windows con `Discover.bat` e `Classify.bat` (`packaging/pdc2027/`), provato in CI su Windows con gli stessi punteggi.
+- H8, percorsi che ricordano da dove si arriva, e H9, cautela sul limite di sorpresa: `DISCOVERY-RESEARCH.md`. Sopra 98 su 2016, 2020, 2021, 2022 e 2025;
+  restano 2017 (97,3) e 2019 (97,0), dove decidono pochi casi per log.
+- Prossimo passo: 2017 e 2019, tempo su 2020, 2021 e 2025, ordini parziali.
 
 ## 2026-12-25 — KD-M0, M1, M2: banco di misura della Knowledge Discovery — fatto
 

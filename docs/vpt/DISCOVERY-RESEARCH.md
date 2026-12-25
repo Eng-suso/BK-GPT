@@ -74,12 +74,17 @@ Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma s
 | # | Errore | Ipotesi | Sviluppo | Conferma | Decisione |
 |---|---|---|---|---|---|
 | H1 | 2025: con rami paralleli un caso strano non spicca | La rarità si legge ramo per ramo | metà A | 2025 intero 98,0 → 98,6 (comprende altre modifiche) | tenuta |
-| H2 | Generati con errori e scelte legate: 90,3 | La regola è provata ma si spegne: i casi alterati dell'esame non la violano mai. A pari valore resta, e in un log con errori pochi casi contrari sono errori | semi 4000–4039: 96,2 → 98,4; A 2017: 97,3 → 99,1; A 2021: 98,2 → 98,1 | B 2020: 99,0 → 99,2; B 2021: 98,5 → 98,9; 2016, 2017, 2019 uguali; semi 9000–9059: 98,8 → 98,9 | **riaperta, non va in `main`**: sul prodotto rifiuta casi veri (sotto) |
+| H2 | Generati con errori e scelte legate: 90,3 | La regola è provata ma si spegne: i casi alterati dell'esame non la violano mai. A pari valore resta, e in un log con errori pochi casi contrari sono errori | semi 4000–4039: 96,2 → 98,4; A 2017: 97,3 → 99,1; A 2021: 98,2 → 98,1 | B 2020: 99,0 → 99,2; B 2021: 98,5 → 98,9; 2016, 2017, 2019 uguali; semi 9000–9059: 98,8 → 98,9 | tenuta, dopo le tre correzioni sotto |
 | H2b | come H2 | Tolleranza doppia o quadrupla | A 2021: 97,4 e 95,4 | | scartata |
 | H2c | come H2 | A pari valore solo la soglia più severa | A 2017: 97,3, nessun guadagno | | scartata |
 | H2d | come H2 | Imparare le combinazioni dai soli casi che il disegno ammette | semi 4000–4039: 96,6 come senza | | scartata: più codice, nessun guadagno |
 | H3 | Reti: con errori nel log passano casi sbagliati | Gli errori superano la soglia «mai» delle combinazioni (2%): alzarla a 5, 10, 20% | ordini parziali 96,5 → 96,6 / 96,3 / 96,3; reti 98,4 → 98,5 / 98,5 / 98,2; automi 99,0 → 99,1 / 99,0 / 98,9 | | scartata |
 | H4 | Reti e alberi: con doppioni passano casi sbagliati | Distinguere la prima e la seconda volta della stessa attività nelle combinazioni | semi 0–39: alberi 97,9 → 98,5, reti 98,4 → 98,6, altre uguali; PDC metà A: 2016, 2017, 2019 uguali, 2020 98,6 → 98,7, 2021 98,1 → 97,9 | semi 9100–9139: alberi 98,8 → 99,1, ordini parziali 96,2 → 96,3, altre uguali | sospesa: il guadagno sui generati si conferma ma sul PDC è nullo, e imparare passa da 0,6 a 2,0 s sul 2020. Si riprende se costa meno |
+| H7 | Test: casi sbagliati contati come giusti | Chi rompe un'abitudine provata vale almeno una correzione | A 2025: +0,02 | | scartata |
+| H8 | 2025: in 9 voti sbagliati su 10 il disegno ammette ciò che dipende da passi lontani | Un nodo del percorso si divide in copie quando, secondo la provenienza, un seguito atteso almeno 16 volte non capita mai (`memory_paths.py`) | i 18 log peggiori di A: 96,5 → 97,8 | B 2025, 25 log: 99,07 → **99,66** | **tenuta** |
+| H8b | 2020: con le copie passano più casi sbagliati | Ricordare può solo restringere: un passaggio fra copie vale se vale fra i nodi, e le copie nate da errori spariscono | 2020: 99,3 → 99,7; copie da 58 a 36 nodi | 2021: 98,7 → 98,8; 2022: 97,1 → 98,8 | **tenuta** |
+| H8c | come H8b | Tenere le copie solo se l'esame interno migliora | B 2025 torna a 99,07: gli alterati cambiano un passo solo e non vedono i legami lontani | | scartata |
+| H9 | `pdc2021_0010012`: 30 casi veri rifiutati per 0,003 di vantaggio | Il limite alla sorpresa si tiene solo se supera un errore standard (Breiman, 1984); le regole provate restano | 86,1 → 99,6; 2020 senza la seconda parte perdeva 2 punti su due log | altre uguali | **tenuta** |
 
 **H2 sul prodotto**, stessi log prima e dopo (`ed738d43` → `9d10bd4d`):
 
@@ -103,6 +108,24 @@ sul prodotto. Prossima prova: capire quali casi veri rifiuta su `pdc2021_1110111
 
 Laboratorio, F con un gruppo → con tre: metà A 2016 96,7 → 99,3, 2019 95,4 → 96,7, 2021 98,6 → 98,1, altre uguali; metà B 2019 97,0 → 97,4,
 2020 99,2 → 99,4, 2021 98,9 → 98,7, altre uguali. **Una differenza sotto mezzo punto su dieci log non è un segnale.**
+
+## Percorsi che ricordano: prima e dopo
+
+Stessi log, stesso esame, F. «Prima» è `aed1e883` misurato sul prodotto; «dopo» è `942ee4bf`, misurato con le stesse funzioni del prodotto, senza server.
+
+| Edizione | Log | Prima | Dopo | P | N |
+|---|---:|---:|---:|---:|---:|
+| 2016 | 10 | 98,4 | 98,4 | 97,0 | 100,0 |
+| 2017 | 10 | 97,3 | 97,3 | 99,0 | 96,0 |
+| 2019 | 10 | 97,3 | 97,0 | 97,1 | 97,1 |
+| 2020 | 17 | 99,5 | 99,7 | 99,9 | 99,5 |
+| 2021 | 21 | 98,6 | 98,8 | 98,8 | 98,8 |
+| 2022 | 11 | 97,1 | 98,8 | 98,8 | 98,8 |
+| 2025 A, i 18 peggiori | 18 | 96,5 | 97,8 | 97,8 | 97,8 |
+| 2025 B, uno su tre | 25 | 99,1 | 99,7 | 99,7 | 99,6 |
+
+Il campione del 2022 deve quasi tutto a un log (`pdc2022_1100014`, 81 → 99). Con attività in comune fra due rami le correzioni si contano ora
+esatte quasi sempre (`sharing.py`): prima erano una stima per eccesso.
 
 ## Prima misura fuori dalla forma che DeliR sa disegnare
 
