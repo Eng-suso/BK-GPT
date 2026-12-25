@@ -9,8 +9,9 @@ Non conosce fatture ne' consegne: riceve due elenchi di valori e una tolleranza.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from itertools import combinations
 from math import fsum
 
@@ -24,6 +25,8 @@ ROUNDING = 0.005
 
 #: Posizioni dei documenti: (precedenti, successivi).
 Group = tuple[tuple[int, ...], tuple[int, ...]]
+#: Il lato e la posizione.
+_Document = tuple[int, int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,52 +55,48 @@ def match_amounts(firsts: Sequence[float], seconds: Sequence[float], tolerance: 
     """Gli abbinamenti che i valori dimostrano. Le posizioni assenti dalla risposta non tornano con niente."""
     if not firsts or not seconds or max(len(firsts), len(seconds)) > MAX_PER_SIDE or min(*firsts, *seconds) <= 0:
         return AmountMatch()
+    groups: set[Group] = {((*ones,), (whole,)) for whole, ones in _sums(firsts, seconds, tolerance)}
+    groups |= {((whole,), (*others,)) for whole, others in _sums(seconds, firsts, tolerance)}
     # Prima si prova a far tornare tutto: una sola ripartizione completa e' la prova piu' forte.
-    for solutions in (_covers(firsts, seconds, tolerance, second_is_whole=True), _covers(seconds, firsts, tolerance, second_is_whole=False)):
-        if solutions:
-            return _judge(solutions, firsts, seconds)
-    return _partial(firsts, seconds, tolerance)
+    solutions = _covers(groups, len(firsts), len(seconds))
+    if solutions is None:
+        return _undecided([(tuple(range(len(firsts))), tuple(range(len(seconds))))], firsts, seconds)
+    return _judge(solutions, firsts, seconds) if solutions else _partial(groups, firsts, seconds)
 
 
-@dataclass(slots=True)
-class _Search:
-    parts: Sequence[float]
-    wholes: Sequence[float]
-    limits: list[float]
-    chosen: list[int] = field(default_factory=list)
-    found: list[tuple[int, ...]] = field(default_factory=list)
-    attempts: int = 0
-
-    def run(self, sums: list[float]) -> None:
-        if len(self.found) >= MAX_SOLUTIONS or self.attempts > MAX_ATTEMPTS:
-            return
-        self.attempts += 1
-        if len(self.chosen) == len(self.parts):
-            if all(abs(total - whole) <= limit for total, whole, limit in zip(sums, self.wholes, self.limits, strict=True)):
-                self.found.append(tuple(self.chosen))
-            return
-        part = self.parts[len(self.chosen)]
-        for index, (total, whole, limit) in enumerate(zip(sums, self.wholes, self.limits, strict=True)):
-            if total + part <= whole + limit:
-                self.chosen.append(index)
-                self.run([*sums[:index], total + part, *sums[index + 1:]])
-                self.chosen.pop()
-
-
-def _covers(parts: Sequence[float], wholes: Sequence[float], tolerance: Tolerance, *, second_is_whole: bool) -> list[frozenset[Group]]:
-    """Tutti i modi di dividere ``parts`` fra ``wholes`` in cui ogni somma torna; vuoto se nessuno o troppi da provare."""
-    limits = [tolerance.of(whole) for whole in wholes]
-    if len(parts) < len(wholes) or abs(fsum(parts) - fsum(wholes)) > fsum(limits):
+def _covers(groups: set[Group], firsts: int, seconds: int) -> list[frozenset[Group]] | None:
+    """Tutti i modi di far tornare ogni documento, mescolando uno a molti e molti a uno; ``None`` se sono troppi da provare."""
+    by_document: dict[_Document, list[tuple[Group, frozenset[_Document]]]] = defaultdict(list)
+    for group in sorted(groups):
+        documents = _documents(group)
+        for document in documents:
+            by_document[document].append((group, documents))
+    every = [*((0, position) for position in range(firsts)), *((1, position) for position in range(seconds))]
+    if any(document not in by_document for document in every):
         return []
-    search = _Search(parts, wholes, limits)
-    search.run([0.0] * len(wholes))
-    if search.attempts > MAX_ATTEMPTS:
-        return []
-    solutions: list[frozenset[Group]] = []
-    for chosen in search.found:
-        groups: list[Group] = [(tuple(part for part, index in enumerate(chosen) if index == whole), (whole,)) for whole in range(len(wholes))]
-        solutions.append(frozenset(group if second_is_whole else (group[1], group[0]) for group in groups))
-    return solutions
+    # Dal documento che ha meno possibilita': si scartano prima le strade che non portano a niente.
+    every.sort(key=lambda document: len(by_document[document]))
+    found: list[frozenset[Group]] = []
+    attempts = 0
+
+    def run(chosen: tuple[Group, ...], covered: frozenset[_Document]) -> None:
+        nonlocal attempts
+        attempts += 1
+        if len(found) >= MAX_SOLUTIONS or attempts > MAX_ATTEMPTS:
+            return
+        if (following := next((document for document in every if document not in covered), None)) is None:
+            found.append(frozenset(chosen))
+            return
+        for group, documents in by_document[following]:
+            if not documents & covered:
+                run((*chosen, group), covered | documents)
+
+    run((), frozenset())
+    return found if attempts <= MAX_ATTEMPTS else None
+
+
+def _documents(group: Group) -> frozenset[_Document]:
+    return frozenset((side, position) for side in (0, 1) for position in group[side])
 
 
 def _judge(solutions: list[frozenset[Group]], firsts: Sequence[float], seconds: Sequence[float]) -> AmountMatch:
@@ -126,10 +125,8 @@ def _undecided(groups: Sequence[Group], firsts: Sequence[float], seconds: Sequen
     return AmountMatch(by_order=tuple(by_order), ambiguous=tuple(ambiguous))
 
 
-def _partial(firsts: Sequence[float], seconds: Sequence[float], tolerance: Tolerance) -> AmountMatch:
+def _partial(groups: set[Group], firsts: Sequence[float], seconds: Sequence[float]) -> AmountMatch:
     """Non torna tutto: si tengono i gruppi che tornano e che nessun altro gruppo contende."""
-    groups: set[Group] = {((*ones,), (whole,)) for whole, ones in _sums(firsts, seconds, tolerance)}
-    groups |= {((whole,), (*others,)) for whole, others in _sums(seconds, firsts, tolerance)}
     certain: list[Group] = []
     contested: list[Group] = []
     for bundle in _bundles(groups):
@@ -155,9 +152,9 @@ def _sums(parts: Sequence[float], wholes: Sequence[float], tolerance: Tolerance)
 
 def _bundles(groups: set[Group]) -> list[list[Group]]:
     """I gruppi che si contendono almeno un documento stanno insieme."""
-    bundles: list[tuple[set[tuple[int, int]], list[Group]]] = []
+    bundles: list[tuple[frozenset[_Document], list[Group]]] = []
     for group in sorted(groups):
-        documents = {(side, position) for side in (0, 1) for position in group[side]}
+        documents = _documents(group)
         members = [group]
         apart = []
         for known, bundle in bundles:
