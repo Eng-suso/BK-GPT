@@ -5,44 +5,44 @@
    "values": {
     "case_attributes": "3427 casi",
     "quality": {
-     "rows_read": 19476,
-     "events": 19466,
-     "cases": 3427,
      "activities": 20,
-     "resources": 84,
-     "period_start": "2018-01-02T11:02:00+00:00",
-     "period_end": "2019-01-17T13:40:00+00:00",
+     "cases": 3427,
+     "events": 19466,
      "events_without_start": 19466,
      "issues": [
       {
        "code": "cut_at_end",
-       "message": "Casi probabilmente ancora aperti alla fine dell'estrazione: tenuti.",
        "count": 43,
+       "excludes_rows": false,
+       "message": "Casi probabilmente ancora aperti alla fine dell'estrazione: tenuti.",
        "rows": [
         1052,
         1690,
         3475,
         7443,
         7495
-       ],
-       "excludes_rows": false
+       ]
       },
       {
        "code": "duplicate_event",
-       "message": "Righe uguali in ogni colonna: tenuta una sola.",
        "count": 10,
+       "excludes_rows": true,
+       "message": "Righe uguali in ogni colonna: tenuta una sola.",
        "rows": [
         2861,
         2898,
         2950,
         3023,
         4262
-       ],
-       "excludes_rows": true
+       ]
       }
      ],
-     "usual_start": "2018-01-02T11:02:00+00:00",
-     "usual_end": "2019-01-17T13:40:00+00:00"
+     "period_end": "2019-01-17T13:40:00+00:00",
+     "period_start": "2018-01-02T11:02:00+00:00",
+     "resources": 84,
+     "rows_read": 19476,
+     "usual_end": "2019-01-17T13:40:00+00:00",
+     "usual_start": "2018-01-02T11:02:00+00:00"
     }
    }
   },
@@ -2847,7 +2847,7 @@
    }
   },
   "drawing": {
-   "sha256": "8e1d324624b13af7020eb78d6a77266690e53f85a18a1247b50d8585b166ead7",
+   "sha256": "83f429671984bbc8e0cf24816a5e65438ec68d334b33f5e13a76628a2444d568",
    "values": {
     "block": {
      "kind": "sequence",
@@ -3566,27 +3566,27 @@
   }
  },
  "run": {
-  "commit": "76569d10148c2cdef347b665bda2db10af1a4d5d",
+  "commit": "5d17302651105d14ac8f5fa14cc1f292945bf2e4",
   "engine_changes": false,
-  "ran_at": "2026-12-24T19:49:10+00:00",
+  "ran_at": "2026-12-25T09:28:17+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 219,
+  "peak_mb": 226,
   "seconds": {
    "read": 0.07,
-   "map": 0.15,
+   "map": 0.16,
    "mapping": 0.0,
-   "kpi": 0.09,
-   "comparisons": 0.08,
+   "kpi": 0.08,
+   "comparisons": 0.09,
    "timings": 0.04,
-   "diagnostics": 0.45,
-   "documents": 0.12,
-   "rules": 0.15,
-   "codes": 0.04,
-   "groups": 0.54,
-   "drawing": 1.04
+   "diagnostics": 0.14,
+   "documents": 0.4,
+   "rules": 0.12,
+   "codes": 0.03,
+   "groups": 0.66,
+   "drawing": 0.75
   }
  }
 }
