@@ -46,7 +46,7 @@ def with_memory(walks: Counter[Walk], nodes: int) -> tuple[list[int], dict[Walk,
             node_of.append(node_of[copy])
     # Dividendo piu' avanti, una copia di prima puo' restare senza casi.
     used, place = np.unique(visits.copy, return_inverse=True)
-    ends = np.cumsum([len(walk) for walk in walks])
+    ends: NDArray[np.int64] = np.cumsum([len(walk) for walk in walks])
     copies = place.tolist()
     return [node_of[copy] for copy in used.tolist()], {
         walk: tuple(copies[end - len(walk):end]) for walk, end in zip(walks, ends.tolist(), strict=True)
@@ -59,9 +59,9 @@ class _Visits:
     def __init__(self, walks: Counter[Walk], nodes: int) -> None:
         self.copy = np.array([node for walk in walks for node in walk])
         self._origin = np.array([origin for walk in walks for origin in (_BEGIN, *walk[:-1])])
-        self._times = np.repeat(np.array(list(walks.values()), float), [len(walk) for walk in walks])
+        self._times: NDArray[np.float64] = np.repeat(np.array(list(walks.values()), float), [len(walk) for walk in walks])
         #: Il posto della visita dopo, nello stesso caso; ``-1`` se e' l'ultima.
-        last = np.cumsum([len(walk) for walk in walks]) - 1
+        last: NDArray[np.int64] = np.cumsum([len(walk) for walk in walks]) - 1
         self._next = np.arange(1, len(self.copy) + 1)
         self._next[last] = -1
         #: Ogni seguito ha una colonna: quanti nodi avanti, e quale nodo. L'ultima di ogni gruppo e' la fine, poi c'e' il vuoto.
@@ -71,7 +71,7 @@ class _Visits:
             beyond = (*walk, nodes, *(nodes + 1,) * _AHEAD)
             ahead += [beyond[at + 1:at + 1 + _AHEAD] for at in range(len(walk))]
         self._ahead = np.array(ahead) + np.arange(_AHEAD) * (nodes + 2)
-        self._empty = nodes + 1 + np.arange(_AHEAD) * (nodes + 2)
+        self._empty: NDArray[np.int64] = nodes + 1 + np.arange(_AHEAD) * (nodes + 2)
 
     def origins_apart(self, copy: int) -> list[list[int]]:
         """Le provenienze di una copia: insieme quelle con lo stesso seguito, le piu' frequenti davanti."""

@@ -28,7 +28,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import combinations, pairwise
-from math import inf, lgamma, nextafter
+from math import inf, lgamma, nextafter, sqrt
 from typing import Any, Literal
 
 from backend.eventlog.discovery import (
@@ -99,6 +99,8 @@ def adaptive_with(log: Counter[Trace], share: float) -> Block:
 # --------------------------------------------------------------------------- #
 # Quale quota, e quali attivita' stanno in piu' punti
 # --------------------------------------------------------------------------- #
+#: Quante deviazioni sopra gli errori attesi perche' un passaggio di una copia non sia un errore.
+_MARGIN = 3
 
 
 @dataclass(frozen=True)
@@ -340,18 +342,24 @@ class _AdaptiveMiner:
     def _links(self, passages: Counter[_Link], parts: _Parts) -> tuple[tuple[int | None, int | None, int], ...]:
         """I passaggi non rari, piu' i piu' frequenti che servono perche' ogni nodo stia su una strada intera.
 
-        Raro rispetto a tutte le copie di un nodo: in una copia sola, che si visita poco, anche un errore sembra frequente.
+        Una copia si visita poco, e anche un errore solo sembra frequente: li' un passaggio deve superare gli errori
+        attesi con un margine. Non serve mai piu' di quanto si chiede al nodo intero. Gli arrivi si contano sempre sul
+        nodo intero: una copia nasce proprio dalla sua provenienza, e ogni passaggio che ci arriva sembra frequente.
         """
         of: dict[int | None, frozenset[str] | None] = {None: None, **dict(enumerate(parts))}
-        leaving: Counter[frozenset[str] | None] = Counter()
+        leaving: Counter[int | None] = Counter()
+        leaving_all: Counter[frozenset[str] | None] = Counter()
         arriving: Counter[frozenset[str] | None] = Counter()
         for (begin, end), times in passages.items():
-            leaving[of[begin]] += times
+            leaving[begin] += times
+            leaving_all[of[begin]] += times
             arriving[of[end]] += times
-        kept = {
-            (begin, end) for (begin, end), times in passages.items()
-            if times >= self.share * min(leaving[of[begin]], arriving[of[end]])
-        }
+
+        def rare(begin: int | None, end: int | None, times: int) -> bool:
+            errors = self.share * min(leaving[begin], arriving[of[end]])
+            return times < min(errors + _MARGIN * sqrt(errors), self.share * min(leaving_all[of[begin]], arriving[of[end]]))
+
+        kept = {link for link, times in passages.items() if not rare(*link, times)}
         for near, far in ((0, 1), (1, 0)):
             while missing := set(range(len(parts))) - _touched(kept, near):
                 reached = _touched(kept, near) | {None}
