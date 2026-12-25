@@ -20,6 +20,9 @@ import {
   apiRestoreBpmnVersionSchema,
 } from "./workspace";
 import { handoffContentSchema } from "@/features/projects/handoffContents";
+import {
+  tidyColumnSchema, tidyOriginSchema, tidyRowSchema, tidyRowsSchema, tidySchema, tidyUnplacedSchema,
+} from "@/features/projects/sourceTidy";
 import { apiIdentitySchema } from "@/features/identity/api";
 import { apiAuthConfigSchema } from "@/lib/authConfig";
 
@@ -55,6 +58,12 @@ const SCHEMA_BY_COMPONENT: Record<string, ZodType> = {
   ClaimRelationSide: apiRelationSideSchema,
   RelationDecisionResponse: apiRelationDecisionSchema,
   SourceClaimResponse: apiSourceClaimSchema,
+  TidyColumnResponse: tidyColumnSchema,
+  TidyOriginResponse: tidyOriginSchema,
+  TidyResponse: tidySchema,
+  TidyRowResponse: tidyRowSchema,
+  TidyRowsResponse: tidyRowsSchema,
+  TidyUnplacedResponse: tidyUnplacedSchema,
   ProjectDecisionResponse: apiProjectDecisionSchema,
   BpmnModelResponse: apiBpmnModelSchema,
   BpmnVersionResponse: apiBpmnVersionSchema,

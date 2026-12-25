@@ -775,5 +775,103 @@
       "nameHint": "Con il nome di un oggetto esistente i due oggetti si unificano.",
       "save": "Salva"
     }
+  },
+  "tidy": {
+    "heading": "Tabella ordinata",
+    "intro": "Per i file usati come diario: tutte le annotazioni in un’unica tabella, ognuna con il riferimento alla cella di origine.",
+    "start": "Riordina in tabella",
+    "again": "Riordina di nuovo",
+    "open": "Apri tabella",
+    "download": "Scarica Excel",
+    "loading": "Caricamento della tabella…",
+    "loadFailed": "Impossibile caricare la tabella. Riprova.",
+    "pending": "Riordino in corso. Per i file lunghi può richiedere alcuni minuti.",
+    "paused": "Riordino in attesa: limite di utilizzo giornaliero raggiunto. Riprende automaticamente.",
+    "failed": "Riordino non riuscito",
+    "requestFailed": "Avvio del riordino non riuscito. Riprova.",
+    "downloadFailed": "Download non riuscito. Riprova.",
+    "saveFailed": "Salvataggio non riuscito. Riprova.",
+    "rows_one": "{{count}} riga",
+    "rows_other": "{{count}} righe",
+    "cells_one": "{{count}} cella",
+    "cells_other": "{{count}} celle",
+    "toCheck_one": "{{count}} da verificare",
+    "toCheck_other": "{{count}} da verificare",
+    "unplaced_one": "{{count}} cella non riportata",
+    "unplaced_other": "{{count}} celle non riportate",
+    "request": {
+      "title": "Riordina in tabella",
+      "description": "L’intero file viene letto e riportato in una tabella modificabile. Il file originale non cambia.",
+      "submit": "Riordina",
+      "columns": "Colonne",
+      "columnsHint": "Facoltative. Senza indicazioni, DeliR propone le colonne in base al contenuto.",
+      "columnPlaceholder": "Es. Ore perse",
+      "addColumn": "Aggiungi colonna",
+      "removeColumn": "Rimuovi colonna",
+      "proposed": "Colonne proposte da DeliR",
+      "replaces": "Le correzioni verranno sostituite",
+      "replacesDetail_one": "La nuova tabella sostituisce quella attuale, compresa {{count}} riga corretta o rimossa.",
+      "replacesDetail_other": "La nuova tabella sostituisce quella attuale, comprese {{count}} righe corrette o rimosse."
+    },
+    "view": {
+      "label": "Righe mostrate",
+      "kept": "Tutte le righe",
+      "to_check": "Da verificare",
+      "removed": "Rimosse",
+      "unplaced": "Celle non riportate"
+    },
+    "empty": {
+      "kept": "Nessuna riga in tabella.",
+      "to_check": "Nessun valore da verificare.",
+      "removed": "Nessuna riga rimossa.",
+      "unplaced": "Tutte le celle del file sono riportate in tabella."
+    },
+    "number": "N.",
+    "cell": "Cella",
+    "text": "Testo",
+    "addRow": "Aggiungi riga",
+    "removeRow": "Rimuovi riga",
+    "restore": "Ripristina",
+    "restored": "Riga ripristinata.",
+    "rowSaved": "Riga salvata.",
+    "rowAdded": "Riga aggiunta in fondo alla tabella.",
+    "rowRemoved": "Riga rimossa. È recuperabile da «Rimosse».",
+    "row": {
+      "title": "Riga {{number}}",
+      "description": "Al salvataggio i valori risultano verificati.",
+      "newDescription": "La riga viene aggiunta in fondo alla tabella, senza cella di origine."
+    },
+    "columns": "Colonne",
+    "columnsDescription": "I titoli compaiono nella tabella e nel file scaricato.",
+    "columnLabel": "Colonna {{number}} · {{kind}}",
+    "columnsSaved": "Colonne salvate.",
+    "kind": {
+      "text": "Testo",
+      "date": "Data",
+      "number": "Numero"
+    },
+    "confirmHeading": "Valori da verificare per motivo",
+    "confirmAll": "Conferma tutti",
+    "confirmed": "Valori confermati.",
+    "leftOut_one": "{{count}} cella non letta",
+    "leftOut_other": "{{count}} celle non lette",
+    "leftOutDetail": "Il file supera la dimensione massima. Dividerlo in più file per riordinarlo tutto.",
+    "doubt": {
+      "reworded": "Testo diverso dalla cella",
+      "number_missing": "Numero non presente nella cella",
+      "not_a_number": "Valore non numerico",
+      "date_missing": "Giorno non presente nella cella",
+      "date_completed": "Mese o anno dedotti",
+      "weekday_mismatch": "Giorno della settimana non corrispondente",
+      "not_a_date": "Data incompleta"
+    },
+    "problem": {
+      "tooMany": "Indicare al massimo {{max}} colonne.",
+      "titleTooLong": "I titoli possono avere al massimo {{max}} caratteri.",
+      "titleRequired": "Tutte le colonne devono avere un titolo.",
+      "sameTitle": "Due colonne hanno lo stesso titolo.",
+      "number": "{{column}}: indicare un numero.",
+      "emptyRow": "Compilare almeno una colonna."
+    }
   }
 }

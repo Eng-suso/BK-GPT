@@ -285,6 +285,90 @@
         "superseded": "boolean"
       }
     },
+    "TidyColumnResponse": {
+      "required": [
+        "key",
+        "kind",
+        "title"
+      ],
+      "properties": {
+        "key": "string",
+        "kind": "enum:text|date|number",
+        "title": "string"
+      }
+    },
+    "TidyOriginResponse": {
+      "required": [
+        "ref",
+        "text"
+      ],
+      "properties": {
+        "ref": "string",
+        "text": "string"
+      }
+    },
+    "TidyResponse": {
+      "required": [
+        "available",
+        "status"
+      ],
+      "properties": {
+        "available": "boolean",
+        "columns": "TidyColumnResponse[]",
+        "doubts": "object",
+        "edited": "integer",
+        "error": "string?",
+        "left_out": "integer",
+        "paused": "boolean",
+        "removed": "integer",
+        "rows": "integer",
+        "status": "enum:none|pending|done|failed",
+        "titles": "string[]",
+        "to_check": "integer",
+        "unplaced": "integer",
+        "updated_at": "string?"
+      }
+    },
+    "TidyRowResponse": {
+      "required": [
+        "doubts",
+        "edited",
+        "id",
+        "number",
+        "origins",
+        "removed",
+        "values"
+      ],
+      "properties": {
+        "doubts": "object",
+        "edited": "boolean",
+        "id": "integer",
+        "number": "integer",
+        "origins": "object",
+        "removed": "boolean",
+        "values": "object"
+      }
+    },
+    "TidyRowsResponse": {
+      "required": [
+        "rows",
+        "total"
+      ],
+      "properties": {
+        "rows": "TidyRowResponse[]",
+        "total": "integer"
+      }
+    },
+    "TidyUnplacedResponse": {
+      "required": [
+        "cells",
+        "total"
+      ],
+      "properties": {
+        "cells": "TidyOriginResponse[]",
+        "total": "integer"
+      }
+    },
     "ProjectDecisionResponse": {
       "required": [
         "id",
