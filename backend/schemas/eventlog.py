@@ -319,6 +319,11 @@ class EventLogConformanceResponse(BaseModel):
     cases: int
     fitting_cases: int
     fitting_share: float
+    # Casi fuori dal disegno solo per attivita' che lui non riporta, e quanti eventi sono di quelle attivita':
+    # `fitness` misura solo i passi disegnati.
+    only_unmodeled_cases: int
+    events: int
+    unmodeled_events: int
     deviations: list[ConformanceDeviationResponse]
     variants: list[ConformanceVariantResponse]
     unmodeled_activities: dict[str, int]

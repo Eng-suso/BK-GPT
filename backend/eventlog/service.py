@@ -564,6 +564,9 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
         cases=result.cases,
         fitting_cases=result.fitting_cases,
         fitting_share=result.fitting_share,
+        only_unmodeled_cases=result.only_unmodeled_cases,
+        events=result.events,
+        unmodeled_events=result.unmodeled_events,
         deviations=[
             ConformanceDeviationResponse(
                 element_id=d.element_id,

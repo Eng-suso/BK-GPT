@@ -14,6 +14,9 @@ export const CONFORMANCE: Conformance = {
   cases: 10,
   fitting_cases: 7,
   fitting_share: 0.7,
+  only_unmodeled_cases: 0,
+  events: 60,
+  unmodeled_events: 0,
   deviations: [
     { element_id: "T2", name: "Approvazione CFO", executed_out_of_order: 0, left_waiting: 3, cases_affected: 3 },
     { element_id: "T3", name: "Emissione ordine", executed_out_of_order: 3, left_waiting: 0, cases_affected: 3 },

@@ -267,8 +267,13 @@ class VariantConformance:
     unmodeled: tuple[str, ...]
 
     @property
+    def fits_drawn_steps(self) -> bool:
+        """I passi che il disegno ha sono nell'ordine giusto; di quelli che non ha non dice niente."""
+        return self.missing == 0 and self.remaining == 0
+
+    @property
     def fits(self) -> bool:
-        return self.missing == 0 and self.remaining == 0 and not self.unmodeled
+        return self.fits_drawn_steps and not self.unmodeled
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,6 +329,12 @@ class ConformanceResult:
     precision: Precision | None
     cases: int
     fitting_cases: int
+    #: Casi fuori dal disegno solo perche' contengono attivita' che lui non riporta: per un disegno semplificato
+    #: e' l'effetto della semplificazione, non un errore di chi lavora.
+    only_unmodeled_cases: int
+    #: Eventi dei casi replicati, e quanti sono di attivita' senza elemento: ``fitness`` li salta.
+    events: int
+    unmodeled_events: int
     variants: tuple[VariantConformance, ...]
     deviations: tuple[ElementDeviation, ...]
     #: Attivita' del log senza elemento nel modello, con il numero di casi.
@@ -957,7 +968,7 @@ def check_conformance(
     replayed: Counter[tuple[str, ...]] = Counter()
     finished: set[tuple[str, ...]] = set()
     totals = [0, 0, 0, 0]
-    fitting = 0
+    fitting = only_unmodeled = events = unmodeled_events = 0
     warnings = list(net.warnings)
     off_process = sorted(activity for activity, element in mapping.items() if element and element not in known)
     if off_process:
@@ -980,6 +991,10 @@ def check_conformance(
             affected_cases[element] += cases
         if variant.fits:
             fitting += cases
+        elif variant.fits_drawn_steps:
+            only_unmodeled += cases
+        events += len(activities) * cases
+        unmodeled_events += (len(activities) - len(elements)) * cases
         for index, value in enumerate((variant.produced, variant.consumed, variant.missing, variant.remaining)):
             totals[index] += value * cases
 
@@ -1006,6 +1021,9 @@ def check_conformance(
         precision=measure_precision(net, replayed.items()),
         cases=replayed_cases,
         fitting_cases=fitting,
+        only_unmodeled_cases=only_unmodeled,
+        events=events,
+        unmodeled_events=unmodeled_events,
         variants=tuple(results),
         deviations=deviations,
         unmodeled_activities=dict(unmodeled_cases.most_common()),

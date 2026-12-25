@@ -88,6 +88,7 @@ const GROUP_VALIDATION = { ...VALIDATION, replications: 2, simulatedCases: [280,
 /** Token replay del server (CONF-01): un caso su tre salta l'approvazione. */
 const CONFORMANCE = {
   event_log: ANALYSIS.event_log, bpmn_version_id: 1, mapping_bpmn_version_id: 1,
+  only_unmodeled_cases: 0, events: 60, unmodeled_events: 0,
   fitness: 0.94, precision: { value: 0.9, allowed: 10, unused: 1, unused_paths: [{ after: null, element_id: "B", name: "Approva richiesta", cases: 1 }] }, cases: 3, fitting_cases: 2, fitting_share: 2 / 3,
   deviations: [{ element_id: "B", name: "Approva richiesta", executed_out_of_order: 0, left_waiting: 1, cases_affected: 1 }],
   variants: [
@@ -529,7 +530,7 @@ test("import results: what the log cannot tell is not measurable, and doubtful e
 test("conformance: how long finished cases take with a step the design lacks", async ({ page }, testInfo) => {
   await fixture(page, [ANALYSIS.event_log]);
   await page.route("http://127.0.0.1:8000/v1/workspace/event-logs/elog_e2e/conformance", (route) => route.fulfill({ json: {
-    ...CONFORMANCE, cases: 3427, fitting_cases: 1907, fitting_share: 1907 / 3427,
+    ...CONFORMANCE, cases: 3427, fitting_cases: 1907, fitting_share: 1907 / 3427, only_unmodeled_cases: 412, events: 20115, unmodeled_events: 1630,
     unmodeled_activities: { "Sblocca pagamento": 859, "Annulla fattura registrata": 87, "Riattiva ordine": 2 },
     step_impacts: [
       { activity: "Sblocca pagamento", cases_with: 851, cases_without: 2427, typical_with: 105.7 * 86400, typical_without: 84 * 86400 },
