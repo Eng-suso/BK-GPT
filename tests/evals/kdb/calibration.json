@@ -1,0 +1,735 @@
+{
+ "what": "Attivita' disegnate da una persona e la stessa attivita' nel riferimento, allineate leggendo i due modelli prima di misurare qualunque motore. 'ambiguous': coppie che due lettori onesti potrebbero giudicare diversamente, escluse dal conto.",
+ "labelled_by": "Claude, 2026-12-25; da ricontrollare da una persona",
+ "source": "Mangler, Klievtsova, CC BY 4.0, https://doi.org/10.5281/zenodo.7783492; riferimenti PMo, CC BY 4.0, https://doi.org/10.5281/zenodo.15857589",
+ "cases": [
+  {
+   "family": "pmo:31",
+   "model": "mangler:G_g03/3",
+   "human": [
+    "click link in the confirmation mail",
+    "create account",
+    "enter IBAN and BIC",
+    "enter account information",
+    "enter credit card information",
+    "enter name",
+    "log into game",
+    "receive confirmation and selfies of character",
+    "receive confirmation mail",
+    "select class of character",
+    "select payment method",
+    "select race of character",
+    "select realm of character",
+    "thinking about character names"
+   ],
+   "reference": [
+    "Check if active WoW subscription exists",
+    "Check if battle.net account exists",
+    "Confirm registration via email link",
+    "Create battle.net account",
+    "Create character names",
+    "Enter BIC",
+    "Enter IBAN",
+    "Enter character name",
+    "Enter credit card information",
+    "Log into the game",
+    "Recieve character selfies",
+    "Recieve confirmation",
+    "Select class",
+    "Select race",
+    "Select realm"
+   ],
+   "same": {
+    "click link in the confirmation mail": [
+     "Confirm registration via email link"
+    ],
+    "create account": [
+     "Create battle.net account"
+    ],
+    "enter IBAN and BIC": [
+     "Enter IBAN"
+    ],
+    "enter credit card information": [
+     "Enter credit card information"
+    ],
+    "enter name": [
+     "Enter character name"
+    ],
+    "log into game": [
+     "Log into the game"
+    ],
+    "receive confirmation mail": [
+     "Recieve confirmation"
+    ],
+    "select class of character": [
+     "Select class"
+    ],
+    "select race of character": [
+     "Select race"
+    ],
+    "select realm of character": [
+     "Select realm"
+    ],
+    "thinking about character names": [
+     "Create character names"
+    ]
+   },
+   "ambiguous": {
+    "enter IBAN and BIC": [
+     "Enter BIC"
+    ],
+    "enter account information": [
+     "Enter credit card information"
+    ],
+    "receive confirmation and selfies of character": [
+     "Recieve character selfies",
+     "Recieve confirmation"
+    ]
+   }
+  },
+  {
+   "family": "pmo:32",
+   "model": "mangler:G_j01/5",
+   "human": [
+    "collect Preferences",
+    "create a Tool",
+    "define Resources",
+    "finish farming",
+    "send Materials",
+    "send Preferences",
+    "send notification",
+    "sort the Resources",
+    "start farming",
+    "stop farming",
+    "update the List"
+   ],
+   "reference": [
+    "Brag to friends",
+    "Build tools",
+    "Check repo for already available resources",
+    "Collect the remained resources",
+    "Collect urgently needed resources",
+    "Continue farming",
+    "Find out wanted resources",
+    "Give bot a sleeping break",
+    "Help with materials",
+    "Notify player",
+    "Read message",
+    "Reset bot",
+    "Start farming",
+    "Update list of resources",
+    "Wait for random natural event for some time"
+   ],
+   "same": {
+    "create a Tool": [
+     "Build tools"
+    ],
+    "send notification": [
+     "Notify player"
+    ],
+    "start farming": [
+     "Start farming"
+    ],
+    "update the List": [
+     "Update list of resources"
+    ]
+   },
+   "ambiguous": {
+    "collect Preferences": [
+     "Find out wanted resources"
+    ],
+    "define Resources": [
+     "Find out wanted resources"
+    ],
+    "send Materials": [
+     "Help with materials"
+    ],
+    "stop farming": [
+     "Give bot a sleeping break"
+    ]
+   }
+  },
+  {
+   "family": "pmo:34",
+   "model": "mangler:M_g02/9",
+   "human": [
+    "Assemble subcomponent",
+    "Build subcomponent",
+    "Check the stock",
+    "Develop Basic Design",
+    "Hand the lego sets to children",
+    "Order Lego Brick sets",
+    "Redesign subcomponent",
+    "Sort parts into containers",
+    "Test subcomponent"
+   ],
+   "reference": [
+    "Assemble subcomponents",
+    "Build the next subcomponent",
+    "Develop basic design",
+    "Give the lego sets to the children",
+    "Order Lego brick sets",
+    "Reorder parts",
+    "Sort the parts into containers",
+    "Test subcomponent 1",
+    "Test subcomponent 2",
+    "Test subcomponent 3",
+    "Test subcomponent 4"
+   ],
+   "same": {
+    "Assemble subcomponent": [
+     "Assemble subcomponents"
+    ],
+    "Build subcomponent": [
+     "Build the next subcomponent"
+    ],
+    "Develop Basic Design": [
+     "Develop basic design"
+    ],
+    "Hand the lego sets to children": [
+     "Give the lego sets to the children"
+    ],
+    "Order Lego Brick sets": [
+     "Order Lego brick sets"
+    ],
+    "Sort parts into containers": [
+     "Sort the parts into containers"
+    ],
+    "Test subcomponent": [
+     "Test subcomponent 1",
+     "Test subcomponent 2",
+     "Test subcomponent 3",
+     "Test subcomponent 4"
+    ]
+   },
+   "ambiguous": {}
+  },
+  {
+   "family": "pmo:35",
+   "model": "mangler:M_j01/1",
+   "human": [
+    "Assemble chainsaw components",
+    "Complete order",
+    "Continue chainsaw production",
+    "Inspection of chainsaw component(s)",
+    "Order chain",
+    "Order chain brake",
+    "Order chainsaw components",
+    "Order guide bar",
+    "Order handguard",
+    "Order throttle",
+    "Reorder broken component(s)",
+    "Send chainsaw to customer",
+    "Send update to customer",
+    "Start production",
+    "Study customer order"
+   ],
+   "reference": [
+    "Assemble the parts",
+    "Cancel production of the remaining order",
+    "Check delivery of ordered parts",
+    "Determine properties",
+    "Order parts",
+    "Perform Inspection",
+    "Produce the remaining order",
+    "Send first saw",
+    "Send the remaining order",
+    "Send updates"
+   ],
+   "same": {
+    "Assemble chainsaw components": [
+     "Assemble the parts"
+    ],
+    "Continue chainsaw production": [
+     "Produce the remaining order"
+    ],
+    "Inspection of chainsaw component(s)": [
+     "Perform Inspection"
+    ],
+    "Order chainsaw components": [
+     "Order parts"
+    ],
+    "Send update to customer": [
+     "Send updates"
+    ],
+    "Study customer order": [
+     "Determine properties"
+    ]
+   },
+   "ambiguous": {
+    "Complete order": [
+     "Produce the remaining order"
+    ],
+    "Order chain": [
+     "Order parts"
+    ],
+    "Order chain brake": [
+     "Order parts"
+    ],
+    "Order guide bar": [
+     "Order parts"
+    ],
+    "Order handguard": [
+     "Order parts"
+    ],
+    "Order throttle": [
+     "Order parts"
+    ],
+    "Send chainsaw to customer": [
+     "Send first saw",
+     "Send the remaining order"
+    ],
+    "Start production": [
+     "Produce the remaining order"
+    ]
+   }
+  },
+  {
+   "family": "pmo:37",
+   "model": "mangler:M_j03/3",
+   "human": [
+    "Enter needed part into list",
+    "Start webshop crawler",
+    "Startup & Load Interface",
+    "add next best result to list to statisfy amount",
+    "add offer to list",
+    "check availability",
+    "check delivery time",
+    "check quantity",
+    "complete building",
+    "confirm order",
+    "create final order list",
+    "order items",
+    "refacture list by selected offer type",
+    "save result to list",
+    "search for part",
+    "search for part in webshop",
+    "select cheapest",
+    "select fastest",
+    "select offer type: cheapest/ fastest",
+    "send complaint  email to friends",
+    "start building"
+   ],
+   "reference": [
+    "Ask about quantity, price and deadline",
+    "Complain to the friends",
+    "Create a list of the parts",
+    "Query the next shop",
+    "Receive first batch of parts",
+    "Receive second batch of parts",
+    "Receive third batch of parts",
+    "Reorder the cheapest part",
+    "Reorder the part as fast as possible",
+    "Start/Continue building"
+   ],
+   "same": {
+    "send complaint  email to friends": [
+     "Complain to the friends"
+    ],
+    "start building": [
+     "Start/Continue building"
+    ]
+   },
+   "ambiguous": {
+    "Enter needed part into list": [
+     "Create a list of the parts"
+    ],
+    "check availability": [
+     "Ask about quantity, price and deadline"
+    ],
+    "check delivery time": [
+     "Ask about quantity, price and deadline"
+    ],
+    "check quantity": [
+     "Ask about quantity, price and deadline"
+    ],
+    "complete building": [
+     "Start/Continue building"
+    ],
+    "create final order list": [
+     "Create a list of the parts"
+    ],
+    "order items": [
+     "Reorder the cheapest part",
+     "Reorder the part as fast as possible"
+    ],
+    "search for part": [
+     "Query the next shop"
+    ],
+    "search for part in webshop": [
+     "Query the next shop"
+    ],
+    "select cheapest": [
+     "Reorder the cheapest part"
+    ],
+    "select fastest": [
+     "Reorder the part as fast as possible"
+    ]
+   }
+  },
+  {
+   "family": "pmo:38",
+   "model": "mangler:M_k05/2",
+   "human": [
+    "build tree house",
+    "buy snacks for tree house party",
+    "collect requirements",
+    "create guest list",
+    "create list of confirmed guests",
+    "create list of materials",
+    "divide materials into categories",
+    "invite friends",
+    "invite friends to tree house party",
+    "order at the hardware store",
+    "order from wholesaler/manufacturer",
+    "order materials",
+    "order on the Internet",
+    "receive answers",
+    "receive draft",
+    "receive orders",
+    "refine draft with additional requirements",
+    "send requirement list to architect"
+   ],
+   "reference": [
+    "Build house",
+    "Calculate effort",
+    "Call friends",
+    "Check feasibility",
+    "Collect requirements",
+    "Create order list",
+    "Hire building company",
+    "Place order",
+    "Refine requirements",
+    "Report for builing permit",
+    "Send requirements"
+   ],
+   "same": {
+    "build tree house": [
+     "Build house"
+    ],
+    "collect requirements": [
+     "Collect requirements"
+    ],
+    "create list of materials": [
+     "Create order list"
+    ],
+    "invite friends": [
+     "Call friends"
+    ],
+    "order materials": [
+     "Place order"
+    ],
+    "refine draft with additional requirements": [
+     "Refine requirements"
+    ],
+    "send requirement list to architect": [
+     "Send requirements"
+    ]
+   },
+   "ambiguous": {
+    "create list of confirmed guests": [
+     "Create order list"
+    ],
+    "invite friends to tree house party": [
+     "Call friends"
+    ],
+    "order at the hardware store": [
+     "Place order"
+    ],
+    "order from wholesaler/manufacturer": [
+     "Place order"
+    ],
+    "order on the Internet": [
+     "Place order"
+    ]
+   }
+  },
+  {
+   "family": "pmo:39",
+   "model": "mangler:R_g01/7",
+   "human": [
+    "Check if it is material list or tool list",
+    "Check if the list of tools is already shown",
+    "Check if the whole list is passed",
+    "Choose a friend",
+    "Enter model and what is broken",
+    "Find friends who has it",
+    "Fixing the phone",
+    "Give ordering choices",
+    "List Tools",
+    "List materials",
+    "Order it",
+    "Order it from the friend",
+    "Receive instructions on how to fix your phone",
+    "Repairment is finished",
+    "Send a review",
+    "Send a video",
+    "Send it to an expert",
+    "Watching and reading the instructions",
+    "Write how much time do you want to borrow it"
+   ],
+   "reference": [
+    "Contact friends",
+    "Create account",
+    "Display repair instructions",
+    "Get second-hand tools and materials from friends",
+    "List required materials",
+    "List required tools",
+    "Log into account",
+    "Offer ordering choices",
+    "Repair device",
+    "Select device model",
+    "Select type of hardware Issue",
+    "Send device to an expert",
+    "Upload video of reparation steps",
+    "Write review",
+    "purchase online"
+   ],
+   "same": {
+    "Enter model and what is broken": [
+     "Select device model"
+    ],
+    "Fixing the phone": [
+     "Repair device"
+    ],
+    "Give ordering choices": [
+     "Offer ordering choices"
+    ],
+    "List Tools": [
+     "List required tools"
+    ],
+    "List materials": [
+     "List required materials"
+    ],
+    "Order it": [
+     "purchase online"
+    ],
+    "Order it from the friend": [
+     "Get second-hand tools and materials from friends"
+    ],
+    "Receive instructions on how to fix your phone": [
+     "Display repair instructions"
+    ],
+    "Send a review": [
+     "Write review"
+    ],
+    "Send a video": [
+     "Upload video of reparation steps"
+    ],
+    "Send it to an expert": [
+     "Send device to an expert"
+    ]
+   },
+   "ambiguous": {
+    "Choose a friend": [
+     "Contact friends"
+    ],
+    "Enter model and what is broken": [
+     "Select type of hardware Issue"
+    ],
+    "Find friends who has it": [
+     "Get second-hand tools and materials from friends",
+     "Contact friends"
+    ],
+    "Order it from the friend": [
+     "purchase online"
+    ],
+    "Watching and reading the instructions": [
+     "Display repair instructions"
+    ]
+   }
+  },
+  {
+   "family": "pmo:40",
+   "model": "mangler:R_j01/2",
+   "human": [
+    "Calculate OEE",
+    "Check connection",
+    "Collect information from machine",
+    "Do the diagnosis/repair",
+    "Keep going",
+    "Notify the Repair and Service center",
+    "Report Repair and Service center",
+    "Represent the result",
+    "Restart the machine",
+    "Send engineer an email",
+    "Stop the machine"
+   ],
+   "reference": [
+    "Calculate OEE",
+    "Continue measuring",
+    "Disconnect the machine",
+    "Get availability data",
+    "Get performance data",
+    "Get quality data",
+    "Repair the issue",
+    "Restart the machine",
+    "Send email to an engineer",
+    "Stop the machine"
+   ],
+   "same": {
+    "Calculate OEE": [
+     "Calculate OEE"
+    ],
+    "Do the diagnosis/repair": [
+     "Repair the issue"
+    ],
+    "Keep going": [
+     "Continue measuring"
+    ],
+    "Restart the machine": [
+     "Restart the machine"
+    ],
+    "Send engineer an email": [
+     "Send email to an engineer"
+    ],
+    "Stop the machine": [
+     "Stop the machine"
+    ]
+   },
+   "ambiguous": {
+    "Collect information from machine": [
+     "Get availability data",
+     "Get performance data",
+     "Get quality data"
+    ],
+    "Notify the Repair and Service center": [
+     "Send email to an engineer"
+    ],
+    "Report Repair and Service center": [
+     "Send email to an engineer"
+    ]
+   }
+  },
+  {
+   "family": "pmo:42",
+   "model": "mangler:R_j03/5",
+   "human": [
+    "The central fridge service center receives the information",
+    "The central fridge service selects a local service facility",
+    "The customer checks the fridge",
+    "The customer confirms to the service facility that the repairing is okay",
+    "The customer states asks for a new appointment",
+    "The fridge produces strange noises",
+    "The service facility arrive at a random time",
+    "The service facility can view\nthe rating",
+    "The service facility did not fix the frigde",
+    "The service facility fixes the fridge",
+    "The service facility makes an appointment through its own way of communication",
+    "The service facility start the repairing",
+    "The user can rate the service facility",
+    "The user describes the syptoms",
+    "The user hears the strange noises",
+    "The user sends the information to the central fridge service",
+    "The user states the type of the fridge"
+   ],
+   "reference": [
+    "Collect fridge type data",
+    "Confirm that fridge is okay",
+    "Describe the symptoms",
+    "Rate Service Facility",
+    "Repair the fridge",
+    "Schedule an appointment for fridge repair",
+    "Select local service facility",
+    "Send a report to the fridge service center"
+   ],
+   "same": {
+    "The central fridge service selects a local service facility": [
+     "Select local service facility"
+    ],
+    "The customer confirms to the service facility that the repairing is okay": [
+     "Confirm that fridge is okay"
+    ],
+    "The service facility fixes the fridge": [
+     "Repair the fridge"
+    ],
+    "The service facility makes an appointment through its own way of communication": [
+     "Schedule an appointment for fridge repair"
+    ],
+    "The user can rate the service facility": [
+     "Rate Service Facility"
+    ],
+    "The user describes the syptoms": [
+     "Describe the symptoms"
+    ],
+    "The user sends the information to the central fridge service": [
+     "Send a report to the fridge service center"
+    ],
+    "The user states the type of the fridge": [
+     "Collect fridge type data"
+    ]
+   },
+   "ambiguous": {
+    "The central fridge service center receives the information": [
+     "Send a report to the fridge service center"
+    ],
+    "The customer states asks for a new appointment": [
+     "Schedule an appointment for fridge repair"
+    ],
+    "The service facility start the repairing": [
+     "Repair the fridge"
+    ]
+   }
+  },
+  {
+   "family": "pmo:48",
+   "model": "mangler:X_g03/5",
+   "human": [
+    "Change clothes",
+    "Changes clothes at work",
+    "Drinking",
+    "Get the running time of your run",
+    "Go home",
+    "Go to the Vienna Night Run",
+    "Measure time",
+    "Receive a starting number",
+    "Run for 5 km",
+    "Running",
+    "Select a starting block",
+    "Train for the 5 km"
+   ],
+   "reference": [
+    "calculate time between starting time and the end of workday",
+    "drink",
+    "get your starting number",
+    "go to home",
+    "measure the time",
+    "receive your final running time",
+    "run",
+    "run for 5km",
+    "select a starting block",
+    "train"
+   ],
+   "same": {
+    "Drinking": [
+     "drink"
+    ],
+    "Get the running time of your run": [
+     "receive your final running time"
+    ],
+    "Go home": [
+     "go to home"
+    ],
+    "Measure time": [
+     "measure the time"
+    ],
+    "Receive a starting number": [
+     "get your starting number"
+    ],
+    "Run for 5 km": [
+     "run for 5km"
+    ],
+    "Running": [
+     "run"
+    ],
+    "Select a starting block": [
+     "select a starting block"
+    ],
+    "Train for the 5 km": [
+     "train"
+    ]
+   },
+   "ambiguous": {}
+  }
+ ]
+}

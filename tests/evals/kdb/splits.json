@@ -1,0 +1,1253 @@
+{
+ "salt": "delir-kdb-2026-12",
+ "thresholds": {
+  "copied": 0.2,
+  "same_content": 0.5
+ },
+ "families": {
+  "ambiguity:1": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:1"
+   ]
+  },
+  "ambiguity:10": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:10"
+   ]
+  },
+  "ambiguity:11": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:11"
+   ]
+  },
+  "ambiguity:12": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:12",
+    "ambiguity:13"
+   ]
+  },
+  "ambiguity:14": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:14",
+    "ambiguity:15"
+   ]
+  },
+  "ambiguity:16": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:16"
+   ]
+  },
+  "ambiguity:17": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:17"
+   ]
+  },
+  "ambiguity:18": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:18"
+   ]
+  },
+  "ambiguity:19": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:19"
+   ]
+  },
+  "ambiguity:2": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:2"
+   ]
+  },
+  "ambiguity:20": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:20"
+   ]
+  },
+  "ambiguity:21": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:21"
+   ]
+  },
+  "ambiguity:22": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:22",
+    "ambiguity:23",
+    "ambiguity:5"
+   ]
+  },
+  "ambiguity:24": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:24"
+   ]
+  },
+  "ambiguity:25": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:25"
+   ]
+  },
+  "ambiguity:26": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:26"
+   ]
+  },
+  "ambiguity:27": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:27"
+   ]
+  },
+  "ambiguity:28": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:28"
+   ]
+  },
+  "ambiguity:29": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:29"
+   ]
+  },
+  "ambiguity:30": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:30",
+    "ambiguity:9"
+   ]
+  },
+  "ambiguity:31": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:31"
+   ]
+  },
+  "ambiguity:32": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:32"
+   ]
+  },
+  "ambiguity:33": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:33"
+   ]
+  },
+  "ambiguity:34": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:34"
+   ]
+  },
+  "ambiguity:35": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:35"
+   ]
+  },
+  "ambiguity:36": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:36"
+   ]
+  },
+  "ambiguity:37": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:37"
+   ]
+  },
+  "ambiguity:38": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:38"
+   ]
+  },
+  "ambiguity:39": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:39"
+   ]
+  },
+  "ambiguity:4": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:4"
+   ]
+  },
+  "ambiguity:40": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:40"
+   ]
+  },
+  "ambiguity:41": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:41"
+   ]
+  },
+  "ambiguity:42": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:42"
+   ]
+  },
+  "ambiguity:43": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:43"
+   ]
+  },
+  "ambiguity:44": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:44"
+   ]
+  },
+  "ambiguity:45": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:45"
+   ]
+  },
+  "ambiguity:46": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:46"
+   ]
+  },
+  "ambiguity:47": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:47"
+   ]
+  },
+  "ambiguity:48": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:48"
+   ]
+  },
+  "ambiguity:49": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:49"
+   ]
+  },
+  "ambiguity:50": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:50"
+   ]
+  },
+  "ambiguity:51": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:51"
+   ]
+  },
+  "ambiguity:52": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:52"
+   ]
+  },
+  "ambiguity:53": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:53"
+   ]
+  },
+  "ambiguity:54": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:54"
+   ]
+  },
+  "ambiguity:55": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:55"
+   ]
+  },
+  "ambiguity:56": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:56"
+   ]
+  },
+  "ambiguity:57": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:57"
+   ]
+  },
+  "ambiguity:58": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:58"
+   ]
+  },
+  "ambiguity:59": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:59"
+   ]
+  },
+  "ambiguity:6": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:6"
+   ]
+  },
+  "ambiguity:60": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:60"
+   ]
+  },
+  "ambiguity:61": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:61"
+   ]
+  },
+  "ambiguity:62": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:62"
+   ]
+  },
+  "ambiguity:63": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:63"
+   ]
+  },
+  "ambiguity:64": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:64"
+   ]
+  },
+  "ambiguity:65": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:65"
+   ]
+  },
+  "ambiguity:66": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:66"
+   ]
+  },
+  "ambiguity:67": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:67"
+   ]
+  },
+  "ambiguity:68": {
+   "split": "B",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:68"
+   ]
+  },
+  "ambiguity:69": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:69"
+   ]
+  },
+  "ambiguity:7": {
+   "split": "A",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:7"
+   ]
+  },
+  "ambiguity:70": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:70"
+   ]
+  },
+  "ambiguity:71": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:71"
+   ]
+  },
+  "ambiguity:8": {
+   "split": "C",
+   "stratum": "ambiguity",
+   "structure": [],
+   "members": [
+    "ambiguity:8"
+   ]
+  },
+  "golden:esaote_ciclo_passivo": {
+   "split": "A",
+   "stratum": "golden",
+   "structure": [],
+   "members": [
+    "golden:esaote_ciclo_passivo"
+   ]
+  },
+  "golden:facility_segnalazioni_guasti": {
+   "split": "A",
+   "stratum": "golden",
+   "structure": [],
+   "members": [
+    "golden:facility_segnalazioni_guasti"
+   ]
+  },
+  "pet:doc-2.1": {
+   "split": "A",
+   "stratum": "pet",
+   "structure": [],
+   "members": [
+    "pet:doc-2.1",
+    "pet:doc-2.2"
+   ]
+  },
+  "pet:doc-4.1": {
+   "split": "B",
+   "stratum": "pet",
+   "structure": [],
+   "members": [
+    "pet:doc-4.1"
+   ]
+  },
+  "pet:doc-6.1": {
+   "split": "C",
+   "stratum": "pet",
+   "structure": [],
+   "members": [
+    "pet:doc-6.1",
+    "pet:doc-6.2",
+    "pet:doc-6.3",
+    "pet:doc-6.4"
+   ]
+  },
+  "pet:doc-7.1": {
+   "split": "A",
+   "stratum": "pet",
+   "structure": [],
+   "members": [
+    "pet:doc-7.1"
+   ]
+  },
+  "pet:doc-8.1": {
+   "split": "B",
+   "stratum": "pet",
+   "structure": [],
+   "members": [
+    "pet:doc-8.1",
+    "pet:doc-8.2",
+    "pet:doc-8.3"
+   ]
+  },
+  "pet:doc-9.1": {
+   "split": "B",
+   "stratum": "pet",
+   "structure": [],
+   "members": [
+    "pet:doc-9.1",
+    "pet:doc-9.2",
+    "pet:doc-9.3",
+    "pet:doc-9.4",
+    "pet:doc-9.5"
+   ]
+  },
+  "pmo:01": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel"
+   ],
+   "members": [
+    "kourani:long-01",
+    "kourani:med-01",
+    "kourani:short-01",
+    "pmo:01"
+   ]
+  },
+  "pmo:02": {
+   "split": "B",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-02",
+    "kourani:med-02",
+    "kourani:short-02",
+    "pmo:02"
+   ]
+  },
+  "pmo:03": {
+   "split": "C",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-03",
+    "kourani:med-03",
+    "kourani:short-03",
+    "pmo:03"
+   ]
+  },
+  "pmo:04": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel"
+   ],
+   "members": [
+    "kourani:long-04",
+    "kourani:med-04",
+    "kourani:short-04",
+    "pmo:04"
+   ]
+  },
+  "pmo:05": {
+   "split": "C",
+   "stratum": "kourani",
+   "structure": [
+    "choice+loop"
+   ],
+   "members": [
+    "kourani:long-05",
+    "kourani:med-05",
+    "kourani:short-05",
+    "pmo:05"
+   ]
+  },
+  "pmo:06": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-06",
+    "kourani:med-06",
+    "kourani:short-06",
+    "pmo:06"
+   ]
+  },
+  "pmo:07": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-07",
+    "kourani:med-07",
+    "kourani:short-07",
+    "pmo:07"
+   ]
+  },
+  "pmo:08": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel"
+   ],
+   "members": [
+    "kourani:long-08",
+    "kourani:med-08",
+    "kourani:short-08",
+    "pmo:08"
+   ]
+  },
+  "pmo:09": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-09",
+    "kourani:med-09",
+    "kourani:short-09",
+    "pmo:09"
+   ]
+  },
+  "pmo:10": {
+   "split": "B",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-10",
+    "kourani:med-10",
+    "kourani:short-10",
+    "pmo:10"
+   ]
+  },
+  "pmo:11": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-11",
+    "kourani:med-11",
+    "kourani:short-11",
+    "pmo:11"
+   ]
+  },
+  "pmo:12": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-12",
+    "kourani:med-12",
+    "kourani:short-12",
+    "pmo:12"
+   ]
+  },
+  "pmo:13": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice"
+   ],
+   "members": [
+    "kourani:long-13",
+    "kourani:med-13",
+    "kourani:short-13",
+    "pmo:13"
+   ]
+  },
+  "pmo:14": {
+   "split": "C",
+   "stratum": "kourani",
+   "structure": [
+    "choice+loop"
+   ],
+   "members": [
+    "kourani:long-14",
+    "kourani:med-14",
+    "kourani:short-14",
+    "pmo:14"
+   ]
+  },
+  "pmo:15": {
+   "split": "B",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel"
+   ],
+   "members": [
+    "kourani:long-15",
+    "kourani:med-15",
+    "kourani:short-15",
+    "pmo:15"
+   ]
+  },
+  "pmo:16": {
+   "split": "C",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-16",
+    "kourani:med-16",
+    "kourani:short-16",
+    "pmo:16"
+   ]
+  },
+  "pmo:17": {
+   "split": "A",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel"
+   ],
+   "members": [
+    "kourani:long-17",
+    "kourani:med-17",
+    "kourani:short-17",
+    "pmo:17"
+   ]
+  },
+  "pmo:18": {
+   "split": "B",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-18",
+    "kourani:med-18",
+    "kourani:short-18",
+    "pmo:18"
+   ]
+  },
+  "pmo:19": {
+   "split": "C",
+   "stratum": "kourani",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "kourani:long-19",
+    "kourani:med-19",
+    "kourani:short-19",
+    "pmo:19"
+   ]
+  },
+  "pmo:20": {
+   "split": "A",
+   "stratum": "pet",
+   "structure": [
+    "choice+parallel",
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "ambiguity:3",
+    "kourani:long-20",
+    "kourani:med-20",
+    "kourani:short-20",
+    "pet:doc-1.1",
+    "pet:doc-1.2",
+    "pet:doc-1.3",
+    "pet:doc-1.4",
+    "pmo:20",
+    "pmo:49"
+   ]
+  },
+  "pmo:21": {
+   "split": "A",
+   "stratum": "other",
+   "structure": [
+    "choice+parallel+inclusive"
+   ],
+   "members": [
+    "pmo:21"
+   ]
+  },
+  "pmo:22": {
+   "split": "A",
+   "stratum": "other",
+   "structure": [
+    "choice"
+   ],
+   "members": [
+    "pmo:22"
+   ]
+  },
+  "pmo:23": {
+   "split": "C",
+   "stratum": "other",
+   "structure": [
+    "choice+collaboration"
+   ],
+   "members": [
+    "pmo:23"
+   ]
+  },
+  "pmo:24": {
+   "split": "B",
+   "stratum": "other",
+   "structure": [
+    "choice+loop+collaboration"
+   ],
+   "members": [
+    "pmo:24"
+   ]
+  },
+  "pmo:25": {
+   "split": "C",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:E_j01",
+    "pmo:25"
+   ]
+  },
+  "pmo:26": {
+   "split": "B",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:E_j02",
+    "pmo:26"
+   ]
+  },
+  "pmo:27": {
+   "split": "B",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:E_j03",
+    "pmo:27"
+   ]
+  },
+  "pmo:28": {
+   "split": "B",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+inclusive+loop"
+   ],
+   "members": [
+    "mangler:E_j04",
+    "pmo:28"
+   ]
+  },
+  "pmo:29": {
+   "split": "B",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:E_j05",
+    "pmo:29"
+   ]
+  },
+  "pmo:30": {
+   "split": "B",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:G_g01",
+    "pmo:30"
+   ]
+  },
+  "pmo:31": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:G_g03",
+    "pmo:31"
+   ]
+  },
+  "pmo:32": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+inclusive+loop"
+   ],
+   "members": [
+    "mangler:G_j01",
+    "pmo:32"
+   ]
+  },
+  "pmo:33": {
+   "split": "C",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:M_g01",
+    "pmo:33"
+   ]
+  },
+  "pmo:34": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:M_g02",
+    "pmo:34"
+   ]
+  },
+  "pmo:35": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:M_j01",
+    "pmo:35"
+   ]
+  },
+  "pmo:36": {
+   "split": "C",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:M_j02",
+    "pmo:36"
+   ]
+  },
+  "pmo:37": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+inclusive+loop"
+   ],
+   "members": [
+    "mangler:M_j03",
+    "pmo:37"
+   ]
+  },
+  "pmo:38": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop+collaboration"
+   ],
+   "members": [
+    "mangler:M_k05",
+    "pmo:38"
+   ]
+  },
+  "pmo:39": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:R_g01",
+    "pmo:39"
+   ]
+  },
+  "pmo:40": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:R_j01",
+    "pmo:40"
+   ]
+  },
+  "pmo:41": {
+   "split": "C",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:R_j02",
+    "pmo:41"
+   ]
+  },
+  "pmo:42": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:R_j03",
+    "pmo:42"
+   ]
+  },
+  "pmo:43": {
+   "split": "C",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:R_j04",
+    "pmo:43"
+   ]
+  },
+  "pmo:44": {
+   "split": "B",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:V_g01",
+    "pmo:44"
+   ]
+  },
+  "pmo:45": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:V_k08",
+    "pmo:45"
+   ]
+  },
+  "pmo:46": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:V_k09",
+    "pmo:46"
+   ]
+  },
+  "pmo:47": {
+   "split": "C",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:X_g01",
+    "pmo:47"
+   ]
+  },
+  "pmo:48": {
+   "split": "A",
+   "stratum": "mangler",
+   "structure": [
+    "choice+parallel+loop"
+   ],
+   "members": [
+    "mangler:X_g03",
+    "pmo:48"
+   ]
+  },
+  "pmo:50": {
+   "split": "A",
+   "stratum": "pet",
+   "structure": [
+    "choice+loop"
+   ],
+   "members": [
+    "pet:doc-3.1",
+    "pet:doc-3.2",
+    "pet:doc-3.3",
+    "pet:doc-3.5",
+    "pet:doc-3.6",
+    "pet:doc-3.7",
+    "pet:doc-3.8",
+    "pmo:50"
+   ]
+  },
+  "pmo:51": {
+   "split": "C",
+   "stratum": "pet",
+   "structure": [
+    "choice"
+   ],
+   "members": [
+    "pet:doc-5.1",
+    "pet:doc-5.2",
+    "pet:doc-5.3",
+    "pet:doc-5.4",
+    "pmo:51"
+   ]
+  },
+  "pmo:52": {
+   "split": "A",
+   "stratum": "pet",
+   "structure": [
+    "choice",
+    "sequence"
+   ],
+   "members": [
+    "pet:doc-10.1",
+    "pet:doc-10.10",
+    "pet:doc-10.11",
+    "pet:doc-10.12",
+    "pet:doc-10.13",
+    "pet:doc-10.14",
+    "pet:doc-10.2",
+    "pet:doc-10.3",
+    "pet:doc-10.4",
+    "pet:doc-10.5",
+    "pet:doc-10.6",
+    "pet:doc-10.7",
+    "pet:doc-10.8",
+    "pet:doc-10.9",
+    "pmo:52",
+    "pmo:53",
+    "pmo:54"
+   ]
+  },
+  "pmo:55": {
+   "split": "A",
+   "stratum": "other",
+   "structure": [
+    "choice+loop"
+   ],
+   "members": [
+    "pmo:55"
+   ]
+  }
+ },
+ "same_drawing": [
+  [
+   "pmo:52",
+   "pmo:53"
+  ]
+ ]
+}
