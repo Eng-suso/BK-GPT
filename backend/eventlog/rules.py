@@ -53,7 +53,7 @@ Reason = Literal[
     # non si puo' sapere
     "still_open", "cut_at_start", "same_time", "no_person", "no_value", "changing_value", "not_a_number", "unclear_link",
 ]
-ProblemCode = Literal["unknown_step", "unknown_column", "no_people_column", "unknown_object", "same_object", "step_not_on_object"]
+ProblemCode = Literal["unknown_step", "unknown_column", "no_people_column", "unknown_object", "same_object", "no_links", "step_not_on_object"]
 
 MAX_RULES = 30
 #: Le condizioni di una regola oltre alla prima.
@@ -230,7 +230,12 @@ class RulesReport:
     other_endings: tuple[tuple[str, int], ...]
     steps: tuple[str, ...]
     results: tuple[RuleResult, ...]
-    #: Gli altri tipi di oggetto di cui le regole parlano.
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectRulesReport(RulesReport):
+    """L'esito quando qualche regola parla di oggetti: con gli altri tipi di cui parlano."""
+
     objects: tuple[ObjectCases, ...] = ()
 
 

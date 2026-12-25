@@ -28,6 +28,7 @@ from backend.eventlog.rules import (
     Checker,
     ColumnChoice,
     ObjectCases,
+    ObjectRulesReport,
     Outcome,
     Problem,
     Reason,
@@ -76,7 +77,7 @@ def check(prepared: Prepared, *, rules: Sequence[Rule], closed_by: Sequence[str]
             prepared.answers[key] = _result(views, rule)
         results.append(prepared.answers[key])
     named = dict.fromkeys(name for rule in rules for name in (rule.object_type, rule.linked and rule.linked.type) if name)
-    return RulesReport(
+    return ObjectRulesReport(
         cases=report.cases, concluded=report.concluded, closed_by=report.closed_by, other_endings=report.other_endings,
         steps=report.steps, results=tuple(results), objects=tuple(views.described(name) for name in named if views.has(name)),
     )
@@ -187,6 +188,9 @@ class Views:
         for name in (mine_name, rule.linked and rule.linked.type):
             if name is not None and self.of(name) is None:
                 return Problem("unknown_object", name)
+        # Senza nemmeno un legame nei dati, «nessun oggetto collegato» direbbe di tutti cio' che il file non registra.
+        if rule.linked is not None and not self._pair(rule).known:
+            return Problem("no_links", rule.linked.type, mine_name)
         mine, theirs = self._sides(rule)
         steps = {"mine": (rule.step,), "theirs": (rule.other, rule.until)}
         if rule.kind == "before":
@@ -417,12 +421,12 @@ class _Across:
             return Verdict("unknown", "unclear_link")
         if not codes:
             return Verdict("not_applicable")
-        own = self._number(self._mine, events, amount.column)
+        own = self._number(self._mine, case, events, amount.column)
         if not isinstance(own, float):
             return Verdict("unknown", own, rows_of(events[:1]))
         parts = []
         for code in codes:
-            part = self._number(self._theirs, self._story(code), amount.linked_column)
+            part = self._number(self._theirs, code, self._story(code), amount.linked_column)
             if not isinstance(part, float):
                 return Verdict("unknown", part, rows_of(self._story(code)[:1]), (code,))
             parts.append(part)
@@ -437,8 +441,10 @@ class _Across:
         # Finche' l'oggetto e' aperto la somma puo' ancora crescere: un minimo gia' raggiunto non cambia.
         return (None if amount.total == "at_least" else self._mine.unseen(case)) or Verdict("respected", rows=proof, linked=shown)
 
-    def _number(self, view: Checker, events: Case, column: str) -> float | Reason:
-        values = view.table.values(events, view.table.header.index(column))
+    def _number(self, view: Checker, code: str, events: Case, column: str) -> float | Reason:
+        at = view.table.header.index(column)
+        written = view.table.linked.ever(at, code) if view.table.linked else None
+        values = view.table.values(events, at) if written is None else written
         if not values:
             return "no_value"
         numbers = {parse_number(value, view.mapping.numbers) if view.mapping else None for value in values}

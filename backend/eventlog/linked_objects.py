@@ -24,6 +24,11 @@ class Pair:
     #: Oggetti che stanno in eventi dove non si capisce a chi sono legati.
     unclear: set[str] = field(default_factory=set)
 
+    @property
+    def known(self) -> bool:
+        """Se i dati dicono qualcosa di questi due tipi insieme."""
+        return bool(self.of or self.unclear)
+
 
 @dataclass(frozen=True, slots=True)
 class LinkedObjects:

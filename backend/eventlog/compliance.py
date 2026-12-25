@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from sqlalchemy.exc import IntegrityError
 
 from backend.eventlog import questions, workbench
-from backend.eventlog.rules import ColumnChoice, Outcome
+from backend.eventlog.rules import ColumnChoice, ObjectRulesReport, Outcome
 from backend.eventlog.service import EventLogNotFound, mapped_log
 from backend.schemas.compliance import (
     CaseEventResponse,
@@ -109,7 +109,7 @@ def check(event_log_id: str) -> ComplianceResponse:
                 name=one.name, objects=one.objects, concluded=one.concluded, closed_by=list(one.closed_by),
                 other_endings=[RuleEndingResponse(activity=activity, cases=cases) for activity, cases in one.other_endings], steps=list(one.steps),
             )
-            for one in report.objects
+            for one in (report.objects if isinstance(report, ObjectRulesReport) else ())
         ],
         endings=saved.endings,
         rules=[
