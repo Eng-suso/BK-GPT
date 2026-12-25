@@ -1706,7 +1706,8 @@
         "out_of_sequence": "state changes without a running activity to refer to, ignored",
         "row_without_id": "table rows without the object code, ignored",
         "event_without_activity": "dates without an activity name, ignored",
-        "event_without_date": "dates that do not match the chosen format, events not created"
+        "event_without_date": "dates that do not match the chosen format, events not created",
+        "before_linked": "rows dated entirely before the object they refer to, kept and to be checked"
       },
       "kpis": "Observed time and cost",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",

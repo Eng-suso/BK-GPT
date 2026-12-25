@@ -24,7 +24,7 @@ from functools import cached_property
 from itertools import pairwise
 from typing import Literal
 
-from backend.eventlog.codes import CODE_SHARE, MIN_SHARED, could_be_codes, same_code
+from backend.eventlog.codes import CODE_SHARE, MIN_SHARED, could_be_codes, looks_like_codes, same_code
 
 #: Quota dei codici che si devono trovare nell'altra tabella perche' il legame sia certo: gli altri sono codici che mancano.
 CERTAIN_SHARE = 0.9
@@ -72,6 +72,8 @@ class Key:
     #: I codici ripetuti con dati diversi.
     examples: tuple[str, ...]
     without_code: int
+    #: I valori sono codici, la colonna si chiama come la tabella, o un'altra tabella li usa. Altrimenti e' solo una colonna senza ripetizioni.
+    certain: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,7 +110,14 @@ def discover(tables: Sequence[SourceTable]) -> Relations:
     profiles = [_Profile(number, table) for number, table in enumerate(tables)]
     keys = _keys(profiles)
     relations = [one for profile in profiles for one in _relations(profile, profiles, keys)]
-    return Relations(tuple(key.described() if key is not None else None for key in keys), tuple(relations))
+    used = {one.target for one in relations if one.certain}
+    return Relations(
+        tuple(
+            key.described(profile.number in used or len(key.positions) > 1 or profile.tells(key)) if key is not None else None
+            for profile, key in zip(profiles, keys, strict=True)
+        ),
+        tuple(relations),
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -154,7 +163,7 @@ class _Codes:
     def written(self, row: int) -> str:
         return " / ".join(self.table.rows[row][at].strip() for at in self.positions)
 
-    def described(self) -> Key:
+    def described(self, certain: bool) -> Key:
         first: dict[str, int] = {}
         repeated = 0
         conflicting: dict[str, int] = {}
@@ -169,7 +178,7 @@ class _Codes:
             if here != there and any(same_code(one) != same_code(other) for one, other in zip(here, there, strict=True)):
                 conflicting[code] = conflicting.get(code, 0) + 1
         examples = tuple(self.written(first[code]) for code in list(conflicting)[:_EXAMPLES])
-        return Key(self.columns, repeated, sum(conflicting.values()), examples, len(self.values) - self.filled)
+        return Key(self.columns, repeated, sum(conflicting.values()), examples, len(self.values) - self.filled, certain)
 
 
 class _Profile:
@@ -180,6 +189,10 @@ class _Profile:
         self.codes = {
             at: _Codes(table, (at,)) for at in range(len(table.header)) if could_be_codes(row[at] for row in table.rows)
         }
+
+    def tells(self, key: _Codes) -> bool:
+        words = _words(key.columns[0])
+        return looks_like_codes(row[key.positions[0]] for row in self.table.rows) or _named(words, self.words) > 0 or not words - _CODE_WORDS
 
     def lines(self) -> _Codes | None:
         """La chiave di due colonne: un numero di riga che riparte per ogni valore dell'altra."""
@@ -297,17 +310,11 @@ def _relations(profile: _Profile, profiles: Sequence[_Profile], keys: Sequence[_
     own = keys[profile.number]
     singles = [(owner, key) for owner, key in zip(profiles, keys, strict=True) if key is not None and len(key.positions) == 1]
     for codes in profile.codes.values():
-        if codes.distinct and (own is None or codes.columns != own.columns or _maybe_another(codes, profile)):
+        if codes.distinct and (own is None or codes.columns != own.columns or not _named(_words(own.columns[0]), profile.words)):
             yield from _targets(profile, codes, own, singles)
     for owner, key in zip(profiles, keys, strict=True):
         if key is not None and len(key.positions) == 2 and owner is not profile:
             yield from _by_line(profile, own, owner, key)
-
-
-def _maybe_another(own: _Codes, profile: _Profile) -> bool:
-    """Se la chiave e' un progressivo dal nome qualunque: la riga 12 puo' essere la 12 di un'altra tabella."""
-    words = _words(own.columns[0])
-    return own.chance > MAX_CHANCE and bool(words - _CODE_WORDS) and not _named(words, profile.words)
 
 
 def _targets(
@@ -315,7 +322,14 @@ def _targets(
 ) -> Iterator[Relation]:
     """Le tabelle a cui la colonna puo' portare: una, se e' certo; tutte quelle possibili, se non lo e'."""
     words = _words(codes.columns[0])
-    offered = [(owner, key, share) for owner, key in keys if key.columns != codes.columns or owner is not profile if (share := codes.share_in(key)) >= OFFERED_SHARE]
+    offered = [
+        (owner, key, share) for owner, key in keys
+        # Fra progressivi se ne trova sempre una parte: meno di quasi tutti non fa pensare a niente.
+        if (share := codes.share_in(key)) >= (OFFERED_SHARE if key.chance <= MAX_CHANCE or _named(words, owner.words) else CERTAIN_SHARE)
+        and key is not codes
+        # Un «id» che conta da 1 e' il codice della sua tabella, non di tutte le altre che contano da 1.
+        and (codes is not own or key.chance <= MAX_CHANCE or words - _CODE_WORDS)
+    ]
     if not offered:
         return
     names = {owner.number: _named(words, owner.words) for owner, _ in keys}

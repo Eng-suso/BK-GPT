@@ -181,3 +181,14 @@ def test_a_table_of_pairs_links_many_to_many():
         {"file": "coppie.csv", "links": [{"column": "ordine", "type": "Ordine"}, {"column": "prodotto", "type": "Prodotto"}]},
     )
     assert {one.id: [link.target for link in one.links] for one in log.objects} == {"A1": ["P1", "P2"], "A2": ["P1"], "P1": [], "P2": []}
+
+
+def test_a_row_closed_before_its_order_exists_is_counted_and_kept():
+    orders, invoices = b"numero;creato\nA1;2026-02-01\nA2;2026-01-01\n", b"fattura;ordine;emessa;pagata\nF1;A1;2026-01-05;2026-01-09\nF2;A1;2026-01-05;2026-02-09\nF3;A2;2026-01-05;\n"
+    table = read_table("x.zip", packed([("ordini.csv", orders), ("fatture.csv", invoices)], LinkedTables.model_validate({"tables": [
+        {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+        {"file": "fatture.csv", "type": "Fattura", "id": "fattura", "links": [{"column": "ordine", "type": "Ordine"}],
+         "events": [{"column": "emessa", "activity": "Emetti"}, {"column": "pagata", "activity": "Paga"}]},
+    ]})))
+    assert {rule: broken.count for rule, broken in table.linked.broken.items()} == {"before_linked": 1}
+    assert [link.target for link in table.linked.source.objects[2].links] == ["A1"]

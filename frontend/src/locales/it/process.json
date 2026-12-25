@@ -1708,7 +1708,8 @@
         "out_of_sequence": "cambi di stato senza un'attività in corso a cui riferirsi, ignorati",
         "row_without_id": "righe di una tabella senza il codice dell'oggetto, ignorate",
         "event_without_activity": "date senza il nome dell'attività, ignorate",
-        "event_without_date": "date non leggibili con il formato indicato, eventi non creati"
+        "event_without_date": "date non leggibili con il formato indicato, eventi non creati",
+        "before_linked": "righe con date tutte precedenti all'oggetto collegato, tenute e da verificare"
       },
       "kpis": "Tempi e costi osservati",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",

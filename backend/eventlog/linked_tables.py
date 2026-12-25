@@ -14,6 +14,7 @@ import io
 import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from datetime import datetime
 from typing import Protocol
 
 from pydantic import Field, ValidationError, model_validator
@@ -201,6 +202,8 @@ def joined(tables: Mapping[str, ReadTable], choices: LinkedTables) -> tuple[Ocel
             log.objects.append(OcelObject(identity, kind, (), ()))
     _add_pairs(log, (pair for rows in readers for pair in rows.pairs(name)))
     broken: dict[BrokenRule, Broken] = defaultdict(Broken)
+    if early := _before_linked(log):
+        broken["before_linked"].count = early
     for rows in readers:
         for rule, count in rows.unread.items():
             broken[rule].count += count
@@ -240,6 +243,25 @@ class _Codes:
 
 def _reduced(code: _Written) -> _Written:
     return tuple([same_code(part) for part in code])
+
+
+def _before_linked(log: Ocel) -> int:
+    """Quante righe finiscono prima che cominci l'oggetto che indicano: una fattura chiusa prima del suo ordine.
+
+    Non prova che il legame sia sbagliato, e si tiene: di solito e' un codice riusato o una data scritta male.
+    """
+    # Le date di una riga sono gli eventi che la riguardano come oggetto suo: il primo legame, senza ruolo.
+    first: dict[str, datetime] = {}
+    last: dict[str, datetime] = {}
+    for event in log.events:
+        if event.links and not event.links[0].role:
+            own, when = event.links[0].target, datetime.fromisoformat(event.time)
+            first[own] = min(when, first.get(own, when))
+            last[own] = max(when, last.get(own, when))
+    return sum(
+        any(link.target in first and last[one.id] < first[link.target] for link in one.links if link.target != one.id)
+        for one in log.objects if one.id in last
+    )
 
 
 def _add_pairs(log: Ocel, pairs: Iterable[tuple[str, Link]]) -> None:

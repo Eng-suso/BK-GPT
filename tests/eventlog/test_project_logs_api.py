@@ -57,6 +57,38 @@ def test_tables_become_one_object_log_that_stays(client):  # noqa: F811
     assert (again.status_code, again.json()["id"], again.json()["status"]) == (200, log["id"], "mapped")
 
 
+def test_the_links_between_tables_are_found_before_and_after_saving(client):  # noqa: F811
+    headers = _tenant()
+    files = [
+        ("ordini.csv", "numero;creato\n" + "".join(f"45{n:05};2026-01-05\n" for n in range(1, 40))),
+        ("fatture.csv", "fattura;ordine\n" + "".join(f"F{n:04};45{n // 2 + 1:05}\n" for n in range(1, 40)) + "F0099;4599999\n"),
+    ]
+    upload = [("files", (name, text.encode(), "text/csv")) for name, text in files]
+    found = client.post("/v1/workspace/event-log-tables/relations", files=upload, headers=headers)
+    assert found.status_code == 200, found.text
+    orders, invoices = found.json()
+    assert (orders["key"]["columns"], invoices["key"]["columns"], orders["relations"]) == (["numero"], ["fattura"], [])
+    assert invoices["relations"] == [{
+        "columns": ["ordine"], "target": 0, "rows": 40, "missing_rows": 1, "examples": ["4599999"], "many": True, "doubt": None}]
+
+    process = _process(client, headers)
+    choices = {"tables": [
+        {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+        {"file": "fatture.csv", "type": "Fattura", "id": "fattura", "links": [{"column": "ordine", "type": "Ordine"}]}]}
+    log = _tables(client, headers, process, [(name, text.encode()) for name, text in files], choices).json()
+    place = f"/v1/workspace/event-logs/{log['id']}/tables/relations"
+    assert client.get(place, headers=headers).json() == found.json()
+    assert client.get(place, headers=_tenant()).status_code == 404
+
+
+def test_a_large_group_of_tables_is_compared_in_its_own_process(client, monkeypatch):  # noqa: F811
+    headers = _tenant()
+    upload = [("files", (name, content, "text/csv")) for name, content in FILES]
+    here = client.post("/v1/workspace/event-log-tables/relations", files=upload, headers=headers).json()
+    monkeypatch.setattr("backend.eventlog.workbench.INLINE_BYTES", 1)
+    assert client.post("/v1/workspace/event-log-tables/relations", files=upload, headers=headers).json() == here
+
+
 @pytest.mark.parametrize(("files", "choices", "status", "message"), [
     (FILES, "non json", 422, "non sono valide"),
     (FILES, {"tables": []}, 422, "non sono valide"),
