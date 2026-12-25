@@ -22,6 +22,7 @@ from typing import Literal
 from lxml import etree
 from pydantic import BaseModel, ConfigDict
 
+from tests.evals.bef4llm import read_xml
 from tests.evals.graph_metrics import load_golden_cases
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -50,7 +51,6 @@ _DRAWN_DIMENSIONS = {
     "lane": "lane",
     "participant": "participant",
     "messageFlow": "message_flow",
-    "dataObjectReference": "data_object",
 }
 
 
@@ -151,7 +151,7 @@ def annotated_dimensions(dataset: str, bpmn: str | None) -> frozenset[str]:
     """Le dimensioni del dataset, piu' quelle che questo riferimento disegna."""
     found = set(DATASET_DIMENSIONS[dataset])
     if bpmn is not None:
-        drawn = {etree.QName(element).localname for element in etree.fromstring(bpmn.encode()).iter(etree.Element)}
+        drawn = {etree.QName(element).localname for element in read_xml(bpmn).iter(etree.Element)}
         found |= {name for tag, name in _DRAWN_DIMENSIONS.items() if tag in drawn}
     return frozenset(found)
 
