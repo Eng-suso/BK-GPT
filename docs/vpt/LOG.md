@@ -32,6 +32,33 @@ Modello:
 - Skill: code-review, security-review. Nessuna schermata toccata.
 - Prossimo: KD-M3, tabelle delle baseline sulle corse dal vivo.
 
+## 2026-12-25 — OC-M5 disegno a oggetti — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Un log con più oggetti mostra un ciclo di vita per ogni tipo, le attività che ne coinvolgono più d'uno e
+  quanti oggetti insieme. Da un'attività condivisa si passa al ciclo di vita dell'altro oggetto, e ogni ciclo di vita può diventare un processo.
+- Meta → misura (`scripts/lifecycle_reference.py`, `CORE-OC-BENCHMARK.md` § 9): conteggi uguali a PM4Py → 2.558 numeri, nessuna differenza;
+  sincronizzazioni uguali al calcolo a parte → 88 numeri, nessuna differenza; qualità mai peggiore in media dell'algoritmo pubblicato → 0,980 contro 0,950 (Procure-to-Pay), 0,990 contro
+  0,871 (Order Management), 0,935 contro 0,780 (Camunda);
+  vista d'insieme entro 60 s → 14,5 s con 150.283 eventi; 10 motori con le stesse risposte su BPI 2017 e BPI 2019 interi.
+- Decisione: il ciclo di vita di un tipo è il log aperto da quel tipo, senza un secondo motore. Nessun BPMN unico (`CORE-OC-ARCHITECTURE.md` § 6).
+- Iterazioni: 1) su Order Management gli articoli avevano molte strade inutili → i passi che si saltano sempre insieme sono un pezzo solo; 2) con casi da
+  migliaia di passi il disegno non finiva → i ritocchi hanno un tetto; 3) «pull_request» cominciava dal passo sbagliato, e la misura lo premiava → un
+  disegno che non ammette l'inizio più frequente non si sceglie, da 0 a 0,871.
+- Prove di chiusura:
+  1. unità: `test_lifecycles.py`, `test_skipped.py`, `test_balance.py`, dodici log casuali contro `ocel_reference.py`; frontend 1.258;
+  2. integrazione con Postgres: suite del backend, 6.914 prove; cinque della simulazione cadono con i gruppi in parallelo e passano da sole;
+  3. sicurezza: rotte nuove senza accesso e con il log di un'altra azienda (404); nomi ostili restano testo nel BPMN e nel nuovo processo;
+  4. end-to-end: 34 prove full-stack su 34, con `lifecycles` nuova;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: vista d'insieme, disegni e processo creato identici dopo il riavvio del server;
+  7. più consulenti: due che creano insieme il processo dello stesso ciclo di vita ne ottengono uno solo.
+- Review: `code-review`, 2 rilievi, corretti con una prova: il processo perdeva il suo oggetto se il consulente cambiava caso; un oggetto aggiunto da una
+  colonna spariva senza dirlo. Qualità e sicurezza riviste a mano, regole ast-grep pulite.
+- Resta aperto: la precision conta un caso solo finché segue il disegno; un oggetto aggiunto da una colonna a un file OCEL non ha un ciclo di vita.
+- Gate UX: `ux/OC-M5/`, desktop e mobile, aperte e lette.
+- Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review.
+- Prossimo: OC-M6, conformità a oggetti.
+
 ## 2026-12-25 — OC-M4 interviste e Knowledge Graph — costruito, due prove aperte
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Da interviste e documenti DeliR ricava oggetti, relazioni, quantità, attività, ruoli, stati, regole ed

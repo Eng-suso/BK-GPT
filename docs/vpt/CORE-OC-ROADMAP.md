@@ -24,7 +24,7 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | fatta |
 | **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | fatta |
 | **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | costruita; restano la misura con il modello vero (limite di spesa OpenAI) e la prova con un consulente |
-| **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | prossima |
+| **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | fatta 2026-12-25 |
 | **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | da fare |
 | **OC-M7** Tempi a oggetti | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma | Order Management, Camunda | da fare |
 | **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
@@ -120,6 +120,10 @@ Scritti prima di misurare. Dati: Order Management, Procure-to-Pay, Camunda Model
 6. Ogni ciclo di vita può diventare un **processo** con il suo BPMN e il suo log, che il consulente corregge come gli altri.
 7. **Nessuna regressione**: stesse risposte dai 10 motori su BPI 2017, BPI 2019 intero ed estratto.
 8. Tempo: sul log a oggetti più grande che si carica (150.283 eventi) la vista d'insieme arriva entro 60 s a file chiuso.
+
+**Esito** (numeri in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 9): 1, 2, 3, 5, 6, 7 e 8 raggiunti. 4 raggiunto per tipo su tutti e tre i log;
+sulla rete intera DeliR perde di 0,003 su Order Management con 40 eventi, è pari su Procure-to-Pay e vince con 50 eventi (0,701 contro 0,520). Cinque
+tipi su ventidue non sono misurabili con i programmi pubblicati.
 
 ## Riferimenti
 

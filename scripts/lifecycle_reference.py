@@ -41,6 +41,8 @@ RESULT = ROOT / "docs" / "vpt" / "bench-oc" / "lifecycles.json"
 SAMPLE, LONGEST = 200, 60
 #: Secondi per allineare un caso: se una rete non ci riesce il caso esce dal confronto di tutte.
 PATIENCE = 5.0
+#: Con meno oggetti misurati, e altri rimasti fuori tempo, un punteggio non entra nella media.
+ENOUGH = 10
 #: E per la precision di una rete su tutto il campione.
 PRECISION_PATIENCE = 300
 #: Eventi, i primi nel tempo, su cui si misurano le reti intere: contengono tutto cio' che e' successo prima di ognuno.
@@ -306,7 +308,7 @@ def whole(data: dict[str, Any], only: list[str], window: int, method: str) -> di
             (_, found), _ = ocpa.calculate_single_event(context, binding, only, net)
         # Oltre 70.000 stati ocpa lascia l'evento a metà, lo stampa e risponde con quello che ha trovato fin lì.
         if "Aborting" in said.getvalue():
-            raise SystemExit(f"{method}: ocpa ha rinunciato a un evento e il numero non varrebbe: serve una finestra più corta.")
+            return {"types": only, "events": len(events), "gave_up_at": at}
         slow = max(slow, round(time.monotonic() - began))
         model_enabled[key] = found
     precisions, fits = [], []
@@ -353,13 +355,19 @@ def _object_net(nets: dict[str, Net], events: list[Any]) -> Any:
 # --------------------------------------------------------------------------- #
 
 
+def _measured(one: dict[str, Any]) -> bool:
+    """Se i punteggi di un tipo valgono nella media: tutte le reti misurate, su almeno ``ENOUGH`` oggetti o su tutti quelli che ha."""
+    scores = one.get("scores")
+    return bool(scores) and all(net["f"] is not None for net in scores.values()) and (one["sample"] >= ENOUGH or not one["out_of_time"])
+
+
 def summary(sources: list[Path]) -> None:
     """I soli numeri, senza eventi ne' codici."""
     found = {}
     for source in sources:
         data = json.loads(source.read_text(encoding="utf-8"))
         kept = ("objects", "events", "seconds", "steps", "left_out", "too_long", "sample", "out_of_time", "scores")
-        scored = [one["scores"] for one in data["types"].values() if one.get("scores") and all(net["f"] is not None for net in one["scores"].values())]
+        scored = [one["scores"] for one in data["types"].values() if _measured(one)]
         found[data["log"]] = {
             "overview_seconds": data["overview_seconds"], "graph": data.get("graph"),
             "types": {name: {key: one[key] for key in kept if key in one} for name, one in data["types"].items()},

@@ -26,14 +26,18 @@ Branch `claude/blissful-ptolemy-pnwde4`. Excel vale come un CSV, il file si cons
 - **BPI 2019 intero** è la prova permanente: `.github/workflows/bpi2019.yml`, ogni domenica e a richiesta. Primo giro su GitHub: verde (2026-12-25).
 - **Regola sui doppioni**: righe uguali restano finché il consulente non sceglie di escluderle, e il report le conta.
 
-## Log a oggetti: OC-M4 costruita, prossima OC-M5 (2026-12-25)
+## Log a oggetti: OC-M5 fatta, prossima OC-M6 (2026-12-25)
 
-Branch `claude/blissful-ptolemy-pnwde4`. Da interviste e documenti si ricava il modello a oggetti del progetto; gli event log lo verificano quando arrivano.
+Branch `claude/blissful-ptolemy-pnwde4`. Ogni tipo di oggetto del log ha il suo ciclo di vita disegnato; le attività condivise portano dall'uno all'altro.
 
-- **Da chiudere, serve Sohayb**: 1) il limite di spesa del progetto OpenAI è raggiunto. Alzato quello, `python -m scripts.concept_truth` misura la lettura
+- **OC-M6 parte da** `backend/eventlog/lifecycles.py`: per ogni attività, quali tipi tocca e quanti oggetti. Su questo si controllano cardinalità e
+  sincronizzazioni; le regole dichiarate stanno in `backend/concepts/`.
+- **Codice di OC-M5**: `eventlog/lifecycles.py`, `skipped.py`, `drawn_processes.py`, rotte `event-logs/{id}/lifecycles`; schermata `LifecyclesStep.tsx`.
+  Immagini: `ux/OC-M5/`. Misure: `scripts/lifecycle_reference.py`, risultati in `bench-oc/lifecycles.json`.
+- **Da chiudere di OC-M4, serve Sohayb**: 1) il limite di spesa del progetto OpenAI è raggiunto. Alzato quello, `python -m scripts.concept_truth` misura la lettura
   (meta: precisione 0,90, richiamo 0,80, nessun fatto vietato). 2) La prova con un consulente vero.
-- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, criteri), [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md) § 5,
-  [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6-8, [ADR-003](../architecture/adr-003-object-centric-log.md).
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, criteri), [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md) § 5-6,
+  [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6-9, [ADR-003](../architecture/adr-003-object-centric-log.md).
 - **Codice di OC-M4**: `backend/concepts/` (`facts`, `model`, `reading`, `comparison`, `service`), `memory/knowledge_graph/concepts.py`,
   `eventlog/seen_objects.py`, rotte `object-model`. Migrazione canonica `0024_claim_concepts`: la applica `migrate` al rilascio.
 - **Schermata**: scheda «Modello a oggetti» del progetto, `frontend/src/features/projects/objectModel/`. Immagini: `ux/OC-M4/`.
